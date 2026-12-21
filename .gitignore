@@ -5,6 +5,18 @@ build/
 dist/
 wheels/
 *.egg-info
+.coverage
+.pytest_cache/
+.ruff_cache/
 
 # Virtual environments
 .venv
+
+# Local secrets
+.env
+
+# Generated (rebuilt by `uv run python main.py`, CI and the docs build)
+web/data/cases.json
+docs/kanban.md
+site/
+docs/cases.md

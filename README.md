@@ -1,0 +1,111 @@
+# HV Safety Trainer
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Project Status: WIP](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)
+[![CI](https://github.com/farevalon/hv_game/actions/workflows/ci.yml/badge.svg)](https://github.com/farevalon/hv_game/actions/workflows/ci.yml)
+[![Docs](https://github.com/farevalon/hv_game/actions/workflows/pages.yml/badge.svg)](https://farevalon.github.io/hv_game/)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white)](https://conventionalcommits.org)
+[![Citation](https://img.shields.io/badge/cite-CITATION.cff-blue)](CITATION.cff)
+
+A first-person web game that trains staff to work safely in high-voltage premises (24 kV, 460 V, 240 V). You walk
+a route through a 20 m × 20 m section of a substation. At each of 5 stations, drawn at random from a pool of 10,
+you face one danger:
+- keeping distance from open cabinets and HV switches
+- current and voltage transformer secondaries
+- choosing PPE
+- insulated tools
+- thermographic checks
+- the five safety rules
+- proving a voltage tester
+- access to closed areas
+- rescuing a colleague
+
+The legend shows the current step and the steps still to do. Coming too close to live parts, or entering their
+vicinity without PPE, triggers a warning or a violation.
+
+**Play:** <https://farevalon.github.io/hv_game/play/> ·
+**Docs:** <https://farevalon.github.io/hv_game/> ·
+**Agent kanban:** <https://farevalon.github.io/hv_game/kanban/>
+
+> Training aid only. It uses simplified, conservative values and does not replace site rules, the standards
+> (EN 50110-1, DGUV V3, EN 61936-1) or instruction by a qualified person.
+
+## For non-developers (short version)
+
+1. Open the **Play** link above in Chrome, Edge or Firefox on a computer. Nothing needs installing.
+2. Read the five stations on the start screen and click **Start**. Then click into the view to capture the mouse.
+3. Move with **W A S D**, look with the mouse, press **E** to act or answer, and **I** to put on PPE or pick tools.
+4. Follow the yellow line and the legend (top left). Watch the distance meter (top right):
+   - green: safe
+   - amber: vicinity zone, PPE needed
+   - red: live working zone, never allowed
+5. Each completed station scores up to 100 points. An **accident** (entering a live working zone) costs one of
+   your **3 lives**; after the third the game is over. To pass, complete all 5 stations with at least 80 %.
+   Replay the same route with its seed, or start a new random one.
+
+**Privacy and cost:** everything runs in your browser. There are no accounts, nothing is sent anywhere, and there
+are no paid services. The full guide is in the [user guide](https://farevalon.github.io/hv_game/user-guide/).
+
+## Quick start (developers)
+
+```bash
+uv sync                          # Python 3.12 + dev tools
+uv run python main.py            # http://localhost:8000/ (game) and /kanban/ (dashboard)
+uv run python -m pytest          # tests (Python + JS logic via Node)
+uv run pre-commit install        # hooks, incl. the Conventional Commits message check
+```
+
+Software to install: see [docs/tools.md](docs/tools.md), or run `uv run python scripts/check_tools.py`.
+
+## Usage
+
+```bash
+uv run hv-game validate          # check cases/pool.yaml
+uv run hv-game cases --seed 42   # the 5 cases a seed draws
+uv run hv-game export            # write web/data/cases.json
+uv run python scripts/kanban.py  # agent kanban board (move/render/sync)
+uv run python scripts/usage.py   # CHANGELOG usage line (Claude Code tokens/cost)
+```
+
+## Structure
+
+```text
+main.py                 build case data + local server
+cases/pool.yaml         the 10 cases, voltage levels, PPE/tools, layout (single source of safety values)
+src/hv_game/
+  cases/                schema (pydantic), loader/exporter, seeded generator
+  safety/zones.py       approach-zone rules (twin of web/js/zones.js)
+  cli.py                hv-game command
+web/                    static game (three.js, no build): index.html, js/, css/, vendor/, kanban/ dashboard
+kanban/board.json       agent tasks (planner, researcher, executor, reviewer, tester, generalist)
+.claude/agents/         the project's Claude Code agents
+docs/                   MkDocs site (readthedocs theme) incl. safety-basis.md
+scripts/                kanban.py, usage.py, check_tools.py
+tests/                  pytest + tests/js (node --test)
+```
+
+## Documentation
+
+The docs site covers:
+- [user guide](https://farevalon.github.io/hv_game/user-guide/)
+- [architecture](https://farevalon.github.io/hv_game/architecture/)
+- [safety basis](https://farevalon.github.io/hv_game/safety-basis/)
+- [case pool](https://farevalon.github.io/hv_game/cases/)
+- [development](https://farevalon.github.io/hv_game/development/)
+- [API reference](https://farevalon.github.io/hv_game/api/)
+- [requirements map](https://farevalon.github.io/hv_game/requirements/)
+- [changelog](CHANGELOG.md)
+
+## Contributors
+
+- Fernando Arevalo Navas ([@farevalon](https://github.com/farevalon))
+- Claude Code (AI pair programmer; commits marked `Co-Authored-By`)
+
+## License
+
+[MIT](LICENSE). three.js (vendored in `web/vendor/three/`) is © the three.js authors, MIT. Cite this project
+with [CITATION.cff](CITATION.cff).

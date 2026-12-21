@@ -1,0 +1,60 @@
+# Publishes one GitHub Pages site: docs at /, the game at /play/, the kanban dashboard at /kanban/.
+# Repo setting: Pages -> Source: GitHub Actions. The docs build is the same command as the CI docs job.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "src/**"
+      - "cases/**"
+      - "web/**"
+      - "kanban/**"
+      - "CHANGELOG.md"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Export the case data for the game
+        run: uv run hv-game export
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r docs/requirements.txt
+      - run: mkdocs build --strict
+      - name: Add the game and the kanban dashboard
+        run: |
+          mkdir -p site/play site/kanban
+          cp -r web/. site/play/ && rm -rf site/play/kanban
+          if [ -d web/kanban ]; then cp -r web/kanban/. site/kanban/; fi
+          cp kanban/board.json site/kanban/board.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

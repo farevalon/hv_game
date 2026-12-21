@@ -1,0 +1,706 @@
+# Case pool of the HV safety trainer. Validated by src/hv_game/cases/schema.py, exported to web/data/cases.json.
+# Every distance and rule comes from docs/safety-basis.md; change that page first, then this file.
+version: 1
+
+voltages:
+  hv24:
+    label: "24 kV"
+    description: "Medium-voltage system, nominal 20 kV, highest voltage for equipment Um = 24 kV"
+    dl_m: 0.22   # live working zone (DGUV V3 Table 2 / DIN VDE 0105-100): entering it is never allowed here
+    dv_m: 1.5    # warning distance (DGUV V3 Table 3; more conservative than EN 50110-1 DV 1.22 m)
+    required_ppe: [arc_suit, face_shield, helmet, boots]
+  lv460:
+    label: "460 V"
+    description: "Low-voltage three-phase distribution"
+    dl_m: 0.0    # low voltage: the live working zone is contact with bare live parts
+    dv_m: 0.5    # warning distance (DGUV V3 Table 3; EN 50110-1 DV 0.3 m)
+    required_ppe: [arc_suit, face_shield, gloves_class0, helmet, boots]
+  lv240:
+    label: "240 V"
+    description: "Low-voltage single-phase circuits"
+    dl_m: 0.0
+    dv_m: 0.5
+    required_ppe: [arc_suit, face_shield, gloves_class0, helmet, boots]
+
+items:
+  # Personal protective equipment
+  - {id: arc_suit, kind: ppe, label: "Arc-rated clothing APC 2", description: "Jacket and trousers tested to IEC 61482-1-2 class 2 (box test)."}
+  - {id: face_shield, kind: ppe, label: "Arc face shield", description: "Arc-tested visor worn with the helmet."}
+  - {id: gloves_class0, kind: ppe, label: "Insulating gloves class 0", description: "IEC 60903 class 0, 1000 V AC, with leather over-gloves."}
+  - {id: helmet, kind: ppe, label: "Insulating safety helmet", description: "EN 50365, for work on low-voltage installations; head protection near HV."}
+  - {id: boots, kind: ppe, label: "Safety footwear", description: "EN ISO 20345 safety shoes."}
+  - {id: fleece_jacket, kind: ppe, label: "Synthetic fleece jacket", description: "A warm everyday jacket.", unsafe: "Synthetic fabrics melt and burn onto the skin in an arc flash. Wear only arc-rated clothing (and no synthetic layers under it)."}
+  - {id: leather_gloves, kind: ppe, label: "Leather work gloves", description: "General-purpose work gloves.", unsafe: "Leather work gloves do not insulate. Near live parts use IEC 60903 insulating gloves (leather only as over-gloves)."}
+  # Tools
+  - {id: insulated_tools, kind: tool, label: "Insulated tools (1000 V)", description: "Screwdrivers and spanners to IEC 60900, double-triangle mark."}
+  - {id: lv_tester, kind: tool, label: "Two-pole voltage tester", description: "IEC 61243-3 tester for verifying absence of voltage up to 1000 V."}
+  - {id: hv_detector, kind: tool, label: "HV voltage detector", description: "IEC 61243-1 detector on an insulating stick, rated for 24 kV."}
+  - {id: thermal_camera, kind: tool, label: "Thermographic camera", description: "Infrared camera for finding hot connections."}
+  - {id: padlock_tag, kind: tool, label: "Personal padlock and tag", description: "Lock-out device and danger tag with your name."}
+  - {id: ct_shorting_link, kind: tool, label: "CT shorting links", description: "Links for short-circuiting current transformer secondaries at the test terminal block."}
+  - {id: insulating_cover, kind: tool, label: "Insulating covers", description: "Rigid insulating shrouds/mats for adjacent live parts."}
+  - {id: voltage_pen, kind: tool, label: "Non-contact voltage pen", description: "Single-pole pen that beeps near voltage.", unsafe: "A non-contact pen is not an approved tester: it can miss voltage. Verify absence of voltage only with a two-pole tester (IEC 61243-3)."}
+  - {id: co2_extinguisher, kind: tool, label: "CO2 fire extinguisher", description: "Carbon dioxide extinguisher, suitable for fires in electrical equipment."}
+  - {id: water_extinguisher, kind: tool, label: "Water fire extinguisher", description: "Water extinguisher for paper and wood fires.", unsafe: "This water extinguisher is not tested for live electrical equipment (EN 3-7 clause 9): water conducts. Use CO2 from at least 1 m on live LV equipment."}
+  - {id: metal_tape, kind: tool, label: "Metal tape measure", description: "Steel measuring tape.", unsafe: "Conductive tools and tapes can bridge the distance to live parts. Use non-conductive measuring tools near live equipment."}
+
+layout:
+  area_m: 20                  # the visible part of the installation: 20 m x 20 m
+  max_structure_height_m: 5   # towers and supports for HV components
+  live_part_min_height_m: 3.0 # game value; requirement for unprotected live parts is H = N + 2250 mm, min 2.5 m
+  start: {x: 0, z: 8.5}
+  slots:
+    - {x: -7.5, z: 4.0, facing_deg: 90}
+    - {x: -7.5, z: -4.0, facing_deg: 90}
+    - {x: 0.0, z: -7.5, facing_deg: 0}
+    - {x: 7.5, z: -4.0, facing_deg: 270}
+    - {x: 7.5, z: 4.0, facing_deg: 270}
+  emergency_slot: {x: 5.0, z: 8.15, facing_deg: 270}   # control kiosk near the entrance, off the route and its walkway
+
+# Clocks scale with the work: base + seconds per step of the drawn cases (route) or of the emergency.
+timing:
+  route_base_s: 240
+  route_per_step_s: 35
+  emergency_base_s: 45
+  emergency_per_step_s: 25
+
+cases:
+  - id: C01
+    title: "Keep distance from an open 24 kV cabinet"
+    voltage: hv24
+    station: cabinet_24kv
+    briefing: "In the control and protection row, the front cover of a 24 kV cabinet was taken off for a relay check. The cable terminations behind it are live."
+    steps:
+      - type: choose
+        id: c01-reach
+        text: "Decide how to react to the open cabinet"
+        question: "The relay technician asks you to pass a tool through the open front of the cabinet. What do you do?"
+        options:
+          - "Reach in quickly: it only takes a second"
+          - "Stay at least 1.5 m away, stop the work and report it: the cover must be refitted or the cell isolated first"
+          - "Push the tool in with a long metal rod"
+        answer: 1
+        explanation: "Exposed 24 kV parts must never be approached: the live working zone (0.22 m) can be reached by an arm or tool in a moment. Keep 1.5 m, stop and report."
+      - type: interact
+        id: c01-barrier
+        text: "Set up the barrier and warning sign in front of the open cell"
+        target: barrier
+        min_m: 0
+        max_m: 1.5
+        requires: []
+        done_text: "Barrier and 'Danger: high voltage' sign placed in front of the open cell."
+      - type: choose
+        id: c01-refit
+        text: "Decide who may refit the cover"
+        question: "Who may refit the cover?"
+        options:
+          - "Anyone careful enough"
+          - "A skilled person, after the cell has been isolated following the five safety rules"
+          - "The relay technician, while the cell stays live"
+        answer: 1
+        explanation: "Only a skilled person, with the cell isolated, earthed and proven dead, refits covers on 24 kV equipment."
+    recommendation: "Treat every opened HV cabinet as live: keep at least 1.5 m, barrier it off and report. Covers are refitted only after isolation."
+    common_mistake: "Leaning into an open cabinet 'just for a second' to hand over a tool or read a label."
+    sources: ["DGUV V3 § 7 Tables 2–3", "EN 50110-1 6.4 (work in the vicinity)"]
+
+  - id: C02
+    title: "Operate a 24 kV disconnector safely"
+    voltage: hv24
+    station: disconnector
+    briefing: "A 24 kV outdoor disconnector must be opened for maintenance on the line. The blades are live, about 3 m above the ground."
+    steps:
+      - type: equip
+        id: c02-ppe
+        text: "Put on the PPE for 24 kV switching"
+        items: [arc_suit, face_shield, helmet, boots]
+      - type: choose
+        id: c02-load
+        text: "Check when the disconnector may be opened"
+        question: "When may you open the disconnector?"
+        options:
+          - "Only off-load: after the circuit breaker is open and its position indicator shows OFF"
+          - "Any time, it is designed to break the load current"
+          - "When the ammeter shows less than half of the rated current"
+        answer: 0
+        explanation: "A disconnector is not designed to break load current: opening it under load draws an arc. Open the circuit breaker first and check its indicator."
+      - type: interact
+        id: c02-operate
+        text: "Open the disconnector at its operating mechanism"
+        target: handle
+        min_m: 0
+        max_m: 1.2
+        requires: [arc_suit, face_shield, helmet, boots]
+        done_text: "Disconnector opened from the ground mechanism; the blades are visibly open."
+    recommendation: "Switch disconnectors only off-load, from the operating mechanism on the ground, wearing arc-rated PPE; never climb towards the blades."
+    common_mistake: "Opening a disconnector before the circuit breaker, or operating it without arc-rated PPE."
+    sources: ["IEV 441-14-05 / IEC 62271-102 (disconnector: no load breaking)", "BGI 559 3.2 (circuit breaker open before disconnector; interlocks)", "DGUV-I 203-077 (arc protection)", "docs/safety-basis.md § Switching"]
+
+  - id: C03
+    title: "Current and voltage transformers: secondary circuits"
+    voltage: hv24
+    station: ct_vt
+    briefing: "An energy meter connected to the 24 kV current transformers (CT) must be replaced while the feeder stays in service. The CT/VT primaries are live overhead."
+    steps:
+      - type: choose
+        id: c03-first
+        text: "Decide what to do before removing the meter"
+        question: "Before you disconnect the meter from the live CT circuit, you must…"
+        options:
+          - "Just unscrew the meter wires: the secondary is only a few volts"
+          - "Short-circuit the CT secondaries at the test terminal block, then remove the meter"
+          - "Open the CT secondary to stop the current"
+        answer: 1
+        explanation: "An open-circuited CT secondary produces dangerous high voltages and can destroy the CT. Short-circuit the secondaries first."
+      - type: equip
+        id: c03-tools
+        text: "Take the CT shorting links, insulated tools and class 0 gloves"
+        items: [ct_shorting_link, insulated_tools, gloves_class0]
+      - type: interact
+        id: c03-short
+        text: "Short-circuit the CT secondaries at the test terminal block"
+        target: terminal_box
+        min_m: 0
+        max_m: 1.2
+        requires: [ct_shorting_link, insulated_tools, gloves_class0]
+        done_text: "CT secondaries short-circuited at the test block; the meter can now be removed."
+      - type: choose
+        id: c03-vt
+        text: "Check the rule for the voltage transformer secondary"
+        question: "The voltage transformer (VT) secondary fuse keeps blowing. What must you never do?"
+        options:
+          - "Bridge the fuse or short-circuit the VT secondary"
+          - "Isolate the VT and look for the fault"
+          - "Report it to the responsible person"
+        answer: 0
+        explanation: "A VT must never be short-circuited: the fault current destroys it and can start a fire. Isolate it and find the cause."
+    recommendation: "CT secondaries: never open, short them before removing a device. VT secondaries: never short-circuit, protect with fuses."
+    common_mistake: "Disconnecting a meter from a live CT circuit without shorting the secondaries."
+    sources: ["docs/safety-basis.md § CT/VT secondaries (established practice)"]
+
+  - id: C04
+    title: "Choose the right PPE for switching"
+    voltage: hv24
+    station: switchgear_ppe
+    briefing: "You will switch a 24 kV switchgear panel. The PPE locker is next to it; not everything inside is suitable."
+    steps:
+      - type: interact
+        id: c04-locker
+        text: "Open the PPE locker"
+        target: locker
+        min_m: 0
+        max_m: 1.5
+        requires: []
+        done_text: "Locker open: choose your PPE in the inventory (I)."
+      - type: equip
+        id: c04-equip
+        text: "Equip arc-rated clothing, face shield, helmet and safety footwear"
+        items: [arc_suit, face_shield, helmet, boots]
+      - type: interact
+        id: c04-switch
+        text: "Switch the panel with the door closed, standing to the hinge side (left)"
+        target: switch_panel
+        min_m: 0
+        max_m: 1.2
+        requires: [arc_suit, face_shield, helmet, boots]
+        done_text: "Panel switched with the door closed, from the side of the panel."
+    recommendation: "Before switching, wear arc-rated clothing, an arc face shield, helmet and safety footwear; no synthetic layers. Keep doors closed and stand to the hinge side (doors tend to burst open at the latch side)."
+    common_mistake: "Wearing everyday synthetic clothing or a fleece under the arc suit."
+    sources: ["DGUV-I 203-077 A3.4.1 note (IAC-tested switchgear, doors closed; DIN EN 62271-200)", "DGUV-I 203-077 Annex 5 example 5.7.1 (400 V example: door closed, stand on the hinge side)", "IEC 61482-2", "EN 50365", "EN ISO 20345", "docs/safety-basis.md § Switching"]
+
+  - id: C05
+    title: "Insulated tools in a 460 V panel"
+    voltage: lv460
+    station: lv_panel_460
+    briefing: "One feeder in a 460 V distribution panel has been isolated for a terminal check. The busbars next to it stay live."
+    steps:
+      - type: choose
+        id: c05-method
+        text: "Decide how to work next to the live busbars"
+        question: "How do you work next to the live busbars?"
+        options:
+          - "Carefully with normal tools, the busbars are behind the feeder"
+          - "Wear insulating gloves and arc PPE, use insulated tools and fit insulating covers over the live parts first"
+          - "Switch off the whole site without telling anyone"
+        answer: 1
+        explanation: "Work in the vicinity of live LV parts needs insulating gloves, arc PPE, IEC 60900 tools and covers over the adjacent live parts."
+      - type: equip
+        id: c05-equip
+        text: "Equip LV PPE, insulated tools and insulating covers"
+        items: [arc_suit, face_shield, gloves_class0, helmet, boots, insulated_tools, insulating_cover]
+      - type: interact
+        id: c05-cover
+        text: "Fit insulating covers over the live busbars"
+        target: terminals
+        min_m: 0
+        max_m: 1.0
+        requires: [insulating_cover, gloves_class0, insulated_tools]
+        done_text: "Insulating covers fitted over the live busbars; the isolated feeder can be worked on."
+    recommendation: "In LV panels use IEC 60900 insulated tools, class 0 gloves and arc PPE, and cover adjacent live parts before you start."
+    common_mistake: "Using an ordinary screwdriver or leather gloves next to live busbars."
+    sources: ["IEC 60900", "IEC 60903", "EN 50110-1 6.2.6 (cover adjacent live parts)"]
+
+  - id: C06
+    title: "Thermographic check of a panel"
+    voltage: lv240
+    station: ir_panel
+    briefing: "A 240 V distribution panel must be checked for hot connections while in service. The door has an infrared (IR) window."
+    steps:
+      - type: choose
+        id: c06-method
+        text: "Decide how to take the thermal image"
+        question: "How do you take the thermal image?"
+        options:
+          - "Open the door to get a clearer picture"
+          - "Through the IR window with the door closed"
+          - "Remove the inner cover to see the terminals"
+        answer: 1
+        explanation: "IR windows let you inspect with the door closed, so the arc-tested enclosure keeps protecting you. Opening it needs arc PPE and a skilled person."
+      - type: equip
+        id: c06-camera
+        text: "Take the thermographic camera"
+        items: [thermal_camera]
+      - type: interact
+        id: c06-scan
+        text: "Scan the panel through the IR window"
+        target: ir_window
+        min_m: 0.3
+        max_m: 2.0
+        requires: [thermal_camera]
+        done_text: "Thermal image taken: one terminal shows 78 °C, far above the others."
+      - type: choose
+        id: c06-hotspot
+        text: "Decide what to do about the hot spot"
+        question: "You found a hot terminal. What next?"
+        options:
+          - "Open the panel and tighten it now"
+          - "Report it so it is repaired with the panel isolated"
+          - "Ignore it, the panel still works"
+        answer: 1
+        explanation: "A hot connection is a fault: report it and repair it with the panel isolated (five safety rules)."
+    recommendation: "Do thermography through IR windows with doors closed; report hot spots for repair under isolation."
+    common_mistake: "Opening a live panel door to 'get a better image'."
+    sources: ["DGUV-I 203-077", "NFPA 70E thermography row"]
+
+  - id: C07
+    title: "The five safety rules on a 24 kV feeder bay"
+    voltage: hv24
+    station: switchgear_bay
+    briefing: "A 24 kV feeder bay must be made safe for work. The neighbouring bay stays in service."
+    deenergised_by: c07-earth
+    steps:
+      - type: choose
+        id: c07-order
+        text: "Choose the correct order of the five safety rules"
+        question: "Which order is correct?"
+        options:
+          - "Disconnect, secure against reconnection, verify absence of voltage, earth and short-circuit, cover adjacent live parts"
+          - "Earth, disconnect, verify, cover, lock"
+          - "Verify absence of voltage, disconnect, earth, lock, cover"
+        answer: 0
+        explanation: "EN 50110-1 6.2: disconnect completely; secure against re-connection; verify that the installation is dead; carry out earthing and short-circuiting; provide protection against adjacent live parts."
+      - type: equip
+        id: c07-ppe
+        text: "Put on the PPE for 24 kV switching and take the HV detector, padlock and covers"
+        items: [arc_suit, face_shield, helmet, boots, hv_detector, padlock_tag, insulating_cover]
+      - type: interact
+        id: c07-disconnect
+        text: "1. Disconnect: open the circuit breaker and disconnector"
+        target: isolator
+        min_m: 0
+        max_m: 0.6
+        requires: [arc_suit, face_shield, helmet, boots]
+        done_text: "Feeder disconnected."
+      - type: interact
+        id: c07-lock
+        text: "2. Secure against reconnection: lock and tag"
+        target: lock
+        min_m: 0
+        max_m: 0.6
+        requires: [padlock_tag]
+        done_text: "Disconnector locked with your padlock and tagged."
+      - type: interact
+        id: c07-verify
+        text: "3. Verify the absence of voltage"
+        target: test_point
+        min_m: 0
+        max_m: 1.5
+        requires: [hv_detector, arc_suit, face_shield, helmet, boots]
+        done_text: "HV detector shows no voltage on all three phases."
+      - type: interact
+        id: c07-earth
+        text: "4. Earth and short-circuit"
+        target: earth_switch
+        min_m: 0
+        max_m: 0.6
+        requires: [arc_suit, face_shield, helmet, boots]
+        done_text: "Earthing switch closed: the feeder is earthed and short-circuited."
+      - type: interact
+        id: c07-cover
+        text: "5. Cover adjacent live parts"
+        target: cover
+        min_m: 0
+        max_m: 1.5
+        requires: [insulating_cover]
+        done_text: "Insulating barrier placed towards the live neighbouring bay."
+    recommendation: "Always apply the five safety rules in order before work: disconnect, secure, verify, earth and short-circuit, cover adjacent live parts."
+    common_mistake: "Skipping the voltage test or earthing because 'the breaker is open anyway'."
+    sources: ["EN 50110-1:2023 6.2.2–6.2.6", "DGUV V3 § 6"]
+
+  - id: C08
+    title: "Prove the voltage tester (live-dead-live)"
+    voltage: lv240
+    station: tester_bay
+    briefing: "A 240 V circuit has been isolated and locked. Before work you must verify that it is dead, with a tester you can trust."
+    steps:
+      - type: equip
+        id: c08-tester
+        text: "Take an approved two-pole voltage tester and class 0 gloves"
+        items: [lv_tester, gloves_class0]
+      - type: interact
+        id: c08-prove1
+        text: "Prove the tester on a known live source"
+        target: proving_unit
+        min_m: 0
+        max_m: 1.2
+        requires: [lv_tester]
+        done_text: "Tester shows 240 V on the known source: it works."
+      - type: interact
+        id: c08-test
+        text: "Test all poles of the isolated circuit"
+        target: test_point
+        min_m: 0
+        max_m: 1.0
+        requires: [lv_tester, gloves_class0]
+        done_text: "No voltage between any of the conductors or to earth."
+      - type: interact
+        id: c08-prove2
+        text: "Prove the tester again on the known source"
+        target: proving_unit
+        min_m: 0
+        max_m: 1.2
+        requires: [lv_tester]
+        done_text: "Tester still works: the 'dead' reading can be trusted."
+    recommendation: "Live-dead-live: prove the tester on a known source, test the circuit, prove the tester again. Use a two-pole tester, never a voltage pen."
+    common_mistake: "Trusting a non-contact voltage pen or skipping the second proving test."
+    sources: ["IEC 61243-3", "EN 50110-1 6.2.4 (verify absence of voltage)"]
+
+  - id: C09
+    title: "Access to a closed electrical operating area"
+    voltage: hv24
+    station: fenced_area
+    briefing: "A fenced 24 kV transformer area is a closed electrical operating area. You need to read a gauge inside."
+    steps:
+      - type: choose
+        id: c09-who
+        text: "Decide who may enter the area"
+        question: "Who may enter a closed electrical operating area?"
+        options:
+          - "Anyone working on site"
+          - "Skilled or instructed persons, authorised by the responsible person; others only when accompanied by them"
+          - "Anyone wearing a helmet and high-visibility vest"
+        answer: 1
+        explanation: "Only skilled or instructed persons (EN 50110-1) may enter; laypersons only under their supervision."
+      - type: interact
+        id: c09-permit
+        text: "Sign in at the access board and get the key from the responsible person"
+        target: permit_board
+        min_m: 0
+        max_m: 1.5
+        requires: []
+        done_text: "Signed in; key issued by the responsible person."
+      - type: choose
+        id: c09-gate
+        text: "Decide what to do about an open gate"
+        question: "On another round you find the gate open and nobody around. What do you do?"
+        options:
+          - "Go in, since it is open anyway"
+          - "Do not enter; close and lock it if that is safe, and report it"
+          - "Leave it, someone must be working inside"
+        answer: 1
+        explanation: "An unattended open gate lets unauthorised people reach live parts. Secure it and report it."
+    recommendation: "Enter closed electrical operating areas only when authorised, sign in, and keep gates locked; respect the W012 'electricity' warning sign."
+    common_mistake: "Entering a fenced area because the gate happens to be open."
+    sources: ["EN 50110-1 3.2.5–3.2.6", "ISO 7010 W012", "DGUV-I 203-016"]
+
+  - id: C10
+    title: "Emergency: a colleague in contact with a live part"
+    voltage: lv460
+    station: victim
+    briefing: "A colleague is stuck to a live 460 V panel and cannot let go. The main switch is a few metres away."
+    deenergised_by: c10-isolate
+    steps:
+      - type: choose
+        id: c10-first
+        text: "Decide what to do first"
+        question: "What do you do first?"
+        options:
+          - "Pull your colleague away by the arm"
+          - "Do not touch them: switch off the supply at the main switch"
+          - "Throw water on the panel"
+        answer: 1
+        explanation: "Touching the casualty puts you in the circuit. Disconnect the supply first (main switch, emergency stop, fuse)."
+      - type: interact
+        id: c10-isolate
+        text: "Switch off the supply at the main switch"
+        target: isolator
+        min_m: 0
+        max_m: 1.2
+        requires: []
+        done_text: "Supply switched off at the main switch."
+      - type: choose
+        id: c10-call
+        text: "Call for help"
+        question: "Who do you call, and what do you say?"
+        options:
+          - "112: an electrical accident, where it is and that the supply is off"
+          - "Nobody, your colleague seems fine"
+          - "Your manager tomorrow"
+        answer: 0
+        explanation: "Call 112 (EU). Every person who had an electric shock must see a doctor, even if they seem fine."
+      - type: interact
+        id: c10-aid
+        text: "Give first aid now that the supply is off"
+        target: victim
+        min_m: 0
+        max_m: 1.2
+        requires: []
+        done_text: "Breathing checked; your colleague is in the recovery position and you stay until help arrives."
+    recommendation: "Do not touch, disconnect the supply, call 112, then first aid. At HV, keep away until the network operator has isolated and earthed."
+    common_mistake: "Grabbing the casualty before the supply is switched off."
+    sources: ["DGUV first aid guidance", "docs/safety-basis.md § rescue"]
+
+# One emergency is drawn per run (seeded) and interrupts the route after station 2, with its own countdown.
+# Time out = the substation trips (outage): no life is lost, and unsafe shortcuts still cost lives as usual.
+emergencies:
+  - id: E01
+    title: "Transformer overtemperature"
+    voltage: hv24
+    station: control_room
+    alarm: "ALARM: transformer T1 top-oil temperature 85 °C (alarm level). Trip at 95 °C."
+    effect: overheat   # the background transformer glows while it runs
+    briefing: "The main 24 kV transformer (fan-cooled, ONAF) is overheating under heavy load. Troubleshoot from the control kiosk before the protection trips it."
+    steps:
+      - type: interact
+        id: e01-ack
+        text: "Read and acknowledge the alarm on the annunciator"
+        target: annunciator
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Alarm acknowledged: top-oil temperature 86 °C and rising."
+      - type: choose
+        id: e01-first
+        text: "Decide where to check the transformer"
+        question: "How do you check the transformer?"
+        options:
+          - "Open the fence and touch the tank to feel how hot it is"
+          - "From the control kiosk and outside the fence: temperature indicators and cooling status"
+          - "Climb up to look at the bushings"
+        answer: 1
+        explanation: "Check temperatures and cooling from the panel and from outside the fence. The transformer stays live: never enter its enclosure or touch the tank."
+      - type: interact
+        id: e01-fans
+        text: "Switch the transformer cooling fans to manual ON"
+        target: fan_control
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Cooling fans running at full speed."
+      - type: interact
+        id: e01-report
+        text: "Report to the control centre and agree which load to shed"
+        target: phone
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Control centre agrees: switch off the non-essential feeder F5."
+      - type: interact
+        id: e01-load
+        text: "Shed the agreed load: open feeder F5 remotely"
+        target: breaker_control
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Feeder F5 switched off remotely; the oil temperature starts to fall."
+      - type: choose
+        id: e01-trip
+        text: "Decide what to do if the transformer trips"
+        question: "Later the transformer trips on its Buchholz (gas) relay. What do you do?"
+        options:
+          - "Reset the relay and switch it back on: the customers need power"
+          - "Do not reset, bridge or re-energise: a gas trip means an internal fault. Report it; the operator tests the transformer first"
+          - "Bridge the relay until the evening"
+        answer: 1
+        explanation: "A Buchholz, pressure-relief or gas trip signals an internal fault. Re-energising can make the transformer fail violently; only the operator decides after tests."
+    recommendation: "Acknowledge the alarm, check temperature and cooling from a safe place, increase cooling, shed load only as agreed with the control centre, and never reset or bridge a protection trip."
+    common_mistake: "Going inside the transformer fence to inspect an overheating, live transformer."
+    sources: ["IEC 60076-7 (loading guide)", "Schneider Electric FAQ FA269606 (oil thermometer 85/95 °C)", "docs/safety-basis.md § Emergencies"]
+
+  - id: E02
+    title: "Feeder protection trip"
+    voltage: hv24
+    station: control_room
+    alarm: "TRIP: feeder F3 short-circuit/earth-fault protection operated (low-impedance earthed network)."
+    briefing: "A 24 kV feeder has tripped on an earth fault. Find out what happened and make it safe; customers are waiting, but rushing can kill."
+    steps:
+      - type: interact
+        id: e02-ack
+        text: "Read and acknowledge the alarm on the annunciator"
+        target: annunciator
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Alarm acknowledged: feeder F3 tripped, earth fault."
+      - type: interact
+        id: e02-flags
+        text: "Read and record the relay flags and fault record"
+        target: relay
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Relay flags recorded: earth fault, phase L2, 0.3 s. Flags reset after recording."
+      - type: choose
+        id: e02-reclose
+        text: "Decide whether to reclose the feeder"
+        question: "Customers are calling. Do you switch the feeder back on?"
+        options:
+          - "Yes, try once: it was probably a bird"
+          - "No: never reclose onto an unknown fault. Leave it to the control centre and have the line inspected"
+          - "Yes, and keep trying until it holds"
+        answer: 1
+        explanation: "Reclosing onto a permanent fault can injure someone at the fault location and damage equipment. Any test re-energisation is ordered by the control centre, usually after an inspection."
+      - type: interact
+        id: e02-report
+        text: "Report the trip and the relay data to the control centre"
+        target: phone
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Control centre informed; a line patrol is sent."
+      - type: choose
+        id: e02-work
+        text: "Decide what must happen before anyone works on the feeder"
+        question: "Before anyone works on the faulted feeder…"
+        options:
+          - "Nothing: it tripped, so it is dead"
+          - "Apply the five safety rules: disconnect, secure, verify, earth and short-circuit, cover adjacent live parts"
+          - "Wait ten minutes"
+        answer: 1
+        explanation: "A tripped breaker is not an isolation: the feeder can still be back-fed through a ring open point or PV systems. Only the five safety rules make it safe for work."
+    recommendation: "Record the relay flags, never reclose onto an unknown fault, report to the control centre, and apply the five safety rules before any work."
+    common_mistake: "Reclosing a tripped feeder 'just to see' whether it holds."
+    sources: ["EN 50110-1 6.2", "docs/safety-basis.md § Emergencies"]
+
+  - id: E03
+    title: "SF6 low-pressure alarm"
+    voltage: hv24
+    station: control_room
+    alarm: "ALARM: switchgear Q2 SF6 pressure LOW, stage 2: operation blocked."
+    briefing: "The gas pressure in a 24 kV gas-insulated switchgear panel has dropped. It may no longer switch safely."
+    steps:
+      - type: interact
+        id: e03-ack
+        text: "Read and acknowledge the alarm on the annunciator"
+        target: annunciator
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Alarm acknowledged: SF6 density low, stage 2, operation blocked."
+      - type: choose
+        id: e03-operate
+        text: "Decide whether to switch the panel"
+        question: "Should you switch the panel off to isolate the leak?"
+        options:
+          - "Yes, switch it now before more gas escapes"
+          - "No: with low gas pressure it may not interrupt safely. Do not operate it; keep it blocked"
+          - "Yes, but stand further away"
+        answer: 1
+        explanation: "At stage 2 (lockout) the switchgear may fail to interrupt and can arc internally. Do not operate it; the control centre isolates it from the remote ends. (Stage 1 only asks for a refill.)"
+      - type: interact
+        id: e03-vent
+        text: "Switch on the room ventilation"
+        target: ventilation
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Ventilation running. SF6 is about 5 times heavier than air: it collects in cable cellars and low rooms and displaces oxygen."
+      - type: interact
+        id: e03-gauge
+        text: "Read the gas density monitor from the doorway, without going into the room"
+        target: gas_gauge
+        min_m: 0
+        max_m: 1.5
+        requires: []
+        done_text: "Read from the doorway: density monitor in the red, 0.31 MPa, below the lockout level."
+      - type: choose
+        id: e03-reenter
+        text: "Decide when the switchgear room may be entered again"
+        question: "When may people go back into the switchgear room and the cable cellar below it?"
+        options:
+          - "Right away: SF6 is not poisonous"
+          - "Only after thorough ventilation (or with breathing apparatus), measuring oxygen if in doubt; arc products are toxic"
+          - "After ten minutes, holding your breath"
+        answer: 1
+        explanation: "Pure SF6 is not toxic but displaces oxygen; after an arc its decomposition products (smell of rotten eggs) are toxic. Ventilate thoroughly first (DGUV-I 213-013)."
+      - type: interact
+        id: e03-call
+        text: "Call the control centre and the SF6 specialist"
+        target: phone
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Control centre informed; an F-gas certified SF6 technician is on the way."
+    recommendation: "Never operate switchgear with an SF6 lockout. Ventilate first, read the density monitor from the doorway, keep out of low areas, and call the control centre and a certified specialist."
+    common_mistake: "Switching a panel with low SF6 pressure 'to isolate it'."
+    sources: ["IEC 62271-1", "DGUV-I 213-013", "EU F-gas Regulation 2024/573", "docs/safety-basis.md § Emergencies"]
+
+  - id: E04
+    title: "Smoke from a 460 V panel"
+    voltage: lv460
+    station: control_room
+    alarm: "FIRE ALARM: smoke detected at LV panel 460 V."
+    effect: smoke   # smoke rises from the kiosk's 460 V panel while it runs
+    briefing: "Smoke is coming out of a 460 V distribution panel next to the kiosk."
+    steps:
+      - type: choose
+        id: e04-first
+        text: "Decide what to do first"
+        question: "What do you do first?"
+        options:
+          - "Open the panel door to see what is burning"
+          - "Raise the alarm (call 112 and warn others), then isolate the panel upstream from a safe place"
+          - "Pour water on it"
+        answer: 1
+        explanation: "Raise the alarm first, then cut the supply from a safe place. Opening the door feeds the fire with air and exposes you to live parts and smoke."
+      - type: interact
+        id: e04-alarm
+        text: "Raise the alarm: call 112"
+        target: phone
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Fire brigade called (112) and colleagues warned."
+      - type: interact
+        id: e04-isolate
+        text: "Isolate the panel upstream at the main switchboard"
+        target: breaker_control
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Panel supply switched off upstream."
+      - type: equip
+        id: e04-co2
+        text: "Take the CO2 extinguisher"
+        items: [co2_extinguisher]
+      - type: interact
+        id: e04-extinguish
+        text: "Extinguish the small fire with CO2, keeping at least 1 m away"
+        target: smoke_panel
+        # 1 m from the body surface (docs/safety-basis.md); interact distances are from the body centre (+0.25 m).
+        min_m: 1.25
+        max_m: 2.75
+        requires: [co2_extinguisher]
+        done_text: "Fire out. Leave the area: CO2 is harmful in a small room. Ventilate before going back and wait for the fire brigade."
+    recommendation: "Raise the alarm, isolate upstream from a safe place, fight only a small fire with CO2 from at least 1 m on live LV equipment, then leave and ventilate; leave at once if it spreads."
+    common_mistake: "Opening a smoking panel, or using a water extinguisher that is not tested for live electrical equipment."
+    sources: ["DIN VDE 0132:2018-07 Table 8", "docs/safety-basis.md § Emergencies"]

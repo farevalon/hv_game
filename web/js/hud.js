@@ -1,0 +1,244 @@
+// HUD drawn on canvases mapped onto planes in front of the camera (in-scene panels, so the same HUD can be
+// placed in the world for VR later). Panels: legend (left), status (right), message (bottom), crosshair.
+import * as THREE from "three";
+
+const DIST = 0.5; // panels sit 0.5 m in front of the eye
+
+class Panel {
+  constructor(camera, width, height) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.g = this.canvas.getContext("2d");
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+    this.mesh.renderOrder = 1000;
+    this.mesh.frustumCulled = false;
+    camera.add(this.mesh);
+  }
+
+  /** Place the panel: `h` is its height as a fraction of the view height; anchor in [-1, 1] view coordinates. */
+  place(camera, h, ax, ay) {
+    const halfH = DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const halfW = halfH * camera.aspect;
+    const height = h * 2 * halfH;
+    const width = (height * this.canvas.width) / this.canvas.height;
+    this.mesh.scale.set(width, height, 1);
+    const margin = 0.03 * halfH;
+    const x = ax < 0 ? -halfW + margin + width / 2 : ax > 0 ? halfW - margin - width / 2 : 0;
+    const y = ay > 0 ? halfH - margin - height / 2 : ay < 0 ? -halfH + margin + height / 2 : 0;
+    this.mesh.position.set(x, y, -DIST);
+  }
+
+  clear() {
+    this.g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  box(color = "rgba(12, 18, 28, 0.78)") {
+    const g = this.g;
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect(0, 0, this.canvas.width, this.canvas.height, 18);
+    g.fill();
+  }
+
+  commit() {
+    this.texture.needsUpdate = true;
+  }
+}
+
+/** Draw `text` wrapped to `maxWidth`; returns the y below the last line. */
+function wrap(g, text, x, y, maxWidth, lineHeight) {
+  let line = "";
+  for (const word of text.split(" ")) {
+    const test = line ? `${line} ${word}` : word;
+    if (g.measureText(test).width > maxWidth && line) {
+      g.fillText(line, x, y);
+      line = word;
+      y += lineHeight;
+    } else line = test;
+  }
+  if (line) g.fillText(line, x, y);
+  return y + lineHeight;
+}
+
+const ZONE_COLOURS = { safe: "#4caf50", vicinity: "#ffb300", live: "#e53935", none: "#90a4ae" };
+
+export class Hud {
+  constructor(camera) {
+    this.camera = camera;
+    this.legend = new Panel(camera, 620, 760);
+    this.status = new Panel(camera, 560, 330);
+    this.message = new Panel(camera, 1400, 170);
+    this.cross = new Panel(camera, 64, 64);
+    this.flash = new Panel(camera, 16, 16);
+    this.messageTime = 0;
+    this.flashTime = 0;
+    this.drawCross();
+    this.layout();
+  }
+
+  layout() {
+    const c = this.camera;
+    this.legend.place(c, 0.62, -1, 1);
+    this.status.place(c, 0.27, 1, 1);
+    this.message.place(c, 0.14, 0, -1);
+    this.cross.place(c, 0.035, 0, 0);
+    const halfH = DIST * Math.tan(THREE.MathUtils.degToRad(c.fov / 2));
+    this.flash.mesh.scale.set(4 * halfH * c.aspect, 4 * halfH, 1);
+    this.flash.mesh.position.set(0, 0, -DIST);
+  }
+
+  drawCross() {
+    const p = this.cross;
+    p.clear();
+    p.g.strokeStyle = "rgba(255,255,255,0.9)";
+    p.g.lineWidth = 5;
+    p.g.beginPath();
+    p.g.moveTo(32, 12); p.g.lineTo(32, 52); p.g.moveTo(12, 32); p.g.lineTo(52, 32);
+    p.g.stroke();
+    p.commit();
+  }
+
+  /** state: {routeIndex, routeTotal, kase, steps:[{text, done, current}], hint, requires:[labels], seed, score, lives, maxLives} */
+  drawLegend(state) {
+    const p = this.legend;
+    const g = p.g;
+    p.clear();
+    p.box();
+    const pr = state.progress;
+    g.fillStyle = pr.emergency ? "#ff5252" : "#ffd400";
+    g.font = "bold 30px sans-serif";
+    g.fillText(pr.emergency ? "⚠ EMERGENCY" : `Station ${pr.number} of ${pr.total}`, 28, 50);
+    g.fillStyle = "#cfd8dc";
+    g.font = "22px sans-serif";
+    g.fillText(`Score ${state.score}`, 330, 50);
+    g.fillStyle = "#ef5350";
+    g.font = "30px sans-serif";
+    g.fillText("♥".repeat(state.lives) + "♡".repeat(Math.max(state.maxLives - state.lives, 0)), 480, 52);
+    let y = 98;
+    if (state.kase) {
+      g.fillStyle = "#ffffff";
+      g.font = "bold 28px sans-serif";
+      y = wrap(g, state.kase.title, 28, y, 560, 34);
+      g.fillStyle = "#90caf9";
+      g.font = "22px sans-serif";
+      y = wrap(g, `${state.voltageLabel} · ${state.briefing}`, 28, y + 2, 560, 28) + 6;
+      g.font = "bold 22px sans-serif";
+      g.fillStyle = "#b0bec5";
+      g.fillText("STEPS HERE", 28, y);
+      y += 34;
+      for (const step of state.steps) {
+        g.font = step.current ? "bold 24px sans-serif" : "22px sans-serif";
+        g.fillStyle = step.done ? "#66bb6a" : step.current ? "#ffd400" : "#cfd8dc";
+        g.fillText(step.done ? "✔" : step.current ? "▶" : "○", 28, y);
+        y = wrap(g, step.text, 62, y, 530, 29) + 4;
+        if (y > 640) break;
+      }
+    }
+    if (state.requires?.length) {
+      g.fillStyle = "#ffcc80";
+      g.font = "20px sans-serif";
+      y = wrap(g, `Needs: ${state.requires.join(", ")}`, 28, Math.min(y + 4, 690), 560, 26);
+    }
+    g.fillStyle = "#90a4ae";
+    g.font = "18px sans-serif";
+    g.fillText(`Seed ${state.seed}`, 500, 748);
+    g.fillStyle = "#ffffff";
+    g.font = "italic 22px sans-serif";
+    wrap(g, state.hint, 28, Math.max(Math.min(y + 6, 735), 700), 560, 26);
+    p.commit();
+  }
+
+  /** state: {nearest: {label, distance, zone} | null, equipped: [labels], clock: {seconds, total, emergency}} */
+  drawStatus(state) {
+    const p = this.status;
+    const g = p.g;
+    p.clear();
+    p.box();
+    const n = state.nearest;
+    const zone = n ? n.zone : "none";
+    g.fillStyle = ZONE_COLOURS[zone];
+    g.fillRect(20, 20, 18, 120);
+    g.fillStyle = "#ffffff";
+    g.font = "bold 26px sans-serif";
+    g.fillText("Nearest live part", 54, 48);
+    if (n) {
+      g.font = "bold 44px sans-serif";
+      g.fillStyle = ZONE_COLOURS[zone];
+      g.fillText(`${n.distance.toFixed(2)} m`, 54, 100);
+      g.font = "22px sans-serif";
+      g.fillStyle = "#cfd8dc";
+      g.fillText(n.label.slice(0, 40), 54, 134);
+      g.fillStyle = ZONE_COLOURS[zone];
+      if (zone === "vicinity") {
+        g.font = "bold 18px sans-serif";
+        g.fillText("VICINITY ZONE: keep out unless", 230, 86);
+        g.fillText("your task needs it (PPE)", 230, 108);
+      } else {
+        g.font = "bold 22px sans-serif";
+        g.fillText({ safe: "SAFE", live: "LIVE WORKING ZONE!" }[zone], 230, 100);
+      }
+    } else {
+      g.font = "24px sans-serif";
+      g.fillText("none in range", 54, 100);
+    }
+    g.fillStyle = "#b0bec5";
+    g.font = "bold 20px sans-serif";
+    g.fillText("EQUIPPED (I = inventory)", 20, 180);
+    g.fillStyle = "#ffffff";
+    g.font = "20px sans-serif";
+    wrap(g, state.equipped.length ? state.equipped.join(", ") : "nothing", 20, 208, 520, 25);
+    const c = state.clock;
+    if (c && Number.isFinite(c.seconds)) {
+      const t = Math.ceil(c.seconds);
+      const text = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+      const low = c.seconds < Math.min(60, c.total * 0.25);
+      g.fillStyle = c.emergency ? "#ff5252" : low ? "#ffb300" : "#ffffff";
+      g.font = "bold 34px sans-serif";
+      g.fillText(`⏱ ${text}`, 20, 310);
+      g.font = "20px sans-serif";
+      g.fillStyle = "#b0bec5";
+      g.fillText(c.emergency ? "emergency countdown" : "route clock", 170, 308);
+    }
+    p.commit();
+  }
+
+  /** Show a message at the bottom; kind: info | success | warning | danger. */
+  say(text, kind = "info", seconds = 4) {
+    const colours = { info: "rgba(21,101,192,0.88)", success: "rgba(46,125,50,0.9)", warning: "rgba(239,108,0,0.9)", danger: "rgba(183,28,28,0.92)" };
+    const p = this.message;
+    p.clear();
+    p.box(colours[kind]);
+    p.g.fillStyle = "#ffffff";
+    p.g.font = "bold 36px sans-serif";
+    wrap(p.g, text, 32, 62, 1336, 44);
+    p.commit();
+    p.mesh.visible = true;
+    this.messageTime = seconds;
+  }
+
+  /** Red full-view flash for a violation. */
+  alarm() {
+    const p = this.flash;
+    p.g.fillStyle = "rgba(229,57,53,0.45)";
+    p.clear();
+    p.g.fillRect(0, 0, 16, 16);
+    p.commit();
+    p.mesh.visible = true;
+    this.flashTime = 0.6;
+  }
+
+  update(dt) {
+    if (this.messageTime > 0 && (this.messageTime -= dt) <= 0) this.message.mesh.visible = false;
+    if (this.flashTime > 0 && (this.flashTime -= dt) <= 0) this.flash.mesh.visible = false;
+    if (this.flashTime > 0) this.flash.mesh.material.opacity = Math.min(1, this.flashTime / 0.3);
+  }
+
+  setVisible(visible) {
+    for (const p of [this.legend, this.status, this.cross]) p.mesh.visible = visible;
+    if (!visible) this.message.mesh.visible = this.flash.mesh.visible = false;
+  }
+}

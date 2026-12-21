@@ -1,0 +1,234 @@
+"""Pydantic schema of the case pool (``cases/pool.yaml``).
+
+The schema is the contract between the content (YAML), the Python tools and the web game: the exporter writes the
+validated model as JSON, and ``web/js`` reads exactly these field names.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+POOL_SIZE = 10
+"""Number of cases the pool must contain."""
+
+CASES_PER_RUN = 5
+"""Number of cases drawn for one run of the game."""
+
+Station = Literal[
+    "cabinet_24kv",
+    "disconnector",
+    "ct_vt",
+    "switchgear_ppe",
+    "lv_panel_460",
+    "ir_panel",
+    "switchgear_bay",
+    "tester_bay",
+    "fenced_area",
+    "victim",
+    "control_room",
+]
+"""Scene templates the web game knows how to build (``web/js/stations.js``)."""
+
+EmergencyEffect = Literal["smoke", "overheat"]
+"""Scene effects ``web/js/main.js`` plays while an emergency runs: smoke at the kiosk's 460 V panel, or the
+background transformer glowing."""
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class VoltageLevel(_Model):
+    """A voltage level with its approach limits (EN 50110-1 Annex A) and the PPE needed near it."""
+
+    label: str
+    description: str
+    dl_m: float = Field(ge=0, description="Outer limit of the live working zone, metres.")
+    dv_m: float = Field(gt=0, description="Outer limit of the vicinity zone, metres.")
+    required_ppe: list[str] = Field(min_length=1, description="Item ids needed before entering the vicinity zone.")
+
+    @model_validator(mode="after")
+    def _dl_inside_dv(self) -> VoltageLevel:
+        if self.dl_m >= self.dv_m:
+            raise ValueError(f"{self.label}: dl_m ({self.dl_m}) must be smaller than dv_m ({self.dv_m})")
+        return self
+
+
+class Item(_Model):
+    """A piece of PPE or a tool the player can equip from the inventory."""
+
+    id: str
+    label: str
+    kind: Literal["ppe", "tool"]
+    description: str
+    unsafe: str | None = Field(
+        default=None, description="Set for a distractor item: why it must not be used (shown when equipped)."
+    )
+
+
+class Point(_Model):
+    """A position on the floor plan, metres from the centre of the 20 m x 20 m area."""
+
+    x: float = Field(ge=-10, le=10)
+    z: float = Field(ge=-10, le=10)
+
+
+class Slot(Point):
+    """A place on the route where a case station is built."""
+
+    facing_deg: float = Field(description="Direction the station's front faces, degrees (0 = towards +z).")
+
+
+class Layout(_Model):
+    """Floor plan of the visible part of the installation."""
+
+    area_m: float = Field(gt=0, le=20)
+    max_structure_height_m: float = Field(gt=0, le=5)
+    live_part_min_height_m: float = Field(gt=0, description="Minimum height of unprotected live parts above ground.")
+    start: Point
+    slots: list[Slot] = Field(min_length=CASES_PER_RUN, max_length=CASES_PER_RUN)
+    emergency_slot: Slot = Field(description="Where the control kiosk for emergencies stands (off the route).")
+
+
+class Timing(_Model):
+    """Clocks: each allows a base time plus a time per step, so longer tasks get more time."""
+
+    route_base_s: float = Field(gt=0, description="Route clock: base seconds for the whole run.")
+    route_per_step_s: float = Field(gt=0, description="Route clock: seconds added per step of the drawn cases.")
+    emergency_base_s: float = Field(gt=0, description="Emergency countdown: base seconds.")
+    emergency_per_step_s: float = Field(gt=0, description="Emergency countdown: seconds added per emergency step.")
+
+
+class EquipStep(_Model):
+    """The player must have these items equipped."""
+
+    type: Literal["equip"]
+    id: str
+    text: str
+    items: list[str] = Field(min_length=1)
+
+
+class ChooseStep(_Model):
+    """A decision about current practice: one correct option, with an explanation shown afterwards."""
+
+    type: Literal["choose"]
+    id: str
+    text: str
+    question: str
+    options: list[str] = Field(min_length=2, max_length=4)
+    answer: int = Field(ge=0)
+    explanation: str
+
+    @model_validator(mode="after")
+    def _answer_in_range(self) -> ChooseStep:
+        if self.answer >= len(self.options):
+            raise ValueError(f"step {self.id}: answer {self.answer} is not an option index")
+        return self
+
+
+class InteractStep(_Model):
+    """The player presses E at a part of the station, from within a distance window, holding the needed items."""
+
+    type: Literal["interact"]
+    id: str
+    text: str
+    target: str = Field(description="Name of the interactive part in the station template.")
+    min_m: float = Field(ge=0, description="Closest allowed distance to the target, metres.")
+    max_m: float = Field(gt=0, description="Farthest distance from which the action works, metres.")
+    requires: list[str] = Field(default_factory=list, description="Item ids that must be equipped.")
+    done_text: str
+
+    @model_validator(mode="after")
+    def _window(self) -> InteractStep:
+        if self.min_m >= self.max_m:
+            raise ValueError(f"step {self.id}: min_m must be smaller than max_m")
+        return self
+
+
+Step = Annotated[EquipStep | ChooseStep | InteractStep, Field(discriminator="type")]
+
+
+class Case(_Model):
+    """One danger at one station on the route."""
+
+    id: str
+    title: str
+    voltage: str = Field(description="Key into ``Pool.voltages`` for the station's live parts.")
+    station: Station
+    briefing: str
+    steps: list[Step] = Field(min_length=1)
+    deenergised_by: str | None = Field(
+        default=None, description="Step id after which the station's live parts are isolated and earthed."
+    )
+    recommendation: str
+    common_mistake: str
+    sources: list[str] = Field(min_length=1)
+
+
+class Emergency(Case):
+    """A timed troubleshooting event that interrupts the route; one is drawn per run."""
+
+    station: Literal["control_room"]
+    alarm: str = Field(description="Alarm text shown when the emergency starts.")
+    effect: EmergencyEffect | None = Field(default=None, description="Scene effect played while it runs.")
+
+
+class Pool(_Model):
+    """The whole case pool plus the shared tables the game needs."""
+
+    version: int
+    voltages: dict[str, VoltageLevel]
+    items: list[Item]
+    layout: Layout
+    timing: Timing
+    cases: list[Case] = Field(min_length=POOL_SIZE, max_length=POOL_SIZE)
+    emergencies: list[Emergency] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _references(self) -> Pool:
+        item_ids = [item.id for item in self.items]
+        _unique("item", item_ids)
+        _unique("case", [case.id for case in [*self.cases, *self.emergencies]])
+        known_items = set(item_ids)
+        unsafe_items = {item.id for item in self.items if item.unsafe}
+        for key, level in self.voltages.items():
+            _known(f"voltage {key} required_ppe", level.required_ppe, known_items)
+        for case in self.cases:
+            if case.station == "control_room":
+                raise ValueError(f"case {case.id}: the control_room station is reserved for emergencies")
+        for case in [*self.cases, *self.emergencies]:
+            if case.voltage not in self.voltages:
+                raise ValueError(f"case {case.id}: unknown voltage {case.voltage!r}")
+            step_ids = [step.id for step in case.steps]
+            _unique(f"case {case.id} step", step_ids)
+            if case.deenergised_by is not None and case.deenergised_by not in step_ids:
+                raise ValueError(f"case {case.id}: deenergised_by {case.deenergised_by!r} is not a step id")
+            for step in case.steps:
+                if isinstance(step, EquipStep):
+                    _known(f"case {case.id} step {step.id}", step.items, known_items)
+                    _safe(f"case {case.id} step {step.id}", step.items, unsafe_items)
+                elif isinstance(step, InteractStep):
+                    _known(f"case {case.id} step {step.id}", step.requires, known_items)
+                    _safe(f"case {case.id} step {step.id}", step.requires, unsafe_items)
+        return self
+
+
+def _unique(what: str, ids: list[str]) -> None:
+    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    if duplicates:
+        raise ValueError(f"duplicate {what} ids: {', '.join(duplicates)}")
+
+
+def _safe(where: str, ids: list[str], unsafe: set[str]) -> None:
+    # A step that asks for a distractor could never be completed: equipping it blocks the step.
+    listed = sorted(set(ids) & unsafe)
+    if listed:
+        raise ValueError(f"{where}: asks for unsuitable (unsafe) items {', '.join(listed)}")
+
+
+def _known(where: str, ids: list[str], known: set[str]) -> None:
+    unknown = sorted(set(ids) - known)
+    if unknown:
+        raise ValueError(f"{where}: unknown item ids {', '.join(unknown)}")

@@ -82,8 +82,14 @@ def main() -> None:
     # Uncomment for LLM agents, but not needed for Claude Code itself.
     for marketplace, plugin in CLAUDE_PLUGINS:
         run(
-            "claude", "plugin", "marketplace", "add", marketplace,
-            "--scope", "project", check=False,
+            "claude",
+            "plugin",
+            "marketplace",
+            "add",
+            marketplace,
+            "--scope",
+            "project",
+            check=False,
         )
         run("claude", "plugin", "install", plugin, "--scope", "project", check=False)
 
@@ -104,10 +110,7 @@ def main() -> None:
 
     # --- 4. Start Claude Code and run /init ---
     # /init writes CLAUDE.md after the commit above, so commit it afterwards.
-    print(
-        "\nAfter /init finishes, commit CLAUDE.md:"
-        '\n  git add CLAUDE.md && git commit -m "Add CLAUDE.md" && git push'
-    )
+    print('\nAfter /init finishes, commit CLAUDE.md:\n  git add CLAUDE.md && git commit -m "Add CLAUDE.md" && git push')
     run("claude", "/init")
 
 
