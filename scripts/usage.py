@@ -24,8 +24,11 @@ CCUSAGE = "ccusage@20.1.4"
 
 
 def project_slug(path: Path = ROOT) -> str:
-    """Claude Code's folder name for a project: every non-alphanumeric character becomes '-'."""
-    return "".join(c if c.isalnum() else "-" for c in str(path.resolve()))
+    """Claude Code's folder name for a project: every non-alphanumeric character becomes '-'.
+
+    ``path`` must be absolute (``ROOT`` is). It is not resolved, so a Windows path gives the same slug on any OS.
+    """
+    return "".join(c if c.isalnum() else "-" for c in str(path))
 
 
 def project_sessions(since: datetime, projects_dir: Path | None = None, slug: str | None = None) -> set[str]:
