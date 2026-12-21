@@ -4,6 +4,7 @@
 // effects: {stepTarget: fn}} where effects run when the step using that target is completed.
 import * as THREE from "three";
 import { MAT, box, cylinder, sign } from "./scene.js";
+import { drawThermogram } from "./thermal.js";
 
 function base() {
   return { group: new THREE.Group(), live: [], targets: {}, obstacles: [], effects: {} };
@@ -146,8 +147,20 @@ const BUILDERS = {
     const window = target(s, "ir_window", new THREE.Mesh(new THREE.CircleGeometry(0.1, 24), MAT.cabinetDark));
     window.position.set(0, 1.4, 0.005);
     infoBoard(s, "IR window", 0, 1.65, 0.005);
+    // Thermographic image: a false-colour heat map with scale and readings over the panel front (in-scene, VR-ready).
+    const heat = add(s, new THREE.Mesh(new THREE.PlaneGeometry(0.96, 1.6), new THREE.MeshBasicMaterial({ color: 0xffffff })));
+    heat.position.set(0, 1.0, 0.03);
+    heat.visible = false;
+    s.thermogram = heat;
     s.effects.ir_window = () => {
-      window.material = new THREE.MeshBasicMaterial({ color: 0xff3d00 });
+      const canvas = document.createElement("canvas");
+      canvas.width = 384;
+      canvas.height = 640;
+      drawThermogram(canvas.getContext("2d"), canvas.width, canvas.height);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      heat.material = new THREE.MeshBasicMaterial({ map: texture });
+      heat.visible = true;
     };
   },
 
@@ -189,18 +202,18 @@ const BUILDERS = {
     infoBoard(s, "Proving unit\n(known source)", -1.0, 1.55, 0.27);
   },
 
-  fenced_area(s) {
-    const fh = 2.0;
-    for (const [w, d, x, z] of [
-      [1.4, 0.05, -1.3, 0.5], [1.4, 0.05, 1.3, 0.5], [4.0, 0.05, 0, -2.4], [0.05, 2.9, -2.0, -0.95], [0.05, 2.9, 2.0, -0.95],
-    ]) add(s, box(w, fh, d, MAT.fence, x, 0, z), { obstacle: true });
-    add(s, box(1.2, fh, 0.05, MAT.steel, 0, 0, 0.5), { obstacle: true }); // locked gate
-    hvSign(s, "DANGER\n24 kV", 0, 1.3, 0.53);
-    add(s, box(1.4, 1.3, 1.0, MAT.transformer, 0, 0, -1.4));
+  operating_area(s) {
+    // Unfenced 24 kV auxiliary transformer bay inside the closed electrical operating area (the fenced substation:
+    // the perimeter fence in scene.js is the only fence). Plinth 1.0 m, tank to 2.3 m, insulator bases at 2.3 m
+    // (>= 2.25 m), terminals at 3.1 m (>= live_part_min_height_m 3.0).
+    add(s, box(1.8, 1.0, 1.4, MAT.steel, 0, 0, -1.1), { obstacle: true }); // plinth
+    add(s, box(1.4, 1.3, 1.0, MAT.transformer, 0, 1.0, -1.1), { obstacle: true });
     for (const x of [-0.4, 0, 0.4]) {
-      add(s, cylinder(0.06, 0.9, MAT.insulator, x, 1.3, -1.4));
-      liveBox(s, "24 kV transformer terminal", 0.1, 0.15, 0.1, x, 2.2, -1.4);
+      add(s, cylinder(0.06, 0.8, MAT.insulator, x, 2.3, -1.1));
+      liveBox(s, "24 kV transformer terminal", 0.1, 0.15, 0.1, x, 3.1, -1.1);
     }
+    hvSign(s, "DANGER\n24 kV", 0, 1.5, -0.59);
+    infoBoard(s, "Auxiliary\ntransformer T2", 0, 0.5, -0.39);
     add(s, box(0.06, 1.0, 0.06, MAT.steel, 1.9, 0, 1.0));
     target(s, "permit_board", infoBoard(s, "Access board\nsign in here", 1.9, 1.3, 1.04));
   },

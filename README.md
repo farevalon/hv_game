@@ -24,8 +24,9 @@ you face one danger:
 - access to closed areas
 - rescuing a colleague
 
-The legend shows the current step and the steps still to do. Coming too close to live parts, or entering their
-vicinity without PPE, triggers a warning or a violation.
+The task panel on the left shows the route, the current step and the steps still to do. You see your worker in third person (or switch to
+first person with **V**), dressed in the PPE you pick. Nobody pulls you back: entering a vicinity zone without PPE
+costs points, and entering a live working zone electrocutes you (lightning arc, collapse, one life lost).
 
 **Play:** <https://farevalon.github.io/hv_game/play/> ·
 **Docs:** <https://farevalon.github.io/hv_game/> ·
@@ -38,13 +39,15 @@ vicinity without PPE, triggers a warning or a violation.
 
 1. Open the **Play** link above in Chrome, Edge or Firefox on a computer. Nothing needs installing.
 2. Read the five stations on the start screen and click **Start**. Then click into the view to capture the mouse.
-3. Move with **W A S D**, look with the mouse, press **E** to act or answer, and **I** to put on PPE or pick tools.
-4. Follow the yellow line and the legend (top left). Watch the distance meter (top right):
+3. Move with **W A S D** and look with the mouse. Aim the crosshair at equipment and press **E** to act, inspect or
+   answer. Press **I** to put on PPE or pick tools, **V** to switch between third and first person, and **M** for
+   sound on or off, **T** to hide or show the task panel.
+4. Follow the yellow line and the task panel (left). Watch the distance meter (top right):
    - green: safe
    - amber: vicinity zone, PPE needed
    - red: live working zone, never allowed
-5. Each completed station scores up to 100 points. An **accident** (entering a live working zone) costs one of
-   your **3 lives**; after the third the game is over. To pass, complete all 5 stations with at least 80 %.
+5. Each completed station scores up to 100 points. Being **electrocuted** (entering a live working zone) costs one
+   of your **3 lives**, and you restart at the station; after the third the game is over. To pass, complete all 5 stations with at least 80 %.
    Replay the same route with its seed, or start a new random one.
 
 **Privacy and cost:** everything runs in your browser. There are no accounts, nothing is sent anywhere, and there

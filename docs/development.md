@@ -19,6 +19,10 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
 - The JS tests also cover the emergency: insertion after the second station, both clocks, outage and
   time-up, and the emergency seed parity (`selectEmergency` against `select_emergency`).
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
+- Icon preview (developer page, not linked from the game): `web/icons-preview.html` draws every icon of
+  `web/js/icons.js` on light and dark backgrounds, to check them by eye. Open it at
+  `http://localhost:8000/icons-preview.html` while `uv run python main.py` runs; on GitHub Pages it is
+  served at `/play/icons-preview.html` with the game.
 
 ## Lint and pre-commit
 

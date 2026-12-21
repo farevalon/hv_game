@@ -16,7 +16,7 @@ uv run hv-game validate                   # check cases/pool.yaml against the sc
 uv run hv-game cases --seed 42            # which 5 cases a seed selects
 uv run python -m pytest                   # all tests (also runs tests/js via Node if installed)
 uv run python -m pytest tests/test_zones.py::test_judge   # a single test
-node --test tests/js/game.test.mjs        # JS logic tests only (needs web/data/cases.json)
+node --test tests/js/*.test.mjs          # JS tests only (needs web/data/cases.json)
 uv run pre-commit run --all-files         # same checks as CI (hygiene, ruff, uv-lock, reuse, pytest)
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
@@ -33,8 +33,12 @@ Two halves joined by one JSON file:
 - **Game (static, `web/`)**: ES modules + vendored three.js 0.170 via an import map, no build step.
   `main.js` wires everything; `game.js` holds all rules (route, steps, zones, penalties, report) and is pure (no
   three.js/DOM) so `tests/js/game.test.mjs` runs it in Node; `stations.js` has one builder per `station` value;
-  `controls.js` is input only (replaceable by VR); `hud.js` draws the legend/status as canvas panels attached to the
-  camera (in-scene, VR-ready); `ui.js` is the HTML overlays (start, inventory, questions, summary, report).
+  `controls.js` is input plus camera placement (third person by default, `V` = first person; VR forces first
+  person); `player.js` is the worker model and its animations (no rules); `thermal.js` draws the C06 heat map (pure);
+  `audio.js` synthesises the sounds and the ambient HV hum; `icons.js` draws the PPE/tool/HUD pictograms; `hud.js` draws the legend/status as canvas panels attached to the
+  camera (in-scene, VR-ready); `ui.js` is the HTML overlays (start, inventory, questions, summary, report) and the task panel (left sidebar);
+  `taskpanel.js` is its pure view model (`taskPanelModel(game)`); `T` swaps it with the in-scene legend, which stays
+  for VR. `scene.js` also builds the perimeter fence (`buildPerimeterFence`, 2.0 m, gate at `layout.start`).
 
 Invariants that span files:
 
@@ -45,8 +49,17 @@ Invariants that span files:
   the raised hand at 2.25 m; DL → violation always, DV → violation without the level's `required_ppe`).
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
-  must keep unprotected live parts (outside fences/enclosures) ≥ `live_part_min_height_m` (3.0 m) and structures
-  ≤ 5 m; fenced terminals may be lower (2.2–2.3 m).
+  must keep unprotected live parts ≥ `live_part_min_height_m` (3.0 m) and structures ≤ 5 m. Deliberate exception: the
+  central background transformer is unfenced (expert-only site); its bushing terminals at 2.3 m on the rear edge of
+  the cover are an open hazard a raised hand behind the tank can reach. Keep the route and every station approach
+  outside its zones (a Node test checks the route clearance).
+- **Only the perimeter fence**: it makes the whole section the closed electrical operating area (C09, station
+  `operating_area`). Stations must not add fences and must stay inside the fence line at every slot; the kiosk stands
+  against it at the entrance. Fence panels are obstacles; the movement limit stays `area_m/2 − 0.3`.
+- **No protective push-back**: entering a live working zone emits `electrocuted` (life lost, lightning, death
+  sequence of `DEATH_SECONDS`), then `respawn` at the station approach; the vicinity zone without PPE only warns and
+  penalises once per station and part. E acts on the aimed object via `game.actionFor`/`interactWith`; `interact(x, z)`
+  remains for tests.
 - **Emergencies**: one of `emergencies` in the pool is drawn per run and inserted into the route after
   `EMERGENCY_AFTER` (game.js); `Game.emergencyIndex` gives the position. `main.js` splices the kiosk station into
   `routeStations` at `game.emergencyIndex` so effect indices line up with `game.cases`. Scene effects come from the

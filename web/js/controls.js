@@ -1,38 +1,113 @@
-// First-person controls: pointer-lock mouse look, WASD/arrow movement, collision with station footprints.
-// Input is kept apart from the game rules (game.js), so a VR controller can replace this module later.
+// Player controls: pointer-lock mouse look, WASD/arrow movement, collision with station footprints, and the
+// camera (third person over the shoulder by default, V = first person). Input is kept apart from the game rules
+// (game.js), so a VR controller can replace this module later; VR = first person (setView("first"), and set
+// `allowThirdPerson = false` so V cannot switch back).
 import * as THREE from "three";
 import { BODY_RADIUS_M } from "./zones.js";
 
 const EYE_HEIGHT = 1.7;
+const PIVOT_HEIGHT = 1.6; // the camera orbits around this point above the player's feet
 const WALK = 2.2; // m/s
 const RUN = 3.6;
+export const THIRD_PERSON = { side: 0.45, up: 0.35, back: 3.0 }; // camera offset from the pivot (metres)
+const CAMERA_MARGIN = 0.2; // keep the camera this far in front of a wall between it and the player
+const MIN_CAMERA_DISTANCE = 0.35;
+
+/** The other view mode ("third" <-> "first"); stays "first" if third person is not allowed (VR). */
+export function nextView(view, allowThirdPerson = true) {
+  return view === "first" && allowThirdPerson ? "third" : "first";
+}
+
+export const VIEWS = ["first", "third"];
+export const VIEW_STORAGE_KEY = "hv-game-view";
+
+/** The view to start with: `?view=` in the URL wins, then the stored choice, then third person (pure). */
+export function chooseView(urlValue, storedValue, fallback = "third") {
+  if (VIEWS.includes(urlValue)) return urlValue;
+  if (VIEWS.includes(storedValue)) return storedValue;
+  return fallback;
+}
+
+// Scratch objects reused by the per-frame camera update (no allocations per frame).
+const _ray = new THREE.Ray();
+const _hit = new THREE.Vector3();
+const _local = new THREE.Vector3();
+const _origin = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+
+/**
+ * Distance the camera can go from `origin` along the unit vector `dir` (up to `max`) before a box blocks the
+ * view, minus a margin, never below MIN_CAMERA_DISTANCE. Boxes containing the origin (the player's own
+ * surroundings) are ignored. Pure: it moves nothing.
+ */
+export function cameraDistance(origin, dir, max, boxes) {
+  const ray = _ray.set(origin, dir); // reused: called every frame
+  const hit = _hit;
+  let distance = max;
+  for (const b of boxes) {
+    if (b.containsPoint(origin)) continue;
+    if (ray.intersectBox(b, hit)) distance = Math.min(distance, origin.distanceTo(hit) - CAMERA_MARGIN);
+  }
+  return Math.max(distance, MIN_CAMERA_DISTANCE);
+}
 
 export class FirstPersonControls {
   constructor(camera, dom, bounds) {
-    this.rig = new THREE.Object3D(); // yaw
-    this.rig.add(camera); // pitch on the camera itself
-    camera.position.set(0, EYE_HEIGHT, 0);
+    this.rig = new THREE.Object3D(); // position on the floor + yaw (the player model is attached here)
+    this.pivot = new THREE.Object3D(); // pitch
+    this.pivot.position.set(0, PIVOT_HEIGHT, 0);
+    this.rig.add(this.pivot);
+    this.pivot.add(camera);
     this.camera = camera;
     this.dom = dom;
     this.bounds = bounds;
     this.keys = new Set();
     this.obstacles = []; // THREE.Box3 footprints
     this.enabled = false;
+    this.frozen = false; // input ignored (electrocution sequence)
     this.pitch = 0;
+    this.speed = 0; // horizontal speed of the last update (m/s), for the walk animation
+    this.view = "third";
+    this.allowThirdPerson = true;
+    this.listeners = [];
+    // Camera effects set by main.js: shake (m), roll (rad), drop (m, first person), extra distance (m, third person).
+    this.effect = { shake: 0, roll: 0, drop: 0, pullOut: 0, pitch: 0 };
 
     document.addEventListener("mousemove", (e) => {
-      if (!this.enabled || document.pointerLockElement !== this.dom) return;
+      if (!this.enabled || this.frozen || document.pointerLockElement !== this.dom) return;
       this.rig.rotation.y -= e.movementX * 0.0022;
       this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0022, -1.35, 1.35);
-      this.camera.rotation.x = this.pitch;
     });
     document.addEventListener("keydown", (e) => this.keys.add(e.code));
     document.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => this.keys.clear());
+    this.updateCamera();
   }
 
+  /** Called with the new view after setView/toggleView ("first" | "third"). */
+  onViewChange(fn) {
+    this.listeners.push(fn);
+  }
+
+  setView(view) {
+    this.view = view === "third" && this.allowThirdPerson ? "third" : "first";
+    for (const fn of this.listeners) fn(this.view);
+    this.updateCamera();
+    return this.view;
+  }
+
+  toggleView() {
+    return this.setView(nextView(this.view, this.allowThirdPerson));
+  }
+
+  /** Request pointer lock; a refused lock (browser timing, focus) calls `onLockError` instead of throwing. */
   lock() {
-    this.dom.requestPointerLock?.();
+    try {
+      const request = this.dom.requestPointerLock?.();
+      request?.catch?.(() => this.onLockError?.());
+    } catch {
+      this.onLockError?.(); // older browsers throw synchronously
+    }
   }
 
   get position() {
@@ -50,7 +125,12 @@ export class FirstPersonControls {
   }
 
   update(dt) {
-    if (!this.enabled) return;
+    this.speed = 0;
+    if (this.enabled && !this.frozen) this.move(dt);
+    this.updateCamera();
+  }
+
+  move(dt) {
     const k = this.keys;
     const forward = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
     const strafe = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
@@ -60,9 +140,37 @@ export class FirstPersonControls {
     const len = Math.hypot(forward, strafe);
     const dx = ((-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) / len) * speed * dt;
     const dz = ((-Math.cos(yaw) * forward - Math.sin(yaw) * strafe) / len) * speed * dt;
+    const before = { x: this.rig.position.x, z: this.rig.position.z };
     // Move per axis so the player slides along walls.
     this.tryMove(dx, 0);
     this.tryMove(0, dz);
+    if (dt > 0) this.speed = Math.hypot(this.rig.position.x - before.x, this.rig.position.z - before.z) / dt;
+  }
+
+  /**
+   * Place the camera for the view mode and effects. Third person: behind and above the shoulder, pulled in when
+   * an obstacle is between the player and the camera (it never moves the player). First person: at eye height.
+   */
+  updateCamera() {
+    const e = this.effect;
+    this.pivot.rotation.x = THREE.MathUtils.clamp(this.pitch + e.pitch, -1.4, 1.4);
+    const shake = () => (Math.random() - 0.5) * 2 * e.shake;
+    if (this.view === "first") {
+      this.camera.position.set(shake(), EYE_HEIGHT - PIVOT_HEIGHT - e.drop + shake(), 0);
+    } else {
+      const local = _local.set(THIRD_PERSON.side, THIRD_PERSON.up, THIRD_PERSON.back + e.pullOut); // reused vectors
+      const max = local.length();
+      this.rig.updateMatrixWorld(true);
+      const origin = this.pivot.getWorldPosition(_origin);
+      const dir = _dir.copy(local).normalize().transformDirection(this.pivot.matrixWorld);
+      let distance = cameraDistance(origin, dir, max, this.obstacles);
+      const y = origin.y + dir.y * distance; // keep the camera above the ground
+      if (y < 0.3 && dir.y < 0) distance = Math.max(MIN_CAMERA_DISTANCE, (origin.y - 0.3) / -dir.y);
+      this.camera.position.copy(local.multiplyScalar(distance / max));
+      this.camera.position.x += shake();
+      this.camera.position.y += shake();
+    }
+    this.camera.rotation.set(0, 0, e.roll);
   }
 
   tryMove(dx, dz) {

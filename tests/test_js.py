@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_web_logic(pool):
     export_pool(pool)  # the JS tests read web/data/cases.json
     result = subprocess.run(
-        [shutil.which("node"), "--test", str(ROOT / "tests" / "js" / "game.test.mjs")],
+        [shutil.which("node"), "--test", *sorted(str(f) for f in (ROOT / "tests" / "js").glob("*.test.mjs"))],
         capture_output=True,
         text=True,
         encoding="utf-8",

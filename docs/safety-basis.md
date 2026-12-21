@@ -52,7 +52,8 @@ preview; the table body was not visible).
 - Barrier and obstacle distances (from memory, **Low**): solid barrier B1 ≥ N, wire mesh B2 ≥ N + 100 mm,
   obstacles (rails, chains) O ≥ N + 300 mm (min 600 mm). Use them only for visual design, not for scoring.
 - **Game:** a 5 m tower with live parts at ≥ 3.0 m, insulator bases at ≥ 2.25 m, a fence of 2.0 m around the
-  yard. All of these exceed the requirements above.
+  yard; these meet the requirements above. The exception is the unfenced central transformer: its bushing
+  terminals at 2.3 m are below H, a deliberate hazard (see the game choice under *Values used in the game*).
 
 ## 3. PPE and tools
 
@@ -284,6 +285,122 @@ preview, text not read).
 - **Game:** C02 opens the outdoor disconnector from the ground operating mechanism, off-load, in arc PPE; never
   climb towards the blades. C04 switches with the door closed, standing to the hinge side, in arc PPE.
 
+## Working at height and replacing parts
+
+Basis for letting the player climb the transformer and the switch/portal structures (bushings at about 2.3 m,
+structures up to 5 m) to change parts. Two hazards add up here: the zone rules of section 1 (now in three
+dimensions) and falling. In a real substation, climbing is never a way to *get closer to live parts*. It is
+only allowed on equipment that has been made dead for the work.
+
+### When climbing onto or near HV equipment is allowed
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Climb or work on a part only after the **five safety rules** for that part: disconnect, lock, verify dead, earth and short-circuit, cover adjacent live parts; then permission to start work | Any work on HV equipment that is not live working | EN 50110-1:2023 6.2.2–6.2.7 (headings read); DIN VDE 0105-100 6.2 | **High** |
+| Earth and short-circuit **on all sides from which the part can be fed**. A transformer is fed from the HV **and** the LV side (back-feed from LV generation, a parallel transformer or a temporary generator) | Transformers, switch-fuse units, ring cables | EN 50110-1 6.2.2 / 6.2.5 (disconnect "all sources"); practice | **High** (principle); clause wording not read |
+| Neighbouring parts that stay live: either cover/barrier them (insulating covers, barriers, enclosures) or keep the safe distance under supervision | Work in the vicinity zone | EN 50110-1:2023 6.4.2 "Protection by screen, barrier, enclosure or insulating covering", 6.4.3 "Protection by safe distance and supervision" (headings read); 6.2.6 | **High** (headings); text not read |
+| Distances apply to the **whole body, raised hands, tools and materials**, and to their uncontrolled movement (slipping, falling, springing away); loads and ladders keep the distance even while swinging or being moved | Any work near live parts | DGUV V3 § 7 DA (Tables 3, 4 and text); EN 50110-1:2023 4.11.3 and A.2 "Working distances", A.4 "Ergonomic considerations" (headings) | **High** (DGUV text read) |
+| Moving ladders or bulky objects, and raising or lowering tools and material, near live parts: **1.5 m** (> 1 to 30 kV), **0.5 m** (≤ 1 kV) for skilled/instructed persons | Neighbouring parts stay live | DGUV V3 § 7 DA Table 3 | **High** |
+| No conductive object (tool, tape, harness hardware) closer to exposed live parts than the minimum approach distance; remove or make non-conductive conductive articles within reach | US comparison | OSHA 29 CFR 1910.269(l)(3)(iii), (l)(7) | **High** |
+
+- **3D zone rule for the game.** The game measures from the body surface (radius 0.25 m) and from the raised
+  hand at 2.25 m above the feet (section 1, zone parity). On a ladder or platform at standing height *h*, the
+  hand reaches *h* + 2.25 m: with live parts at 3.0 m, the hand is level with them from *h* = 0.75 m. So once
+  the player climbs, the **horizontal** distance to any part still live decides the outcome. A tool in the hand
+  adds its length. **Medium** (derived from the game's own rule; the 2.25 m hand reach mirrors the IEC 61936-1
+  H = N + 2 250 mm logic)
+- **Real case.** WorkSafeBC (incident 2023189800005, Sept 2023): a utility worker climbed a ladder onto a
+  transformer that the work plan said would be de-energised. It was not. After two steps the carabiner on his
+  harness touched equipment near the 25 kV and 138 kV bushings, causing an arc flash and serious burns. The
+  ladder's security door padlock had been left open. **High** (official summary read)
+
+### Ladders, platforms and fall protection
+
+| Value / rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Fall hazard exists above **1.0 m** fall height; 0.2–1.0 m needs a risk assessment | Workplaces and walkways | ASR A2.1 4.1(3), 4.1(4) | **High** |
+| Order of measures: guard rails (*Absturzsicherung*) → catch devices (nets, scaffolds) → **PPE against falls** only if neither is possible | Same | ASR A2.1 4.2; DGUV-R 112-198 (2019); DGUV FB PSA FAQ | **High** |
+| Construction sites: protection above **1.0 m** at stairs, wall openings and walkways; above **2.0 m** at all other workplaces | Construction work (e.g. building work in a substation) | ASR A2.1 8.2(6), 8.2(7) | **High** |
+| Ladder as workplace: **standing height ≤ 2 m** freely; **2–5 m** only for short work, **≤ 2 h per shift** (not split between days or people); stand with **both feet on a step or platform**; standing position **≤ 5 m**; above 5 m use other equipment (scaffold, MEWP) | Portable ladders | TRBS 2121-2 as quoted in DGUV-I 208-016 section 2 | **High** |
+| Carry **≤ 10 kg** of tools/material on a ladder; **three points of contact** (two hands and a foot, or two feet and a hand) when climbing | Portable ladders | DGUV-I 208-016 5.2 | **High** |
+| Leaning angle **65–75°** (rung ladders), 60–70° (step-rung leaning ladders); fix the ladder head against slipping; extend **≥ 1 m** above the step-off point if used to get onto a structure; top three rungs not stood on; never step across from a stepladder onto a structure | Leaning and stepladders | DGUV-I 208-016 5.3; TRBS 2121-2 (1 m) | **High** |
+| Do not use the ladder where electrical risks exist; near active electrical parts use a **non-conductive (GRP) ladder** | Near live electrical parts | DGUV-I 208-016 5.2 and 3.1.3 (GRP reduces the risk of current through the body) | **High** |
+| Portable metal or other conductive ladders **not** near exposed energized lines or equipment | US comparison | OSHA 1910.269(h)(3) | **High** |
+| Fall protection above **1.2 m (4 ft)** for workers in elevated locations, and **always for trainees**; qualified climbers on poles/towers use fall protection unless infeasible | US comparison | OSHA 1910.269(g)(2)(iv)(C)(2), (C)(3) and Note | **High** |
+
+**PPE against falls (DGUV-R 112-198, September 2019, full text read):**
+
+| System | What it does | Standards | Confidence |
+|---|---|---|---|
+| Restraint (*Rückhaltesystem*) | Limits movement so the edge cannot be reached: no fall at all. Preferred where possible | Harness EN 361 or belt EN 358 + lanyard EN 354/358 | **High** |
+| Work positioning (*Arbeitsplatzpositionierung*) | Worker leans into the system with feet on the structure; prevents a fall. Typical on masts and portal steelwork, always with a back-up fall arrest | EN 358 belt/lanyard | **High** (definition); back-up rule **Medium** (practice) |
+| Fall arrest (*Auffangsystem*) | Catches a free fall, limits the force | Harness **EN 361** + lanyard with energy absorber **EN 355**, or retractable **EN 360**, or guided type EN 353-1/-2; anchors EN 795 | **High** |
+
+- **Free clearance below the feet** is needed so a fall arrest stops before the ground or equipment: fall
+  distance + absorber tear-out length + **1 m safety margin**; the exact value is in the manufacturer's
+  instructions (DGUV-R 112-198 7.3). **High**. With a 2 m lanyard and absorber the total is typically
+  around 5–6 m, so on a **5 m structure** a lanyard with absorber may not arrest in time: use restraint, a
+  retractable (EN 360) anchored overhead, or a guided fall arrester on a fixed ladder. **Low** (typical
+  manufacturer figures, not from a standard)
+- A **rescue plan** is required before a fall arrest system is used (DGUV-R 112-199). Motionless hanging in a
+  harness **must not last longer than about 20 minutes** (suspension trauma; DGUV-R 112-198 chapter 6 note,
+  DGUV-I 204-011). **High**
+- Harness hardware is metal: keep the lanyard and carabiners away from parts that are still live (see the
+  WorkSafeBC case). Anchor only to earthed steelwork of the dead bay. **Medium** (practice)
+- Helmet with **chin strap** at height (so it stays on in a fall); EN 397 or EN 12492, EN 50365 for LV work.
+  **Medium** (practice; EN 397 does not mandate a chin strap)
+- **Never climb the transformer tank, radiators, conservator or bushings**: porcelain breaks, the lid is
+  oily and has no edge protection, and the bushings are live unless the transformer is isolated and earthed
+  on both sides. Reach the top only from a GRP ladder, a mobile scaffold or a MEWP, or from access points or
+  platforms the manufacturer provides, once the transformer is dead. **Medium** (practice and the WorkSafeBC
+  case; OSHA treats a transformer top used as a work surface as a platform needing fall protection, 1997
+  interpretation; no German clause found that says it in these words)
+
+### Typical replaceable parts in a 24 kV distribution substation
+
+| Part | Procedure (short) | Source | Confidence |
+|---|---|---|---|
+| **HV HRC fuse-link** in a switch-fuse combination (ring-main unit, transformer feeder) | Striker has tripped the switch. Earth the feeder with the switch-disconnector's earthing position (in many units this earths **both** fuse holders, upper and lower); open the fuse compartment; withdraw the fuse slide; fit the new link with the **striker towards the indicated side**; close and restore. Find and clear the fault cause first | ABB UniSwitch manual 5.5.2; Siemens 8DJH manual (fuse replacement); IEC 62271-105 (switch-fuse combinations); EN 50110-1:2023 7.4.1 "Replacement of fuses" (heading) | **High** (manuals read); EN text not read |
+| Same: **replace all three** fuse-links even if only one or two operated, because the others may have been stressed (they melt partly in 2-/3-phase faults). Exception only if verified that the others saw no overcurrent | Three-phase HV fuses | IEC 60282-1 (as cited by ABB UniSwitch 5.5.2, Siemens NXPLUS C / 8DJH, SIBA: "IEC 282-1 / VDE 0670-4, 23.2"); Endeavour Energy TB 0250 | **Medium–High** (consistent manufacturer citations; IEC 60282-1 paywalled, clause not read) |
+| Same, **open (outdoor) fuse bases** | Feeder disconnected and earthed; use the **insulating fuse handle/tongs** (*HH-Sicherungszange*) rated for the voltage; never pull a fuse to break load | Practice; OSHA 1910.269(l)(9) (tools or gloves rated for the voltage; stay clear of the exhaust path of expulsion fuses) | **Medium** |
+| **Cracked bushing or porcelain post insulator** | Transformer/bay out of service, earthed on **HV and LV** sides; bushings on oil transformers need oil level lowered and a specialist (manufacturer or transformer workshop); not a trainee task. Check also for oil leaks, flashover traces | IEC 60137 (bushings), IEC 60076-1; practice | **Low–Medium** (standards cited by number, not read) |
+| **Surge arrester** (metal-oxide) | Arrester after a failure (disconnector flag dropped, cracked housing) is replaced dead and earthed; the replacement must match continuous operating voltage Uc and rating; the earth lead is reconnected | IEC 60099-4 (MO arresters), IEC 60099-5 (selection and application) | **Low–Medium** (cited by number) |
+| **Disconnector contacts** (cleaning, greasing, adjusting) | Disconnector isolated and earthed **on both sides**; the operating mechanism locked; maintenance per manufacturer (IEC 62271-102 leaves maintenance to the manufacturer's instructions) | IEC 62271-102 (position indication 6.104.3 heading); practice | **Low–Medium** |
+
+**Who may do what:**
+
+- Only **skilled persons** (*Elektrofachkraft*) or **instructed persons** under a skilled person's direction
+  and supervision work on electrical installations (DGUV V3 § 3; EN 50110-1 3.2.5/3.2.6). Switching and
+  earthing at 24 kV only by persons authorised by the installation operator. **High**
+- A trainee (instructed person) may, under supervision, replace HV HRC fuse-links in an earthed switch-fuse unit
+  following the manufacturer's instructions, and carry tools and ladders. Bushings, arresters and disconnector
+  contacts are specialist or skilled-person work. **Low** (judgement; company rules decide)
+
+**Tools and PPE for these tasks:** HV voltage detector IEC 61243-1 (or the panel's VDS, IEC 61243-5), proven
+live-dead-live (section 7); portable earthing and short-circuiting set **IEC 61230** applied with an insulating
+earthing stick, **connected to the earth point first and removed last** (EN 50110-1 6.2.5 practice; IEC 61230
+Annex C covers use, not read; **Medium**); insulating fuse handle for open fuse bases; padlock and tag;
+insulating covers; GRP ladder; harness EN 361 + lanyard EN 355 or retractable EN 360; helmet with chin strap;
+arc PPE (section 3) for switching and earthing, since the arc hazard comes from operating the devices; class 0
+gloves for handling; safety footwear.
+
+### Common fatal mistakes
+
+| Mistake | Why it kills | Source | Confidence |
+|---|---|---|---|
+| Climbing the **wrong bay** or wrong transformer | The isolated, earthed bay is next to an identical live one; label and earth visible from the work position are the check | EN 50110-1 6.2 (identify the work location; 4.5 "Work location" heading); DGUV-I 203-016 (mark the working area) | **High** (principle) |
+| **Neighbouring bay live**, not covered | Hand, tool or lanyard enters DL of the live phase while the worker concentrates on the job | EN 50110-1 6.2.6, 6.4; WorkSafeBC 2023 case | **High** |
+| **Back-feed** (LV side, ring, generator, PV) | Transformer or cable becomes live from the "other" side; earthing only the HV side leaves it live | EN 50110-1 6.2.2; section "Feeder protection trip" above | **High** (principle) |
+| **Dropping or swinging tools/material** onto live parts | Uncontrolled movement bridges the distance; also endangers people below | DGUV V3 § 7 DA (text on uncontrolled movements); EN 50110-1 4.11.3 | **High** |
+| **No fall protection**, metal ladder, overreaching from the ladder | A fall from 2–5 m is often fatal; a metal ladder or reaching sideways brings the body towards live parts | ASR A2.1 4.1, 4.2; DGUV-I 208-016 5.2; OSHA 1910.269(h)(3) | **High** |
+| Pulling a **fuse under load** or with an unrated tool | Arc at the fuse; burns, arc flash | OSHA 1910.269(l)(9); IEV 441-14-05 logic (no load breaking) | **Medium** |
+
+- **Game proposal:** climbing is allowed only on a structure whose case has completed its isolation and earthing
+  steps (`deenergised_by`). Climbing a structure that is still live, or reaching across from a ladder towards a
+  live neighbour, is judged with the normal zone rule in 3D (fail at DL 0.22 m, warn at 1.5 m, measured from the
+  hand at standing height + 2.25 m). Standing above 1.0 m without the harness (or above 2 m from a ladder
+  without three points of contact) can be a penalty, and a GRP ladder is required near HV.
+
 ## Values used in the game
 
 - **24 kV:** fail at **0.22 m** (DL). Warn at **1.5 m** (conservative; EN 50110-1 DV 1.22 m). Visitors and
@@ -292,6 +409,13 @@ preview, text not read).
   Non-electrical work keeps **1.0 m**.
 - **Heights:** live parts on the 5 m structures at **≥ 3.0 m** (the requirement is ≈ 2.5 m). Insulator bases
   **≥ 2.25 m**. Yard fence **2.0 m**.
+- **Game choice, not a design example:** the central 24 kV transformer has no fence. The game treats the site as
+  for skilled persons only, and the trainee's own distance-keeping is the only protection. Its bushing terminals
+  at 2.3 m are below the ≈ 2.5 m height for unprotected live parts (§ 2), so they are an open hazard. A raised
+  hand (2.25 m) behind the tank reaches their live working zone (0.22 m), and that electrocutes the player. The
+  whole fenced site is already the closed electrical operating area, so a real installation would need a
+  protective barrier, an obstacle or an enclosure around the transformer, or its live parts raised to
+  H ≥ 2.5 m (EN 61936-1 7.2.4).
 - **PPE, LV panel:** arc-rated clothing APC 1 (APC 2 if specified), arc face shield, insulating gloves
   **Class 0**, EN 50365 helmet, safety footwear, IEC 60900 tools, two-pole detector IEC 61243-3.
 - **PPE, 24 kV switching:** arc-rated clothing APC 2, arc face shield, helmet, safety footwear, insulating
@@ -360,4 +484,30 @@ preview, text not read).
 - IET Wiring Matters, *Protective, isolation and switching devices explained* (July 2026):
   <https://electrical.theiet.org/wiring-matters/years/2026/110-july-2026/protective-isolation-and-switching-devices-explained-electrical-safety-guide/>
 - EN 50110-1:2023 5.2 *Operating activities* (heading in the SIST sample TOC):
-  <https://cdn.standards.iteh.ai/samples/70639/d56b2cf915854d53975e552586b1b839/SIST-EN-50110-1-2023.pdf>
+  <https://cdn.standards.iteh.ai/samples/70639/d56b2cf915854d53975e552586b1b839/SIST-EN-50110-1-2023.pdf>;
+  the same sample gives the headings 4.5, 4.11.3, 6.4.2, 6.4.3, 7.4.1 *Replacement of fuses*, A.2, A.4 (text
+  not included)
+- ASR A2.1 *Schutz vor Absturz und herabfallenden Gegenständen*, 4.1, 4.2 and 8.2 (text read):
+  <https://vorschriften.bgn-branchenwissen.de/daten/tr/asr_a2_1/4.htm>,
+  <https://vorschriften.bgn-branchenwissen.de/daten/tr/asr_a2_1/8.htm> (edition date not shown on the page)
+- DGUV Information 208-016 (ladders and steps), sections 2, 3.1.3, 5.2, 5.3 (quoting
+  TRBS 2121-2): <https://vorschriften.bgn-branchenwissen.de/daten/dguv/208_016/inhalt.htm>. TRBS 2121-2 itself
+  (BAuA site blocked automated access; read only as quoted there)
+- DGUV Regel 112-198 *Benutzung von persönlichen Schutzausrüstungen gegen Absturz* (09/2019), full text read:
+  <https://publikationen.dguv.de/widgets/pdf/download/article/1013>; DGUV Regel 112-199 (rescue) and
+  DGUV-I 204-011 (suspension trauma) cited, not read; DGUV FB PSA FAQ:
+  <https://dguv.de/fb-psa/fragen-und-antworten/faq-absturz/index.jsp>
+- OSHA 29 CFR 1910.269 (g)(2)(iv)(C), (h)(3), (l)(3)(iii), (l)(7), (l)(9):
+  <https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.269>; OSHA interpretation 1997-12-18
+  (transformer top as a platform), seen only as a search snippet:
+  <https://www.osha.gov/laws-regs/standardinterpretations/1997-12-18-1>
+- WorkSafeBC incident summary, *Worker seriously injured on transformer at electrical substation* (2023):
+  <https://www.worksafebc.com/resources/health-safety/incident-investigation-report-summaries/worker-seriously-injured-on-transformer-at-electrical-substation>
+- ABB UniSwitch manual 5.5.2 *Replacement of melted fuse links*:
+  <https://www.manualslib.com/manual/1513333/Abb-Uniswitch.html?page=49>; Siemens 8DJH manual, fuse
+  replacement: <https://www.manualslib.com/manual/1908523/Siemens-8djh.html?page=110>; SIBA HV fuse catalogue
+  and Endeavour Energy TB 0250 (seen as search extracts)
+- IEC 60282-1 (HV current-limiting fuses, paywalled), IEC 62271-105 (switch-fuse combinations), IEC 61230
+  (portable earthing, preview TOC: <https://standards.iteh.ai/catalog/standards/iec/a6828b82-6df5-4e8a-92f2-9bef0ce1ff9e/iec-61230-2008>),
+  IEC 60099-4/-5 (surge arresters), IEC 60137 (bushings), IEC 60076-1, EN 361, EN 354, EN 355, EN 358, EN 360,
+  EN 795, EN 397, EN 12492, cited by number and not read

@@ -47,7 +47,8 @@ items:
 layout:
   area_m: 20                  # the visible part of the installation: 20 m x 20 m
   max_structure_height_m: 5   # towers and supports for HV components
-  live_part_min_height_m: 3.0 # game value; requirement for unprotected live parts is H = N + 2250 mm, min 2.5 m
+  live_part_min_height_m: 3.0 # game value for station live parts; requirement for unprotected live parts is H = N + 2250 mm, min 2.5 m
+                              # (exception by design: the unfenced background transformer's bushings at 2.3 m are an open hazard)
   start: {x: 0, z: 8.5}
   slots:
     - {x: -7.5, z: 4.0, facing_deg: 90}
@@ -387,40 +388,50 @@ cases:
   - id: C09
     title: "Access to a closed electrical operating area"
     voltage: hv24
-    station: fenced_area
-    briefing: "A fenced 24 kV transformer area is a closed electrical operating area. You need to read a gauge inside."
+    station: operating_area
+    briefing: "The whole fenced substation is a closed electrical operating area: the perimeter fence and its locked gate keep unauthorised people out. Inside, this 24 kV auxiliary transformer bay has no fence of its own."
     steps:
       - type: choose
         id: c09-who
         text: "Decide who may enter the area"
-        question: "Who may enter a closed electrical operating area?"
+        question: "Who may enter the fenced substation (a closed electrical operating area)?"
         options:
           - "Anyone working on site"
           - "Skilled or instructed persons, authorised by the responsible person; others only when accompanied by them"
           - "Anyone wearing a helmet and high-visibility vest"
         answer: 1
-        explanation: "Only skilled or instructed persons (EN 50110-1) may enter; laypersons only under their supervision."
+        explanation: "Only skilled or instructed persons (EN 50110-1) may enter; ordinary persons only under their supervision."
       - type: interact
         id: c09-permit
-        text: "Sign in at the access board and get the key from the responsible person"
+        text: "Sign in at the access board of the bay"
         target: permit_board
         min_m: 0
         max_m: 1.5
         requires: []
-        done_text: "Signed in; key issued by the responsible person."
+        done_text: "Signed in: the responsible person knows who is working in the bay."
+      - type: choose
+        id: c09-unguarded
+        text: "Decide what protects you at the unfenced bay"
+        question: "This bay has no fence of its own; its 24 kV terminals are above 3 m. What protects you here?"
+        options:
+          - "The height: nothing can reach them from the ground"
+          - "Your own distance: keep out of the vicinity zone and never raise a ladder, rod or long tool towards the live parts"
+          - "The perimeter fence: inside it, nothing can hurt a skilled person"
+        answer: 1
+        explanation: "Inside a closed electrical operating area live parts can be unguarded. Their height (about 2.5 m required, 3.0 m in this game) protects you only while hands, ladders and tools stay down: moving ladders or long objects needs 1.5 m from 24 kV parts (DGUV V3 § 7)."
       - type: choose
         id: c09-gate
-        text: "Decide what to do about an open gate"
-        question: "On another round you find the gate open and nobody around. What do you do?"
+        text: "Decide what to do about an open perimeter gate"
+        question: "If you find the perimeter gate open with nobody at it, what do you do?"
         options:
-          - "Go in, since it is open anyway"
-          - "Do not enter; close and lock it if that is safe, and report it"
+          - "Leave it open: you will leave again soon"
+          - "Close and lock it if that is safe, and report that it was found open"
           - "Leave it, someone must be working inside"
         answer: 1
-        explanation: "An unattended open gate lets unauthorised people reach live parts. Secure it and report it."
-    recommendation: "Enter closed electrical operating areas only when authorised, sign in, and keep gates locked; respect the W012 'electricity' warning sign."
-    common_mistake: "Entering a fenced area because the gate happens to be open."
-    sources: ["EN 50110-1 3.2.5–3.2.6", "ISO 7010 W012", "DGUV-I 203-016"]
+        explanation: "Closed electrical operating areas are kept locked. An unattended open gate lets unauthorised people reach unguarded live parts: secure it and report it."
+    recommendation: "Enter a closed electrical operating area only when authorised (others only under supervision), sign in, keep its gate locked, and keep your distance from the unguarded live parts inside; respect the W012 'electricity' warning sign."
+    common_mistake: "Treating everything inside the perimeter fence as safe, or leaving the gate open because someone might be working inside."
+    sources: ["EN 50110-1 3.2.5–3.2.7", "ISO 7010 W012", "DGUV-I 203-016", "DGUV V3 § 7 DA Table 3", "EN 61936-1 7.2.4"]
 
   - id: C10
     title: "Emergency: a colleague in contact with a live part"
@@ -493,11 +504,11 @@ emergencies:
         text: "Decide where to check the transformer"
         question: "How do you check the transformer?"
         options:
-          - "Open the fence and touch the tank to feel how hot it is"
-          - "From the control kiosk and outside the fence: temperature indicators and cooling status"
+          - "Walk up to the transformer and touch the tank to feel how hot it is"
+          - "From the control kiosk, well away from the transformer: temperature indicators and cooling status"
           - "Climb up to look at the bushings"
         answer: 1
-        explanation: "Check temperatures and cooling from the panel and from outside the fence. The transformer stays live: never enter its enclosure or touch the tank."
+        explanation: "Check temperatures and cooling from the panel, well away from the transformer. It stays live: never approach its bushings or touch the tank."
       - type: interact
         id: e01-fans
         text: "Switch the transformer cooling fans to manual ON"
@@ -533,7 +544,7 @@ emergencies:
         answer: 1
         explanation: "A Buchholz, pressure-relief or gas trip signals an internal fault. Re-energising can make the transformer fail violently; only the operator decides after tests."
     recommendation: "Acknowledge the alarm, check temperature and cooling from a safe place, increase cooling, shed load only as agreed with the control centre, and never reset or bridge a protection trip."
-    common_mistake: "Going inside the transformer fence to inspect an overheating, live transformer."
+    common_mistake: "Walking up to an overheating, live transformer to inspect it."
     sources: ["IEC 60076-7 (loading guide)", "Schneider Electric FAQ FA269606 (oil thermometer 85/95 °C)", "docs/safety-basis.md § Emergencies"]
 
   - id: E02

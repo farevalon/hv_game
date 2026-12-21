@@ -25,7 +25,7 @@ Station = Literal[
     "ir_panel",
     "switchgear_bay",
     "tester_bay",
-    "fenced_area",
+    "operating_area",
     "victim",
     "control_room",
 ]

@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mulberry32, selectIndices } from "../../web/js/random.js";
 import { classify, judge, distanceToBox } from "../../web/js/zones.js";
-import { Game, PENALTY } from "../../web/js/game.js";
+import { Game, PENALTY, DEATH_SECONDS, strikePoint } from "../../web/js/game.js";
+import { THERMOGRAM, hotSpot, temperatureAt, ironColour, drawThermogram } from "../../web/js/thermal.js";
 
 const hv = { label: "24 kV", dl_m: 0.22, dv_m: 1.5, required_ppe: ["arc_suit", "helmet"] };
 const lv = { label: "460 V", dl_m: 0, dv_m: 0.5, required_ppe: ["gloves"] };
@@ -67,19 +68,26 @@ function makeGame() {
   };
   const events = [];
   const game = new Game({ pool, cases: [kase], stations: [station], seed: 1, start: { x: 0, z: 8 } });
-  for (const name of ["say", "alarm", "teleport", "question", "caseDone", "finished", "effect"]) {
+  for (const name of ["say", "alarm", "electrocuted", "respawn", "vicinity", "question", "caseDone", "finished", "effect"]) {
     game.on(name, (...args) => events.push([name, ...args]));
   }
   return { game, kase, events };
 }
 
-test("vicinity without PPE is a violation and teleports back", () => {
+test("vicinity without PPE costs points once per station and part; the player keeps control", () => {
   const { game, events } = makeGame();
   game.update(0.1, 0, 8); // safe at the start
   game.update(0.1, 0, 0); // below the live feeder: 0.65 m < 1.5 m without PPE
   assert.ok(events.some(([name]) => name === "alarm"));
-  assert.deepEqual(events.find(([name]) => name === "teleport").slice(1), [0, 8]);
+  assert.ok(events.some(([name, , withoutPpe]) => name === "vicinity" && withoutPpe === true));
   assert.equal(game.results[0].points, 100 - PENALTY.no_ppe);
+  assert.equal(game.lives, 3);
+  assert.equal(game.dying, false);
+  for (let i = 0; i < 20; i++) game.update(0.5, 0, 0); // staying there: no repeated charge, no push-back
+  game.update(0.1, 0, 8);
+  game.update(0.1, 0, 0); // leaving and entering again at the same station
+  assert.equal(game.results[0].points, 100 - PENALTY.no_ppe);
+  assert.ok(!events.some(([name]) => name === "electrocuted" || name === "respawn"));
 });
 
 test("a full case: choose, equip, interact in order, de-energise, finish", () => {
@@ -125,24 +133,107 @@ test("missing tools and wrong answers cost points once per step", () => {
   assert.equal(game.results[0].points, 100 - PENALTY.wrong_answer - PENALTY.missing_items);
 });
 
-test("accidents cost lives; the third ends the game; only completed stations score", () => {
-  const { game, events } = makeGame();
+test("walking past a later station's live part without PPE charges that station once, whatever the case", () => {
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.cases.find((c) => c.id === "C07");
+  const station = (z, live = []) => ({ live, targets: { isolator: { x: 0, y: 1, z } }, approach: { x: 0, z } });
+  const part = { label: "open cell", voltage: "hv24", deenergisable: false, box: { min: { x: 4, y: 0, z: -0.2 }, max: { x: 5, y: 2, z: 0.2 } } };
+  const stations = [station(-20), station(-30), station(-40), station(0, [part])];
+  const game = new Game({ pool, cases: [kase, kase, kase, kase], stations, seed: 1, start: { x: 0, z: 8 } });
+  for (let i = 0; i < 3; i++) {
+    game.caseIndex = i; // cases 1-3 in turn
+    game.update(0.1, 3, 0); // 1 m from station 4's part: its vicinity zone, without the PPE
+    game.update(0.1, 0, 8); // away again
+    game.update(0.1, 3, 0); // and back past it
+  }
+  assert.deepEqual(game.results.map((r) => r.points), [100, 100, 100, 100 - PENALTY.no_ppe]);
+});
+
+function electrocutionGame() {
+  const made = makeGame();
   const live = { min: { x: -0.5, y: 0, z: -0.2 }, max: { x: 0.5, y: 2, z: 0.2 } }; // a reachable live part
-  game.stations[0].live = [{ label: "open cell", voltage: "hv24", deenergisable: false, box: live }];
-  for (const id of game.pool.voltages.hv24.required_ppe) game.equipped.add(id);
+  made.game.stations[0].live = [{ label: "open cell", voltage: "hv24", deenergisable: false, stationIndex: 0, box: live }];
+  for (const id of made.game.pool.voltages.hv24.required_ppe) made.game.equipped.add(id);
+  return made;
+}
+
+test("entering a live working zone electrocutes: life lost, frozen sequence, respawn", () => {
+  const { game, events } = electrocutionGame();
+  game.update(0.1, 0, 8); // on the way: not yet at the station
+  game.update(0.1, 0, 0.3); // inside 0.22 m of the live part
+  const [, info] = events.find(([name]) => name === "electrocuted");
+  assert.equal(info.name, "24 kV open cell");
+  assert.equal(info.voltage, "24 kV");
+  assert.equal(info.gameOver, false);
+  assert.deepEqual(info.point, { x: 0, y: 2, z: 0.2 }); // nearest point of the part to the raised hand
+  assert.equal(game.lives, 2);
+  assert.equal(game.results[0].points, 100 - PENALTY.live_zone);
+  assert.match(events.findLast(([name]) => name === "say")[1], /ELECTROCUTED \(24 kV\).*2 lives left/);
+  assert.equal(game.dying, true);
+  // During the sequence: clocks paused, no input, no zone checks.
+  const clock = game.routeTime;
+  game.interact(0, 0);
+  assert.ok(!events.some(([name]) => name === "question"));
+  game.update(DEATH_SECONDS - 0.1, 0, 0.3);
+  assert.equal(game.routeTime, clock);
+  assert.equal(game.lives, 2);
+  game.update(0.2, 0, 0.3);
+  assert.equal(game.dying, false);
+  // Reached the station's area before the accident (0, 0.3 is within its radius): restart at its approach.
+  assert.deepEqual(events.find(([name]) => name === "respawn").slice(1), [0, 0]);
+});
+
+test("respawn before reaching the station goes back to the previous station or the route start", () => {
+  const { game } = makeGame();
+  assert.deepEqual(game.respawnPoint(), { x: 0, z: 8 }); // route start
+  game.update(0.1, 0, 4);
+  assert.equal(game.arrived, true);
+  assert.deepEqual(game.respawnPoint(), { x: 0, z: 0 }); // the station's approach once reached
+});
+
+test("the third electrocution ends the game after the sequence; only completed stations score", () => {
+  const { game, events } = electrocutionGame();
   assert.equal(game.lives, 3);
   for (let i = 0; i < 3; i++) {
-    game.update(0.1, 0, 5); // safe
-    game.update(2, 0, 0.3); // inside 0.22 m of the live part (cooldown elapsed)
+    game.update(0.1, 0, 5); // safe (or finishing the previous sequence)
+    game.update(0.1, 0, 0.3); // inside the live working zone
+    game.update(DEATH_SECONDS, 0, 0.3); // the sequence ends: respawn (not after the last life)
   }
   assert.equal(game.lives, 0);
   assert.equal(game.gameOver, true);
+  assert.equal(events.filter(([name]) => name === "electrocuted").length, 3);
+  assert.equal(events.filter(([name]) => name === "respawn").length, 2);
+  assert.equal(events.filter(([name]) => name === "electrocuted").at(-1)[1].gameOver, true);
   const report = events.find(([name]) => name === "finished")[1];
   assert.equal(report.gameOver, true);
   assert.equal(report.completed, 0);
   assert.equal(report.score, 0); // the station was not completed
   game.update(2, 0, 0.3);
   assert.equal(game.lives, 0); // nothing happens after game over
+});
+
+test("the arc strikes from the point of the part nearest the raised hand", () => {
+  const box = { min: { x: 1, y: 2.3, z: -0.1 }, max: { x: 1.2, y: 2.5, z: 0.1 } };
+  assert.deepEqual(strikePoint(0, 0, box), { x: 1, y: 2.3, z: 0 });
+});
+
+test("the thermogram shows the C06 hot terminal with a neutral ΔT reading", () => {
+  const spot = hotSpot();
+  assert.equal(spot.label, "T1");
+  assert.equal(Math.round(spot.c), 78); // the case text: "one terminal shows 78 °C, far above the others"
+  assert.ok(Math.abs(spot.deltaK - (78.4 - 41.2)) < 1e-9);
+  assert.ok(Math.abs(temperatureAt(spot.u, spot.v) - spot.c) < 1e-9);
+  assert.ok(temperatureAt(0.05, 0.95) < 30); // the panel away from the terminals is near ambient
+  assert.deepEqual(ironColour(0), [0, 0, 20]);
+  assert.deepEqual(ironColour(1), [255, 255, 235]);
+  const texts = [];
+  let rects = 0;
+  const g = new Proxy({}, { get: (t, k) => (k === "fillText" ? (text) => texts.push(text) : k === "fillRect" ? () => rects++ : k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  drawThermogram(g, 384, 640, THERMOGRAM);
+  assert.ok(texts.includes("Max 78.4 °C (T1)"));
+  assert.ok(texts.some((t) => t.startsWith("ΔT 37.2 K")));
+  assert.ok(texts.includes("20") && texts.includes("80")); // scale labels
+  assert.ok(rects > 1000);
 });
 
 import { selectEmergency } from "../../web/js/random.js";
@@ -168,7 +259,7 @@ test("part names do not repeat the voltage", () => {
 
 function makeEmergencyGame() {
   const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
-  const kase = pool.cases.find((c) => c.id === "C09"); // choose, interact, choose: no PPE needed
+  const kase = pool.cases.find((c) => c.id === "C09"); // choose, interact, choose, choose: no PPE needed
   const emergency = pool.emergencies.find((e) => e.id === "E02");
   const station = (c) => ({
     live: [],
@@ -372,4 +463,206 @@ test("the player can walk out of, or is pushed out of, an obstacle that moved on
   assert.equal(controls.pushOut((x) => x < 0), true); // pushed to the nearest free spot the predicate accepts
   assert.ok(controls.isFree(controls.position.x, controls.position.z) && controls.position.x < 0);
   assert.equal(controls.pushOut(), false); // already free
+});
+
+test("view choice: URL wins, then the stored choice, then third person; V toggles unless VR forces first", async () => {
+  const { chooseView, nextView } = await importWeb("controls.js");
+  assert.equal(chooseView("first", "third"), "first");
+  assert.equal(chooseView(null, "first"), "first");
+  assert.equal(chooseView("bogus", "nonsense"), "third");
+  assert.equal(chooseView(null, null), "third");
+  assert.equal(nextView("third"), "first");
+  assert.equal(nextView("first"), "third");
+  assert.equal(nextView("first", false), "first"); // VR: third person not allowed
+});
+
+test("the third-person camera is pulled in front of an obstacle and never moves the player", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { FirstPersonControls, cameraDistance, THIRD_PERSON } = await importWeb("controls.js");
+  const wall = new THREE.Box3(new THREE.Vector3(-2, 0, 1), new THREE.Vector3(2, 3, 1.2)); // 1 m behind the player
+  const origin = new THREE.Vector3(0, 1.6, 0);
+  const back = new THREE.Vector3(0, 0, 1);
+  assert.ok(Math.abs(cameraDistance(origin, back, 3, [wall]) - 0.8) < 1e-9); // 1 m minus the 0.2 m margin
+  assert.equal(cameraDistance(origin, back, 3, []), 3);
+  const controls = new FirstPersonControls(new THREE.PerspectiveCamera(), {}, 9.7);
+  controls.obstacles = [wall];
+  controls.setView("third");
+  controls.update(0.1);
+  assert.ok(controls.camera.position.length() < 1.0); // pulled in
+  assert.deepEqual([controls.position.x, controls.position.z], [0, 0]);
+  controls.obstacles = [];
+  controls.update(0.1);
+  const full = Math.hypot(THIRD_PERSON.side, THIRD_PERSON.up, THIRD_PERSON.back);
+  assert.ok(Math.abs(controls.camera.position.length() - full) < 1e-6);
+  controls.allowThirdPerson = false; // VR
+  assert.equal(controls.toggleView(), "first");
+  assert.equal(controls.toggleView(), "first");
+  controls.frozen = true; // electrocution: no movement
+  controls.enabled = true;
+  controls.keys.add("KeyW");
+  controls.update(0.5);
+  assert.deepEqual([controls.position.x, controls.position.z], [0, 0]);
+});
+
+test("the worker's appearance follows the equipped items", async () => {
+  const { appearance, Player } = await importWeb("player.js");
+  assert.deepEqual(appearance(new Set()), { suit: "work", helmet: "hard_hat", visor: false, gloves: "bare", boots: false, tool: null });
+  const full = appearance(new Set(["arc_suit", "face_shield", "gloves_class0", "helmet", "boots", "hv_detector", "co2_extinguisher"]));
+  assert.deepEqual(full, { suit: "arc", helmet: "insulating", visor: true, gloves: "insulating", boots: true, tool: "co2_extinguisher" });
+  assert.equal(appearance(new Set(["arc_suit", "fleece_jacket"])).suit, "fleece"); // the unsuitable layer shows
+  assert.equal(appearance(new Set(["leather_gloves"])).gloves, "leather");
+  // The model builds and animates without a renderer; the electrocution leaves it lying on the ground.
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const rig = new THREE.Object3D();
+  const player = new Player(rig, new THREE.Scene());
+  player.setEquipment(new Set(["arc_suit", "hv_detector"]));
+  assert.equal(player.tools.hv_detector.visible, true);
+  for (const name of ["interact", "success", "thumbsUp", "recoil", "lookAround", "spray"]) {
+    player.play(name, { point: { x: 1, y: 1, z: -1 } });
+    for (let i = 0; i < 30; i++) player.update(0.05, 2);
+  }
+  player.play("electrocute", { point: { x: 0, y: 2.3, z: -0.5 } });
+  player.play("success"); // nothing interrupts the death
+  assert.equal(player.action.name, "electrocute");
+  for (let i = 0; i < 60; i++) player.update(0.05, 0);
+  assert.ok(player.root.rotation.x > 1.3); // fallen on its back
+  assert.equal(rig.position.length(), 0); // only the model moved, not the player position
+  player.reset();
+  assert.equal(player.root.rotation.x, 0);
+  assert.equal(player.action, null);
+});
+
+test("ambient HV noise fades with distance and gets louder in the zones; sound is on unless stored off", async () => {
+  const { humLevel, chooseSound } = await import("../../web/js/audio.js");
+  assert.equal(humLevel(0, "live"), 1);
+  assert.equal(humLevel(8, "safe"), 0);
+  assert.ok(humLevel(2, "safe") > humLevel(4, "safe"));
+  assert.ok(humLevel(1.2, "vicinity") > humLevel(1.2, "safe"));
+  assert.ok(humLevel(6, "safe", 5) === 0);
+  assert.equal(chooseSound(null), true);
+  assert.equal(chooseSound("on"), true);
+  assert.equal(chooseSound("off"), false);
+});
+
+test("the transformer is unfenced: a raised hand behind the tank is electrocuted, the route stays clear", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildBackground, Lightning } = await importWeb("scene.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const bg = buildBackground(new THREE.Scene(), pool.layout);
+  const boxes = bg.live.map((p) => new THREE.Box3().setFromObject(p.mesh));
+  const obstacles = bg.obstacles.map((m) => new THREE.Box3().setFromObject(m));
+  const hv = pool.voltages.hv24;
+  const free = (x, z) => obstacles.every((b) => Math.hypot(x - THREE.MathUtils.clamp(x, b.min.x, b.max.x), z - THREE.MathUtils.clamp(z, b.min.z, b.max.z)) >= 0.25);
+  const nearest = (x, z) => Math.min(...boxes.map((b) => distanceToBox(x, z, b)));
+  assert.ok(obstacles.some((b) => b.max.y > 1.7 && b.max.y < 1.9), "the transformer tank is an obstacle");
+  assert.ok(!obstacles.some((b) => Math.abs(b.max.y - 2.0) < 0.01), "no 2.0 m fence panels any more");
+  assert.ok(free(0, -0.36) && classify(nearest(0, -0.36), hv) === "live", "behind the tank the bushings are in reach");
+  for (const b of boxes) assert.ok(b.min.y >= 2.25 && b.max.y <= 5, "live parts between reach height and 5 m");
+  // The route: start, every slot's approach (2.2 m in front) and back; sample the straight segments.
+  const front = (deg) => ({ x: Math.sin((deg * Math.PI) / 180), z: Math.cos((deg * Math.PI) / 180) });
+  const points = [pool.layout.start, ...pool.layout.slots.map((s) => ({ x: s.x + front(s.facing_deg).x * 2.2, z: s.z + front(s.facing_deg).z * 2.2 })), pool.layout.start];
+  for (let i = 0; i < points.length - 1; i++) {
+    for (let t = 0; t <= 1; t += 0.02) {
+      const x = points[i].x + (points[i + 1].x - points[i].x) * t;
+      const z = points[i].z + (points[i + 1].z - points[i].z) * t;
+      assert.ok(nearest(x, z) > hv.dv_m + 0.6, `route at ${x.toFixed(2)}, ${z.toFixed(2)} is within the walkway of a zone`);
+    }
+  }
+  const lightning = new Lightning(new THREE.Scene());
+  lightning.strike({ x: 0, y: 2.3, z: 0 }, { x: 0, y: 1.25, z: -0.4 }, 0.6);
+  for (let i = 0; i < 10; i++) lightning.update(0.05);
+  lightning.update(1);
+  assert.equal(lightning.group.visible, false);
+});
+
+test("E on an aimed object: current step, later step (order rule), plain equipment (info), away from the station", () => {
+  const { game, events } = makeGame();
+  const hit = (target, station = 0, label = target) => ({ station, target, label, info: `about ${label}` });
+  // First step of C07 is a question: at the station, E opens it whatever is aimed at.
+  assert.equal(game.actionFor(hit("isolator"), 0, 0).kind, "decide");
+  assert.equal(game.actionFor(null, 0, 8).kind, "none"); // away from the station, nothing aimed at
+  assert.equal(game.actionFor(hit("isolator"), 0, 8).kind, "inspect"); // away from the station: info only
+  game.interact(0, 0);
+  game.answer(game.step.answer);
+  game.closeQuestion();
+  for (const id of game.step.items) game.toggleItem(id);
+  game.checkEquip();
+  assert.equal(game.step.id, "c07-disconnect");
+  const first = game.station.targets.isolator;
+  assert.deepEqual(game.actionFor(hit("isolator"), first.x, first.z), { kind: "step", prompt: `E: ${game.step.text}` });
+  const later = game.kase.steps.find((s, i) => i > game.stepIndex && s.type === "interact").target;
+  assert.equal(game.actionFor(hit(later), 0, 0).kind, "later");
+  assert.equal(game.actionFor(hit(null, 0, "24 kV switchgear bay"), first.x, first.z + 2).kind, "inspect"); // out of the step's reach
+  // Within the step's max_m, the housing (or any mesh of this station) means the step: third person cannot always
+  // put a target this close under the crosshair.
+  assert.deepEqual(game.actionFor(hit(null, 0, "24 kV switchgear bay"), first.x, first.z + 0.4), { kind: "step", prompt: `E: ${game.step.text}` });
+  assert.equal(game.actionFor(hit(null, null, "perimeter fence"), first.x, first.z + 0.4).kind, "inspect"); // not this station
+  assert.equal(game.actionFor(hit("isolator", null, "transformer"), 0, 0).kind, "inspect"); // background equipment
+
+  // Inspecting costs nothing and shows the info.
+  game.interactWith(hit(null, null, "24 kV transformer T1"), 0, 0);
+  assert.match(events.findLast(([name]) => name === "say")[1], /^24 kV transformer T1: about/);
+  assert.equal(game.results[0].points, 100);
+  // A later step's target: warned first, charged on a repeat (the existing order rule).
+  game.interactWith(hit(later), 0, 0);
+  assert.equal(game.results[0].points, 100);
+  game.interactWith(hit(later), 0, 0);
+  assert.equal(game.results[0].points, 100 - PENALTY.order);
+  // The current target does the step with the usual rules.
+  game.interactWith(hit("isolator"), first.x, first.z);
+  assert.equal(game.step.id, "c07-lock");
+  // Nothing aimed at: the old position-based interact still works.
+  const lock = game.station.targets.lock;
+  game.interactWith(null, lock.x, lock.z);
+  assert.notEqual(game.step.id, "c07-lock");
+  game.deathTime = 1; // no actions during the electrocution sequence
+  assert.equal(game.actionFor(hit("isolator"), 0, 0).kind, "none");
+});
+
+test("the perimeter fence encloses the section with a gate at the entrance and clears every station", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildBackground, FENCE_HEIGHT_M } = await importWeb("scene.js");
+  const { buildStation } = await importWeb("stations.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const half = pool.layout.area_m / 2;
+  const bg = buildBackground(new THREE.Scene(), pool.layout);
+  const panels = bg.fence.map((m) => new THREE.Box3().setFromObject(m));
+  assert.ok(FENCE_HEIGHT_M >= 1.8); // docs/safety-basis.md: external fence >= 1.8 m
+  assert.ok(panels.length > 0 && bg.fence.every((m) => bg.obstacles.includes(m)), "fence panels collide");
+  for (const side of ["min.x", "max.x", "min.z", "max.z"]) {
+    const [end, axis] = side.split(".");
+    const edge = end === "min" ? -half : half;
+    assert.ok(panels.some((b) => Math.abs(b[end][axis] - edge) < 1e-6), `fence on the ${side} side`);
+  }
+  // The gate: no panel on the entrance side within 1.5 m of the start's x; the start itself is inside the bounds.
+  const { start } = pool.layout;
+  const entrance = panels.filter((b) => Math.abs(b.max.z - half) < 1e-6 && Math.abs(b.min.z - half) < 1e-6);
+  assert.ok(entrance.length && entrance.every((b) => b.max.x < start.x - 1.5 || b.min.x > start.x + 1.5), "gate at the entrance");
+  assert.ok(Math.abs(start.x) < half - 0.3 && Math.abs(start.z) < half - 0.3);
+  // The gate is closed (kept locked): its leaf spans the opening just outside the fence line and collides, clear
+  // of the start point and the walkway past it (0.6 m) for the player's body.
+  const leaf = panels.find((b) => b.min.x <= start.x - 1.5 && b.max.x >= start.x + 1.5 && b.min.z > half - 1e-6 && b.max.z < half + 0.2);
+  assert.ok(leaf, "closed gate leaf in the opening");
+  assert.ok(leaf.min.z - (start.z + 0.6) > 0.25, "the leaf leaves the start and its walkway free");
+  // Stations stay inside the fence line (the kiosk stands against it at the entrance, its canopy above the fence).
+  const fenceZone = (b) => b.max.x > half - 0.05 || b.min.x < -half + 0.05 || b.max.z > half - 0.05 || b.min.z < -half + 0.05;
+  for (const kase of [...pool.cases, ...pool.emergencies]) {
+    const slots = kase.station === "control_room" ? [pool.layout.emergency_slot] : pool.layout.slots;
+    for (const slot of slots) {
+      const s = buildStation(kase, slot);
+      s.group.traverse((o) => {
+        if (o.isMesh) assert.ok(!fenceZone(new THREE.Box3().setFromObject(o)), `${kase.id} at (${slot.x}, ${slot.z}) touches the fence`);
+      });
+    }
+  }
+});
+
+test("C09's unfenced bay keeps its live parts at or above the minimum height", async () => {
+  const { buildStation } = await importWeb("stations.js");
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.cases.find((c) => c.id === "C09");
+  const s = buildStation(kase, pool.layout.slots[0]);
+  assert.ok(s.live.length > 0);
+  for (const part of s.live) assert.ok(new THREE.Box3().setFromObject(part.mesh).min.y >= pool.layout.live_part_min_height_m);
 });

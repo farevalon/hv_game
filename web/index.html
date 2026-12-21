@@ -10,24 +10,33 @@
 <body>
   <div id="app"></div>
   <div id="error" class="error" hidden></div>
+  <aside id="task-panel" class="task-panel" hidden aria-live="polite"></aside>
 
   <section id="start" class="overlay" hidden>
     <div class="card">
       <h1>HV Safety Trainer</h1>
-      <p class="lead">Walk the route through a 20 m × 20 m section of a substation (24 kV, 460 V, 240 V).
-        At each station, follow the steps in the legend and work safely.</p>
+      <p class="lead">Walk the route through a 20 m × 20 m section of a substation (24 kV, 460 V, 240 V). The perimeter
+        fence makes the whole section a closed electrical operating area, for skilled persons only. At each station, follow the steps in the task panel on the left and work safely.</p>
       <h2>Your 5 stations <small>(seed <span id="start-seed"></span>)</small></h2>
       <ol id="start-cases"></ol>
       <h2>Controls</h2>
       <ul class="keys">
         <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Shift</kbd> walk faster, mouse to look</li>
-        <li><kbd>E</kbd> interact / answer &nbsp; <kbd>I</kbd> inventory (PPE and tools) &nbsp; <kbd>Esc</kbd> pause</li>
+        <li><kbd>E</kbd> interact / answer &nbsp; <kbd>I</kbd> inventory (PPE and tools) &nbsp; <kbd>V</kbd> first / third person &nbsp; <kbd>M</kbd> sound on/off &nbsp; <kbd>T</kbd> task panel &nbsp; <kbd>Esc</kbd> pause</li>
       </ul>
+      <fieldset class="view-choice"><legend>View and sound</legend>
+        <label><input type="radio" class="view-option" name="view-start" value="third"> Third person (see your worker)</label>
+        <label><input type="radio" class="view-option" name="view-start" value="first"> First person</label>
+        <label><input type="checkbox" class="sound-option"> Sound (alarms, electrocution, transformer hum and HV buzz)</label>
+      </fieldset>
       <p class="rules">Distance meter, top right: <b class="g">green</b> safe, <b class="y">amber</b> vicinity zone
         (24 kV: 1.5 m, LV: 0.5 m; keep out unless your task needs it, then only with the PPE), <b class="r">red</b> live working zone (24 kV: 0.22 m; LV: contact),
         which is never allowed. Unsuitable equipment and wrong decisions cost points.</p>
-      <p class="rules"><b>Score and lives:</b> each completed station scores up to 100 points. Entering a live working
-        zone is an <b class="r">accident</b> and costs one of your <b>3 lives</b> (♥♥♥); after the third the game is over.</p>
+      <p class="rules"><b>Score and lives:</b> each completed station scores up to 100 points. Nobody pulls you back:
+        entering a live working zone means you are <b class="r">electrocuted</b>. It costs one of your <b>3 lives</b> (♥♥♥)
+        and you restart at the station; after the third the game is over. Entering a vicinity zone without the PPE costs
+        points (once per part and station). Listen: the transformer hums and 24 kV parts buzz and crackle, louder as you
+        get closer.</p>
       <p class="rules"><b>Clock:</b> you have <b id="start-time"></b> for the route (more steps, more time). After station 2 an
         <b class="r">emergency</b> interrupts you with its own countdown: troubleshoot it at the control kiosk near the entrance.
         If it runs out the substation trips (outage, 0 points), but no life is lost: never skip a safety step to save time.</p>
@@ -40,6 +49,11 @@
   <section id="pause" class="overlay" hidden>
     <div class="card narrow">
       <h2>Paused</h2>
+      <fieldset class="view-choice"><legend>View and sound</legend>
+        <label><input type="radio" class="view-option" name="view-pause" value="third"> Third person (see your worker)</label>
+        <label><input type="radio" class="view-option" name="view-pause" value="first"> First person</label>
+        <label><input type="checkbox" class="sound-option"> Sound (alarms, electrocution, transformer hum and HV buzz)</label>
+      </fieldset>
       <button id="pause-button" class="primary">Resume</button>
     </div>
   </section>

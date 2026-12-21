@@ -49,28 +49,78 @@ and mouse. Nothing is installed.
 | Key / mouse | Action |
 |---|---|
 | Click the view | Start capturing the mouse (needed to look around) |
-| Mouse | Look around |
+| Mouse | Look around (in third person the camera orbits your worker) |
 | `W` `A` `S` `D` or arrow keys | Move |
 | `Shift` | Walk faster |
-| `E` | Interact with the highlighted part, or open the question at a decision step |
+| `E` | Act on the equipment under the crosshair (see [Aiming and E](#aiming-and-e)), or open the question at a decision step |
 | `I` | Open or close the inventory (PPE and tools) |
+| `V` | Switch between third person (you see your worker) and first person |
+| `M` | Sound on or off |
+| `T` | Show or hide the task panel (left); when it is hidden, the legend is drawn in the 3D view instead |
 | `1`–`4` | Answer a question (or click the answer) |
 | `Esc` | Pause and release the mouse |
 
-## The legend (left of the view)
+**View and sound.** The start screen and the pause screen have a *View and sound* box: **Third person (see your
+worker)**, the default, or **First person**, and a **Sound** checkbox. The browser remembers both. A trainer can
+fix the view with a link: `?view=first` or `?view=third` (the link wins over the remembered choice), e.g.
+`https://farevalon.github.io/hv_game/play/?seed=42&view=first`.
 
-The legend is drawn inside the 3D view, top left:
+**Your worker.** In third person you see your worker from behind, over the shoulder. The camera moves in when a
+cabinet or wall is between it and the worker. The worker wears what you equip: the arc-rated suit (dark navy with
+reflective stripes), the face shield, red insulating gloves, safety shoes, and a white insulating helmet (a yellow
+hard hat without it). The tool you carry is in the right hand, for example the HV detector stick, the thermographic
+camera or the extinguisher. Unsuitable items show too: the synthetic fleece jacket is bright pink.
 
-- **Station N of 5** (or **⚠ EMERGENCY** in red while the emergency runs) with the seed, your current score and your **lives** as hearts (♥ left, ♡ lost).
-- The **current station**: its title, voltage level and a short briefing.
-- **STEPS HERE**, the checklist for this station:
-    - ✔ green: step done;
-    - ▶ yellow, bold: the **current step**, the one to do now;
-    - ○ grey: **steps still to do**, in order.
-- **Needs:** the PPE or tools the current action requires.
-- A hint at the bottom, e.g. "Follow the yellow line to station 2".
+### Aiming and E
+
+The crosshair in the middle of the view picks the equipment. When something within reach (about 2.5 m from your
+body) is under it, a white outline marks it and a prompt appears under the crosshair:
+
+- **E: *the step*** (teal): this is the current step's part. `E` does the step, with the usual rules (distance,
+  PPE, tools, order). If you are too far away for that step, the prompt says **Move closer** and the needed
+  distance.
+- **E: decide**: at a decision step, `E` opens the question, whatever you aim at.
+- **E: use the *part***: a part used by a later step of this station. Using it now is out of order (first a
+  warning, then −5).
+- **E: inspect the *equipment***: anything else, for example a cabinet, a live part, the transformer or a portal
+  mast. `E` shows what it is and how far to keep from it. Inspecting never costs points.
+
+Away from the current station, `E` only inspects. With nothing under the crosshair, `E` at a station does the
+current step if you stand within its reach, as before.
+
+**Sound.** The game makes its sounds itself, so nothing is downloaded. You hear warning beeps, the siren and the
+electrocution (a crack, the sizzle of the arc and a thud). A disconnector, breaker or earthing switch makes a short
+arc sound when it is operated. Sound also helps you find the hazards: the transformer hums, and the 24 kV parts buzz
+and crackle. Both get louder as you come closer, and again inside the vicinity zone. The hum gets louder and the
+cooling fans join in during the transformer overtemperature emergency. All of it stops in an outage.
+
+## The task panel (left of the view)
+
+A semi-transparent panel on the left of the screen shows what to do. It does not cover the crosshair or the
+prompt, and the browser remembers whether you hid it with `T`.
+
+- **Top:** your **lives** as hearts (grey: lost), your **score**, the **route clock** and, while the emergency runs,
+  its **countdown** in red.
+- **Route:** all stations in order, including the emergency (its title appears when the alarm starts), each with
+  its voltage and status:
+    - ✓ green with the points: station done;
+    - ▶ yellow, highlighted: the **current station**;
+    - ⚡ red *outage*: the emergency countdown ran out;
+    - ✗ red *not completed*: the run ended (game over or time-up) before it was finished;
+    - ○ grey: still to do.
+- **Current task:** the station's title, voltage and briefing, then its steps: ✓ done, ▶ the **current step**
+  (highlighted), ○ still to do. **Needs:** shows, with their icons, the PPE or tools the current step requires that
+  you are not wearing yet (it never lists unsuitable items: spotting those is part of the training). A hint at the
+  bottom, e.g. "Follow the yellow line to station 2".
 
 Do the steps in order. Trying an action at a different part of the station before its turn costs points.
+
+On a narrow screen the panel shrinks to the clocks, the steps and the hint.
+
+**The legend in the 3D view.** With the panel hidden (`T`), the same information is drawn inside the 3D view, top
+left: **Station N of 5** (or **⚠ EMERGENCY**), the seed, score and lives, the current station with its briefing,
+**STEPS HERE** (✔ done, ▶ current, ○ to do), **Needs:** and the hint. This in-scene legend is the one a VR headset
+will use.
 
 ## The distance meter (right of the view)
 
@@ -81,19 +131,20 @@ count too. The colour tells you the zone:
 | Colour | Zone | 24 kV | 460 V / 240 V | What happens |
 |---|---|---|---|---|
 | Green | Safe | more than 1.5 m | more than 0.5 m | Nothing |
-| Amber | Vicinity zone (DV) | 0.22 m to 1.5 m | contact to 0.5 m | Allowed only with the level's PPE; a warning sound plays |
-| Red | Live working zone (DL) | 0.22 m or closer | contact | Never allowed: an **accident**, you lose a life and are moved back |
+| Amber | Vicinity zone (DV) | 0.22 m to 1.5 m | contact to 0.5 m | Allowed only with the level's PPE; a warning sound plays. Without the PPE: −20, once per part and station. Nobody stops you |
+| Red | Live working zone (DL) | 0.22 m or closer | contact | You are **electrocuted** and lose a life. Nobody pulls you back |
 | Grey | No live part within 6 m | | | Nothing |
 
 The values come from the [case pool](cases.md) and the [safety basis](safety-basis.md). When a station has been
 isolated and earthed as part of its steps, its parts are no longer live and stop counting.
 
-Below the meter, **EQUIPPED** lists what you are wearing and carrying, and under it the **clock**: the route
+Below the meter, **EQUIPPED** shows an icon for each item you wear or carry. An unsuitable item is struck through
+in red. The two small icons at the top right show the view mode (`V`) and whether sound is on (`M`). At the bottom is the **clock**: the route
 clock in white (amber when little time is left) or the emergency countdown in red.
 
 ## The inventory
 
-Press `I` and click an item to equip or remove it. There are two groups:
+Press `I` and click an item to equip or remove it. Each item has an icon. There are two groups:
 
 - **Personal protective equipment**, e.g. arc-rated clothing, arc face shield, insulating gloves class 0,
   insulating helmet, safety footwear.
@@ -121,7 +172,7 @@ summary is open. If it runs out, the run ends with the report titled **Time is u
 the seed): transformer overtemperature, feeder protection trip, SF6 low-pressure alarm, or smoke from a 460 V
 panel. What happens:
 
-1. A siren sounds, the alarm text appears and the legend shows **⚠ EMERGENCY** in red.
+1. A siren sounds, the alarm text appears and the task panel shows the emergency and its countdown in red (the in-scene legend: **⚠ EMERGENCY**).
 2. Go to the **control kiosk** near the entrance: it is off the yellow route and marked by the **blue beacon**;
    its alarm lamp blinks.
 3. Work through the emergency's steps like a station: acknowledge the alarm, check from a safe place, answer the
@@ -138,18 +189,32 @@ lost score; an unsafe shortcut can be a lost life.
     during the emergency exactly as on the route. An outage costs points; in a real substation, a shortcut near
     live parts can cost a life.
 
-## Lives and accidents
+## Lives and electrocution
 
-You have **3 lives**, shown as hearts in the legend. An **accident** costs one life (and the 40-point penalty
-below):
+The whole section is a **closed electrical operating area**: a 2.0 m chain-link **perimeter fence** with warning
+signs ("Danger: high voltage", "Authorised (skilled) persons only") surrounds it, and the route starts just inside its
+gate, which stays closed and locked behind you. The fence keeps you inside; it is the only fence. The case *Access to a closed electrical operating area* asks
+who may enter the area, why its gate stays locked, and what protects you at its unfenced transformer bay. Inside it there are **no guards** to pull
+you back, and the central transformer is not fenced. Its bushings sit on the cover at 2.3 m. Behind the tank, towards the portal, a raised hand reaches
+them. You have **3 lives**, shown as hearts in the task panel. You are **electrocuted** (−1 life and the 40-point
+penalty below) when you:
 
-- entering the live working zone of a 24 kV part (0.22 m or closer);
-- touching a live 460 V or 240 V part;
-- touching a casualty who is still in contact with a live part.
+- enter the live working zone of a 24 kV part (0.22 m or closer, measured from your body and your raised hand);
+- touch a live 460 V or 240 V part;
+- touch a casualty who is still in contact with a live part.
 
-After an accident you are moved back to your last safe position. When the last life is lost the game is over
-and the report is titled **Game over**. Entering a vicinity zone without the required PPE is a mistake but not
-an accident: it costs points only.
+What you see: a lightning arc jumps from the nearest point of the live part to your worker, with a white-blue flash
+and a loud crack. The message names the part and its voltage. Your worker convulses, is thrown back and collapses;
+the camera shakes and pulls out (in first person it drops and tilts to the ground). Then the screen fades to black.
+For these few seconds you cannot move and the clocks stop.
+
+Afterwards you **restart at the current station's approach point**: the steps you already did stay done. If you had
+not reached the station yet, you restart at the previous station (or at the route start). After the third
+electrocution the sequence ends in the report titled **Game over**.
+
+Entering a vicinity zone without the required PPE is not an electrocution, and you keep moving. You hear a
+warning, your worker flinches back, and it costs 20 points once for each live part at each station. Step out and
+put the PPE on.
 
 ## Penalties and score
 
@@ -159,9 +224,9 @@ the emergency has a maximum of 600.
 
 | Mistake | Points | Life |
 |---|---|---|
-| Accident: entering the live working zone, touching a live LV part or a casualty in contact | −40 | −1 |
+| Electrocution: entering the live working zone, touching a live LV part or a casualty in contact | −40 | −1 |
 | Emergency countdown ran out (outage): the emergency's row scores 0 | −100 | |
-| Entering the vicinity zone without the required PPE | −20 | |
+| Entering the vicinity zone without the required PPE (once per live part and station) | −20 | |
 | Wrong answer to a question | −15 | |
 | Trying an action without the required items | −10 | |
 | Equipping an unsuitable item (distractor) | −10 | |
@@ -173,8 +238,8 @@ once per item **at each station** (picking it again at a later station costs aga
 actions are blocked (no extra penalty) until you put the item away (`I`). Pressing `E` counts as
 out of order only when you stand within reach of a part used by a **later** step of the same task and closer to it
 than to the highlighted part; otherwise you are just told to move closer.
-Zone violations count each time you enter again (after a short pause). A violation is charged to the station the
-live part belongs to: walking into a zone of a station you have **already completed** still lowers that station's
+Each electrocution counts. A vicinity zone without PPE counts once for each part at each station. Both are charged
+to the station the live part belongs to: walking into a zone of a station you have **already completed** still lowers that station's
 points.
 
 All clocks stop while a question is open (and while any menu, the inventory or a summary is open).
@@ -189,7 +254,7 @@ recommendation.
 
 ## Seed and replay
 
-Every run has a **seed**, a number shown on the start screen, in the legend and in the report. The same seed always
+Every run has a **seed**, a number shown on the start screen, in the in-scene legend and in the report. The same seed always
 gives the same five stations in the same order and the same emergency. In the final report:
 
 - **Replay this route** plays the same seed again, to improve your score;
@@ -233,7 +298,24 @@ the route.
 The emergency countdown ran out: the substation tripped (outage). The emergency scores 0, you keep your lives
 and the route continues.
 
-**I was moved back without walking into anything.**
-You came too close to a live part, often one overhead: distances are also measured from your raised hand. In
-the live working zone this also costs a life.
-Watch the meter colour and keep it green or, with full PPE, amber.
+**I was electrocuted without touching anything.**
+You came too close to a live part, often one overhead: distances are also measured from your raised hand. Behind
+the transformer this means its bushings. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
+colour and keep it green or, with full PPE, amber.
+
+**After the electrocution I am somewhere else.**
+You restart at the approach point of the station you were working at, or at the previous station if you had not
+reached it yet. The steps you already did stay done.
+
+**Pressing E does nothing, or only shows information.**
+Aim the crosshair at the part and come within about 2.5 m. The prompt under the crosshair tells you what `E` will
+do. "Inspect" means the object is not part of the current step. Only the current station's parts can be used.
+
+**What does the thermographic camera show?**
+At the thermography station (scan through the IR window with the camera equipped), a false-colour heat map
+appears over the panel front. It has a colour scale in °C, the maximum reading and the ΔT to the neighbouring
+terminal. The values are an example for the training case, not a limit from a standard.
+
+**I hear nothing.**
+Press `M` or tick *Sound* on the pause screen. Browsers start sound only after a click, so the first sound comes
+after *Start*.

@@ -24,18 +24,27 @@ flowchart LR
         game["game.js<br/>rules, steps, clocks, penalties, report"]
         wz["zones.js<br/>zone rule"]
         stations["stations.js<br/>one builder per station + control kiosk"]
-        scene["scene.js<br/>20 m × 20 m area, route"]
-        controls["controls.js<br/>keyboard + mouse"]
+        thermal["thermal.js<br/>C06 heat map (pure)"]
+        scene["scene.js<br/>20 m × 20 m area, perimeter fence, route, lightning"]
+        controls["controls.js<br/>keyboard + mouse, camera views"]
+        player["player.js<br/>worker model + animations"]
+        audio["audio.js<br/>synthesised sounds, ambient hum"]
         hud["hud.js<br/>legend + distance meter (in scene)"]
-        ui["ui.js<br/>start, inventory, questions, report"]
+        ui["ui.js<br/>start, inventory, questions, report, task panel"]
+        taskpanel["taskpanel.js<br/>task panel view model (pure)"]
         main --> random
         main --> game
         game --> wz
         main --> stations
         main --> scene
         main --> controls
+        main --> player
+        main --> audio
+        stations --> thermal
         main --> hud
         main --> ui
+        main --> taskpanel
+        taskpanel --> game
     end
     json --> main
     gen <-. "seed parity" .-> random
@@ -69,18 +78,81 @@ flowchart LR
   kiosk's 460 V panel, `overheat` = the background transformer glows, on its own material), and a blackout on an
   outage. After a station effect moves an object (barrier placed, casualty laid down) it calls
   `controls.pushOut()` so the player never stays inside it.
+- **Electrocution sequence (main.js).** On the game's `electrocuted` event main.js strikes the `Lightning` (scene.js)
+  from the event's `point` to the worker's chest for 0.6 s, flashes the HUD white-blue (`hud.electrocuted()`),
+  plays `player.play("electrocute")`, freezes the controls (`controls.frozen`) and animates the camera through
+  `controls.effect`: shake, then a pull-out in third person or a drop and tilt in first person, and finally a fade
+  to black (`hud.fade`). During this time it keeps passing `dt` to `game.update`, because the game counts the
+  sequence down (`DEATH_SECONDS`). On `respawn` it teleports the rig, pushes it out of obstacles, resets the worker
+  and the camera, and fades back in. After the last life the report opens once the sequence has finished.
+- **Aiming (main.js).** Every 0.1 s a ray from the camera through the crosshair is tested against the registered
+  interactables. These are every station's step targets (an empty target point gets an invisible proxy sphere),
+  its live parts and obstacle meshes, the transformer tank, the background live parts and the portal masts. Each
+  carries `{station, target, label, info}`. The first hit counts if it lies in front of the player and within
+  `REACH_M` = 2.5 m of the rig (the body, not the camera), or within the current step's `max_m` + 0.3 m when that is
+  larger. A nearer object blocks the ones behind it. `game.actionFor(hit, x, z)` gives the prompt drawn by
+  `hud.setPrompt`, and a `BoxHelper` outlines the object. `E` calls `game.interactWith(hit, x, z)`.
+- **Sounds (main.js + audio.js).** Game `sound` events play the synthesised sounds. `zap` (electrocution) is a
+  crack plus a 0.6 s arc sizzle; main.js adds the thud at the collapse and a switching arc when a `handle`,
+  `switch_panel`, `isolator` or `earth_switch` step completes. The ambient sources, a transformer hum (100/200/300 Hz)
+  and one 24 kV buzz with corona crackle per group of live parts, get their gain from `humLevel(distance, zone)` and
+  a stereo pan from the view direction. They start after the Start click, get louder in the E01 overheat effect and
+  stop at an outage. `M` and the Sound checkbox mute the master gain, and the choice is stored in `localStorage`.
 - `game.js` holds all rules: route, steps (equip, choose, interact), zone checks every frame, clocks, penalties
-  and the report. It has no three.js or DOM code, so `tests/js/game.test.mjs` runs it in Node.
+  and the report. It has no three.js or DOM code, so `tests/js/game.test.mjs` runs it in Node. There is no
+  protective push-back:
+    - **Live working zone.** `electrocute()` charges `PENALTY.live_zone`, takes a life and emits `electrocuted`
+      with `{name, voltage, text, point, player, lives, gameOver}`. `point` (`strikePoint`) is the point of the
+      part nearest the raised hand. It then runs the sequence for `DEATH_SECONDS`: `dying` is true, the clocks,
+      input and zone checks pause. At the end it emits `respawn(x, z)` with `respawnPoint()`: the current
+      station's approach once the player has reached it (`arrived`), otherwise the previous station's approach
+      or the route start. The steps already done stay done.
+    - **Vicinity zone without PPE.** `noPpe()` charges `PENALTY.no_ppe` once per station and part (key
+      `caseIndex:station:label`). The player keeps control.
+    - **Zone entry.** A `vicinity(name, withoutPpe)` event drives the worker's recoil animation.
+    - **Aiming.** `actionFor(hit, x, z)` decides what `E` does on an aimed object: *decide*, *step*, *later*
+      (the order rule), *inspect* (info only) or *none*. `interactWith(hit, x, z)` does it. `interact(x, z)`,
+      the position-based path, still works without a hit.
 - `hud.js` also shows the clock that is running; `ui.js` titles the report *Final report*, *Game over* or
   *Time is up*.
 - `stations.js` builds one station per `station` value of the schema and registers its live parts and
-  interaction targets.
-- `controls.js` is input only (pointer lock, WASD), so a VR controller can replace it. Collision blocks moves into
+  interaction targets. When the C06 `ir_window` step completes, the `ir_panel` builder shows a false-colour heat
+  map over the panel front. The map is a `CanvasTexture` drawn by `thermal.js` (`drawThermogram`, iron palette,
+  °C scale bar, maximum and ΔT). The values illustrate the case text (78 °C at one terminal); they are not a
+  normative limit.
+- `scene.js` builds the ground, the open central installation, the perimeter fence and the route. The fence
+  (`buildPerimeterFence`, `FENCE_HEIGHT_M` 2.0 m) is the only fence: chain-link panels (a procedural canvas texture
+  with transparent diamonds, no image files) between galvanised posts at most 2.5 m apart, a top rail, a 4 m sliding
+  gate, closed (kept locked) on its track just outside the fence line at the entrance (centred on `layout.start.x`) and "Danger: high voltage" /
+  "Authorised (skilled) persons only" signs. The panels and the gate leaf are returned in `fence` and also in
+  `obstacles` (collision); the controls' bounds (`area_m / 2 − 0.3`) keep the player inside. The transformer has no fence: its
+  tank and the portal masts are obstacles, and its bushings (terminals at 2.3 m) sit on the rear edge of the
+  cover, so a raised hand behind the tank reaches their live working zone. It also has the `Lightning` effect.
+- `player.js` is the worker model. It is built from primitives, attached to the controls rig and has no rules.
+  `appearance(equipped)` is a pure mapping from the equipped items to the suit, helmet, visor, gloves, boots and
+  the tool in hand. `play(name)` runs procedural animations: interact, success, thumbsUp, recoil, electrocute,
+  lookAround and spray. Walking and idle breathing are driven by `controls.speed`. Sparks, smoke and the
+  extinguisher spray are CPU particles.
+- `controls.js` is the input layer (pointer lock, WASD), so a VR controller can replace it. It also places the
+  camera:
+    - **Third person** (default): over the shoulder (`THIRD_PERSON`), pulled in by `cameraDistance()` when an
+      obstacle box is between the pivot and the camera. This never moves the player.
+    - **First person**: at eye height.
+    - **Switching**: `setView`, `toggleView` and `V`; `allowThirdPerson = false` locks first person for VR.
+    - **Start view**: `chooseView(url, stored)`. `?view=` wins over the stored choice, which wins over third person. Collision blocks moves into
   a footprint but allows moves out of one (signed distance), and `pushOut(accept)` moves the player to the nearest
   free spot, preferring spots where `game.verdictAt(x, z)` is not a violation.
 - `hud.js` draws the legend and the distance meter as canvas panels attached to the camera, inside the 3D scene,
-  so they also work in VR.
-- `ui.js` shows the HTML overlays: start, pause, inventory, questions, case summary and final report.
+  so they also work in VR. The status panel draws the equipped items and the view and sound toggles with
+  `icons.js` (`drawIcon`), and the inventory overlay uses `iconDataUrl`.
+- `ui.js` shows the HTML overlays: start, pause, inventory, questions, case summary and final report, and the
+  **task panel**, an always-visible left sidebar. `taskpanel.js` is its pure view model:
+  `taskPanelModel(game, position)` returns lives, score, the route clock and the emergency countdown, the route
+  (stations and emergency in order with status `done` / `current` / `outage` / `missed` / `todo` and points; the
+  emergency's title stays hidden until it starts) and the current task (briefing, steps with status, the current
+  step index, `needs` = missing required items, never distractors, and the hint). `taskPanelHtml` (ui.js) renders
+  it with escaped text and `iconDataUrl` icons; main.js refreshes it at about 4 Hz and on game events. `T`
+  (`choosePanel`, stored under `hv-task-panel`) swaps it with the in-scene legend, which stays for VR.
 
 ## Emergency and clocks
 
@@ -128,8 +200,10 @@ The Pages workflow (`.github/workflows/pages.yml`) builds one site:
   0.25 m) and from the raised hand at 2.25 m; inside DL is always a violation, inside DV a violation without the
   level's `required_ppe`.
 - **Safety values only in `cases/pool.yaml`**, taken from the [safety basis](safety-basis.md). The JS does not
-  hard-code distances or times (the clocks come from `timing`). Live parts sit on structures at least `live_part_min_height_m` (3.0 m) high, and
-  structures are at most 5 m high.
+  hard-code distances or times (the clocks come from `timing`). Station live parts sit at least
+  `live_part_min_height_m` (3.0 m) high, and structures are at most 5 m high. The exception is the central
+  transformer: it is deliberately unfenced, so its bushing terminals at 2.3 m are an open hazard. The perimeter fence
+  is the only fence: stations (C09's `operating_area` included) are unfenced bays inside it.
 - **Schema = JSON contract.** Renaming a field in `schema.py` means changing `web/js` too.
 - **New station type**: add it to `Station` in `schema.py` and a builder in `stations.js`; interact steps name a
   `target` that the builder registers.

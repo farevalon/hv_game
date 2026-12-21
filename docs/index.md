@@ -24,13 +24,19 @@ watches your distance to every live part.
   the second station an emergency (transformer overtemperature, feeder protection trip, SF6 low pressure or
   smoke from a 460 V panel) sends you to the control kiosk with its own countdown; a time-out is an outage that
   scores 0 but costs no life. Safety is never skipped to save time.
-- **Approach zones**: entering the live working zone (DL) is an accident and costs one of your **3 lives**; the
-  vicinity zone (DV) needs the voltage level's PPE.
+- **Approach zones**: nobody pulls you back. Entering the live working zone (DL) electrocutes you (lightning arc,
+  collapse) and costs one of your **3 lives**, and you restart at the station. The vicinity zone (DV) needs the voltage
+  level's PPE, otherwise it costs points. A perimeter fence makes the section a closed electrical operating area;
+  inside it there is no other fence, and the central transformer's bushings are an open hazard.
+- **Your worker**: third person by default (or first person, `V`). The worker wears the PPE you equip, carries the
+  tool and reacts to what happens. Aim at equipment and press `E` to act on it or inspect it. Sounds include the
+  transformer hum and the buzz of the 24 kV parts (`M` mutes).
 - **Inventory** of PPE and tools, including unsuitable distractors (synthetic fleece, leather work gloves,
   non-contact voltage pen, water extinguisher, metal tape).
-- **Legend** in the view: current station, current step and the steps still to do; a distance meter coloured
-  by zone.
-- **Report** at the end (or *Game over* after the third accident, *Time is up* when the route clock runs out) with the score of the completed stations, lives
+- **Task panel** on the left: lives, score, clocks, the route with each station's status, the current step and the
+  steps still to do, and the items still needed (`T` swaps it with the in-scene legend kept for VR); a distance
+  meter coloured by zone.
+- **Report** at the end (or *Game over* after the third electrocution, *Time is up* when the route clock runs out) with the score of the completed stations, lives
   left, every mistake, the recommendation and the sources.
 
 ## Where to start
