@@ -6,7 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Three.js v1: climbing, CC0 worker and visuals, tool in hand, Guide me, kanban Planned stage, Render ([#24](https://github.com/farevalon/hv_game/pull/24), not merged yet)
+### Fix the Render build (PR not opened yet)
+
+#### Fixed
+
+- Render deploy (T-142): Render's static image puts lazy Python/Poetry wrappers on `PATH`; the first call printed
+  their install output into uv's interpreter query and the build stopped. `render.yaml` now calls the standalone uv
+  by its full path with `UV_PYTHON_PREFERENCE=only-managed` (uv's own Python 3.12, never the wrappers) and sets
+  `SKIP_INSTALL_DEPS=true`.
+
+### Three.js v1: climbing, CC0 worker and visuals, tool in hand, Guide me, kanban Planned stage, Render ([#24](https://github.com/farevalon/hv_game/pull/24), merged 2026-12-21)
 
 PR [#23](https://github.com/farevalon/hv_game/pull/23) was merged before its last two commits arrived (the
 cost-label docs and the finished three.js game, `284724e` and `e9c49cf`). This PR brings them to `main` (their
