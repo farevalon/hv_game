@@ -53,6 +53,9 @@ and mouse. Nothing is installed.
 | `W` `A` `S` `D` or arrow keys | Move |
 | `Shift` | Walk faster |
 | `E` | Act on the equipment under the crosshair (see [Aiming and E](#aiming-and-e)), or open the question at a decision step |
+| `1`–`9` or mouse wheel | Choose the tool in your hand from the tools you carry (see [Tool in hand](#tool-in-hand)) |
+| `X` | Use the tool in your hand on the equipment under the crosshair |
+| `C` | Climb down the ladder (only while you are on one) |
 | `I` | Open or close the inventory (PPE and tools) |
 | `V` | Switch between third person (you see your worker) and first person |
 | `M` | Sound on or off |
@@ -65,10 +68,19 @@ worker)**, the default, or **First person**, and a **Sound** checkbox. The brows
 fix the view with a link: `?view=first` or `?view=third` (the link wins over the remembered choice), e.g.
 `https://farevalon.github.io/hv_game/play/?seed=42&view=first`.
 
+**Guide me.** The same box has a **Guide me** checkbox (off by default; the browser remembers it). With it on, a
+numbered marker floats above every station of your run, in the order you visit them, and you can see it through
+walls and equipment: the **current station** is a large yellow number, finished stations show a green ✓ (a red ✗
+if they were not completed), and the next ones are grey. The emergency kiosk gets its number only when the alarm
+starts; the stations after it then move up by one (e.g. station 3 becomes 4). The task panel shows the same numbers
+in its route list, and the in-scene legend a *GUIDE* row. The markers only show the way: they change nothing in the
+scoring or the safety zones.
+
 **Your worker.** In third person you see your worker from behind, over the shoulder. The camera moves in when a
 cabinet or wall is between it and the worker. The worker wears what you equip: the arc-rated suit (dark navy with
 reflective stripes), the face shield, red insulating gloves, safety shoes, and a white insulating helmet (a yellow
-hard hat without it). The tool you carry is in the right hand, for example the HV detector stick, the thermographic
+hard hat without it). The gloves cover the hands (red insulating gloves, brown leather gloves; bare hands without
+gloves). The tool in your hand is in the worker's right hand, for example the HV detector stick, the thermographic
 camera or the extinguisher. Unsuitable items show too: the synthetic fleece jacket is bright pink.
 
 ### Aiming and E
@@ -88,6 +100,32 @@ body) is under it, a white outline marks it and a prompt appears under the cross
 Away from the current station, `E` only inspects. With nothing under the crosshair, `E` at a station does the
 current step if you stand within its reach, as before.
 
+### Tool in hand
+
+The tools you carry (not the PPE) fill numbered slots in the order of the inventory list. The first tool you take
+goes into your hand; `1`–`9` picks the tool in that slot, and the mouse wheel steps to the next or previous tool
+and wraps round. An empty slot keeps the current tool and tells you how many you carry. The tool in your hand has a
+cyan frame on the HUD (top right, **IN HAND**), shows in the worker's right hand in third person and, in first
+person, in your own gloved (or bare) hand at the bottom right of the view.
+
+`X` uses the tool in your hand on what is under the crosshair. Where a step needs that tool (for example the
+padlock on the lock, or the HV detector at the test point), `X` does the step with the same rules as `E`. Some
+steps can only be done with `X` and one particular tool, from a distance window: the prompt then says which tool to
+select. The wrong tool does not work and says why; using an unsuitable tool (such as the water extinguisher) on the
+part costs points. With an empty hand, or nothing to use the tool on, `X` only gives a hint.
+
+### Climbing a ladder
+
+Two stations need a ladder to replace a part: the disconnector (a cracked insulator, C02) and the auxiliary
+transformer bay (its HV fuses, C09). Take the **GRP ladder** from the inventory (the aluminium ladder is unsafe near
+electrical equipment), aim at the ladder lying beside the station and press `E`: it leans against the structure and
+you stand on it at 1.5 m. On the ladder you cannot walk, only look around. `E` does the current step (replacing
+the part); `C`, or `E` on anything else, takes you back down.
+
+Climb only after the station is switched off, locked, tested and earthed. The game lets you climb earlier, but that
+is out of order, and if the part is still live your raised hand is now 1.5 m closer to it: on the ladder you are
+**electrocuted** (one life lost) and restart on the ground.
+
 **Sound.** The game makes its sounds itself, so nothing is downloaded. You hear warning beeps, the siren and the
 electrocution (a crack, the sizzle of the arc and a thud). A disconnector, breaker or earthing switch makes a short
 arc sound when it is operated. Sound also helps you find the hazards: the transformer hums, and the 24 kV parts buzz
@@ -102,7 +140,7 @@ prompt, and the browser remembers whether you hid it with `T`.
 - **Top:** your **lives** as hearts (grey: lost), your **score**, the **route clock** and, while the emergency runs,
   its **countdown** in red.
 - **Route:** all stations in order, including the emergency (its title appears when the alarm starts), each with
-  its voltage and status:
+  its voltage and status (with **Guide me** on, each number is the one on the marker above the station):
     - ✓ green with the points: station done;
     - ▶ yellow, highlighted: the **current station**;
     - ⚡ red *outage*: the emergency countdown ran out;

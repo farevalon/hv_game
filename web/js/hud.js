@@ -2,6 +2,8 @@
 // placed in the world for VR later). Panels: legend (left), status (right), message (bottom), crosshair.
 import * as THREE from "three";
 import { drawIcon } from "./icons.js";
+import { drawGuideStrip } from "./guide.js";
+import { guideProgress } from "./taskpanel.js";
 
 const DIST = 0.5; // panels sit 0.5 m in front of the eye
 
@@ -13,7 +15,7 @@ class Panel {
     this.g = this.canvas.getContext("2d");
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
-    const material = new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false });
+    const material = new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     this.mesh.renderOrder = 1000;
     this.mesh.frustumCulled = false;
@@ -119,7 +121,8 @@ export class Hud {
     p.commit();
   }
 
-  /** state: {routeIndex, routeTotal, kase, steps:[{text, done, current}], hint, requires:[labels], seed, score, lives, maxLives} */
+  /** state: {routeIndex, routeTotal, kase, steps:[{text, done, current}], hint, requires:[labels], seed, score, lives, maxLives,
+   * guide (optional guideLabels() result: a strip of route numbers under the header)} */
   drawLegend(state) {
     const p = this.legend;
     const g = p.g;
@@ -128,7 +131,10 @@ export class Hud {
     const pr = state.progress;
     g.fillStyle = pr.emergency ? "#ff5252" : "#ffd400";
     g.font = "bold 30px sans-serif";
-    g.fillText(pr.emergency ? "⚠ EMERGENCY" : `Station ${pr.number} of ${pr.total}`, 28, 50);
+    // With Guide me on, number the header like the markers (the kiosk counts once inserted), so they never disagree.
+    const gp = state.guide ? guideProgress(state.guide) : null;
+    const [num, total] = gp && gp.number !== null ? [gp.number, gp.total] : [pr.number, pr.total];
+    g.fillText(pr.emergency ? "⚠ EMERGENCY" : `Station ${num} of ${total}`, 28, 50);
     g.fillStyle = "#cfd8dc";
     g.font = "22px sans-serif";
     g.fillText(`Score ${state.score}`, 330, 50);
@@ -136,6 +142,10 @@ export class Hud {
     g.font = "30px sans-serif";
     g.fillText("♥".repeat(state.lives) + "♡".repeat(Math.max(state.maxLives - state.lives, 0)), 480, 52);
     let y = 98;
+    if (state.guide) { // Guide me: the route numbers of the markers (guideLabels), for VR where the task panel is absent
+      drawGuideStrip(g, state.guide, 28, 84);
+      y = 138;
+    }
     if (state.kase) {
       g.fillStyle = "#ffffff";
       g.font = "bold 28px sans-serif";
@@ -169,8 +179,8 @@ export class Hud {
     p.commit();
   }
 
-  /** state: {nearest: {label, distance, zone} | null, items: [{id, unsafe}] (equipped), clock: {seconds, total,
-   * emergency}, view: "first" | "third", sound: boolean} */
+  /** state: {nearest: {label, distance, zone} | null, items: [{id, unsafe}] (equipped), held: {id, label, slot} |
+   * null (the tool in hand), clock: {seconds, total, emergency}, view: "first" | "third", sound: boolean} */
   drawStatus(state) {
     const p = this.status;
     const g = p.g;
@@ -206,10 +216,21 @@ export class Hud {
     g.fillStyle = "#b0bec5";
     g.font = "bold 20px sans-serif";
     g.fillText("EQUIPPED (I = inventory)", 20, 180);
+    // Tool in hand (1-9 or the mouse wheel select it, X uses it).
+    g.fillStyle = state.held ? "#00e5ff" : "#78909c";
+    g.font = "bold 16px sans-serif";
+    const hand = state.held ? `IN HAND ${state.held.slot}: ${state.held.label}` : "HAND EMPTY (1-9 / wheel)";
+    g.fillText(hand.length > 28 ? `${hand.slice(0, 27)}…` : hand, 282, 180);
     const items = state.items ?? [];
     if (items.length) {
       // One icon per equipped item (two rows of up to 11); unsuitable items are struck through in red.
       items.slice(0, 22).forEach((item, i) => drawIcon(g, item.id, 20 + (i % 11) * 47, 192 + Math.floor(i / 11) * 46, 40, { dark: true, unsafe: item.unsafe }));
+      const at = items.slice(0, 22).findIndex((item) => item.id === state.held?.id);
+      if (at >= 0) { // the tool in hand gets a cyan frame
+        g.strokeStyle = "#00e5ff";
+        g.lineWidth = 3;
+        g.strokeRect(20 + (at % 11) * 47 - 3, 192 + Math.floor(at / 11) * 46 - 3, 46, 46);
+      }
     } else {
       g.fillStyle = "#ffffff";
       g.font = "20px sans-serif";

@@ -40,8 +40,12 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 1. Open the **Play** link above in Chrome, Edge or Firefox on a computer. Nothing needs installing.
 2. Read the five stations on the start screen and click **Start**. Then click into the view to capture the mouse.
 3. Move with **W A S D** and look with the mouse. Aim the crosshair at equipment and press **E** to act, inspect or
-   answer. Press **I** to put on PPE or pick tools, **V** to switch between third and first person, and **M** for
-   sound on or off, **T** to hide or show the task panel.
+   answer. Press **I** to put on PPE or pick tools, **1–9** or the mouse wheel to choose the tool in your hand and
+   **X** to use it, **V** to switch between third and first person, and **M** for
+   sound on or off, **T** to hide or show the task panel. Tick **Guide me** on the start screen for numbered
+   markers above the stations in route order (current one yellow, done ones ticked). Where a part must be replaced at height, **E** on the
+   ladder climbs it (you cannot walk while on it) and **C** climbs down; climbing before the part is switched off
+   and earthed gets you electrocuted on the ladder.
 4. Follow the yellow line and the task panel (left). Watch the distance meter (top right):
    - green: safe
    - amber: vicinity zone, PPE needed
@@ -58,6 +62,7 @@ are no paid services. The full guide is in the [user guide](https://farevalon.gi
 ```bash
 uv sync                          # Python 3.12 + dev tools
 uv run python main.py            # http://localhost:8000/ (game) and /kanban/ (dashboard)
+uv run python main.py --kanban   # only the dashboard, http://localhost:8000/kanban/
 uv run python -m pytest          # tests (Python + JS logic via Node)
 uv run pre-commit install        # hooks, incl. the Conventional Commits message check
 ```
@@ -83,7 +88,7 @@ src/hv_game/
   cases/                schema (pydantic), loader/exporter, seeded generator
   safety/zones.py       approach-zone rules (twin of web/js/zones.js)
   cli.py                hv-game command
-web/                    static game (three.js, no build): index.html, js/, css/, vendor/, kanban/ dashboard
+web/                    static game (three.js, no build): index.html, js/, css/, vendor/, assets/ (CC0 models, textures), kanban/ dashboard
 kanban/board.json       agent tasks (planner, researcher, executor, reviewer, tester, generalist)
 .claude/agents/         the project's Claude Code agents
 docs/                   MkDocs site (readthedocs theme) incl. safety-basis.md
@@ -103,6 +108,9 @@ The docs site covers:
 - [requirements map](https://farevalon.github.io/hv_game/requirements/)
 - [changelog](CHANGELOG.md)
 
+Hosting: GitHub Pages (`.github/workflows/pages.yml`) or Render (`render.yaml`, a static-site Blueprint with the same
+layout: docs `/`, game `/play/`, dashboard `/kanban/`).
+
 ## Contributors
 
 - Fernando Arevalo Navas ([@farevalon](https://github.com/farevalon))
@@ -110,5 +118,6 @@ The docs site covers:
 
 ## License
 
-[MIT](LICENSE). three.js (vendored in `web/vendor/three/`) is © the three.js authors, MIT. Cite this project
+[MIT](LICENSE). three.js (vendored in `web/vendor/three/`) is © the three.js authors, MIT. The models and
+textures in `web/assets/` are CC0 1.0 (credits in `docs/assets.md`). Cite this project
 with [CITATION.cff](CITATION.cff).

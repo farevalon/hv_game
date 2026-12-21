@@ -11,3 +11,34 @@ path = "web/vendor/three/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2010-2024 three.js authors"
 SPDX-License-Identifier = "MIT"
+
+# Third-party CC0 assets used by the three.js game (sources and credits: docs/assets.md)
+[[annotations]]
+path = ["web/assets/models/Worker.glb", "web/assets/props/TrafficCone.glb", "web/assets/props/Sign_AFrame.glb"]
+precedence = "override"
+SPDX-FileCopyrightText = "Quaternius (quaternius.com), via Poly Pizza"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = "web/assets/props/Toolbox.glb"
+precedence = "override"
+SPDX-FileCopyrightText = "CreativeTrio, via Poly Pizza"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = "web/assets/textures/Gravel/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Dimitrios Savva and Jenelle van Heerden, Poly Haven (polyhaven.com)"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["web/assets/textures/Concrete/**", "web/assets/textures/PaintedSteel_Cabinet/**", "web/assets/textures/PaintedSteel_Weathered/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Rob Tuytel, Poly Haven (polyhaven.com)"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["web/assets/textures/GalvanisedSteel/**", "web/assets/textures/Fence_ChainLink/**", "web/assets/textures/HazardStripes/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Lennart Demes, ambientCG (ambientcg.com)"
+SPDX-License-Identifier = "CC0-1.0"

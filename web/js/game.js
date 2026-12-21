@@ -20,14 +20,16 @@ export function allowedSeconds(cases, base, perStep) {
   return base + perStep * cases.reduce((n, kase) => n + kase.steps.length, 0);
 }
 
-/** The point of a box closest to a standing person's raised hand at (x, z): where the arc strikes from. */
-export function strikePoint(x, z, box) {
+/** The point of a box closest to the raised hand of a person at (x, z) with the feet `elevation` m above the ground:
+ * where the arc strikes from. */
+export function strikePoint(x, z, box, elevation = 0) {
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
-  return { x: clamp(x, box.min.x, box.max.x), y: clamp(REACH_HEIGHT_M, box.min.y, box.max.y), z: clamp(z, box.min.z, box.max.z) };
+  return { x: clamp(x, box.min.x, box.max.x), y: clamp(elevation + REACH_HEIGHT_M, box.min.y, box.max.y), z: clamp(z, box.min.z, box.max.z) };
 }
 
 /**
- * stations: [{live: [{label, voltage, box: {min, max}, deenergisable}], targets: {name: {x, y, z}}, approach: {x, z}}]
+ * stations: [{live: [{label, voltage, box: {min, max}, deenergisable}], targets: {name: {x, y, z}}, approach: {x, z},
+ * stands (optional): {ladderTarget: {x, z}} where the player stands while on that ladder}]
  * background: [{label, voltage, box}] (always live).
  * emergency / emergencyStation (optional): an emergency case and its station, inserted into the route after
  * EMERGENCY_AFTER stations with its own countdown. timing: pool.timing (route and emergency clocks).
@@ -61,6 +63,7 @@ export class Game {
     this.caseIndex = 0;
     this.stepIndex = 0;
     this.equipped = new Set();
+    this.held = null; // id of the carried tool in hand (1-9 / mouse wheel select it, X uses it), or null
     this.deenergised = new Set(); // station indices
     this.results = cases.map((kase) => ({
       id: kase.id,
@@ -80,6 +83,8 @@ export class Game {
     this.start = { ...start };
     this.arrived = false; // reached the current station's approach area (respawn point after electrocution)
     this.deathTime = 0; // seconds left of the electrocution sequence
+    this.elevation = 0; // feet above the ground (m): > 0 while on a ladder; the zone rule measures from here
+    this.ladder = null; // {station, target} of the ladder the player is on
     this.orderWarned = new Set(); // "case:step:target" keys already warned about once
     this.finished = false;
     this.paused = false;
@@ -158,10 +163,12 @@ export class Game {
   toggleItem(id) {
     if (this.equipped.has(id)) {
       this.equipped.delete(id);
+      if (this.held === id) this.hold(this.toolSlots[0] ?? null); // put down: the next carried tool, or an empty hand
       return false;
     }
     this.equipped.add(id);
     const item = this.items[id];
+    if (item?.kind === "tool" && !this.held) this.hold(id); // the first tool taken goes into the empty hand
     if (item?.unsafe) {
       this.emit("say", `Unsuitable: ${item.unsafe}`, "danger", 6);
       this.emit("sound", "violation");
@@ -186,14 +193,61 @@ export class Game {
     return ids.map((id) => this.items[id]?.label ?? id);
   }
 
+  // ---- tool in hand -----------------------------------------------------------------------------------------
+  /** Carried tools in slot order: the equipped items of kind "tool", in the pool's item order (slot n = key n).
+   * PPE never takes a slot. */
+  get toolSlots() {
+    return this.pool.items.filter((item) => item.kind === "tool" && this.equipped.has(item.id)).map((item) => item.id);
+  }
+
+  /** Put tool `id` (a carried tool, or null = empty hand) in the hand; emits "held" with the id when it changes. */
+  hold(id) {
+    const next = id && this.equipped.has(id) && this.items[id]?.kind === "tool" ? id : null;
+    if (next === this.held) return this.held;
+    this.held = next;
+    this.emit("held", next);
+    return next;
+  }
+
+  /** Key 1-9: hold the tool in slot `n` (1-based). An empty slot or no tools gives feedback and keeps the hand. */
+  selectSlot(n) {
+    const slots = this.toolSlots;
+    if (!slots.length) {
+      this.emit("say", "You carry no tools: press I and take one.", "info", 3);
+    } else if (!slots[n - 1]) {
+      this.emit("say", `Slot ${n} is empty: you carry ${slots.length} tool${slots.length === 1 ? "" : "s"} (keys 1-${slots.length}).`, "info", 3);
+    } else {
+      this.hold(slots[n - 1]);
+    }
+    return this.held;
+  }
+
+  /** Mouse wheel: the next (`direction` > 0) or previous carried tool, wrapping round. */
+  cycleTool(direction) {
+    const slots = this.toolSlots;
+    if (!slots.length) {
+      this.emit("say", "You carry no tools: press I and take one.", "info", 3);
+      return this.held;
+    }
+    const at = slots.indexOf(this.held);
+    const step = direction < 0 ? -1 : 1;
+    const next = at < 0 ? (step > 0 ? 0 : slots.length - 1) : (at + step + slots.length) % slots.length;
+    return this.hold(slots[next]);
+  }
+
   /** Worst zone verdict at (x, z) with the current equipment ("ok", "warning", "violation_…"). No side effects. */
   verdictAt(x, z) {
     let worst = "ok";
     for (const part of this.liveParts()) {
-      const verdict = judge(distanceToBox(x, z, part.box), this.pool.voltages[part.voltage], this.equipped);
+      const verdict = judge(this.distanceTo(x, z, part), this.pool.voltages[part.voltage], this.equipped);
       if (VERDICT_RANK[verdict] > VERDICT_RANK[worst]) worst = verdict;
     }
     return worst;
+  }
+
+  /** Distance from the player at (x, z), at the current elevation, to a live part (zones.js rule). */
+  distanceTo(x, z, part) {
+    return distanceToBox(x, z, part.box, undefined, undefined, this.elevation);
   }
 
   // ---- per-frame update --------------------------------------------------------------------------------------
@@ -205,7 +259,7 @@ export class Game {
     let worst = { verdict: "ok" };
     for (const part of this.liveParts()) {
       const level = this.pool.voltages[part.voltage];
-      const distance = distanceToBox(x, z, part.box);
+      const distance = this.distanceTo(x, z, part);
       const verdict = judge(distance, level, this.equipped);
       if (!nearest || distance < nearest.distance) {
         nearest = { label: partName(part, level), distance, zone: classify(distance, level), victim: part.victim };
@@ -276,7 +330,7 @@ export class Game {
     const gameOver = this.lives <= 0;
     this.emit("lives", this.lives);
     this.emit("electrocuted", {
-      name, voltage: level.label, text, point: strikePoint(x, z, part.box), player: { x, z }, lives: this.lives, gameOver,
+      name, voltage: level.label, text, point: strikePoint(x, z, part.box, this.elevation), player: { x, z }, lives: this.lives, gameOver,
     });
     this.emit("alarm");
     this.emit("sound", "zap");
@@ -293,6 +347,8 @@ export class Game {
   /** End of the electrocution sequence: restart at the respawn point (the station's steps done so far stay done). */
   respawn() {
     this.deathTime = 0;
+    this.elevation = 0; // back on the ground, off any ladder
+    this.ladder = null;
     const p = this.respawnPoint();
     this.emit("respawn", p.x, p.z);
     this.emit("say", `You restart at ${this.arrived ? "this station" : "the last safe point of the route"}. ${this.hint(p.x, p.z)}`, "info", 5);
@@ -362,6 +418,10 @@ export class Game {
       this.emit("say", `Press I and equip: ${this.labels(this.missing(step.items)).join(", ") || "remove unsuitable items"}.`, "info", 4);
       return;
     }
+    if (step.type === "use") {
+      this.emit("say", `${this.toolAdvice(step)}: ${step.text}.`, "info", 4);
+      return;
+    }
     // interact step: the current target if it is within reach
     const goal = this.station.targets[step.target];
     const d = Math.hypot(x - goal.x, z - goal.z);
@@ -374,26 +434,99 @@ export class Game {
       }
       return;
     }
+    if (this.stepBlocked(step, d)) return;
+    this.completeStep();
+  }
+
+  /** The rules every interact or use step checks once the player is within its reach (distance `d` to the
+   * target): not too close, nothing unsuitable equipped, nothing required missing. Emits the feedback and returns
+   * true if the step is blocked. */
+  stepBlocked(step, d) {
     if (d < step.min_m) {
       this.emit("say", `Too close: step back. ${step.text}.`, "warning", 3); // min_m is from the body centre; the text gives the rule
       this.flagPenalty("too_close", `Too close for: ${step.text}`);
-      return;
+      return true;
     }
     const unsafe = this.unsafeEquipped();
     if (unsafe.length) {
       const names = this.labels(unsafe).join(", ");
       // Already charged when the item was picked: here the step is only blocked, with a hint.
       this.emit("say", `Remove unsuitable items first: ${names} (press I).`, "warning", 4);
-      return;
+      return true;
     }
-    const missing = this.missing(step.requires);
+    const missing = this.missing(step.requires ?? []);
     if (missing.length) {
       const text = `You need: ${this.labels(missing).join(", ")}.`;
       this.emit("say", `${text} Press I to equip.`, "warning", 4);
       this.flagPenalty("missing_items", `Tried "${step.text}" without ${this.labels(missing).join(", ")}`);
-      return;
+      return true;
     }
-    this.completeStep();
+    return false;
+  }
+
+  /**
+   * What X does with the held tool on an aimed object `hit` (as for actionFor) with the player at (x, z) (pure, no
+   * side effects). Returns {kind, prompt}: "use" (the current step wants this tool on this target: a use step, or an
+   * interact step that requires the held tool), "wrongTool" (the current use step's target, with another tool),
+   * "idle" (a tool in hand, nothing to use it on), "noTool" (empty hand) or "none" (no input now).
+   */
+  useAction(hit, x, z) {
+    if (this.finished || this.paused || this.dying) return { kind: "none", prompt: "" };
+    if (!this.held) return { kind: "noTool", prompt: "" };
+    const step = this.step;
+    const label = this.items[this.held]?.label ?? this.held;
+    const onTarget = this.aimsAtStep(hit, x, z);
+    if (onTarget && step.type === "use") {
+      if (this.held !== step.tool) return { kind: "wrongTool", prompt: `X: use the ${label}` };
+      const goal = this.station.targets[step.target];
+      const far = goal && Math.hypot(x - goal.x, z - goal.z) > step.max_m;
+      return { kind: "use", prompt: far ? `Move closer (${step.max_m} m) — ${step.text}` : `X: ${step.text}` };
+    }
+    if (onTarget && step.type === "interact" && step.requires.includes(this.held)) {
+      return { kind: "use", prompt: `X: ${step.text}` };
+    }
+    return { kind: "idle", prompt: "" };
+  }
+
+  /** True if `hit` means the current interact/use step's target at this station (the target itself, or, within
+   * the step's reach, any mesh of the station: see groundAction). */
+  aimsAtStep(hit, x, z) {
+    const step = this.step;
+    if (!hit || hit.station !== this.caseIndex || !this.atStation(x, z)) return false;
+    if (step?.type !== "interact" && step?.type !== "use") return false;
+    if (hit.target === step.target) return true;
+    const goal = this.station.targets[step.target];
+    return Boolean(goal) && Math.hypot(x - goal.x, z - goal.z) <= step.max_m;
+  }
+
+  /**
+   * The player pressed X while aiming at `hit` (see useAction). A use step completes with its tool from within
+   * [min_m, max_m] of its target and the step's other rules (stepBlocked); an interact step that requires the held
+   * tool works as with E. The wrong tool, an empty hand or nothing to use it on gives feedback; using an unsuitable
+   * (distractor) tool on the target is charged once per step. Returns the action.
+   */
+  useHeldTool(hit, x, z) {
+    const action = this.useAction(hit, x, z);
+    const step = this.step;
+    const label = this.items[this.held]?.label ?? this.held;
+    if (action.kind === "use" && step.type === "interact") {
+      this.interact(x, z);
+    } else if (action.kind === "use") {
+      const goal = this.station.targets[step.target];
+      const d = Math.hypot(x - goal.x, z - goal.z);
+      if (d > step.max_m) this.emit("say", `Move closer (${step.max_m} m): ${step.text}.`, "info", 3);
+      else if (!this.stepBlocked(step, d)) this.completeStep();
+    } else if (action.kind === "wrongTool") {
+      const item = this.items[this.held];
+      this.emit("say", `Wrong tool: ${item?.unsafe ?? `the ${label} is not for this step.`} Select the ${this.labels([step.tool])[0]} (1-9 or the mouse wheel).`, "warning", 5);
+      this.emit("sound", "violation");
+      if (item?.unsafe) this.flagPenalty("unsafe_item", `Used the ${label}: ${item.unsafe}`, `${this.kase.id}:${this.stepIndex}:use:${this.held}`);
+    } else if (action.kind === "noTool") {
+      this.emit("say", "Nothing in hand: select a tool with 1-9 or the mouse wheel (press I to take tools).", "info", 3);
+    } else if (action.kind === "idle") {
+      this.emit("say", `Nothing to use the ${label} on here.`, "info", 2);
+    }
+    return action;
   }
 
   /** The player tried a later step's target. Parts can sit 0.4 m apart, so a first press may be a near-miss:
@@ -413,23 +546,36 @@ export class Game {
    * What E does on an aimed object `hit` = {station: route index or null, target: step target name or null,
    * label, info} with the player at (x, z) (pure, no side effects). Returns {kind, prompt}:
    * "decide" (a question step at this station: E opens it whatever is aimed at), "step" (the current step's
-   * target), "later" (a later step's target at this station: the order rule applies), "inspect" (plain
-   * equipment, or anything away from the current station: info only), or "none".
+   * target), "later" (a later step's target at this station: the order rule applies), "climb" (the ladder of a
+   * later climb step: the order rule applies, but the player does climb, and the zone rule judges the height),
+   * "climbDown" (on a ladder, anything but the current step), "inspect" (plain equipment, or anything away from the
+   * current station: info only), or "none".
    */
   actionFor(hit, x, z) {
+    const action = this.groundAction(hit, x, z);
+    // On a ladder, E acts on the current step (or opens its question); anything else means climbing down.
+    if (this.elevation > 0 && !this.finished && !this.paused && !this.dying && action.kind !== "step" && action.kind !== "decide") {
+      return { kind: "climbDown", prompt: "E or C: climb down the ladder" };
+    }
+    return action;
+  }
+
+  groundAction(hit, x, z) {
     if (this.finished || this.paused || this.dying) return { kind: "none", prompt: "" };
     const step = this.step;
     const here = this.atStation(x, z);
     if (here && step?.type === "choose") return { kind: "decide", prompt: `E: decide — ${step.text}` };
     if (!hit) return { kind: "none", prompt: "" };
     if (here && hit.station === this.caseIndex && hit.target) {
+      if (step?.type === "use" && step.target === hit.target) return { kind: "step", prompt: `${this.toolAdvice(step)} — ${step.text}` };
       if (step?.type === "interact" && step.target === hit.target) {
         const goal = this.station.targets[step.target];
         const far = goal && Math.hypot(x - goal.x, z - goal.z) > step.max_m;
         return { kind: "step", prompt: far ? `Move closer (${step.max_m} m) — ${step.text}` : `E: ${step.text}` };
       }
       const later = this.kase.steps.slice(this.stepIndex + 1).find((s) => s.type === "interact" && s.target === hit.target);
-      if (later) return { kind: "later", prompt: `E: use the ${hit.label}`, step: later };
+      if (later && later.climb_to_m > 0 && this.elevation === 0) return { kind: "climb", prompt: `E: ${later.text}`, step: later };
+      if (later && this.elevation === 0) return { kind: "later", prompt: `E: use the ${hit.label}`, step: later };
     }
     // Close to the current target, any mesh of this station (housing, a part) means the step: a target nearer
     // than the camera offset may be impossible to put under the crosshair.
@@ -447,10 +593,69 @@ export class Game {
       this.interact(x, z);
     } else if (action.kind === "later") {
       this.outOfOrder(action.step);
+    } else if (action.kind === "climb") {
+      this.climbEarly(action.step, x, z);
+    } else if (action.kind === "climbDown") {
+      this.climbDown(x, z);
     } else if (action.kind === "inspect") {
       this.emit("say", `${hit.label[0].toUpperCase()}${hit.label.slice(1)}: ${hit.info}`, "info", 6);
     }
     return action;
+  }
+
+  // ---- ladders ----------------------------------------------------------------------------------------------
+  /** Put the player on (climb_to_m > 0) or off (0) the ladder of `step` at the current station; emits "climb" with
+   * {elevation, x, z, station, target}: where the player now stands (the ladder's stand, or its foot). */
+  climb(step) {
+    const station = this.station;
+    const foot = station.targets[step.target];
+    const up = step.climb_to_m > 0;
+    const spot = up ? station.stands?.[step.target] ?? foot : foot;
+    this.elevation = step.climb_to_m;
+    this.ladder = up ? { station: this.caseIndex, target: step.target } : null;
+    this.emit("climb", { elevation: this.elevation, x: spot.x, z: spot.z, station: this.caseIndex, target: step.target });
+  }
+
+  /**
+   * E on the ladder of a later climb step. Climbing is never blocked by the order: the order rule warns (and charges
+   * a repeat), and the player climbs; if the station is still live, the zone rule at the new height decides. The
+   * ladder itself must be at hand: the items rule (unsafe items, missing ladder) applies as for any step.
+   */
+  climbEarly(step, x, z) {
+    if (this.paused || this.dying || this.elevation > 0) return;
+    const goal = this.station.targets[step.target];
+    if (Math.hypot(x - goal.x, z - goal.z) > step.max_m) {
+      this.emit("say", `Move closer (${step.max_m} m) to the ladder.`, "info", 2);
+      return;
+    }
+    const unsafe = this.unsafeEquipped();
+    if (unsafe.length) {
+      this.emit("say", `Remove unsuitable items first: ${this.labels(unsafe).join(", ")} (press I).`, "warning", 4);
+      return;
+    }
+    const missing = this.missing(step.requires);
+    if (missing.length) {
+      this.emit("say", `You need: ${this.labels(missing).join(", ")}. Press I to equip.`, "warning", 4);
+      this.flagPenalty("missing_items", `Tried "${step.text}" without ${this.labels(missing).join(", ")}`);
+      return;
+    }
+    this.outOfOrder(step);
+    this.climb(step);
+  }
+
+  /** Leave the ladder (C, or E on anything but the current step): completes the current climb-down step, otherwise
+   * just returns to the ladder's foot. */
+  climbDown(x, z) {
+    if (this.elevation === 0 || this.paused || this.dying || this.finished) return;
+    const step = this.step;
+    if (step?.type === "interact" && step.climb_to_m === 0) {
+      this.interact(x, z);
+      if (this.elevation === 0) return;
+    }
+    const kase = this.cases[this.ladder.station];
+    const down = kase.steps.find((s) => s.target === this.ladder.target && s.climb_to_m === 0) ?? { target: this.ladder.target, climb_to_m: 0 };
+    this.climb(down);
+    this.emit("say", "Back on the ground.", "info", 2);
   }
 
   /**
@@ -495,7 +700,8 @@ export class Game {
   completeStep() {
     const step = this.step;
     const kase = this.kase;
-    if (step.type === "interact") {
+    if (step.type === "interact" || step.type === "use") {
+      if (step.climb_to_m !== undefined && step.climb_to_m !== null) this.climb(step);
       this.emit("effect", this.caseIndex, step.target);
       this.emit("say", step.done_text, "success", 4);
     } else if (step.type === "equip") {
@@ -553,6 +759,14 @@ export class Game {
     if (this.finished) return "Route complete.";
     const step = this.step;
     if (!step) return "";
+    const ladder = this.elevation > 0
+      ? `On the ladder (${this.elevation} m): movement is locked; C or E climbs down. ` : "";
+    if (this.elevation > 0 && step.type === "interact" && step.climb_to_m === 0) return "On the ladder: press C or E to climb down.";
+    if (ladder) return ladder + this.groundHint(x, z, step);
+    return this.groundHint(x, z, step);
+  }
+
+  groundHint(x, z, step) {
     if (!this.atStation(x, z)) {
       return this.kase.emergency
         ? "EMERGENCY: go to the control kiosk (blue beacon)."
@@ -566,6 +780,15 @@ export class Game {
     if (step.type === "choose") return "Press E to answer the question.";
     const unsafe = this.unsafeEquipped();
     if (unsafe.length) return `Remove unsuitable items: ${this.labels(unsafe).join(", ")} (press I).`;
+    if (step.type === "use") return `${this.toolAdvice(step)} at the highlighted part.`;
     return "Go to the highlighted part and press E.";
+  }
+
+  /** How to get a use step's tool working: take it (I), select it (1-9 / wheel), or press X. */
+  toolAdvice(step) {
+    const label = this.labels([step.tool])[0];
+    if (!this.equipped.has(step.tool)) return `Press I and take the ${label}, then press X`;
+    if (this.held !== step.tool) return `Select the ${label} (1-9 or the mouse wheel) and press X`;
+    return `Press X with the ${label}`;
   }
 }

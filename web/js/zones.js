@@ -20,11 +20,13 @@ export function judge(distance, level, equipped) {
   return "ok";
 }
 
-/** Distance from a standing person at (x, z) to a box {min:{x,y,z}, max:{x,y,z}} (world, metres). */
-export function distanceToBox(x, z, box, bodyRadius = BODY_RADIUS_M, reach = REACH_HEIGHT_M) {
+/** Distance from a standing person at (x, z), feet `elevation` m above the ground (0 = floor, > 0 = on a ladder),
+ * to a box {min:{x,y,z}, max:{x,y,z}} (world, metres). A negative elevation throws a RangeError (as zones.py). */
+export function distanceToBox(x, z, box, bodyRadius = BODY_RADIUS_M, reach = REACH_HEIGHT_M, elevation = 0) {
+  if (elevation < 0) throw new RangeError("elevation must not be negative");
   const dx = Math.max(box.min.x - x, 0, x - box.max.x);
   const dz = Math.max(box.min.z - z, 0, z - box.max.z);
   const horizontal = Math.max(Math.hypot(dx, dz) - bodyRadius, 0);
-  const dy = Math.max(box.min.y - reach, 0, -box.max.y);
+  const dy = Math.max(box.min.y - (elevation + reach), 0, elevation - box.max.y);
   return Math.hypot(horizontal, dy);
 }

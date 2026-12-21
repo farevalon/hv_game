@@ -6,21 +6,79 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Finish the three.js version and freeze it (PR not opened yet, not merged)
+### Three.js v1: climbing, CC0 worker and visuals, tool in hand, Guide me, kanban Planned stage, Render (PR not merged yet)
 
 PR [#23](https://github.com/farevalon/hv_game/pull/23) was merged before its last two commits arrived (the
-cost-label docs and the finished three.js game, `284724e` and `e9c49cf`). This PR brings them to `main`; their
-changes are listed in the PR #23 section below. After the merge, `main` is tagged `v0.2.0-threejs`, the frozen
-version playable at `/play/` and the baseline for the Unity version.
+cost-label docs and the finished three.js game, `284724e` and `e9c49cf`). This PR brings them to `main` (their
+changes are listed in the PR #23 section below) together with the v1 work listed here. The freeze (tag
+`v0.2.0-threejs`) follows the next PR, which adds the planned cases C10–C12 and the kiosk screen.
+
+#### Added
+
+- Render deployment (T-137): `render.yaml` Blueprint for a static site with the same layout as GitHub Pages (docs `/`,
+  game `/play/`, dashboard `/kanban/`); the assembly moved to `scripts/assemble_site.sh`, used by both hosts.
+- Climbing and part replacement (T-45): C02 (disconnector) replaces a cracked support insulator and C09 (auxiliary
+  transformer bay) the three HV fuse-links from a GRP ladder, only after isolating, locking, testing and earthing
+  (on the HV and the LV side for the transformer). Interact steps get `climb_to_m` (≤ 2.0 m standing height,
+  TRBS 2121-2; checked by `schema.py` `_climbs`: up only after `deenergised_by`, down before the case ends). `E` on
+  the ladder climbs it and locks movement, `C` (or `E` on anything else) climbs down. Climbing early is allowed but
+  out of order, and the zone rule then measures from the raised feet (hand at elevation + 2.25 m, in `zones.py` and
+  `zones.js`), so a live station electrocutes the player on the ladder. Procedural GRP ladders in `stations.js`
+  (`ladderSpot`); the case pages show climb steps (climb to 1.5 m / back to the ground).
+- Items: `earthing_set` (portable earthing and short-circuiting set, IEC 61230), `grp_ladder` (non-conductive
+  leaning ladder), `fuse_tongs` (insulating HV fuse tongs) and the distractor `aluminium_ladder` (a metal ladder
+  conducts, DGUV-I 208-016 5.2).
+- Tests: climbing early at C02 and C09 while live, ladder stands at every slot clear of other stations' and the
+  background's vicinity zones at 1.5 m, and `distanceToBox` rejects a negative elevation like `distance_to_box`.
+- Visual pass (T-39, T-130): CC0 PBR texture sets (gravel, concrete, painted and galvanised steel, hazard stripes,
+  chain-link), the Quaternius worker model and a few props in `web/assets/`, loaded by `web/js/assets.js` (plain
+  colours in Node); rounded housings, porcelain insulator sheds, radiators, soft sun shadows. Sources, licences and
+  checks: [Assets and credits](https://farevalon.github.io/hv_game/assets/). Signs, route line, marker and HUD panels skip tone mapping
+  (`toneMapped: false`) so their safety colours stay exact; concrete and galvanised steel are tinted to neutral grey
+  (low metalness, no environment map).
+- Tool in hand (T-108): the carried tools (never PPE) fill slots 1–9 in pool order; `1`–`9` and the mouse wheel
+  (wrapping) choose the tool in hand, and `X` uses it on the aimed object (`game.js`: `toolSlots`, `held`,
+  `selectSlot`, `cycleTool`, `useAction`, `useHeldTool`; keys and wheel in `controls.js`). An interact step that
+  requires the held tool works with `X` as with `E`; a new step type `use` (schema `UseStep`: `tool`, `target`,
+  `min_m`, `max_m`, `requires`) completes only with its tool from within the distance window, ready for C11/C12.
+  The wrong tool or an empty hand gives feedback (an unsuitable tool used on the part is charged once per step).
+  The tool shows in the worker's right hand, as a first-person view model with the worker's hand (`player.js`)
+  and on the HUD (cyan frame, *IN HAND*); every tool item has a model. Node and schema tests; controls in the user
+  guide, usage page, README and in-game help. `E` interactions are unchanged.
+- Guide me (T-134): a *Guide me* checkbox on the start and pause screens (off by default, remembered) floats a
+  numbered marker above each station of the run in route order (`web/js/guide.js`: canvas sprites, `toneMapped:
+  false`, depth test off): the current station yellow and larger, finished ones ticked (✗ if not completed), upcoming
+  ones dimmed. Labels from the pure `guideLabels(game)` in `taskpanel.js`: the emergency kiosk is numbered only once
+  the emergency is inserted (`game.emergencyIndex`), and the later numbers shift. The task panel route and the
+  in-scene legend (VR) show the same numbers. Display only (no raycast, obstacle, zone or score effect). Node tests;
+  user guide, usage page and README.
+
+#### Changed
+
+- Kanban: new *Planned* stage (owner: planner) between Backlog and the work columns (T-114). Backlog holds every
+  possible task; planned tasks carry a `description` and `done`, a definition of done as checkable criteria.
+  `scripts/kanban.py plan <id> --description … --done …` sets them and moves the task; `move <id> planned` refuses
+  a task without them. The Kanban page and the dashboard show both on active cards (escaped), `sync` puts them in
+  the issue body as a task list, and older boards get the column on load. The planner, executor, reviewer and
+  tester agents work from and check against the definition of done.
 
 #### Fixed
+
+- Insulating or leather gloves showed as red boxes beside the worker model's wrists while the hands stayed bare
+  (T-132): the model's hand triangles now get their own material, recoloured per glove class (skin colour
+  without gloves); the box figure still uses its glove spheres.
+- The chain-link fence fabric broke into dashes up close and vanished beyond ~2 m (alpha test on the mipmapped
+  texture, T-131). It now uses only the texture's alpha with a flat wire colour, raised with the sampled mip level
+  and alpha-blended, so the mesh stays visible across the whole section; the fabric no longer casts shadows.
+- `scripts/kanban.py` crashed on a Windows cp1252 console when a title had characters such as ≥, Δ or —; it now
+  writes stdout and stderr as UTF-8 (T-113).
 
 - `uv run reuse` crashed with `NoEncodingModuleError`: the dev group now installs `reuse[charset-normalizer]`
   (T-52). The pre-commit hook was not affected.
 
 #### Usage
 
-**Claude Code usage:** 1 session, 166,325,892 tokens (2,546 in / 1,172,008 out / 4,003,128 cache write / 161,148,210 cache read), API-equivalent cost $78.03 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-21, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** 1 session, 276,601,514 tokens (4,622 in / 1,861,553 out / 7,804,132 cache write / 266,931,207 cache read), API-equivalent cost $132.83 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-haiku-5-5, claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-21, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
 The source counts whole days, so this window overlaps the PR #23 figure (same day); don't add the two.
 
 ### HV safety trainer prototype ([#23](https://github.com/farevalon/hv_game/pull/23), merged 2026-12-21)

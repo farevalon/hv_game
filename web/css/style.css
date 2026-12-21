@@ -76,6 +76,11 @@ th, td { border-bottom: 1px solid #e0e0e0; padding: 6px 8px; text-align: left; v
 .tp-route .tp-outage .tp-pts, .tp-route .tp-missed .tp-pts { color: #ef9a9a; }
 .tp-route .tp-todo, .tp-steps .tp-todo { color: #b0bec5; }
 .tp-route .tp-em .tp-name b { color: #ff5252; }
+.tp-route .tp-guide { display: inline-block; min-width: 1.4em; padding: 0 3px; border-radius: 0.7em; text-align: center;
+  background: #455a64; color: #fff; } /* Guide me: same number as the marker above the station */
+.tp-route .tp-current .tp-guide { background: #ffd400; color: #1a1a1a; }
+.tp-route .tp-done .tp-guide { background: #2e7d32; }
+.tp-route .tp-em .tp-name b.tp-guide { color: #fff; background: #c62828; }
 .tp-task.tp-em > b { color: #ff8a80; }
 .tp-brief { margin: 3px 0 6px; color: #cfd8dc; }
 .tp-needs { margin: 6px 0 0; color: #ffcc80; }

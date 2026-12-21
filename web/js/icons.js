@@ -367,6 +367,27 @@ const DRAW = {
       }, C.blue, C.blue, 1);
     }, false);
   },
+  earthing_set(g, p) {
+    p.bar([[3, 22], [13, 9]], p.accent(C.orange), 2.6); // insulating earthing stick
+    p.shape(() => rrect(g, 11.5, 4, 5, 6, 1.2), C.steel, OUTLINE, 1.4); // clamp
+    p.shape(() => {
+      g.moveTo(16, 8);
+      g.bezierCurveTo(23, 10, 22, 18, 16, 20.5);
+    }, null, C.green, 2.2); // earthing lead
+    p.shape(() => rrect(g, 13, 19, 6, 3.5, 1), C.yellow, OUTLINE, 1.2);
+  },
+  grp_ladder(g, p) {
+    ladderIcon(g, p, p.accent(C.yellow));
+  },
+  aluminium_ladder(g, p) {
+    ladderIcon(g, p, p.accent(C.silver));
+  },
+  fuse_tongs(g, p) {
+    p.bar([[4, 22], [11, 12]], p.accent(C.orange), 3);
+    p.bar([[20, 22], [13, 12]], p.accent(C.orange), 3);
+    p.shape(() => rrect(g, 8, 2.5, 8, 9, 2), C.white, OUTLINE, 1.5); // HV fuse-link held by the jaws
+    p.shape(() => g.rect(8, 5.5, 8, 3), C.red, OUTLINE, 1);
+  },
   metal_tape(g, p) {
     p.shape(() => g.rect(14, 15.5, 8.5, 3.5), C.silver, OUTLINE, 1.5);
     p.shape(() => {
@@ -545,6 +566,18 @@ const DRAW = {
   },
 };
 
+function ladderIcon(g, p, rails) {
+  p.bar([[7, 22], [9.5, 2]], rails, 2.4);
+  p.bar([[17, 22], [14.5, 2]], rails, 2.4);
+  p.shape(() => {
+    for (const y of [6, 10, 14, 18]) {
+      const inset = (22 - y) / 8;
+      g.moveTo(7.6 + inset * 0.6, y);
+      g.lineTo(16.4 - inset * 0.6, y);
+    }
+  }, null, OUTLINE, 1.6);
+}
+
 function speaker(g, p) {
   p.shape(() => poly(g, [[2.5, 9], [6.5, 9], [12, 4], [12, 20], [6.5, 15], [2.5, 15]]), p.accent(C.ui));
 }
@@ -553,7 +586,8 @@ function speaker(g, p) {
 export const ITEM_ICON_IDS = Object.freeze([
   "arc_suit", "face_shield", "gloves_class0", "helmet", "boots", "fleece_jacket", "leather_gloves",
   "insulated_tools", "lv_tester", "hv_detector", "thermal_camera", "padlock_tag", "ct_shorting_link",
-  "insulating_cover", "voltage_pen", "co2_extinguisher", "water_extinguisher", "metal_tape",
+  "insulating_cover", "voltage_pen", "co2_extinguisher", "water_extinguisher", "metal_tape", "earthing_set",
+  "grp_ladder", "fuse_tongs", "aluminium_ladder",
 ]);
 /** Pictograms for HUD states and toggles. */
 export const UI_ICON_IDS = Object.freeze([

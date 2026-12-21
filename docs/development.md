@@ -51,6 +51,14 @@ the branch ruleset; renaming a job blocks merging.
 `.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
 (see [Architecture](architecture.md#published-site)).
 
+The same site can also run on [Render](https://render.com) as a static site: `render.yaml` is a Blueprint (Render
+dashboard → New → Blueprint → this repository). Its build command installs the standalone uv binary (uv then fetches Python 3.12, so the build does not rely
+on a system Python), exports the cases, runs
+`mkdocs build --strict` and `scripts/assemble_site.sh`, and publishes `site/`. Both hosts use that one script to put
+the game under `/play/` and the dashboard under `/kanban/`, so the layouts cannot drift. No secrets are needed;
+`/kanban/board.json` is served with `Cache-Control: no-cache`. Render deploys on pushes to `main` that touch the
+paths in its `buildFilter`.
+
 ## Commits and pull requests
 
 - Work on a feature branch (`feature/…`, `fix/…`, `docs/…`); never commit to `main`.
@@ -76,9 +84,9 @@ checks, the researcher's domain and sources, and how the tester starts the game.
 
 | Agent | Role |
 |---|---|
-| planner | Splits a feature into small kanban tasks with acceptance criteria |
+| planner | Keeps the backlog of possible tasks and selects tasks into *Planned* with a description and a definition of done |
 | researcher | Checks domain facts against authoritative sources; here: safety values (distances, clearances, PPE, procedures) before they enter the pool |
-| executor | The coder: implements one task (code, content, tests, docs) |
+| executor | The coder: implements one planned task (code, content, tests, docs) and checks its definition of done |
 | reviewer | Reads the code of a finished task: correctness, domain content, conventions |
 | tester | Uses the app as a user would; here: plays the game (every case, the emergency, deliberate violations, legend, scoring, report) |
 | generalist | Anything that fits no other role, or a stand-in for a role that isn't loaded yet |
@@ -89,14 +97,33 @@ Rules:
 - Reviewer and tester findings become new executor tasks.
 - A task moves to `done` only after the reviewer has passed it.
 
-Tasks live in `kanban/board.json` (one task per line, columns backlog → in_progress → review → done):
+Tasks live in `kanban/board.json`, one task per line. The columns are stages, each with one owner:
+
+| Stage | Owner | What is in it |
+|---|---|---|
+| Backlog | planner | Every possible task, rough ideas included; a title is enough |
+| Planned | planner | Tasks selected from the backlog to be worked on next, each with a `description` and `done`, the definition of done (a list of checkable criteria) |
+| Research | researcher | Facts to verify before they enter code or content |
+| In progress | executor | Work being implemented; the executor takes tasks from *Planned* (or research output), not straight from the backlog |
+| Review | reviewer | Finished work, checked against the definition of done and the conventions |
+| Testing | tester | User-visible changes, tested in the running app against the definition of done |
+| Done | | Passed review (and testing where needed) |
 
 ```bash
 uv run python scripts/kanban.py                    # show the board
+uv run python scripts/kanban.py plan T-9 --description "What and why" --done "Criterion 1" --done "Criterion 2"
 uv run python scripts/kanban.py move T-9 review    # move a task
 ```
 
+`plan` stores the description and the definition of done and moves the task to *Planned*; `move <id> planned`
+refuses a task that lacks either. The Kanban page and the dashboard show both on the cards of the active stages
+(Planned to Testing), and `sync` writes them into the issue body, the definition of done as a task list.
+
 The board appears on the [Kanban](kanban.md) page of this site (rendered at every build) and on the
-[dashboard](https://farevalon.github.io/hv_game/kanban/). `scripts/kanban.py sync` mirrors the tasks to GitHub
+[dashboard](https://farevalon.github.io/hv_game/kanban/). The dashboard reads top to bottom: overall progress
+with a bar by stage, one box per agent (done / total and open; click to filter), one count box per stage on the
+same grid as the board so each sits above its column (hidden when the board wraps on narrow screens; the
+column headers keep the counts), then the cards (group by stage or by agent; local:
+`uv run python main.py --kanban`). `scripts/kanban.py sync` mirrors the tasks to GitHub
 Issues with `KANBAN_GITHUB_TOKEN` from `.env`; the token is never published. Syncing is outward-facing, so it
 runs only when the user asks.

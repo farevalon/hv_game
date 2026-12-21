@@ -1,6 +1,7 @@
 // Player controls: pointer-lock mouse look, WASD/arrow movement, collision with station footprints, and the
 // camera (third person over the shoulder by default, V = first person). Input is kept apart from the game rules
-// (game.js), so a VR controller can replace this module later; VR = first person (setView("first"), and set
+// (game.js), so a VR controller can replace this module later; the mouse wheel and keys 1-9 only pick the tool in
+// hand (main.js passes them to the game); VR = first person (setView("first"), and set
 // `allowThirdPerson = false` so V cannot switch back).
 import * as THREE from "three";
 import { BODY_RADIUS_M } from "./zones.js";
@@ -16,6 +17,25 @@ const MIN_CAMERA_DISTANCE = 0.35;
 /** The other view mode ("third" <-> "first"); stays "first" if third person is not allowed (VR). */
 export function nextView(view, allowThirdPerson = true) {
   return view === "first" && allowThirdPerson ? "third" : "first";
+}
+
+/** Tool slot (1-9) for a key code (Digit1-9 or Numpad1-9), else null (pure). */
+export function slotForKey(code) {
+  const match = /^(?:Digit|Numpad)([1-9])$/.exec(code ?? "");
+  return match ? Number(match[1]) : null;
+}
+
+const WHEEL_NOTCH = 50; // pixels of wheel delta per tool step (one notch of a mouse wheel is about 100)
+
+/**
+ * Accumulate a wheel event's delta (`deltaMode` 0 = pixels, 1 = lines, 2 = pages) into `accum` and return
+ * {accum, step}: step = +1 (next tool, wheel down), -1 (previous) or 0. A touchpad's many small deltas add up to one
+ * step per notch instead of skipping tools (pure).
+ */
+export function wheelStep(accum, deltaY, deltaMode = 0) {
+  const total = accum + deltaY * (deltaMode === 1 ? 40 : deltaMode === 2 ? 800 : 1);
+  if (Math.abs(total) < WHEEL_NOTCH) return { accum: total, step: 0 };
+  return { accum: 0, step: Math.sign(total) };
 }
 
 export const VIEWS = ["first", "third"];
@@ -65,6 +85,7 @@ export class FirstPersonControls {
     this.obstacles = []; // THREE.Box3 footprints
     this.enabled = false;
     this.frozen = false; // input ignored (electrocution sequence)
+    this.climbing = false; // on a ladder: movement locked to the ladder (look around only), feet at rig.position.y
     this.pitch = 0;
     this.speed = 0; // horizontal speed of the last update (m/s), for the walk animation
     this.view = "third";
@@ -72,11 +93,20 @@ export class FirstPersonControls {
     this.listeners = [];
     // Camera effects set by main.js: shake (m), roll (rad), drop (m, first person), extra distance (m, third person).
     this.effect = { shake: 0, roll: 0, drop: 0, pullOut: 0, pitch: 0 };
+    // Mouse wheel (pointer locked): main.js sets onToolWheel(step) to cycle the held tool (+1 next, -1 previous).
+    this.onToolWheel = null;
+    this.wheelAccum = 0;
 
     document.addEventListener("mousemove", (e) => {
       if (!this.enabled || this.frozen || document.pointerLockElement !== this.dom) return;
       this.rig.rotation.y -= e.movementX * 0.0022;
       this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0022, -1.35, 1.35);
+    });
+    document.addEventListener("wheel", (e) => {
+      if (!this.enabled || this.frozen || document.pointerLockElement !== this.dom) return;
+      const { accum, step } = wheelStep(this.wheelAccum, e.deltaY, e.deltaMode);
+      this.wheelAccum = accum;
+      if (step) this.onToolWheel?.(step);
     });
     document.addEventListener("keydown", (e) => this.keys.add(e.code));
     document.addEventListener("keyup", (e) => this.keys.delete(e.code));
@@ -115,8 +145,15 @@ export class FirstPersonControls {
   }
 
   teleport(x, z, yaw) {
+    this.climbing = false;
     this.rig.position.set(x, 0, z);
     if (yaw !== undefined) this.rig.rotation.y = yaw;
+  }
+
+  /** Stand at (x, z) with the feet `elevation` m up (on a ladder: movement locked); 0 = back on the ground. */
+  climbTo(x, z, elevation) {
+    this.rig.position.set(x, elevation, z);
+    this.climbing = elevation > 0;
   }
 
   /** Point the view towards (x, z). */
@@ -126,7 +163,7 @@ export class FirstPersonControls {
 
   update(dt) {
     this.speed = 0;
-    if (this.enabled && !this.frozen) this.move(dt);
+    if (this.enabled && !this.frozen && !this.climbing) this.move(dt);
     this.updateCamera();
   }
 

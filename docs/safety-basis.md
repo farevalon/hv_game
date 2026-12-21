@@ -97,7 +97,135 @@ requires step 4 at 24 kV.
   noncontact inspections outside the restricted approach boundary", *not including opening doors or covers*,
   as needing no arc-flash PPE. Opening covers is a separate task that does need PPE. NFPA 70B (2023) requires
   periodic IR thermography. **Medium** (secondary reproduction)
-- Game: the camera works only through an IR window, or with arc PPE worn when the door is opened.
+- Game, enclosed panels (C06): the camera works only through an IR window, or with arc PPE worn when the door
+  is opened. Outdoor equipment with no cover to open (C12) is scanned without contact from outside the zone;
+  see the next subsection.
+
+### Thermography of a loose bolted joint (C12)
+
+Basis for case C12: a switch hums or buzzes louder than usual, the player scans it with the thermographic camera
+(live heat-map viewfinder), reads the hot joint against the other phases and picks the follow-up.
+
+**Which equipment.** Use the **24 kV outdoor disconnector** (station `disconnector`). C06 already covers an LV
+panel through an IR window. Hot contact jaws and bolted terminal pads on disconnectors are a classic
+thermography finding: "localized heating in the jaw or latch end typically damages the metal" (Fluke,
+substation inspections). The parts sit at ≥ 3.0 m, so the player scans **from the ground outside the 1.5 m
+zone** without opening anything. It also tests a common wrong answer: opening the disconnector to stop the
+heating, which it cannot do under load (see *Switching*). An LV busbar joint is the alternative. The buzz is
+more believable there, but the case would repeat C06 and need an IR window, or arc PPE with the covers
+open (section 5). **Medium** (judgement)
+
+**Severity criteria (ΔT).** Compare the same point on the three phases under the same load first. Compare
+with ambient second.
+
+| ΔT vs similar component, similar load | ΔT vs ambient air | Classification / action | Source | Confidence |
+|---|---|---|---|---|
+| 1–3 K | 1–10 K | Possible deficiency; warrants investigation | ANSI/NETA MTS Table 100.18 "Thermographic survey suggested actions based on temperature rise" (MTS-2007, reproduced by Fluke; same table in ATS) | **Medium** (paywalled; NETA-licensed reproduction read) |
+| 4–15 K | 11–20 K | Probable deficiency; repair as time permits | same | **Medium** |
+| (no entry) | 21–40 K | Monitor until corrective measures can be accomplished | same | **Medium** |
+| **> 15 K** | **> 40 K** | **Major discrepancy; repair immediately** | same | **Medium** |
+
+- Other published scales are looser. FLIR (manual, 17.3.5) uses three categories at 100 % of maximum load:
+  < 5 K, monitor; 5–30 K, repair as soon as possible; > 30 K, repair immediately. NASA KSC Technique AT-9
+  uses rise above reference: 0–10 K nominal, defer; 10–35 K intermediate, 2–4 weeks; 35–65 K serious,
+  within the week. TÜV SÜD (US) uses 1–10 / 10–35 / 35–75 / ≥ 75 °C. An older German scheme (Hohenheim
+  agricultural study) has groups I–IV at ≤ 10 / 10–35 / 35–70 / > 70 K. NETA is the strictest, so the game
+  uses it. Reports must name the criteria set, because the same ΔT is "priority 1" in one scheme and
+  "priority 4" in another (Infraspection Institute standard, via a study guide). **Medium** (FLIR, NASA
+  read; TÜV and Hohenheim via search extracts)
+- **VdS 2858 (2017-11)** governs electro-thermography for German insurers (annual interval, damage report
+  sheet with IR and visual image; camera requirements in VdS 2859; method in DIN 54191). We could not read
+  its classification thresholds: paywalled, no reliable extract. Do not quote VdS numbers. **Low** for
+  content, **High** that it exists
+- **IEC TS 62446-3** covers thermography of PV modules and plants only (classes of abnormality). It is not
+  a source for bolted joints in switchgear. **Medium**
+- **Absolute limits (design).** For a bolted bare-copper connection in air the switchgear temperature-rise
+  table allows **50 K rise / 90 °C max**. Silver- or nickel-plated: 75 K / 115 °C (IEC 60694 Table 3, now
+  IEC 62271-1 Table 14; 2017 renamed the air/SF6 groups OG/NOG). Spring-loaded contacts start to
+  **anneal from about 93 °C** and lose contact force, so a hot joint gets worse (Fluke). **Medium** (older
+  table and Schneider guide; 2017 table not read)
+
+**Typical loose-joint readings.** NASA AT-9: a corroded, loose breaker terminal at **63 °C (145 °F)** against
+neighbours at **35 °C (95 °F)**, normal again after cleaning and tightening. Most panel findings were loose
+connections (180 defects in 300 panels). **High** (document read). Readings of 60–100 °C on a loose joint
+under load are common in vendor case studies. **Low**
+
+**Measurement caveats.**
+
+| Caveat | Rule | Source | Confidence |
+|---|---|---|---|
+| Load | Scan at **normal circuit loading**; if not feasible, **≥ 40 % of nominal** is permitted; document the load | NFPA 70B:2023 7.4.4–7.4.6 (vendor reproduction) | **Medium** |
+| Load scaling | Heating rises roughly with current squared, so ΔT measured at part load understates the full-load problem | NETA note to Table 100.18 (via Fluke); FLIR 17.3.5 ("think about the load situation") | **Medium** |
+| Phase comparison | Even load gives a uniform pattern on all three phases; suspect a fault where one phase differs "considerably" from the other two; check the load with ammeters | FLIR manual 17.3.5, 17.5.4 | **Medium** |
+| Emissivity | Bare, shiny copper/aluminium has a very low emissivity (about 0.03–0.05 polished) and reflects its surroundings, so it can read far too cold. Oxidation raises it unpredictably. Painted, insulated or taped surfaces read well (about 0.95). Measure on a high-emissivity spot of the joint (oxide, insulation, bolt head) and compare like with like | FLIR 17.5.1 (bare metal shiny, mirror-like details cannot be measured); IET EngX forum (values) | **Medium** (principle) / **Low** (values) |
+| Reflections, sun, wind | A hot spot that moves when you change the viewing angle is a reflection. Sun can heat dark parts. Wind above about 10 mph (4.5 m/s) cools joints outdoors and hides faults | FLIR 17.5.1, 17.5.2; Fluke substation tips | **Medium** |
+| Closed covers / IR windows | Thermography sees surfaces only, not through closed metal covers. Scan through IR windows (NFPA 70B 7.4.2: remove covers for line of sight unless suitable IR windows are fitted). Some windows are arc-tested (e.g. IEEE C37.20.7, 63 kA, vendor claim). The window absorbs part of the radiation, so set its transmission in the camera | NFPA 70B 7.4.2 (vendor paraphrase); Fluke CV401 datasheet; transmission rule from practice | **Medium** / **Low** (transmission) |
+| Who | Qualified persons trained in thermography and in the equipment; findings documented with ΔT and reference | NFPA 70B 7.4.3, 8.4; NETA (via Fluke) | **Medium** |
+
+**Is there an audible buzz?** Be honest in the case text.
+
+- A loose bolted joint shows itself mainly as **heat**. Many loose joints make no sound. **Medium**
+- Sounds that do occur: steady **buzzing** points to tracking (surface discharge, often with loose
+  connections); erratic **popping or bursts** point to arcing (Messer, IRinfo 2013). Corona above 1 kV is
+  mostly ultrasonic, a hiss or crackle close up, and "may go undetected when using only an infrared camera".
+  At LV, a loose joint can sizzle or crackle as it micro-arcs (consumer and electrician sources). **Medium**
+  (Messer) / **Low** (consumer sites)
+- Loose metal parts can also vibrate at twice the mains frequency (100 Hz) from magnetic forces. That is
+  basic physics; no source ties it to bolted joints. **Low**
+- **Game wording:** "an unusual buzzing and crackling at the disconnector". The explanation says the noise is
+  only a hint: the IR scan finds the cause, and the player never walks closer to listen. Do not claim the hum
+  proves a loose bolt.
+
+**Safe procedure.**
+
+1. Inspect without contact and from outside the zone. At 24 kV stand on the ground at **≥ 1.5 m** from every
+   live part (DGUV V3 § 7 DA Table 3; fail at DL 0.22 m). No climbing, no ladder. Non-contact IR outside the
+   restricted approach boundary without opening covers needs no arc PPE (NFPA 70E, section 5). At LV use the
+   IR window with the door closed. With covers open: arc PPE (APC 1, face shield) and ≥ 0.5 m (section 5).
+   **High** (distances) / **Medium** (PPE)
+2. Record the reading: hot point, reference phase, ambient, load, image. Classify it (NETA). **Medium**
+3. **Report** to the control centre or supervisor and **mark** the device. A critical finding means repair
+   "immediately", which means a **planned outage now**, not work on live parts. The control centre transfers
+   or sheds load and switches. **Medium** (practice)
+4. **Never tighten live.** Work on live active parts is forbidden unless § 8 applies (compelling reasons,
+   written justification, live-working-trained staff, special tools) (DGUV V3 § 6(1), (2); EN 50110-1 6.3).
+   A 24 kV joint cannot be reached inside DL anyway. **High**
+5. **Isolate** with the five safety rules (section 4). For a disconnector: breaker or load-break switch open
+   first, then the disconnector; earth **both sides**, because a disconnector is fed from both
+   (*Switching*; *Replacing parts*). **High**
+6. **Repair:** open the joint, clean the contact surfaces, replace overheated or annealed hardware (bolts,
+   disc springs, contact fingers). Reassemble and tighten to the **manufacturer's torque** with a calibrated
+   torque wrench. Restore. **Medium** (practice; torque values are manufacturer-specific, none given here)
+7. **Re-inspect under load** after re-energising: ΔT back to the other phases, as in the NASA case. **Medium**
+
+**Common wrong answers:** tighten it live with an insulated wrench; open the disconnector to stop the heat
+(no load-break capability: arc); climb or walk closer to listen or get a clearer image; open the panel cover
+for a better picture (C06); ignore it because the switch still works; only "keep monitoring" a > 15 K finding;
+retighten without isolating both sides or earthing; reset the torque by feel; spray cooling or contact spray
+on live parts. **Medium** (judgement from the rules above)
+
+**Values for the game** (ΔT against the same point on the other phases, same load):
+
+| State | ΔT vs similar | ΔT vs ambient | Action |
+|---|---|---|---|
+| Normal | < 1 K | (use the phase comparison) | none (uniform heat map) |
+| Investigate | 1–3 K | 1–10 K | note it, check again (NETA "possible deficiency") |
+| Warning | 4–15 K | 11–40 K | plan repair |
+| Critical | > 15 K (or the joint > 90 °C absolute) | > 40 K | repair immediately: outage |
+
+- The ambient column is for parts with no similar component to compare. Healthy phases under load sit a few
+  kelvin above ambient; the phase comparison decides. The game may show "Investigate" as normal on the heat
+  map; that is a simplification of NETA.
+- Displayed reading: ambient **20 °C**, load **60 %** of rated. Reference phases L1 **28 °C**, L3
+  **29 °C** (8–9 K load heating); loose joint on L2 **95 °C**. That gives ΔT **66 K** vs the warmer healthy
+  phase (critical), **75 K** vs ambient, above the 90 °C design limit and the about 93 °C annealing point. A 60 % load is above the
+  40 % minimum, and the finding gets worse at full load.
+- Inspection distance: ≥ 1.5 m from any 24 kV live part, from the ground (interact `min_m` 1.5; a maximum
+  of about 8–10 m keeps the joint several pixels wide on a typical camera, **Low**).
+- **Game rule:** scan from ≥ 1.5 m on the ground with the camera; ΔT > 15 K is critical; the correct follow-up
+  is "report, mark, request a planned outage, then isolate (five safety rules, earthed both sides) and
+  retighten to torque, re-scan under load". Tightening live, opening the disconnector under load or
+  approaching closer fails the step.
 
 ## 6. Instrument transformers
 
@@ -116,15 +244,82 @@ exact clause wording not checked.
 
 ## 8. Rescuing a person in contact with a live part
 
-- **Do not touch** the casualty while contact may persist. **LV:** disconnect (switch, fuse, plug, emergency
-  stop). Only if that is impossible, separate the casualty with a dry non-conductive object while standing
-  insulated. **High**
-- **HV (24 kV):** do not approach. Keep away (step/touch voltage; arcs jump the DL gap). Have the network
-  operator or control room switch off **and earth**. Only an electrically skilled person may declare the area
-  safe. **Medium–High**
-- Call **112** (EU emergency number). After isolation: check breathing, CPR and an AED if needed. Every victim
-  of an electrical accident sees a doctor (risk of delayed arrhythmia). DGUV first-aid guidance. **High**
-- Burning clothing: smother it, then cool burns.
+Main source: **DGUV Information 203-001** *Sicherheit bei Arbeiten an elektrischen Anlagen* (October 2015),
+chapter 1 (1.1–1.6), full text read. Its AC table reproduces DIN IEC/TS 60479-1 (VDE V 0140-479-1):2007-05,
+the German edition of IEC/TS 60479-1:2005.
+
+| Rule | Source (read) | Confidence |
+|---|---|---|
+| **Do not touch** the casualty while the current may still flow. The first aider must never become part of the casualty's circuit. "Self-protection first": interrupt the current in every case. | DGUV-I 203-001, 1.3 | **High** |
+| **LV order:** interrupt the circuit the casualty is in: pull the plug or switch the equipment off; if that does not work, switch off the **main fuse / main switch**. Only if that fails, pull the casualty away **without touching them directly**, using insulating objects (clothing, blankets and similar), without endangering yourself. Extra care in wet places; then treat the casualty on an insulating spot. | DGUV-I 203-001, 1.3 | **High** |
+| **HV (24 kV):** keep at least **5 m** away (outdoors **up to 20 m**) because of step voltage around the accident site. Call 112 and the installation operator (say "high-voltage accident" and the exact location). Skilled staff switch off and release the area (and earth it; see § 4); only then first aid starts. Rescue from the danger area is done by skilled staff. | DGUV-I 203-001, 1.3 | **High** |
+| After the casualty is free of the current: check consciousness and breathing. Shout for help and have an **AED** fetched. Unconscious and not breathing normally: call **112** and start CPR at once, **30 compressions : 2 breaths**, using the AED as soon as it arrives (CPR in 2-minute cycles between analyses, compressions resumed straight after a shock). Breathing normally: recovery position, call 112, keep warm (rescue blanket). | DGUV-I 203-001, 1.3 (algorithm graphic) and 1.4; it follows the ERC basic life support guidelines | **High** |
+| **Every** electrical accident needs a **prompt medical check, even after a brief "Wischer"** (contact < 0.3 s) and even if the person soon feels better: about 20 % of reported accidents showed current-related ECG changes and about 3 % atrial fibrillation; the person often does not feel the arrhythmia, and only an ECG finds it. The doctor takes a 12-lead ECG (with monitoring if needed). A **long current flow from "sticking" (*Klebenbleiben*)** is listed as an indication for **inpatient** monitoring, as are unconsciousness, ECG changes, chest pain or shortness of breath, contact burns and heart disease. So a C10 casualty goes to hospital even if they say they are fine. | DGUV-I 203-001, 1.2, 1.3 and 1.5 (decision scheme after Searle et al., *Dtsch Arztebl* 2013;110(50):847–53) | **High** |
+| Burns: cover with a sterile dressing. Leave clothing that is burnt into or stuck to the skin. Cool only single, small, very painful burns, with water that is not ice-cold; never cool large areas or the whole body (hypothermia). Life-saving measures come first. Burning clothing: smother the flames (general first-aid practice; not in DGUV-I 203-001). | DGUV-I 203-001, 1.3 | **High** (smothering: **Medium**) |
+
+**Why the casualty cannot let go.** With 50 Hz AC through the hand, the flexor muscles contract and keep the
+grip closed (*Klebenbleiben*). This lengthens the contact and can tear muscles and tendons (DGUV-I 203-001, 1.2).
+IEC 60479-1 defines the **threshold of let-go** as the "maximum value of touch current at which a person holding
+electrodes can let go of the electrodes". The **threshold of immobilization** is the current at which the person
+"cannot move voluntarily, as long as the current flows" (IEC 60479-1:2018, 3.2.3 and 3.2.4, definitions read in
+the iTeh sample; clause 5.5 *Threshold of let-go* is listed in the table of contents, but its text is not in the
+sample). In the AC time/current zones, zone **AC-3** (above curve **b**) means strong involuntary muscle
+contraction, difficulty breathing and reversible heart effects, and "immobilization (muscle cramp) can occur"
+(DGUV-I 203-001, 1.2, table from IEC/TS 60479-1). The 2005 edition **lowered curve b from 10 mA to 5 mA**
+(IEC/TS 60479-1:2005, foreword, list of changes; read in the iTeh sample). Curve b is time-dependent: it rises
+for short durations (about 200 mA at 10 ms and about 5 mA beyond roughly 6 s, per the EMF-Portal summary, seen
+only as a search extract; the figure itself was not read). The MSD/Merck
+Manual (professional edition, reviewed August 2024) gives "about 15 mA" AC let-go current for an average 70 kg
+person. That is a typical value; the IEC limit is a conservative one.
+
+- **Value for the game: let-go / immobilization from 5 mA AC** (conservative, long duration).
+  **High** that 5 mA is the curve-b value of the 2005 edition; **Medium** on how curve b runs over time.
+- At 460 V the body current is far above these values. Rough estimate: 460 V across a hand-to-hand or
+  hand-to-feet body impedance of the order of 1 kΩ gives **hundreds of mA**, well into AC-4, where ventricular
+  fibrillation becomes likely. **Low** for the number (derived; the IEC 60479-1 impedance tables were not read).
+  The qualitative point, that the casualty cannot let go and may go into cardiac arrest, is **High**.
+- DC is different: with DC a single convulsive contraction often throws the person away instead of holding
+  them (MSD/Merck Manual; DGUV-I 203-001, 1.2: DC causes a twitch on make and break, and a cramp only at
+  higher currents). The game's 460 V is AC, so "stuck" is the right picture.
+
+**Visible and audible signs: what the game may show.**
+
+| Effect in the game | Realistic? | Basis |
+|---|---|---|
+| Casualty **rigid and clenched** on the part, hand closed around it, cannot answer or call out properly | **Realistic.** Sustained cramp, immobilization, difficulty breathing | DGUV-I 203-001, 1.2 (AC-3, *Klebenbleiben*); IEC 60479-1 3.2.4 |
+| Strong **trembling** of the stiff body | **Acceptable stylisation.** The sources describe a sustained cramp, not shaking; a fine tremor helps the player read "current is flowing" | No source describes it; game choice |
+| Wild **flailing or convulsions**, body thrown back and forth | **Exaggerated** for AC contact. A single throw-off jerk fits DC or the first instant of contact | MSD/Merck Manual (AC tetany vs DC single contraction) |
+| **Continuous showers of sparks** at the hand | **Exaggerated.** No read source describes sparking during a steady body contact at LV. Visible damage is a contact burn (*Strommarke*) at the entry and exit points when a lot of energy flows. An arc flash is a different accident (burns, mainly HV or short circuits) | DGUV-I 203-001, 1.1–1.2 |
+| A **single small flash or spark** at the moment of contact or release | **Plausible**, but no read source quantifies it | Game choice, **Low** |
+| Loud **electrical buzz** from the casualty | **Not realistic** as a body sound; current through a body makes no sound you could rely on. The equipment hum (the panel or the transformer) is real. Use a buzz only as a stylised audio cue | Game choice, no source |
+| After isolation: casualty **collapses**, unconscious or not breathing, or awake and dazed | **Realistic.** Both outcomes are possible; cardiac arrest needs CPR and an AED, and an awake casualty still sees a doctor | DGUV-I 203-001, 1.3, 1.5 |
+
+Other sources checked: ERC Guidelines 2025 *Special Circumstances in Resuscitation* (Resuscitation 2025;215
+Suppl 1:110753), full text searched, has **no electrocution-specific section**. Use the standard BLS/AED
+sequence above. MSD/Merck Manual: "The first priority is to break contact between the patient and the current
+source, often by shutting off the current." That agrees with DGUV.
+
+Sources for § 8 (listed here so this section stands on its own):
+
+- DGUV Information 203-001 (BGI 519), October 2015, chapter 1, full text read:
+  <https://publikationen.dguv.de/widgets/pdf/download/article/284>. The DGUV FB Erste Hilfe leaflet
+  *Stromunfall* (2016), which it cites for 1.5, returned 404 at the URL given there
+  (`dguv.de/medien/fb-erstehilfe/de/pdf/stromunfall-2016.pdf`), so it was not read.
+- IEC/TS 60479-1:2005 *Effects of current on human beings and livestock – Part 1: General aspects*, foreword
+  and table of contents (iTeh sample):
+  <https://cdn.standards.iteh.ai/samples/12593/07ceffde29e14493ba3bbf46cb63739a/IEC-TS-60479-1-2005.pdf>
+  (full text paywalled)
+- IEC 60479-1:2018 (edition 1.0, 2018-12), 3.2.1–3.2.5 and table of contents (iTeh sample):
+  <https://cdn.standards.iteh.ai/samples/102053/a6ad398bc8e94fc29370ca887ba3cb16/IEC-60479-1-2018.pdf>
+  (clause 5 paywalled)
+- MSD/Merck Manual Professional, *Electrical Injuries* (D. P. Runde, reviewed August 2024):
+  <https://www.merckmanuals.com/professional/injuries-poisoning/electrical-and-lightning-injuries/electrical-injuries>
+- EMF-Portal (RWTH Aachen), *Background information for limit values* (seen only as a search extract; the page
+  refused automated access):
+  <https://emf-portal.org/en/cms/page/home/more/electrical-injuries/background-information-for-limit-values>
+- C. Lott et al., *European Resuscitation Council Guidelines 2025 Special Circumstances in Resuscitation*,
+  Resuscitation 215 (2025) 110753, doi:10.1016/j.resuscitation.2025.110753; full text searched, no section on
+  electrical injury.
 
 ## 9. Access to restricted electrical areas
 
@@ -207,6 +402,51 @@ Real thresholds come from the nameplate, the protection settings and the operato
   notes). Do not re-enter smoke; ventilate before entry without breathing protection (7.3). Re-energising only by
   the responsible person (7.7). Brief the fire brigade (4.5, 5.1.2). **High**
 - Game rule: CO2 at ≥ 1 m is the correct choice; water or foam on the live panel fails the step.
+
+### Cabinet fire on live LV equipment, put out with CO2 (C11)
+
+C11 is a route case, not an emergency: a small fire in an outdoor 460 V / 240 V cabinet in the yard. The DIN VDE
+0132 distances in the table above still apply (CO2 **1 m** up to 1 kV). This subsection adds the order of actions
+and how to use the extinguisher.
+
+| Value / rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Order: stay calm, warn people nearby, call the fire brigade (alarm call point or **112**), fight only an **incipient fire with no danger to yourself**, get out if you are at risk or the fire spreads | Any workplace fire | DGUV-I 205-039 (2021) "Verhalten im Brandfall"; same text in DGUV-I 205-025 (2016) | **High** |
+| Isolate upstream before or while fighting the fire: arcs generally stop only when the supply is switched off. LV switching may be done by skilled or instructed persons | Fire on electrical equipment ≤ 1 kV | DIN VDE 0132:2018 5.1.4 Note 2, 5.2.2 (see the 460 V panel fire subsection) | **High** |
+| Keep treating the cabinet as **live** after switching off. It is dead only after the five safety rules, including verifying that no voltage is present (back-feed is possible) | Isolation done by the trainee, not proven | EN 50110-1:2023 6.2 (section 4) | **High** |
+| Minimum distance **1 m** for an EN 3 CO2 extinguisher marked "up to 1000 V, 1 m" | Live LV equipment | DIN VDE 0132:2018 Table 8; DGUV-I 205-034 (2019) ch. 5 and ch. 10 (quoting ASR A2.2) | **High** |
+| Effective range about **1–1.5 m** (2 kg, at least 7 s discharge) or **1.5–2 m** (5 kg, at least 13 s) | Portable CO2 extinguisher at +20 °C | DGUV-I 205-034 ch. 5 Table 3 (values given as "approximately") | **Medium** |
+| Aim at the **seat of the fire** (the burning material), not at the flames: aim low at the base and sweep from side to side | Any portable extinguisher | DGUV-I 205-039 ("Die Flammen nicht direkt löschen, sondern das Brandgut"); OSHA eTool *Portable extinguishers – Use* (PASS: aim low, sweep at the base) | **High** |
+| Discharge in **bursts** (*stoßweise*), using only as much agent as needed, and keep some in reserve in case the fire re-ignites. Use several extinguishers at the same time, not one after another | Portable extinguishers, general rule | DGUV-I 205-039 | **High** |
+| Exception for CO2 indoors: in a room, empty the **whole** extinguisher, standing upright, then leave quickly and close the door. Fight liquid fires without stopping the discharge, or they re-ignite | CO2 in rooms (E04 kiosk), class B fires | DGUV-I 205-034 ch. 5, ch. 7 "Löschen im Raum" | **High** |
+| **Outdoors** CO2 disperses very quickly: it works best in closed rooms. Watch the wind direction and keep enough distance, so attack with the wind behind you, from the windward side | Outdoor cabinet, wind | DGUV-I 205-034 ch. 5 ("Im Freien … verflüchtigt sich CO2 sehr schnell"); DGUV-I 205-039 ("Windrichtung beachten"). "With the wind behind you" is our reading of "observe the wind direction" | **High** (dispersion) / **Medium** (wind-behind wording) |
+| Do not touch the discharge horn or the agent: it comes out at about **−79 °C** (cold burns) | CO2 extinguisher | DGUV-I 205-034 ch. 2, ch. 5; OSHA eTool | **High** |
+| After the fire is out: **do not leave, keep watching** for re-ignition and step back. If it flares up again, repeat aim and sweep. Leave if the extinguisher is empty and the fire is still burning | After extinguishing | DGUV-I 205-039 ("Auf Wiederentzündungen achten! Brandstelle nicht verlassen, sondern beobachten!"); OSHA eTool | **High** |
+| Do not hang a used or partly used extinguisher back in its place: it must be refilled and checked | After use | DGUV-I 205-039; DGUV-I 205-034 ch. 5 | **High** |
+| Re-energising only by the responsible person; brief the fire brigade when it arrives | After the fire | DIN VDE 0132:2018 7.7, 4.5, 5.1.2 | **High** |
+
+- CO2 puts the fire out by pushing away the oxygen (DGUV-I 205-034 ch. 5) and leaves no residue. Outdoors the
+  gas blows away within seconds, so hot parts can light again. That is why watching for re-ignition and keeping
+  agent in reserve matter more in C11 than indoors. **Medium** (inference from the cited mechanism and the
+  re-ignition rules)
+- How long to keep watching: no source gives a time. The rule is to stay until the fire brigade or the responsible
+  person takes over (DGUV-I 205-039). Any watch time in the game is a game choice. **Low** for any specific number
+- Sources disagree on bursts. DGUV-I 205-039 says bursts for extinguishers in general. DGUV-I 205-034 says empty a
+  CO2 extinguisher completely in a room, and discharge without stopping on liquid fires. A cabinet fire outdoors
+  is a solid/electrical fire, not a room flood, so use **controlled bursts aimed at the base, with agent kept in
+  reserve**. Do not penalise a continuous discharge as unsafe.
+- Do not open the cabinet door to look inside: fresh air feeds the fire and you are exposed to live parts. The
+  pool already teaches this in E04. **Medium** (practice; no clause found that states it for cabinets)
+
+**How C11 differs from E04.** E04 ("Smoke from a 460 V panel") is an emergency. It is set off by an alarm at the
+control kiosk (`control_room`, effect `smoke`), runs against the emergency clock, and its decision is **what to
+do first** (alarm, then isolate, not open the door). It ends with **leave the small room after discharge**,
+because indoor CO2 is harmful from 5 vol % (DIN VDE 0132 Table 8 notes; DGUV-I 205-034). C11 is a route case at
+an open-air yard cabinet with visible flames. It teaches **how to extinguish**: choose CO2 over water, stand
+between the minimum distance and the effective range (1–2 m), keep the wind behind you, aim at the base in
+bursts, then watch for re-ignition and keep the cabinet treated as live. Suggestion for the executor: use
+**240 V** (an auxiliary/lighting cabinet) for C11, so that it differs from E04 in station, voltage and the
+decision taught. The distances are the same at both voltages.
 
 ## Switching
 
@@ -423,6 +663,31 @@ gloves for handling; safety footwear.
   **Class 3** only if live HV contact work were modelled (it is not: no contact allowed).
 - **Procedures:** five safety rules in order; live-dead-live; CT secondaries shorted before a meter is
   removed; VT never shorted; IR camera through a window or with arc PPE; rescue: isolate first, call 112.
+- **Loose joint (C12):** scan from **≥ 1.5 m** (24 kV, from the ground); ΔT vs similar phase **< 1 K** normal,
+  **1–3 K** investigate, **4–15 K** warning, **> 15 K** (or > 90 °C) critical (NETA MTS Table 100.18); never tighten live: report,
+  planned outage, five safety rules, torque wrench, re-scan under load.
+- **Casualty on a live LV part (C10, 460 V AC):** the casualty cannot let go (let-go / immobilization from
+  **5 mA AC**, IEC/TS 60479-1:2005 curve b; 460 V drives far more). Order: **do not touch → switch off at the
+  main switch / main fuse → check consciousness → shout for help and have the AED fetched → check breathing →
+  call 112 → CPR 30:2 with the AED if not breathing normally, otherwise recovery position and keep warm →
+  hospital check in every case** (DGUV-I 203-001, 1.3–1.5; first-aid order as in the 1.3 algorithm graphic). Touching the casualty while the supply is on puts the rescuer in the circuit, so the
+  game fails it as an electrocution. Pulling them free with a dry insulating object is a last resort, only if the
+  supply cannot be switched off. The game must not reward it while the main switch is reachable. **Show:** a rigid,
+  clenched casualty with at most a fine tremor, maybe one small flash at contact, and the panel hum. Flailing
+  convulsions, continuous sparks and a buzz from the body are stylisation; keep them out or keep them minimal.
+  After isolation the casualty collapses or is dazed. They still go to a doctor, and "sticking" is a reason for
+  inpatient ECG monitoring.
+- **Cabinet fire (C11):** outdoor LV cabinet, **240 V** suggested (460 V also valid; same distances). Order:
+  **alarm** (112, warn others), **isolate upstream** from a safe place, **extinguish** an incipient fire with
+  **CO2**, **watch for re-ignition**. Stand **≥ 1.0 m** from the cabinet (DIN VDE 0132 Table 8) and within the
+  effective range, so **1.0–2.0 m** with a 5 kg extinguisher (1.0–1.5 m with 2 kg). Pool interact distances are
+  measured to the body centre, so they add the 0.25 m body radius: C11 uses `min_m` **1.25** / `max_m` **2.25**,
+  with the same offset as E04. Keep the wind at your back,
+  aim at the base and sweep, in bursts, keeping agent in reserve. **Wrong agents:** water or foam not marked to
+  EN 3-7 clause 9 (fail); ABC powder is also not accepted, but that is a **game simplification**: the 460 V table
+  above allows BC powder at 1 m with the operator's consent (DIN VDE 0132 Table 7). Too close (< 1 m) fails. Aiming at the
+  flames or from out of range does not put the fire out. Leave if the fire grows or the extinguisher is empty.
+  Treat the cabinet as live until the five safety rules are done.
 
 ## References
 
@@ -511,3 +776,35 @@ gloves for handling; safety footwear.
   (portable earthing, preview TOC: <https://standards.iteh.ai/catalog/standards/iec/a6828b82-6df5-4e8a-92f2-9bef0ce1ff9e/iec-61230-2008>),
   IEC 60099-4/-5 (surge arresters), IEC 60137 (bushings), IEC 60076-1, EN 361, EN 354, EN 355, EN 358, EN 360,
   EN 795, EN 397, EN 12492, cited by number and not read
+- ANSI/NETA MTS-2007 Table 100.18, as reproduced (courtesy NETA) in Fluke, *Electrical inspections using thermal
+  imaging*: <https://media.fluke.com/e5fe5900-3285-4e45-8896-b10600678538_original%20file.pdf> (NETA MTS/ATS
+  paywalled); study-guide summary incl. Infraspection Institute priorities:
+  <https://open-exam-prep.com/study-guides/itc-ir-level-2/severity-classification/neta-ats-criteria>
+- NFPA 70B (2023) 7.2.1, 7.4.1–7.4.6, 8.4, as reproduced by IRISS:
+  <https://iriss.com/wp-content/uploads/2025/03/NFPA-70B-updated-4-24-24.pdf> (standard paywalled)
+- FLIR i5 user manual, chapter 17 (17.3.5 classification of faults, 17.5.1–17.5.4 disturbance factors):
+  <https://www.manualslib.com/manual/972353/Flir-Flir-I5.html?page=115>
+- NASA KSC Reliability Preferred Practice, Technique AT-9 *Thermography*:
+  <https://extapps.ksc.nasa.gov/Reliability/Documents/Preferred_Practices/at9.pdf>
+- Fluke, *Helpful tips for inspecting electrical substations*:
+  <https://www.fluke.com/en-us/learn/blog/thermal-imaging/electrical-substation-inspections>; Fluke CV401 IR
+  window: <https://www.fluke.com/de-de/produkt/thermografie/infrarot-fenster/fluke-cv401>
+- A. Messer, *Using Ultrasound and Infrared Technologies for Metal-Clad Switchgear Inspections*, IRinfo (2013):
+  <https://irinfo.org/articles/07-01-2013-messer>
+- IET EngX forum *Infrared Thermography* (emissivity of bare busbars):
+  <https://engx.theiet.org/f/discussions/31991/infrared-thermography>
+- Universität Hohenheim, *Agrartechnik* article (thermography fault groups I–IV):
+  <https://440ejournals.uni-hohenheim.de/index.php/agrartechnik/article/view/2860/2592> (search extract only);
+  TÜV SÜD *Understanding infrared findings* (search extract only, site blocks automated access)
+- VdS 2858:2017-11 *Thermografie in elektrischen Anlagen*, VdS 2859, DIN 54191, IEC TS 62446-3:2017, IEC 60694 /
+  IEC 62271-1:2017 Table 14 (temperature-rise limits; values via a reproduction of IEC 60694 Table 3 and the
+  Schneider *Medium Voltage Equipment Design Guide*), cited by number and not read
+- DGUV Vorschrift 3 § 6 and § 8 (text read): <https://vorschriften.bgn-branchenwissen.de/daten/dguv/3/6.htm>,
+  <https://vorschriften.bgn-branchenwissen.de/daten/dguv/3/8.htm>
+- DGUV Information 205-034 *Einsatz von Kohlendioxid (CO2)-Feuerlöschern in Räumen* (10/2019), chapters 2, 5, 7,
+  10 and Table 3 (full text read): <https://publikationen.dguv.de/widgets/pdf/download/article/3573>
+- DGUV Information 205-039 *Feuerlöscher richtig einsetzen* (folding card, 08/2021, full text read):
+  <https://publikationen.dguv.de/widgets/pdf/download/article/4069>; same rules on the poster DGUV-I 205-025
+  (05/2016): <https://publikationen.dguv.de/widgets/pdf/download/article/3110>
+- OSHA eTool *Evacuation Plans and Procedures – Portable Extinguishers – Use* (PASS, re-ignition, CO2 horn):
+  <https://www.osha.gov/etools/evacuation-plans-procedures/emergency-standards/portable-extinguishers/use>

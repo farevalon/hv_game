@@ -2,12 +2,13 @@
 import * as THREE from "three";
 import { createRenderer, createScene, buildBackground, buildRoute, MAT, Lightning } from "./scene.js";
 import { buildStation } from "./stations.js";
-import { FirstPersonControls, chooseView, nextView, VIEW_STORAGE_KEY } from "./controls.js";
+import { FirstPersonControls, chooseView, nextView, slotForKey, VIEW_STORAGE_KEY } from "./controls.js";
 import { Player } from "./player.js";
 import { Game, MAX_LIVES, DEATH_SECONDS, partName } from "./game.js";
 import { Hud } from "./hud.js";
 import { Ui } from "./ui.js";
-import { taskPanelModel, choosePanel, TASK_PANEL_STORAGE_KEY } from "./taskpanel.js";
+import { taskPanelModel, choosePanel, TASK_PANEL_STORAGE_KEY, guideLabels, chooseGuide, GUIDE_STORAGE_KEY } from "./taskpanel.js";
+import { GuideMarkers } from "./guide.js";
 import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } from "./audio.js";
 import { selectIndices, selectEmergency, newSeed } from "./random.js";
 
@@ -46,6 +47,7 @@ async function main() {
   const controls = new FirstPersonControls(camera, renderer.domElement, layout.area_m / 2 - 0.3);
   scene.add(controls.rig);
   const player = new Player(controls.rig, scene);
+  player.attachViewModel(camera); // the tool in hand in first person
   controls.onViewChange((view) => player.setFirstPerson(view === "first"));
   let storedView = null;
   try {
@@ -92,6 +94,10 @@ async function main() {
       return [name, { x: v.x, y: v.y, z: v.z }];
     })),
     approach,
+    stands: Object.fromEntries(Object.entries(s.climb ?? {}).map(([name, c]) => {
+      const v = c.stand.getWorldPosition(new THREE.Vector3());
+      return [name, { x: v.x, z: v.z }];
+    })),
   });
 
   const game = new Game({
@@ -247,7 +253,7 @@ async function main() {
   const ui = new Ui();
   ui.bindView(() => controls.view, setView);
   ui.bindSound(() => !isMuted(), setSound);
-  player.setEquipment(new Set());
+  player.setEquipment(new Set(), null);
   // 2D task panel (left) on flat screen; T swaps it with the in-scene legend (kept for VR). Remembered if possible.
   let panelOn = true;
   try {
@@ -255,9 +261,22 @@ async function main() {
   } catch {
     // Storage blocked: the panel is shown.
   }
+  // Guide me (start/pause screens, off by default): numbered markers above the stations; display only.
+  let guideOn = false;
+  try {
+    guideOn = chooseGuide(window.localStorage.getItem(GUIDE_STORAGE_KEY));
+  } catch {
+    // Storage blocked: the guide stays off.
+  }
+  const guideMarkers = new GuideMarkers(scene, routeStations);
   const refreshPanel = () => {
-    if (started && panelOn) ui.taskPanel(taskPanelModel(game, controls.position));
+    if (started && panelOn) ui.taskPanel(taskPanelModel(game, controls.position, { guide: guideOn }));
   };
+  ui.bindGuide(() => guideOn, (on) => {
+    guideOn = on;
+    remember(GUIDE_STORAGE_KEY, on ? "on" : "off");
+    refreshPanel();
+  });
   const setPanel = (on) => {
     panelOn = on;
     hud.showLegend(!on);
@@ -266,7 +285,7 @@ async function main() {
     refreshPanel();
   };
   hud.showLegend(!panelOn);
-  for (const name of ["say", "effect", "caseDone", "emergency", "outage", "electrocuted", "respawn", "lives"]) game.on(name, () => refreshPanel());
+  for (const name of ["say", "effect", "caseDone", "emergency", "outage", "electrocuted", "respawn", "lives", "held"]) game.on(name, () => refreshPanel());
   const voltageLabel = (kase) => pool.voltages[kase.voltage].label;
 
   // Marker above the current target and a beacon at the next station.
@@ -308,16 +327,34 @@ async function main() {
       death = null;
       fadeIn = FADE_S;
     })
+    .on("climb", ({ elevation, x, z, station, target }) => {
+      // Climb steps (C02, C09): the ladder leans against the structure; up = feet on the ladder, movement locked.
+      routeStations[station]?.climb?.[target]?.raise();
+      controls.climbTo(x, z, elevation);
+      if (elevation === 0) controls.pushOut((px, pz) => !game.verdictAt(px, pz).startsWith("violation"));
+      sounds.click();
+    })
     .on("vicinity", () => player.play("recoil"))
+    .on("held", (id) => {
+      // Tool in hand (1-9, mouse wheel, or the first tool taken): shown in the hand, the view model and the HUD.
+      player.setEquipment(game.equipped, id);
+      if (id) {
+        const slot = game.toolSlots.indexOf(id) + 1;
+        hud.say(`In hand (${slot}): ${game.items[id].label}. X uses it.`, "info", 2);
+      }
+      sounds.click();
+    })
     .on("effect", (index, targetName) => {
       const step = game.cases[index]?.steps.find((s) => s.target === targetName);
       const point = game.stations[index]?.targets[targetName];
-      player.play(step?.requires.includes("co2_extinguisher") ? "spray" : "interact", { point });
+      const tools = [step?.tool, ...(step?.requires ?? [])];
+      player.play(tools.includes("co2_extinguisher") ? "spray" : "interact", { point });
       if (SWITCHING_TARGETS.has(targetName)) sounds.switching();
       routeStations[index].effects[targetName]?.();
       updateObstacles(); // effects can move objects (barrier placed, casualty moved)
-      // If the moved object now covers the player, step aside to the nearest free spot outside any violation.
-      controls.pushOut((x, z) => !game.verdictAt(x, z).startsWith("violation"));
+      // If the moved object now covers the player, step aside to the nearest free spot outside any violation
+      // (not on a ladder: the stand may be over a plinth's footprint).
+      if (!controls.climbing) controls.pushOut((x, z) => !game.verdictAt(x, z).startsWith("violation"));
     })
     .on("emergency", (kase, seconds) => {
       hud.say(`${kase.alarm} Go to the control kiosk: ${Math.round(seconds)} s.`, "danger", 7);
@@ -374,6 +411,9 @@ async function main() {
     if (started && !ui.open && !game.finished) ui.pause(resume);
   };
   controls.onLockError = lockFailed;
+  controls.onToolWheel = (step) => {
+    if (started && !ui.open && !game.finished && !game.dying) game.cycleTool(step);
+  };
   document.addEventListener("pointerlockerror", lockFailed);
   renderer.domElement.addEventListener("click", () => {
     if (started && !ui.open && !game.finished && !document.pointerLockElement) resume();
@@ -413,12 +453,18 @@ async function main() {
         controls.enabled = false;
         ui.inventory(pool.items, game.equipped, (id) => {
           game.toggleItem(id);
-          player.setEquipment(game.equipped);
+          player.setEquipment(game.equipped, game.held);
           sounds.click();
         }, resume);
       }
+    } else if (e.code === "KeyC" && !ui.open) {
+      game.climbDown(controls.position.x, controls.position.z); // off the ladder (no-op on the ground)
     } else if (e.code === "KeyE" && !ui.open) {
       game.interactWith(resolveHit(aimed), controls.position.x, controls.position.z);
+    } else if (e.code === "KeyX" && !ui.open) {
+      game.useHeldTool(resolveHit(aimed), controls.position.x, controls.position.z); // use the tool in hand
+    } else if (slotForKey(e.code) && !ui.open) {
+      game.selectSlot(slotForKey(e.code));
     }
   });
 
@@ -475,13 +521,14 @@ async function main() {
 
     const kase = game.kase;
     const step = game.step;
-    marker.visible = Boolean(step?.type === "interact" && game.atStation(x, z));
+    marker.visible = Boolean((step?.type === "interact" || step?.type === "use") && game.atStation(x, z));
     if (marker.visible) {
       const t = game.station.targets[step.target];
       marker.position.set(t.x, t.y + 0.45 + Math.sin(clock.elapsedTime * 4) * 0.06, t.z);
     }
     beacon.visible = Boolean(kase) && !game.atStation(x, z);
     if (beacon.visible) beacon.position.set(game.station.approach.x, 0.03, game.station.approach.z);
+    guideMarkers.update(guideLabels(game), guideOn && started && !game.finished, clock.elapsedTime);
     if (sirenTimer && kiosk) kiosk.lamp.material = Math.floor(clock.elapsedTime * 3) % 2 ? lampOn : MAT.cabinetDark;
 
     panelTimer -= dt;
@@ -493,8 +540,10 @@ async function main() {
     if (hudTimer <= 0 && started) {
       hudTimer = 0.1;
       aimed = !ui.open && !game.dying && !game.finished ? findAimed() : null;
-      const action = game.actionFor(resolveHit(aimed), x, z);
-      hud.setPrompt(action.prompt, action.kind === "step" || action.kind === "decide");
+      const hit = resolveHit(aimed);
+      const use = game.useAction(hit, x, z);
+      const action = use.kind === "use" ? use : game.actionFor(hit, x, z); // X with the right tool comes first
+      hud.setPrompt(action.prompt, action.kind === "step" || action.kind === "decide" || action.kind === "use");
       highlight.visible = Boolean(aimed);
       if (aimed) highlight.setFromObject(aimed.source.isMesh ? aimed.source : aimed.object);
       hud.drawLegend({
@@ -503,16 +552,18 @@ async function main() {
         voltageLabel: kase ? voltageLabel(kase) : "",
         briefing: kase?.emergency ? `${kase.alarm} ${kase.briefing}` : kase?.briefing,
         steps: kase ? kase.steps.map((s, i) => ({ text: s.text, done: i < game.stepIndex, current: i === game.stepIndex })) : [],
-        requires: step?.type === "interact" ? game.labels(step.requires) : [],
+        requires: step?.type === "interact" ? game.labels(step.requires) : step?.type === "use" ? game.labels([step.tool, ...step.requires]) : [],
         hint: game.hint(x, z),
         seed,
         score: game.score,
         lives: game.lives,
         maxLives: MAX_LIVES,
+        guide: guideOn ? guideLabels(game) : null,
       });
       hud.drawStatus({
         nearest,
         items: [...game.equipped].map((id) => ({ id, unsafe: Boolean(game.items[id]?.unsafe) })),
+        held: game.held && { id: game.held, label: game.items[game.held]?.label ?? game.held, slot: game.toolSlots.indexOf(game.held) + 1 },
         clock: game.clock,
         view: controls.view,
         sound: !isMuted(),

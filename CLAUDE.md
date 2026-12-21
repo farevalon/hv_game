@@ -12,6 +12,7 @@ section of a substation. English UI only. Status: WIP prototype for a 6–10 h a
 uv sync                                   # install (Python 3.12, dev tools in the dev group)
 uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/)
 uv run python main.py --no-serve          # only write web/data/cases.json
+uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
 uv run hv-game validate                   # check cases/pool.yaml against the schema
 uv run hv-game cases --seed 42            # which 5 cases a seed selects
 uv run python -m pytest                   # all tests (also runs tests/js via Node if installed)
@@ -31,14 +32,18 @@ Two halves joined by one JSON file:
   `main.py`, CI and the Pages workflow). `cases/generator.py` and `safety/zones.py` are Python twins of
   `web/js/random.js` and `web/js/zones.js`.
 - **Game (static, `web/`)**: ES modules + vendored three.js 0.170 via an import map, no build step.
-  `main.js` wires everything; `game.js` holds all rules (route, steps, zones, penalties, report) and is pure (no
+  `main.js` wires everything; `game.js` holds all rules (route, steps, zones, penalties, report, the tool in hand:
+  1–9/wheel select a carried tool, `X` → `useHeldTool`, steps of `type: use`) and is pure (no
   three.js/DOM) so `tests/js/game.test.mjs` runs it in Node; `stations.js` has one builder per `station` value;
   `controls.js` is input plus camera placement (third person by default, `V` = first person; VR forces first
-  person); `player.js` is the worker model and its animations (no rules); `thermal.js` draws the C06 heat map (pure);
+  person; `climbTo` puts the feet on a ladder and locks movement, `C` climbs down via `game.climbDown`); `player.js` is the worker model, its animations and the first-person view model of the held tool (no rules); `thermal.js` draws the C06 heat map (pure);
   `audio.js` synthesises the sounds and the ambient HV hum; `icons.js` draws the PPE/tool/HUD pictograms; `hud.js` draws the legend/status as canvas panels attached to the
   camera (in-scene, VR-ready); `ui.js` is the HTML overlays (start, inventory, questions, summary, report) and the task panel (left sidebar);
-  `taskpanel.js` is its pure view model (`taskPanelModel(game)`); `T` swaps it with the in-scene legend, which stays
+  `taskpanel.js` is its pure view model (`taskPanelModel(game)`, and `guideLabels(game)` for Guide me); `guide.js`
+  draws the Guide-me numbered station markers (sprites) and the legend strip, display only; `T` swaps the task panel with the in-scene legend, which stays
   for VR. `scene.js` also builds the perimeter fence (`buildPerimeterFence`, 2.0 m, gate at `layout.start`).
+  `assets.js` loads the CC0 files in `web/assets/` (credits in `docs/assets.md`): `pbr(set)` textured materials, glTF
+  models and props; in Node it returns plain materials and null models, so tests need no canvas or network.
 
 Invariants that span files:
 
@@ -46,7 +51,9 @@ Invariants that span files:
   `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds are asserted in both
   `tests/test_generator.py` and `tests/js/game.test.mjs`; change the algorithm in both places or neither.
 - **Zone rule parity**: `safety/zones.py` and `web/js/zones.js` (distance from body surface, radius 0.25 m, and from
-  the raised hand at 2.25 m; DL → violation always, DV → violation without the level's `required_ppe`).
+  the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
+  elevation + 2.25 m; negative elevation raises in both; DL → violation always, DV → violation without the level's
+  `required_ppe`).
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
   must keep unprotected live parts ≥ `live_part_min_height_m` (3.0 m) and structures ≤ 5 m. Deliberate exception: the
@@ -66,8 +73,12 @@ Invariants that span files:
   emergency's optional `effect` field (`smoke` | `overheat`), not from ids. Clocks come from `pool.timing` (base + per-step seconds); an emergency
   time-out is an outage (0 points, no life lost), a route time-out ends the run. The `control_room` station is
   reserved for emergencies.
-- Adding a station type: add it to `Station` in `schema.py` and a builder in `stations.js`; interact steps name a
+- Adding a station type: add it to `Station` in `schema.py` and a builder in `stations.js`; interact and use steps name a
   `target` the builder registers.
+- Climb steps (C02, C09): an interact step with `climb_to_m` (≤ 2.0 m, 0 = down) targets a ladder the builder adds
+  with `ladderSpot` (`s.climb[name]`: stand + raise). `schema.py` `_climbs` requires climbing up only after
+  `deenergised_by` and ending on the ground; the game still lets a player climb early (order rule, then the zone
+  rule at the climbed height). A Node test keeps every ladder stand out of other stations' zones at every slot.
 
 ## Agent workflow
 
@@ -77,7 +88,9 @@ same files are installed user-wide in `~/.claude/agents/`; the project copies ta
 this section for the project's specifics:
 
 - **Task board:** `kanban/board.json` (one task per line). The columns are stages, each with one owner: backlog
-  (planner), research (researcher), in_progress (executor), review (reviewer), testing (tester), done.
+  (planner), planned (planner), research (researcher), in_progress (executor), review (reviewer), testing (tester),
+  done. The planner selects tasks from backlog into planned with a description and a definition of done
+  (`... plan <id> --description "..." --done "..."`); executors take planned tasks.
   Transitions: a researcher task moves research → review. The reviewer moves a task review → testing if it
   changes user-visible behaviour, else review → done; a failed review goes back to in_progress. The tester moves
   testing → done, or back to in_progress with a new bug task. The dashboard groups by stage or by agent.
@@ -103,4 +116,5 @@ this section for the project's specifics:
 - CHANGELOG: one section per PR with a usage line from `scripts/usage.py` (Claude Code tokens and API-equivalent cost via ccusage, an estimate at API list prices, not a bill;
   the game itself makes no LLM calls).
 - Docs: MkDocs `readthedocs` theme, `mkdocs build --strict`; Pages = docs at `/`, game at `/play/`, dashboard at
-  `/kanban/` (assembled in `.github/workflows/pages.yml`).
+  `/kanban/` (assembled by `scripts/assemble_site.sh`, called from `.github/workflows/pages.yml` and from `render.yaml`,
+  the Render static-site Blueprint with the same layout).

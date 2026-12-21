@@ -42,6 +42,11 @@ items:
   - {id: voltage_pen, kind: tool, label: "Non-contact voltage pen", description: "Single-pole pen that beeps near voltage.", unsafe: "A non-contact pen is not an approved tester: it can miss voltage. Verify absence of voltage only with a two-pole tester (IEC 61243-3)."}
   - {id: co2_extinguisher, kind: tool, label: "CO2 fire extinguisher", description: "Carbon dioxide extinguisher, suitable for fires in electrical equipment."}
   - {id: water_extinguisher, kind: tool, label: "Water fire extinguisher", description: "Water extinguisher for paper and wood fires.", unsafe: "This water extinguisher is not tested for live electrical equipment (EN 3-7 clause 9): water conducts. Use CO2 from at least 1 m on live LV equipment."}
+  # Climbing and replacing parts (docs/safety-basis.md § Working at height and replacing parts)
+  - {id: earthing_set, kind: tool, label: "Portable earthing set", description: "IEC 61230 earthing and short-circuiting set with an insulating earthing stick: connected to the earth point first, removed last."}
+  - {id: grp_ladder, kind: tool, label: "GRP ladder (non-conductive)", description: "Glass-fibre leaning ladder for use near electrical installations (DGUV-I 208-016): set at 65-75 degrees, head secured, three points of contact."}
+  - {id: fuse_tongs, kind: tool, label: "Insulating HV fuse tongs", description: "Insulating fuse handle rated for 24 kV, for HV HRC fuse-links in open fuse bases."}
+  - {id: aluminium_ladder, kind: tool, label: "Aluminium ladder", description: "A light metal leaning ladder.", unsafe: "A metal ladder conducts: not near electrical installations (DGUV-I 208-016 5.2). Near HV equipment use a non-conductive GRP ladder."}
   - {id: metal_tape, kind: tool, label: "Metal tape measure", description: "Steel measuring tape.", unsafe: "Conductive tools and tapes can bridge the distance to live parts. Use non-conductive measuring tools near live equipment."}
 
 layout:
@@ -105,10 +110,11 @@ cases:
     sources: ["DGUV V3 § 7 Tables 2–3", "EN 50110-1 6.4 (work in the vicinity)"]
 
   - id: C02
-    title: "Operate a 24 kV disconnector safely"
+    title: "Disconnector: isolate, earth, climb and replace an insulator"
     voltage: hv24
     station: disconnector
-    briefing: "A 24 kV outdoor disconnector must be opened for maintenance on the line. The blades are live, about 3 m above the ground."
+    briefing: "A support insulator of a 24 kV outdoor disconnector is cracked and must be replaced. The control centre has opened the circuit breaker and switched off the far end of the line. The blades are about 3 m above the ground: you open, lock, test and earth here before anybody climbs."
+    deenergised_by: c02-earth
     steps:
       - type: equip
         id: c02-ppe
@@ -132,9 +138,68 @@ cases:
         max_m: 1.2
         requires: [arc_suit, face_shield, helmet, boots]
         done_text: "Disconnector opened from the ground mechanism; the blades are visibly open."
-    recommendation: "Switch disconnectors only off-load, from the operating mechanism on the ground, wearing arc-rated PPE; never climb towards the blades."
-    common_mistake: "Opening a disconnector before the circuit breaker, or operating it without arc-rated PPE."
-    sources: ["IEV 441-14-05 / IEC 62271-102 (disconnector: no load breaking)", "BGI 559 3.2 (circuit breaker open before disconnector; interlocks)", "DGUV-I 203-077 (arc protection)", "docs/safety-basis.md § Switching"]
+      - type: interact
+        id: c02-lock
+        text: "Lock the operating mechanism open and hang your danger tag"
+        target: lock
+        min_m: 0
+        max_m: 1.2
+        requires: [padlock_tag]
+        done_text: "Mechanism locked open and tagged: nobody can reclose it."
+      - type: interact
+        id: c02-verify
+        text: "Verify absence of voltage on both sides with the HV detector"
+        target: test_point
+        min_m: 0
+        max_m: 1.5
+        requires: [hv_detector]
+        done_text: "Detector proven on a known live source, no voltage on either side of the open disconnector, proven again."
+      - type: interact
+        id: c02-earth
+        text: "Earth and short-circuit both sides of the disconnector"
+        target: earth_point
+        min_m: 0
+        max_m: 1.2
+        requires: [earthing_set]
+        done_text: "Earthing sets connected to the earth point first, then to all three phases on both sides."
+      - type: choose
+        id: c02-access
+        text: "Decide how to reach the insulator"
+        question: "The disconnector is open, locked, proven dead and earthed on both sides, and no neighbouring part stays live, so there is nothing to cover. How do you reach the cracked insulator at about 2.8 m?"
+        options:
+          - "Climb the steel frame: it is earthed now"
+          - "From a non-conductive GRP ladder, secured at the head, three points of contact, standing no higher than 2 m"
+          - "With the aluminium ladder from the van: the parts are earthed anyway"
+        answer: 1
+        explanation: "Near electrical installations use a non-conductive (GRP) ladder, set at 65-75 degrees with the head secured, and keep three points of contact while climbing (DGUV-I 208-016 5.2-5.3). Up to 2 m standing height a ladder is a workplace without time limit (TRBS 2121-2)."
+      - type: interact
+        id: c02-climb
+        text: "Set up the GRP ladder against the frame and climb it"
+        target: ladder
+        min_m: 0
+        max_m: 1.5
+        requires: [grp_ladder]
+        climb_to_m: 1.5
+        done_text: "Ladder secured at the head; you stand at 1.5 m with three points of contact."
+      - type: interact
+        id: c02-replace
+        text: "Replace the cracked support insulator"
+        target: insulator
+        min_m: 0
+        max_m: 1.2
+        requires: [insulated_tools]
+        done_text: "Cracked insulator replaced; the blade closes cleanly onto its contact."
+      - type: interact
+        id: c02-down
+        text: "Climb down the ladder"
+        target: ladder
+        min_m: 0
+        max_m: 1.5
+        climb_to_m: 0
+        done_text: "Back on the ground. The earths stay on until everybody is clear, then come off: phases first, earth end last."
+    recommendation: "Open a disconnector only off-load, from its ground mechanism, in arc-rated PPE. Before anybody climbs: lock it, prove it dead and earth it on both sides, then use a secured GRP ladder with three points of contact."
+    common_mistake: "Climbing towards the blades before the disconnector is earthed on both sides, or using a metal ladder near HV equipment."
+    sources: ["IEV 441-14-05 / IEC 62271-102 (disconnector: no load breaking)", "BGI 559 3.2 (circuit breaker open before disconnector; interlocks)", "DGUV-I 203-077 (arc protection)", "EN 50110-1:2023 6.2 (five safety rules)", "DGUV-I 208-016 5.2-5.3 (ladders)", "docs/safety-basis.md § Switching, § Working at height and replacing parts"]
 
   - id: C03
     title: "Current and voltage transformers: secondary circuits"
@@ -386,10 +451,11 @@ cases:
     sources: ["IEC 61243-3", "EN 50110-1 6.2.4 (verify absence of voltage)"]
 
   - id: C09
-    title: "Access to a closed electrical operating area"
+    title: "Closed operating area: access and changing HV fuses"
     voltage: hv24
     station: operating_area
-    briefing: "The whole fenced substation is a closed electrical operating area: the perimeter fence and its locked gate keep unauthorised people out. Inside, this 24 kV auxiliary transformer bay has no fence of its own."
+    briefing: "The whole fenced substation is a closed electrical operating area: the perimeter fence and its locked gate keep unauthorised people out. Inside, this 24 kV auxiliary transformer bay has no fence of its own. A fuse of transformer T2 has blown (the fault is cleared): once signed in, make T2 safe and replace its HV fuse-links."
+    deenergised_by: c09-earth
     steps:
       - type: choose
         id: c09-who
@@ -429,9 +495,72 @@ cases:
           - "Leave it, someone must be working inside"
         answer: 1
         explanation: "Closed electrical operating areas are kept locked. An unattended open gate lets unauthorised people reach unguarded live parts: secure it and report it."
-    recommendation: "Enter a closed electrical operating area only when authorised (others only under supervision), sign in, keep its gate locked, and keep your distance from the unguarded live parts inside; respect the W012 'electricity' warning sign."
-    common_mistake: "Treating everything inside the perimeter fence as safe, or leaving the gate open because someone might be working inside."
-    sources: ["EN 50110-1 3.2.5–3.2.7", "ISO 7010 W012", "DGUV-I 203-016", "DGUV V3 § 7 DA Table 3", "EN 61936-1 7.2.4"]
+      - type: equip
+        id: c09-ppe
+        text: "Put on the PPE for 24 kV switching and earthing"
+        items: [arc_suit, face_shield, helmet, boots]
+      - type: interact
+        id: c09-isolate
+        text: "Isolate T2 on the HV and the LV side and lock both switches"
+        target: isolator
+        min_m: 0
+        max_m: 1.2
+        requires: [padlock_tag]
+        done_text: "HV switch-disconnector and LV circuit breaker of T2 open, locked and tagged: no feed and no back-feed from the LV side."
+      - type: interact
+        id: c09-verify
+        text: "Verify absence of voltage at the HV fuses with the HV detector"
+        target: test_point
+        min_m: 0
+        max_m: 1.5
+        requires: [hv_detector]
+        done_text: "Detector proven on a known live source, no voltage at the fuses, proven again."
+      - type: interact
+        id: c09-earth
+        text: "Earth and short-circuit T2 on the HV and the LV side"
+        target: earth_point
+        min_m: 0
+        max_m: 1.2
+        requires: [earthing_set]
+        done_text: "Earthing sets connected to the earth point first, then to the HV fuse terminals and the LV terminals."
+      - type: choose
+        id: c09-access
+        text: "Decide how to reach the fuses"
+        question: "T2 is isolated, locked, proven dead and earthed on both sides, and no neighbouring part of the bay stays live, so there is nothing to cover. Its HV fuses sit at 3 m in front of the bushings. How do you reach them?"
+        options:
+          - "Climb onto the tank and stand on the cover"
+          - "From a secured GRP ladder against the plinth, three points of contact, never stepping onto the tank, radiators or bushings"
+          - "With the aluminium ladder: the earths make it safe"
+        answer: 1
+        explanation: "Never climb the tank, radiators, conservator or bushings: porcelain breaks and the oily cover has no edge protection. Near electrical installations use a non-conductive GRP ladder, head secured, three points of contact (DGUV-I 208-016 5.2)."
+      - type: interact
+        id: c09-climb
+        text: "Set up the GRP ladder against the plinth and climb it"
+        target: ladder
+        min_m: 0
+        max_m: 1.5
+        requires: [grp_ladder]
+        climb_to_m: 1.5
+        done_text: "Ladder secured; you stand at 1.5 m with three points of contact."
+      - type: interact
+        id: c09-replace
+        text: "Replace all three HV fuse-links with the insulating fuse tongs"
+        target: fuses
+        min_m: 0
+        max_m: 1.2
+        requires: [fuse_tongs]
+        done_text: "All three fuse-links replaced (the two that did not blow may be stressed too), strikers on the marked side."
+      - type: interact
+        id: c09-down
+        text: "Climb down the ladder"
+        target: ladder
+        min_m: 0
+        max_m: 1.5
+        climb_to_m: 0
+        done_text: "Back on the ground. The earths come off once everybody is clear, earth end last; then T2 is switched back on."
+    recommendation: "Enter a closed electrical operating area only when authorised (others only under supervision), sign in, keep its gate locked, and keep your distance from the unguarded live parts inside. Work on a transformer only after isolating, locking, testing and earthing it on the HV and the LV side; reach it from a secured GRP ladder, never by climbing the tank."
+    common_mistake: "Treating everything inside the perimeter fence as safe, earthing a transformer only on the HV side (back-feed from LV), or climbing towards the fuses before they are earthed."
+    sources: ["EN 50110-1 3.2.5–3.2.7, 6.2 (five safety rules)", "ISO 7010 W012", "DGUV-I 203-016", "DGUV V3 § 7 DA Table 3", "EN 61936-1 7.2.4", "IEC 60282-1 (replace all three fuse-links)", "DGUV-I 208-016 5.2 (ladders)", "docs/safety-basis.md § Working at height and replacing parts"]
 
   - id: C10
     title: "Emergency: a colleague in contact with a live part"

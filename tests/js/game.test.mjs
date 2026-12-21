@@ -55,6 +55,18 @@ test("distance to a box measures from the body surface and the raised hand", () 
   assert.ok(Math.abs(distanceToBox(0, 0, wall) - 0.75) < 1e-9); // 1 m away minus 0.25 m body radius
 });
 
+test("distance from a ladder: body and raised hand measured from the elevated feet (parity with zones.py)", () => {
+  // Same numbers as tests/test_zones.py::test_distance_from_a_ladder.
+  const conductor = { min: { x: -1, y: 3.0, z: -0.05 }, max: { x: 1, y: 3.2, z: 0.05 } };
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+  close(distanceToBox(0, 0.45, conductor), Math.hypot(0.15, 0.75));
+  close(distanceToBox(0, 0.45, conductor, undefined, undefined, 1.5), 0.15);
+  const plinth = { min: { x: -1, y: 0, z: -1 }, max: { x: 1, y: 1.0, z: 1 } };
+  close(distanceToBox(0, 0, plinth, undefined, undefined, 1.5), 0.5);
+  // A negative elevation is a bug in the caller, as in zones.py (tests/test_zones.py::test_negative_elevation).
+  assert.throws(() => distanceToBox(0, 0, plinth, undefined, undefined, -0.1), RangeError);
+});
+
 function makeGame() {
   const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
   const kase = pool.cases.find((c) => c.id === "C07"); // five safety rules: equip, choose, interact, de-energise
@@ -259,7 +271,7 @@ test("part names do not repeat the voltage", () => {
 
 function makeEmergencyGame() {
   const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
-  const kase = pool.cases.find((c) => c.id === "C09"); // choose, interact, choose, choose: no PPE needed
+  const kase = pool.cases.find((c) => c.id === "C01"); // choose, interact, choose: no PPE or tools needed
   const emergency = pool.emergencies.find((e) => e.id === "E02");
   const station = (c) => ({
     live: [],
@@ -438,7 +450,7 @@ test("every interact target in the pool is registered by its station builder", a
   for (const kase of [...pool.cases, ...pool.emergencies]) {
     const slot = kase.station === "control_room" ? pool.layout.emergency_slot : pool.layout.slots[0];
     const s = buildStation(kase, slot);
-    for (const step of kase.steps.filter((st) => st.type === "interact")) {
+    for (const step of kase.steps.filter((st) => st.type === "interact" || st.type === "use")) {
       assert.ok(s.targets[step.target], `${kase.id} ${step.id}: station ${kase.station} has no target ${step.target}`);
     }
     for (const name of Object.keys(s.effects)) assert.ok(s.targets[name], `${kase.station}: effect for unknown target ${name}`);
@@ -665,4 +677,409 @@ test("C09's unfenced bay keeps its live parts at or above the minimum height", a
   const s = buildStation(kase, pool.layout.slots[0]);
   assert.ok(s.live.length > 0);
   for (const part of s.live) assert.ok(new THREE.Box3().setFromObject(part.mesh).min.y >= pool.layout.live_part_min_height_m);
+});
+
+// ---- climbing (C02 disconnector, C09 auxiliary transformer) ---------------------------------------------------------
+function makeClimbGame(caseId = "C02") {
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.cases.find((c) => c.id === caseId);
+  // Station at the origin, front towards +z: blades/fuses at about 3.1 m, the ladder's foot at z 1.1, its stand
+  // (feet 1.5 m up) at z 0.45, 0.16 m from the live parts' surface: inside the 0.22 m live working zone while live.
+  const targets = {
+    handle: { x: 0.9, y: 1, z: 0.2 }, lock: { x: 0.9, y: 0.8, z: 0.2 }, test_point: { x: -0.3, y: 2.9, z: 0.3 },
+    earth_point: { x: -0.8, y: 0.4, z: 0.15 }, ladder: { x: 0.3, y: 0.8, z: 1.1 }, insulator: { x: 0.6, y: 2.9, z: 0 },
+    isolator: { x: -1.6, y: 1.1, z: 0.3 }, permit_board: { x: 1.9, y: 1.3, z: 1.0 }, fuses: { x: 0.3, y: 3.1, z: 0 },
+  };
+  const station = {
+    live: [{ label: "24 kV disconnector blades", voltage: "hv24", deenergisable: true, box: { min: { x: -0.6, y: 3.14, z: -0.04 }, max: { x: 0.6, y: 3.2, z: 0.04 } } }],
+    targets,
+    stands: { ladder: { x: 0.3, z: 0.45 } },
+    approach: { x: 0, z: 2.2 },
+  };
+  const events = [];
+  const game = new Game({ pool, cases: [kase], stations: [station], seed: 1, start: { x: 0, z: 8 } });
+  for (const name of ["say", "electrocuted", "respawn", "climb", "caseDone", "question"]) game.on(name, (...args) => events.push([name, ...args]));
+  const at = (name) => targets[name];
+  return { game, kase, events, at, pool };
+}
+
+/** Play the current step correctly (answers right, equips what it needs) with the player at its target. */
+function playStep(game, at) {
+  const step = game.step;
+  const before = `${game.caseIndex}:${game.stepIndex}`;
+  if (step.type === "choose") {
+    game.interact(0, 2);
+    game.answer(step.answer);
+    game.closeQuestion();
+  } else if (step.type === "equip") {
+    for (const id of step.items) if (!game.equipped.has(id)) game.toggleItem(id);
+    game.checkEquip();
+  } else {
+    for (const id of step.requires) if (!game.equipped.has(id)) game.toggleItem(id);
+    const pos = game.elevation > 0 ? game.station.stands.ladder : at(step.target);
+    game.interact(pos.x, pos.z);
+  }
+  assert.notEqual(`${game.caseIndex}:${game.stepIndex}`, before, `step ${step.id} did not complete`);
+}
+
+test("C02: climbing after isolating, locking, testing and earthing replaces the insulator with full marks", () => {
+  const { game, events, at } = makeClimbGame("C02");
+  game.update(0.1, 0, 2.2);
+  let climbed = false;
+  while (game.step) {
+    if (game.step.id === "c02-replace") {
+      assert.equal(game.elevation, 1.5);
+      const stand = game.station.stands.ladder;
+      const { verdict } = game.update(0.1, stand.x, stand.z); // dead and earthed: no zone at all
+      assert.equal(verdict, "ok");
+      climbed = true;
+      assert.equal(game.actionFor({ station: 0, target: "insulator", label: "insulator" }, stand.x, stand.z).kind, "step");
+      // Anything that is not the current step (here: the fence) means climbing down.
+      assert.equal(game.actionFor({ station: null, target: null, label: "perimeter fence", info: "" }, stand.x, stand.z).kind, "climbDown");
+    }
+    playStep(game, at);
+  }
+  assert.ok(climbed);
+  assert.equal(game.elevation, 0);
+  assert.ok(game.deenergised.has(0));
+  assert.deepEqual(events.filter(([n]) => n === "climb").map(([, c]) => [c.elevation, c.x, c.z]), [[1.5, 0.3, 0.45], [0, 0.3, 1.1]]);
+  assert.equal(game.results[0].points, 100);
+  assert.ok(game.results[0].completed);
+  assert.ok(!events.some(([n]) => n === "electrocuted"));
+});
+
+test("C02: climbing while the blades are still live is possible: order rule, then electrocution at the climbed height", () => {
+  const { game, events, at } = makeClimbGame("C02");
+  playStep(game, at); // PPE
+  playStep(game, at); // question
+  assert.equal(game.step.id, "c02-operate");
+  game.toggleItem("grp_ladder");
+  const hit = { station: 0, target: "ladder", label: "ladder" };
+  const foot = at("ladder");
+  assert.equal(game.actionFor(hit, foot.x, foot.z).kind, "climb");
+  // From the ground the stand is only in the vicinity zone (PPE worn): a warning, no violation.
+  const stand = game.station.stands.ladder;
+  assert.equal(game.verdictAt(stand.x, stand.z), "warning");
+  game.interactWith(hit, foot.x, foot.z);
+  assert.equal(game.elevation, 1.5);
+  assert.ok(events.some(([n, text]) => n === "say" && /Not yet/.test(text)));
+  assert.equal(game.step.id, "c02-operate"); // the climb step did not complete
+  game.update(0.1, stand.x, stand.z);
+  const zap = events.find(([n]) => n === "electrocuted");
+  assert.ok(zap, "electrocuted on the ladder");
+  assert.ok(zap[1].point.y > 3.1); // the arc strikes at the blades, level with the raised hand
+  assert.equal(game.lives, 2);
+  assert.equal(game.results[0].points, 100 - PENALTY.live_zone);
+  game.update(DEATH_SECONDS + 0.1, stand.x, stand.z);
+  assert.ok(events.some(([n]) => n === "respawn"));
+  assert.equal(game.elevation, 0); // respawn is on the ground
+  assert.equal(game.ladder, null);
+});
+
+test("climbing: aluminium ladder blocked by the unsafe-item rule, missing ladder charged, C climbs down", () => {
+  const { game, events, at } = makeClimbGame("C02");
+  while (game.step.id !== "c02-climb") playStep(game, at);
+  const foot = at("ladder");
+  game.toggleItem("aluminium_ladder"); // unsafe: penalty once, blocks the step
+  game.interact(foot.x, foot.z);
+  assert.equal(game.elevation, 0);
+  assert.equal(game.results[0].points, 100 - PENALTY.unsafe_item);
+  game.toggleItem("aluminium_ladder");
+  game.interact(foot.x, foot.z); // no GRP ladder in hand
+  assert.equal(game.elevation, 0);
+  assert.equal(game.results[0].points, 100 - PENALTY.unsafe_item - PENALTY.missing_items);
+  game.toggleItem("grp_ladder");
+  game.interact(foot.x, foot.z);
+  assert.equal(game.elevation, 1.5);
+  assert.match(game.hint(0.3, 0.45), /On the ladder/);
+  // Climbing down early (before the part is replaced): back on the ground, the step stays.
+  game.climbDown(0.3, 0.45);
+  assert.equal(game.elevation, 0);
+  assert.equal(game.step.id, "c02-replace");
+  assert.deepEqual(events.filter(([n]) => n === "climb").at(-1)[1].elevation, 0);
+  game.climbDown(0.3, 1.1); // on the ground: nothing happens
+  assert.equal(events.filter(([n]) => n === "climb").length, 2);
+});
+
+test("C09: the transformer's fuses are replaced from the ladder after the rules on both sides", () => {
+  const { game, at, kase } = makeClimbGame("C09");
+  assert.equal(kase.deenergised_by, "c09-earth");
+  game.update(0.1, 0, 2.2);
+  while (game.step) playStep(game, at);
+  assert.equal(game.results[0].points, 100);
+  assert.equal(game.elevation, 0);
+});
+
+test("C09: climbing early while T2 is still live: order rule, then electrocution at the climbed height", () => {
+  const { game, events, at } = makeClimbGame("C09");
+  while (game.step.id !== "c09-isolate") playStep(game, at); // signed in and PPE on, nothing isolated yet
+  game.toggleItem("grp_ladder");
+  const hit = { station: 0, target: "ladder", label: "ladder" };
+  const foot = at("ladder");
+  assert.equal(game.actionFor(hit, foot.x, foot.z).kind, "climb");
+  game.interactWith(hit, foot.x, foot.z);
+  assert.equal(game.elevation, 1.5);
+  assert.ok(events.some(([n, text]) => n === "say" && /Not yet/.test(text)));
+  assert.equal(game.step.id, "c09-isolate"); // the climb step did not complete
+  const stand = game.station.stands.ladder;
+  game.update(0.1, stand.x, stand.z);
+  assert.ok(events.some(([n]) => n === "electrocuted"), "electrocuted on the ladder");
+  assert.equal(game.lives, 2);
+  game.update(DEATH_SECONDS + 0.1, stand.x, stand.z);
+  assert.equal(game.elevation, 0);
+});
+
+test("ladder stands at every slot keep other stations' and the background's live parts out of reach at the climbed height", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildStation } = await importWeb("stations.js");
+  const { buildBackground } = await importWeb("scene.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const boxOf = (mesh) => new THREE.Box3().setFromObject(mesh);
+  const background = buildBackground(new THREE.Scene(), pool.layout).live.map((p) => ({ ...p, slot: -1 }));
+  // Every live part any station can show at every slot (the kiosk at its own slot), tagged with its slot.
+  const others = [];
+  for (const kase of [...pool.cases, ...pool.emergencies]) {
+    if (kase.station === "control_room") {
+      for (const p of buildStation(kase, pool.layout.emergency_slot).live) others.push({ ...p, slot: -1 });
+      continue;
+    }
+    pool.layout.slots.forEach((slot, j) => {
+      for (const p of buildStation(kase, slot).live) others.push({ ...p, slot: j });
+    });
+  }
+  let checked = 0;
+  for (const kase of pool.cases) {
+    const climbs = kase.steps.filter((st) => st.type === "interact" && st.climb_to_m > 0);
+    if (!climbs.length) continue;
+    pool.layout.slots.forEach((slot, i) => {
+      const s = buildStation(kase, slot);
+      for (const step of climbs) {
+        const spot = s.climb[step.target];
+        assert.ok(spot, `${kase.id}: station ${kase.station} has no ladder ${step.target}`);
+        const v = spot.stand.getWorldPosition(new THREE.Vector3());
+        for (const part of [...background, ...others.filter((p) => p.slot !== i)]) {
+          const level = pool.voltages[part.voltage];
+          const d = distanceToBox(v.x, v.z, boxOf(part.mesh), undefined, undefined, step.climb_to_m);
+          assert.ok(d >= level.dv_m, `${kase.id} ladder at slot ${i}: ${part.label} only ${d.toFixed(2)} m away`);
+          checked++;
+        }
+      }
+    });
+  }
+  assert.ok(checked > 0);
+});
+
+// ---- tool in hand (T-108) ---------------------------------------------------------------------------------------
+/** makeGame() with the question answered and the equip step done (C07 carries hv_detector, padlock_tag, cover). */
+function toolGame() {
+  const made = makeGame();
+  const { game } = made;
+  game.on("held", (id) => made.events.push(["held", id]));
+  game.interact(0, 0);
+  game.answer(0);
+  game.closeQuestion();
+  for (const id of game.step.items) game.toggleItem(id);
+  game.checkEquip();
+  return made;
+}
+
+test("1-9 and the wheel select carried tools only, in pool order, wrapping; empty slots keep the hand", () => {
+  const { game, events } = makeGame();
+  const says = () => events.filter(([name]) => name === "say").map(([, text]) => text);
+  assert.equal(game.held, null);
+  assert.equal(game.selectSlot(1), null); // no tools at all
+  assert.match(says().at(-1), /carry no tools/);
+  assert.equal(game.cycleTool(1), null);
+  game.toggleItem("helmet"); // PPE never takes a slot or the hand
+  assert.deepEqual(game.toolSlots, []);
+  assert.equal(game.held, null);
+  game.toggleItem("insulating_cover");
+  assert.equal(game.held, "insulating_cover"); // the first tool taken goes into the empty hand
+  game.toggleItem("hv_detector");
+  game.toggleItem("padlock_tag");
+  assert.equal(game.held, "insulating_cover"); // later tools do not replace it
+  assert.deepEqual(game.toolSlots, ["hv_detector", "padlock_tag", "insulating_cover"]); // pool order, not pick order
+  assert.equal(game.selectSlot(1), "hv_detector");
+  assert.equal(game.selectSlot(3), "insulating_cover");
+  assert.equal(game.selectSlot(4), "insulating_cover"); // empty slot: feedback, hand unchanged
+  assert.match(says().at(-1), /Slot 4 is empty: you carry 3 tools \(keys 1-3\)/);
+  assert.equal(game.cycleTool(1), "hv_detector"); // wraps forward
+  assert.equal(game.cycleTool(-1), "insulating_cover"); // and back
+  assert.equal(game.cycleTool(-1), "padlock_tag");
+  game.toggleItem("padlock_tag"); // put away the tool in hand: the next carried tool takes its place
+  assert.equal(game.held, "hv_detector");
+  game.toggleItem("hv_detector");
+  game.toggleItem("insulating_cover");
+  assert.equal(game.held, null);
+  assert.equal(game.hold("helmet"), null); // only a carried tool can be held
+});
+
+test("X uses the held tool: an interact step that needs it works as with E; no tool, wrong place give feedback", () => {
+  const { game, events } = toolGame();
+  const says = () => events.filter(([name]) => name === "say").map(([, text]) => text);
+  const hitAt = (target) => ({ station: 0, target, label: target, info: "" });
+  assert.equal(game.step.id, "c07-disconnect");
+  const isolator = game.station.targets.isolator;
+  game.hold("hv_detector");
+  // No tool step here: the isolator is worked with E; X gives feedback and changes nothing.
+  assert.equal(game.useAction(hitAt("isolator"), isolator.x, isolator.z).kind, "idle");
+  game.useHeldTool(hitAt("isolator"), isolator.x, isolator.z);
+  assert.match(says().at(-1), /Nothing to use the HV voltage detector on here/);
+  assert.equal(game.step.id, "c07-disconnect");
+  game.interactWith(hitAt("isolator"), isolator.x, isolator.z); // E still does the step
+  const lock = game.station.targets.lock;
+  game.hold("padlock_tag");
+  const action = game.useAction(hitAt("lock"), lock.x, lock.z);
+  assert.deepEqual(action, { kind: "use", prompt: `X: ${game.step.text}` });
+  game.useHeldTool(hitAt("lock"), lock.x, lock.z); // the padlock on the lock: done with X
+  assert.equal(game.step.id, "c07-verify");
+  assert.ok(events.some(([name, , target]) => name === "effect" && target === "lock"));
+  // The wrong tool on an interact step is simply "nothing to use it on": the step stays (E rules unchanged).
+  const test = game.station.targets.test_point;
+  assert.equal(game.useAction(hitAt("test_point"), test.x, test.z).kind, "idle");
+  game.hold("hv_detector");
+  assert.equal(game.useAction(hitAt("test_point"), test.x, test.z).kind, "use");
+  assert.equal(game.useAction(hitAt("test_point"), 0, 8).kind, "idle"); // away from the station
+  assert.equal(game.useAction(null, test.x, test.z).kind, "idle");
+  for (const id of game.toolSlots) game.toggleItem(id); // empty hand
+  assert.equal(game.useAction(hitAt("test_point"), test.x, test.z).kind, "noTool");
+  game.useHeldTool(hitAt("test_point"), test.x, test.z);
+  assert.match(says().at(-1), /Nothing in hand/);
+  game.paused = true;
+  assert.equal(game.useAction(hitAt("test_point"), test.x, test.z).kind, "none");
+  assert.equal(game.results[0].points, 100);
+});
+
+/** A game whose only case is a held-tool step, as C11/C12 will use (pool steps of type "use", schema UseStep). */
+function useGame({ requires = [] } = {}) {
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = {
+    id: "CX", title: "Fire in a cabinet", voltage: "lv460", station: "lv_panel_460", briefing: "", recommendation: "", common_mistake: "", sources: ["test"],
+    steps: [{ type: "use", id: "cx-spray", text: "Spray the base of the fire", tool: "co2_extinguisher", target: "fire", min_m: 1.25, max_m: 2.25, requires, done_text: "Fire out." }],
+  };
+  const station = { live: [], targets: { fire: { x: 0, y: 0.5, z: 0 } }, approach: { x: 0, z: 2 } };
+  const events = [];
+  const game = new Game({ pool, cases: [kase], stations: [station], seed: 1, start: { x: 0, z: 8 } });
+  for (const name of ["say", "effect", "caseDone", "sound"]) game.on(name, (...args) => events.push([name, ...args]));
+  const fire = { station: 0, target: "fire", label: "fire", info: "" };
+  return { game, events, fire, says: () => events.filter(([name]) => name === "say").map(([, text]) => text) };
+}
+
+test("a use step: only the named tool, from within [min_m, max_m] of the target; E explains; wrong tool fails", () => {
+  const { game, events, fire, says } = useGame({ requires: ["gloves_class0"] });
+  game.interactWith(fire, 0, 1.8); // E on a use step only explains
+  assert.match(says().at(-1), /Press I and take the CO2 fire extinguisher, then press X: Spray the base/);
+  assert.equal(game.actionFor(fire, 0, 1.8).kind, "step");
+  game.toggleItem("water_extinguisher"); // a distractor: charged once when picked
+  assert.equal(game.results[0].points, 100 - PENALTY.unsafe_item);
+  game.toggleItem("co2_extinguisher");
+  assert.equal(game.held, "water_extinguisher");
+  assert.match(game.hint(0, 1.8), /Remove unsuitable items: Water fire extinguisher/); // the distractor first
+  assert.equal(game.toolAdvice(game.step), "Select the CO2 fire extinguisher (1-9 or the mouse wheel) and press X");
+  assert.equal(game.useAction(fire, 0, 1.8).kind, "wrongTool");
+  game.useHeldTool(fire, 0, 1.8); // water on live equipment: feedback with the reason, charged once per step
+  assert.match(says().at(-1), /^Wrong tool: This water extinguisher is not tested/);
+  game.useHeldTool(fire, 0, 1.8);
+  assert.equal(game.results[0].points, 100 - 2 * PENALTY.unsafe_item);
+  assert.equal(game.step.id, "cx-spray");
+  game.cycleTool(1);
+  assert.equal(game.held, "co2_extinguisher");
+  assert.equal(game.useAction(fire, 0, 1.8).prompt, "X: Spray the base of the fire");
+  assert.match(game.useAction(fire, 0, 2.5).prompt, /^Move closer \(2.25 m\)/);
+  game.useHeldTool(fire, 0, 2.5); // too far: nothing happens
+  assert.equal(game.step.id, "cx-spray");
+  game.useHeldTool(fire, 0, 1.8); // the water extinguisher is still carried: blocked, no new charge
+  assert.match(says().at(-1), /Remove unsuitable items first/);
+  game.toggleItem("water_extinguisher");
+  game.useHeldTool(fire, 0, 1.0); // closer than min_m
+  assert.match(says().at(-1), /^Too close/);
+  game.useHeldTool(fire, 0, 1.8); // gloves missing
+  assert.match(says().at(-1), /You need: Insulating gloves class 0/);
+  game.toggleItem("gloves_class0");
+  game.useHeldTool(fire, 0, 1.8);
+  assert.ok(events.some(([name, , target]) => name === "effect" && target === "fire"));
+  assert.ok(events.some(([name]) => name === "caseDone"));
+  assert.equal(game.results[0].completed, true);
+  assert.equal(game.results[0].points, 100 - 2 * PENALTY.unsafe_item - PENALTY.too_close - PENALTY.missing_items);
+});
+
+test("tool keys and wheel: Digit/Numpad 1-9 map to slots, wheel deltas add up to one step per notch", async () => {
+  const { slotForKey, wheelStep } = await importWeb("controls.js");
+  assert.equal(slotForKey("Digit1"), 1);
+  assert.equal(slotForKey("Numpad9"), 9);
+  assert.equal(slotForKey("Digit0"), null);
+  assert.equal(slotForKey("KeyX"), null);
+  assert.equal(slotForKey(undefined), null);
+  assert.deepEqual(wheelStep(0, 100), { accum: 0, step: 1 }); // one mouse notch down: next tool
+  assert.deepEqual(wheelStep(0, -3, 1), { accum: 0, step: -1 }); // lines (Firefox): previous tool
+  let state = { accum: 0, step: 0 };
+  const steps = [];
+  for (let i = 0; i < 10; i++) {
+    state = wheelStep(state.accum, 10); // touchpad: small deltas
+    steps.push(state.step);
+  }
+  assert.deepEqual(steps.filter(Boolean), [1, 1]);
+});
+
+test("the held tool shows in the right hand and the first-person view model; gloves cover the hands", async () => {
+  const { appearance, Player, splitHandTriangles, HAND_BONE } = await importWeb("player.js");
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const carried = new Set(["hv_detector", "co2_extinguisher", "helmet"]);
+  assert.equal(appearance(carried, "hv_detector").tool, "hv_detector");
+  assert.equal(appearance(carried, null).tool, null); // empty hand
+  assert.equal(appearance(carried, "lv_tester").tool, null); // not carried
+  const camera = new THREE.PerspectiveCamera();
+  const player = new Player(new THREE.Object3D(), new THREE.Scene());
+  const vm = player.attachViewModel(camera);
+  assert.equal(vm.parent, camera);
+  player.setEquipment(carried, "hv_detector");
+  assert.equal(player.tools.hv_detector.visible, true);
+  assert.equal(player.tools.co2_extinguisher.visible, false);
+  assert.equal(vm.visible, false); // third person: the worker holds it
+  player.setFirstPerson(true);
+  assert.equal(vm.visible, true);
+  assert.equal(player.viewTools.hv_detector.visible, true);
+  player.setEquipment(new Set([...carried, "new_tool"]), "new_tool"); // a tool without a model gets a plain case
+  assert.equal(player.tools.new_tool.visible, true);
+  assert.equal(player.viewTools.new_tool.visible, true);
+  player.play("spray", { point: { x: 0, y: 1, z: -2 } });
+  player.update(0.1, 2);
+  assert.ok(vm.position.z < player.viewModel.rest.z); // thrust forward while using
+  player.setEquipment(carried, null);
+  assert.equal(vm.visible, false); // empty hand: no view model
+  player.setEquipment(carried, "co2_extinguisher");
+  player.play("electrocute", {});
+  player.update(0.1, 0);
+  assert.equal(vm.visible, false); // hidden during the electrocution
+
+  // Gloves: the hand triangles (any vertex weighted most to a hand bone) get their own material group.
+  assert.ok(HAND_BONE.test("Wrist.R") && HAND_BONE.test("Index3L") && HAND_BONE.test("Thumb1.L"));
+  assert.ok(!HAND_BONE.test("LowerArm.R") && !HAND_BONE.test("Head"));
+  const index = [0, 1, 2, 1, 2, 3, 2, 3, 4];
+  const skinIndex = [0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; // vertex 3 and 4: joint 1 first
+  const skinWeight = [1, 0, 0, 0, 0.9, 0.1, 0, 0, 0.6, 0.4, 0, 0, 0.8, 0.2, 0, 0, 1, 0, 0, 0];
+  const split = splitHandTriangles(index, skinIndex, skinWeight, (j) => j === 1);
+  assert.deepEqual([split.bare, split.hand], [3, 6]);
+  assert.deepEqual([...split.index], [0, 1, 2, 1, 2, 3, 2, 3, 4]);
+
+  // The real Quaternius worker: its bare-arm skin mesh gets a glove group, coloured per glove class, skin when bare.
+  const { GLTFLoader } = await import("../../web/vendor/three/addons/loaders/GLTFLoader.js");
+  const bytes = readFileSync(new URL("../../web/assets/models/Worker.glb", import.meta.url));
+  const gltf = await new Promise((resolve, reject) => {
+    new GLTFLoader().parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "", resolve, reject);
+  });
+  const worker = new Player(new THREE.Object3D(), new THREE.Scene());
+  assert.equal(worker.useModel(gltf), true);
+  const [glove] = worker.model.mats.gloves;
+  assert.ok(glove, "the worker's hands have a glove material");
+  let groups = null;
+  worker.model.scene.traverse((o) => { if (Array.isArray(o.material) && o.material.includes(glove)) groups = o.geometry.groups; });
+  assert.equal(groups.length, 2);
+  assert.ok(groups[1].count > groups[0].count); // the hands (fingers) have more triangles than the bare forearms
+  worker.setEquipment(new Set(["gloves_class0"]), null);
+  assert.equal(glove.color.getHex(), 0xc62828);
+  worker.setEquipment(new Set(["leather_gloves"]), null);
+  assert.equal(glove.color.getHex(), 0x8d5a2b);
+  worker.setEquipment(new Set(), null);
+  assert.equal(glove.color.getHex(), worker.model.mats.skin); // bare hands
 });

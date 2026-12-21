@@ -239,6 +239,13 @@ def _step_lines(number: int, step: dict, labels) -> list[str]:
         return [f"{number}. *Equip:* {step['text']} ({labels(step['items'])})."]
     if kind == "interact":
         needs = f" Needs: {labels(step['requires'])}." if step.get("requires") else ""
+        climb = step.get("climb_to_m")
+        if climb is not None:
+            where = f"climb to {climb:g} m" if climb > 0 else "back to the ground"
+            return [
+                f"{number}. *Climb:* {step['text']} (ladder `{step['target']}`, {where}; within "
+                f"{step['max_m']:g} m of its foot).{needs}"
+            ]
         return [
             f"{number}. *Action:* {step['text']} (target `{step['target']}`, from {step['min_m']:g} to "
             f"{step['max_m']:g} m).{needs}"

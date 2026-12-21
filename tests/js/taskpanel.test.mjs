@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Game, MAX_LIVES } from "../../web/js/game.js";
-import { taskPanelModel, choosePanel } from "../../web/js/taskpanel.js";
+import { taskPanelModel, choosePanel, guideLabels, chooseGuide, guideProgress } from "../../web/js/taskpanel.js";
 
 const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
 const byId = (id) => pool.cases.find((c) => c.id === id);
@@ -13,7 +13,7 @@ const plain = (k) => ({
   approach: { x: 0, z: 0 },
 });
 
-function makeGame(ids = ["C09", "C07", "C04"], emergencyId = "E02") {
+function makeGame(ids = ["C01", "C07", "C04"], emergencyId = "E02") {
   const cases = ids.map(byId);
   const emergency = emergencyId ? pool.emergencies.find((e) => e.id === emergencyId) : null;
   return new Game({
@@ -64,7 +64,7 @@ test("route lists the stations and the emergency in order, the emergency hidden 
 test("current task: steps with done/current/todo and the current step index", () => {
   const game = makeGame();
   let m = taskPanelModel(game, { x: 0, z: 0 });
-  assert.equal(m.current.title, byId("C09").title);
+  assert.equal(m.current.title, byId("C01").title);
   assert.equal(m.current.stepIndex, 0);
   assert.equal(m.current.steps[0].status, "current");
   assert.ok(m.current.steps.slice(1).every((s) => s.status === "todo"));
@@ -144,4 +144,80 @@ test("task panel HTML escapes pool text", async () => {
   assert.ok(!html.includes("<script>"));
   assert.match(html, /&lt;script&gt;/);
   assert.match(html, /a &amp; b/);
+});
+
+test("Guide me defaults to off and remembers on", () => {
+  assert.equal(chooseGuide(null), false);
+  assert.equal(chooseGuide("off"), false);
+  assert.equal(chooseGuide("on"), true);
+});
+
+test("guide labels: route order, current highlighted, upcoming dimmed, the emergency hidden until inserted", () => {
+  const game = makeGame(); // C01, C07, [E02 at index 2], C04
+  assert.equal(game.emergencyIndex, 2);
+  const labels = guideLabels(game);
+  assert.deepEqual(labels.map((l) => l.number), [1, 2, null, 3]);
+  assert.deepEqual(labels.map((l) => l.state), ["current", "todo", "hidden", "todo"]);
+  assert.deepEqual(labels.map((l) => l.text), ["1", "2", "", "3"]);
+  assert.deepEqual(labels.map((l) => l.index), [0, 1, 2, 3]);
+  finishCase(game);
+  assert.deepEqual(guideLabels(game).map((l) => l.text), ["✓", "2", "", "3"]);
+  assert.deepEqual(guideLabels(game).map((l) => l.state), ["done", "current", "hidden", "todo"]);
+});
+
+test("guide labels: the kiosk is numbered once the emergency is inserted, later numbers shift", () => {
+  const game = makeGame();
+  finishCase(game);
+  finishCase(game); // the emergency starts now
+  assert.equal(game.caseIndex, game.emergencyIndex);
+  const labels = guideLabels(game);
+  assert.deepEqual(labels.map((l) => l.number), [1, 2, 3, 4]);
+  assert.deepEqual(labels.map((l) => l.state), ["done", "done", "current", "todo"]);
+  assert.deepEqual(labels.map((l) => l.text), ["✓", "✓", "3", "4"]);
+  game.update(game.emergencyTime + 1, 50, 50); // outage: the kiosk is not completed
+  game.nextCase();
+  assert.deepEqual(guideLabels(game).map((l) => l.text), ["✓", "✓", "✗", "4"]);
+  assert.deepEqual(guideLabels(game).map((l) => l.state), ["done", "done", "missed", "current"]);
+});
+
+test("guide progress: the legend header counts like the markers (the kiosk once inserted)", () => {
+  const game = makeGame(); // C01, C07, [E02 at index 2], C04
+  assert.deepEqual(guideProgress(guideLabels(game)), { number: 1, total: 3 });
+  finishCase(game);
+  finishCase(game); // emergency inserted: kiosk is 3 of 4
+  assert.deepEqual(guideProgress(guideLabels(game)), { number: 3, total: 4 });
+  game.update(game.emergencyTime + 1, 50, 50);
+  game.nextCase(); // C04 is now 4 of 4, as its marker shows (the plain station count would say 3 of 3)
+  assert.deepEqual(guideProgress(guideLabels(game)), { number: 4, total: 4 });
+});
+
+test("guide labels without an emergency and after the end; display only (no effect on score or lives)", () => {
+  const game = makeGame(["C01", "C07"], null);
+  assert.deepEqual(guideLabels(game).map((l) => l.text), ["1", "2"]);
+  const before = { score: game.score, lives: game.lives, caseIndex: game.caseIndex, results: JSON.stringify(game.results) };
+  guideLabels(game);
+  taskPanelModel(game, { x: 0, z: 0 }, { guide: true });
+  assert.deepEqual({ score: game.score, lives: game.lives, caseIndex: game.caseIndex, results: JSON.stringify(game.results) }, before);
+  finishCase(game);
+  finishCase(game);
+  assert.equal(game.finished, true);
+  assert.deepEqual(guideLabels(game).map((l) => l.state), ["done", "done"]);
+  const over = makeGame(); // a game over before the emergency leaves the kiosk hidden
+  over.finished = true;
+  assert.deepEqual(guideLabels(over).map((l) => l.state), ["missed", "missed", "hidden", "missed"]);
+});
+
+test("task panel shows the guide numbers only with Guide me on", async () => {
+  const { taskPanelHtml } = await import("../../web/js/ui.js");
+  const game = makeGame();
+  assert.deepEqual(taskPanelModel(game).route.map((r) => r.guide), [null, null, null, null]);
+  assert.doesNotMatch(taskPanelHtml(taskPanelModel(game)), /tp-guide/);
+  let m = taskPanelModel(game, null, { guide: true });
+  assert.deepEqual(m.route.map((r) => r.guide), [1, 2, null, 3]);
+  assert.equal((taskPanelHtml(m).match(/class="tp-guide"/g) ?? []).length, 3);
+  finishCase(game);
+  finishCase(game);
+  m = taskPanelModel(game, null, { guide: true });
+  assert.deepEqual(m.route.map((r) => r.guide), [1, 2, 3, 4]);
+  assert.match(taskPanelHtml(m), /<b class="tp-guide">3<\/b>/);
 });

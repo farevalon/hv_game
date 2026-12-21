@@ -37,8 +37,10 @@ export function taskPanelHtml(m) {
   const route = m.route.map((r) => {
     const extra = r.status === "done" ? `${r.points}` : r.status === "outage" ? "outage" : r.status === "missed" ? "not completed" : "";
     const label = r.emergency ? "!" : r.number;
+    // Guide me: the number of the marker above the station replaces the plain station number.
+    const name = r.guide === null || r.guide === undefined ? `<b>${label}</b>` : `<b class="tp-guide">${r.guide}</b>`;
     return `<li class="tp-${r.status}${r.emergency ? " tp-em" : ""}"><span class="tp-mark">${STATUS_MARK[r.status]}</span>
-      <span class="tp-name"><b>${label}</b> ${escape(r.title)}${r.voltage ? ` <small>${escape(r.voltage)}</small>` : ""}</span>
+      <span class="tp-name">${name} ${escape(r.title)}${r.voltage ? ` <small>${escape(r.voltage)}</small>` : ""}</span>
       <span class="tp-pts">${escape(extra)}</span></li>`;
   }).join("");
   let task = "";
@@ -86,6 +88,20 @@ export class Ui {
     for (const input of document.querySelectorAll("input.view-option")) input.checked = input.value === view;
     const sound = this.soundGet?.();
     for (const input of document.querySelectorAll("input.sound-option")) input.checked = Boolean(sound);
+    const guide = this.guideGet?.();
+    for (const input of document.querySelectorAll("input.guide-option")) input.checked = Boolean(guide);
+  }
+
+  /** Wire the "Guide me" checkboxes (start and pause screens): get() → on?, set(on). */
+  bindGuide(get, set) {
+    this.guideGet = get;
+    for (const input of document.querySelectorAll("input.guide-option")) {
+      input.onchange = () => {
+        set(input.checked);
+        this.syncView();
+      };
+    }
+    this.syncView();
   }
 
   /** Wire the "Sound" checkboxes (start and pause screens): get() → on?, set(on). */

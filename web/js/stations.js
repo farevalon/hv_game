@@ -3,11 +3,11 @@
 // A builder returns {group, live: [{label, mesh, victim?}], targets: {name: Object3D}, obstacles: [mesh],
 // effects: {stepTarget: fn}} where effects run when the step using that target is completed.
 import * as THREE from "three";
-import { MAT, box, cylinder, sign } from "./scene.js";
+import { MAT, box, insulator, sign } from "./scene.js";
 import { drawThermogram } from "./thermal.js";
 
 function base() {
-  return { group: new THREE.Group(), live: [], targets: {}, obstacles: [], effects: {} };
+  return { group: new THREE.Group(), live: [], targets: {}, obstacles: [], effects: {}, climb: {} };
 }
 
 function add(s, mesh, { obstacle = false } = {}) {
@@ -53,6 +53,70 @@ function lvPanel(s, label, x, { open = true, width = 1.6 } = {}) {
   hvSign(s, label, x, 1.0, open ? -0.09 : 0.01);
 }
 
+// ---- ladders (climb steps: `climb_to_m` in cases/pool.yaml) --------------------------------------------------------
+const LADDER_RAIL = new THREE.MeshLambertMaterial({ color: 0xf2c200 }); // GRP: yellow glass-fibre rails
+const LADDER_RUNG = new THREE.MeshLambertMaterial({ color: 0x9e9e9e });
+const EARTH_LEAD = new THREE.MeshLambertMaterial({ color: 0x7cb342 }); // green-yellow earthing leads
+const CRACK = new THREE.MeshLambertMaterial({ color: 0x3e2723 });
+
+/** A procedural GRP leaning ladder whose feet are at local (0, 0, 0) and whose head rests at (0, height, -run). */
+function grpLadder(height, run) {
+  const ladder = new THREE.Group();
+  const length = Math.hypot(height, run);
+  const tilt = Math.atan2(run, height);
+  const frame = new THREE.Group();
+  frame.rotation.x = -tilt; // lean the upright frame back towards -z
+  for (const x of [-0.22, 0.22]) frame.add(box(0.05, length, 0.07, LADDER_RAIL, x, 0, 0));
+  for (let y = 0.28; y < length - 0.1; y += 0.28) frame.add(box(0.44, 0.035, 0.035, LADDER_RUNG, 0, y, 0));
+  ladder.add(frame);
+  return ladder;
+}
+
+/**
+ * Ladder of a climb step: lies on the ground beside the station until the player climbs, then leans against the
+ * structure. `foot` (local x, z) is the step's target (E there to climb); `stand` (local x, z) is where the player
+ * stands while on it (main.js puts the feet at the step's climb_to_m); `height`/`run` give the leaning pose.
+ */
+function ladderSpot(s, name, { foot, stand, height, run, stored }) {
+  const ladder = grpLadder(height, run);
+  const holder = new THREE.Group(); // stored: lying flat along -x from `stored`
+  holder.add(ladder);
+  holder.position.set(stored.x, 0.04, stored.z);
+  holder.rotation.y = Math.PI / 2;
+  ladder.rotation.x = -(Math.PI / 2 - Math.atan2(run, height));
+  s.group.add(holder);
+  const spot = target(s, name, new THREE.Object3D());
+  spot.position.set(foot.x, 0.8, foot.z);
+  spot.userData.label = "GRP ladder";
+  const standPoint = new THREE.Object3D();
+  standPoint.position.set(stand.x, 0, stand.z);
+  s.group.add(standPoint);
+  s.climb[name] = {
+    stand: standPoint,
+    raise: () => {
+      holder.position.set(foot.x, 0, foot.z);
+      holder.rotation.y = 0;
+      ladder.rotation.x = 0;
+    },
+  };
+}
+
+/** Green-yellow earthing leads from an earth point up to the parts they earth (visual only). */
+function earthLeads(s, from, tops) {
+  const leads = new THREE.Group();
+  for (const top of tops) {
+    const a = new THREE.Vector3(from.x, from.y, from.z);
+    const b = new THREE.Vector3(top.x, top.y, top.z);
+    const lead = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, a.distanceTo(b), 6), EARTH_LEAD);
+    lead.position.copy(a).add(b).multiplyScalar(0.5);
+    lead.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    leads.add(lead);
+  }
+  leads.visible = false;
+  s.group.add(leads);
+  return leads;
+}
+
 const BUILDERS = {
   cabinet_24kv(s) {
     for (const x of [-0.85, 0.85]) add(s, box(0.8, 2.2, 0.8, MAT.cabinet, x, 0, 0), { obstacle: true });
@@ -67,7 +131,7 @@ const BUILDERS = {
     // Placed >= 1.5 m (24 kV vicinity zone) in front of the live face at z 0.4, so a person at the barrier stays outside it.
     target(s, "barrier", new THREE.Object3D()).position.set(0, 0.9, 2.0);
     const barrier = new THREE.Group();
-    barrier.add(box(1.2, 0.1, 0.06, MAT.yellow, 0, 0.9, 0)); // 1.2 m covers the 0.8 m open cell
+    barrier.add(box(1.2, 0.1, 0.06, MAT.hazard, 0, 0.9, 0)); // 1.2 m covers the 0.8 m open cell
     barrier.add(box(0.06, 1.0, 0.06, MAT.red, -0.55, 0, 0));
     barrier.add(box(0.06, 1.0, 0.06, MAT.red, 0.55, 0, 0));
     barrier.position.set(0, 0, -0.9);
@@ -85,7 +149,7 @@ const BUILDERS = {
   disconnector(s) {
     for (const x of [-0.8, 0.8]) add(s, box(0.2, 2.6, 0.2, MAT.galvanised, x, 0, 0), { obstacle: true });
     add(s, box(1.9, 0.15, 0.3, MAT.galvanised, 0, 2.6, 0));
-    for (const x of [-0.6, 0.6]) add(s, cylinder(0.07, 0.4, MAT.insulator, x, 2.75, 0));
+    for (const x of [-0.6, 0.6]) add(s, insulator(0.07, 0.4, x, 2.75, 0));
     liveBox(s, "24 kV line connection", 0.9, 0.12, 0.12, -1.25, 3.15, 0);
     liveBox(s, "24 kV line connection", 0.9, 0.12, 0.12, 1.25, 3.15, 0);
     const blade = new THREE.Group();
@@ -102,12 +166,25 @@ const BUILDERS = {
       blade.rotation.z = 1.1; // blade swings open
       handle.rotation.z = 1.2;
     };
+    // C02: lock, test, earth, then the GRP ladder against the crossbar to replace the cracked insulator (x 0.6).
+    const lock = target(s, "lock", box(0.08, 0.1, 0.05, MAT.yellow, 0.92, 0.7, 0.17));
+    lock.userData.label = "mechanism lock";
+    target(s, "test_point", new THREE.Object3D()).position.set(-0.3, 2.9, 0.12); // under the blade: detector on its stick
+    const earth = target(s, "earth_point", box(0.1, 0.1, 0.05, EARTH_LEAD, -0.8, 0.35, 0.13));
+    earth.userData.label = "earth point";
+    const leads = earthLeads(s, { x: -0.8, y: 0.45, z: 0.13 }, [{ x: -1.25, y: 3.15, z: 0.06 }, { x: 1.25, y: 3.15, z: 0.06 }]);
+    s.effects.earth_point = () => (leads.visible = true);
+    const crack = add(s, box(0.012, 0.3, 0.16, CRACK, 0.6, 2.8, 0)); // dark crack line across the sheds
+    target(s, "insulator", new THREE.Object3D()).position.set(0.6, 2.95, 0);
+    s.effects.insulator = () => (crack.visible = false);
+    // Feet 1.5 m up at z 0.45: 0.16 m from the blades' surface, inside their 0.22 m live working zone if still live.
+    ladderSpot(s, "ladder", { foot: { x: 0.3, z: 0.95 }, stand: { x: 0.3, z: 0.45 }, height: 2.6, run: 0.8, stored: { x: 1.4, z: 1.5 } });
   },
 
   ct_vt(s) {
     for (const [x, label] of [[-0.6, "CT"], [0.6, "VT"]]) {
       add(s, box(0.2, 2.8, 0.2, MAT.galvanised, x, 0, -0.2), { obstacle: true });
-      add(s, cylinder(0.18, 1.0, MAT.insulator, x, 2.8, -0.2));
+      add(s, insulator(0.12, 1.0, x, 2.8, -0.2));
       liveBox(s, `24 kV ${label} primary`, 0.3, 0.25, 0.3, x, 3.8, -0.2);
     }
     liveBox(s, "24 kV conductor", 1.8, 0.05, 0.05, 0, 4.0, -0.2);
@@ -159,7 +236,7 @@ const BUILDERS = {
       drawThermogram(canvas.getContext("2d"), canvas.width, canvas.height);
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
-      heat.material = new THREE.MeshBasicMaterial({ map: texture });
+      heat.material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }); // a display: exact heat-map colours
       heat.visible = true;
     };
   },
@@ -206,16 +283,38 @@ const BUILDERS = {
     // Unfenced 24 kV auxiliary transformer bay inside the closed electrical operating area (the fenced substation:
     // the perimeter fence in scene.js is the only fence). Plinth 1.0 m, tank to 2.3 m, insulator bases at 2.3 m
     // (>= 2.25 m), terminals at 3.1 m (>= live_part_min_height_m 3.0).
-    add(s, box(1.8, 1.0, 1.4, MAT.steel, 0, 0, -1.1), { obstacle: true }); // plinth
+    add(s, box(1.8, 1.0, 1.4, MAT.concrete, 0, 0, -1.1), { obstacle: true }); // concrete plinth
     add(s, box(1.4, 1.3, 1.0, MAT.transformer, 0, 1.0, -1.1), { obstacle: true });
     for (const x of [-0.4, 0, 0.4]) {
-      add(s, cylinder(0.06, 0.8, MAT.insulator, x, 2.3, -1.1));
+      add(s, insulator(0.06, 0.8, x, 2.3, -1.1));
       liveBox(s, "24 kV transformer terminal", 0.1, 0.15, 0.1, x, 3.1, -1.1);
     }
     hvSign(s, "DANGER\n24 kV", 0, 1.5, -0.59);
     infoBoard(s, "Auxiliary\ntransformer T2", 0, 0.5, -0.39);
     add(s, box(0.06, 1.0, 0.06, MAT.steel, 1.9, 0, 1.0));
     target(s, "permit_board", infoBoard(s, "Access board\nsign in here", 1.9, 1.3, 1.04));
+    // C09: open HV fuse bases on a bracket in front of the bushings (fuse-links at 3.02-3.32 m, >= 3.0 m), the HV/LV
+    // switch drive, an earth point on the plinth and a GRP ladder against the plinth (never on the tank).
+    add(s, box(1.2, 0.06, 0.08, MAT.galvanised, 0, 2.55, -0.55));
+    for (const x of [-0.4, 0, 0.4]) {
+      add(s, insulator(0.04, 0.4, x, 2.61, -0.55));
+      liveBox(s, "24 kV HV fuse", 0.08, 0.3, 0.08, x, 3.02, -0.55); // 3.02: clear of 3.0 m despite rounding
+    }
+    const striker = add(s, box(0.03, 0.06, 0.03, MAT.red, 0, 3.32, -0.55)); // tripped striker of the blown fuse
+    target(s, "fuses", new THREE.Object3D()).position.set(0, 3.15, -0.45);
+    s.effects.fuses = () => (striker.visible = false);
+    add(s, box(0.5, 1.2, 0.3, MAT.cabinet, -1.6, 0, -0.2), { obstacle: true }); // HV switch / LV breaker drive
+    const isolator = target(s, "isolator", box(0.08, 0.25, 0.08, MAT.red, -1.6, 0.95, -0.01));
+    isolator.userData.label = "HV switch and LV breaker of T2";
+    infoBoard(s, "T2 HV / LV", -1.6, 1.45, -0.04);
+    target(s, "test_point", new THREE.Object3D()).position.set(0, 2.8, -0.35);
+    const earth = target(s, "earth_point", box(0.1, 0.1, 0.05, EARTH_LEAD, 0.7, 0.35, -0.38));
+    earth.userData.label = "earth point";
+    const leads = earthLeads(s, { x: 0.7, y: 0.45, z: -0.38 }, [-0.4, 0, 0.4].map((x) => ({ x, y: 3.0, z: -0.5 })));
+    s.effects.earth_point = () => (leads.visible = true);
+    s.effects.isolator = () => (isolator.rotation.z = 1.2);
+    // Feet 1.5 m up at z -0.2: 0.06 m from the middle fuse's surface, inside its live working zone if still live.
+    ladderSpot(s, "ladder", { foot: { x: 0, z: 0.35 }, stand: { x: 0, z: -0.2 }, height: 2.3, run: 0.95, stored: { x: 1.2, z: 0.6 } });
   },
 
   victim(s) {

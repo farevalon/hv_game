@@ -3,7 +3,15 @@
 import pytest
 
 from hv_game.cases.loader import load_pool
-from hv_game.cases.schema import CASES_PER_RUN, POOL_SIZE, ChooseStep, EquipStep, InteractStep
+from hv_game.cases.schema import (
+    CASES_PER_RUN,
+    LADDER_MAX_STANDING_M,
+    POOL_SIZE,
+    ChooseStep,
+    EquipStep,
+    InteractStep,
+    UseStep,
+)
 
 
 def test_pool_has_ten_cases_and_three_voltages(pool):
@@ -87,5 +95,81 @@ def test_emergencies_and_timing(pool):
 )
 def test_invalid_emergencies_are_rejected(raw_pool, write_pool, mutate, message):
     mutate(raw_pool)
+    with pytest.raises(ValueError, match=message):
+        load_pool(write_pool(raw_pool))
+
+
+def _climbs(case):
+    return [s for s in case.steps if isinstance(s, InteractStep) and s.climb_to_m is not None]
+
+
+def test_climb_cases_isolate_first_and_end_on_the_ground(pool):
+    # C02 (disconnector) and C09 (auxiliary transformer): GRP ladder after the five safety rules, then back down.
+    by_id = {case.id: case for case in pool.cases}
+    for case_id in ("C02", "C09"):
+        case = by_id[case_id]
+        climbs = _climbs(case)
+        assert [s.climb_to_m > 0 for s in climbs] == [True, False]
+        ids = [s.id for s in case.steps]
+        assert ids.index(case.deenergised_by) < ids.index(climbs[0].id)
+        assert "grp_ladder" in climbs[0].requires
+        assert climbs[0].climb_to_m <= LADDER_MAX_STANDING_M
+    assert {item.id for item in pool.items if item.unsafe} >= {"aluminium_ladder"}
+
+
+def _c02_step(d, step_id):
+    return next(s for s in d["cases"][1]["steps"] if s["id"] == step_id)
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda d: d["cases"][1].update(deenergised_by="c02-down"), "must come after"),
+        (lambda d: d["cases"][1]["steps"].pop(), "climb down"),
+        (lambda d: _c02_step(d, "c02-climb").update(climb_to_m=2.5), "less than or equal to 2"),
+        (lambda d: _c02_step(d, "c02-down").update(climb_to_m=1.0), "alternate"),
+        (lambda d: _c02_step(d, "c02-climb")["requires"].append("aluminium_ladder"), "unsuitable"),
+    ],
+)
+def test_invalid_climbs_are_rejected(raw_pool, write_pool, mutate, message):
+    mutate(raw_pool)
+    with pytest.raises(ValueError, match=message):
+        load_pool(write_pool(raw_pool))
+
+
+def _use_step(**overrides):
+    # A held-tool step (T-108): the shape C11/C12 will use; the pool has none yet.
+    step = {
+        "type": "use",
+        "id": "c01-use",
+        "text": "Spray the base of the fire",
+        "tool": "co2_extinguisher",
+        "target": "handle",
+        "min_m": 1.25,
+        "max_m": 2.25,
+        "done_text": "Fire out.",
+    }
+    return step | overrides
+
+
+def test_use_steps_validate(raw_pool, write_pool):
+    raw_pool["cases"][0]["steps"].append(_use_step(requires=["gloves_class0"]))
+    step = load_pool(write_pool(raw_pool)).cases[0].steps[-1]
+    assert isinstance(step, UseStep)
+    assert (step.tool, step.min_m, step.max_m, step.requires) == ("co2_extinguisher", 1.25, 2.25, ["gloves_class0"])
+
+
+@pytest.mark.parametrize(
+    ("step", "message"),
+    [
+        (_use_step(tool="water_extinguisher"), "unsuitable"),
+        (_use_step(tool="gloves_class0"), "is not a tool"),
+        (_use_step(tool="flamethrower"), "unknown item"),
+        (_use_step(requires=["golden_gloves"]), "unknown item"),
+        (_use_step(min_m=3.0), "must be smaller"),
+    ],
+)
+def test_invalid_use_steps_are_rejected(raw_pool, write_pool, step, message):
+    raw_pool["cases"][0]["steps"].append(step)
     with pytest.raises(ValueError, match=message):
         load_pool(write_pool(raw_pool))

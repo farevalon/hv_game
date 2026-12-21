@@ -1,37 +1,117 @@
 // Scene: renderer, lights, ground, the always-live background installation and the route line.
 import * as THREE from "three";
+import { pbr, metricUv, placeProp, setMaxAnisotropy, texture } from "./assets.js";
+
+// Metalness stays low: there is no environment map, so metallic surfaces (the steel maps are fully metallic) would
+// reflect nothing and render almost black; 0.12 keeps a slight sheen on galvanised steel.
+// Surfaces are physically based and textured from the CC0 sets in web/assets (plain colours in Node). Only the
+// look changes: every helper keeps its exact dimensions, so collision boxes and zone checks are the same.
+// Mean linear RGB of the albedo maps: the Concrete set is warm brown, the GalvanisedSteel set dark blue-grey.
+const ALBEDO_MEAN = { Concrete: [0.188, 0.155, 0.104], GalvanisedSteel: [0.205, 0.246, 0.296] };
+
+/**
+ * Tint that turns a texture set's albedo into neutral grey of the given mean linear albedo (concrete ~0.3,
+ * galvanised steel ~0.5). Components above 1 are allowed: the colour only multiplies the texture.
+ */
+function greyTint(set, level) {
+  const [r, g, b] = ALBEDO_MEAN[set];
+  return new THREE.Color().setRGB(level / r, level / g, level / b, THREE.LinearSRGBColorSpace);
+}
 
 export const MAT = {
-  ground: new THREE.MeshLambertMaterial({ color: 0x8a8577 }),
-  path: new THREE.MeshLambertMaterial({ color: 0xb9b4a6 }),
-  route: new THREE.MeshBasicMaterial({ color: 0xffd400 }),
-  steel: new THREE.MeshLambertMaterial({ color: 0x8d949c }),
-  galvanised: new THREE.MeshLambertMaterial({ color: 0xa9b0b6 }),
-  cabinet: new THREE.MeshLambertMaterial({ color: 0xd3d6da }),
-  cabinetDark: new THREE.MeshLambertMaterial({ color: 0x2b2f33 }),
-  live: new THREE.MeshLambertMaterial({ color: 0xc57b3c, emissive: 0x3a1400 }),
-  earthed: new THREE.MeshLambertMaterial({ color: 0x3aa655, emissive: 0x0b2a12 }),
-  insulator: new THREE.MeshLambertMaterial({ color: 0x7a4a2a }),
-  transformer: new THREE.MeshLambertMaterial({ color: 0x6f7f73 }),
-  yellow: new THREE.MeshLambertMaterial({ color: 0xf2c200 }),
-  red: new THREE.MeshLambertMaterial({ color: 0xc62828 }),
-  cover: new THREE.MeshLambertMaterial({ color: 0xff8f00, transparent: true, opacity: 0.8 }),
-  skin: new THREE.MeshLambertMaterial({ color: 0xd9a07a }),
-  workwear: new THREE.MeshLambertMaterial({ color: 0x1f4e8c }),
-  marker: new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.85 }),
+  ground: pbr("Gravel", { color: 0xb8b2a4, roughness: 1 }),
+  path: pbr("Concrete", { color: greyTint("Concrete", 0.36), roughness: 1 }),
+  concrete: pbr("Concrete", { color: greyTint("Concrete", 0.3), roughness: 1 }),
+  route: new THREE.MeshBasicMaterial({ color: 0xffd400, toneMapped: false }),
+  steel: pbr("GalvanisedSteel", { color: greyTint("GalvanisedSteel", 0.38), roughness: 1, metalness: 0.12 }),
+  galvanised: pbr("GalvanisedSteel", { color: greyTint("GalvanisedSteel", 0.5), roughness: 1, metalness: 0.12 }),
+  cabinet: pbr("PaintedSteel_Cabinet", { color: 0xe6e8ea, roughness: 0.75, metalness: 0.2 }), // RAL 7035 light grey
+  cabinetDark: pbr("PaintedSteel_Cabinet", { color: 0x3a3f45, roughness: 0.7, metalness: 0.2 }),
+  live: new THREE.MeshStandardMaterial({ color: 0xc57b3c, emissive: 0x3a1400, roughness: 0.4, metalness: 0.4 }),
+  earthed: new THREE.MeshStandardMaterial({ color: 0x3aa655, emissive: 0x0b2a12, roughness: 0.5 }),
+  insulator: new THREE.MeshStandardMaterial({ color: 0x7a4a2a, roughness: 0.25 }), // glazed porcelain
+  transformer: pbr("PaintedSteel_Weathered", { color: 0x7d8c80, roughness: 0.8, metalness: 0.3 }), // RAL 7033
+  yellow: new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.6 }),
+  hazard: pbr("HazardStripes", { color: 0xffffff, roughness: 0.6 }),
+  red: new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: 0.55 }),
+  cover: new THREE.MeshStandardMaterial({ color: 0xff8f00, transparent: true, opacity: 0.8, roughness: 0.5 }),
+  skin: new THREE.MeshStandardMaterial({ color: 0xd9a07a, roughness: 0.8 }),
+  workwear: new THREE.MeshStandardMaterial({ color: 0x1f4e8c, roughness: 0.9 }),
+  marker: new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.85, toneMapped: false }),
+};
+// Housings drawn with rounded vertical edges and bevelled tops (cabinets, tanks); the bounding box is unchanged.
+for (const name of ["cabinet", "transformer"]) MAT[name].userData.rounded = 0.035;
+
+/**
+ * Box geometry w × h × d centred on the origin; with `radius` > 0 its vertical edges are rounded and the top and
+ * bottom edges bevelled (an extruded rounded rectangle), with exactly the same extents.
+ */
+export function boxGeometry(w, h, d, radius = 0) {
+  const r = Math.min(radius, w / 4, d / 4, h / 4);
+  if (r < 0.01) return metricUv(new THREE.BoxGeometry(w, h, d));
+  const bevel = Math.min(0.012, r / 2);
+  const hw = w / 2 - bevel, hd = d / 2 - bevel, rr = r - bevel;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + rr, -hd);
+  shape.lineTo(hw - rr, -hd);
+  shape.absarc(hw - rr, -hd + rr, rr, -Math.PI / 2, 0);
+  shape.lineTo(hw, hd - rr);
+  shape.absarc(hw - rr, hd - rr, rr, 0, Math.PI / 2);
+  shape.lineTo(-hw + rr, hd);
+  shape.absarc(-hw + rr, hd - rr, rr, Math.PI / 2, Math.PI);
+  shape.lineTo(-hw, -hd + rr);
+  shape.absarc(-hw + rr, -hd + rr, rr, Math.PI, Math.PI * 1.5);
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: h - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4,
+  });
+  geometry.rotateX(-Math.PI / 2); // extrude upwards
+  geometry.center();
+  return metricUv(geometry);
+}
+
+const shaded = (mesh) => {
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
 };
 
 /** A box whose `y` is its bottom, so heights read like real dimensions. */
 export function box(w, h, d, mat, x = 0, y = 0, z = 0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const mesh = shaded(new THREE.Mesh(boxGeometry(w, h, d, mat.userData?.rounded ?? 0), mat));
   mesh.position.set(x, y + h / 2, z);
   return mesh;
 }
 
 /** A vertical cylinder whose `y` is its bottom. */
 export function cylinder(r, h, mat, x = 0, y = 0, z = 0) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), mat);
+  const mesh = shaded(new THREE.Mesh(metricUv(new THREE.CylinderGeometry(r, r, h, 20)), mat));
   mesh.position.set(x, y + h / 2, z);
+  return mesh;
+}
+
+const insulatorGeometries = new Map();
+
+/**
+ * A post insulator of radius `r` (core) and height `h` whose `y` is its bottom: a lathe profile with stacked sheds
+ * (about 2.2 × the core radius, every ~9 cm) and metal caps at both ends. Not a live part, not an obstacle.
+ */
+export function insulator(r, h, x = 0, y = 0, z = 0) {
+  const key = `${r}:${h}`;
+  if (!insulatorGeometries.has(key)) {
+    const sheds = Math.max(2, Math.round((h - 0.08) / 0.09));
+    const pitch = (h - 0.08) / sheds;
+    const shed = Math.max(r * 2.2, r + 0.04);
+    const points = [new THREE.Vector2(0, 0), new THREE.Vector2(r * 1.15, 0), new THREE.Vector2(r * 1.15, 0.04)];
+    for (let i = 0; i < sheds; i++) {
+      const y0 = 0.04 + i * pitch;
+      points.push(new THREE.Vector2(r, y0 + pitch * 0.2), new THREE.Vector2(shed, y0 + pitch * 0.45),
+        new THREE.Vector2(shed * 0.96, y0 + pitch * 0.6), new THREE.Vector2(r, y0 + pitch * 0.75));
+    }
+    points.push(new THREE.Vector2(r * 1.15, h - 0.04), new THREE.Vector2(r * 1.15, h), new THREE.Vector2(0, h));
+    insulatorGeometries.set(key, new THREE.LatheGeometry(points, 20));
+  }
+  const mesh = shaded(new THREE.Mesh(insulatorGeometries.get(key), MAT.insulator));
+  mesh.position.set(x, y, z);
   return mesh;
 }
 
@@ -69,25 +149,39 @@ export function sign(text, w = 0.4, h = 0.4, kind = "hv") {
   lines.forEach((line, i) => g.fillText(line, 128, y0 + i * 32));
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
 }
 
 export function createRenderer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
   container.appendChild(renderer.domElement);
   return renderer;
 }
 
+export const SHADOW_MAP_SIZE = 2048;
+
+/** Sky, fog, a hemisphere light and a sun casting soft shadows over the whole 20 m section (one 2048 px map). */
 export function createScene() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbfd4e6);
   scene.fog = new THREE.Fog(0xbfd4e6, 14, 32); // only a partial view of the installation is visible
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x6b6250, 1.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-  sun.position.set(6, 12, 4);
-  scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xe8f1ff, 0x6b6250, 1.25));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 2.6);
+  sun.position.set(7, 14, 5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 40 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  sun.shadow.radius = 3;
+  scene.add(sun, sun.target);
   return scene;
 }
 
@@ -103,8 +197,9 @@ export function buildBackground(scene, layout) {
   const live = [];
   const obstacles = [];
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), MAT.ground);
+  const ground = new THREE.Mesh(metricUv(new THREE.PlaneGeometry(60, 60)), MAT.ground);
   ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
   scene.add(ground);
 
   // Transformer (tank z -0.1 to 1.3) with its bushings on the rear edge of the cover, towards the portal:
@@ -114,6 +209,8 @@ export function buildBackground(scene, layout) {
   const tank = box(2.0, 1.8, 1.4, transformerMaterial, 0, 0, 0.6);
   scene.add(tank);
   obstacles.push(tank);
+  scene.add(box(2.7, 0.04, 2.1, MAT.concrete, 0, 0, 0.6)); // foundation slab (flush with the ground: not an obstacle)
+  buildRadiators(scene, transformerMaterial);
   for (const [x, z, rot] of [[0, 1.305, 0], [1.005, 0.6, Math.PI / 2], [-1.005, 0.6, -Math.PI / 2]]) {
     const s = sign("DANGER\n24 kV", 0.45, 0.6);
     s.position.set(x, 1.1, z);
@@ -122,7 +219,7 @@ export function buildBackground(scene, layout) {
   }
   const bushingZ = 0.0;
   for (const x of [-0.6, 0, 0.6]) {
-    scene.add(cylinder(0.08, 0.5, MAT.insulator, x, 1.8, bushingZ));
+    scene.add(insulator(0.06, 0.5, x, 1.8, bushingZ));
     const terminal = box(0.12, 0.2, 0.12, MAT.live, x, 2.3, bushingZ);
     scene.add(terminal);
     live.push({ label: "transformer bushing", voltage: "hv24", mesh: terminal });
@@ -141,7 +238,7 @@ export function buildBackground(scene, layout) {
   scene.add(box(5.45, 0.2, 0.2, MAT.galvanised, 0, 4.8, portalZ));
   const span = bushingZ - portalZ;
   for (const x of [-0.6, 0, 0.6]) {
-    scene.add(cylinder(0.06, 0.35, MAT.insulator, x, 4.45, portalZ));
+    scene.add(insulator(0.04, 0.35, x, 4.45, portalZ));
     const conductor = box(0.04, 0.04, span, MAT.live, x, 4.4, portalZ + span / 2);
     scene.add(conductor);
     live.push({ label: "24 kV conductor", voltage: "hv24", mesh: conductor });
@@ -149,28 +246,87 @@ export function buildBackground(scene, layout) {
 
   const fence = buildPerimeterFence(scene, half, layout.start);
   obstacles.push(...fence);
+  placeProps(scene, half);
   return { live, obstacles, fence, transformerMaterial, tank };
+}
+
+/**
+ * Corrugated radiator banks on both short sides of the background tank (sharing its material, so an overheating
+ * alarm makes them glow too). They stand out 0.14 m, less than the body radius kept from the tank, and leave the
+ * side signs free. Decoration only: the tank box stays the obstacle.
+ */
+function buildRadiators(scene, material) {
+  for (const side of [-1, 1]) {
+    for (const [z0, z1] of [[-0.02, 0.3], [0.9, 1.22]]) {
+      for (let i = 0; i < 5; i++) scene.add(box(0.14, 1.3, 0.016, material, side * 1.07, 0.25, z0 + ((z1 - z0) * i) / 4));
+      for (const y of [0.22, 1.55]) scene.add(box(0.06, 0.05, z1 - z0 + 0.04, material, side * 1.03, y, (z0 + z1) / 2)); // headers
+    }
+  }
+}
+
+/**
+ * CC0 props (traffic cones, an A-frame warning sign, a toolbox) in the corners of the section: outside every zone,
+ * more than 3 m from any station slot and off the route and its walkway. Decoration only, loaded asynchronously;
+ * nothing is placed outside a browser.
+ */
+function placeProps(scene, half) {
+  const c = half - 0.75;
+  placeProp(scene, "props/TrafficCone.glb", { height: 0.5, x: -c, z: -c + 0.6 });
+  placeProp(scene, "props/TrafficCone.glb", { height: 0.5, x: -c + 0.6, z: -c });
+  placeProp(scene, "props/Sign_AFrame.glb", { height: 0.9, x: c - 0.2, z: -c + 0.2, rotY: -Math.PI / 4 });
+  placeProp(scene, "props/TrafficCone.glb", { height: 0.5, x: c, z: -c + 1.2 });
+  placeProp(scene, "props/Toolbox.glb", { height: 0.25, x: -c + 0.1, z: c - 0.4, rotY: 0.4 });
+  placeProp(scene, "props/TrafficCone.glb", { height: 0.5, x: -c + 0.9, z: c - 0.1 });
 }
 
 export const FENCE_HEIGHT_M = 2.0; // yard fence (docs/safety-basis.md: >= 1.8 m, IEC 61936-1)
 const FENCE_POST_SPACING_M = 2.5;
 const GATE_WIDTH_M = 4.0;
 
-/** Chain-link mesh: a procedural diamond pattern with transparent holes (no image files). */
+export const CHAIN_LINK_COLOR = 0xc3c9ce; // galvanised wire
+const CHAIN_LINK_MIP_BOOST = 0.6;
+
+/**
+ * Chain-link mesh from the CC0 texture (alpha = wire), or a procedural diamond pattern without images.
+ *
+ * Only the texture's alpha is used, with a flat wire colour (the texels around the wires are dark, and mipmapping
+ * would mix them into the wire: black fringes). Mipmapping also averages the thin wires away: about 9 % of the
+ * texels are wire, so an alpha test drops them beyond ~1 m. The shader therefore raises the alpha with the mip level
+ * it samples (alpha × (1 + 0.6 × level)) and the panels are alpha-blended: up close the wires are crisp, further
+ * away the diamonds blend into a grey veil that still reads as fencing across the 20 m section.
+ */
 function chainLinkMaterial() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 64;
-  const g = canvas.getContext("2d");
-  g.clearRect(0, 0, 64, 64);
-  g.strokeStyle = "rgba(190, 198, 204, 0.95)";
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(0, 32); g.lineTo(32, 0); g.lineTo(64, 32); g.lineTo(32, 64); g.closePath(); // one diamond per tile
-  g.stroke();
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.2, side: THREE.DoubleSide });
+  let map = texture("Fence_ChainLink", "albedo");
+  if (!map) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const g = canvas.getContext("2d");
+    g.clearRect(0, 0, 64, 64);
+    g.strokeStyle = "rgba(190, 198, 204, 0.95)";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(0, 32); g.lineTo(32, 0); g.lineTo(64, 32); g.lineTo(32, 64); g.closePath(); // one diamond per tile
+    g.stroke();
+    map = new THREE.CanvasTexture(canvas);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(1 / 0.12, 1 / 0.12); // UVs are in metres: 12 cm diamonds
+  }
+  const material = new THREE.MeshStandardMaterial({
+    map, color: CHAIN_LINK_COLOR, transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.12,
+  });
+  material.userData.mipBoost = CHAIN_LINK_MIP_BOOST;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.mipBoost = { value: CHAIN_LINK_MIP_BOOST };
+    shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", "uniform float mipBoost;\nvoid main() {")
+      .replace("#include <map_fragment>", `
+        vec2 texel = vMapUv * vec2(textureSize(map, 0));
+        vec2 ddx = dFdx(texel), ddy = dFdy(texel);
+        float mipLevel = max(0.0, 0.5 * log2(max(dot(ddx, ddx), dot(ddy, ddy))));
+        diffuseColor.a *= clamp(texture2D(map, vMapUv).a * (1.0 + mipBoost * mipLevel), 0.0, 1.0);`);
+  };
+  material.customProgramCacheKey = () => "chain-link-mip-alpha";
+  return material;
 }
 
 /** One straight run of fence from a to b (same x or same z): posts at most 2.5 m apart, top rail, mesh panels. */
@@ -181,7 +337,7 @@ function fenceRun(scene, a, b, mesh) {
   const panels = [];
   for (let i = 0; i <= bays; i++) {
     const t = i / bays;
-    scene.add(box(0.08, FENCE_HEIGHT_M, 0.08, MAT.galvanised, a.x + (b.x - a.x) * t, 0, a.z + (b.z - a.z) * t));
+    scene.add(cylinder(0.04, FENCE_HEIGHT_M, MAT.galvanised, a.x + (b.x - a.x) * t, 0, a.z + (b.z - a.z) * t));
   }
   const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
   scene.add(box(alongX ? length : 0.04, 0.04, alongX ? 0.04 : length, MAT.galvanised, mid.x, FENCE_HEIGHT_M - 0.04, mid.z));
@@ -191,7 +347,8 @@ function fenceRun(scene, a, b, mesh) {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, FENCE_HEIGHT_M - 0.1), mesh);
     panel.position.set(a.x + (b.x - a.x) * t, 0.05 + (FENCE_HEIGHT_M - 0.1) / 2, a.z + (b.z - a.z) * t);
     if (!alongX) panel.rotation.y = Math.PI / 2;
-    scaleUv(panel.geometry, w / 0.12, (FENCE_HEIGHT_M - 0.1) / 0.12); // 12 cm diamonds
+    scaleUv(panel.geometry, w, FENCE_HEIGHT_M - 0.1); // UVs in metres, the texture repeats at its real size
+    // No shadow: the depth pass would alpha-test the averaged texture (a solid or speckled wall, not a mesh).
     scene.add(panel);
     panels.push(panel);
   }
@@ -235,14 +392,14 @@ function buildPerimeterFence(scene, half, start) {
     ...fenceRun(scene, { x: -half, z: half }, { x: g0, z: half }, mesh),
     ...fenceRun(scene, { x: g1, z: half }, { x: half, z: half }, mesh),
   ];
-  for (const x of [g0, g1]) scene.add(box(0.14, FENCE_HEIGHT_M + 0.1, 0.14, MAT.galvanised, x, 0, half)); // gate posts
+  for (const x of [g0, g1]) scene.add(cylinder(0.07, FENCE_HEIGHT_M + 0.1, MAT.galvanised, x, 0, half)); // gate posts
   // Sliding gate leaf, closed in the opening on its track just outside the fence line (the player starts inside).
   const leaf = new THREE.Group();
   leaf.add(box(GATE_WIDTH_M, 0.06, 0.06, MAT.galvanised, 0, 0.1, 0));
   leaf.add(box(GATE_WIDTH_M, 0.06, 0.06, MAT.galvanised, 0, FENCE_HEIGHT_M - 0.06, 0));
   for (const x of [-GATE_WIDTH_M / 2, GATE_WIDTH_M / 2]) leaf.add(box(0.06, FENCE_HEIGHT_M, 0.06, MAT.galvanised, x, 0, 0));
   const leafMesh = new THREE.Mesh(new THREE.PlaneGeometry(GATE_WIDTH_M, FENCE_HEIGHT_M - 0.2), mesh);
-  scaleUv(leafMesh.geometry, GATE_WIDTH_M / 0.12, (FENCE_HEIGHT_M - 0.2) / 0.12);
+  scaleUv(leafMesh.geometry, GATE_WIDTH_M, FENCE_HEIGHT_M - 0.2);
   leafMesh.position.y = FENCE_HEIGHT_M / 2;
   leaf.add(leafMesh);
   const hvGate = sign("DANGER\nHIGH VOLTAGE", 0.45, 0.5);
@@ -276,6 +433,8 @@ export function buildRoute(scene, points) {
     strip.position.set((a.x + b.x) / 2, 0.01, (a.z + b.z) / 2);
     scene.add(strip);
     const walkway = new THREE.Mesh(new THREE.PlaneGeometry(1.2, len + 1.2), MAT.path);
+    scaleUv(walkway.geometry, 1.2, len + 1.2);
+    walkway.receiveShadow = true;
     walkway.rotation.copy(strip.rotation);
     walkway.position.set(strip.position.x, 0.005, strip.position.z);
     scene.add(walkway);

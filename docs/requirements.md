@@ -34,13 +34,15 @@ Each requirement of the assignment, its status and where it is implemented. Stat
 | Emergency time-out = outage (row scores 0, no life lost, blackout); route time-out ends the run (*Time is up*) | `outage`, `tick` in `game.js`; `main.js` |
 | Only completed stations score; pass = no game over, no time-out, all stations and the emergency completed, ≥ 80 % | `score` and `report` in `game.js`, `report` in `web/js/ui.js` |
 | Final report: score, stations completed, lives left, seed, `timeUp`, `outages`; replay or new route | `web/index.html` `#report`, `web/js/ui.js` |
+| Climbing and part replacement (C02 insulator, C09 HV fuses): GRP ladder only after the five safety rules; on the ladder movement is locked and the zone rule measures from the raised feet, so climbing a live station electrocutes | Steps `cases/pool.yaml:176` (`c02-climb`), `cases/pool.yaml:537` (`c09-climb`); `climb_to_m` `src/hv_game/cases/schema.py:146`, `_climbs` `schema.py:230`; `Game.elevation` `web/js/game.js:85`, `climb` `game.js:486`, `climbEarly` `game.js:501`, `climbDown` `game.js:525`; elevation in `src/hv_game/safety/zones.py:60` and `web/js/zones.js:25`; `ladderSpot` `web/js/stations.js:80`; `controls.climbTo` `web/js/controls.js:125`; `C` key `web/js/main.js:432`; tests in `tests/test_schema.py`, `tests/test_zones.py`, `tests/js/game.test.mjs` |
 
 ## Known limitations
 
 - **No VR yet.** The HUD is drawn in the scene and input is isolated in `controls.js` so WebXR can be added, but
   there is no VR mode.
-- **Simplified geometry.** Stations are built from boxes and cylinders; distances to live parts are measured to
-  their bounding boxes.
+- **Simplified geometry.** Stations are built from textured primitives (rounded housings, insulators with sheds,
+  radiator fins) rather than real equipment models; distances to live parts are measured to their bounding boxes.
+  The worker is a CC0 model; the props are decoration and do not block movement.
 - **Collision is axis-aligned boxes (AABB)**, so rotated or round parts are approximated.
 - **Single player**, English only, no saved progress or trainer view of results.
 - **Safety values are conservative simplifications** (e.g. 24 kV warning distance 1.5 m instead of EN 50110-1
@@ -50,7 +52,8 @@ Each requirement of the assignment, its status and where it is implemented. Stat
 - Rendering and feel are checked by a manual/agent playtest, not automated tests.
 - The emergency always comes after the second station (`EMERGENCY_AFTER` in `game.js`); its position is not
   configurable in the pool.
-- The kanban → GitHub Issues sync is tested offline only; it has not yet been run against the real repository.
+- The kanban → GitHub Issues sync runs only on request (`scripts/kanban.py sync`); GitHub Issues show the board as
+  of the last sync, the dashboard and `kanban/board.json` are the live state.
 
 ## Possible improvements
 
