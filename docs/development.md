@@ -52,10 +52,11 @@ the branch ruleset; renaming a job blocks merging.
 (see [Architecture](architecture.md#published-site)).
 
 The same site can also run on [Render](https://render.com) as a static site: `render.yaml` is a Blueprint (Render
-dashboard → New → Blueprint → this repository). Its build command installs the standalone uv binary and calls it by its full path; with
-`UV_PYTHON_PREFERENCE=only-managed` uv uses only a Python 3.12 it downloads itself, never the lazy Python/Poetry
-wrappers on Render's static image (their install output broke uv's interpreter check in the first deploy), and
-`SKIP_INSTALL_DEPS=true` stops Render's own dependency install. The command then exports the cases, runs
+dashboard → New → Blueprint → this repository). Its build command installs the standalone uv binary into a fixed folder and calls it by its full path. Render's
+static image has lazy Python/Poetry/uv wrappers on `PATH` and sets its own `UV_*` variables (such as
+`UV_NO_MANAGED_PYTHON`); the first deploys failed on both. The command therefore prints and clears those variables
+and sets `UV_MANAGED_PYTHON=1`, so uv uses only a Python 3.12 it downloads itself; `SKIP_INSTALL_DEPS=true` stops
+Render's own dependency install. The command then exports the cases, runs
 `mkdocs build --strict` and `scripts/assemble_site.sh`, and publishes `site/`. Both hosts use that one script to put
 the game under `/play/` and the dashboard under `/kanban/`, so the layouts cannot drift. No secrets are needed;
 `/kanban/board.json` is served with `Cache-Control: no-cache`. Render deploys on pushes to `main` that touch the

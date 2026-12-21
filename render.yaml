@@ -6,13 +6,18 @@ services:
     runtime: static
     branch: main
     autoDeployTrigger: commit  # deploy on every push to main (pull request previews stay off: no `previews` key)
-    # Render's static image puts lazy Python/Poetry/uv wrappers on PATH (/home/render/envwrappers). On first use the
-    # python3 wrapper installs Python and Poetry and prints that to stdout, which breaks uv's interpreter query. So:
-    # install the standalone uv binary, call it by its full path, and let it use only a Python it downloads itself
-    # (UV_PYTHON_PREFERENCE=only-managed below), never the wrappers.
+    # Render's static image puts lazy Python/Poetry/uv wrappers on PATH (/home/render/envwrappers) and sets its own
+    # UV_* variables (e.g. UV_NO_MANAGED_PYTHON, which points uv at those wrappers). On first use the python3 wrapper
+    # prints its install output into uv's interpreter query and the build fails. So: install the standalone uv into
+    # a fixed folder, call it by its full path, print and clear Render's UV_* settings, and make uv use only a
+    # Python 3.12 it downloads itself (UV_MANAGED_PYTHON=1), never the wrappers.
     buildCommand: >-
-      curl -LsSf https://astral.sh/uv/install.sh | sh &&
+      curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$HOME/.local/bin" sh &&
+      (env | grep '^UV_' || true) &&
+      unset UV_NO_MANAGED_PYTHON UV_SYSTEM_PYTHON UV_PYTHON_PREFERENCE UV_PYTHON_DOWNLOADS &&
+      export UV_MANAGED_PYTHON=1 UV_PYTHON=3.12 &&
       UV="$HOME/.local/bin/uv" &&
+      "$UV" --version &&
       "$UV" sync --locked &&
       "$UV" run hv-game export &&
       "$UV" run --no-project --with-requirements docs/requirements.txt mkdocs build --strict &&
@@ -37,10 +42,6 @@ services:
         name: Cache-Control
         value: no-cache
     envVars:
-      - key: UV_PYTHON
-        value: "3.12"
-      - key: UV_PYTHON_PREFERENCE
-        value: only-managed
       # Render would otherwise auto-install Python dependencies (Poetry/uv wrappers) before the build command.
       - key: SKIP_INSTALL_DEPS
         value: "true"

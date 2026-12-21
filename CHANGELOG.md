@@ -6,7 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fix the Render build (PR not opened yet)
+### Fix the Render build, part 2 (PR not opened yet)
+
+#### Fixed
+
+- Render deploy (T-143): Render sets `UV_NO_MANAGED_PYTHON` itself, which uv refuses to combine with the
+  `UV_PYTHON_PREFERENCE` from #25. The build command now prints and clears Render's `UV_*` settings, exports
+  `UV_MANAGED_PYTHON=1` and `UV_PYTHON=3.12`, and installs uv into a fixed folder (`UV_INSTALL_DIR`) so the full path
+  always matches. The follow-up commit of #25 (install dir, PR link) had missed the merge and is included here.
+
+#### Usage
+
+**Claude Code usage:** 0 sessions, 0 tokens (0 in / 0 out / 0 cache write / 0 cache read), API-equivalent cost $0.00 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: none; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-21, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
+
+### Fix the Render build ([#25](https://github.com/farevalon/hv_game/pull/25), merged 2026-12-21)
 
 #### Fixed
 
