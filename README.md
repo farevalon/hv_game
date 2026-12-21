@@ -68,7 +68,7 @@ uv run hv-game validate          # check cases/pool.yaml
 uv run hv-game cases --seed 42   # the 5 cases a seed draws
 uv run hv-game export            # write web/data/cases.json
 uv run python scripts/kanban.py  # agent kanban board (move/render/sync)
-uv run python scripts/usage.py   # CHANGELOG usage line (Claude Code tokens/cost)
+uv run python scripts/usage.py   # CHANGELOG usage line (Claude Code tokens, API-equivalent cost)
 ```
 
 ## Structure

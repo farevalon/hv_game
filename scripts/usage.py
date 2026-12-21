@@ -88,8 +88,10 @@ def usage_line(total: dict, since: datetime) -> str:
     return (
         f"**Claude Code usage:** {total['sessions']} sessions, {tokens:,} tokens "
         f"({total['input']:,} in / {total['output']:,} out / {total['cache_write']:,} cache write / "
-        f"{total['cache_read']:,} cache read), ${total['cost']:.2f} (models: {models}; source: {CCUSAGE} over the "
-        f"local Claude Code logs of this project since {since:%Y-%m-%d}; excludes sessions on other machines). "
+        f"{total['cache_read']:,} cache read), API-equivalent cost ${total['cost']:.2f} (estimate at Anthropic API "
+        f"list prices, not a bill; covered by a Claude Pro subscription; models: {models}; source: {CCUSAGE} over the "
+        f"local Claude Code logs of this project since {since:%Y-%m-%d}, subagents included; excludes sessions on "
+        "other machines). "
         "**App LLM usage:** none (the game makes no LLM calls)."
     )
 

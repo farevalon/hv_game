@@ -34,6 +34,7 @@
     {"id": "T-30", "title": "Fix tester finding: parked C01 barrier lies across the walkway at slots 2 and 5 (edge at slot 3) and is walk-through; park it off the route", "agent": "executor", "status": "done"},
     {"id": "T-31", "title": "Fix tester finding (T-30): C01 barrier hidden behind cabinets (marker at 0.45 m not visible from the front, step text says nothing about fetching it); placed barrier at slot 5 leaves a 0.52 m diagonal gap to the kiosk panel that traps the player", "agent": "executor", "status": "done"},
     {"id": "T-32", "title": "Unsuitable item in hand at an action: block and hint only, no second penalty", "agent": "executor", "status": "done"},
-    {"id": "T-33", "title": "architecture.md: unsuitable item in hand blocks with a hint, no extra penalty", "agent": "executor", "status": "done"}
+    {"id": "T-33", "title": "architecture.md: unsuitable item in hand blocks with a hint, no extra penalty", "agent": "executor", "status": "done"},
+    {"id": "T-34", "title": "Label the Claude Code cost as an API-equivalent estimate (covered by a Claude Pro subscription) in usage.py, CHANGELOG and PR", "agent": "executor", "status": "review"}
   ]
 }

@@ -45,5 +45,6 @@ def test_summary_and_line():
     total = usage.summarise(REPORT, {"a"})
     assert (total["sessions"], total["cost"]) == (1, 1.5)
     line = usage.usage_line(total, datetime(2026, 12, 21, tzinfo=UTC))
-    assert "1 sessions, 100 tokens (10 in / 20 out / 30 cache write / 40 cache read), $1.50" in line
+    assert "1 sessions, 100 tokens (10 in / 20 out / 30 cache write / 40 cache read), API-equivalent cost $1.50" in line
+    assert "not a bill" in line and "Claude Pro subscription" in line
     assert "since 2026-12-21" in line and "no LLM calls" in line
