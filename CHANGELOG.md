@@ -6,7 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### HV safety trainer prototype (PR not opened yet, not merged)
+### Finish the three.js version and freeze it (PR not opened yet, not merged)
+
+PR [#23](https://github.com/farevalon/hv_game/pull/23) was merged before its last two commits arrived (the
+cost-label docs and the finished three.js game, `284724e` and `e9c49cf`). This PR brings them to `main`; their
+changes are listed in the PR #23 section below. After the merge, `main` is tagged `v0.2.0-threejs`, the frozen
+version playable at `/play/` and the baseline for the Unity version.
+
+#### Fixed
+
+- `uv run reuse` crashed with `NoEncodingModuleError`: the dev group now installs `reuse[charset-normalizer]`
+  (T-52). The pre-commit hook was not affected.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 166,325,892 tokens (2,546 in / 1,172,008 out / 4,003,128 cache write / 161,148,210 cache read), API-equivalent cost $78.03 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-21, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
+The source counts whole days, so this window overlaps the PR #23 figure (same day); don't add the two.
+
+### HV safety trainer prototype ([#23](https://github.com/farevalon/hv_game/pull/23), merged 2026-12-21)
 
 #### Added
 

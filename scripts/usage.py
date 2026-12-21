@@ -86,7 +86,7 @@ def usage_line(total: dict, since: datetime) -> str:
     tokens = total["input"] + total["output"] + total["cache_write"] + total["cache_read"]
     models = ", ".join(sorted(total["models"])) or "none"
     return (
-        f"**Claude Code usage:** {total['sessions']} sessions, {tokens:,} tokens "
+        f"**Claude Code usage:** {total['sessions']} session{'' if total['sessions'] == 1 else 's'}, {tokens:,} tokens "
         f"({total['input']:,} in / {total['output']:,} out / {total['cache_write']:,} cache write / "
         f"{total['cache_read']:,} cache read), API-equivalent cost ${total['cost']:.2f} (estimate at Anthropic API "
         f"list prices, not a bill; covered by a Claude Pro subscription; models: {models}; source: {CCUSAGE} over the "
