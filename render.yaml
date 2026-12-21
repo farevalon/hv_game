@@ -9,12 +9,12 @@ services:
     # Render's static image puts lazy Python/Poetry/uv wrappers on PATH (/home/render/envwrappers) and sets its own
     # UV_* variables (e.g. UV_NO_MANAGED_PYTHON, which points uv at those wrappers). On first use the python3 wrapper
     # prints its install output into uv's interpreter query and the build fails. So: install the standalone uv into
-    # a fixed folder, call it by its full path, print and clear Render's UV_* settings, and make uv use only a
+    # a fixed folder, call it by its full path, print the names of Render's UV_* settings and clear them all, and make uv use only a
     # Python 3.12 it downloads itself (UV_MANAGED_PYTHON=1), never the wrappers.
     buildCommand: >-
       curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$HOME/.local/bin" sh &&
-      (env | grep '^UV_' || true) &&
-      unset UV_NO_MANAGED_PYTHON UV_SYSTEM_PYTHON UV_PYTHON_PREFERENCE UV_PYTHON_DOWNLOADS &&
+      (env | grep -o '^UV_[A-Za-z0-9_]*' || true) &&
+      unset $(env | sed -n 's/^\(UV_[A-Za-z0-9_]*\)=.*/\1/p') &&
       export UV_MANAGED_PYTHON=1 UV_PYTHON=3.12 &&
       UV="$HOME/.local/bin/uv" &&
       "$UV" --version &&

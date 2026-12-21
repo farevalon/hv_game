@@ -54,7 +54,7 @@ the branch ruleset; renaming a job blocks merging.
 The same site can also run on [Render](https://render.com) as a static site: `render.yaml` is a Blueprint (Render
 dashboard → New → Blueprint → this repository). Its build command installs the standalone uv binary into a fixed folder and calls it by its full path. Render's
 static image has lazy Python/Poetry/uv wrappers on `PATH` and sets its own `UV_*` variables (such as
-`UV_NO_MANAGED_PYTHON`); the first deploys failed on both. The command therefore prints and clears those variables
+`UV_NO_MANAGED_PYTHON`); the first deploys failed on both. The command therefore prints the names of all `UV_*` variables and clears them
 and sets `UV_MANAGED_PYTHON=1`, so uv uses only a Python 3.12 it downloads itself; `SKIP_INSTALL_DEPS=true` stops
 Render's own dependency install. The command then exports the cases, runs
 `mkdocs build --strict` and `scripts/assemble_site.sh`, and publishes `site/`. Both hosts use that one script to put
