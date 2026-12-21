@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HV Safety Trainer: access key</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1d2329; color: #eef1f4;
+         font: 16px/1.5 system-ui, sans-serif; }
+  main { width: min(92vw, 380px); background: #2a323a; border-radius: 8px; padding: 28px; box-shadow: 0 6px 24px #0006; }
+  h1 { font-size: 1.3rem; margin: 0 0 6px; }
+  p { margin: 0 0 16px; color: #c6ced6; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input { box-sizing: border-box; width: 100%; padding: 10px; font: 1.1rem ui-monospace, monospace;
+          letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid #56626e; border-radius: 4px;
+          background: #11161a; color: #fff; }
+  button { margin-top: 14px; width: 100%; padding: 10px; font-size: 1rem; font-weight: 600; border: 0;
+           border-radius: 4px; background: #f2c200; color: #1d2329; cursor: pointer; }
+  .message { margin: 0 0 14px; padding: 8px 10px; border-radius: 4px; background: #5a2328; color: #ffd9dc; }
+  .message:empty { display: none; }
+  a { color: #f2c200; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HV Safety Trainer</h1>
+  <p>Enter the personal access key you received from the trainer.</p>
+  <p class="message" role="alert">$message</p>
+  <form method="post" action="/play/login">
+    <label for="key">Access key</label>
+    <input id="key" name="key" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false"
+           maxlength="64" required autofocus placeholder="XXXX-XXXX-XXXX-XXXX">
+    <input type="hidden" name="next" value="$next">
+    <button type="submit">Start</button>
+  </form>
+  <p style="margin-top:16px"><a href="/">Documentation</a></p>
+</main>
+</body>
+</html>
