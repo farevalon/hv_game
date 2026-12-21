@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Three.js v1: climbing, CC0 worker and visuals, tool in hand, Guide me, kanban Planned stage, Render (PR not merged yet)
+### Three.js v1: climbing, CC0 worker and visuals, tool in hand, Guide me, kanban Planned stage, Render ([#24](https://github.com/farevalon/hv_game/pull/24), not merged yet)
 
 PR [#23](https://github.com/farevalon/hv_game/pull/23) was merged before its last two commits arrived (the
 cost-label docs and the finished three.js game, `284724e` and `e9c49cf`). This PR brings them to `main` (their
