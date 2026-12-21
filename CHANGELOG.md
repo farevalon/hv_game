@@ -6,14 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fix the Render build (PR not opened yet)
+### Fix the Render build ([#25](https://github.com/farevalon/hv_game/pull/25), not merged yet)
 
 #### Fixed
 
 - Render deploy (T-142): Render's static image puts lazy Python/Poetry wrappers on `PATH`; the first call printed
   their install output into uv's interpreter query and the build stopped. `render.yaml` now calls the standalone uv
   by its full path with `UV_PYTHON_PREFERENCE=only-managed` (uv's own Python 3.12, never the wrappers) and sets
-  `SKIP_INSTALL_DEPS=true`.
+  `SKIP_INSTALL_DEPS=true`. The uv installer gets `UV_INSTALL_DIR` so the full path always matches.
+
+#### Usage
+
+**Claude Code usage:** 0 sessions, 0 tokens (0 in / 0 out / 0 cache write / 0 cache read), API-equivalent cost $0.00 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: none; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-21, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
 
 ### Three.js v1: climbing, CC0 worker and visuals, tool in hand, Guide me, kanban Planned stage, Render ([#24](https://github.com/farevalon/hv_game/pull/24), merged 2026-12-21)
 

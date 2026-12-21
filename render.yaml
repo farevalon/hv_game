@@ -11,7 +11,7 @@ services:
     # install the standalone uv binary, call it by its full path, and let it use only a Python it downloads itself
     # (UV_PYTHON_PREFERENCE=only-managed below), never the wrappers.
     buildCommand: >-
-      curl -LsSf https://astral.sh/uv/install.sh | sh &&
+      curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$HOME/.local/bin" sh &&
       UV="$HOME/.local/bin/uv" &&
       "$UV" sync --locked &&
       "$UV" run hv-game export &&
