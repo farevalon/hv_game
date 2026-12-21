@@ -6,14 +6,16 @@ services:
     runtime: static
     branch: main
     autoDeployTrigger: commit  # deploy on every push to main (pull request previews stay off: no `previews` key)
-    # Render's static-site build image is not documented to ship Python, so install the standalone uv binary and let
-    # uv fetch Python 3.12 itself (UV_PYTHON below); nothing depends on a system Python.
+    # Render's static image puts lazy Python/Poetry/uv wrappers on PATH (/home/render/envwrappers). On first use the
+    # python3 wrapper installs Python and Poetry and prints that to stdout, which breaks uv's interpreter query. So:
+    # install the standalone uv binary, call it by its full path, and let it use only a Python it downloads itself
+    # (UV_PYTHON_PREFERENCE=only-managed below), never the wrappers.
     buildCommand: >-
       curl -LsSf https://astral.sh/uv/install.sh | sh &&
-      export PATH="$HOME/.local/bin:$PATH" &&
-      uv sync --locked &&
-      uv run hv-game export &&
-      uv run --no-project --with-requirements docs/requirements.txt mkdocs build --strict &&
+      UV="$HOME/.local/bin/uv" &&
+      "$UV" sync --locked &&
+      "$UV" run hv-game export &&
+      "$UV" run --no-project --with-requirements docs/requirements.txt mkdocs build --strict &&
       bash scripts/assemble_site.sh
     staticPublishPath: site
     buildFilter:
@@ -37,3 +39,8 @@ services:
     envVars:
       - key: UV_PYTHON
         value: "3.12"
+      - key: UV_PYTHON_PREFERENCE
+        value: only-managed
+      # Render would otherwise auto-install Python dependencies (Poetry/uv wrappers) before the build command.
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
