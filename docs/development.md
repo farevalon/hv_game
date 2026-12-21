@@ -1,0 +1,98 @@
+# Development
+
+Setup is on the [Setup](setup.md) page. This page covers tests, checks, CI and how work is organised.
+
+## Tests
+
+```bash
+uv run python -m pytest                                  # all tests
+uv run python -m pytest tests/test_zones.py::test_judge  # one test
+uv run python -m pytest --cov --cov-report=term-missing  # with coverage
+node --test tests/js/game.test.mjs                       # JS logic only (needs web/data/cases.json)
+```
+
+- Python tests (`tests/test_*.py`) cover the schema, loader, generator, zones, CLI, kanban script and the tool
+  check. They need no network and no API keys.
+- `tests/test_js.py` exports the case data and runs `tests/js/game.test.mjs` with Node's built-in test runner
+  (`node --test`). It is skipped when Node.js is not installed. The JS tests drive `web/js/game.js` (pure logic)
+  and check seed parity with Python.
+- The JS tests also cover the emergency: insertion after the second station, both clocks, outage and
+  time-up, and the emergency seed parity (`selectEmergency` against `select_emergency`).
+- What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
+
+## Lint and pre-commit
+
+```bash
+uv run ruff check .            # lint (line length 120; E, W, F, I, UP, B, RUF)
+uv run ruff format --check .   # formatting
+uv run pre-commit run --all-files
+```
+
+`.pre-commit-config.yaml` runs file hygiene (whitespace, end of file, YAML/TOML/JSON, merge conflicts, large files,
+private keys), ruff and ruff-format, `uv-lock`, `reuse lint`, the case pool validation and pytest. A commit-msg hook
+enforces Conventional Commits. Never skip hooks; fix the cause.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests and on pushes to `main`. The job names are the required checks of
+the branch ruleset; renaming a job blocks merging.
+
+| Job | What it runs |
+|---|---|
+| `lint` | `uv sync --locked`, then `pre-commit run --all-files` with `SKIP=pytest` |
+| `docs` | `pip install -r docs/requirements.txt`, `mkdocs build --strict` |
+| `test (ubuntu-latest)` | `uv sync --locked`, Node 22, `pytest --cov` |
+| `test (windows-latest)` | Same on Windows |
+
+`.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
+(see [Architecture](architecture.md#published-site)).
+
+## Commits and pull requests
+
+- Work on a feature branch (`feature/…`, `fix/…`, `docs/…`); never commit to `main`.
+- [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `feat: add thermography case`,
+  `fix(zones): measure from the raised hand`, `docs: user guide FAQ`.
+- Move files with `git mv`.
+
+Pull request checklist:
+
+1. `uv run pre-commit run --all-files` passes.
+2. `.gitignore`, `CLAUDE.md`, `README.md` and the docs updated for changed layout, commands or behaviour.
+3. `CHANGELOG.md` has a section for the PR, including the usage line (Claude Code tokens and cost; the game itself
+   makes no LLM calls).
+4. Safety values changed only in `docs/safety-basis.md` and `cases/pool.yaml`, with sources.
+5. Seed and zone parity tests still pass in Python and JS.
+
+## Agents and the kanban board
+
+The work is split between six agents in `.claude/agents/`. They are **project-neutral**: the same files are
+installed user-wide in `~/.claude/agents/` for other projects (the project copies take precedence here). Each
+agent reads the *Agent workflow* section of `CLAUDE.md` for this project's specifics: the task board, the
+checks, the researcher's domain and sources, and how the tester starts the game.
+
+| Agent | Role |
+|---|---|
+| planner | Splits a feature into small kanban tasks with acceptance criteria |
+| researcher | Checks domain facts against authoritative sources; here: safety values (distances, clearances, PPE, procedures) before they enter the pool |
+| executor | The coder: implements one task (code, content, tests, docs) |
+| reviewer | Reads the code of a finished task: correctness, domain content, conventions |
+| tester | Uses the app as a user would; here: plays the game (every case, the emergency, deliberate violations, legend, scoring, report) |
+| generalist | Anything that fits no other role, or a stand-in for a role that isn't loaded yet |
+
+Rules:
+
+- **Task first.** Every change, including one asked for mid-run, gets a task on the board before work starts.
+- Reviewer and tester findings become new executor tasks.
+- A task moves to `done` only after the reviewer has passed it.
+
+Tasks live in `kanban/board.json` (one task per line, columns backlog → in_progress → review → done):
+
+```bash
+uv run python scripts/kanban.py                    # show the board
+uv run python scripts/kanban.py move T-9 review    # move a task
+```
+
+The board appears on the [Kanban](kanban.md) page of this site (rendered at every build) and on the
+[dashboard](https://farevalon.github.io/hv_game/kanban/). `scripts/kanban.py sync` mirrors the tasks to GitHub
+Issues with `KANBAN_GITHUB_TOKEN` from `.env`; the token is never published. Syncing is outward-facing, so it
+runs only when the user asks.

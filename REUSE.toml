@@ -1,0 +1,13 @@
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Fernando Arevalo Navas"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "web/vendor/three/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2010-2024 three.js authors"
+SPDX-License-Identifier = "MIT"

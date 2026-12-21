@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HV Safety Trainer</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="error" class="error" hidden></div>
+
+  <section id="start" class="overlay" hidden>
+    <div class="card">
+      <h1>HV Safety Trainer</h1>
+      <p class="lead">Walk the route through a 20 m × 20 m section of a substation (24 kV, 460 V, 240 V).
+        At each station, follow the steps in the legend and work safely.</p>
+      <h2>Your 5 stations <small>(seed <span id="start-seed"></span>)</small></h2>
+      <ol id="start-cases"></ol>
+      <h2>Controls</h2>
+      <ul class="keys">
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Shift</kbd> walk faster, mouse to look</li>
+        <li><kbd>E</kbd> interact / answer &nbsp; <kbd>I</kbd> inventory (PPE and tools) &nbsp; <kbd>Esc</kbd> pause</li>
+      </ul>
+      <p class="rules">Distance meter, top right: <b class="g">green</b> safe, <b class="y">amber</b> vicinity zone
+        (24 kV: 1.5 m, LV: 0.5 m; keep out unless your task needs it, then only with the PPE), <b class="r">red</b> live working zone (24 kV: 0.22 m; LV: contact),
+        which is never allowed. Unsuitable equipment and wrong decisions cost points.</p>
+      <p class="rules"><b>Score and lives:</b> each completed station scores up to 100 points. Entering a live working
+        zone is an <b class="r">accident</b> and costs one of your <b>3 lives</b> (♥♥♥); after the third the game is over.</p>
+      <p class="rules"><b>Clock:</b> you have <b id="start-time"></b> for the route (more steps, more time). After station 2 an
+        <b class="r">emergency</b> interrupts you with its own countdown: troubleshoot it at the control kiosk near the entrance.
+        If it runs out the substation trips (outage, 0 points), but no life is lost: never skip a safety step to save time.</p>
+      <button id="start-button" class="primary">Start</button>
+      <p class="small">Training aid only: it does not replace site rules, the standards or instruction by a qualified person.
+        <a href="../">Documentation</a></p>
+    </div>
+  </section>
+
+  <section id="pause" class="overlay" hidden>
+    <div class="card narrow">
+      <h2>Paused</h2>
+      <button id="pause-button" class="primary">Resume</button>
+    </div>
+  </section>
+
+  <section id="inventory" class="overlay" hidden>
+    <div class="card wide">
+      <h2>Inventory <small>click to equip or remove · I to close</small></h2>
+      <h3>Personal protective equipment</h3>
+      <div id="inv-ppe" class="items"></div>
+      <h3>Tools</h3>
+      <div id="inv-tool" class="items"></div>
+      <button id="inv-close" class="primary">Done</button>
+    </div>
+  </section>
+
+  <section id="question" class="overlay" hidden>
+    <div class="card">
+      <h2 id="q-text"></h2>
+      <div id="q-options"></div>
+      <p id="q-feedback" class="feedback" hidden></p>
+      <button id="q-continue" class="primary" hidden>Continue</button>
+    </div>
+  </section>
+
+  <section id="summary" class="overlay" hidden>
+    <div class="card">
+      <h2 id="sum-title"></h2>
+      <p class="score">Score <b id="sum-score"></b></p>
+      <ul id="sum-events" class="events"></ul>
+      <h3>Recommendation</h3>
+      <p id="sum-recommendation"></p>
+      <h3>Common mistake</h3>
+      <p id="sum-mistake"></p>
+      <p class="small">Sources: <span id="sum-sources"></span></p>
+      <button id="sum-continue" class="primary"></button>
+    </div>
+  </section>
+
+  <section id="report" class="overlay" hidden>
+    <div class="card wide">
+      <h1 id="rep-title">Final report</h1>
+      <p class="score">Score <b id="rep-score"></b> · stations completed <b id="rep-completed"></b> ·
+        lives left <b id="rep-lives"></b> · seed <span id="rep-seed"></span></p>
+      <p id="rep-verdict" class="lead"></p>
+      <table>
+        <thead><tr><th>Station</th><th>Points</th><th>Mistakes</th><th>Recommendation</th></tr></thead>
+        <tbody id="rep-cases"></tbody>
+      </table>
+      <button id="rep-replay" class="primary">Replay this route</button>
+      <button id="rep-new">New random route</button>
+    </div>
+  </section>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

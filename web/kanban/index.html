@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent kanban dashboard</title>
+  <style>
+    :root {
+      --bg: #f4f6f8; --panel: #ffffff; --text: #1b2430; --muted: #5b6776; --line: #e0e4e8;
+      --backlog: #90a4ae; --research: #6a1b9a; --in_progress: #1565c0; --review: #ef6c00; --testing: #558b2f; --done: #2e7d32;
+      --planner: #00838f; --researcher: #6a1b9a; --executor: #1565c0; --reviewer: #ad1457; --tester: #558b2f; --generalist: #546e7a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f141a; --panel: #19212b; --text: #e6ebf0; --muted: #9aa7b4; --line: #2a3542; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+    header { padding: 20px 16px 8px; max-width: 1280px; margin: 0 auto; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    header p { margin: 4px 0 0; color: var(--muted); }
+    header a { color: inherit; }
+    main { max-width: 1280px; margin: 0 auto; padding: 8px 16px 32px; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+    .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; border-top: 4px solid var(--c, var(--line)); }
+    .stat b { display: block; font-size: 1.7rem; }
+    .stat span { color: var(--muted); font-size: .85rem; }
+    .progress { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; display: flex; margin: 6px 0 4px; }
+    .progress div { height: 100%; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; align-items: center; }
+    .filters span { color: var(--muted); margin-right: 4px; }
+    .chip { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; }
+    .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+    .board { display: grid; grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); gap: 10px; align-items: start; }
+    @media (max-width: 1150px) { .board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 700px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .board { grid-template-columns: 1fr; } }
+    .stage { display: inline-block; font-size: .72rem; font-weight: 700; color: #fff; background: var(--s); border-radius: 4px; padding: 0 6px; }
+    .owner { color: var(--muted); font-size: .78rem; font-weight: normal; display: block; margin-top: -6px; margin-bottom: 8px; padding: 0 4px; }
+    .column { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; border-top: 4px solid var(--c); }
+    .column h2 { font-size: 1rem; margin: 2px 4px 10px; display: flex; justify-content: space-between; }
+    .column h2 small { color: var(--muted); font-weight: normal; }
+    .card { border: 1px solid var(--line); border-left: 4px solid var(--a); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: var(--bg); }
+    .card .id { font-weight: 700; margin-right: 6px; }
+    .card .meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: .8rem; color: var(--muted); }
+    .card .agent { color: var(--a); font-weight: 600; }
+    .card a { color: var(--muted); }
+    .empty { color: var(--muted); font-style: italic; padding: 4px; }
+    .error { background: #ffebee; color: #b71c1c; padding: 12px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Agent kanban dashboard</h1>
+    <p>HV Safety Trainer · work of the planner, researcher, executor, reviewer, tester and generalist agents ·
+      <a href="../">Documentation</a> · <a href="../play/">Play the game</a> · <span id="updated"></span></p>
+  </header>
+  <main>
+    <section class="summary" id="summary"></section>
+    <div class="progress" id="progress" role="img" aria-label="progress"></div>
+    <div class="filters" id="filters"></div>
+    <section class="board" id="board"></section>
+  </main>
+  <script>
+    const TITLES = { backlog: "Backlog", research: "Research", in_progress: "In progress", review: "Review", testing: "Testing", done: "Done" };
+    const OWNERS = { backlog: "planner", research: "researcher", in_progress: "executor", review: "reviewer", testing: "tester", done: "" };
+    const AGENTS = ["planner", "researcher", "executor", "reviewer", "tester", "generalist"];
+    let board = null;
+    let agentFilter = null;
+    let groupBy = "stage";
+    try {
+      agentFilter = localStorage.getItem("kanban-agent");
+      groupBy = localStorage.getItem("kanban-group") || "stage";
+    } catch { /* storage unavailable */ }
+
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+    function render() {
+      const tasks = board.tasks;
+      const done = tasks.filter((t) => t.status === "done").length;
+      const pct = tasks.length ? Math.round((100 * done) / tasks.length) : 0;
+      document.getElementById("summary").innerHTML =
+        `<div class="stat" style="--c: var(--done)"><b>${pct} %</b><span>${done} of ${tasks.length} tasks done</span></div>` +
+        board.columns.map((c) => `<div class="stat" style="--c: var(--${c})"><b>${tasks.filter((t) => t.status === c).length}</b><span>${TITLES[c] ?? c}</span></div>`).join("");
+      document.getElementById("progress").innerHTML = board.columns
+        .map((c) => `<div style="background: var(--${c}); width: ${(100 * tasks.filter((t) => t.status === c).length) / Math.max(tasks.length, 1)}%" title="${TITLES[c] ?? c}"></div>`)
+        .join("");
+
+      const chips = [`<span>Agent</span><button class="chip" data-agent="" aria-pressed="${!agentFilter}">All (${tasks.length})</button>`];
+      for (const a of AGENTS) {
+        const n = tasks.filter((t) => t.agent === a).length;
+        const open = tasks.filter((t) => t.agent === a && t.status !== "done").length;
+        chips.push(`<button class="chip" data-agent="${a}" aria-pressed="${agentFilter === a}" style="--c: var(--${a})"><i></i>${a} ${n - open}/${n}</button>`);
+      }
+      chips.push(`<span style="margin-left:16px">Group by</span>` +
+        ["stage", "agent"].map((g) => `<button class="chip" data-group="${g}" aria-pressed="${groupBy === g}">${g}</button>`).join(""));
+      const filters = document.getElementById("filters");
+      filters.innerHTML = chips.join("");
+      for (const chip of filters.querySelectorAll("[data-group]")) {
+        chip.onclick = () => {
+          groupBy = chip.dataset.group;
+          try { localStorage.setItem("kanban-group", groupBy); } catch { /* ignore */ }
+          render();
+        };
+      }
+      for (const chip of filters.querySelectorAll("[data-agent]")) {
+        chip.onclick = () => {
+          agentFilter = chip.dataset.agent || null;
+          try { agentFilter ? localStorage.setItem("kanban-agent", agentFilter) : localStorage.removeItem("kanban-agent"); } catch { /* ignore */ }
+          render();
+        };
+      }
+
+      const visible = tasks.filter((t) => !agentFilter || t.agent === agentFilter);
+      const card = (t, showStage) => `
+          <article class="card" style="--a: var(--${esc(t.agent)})">
+            <span class="id">${esc(t.id)}</span>${esc(t.title)}
+            <div class="meta">${showStage
+              ? `<span class="stage" style="--s: var(--${esc(t.status)})">${esc(TITLES[t.status] ?? t.status)}</span>`
+              : `<span class="agent">${esc(t.agent)}</span>`}
+              ${t.issue && board.repo ? `<a href="https://github.com/${esc(board.repo)}/issues/${Number(t.issue)}">#${Number(t.issue)}</a>` : ""}</div>
+          </article>`;
+      const column = (key, title, colour, cards, subtitle, showStage) => `
+        <section class="column" style="--c: var(--${colour})"><h2>${title} <small>${cards.length}</small></h2>
+          ${subtitle ? `<span class="owner">${subtitle}</span>` : ""}
+          ${cards.length ? cards.map((t) => card(t, showStage)).join("") : `<div class="empty">No tasks</div>`}</section>`;
+      const boardEl = document.getElementById("board");
+      if (groupBy === "agent") {
+        // One column per agent; cards sorted by stage and labelled with it.
+        const order = Object.fromEntries(board.columns.map((c, i) => [c, i]));
+        const agents = AGENTS.filter((a) => !agentFilter || a === agentFilter);
+        boardEl.style.setProperty("--cols", agents.length);
+        boardEl.innerHTML = agents.map((a) => column(a, a, a,
+          visible.filter((t) => t.agent === a).sort((x, y) => order[x.status] - order[y.status]),
+          `${visible.filter((t) => t.agent === a && t.status === "done").length} done`, true)).join("");
+      } else {
+        boardEl.style.setProperty("--cols", board.columns.length);
+        boardEl.innerHTML = board.columns.map((c) => column(c, TITLES[c] ?? c, c,
+          visible.filter((t) => t.status === c), OWNERS[c] ? `owner: ${OWNERS[c]}` : "", false)).join("");
+      }
+      document.getElementById("updated").textContent = `loaded ${new Date().toLocaleTimeString()}`;
+    }
+
+    async function load() {
+      try {
+        const response = await fetch(`board.json?t=${Date.now()}`);
+        if (!response.ok) throw new Error(`board.json: HTTP ${response.status}`);
+        board = await response.json();
+        render();
+      } catch (error) {
+        document.getElementById("board").innerHTML = `<div class="error">Could not load the board: ${esc(error.message)}</div>`;
+      }
+    }
+    load();
+    setInterval(load, 60000);
+  </script>
+</body>
+</html>

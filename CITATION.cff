@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "HV Safety Trainer: a first-person web game for working safely in high-voltage premises"
+type: software
+authors:
+  - given-names: Fernando
+    family-names: Arevalo Navas
+repository-code: "https://github.com/farevalon/hv_game"
+url: "https://farevalon.github.io/hv_game/"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-21"
+keywords:
+  - electrical safety
+  - high voltage
+  - training
+  - serious game
+  - three.js
