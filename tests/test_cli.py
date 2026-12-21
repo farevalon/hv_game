@@ -1,5 +1,7 @@
 """Command line and main.py entry point."""
 
+import pytest
+
 import main as entry
 from hv_game import cli
 from hv_game.cases.loader import pool_to_json
@@ -48,3 +50,88 @@ def test_handler_routes(tmp_path):
     handler.directory = str(entry.WEB_DIR)
     assert handler.translate_path("/kanban/board.json?t=1") == str(entry.BOARD)
     assert handler.translate_path("/play/index.html") == handler.translate_path("/index.html")
+
+
+def test_main_kanban_serves_only_the_board(monkeypatch):
+    def fail():
+        raise AssertionError("--kanban must not export the cases")
+
+    monkeypatch.setattr(entry, "build", fail)
+    served = []
+    monkeypatch.setattr(entry, "serve", lambda port, **kw: served.append((port, kw)))
+    assert entry.main(["--kanban", "--port", "8124"]) == 0
+    assert served == [(8124, {"kanban_only": True})]
+
+
+def test_kanban_handler_over_http():
+    import functools
+    import http.client
+    import http.server
+    import threading
+    import urllib.error
+    import urllib.request
+
+    handler = functools.partial(entry.KanbanHandler, directory=str(entry.WEB_DIR))
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        try:
+            with urllib.request.urlopen(f"{base}/") as response:  # follows the redirect
+                assert response.url.endswith("/kanban/") and b"<html" in response.read().lower()
+            with urllib.request.urlopen(f"{base}/kanban/board.json?t=1") as response:
+                assert response.read() == entry.BOARD.read_bytes()
+            for path in ("/index.html", "/play/", "/js/game.js"):
+                try:
+                    urllib.request.urlopen(base + path)
+                except urllib.error.HTTPError as error:
+                    assert error.code == 404
+                else:
+                    raise AssertionError(f"{path} should be 404")
+            # raw paths (urllib would normalise ".." on the client side)
+            raw = {
+                "/": 302,
+                "/kanban/../index.html": 404,
+                "/kanban/%2e%2e/index.html": 404,
+                "/kanban/%2E%2E/js/game.js": 404,
+                "/kanban/..%2fjs/game.js": 404,
+                # Windows drops the "..\\index.html" segment (web/kanban, a dir -> slash redirect); on Linux the
+                # backslash is part of a file name that does not exist. Either way the game page is not served.
+                "/kanban/..\\index.html": {301, 404},
+                "/kanban/../data/cases.json": 404,
+                "/play/kanban/": 404,
+                "/kanban/board.json": 200,
+            }
+            for path, status in raw.items():
+                conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1])
+                conn.request("GET", path)
+                allowed = status if isinstance(status, set) else {status}
+                assert conn.getresponse().status in allowed, path
+                conn.close()
+        finally:
+            server.shutdown()
+
+
+def test_main_rejects_kanban_with_no_serve():
+    with pytest.raises(SystemExit) as error:
+        entry.main(["--kanban", "--no-serve"])
+    assert error.value.code == 2
+
+
+def test_busy_port_fails_with_a_message(capsys):
+    import functools
+
+    handler = functools.partial(entry.Handler, directory=str(entry.WEB_DIR))
+    with entry.LocalServer(("127.0.0.1", 0), handler) as first:
+        port = first.server_address[1]
+        with pytest.raises(OSError):  # no silent double bind (Windows allow_reuse_address)
+            entry.LocalServer(("127.0.0.1", port), handler)
+        assert entry.serve(port, kanban_only=True) == 1
+    err = capsys.readouterr().err
+    assert f"port {port}" in err and "--port" in err
+
+
+@pytest.mark.parametrize("port", ["0", "70000", "abc"])
+def test_port_out_of_range_is_an_argparse_error(port):
+    with pytest.raises(SystemExit) as error:
+        entry.main(["--kanban", "--port", port])
+    assert error.value.code == 2

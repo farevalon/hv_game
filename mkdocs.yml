@@ -28,6 +28,7 @@ nav:
   - Tools to install: tools.md
   - API reference: api.md
   - Requirements map: requirements.md
+  - Third-party assets: assets.md
   - Changelog: changelog.md
 
 markdown_extensions:

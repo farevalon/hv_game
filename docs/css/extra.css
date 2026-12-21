@@ -45,6 +45,7 @@ div.mermaid svg {
   margin: 0 0 8px;
 }
 .kanban-backlog { border-top-color: #90a4ae; }
+.kanban-planned { border-top-color: #00838f; }
 .kanban-in_progress { border-top-color: #1e88e5; }
 .kanban-research { border-top-color: #8e24aa; }
 .kanban-review { border-top-color: #fb8c00; }
@@ -60,6 +61,9 @@ div.mermaid svg {
   line-height: 1.35;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
+.kanban-details { margin-top: 4px; font-size: 90%; }
+.kanban-details summary { cursor: pointer; color: #5b6776; }
+.kanban-details p, .kanban-details ul { margin: 4px 0; }
 .kanban-agent {
   display: inline-block;
   margin-left: 6px;

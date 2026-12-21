@@ -158,3 +158,125 @@ def test_main_sync_saves_numbers_when_a_request_fails(monkeypatch, tmp_path):
     monkeypatch.setattr(kanban, "github_http", fake_github)
     assert kanban.main(["sync"]) == 1
     assert kanban.load(path)["tasks"][0]["issue"] == 30
+
+
+def _planned_board():
+    return {
+        "repo": "owner/repo",
+        "columns": ["backlog", "planned", "in_progress", "done"],
+        "tasks": [
+            {"id": "T-1", "title": "Idea", "agent": "executor", "status": "backlog"},
+            {"id": "T-2", "title": "Ready", "agent": "executor", "status": "backlog"},
+        ],
+    }
+
+
+def test_planned_column_order_and_old_boards_get_it(tmp_path):
+    assert list(kanban.TITLES)[:2] == ["backlog", "planned"]
+    assert kanban.LABEL_COLOURS["planned"]
+    assert kanban.load()["columns"][:2] == ["backlog", "planned"]
+    path = tmp_path / "board.json"
+    kanban.save({"columns": ["backlog", "in_progress", "done"], "tasks": []}, path)
+    board = kanban.load(path)
+    assert board["columns"] == ["backlog", "planned", "in_progress", "done"]
+
+
+def test_move_to_planned_needs_description_and_done():
+    board = _planned_board()
+    with pytest.raises(ValueError, match="description and a definition of done"):
+        kanban.move(board, "T-1", "planned")
+    board["tasks"][0]["description"] = "Why"
+    with pytest.raises(ValueError):
+        kanban.move(board, "T-1", "planned")
+    board["tasks"][0]["done"] = ["  "]
+    with pytest.raises(ValueError):
+        kanban.move(board, "T-1", "planned")
+    board["tasks"][0]["done"] = ["Tests pass"]
+    assert kanban.move(board, "T-1", "planned")["tasks"][0]["status"] == "planned"
+    # Other moves stay free: a backlog task can still go straight to in_progress.
+    assert kanban.move(board, "T-2", "in_progress")["tasks"][1]["status"] == "in_progress"
+
+
+def test_plan_sets_fields_and_moves(tmp_path):
+    board = _planned_board()
+    kanban.plan(board, "T-2", " Add X ", ["a", " ", "b "])
+    task = board["tasks"][1]
+    assert task == {**task, "status": "planned", "description": "Add X", "done": ["a", "b"]}
+    with pytest.raises(ValueError, match="at least one --done"):
+        kanban.plan(board, "T-1", "desc", [])
+    assert "description" not in board["tasks"][0] and board["tasks"][0]["status"] == "backlog"
+    path = tmp_path / "board.json"
+    kanban.save(board, path)
+    assert kanban.load(path)["tasks"][1]["done"] == ["a", "b"]
+
+
+def test_load_rejects_bad_planning_fields(tmp_path):
+    path = tmp_path / "board.json"
+    board = _planned_board()
+    board["tasks"][0]["done"] = "not a list"
+    kanban.save(board, path)
+    with pytest.raises(ValueError, match="done must be a list"):
+        kanban.load(path)
+
+
+def test_main_plan_and_refusal(monkeypatch, tmp_path, capsys):
+    path = tmp_path / "board.json"
+    kanban.save(_planned_board(), path)
+    monkeypatch.setattr(kanban, "BOARD", path)
+    monkeypatch.setattr(kanban, "PAGE", tmp_path / "kanban.md")
+    assert kanban.main(["move", "T-1", "planned"]) == 1
+    assert "needs a description" in capsys.readouterr().err
+    assert kanban.load(path)["tasks"][0]["status"] == "backlog"
+    assert kanban.main(["plan", "T-1", "--description", "Do <it>", "--done", "c1", "--done", "c2"]) == 0
+    task = kanban.load(path)["tasks"][0]
+    assert task["status"] == "planned" and task["done"] == ["c1", "c2"]
+    assert "Do &lt;it&gt;" in (tmp_path / "kanban.md").read_text(encoding="utf-8")
+    assert kanban.main(["plan", "T-2", "--description"]) == 1
+    assert kanban.main(["plan", "T-2", "--bogus", "x"]) == 1
+    assert kanban.main(["plan"]) == 1
+
+
+def test_render_shows_planning_details_escaped_only_for_active_stages():
+    board = _planned_board()
+    board["tasks"][0].update(description="Fix <script>", done=["a & b"], status="planned")
+    board["tasks"][1].update(description="hidden idea", done=["x"])  # still in backlog
+    page = kanban.as_markdown(board)
+    assert '<div class="kanban-col kanban-planned"><h3>Planned (1)</h3>' in page
+    assert "Fix &lt;script&gt;" in page and "<li>a &amp; b</li>" in page and "<script>" not in page
+    assert "hidden idea" not in page
+
+
+def test_sync_body_carries_description_and_done_checklist():
+    calls = []
+    board = _planned_board()
+    board["tasks"][0].update(description="Explain", done=["one", "two"], status="planned")
+    board["tasks"][1].update(issue=4, status="done", description="D", done=["ok"])
+
+    def fake_http(method, path, body):
+        calls.append((method, path, body))
+        return {"number": 9} if path.endswith("/issues") else {}
+
+    kanban.sync(board, fake_http)
+    created = next(b for m, p, b in calls if m == "POST" and p.endswith("/issues"))
+    assert "Explain" in created["body"] and "- [ ] one\n- [ ] two" in created["body"]
+    assert "kanban:planned" in created["labels"]
+    updated = next(b for m, p, b in calls if m == "PATCH" and p.endswith("/issues/4"))
+    assert "- [x] ok" in updated["body"]
+    assert any(b and b.get("name") == "kanban:planned" for _, _, b in calls)
+
+
+def test_main_prints_non_ascii_on_a_cp1252_console(monkeypatch, tmp_path):
+    import io
+
+    path = tmp_path / "board.json"
+    board = _planned_board()
+    board["tasks"][0]["title"] = "Clearance ≥ 0.5 m, Δ check — ok"
+    kanban.save(board, path)
+    monkeypatch.setattr(kanban, "BOARD", path)
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")
+    monkeypatch.setattr(kanban.sys, "stdout", console)
+    monkeypatch.setattr(kanban.sys, "stderr", io.TextIOWrapper(io.BytesIO(), encoding="cp1252"))
+    assert kanban.main([]) == 0
+    console.flush()
+    assert "Clearance ≥ 0.5 m, Δ check — ok" in raw.getvalue().decode("utf-8")

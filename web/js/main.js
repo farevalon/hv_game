@@ -1,16 +1,23 @@
 // Entry point: load the case pool, draw 5 cases for the seed, build the scene and run the game loop.
 import * as THREE from "three";
-import { createRenderer, createScene, buildBackground, buildRoute, MAT } from "./scene.js";
+import { createRenderer, createScene, buildBackground, buildRoute, MAT, Lightning } from "./scene.js";
 import { buildStation } from "./stations.js";
-import { FirstPersonControls } from "./controls.js";
-import { Game, MAX_LIVES } from "./game.js";
+import { FirstPersonControls, chooseView, nextView, slotForKey, VIEW_STORAGE_KEY } from "./controls.js";
+import { Player } from "./player.js";
+import { Game, MAX_LIVES, DEATH_SECONDS, partName } from "./game.js";
 import { Hud } from "./hud.js";
 import { Ui } from "./ui.js";
-import { sounds } from "./audio.js";
+import { taskPanelModel, choosePanel, TASK_PANEL_STORAGE_KEY, guideLabels, chooseGuide, GUIDE_STORAGE_KEY } from "./taskpanel.js";
+import { GuideMarkers } from "./guide.js";
+import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } from "./audio.js";
 import { selectIndices, selectEmergency, newSeed } from "./random.js";
 
 const CASES_PER_RUN = 5;
 const APPROACH_M = 2.2; // the route passes this far in front of each station
+const FADE_S = 0.7; // fade to black at the end of the electrocution sequence, and back in after the respawn
+const SWITCHING_TARGETS = new Set(["handle", "switch_panel", "isolator", "earth_switch"]); // an arc as they operate
+const REACH_M = 2.5; // E acts on equipment aimed at within this horizontal distance of the player's body
+const smooth = (f) => (f <= 0 ? 0 : f >= 1 ? 1 : f * f * (3 - 2 * f));
 
 function boxOf(object) {
   const b = new THREE.Box3().setFromObject(object);
@@ -39,6 +46,34 @@ async function main() {
   const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 80);
   const controls = new FirstPersonControls(camera, renderer.domElement, layout.area_m / 2 - 0.3);
   scene.add(controls.rig);
+  const player = new Player(controls.rig, scene);
+  player.attachViewModel(camera); // the tool in hand in first person
+  controls.onViewChange((view) => player.setFirstPerson(view === "first"));
+  let storedView = null;
+  try {
+    storedView = window.localStorage.getItem(VIEW_STORAGE_KEY);
+  } catch {
+    // Storage can be blocked (private mode, file://): the default view is used.
+  }
+  controls.setView(chooseView(new URLSearchParams(window.location.search).get("view"), storedView));
+  const remember = (key, value) => {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // Not remembered without storage; the choice still applies to this run.
+    }
+  };
+  const setView = (view) => remember(VIEW_STORAGE_KEY, controls.setView(view));
+  const lightning = new Lightning(scene);
+  try {
+    setMuted(!chooseSound(window.localStorage.getItem(SOUND_STORAGE_KEY)));
+  } catch {
+    // Storage blocked: sound stays on.
+  }
+  const setSound = (on) => {
+    setMuted(!on);
+    remember(SOUND_STORAGE_KEY, on ? "on" : "off");
+  };
 
   const background = buildBackground(scene, layout);
   const stations = cases.map((kase, i) => buildStation(kase, layout.slots[i]));
@@ -59,6 +94,10 @@ async function main() {
       return [name, { x: v.x, y: v.y, z: v.z }];
     })),
     approach,
+    stands: Object.fromEntries(Object.entries(s.climb ?? {}).map(([name, c]) => {
+      const v = c.stand.getWorldPosition(new THREE.Vector3());
+      return [name, { x: v.x, z: v.z }];
+    })),
   });
 
   const game = new Game({
@@ -75,6 +114,26 @@ async function main() {
   // Visual stations in the same order as the game's route, so effect indices match game.cases.
   const routeStations = [...stations];
   if (kiosk) routeStations.splice(game.emergencyIndex, 0, kiosk);
+  // Positional ambient noise: transformer hum, and a buzz with corona crackle near every group of 24 kV parts.
+  const union = (boxes) => boxes.reduce((u, b) => ({
+    min: { x: Math.min(u.min.x, b.min.x), y: Math.min(u.min.y, b.min.y), z: Math.min(u.min.z, b.min.z) },
+    max: { x: Math.max(u.max.x, b.max.x), y: Math.max(u.max.y, b.max.y), z: Math.max(u.max.z, b.max.z) },
+  }));
+  const ambient = new Ambient();
+  const hv = pool.voltages.hv24;
+  ambient.add({ box: boxOf(background.tank), level: hv, kind: "transformer" });
+  ambient.add({ box: union(game.background.map((p) => p.box)), level: hv, kind: "buzz" });
+  game.stations.forEach((station, i) => {
+    const parts = station.live.filter((p) => p.voltage === "hv24");
+    if (!parts.length) return;
+    ambient.add({
+      box: union(parts.map((p) => p.box)),
+      level: hv,
+      kind: "buzz",
+      isLive: () => parts.some((p) => !(p.deenergisable && game.deenergised.has(i))),
+    });
+  });
+
   const updateObstacles = () => {
     controls.obstacles = [...background.obstacles, ...routeStations.flatMap((s) => s.obstacles)].map((m) => new THREE.Box3().setFromObject(m));
   };
@@ -86,7 +145,11 @@ async function main() {
   const lampOn = new THREE.MeshBasicMaterial({ color: 0xff1744 });
   const EFFECTS = {
     smoke: (on) => { if (kiosk) kiosk.smoke.visible = on; },
-    overheat: (on) => background.transformerMaterial.emissive.setHex(on ? 0x661100 : 0x000000),
+    overheat: (on) => {
+      transformerAlarm = on;
+      background.transformerMaterial.emissive.setHex(on ? 0x661100 : 0x000000);
+      ambient.setStrain(on);
+    },
   };
   const stopEmergencyEffects = () => {
     clearInterval(sirenTimer);
@@ -100,8 +163,129 @@ async function main() {
     scene.fog.color.setHex(0x2a3340);
   };
 
+  // ---- interactables: what E can act on (step targets, live parts, equipment), found by a ray from the camera (third person: also from the pivot) ----
+  const interactables = []; // {object, station, target, label, info (string or function)}
+  const proxyMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const humanize = (name) => name.replace(/_/g, " ");
+  // Readable equipment names for station housings in the inspect prompt ("E: inspect the 24 kV feeder bay").
+  const EQUIPMENT = {
+    cabinet_24kv: "switchgear cabinet", disconnector: "disconnector", ct_vt: "instrument transformer bay",
+    switchgear_ppe: "switchgear panel", lv_panel_460: "distribution panel", ir_panel: "distribution panel",
+    switchgear_bay: "feeder bay", tester_bay: "distribution panel", operating_area: "auxiliary transformer bay",
+    victim: "distribution panel", control_room: "control kiosk",
+  };
+  const equipmentName = (kase, level) =>
+    kase.station === "control_room" ? "control kiosk" : `${level.label} ${EQUIPMENT[kase.station] ?? humanize(kase.station)}`;
+  const register = (object, hit) => {
+    if (interactables.some((i) => i.source === object)) return;
+    let mesh = object;
+    if (!object.isMesh) { // an empty target point: give the ray something to hit
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), proxyMaterial);
+      object.add(mesh);
+    }
+    interactables.push({ object: mesh, source: object, ...hit });
+  };
+  const liveInfo = (level) => `live at ${level.label}. Vicinity zone ${level.dv_m} m (only with the PPE), live working zone ${level.dl_m > 0 ? `${level.dl_m} m` : "on contact"}: never enter it.`;
+  routeStations.forEach((s, i) => {
+    const kase = game.cases[i];
+    const level = pool.voltages[kase.voltage];
+    for (const [name, object] of Object.entries(s.targets)) {
+      const step = kase.steps.find((st) => st.target === name);
+      register(object, { station: i, target: name, label: humanize(name), info: `part of the station "${kase.title}".${step ? ` Step: ${step.text}.` : ""}` });
+    }
+    for (const p of s.live) register(p.mesh, { station: i, target: null, label: partName(p, pool.voltages[p.voltage ?? kase.voltage]), info: liveInfo(pool.voltages[p.voltage ?? kase.voltage]) });
+    for (const mesh of s.obstacles) register(mesh, { station: i, target: null, label: equipmentName(kase, level), info: kase.briefing });
+  });
+  let transformerAlarm = false;
+  register(background.tank, {
+    station: null, target: null, label: "24 kV transformer T1",
+    info: () => transformerAlarm
+      ? "ALARM: top-oil temperature at the alarm level. Check it from the control kiosk, never at the transformer."
+      : `oil-immersed, energised. The bushings on the cover are ${liveInfo(pool.voltages.hv24)}`,
+  });
+  for (const p of background.live) register(p.mesh, { station: null, target: null, label: partName(p, pool.voltages[p.voltage]), info: liveInfo(pool.voltages[p.voltage]) });
+  for (const mesh of background.fence) register(mesh, { station: null, target: null, label: "perimeter fence", info: "2.0 m chain-link fence; its gate is kept locked when nobody passes. Everything inside is a closed electrical operating area, for skilled or instructed persons only." });
+  for (const mesh of background.obstacles) register(mesh, { station: null, target: null, label: "5 m portal mast", info: "galvanised steel portal carrying the 24 kV conductors at 4.4 m." });
+  const raycaster = new THREE.Raycaster();
+  const highlight = new THREE.BoxHelper(undefined, 0x00e5ff);
+  highlight.visible = false;
+  scene.add(highlight);
+  let aimed = null; // the interactable aimed at and in reach
+  const resolveHit = (i) => i && { station: i.station, target: i.target, label: i.label, info: typeof i.info === "function" ? i.info() : i.info };
+  const aimOrigin = new THREE.Vector3();
+  const aimDir = new THREE.Vector3();
+  const screenCentre = new THREE.Vector2(0, 0);
+  const objects = interactables.map((i) => i.object);
+  const isStepTarget = (item) => Boolean(item?.target) && game.step?.target === item.target && item.station === game.caseIndex;
+  /** First interactable hit by the raycaster beyond `skip` metres, if within reach of the body (else null). */
+  const firstInReach = (skip) => {
+    const step = game.step;
+    for (const hit of raycaster.intersectObjects(objects, false)) {
+      if (hit.distance < skip) continue;
+      const item = interactables.find((i) => i.object === hit.object);
+      const reach = isStepTarget(item) ? Math.max(REACH_M, step.max_m + 0.3) : REACH_M;
+      if (Math.hypot(hit.point.x - controls.position.x, hit.point.z - controls.position.z) <= reach) return item;
+      return null; // the nearest object blocks the ones behind it
+    }
+    return null;
+  };
+  /**
+   * The interactable under the crosshair, in front of the player and within reach of the body (not the camera).
+   * Third person also casts from the player's pivot along the view direction: the camera sits 0.57 m beside and
+   * above the pivot, so a target closer than that cannot be put under the crosshair. The current step's target
+   * wins, then the crosshair's hit, then the pivot's.
+   */
+  const findAimed = () => {
+    controls.rig.updateMatrixWorld(true); // the camera moved this frame, before the renderer updates matrices
+    raycaster.setFromCamera(screenCentre, camera);
+    if (controls.view === "first") return firstInReach(0);
+    controls.pivot.getWorldPosition(aimOrigin);
+    const behind = camera.getWorldPosition(aimDir).distanceTo(aimOrigin) - 0.3; // skip hits between camera and player
+    const fromCamera = firstInReach(behind);
+    if (isStepTarget(fromCamera)) return fromCamera;
+    camera.getWorldDirection(aimDir);
+    raycaster.set(aimOrigin, aimDir);
+    const fromPivot = firstInReach(0);
+    return isStepTarget(fromPivot) ? fromPivot : fromCamera ?? fromPivot;
+  };
+
   const hud = new Hud(camera);
   const ui = new Ui();
+  ui.bindView(() => controls.view, setView);
+  ui.bindSound(() => !isMuted(), setSound);
+  player.setEquipment(new Set(), null);
+  // 2D task panel (left) on flat screen; T swaps it with the in-scene legend (kept for VR). Remembered if possible.
+  let panelOn = true;
+  try {
+    panelOn = choosePanel(window.localStorage.getItem(TASK_PANEL_STORAGE_KEY));
+  } catch {
+    // Storage blocked: the panel is shown.
+  }
+  // Guide me (start/pause screens, off by default): numbered markers above the stations; display only.
+  let guideOn = false;
+  try {
+    guideOn = chooseGuide(window.localStorage.getItem(GUIDE_STORAGE_KEY));
+  } catch {
+    // Storage blocked: the guide stays off.
+  }
+  const guideMarkers = new GuideMarkers(scene, routeStations);
+  const refreshPanel = () => {
+    if (started && panelOn) ui.taskPanel(taskPanelModel(game, controls.position, { guide: guideOn }));
+  };
+  ui.bindGuide(() => guideOn, (on) => {
+    guideOn = on;
+    remember(GUIDE_STORAGE_KEY, on ? "on" : "off");
+    refreshPanel();
+  });
+  const setPanel = (on) => {
+    panelOn = on;
+    hud.showLegend(!on);
+    ui.showTaskPanel(on && started && !game.finished);
+    remember(TASK_PANEL_STORAGE_KEY, on ? "on" : "off");
+    refreshPanel();
+  };
+  hud.showLegend(!panelOn);
+  for (const name of ["say", "effect", "caseDone", "emergency", "outage", "electrocuted", "respawn", "lives", "held"]) game.on(name, () => refreshPanel());
   const voltageLabel = (kase) => pool.voltages[kase.voltage].label;
 
   // Marker above the current target and a beacon at the next station.
@@ -117,17 +301,60 @@ async function main() {
   game
     .on("say", (text, kind, seconds) => hud.say(text, kind, seconds))
     .on("alarm", () => hud.alarm())
-    .on("sound", (name) => sounds[name]?.())
-    .on("teleport", (x, z) => {
+    .on("sound", (name) => {
+      sounds[name]?.();
+      if (name === "success" && !player.action) player.play("success");
+    })
+    .on("electrocuted", (info) => {
+      // Electrocution sequence (DEATH_SECONDS): arc from the live part to the body, flash, frozen input, collapse.
+      const chest = controls.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+      lightning.strike(info.point, chest, 0.6);
+      hud.electrocuted(0.8);
+      player.play("electrocute", { point: info.point });
+      controls.frozen = true;
+      death = { t: 0, gameOver: info.gameOver };
+    })
+    .on("respawn", (x, z) => {
       controls.teleport(x, z);
-      // lastSafe may since be covered by an effect (barrier, casualty): step out to a free, safe spot.
+      // The approach point may since be covered by an effect (barrier, casualty): step out to a free, safe spot.
       controls.pushOut((px, pz) => !game.verdictAt(px, pz).startsWith("violation"));
+      const goal = game.station && (game.atStation(x, z) ? Object.values(game.station.targets)[0] : game.station.approach);
+      if (goal) controls.lookAt(goal.x, goal.z);
+      controls.pitch = 0;
+      player.reset();
+      Object.assign(controls.effect, { shake: 0, roll: 0, drop: 0, pullOut: 0, pitch: 0 });
+      controls.frozen = false;
+      death = null;
+      fadeIn = FADE_S;
+    })
+    .on("climb", ({ elevation, x, z, station, target }) => {
+      // Climb steps (C02, C09): the ladder leans against the structure; up = feet on the ladder, movement locked.
+      routeStations[station]?.climb?.[target]?.raise();
+      controls.climbTo(x, z, elevation);
+      if (elevation === 0) controls.pushOut((px, pz) => !game.verdictAt(px, pz).startsWith("violation"));
+      sounds.click();
+    })
+    .on("vicinity", () => player.play("recoil"))
+    .on("held", (id) => {
+      // Tool in hand (1-9, mouse wheel, or the first tool taken): shown in the hand, the view model and the HUD.
+      player.setEquipment(game.equipped, id);
+      if (id) {
+        const slot = game.toolSlots.indexOf(id) + 1;
+        hud.say(`In hand (${slot}): ${game.items[id].label}. X uses it.`, "info", 2);
+      }
+      sounds.click();
     })
     .on("effect", (index, targetName) => {
+      const step = game.cases[index]?.steps.find((s) => s.target === targetName);
+      const point = game.stations[index]?.targets[targetName];
+      const tools = [step?.tool, ...(step?.requires ?? [])];
+      player.play(tools.includes("co2_extinguisher") ? "spray" : "interact", { point });
+      if (SWITCHING_TARGETS.has(targetName)) sounds.switching();
       routeStations[index].effects[targetName]?.();
       updateObstacles(); // effects can move objects (barrier placed, casualty moved)
-      // If the moved object now covers the player, step aside to the nearest free spot outside any violation.
-      controls.pushOut((x, z) => !game.verdictAt(x, z).startsWith("violation"));
+      // If the moved object now covers the player, step aside to the nearest free spot outside any violation
+      // (not on a ladder: the stand may be over a plinth's footprint).
+      if (!controls.climbing) controls.pushOut((x, z) => !game.verdictAt(x, z).startsWith("violation"));
     })
     .on("emergency", (kase, seconds) => {
       hud.say(`${kase.alarm} Go to the control kiosk: ${Math.round(seconds)} s.`, "danger", 7);
@@ -138,6 +365,9 @@ async function main() {
     .on("outage", () => {
       stopEmergencyEffects();
       blackout();
+      ambient.stop();
+      sounds.outage();
+      player.play("lookAround");
     })
     .on("question", (step) => {
       ui.question(step, (i) => game.answer(i), () => {
@@ -147,6 +377,7 @@ async function main() {
     })
     .on("caseDone", (kase, result) => {
       if (kase.emergency) stopEmergencyEffects();
+      if (result.completed) player.play("thumbsUp");
       setTimeout(() => {
         ui.caseSummary(kase, result, game.caseIndex === game.cases.length - 1, () => {
           game.nextCase();
@@ -156,19 +387,37 @@ async function main() {
     })
     .on("finished", (report) => {
       stopEmergencyEffects();
-      // After a final accident or time-out, let the red flash and message show before the report.
+      ui.showTaskPanel(false);
+      // After the final electrocution, let the sequence play and fade out; after a time-out, show the message first.
       setTimeout(() => {
         hud.setVisible(false);
         ui.report(report, () => reload(seed), () => reload());
-      }, report.gameOver || report.timeUp ? 2500 : 0);
+      }, report.gameOver ? DEATH_SECONDS * 1000 + 300 : report.timeUp ? 2500 : 0);
     });
 
   let started = false;
+  let death = null; // {t, gameOver} while the electrocution sequence runs
+  let fadeIn = 0;
   const resume = () => {
     ui.hide();
     controls.enabled = true;
     controls.lock();
   };
+
+  // If the browser refuses the lock (e.g. Resume clicked right after Esc), show the pause overlay again so the
+  // player can retry, and let a click on the scene lock it too.
+  const lockFailed = () => {
+    controls.enabled = false;
+    if (started && !ui.open && !game.finished) ui.pause(resume);
+  };
+  controls.onLockError = lockFailed;
+  controls.onToolWheel = (step) => {
+    if (started && !ui.open && !game.finished && !game.dying) game.cycleTool(step);
+  };
+  document.addEventListener("pointerlockerror", lockFailed);
+  renderer.domElement.addEventListener("click", () => {
+    if (started && !ui.open && !game.finished && !document.pointerLockElement) resume();
+  });
 
   document.addEventListener("pointerlockchange", () => {
     if (document.pointerLockElement) return;
@@ -182,14 +431,40 @@ async function main() {
       return;
     }
     if (!started || game.finished) return;
+    if (e.code === "KeyM") {
+      setSound(isMuted());
+      ui.syncView();
+      hud.say(isMuted() ? "Sound off (M)." : "Sound on (M).", "info", 2);
+      return;
+    }
+    if (e.code === "KeyT") {
+      setPanel(!panelOn);
+      hud.say(panelOn ? "Task panel on (T)." : "Task panel off: the legend is in the scene (T).", "info", 2);
+      return;
+    }
+    if (e.code === "KeyV" && !ui.open) {
+      setView(nextView(controls.view, controls.allowThirdPerson));
+      return;
+    }
+    if (game.dying) return; // no input during the electrocution sequence
     if (e.code === "KeyI") {
       if (ui.open === "inventory") resume();
       else if (!ui.open) {
         controls.enabled = false;
-        ui.inventory(pool.items, game.equipped, (id) => { game.toggleItem(id); sounds.click(); }, resume);
+        ui.inventory(pool.items, game.equipped, (id) => {
+          game.toggleItem(id);
+          player.setEquipment(game.equipped, game.held);
+          sounds.click();
+        }, resume);
       }
+    } else if (e.code === "KeyC" && !ui.open) {
+      game.climbDown(controls.position.x, controls.position.z); // off the ladder (no-op on the ground)
     } else if (e.code === "KeyE" && !ui.open) {
-      game.interact(controls.position.x, controls.position.z);
+      game.interactWith(resolveHit(aimed), controls.position.x, controls.position.z);
+    } else if (e.code === "KeyX" && !ui.open) {
+      game.useHeldTool(resolveHit(aimed), controls.position.x, controls.position.z); // use the tool in hand
+    } else if (slotForKey(e.code) && !ui.open) {
+      game.selectSlot(slotForKey(e.code));
     }
   });
 
@@ -202,47 +477,97 @@ async function main() {
 
   ui.start(seed, cases, pool.voltages, Math.round(game.routeTimeTotal), () => {
     started = true;
+    ui.showTaskPanel(panelOn);
+    refreshPanel();
+    ambient.start(); // after the Start click: browsers allow audio only after a user gesture
     hud.say("Follow the yellow line to station 1. Watch the distance meter (top right).", "info", 6);
     resume();
   });
 
+  /** Camera during the electrocution sequence: shake, then pull out (third person) or drop and tilt to the ground
+   * (first person), then fade to black (respawn or report). */
+  const animateDeath = (dt) => {
+    const before = death.t;
+    death.t += ui.open && !death.gameOver ? 0 : dt;
+    const t = death.t;
+    if (before < 1.15 && t >= 1.15) sounds.thud(); // the body hits the ground
+    const e = controls.effect;
+    e.shake = t < 0.9 ? 0.02 + 0.07 * (1 - t / 0.9) : 0;
+    const fall = smooth((t - 0.6) / 1.0);
+    if (controls.view === "first") {
+      Object.assign(e, { drop: 1.3 * fall, roll: 1.2 * fall, pitch: -0.3 * fall, pullOut: 0 });
+    } else {
+      Object.assign(e, { pullOut: 2.5 * smooth((t - 0.5) / 2.0), pitch: -0.55 * fall, drop: 0, roll: 0 });
+    }
+    hud.fade(smooth((t - (DEATH_SECONDS - FADE_S)) / FADE_S));
+  };
+
   const clock = new THREE.Clock();
   let hudTimer = 0;
+  let panelTimer = 0;
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.1);
+    if (death) animateDeath(dt);
+    else if (fadeIn > 0) hud.fade((fadeIn = Math.max(0, fadeIn - dt)) / FADE_S);
     controls.update(dt);
+    player.update(dt, controls.speed);
+    lightning.update(dt);
+    ambient.update(controls.position.x, controls.position.z, controls.rig.rotation.y);
     const { x, z } = controls.position;
-    const { nearest } = game.update(started && controls.enabled ? dt : 0, x, z);
+    // The electrocution sequence keeps running while the pointer is locked or released, but not behind an overlay.
+    const running = started && !ui.open && (controls.enabled || game.dying);
+    const { nearest } = game.update(running ? dt : 0, x, z);
     if (started && controls.enabled) game.checkEquip();
 
     const kase = game.kase;
     const step = game.step;
-    marker.visible = Boolean(step?.type === "interact" && game.atStation(x, z));
+    marker.visible = Boolean((step?.type === "interact" || step?.type === "use") && game.atStation(x, z));
     if (marker.visible) {
       const t = game.station.targets[step.target];
       marker.position.set(t.x, t.y + 0.45 + Math.sin(clock.elapsedTime * 4) * 0.06, t.z);
     }
     beacon.visible = Boolean(kase) && !game.atStation(x, z);
     if (beacon.visible) beacon.position.set(game.station.approach.x, 0.03, game.station.approach.z);
+    guideMarkers.update(guideLabels(game), guideOn && started && !game.finished, clock.elapsedTime);
     if (sirenTimer && kiosk) kiosk.lamp.material = Math.floor(clock.elapsedTime * 3) % 2 ? lampOn : MAT.cabinetDark;
 
+    panelTimer -= dt;
+    if (panelTimer <= 0) {
+      panelTimer = 0.25; // ~4 Hz: clocks and the hint
+      refreshPanel();
+    }
     hudTimer -= dt;
     if (hudTimer <= 0 && started) {
       hudTimer = 0.1;
+      aimed = !ui.open && !game.dying && !game.finished ? findAimed() : null;
+      const hit = resolveHit(aimed);
+      const use = game.useAction(hit, x, z);
+      const action = use.kind === "use" ? use : game.actionFor(hit, x, z); // X with the right tool comes first
+      hud.setPrompt(action.prompt, action.kind === "step" || action.kind === "decide" || action.kind === "use");
+      highlight.visible = Boolean(aimed);
+      if (aimed) highlight.setFromObject(aimed.source.isMesh ? aimed.source : aimed.object);
       hud.drawLegend({
         progress: game.progress,
         kase,
         voltageLabel: kase ? voltageLabel(kase) : "",
         briefing: kase?.emergency ? `${kase.alarm} ${kase.briefing}` : kase?.briefing,
         steps: kase ? kase.steps.map((s, i) => ({ text: s.text, done: i < game.stepIndex, current: i === game.stepIndex })) : [],
-        requires: step?.type === "interact" ? game.labels(step.requires) : [],
+        requires: step?.type === "interact" ? game.labels(step.requires) : step?.type === "use" ? game.labels([step.tool, ...step.requires]) : [],
         hint: game.hint(x, z),
         seed,
         score: game.score,
         lives: game.lives,
         maxLives: MAX_LIVES,
+        guide: guideOn ? guideLabels(game) : null,
       });
-      hud.drawStatus({ nearest, equipped: game.labels([...game.equipped]), clock: game.clock });
+      hud.drawStatus({
+        nearest,
+        items: [...game.equipped].map((id) => ({ id, unsafe: Boolean(game.items[id]?.unsafe) })),
+        held: game.held && { id: game.held, label: game.items[game.held]?.label ?? game.held, slot: game.toolSlots.indexOf(game.held) + 1 },
+        clock: game.clock,
+        view: controls.view,
+        sound: !isMuted(),
+      });
     }
     hud.update(dt);
     renderer.render(scene, camera);

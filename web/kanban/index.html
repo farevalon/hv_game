@@ -7,7 +7,7 @@
   <style>
     :root {
       --bg: #f4f6f8; --panel: #ffffff; --text: #1b2430; --muted: #5b6776; --line: #e0e4e8;
-      --backlog: #90a4ae; --research: #6a1b9a; --in_progress: #1565c0; --review: #ef6c00; --testing: #558b2f; --done: #2e7d32;
+      --backlog: #90a4ae; --planned: #00838f; --research: #6a1b9a; --in_progress: #1565c0; --review: #ef6c00; --testing: #558b2f; --done: #2e7d32;
       --planner: #00838f; --researcher: #6a1b9a; --executor: #1565c0; --reviewer: #ad1457; --tester: #558b2f; --generalist: #546e7a;
     }
     @media (prefers-color-scheme: dark) {
@@ -20,11 +20,21 @@
     header p { margin: 4px 0 0; color: var(--muted); }
     header a { color: inherit; }
     main { max-width: 1280px; margin: 0 auto; padding: 8px 16px 32px; }
-    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+    /* Rows: overall progress, one box per agent (also the agent filter), stage boxes on the board grid, the board. */
+    .overview { display: flex; align-items: center; gap: 14px; margin: 12px 0 10px; }
+    .overall { white-space: nowrap; }
+    .overall b { font-size: 1.4rem; margin-right: 6px; }
+    .overall span { color: var(--muted); font-size: .85rem; }
+    .agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0 0 4px; }
+    button.stat { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+    button.stat[aria-pressed="true"] { outline: 2px solid var(--c, var(--text)); outline-offset: 1px; }
+    .stat b small { font-size: .9rem; font-weight: normal; color: var(--muted); }
+    .summary[hidden] { display: none; }
+    .summary { display: grid; grid-template-columns: repeat(var(--scols, 7), minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
     .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; border-top: 4px solid var(--c, var(--line)); }
     .stat b { display: block; font-size: 1.7rem; }
     .stat span { color: var(--muted); font-size: .85rem; }
-    .progress { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; display: flex; margin: 6px 0 4px; }
+    .progress { flex: 1; height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; display: flex; }
     .progress div { height: 100%; }
     .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; align-items: center; }
     .filters span { color: var(--muted); margin-right: 4px; }
@@ -32,7 +42,8 @@
     .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
     .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; }
     .board { display: grid; grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); gap: 10px; align-items: start; }
-    @media (max-width: 1150px) { .board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    /* When the board wraps, boxes can no longer sit above their columns: drop the row, the headers keep the counts. */
+    @media (max-width: 1250px) { .board { grid-template-columns: repeat(3, minmax(0, 1fr)); } .summary { display: none; } }
     @media (max-width: 700px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 480px) { .board { grid-template-columns: 1fr; } }
     .stage { display: inline-block; font-size: .72rem; font-weight: 700; color: #fff; background: var(--s); border-radius: 4px; padding: 0 6px; }
@@ -40,11 +51,15 @@
     .column { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; border-top: 4px solid var(--c); }
     .column h2 { font-size: 1rem; margin: 2px 4px 10px; display: flex; justify-content: space-between; }
     .column h2 small { color: var(--muted); font-weight: normal; }
-    .card { border: 1px solid var(--line); border-left: 4px solid var(--a); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: var(--bg); }
+    .card { overflow-wrap: anywhere; border: 1px solid var(--line); border-left: 4px solid var(--a); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: var(--bg); }
     .card .id { font-weight: 700; margin-right: 6px; }
     .card .meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: .8rem; color: var(--muted); }
     .card .agent { color: var(--a); font-weight: 600; }
     .card a { color: var(--muted); }
+    .card details { margin-top: 6px; font-size: .85rem; }
+    .card summary { cursor: pointer; color: var(--muted); }
+    .card details p { margin: 4px 0; }
+    .card details ul { margin: 4px 0; padding-left: 18px; }
     .empty { color: var(--muted); font-style: italic; padding: 4px; }
     .error { background: #ffebee; color: #b71c1c; padding: 12px; border-radius: 8px; }
   </style>
@@ -56,46 +71,57 @@
       <a href="../">Documentation</a> · <a href="../play/">Play the game</a> · <span id="updated"></span></p>
   </header>
   <main>
-    <section class="summary" id="summary"></section>
-    <div class="progress" id="progress" role="img" aria-label="progress"></div>
+    <div class="overview">
+      <div class="overall" id="overall"></div>
+      <div class="progress" id="progress" role="img" aria-label="progress"></div>
+    </div>
+    <section class="agents" id="agents" aria-label="Agents (click to filter)"></section>
     <div class="filters" id="filters"></div>
+    <section class="summary" id="summary" aria-label="Tasks per stage"></section>
     <section class="board" id="board"></section>
   </main>
   <script>
-    const TITLES = { backlog: "Backlog", research: "Research", in_progress: "In progress", review: "Review", testing: "Testing", done: "Done" };
-    const OWNERS = { backlog: "planner", research: "researcher", in_progress: "executor", review: "reviewer", testing: "tester", done: "" };
+    const TITLES = { backlog: "Backlog", planned: "Planned", research: "Research", in_progress: "In progress", review: "Review", testing: "Testing", done: "Done" };
+    const OWNERS = { backlog: "planner", planned: "planner", research: "researcher", in_progress: "executor", review: "reviewer", testing: "tester", done: "" };
     const AGENTS = ["planner", "researcher", "executor", "reviewer", "tester", "generalist"];
     let board = null;
     let agentFilter = null;
     let groupBy = "stage";
     try {
       agentFilter = localStorage.getItem("kanban-agent");
+      if (!AGENTS.includes(agentFilter)) agentFilter = null;  // a stale saved name would filter everything away
       groupBy = localStorage.getItem("kanban-group") || "stage";
     } catch { /* storage unavailable */ }
 
+    // Stages whose cards show the description and the definition of done (as in scripts/kanban.py DETAILED).
+    const DETAILED = ["planned", "research", "in_progress", "review", "testing"];
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
     function render() {
       const tasks = board.tasks;
       const done = tasks.filter((t) => t.status === "done").length;
       const pct = tasks.length ? Math.round((100 * done) / tasks.length) : 0;
-      document.getElementById("summary").innerHTML =
-        `<div class="stat" style="--c: var(--done)"><b>${pct} %</b><span>${done} of ${tasks.length} tasks done</span></div>` +
-        board.columns.map((c) => `<div class="stat" style="--c: var(--${c})"><b>${tasks.filter((t) => t.status === c).length}</b><span>${TITLES[c] ?? c}</span></div>`).join("");
+      document.getElementById("overall").innerHTML = `<b>${pct} %</b><span>${done} of ${tasks.length} tasks done</span>`;
+      const summary = document.getElementById("summary");
+      summary.style.setProperty("--scols", board.columns.length);
+      summary.hidden = groupBy === "agent";  // the board columns are then the agents, summarised in the row above
+      // Same tasks as the column below it (respects the agent filter).
+      const shown = tasks.filter((t) => !agentFilter || t.agent === agentFilter);
+      summary.innerHTML = board.columns.map((c) => `<div class="stat" style="--c: var(--${c})"><b>${shown.filter((t) => t.status === c).length}</b><span>${esc(TITLES[c] ?? c)}</span></div>`).join("");
       document.getElementById("progress").innerHTML = board.columns
-        .map((c) => `<div style="background: var(--${c}); width: ${(100 * tasks.filter((t) => t.status === c).length) / Math.max(tasks.length, 1)}%" title="${TITLES[c] ?? c}"></div>`)
+        .map((c) => `<div style="background: var(--${c}); width: ${(100 * tasks.filter((t) => t.status === c).length) / Math.max(tasks.length, 1)}%" title="${esc(TITLES[c] ?? c)}"></div>`)
         .join("");
 
-      const chips = [`<span>Agent</span><button class="chip" data-agent="" aria-pressed="${!agentFilter}">All (${tasks.length})</button>`];
-      for (const a of AGENTS) {
-        const n = tasks.filter((t) => t.agent === a).length;
-        const open = tasks.filter((t) => t.agent === a && t.status !== "done").length;
-        chips.push(`<button class="chip" data-agent="${a}" aria-pressed="${agentFilter === a}" style="--c: var(--${a})"><i></i>${a} ${n - open}/${n}</button>`);
-      }
-      chips.push(`<span style="margin-left:16px">Group by</span>` +
-        ["stage", "agent"].map((g) => `<button class="chip" data-group="${g}" aria-pressed="${groupBy === g}">${g}</button>`).join(""));
+      const agentBox = (key, label, n, open, colour) =>
+        `<button class="stat" data-agent="${key}" aria-pressed="${(agentFilter || "") === key}" style="--c: var(--${colour})">` +
+        `<b>${n - open}<small> / ${n} done</small></b><span>${label} · ${open} open</span></button>`;
+      const agentsEl = document.getElementById("agents");
+      agentsEl.innerHTML = agentBox("", "All agents", tasks.length, tasks.length - done, "text") +
+        AGENTS.map((a) => agentBox(a, a, tasks.filter((t) => t.agent === a).length,
+          tasks.filter((t) => t.agent === a && t.status !== "done").length, a)).join("");
       const filters = document.getElementById("filters");
-      filters.innerHTML = chips.join("");
+      filters.innerHTML = `<span>Group by</span>` +
+        ["stage", "agent"].map((g) => `<button class="chip" data-group="${g}" aria-pressed="${groupBy === g}">${g}</button>`).join("");
       for (const chip of filters.querySelectorAll("[data-group]")) {
         chip.onclick = () => {
           groupBy = chip.dataset.group;
@@ -103,7 +129,7 @@
           render();
         };
       }
-      for (const chip of filters.querySelectorAll("[data-agent]")) {
+      for (const chip of agentsEl.querySelectorAll("[data-agent]")) {
         chip.onclick = () => {
           agentFilter = chip.dataset.agent || null;
           try { agentFilter ? localStorage.setItem("kanban-agent", agentFilter) : localStorage.removeItem("kanban-agent"); } catch { /* ignore */ }
@@ -112,16 +138,24 @@
       }
 
       const visible = tasks.filter((t) => !agentFilter || t.agent === agentFilter);
+      const details = (t) => {
+        const criteria = Array.isArray(t.done) ? t.done : [];
+        if (!DETAILED.includes(t.status) || !(t.description || criteria.length)) return "";
+        return `<details><summary>Description and definition of done</summary>` +
+          (t.description ? `<p>${esc(t.description)}</p>` : "") +
+          (criteria.length ? `<p><b>Definition of done</b></p><ul>${criteria.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : "") +
+          `</details>`;
+      };
       const card = (t, showStage) => `
           <article class="card" style="--a: var(--${esc(t.agent)})">
-            <span class="id">${esc(t.id)}</span>${esc(t.title)}
+            <span class="id">${esc(t.id)}</span>${esc(t.title)}${details(t)}
             <div class="meta">${showStage
               ? `<span class="stage" style="--s: var(--${esc(t.status)})">${esc(TITLES[t.status] ?? t.status)}</span>`
               : `<span class="agent">${esc(t.agent)}</span>`}
               ${t.issue && board.repo ? `<a href="https://github.com/${esc(board.repo)}/issues/${Number(t.issue)}">#${Number(t.issue)}</a>` : ""}</div>
           </article>`;
       const column = (key, title, colour, cards, subtitle, showStage) => `
-        <section class="column" style="--c: var(--${colour})"><h2>${title} <small>${cards.length}</small></h2>
+        <section class="column" style="--c: var(--${colour})"><h2>${esc(title)} <small>${cards.length}</small></h2>
           ${subtitle ? `<span class="owner">${subtitle}</span>` : ""}
           ${cards.length ? cards.map((t) => card(t, showStage)).join("") : `<div class="empty">No tasks</div>`}</section>`;
       const boardEl = document.getElementById("board");

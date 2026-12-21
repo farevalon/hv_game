@@ -1,0 +1,124 @@
+// View model for the 2D task panel (left sidebar, flat screen): what to show, derived from the game state.
+// Pure (no DOM, no three.js), so tests/js run it in Node; ui.js renders it as HTML.
+import { MAX_LIVES } from "./game.js";
+
+export const TASK_PANEL_STORAGE_KEY = "hv-task-panel";
+export const GUIDE_STORAGE_KEY = "hv-guide";
+
+/** Task panel on or off from a stored "on"/"off" value (default on; the in-scene legend shows when it is off). */
+export function choosePanel(stored) {
+  return stored !== "off";
+}
+
+/** "Guide me" on or off from a stored "on"/"off" value (default off). */
+export function chooseGuide(stored) {
+  return stored === "on";
+}
+
+/**
+ * Status of route entry `i`: "done" (completed), "outage" (emergency time-out), "missed" (ended without being
+ * completed: game over or time-up), "current", or "todo".
+ */
+function entryStatus(game, i) {
+  const result = game.results[i];
+  if (result.completed) return "done";
+  if (result.events.some((e) => e.kind === "outage")) return "outage";
+  if (game.finished) return "missed";
+  if (i < game.caseIndex) return "missed";
+  return i === game.caseIndex ? "current" : "todo";
+}
+
+const GUIDE_STATE = { done: "done", current: "current", todo: "todo", outage: "missed", missed: "missed" };
+const GUIDE_TEXT = { done: "✓", missed: "✗" };
+
+/**
+ * "Guide me" labels, one per route entry of `game` (a Game) in route order:
+ * [{index, number, state, text}]. state: "current" (highlighted), "done" (a tick), "missed" (not completed or
+ * outage: a cross), "todo" (dimmed) or "hidden". The emergency kiosk is "hidden" (number null, text "") until the
+ * emergency is inserted into the route (game.caseIndex reaches game.emergencyIndex); from then on it is numbered
+ * where it stands and the later stations shift by one. Display only: it never touches zones, collisions or scores.
+ */
+export function guideLabels(game) {
+  let number = 0;
+  return game.cases.map((kase, i) => {
+    const inserted = !kase.emergency || (i === game.emergencyIndex && game.caseIndex >= i);
+    if (!inserted) return { index: i, number: null, state: "hidden", text: "" };
+    number += 1;
+    const state = GUIDE_STATE[entryStatus(game, i)];
+    return { index: i, number, state, text: GUIDE_TEXT[state] ?? String(number) };
+  });
+}
+
+/**
+ * The legend header's "Station n of total" in Guide-me numbering (counts the emergency kiosk once it is inserted),
+ * from guideLabels(): {number, total}; number is null when no entry is current (finished run).
+ */
+export function guideProgress(labels) {
+  const shown = labels.filter((l) => l.state !== "hidden");
+  const current = labels.find((l) => l.state === "current");
+  return { number: current ? current.number : null, total: shown.length };
+}
+
+/**
+ * Everything the task panel shows, from `game` (a Game) and optionally the player's position {x, z} for the hint:
+ * {lives, maxLives, score, routeSeconds, emergencySeconds (null unless an emergency runs), finished,
+ *  route: [{index, number (station number, null for the emergency), guide (the "Guide me" number, or null when
+ *  `options.guide` is off or the entry is hidden), title, voltage, emergency, status, points}],
+ *  current: null | {title, voltage, emergency, briefing, stepIndex, steps: [{text, status}], needs: [{id, label}], hint}}.
+ * The emergency's title stays hidden until it starts. Needs lists only the items the current step requires and the
+ * player has not equipped (never distractors).
+ */
+export function taskPanelModel(game, position = null, { guide = false } = {}) {
+  const voltages = game.pool.voltages;
+  const guides = guide ? guideLabels(game) : null;
+  let number = 0;
+  const route = game.cases.map((kase, i) => {
+    const status = entryStatus(game, i);
+    const revealed = !kase.emergency || i <= game.caseIndex;
+    if (!kase.emergency) number += 1;
+    return {
+      index: i,
+      number: kase.emergency ? null : number,
+      guide: guides?.[i].number ?? null,
+      title: revealed ? kase.title : "Emergency (the alarm comes during the route)",
+      voltage: revealed ? voltages[kase.voltage]?.label ?? "" : "",
+      emergency: Boolean(kase.emergency),
+      status,
+      points: status === "done" ? game.results[i].points : 0,
+    };
+  });
+
+  const kase = game.kase;
+  let current = null;
+  if (kase) {
+    const step = game.step;
+    const wanted = step?.type === "interact" ? step.requires : step?.type === "equip" ? step.items : [];
+    const needs = game.missing(wanted)
+      .filter((id) => !game.items[id]?.unsafe)
+      .map((id) => ({ id, label: game.items[id]?.label ?? id }));
+    current = {
+      title: kase.title,
+      voltage: voltages[kase.voltage]?.label ?? "",
+      emergency: Boolean(kase.emergency),
+      briefing: kase.emergency ? `${kase.alarm} ${kase.briefing}` : kase.briefing,
+      stepIndex: Math.min(game.stepIndex, kase.steps.length),
+      steps: kase.steps.map((s, i) => ({
+        text: s.text,
+        status: i < game.stepIndex ? "done" : i === game.stepIndex ? "current" : "todo",
+      })),
+      needs,
+      hint: position ? game.hint(position.x, position.z) : "",
+    };
+  }
+
+  return {
+    lives: game.lives,
+    maxLives: MAX_LIVES,
+    score: game.score,
+    routeSeconds: game.routeTime,
+    emergencySeconds: kase?.emergency ? game.emergencyTime : null,
+    finished: game.finished,
+    route,
+    current,
+  };
+}

@@ -1,9 +1,61 @@
 // HTML overlays (start, pause, inventory, question, case summary, report). They release the pointer lock while open.
+import { iconDataUrl } from "./icons.js";
 const $ = (id) => document.getElementById(id);
 const PASS_PERCENT = 80;
 
 function escape(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+/** Inline icon for an inventory option (not marked unsafe: spotting distractors is part of the training). */
+function icon(id, active) {
+  const url = iconDataUrl(id, 36, { active: true, tile: !active });
+  return url ? `<img class="item-icon" src="${url}" width="36" height="36" alt="">` : "";
+}
+
+const STATUS_MARK = { done: "✓", current: "▶", outage: "⚡", missed: "✗", todo: "○" };
+
+/** m:ss for a clock in seconds (– without a clock). */
+function clockText(seconds) {
+  if (!Number.isFinite(seconds)) return "–";
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function img(id, size, opts) {
+  const url = iconDataUrl(id, size, opts);
+  return url ? `<img src="${url}" width="${size}" height="${size}" alt="">` : "";
+}
+
+/** HTML of the task panel for a taskPanelModel() result. All pool text is escaped. */
+export function taskPanelHtml(m) {
+  const hearts = Array.from({ length: m.maxLives }, (_, i) => img("lives", 18, { dark: true, active: i < m.lives })).join("");
+  const head = `<div class="tp-head"><span class="tp-lives" title="Lives">${hearts || `♥ ${m.lives}`}</span>
+    <span>Score <b>${m.score}</b></span>
+    <span class="tp-clock" title="Route clock">${img("clock", 18, { dark: true })} ${clockText(m.routeSeconds)}</span>
+    ${m.emergencySeconds === null ? "" : `<span class="tp-emergency" title="Emergency countdown">${img("emergency", 18, { dark: true })} ${clockText(m.emergencySeconds)}</span>`}</div>`;
+  const route = m.route.map((r) => {
+    const extra = r.status === "done" ? `${r.points}` : r.status === "outage" ? "outage" : r.status === "missed" ? "not completed" : "";
+    const label = r.emergency ? "!" : r.number;
+    // Guide me: the number of the marker above the station replaces the plain station number.
+    const name = r.guide === null || r.guide === undefined ? `<b>${label}</b>` : `<b class="tp-guide">${r.guide}</b>`;
+    return `<li class="tp-${r.status}${r.emergency ? " tp-em" : ""}"><span class="tp-mark">${STATUS_MARK[r.status]}</span>
+      <span class="tp-name">${name} ${escape(r.title)}${r.voltage ? ` <small>${escape(r.voltage)}</small>` : ""}</span>
+      <span class="tp-pts">${escape(extra)}</span></li>`;
+  }).join("");
+  let task = "";
+  const c = m.current;
+  if (c) {
+    const steps = c.steps.map((s) => `<li class="tp-${s.status}"><span class="tp-mark">${STATUS_MARK[s.status]}</span> ${escape(s.text)}</li>`).join("");
+    const needs = c.needs.length
+      ? `<p class="tp-needs">Needs: ${c.needs.map((n) => `<span>${img(n.id, 22, { tile: true })} ${escape(n.label)}</span>`).join(" ")}</p>`
+      : "";
+    task = `<h4>${c.emergency ? "Emergency" : "Current task"}</h4>
+      <div class="tp-task${c.emergency ? " tp-em" : ""}"><b>${escape(c.title)}</b> <small>${escape(c.voltage)}</small>
+      <p class="tp-brief">${escape(c.briefing)}</p><ol class="tp-steps">${steps}</ol>${needs}
+      ${c.hint ? `<p class="tp-hint">${escape(c.hint)}</p>` : ""}</div>`;
+  }
+  return `${head}<h4>Route</h4><ol class="tp-route">${route}</ol>${task}<p class="tp-foot">T: hide or show this panel</p>`;
 }
 
 export class Ui {
@@ -14,12 +66,78 @@ export class Ui {
   show(id) {
     for (const el of document.querySelectorAll(".overlay")) el.hidden = el.id !== id;
     this.open = id;
+    this.syncView();
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  /** Wire the "View: first / third person" choices (start and pause screens) to getter and setter. */
+  bindView(get, set) {
+    this.viewGet = get;
+    for (const input of document.querySelectorAll("input.view-option")) {
+      input.onchange = () => {
+        if (!input.checked) return;
+        set(input.value);
+        this.syncView();
+      };
+    }
+    this.syncView();
+  }
+
+  syncView() {
+    const view = this.viewGet?.();
+    for (const input of document.querySelectorAll("input.view-option")) input.checked = input.value === view;
+    const sound = this.soundGet?.();
+    for (const input of document.querySelectorAll("input.sound-option")) input.checked = Boolean(sound);
+    const guide = this.guideGet?.();
+    for (const input of document.querySelectorAll("input.guide-option")) input.checked = Boolean(guide);
+  }
+
+  /** Wire the "Guide me" checkboxes (start and pause screens): get() → on?, set(on). */
+  bindGuide(get, set) {
+    this.guideGet = get;
+    for (const input of document.querySelectorAll("input.guide-option")) {
+      input.onchange = () => {
+        set(input.checked);
+        this.syncView();
+      };
+    }
+    this.syncView();
+  }
+
+  /** Wire the "Sound" checkboxes (start and pause screens): get() → on?, set(on). */
+  bindSound(get, set) {
+    this.soundGet = get;
+    for (const input of document.querySelectorAll("input.sound-option")) {
+      input.onchange = () => {
+        set(input.checked);
+        this.syncView();
+      };
+    }
+    this.syncView();
   }
 
   hide() {
     for (const el of document.querySelectorAll(".overlay")) el.hidden = true;
     this.open = null;
+  }
+
+  /** Render the task panel (left sidebar) from a taskPanelModel(); the DOM is touched only when the HTML changes. */
+  taskPanel(model) {
+    const html = taskPanelHtml(model);
+    if (html === this.taskPanelLast) return;
+    this.taskPanelLast = html;
+    const panel = $("task-panel");
+    panel.innerHTML = html;
+    // The panel ignores the mouse, so it cannot be scrolled by hand: if it overflows, keep the current task in view.
+    const task = panel.querySelector(".tp-task");
+    // If the task itself is taller than the panel, align its bottom instead so Needs and the hint stay visible.
+    if (task && panel.scrollHeight > panel.clientHeight) {
+      panel.scrollTop = Math.max(task.offsetTop - 8, task.offsetTop + task.offsetHeight - panel.clientHeight + 8);
+    }
+  }
+
+  showTaskPanel(on) {
+    $("task-panel").hidden = !on;
   }
 
   start(seed, cases, voltages, routeSeconds, onStart) {
@@ -44,6 +162,7 @@ export class Ui {
           .filter((item) => item.kind === kind)
           .map(
             (item) => `<button class="item ${equipped.has(item.id) ? "on" : ""}" data-id="${escape(item.id)}">
+              ${icon(item.id, equipped.has(item.id))}
               <b>${escape(item.label)}</b><small>${escape(item.description)}</small></button>`,
           )
           .join("");
@@ -117,7 +236,7 @@ export class Ui {
     $("rep-lives").textContent = `${report.lives} of ${report.maxLives}`;
     $("rep-completed").textContent = `${report.completed} of ${report.cases.length}`;
     $("rep-verdict").textContent = report.gameOver
-      ? "Game over: three accidents. In a real installation each one could have been fatal. Review the recommendations and try again."
+      ? "Game over: electrocuted three times. In a real installation each one could have been fatal. Review the recommendations and try again."
       : report.timeUp
         ? "Time is up before the route was finished. Plan your moves, but never skip a safety step to save time."
         : passed

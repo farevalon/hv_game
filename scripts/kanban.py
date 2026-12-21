@@ -4,9 +4,15 @@ Usage::
 
     uv run python scripts/kanban.py                  # print the board
     uv run python scripts/kanban.py move T-3 review  # move a task
+    uv run python scripts/kanban.py plan T-3 --description "What and why" --done "Criterion" --done "..."
+                                                     # describe a task and move it to planned
     uv run python scripts/kanban.py render           # write docs/kanban.md
     uv run python scripts/kanban.py sync --dry-run   # show what a GitHub Issues sync would do
     uv run python scripts/kanban.py sync             # create/update one GitHub issue per task
+
+Stages: backlog (every possible task; a title is enough) -> planned (selected by the planner, each with a
+``description`` and ``done``, the definition of done as a list of checkable criteria) -> research or in_progress ->
+review -> testing -> done. ``move <id> planned`` refuses a task without both fields; ``plan`` sets them.
 
 The docs build renders the page automatically (``docs/hooks.py``); the dashboard (``web/kanban/``) reads board.json.
 ``sync`` needs ``KANBAN_GITHUB_TOKEN`` (fine-grained token, Issues read/write on the repo) in ``.env`` or the
@@ -29,17 +35,21 @@ BOARD = ROOT / "kanban" / "board.json"
 PAGE = ROOT / "docs" / "kanban.md"
 TITLES = {
     "backlog": "Backlog",
+    "planned": "Planned",
     "research": "Research",
     "in_progress": "In progress",
     "review": "Review",
     "testing": "Testing",
     "done": "Done",
 }
-"""Workflow stages and their owners: planner -> researcher -> executor -> reviewer -> tester -> done."""
+"""Workflow stages in order; owners: planner (backlog, planned) -> researcher -> executor -> reviewer -> tester."""
+DETAILED = ("planned", "research", "in_progress", "review", "testing")
+"""Stages whose cards show the description and the definition of done."""
 AGENTS = ("planner", "researcher", "executor", "reviewer", "tester", "generalist")
 API = "https://api.github.com"
 LABEL_COLOURS = {
     "backlog": "cfd8dc",
+    "planned": "00838f",
     "research": "6a1b9a",
     "in_progress": "1565c0",
     "review": "ef6c00",
@@ -55,23 +65,58 @@ Http = Callable[[str, str, dict | None], dict]
 def load(path: Path | None = None) -> dict:
     """Read and check the board (default: ``BOARD``)."""
     board = json.loads((path or BOARD).read_text(encoding="utf-8"))
+    columns = board["columns"]
+    if "planned" not in columns and "backlog" in columns:
+        # Boards written before the Planned stage existed get it after Backlog (persisted at the next save).
+        columns.insert(columns.index("backlog") + 1, "planned")
     for task in board["tasks"]:
         if task["status"] not in board["columns"]:
             raise ValueError(f"{task['id']}: unknown status {task['status']!r}")
         if task["agent"] not in AGENTS:
             raise ValueError(f"{task['id']}: unknown agent {task['agent']!r}")
+        if not isinstance(task.get("description", ""), str):
+            raise ValueError(f"{task['id']}: description must be a string")
+        done = task.get("done", [])
+        if not isinstance(done, list) or not all(isinstance(item, str) for item in done):
+            raise ValueError(f"{task['id']}: done must be a list of strings")
     return board
 
 
-def move(board: dict, task_id: str, status: str) -> dict:
-    """Move a task to another column."""
-    if status not in board["columns"]:
-        raise ValueError(f"unknown column {status!r}; use one of {', '.join(board['columns'])}")
+def is_planned(task: dict) -> bool:
+    """Whether a task has what the Planned stage needs: a description and a definition of done."""
+    return bool(str(task.get("description", "")).strip()) and any(str(c).strip() for c in task.get("done") or [])
+
+
+def find(board: dict, task_id: str) -> dict:
+    """The task with this id."""
     for task in board["tasks"]:
         if task["id"] == task_id:
-            task["status"] = status
-            return board
+            return task
     raise ValueError(f"no task {task_id!r}")
+
+
+def move(board: dict, task_id: str, status: str) -> dict:
+    """Move a task to another column; a task enters ``planned`` only with a description and a definition of done."""
+    if status not in board["columns"]:
+        raise ValueError(f"unknown column {status!r}; use one of {', '.join(board['columns'])}")
+    task = find(board, task_id)
+    if status == "planned" and not is_planned(task):
+        raise ValueError(
+            f"{task_id} needs a description and a definition of done before it is planned; use "
+            f'plan {task_id} --description "..." --done "criterion" [--done "..."]'
+        )
+    task["status"] = status
+    return board
+
+
+def plan(board: dict, task_id: str, description: str, done: list[str]) -> dict:
+    """Give a task its description and definition of done, and move it to ``planned``."""
+    task = find(board, task_id)
+    fields = {"description": description.strip(), "done": [c.strip() for c in done if c.strip()]}
+    if not is_planned(fields):
+        raise ValueError(f"{task_id}: plan needs a non-empty --description and at least one --done criterion")
+    task.update(fields)
+    return move(board, task_id, "planned")
 
 
 def save(board: dict, path: Path | None = None) -> None:
@@ -111,11 +156,22 @@ def as_markdown(board: dict) -> str:
         for t in tasks:
             parts.append(
                 f'<div class="kanban-card"><b>{html.escape(t["id"])}</b> {html.escape(t["title"])}'
-                f'<span class="kanban-agent">{html.escape(t["agent"])}</span></div>'
+                f'<span class="kanban-agent">{html.escape(t["agent"])}</span>{card_details(t)}</div>'
             )
         parts.append("</div>")
     parts += ["</div>", ""]
     return "\n".join(parts)
+
+
+def card_details(task: dict) -> str:
+    """Collapsible description and definition of done for a task in an active stage (escaped HTML)."""
+    if task["status"] not in DETAILED or not (task.get("description") or task.get("done")):
+        return ""
+    body = f"<p>{html.escape(task['description'])}</p>" if task.get("description") else ""
+    if task.get("done"):
+        items = "".join(f"<li>{html.escape(c)}</li>" for c in task["done"])
+        body += f"<p><b>Definition of done</b></p><ul>{items}</ul>"
+    return f'<details class="kanban-details"><summary>Details</summary>{body}</details>'
 
 
 def read_token(env_file: Path = ROOT / ".env") -> str:
@@ -161,10 +217,22 @@ def github_http(token: str) -> Http:
     return http
 
 
+def issue_body(task: dict) -> str:
+    """Issue text: description and the definition of done as a GitHub task list (ticked once the task is done)."""
+    parts = [f"Kanban task {task['id']}, agent: {task['agent']}. Mirrored from `kanban/board.json`."]
+    if task.get("description"):
+        parts.append(task["description"])
+    if task.get("done"):
+        tick = "x" if task["status"] == "done" else " "
+        parts.append("**Definition of done**\n\n" + "\n".join(f"- [{tick}] {c}" for c in task["done"]))
+    return "\n\n".join(parts)
+
+
 def issue_payload(task: dict) -> dict:
-    """Title, labels and state of the issue mirroring a task."""
+    """Title, body, labels and state of the issue mirroring a task."""
     return {
         "title": f"[{task['id']}] {task['title']}",
+        "body": issue_body(task),
         "labels": [f"kanban:{task['status']}", f"agent:{task['agent']}"],
         "state": "closed" if task["status"] == "done" else "open",
     }
@@ -194,11 +262,7 @@ def sync(
         else:
             log.append(f"create {payload['title']}")
             if not dry_run:
-                body = {
-                    "title": payload["title"],
-                    "labels": payload["labels"],
-                    "body": f"Kanban task {task['id']}, agent: {task['agent']}. Mirrored from `kanban/board.json`.",
-                }
+                body = {"title": payload["title"], "labels": payload["labels"], "body": payload["body"]}
                 task["issue"] = http("POST", f"/repos/{repo}/issues", body)["number"]
                 if on_created:
                     on_created(board)
@@ -228,14 +292,43 @@ def render(board: dict, path: Path | None = None) -> Path:
     return path
 
 
+def parse_plan(args: list[str]) -> tuple[str, str, list[str]]:
+    """``<id> --description TEXT --done CRITERION [--done ...]`` -> (id, description, criteria)."""
+    if not args or args[0].startswith("--"):
+        raise ValueError('usage: plan <id> --description "..." --done "criterion" [--done "..."]')
+    task_id, description, done, rest = args[0], "", [], args[1:]
+    while rest:
+        if len(rest) < 2 or rest[0] not in ("--description", "--done"):
+            raise ValueError(f"plan: unexpected {rest[0]!r}; use --description TEXT and --done CRITERION")
+        if rest[0] == "--description":
+            description = rest[1]
+        else:
+            done.append(rest[1])
+        rest = rest[2:]
+    return task_id, description, done
+
+
+def utf8_console() -> None:
+    """Write stdout/stderr as UTF-8 so titles with characters such as ≥, Δ or — print on a cp1252 console."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str]) -> int:
     """Command line entry point."""
+    utf8_console()
     try:
         board = load()
         if argv[:1] == ["move"] and len(argv) == 3:
             save(move(board, argv[1], argv[2]))
             render(board)
             print(f"{argv[1]} -> {argv[2]}")
+        elif argv[:1] == ["plan"]:
+            task_id, description, done = parse_plan(argv[1:])
+            save(plan(board, task_id, description, done))
+            render(board)
+            print(f"{task_id} -> planned")
         elif argv == ["render"]:
             print(f"wrote {render(board)}")
         elif argv[:1] == ["sync"] and argv[1:] in ([], ["--dry-run"]):

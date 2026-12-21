@@ -64,14 +64,18 @@ def distance_to_box(
     box_max: tuple[float, float, float],
     body_radius_m: float = BODY_RADIUS_M,
     reach_height_m: float = REACH_HEIGHT_M,
+    elevation_m: float = 0.0,
 ) -> float:
     """Shortest distance from a standing person to an axis-aligned box (x, y, z corners), in metres.
 
-    The person is a vertical cylinder at ``x, z`` of radius ``body_radius_m`` from the floor up to reach height, so
-    horizontal distances are measured from the body's surface and vertical ones from the raised hand.
+    The person is a vertical cylinder at ``x, z`` of radius ``body_radius_m`` from the feet up to reach height, so
+    horizontal distances are measured from the body's surface and vertical ones from the raised hand. The feet are at
+    ``elevation_m`` above the ground (0 on the floor, the standing height on a ladder).
     """
+    if elevation_m < 0:
+        raise ValueError("elevation must not be negative")
     dx = max(box_min[0] - x, 0.0, x - box_max[0])
     dz = max(box_min[2] - z, 0.0, z - box_max[2])
     horizontal = max((dx * dx + dz * dz) ** 0.5 - body_radius_m, 0.0)
-    dy = max(box_min[1] - reach_height_m, 0.0, 0.0 - box_max[1])
+    dy = max(box_min[1] - (elevation_m + reach_height_m), 0.0, elevation_m - box_max[1])
     return (horizontal * horizontal + dy * dy) ** 0.5

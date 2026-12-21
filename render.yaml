@@ -1,0 +1,39 @@
+# Render Blueprint: the same static site as GitHub Pages (docs at /, game at /play/, dashboard at /kanban/).
+# New Blueprint in the Render dashboard -> this repo; no secrets are needed (the game makes no API calls).
+services:
+  - type: web
+    name: hv-safety-trainer
+    runtime: static
+    branch: main
+    autoDeployTrigger: commit  # deploy on every push to main (pull request previews stay off: no `previews` key)
+    # Render's static-site build image is not documented to ship Python, so install the standalone uv binary and let
+    # uv fetch Python 3.12 itself (UV_PYTHON below); nothing depends on a system Python.
+    buildCommand: >-
+      curl -LsSf https://astral.sh/uv/install.sh | sh &&
+      export PATH="$HOME/.local/bin:$PATH" &&
+      uv sync --locked &&
+      uv run hv-game export &&
+      uv run --no-project --with-requirements docs/requirements.txt mkdocs build --strict &&
+      bash scripts/assemble_site.sh
+    staticPublishPath: site
+    buildFilter:
+      paths:
+        - docs/**
+        - mkdocs.yml
+        - src/**
+        - cases/**
+        - web/**
+        - kanban/**
+        - scripts/assemble_site.sh
+        - CHANGELOG.md
+        - pyproject.toml
+        - uv.lock
+        - render.yaml
+    headers:
+      # The dashboard polls board.json; always serve the current one.
+      - path: /kanban/board.json
+        name: Cache-Control
+        value: no-cache
+    envVars:
+      - key: UV_PYTHON
+        value: "3.12"

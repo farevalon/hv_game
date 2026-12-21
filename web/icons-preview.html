@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HV Safety Trainer: icon preview</title>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; margin: 24px; background: #eceff1; color: #263238; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p { margin: 0 0 16px; color: #546e7a; }
+    label { margin-right: 16px; }
+    table { border-collapse: collapse; margin-top: 16px; }
+    th, td { padding: 6px 10px; text-align: center; border-bottom: 1px solid #cfd8dc; }
+    th { font-weight: 600; font-size: 12px; color: #546e7a; }
+    td.name { text-align: left; font-family: ui-monospace, monospace; }
+    td.dark { background: rgba(12, 18, 28, 0.88); }
+    tr.group td { text-align: left; font-weight: 700; background: #cfd8dc; }
+    canvas { display: block; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <h1>Icon preview</h1>
+  <p>Every pictogram of <code>web/js/icons.js</code> in three states, on the light HTML overlay and on the dark HUD panel (<code>dark: true</code>).
+    Unknown ids fall back to the parts box.</p>
+  <label>Size <select id="size"><option>20</option><option>24</option><option selected>32</option><option>48</option><option>64</option></select></label>
+  <label><input type="checkbox" id="tile"> Tile backing</label>
+  <table>
+    <thead><tr><th>id</th><th>active</th><th>inactive</th><th>unsafe</th><th>active (HUD)</th><th>inactive (HUD)</th><th>unsafe (HUD)</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <script type="module">
+    import { drawIcon, ITEM_ICON_IDS, UI_ICON_IDS, FALLBACK_ICON } from "./js/icons.js";
+
+    const STATES = [{}, { active: false }, { unsafe: true }];
+    const groups = [["Pool items (PPE and tools)", ITEM_ICON_IDS], ["HUD and toggles", UI_ICON_IDS], ["Fallback", [FALLBACK_ICON]]];
+
+    function render() {
+      const size = Number(document.getElementById("size").value);
+      const tile = document.getElementById("tile").checked;
+      const dpr = window.devicePixelRatio || 1;
+      const rows = document.getElementById("rows");
+      rows.replaceChildren();
+      for (const [title, ids] of groups) {
+        const head = rows.insertRow();
+        head.className = "group";
+        const cell = head.insertCell();
+        cell.colSpan = 7;
+        cell.textContent = title;
+        for (const id of ids) {
+          const row = rows.insertRow();
+          const name = row.insertCell();
+          name.className = "name";
+          name.textContent = id;
+          for (const dark of [false, true]) {
+            for (const state of STATES) {
+              const td = row.insertCell();
+              if (dark) td.className = "dark";
+              const canvas = document.createElement("canvas");
+              canvas.width = canvas.height = Math.round(size * dpr);
+              canvas.style.width = canvas.style.height = `${size}px`;
+              drawIcon(canvas.getContext("2d"), id, 0, 0, size * dpr, { ...state, tile, dark: dark && !tile });
+              td.append(canvas);
+            }
+          }
+        }
+      }
+    }
+    document.getElementById("size").onchange = render;
+    document.getElementById("tile").onchange = render;
+    render();
+  </script>
+</body>
+</html>

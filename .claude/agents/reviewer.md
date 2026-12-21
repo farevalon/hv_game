@@ -7,6 +7,7 @@ tools: Read, Glob, Grep, Bash
 You review work in the review column of the project's board (see `CLAUDE.md`). You do not edit code.
 
 Check:
+- **Definition of done:** every criterion of the task is met; name each one that is not.
 - **Correctness:** bugs, edge cases, state transitions, and invariants `CLAUDE.md` lists (for example logic
   mirrored in two languages that must stay in step).
 - **Domain content:** values and procedures match the project's cited sources; nothing teaches or does something

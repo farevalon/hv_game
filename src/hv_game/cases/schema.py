@@ -16,6 +16,10 @@ POOL_SIZE = 10
 CASES_PER_RUN = 5
 """Number of cases drawn for one run of the game."""
 
+LADDER_MAX_STANDING_M = 2.0
+"""Highest standing height on a portable ladder used as a workplace without limits (TRBS 2121-2, quoted in
+DGUV-I 208-016; docs/safety-basis.md § Working at height)."""
+
 Station = Literal[
     "cabinet_24kv",
     "disconnector",
@@ -25,7 +29,7 @@ Station = Literal[
     "ir_panel",
     "switchgear_bay",
     "tester_bay",
-    "fenced_area",
+    "operating_area",
     "victim",
     "control_room",
 ]
@@ -139,6 +143,13 @@ class InteractStep(_Model):
     max_m: float = Field(gt=0, description="Farthest distance from which the action works, metres.")
     requires: list[str] = Field(default_factory=list, description="Item ids that must be equipped.")
     done_text: str
+    climb_to_m: float | None = Field(
+        default=None,
+        ge=0,
+        le=LADDER_MAX_STANDING_M,
+        description="Climb step: the player's feet go to this height on the station's ladder (0 = back on the "
+        "ground). The target is the ladder; the zone rule then measures from the raised feet.",
+    )
 
     @model_validator(mode="after")
     def _window(self) -> InteractStep:
@@ -147,7 +158,28 @@ class InteractStep(_Model):
         return self
 
 
-Step = Annotated[EquipStep | ChooseStep | InteractStep, Field(discriminator="type")]
+class UseStep(_Model):
+    """The player holds ``tool`` (selected with 1-9 or the mouse wheel) and presses X at a part of the station, from
+    within a distance window, also carrying the other needed items. Another tool fails with feedback."""
+
+    type: Literal["use"]
+    id: str
+    text: str
+    tool: str = Field(description="Item id of the tool that must be in hand (kind: tool).")
+    target: str = Field(description="Name of the interactive part in the station template.")
+    min_m: float = Field(ge=0, description="Closest allowed distance to the target, metres.")
+    max_m: float = Field(gt=0, description="Farthest distance from which the tool works, metres.")
+    requires: list[str] = Field(default_factory=list, description="Other item ids that must be equipped.")
+    done_text: str
+
+    @model_validator(mode="after")
+    def _window(self) -> UseStep:
+        if self.min_m >= self.max_m:
+            raise ValueError(f"step {self.id}: min_m must be smaller than max_m")
+        return self
+
+
+Step = Annotated[EquipStep | ChooseStep | InteractStep | UseStep, Field(discriminator="type")]
 
 
 class Case(_Model):
@@ -193,6 +225,7 @@ class Pool(_Model):
         _unique("case", [case.id for case in [*self.cases, *self.emergencies]])
         known_items = set(item_ids)
         unsafe_items = {item.id for item in self.items if item.unsafe}
+        tool_items = {item.id for item in self.items if item.kind == "tool"}
         for key, level in self.voltages.items():
             _known(f"voltage {key} required_ppe", level.required_ppe, known_items)
         for case in self.cases:
@@ -205,6 +238,7 @@ class Pool(_Model):
             _unique(f"case {case.id} step", step_ids)
             if case.deenergised_by is not None and case.deenergised_by not in step_ids:
                 raise ValueError(f"case {case.id}: deenergised_by {case.deenergised_by!r} is not a step id")
+            _climbs(case)
             for step in case.steps:
                 if isinstance(step, EquipStep):
                     _known(f"case {case.id} step {step.id}", step.items, known_items)
@@ -212,7 +246,33 @@ class Pool(_Model):
                 elif isinstance(step, InteractStep):
                     _known(f"case {case.id} step {step.id}", step.requires, known_items)
                     _safe(f"case {case.id} step {step.id}", step.requires, unsafe_items)
+                elif isinstance(step, UseStep):
+                    where = f"case {case.id} step {step.id}"
+                    _known(where, [step.tool, *step.requires], known_items)
+                    _safe(where, [step.tool, *step.requires], unsafe_items)
+                    if step.tool not in tool_items:
+                        raise ValueError(f"{where}: {step.tool!r} is not a tool (kind: tool)")
         return self
+
+
+def _climbs(case: Case) -> None:
+    # Climb steps: up only after the station is isolated and earthed (deenergised_by), then down again before the
+    # case ends, so the player never leaves a station on the ladder. The game still lets a player climb early (order
+    # rule plus the normal zone rule); this checks only the intended sequence.
+    elevated = False
+    isolated = False
+    for step in case.steps:
+        if isinstance(step, InteractStep) and step.climb_to_m is not None:
+            up = step.climb_to_m > 0
+            if up and not isolated:
+                raise ValueError(f"case {case.id} step {step.id}: climbing up must come after {case.deenergised_by!r}")
+            if up == elevated:
+                raise ValueError(f"case {case.id} step {step.id}: climb steps must alternate up and down")
+            elevated = up
+        if step.id == case.deenergised_by:
+            isolated = True
+    if elevated:
+        raise ValueError(f"case {case.id}: the player must climb down (climb_to_m: 0) before the case ends")
 
 
 def _unique(what: str, ids: list[str]) -> None:
