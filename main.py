@@ -6,6 +6,7 @@ Usage::
     uv run python main.py --port 9000
     uv run python main.py --no-serve # export only
     uv run python main.py --kanban   # serve only the kanban dashboard (no export)
+    uv run python main.py --protected  # export, serve with /play/ behind access keys (keys from .env)
 """
 
 from __future__ import annotations
@@ -79,6 +80,49 @@ class LocalServer(http.server.ThreadingHTTPServer):
         super().server_bind()
 
 
+def read_env_file(path: Path) -> dict[str, str]:
+    """``KEY=value`` lines of a ``.env`` file (no quoting rules beyond stripping matching quotes); ``{}`` if absent."""
+    values: dict[str, str] = {}
+    if not path.is_file():
+        return values
+    for line in path.read_text(encoding="utf-8").splitlines():
+        name, sep, value = line.strip().partition("=")
+        if sep and name and not name.startswith("#"):
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            values[name.strip()] = value
+    return values
+
+
+def serve_protected(port: int) -> int:
+    """Serve like Render: docs from ``site/`` (if built), the game from ``web/`` behind access keys.
+
+    The access settings come from the environment, then ``.env``; their values are never printed.
+    """
+    from hv_game.access.keys import load_config
+    from hv_game.access.server import describe, make_server
+
+    environ = {**read_env_file(ROOT / ".env"), **os.environ}
+    config = load_config(environ)
+    try:
+        server = make_server("127.0.0.1", port, ROOT / "site", WEB_DIR, config=config, board_file=BOARD)
+    except OSError as error:
+        print(f"cannot serve on port {port}: {error.strerror or error}. Pick another port with --port.", file=sys.stderr)
+        return 1
+    with server:
+        url = f"http://localhost:{port}"
+        print(describe(config))
+        if not (ROOT / "site" / "index.html").is_file():
+            print("site/ not built: docs and /kanban/ answer 404 (run mkdocs build and scripts/assemble_site.sh)")
+        print(f"HV safety trainer (protected): {url}/play/  ·  logout: {url}/play/logout  (Ctrl+C to stop)")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nstopped")
+    return 0
+
+
 def port_number(text: str) -> int:
     """argparse type: a TCP port 1-65535."""
     try:
@@ -119,14 +163,18 @@ def serve(port: int, directory: Path = WEB_DIR, kanban_only: bool = False) -> in
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Entry point: export the cases, then serve the game unless ``--no-serve``; ``--kanban`` serves only the board."""
+    """Entry point: export the cases, then serve the game unless ``--no-serve``.
+
+    ``--kanban`` serves only the board; ``--protected`` serves the game behind access keys.
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=port_number, default=8000)
     parser.add_argument("--no-serve", action="store_true", help="only export the case data")
     parser.add_argument("--kanban", action="store_true", help="serve only the kanban dashboard (no case export)")
+    parser.add_argument("--protected", action="store_true", help="serve /play/ behind access keys, like Render")
     args = parser.parse_args(argv)
-    if args.kanban and args.no_serve:
-        parser.error("--kanban and --no-serve cannot be combined")
+    if sum((args.kanban, args.no_serve, args.protected)) > 1:
+        parser.error("--kanban, --no-serve and --protected cannot be combined")
     if args.kanban:
         return serve(args.port, kanban_only=True) or 0
     try:
@@ -134,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
+    if args.protected:
+        return serve_protected(args.port) or 0
     if not args.no_serve:
         return serve(args.port) or 0
     return 0
