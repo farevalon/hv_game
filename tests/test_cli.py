@@ -94,7 +94,9 @@ def test_kanban_handler_over_http():
                 "/kanban/%2e%2e/index.html": 404,
                 "/kanban/%2E%2E/js/game.js": 404,
                 "/kanban/..%2fjs/game.js": 404,
-                "/kanban/..\\index.html": 301,  # segment dropped -> web/kanban (dir) -> slash redirect, not the game
+                # Windows drops the "..\\index.html" segment (web/kanban, a dir -> slash redirect); on Linux the
+                # backslash is part of a file name that does not exist. Either way the game page is not served.
+                "/kanban/..\\index.html": {301, 404},
                 "/kanban/../data/cases.json": 404,
                 "/play/kanban/": 404,
                 "/kanban/board.json": 200,
@@ -102,7 +104,8 @@ def test_kanban_handler_over_http():
             for path, status in raw.items():
                 conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1])
                 conn.request("GET", path)
-                assert conn.getresponse().status == status, path
+                allowed = status if isinstance(status, set) else {status}
+                assert conn.getresponse().status in allowed, path
                 conn.close()
         finally:
             server.shutdown()
