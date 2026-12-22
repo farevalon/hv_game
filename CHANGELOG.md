@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### E04 CO2 reach and CI job for the C# rules (PR link pending, not merged yet)
 
+#### Added
+
+- CI job `rules` (`.github/workflows/ci.yml`): `actions/setup-dotnet` from `global.json` (SDK 8), `uv sync --locked`, the pool export,
+  then `dotnet test rules` on it. pytest runs the C# tests too (`tests/test_rules_dotnet.py`) when it finds a .NET
+  SDK >= 8 (`HVGAME_DOTNET` or the `dotnet` on the PATH, checked with `dotnet --list-sdks`) and skips otherwise;
+  the `test` job sets `HVGAME_SKIP_DOTNET=1`, so CI runs them once. Existing job names are unchanged. **Action for
+  the maintainer:** add the `rules` check to the branch ruleset after its first green run (T-77).
+
 #### Fixed
 
 - E04's extinguish step works from 1.25 to 2.25 m (was 2.75 m), i.e. 1.0 to 2.0 m from the body surface: the

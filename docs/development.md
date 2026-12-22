@@ -13,6 +13,8 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
 
 - Python tests (`tests/test_*.py`) cover the schema, loader, generator, zones, CLI, kanban script and the tool
   check. They need no network and no API keys.
+- `tests/test_rules_dotnet.py` runs `dotnet test rules` when a .NET 8 SDK is found (see
+  [C# rules library](#c-rules-library-version-2)), else it is skipped.
 - `tests/test_js.py` exports the case data and runs `tests/js/game.test.mjs` with Node's built-in test runner
   (`node --test`). It is skipped when Node.js is not installed. The JS tests drive `web/js/game.js` (pure logic)
   and check seed parity with Python.
@@ -71,6 +73,11 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   `tests/parity/zones.json`, so the three agree on the same rows.
 - `Selection.cs` is the third twin of the seeded draw (`generator.py`, `random.js`); its tests read
   `tests/parity/seeds.json`.
+- pytest runs the C# tests as well (`tests/test_rules_dotnet.py`): it exports the pool to a temporary file, sets
+  `HVGAME_CASES_JSON` and calls `dotnet test rules`. It looks for `dotnet` in `HVGAME_DOTNET` (the full path, for a
+  machine where an old SDK comes first on the PATH; set it in your shell profile, not in the repository) and else
+  on the PATH, and runs only if `dotnet --list-sdks` lists an SDK >= 8; otherwise the test is skipped with the
+  reason. `HVGAME_SKIP_DOTNET=1` skips it on purpose (CI's `test` job, as the `rules` job runs them).
 - The C# tests export the pool themselves (`uv run hv-game export --out rules/.build/cases.json`) so they always
   match `cases/pool.yaml`; set `HVGAME_CASES_JSON` to use a file exported beforehand (CI), and without uv they fall
   back to `web/data/cases.json`. The export is stopped after `HVGAME_EXPORT_TIMEOUT_S` seconds (default 300, as the
@@ -127,8 +134,12 @@ the branch ruleset; renaming a job blocks merging.
 |---|---|
 | `lint` | `uv sync --locked`, then `pre-commit run --all-files` with `SKIP=pytest` |
 | `docs` | `pip install -r docs/requirements.txt`, `mkdocs build --strict` |
-| `test (ubuntu-latest)` | `uv sync --locked`, Node 22, `pytest --cov` |
+| `test (ubuntu-latest)` | `uv sync --locked`, Node 22, `pytest --cov` with `HVGAME_SKIP_DOTNET=1` (the C# tests run in `rules`) |
 | `test (windows-latest)` | Same on Windows |
+| `rules` | `actions/setup-dotnet` with `global-json-file: global.json` (SDK 8), `uv sync --locked`, `uv run hv-game export --out rules/.build/cases.json`, then `dotnet test rules` with `HVGAME_CASES_JSON` set to that file |
+
+The `rules` check must be added to the branch ruleset by hand (repository Settings, Rules) after its first green
+run; until then it runs but does not block merging.
 
 `.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
 (see [Architecture](architecture.md#published-site)).

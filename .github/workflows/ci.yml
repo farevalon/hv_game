@@ -35,6 +35,25 @@ jobs:
           node-version: "22"
       - run: uv sync --locked
       - run: uv run python -m pytest --cov --cov-report=term-missing
+        env:
+          HVGAME_SKIP_DOTNET: "1" # the C# tests run once, in the rules job
+
+  rules:
+    name: rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json # SDK 8.0.400, rollForward latestFeature
+      - run: uv sync --locked
+      - run: uv run hv-game export --out rules/.build/cases.json
+      - run: dotnet test rules
+        env:
+          HVGAME_CASES_JSON: ${{ github.workspace }}/rules/.build/cases.json
+          DOTNET_NOLOGO: "1"
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
   docs:
     name: docs
