@@ -6,7 +6,104 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fix the Render build, part 2 ([#26](https://github.com/farevalon/hv_game/pull/26), not merged yet)
+### Three.js v1 cases C10–C12 and kiosk screen ([#27](https://github.com/farevalon/hv_game/pull/27), not merged yet)
+
+#### Added
+
+- Case C11 (T-109), *Fire in a live 240 V cabinet: put it out with CO2*: a route case at an outdoor auxiliary cabinet
+  (station `fire_cabinet`) with flickering flames, a smoke plume drifting with the wind, firelight, a fire alarm call
+  point, the upstream feeder pillar and a windsock. Order from the safety basis: raise the alarm, isolate upstream
+  from a safe place, then the first pool step of `type: use`: the CO2 extinguisher in hand (`X`) at the seat of the
+  fire from 1.25 to 2.25 m (1.0–2.0 m from the body surface, DIN VDE 0132 Table 8 and the 5 kg effective range, plus
+  the 0.25 m body radius as in E04); water is the unsuitable choice, too close is penalised, out of range does not put
+  it out; then watch for re-ignition. The cabinet stays treated as live (no `deenergised_by`). Different from E04 in
+  station, voltage (240 V) and what it teaches (how to extinguish, not what to do first).
+- Case C10 upgrade (T-110), *a colleague in contact with a live part*, from docs/safety-basis.md § 8: the casualty is
+  the CC0 worker model (a SkeletonUtils clone of the player's load, green vest, grey shirt, white hard hat, unlike the
+  player), posed through its bones from a box skeleton that stays the fallback in Node. Stuck to a visible 460 V
+  busbar: rigid with the fist clenched and the other arm flexed, unable to let go or call out, with a fine tremor
+  (about 2 mm), tiny round warm spark bursts at the fist (4–6 sparks along the panel face, every 1.5–4 s; user
+  request, kept small and intermittent since the safety basis calls continuous sparks exaggerated) and the panel's mains hum (`s.hum`, main.js ambient); no convulsions. Sparks, tremor and hum stop
+  when the supply is off. After the main switch they let go and collapse on their back (unconscious); the check tilts
+  the head back, first aid turns them into the recovery position. `E` on the casualty within arm's reach before
+  isolation is an electrocution (life lost, respawn), even while the first question is open (`game.js`
+  `liveVictim`, action *touch*); `X` on them is *pushFree*, never a step: a new insulating `wooden_broom` gets the
+  last-resort message and one order penalty, items marked `electrical: conductive` in the pool (new `Item` field;
+  metal tape, aluminium ladder, both extinguishers) electrocute, other tools are "not a rescue object" (the HV
+  detector and earthing set are marked `insulating` too; item names are lowercased mid-sentence);
+  main.js shows its X prompt; the broom has its own mesh in hand (long wooden handle and head, held like the fuse
+  tongs in first and third person). The right hand closes on the lowest busbar (palm on its upper front edge,
+  fingers hooked over the top; the wrist is turned and the arm solved to reach it), both hands make fists (finger
+  joints curled towards the palm), the sparks start where the palm meets the bar, and every pose rests the mesh on
+  the floor. The fingers relax after the current stops; the recovery position is the textbook one: on the side,
+  upper hip and knee at 90 degrees with the knee on the floor in front, the lower leg straight, the lower arm out
+  at a right angle and the upper hand palm down under the cheek. Node test `tests/js/casualty.test.mjs` checks
+  these with the real worker model's bone positions. After the main switch the message says the other exposed parts
+  stay live (was "switching off is not proof of isolation", which also showed after the C07 five safety rules). The C10 busbars stay live for the zone rules after the main switch
+  (conservative). Pool: steps in the DGUV order (do not touch, main switch, check
+  consciousness / shout for help and have the AED fetched / check breathing, 112, then a what-if step for a casualty
+  who stops breathing: CPR 30:2 with the AED, then the recovery position), hospital in every case, HV ≥ 5 m
+  (outdoors up to 20 m), sources `DGUV-I 203-001 (2015) 1.3-1.5` and `IEC/TS 60479-1:2005 curve b`. C10 now has
+  6 steps (was 4), so its route clock allows 70 s more. Node tests for the content, the isolation order, the
+  electrocution, pushing free (insulating, other, conductive), the tremor, the sparks (4–6 per burst, stop after
+  isolation), the open panel and the collapse. Seeds unchanged.
+- The open LV panel (C05, C10) is a hollow cabinet with an open front, so its busbars can be seen (they were
+  inside a solid body); an invisible full-size body keeps the collision, and the busbar positions and zones are
+  unchanged.
+- Case C12 (T-111), *Loud buzz at a 24 kV disconnector: thermographic scan of a loose joint*, from
+  docs/safety-basis.md § Thermography of a loose bolted joint: a three-pole 24 kV outdoor disconnector in service
+  (station `ir_disconnector`, live parts from 3.15 m, top 3.95 m) whose overheated L2 front terminal pad buzzes and
+  crackles (`s.hum` with `humKind: "buzz"`, main.js ambient). With the thermographic camera in hand a live viewfinder
+  (right edge of the view, `hud.js`, drawn by `thermal.js` `drawViewfinder`) shows the three joints as heat spots
+  where they appear in the view, with temperatures, the maximum and the ΔT to the next-warmest phase, but no
+  severity. `X` saves the reading only from ≥ 1.5 m (`min_m`, the 24 kV vicinity distance) and outside every
+  vicinity zone (new `UseStep.outside_zones`; `game.zoneBlocks`, one *too close* penalty per step). Readings from
+  the safety basis (ambient 20 °C, load 60 %, L1 28 °C, L2 95 °C, L3 29 °C: ΔT 66 K, critical); the player classifies
+  them with the NETA MTS Table 100.18 bands (new pool `thermography`: under 1 K, 1–3 K, over 3 up to 15 K, over 15 K or > 90 °C; each band
+  ends at its upper limit, no rounding), then
+  picks the follow-up: tightening live, opening the disconnector under load or only monitoring fail; report, planned
+  outage, five safety rules earthed on both sides, manufacturer's torque and a re-scan under load pass. Schema:
+  `ThermalScene` (`thermal` on a case, load ≥ 40 % per NFPA 70B), `Thermography` (bands ascending from 0 K);
+  `thermal.js` `jointReading` and `deltaClass`; the case page lists the bands and the use step's zone rule.
+  Node tests for the reading distance and the zone rule, the ΔT classification and the follow-up, and the station's
+  invariants at every slot (live parts ≥ 3.0 m, structure ≤ 5 m, approach and walkway outside its zones); pytest for
+  the values and the schema checks.
+- Stations can animate: `buildStation` results may carry `animate(dt, t)`, called every frame by `main.js`.
+- Kiosk SCADA screen (T-115): the control kiosk shows a live single-line diagram of the section (24 kV feeder, Q1
+  disconnector, Q2 breaker, 24 kV busbar with F3 and T1 24 kV / 460 V, 460 V busbar with F5, the kiosk's LV panel and
+  T2, 240 V busbar) and an alarm and event list. The current case appears as a work bay on the busbar of its voltage:
+  dashed *not proven dead* once its isolator is open, grey only after the case's isolation step; lines beyond a tripped
+  or remotely opened breaker (F3, F5, the panel, everything below Q2 after an outage) are dashed too, never grey.
+  Active alarms flash; the screen redraws only when the model changes or something flashes. Emergencies mark the
+  diagram (remote switching opens F5 or the smoking panel's feeder, F3 trips, Q2 is SF6-blocked, T1 overheats, the
+  panel burns until extinguished; an outage trips Q2), and the emergency's alarm goes active → acknowledged →
+  cleared. `E` on the screen opens a full-screen view, `Esc` or `E` closes it. Pure view model `web/js/scada.js`
+  (`scadaModel(game)`, labels and voltages from `cases.json`, no safety values) and canvas drawing
+  `web/js/scadadraw.js`; game.js is unchanged. Node tests in `tests/js/scada.test.mjs`.
+- Tests: C11 walkthrough on the real station (water, too close, out of range, completion, flames out), C11 height
+  limit at every slot, the task panel's Needs for use steps, and `tests/test_docs_hooks.py` for the case page.
+
+#### Changed
+
+- `.env.example` documents `RENDER_API_KEY` (empty) for checking and triggering Render deploys with the Render CLI or API.
+
+- The pool has 12 cases (`POOL_SIZE` = 12, C11 and C12 added), so seeds draw different cases: the known seeds in
+  `tests/test_generator.py` and `tests/js/game.test.mjs` are now 42 → `[7, 5, 10, 9, 1]` and 1 → `[7, 1, 0, 11, 3]`
+  (seed 42 draws C11, seed 1 draws C12). Emergencies are unchanged (independent stream).
+- `buildStation` passes the case to its builder (`builder(s, kase)`), so a builder can read case data (C12's
+  `thermal` readings).
+- `docs/hooks.py` renders `type: use` steps on the case page (tool, target, distance window, Needs), so a use step
+  no longer breaks `mkdocs build --strict`; the task panel's Needs lists a use step's tool and its other items.
+- Step distances can go to an object's footprint: a target with `userData.extent` (a mesh) gets a `box`, and one with
+  `userData.facing` a front direction (`stations.js` `gameTarget`, used by `main.js`). `game.js` `targetDistance`
+  and `facesTarget` apply them to interact and use steps, so C11's CO2 window (≥ 1 m) holds beside and behind the
+  cabinet, the spray works only from the walkway side, and the feeder pillar is switched from its far side.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 438,828,235 tokens (6,762 in / 2,675,028 out / 12,722,928 cache write / 423,423,517 cache read), API-equivalent cost $205.93 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-haiku-5-5, claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-21, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). The window is whole days (ccusage), so it overlaps the usage lines of #25 and #26, which ran in the same session.
+
+### Fix the Render build, part 2 ([#26](https://github.com/farevalon/hv_game/pull/26), merged 2026-12-21)
 
 #### Fixed
 

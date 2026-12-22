@@ -9,13 +9,13 @@ from hv_game.cases.loader import pool_to_json
 
 def test_validate(capsys):
     assert cli.main(["validate"]) == 0
-    assert "10 cases" in capsys.readouterr().out
+    assert "12 cases" in capsys.readouterr().out
 
 
 def test_cases_for_seed(capsys):
     assert cli.main(["cases", "--seed", "42"]) == 0
     lines = capsys.readouterr().out.strip().splitlines()
-    assert len(lines) == 6 and lines[0].startswith("1. C07")
+    assert len(lines) == 6 and lines[0].startswith("1. C08")
     assert lines[-1].startswith("Emergency: E")
 
 

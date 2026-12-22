@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { drawIcon } from "./icons.js";
 import { drawGuideStrip } from "./guide.js";
 import { guideProgress } from "./taskpanel.js";
+import { drawViewfinder } from "./thermal.js";
 
 const DIST = 0.5; // panels sit 0.5 m in front of the eye
 
@@ -83,6 +84,8 @@ export class Hud {
     this.fader = new Panel(camera, 16, 16);
     this.fader.mesh.renderOrder = 999; // under the message and legend, over the scene
     this.fader.mesh.visible = false;
+    this.viewfinder = new Panel(camera, 480, 360); // thermographic camera in hand (C12): live heat map
+    this.viewfinder.mesh.visible = false;
     this.flicker = false;
     this.messageTime = 0;
     this.flashTime = 0;
@@ -95,6 +98,7 @@ export class Hud {
     this.legend.place(c, 0.62, -1, 1);
     this.status.place(c, 0.27, 1, 1);
     this.message.place(c, 0.14, 0, -1);
+    this.viewfinder.place(c, 0.34, 1, 0); // right edge, between the status panel and the message line
     this.cross.place(c, 0.035, 0, 0);
     this.prompt.place(c, 0.045, 0, 0);
     this.prompt.mesh.position.y = -DIST * Math.tan(THREE.MathUtils.degToRad(c.fov / 2)) * 0.22; // just below the crosshair
@@ -335,6 +339,15 @@ export class Hud {
     }
   }
 
+  /** Live viewfinder of the thermographic camera: `view` as for thermal.js drawViewfinder, or null to hide it. */
+  drawViewfinder(view) {
+    const p = this.viewfinder;
+    p.mesh.visible = Boolean(view) && this.visible !== false;
+    if (!view) return;
+    drawViewfinder(p.g, p.canvas.width, p.canvas.height, view);
+    p.commit();
+  }
+
   /** Show or hide the in-scene legend (hidden on flat screen while the HTML task panel is shown; kept for VR). */
   showLegend(on) {
     this.legendShown = on;
@@ -345,7 +358,7 @@ export class Hud {
     this.visible = visible;
     for (const p of [this.status, this.cross]) p.mesh.visible = visible;
     this.legend.mesh.visible = visible && this.legendShown !== false;
-    if (!visible) this.prompt.mesh.visible = false;
+    if (!visible) this.prompt.mesh.visible = this.viewfinder.mesh.visible = false;
     if (!visible) this.message.mesh.visible = this.flash.mesh.visible = false;
   }
 }

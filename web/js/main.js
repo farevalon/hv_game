@@ -1,7 +1,7 @@
 // Entry point: load the case pool, draw 5 cases for the seed, build the scene and run the game loop.
 import * as THREE from "three";
 import { createRenderer, createScene, buildBackground, buildRoute, MAT, Lightning } from "./scene.js";
-import { buildStation } from "./stations.js";
+import { buildStation, gameTargets } from "./stations.js";
 import { FirstPersonControls, chooseView, nextView, slotForKey, VIEW_STORAGE_KEY } from "./controls.js";
 import { Player } from "./player.js";
 import { Game, MAX_LIVES, DEATH_SECONDS, partName } from "./game.js";
@@ -9,6 +9,7 @@ import { Hud } from "./hud.js";
 import { Ui } from "./ui.js";
 import { taskPanelModel, choosePanel, TASK_PANEL_STORAGE_KEY, guideLabels, chooseGuide, GUIDE_STORAGE_KEY } from "./taskpanel.js";
 import { GuideMarkers } from "./guide.js";
+import { scadaModel } from "./scada.js";
 import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } from "./audio.js";
 import { selectIndices, selectEmergency, newSeed } from "./random.js";
 
@@ -88,11 +89,8 @@ async function main() {
   const kioskApproach = kiosk && { x: kioskSlot.x + kiosk.front.x * APPROACH_M, z: kioskSlot.z + kiosk.front.z * APPROACH_M };
 
   const toGameStation = (s, approach) => ({
-    live: s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: boxOf(p.mesh), deenergisable: p.deenergisable, victim: p.victim })),
-    targets: Object.fromEntries(Object.entries(s.targets).map(([name, obj]) => {
-      const v = obj.getWorldPosition(new THREE.Vector3());
-      return [name, { x: v.x, y: v.y, z: v.z }];
-    })),
+    live: s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: boxOf(p.mesh), deenergisable: p.deenergisable, victim: p.victim, target: p.target })),
+    targets: gameTargets(s),
     approach,
     stands: Object.fromEntries(Object.entries(s.climb ?? {}).map(([name, c]) => {
       const v = c.stand.getWorldPosition(new THREE.Vector3());
@@ -133,6 +131,47 @@ async function main() {
       isLive: () => parts.some((p) => !(p.deenergisable && game.deenergised.has(i))),
     });
   });
+  // Hum of a station that declares one, until it is isolated: `hum` is the mesh it comes from and `humKind` the sound
+  // (default the mains hum: C10's 460 V panel with the casualty; "buzz": C12's loose joint buzzing and crackling).
+  routeStations.forEach((s, i) => {
+    if (!s.hum) return;
+    ambient.add({ box: boxOf(s.hum), level: pool.voltages[game.cases[i].voltage], kind: s.humKind ?? "transformer", isLive: () => !game.deenergised.has(i) });
+  });
+
+  // C12: the live viewfinder (thermal.js) while the thermographic camera is in hand. It shows the central part of the
+  // view (crosshair = spot meter) with a heat blob at each measured joint of a station that has `thermal` readings.
+  const thermalStations = routeStations.filter((s) => s.thermal);
+  const spotPos = new THREE.Vector3();
+  const eyePos = new THREE.Vector3();
+  const VIEWFINDER_CROP = 0.6; // fraction of the view width the camera image covers
+  const VIEWFINDER_ASPECT = (480 * 0.84) / 360; // image part of the hud.js viewfinder canvas (w/h)
+  const viewfinderView = () => {
+    if (game.held !== "thermal_camera") return null;
+    camera.getWorldPosition(eyePos);
+    const cropY = (VIEWFINDER_CROP * camera.aspect) / VIEWFINDER_ASPECT;
+    const spots = [];
+    let source = null;
+    for (const s of thermalStations) {
+      for (const spot of s.thermal.spots) {
+        spot.object.getWorldPosition(spotPos);
+        const distance = spotPos.distanceTo(eyePos);
+        spotPos.project(camera);
+        if (spotPos.z > 1) continue; // behind the camera
+        const u = (spotPos.x / VIEWFINDER_CROP + 1) / 2;
+        const v = (1 - spotPos.y / cropY) / 2;
+        if (u < -0.1 || u > 1.1 || v < -0.1 || v > 1.1) continue;
+        spots.push({ label: spot.label, c: spot.c, u, v, r: THREE.MathUtils.clamp(0.18 / distance, 0.015, 0.1) });
+        source = s;
+      }
+    }
+    const ambientC = source?.thermal.ambientC ?? thermalStations[0]?.thermal.ambientC ?? 20;
+    const hottest = Math.max(ambientC + 20, ...spots.map((sp) => sp.c));
+    const saved = Boolean(source?.thermal.saved);
+    return {
+      ambientC, minC: Math.floor(ambientC / 10) * 10, maxC: Math.ceil((hottest + 5) / 10) * 10, aspect: VIEWFINDER_ASPECT, spots, saved,
+      hint: saved ? "Reading stored with ambient and load." : spots.length ? "Compare the phases. X saves the reading." : "Point the camera at the equipment.",
+    };
+  };
 
   const updateObstacles = () => {
     controls.obstacles = [...background.obstacles, ...routeStations.flatMap((s) => s.obstacles)].map((m) => new THREE.Box3().setFromObject(m));
@@ -172,7 +211,7 @@ async function main() {
     cabinet_24kv: "switchgear cabinet", disconnector: "disconnector", ct_vt: "instrument transformer bay",
     switchgear_ppe: "switchgear panel", lv_panel_460: "distribution panel", ir_panel: "distribution panel",
     switchgear_bay: "feeder bay", tester_bay: "distribution panel", operating_area: "auxiliary transformer bay",
-    victim: "distribution panel", control_room: "control kiosk",
+    victim: "distribution panel", fire_cabinet: "auxiliary cabinet", ir_disconnector: "disconnector", control_room: "control kiosk",
   };
   const equipmentName = (kase, level) =>
     kase.station === "control_room" ? "control kiosk" : `${level.label} ${EQUIPMENT[kase.station] ?? humanize(kase.station)}`;
@@ -193,7 +232,7 @@ async function main() {
       const step = kase.steps.find((st) => st.target === name);
       register(object, { station: i, target: name, label: humanize(name), info: `part of the station "${kase.title}".${step ? ` Step: ${step.text}.` : ""}` });
     }
-    for (const p of s.live) register(p.mesh, { station: i, target: null, label: partName(p, pool.voltages[p.voltage ?? kase.voltage]), info: liveInfo(pool.voltages[p.voltage ?? kase.voltage]) });
+    for (const p of s.live) register(p.mesh, { station: i, target: p.target ?? null, label: partName(p, pool.voltages[p.voltage ?? kase.voltage]), info: liveInfo(pool.voltages[p.voltage ?? kase.voltage]) });
     for (const mesh of s.obstacles) register(mesh, { station: i, target: null, label: equipmentName(kase, level), info: kase.briefing });
   });
   let transformerAlarm = false;
@@ -203,6 +242,9 @@ async function main() {
       ? "ALARM: top-oil temperature at the alarm level. Check it from the control kiosk, never at the transformer."
       : `oil-immersed, energised. The bushings on the cover are ${liveInfo(pool.voltages.hv24)}`,
   });
+  // Kiosk SCADA screen (scada.js): E on it opens the full-screen view (ui.js).
+  const scadaScreen = kiosk?.screen.mesh ?? null;
+  if (scadaScreen) register(scadaScreen, { station: null, target: null, label: "SCADA screen", info: "live single-line diagram and alarm list of the section." });
   for (const p of background.live) register(p.mesh, { station: null, target: null, label: partName(p, pool.voltages[p.voltage]), info: liveInfo(pool.voltages[p.voltage]) });
   for (const mesh of background.fence) register(mesh, { station: null, target: null, label: "perimeter fence", info: "2.0 m chain-link fence; its gate is kept locked when nobody passes. Everything inside is a closed electrical operating area, for skilled or instructed persons only." });
   for (const mesh of background.obstacles) register(mesh, { station: null, target: null, label: "5 m portal mast", info: "galvanised steel portal carrying the 24 kV conductors at 4.4 m." });
@@ -272,6 +314,19 @@ async function main() {
   const refreshPanel = () => {
     if (started && panelOn) ui.taskPanel(taskPanelModel(game, controls.position, { guide: guideOn }));
   };
+  // SCADA screen in the kiosk and its full-screen view: redrawn from scadaModel(game) when it changes.
+  let scadaLast = "";
+  const refreshScada = (tick = false) => {
+    if (!kiosk) return;
+    const model = scadaModel(game);
+    const blink = tick && model.blinking; // the blink clock only matters while something flashes
+    const key = `${JSON.stringify(model)}${blink}${ui.open}`;
+    if (key === scadaLast) return;
+    scadaLast = key;
+    kiosk.screen.update(model, blink);
+    ui.scadaRefresh(model, blink);
+  };
+  refreshScada();
   ui.bindGuide(() => guideOn, (on) => {
     guideOn = on;
     remember(GUIDE_STORAGE_KEY, on ? "on" : "off");
@@ -351,6 +406,9 @@ async function main() {
       player.play(tools.includes("co2_extinguisher") ? "spray" : "interact", { point });
       if (SWITCHING_TARGETS.has(targetName)) sounds.switching();
       routeStations[index].effects[targetName]?.();
+      // Effects can move a later step's target (C10: the casualty collapses): re-read the points, so the step marker
+      // and the distances follow the object.
+      if (game.stations[index]) Object.assign(game.stations[index].targets, gameTargets(routeStations[index]));
       updateObstacles(); // effects can move objects (barrier placed, casualty moved)
       // If the moved object now covers the player, step aside to the nearest free spot outside any violation
       // (not on a ladder: the stand may be over a plinth's footprint).
@@ -459,6 +517,11 @@ async function main() {
       }
     } else if (e.code === "KeyC" && !ui.open) {
       game.climbDown(controls.position.x, controls.position.z); // off the ladder (no-op on the ground)
+    } else if (ui.open === "scada" && (e.code === "Escape" || e.code === "KeyE")) {
+      resume(); // close the full-screen SCADA view
+    } else if (e.code === "KeyE" && !ui.open && scadaScreen && aimed?.source === scadaScreen) {
+      controls.enabled = false;
+      ui.scada(scadaModel(game), resume);
     } else if (e.code === "KeyE" && !ui.open) {
       game.interactWith(resolveHit(aimed), controls.position.x, controls.position.z);
     } else if (e.code === "KeyX" && !ui.open) {
@@ -512,6 +575,7 @@ async function main() {
     controls.update(dt);
     player.update(dt, controls.speed);
     lightning.update(dt);
+    for (const s of routeStations) s.animate?.(dt, clock.elapsedTime); // station effects (C11 flames and smoke)
     ambient.update(controls.position.x, controls.position.z, controls.rig.rotation.y);
     const { x, z } = controls.position;
     // The electrocution sequence keeps running while the pointer is locked or released, but not behind an overlay.
@@ -535,6 +599,7 @@ async function main() {
     if (panelTimer <= 0) {
       panelTimer = 0.25; // ~4 Hz: clocks and the hint
       refreshPanel();
+      refreshScada(Math.floor(clock.elapsedTime * 2) % 2 === 0);
     }
     hudTimer -= dt;
     if (hudTimer <= 0 && started) {
@@ -542,8 +607,9 @@ async function main() {
       aimed = !ui.open && !game.dying && !game.finished ? findAimed() : null;
       const hit = resolveHit(aimed);
       const use = game.useAction(hit, x, z);
-      const action = use.kind === "use" ? use : game.actionFor(hit, x, z); // X with the right tool comes first
-      hud.setPrompt(action.prompt, action.kind === "step" || action.kind === "decide" || action.kind === "use");
+      const action = use.kind === "use" || use.kind === "pushFree" ? use : game.actionFor(hit, x, z); // X with the right tool (or on a live casualty) comes first
+      const onScreen = Boolean(scadaScreen) && aimed?.source === scadaScreen;
+      hud.setPrompt(onScreen ? "E: open the SCADA screen (full screen)" : action.prompt, onScreen || action.kind === "step" || action.kind === "decide" || action.kind === "use" || action.kind === "pushFree");
       highlight.visible = Boolean(aimed);
       if (aimed) highlight.setFromObject(aimed.source.isMesh ? aimed.source : aimed.object);
       hud.drawLegend({
@@ -560,6 +626,7 @@ async function main() {
         maxLives: MAX_LIVES,
         guide: guideOn ? guideLabels(game) : null,
       });
+      hud.drawViewfinder(started && !ui.open && !game.finished && !game.dying ? viewfinderView() : null);
       hud.drawStatus({
         nearest,
         items: [...game.equipped].map((id) => ({ id, unsafe: Boolean(game.items[id]?.unsafe) })),

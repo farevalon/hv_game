@@ -115,6 +115,9 @@ def render_cases(pool: dict) -> str:
     if timing:
         out += _timing_lines(timing, pool["cases"], pool.get("emergencies", []))
 
+    if pool.get("thermography"):
+        out += _thermography_lines(pool["thermography"])
+
     out += ["", "## Cases", ""]
     for case in pool["cases"]:
         level = voltages.get(case["voltage"], {})
@@ -148,6 +151,30 @@ def render_cases(pool: dict) -> str:
     if emergencies:
         out += _emergency_lines(emergencies, voltages, labels, timing)
     return "\n".join(out)
+
+
+def _thermography_lines(thermography: dict) -> list[str]:
+    """Severity bands for thermographic readings (C12)."""
+    lines = [
+        "",
+        "## Thermography",
+        "",
+        f"Severity of a reading by its temperature rise (Delta-T) over the same point on a similar "
+        f"phase at the same load: {_cell(thermography['criteria'])}. A joint above "
+        f"{thermography['critical_above_c']:g} °C is in the last band whatever its Delta-T.",
+        "",
+        "| Band | Up to | Action |",
+        "|---|---|---|",
+    ]
+    for band in thermography["bands"]:
+        if band.get("below_k") is not None:
+            limit = f"under {band['below_k']:g} K"
+        elif band.get("up_to_k") is not None:
+            limit = f"{band['up_to_k']:g} K (included)"
+        else:
+            limit = "no limit"
+        lines.append(f"| {_cell(band['label'])} | {limit} | {_cell(band['action'])} |")
+    return lines
 
 
 def _seconds(value: float) -> str:
@@ -249,6 +276,15 @@ def _step_lines(number: int, step: dict, labels) -> list[str]:
         return [
             f"{number}. *Action:* {step['text']} (target `{step['target']}`, from {step['min_m']:g} to "
             f"{step['max_m']:g} m).{needs}"
+        ]
+    if kind == "use":
+        # Use step (T-108): the tool in hand (1-9 / wheel) and X; Needs lists the tool and the other items.
+        needs = labels([step["tool"], *step.get("requires", [])])
+        zones = " Only from outside every vicinity zone." if step.get("outside_zones") else ""
+        return [
+            f"{number}. *Use tool:* {step['text']} ({labels([step['tool']])} on target `{step['target']}`, from "
+            f"{step['min_m']:g} to {step['max_m']:g} m; select it with 1-9 or the mouse wheel and press X). "
+            f"Needs: {needs}.{zones}"
         ]
     lines = [f"{number}. *Decision:* {step['text']}", "", f"    {step['question']}", ""]
     for index, option in enumerate(step["options"]):

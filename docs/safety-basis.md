@@ -210,9 +210,11 @@ on live parts. **Medium** (judgement from the rules above)
 |---|---|---|---|
 | Normal | < 1 K | (use the phase comparison) | none (uniform heat map) |
 | Investigate | 1–3 K | 1–10 K | note it, check again (NETA "possible deficiency") |
-| Warning | 4–15 K | 11–40 K | plan repair |
+| Warning | > 3–15 K | 11–40 K | plan repair |
 | Critical | > 15 K (or the joint > 90 °C absolute) | > 40 K | repair immediately: outage |
 
+- NETA lists whole kelvin. The game reads each band as starting just above the previous band's upper limit, so
+  3 < ΔT < 4 K is warning (the safer side) and 0.x K is normal.
 - The ambient column is for parts with no similar component to compare. Healthy phases under load sit a few
   kelvin above ambient; the phase comparison decides. The game may show "Investigate" as normal on the heat
   map; that is a simplification of NETA.
@@ -252,6 +254,7 @@ the German edition of IEC/TS 60479-1:2005.
 |---|---|---|
 | **Do not touch** the casualty while the current may still flow. The first aider must never become part of the casualty's circuit. "Self-protection first": interrupt the current in every case. | DGUV-I 203-001, 1.3 | **High** |
 | **LV order:** interrupt the circuit the casualty is in: pull the plug or switch the equipment off; if that does not work, switch off the **main fuse / main switch**. Only if that fails, pull the casualty away **without touching them directly**, using insulating objects (clothing, blankets and similar), without endangering yourself. Extra care in wet places; then treat the casualty on an insulating spot. | DGUV-I 203-001, 1.3 | **High** |
+| **Game item for the last resort:** a *dry wooden broom* (pool item `wooden_broom`, `electrical: insulating`) stands for DGUV's "insulating objects (clothing, blankets and similar)". The game never rewards it while the main switch can be reached; conductive items (metal tape, aluminium ladder, metal extinguishers, `electrical: conductive`) put the rescuer in the circuit and count as an electrocution. | DGUV-I 203-001, 1.3 (the rule); the broom is a game choice within "and similar" | **High** (rule), game choice (object) |
 | **HV (24 kV):** keep at least **5 m** away (outdoors **up to 20 m**) because of step voltage around the accident site. Call 112 and the installation operator (say "high-voltage accident" and the exact location). Skilled staff switch off and release the area (and earth it; see § 4); only then first aid starts. Rescue from the danger area is done by skilled staff. | DGUV-I 203-001, 1.3 | **High** |
 | After the casualty is free of the current: check consciousness and breathing. Shout for help and have an **AED** fetched. Unconscious and not breathing normally: call **112** and start CPR at once, **30 compressions : 2 breaths**, using the AED as soon as it arrives (CPR in 2-minute cycles between analyses, compressions resumed straight after a shock). Breathing normally: recovery position, call 112, keep warm (rescue blanket). | DGUV-I 203-001, 1.3 (algorithm graphic) and 1.4; it follows the ERC basic life support guidelines | **High** |
 | **Every** electrical accident needs a **prompt medical check, even after a brief "Wischer"** (contact < 0.3 s) and even if the person soon feels better: about 20 % of reported accidents showed current-related ECG changes and about 3 % atrial fibrillation; the person often does not feel the arrhythmia, and only an ECG finds it. The doctor takes a 12-lead ECG (with monitoring if needed). A **long current flow from "sticking" (*Klebenbleiben*)** is listed as an indication for **inpatient** monitoring, as are unconsciousness, ECG changes, chest pain or shortness of breath, contact burns and heart disease. So a C10 casualty goes to hospital even if they say they are fine. | DGUV-I 203-001, 1.2, 1.3 and 1.5 (decision scheme after Searle et al., *Dtsch Arztebl* 2013;110(50):847–53) | **High** |
@@ -664,7 +667,7 @@ gloves for handling; safety footwear.
 - **Procedures:** five safety rules in order; live-dead-live; CT secondaries shorted before a meter is
   removed; VT never shorted; IR camera through a window or with arc PPE; rescue: isolate first, call 112.
 - **Loose joint (C12):** scan from **≥ 1.5 m** (24 kV, from the ground); ΔT vs similar phase **< 1 K** normal,
-  **1–3 K** investigate, **4–15 K** warning, **> 15 K** (or > 90 °C) critical (NETA MTS Table 100.18); never tighten live: report,
+  **1–3 K** investigate, **> 3–15 K** warning, **> 15 K** (or > 90 °C) critical (NETA MTS Table 100.18); never tighten live: report,
   planned outage, five safety rules, torque wrench, re-scan under load.
 - **Casualty on a live LV part (C10, 460 V AC):** the casualty cannot let go (let-go / immobilization from
   **5 mA AC**, IEC/TS 60479-1:2005 curve b; 460 V drives far more). Order: **do not touch → switch off at the

@@ -64,6 +64,7 @@ const VIEW_POSE = {
   hv_detector: { y: -0.15, z: 0.25, rx: -0.25 },
   earthing_set: { y: -0.15, z: 0.25, rx: -0.25 },
   fuse_tongs: { y: -0.15, z: 0.25, rx: -0.25 },
+  wooden_broom: { y: -0.15, z: 0.25, rx: 0.87 }, // its mesh points down (third person): tilted back up into view
   thermal_camera: { y: 0.08 },
   padlock_tag: { y: 0.1, rx: 0.8 },
   insulating_cover: { y: 0.1, rx: 0.8 },
@@ -162,6 +163,8 @@ export class Player {
       orange: lambert(0xff8f00),
       steel: lambert(0x9aa1a6),
       white: lambert(0xeeeeee),
+      wood: lambert(0xa87445),
+      bristle: lambert(0x6b4a2b),
     };
     const m = this.mat;
     // Legs, pivot at the hip (0.9 m), boots at the bottom.
@@ -384,6 +387,17 @@ export class Player {
         part(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 8), m.orange, 0, 0.15, -0.38).rotateX(-0.6),
         part(new THREE.BoxGeometry(0.1, 0.04, 0.12), m.dark, 0, 0.55, -0.72),
       ],
+      wooden_broom: () => { // a 1.2 m handle held 0.15 m from its end, pointing forward and down, so the head stays
+        // low (about knee height) and out of an open cabinet's busbars when the worker stands close; head and bristles
+        // at the far end. The first-person pose (VIEW_POSE) tilts it back up into view.
+        const tilt = -2.1; // rad about x: handle direction (0, cos, sin) = forward and 30° down
+        const along = (d, w = 0) => [0, Math.cos(tilt) * d - Math.sin(tilt) * w, Math.sin(tilt) * d + Math.cos(tilt) * w];
+        return [
+          part(new THREE.CylinderGeometry(0.016, 0.016, 1.2, 8), m.wood, ...along(0.45)).rotateX(tilt),
+          part(new THREE.BoxGeometry(0.3, 0.05, 0.07), m.wood, ...along(1.07)).rotateX(tilt),
+          part(new THREE.BoxGeometry(0.28, 0.1, 0.05), m.bristle, ...along(1.14)).rotateX(tilt),
+        ];
+      },
       thermal_camera: () => [
         part(new THREE.BoxGeometry(0.12, 0.1, 0.16), m.dark, 0, 0, -0.08),
         part(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 12), m.yellow, 0, 0, -0.18).rotateX(Math.PI / 2),

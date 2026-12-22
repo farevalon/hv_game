@@ -3,26 +3,28 @@
 import pytest
 
 from hv_game.cases.generator import mulberry32, select_cases, select_emergency, select_indices
+from hv_game.cases.schema import POOL_SIZE
 
-# Also asserted in tests/js/game.test.mjs, so Python and JS cannot drift apart.
-KNOWN = {42: [6, 5, 8, 7, 1], 1: [6, 1, 0, 9, 3]}
+# Also asserted in tests/js/game.test.mjs, so Python and JS cannot drift apart. Drawn from the pool's POOL_SIZE (12
+# since C12): adding a case changes which cases a seed draws, so update both tables together.
+KNOWN = {42: [7, 5, 10, 9, 1], 1: [7, 1, 0, 11, 3]}
 
 
 @pytest.mark.parametrize(("seed", "expected"), KNOWN.items())
 def test_known_seeds(seed, expected):
-    assert select_indices(10, 5, seed) == expected
+    assert select_indices(POOL_SIZE, 5, seed) == expected
 
 
 def test_distinct_and_in_range():
     for seed in range(500):
-        picked = select_indices(10, 5, seed)
+        picked = select_indices(POOL_SIZE, 5, seed)
         assert len(set(picked)) == 5
-        assert all(0 <= i < 10 for i in picked)
+        assert all(0 <= i < POOL_SIZE for i in picked)
 
 
 def test_every_case_can_be_drawn():
-    seen = {i for seed in range(200) for i in select_indices(10, 5, seed)}
-    assert seen == set(range(10))
+    seen = {i for seed in range(200) for i in select_indices(POOL_SIZE, 5, seed)}
+    assert seen == set(range(POOL_SIZE))
 
 
 def test_floats_in_unit_interval():

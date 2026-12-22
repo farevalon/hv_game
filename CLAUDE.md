@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 HV Safety Trainer: a first-person web game (flat screen, keyboard/mouse; VR later) that trains staff to work safely
-in high-voltage premises (24 kV, 460 V, 240 V). 5 of 10 cases are drawn per run along a route in a 20 m × 20 m
+in high-voltage premises (24 kV, 460 V, 240 V). 5 of 12 cases are drawn per run along a route in a 20 m × 20 m
 section of a substation. English UI only. Status: WIP prototype for a 6–10 h assignment.
 
 ## Commands
@@ -36,12 +36,14 @@ Two halves joined by one JSON file:
   1–9/wheel select a carried tool, `X` → `useHeldTool`, steps of `type: use`) and is pure (no
   three.js/DOM) so `tests/js/game.test.mjs` runs it in Node; `stations.js` has one builder per `station` value;
   `controls.js` is input plus camera placement (third person by default, `V` = first person; VR forces first
-  person; `climbTo` puts the feet on a ladder and locks movement, `C` climbs down via `game.climbDown`); `player.js` is the worker model, its animations and the first-person view model of the held tool (no rules); `thermal.js` draws the C06 heat map (pure);
+  person; `climbTo` puts the feet on a ladder and locks movement, `C` climbs down via `game.climbDown`); `player.js` is the worker model, its animations and the first-person view model of the held tool (no rules); `thermal.js` draws the C06 heat map and the C12 live viewfinder of the held thermographic camera (pure; `deltaClass` applies the pool's `thermography` bands);
   `audio.js` synthesises the sounds and the ambient HV hum; `icons.js` draws the PPE/tool/HUD pictograms; `hud.js` draws the legend/status as canvas panels attached to the
   camera (in-scene, VR-ready); `ui.js` is the HTML overlays (start, inventory, questions, summary, report) and the task panel (left sidebar);
   `taskpanel.js` is its pure view model (`taskPanelModel(game)`, and `guideLabels(game)` for Guide me); `guide.js`
   draws the Guide-me numbered station markers (sprites) and the legend strip, display only; `T` swaps the task panel with the in-scene legend, which stays
-  for VR. `scene.js` also builds the perimeter fence (`buildPerimeterFence`, 2.0 m, gate at `layout.start`).
+  for VR. `scada.js` is the pure view model of the kiosk SCADA screen (`scadaModel(game)`: single-line diagram states
+  from step targets and the emergency's `effect`, plus the alarm list), drawn by `scadadraw.js` on the kiosk's canvas
+  and in the full-screen view (E on the screen, Esc closes). `scene.js` also builds the perimeter fence (`buildPerimeterFence`, 2.0 m, gate at `layout.start`).
   `assets.js` loads the CC0 files in `web/assets/` (credits in `docs/assets.md`): `pbr(set)` textured materials, glTF
   models and props; in Node it returns plain materials and null models, so tests need no canvas or network.
 
@@ -74,7 +76,7 @@ Invariants that span files:
   time-out is an outage (0 points, no life lost), a route time-out ends the run. The `control_room` station is
   reserved for emergencies.
 - Adding a station type: add it to `Station` in `schema.py` and a builder in `stations.js`; interact and use steps name a
-  `target` the builder registers.
+  `target` the builder registers. A builder may set `s.animate(dt, t)` for per-frame effects (C11 flames and smoke; C10 casualty poses, tremor and sparks).
 - Climb steps (C02, C09): an interact step with `climb_to_m` (≤ 2.0 m, 0 = down) targets a ladder the builder adds
   with `ladderSpot` (`s.climb[name]`: stand + raise). `schema.py` `_climbs` requires climbing up only after
   `deenergised_by` and ending on the ground; the game still lets a player climb early (order rule, then the zone

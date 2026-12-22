@@ -6,11 +6,12 @@ validated model as JSON, and ``web/js`` reads exactly these field names.
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-POOL_SIZE = 10
+POOL_SIZE = 12
 """Number of cases the pool must contain."""
 
 CASES_PER_RUN = 5
@@ -31,6 +32,8 @@ Station = Literal[
     "tester_bay",
     "operating_area",
     "victim",
+    "fire_cabinet",
+    "ir_disconnector",
     "control_room",
 ]
 """Scene templates the web game knows how to build (``web/js/stations.js``)."""
@@ -69,6 +72,11 @@ class Item(_Model):
     description: str
     unsafe: str | None = Field(
         default=None, description="Set for a distractor item: why it must not be used (shown when equipped)."
+    )
+    electrical: Literal["insulating", "conductive"] | None = Field(
+        default=None,
+        description="How the item behaves against a live part, e.g. pushing a casualty free (C10): insulating = a "
+        "last resort only if the supply cannot be switched off; conductive = it puts you in the circuit.",
     )
 
 
@@ -171,11 +179,73 @@ class UseStep(_Model):
     max_m: float = Field(gt=0, description="Farthest distance from which the tool works, metres.")
     requires: list[str] = Field(default_factory=list, description="Other item ids that must be equipped.")
     done_text: str
+    outside_zones: bool = Field(
+        default=False,
+        description="The tool works only with the player outside every vicinity zone (non-contact inspection, "
+        "e.g. the C12 thermographic scan from the ground).",
+    )
 
     @model_validator(mode="after")
     def _window(self) -> UseStep:
         if self.min_m >= self.max_m:
             raise ValueError(f"step {self.id}: min_m must be smaller than max_m")
+        return self
+
+
+class PhaseReading(_Model):
+    """Temperature of the same point on one phase, as the thermographic camera shows it."""
+
+    label: str
+    c: float = Field(description="Surface temperature, degrees Celsius.")
+
+
+class ThermalScene(_Model):
+    """What the thermographic camera sees at a case's station (C12): the same joint on each phase."""
+
+    ambient_c: float = Field(description="Ambient air temperature, degrees Celsius.")
+    load_pct: float = Field(
+        ge=40, le=100, description="Load in % of rated: scan at normal load, at least 40 % (NFPA 70B:2023 7.4.4-7.4.6)."
+    )
+    phases: list[PhaseReading] = Field(min_length=2, max_length=3)
+
+
+class ThermalBand(_Model):
+    """One severity band for the temperature rise of a component over a similar one at the same load."""
+
+    id: str
+    label: str
+    below_k: float | None = Field(default=None, gt=0, description="Upper limit in kelvin, not included (normal < 1 K).")
+    up_to_k: float | None = Field(default=None, gt=0, description="Upper limit in kelvin, included (warning <= 15 K).")
+    action: str
+
+    @property
+    def limit_k(self) -> float | None:
+        """The band's upper limit (included or not), or None for the open last band."""
+        return self.below_k if self.below_k is not None else self.up_to_k
+
+
+class Thermography(_Model):
+    """Severity criteria for thermographic readings (docs/safety-basis.md § Thermography of a loose bolted joint)."""
+
+    criteria: str = Field(description="Name of the criteria set, shown with every classification.")
+    bands: list[ThermalBand] = Field(
+        min_length=2, description="Ascending upper limits; the last band (no limit) is the most severe."
+    )
+    critical_above_c: float = Field(
+        gt=0, description="A joint hotter than this (absolute, degrees Celsius) is in the last band, whatever Delta-T."
+    )
+
+    @model_validator(mode="after")
+    def _ascending(self) -> Thermography:
+        for band in self.bands:
+            if band.below_k is not None and band.up_to_k is not None:
+                raise ValueError(f"thermography band {band.id}: give below_k or up_to_k, not both")
+        *bounded, last = self.bands
+        limits = [band.limit_k for band in bounded]
+        if last.limit_k is not None or None in limits:
+            raise ValueError("thermography bands: every band but the last needs an upper limit, the last none")
+        if any(b <= a for a, b in pairwise(limits)):
+            raise ValueError(f"thermography band limits must ascend, got {limits}")
         return self
 
 
@@ -197,6 +267,9 @@ class Case(_Model):
     recommendation: str
     common_mistake: str
     sources: list[str] = Field(min_length=1)
+    thermal: ThermalScene | None = Field(
+        default=None, description="Readings the thermographic camera shows at this station (needs `thermography`)."
+    )
 
 
 class Emergency(Case):
@@ -217,6 +290,7 @@ class Pool(_Model):
     timing: Timing
     cases: list[Case] = Field(min_length=POOL_SIZE, max_length=POOL_SIZE)
     emergencies: list[Emergency] = Field(min_length=1)
+    thermography: Thermography | None = Field(default=None, description="Severity criteria for thermal readings.")
 
     @model_validator(mode="after")
     def _references(self) -> Pool:
@@ -232,6 +306,8 @@ class Pool(_Model):
             if case.station == "control_room":
                 raise ValueError(f"case {case.id}: the control_room station is reserved for emergencies")
         for case in [*self.cases, *self.emergencies]:
+            if case.thermal is not None and self.thermography is None:
+                raise ValueError(f"case {case.id}: thermal readings need the pool's thermography criteria")
             if case.voltage not in self.voltages:
                 raise ValueError(f"case {case.id}: unknown voltage {case.voltage!r}")
             step_ids = [step.id for step in case.steps]
