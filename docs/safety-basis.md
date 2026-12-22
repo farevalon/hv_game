@@ -449,7 +449,8 @@ an open-air yard cabinet with visible flames. It teaches **how to extinguish**: 
 between the minimum distance and the effective range (1–2 m), keep the wind behind you, aim at the base in
 bursts, then watch for re-ignition and keep the cabinet treated as live. Suggestion for the executor: use
 **240 V** (an auxiliary/lighting cabinet) for C11, so that it differs from E04 in station, voltage and the
-decision taught. The distances are the same at both voltages.
+decision taught. The 1 m minimum is the same at both voltages; the upper limit depends on the extinguisher
+size (E04: 2 kg in the kiosk, 1–1.5 m; C11: 5 kg in the open yard, 1–2 m).
 
 ### CO2 extinguisher reach and LV distance (E04)
 
