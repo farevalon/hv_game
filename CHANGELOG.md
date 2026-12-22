@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2 groundwork: release subsets and Q quick switch (PR link pending, not merged yet)
+### Version 2 groundwork: release subsets and Q quick switch ([#34](https://github.com/farevalon/hv_game/pull/34), not merged yet)
 
 #### Added
 
