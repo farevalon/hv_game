@@ -148,7 +148,10 @@ git lfs install      # registers the LFS filters in your global git config
 
 - `.gitattributes` lists the tracked types, and only under `unity/**` (for example `unity/**/*.png`, `*.fbx`,
   `*.glb`, `*.wav`, `*.ogg`, `*.mp4`, in any letter case). Unity's YAML files (`*.unity`, `*.prefab`, `*.meta`,
-  `*.asset`, `*.mat`, ...; the project uses Force Text serialization) stay plain text, so they diff and merge.
+  `*.asset`, `*.mat`, ...; the project uses Force Text serialization) stay plain text, so they diff and merge. They
+  carry `eol=lf`: Unity writes LF on every system, and Git's `core.autocrlf` must not rewrite them to CRLF.
+- Exception: `LightingData.asset` (baked lighting) is binary even with Force Text, so `.gitattributes` sends it to
+  LFS with `-text` after the YAML lines (later lines win; `git check-attr -a <file>` shows the result).
 - Nothing outside `unity/` uses LFS: the CC0 assets of version 1 in `web/assets/` stay plain git files, and the
   tag `v1.0.0` and `/v1/play/` are untouched.
 - Check what goes to LFS with `git lfs ls-files` after `git add`. The `check-added-large-files` hook stays on; it

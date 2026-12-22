@@ -26,25 +26,30 @@ unity/**/*.[wW][eE][bB][mM] filter=lfs diff=lfs merge=lfs -text
 unity/**/*.[tT][tT][fF] filter=lfs diff=lfs merge=lfs -text
 unity/**/*.[oO][tT][fF] filter=lfs diff=lfs merge=lfs -text
 
-# Unity YAML (Force Text serialization): plain text, diffable and mergeable, never LFS
-unity/**/*.unity text
-unity/**/*.prefab text
-unity/**/*.meta text
-unity/**/*.asset text
-unity/**/*.mat text
-unity/**/*.anim text
-unity/**/*.controller text
-unity/**/*.overrideController text
-unity/**/*.physicMaterial text
-unity/**/*.mask text
-unity/**/*.playable text
-unity/**/*.signal text
-unity/**/*.lighting text
-unity/**/*.preset text
-unity/**/*.shadergraph text
-unity/**/*.shadersubgraph text
-unity/**/*.asmdef text
-unity/**/*.asmref text
-unity/**/*.inputactions text
-unity/**/*.uss text
-unity/**/*.uxml text
+# Unity YAML (Force Text serialization): plain text with LF endings (as Unity writes them on every OS, and so
+# core.autocrlf cannot rewrite them), diffable and mergeable, never LFS
+unity/**/*.unity text eol=lf
+unity/**/*.prefab text eol=lf
+unity/**/*.meta text eol=lf
+unity/**/*.asset text eol=lf
+unity/**/*.mat text eol=lf
+unity/**/*.anim text eol=lf
+unity/**/*.controller text eol=lf
+unity/**/*.overrideController text eol=lf
+unity/**/*.physicMaterial text eol=lf
+unity/**/*.mask text eol=lf
+unity/**/*.playable text eol=lf
+unity/**/*.signal text eol=lf
+unity/**/*.lighting text eol=lf
+unity/**/*.preset text eol=lf
+unity/**/*.shadergraph text eol=lf
+unity/**/*.shadersubgraph text eol=lf
+unity/**/*.asmdef text eol=lf
+unity/**/*.asmref text eol=lf
+unity/**/*.inputactions text eol=lf
+unity/**/*.uss text eol=lf
+unity/**/*.uxml text eol=lf
+
+# Exceptions: Unity writes these .asset files in binary even with Force Text. They come after the YAML lines so
+# they win, and go to LFS (a text attribute with autocrlf would corrupt them).
+unity/**/LightingData.asset filter=lfs diff=lfs merge=lfs -text -eol
