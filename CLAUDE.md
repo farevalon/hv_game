@@ -58,7 +58,7 @@ Invariants that span files:
   order (`select_indices(len(cases), 5, seed)`, `select_emergency(len(emergencies), seed)`; `release_subset`/
   `select_run` in `generator.py`). Without a release nothing changes. An unknown release name is an error in every
   twin (CLI exit 1 listing the known ones; JS `releaseSubset`/`selectRun` in `random.js` throw `UnknownReleaseError`
-  and `/play/?release=x` shows the known ones on the start screen with Start disabled), never a silent fallback.
+  and `/play/?release=x` shows the known ones on the start screen with Start disabled), never a silent fallback. "" is an unknown name in the pure functions; only `main.js` reads an empty `?release=` as none.
   Known values live in the shared fixtures `tests/parity/seeds.json` and `zones.json`, read by pytest, Node and
   the C# tests; regenerate with `scripts/parity.py` (a pytest test fails when they are stale), never by hand.
 - **Zone rule parity**: `safety/zones.py` and `web/js/zones.js` (distance from body surface, radius 0.25 m, and from

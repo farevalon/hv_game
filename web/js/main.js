@@ -41,7 +41,7 @@ async function main() {
   const seed = Number.isFinite(param) && param >= 0 ? param : newSeed();
   // ?release=v2.0 plays a release subset of the pool (same run as `hv-game cases --seed N --release v2.0` and Unity).
   // An unknown release is an error, never a fallback: the start screen names the known ones and Start stays off.
-  const release = params.get("release") || null;
+  const release = params.get("release") || null; // an empty ?release= means no release (the pure functions throw on "")
   let run;
   try {
     run = selectRun(pool, seed, release, CASES_PER_RUN);

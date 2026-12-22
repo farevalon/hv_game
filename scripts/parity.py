@@ -37,7 +37,7 @@ INDEX_SEEDS = [42, 1]  # the long-standing tests/test_generator.py::KNOWN seeds
 EMERGENCY_SEEDS = [1, 2, 3, 4, 42]  # tests/test_generator.py::EMERGENCY_KNOWN
 RUN_SEEDS = [42, 1, 2, 3, 4, 7, 123456]
 MULBERRY_SEEDS = [123, 0, 0xFFFFFFFF]
-UNKNOWN_RELEASES = ["v9", "V2.0", "toString", "__proto__"]
+UNKNOWN_RELEASES = ["", "v9", "V2.0", "toString", "__proto__"]  # "" too: callers map an empty ?release= to none
 
 # Distances against each level's dl_m / dv_m boundaries (inside, on, just past).
 CLASSIFY_DISTANCES = [0.0, 0.1, 0.22, 0.2201, 0.3, 0.5, 0.5001, 1.0, 1.5, 1.5001, 2.0, 3.0]

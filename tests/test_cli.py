@@ -40,9 +40,10 @@ def test_cases_without_release_unchanged(capsys, pool):
     assert lines[-1].split()[1] == pool.emergencies[select_emergency(len(pool.emergencies), 42)].id
 
 
-def test_unknown_release_exits_with_message(capsys):
-    assert cli.main(["cases", "--seed", "42", "--release", "v9"]) == 1
-    assert "unknown release 'v9'" in capsys.readouterr().err
+@pytest.mark.parametrize("name", ["v9", ""])
+def test_unknown_release_exits_with_message(capsys, name):
+    assert cli.main(["cases", "--seed", "42", "--release", name]) == 1
+    assert f"unknown release {name!r}" in capsys.readouterr().err
 
 
 def test_export_and_check(tmp_path, capsys):
