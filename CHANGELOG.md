@@ -14,6 +14,12 @@ All notable changes to this project are documented here. The format follows
   (Unity Hub activation, `C:\ProgramData\Unity\Unity_lic.ulf`, the secrets `UNITY_LICENSE`, `UNITY_EMAIL`,
   `UNITY_PASSWORD`, 2FA, checks, failures, renewal and security), with GameCI, Unity and GitHub sources checked
   2026-12-22; in the nav and linked from Development (T-188).
+- `docs/safety-basis.md` § CO2 extinguisher reach and LV distance (E04): effective range of 2 kg and 5 kg CO2
+  extinguishers (DGUV-I 205-034 Table 3), the 1 m minimum on live LV (DIN VDE 0132 Table 8), the floor-area limit
+  for CO2 in closed rooms, and the game windows derived from them (T-221).
+- Board: wave 2 of version 2 planned, with descriptions, dependencies and done lists: the Game.cs parts T-72, T-73,
+  T-74, T-82, T-190, T-75 (in that order), T-76, T-191, T-77, T-188 and T-127, the researcher task T-221, and the
+  review follow-ups T-222 to T-224.
 - CI job `rules` (`.github/workflows/ci.yml`): `actions/setup-dotnet` from `global.json` (SDK 8), `uv sync --locked`, the pool export,
   then `dotnet test rules` on it. pytest runs the C# tests too (`tests/test_rules_dotnet.py`) when it finds a .NET
   SDK >= 8 (`HVGAME_DOTNET` or the `dotnet` on the PATH, checked with `dotnet --list-sdks`) and skips otherwise,
@@ -71,7 +77,6 @@ All notable changes to this project are documented here. The format follows
 #### Usage
 
 **Claude Code usage:** 1 session, 204,154,847 tokens (3,060 in / 987,613 out / 6,096,925 cache write / 197,067,249 cache read), API-equivalent cost $91.82 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#34 (all work since 2026-12-22), so the lines overlap.
-no LLM calls).
 
 ### Version 2 groundwork: release subsets and Q quick switch ([#34](https://github.com/farevalon/hv_game/pull/34), merged 2026-12-22)
 

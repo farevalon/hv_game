@@ -12,7 +12,7 @@ from time to time: if a screen looks different from what is described here, the 
 ## What you need
 
 - The Unity account you want CI to use (an email and a password; see [Two-factor authentication](#two-factor-authentication)).
-- Unity Hub on this PC, signed in with that account.
+- Unity Hub on your PC, signed in with that account.
 - Owner or admin rights on the GitHub repository.
 
 ## The method in short
@@ -32,7 +32,7 @@ so a file made by the Windows Hub works in GameCI's Linux containers and for Uni
 
 ## Step 1: activate a Personal license in Unity Hub
 
-This was done on this PC already, but check step 2 before you use the file.
+If a license is already listed in Unity Hub, still do these steps, and check the file's date in step 2.
 
 1. Open **Unity Hub** and sign in with the Unity account CI will use.
 2. Open **Preferences** (the gear icon, or the menu **Unity Hub → Preferences**) and select **Licenses**.
@@ -58,11 +58,9 @@ If Windows User Account Control blocked that folder, Unity writes the file to
 ([Unity Activation FAQ](https://docs.unity.com/en-us/engine/current/manual/get-started/install-and-upgrade/licenses-and-activation/activation-faq)).
 
 !!! warning "Check the date"
-    In File Explorer, look at **Date modified** of `Unity_lic.ulf`. It must be the day you did step 1. On this PC
-    (checked 2026-12-22 by date only; the file was not opened) the file dates from **2021**, while only Unity's newer
-    licensing folder (`C:\Users\<you>\AppData\Local\Unity\licenses`, not used by GameCI) changed recently. So the
-    recent activation most likely did not write a new `.ulf`, and an old file will most likely be refused in CI. If
-    the date does not change after **Add → Get a free personal license**, sign out of Unity Hub, sign in again and
+    In File Explorer, look at **Date modified** of `Unity_lic.ulf`. It must be the day you did step 1. Unity's newer
+    licensing client may update only its own folder (`C:\Users\<you>\AppData\Local\Unity\licenses`, not used by
+    GameCI) and leave an old `.ulf` behind, which will most likely be refused in CI. If the date does not change after **Add → Get a free personal license**, sign out of Unity Hub, sign in again and
     repeat step 1; if it still does not change, ask on the GameCI Discord (linked from [game.ci](https://game.ci/);
     the Activation page points there for Personal license screens that look different) before going on.
 
