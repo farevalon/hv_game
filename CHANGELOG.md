@@ -6,7 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### E04 CO2 reach, CI job for the C# rules, Unity license guide ([#37](https://github.com/farevalon/hv_game/pull/37), not merged yet)
+### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
+
+#### Added
+
+- C# `Game` part 1 (`Game.cs`, `Game.Report.cs`), the twin of `web/js/game.js`: its constants, the route with the
+  emergency inserted at `EmergencyIndex` (`min(EmergencyAfter, cases)`), route and emergency clocks from
+  `pool.timing`, `Tick`, `Outage`, `NextCase`, route time-up, `Clock`, `Progress`, `Score`, `Penalise`, and every
+  event as a `GameEvent` with game.js's name and argument order on one stream (`Emitted`, plus `On`). Station input
+  types (`StationData`, `LivePart`, `Target`, `Box`, `Hit`) read game.js's JSON. NUnit tests mirror the Node tests
+  for clocks, part names, the emergency's place and countdown, outage and time-up, plus seed 42 on the whole pool and
+  on release v2.0 (T-72).
+- C# `Game` part 2 (`Game.Zones.cs`): `Update` every frame (vicinity warning, no-PPE charged once per charged station
+  and part, the nearest part within 6 m), `VerdictAt`, `DistanceTo` (through `Zones`, at `Elevation`), `NoPpe`,
+  `Electrocute` with lives and game over, `StrikePoint`, the death sequence and `Respawn`/`RespawnPoint`; NUnit
+  twins of the seven Node zone tests (T-73).
+- C# `Game` part 3 (`Game.Steps.cs`): `ToggleItem`, `CheckEquip`, `Interact`, `TargetDistance` to a footprint,
+  `FacesTarget`/`WrongSide`, `InteractPrompt`, `StepBlocked`, the order rule (`LaterStepInReach`, `OutOfOrder`:
+  near-miss warned once, then charged), `FlagPenalty`, `Answer`, `CloseQuestion`, `CompleteStep` (de-energising, the
+  effect event, `caseDone`) and `ActionFor`/`InteractWith` for E on an aimed object; NUnit twins of the Node step
+  tests and the E halves of the footprint and wrong-side prompt tests (T-74).
+- C# `Game` part 4 (`Game.Climb.cs`): climb steps (`climb_to_m`), `Climb`, `ClimbEarly` (order rule, then the zone
+  rule at the climbed height), `ClimbDown`, `Elevation` and `Ladder` (reset by respawn), the `climb` and `climbDown`
+  kinds of `ActionFor` and the ladder lines of the hint; NUnit twins of the five C02/C09 climb tests (T-82).
+- C# `Game` part 5 (`Game.Tools.cs`): the tool in hand (`Hold`, `ToolSlots`, `SelectSlot`, `CycleTool`,
+  `SwitchToLastTool` with T-203's no-op cases, the put-down branch of `ToggleItem`), X (`UseAction`, `UseHeldTool`:
+  use steps in their window, wrong side, `outside_zones`, the wrong-tool charge once per step; interact steps that
+  need the held tool work as with E), `UsePrompt`, `ToolAdvice` and the use branches of E and the hint; the
+  emergency's `Effect` (E01 overheat, E04 smoke) passed through; NUnit twins of the tool tests and the game-rule part
+  of the C11 test with stations.js's slot-2 targets (T-190).
+- C# `Game` part 6 (`Game.Report.cs`): the complete report (seed, score, max, lives, max lives, game over, time up,
+  outages, route time left rounded as `Math.round`, completed, and each station's result with its recommendation and
+  common mistake) and the hint for every step type and state (away, emergency, equip with unsafe items, choose,
+  interact, use with and without the tool in hand, on a ladder, finished); a drift-guard test reads `web/js/game.js`
+  and checks its constants against the C# twins (T-75).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 244,628,173 tokens (3,678 in / 1,299,676 out / 7,273,967 cache write / 236,050,852 cache read), API-equivalent cost $111.93 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#35 (all work since 2026-12-22), so the lines overlap.
+
+### E04 CO2 reach, CI job for the C# rules, Unity license guide ([#37](https://github.com/farevalon/hv_game/pull/37), merged 2026-12-22)
 
 #### Added
 

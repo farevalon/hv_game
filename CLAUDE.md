@@ -66,7 +66,14 @@ Two halves joined by one JSON file:
   (Newtonsoft.Json; NuGet for dotnet, `com.unity.nuget.newtonsoft-json` in Unity); `PoolLoader` is strict like
   `extra="forbid"` (an unknown field or step type fails, naming case and step), so a schema change must be mirrored
   in C#. Tests: `rules/HvGame.Rules.Tests` (net8.0, NUnit); `tests/test_rules_package.py` checks the
-  package files without .NET.
+  package files without .NET. Game parts: `Game` is the C# twin of `web/js/game.js` (same constants, texts, event
+  names and order; change both or neither), a `partial class` with one file per concern: `Game.cs` (constants,
+  route, emergency at `EmergencyIndex`, clocks, events as `GameEvent`s on `Emitted`), `Game.Zones.cs` (`Update`, vicinity/no-PPE, electrocution, respawn; distances
+  only through `Zones`), `Game.Steps.cs` (inventory, equip/choose/interact steps, order rule, `ActionFor`/`InteractWith`),
+  `Game.Climb.cs` (`Climb`/`ClimbEarly`/`ClimbDown`, `Elevation`, `Ladder`), `Game.Tools.cs` (tool in hand, use steps,
+  `UseAction`/`UseHeldTool`, emergency `Effect`), `Game.Report.cs` (report, hint; `GameReportTests` is a drift guard that
+  reads game.js's constants); C10's casualty rules wait for T-199;
+  `StationData.cs` is the station input (game.js's JSON names) and `GameData.cs` what the game reports.
 
 Invariants that span files:
 

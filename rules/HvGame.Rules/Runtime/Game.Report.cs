@@ -1,0 +1,163 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace HvGame.Rules
+{
+    public sealed partial class Game
+    {
+        /// <summary>The final report (game.js <c>report()</c>), also carried by the <c>finished</c> event.</summary>
+        public Report Report() => new Report
+        {
+            Seed = Seed,
+            Score = Score,
+            Max = Cases.Count * 100,
+            Lives = Lives,
+            MaxLives = MaxLives,
+            GameOver = GameOver,
+            TimeUp = TimeUp,
+            Outages = Outages,
+            RouteTimeLeft = JsRound(RouteTime),
+            Completed = Results.Count(r => r.Completed),
+            Cases = Cases.Select((kase, i) => new ReportCase(Results[i], kase.Recommendation, kase.CommonMistake)).ToList(),
+        };
+
+        /// <summary>JavaScript's <c>Math.round</c>: halves round up (towards +infinity), unlike <see cref="Math.Round(double)"/>.</summary>
+        public static double JsRound(double value) =>
+            double.IsInfinity(value) || double.IsNaN(value) ? value : Math.Floor(value + 0.5);
+
+        /// <summary>Text for the HUD legend's bottom line.</summary>
+        public string Hint(double x, double z)
+        {
+            if (Finished)
+            {
+                return "Route complete.";
+            }
+            var step = Step;
+            if (step == null)
+            {
+                return "";
+            }
+            var ladder = Elevation > 0
+                ? $"On the ladder ({Num(Elevation)} m): movement is locked; C or E climbs down. "
+                : "";
+            if (Elevation > 0 && step is InteractStep down && down.ClimbToM == 0)
+            {
+                return "On the ladder: press C or E to climb down.";
+            }
+            return ladder + GroundHint(x, z, step);
+        }
+
+        private string GroundHint(double x, double z, Step step)
+        {
+            if (!AtStation(x, z))
+            {
+                return InEmergency
+                    ? "EMERGENCY: go to the control kiosk (blue beacon)."
+                    : $"Follow the yellow line to station {Progress.Number}.";
+            }
+            if (step is EquipStep equip)
+            {
+                var unsafeItems = UnsafeEquipped();
+                if (unsafeItems.Count > 0)
+                {
+                    return $"Remove unsuitable items: {string.Join(", ", Labels(unsafeItems))} (press I).";
+                }
+                return $"Press I and equip: {string.Join(", ", Labels(Missing(equip.Items)))}.";
+            }
+            if (step is ChooseStep)
+            {
+                return "Press E to answer the question.";
+            }
+            var unsafeHeld = UnsafeEquipped();
+            if (unsafeHeld.Count > 0)
+            {
+                return $"Remove unsuitable items: {string.Join(", ", Labels(unsafeHeld))} (press I).";
+            }
+            if (step is UseStep use)
+            {
+                return $"{ToolAdvice(use)} at the highlighted part.";
+            }
+            return "Go to the highlighted part and press E.";
+        }
+    }
+
+    /// <summary>The final report of a run (game.js <c>report()</c>).</summary>
+    public sealed class Report
+    {
+        /// <summary>The run's seed.</summary>
+        public long Seed { get; set; }
+
+        /// <summary>Points of the completed stations.</summary>
+        public int Score { get; set; }
+
+        /// <summary>100 per route station, the emergency included.</summary>
+        public int Max { get; set; }
+
+        /// <summary>Lives left.</summary>
+        public int Lives { get; set; }
+
+        /// <summary>Lives at the start (<see cref="Game.MaxLives"/>).</summary>
+        public int MaxLives { get; set; }
+
+        /// <summary>No lives left.</summary>
+        public bool GameOver { get; set; }
+
+        /// <summary>The route clock ran out.</summary>
+        public bool TimeUp { get; set; }
+
+        /// <summary>Emergency time-outs.</summary>
+        public int Outages { get; set; }
+
+        /// <summary>Seconds left on the route clock, rounded as JavaScript's <c>Math.round</c>.</summary>
+        public double RouteTimeLeft { get; set; }
+
+        /// <summary>Completed stations.</summary>
+        public int Completed { get; set; }
+
+        /// <summary>One entry per route station: its result with the case's recommendation and common mistake.</summary>
+        public IReadOnlyList<ReportCase> Cases { get; set; } = Array.Empty<ReportCase>();
+    }
+
+    /// <summary>A station in the report: game.js's <c>{...result, recommendation, common_mistake}</c>.</summary>
+    public sealed class ReportCase
+    {
+        internal ReportCase(CaseResult result, string recommendation, string commonMistake)
+        {
+            Id = result.Id;
+            Title = result.Title;
+            Emergency = result.Emergency;
+            Points = result.Points;
+            Completed = result.Completed;
+            Events = result.Events.ToList();
+            Recommendation = recommendation;
+            CommonMistake = commonMistake;
+        }
+
+        /// <summary>Case id.</summary>
+        public string Id { get; }
+
+        /// <summary>Title ("Emergency: ..." for the emergency).</summary>
+        public string Title { get; }
+
+        /// <summary>True for the emergency.</summary>
+        public bool Emergency { get; }
+
+        /// <summary>Points left.</summary>
+        public int Points { get; }
+
+        /// <summary>All steps done.</summary>
+        public bool Completed { get; }
+
+        /// <summary>Penalties and outages, in order.</summary>
+        public IReadOnlyList<ResultEvent> Events { get; }
+
+        /// <summary>The case's recommendation.</summary>
+        public string Recommendation { get; }
+
+        /// <summary>The case's common mistake.</summary>
+        public string CommonMistake { get; }
+    }
+}

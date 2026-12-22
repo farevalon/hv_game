@@ -73,6 +73,31 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   `tests/parity/zones.json`, so the three agree on the same rows.
 - `Selection.cs` is the third twin of the seeded draw (`generator.py`, `random.js`); its tests read
   `tests/parity/seeds.json`.
+- `Game` is the C# twin of `web/js/game.js`: one `partial class` split by concern, so each part can be reviewed on
+  its own. `Game.cs` holds game.js's constants (`Penalty`, `EmergencyAfter`, `MaxLives`, `StationRadius`,
+  `DeathSeconds`, `WarningInterval`, `VerdictRank`), the route with the emergency inserted at `EmergencyIndex`, both
+  clocks from `pool.timing` (`Tick`, `Outage`, `NextCase`) and the event stream; `Game.Zones.cs` the per-frame
+  `Update` (vicinity warning, no-PPE charge once per charged station and part, electrocution, death sequence,
+  respawn), measuring only through `Zones.DistanceToBox` at `Elevation`; `Game.Steps.cs` the inventory and the
+  equip, choose and interact steps (window, `requires`, unsuitable items, too close, the order rule with its
+  near-miss warning, de-energising by `deenergised_by`) and E on an aimed `Hit` (`ActionFor` kinds `decide`, `step`,
+  `later`, `inspect`, `none`; `InteractWith`); `Game.Climb.cs` the climb steps (`Climb`, `ClimbEarly`: the order rule
+  warns and the player climbs, then the zone rule judges at the climbed height; `ClimbDown`; on a ladder `ActionFor`
+  gives `climbDown` for anything but the current step or its question); `Game.Tools.cs` the tool in hand (`Hold`,
+  `SelectSlot` 1-9, `CycleTool`, `SwitchToLastTool` Q, `ToolSlots` in pool order) and X (`UseAction` kinds `use`,
+  `wrongTool`, `idle`, `noTool`, `none`; `UseHeldTool` with the `[min_m, max_m]` window, `outside_zones` and the
+  distractor charge once per step), plus the emergency's `Effect` passed through from the pool; `Game.Report.cs` the
+  report (every field of game.js's `report()`, `RouteTimeLeft` rounded as `Math.round`) and the hint for every step
+  type and state. `GameReportTests` reads `web/js/game.js` and fails if `PENALTY`, `EMERGENCY_AFTER`, `MAX_LIVES`,
+  `STATION_RADIUS`, `DEATH_SECONDS`, `WARNING_INTERVAL` or `VERDICT_RANK` changes without its C# twin. The casualty rules of C10 (`touch`, `pushFree`) come with T-199.
+  `Equipped` is an insertion-ordered set like JavaScript's `Set`, so texts list items in game.js's order.
+  `StationData.cs` has the plain station data the scene passes in (approach, live parts with box and voltage, targets
+  with optional footprint `box` and `facing`, ladder `stands`) and the aimed `Hit`, with game.js's JSON names;
+  `GameData.cs` the values the game reports. Events: every `emit` of game.js is a `GameEvent` (game.js's name, its
+  arguments in the same order) raised on `Game.Emitted`, with `On(name, handler)` as in game.js; a C# run can be
+  compared with a web run event by event. Texts and event order follow game.js exactly; numbers in texts are
+  printed as JavaScript does (`Game.Num`). The tests (`Game*Tests.cs`) mirror the Node tests of the same name, with
+  hand-built stations as there and safety values and step distances from the pool.
 - pytest runs the C# tests as well (`tests/test_rules_dotnet.py`): it exports the pool to a temporary file, sets
   `HVGAME_CASES_JSON` and calls `dotnet test rules`. It looks for `dotnet` in `HVGAME_DOTNET` (the full path, for a
   machine where an old SDK comes first on the PATH; set it in your shell profile, not in the repository) and else
