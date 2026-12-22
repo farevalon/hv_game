@@ -275,17 +275,14 @@ namespace HvGame.Rules.Tests
             var use = kase.Steps.OfType<UseStep>().Single();
             Assert.That((use.Tool, use.Target), Is.EqualTo(("co2_extinguisher", "fire_base")));
             Assert.That(kase.Steps.Select(s => s.Type), Is.EqualTo(new[] { "choose", "interact", "interact", "choose", "use", "choose" }));
-            // The targets stations.js builds for C11 at slot 2 (facing +z), as main.js passes them (gameTarget).
+            // The targets stations.js builds for C11 at slot 2 (facing +z) and its approach, as main.js passes them:
+            // read from the seed-42 trace of scripts/traces.mjs (no geometry literals here).
             var slot = GamePool.Layout.Slots[2];
             Assert.That((slot.X, slot.Z, slot.FacingDeg), Is.EqualTo((0.0, -7.5, 0.0)));
-            var targets = new Dictionary<string, Target>
-            {
-                ["fire_base"] = new Target(0, 0.3, -7.2, B(-0.550000011920929, 0.1499999880790711, -7.900000011920929,
-                    0.550000011920929, 1.7500000119209291, -7.299999988079071), new FloorPoint(0, 1)),
-                ["alarm_point"] = new Target(1.6, 1.37, -6.25),
-                ["isolator"] = new Target(-2.62, 0.975, -6.9, facing: new FloorPoint(-1, 0)),
-            };
-            var approach = new FloorPoint(slot.X, slot.Z + 2.2); // main.js APPROACH_M in front of the slot
+            var (recorded, recordedSlot) = Trace.Load("full-marks-seed-42").StationOf("C11");
+            Assert.That((int)recordedSlot, Is.EqualTo(2), "C11 stands at slot 2 in the seed-42 run");
+            var targets = recorded.Targets;
+            var approach = recorded.Approach;
             var station = new StationData { Targets = targets, Approach = approach };
             var game = new Game(GamePool, new[] { kase }, new[] { station }, 1, approach);
             var events = new Recorder(game);

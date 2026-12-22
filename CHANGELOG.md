@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2, trace parity and C# view models (PR link pending, not merged yet)
+
+#### Added
+
+- Trace parity (T-76): `scripts/traces.mjs` records 13 scripted runs of release v2.0 from `web/js/game.js` with the
+  stations of `stations.js` at main.js's slots into `tests/parity/traces/*.json`: the whole route at full marks and
+  with typical mistakes (seeds 1, 2 and 42: every v2.0 case, E01 and E04, E04 extinguished at its 1.75 m limit), a
+  death and respawn, game over, a route time-out, an emergency time-out per emergency, tool switching (1-9, Q, the
+  wheel) and an out-of-order near-miss. The C# `TraceParityTests` replay every trace on `Game` with identical events,
+  return values, state and report, through one serializer with game.js's JSON names (`TraceJson`). `--check` (pytest
+  `tests/test_traces.py`) fails on a stale, missing or extra trace. The C11 test reads its slot-2 targets from the
+  seed-42 trace instead of literals. No difference between game.js and the C# Game was found.
+
 ### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
 
 #### Added
