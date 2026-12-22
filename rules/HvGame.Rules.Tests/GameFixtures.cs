@@ -99,13 +99,76 @@ namespace HvGame.Rules.Tests
             return (game, kase, emergency, new Recorder(game));
         }
 
-        /// <summary>finishCurrentCase(): complete the current case so NextCase moves on.</summary>
+        /// <summary>finishCurrentCase(): play the current case right, everything at the origin.</summary>
         public static void FinishCurrentCase(Game game)
         {
-            // Shortcut until the step rules (Game.Steps.cs) exist: the state completeStep leaves after the last step.
-            game.StepIndex = game.Kase!.Steps.Count;
-            game.Results[game.CaseIndex].Completed = true;
-            game.Paused = true;
+            while (game.Step != null)
+            {
+                switch (game.Step)
+                {
+                    case ChooseStep choose:
+                        game.Interact(0, 0);
+                        game.Answer(choose.Answer);
+                        game.CloseQuestion();
+                        break;
+                    case EquipStep equip:
+                        foreach (var id in equip.Items)
+                        {
+                            game.ToggleItem(id);
+                        }
+                        game.CheckEquip();
+                        break;
+                    default:
+                        game.Interact(0, 0);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>makeSpreadGame(): C07 with its targets 3 m apart plus a decoy; at c07-disconnect with the kit on.</summary>
+        public static (Game Game, Recorder Events) MakeSpreadGame()
+        {
+            var kase = CaseById("C07");
+            var station = new StationData
+            {
+                Approach = new FloorPoint(0, 0),
+                Targets =
+                {
+                    ["isolator"] = new Target(0, 1, 0), ["lock"] = new Target(0, 1, 3), ["test_point"] = new Target(0, 1, -3),
+                    ["earth_switch"] = new Target(3, 1, 0), ["cover"] = new Target(3, 1, 3), ["decoy"] = new Target(-3, 1, 0),
+                },
+            };
+            var game = new Game(GamePool, new[] { kase }, new[] { station }, 1, new FloorPoint(0, 0));
+            var events = new Recorder(game);
+            game.StepIndex = kase.Steps.ToList().FindIndex(s => s.Id == "c07-disconnect");
+            foreach (var id in kase.Steps.OfType<EquipStep>().First().Items)
+            {
+                game.Equipped.Add(id);
+            }
+            return (game, events);
+        }
+
+        /// <summary>
+        /// boxGame(): a synthetic case with one step on a 2 m wide cabinet at the origin facing +z (its target point is
+        /// the centre of the front face). <paramref name="step"/> overrides the step's fields.
+        /// </summary>
+        public static (Game Game, Target Cabinet, Recorder Events, Hit Hit) BoxGame(object step)
+        {
+            var fields = JObject.FromObject(new
+            {
+                id = "cy-1", text = "Open the cabinet", target = "cabinet", min_m = 0.3, max_m = 0.8,
+                requires = Array.Empty<string>(), done_text = "Open.",
+            });
+            fields.Merge(JObject.FromObject(step));
+            var kase = MakeCase(new
+            {
+                id = "CY", title = "Cabinet", voltage = "lv460", station = "lv_panel_460", briefing = "", recommendation = "",
+                common_mistake = "", sources = new[] { "test" }, steps = new[] { fields },
+            });
+            var cabinet = new Target(0, 1, 0.25, B(-1, 0, -0.25, 1, 2, 0.25), new FloorPoint(0, 1));
+            var station = new StationData { Targets = { ["cabinet"] = cabinet }, Approach = new FloorPoint(0, 2) };
+            var game = new Game(GamePool, new[] { kase }, new[] { station }, 1, new FloorPoint(0, 2));
+            return (game, cabinet, new Recorder(game), new Hit(0, "cabinet", "cabinet"));
         }
 
         /// <summary>Round-trip helper: serialise with game.js's JSON names and read back.</summary>

@@ -216,6 +216,60 @@ namespace HvGame.Rules
         public bool GameOver { get; }
     }
 
+    /// <summary>
+    /// What E (<see cref="Game.ActionFor"/>) or X (<c>Game.UseAction</c>) does on an aimed object: game.js's
+    /// <c>{kind, prompt}</c>, with the later step for <c>later</c>/<c>climb</c> and the part for the casualty kinds.
+    /// </summary>
+    public sealed class GameAction
+    {
+        /// <summary>No input now.</summary>
+        public static readonly GameAction None = new GameAction("none", "");
+
+        /// <summary>Create an action.</summary>
+        public GameAction(string kind, string prompt, InteractStep? step = null, LivePart? part = null)
+        {
+            Kind = kind;
+            Prompt = prompt;
+            Step = step;
+            Part = part;
+        }
+
+        /// <summary>game.js's kind, e.g. <c>step</c>, <c>later</c>, <c>inspect</c>, <c>use</c>.</summary>
+        public string Kind { get; }
+
+        /// <summary>The prompt to show ("" for none).</summary>
+        public string Prompt { get; }
+
+        /// <summary>The later step (<c>later</c>, <c>climb</c>), or null.</summary>
+        public InteractStep? Step { get; }
+
+        /// <summary>The casualty's live part (C10), or null.</summary>
+        public LivePart? Part { get; }
+
+        /// <inheritdoc/>
+        public override string ToString() => $"{Kind}: {Prompt}";
+    }
+
+    /// <summary>The result of answering a question (game.js <c>answer()</c>).</summary>
+    public sealed class AnswerResult
+    {
+        internal AnswerResult(bool correct, string explanation, string answer)
+        {
+            Correct = correct;
+            Explanation = explanation;
+            Answer = answer;
+        }
+
+        /// <summary>The chosen option was the right one.</summary>
+        public bool Correct { get; }
+
+        /// <summary>Why.</summary>
+        public string Explanation { get; }
+
+        /// <summary>The right option's text.</summary>
+        public string Answer { get; }
+    }
+
     /// <summary>Station number along the route (game.js <c>progress</c>).</summary>
     public sealed class ProgressInfo
     {

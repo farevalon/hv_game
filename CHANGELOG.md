@@ -21,6 +21,11 @@ All notable changes to this project are documented here. The format follows
   and part, the nearest part within 6 m), `VerdictAt`, `DistanceTo` (through `Zones`, at `Elevation`), `NoPpe`,
   `Electrocute` with lives and game over, `StrikePoint`, the death sequence and `Respawn`/`RespawnPoint`; NUnit
   twins of the seven Node zone tests (T-73).
+- C# `Game` part 3 (`Game.Steps.cs`): `ToggleItem`, `CheckEquip`, `Interact`, `TargetDistance` to a footprint,
+  `FacesTarget`/`WrongSide`, `InteractPrompt`, `StepBlocked`, the order rule (`LaterStepInReach`, `OutOfOrder`:
+  near-miss warned once, then charged), `FlagPenalty`, `Answer`, `CloseQuestion`, `CompleteStep` (de-energising, the
+  effect event, `caseDone`) and `ActionFor`/`InteractWith` for E on an aimed object; NUnit twins of the Node step
+  tests and the E halves of the footprint and wrong-side prompt tests (T-74).
 
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 

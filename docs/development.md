@@ -76,7 +76,10 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   `DeathSeconds`, `WarningInterval`, `VerdictRank`), the route with the emergency inserted at `EmergencyIndex`, both
   clocks from `pool.timing` (`Tick`, `Outage`, `NextCase`) and the event stream; `Game.Zones.cs` the per-frame
   `Update` (vicinity warning, no-PPE charge once per charged station and part, electrocution, death sequence,
-  respawn), measuring only through `Zones.DistanceToBox` at `Elevation`; `Game.Report.cs` the report and the hint.
+  respawn), measuring only through `Zones.DistanceToBox` at `Elevation`; `Game.Steps.cs` the inventory and the
+  equip, choose and interact steps (window, `requires`, unsuitable items, too close, the order rule with its
+  near-miss warning, de-energising by `deenergised_by`) and E on an aimed `Hit` (`ActionFor` kinds `decide`, `step`,
+  `later`, `inspect`, `none`; `InteractWith`); `Game.Report.cs` the report and the hint.
   `Equipped` is an insertion-ordered set like JavaScript's `Set`, so texts list items in game.js's order.
   `StationData.cs` has the plain station data the scene passes in (approach, live parts with box and voltage, targets
   with optional footprint `box` and `facing`, ladder `stands`) and the aimed `Hit`, with game.js's JSON names;
