@@ -314,21 +314,18 @@ test("emergency selection matches the Python generator", () => {
   assert.throws(() => selectEmergency(0, 1));
 });
 
-test("release v2.0 selection matches the Python generator", () => {
-  // Same table as tests/test_generator.py::RELEASE_KNOWN (the draw on the subset in its listed order).
-  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
-  const known = {
-    42: [["C06", "C01", "C11", "C05", "C07"], "E04"],
-    1: [["C06", "C02", "C07", "C11", "C01"], "E01"],
-    2: [["C07", "C05", "C06", "C01", "C11"], "E04"],
-  };
-  for (const [seed, [ids, emergency]] of Object.entries(known)) {
-    const run = selectRun(pool, Number(seed), "v2.0");
-    assert.deepEqual([run.cases.map((c) => c.id), run.emergency.id], [ids, emergency]);
+test("release v2.0: the subset keeps its listed order and every fixture run of it draws from it", () => {
+  // Expected runs come from tests/parity/seeds.json (scripts/parity.py), like tests/test_generator.py; no typed table.
+  const runs = SEEDS.runs.filter((r) => r.release === "v2.0");
+  assert.ok(runs.length >= 3);
+  const subset = releaseSubset(POOL, "v2.0");
+  assert.deepEqual(subset.cases.map((c) => c.id), SEEDS.releases["v2.0"].cases);
+  assert.deepEqual(subset.emergencies.map((e) => e.id), SEEDS.releases["v2.0"].emergencies);
+  for (const { seed, cases, emergency } of runs) {
+    const run = selectRun(POOL, seed, "v2.0");
+    assert.deepEqual([run.cases.map((c) => c.id), run.emergency.id], [cases, emergency], `seed ${seed}`);
+    assert.ok(cases.every((id) => SEEDS.releases["v2.0"].cases.includes(id)));
   }
-  const subset = releaseSubset(pool, "v2.0");
-  assert.deepEqual(subset.cases.map((c) => c.id), ["C01", "C02", "C05", "C06", "C07", "C11"]);
-  assert.deepEqual(subset.emergencies.map((e) => e.id), ["E01", "E04"]);
 });
 
 test("without a release the run is the whole-pool draw", () => {
