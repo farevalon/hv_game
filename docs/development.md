@@ -78,6 +78,26 @@ Pull request checklist:
 4. Safety values changed only in `docs/safety-basis.md` and `cases/pool.yaml`, with sources.
 5. Seed and zone parity tests still pass in Python and JS.
 
+## Library docs for agents (Context7)
+
+`.mcp.json` registers the [Context7](https://context7.com) MCP server for Claude Code, so the agents can look up
+current documentation for the libraries this project uses (three.js 0.170, Playwright, pydantic, MkDocs, uv, and
+Unity for version 2) instead of relying on what the model remembers. It is the remote server
+`https://mcp.context7.com/mcp`: nothing is installed. Claude Code asks once to approve project servers; check with
+`claude mcp list`.
+
+It works without a key. For higher rate limits, get a free API key at context7.com and add it for yourself only, at
+local scope. That entry overrides the shared one and is stored in plain text in your own `~/.claude.json`, outside
+the repo, so it is never committed:
+
+```bash
+claude mcp add --scope local --transport http context7 https://mcp.context7.com/mcp \
+  --header "Authorization: Bearer $CONTEXT7_API_KEY"
+```
+
+Context7 accepts the key as `Authorization: Bearer <key>` (its README) or as a `CONTEXT7_API_KEY: <key>` header (its
+Claude Code example).
+
 ## Agents and the kanban board
 
 The work is split between six agents in `.claude/agents/`. They are **project-neutral**: the same files are

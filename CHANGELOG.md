@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Context7 library docs for the agents ([#30](https://github.com/farevalon/hv_game/pull/30), not merged yet)
+
+#### Added
+
+- `.mcp.json` registers the Context7 MCP server (remote `https://mcp.context7.com/mcp`, no install, no key needed)
+  so Claude Code and the project agents look up current library docs (three.js, Playwright, pydantic, MkDocs, uv,
+  Unity) before using an API (T-184, user request). Rule in CLAUDE.md "Agent workflow"; setup and the optional
+  local-scope API key in docs/development.md.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 115,012,120 tokens (1,698 in / 548,046 out / 3,547,514 cache write / 110,914,862 cache read), API-equivalent cost $51.91 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28 and #29 (all work since 2026-12-22), so the lines overlap.
+
 ### License: all rights reserved ([#29](https://github.com/farevalon/hv_game/pull/29), not merged yet)
 
 #### Changed
