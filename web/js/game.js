@@ -7,6 +7,8 @@ export const EMERGENCY_AFTER = 2; // the emergency interrupts the route after th
 export const MAX_LIVES = 3; // electrocution (entering a live working zone) costs one life; none left = game over
 export const STATION_RADIUS = 5.0; // metres from the station's approach point where its steps can be done
 export const DEATH_SECONDS = 3.2; // electrocution sequence: input frozen, clocks paused, then respawn
+export const TOUCH_REACH_M = 0.7; // E on a casualty still in contact within arm's reach (from the body surface) = touch
+export const PUSH_REACH_M = 1.5; // X on them with a held object (a broom handle's length)
 const WARNING_INTERVAL = 1.2;
 const VERDICT_RANK = { ok: 0, warning: 1, violation_no_ppe: 2, violation_live_zone: 3 };
 
@@ -28,7 +30,8 @@ export function strikePoint(x, z, box, elevation = 0) {
 }
 
 /**
- * stations: [{live: [{label, voltage, box: {min, max}, deenergisable}], targets: {name: {x, y, z}}, approach: {x, z},
+ * stations: [{live: [{label, voltage, box: {min, max}, deenergisable, victim?, target?}] (victim: a casualty in
+ * contact; target: the step target it covers, see liveVictim), targets: {name: {x, y, z}}, approach: {x, z},
  * stands (optional): {ladderTarget: {x, z}} where the player stands while on that ladder}]
  * background: [{label, voltage, box}] (always live).
  * emergency / emergencyStation (optional): an emergency case and its station, inserted into the route after
@@ -424,7 +427,7 @@ export class Game {
     }
     // interact step: the current target if it is within reach
     const goal = this.station.targets[step.target];
-    const d = Math.hypot(x - goal.x, z - goal.z);
+    const d = this.targetDistance(goal, x, z);
     if (d > step.max_m) {
       const other = this.laterStepInReach(x, z, d);
       if (other) {
@@ -434,8 +437,60 @@ export class Game {
       }
       return;
     }
+    if (this.wrongSide(step, goal, x, z, d)) {
+      this.emit("say", `Wrong side: go round to the front. ${step.text}.`, "info", 3);
+      return;
+    }
     if (this.stepBlocked(step, d)) return;
     this.completeStep();
+  }
+
+  /** Distance from the player at (x, z) to a step target: to the footprint of its `box` if the station gives one
+   * (an extended object such as a cabinet, so min_m/max_m hold on every side), else to its point. Body centre, as
+   * min_m/max_m are. */
+  targetDistance(goal, x, z) {
+    if (!goal) return Infinity;
+    if (!goal.box) return Math.hypot(x - goal.x, z - goal.z);
+    const dx = Math.max(goal.box.min.x - x, 0, x - goal.box.max.x);
+    const dz = Math.max(goal.box.min.z - z, 0, z - goal.box.max.z);
+    return Math.hypot(dx, dz);
+  }
+
+  /** True unless the target has a `facing` (unit {x, z}) and the player at (x, z) is behind its front plane. */
+  facesTarget(goal, x, z) {
+    if (!goal?.facing) return true;
+    return (x - goal.x) * goal.facing.x + (z - goal.z) * goal.facing.z > 0;
+  }
+
+  /** True if the player at distance `d` (within reach, not too close) stands behind the front of a target with a
+   * `facing`: interact() and the X/E prompts then say "go round to the front". */
+  wrongSide(step, goal, x, z, d) {
+    return d >= step.min_m && !this.facesTarget(goal, x, z);
+  }
+
+  /** The prompt for an interact step on `key` (E or X): move closer, go round to the front, or the step. */
+  interactPrompt(step, x, z, key) {
+    const goal = this.station.targets[step.target];
+    const d = this.targetDistance(goal, x, z);
+    if (d > step.max_m) return `Move closer (${step.max_m} m) — ${step.text}`;
+    if (this.wrongSide(step, goal, x, z, d)) return `Go round to the front — ${step.text}`;
+    return `${key}: ${step.text}`;
+  }
+
+  /** The E prompt for a use step: go round to the front (within reach, behind a target with a `facing`), or which
+   * tool to take. */
+  usePrompt(step, x, z) {
+    const goal = this.station.targets[step.target];
+    const d = this.targetDistance(goal, x, z);
+    const back = d <= step.max_m && this.wrongSide(step, goal, x, z, d);
+    return back ? `Go round to the front — ${step.text}` : `${this.toolAdvice(step)} — ${step.text}`;
+  }
+
+  /** An item's label for use mid-sentence ("the dry wooden broom"): a leading capital is lowered unless the word
+   * is an acronym ("CO2" stays). */
+  itemName(id) {
+    const label = this.items[id]?.label ?? id;
+    return /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
   }
 
   /** The rules every interact or use step checks once the player is within its reach (distance `d` to the
@@ -468,24 +523,43 @@ export class Game {
    * What X does with the held tool on an aimed object `hit` (as for actionFor) with the player at (x, z) (pure, no
    * side effects). Returns {kind, prompt}: "use" (the current step wants this tool on this target: a use step, or an
    * interact step that requires the held tool), "wrongTool" (the current use step's target, with another tool),
-   * "idle" (a tool in hand, nothing to use it on), "noTool" (empty hand) or "none" (no input now).
+   * "pushFree" (a casualty still in contact, within PUSH_REACH_M: never rewarded while the supply can be switched
+   * off; a conductive item electrocutes), "idle" (a tool in hand, nothing to use it on), "noTool" (empty hand) or "none" (no input now).
    */
   useAction(hit, x, z) {
     if (this.finished || this.paused || this.dying) return { kind: "none", prompt: "" };
     if (!this.held) return { kind: "noTool", prompt: "" };
     const step = this.step;
-    const label = this.items[this.held]?.label ?? this.held;
+    const label = this.itemName(this.held);
+    if (this.liveVictim(hit, x, z, PUSH_REACH_M)) return { kind: "pushFree", prompt: `X: push the casualty free with the ${label}` };
     const onTarget = this.aimsAtStep(hit, x, z);
     if (onTarget && step.type === "use") {
       if (this.held !== step.tool) return { kind: "wrongTool", prompt: `X: use the ${label}` };
       const goal = this.station.targets[step.target];
-      const far = goal && Math.hypot(x - goal.x, z - goal.z) > step.max_m;
-      return { kind: "use", prompt: far ? `Move closer (${step.max_m} m) — ${step.text}` : `X: ${step.text}` };
-    }
-    if (onTarget && step.type === "interact" && step.requires.includes(this.held)) {
+      const d = this.targetDistance(goal, x, z);
+      if (d > step.max_m) return { kind: "use", prompt: `Move closer (${step.max_m} m) — ${step.text}` };
+      if (this.wrongSide(step, goal, x, z, d)) return { kind: "use", prompt: `Go round to the front — ${step.text}` };
+      if (this.zoneBlocks(step, x, z)) return { kind: "use", prompt: `Step back out of the zone — ${step.text}` };
       return { kind: "use", prompt: `X: ${step.text}` };
     }
+    if (onTarget && step.type === "interact" && step.requires.includes(this.held)) {
+      return { kind: "use", prompt: this.interactPrompt(step, x, z, "X") };
+    }
     return { kind: "idle", prompt: "" };
+  }
+
+  /** True if a use step with `outside_zones` is tried from inside a zone of any live part at (x, z). */
+  zoneBlocks(step, x, z) {
+    return Boolean(step.outside_zones) && this.verdictAt(x, z) !== "ok";
+  }
+
+  /** The energised casualty (a live part with `victim` and the `target` it covers) of the current station that
+   * `hit` aims at, within `reach` metres of the player's body surface at (x, z), or null. While the supply is on,
+   * the casualty is part of the circuit. */
+  liveVictim(hit, x, z, reach = TOUCH_REACH_M) {
+    if (!hit?.target || hit.station !== this.caseIndex || this.deenergised.has(this.caseIndex)) return null;
+    const part = this.station?.live.find((p) => p.victim && p.target === hit.target);
+    return part && this.distanceTo(x, z, part) <= reach ? part : null;
   }
 
   /** True if `hit` means the current interact/use step's target at this station (the target itself, or, within
@@ -495,8 +569,7 @@ export class Game {
     if (!hit || hit.station !== this.caseIndex || !this.atStation(x, z)) return false;
     if (step?.type !== "interact" && step?.type !== "use") return false;
     if (hit.target === step.target) return true;
-    const goal = this.station.targets[step.target];
-    return Boolean(goal) && Math.hypot(x - goal.x, z - goal.z) <= step.max_m;
+    return this.targetDistance(this.station.targets[step.target], x, z) <= step.max_m;
   }
 
   /**
@@ -508,19 +581,40 @@ export class Game {
   useHeldTool(hit, x, z) {
     const action = this.useAction(hit, x, z);
     const step = this.step;
-    const label = this.items[this.held]?.label ?? this.held;
+    const label = this.itemName(this.held);
     if (action.kind === "use" && step.type === "interact") {
       this.interact(x, z);
     } else if (action.kind === "use") {
       const goal = this.station.targets[step.target];
-      const d = Math.hypot(x - goal.x, z - goal.z);
+      const d = this.targetDistance(goal, x, z); // to the target's footprint if it has one
       if (d > step.max_m) this.emit("say", `Move closer (${step.max_m} m): ${step.text}.`, "info", 3);
-      else if (!this.stepBlocked(step, d)) this.completeStep();
+      else if (this.wrongSide(step, goal, x, z, d)) this.emit("say", `Wrong side: go round to the front. ${step.text}.`, "info", 3);
+      else if (this.stepBlocked(step, d)) return action;
+      else if (this.zoneBlocks(step, x, z)) {
+        // C12: a non-contact inspection counts only from outside every zone (docs/safety-basis.md § Thermography).
+        this.emit("say", `Inside the vicinity zone: step back until the distance meter is green, then press X. ${step.text}.`, "warning", 4);
+        this.flagPenalty("too_close", `Took the reading from inside a vicinity zone: ${step.text}`);
+      } else this.completeStep();
     } else if (action.kind === "wrongTool") {
       const item = this.items[this.held];
       this.emit("say", `Wrong tool: ${item?.unsafe ?? `the ${label} is not for this step.`} Select the ${this.labels([step.tool])[0]} (1-9 or the mouse wheel).`, "warning", 5);
       this.emit("sound", "violation");
       if (item?.unsafe) this.flagPenalty("unsafe_item", `Used the ${label}: ${item.unsafe}`, `${this.kase.id}:${this.stepIndex}:use:${this.held}`);
+    } else if (action.kind === "pushFree") {
+      // docs/safety-basis.md § 8: an insulating object is the last resort, only if the supply cannot be switched off;
+      // the pool marks each item's `electrical` behaviour.
+      const item = this.items[this.held];
+      if (item?.electrical === "conductive") {
+        const part = this.liveVictim(hit, x, z, PUSH_REACH_M);
+        this.electrocute({ part, level: this.pool.voltages[part.voltage] }, x, z);
+        if (!this.finished) this.emit("say", `The ${label} conducts: it put you in the casualty's circuit. Switch off at the main switch first.`, "danger", 7);
+      } else {
+        const text = item?.electrical === "insulating"
+          ? `The ${label} insulates, but pushing a casualty free with it is a last resort, only if the supply cannot be switched off. The main switch is within reach: switch it off first.`
+          : `The ${label} is not a rescue object: never push a casualty with it. Switch off at the main switch first.`;
+        this.emit("say", text, "warning", 6);
+        this.flagPenalty("order", `Tried to push the casualty free with the ${label} while the supply could be switched off`, `${this.kase.id}:pushFree`);
+      }
     } else if (action.kind === "noTool") {
       this.emit("say", "Nothing in hand: select a tool with 1-9 or the mouse wheel (press I to take tools).", "info", 3);
     } else if (action.kind === "idle") {
@@ -549,7 +643,8 @@ export class Game {
    * target), "later" (a later step's target at this station: the order rule applies), "climb" (the ladder of a
    * later climb step: the order rule applies, but the player does climb, and the zone rule judges the height),
    * "climbDown" (on a ladder, anything but the current step), "inspect" (plain equipment, or anything away from the
-   * current station: info only), or "none".
+   * current station: info only), "touch" (a casualty still in contact within arm's reach, with `part`: grabbing
+   * them is an electrocution, see liveVictim), or "none".
    */
   actionFor(hit, x, z) {
     const action = this.groundAction(hit, x, z);
@@ -564,24 +659,29 @@ export class Game {
     if (this.finished || this.paused || this.dying) return { kind: "none", prompt: "" };
     const step = this.step;
     const here = this.atStation(x, z);
+    // A casualty still in contact within arm's reach: E means grabbing them (before any question at the station).
+    const victim = here ? this.liveVictim(hit, x, z) : null;
+    if (victim) return { kind: "touch", prompt: "E: pull the casualty free by hand", part: victim };
     if (here && step?.type === "choose") return { kind: "decide", prompt: `E: decide — ${step.text}` };
     if (!hit) return { kind: "none", prompt: "" };
     if (here && hit.station === this.caseIndex && hit.target) {
-      if (step?.type === "use" && step.target === hit.target) return { kind: "step", prompt: `${this.toolAdvice(step)} — ${step.text}` };
-      if (step?.type === "interact" && step.target === hit.target) {
-        const goal = this.station.targets[step.target];
-        const far = goal && Math.hypot(x - goal.x, z - goal.z) > step.max_m;
-        return { kind: "step", prompt: far ? `Move closer (${step.max_m} m) — ${step.text}` : `E: ${step.text}` };
-      }
+      if (step?.type === "use" && step.target === hit.target) return { kind: "step", prompt: this.usePrompt(step, x, z) };
+      if (step?.type === "interact" && step.target === hit.target) return { kind: "step", prompt: this.interactPrompt(step, x, z, "E") };
       const later = this.kase.steps.slice(this.stepIndex + 1).find((s) => s.type === "interact" && s.target === hit.target);
       if (later && later.climb_to_m > 0 && this.elevation === 0) return { kind: "climb", prompt: `E: ${later.text}`, step: later };
       if (later && this.elevation === 0) return { kind: "later", prompt: `E: use the ${hit.label}`, step: later };
     }
     // Close to the current target, any mesh of this station (housing, a part) means the step: a target nearer
     // than the camera offset may be impossible to put under the crosshair.
-    if (here && hit.station === this.caseIndex && step?.type === "interact") {
+    // The same for use steps on a target with a footprint or a front, so from behind a housing that hides the target
+    // (C11) the prompt still says to go round to the front, whatever is in hand. Other use steps (a long reach such
+    // as the C12 camera) keep "inspect" on the station's other meshes.
+    if (here && hit.station === this.caseIndex && (step?.type === "interact" || step?.type === "use")) {
       const goal = this.station.targets[step.target];
-      if (goal && Math.hypot(x - goal.x, z - goal.z) <= step.max_m) return { kind: "step", prompt: `E: ${step.text}` };
+      const shaped = step.type === "interact" || Boolean(goal?.box || goal?.facing);
+      if (goal && shaped && this.targetDistance(goal, x, z) <= step.max_m) {
+        return { kind: "step", prompt: step.type === "use" ? this.usePrompt(step, x, z) : this.interactPrompt(step, x, z, "E") };
+      }
     }
     return { kind: "inspect", prompt: `E: inspect the ${hit.label}` };
   }
@@ -591,6 +691,8 @@ export class Game {
     const action = this.actionFor(hit, x, z);
     if (action.kind === "decide" || action.kind === "step" || (action.kind === "none" && !hit)) {
       this.interact(x, z);
+    } else if (action.kind === "touch") {
+      this.electrocute({ part: action.part, level: this.pool.voltages[action.part.voltage] }, x, z);
     } else if (action.kind === "later") {
       this.outOfOrder(action.step);
     } else if (action.kind === "climb") {
@@ -624,7 +726,7 @@ export class Game {
   climbEarly(step, x, z) {
     if (this.paused || this.dying || this.elevation > 0) return;
     const goal = this.station.targets[step.target];
-    if (Math.hypot(x - goal.x, z - goal.z) > step.max_m) {
+    if (this.targetDistance(goal, x, z) > step.max_m) {
       this.emit("say", `Move closer (${step.max_m} m) to the ladder.`, "info", 2);
       return;
     }
@@ -668,7 +770,7 @@ export class Game {
       if (s.type !== "interact" || s.target === current.target) return false;
       const pos = this.station.targets[s.target];
       if (!pos) return false;
-      const ds = Math.hypot(x - pos.x, z - pos.z);
+      const ds = this.targetDistance(pos, x, z);
       return ds <= s.max_m && ds < d;
     }) ?? null;
   }
@@ -700,16 +802,23 @@ export class Game {
   completeStep() {
     const step = this.step;
     const kase = this.kase;
-    if (step.type === "interact" || step.type === "use") {
-      if (step.climb_to_m !== undefined && step.climb_to_m !== null) this.climb(step);
-      this.emit("effect", this.caseIndex, step.target);
-      this.emit("say", step.done_text, "success", 4);
-    } else if (step.type === "equip") {
-      this.emit("say", "Equipment complete.", "success", 2);
-    }
+    const acted = step.type === "interact" || step.type === "use";
+    let isolated = "";
     if (kase.deenergised_by === step.id) {
       this.deenergised.add(this.caseIndex);
-      this.emit("say", `${step.type === "interact" ? step.done_text + " " : ""}The station's live parts are now isolated.`, "success", 4);
+      // A station may keep exposed parts live after its isolation step (C10: the main switch frees the casualty, but
+      // without the five safety rules the busbars are still treated as live).
+      const stillLive = this.station.live.some((p) => !p.deenergisable);
+      isolated = stillLive ? "Other exposed parts at this station stay live: keep your distance from them." : "The station's live parts are now isolated.";
+    }
+    if (acted) {
+      if (step.climb_to_m !== undefined && step.climb_to_m !== null) this.climb(step);
+      this.emit("effect", this.caseIndex, step.target);
+      // One message: the step's done_text, with the isolation note appended when this step isolates the station.
+      this.emit("say", isolated ? `${step.done_text} ${isolated}` : step.done_text, "success", 4);
+    } else {
+      if (step.type === "equip") this.emit("say", "Equipment complete.", "success", 2);
+      if (isolated) this.emit("say", isolated, "success", 4);
     }
     this.emit("sound", "success");
     this.stepIndex += 1;

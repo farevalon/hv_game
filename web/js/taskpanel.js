@@ -65,8 +65,8 @@ export function guideProgress(labels) {
  *  route: [{index, number (station number, null for the emergency), guide (the "Guide me" number, or null when
  *  `options.guide` is off or the entry is hidden), title, voltage, emergency, status, points}],
  *  current: null | {title, voltage, emergency, briefing, stepIndex, steps: [{text, status}], needs: [{id, label}], hint}}.
- * The emergency's title stays hidden until it starts. Needs lists only the items the current step requires and the
- * player has not equipped (never distractors).
+ * The emergency's title stays hidden until it starts. Needs lists only the items the current step requires (for a use
+ * step: its tool, then its other items) and the player has not equipped (never distractors).
  */
 export function taskPanelModel(game, position = null, { guide = false } = {}) {
   const voltages = game.pool.voltages;
@@ -92,7 +92,9 @@ export function taskPanelModel(game, position = null, { guide = false } = {}) {
   let current = null;
   if (kase) {
     const step = game.step;
-    const wanted = step?.type === "interact" ? step.requires : step?.type === "equip" ? step.items : [];
+    const wanted = step?.type === "interact" ? step.requires
+      : step?.type === "use" ? [step.tool, ...(step.requires ?? [])]
+        : step?.type === "equip" ? step.items : [];
     const needs = game.missing(wanted)
       .filter((id) => !game.items[id]?.unsafe)
       .map((id) => ({ id, label: game.items[id]?.label ?? id }));

@@ -1,5 +1,6 @@
 // HTML overlays (start, pause, inventory, question, case summary, report). They release the pointer lock while open.
 import { iconDataUrl } from "./icons.js";
+import { drawScada } from "./scadadraw.js";
 const $ = (id) => document.getElementById(id);
 const PASS_PERCENT = 80;
 
@@ -177,6 +178,27 @@ export class Ui {
     render();
     $("inv-close").onclick = onClose;
     this.show("inventory");
+  }
+
+  /** Full-screen view of the kiosk's SCADA screen for a scadaModel(); Esc, E or Close calls onClose. */
+  scada(model, onClose) {
+    $("scada-close").onclick = onClose;
+    this.show("scada");
+    this.scadaRefresh(model);
+  }
+
+  /** Redraw the full-screen SCADA view (only while it is open), sized to the window and the pixel ratio. */
+  scadaRefresh(model, blink = false) {
+    if (this.open !== "scada") return;
+    const canvas = $("scada-canvas");
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(canvas.clientWidth * ratio);
+    const h = Math.round(canvas.clientHeight * ratio);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    drawScada(canvas.getContext("2d"), model, w, h, { blink });
   }
 
   question(step, onAnswer, onClose) {

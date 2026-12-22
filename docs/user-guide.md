@@ -10,13 +10,13 @@ This page is for players and trainers. No programming knowledge is needed.
 ## What the game teaches
 
 You walk through a 20 m × 20 m section of a substation with 24 kV, 460 V and 240 V equipment. A yellow line leads
-you to **five stations**, drawn at random from a pool of ten [cases](cases.md). At each station you meet one
+you to **five stations**, drawn at random from a pool of twelve [cases](cases.md). At each station you meet one
 danger and practise the safe way to handle it:
 
 - keeping the right **distance** from live parts (the live working zone and the vicinity zone);
 - choosing the right **PPE and tools**, and recognising unsuitable ones;
 - current **practice**: the five safety rules, proving a voltage tester live-dead-live, CT and VT secondary
-  circuits, switching a disconnector off-load, thermography, access to closed areas and rescue.
+  circuits, switching a disconnector off-load, thermography, access to closed areas, rescue and putting out a cabinet fire.
 
 After each station you see what went wrong, the recommendation, the most common mistake and the sources.
 
@@ -113,6 +113,12 @@ padlock on the lock, or the HV detector at the test point), `X` does the step wi
 steps can only be done with `X` and one particular tool, from a distance window: the prompt then says which tool to
 select. The wrong tool does not work and says why; using an unsuitable tool (such as the water extinguisher) on the
 part costs points. With an empty hand, or nothing to use the tool on, `X` only gives a hint.
+
+Example: the burning 240 V cabinet. Raise the alarm at the red call point and switch off the supply at the feeder
+pillar first. Then take the **CO2 fire extinguisher** (I), select it (1-9 or the wheel), stand 1 to 2 m in front of
+the cabinet with the wind (windsock) at your back, aim at the base of the fire and press `X`. Closer than 1 m is too
+close; farther than about 2 m does not reach. The water extinguisher is wrong on live equipment. After the flames are
+out, stay and watch for re-ignition.
 
 ### Climbing a ladder
 
@@ -218,6 +224,27 @@ panel. What happens:
 4. The **emergency countdown** (red) runs instead of the route clock; the route clock waits until the emergency
    is over. The countdown is also a base plus a time per step.
 
+**The SCADA screen.** The control kiosk has a screen below its controls, as in a real substation control room. It
+shows, live:
+
+- a **single-line diagram** of the section: the incoming 24 kV feeder, the Q1 disconnector, the Q2 circuit breaker,
+  the 24 kV busbar with feeder F3 and transformer T1 (24 kV / 460 V), the 460 V busbar with feeder F5, the kiosk's
+  LV panel and transformer T2, and the 240 V busbar. Energised lines are drawn in the colour of their voltage. A
+  line beyond a breaker that tripped or was opened remotely is drawn dashed in its colour (*not proven dead*): a
+  tripped or opened breaker is not an isolation. A filled square is a closed breaker, a hollow one an open breaker
+  (amber: tripped). The
+  station you are working on appears as a **work bay** on the busbar of its voltage: when you open its isolator the
+  line turns dashed (*not proven dead*), and only once the case's isolation step is done does it turn grey
+  (*ISOLATED*, *EARTHED*);
+- the **alarm and event list**: the emergency's alarm (*active*, then *acknowledged* once you act on it, then
+  *cleared* when the emergency is done), a trip after an outage or a time-out, and your vicinity-zone and
+  electrocution events.
+
+During an emergency the diagram follows your actions: the remote switch opens the feeder you were told to open, the
+overheating transformer or the burning panel is marked, a tripped feeder or a blocked SF6 breaker shows as such.
+Aim at the screen and press **E** to open it **full screen**; **Esc** (or **E**, or *Close*) closes it. The clocks
+pause while it is open.
+
 If the countdown runs out, the substation **trips: an outage**. The lights go out, the emergency's row scores 0
 and the report shows *outage (0)*, but **you do not lose a life**. Then the route continues. Being slow is a
 lost score; an unsafe shortcut can be a lost life.
@@ -240,6 +267,14 @@ penalty below) when you:
 - enter the live working zone of a 24 kV part (0.22 m or closer, measured from your body and your raised hand);
 - touch a live 460 V or 240 V part;
 - touch a casualty who is still in contact with a live part.
+
+In the rescue case the casualty (a worker in a green vest and white hard hat) stands rigid at the 460 V panel, one
+fist clenched on a busbar, with small sparks at the hand, and the panel hums; they cannot let go or call out. Within arm's reach the prompt reads *E: pull the casualty free by hand*: pressing E
+then electrocutes you. Pushing them free with an object in hand (X) earns nothing while the main switch is a few
+metres away: with the dry wooden broom (an insulating object, a last resort only if the supply cannot be switched
+off) you get a reminder and a penalty; with something that conducts (metal tape, a metal ladder or extinguisher) you
+are electrocuted. Switch off at the main switch first: the casualty lets go and collapses, and then you check them,
+call 112 and give first aid.
 
 What you see: a lightning arc jumps from the nearest point of the live part to your worker, with a white-blue flash
 and a loud crack. The message names the part and its voltage. Your worker convulses, is thrown back and collapses;
@@ -350,9 +385,17 @@ Aim the crosshair at the part and come within about 2.5 m. The prompt under the 
 do. "Inspect" means the object is not part of the current step. Only the current station's parts can be used.
 
 **What does the thermographic camera show?**
-At the thermography station (scan through the IR window with the camera equipped), a false-colour heat map
+At the panel thermography station (scan through the IR window with the camera equipped), a false-colour heat map
 appears over the panel front. It has a colour scale in °C, the maximum reading and the ΔT to the neighbouring
 terminal. The values are an example for the training case, not a limit from a standard.
+
+At the buzzing 24 kV disconnector (C12), the camera works like a real one: while it is **in your hand** (select it
+with `1`–`9` or the mouse wheel) a live viewfinder appears on the right of the screen. Point the crosshair at the
+three phases: each terminal joint shows as a warm spot with its temperature, and the viewfinder gives the maximum
+and the ΔT to the next-warmest phase. Press `X` to save the reading. It only counts from the ground, at least 1.5 m
+from the joint and outside every vicinity zone (the distance meter must be green): if you are too close, step back.
+The viewfinder never tells you how serious the reading is; you decide that in the next question (NETA bands:
+under 1 K normal, 1–3 K investigate, over 3 up to 15 K warning, over 15 K or over 90 °C critical). Never tighten a joint live.
 
 **I hear nothing.**
 Press `M` or tick *Sound* on the pause screen. Browsers start sound only after a click, so the first sound comes

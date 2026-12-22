@@ -9,7 +9,7 @@ const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import
 const byId = (id) => pool.cases.find((c) => c.id === id);
 const plain = (k) => ({
   live: [],
-  targets: Object.fromEntries(k.steps.filter((s) => s.type === "interact").map((s) => [s.target, { x: 0, y: 1, z: 0 }])),
+  targets: Object.fromEntries(k.steps.filter((s) => s.type === "interact" || s.type === "use").map((s) => [s.target, { x: 0, y: 1, z: 0 }])),
   approach: { x: 0, z: 0 },
 });
 
@@ -132,6 +132,28 @@ test("needs lists missing required items only, never distractors", () => {
   m = taskPanelModel(game);
   assert.deepEqual(m.current.needs.map((n) => n.id), step.items.slice(1));
   assert.ok(!m.current.needs.some((n) => n.id === "water_extinguisher"));
+});
+
+test("needs lists a use step's tool and its other required items (T-108 use steps)", () => {
+  // A synthetic use step with extra requirements, so the order "tool first, then requires" is pinned down.
+  const kase = {
+    ...byId("C11"),
+    steps: [{ type: "use", id: "u", text: "Use it", tool: "co2_extinguisher", target: "fire_base", min_m: 1.25, max_m: 2.25, requires: ["helmet", "boots"], done_text: "Done." }],
+  };
+  const game = new Game({ pool, cases: [kase], stations: [plain(kase)], seed: 1, start: { x: 0, z: 0 } });
+  let m = taskPanelModel(game);
+  assert.deepEqual(m.current.needs.map((n) => n.id), ["co2_extinguisher", "helmet", "boots"]);
+  assert.equal(m.current.needs[0].label, game.items.co2_extinguisher.label);
+  game.toggleItem("co2_extinguisher");
+  game.toggleItem("water_extinguisher"); // the unsuitable tool is never listed
+  m = taskPanelModel(game);
+  assert.deepEqual(m.current.needs.map((n) => n.id), ["helmet", "boots"]);
+  // The real C11 use step: the CO2 extinguisher is needed until it is carried.
+  const c11 = byId("C11");
+  const use = c11.steps.find((s) => s.type === "use");
+  const real = new Game({ pool, cases: [c11], stations: [plain(c11)], seed: 1, start: { x: 0, z: 0 } });
+  real.stepIndex = c11.steps.indexOf(use);
+  assert.deepEqual(taskPanelModel(real).current.needs.map((n) => n.id), [use.tool, ...use.requires]);
 });
 
 test("task panel HTML escapes pool text", async () => {

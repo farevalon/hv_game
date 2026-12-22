@@ -16,9 +16,10 @@ watches your distance to every live part.
 
 ## What it covers
 
-- **10 cases**, 5 drawn per run from a seed: open 24 kV cabinet, disconnector switching, CT/VT secondary circuits,
+- **12 cases**, 5 drawn per run from a seed: open 24 kV cabinet, disconnector switching, CT/VT secondary circuits,
   PPE selection, 460 V panel work, thermography, the five safety rules, proving the voltage detector,
-  restricted areas and rescuing a person in contact with a live part. The full list is on the
+  restricted areas, rescuing a person in contact with a live part, putting out a cabinet fire with CO2 and
+  scanning a buzzing 24 kV disconnector for a loose joint with the thermographic camera. The full list is on the
   [case pool](cases.md) page.
 - **Clock and emergency**: the route runs against a clock that scales with the steps of the drawn cases. After
   the second station an emergency (transformer overtemperature, feeder protection trip, SF6 low pressure or

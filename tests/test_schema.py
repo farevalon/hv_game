@@ -14,7 +14,7 @@ from hv_game.cases.schema import (
 )
 
 
-def test_pool_has_ten_cases_and_three_voltages(pool):
+def test_pool_has_pool_size_cases_and_three_voltages(pool):
     assert len(pool.cases) == POOL_SIZE
     assert set(pool.voltages) == {"hv24", "lv460", "lv240"}
     assert len(pool.layout.slots) == CASES_PER_RUN
@@ -47,7 +47,7 @@ def test_distractor_items_explain_why(pool):
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [
-        (lambda d: d["cases"].pop(), "at least 10"),
+        (lambda d: d["cases"].pop(), f"at least {POOL_SIZE}"),
         (lambda d: d["cases"][0].update(voltage="hv400"), "unknown voltage"),
         (lambda d: d["cases"][1]["steps"][0].update(items=["golden_gloves"]), "unknown item"),
         (lambda d: d["cases"][1]["steps"][0]["items"].append("fleece_jacket"), "unsuitable"),
@@ -138,7 +138,7 @@ def test_invalid_climbs_are_rejected(raw_pool, write_pool, mutate, message):
 
 
 def _use_step(**overrides):
-    # A held-tool step (T-108): the shape C11/C12 will use; the pool has none yet.
+    # A held-tool step (T-108), the shape C11 and C12 use.
     step = {
         "type": "use",
         "id": "c01-use",
@@ -173,3 +173,64 @@ def test_invalid_use_steps_are_rejected(raw_pool, write_pool, step, message):
     raw_pool["cases"][0]["steps"].append(step)
     with pytest.raises(ValueError, match=message):
         load_pool(write_pool(raw_pool))
+
+
+# ---- C12: thermographic scan of a loose bolted joint (T-111) ---------------------------------------------------------
+def _c12(pool):
+    return next(case for case in pool.cases if case.id == "C12")
+
+
+def test_c12_values_match_the_safety_basis(pool):
+    # docs/safety-basis.md "Values used in the game": scan from >= 1.5 m on the ground, NETA MTS Table 100.18 bands
+    # (< 1 K normal, 1-3 K investigate, > 3-15 K warning, > 15 K or > 90 °C critical).
+    c12 = _c12(pool)
+    assert (c12.voltage, c12.station, c12.deenergised_by) == ("hv24", "ir_disconnector", None)
+    (scan,) = [s for s in c12.steps if isinstance(s, UseStep)]
+    assert (scan.tool, scan.target, scan.min_m, scan.outside_zones) == ("thermal_camera", "hot_joint", 1.5, True)
+    assert scan.min_m == pool.voltages["hv24"].dv_m
+    bands = pool.thermography.bands
+    assert [(b.id, b.below_k, b.up_to_k) for b in bands] == [
+        ("normal", 1, None),
+        ("investigate", None, 3),
+        ("warning", None, 15),
+        ("critical", None, None),
+    ]
+    assert pool.thermography.critical_above_c == 90
+    assert "NETA" in pool.thermography.criteria
+    # Displayed reading: ambient 20 °C, load 60 %, L1 28 / L2 95 / L3 29 °C: Delta-T 66 K vs L3, critical.
+    readings = {p.label: p.c for p in c12.thermal.phases}
+    assert (c12.thermal.ambient_c, c12.thermal.load_pct, readings) == (20, 60, {"L1": 28, "L2": 95, "L3": 29})
+    hot, reference = sorted(readings.values(), reverse=True)[:2]
+    assert hot - reference == 66 and hot - reference > bands[-2].up_to_k
+    classify = next(s for s in c12.steps if s.id == "c12-class")
+    assert classify.options[classify.answer].startswith("Critical")
+    action = next(s for s in c12.steps if s.id == "c12-action")
+    assert "torque" in action.options[action.answer] and "re-scan" in action.options[action.answer]
+    assert "Tighten" in action.options[0] and action.answer != 0  # tightening live is the wrong answer
+
+
+def test_other_use_steps_do_not_need_to_leave_the_zones(pool):
+    uses = [s for case in pool.cases for s in case.steps if isinstance(s, UseStep)]
+    assert {s.id for s in uses if s.outside_zones} == {"c12-scan"}
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda d: d.pop("thermography"), "thermography criteria"),
+        (lambda d: d["thermography"]["bands"][2].update(up_to_k=2), "ascend"),
+        (lambda d: d["thermography"]["bands"][1].update(below_k=4), "not both"),
+        (lambda d: d["thermography"]["bands"][3].update(up_to_k=40), "the last none"),
+        (lambda d: d["thermography"]["bands"][2].pop("up_to_k"), "needs an upper limit"),
+        (lambda d: _raw_c12(d)["thermal"].update(load_pct=30), "greater than or equal to 40"),
+        (lambda d: _raw_c12(d)["thermal"].update(phases=[{"label": "L1", "c": 28}]), "at least 2"),
+    ],
+)
+def test_invalid_thermography_is_rejected(raw_pool, write_pool, mutate, message):
+    mutate(raw_pool)
+    with pytest.raises(ValueError, match=message):
+        load_pool(write_pool(raw_pool))
+
+
+def _raw_c12(raw):
+    return next(case for case in raw["cases"] if case["id"] == "C12")

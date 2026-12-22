@@ -14,19 +14,22 @@ test("selection matches the Python generator", () => {
   // Expected values printed by `hv_game.cases.generator.select_indices` (see tests/test_generator.py).
   const expected = JSON.parse(process.env.HV_EXPECTED_SELECTIONS ?? "null");
   if (expected) {
-    for (const [seed, indices] of Object.entries(expected)) assert.deepEqual(selectIndices(10, 5, Number(seed)), indices);
+    for (const [seed, indices] of Object.entries(expected)) assert.deepEqual(selectIndices(12, 5, Number(seed)), indices);
   }
-  assert.deepEqual(selectIndices(10, 5, 42), [6, 5, 8, 7, 1]);
-  assert.deepEqual(selectIndices(10, 5, 1), [6, 1, 0, 9, 3]);
+  // Same table as tests/test_generator.py::KNOWN, for the 12-case pool (C12 added: seeds draw different cases).
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  assert.equal(pool.cases.length, 12);
+  assert.deepEqual(selectIndices(pool.cases.length, 5, 42), [7, 5, 10, 9, 1]);
+  assert.deepEqual(selectIndices(pool.cases.length, 5, 1), [7, 1, 0, 11, 3]);
 });
 
 test("selection gives distinct indices in range", () => {
   for (let seed = 0; seed < 200; seed++) {
-    const picked = selectIndices(10, 5, seed);
+    const picked = selectIndices(12, 5, seed);
     assert.equal(new Set(picked).size, 5);
-    assert.ok(picked.every((i) => i >= 0 && i < 10));
+    assert.ok(picked.every((i) => i >= 0 && i < 12));
   }
-  assert.throws(() => selectIndices(10, 11, 1));
+  assert.throws(() => selectIndices(12, 13, 1));
 });
 
 test("mulberry32 stays in [0, 1)", () => {
@@ -1003,6 +1006,52 @@ test("a use step: only the named tool, from within [min_m, max_m] of the target;
   assert.equal(game.results[0].points, 100 - 2 * PENALTY.unsafe_item - PENALTY.too_close - PENALTY.missing_items);
 });
 
+function boxGame(step) {
+  // A 2 m wide cabinet at the origin facing +z; its target point is the centre of the front face.
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = {
+    id: "CY", title: "Cabinet", voltage: "lv460", station: "lv_panel_460", briefing: "", recommendation: "", common_mistake: "", sources: ["test"],
+    steps: [{ id: "cy-1", text: "Open the cabinet", target: "cabinet", min_m: 0.3, max_m: 0.8, requires: [], done_text: "Open.", ...step }],
+  };
+  const cabinet = { x: 0, y: 1, z: 0.25, box: { min: { x: -1, y: 0, z: -0.25 }, max: { x: 1, y: 2, z: 0.25 } }, facing: { x: 0, z: 1 } };
+  const station = { live: [], targets: { cabinet }, approach: { x: 0, z: 2 } };
+  const events = [];
+  const game = new Game({ pool, cases: [kase], stations: [station], seed: 1, start: { x: 0, z: 2 } });
+  game.on("say", (text) => events.push(text));
+  return { game, cabinet, events, hit: { station: 0, target: "cabinet", label: "cabinet", info: "" } };
+}
+
+test("prompts measure to a target's footprint as interact() does", () => {
+  const { game, cabinet, events, hit } = boxGame({ type: "interact" });
+  // In front of the cabinet's end: 1.0 m from the target point, 0.5 m from the footprint (within max_m 0.8).
+  const [x, z] = [0.9, 0.75];
+  assert.ok(Math.hypot(x - cabinet.x, z - cabinet.z) > 0.8);
+  assert.ok(Math.abs(game.targetDistance(cabinet, x, z) - 0.5) < 1e-9);
+  assert.deepEqual(game.actionFor(hit, x, z), { kind: "step", prompt: "E: Open the cabinet" });
+  assert.equal(game.actionFor({ ...hit, target: null }, x, z).kind, "step"); // any mesh of the station within reach
+  assert.match(game.actionFor(hit, x, 1.3).prompt, /^Move closer \(0.8 m\)/); // 1.05 m from the footprint
+  game.interactWith(hit, x, z); // the prompt said E works here, and it does
+  assert.ok(game.finished || game.results[0].completed, events.join(" | "));
+});
+
+test("behind a target's front, the E and X prompts say go round to the front", () => {
+  const { game, hit } = boxGame({ type: "interact", requires: ["insulated_tools"] });
+  game.toggleItem("insulated_tools");
+  game.held = "insulated_tools";
+  for (const [x, z] of [[0, -0.75], [1.5, -0.1]]) { // behind, and beside the back half
+    assert.equal(game.actionFor(hit, x, z).prompt, "Go round to the front — Open the cabinet");
+    assert.equal(game.useAction(hit, x, z).prompt, "Go round to the front — Open the cabinet");
+  }
+  assert.equal(game.actionFor(hit, 0, 0.75).prompt, "E: Open the cabinet");
+  assert.equal(game.useAction(hit, 0, 0.75).prompt, "X: Open the cabinet");
+
+  const use = boxGame({ type: "use", tool: "co2_extinguisher", min_m: 0.3, max_m: 2 });
+  use.game.toggleItem("co2_extinguisher");
+  assert.equal(use.game.useAction(use.hit, 0, -1).prompt, "Go round to the front — Open the cabinet");
+  assert.equal(use.game.actionFor(use.hit, 0, -1).prompt, "Go round to the front — Open the cabinet");
+  assert.equal(use.game.useAction(use.hit, 0, 1).prompt, "X: Open the cabinet");
+});
+
 test("tool keys and wheel: Digit/Numpad 1-9 map to slots, wheel deltas add up to one step per notch", async () => {
   const { slotForKey, wheelStep } = await importWeb("controls.js");
   assert.equal(slotForKey("Digit1"), 1);
@@ -1082,4 +1131,568 @@ test("the held tool shows in the right hand and the first-person view model; glo
   assert.equal(glove.color.getHex(), 0x8d5a2b);
   worker.setEquipment(new Set(), null);
   assert.equal(glove.color.getHex(), worker.model.mats.skin); // bare hands
+});
+
+// ---- C11 cabinet fire (T-109) -----------------------------------------------------------------------------------
+test("C11: alarm, isolate upstream, CO2 from 1-2 m at the base (water and too close fail), then watch", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildStation, gameTarget } = await importWeb("stations.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.cases.find((c) => c.id === "C11");
+  assert.equal(kase.voltage, "lv240"); // differs from E04 (460 V, kiosk)
+  assert.equal(kase.station, "fire_cabinet");
+  assert.ok(!kase.deenergised_by); // switched off upstream, but still treated as live
+  const use = kase.steps.find((s) => s.type === "use");
+  // docs/safety-basis.md: 1.0-2.0 m from the body surface, + 0.25 m body radius (interact distances are centre-based).
+  assert.deepEqual([use.tool, use.target, use.min_m, use.max_m], ["co2_extinguisher", "fire_base", 1.25, 2.25]);
+  assert.deepEqual(kase.steps.map((s) => s.type), ["choose", "interact", "interact", "choose", "use", "choose"]);
+
+  const slot = pool.layout.slots[2];
+  const s = buildStation(kase, slot);
+  assert.equal(s.live.length, 0); // closed cabinet: no bare live parts
+  const targets = Object.fromEntries(Object.entries(s.targets).map(([name, o]) => [name, gameTarget(o)])); // as main.js
+  // Slot 2 faces +z: the fire's distances go to the cabinet footprint, the spray only from the front.
+  assert.ok(targets.fire_base.box && Math.abs(targets.fire_base.facing.z - 1) < 1e-9);
+  assert.ok(Math.abs(targets.isolator.facing.x + 1) < 1e-9); // the pillar switch faces away from the fire (-x)
+  const approach = { x: slot.x + s.front.x * 2.2, z: slot.z + s.front.z * 2.2 }; // main.js APPROACH_M
+  const station = { live: [], targets, approach };
+  const events = [];
+  const game = new Game({ pool, cases: [kase], stations: [station], seed: 1, start: approach });
+  for (const name of ["say", "effect", "caseDone"]) game.on(name, (...args) => events.push([name, ...args]));
+  const hitAt = (target) => ({ station: 0, target, label: target, info: "" });
+  const near = (t, d) => ({ x: t.x, z: t.z + d }); // stand d metres in front (+z at this slot) of a target
+  const says = () => events.filter(([name]) => name === "say").map(([, text]) => text);
+
+  // The approach point on the route is already inside the CO2 window.
+  const fromRoute = game.targetDistance(targets.fire_base, approach.x, approach.z);
+  assert.ok(fromRoute >= use.min_m && fromRoute <= use.max_m, `approach ${fromRoute.toFixed(2)} m from the fire`);
+
+  game.interact(approach.x, approach.z);
+  game.answer(kase.steps[0].answer);
+  game.closeQuestion();
+  let p = near(targets.alarm_point, 0.6);
+  game.interactWith(hitAt("alarm_point"), p.x, p.z);
+  // The feeder pillar: not from its fire side (the reviewer's spot, about 0.7 m from the burning cabinet) ...
+  game.interactWith(hitAt("isolator"), targets.isolator.x + 1.15, targets.isolator.z - 0.3);
+  assert.match(says().at(-1), /^Wrong side/);
+  assert.equal(game.step.id, "c11-isolate");
+  // ... only from its far side, a safe place at least 2 m (body surface) from the cabinet.
+  p = { x: targets.isolator.x - 0.5, z: targets.isolator.z };
+  assert.ok(game.targetDistance(targets.fire_base, p.x, p.z) - 0.25 >= 2);
+  game.interactWith(hitAt("isolator"), p.x, p.z);
+  assert.ok(events.some(([name, , target]) => name === "effect" && target === "isolator"));
+  game.interact(approach.x, approach.z);
+  game.answer(kase.steps[3].answer);
+  game.closeQuestion();
+  assert.equal(game.step.id, use.id);
+
+  // T-152: behind or beside the cabinet, which hides the fire's base, any mesh of the station within reach gives the
+  // E prompt "go round to the front", whatever is in hand; from the front the tool advice stays.
+  const cabinetHit = { station: 0, target: null, label: "240 V auxiliary cabinet", info: "" };
+  const sideOf = (lx, lz) => ({ x: slot.x + lx, z: slot.z + lz }); // slot 2 faces +z: local = world offset
+  assert.equal(game.held, null);
+  for (const held of [null, "water_extinguisher"]) {
+    if (held) game.toggleItem(held);
+    for (const [lx, lz] of [[0, -2.0], [2.0, -0.1]]) {
+      const q = sideOf(lx, lz);
+      assert.deepEqual(game.actionFor(cabinetHit, q.x, q.z), { kind: "step", prompt: `Go round to the front — ${use.text}` }, `${held} at (${lx}, ${lz})`);
+    }
+    if (held) game.toggleItem(held);
+  }
+  p = near(targets.fire_base, 1.8);
+  const front = game.actionFor(cabinetHit, p.x, p.z);
+  assert.equal(front.prompt, game.actionFor(hitAt("fire_base"), p.x, p.z).prompt);
+  assert.doesNotMatch(front.prompt, /^Go round/);
+  p = sideOf(0, -3.5); // out of reach behind: plain equipment again
+  assert.equal(game.actionFor(cabinetHit, p.x, p.z).kind, "inspect");
+
+  // Water: unsuitable, charged when taken and again when sprayed; the fire burns on.
+  game.toggleItem("water_extinguisher");
+  p = near(targets.fire_base, 1.8);
+  game.useHeldTool(hitAt("fire_base"), p.x, p.z);
+  assert.match(says().at(-1), /^Wrong tool: This water extinguisher is not tested/);
+  assert.equal(game.step.id, use.id);
+  game.toggleItem("water_extinguisher");
+  game.toggleItem("co2_extinguisher");
+  assert.equal(game.held, "co2_extinguisher");
+  p = near(targets.fire_base, 0.9); // closer than 1 m from the body surface
+  game.useHeldTool(hitAt("fire_base"), p.x, p.z);
+  assert.match(says().at(-1), /^Too close/);
+  // Beside and behind the 1.1 m cabinet (the review's spots): too close to its footprint, so the fire burns on.
+  const local = (lx, lz) => ({ x: slot.x + lx, z: slot.z + lz }); // slot 2 faces +z: local = world offset
+  for (const [lx, lz] of [[1.25, 0.3], [0, -0.95]]) {
+    p = local(lx, lz);
+    game.useHeldTool({ station: 0, target: null, label: "auxiliary cabinet", info: "" }, p.x, p.z);
+    assert.match(says().at(-1), /^Too close/, `at local (${lx}, ${lz})`);
+    assert.equal(game.step.id, use.id);
+  }
+  p = local(2.0, -0.1); // in the window but beside the cabinet: only from the front (walkway, wind at the back)
+  game.useHeldTool({ station: 0, target: null, label: "auxiliary cabinet", info: "" }, p.x, p.z);
+  assert.match(says().at(-1), /^Wrong side/);
+  assert.equal(game.step.id, use.id);
+  p = near(targets.fire_base, 2.6); // out of range: does not put it out
+  game.useHeldTool(hitAt("fire_base"), p.x, p.z);
+  assert.equal(game.step.id, use.id);
+  p = near(targets.fire_base, 1.8);
+  game.useHeldTool(hitAt("fire_base"), p.x, p.z);
+  assert.ok(events.some(([name, , target]) => name === "effect" && target === "fire_base"));
+  game.interact(p.x, p.z);
+  game.answer(kase.steps[5].answer);
+  game.closeQuestion();
+  assert.ok(events.some(([name]) => name === "caseDone"));
+  assert.equal(game.results[0].points, 100 - 2 * PENALTY.unsafe_item - PENALTY.too_close);
+
+  // The fire effect: flames out, the station keeps animating its thinner smoke without errors.
+  assert.equal(typeof s.animate, "function");
+  s.animate(0.1, 1.0);
+  s.effects.fire_base();
+  s.animate(0.1, 2.0);
+  const flames = [];
+  s.group.traverse((o) => { if (o.isMesh && o.material.blending === THREE.AdditiveBlending) flames.push(o); });
+  assert.ok(flames.length > 0);
+  assert.ok(flames.every((o) => { let n = o; while (n && n.visible) n = n.parent; return Boolean(n); }), "flames hidden");
+});
+
+test("C11 station stays within the height limits at every slot", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildStation } = await importWeb("stations.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.cases.find((c) => c.id === "C11");
+  for (const slot of pool.layout.slots) {
+    const s = buildStation(kase, slot);
+    const bounds = new THREE.Box3().setFromObject(s.group);
+    assert.ok(bounds.max.y <= pool.layout.max_structure_height_m, `C11 at (${slot.x}, ${slot.z}) is ${bounds.max.y} m high`);
+  }
+});
+
+// ---- C10 casualty in contact with a live part (T-110) ----------------------------------------------------------------
+/** C10 on its real station at slot 0, wired as main.js does (effects run on the station). */
+async function c10Game() {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildStation, gameTarget, gameTargets } = await importWeb("stations.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.cases.find((c) => c.id === "C10");
+  const slot = pool.layout.slots[0];
+  const s = buildStation(kase, slot);
+  const targets = Object.fromEntries(Object.entries(s.targets).map(([name, o]) => [name, gameTarget(o)])); // as main.js
+  const live = s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: new THREE.Box3().setFromObject(p.mesh), deenergisable: p.deenergisable, victim: p.victim, target: p.target }));
+  const approach = { x: slot.x + s.front.x * 2.2, z: slot.z + s.front.z * 2.2 }; // main.js APPROACH_M
+  const game = new Game({ pool, cases: [kase], stations: [{ live, targets, approach }], seed: 1, start: approach });
+  const events = [];
+  for (const name of ["say", "effect", "caseDone", "electrocuted", "respawn"]) game.on(name, (...args) => events.push([name, ...args]));
+  game.on("effect", (index, target) => {
+    s.effects[target]?.();
+    Object.assign(game.stations[index].targets, gameTargets(s)); // as main.js: moved targets carry the marker
+  });
+  const casualty = live.find((p) => p.victim);
+  const c = casualty.box.getCenter(new THREE.Vector3());
+  const depth = (casualty.box.max.x - casualty.box.min.x) / 2; // slot 0 faces +x
+  // Stand `d` metres in front of the casualty's zone box (its body surface is 0.25 m nearer).
+  const nearCasualty = (d) => ({ x: c.x + s.front.x * (depth + d), z: c.z + s.front.z * (depth + d) });
+  const near = (t, d) => ({ x: t.x + s.front.x * d, z: t.z + s.front.z * d });
+  const hitAt = (target) => ({ station: 0, target, label: target, info: "" });
+  return { THREE, pool, kase, s, game, events, targets, approach, nearCasualty, near, hitAt, gameTarget };
+}
+
+test("C10: after the collapse the casualty's target is on the body on the floor; the main switch speaks once", async () => {
+  const { THREE, s, game, events, targets, approach, near, hitAt, kase } = await c10Game();
+  game.update(0.1, approach.x, approach.z);
+  game.interact(approach.x, approach.z);
+  game.answer(kase.steps[0].answer);
+  game.closeQuestion();
+  const standing = { ...game.station.targets.victim };
+  assert.ok(Math.abs(standing.y - 0.9) < 1e-6);
+  const p = near(targets.isolator, 0.6);
+  game.interactWith(hitAt("isolator"), p.x, p.z);
+  assert.equal(s.casualty.state, "down");
+  // T-153: the target (marker and distances) follows the reshaped hit box of the body on the floor.
+  const body = new THREE.Box3().setFromObject(s.targets.victim);
+  const victim = game.station.targets.victim;
+  assert.ok(victim.y < 0.3, `victim target at y ${victim.y}`);
+  assert.ok(body.containsPoint(new THREE.Vector3(victim.x, victim.y, victim.z)));
+  assert.ok(Math.hypot(victim.x - standing.x, victim.z - standing.z) > 0.3, "moved towards the walkway with the body");
+  assert.ok(victim.y + 0.45 < 1.0, "marker (target + 0.45 m, main.js) just above the body");
+  // T-154: one message for the isolating step: its done_text with the isolation note appended.
+  const isolate = kase.steps.find((st) => st.id === kase.deenergised_by);
+  const says = events.filter(([name, text]) => name === "say" && text.includes(isolate.done_text)).map(([, text]) => text);
+  assert.equal(says.length, 1);
+  assert.match(says[0], /Other exposed parts at this station stay live/);
+});
+
+test("C10 content: order from the safety basis, hospital in every case, HV distance, CPR 30:2 with an AED", async () => {
+  const { kase } = await c10Game();
+  assert.deepEqual(kase.steps.map((s) => s.id), ["c10-first", "c10-isolate", "c10-check", "c10-call", "c10-cpr", "c10-aid"]);
+  assert.equal(kase.deenergised_by, "c10-isolate");
+  const [first, isolate, check, call, cpr, aid] = kase.steps;
+  assert.match(first.options[first.answer], /Do not touch.*main switch/);
+  assert.ok(first.options.some((o) => /broom/.test(o)) && !/broom/.test(first.options[first.answer])); // insulating object: wrong here
+  assert.equal(isolate.target, "isolator");
+  assert.deepEqual([check.target, aid.target], ["victim", "victim"]);
+  assert.match(check.text, /consciousness.*AED.*breathing/);
+  assert.match(call.options[call.answer], /^112/);
+  assert.match(call.explanation, /hospital/);
+  assert.match(cpr.options[cpr.answer], /30 chest compressions : 2 breaths.*AED/);
+  assert.match(aid.done_text, /hospital/);
+  assert.match(kase.recommendation, /≥ 5 m \(outdoors up to 20 m\)/);
+  assert.deepEqual(kase.sources.slice(0, 2), ["DGUV-I 203-001 (2015) 1.3-1.5", "IEC/TS 60479-1:2005 curve b"]);
+});
+
+test("C10: touching the casualty before isolation electrocutes, pushing free is not rewarded; isolate first", async () => {
+  const { s, game, events, targets, approach, nearCasualty, near, hitAt, kase } = await c10Game();
+  game.update(0.1, approach.x, approach.z);
+  assert.equal(game.arrived, true);
+  assert.equal(s.casualty.state, "stuck");
+  const victim = hitAt("victim");
+
+  // From the approach point the casualty is out of reach: E opens the question.
+  assert.equal(game.actionFor(victim, approach.x, approach.z).kind, "decide");
+  // Within arm's reach E means grabbing them, even with the question still open: electrocution and respawn.
+  let p = nearCasualty(0.5);
+  const touch = game.actionFor(victim, p.x, p.z);
+  assert.equal(touch.kind, "touch");
+  assert.match(touch.prompt, /pull the casualty free by hand/);
+  game.interactWith(victim, p.x, p.z);
+  const [, info] = events.find(([name]) => name === "electrocuted");
+  assert.equal(info.voltage, "460 V");
+  assert.match(info.text, /touched the 460 V casualty \(still in contact\).*or a casualty still in contact/);
+  assert.equal(game.lives, 2);
+  assert.equal(game.results[0].points, 100 - PENALTY.live_zone);
+  game.update(DEATH_SECONDS + 0.1, p.x, p.z);
+  assert.deepEqual(events.find(([name]) => name === "respawn").slice(1), [approach.x, approach.z]);
+  assert.equal(game.step.id, "c10-first"); // nothing was done
+
+  game.interact(approach.x, approach.z);
+  game.answer(kase.steps[0].answer);
+  game.closeQuestion();
+  assert.equal(game.step.id, "c10-isolate");
+
+  // The insulating rescue object while the main switch is within reach: feedback and an order penalty, never the step.
+  assert.equal(game.items.wooden_broom.electrical, "insulating");
+  game.toggleItem("wooden_broom");
+  p = nearCasualty(1.0);
+  const push = game.useAction(victim, p.x, p.z);
+  assert.equal(push.kind, "pushFree");
+  assert.match(push.prompt, /^X: push the casualty free with the dry wooden broom/);
+  game.useHeldTool(victim, p.x, p.z);
+  game.useHeldTool(victim, p.x, p.z);
+  const lastSay = () => events.findLast(([name]) => name === "say")[1];
+  assert.match(lastSay(), /^The dry wooden broom insulates, but .*last resort.*main switch is within reach/);
+  assert.equal(game.step.id, "c10-isolate");
+  assert.equal(game.results[0].points, 100 - PENALTY.live_zone - PENALTY.order); // charged once
+  game.toggleItem("wooden_broom");
+  // A tool that is neither insulating nor conductive is no rescue object either.
+  game.toggleItem("thermal_camera");
+  game.useHeldTool(victim, p.x, p.z);
+  assert.match(lastSay(), /^The thermographic camera is not a rescue object/);
+  game.toggleItem("thermal_camera");
+  assert.equal(game.lives, 2);
+  // Still live: touching them now is an electrocution too.
+  p = nearCasualty(0.5);
+  assert.equal(game.actionFor(victim, p.x, p.z).kind, "touch");
+
+  // Switch off at the main switch: the casualty lets go and collapses; now they may be touched.
+  p = near(targets.isolator, 0.6);
+  game.interactWith(hitAt("isolator"), p.x, p.z);
+  assert.ok(game.deenergised.has(0));
+  assert.equal(s.casualty.state, "down");
+  assert.ok(events.some(([name, text]) => name === "say" && /Other exposed parts at this station stay live/.test(text))); // busbars stay live
+  assert.ok(game.stations[0].live.filter((p) => /busbar/.test(p.label)).every((p) => !p.deenergisable));
+  p = nearCasualty(0.5);
+  assert.equal(game.verdictAt(p.x, p.z), "ok"); // no longer part of the circuit
+  assert.equal(game.actionFor(victim, p.x, p.z).kind, "step");
+  game.toggleItem("wooden_broom");
+  assert.equal(game.useAction(victim, p.x, p.z).kind, "idle"); // pushing free no longer applies
+  game.toggleItem("wooden_broom");
+  game.interactWith(victim, p.x, p.z); // check consciousness, AED, breathing
+  assert.equal(s.casualty.state, "airway");
+  for (const id of ["c10-call", "c10-cpr"]) {
+    assert.equal(game.step.id, id);
+    game.interact(p.x, p.z);
+    game.answer(game.step.answer);
+    game.closeQuestion();
+  }
+  game.interactWith(victim, p.x, p.z); // recovery position
+  assert.equal(s.casualty.state, "recovery");
+  assert.ok(events.some(([name]) => name === "caseDone"));
+  assert.equal(game.results[0].points, 100 - PENALTY.live_zone - PENALTY.order);
+  assert.equal(events.filter(([name]) => name === "electrocuted").length, 1);
+});
+
+test("C10: pushing the casualty with a conductive object (marked in the pool) is an electrocution", async () => {
+  const { game, events, approach, nearCasualty, hitAt, kase } = await c10Game();
+  game.update(0.1, approach.x, approach.z);
+  game.interact(approach.x, approach.z);
+  game.answer(kase.steps[0].answer);
+  game.closeQuestion();
+  for (const id of ["metal_tape", "aluminium_ladder", "co2_extinguisher", "water_extinguisher"]) assert.equal(game.items[id].electrical, "conductive", id);
+  game.toggleItem("metal_tape");
+  const p = nearCasualty(1.0);
+  game.useHeldTool(hitAt("victim"), p.x, p.z);
+  assert.equal(game.lives, 2);
+  assert.ok(events.some(([name]) => name === "electrocuted"));
+  assert.match(events.findLast(([name]) => name === "say")[1], /^The metal tape measure conducts/);
+});
+
+test("C10 panel: open cabinet, nothing of it between the busbars and the front", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { MAT } = await importWeb("scene.js");
+  const { s } = await c10Game();
+  s.group.updateMatrixWorld(true);
+  const toLocal = (b) => b.applyMatrix4(s.group.matrixWorld.clone().invert());
+  const bars = s.live.filter((p) => /busbar/.test(p.label)).map((p) => toLocal(new THREE.Box3().setFromObject(p.mesh)));
+  assert.equal(bars.length, 3);
+  const front = Math.max(...bars.map((b) => b.max.z)); // the busbars' front face, station frame
+  const span = bars.reduce((u, b) => u.union(b), new THREE.Box3());
+  const between = new THREE.Box3(new THREE.Vector3(span.min.x, span.min.y, front + 1e-3), new THREE.Vector3(span.max.x, span.max.y, 0.6));
+  s.group.traverse((o) => {
+    if (!o.isMesh || !o.visible || ![MAT.cabinet, MAT.cabinetDark].includes(o.material)) return;
+    assert.ok(!toLocal(new THREE.Box3().setFromObject(o)).intersectsBox(between), "a cabinet mesh hides the busbars");
+  });
+  // Collision is unchanged: the invisible full-size body is still an obstacle, and the aim ray passes through it.
+  const body = s.obstacles.find((o) => !o.visible && o !== s.targets.victim);
+  const bb = toLocal(new THREE.Box3().setFromObject(body));
+  assert.deepEqual([bb.min.z, bb.max.z].map((v) => +v.toFixed(2)), [-0.5, 0]);
+  assert.equal(body.raycast.length, 0);
+});
+
+test("C10 casualty: rigid with a fine tremor and sparks while live; collapses, sparks stop after isolation", async () => {
+  const { THREE, s } = await c10Game();
+  const figure = s.group.children.find((o) => o.isGroup && o.children.length >= 10);
+  const xs = [];
+  let sparked = false;
+  for (let i = 0; i < 300; i++) {
+    s.animate(1 / 60, i / 60);
+    xs.push(figure.position.x);
+    if (s.casualty.sparks.visible) {
+      sparked = true;
+      const n = s.casualty.sparks.geometry.drawRange.count;
+      assert.ok(n >= 4 && n <= 6, `${n} sparks per burst`);
+    }
+  }
+  assert.ok(sparked, "spark bursts at the fist while live");
+  const tremor = Math.max(...xs) - Math.min(...xs);
+  assert.ok(tremor > 0 && tremor <= 0.005, `tremor ${tremor} m`); // fine: millimetres, no convulsions
+  const height = () => {
+    s.group.updateMatrixWorld(true);
+    return new THREE.Box3().setFromObject(figure).max.y;
+  };
+  assert.ok(height() > 1.7);
+  s.effects.isolator();
+  for (let i = 0; i < 60; i++) s.animate(1 / 60, 1 + i / 60);
+  assert.equal(s.casualty.state, "down");
+  assert.ok(height() < 0.5, `collapsed figure ${height()} m high`);
+  assert.equal(figure.position.x, 0); // no tremor once the current has stopped
+  for (let i = 0; i < 180; i++) {
+    s.animate(1 / 60, 2 + i / 60);
+    assert.equal(s.casualty.sparks.visible, false, "no sparks after isolation");
+  }
+  assert.ok(s.hum, "the panel hums while live (main.js ambient)");
+});
+
+// ---- C12 loose bolted joint at a buzzing 24 kV disconnector (T-111) --------------------------------------------------
+test("C12 thermography: reading vs the warmest other phase, NETA bands with their upper limits, absolute limit", async () => {
+  const { jointReading, deltaClass, viewfinderTemperature, drawViewfinder } = await import("../../web/js/thermal.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.cases.find((c) => c.id === "C12");
+  const t = pool.thermography;
+  const reading = jointReading(kase.thermal);
+  assert.equal(reading.hot.label, "L2");
+  assert.equal(reading.reference.label, "L3"); // the warmer healthy phase
+  assert.equal(reading.deltaK, 66);
+  assert.equal(reading.aboveAmbientK, 75);
+  assert.equal(deltaClass(reading.deltaK, t, reading.hot.c).id, "critical");
+  const cls = (k, c) => deltaClass(k, t, c).id;
+  // docs/safety-basis.md: normal < 1 K, investigate 1-3 K, warning up to 15 K, critical > 15 K; no rounding.
+  assert.deepEqual([0, 0.6, 0.99, 1, 3, 3.01, 3.4, 15, 15.01, 15.4, 40].map((k) => cls(k)),
+    ["normal", "normal", "normal", "investigate", "investigate", "warning", "warning", "warning", "critical", "critical", "critical"]);
+  assert.equal(cls(2, 91), "critical"); // above the 90 °C limit whatever the ΔT
+  assert.equal(cls(2, 90), "investigate");
+  assert.equal(cls(-3), "normal");
+  // The viewfinder: a blob at each spot, labels, ΔT vs the next-hottest visible spot, never a classification.
+  const view = { ambientC: 20, minC: 20, maxC: 100, aspect: 1.12, saved: false, hint: "X saves the reading.",
+    spots: [{ label: "L1", c: 28, u: 0.3, v: 0.5, r: 0.04 }, { label: "L2", c: 95, u: 0.5, v: 0.5, r: 0.04 }, { label: "L3", c: 29, u: 0.7, v: 0.5, r: 0.04 }] };
+  assert.ok(Math.abs(viewfinderTemperature(0.5, 0.5, view) - 95) < 1e-9);
+  assert.ok(viewfinderTemperature(0.5, 0.05, view) < 22);
+  const texts = [];
+  let rects = 0;
+  const g = new Proxy({}, { get: (o, k) => (k === "fillText" ? (text) => texts.push(text) : k === "fillRect" ? () => rects++ : k in o ? o[k] : () => {}), set: (o, k, v) => ((o[k] = v), true) });
+  drawViewfinder(g, 480, 360, view);
+  assert.ok(texts.includes("Max 95.0 °C (L2)") && texts.includes("ΔT 66.0 K vs L3"));
+  assert.ok(texts.includes("L1 28.0 °C") && texts.includes("L2 95.0 °C") && texts.includes("L3 29.0 °C"));
+  assert.ok(!texts.some((x) => /critical|warning/i.test(x)), "the player classifies the reading");
+  assert.ok(rects > 2000);
+  texts.length = 0;
+  drawViewfinder(g, 480, 360, { ...view, spots: [], saved: true });
+  assert.ok(texts.includes("Background 20 °C") && texts.some((x) => /Reading saved/.test(x)));
+});
+
+test("C12 viewfinder: phase labels and readings never overlap, even with the phases a few pixels apart (T-151)", async () => {
+  const { drawViewfinder } = await import("../../web/js/thermal.js");
+  // A fake 2D context that records each text's box (fixed-width estimate per font size, measured as the code does).
+  const boxes = [];
+  const state = { font: "10px sans-serif", textAlign: "left" };
+  const px = () => Number(/(\d+)px/.exec(state.font)[1]);
+  const g = new Proxy(state, {
+    get: (o, k) => {
+      if (k === "measureText") return (text) => ({ width: text.length * px() * 0.62 });
+      if (k === "fillText") return (text, x, y) => {
+        const w = text.length * px() * 0.62;
+        const left = o.textAlign === "center" ? x - w / 2 : x;
+        boxes.push({ text, left, right: left + w, top: y - px(), bottom: y + 0.25 * px() });
+      };
+      return k in o ? o[k] : () => {};
+    },
+    set: (o, k, v) => ((o[k] = v), true),
+  });
+  const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  // main.js: fov 70°, the viewfinder crops 0.6 of the view width. The 0.7 m phase pitch at 6.5 m is about 0.072 in u
+  // on a 16:9 screen and 0.055 on 21:9; 0 = all three blobs on one spot (seen along the row).
+  for (const du of [0, 0.03, 0.055, 0.072, 0.1, 0.2]) {
+    for (const [u0, v] of [[0.5, 0.5], [0.02, 0.15], [0.97, 0.95], [0.4, 0.3]]) {
+      boxes.length = 0;
+      const spots = [["L1", 28], ["L2", 95], ["L3", 29]].map(([label, c], i) => ({ label, c, u: u0 + (i - 1) * du, v, r: 0.02 }));
+      drawViewfinder(g, 480, 360, { ambientC: 20, minC: 20, maxC: 100, aspect: 1.12, saved: false, hint: "Compare the phases.", spots });
+      const phase = boxes.filter((b) => /^L[123]( |$)/.test(b.text));
+      const visible = spots.filter((sp) => sp.u >= 0 && sp.u <= 1).length;
+      assert.equal(phase.length, visible + 3, `du ${du} at u ${u0}: a tag per visible spot and a readout per phase`);
+      for (let i = 0; i < phase.length; i++) {
+        for (let j = i + 1; j < phase.length; j++) {
+          assert.ok(!overlap(phase[i], phase[j]), `du ${du} at (${u0}, ${v}): "${phase[i].text}" overlaps "${phase[j].text}"`);
+        }
+        assert.ok(phase[i].left >= 0 && phase[i].right <= 480 - Math.round(480 * 0.16), `"${phase[i].text}" stays in the image`);
+      }
+      // The header (max, ΔT) is unchanged.
+      if (visible === 3) assert.ok(boxes.some((b) => b.text === "Max 95.0 °C (L2)") && boxes.some((b) => b.text === "ΔT 66.0 K vs L3"));
+    }
+  }
+});
+
+/** C12 on its real station at a slot, wired as main.js does. */
+async function c12Game(slotIndex = 0) {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildStation, gameTarget } = await importWeb("stations.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.cases.find((c) => c.id === "C12");
+  const slot = pool.layout.slots[slotIndex];
+  const s = buildStation(kase, slot);
+  const targets = Object.fromEntries(Object.entries(s.targets).map(([name, o]) => [name, gameTarget(o)]));
+  const live = s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: new THREE.Box3().setFromObject(p.mesh), deenergisable: p.deenergisable }));
+  const approach = { x: slot.x + s.front.x * 2.2, z: slot.z + s.front.z * 2.2 }; // main.js APPROACH_M
+  const game = new Game({ pool, cases: [kase], stations: [{ live, targets, approach }], seed: 1, start: approach });
+  const events = [];
+  for (const name of ["say", "effect", "caseDone"]) game.on(name, (...args) => events.push([name, ...args]));
+  game.on("effect", (index, target) => s.effects[target]?.());
+  const near = (d) => ({ x: targets.hot_joint.x + s.front.x * d, z: targets.hot_joint.z + s.front.z * d }); // d m in front
+  return { THREE, pool, kase, s, slot, game, events, targets, live, approach, near };
+}
+
+test("C12 station keeps every invariant at every slot: live parts high, structure low, approach and route outside its zones", async () => {
+  for (let i = 0; i < 5; i++) {
+    const { THREE, pool, s, slot, game, live, approach } = await c12Game(i);
+    const where = `C12 at (${slot.x}, ${slot.z})`;
+    assert.ok(live.length >= 9, "three phases of blades, pads and lines");
+    for (const p of live) assert.ok(p.box.min.y >= pool.layout.live_part_min_height_m, `${where}: ${p.label} at ${p.box.min.y} m`);
+    assert.ok(new THREE.Box3().setFromObject(s.group).max.y <= pool.layout.max_structure_height_m, `${where} too high`);
+    assert.equal(game.verdictAt(approach.x, approach.z), "ok", `${where}: the approach is inside a zone`);
+    // The walkway past the front: 0.6 m either side of the approach along the route keeps out of the 1.5 m zone.
+    const side = { x: s.front.z, z: -s.front.x };
+    for (const d of [-1.5, -0.6, 0, 0.6, 1.5]) {
+      assert.equal(game.verdictAt(approach.x + side.x * d, approach.z + side.z * d), "ok", `${where}: walkway at ${d} m`);
+    }
+    assert.ok(s.obstacles.length >= 2, "the posts collide");
+  }
+});
+
+test("C12: the camera reading counts only with the camera in hand, from >= 1.5 m and outside every zone; tightening live fails", async () => {
+  const { kase, s, game, events, targets, approach, near } = await c12Game(2);
+  assert.deepEqual(kase.steps.map((st) => st.type), ["choose", "equip", "use", "choose", "choose"]);
+  const scan = kase.steps[2];
+  assert.ok(s.hum && s.humKind === "buzz", "the loose joint buzzes (main.js ambient)");
+  assert.equal(s.thermal.spots.length, 3);
+  assert.deepEqual(s.thermal.spots.map((sp) => [sp.label, sp.c]), [["L1", 28], ["L2", 95], ["L3", 29]]);
+  const hit = { station: 0, target: "hot_joint", label: "L2 front terminal joint", info: "" };
+  const says = () => events.filter(([n]) => n === "say").map(([, text]) => text);
+
+  game.interact(approach.x, approach.z);
+  game.answer(kase.steps[0].answer);
+  game.closeQuestion();
+  game.toggleItem("thermal_camera");
+  game.checkEquip();
+  assert.equal(game.step.id, scan.id);
+  assert.equal(game.held, "thermal_camera");
+
+  // Closer than 1.5 m (horizontal, body centre): too close.
+  let p = near(1.2);
+  game.useHeldTool(hit, p.x, p.z);
+  assert.match(says().at(-1), /^Too close/);
+  // 1.5 m from the L2 joint but in front of L1 (slot 2 faces +z: local x = world x), inside L1's 3D vicinity zone (the
+  // raised hand is 0.9 m below the pads): not counted.
+  p = { x: targets.hot_joint.x - 0.7, z: targets.hot_joint.z + 1.35 };
+  assert.ok(Math.hypot(p.x - targets.hot_joint.x, p.z - targets.hot_joint.z) >= scan.min_m);
+  assert.notEqual(game.verdictAt(p.x, p.z), "ok");
+  assert.match(game.useAction(hit, p.x, p.z).prompt, /^Step back out of the zone/);
+  game.useHeldTool(hit, p.x, p.z);
+  assert.match(says().at(-1), /^Inside the vicinity zone/);
+  assert.equal(game.step.id, scan.id);
+  // ... also not with the 24 kV PPE on: a non-contact scan is done from outside the zone.
+  for (const id of pool24(game)) game.toggleItem(id);
+  game.useHeldTool(hit, p.x, p.z);
+  assert.equal(game.step.id, scan.id);
+  // Beyond max_m (6.5 m) but still within the station's radius: move closer, no reading.
+  p = near(scan.max_m + 0.2);
+  assert.ok(game.atStation(p.x, p.z));
+  game.useHeldTool(hit, p.x, p.z);
+  assert.match(says().at(-1), /^Move closer/);
+  assert.equal(game.step.id, scan.id);
+  // Another tool in hand: wrong tool, no reading.
+  game.toggleItem("hv_detector");
+  game.selectSlot(game.toolSlots.indexOf("hv_detector") + 1);
+  game.useHeldTool(hit, approach.x, approach.z);
+  assert.match(says().at(-1), /^Wrong tool/);
+  assert.equal(s.thermal.saved, false);
+  // From the approach on the route (2.2 m in front, outside the zones) with the camera: the reading is saved.
+  game.selectSlot(game.toolSlots.indexOf("thermal_camera") + 1);
+  assert.equal(game.verdictAt(approach.x, approach.z), "ok");
+  assert.match(game.useAction(hit, approach.x, approach.z).prompt, /^X: /);
+  game.useHeldTool(hit, approach.x, approach.z);
+  assert.ok(events.some(([n, , target]) => n === "effect" && target === "hot_joint"));
+  assert.equal(s.thermal.saved, true);
+  assert.equal(game.step.id, "c12-class");
+
+  // Classification, then the follow-up: "tighten live" is wrong (points lost), the planned-outage answer passes.
+  game.interact(approach.x, approach.z);
+  assert.equal(game.answer(kase.steps[3].answer).correct, true);
+  game.closeQuestion();
+  game.interact(approach.x, approach.z);
+  const action = kase.steps[4];
+  const tighten = action.options.findIndex((o) => /^Tighten/.test(o));
+  assert.ok(tighten >= 0 && tighten !== action.answer);
+  assert.equal(game.answer(tighten).correct, false);
+  assert.match(action.options[action.answer], /planned outage.*five safety rules.*torque.*re-scan/);
+  game.closeQuestion();
+  assert.ok(events.some(([n]) => n === "caseDone"));
+  assert.equal(game.results[0].points, 100 - PENALTY.too_close - PENALTY.wrong_answer); // too close: charged once per step
+});
+
+function pool24(game) {
+  return game.pool.voltages.hv24.required_ppe.filter((id) => !game.equipped.has(id));
+}
+
+test("every interact and use step's max_m can be reached from inside the station radius at every slot", async () => {
+  const { buildStation, gameTarget } = await importWeb("stations.js");
+  const { STATION_RADIUS } = await import("../../web/js/game.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  for (const kase of [...pool.cases, ...pool.emergencies]) {
+    const slots = kase.station === "control_room" ? [pool.layout.emergency_slot] : pool.layout.slots;
+    for (const slot of slots) {
+      const s = buildStation(kase, slot);
+      const approach = { x: slot.x + s.front.x * 2.2, z: slot.z + s.front.z * 2.2 }; // main.js APPROACH_M
+      const game = new Game({ pool, cases: [kase], stations: [{ live: [], targets: {}, approach }], seed: 1, start: approach });
+      for (const step of kase.steps.filter((st) => st.type === "interact" || st.type === "use")) {
+        const t = gameTarget(s.targets[step.target]);
+        const reach = game.targetDistance(t, approach.x, approach.z) + STATION_RADIUS;
+        assert.ok(step.max_m <= reach, `${kase.id} ${step.id} at (${slot.x}, ${slot.z}): max_m ${step.max_m} > ${reach.toFixed(2)} m`);
+      }
+    }
+  }
 });

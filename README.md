@@ -12,7 +12,7 @@
 [![Citation](https://img.shields.io/badge/cite-CITATION.cff-blue)](CITATION.cff)
 
 A first-person web game that trains staff to work safely in high-voltage premises (24 kV, 460 V, 240 V). You walk
-a route through a 20 m × 20 m section of a substation. At each of 5 stations, drawn at random from a pool of 10,
+a route through a 20 m × 20 m section of a substation. At each of 5 stations, drawn at random from a pool of 12,
 you face one danger:
 - keeping distance from open cabinets and HV switches
 - current and voltage transformer secondaries
@@ -23,6 +23,7 @@ you face one danger:
 - proving a voltage tester
 - access to closed areas
 - rescuing a colleague
+- putting out a cabinet fire with CO2
 
 The task panel on the left shows the route, the current step and the steps still to do. You see your worker in third person (or switch to
 first person with **V**), dressed in the PPE you pick. Nobody pulls you back: entering a vicinity zone without PPE
@@ -83,7 +84,7 @@ uv run python scripts/usage.py   # CHANGELOG usage line (Claude Code tokens, API
 
 ```text
 main.py                 build case data + local server
-cases/pool.yaml         the 10 cases, voltage levels, PPE/tools, layout (single source of safety values)
+cases/pool.yaml         the 12 cases, voltage levels, PPE/tools, layout (single source of safety values)
 src/hv_game/
   cases/                schema (pydantic), loader/exporter, seeded generator
   safety/zones.py       approach-zone rules (twin of web/js/zones.js)

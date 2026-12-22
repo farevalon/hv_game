@@ -382,6 +382,10 @@ const DRAW = {
   aluminium_ladder(g, p) {
     ladderIcon(g, p, p.accent(C.silver));
   },
+  wooden_broom(g, p) {
+    p.bar([[19, 3], [9, 15]], p.accent(C.brown), 2.6); // dry wooden handle
+    p.shape(() => poly(g, [[5, 13], [12, 19], [8, 23], [2, 17]]), C.brass, OUTLINE, 1.4); // bristle head
+  },
   fuse_tongs(g, p) {
     p.bar([[4, 22], [11, 12]], p.accent(C.orange), 3);
     p.bar([[20, 22], [13, 12]], p.accent(C.orange), 3);
@@ -587,7 +591,7 @@ export const ITEM_ICON_IDS = Object.freeze([
   "arc_suit", "face_shield", "gloves_class0", "helmet", "boots", "fleece_jacket", "leather_gloves",
   "insulated_tools", "lv_tester", "hv_detector", "thermal_camera", "padlock_tag", "ct_shorting_link",
   "insulating_cover", "voltage_pen", "co2_extinguisher", "water_extinguisher", "metal_tape", "earthing_set",
-  "grp_ladder", "fuse_tongs", "aluminium_ladder",
+  "grp_ladder", "fuse_tongs", "aluminium_ladder", "wooden_broom",
 ]);
 /** Pictograms for HUD states and toggles. */
 export const UI_ICON_IDS = Object.freeze([

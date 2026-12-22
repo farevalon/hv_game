@@ -29,8 +29,17 @@ The carried tools (items of `kind: tool`, never PPE) fill slots 1–9 in pool or
 `game.useHeldTool(hit, x, z)`: an interact step whose `requires` lists the held tool works as with `E`, and a step of
 `type: use` (fields `tool`, `target`, `min_m`, `max_m`, `requires`, `done_text`; schema `UseStep`) completes only with
 its `tool` in hand, from within `[min_m, max_m]` of the target. Another tool fails with feedback (an unsuitable one
-is charged once per step); an empty hand or nothing to use it on only gives a hint. The pool has no use step yet: C11
-(CO2 extinguisher) and C12 (thermographic camera) will be the first.
+is charged once per step); an empty hand or nothing to use it on only gives a hint. C11 (cabinet fire) is the first
+use step: the CO2 extinguisher on `fire_base` from 1.25 to 2.25 m (1.0–2.0 m from the body surface). C12 (loose
+joint at a 24 kV disconnector) uses the thermographic camera on `hot_joint` from 1.5 to 6.5 m with
+`outside_zones: true`: `X` is refused while `game.verdictAt` is not `ok` (one `too_close` penalty per step). While
+the camera is held, `hud.js` shows the live viewfinder (`thermal.js` `drawViewfinder`) with the station's
+`s.thermal` spots projected from the camera.
+
+A builder can give a target an extent and a front: `userData.extent` (a mesh whose box becomes the target's `box`)
+and `userData.facing` (a local unit vector, turned to world by `gameTarget`); `min_m`/`max_m` are then measured to
+the footprint (`game.targetDistance`) in `interact()`, the E/X prompts and the order rule alike, and the step works
+from the front side only (`game.facesTarget`; the prompts say "Go round to the front" behind it).
 
 ### Guide me (numbered station markers)
 
@@ -43,6 +52,25 @@ unnumbered until the emergency is inserted (`game.caseIndex` reaches `game.emerg
 number and the later stations shift by one. The task panel shows the same numbers on the route, and the in-scene
 legend (`T`, VR) a *GUIDE* strip. The markers are display only: no raycast target, no obstacle, no effect on zones
 or scoring.
+
+### Kiosk SCADA screen (`scada.js`, `scadadraw.js`)
+
+The control kiosk has a screen (a `CanvasTexture` on the `control_room` builder's `s.screen`) with a single-line
+diagram of the section and the alarm list. `scadaModel(game)` in `web/js/scada.js` is its pure view model
+(Node-tested in `tests/js/scada.test.mjs`): `devices` (feeder, Q1, Q2, busbars, F3, T1, F5, LV panel, T2) with
+`state` (`closed` / `open` / `tripped`), `energised`, `unproven` / `unprovenBelow` (off because a switch above it, or
+its own, opened or tripped, but not proven dead: drawn dashed in the live colour) and `flags`, the work `bay` of the
+current case on the busbar of its voltage, `alarms` (`active` / `acknowledged` / `cleared` / `logged`, at most
+`MAX_ALARMS`, the rest counted in `more`; rows that do not fit the screen are added to the "+ N older" count) and
+`blinking` (the emergency runs or an alarm is active). Labels and voltages come from `pool.voltages`; no distance or threshold is used. Device states follow
+step targets, never ids: `handle`/`isolator` open the bay, `lock` locks it, `earth_point`/`earth_switch` earth it, and
+the bay is drawn dead only once the case's `deenergised_by` step is done. In an emergency, `breaker_control` opens
+the kiosk's LV panel feeder when the emergency's `effect` is `smoke`, otherwise feeder F5; an emergency with a
+`relay` step trips F3, one with a `gas_gauge` step blocks Q2, `effect: overheat` flags T1, `smoke` flags the panel
+until its `smoke_panel` step; an outage trips Q2. `drawScada(ctx, model, w, h)` in `scadadraw.js` draws it on any 2D
+context. `main.js` redraws the screen when the model changes (the clock is in whole seconds) and on the blink clock
+only while `blinking`; **E** on the screen opens the
+full-screen view (`ui.scada`, overlay `#scada`), **Esc** or **E** closes it.
 
 ## Content tools: `hv-game`
 
@@ -63,14 +91,14 @@ Example:
 
 ```text
 $ uv run hv-game validate
-OK: 10 cases, 18 items, 3 voltage levels
+OK: 12 cases, 23 items, 3 voltage levels
 
 $ uv run hv-game cases --seed 42
-1. C07 [24 kV] The five safety rules on a 24 kV feeder bay
+1. C08 [240 V] Prove the voltage tester (live-dead-live)
 2. C06 [240 V] Thermographic check of a panel
-3. C09 [24 kV] Access to a closed electrical operating area
-4. C08 [240 V] Prove the voltage tester (live-dead-live)
-5. C02 [24 kV] Operate a 24 kV disconnector safely
+3. C11 [240 V] Fire in a live 240 V cabinet: put it out with CO2
+4. C10 [460 V] Emergency: a colleague in contact with a live part
+5. C02 [24 kV] Disconnector: isolate, earth, climb and replace an insulator
 Emergency: E04 [460 V] Smoke from a 460 V panel
 ```
 

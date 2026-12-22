@@ -34,20 +34,22 @@ items:
   # Tools
   - {id: insulated_tools, kind: tool, label: "Insulated tools (1000 V)", description: "Screwdrivers and spanners to IEC 60900, double-triangle mark."}
   - {id: lv_tester, kind: tool, label: "Two-pole voltage tester", description: "IEC 61243-3 tester for verifying absence of voltage up to 1000 V."}
-  - {id: hv_detector, kind: tool, label: "HV voltage detector", description: "IEC 61243-1 detector on an insulating stick, rated for 24 kV."}
+  - {id: hv_detector, kind: tool, label: "HV voltage detector", description: "IEC 61243-1 detector on an insulating stick, rated for 24 kV.", electrical: insulating}
   - {id: thermal_camera, kind: tool, label: "Thermographic camera", description: "Infrared camera for finding hot connections."}
   - {id: padlock_tag, kind: tool, label: "Personal padlock and tag", description: "Lock-out device and danger tag with your name."}
   - {id: ct_shorting_link, kind: tool, label: "CT shorting links", description: "Links for short-circuiting current transformer secondaries at the test terminal block."}
-  - {id: insulating_cover, kind: tool, label: "Insulating covers", description: "Rigid insulating shrouds/mats for adjacent live parts."}
+  - {id: insulating_cover, kind: tool, label: "Insulating covers", description: "Rigid insulating shrouds/mats for adjacent live parts.", electrical: insulating}
   - {id: voltage_pen, kind: tool, label: "Non-contact voltage pen", description: "Single-pole pen that beeps near voltage.", unsafe: "A non-contact pen is not an approved tester: it can miss voltage. Verify absence of voltage only with a two-pole tester (IEC 61243-3)."}
-  - {id: co2_extinguisher, kind: tool, label: "CO2 fire extinguisher", description: "Carbon dioxide extinguisher, suitable for fires in electrical equipment."}
-  - {id: water_extinguisher, kind: tool, label: "Water fire extinguisher", description: "Water extinguisher for paper and wood fires.", unsafe: "This water extinguisher is not tested for live electrical equipment (EN 3-7 clause 9): water conducts. Use CO2 from at least 1 m on live LV equipment."}
+  - {id: co2_extinguisher, kind: tool, label: "CO2 fire extinguisher", description: "Carbon dioxide extinguisher, suitable for fires in electrical equipment.", electrical: conductive}
+  - {id: water_extinguisher, kind: tool, label: "Water fire extinguisher", description: "Water extinguisher for paper and wood fires.", unsafe: "This water extinguisher is not tested for live electrical equipment (EN 3-7 clause 9): water conducts. Use CO2 from at least 1 m on live LV equipment.", electrical: conductive}
   # Climbing and replacing parts (docs/safety-basis.md § Working at height and replacing parts)
-  - {id: earthing_set, kind: tool, label: "Portable earthing set", description: "IEC 61230 earthing and short-circuiting set with an insulating earthing stick: connected to the earth point first, removed last."}
-  - {id: grp_ladder, kind: tool, label: "GRP ladder (non-conductive)", description: "Glass-fibre leaning ladder for use near electrical installations (DGUV-I 208-016): set at 65-75 degrees, head secured, three points of contact."}
-  - {id: fuse_tongs, kind: tool, label: "Insulating HV fuse tongs", description: "Insulating fuse handle rated for 24 kV, for HV HRC fuse-links in open fuse bases."}
-  - {id: aluminium_ladder, kind: tool, label: "Aluminium ladder", description: "A light metal leaning ladder.", unsafe: "A metal ladder conducts: not near electrical installations (DGUV-I 208-016 5.2). Near HV equipment use a non-conductive GRP ladder."}
-  - {id: metal_tape, kind: tool, label: "Metal tape measure", description: "Steel measuring tape.", unsafe: "Conductive tools and tapes can bridge the distance to live parts. Use non-conductive measuring tools near live equipment."}
+  - {id: earthing_set, kind: tool, label: "Portable earthing set", description: "IEC 61230 earthing and short-circuiting set with an insulating earthing stick: connected to the earth point first, removed last.", electrical: insulating}
+  - {id: grp_ladder, kind: tool, label: "GRP ladder (non-conductive)", description: "Glass-fibre leaning ladder for use near electrical installations (DGUV-I 208-016): set at 65-75 degrees, head secured, three points of contact.", electrical: insulating}
+  - {id: fuse_tongs, kind: tool, label: "Insulating HV fuse tongs", description: "Insulating fuse handle rated for 24 kV, for HV HRC fuse-links in open fuse bases.", electrical: insulating}
+  - {id: aluminium_ladder, kind: tool, label: "Aluminium ladder", description: "A light metal leaning ladder.", unsafe: "A metal ladder conducts: not near electrical installations (DGUV-I 208-016 5.2). Near HV equipment use a non-conductive GRP ladder.", electrical: conductive}
+  - {id: metal_tape, kind: tool, label: "Metal tape measure", description: "Steel measuring tape.", unsafe: "Conductive tools and tapes can bridge the distance to live parts. Use non-conductive measuring tools near live equipment.", electrical: conductive}
+  # Rescue (C10, docs/safety-basis.md § 8): an insulating object, a last resort only if the supply cannot be switched off.
+  - {id: wooden_broom, kind: tool, label: "Dry wooden broom", description: "A dry broom with a wooden handle: an insulating object to push a casualty free only if the supply cannot be switched off.", electrical: insulating}
 
 layout:
   area_m: 20                  # the visible part of the installation: 20 m x 20 m
@@ -69,6 +71,19 @@ timing:
   route_per_step_s: 35
   emergency_base_s: 45
   emergency_per_step_s: 25
+
+# Severity of a thermographic reading (C12): Delta-T of a component over the same point on a similar phase at the same
+# load (docs/safety-basis.md § Thermography of a loose bolted joint, "Values for the game"). Each band ends at its upper
+# limit: `below_k` excludes it (normal < 1 K), `up_to_k` includes it (investigate <= 3 K, warning <= 15 K); the last band
+# (critical, > 15 K) has none. The game shows Delta-T in the viewfinder; the player classifies it.
+thermography:
+  criteria: "ANSI/NETA MTS Table 100.18 (Delta-T vs a similar component at similar load)"
+  bands:
+    - {id: normal, label: "Normal (< 1 K)", below_k: 1, action: "No action: uniform heat pattern on all phases."}
+    - {id: investigate, label: "Investigate (1-3 K)", up_to_k: 3, action: "Possible deficiency: note it and check again."}
+    - {id: warning, label: "Warning (over 3 to 15 K)", up_to_k: 15, action: "Probable deficiency: plan the repair."}
+    - {id: critical, label: "Critical (> 15 K)", action: "Major discrepancy: repair immediately, in a planned outage."}
+  critical_above_c: 90   # bolted bare-copper joint in air: 90 °C maximum (IEC 62271-1 Table 14, ex IEC 60694 Table 3)
 
 cases:
   - id: C01
@@ -562,52 +577,213 @@ cases:
     common_mistake: "Treating everything inside the perimeter fence as safe, earthing a transformer only on the HV side (back-feed from LV), or climbing towards the fuses before they are earthed."
     sources: ["EN 50110-1 3.2.5–3.2.7, 6.2 (five safety rules)", "ISO 7010 W012", "DGUV-I 203-016", "DGUV V3 § 7 DA Table 3", "EN 61936-1 7.2.4", "IEC 60282-1 (replace all three fuse-links)", "DGUV-I 208-016 5.2 (ladders)", "docs/safety-basis.md § Working at height and replacing parts"]
 
+  # C10: casualty stuck to a live 460 V busbar (docs/safety-basis.md § 8 and the C10 values line). Order: do not touch,
+  # switch off at the main switch, check consciousness, shout for help and have the AED fetched, check breathing,
+  # call 112, CPR 30:2 with the AED if not breathing normally (a what-if question here), otherwise recovery position;
+  # hospital in every case. Touching the casualty before isolation is an electrocution (game.js touchesLiveVictim).
   - id: C10
     title: "Emergency: a colleague in contact with a live part"
     voltage: lv460
     station: victim
-    briefing: "A colleague is stuck to a live 460 V panel and cannot let go. The main switch is a few metres away."
+    briefing: "A colleague is stuck to a live 460 V panel: rigid, one hand clenched on a busbar, unable to let go or call out. The main switch is a few metres away."
     deenergised_by: c10-isolate
     steps:
       - type: choose
         id: c10-first
         text: "Decide what to do first"
-        question: "What do you do first?"
+        question: "Your colleague is rigid, one hand clenched on a live busbar, and cannot answer. What do you do first?"
         options:
           - "Pull your colleague away by the arm"
+          - "Push them free with a dry wooden broom handle"
           - "Do not touch them: switch off the supply at the main switch"
           - "Throw water on the panel"
-        answer: 1
-        explanation: "Touching the casualty puts you in the circuit. Disconnect the supply first (main switch, emergency stop, fuse)."
+        answer: 2
+        explanation: "Never touch the casualty while current may flow: you would become part of the circuit. At low voltage interrupt the circuit first: the device switch or plug, otherwise the main switch or main fuse. Pushing them free with a dry insulating object is a last resort, only if the supply cannot be switched off; here the main switch is a few metres away. Water conducts."
       - type: interact
         id: c10-isolate
-        text: "Switch off the supply at the main switch"
+        text: "Switch off the supply at the main switch, without touching your colleague"
         target: isolator
         min_m: 0
         max_m: 1.2
         requires: []
-        done_text: "Supply switched off at the main switch."
-      - type: choose
-        id: c10-call
-        text: "Call for help"
-        question: "Who do you call, and what do you say?"
-        options:
-          - "112: an electrical accident, where it is and that the supply is off"
-          - "Nobody, your colleague seems fine"
-          - "Your manager tomorrow"
-        answer: 0
-        explanation: "Call 112 (EU). Every person who had an electric shock must see a doctor, even if they seem fine."
+        done_text: "Supply switched off at the main switch. Your colleague lets go and collapses."
       - type: interact
-        id: c10-aid
-        text: "Give first aid now that the supply is off"
+        id: c10-check
+        text: "Check consciousness, shout for help and have the AED fetched, then check breathing"
         target: victim
         min_m: 0
         max_m: 1.2
         requires: []
-        done_text: "Breathing checked; your colleague is in the recovery position and you stay until help arrives."
-    recommendation: "Do not touch, disconnect the supply, call 112, then first aid. At HV, keep away until the network operator has isolated and earthed."
-    common_mistake: "Grabbing the casualty before the supply is switched off."
-    sources: ["DGUV first aid guidance", "docs/safety-basis.md § rescue"]
+        done_text: "No answer to your voice or a shake of the shoulders. A colleague runs for the AED. Head tilted back, chin lifted: your colleague is breathing normally."
+      - type: choose
+        id: c10-call
+        text: "Call 112"
+        question: "Who do you call, and what do you say?"
+        options:
+          - "112: an electrical accident, where it is, one person unconscious but breathing, and that the supply is off"
+          - "Nobody: your colleague is breathing, so it is not serious"
+          - "Your manager tomorrow"
+        answer: 0
+        explanation: "Call 112 (EU). Every casualty of an electric shock goes to hospital, even if they come round and say they feel fine: heart rhythm problems may not be felt and only an ECG finds them, and being stuck on a live part is a reason for monitoring in hospital."
+      - type: choose
+        id: c10-cpr
+        text: "Know what to do if your colleague stops breathing"
+        question: "While you wait, what would you do if your colleague stopped breathing normally?"
+        options:
+          - "Call 112 if not done, start CPR at once (30 chest compressions : 2 breaths) and use the AED as soon as it arrives"
+          - "Wait for the ambulance: CPR could hurt them"
+          - "Sit them up and give them water"
+        answer: 0
+        explanation: "Not breathing normally: call 112 and start CPR straight away, 30 compressions to 2 breaths, and switch the AED on as soon as it is there; follow its prompts and resume compressions right after a shock. Your colleague is still breathing normally, so the recovery position comes next."
+      - type: interact
+        id: c10-aid
+        text: "Put your colleague in the recovery position and keep them warm until help arrives"
+        target: victim
+        min_m: 0
+        max_m: 1.2
+        requires: []
+        done_text: "Recovery position, rescue blanket, breathing re-checked until the ambulance arrives. Your colleague goes to hospital for an ECG, even if they come round and feel fine."
+    recommendation: "Do not touch the casualty while current may flow. At low voltage switch off first: the device switch or plug, otherwise the main switch or main fuse; push them free with an insulating object only if the supply cannot be switched off. Then check consciousness, shout for help and have the AED fetched, check breathing, call 112, and give CPR 30:2 with the AED if they are not breathing normally, otherwise the recovery position. Every casualty goes to hospital. At HV keep ≥ 5 m (outdoors up to 20 m) away until the network operator has isolated and earthed."
+    common_mistake: "Grabbing the casualty, or pushing them free while the main switch is within reach, before the supply is off; or letting them go home because they feel fine."
+    sources: ["DGUV-I 203-001 (2015) 1.3-1.5", "IEC/TS 60479-1:2005 curve b", "docs/safety-basis.md § Rescuing a person in contact with a live part"]
+
+  # C11: route case at an open-air 240 V cabinet with visible flames (docs/safety-basis.md § Cabinet fire on live LV
+  # equipment, put out with CO2 (C11)). Distinct from E04 (indoor kiosk panel, emergency clock, "what first"): it
+  # teaches how to extinguish. Order: alarm, isolate upstream from a safe place, extinguish with CO2, watch.
+  - id: C11
+    title: "Fire in a live 240 V cabinet: put it out with CO2"
+    voltage: lv240
+    station: fire_cabinet
+    briefing: "Flames and smoke are coming from the base of an outdoor 240 V auxiliary cabinet. It is a small, incipient fire and your way out is clear. The windsock shows the wind blowing from the walkway towards the cabinet. A CO2 and a water extinguisher are in the inventory (I)."
+    # No deenergised_by: switching off upstream is not proof of isolation, so the cabinet stays live (five safety rules).
+    steps:
+      - type: choose
+        id: c11-first
+        text: "Decide what to do first"
+        question: "The cabinet is burning. What do you do first?"
+        options:
+          - "Open the cabinet door to see what is burning"
+          - "Raise the alarm (call point or 112, warn people nearby), then switch off the supply upstream from a safe place"
+          - "Spray it at once with the nearest extinguisher, whatever it is"
+        answer: 1
+        explanation: "Raise the alarm first and fight only an incipient fire with your way out clear. Arcs generally stop only when the supply is switched off, so isolate upstream before or while fighting the fire. Opening the door feeds the fire with air and exposes you to live parts."
+      - type: interact
+        id: c11-alarm
+        text: "Raise the alarm at the fire alarm call point (112) and warn people nearby"
+        target: alarm_point
+        min_m: 0
+        max_m: 1.0
+        requires: []
+        done_text: "Fire brigade alerted (112) and people nearby warned."
+      - type: interact
+        id: c11-isolate
+        text: "Switch off the cabinet's supply upstream at the feeder pillar"
+        target: isolator
+        min_m: 0
+        max_m: 1.2
+        requires: []
+        done_text: "Supply switched off upstream. Keep treating the cabinet as live: it is dead only after the five safety rules (back-feed is possible)."
+      - type: choose
+        id: c11-how
+        text: "Decide how to use the extinguisher"
+        question: "Which extinguisher, and how do you use it on the burning cabinet?"
+        options:
+          - "The water extinguisher, aimed at the top of the flames"
+          - "CO2, from 1 to 2 m with the wind at your back, aimed low at the base and swept in bursts, keeping some agent in reserve"
+          - "CO2, from 0.5 m, aimed into the vents"
+        answer: 1
+        explanation: "On live LV equipment use CO2 from at least 1 m (DIN VDE 0132 Table 8); a 5 kg CO2 extinguisher reaches about 1.5-2 m. Aim at the burning material at the base, not at the flames, in bursts, and keep agent in reserve: outdoors CO2 blows away fast and the fire can flare up again. Water not marked to EN 3-7 clause 9 conducts."
+      - type: use
+        id: c11-extinguish
+        text: "Put the fire out with the CO2 extinguisher: aim at the base from 1 to 2 m"
+        tool: co2_extinguisher
+        target: fire_base
+        # 1.0-2.0 m from the body surface (DIN VDE 0132 Table 8 minimum; 5 kg effective range, DGUV-I 205-034);
+        # interact distances are from the body centre, so +0.25 m as in E04.
+        min_m: 1.25
+        max_m: 2.25
+        requires: []
+        done_text: "Flames out. Stay and watch for re-ignition, with agent in reserve; do not touch the cold discharge horn."
+      - type: choose
+        id: c11-after
+        text: "Decide what to do after the flames are out"
+        question: "The flames are out. What now?"
+        options:
+          - "Hang the extinguisher back on its bracket and carry on with the route"
+          - "Open the door to check that it is really out"
+          - "Stay and watch for re-ignition from a safe distance, keep the cabinet treated as live, brief the fire brigade, and have the extinguisher refilled"
+        answer: 2
+        explanation: "Do not leave the fire site: watch for re-ignition and repeat aim-and-sweep if it flares up; leave if the extinguisher is empty and it still burns. A used extinguisher must be refilled and checked. Re-energising only by the responsible person."
+    recommendation: "Alarm first, isolate upstream from a safe place, then CO2 from 1 to 2 m with the wind at your back, aimed at the base in bursts; keep agent in reserve, watch for re-ignition, and treat the cabinet as live until the five safety rules are done."
+    common_mistake: "Grabbing the water extinguisher, standing too close, or aiming at the flames instead of the burning material, then walking away before the fire is really out."
+    sources: ["DIN VDE 0132:2018-07 Table 8, 5.1.4, 5.2.2, 7.7", "DGUV-I 205-034 (2019) ch. 5", "DGUV-I 205-039 (2021)", "docs/safety-basis.md § Cabinet fire on live LV equipment, put out with CO2 (C11)"]
+
+  - id: C12
+    title: "Loud buzz at a 24 kV disconnector: thermographic scan of a loose joint"
+    voltage: hv24
+    station: ir_disconnector
+    briefing: "A 24 kV outdoor disconnector in service is making an unusual buzzing and crackling noise. The noise is only a hint: scan the three phases with the thermographic camera from the ground, outside the 1.5 m zone, and decide what happens next. The live parts are about 3 m up; nothing is switched off."
+    # No deenergised_by: the disconnector stays in service; the scan is a non-contact inspection from outside the zone.
+    thermal:   # docs/safety-basis.md § Thermography of a loose bolted joint, "Displayed reading"
+      ambient_c: 20
+      load_pct: 60
+      phases:
+        - {label: "L1", c: 28}
+        - {label: "L2", c: 95}   # loose bolted joint at the front terminal pad
+        - {label: "L3", c: 29}
+    steps:
+      - type: choose
+        id: c12-method
+        text: "Decide how to find the cause of the noise"
+        question: "The disconnector buzzes and crackles louder than usual. How do you find the cause?"
+        options:
+          - "Climb the frame or a ladder to listen and look closer"
+          - "Scan all three phases with the thermographic camera from the ground, at least 1.5 m from every live part"
+          - "Open the disconnector to stop the noise, then look"
+        answer: 1
+        explanation: "Inspect without contact from outside the zone: on the ground, at least 1.5 m from every 24 kV live part, no climbing. A non-contact IR scan outside the approach boundary needs no arc PPE. The noise is only a hint; the scan finds the cause. A disconnector cannot break load current: opening it under load draws an arc."
+      - type: equip
+        id: c12-camera
+        text: "Take the thermographic camera"
+        items: [thermal_camera]
+      - type: use
+        id: c12-scan
+        text: "Hold the camera on the three phases and take the reading from the ground, outside the zone"
+        tool: thermal_camera
+        target: hot_joint
+        # >= 1.5 m from the 24 kV live parts (DGUV V3 § 7 Table 3), from the ground. max_m 6.5: within the basis's
+        # maximum of about 8-10 m (joint several pixels wide, docs/safety-basis.md "Values for the game") and reachable
+        # inside the station radius (5 m from the approach, which is 1.8 m in front of the joint). outside_zones: the
+        # 3D zone rule must also be clear, as the parts are above the hand.
+        min_m: 1.5
+        max_m: 6.5
+        outside_zones: true
+        done_text: "Reading saved: L2 front terminal joint 95 °C, L1 28 °C, L3 29 °C, ambient 20 °C, load 60 %."
+      - type: choose
+        id: c12-class
+        text: "Classify the reading"
+        question: "L2 95 °C, the same joint on L1 28 °C and on L3 29 °C, ambient 20 °C, load 60 %. How severe is it (NETA)?"
+        options:
+          - "Normal: no action"
+          - "Investigate: note it and check again"
+          - "Warning: plan the repair"
+          - "Critical: repair immediately"
+        answer: 3
+        explanation: "NETA bands for Delta-T vs a similar component: normal under 1 K, investigate 1-3 K, warning over 3 up to 15 K, critical over 15 K (or the joint over 90 °C). Compare the same point on the other phases under the same load first: 95 - 29 = 66 K, far above the 15 K limit for a major discrepancy (NETA MTS Table 100.18), and 95 °C is above the 90 °C limit for a bolted bare-copper joint. Heating rises with the square of the current, so at full load it would be worse."
+      - type: choose
+        id: c12-action
+        text: "Decide the follow-up"
+        question: "The joint is critical. What do you do?"
+        options:
+          - "Tighten the bolts now with an insulated wrench from a ladder, it is only a loose bolt"
+          - "Open the disconnector to stop the heating"
+          - "Report and mark it, request a planned outage, isolate with the five safety rules (earthed on both sides), retighten to the manufacturer's torque, then re-scan under load"
+          - "Keep monitoring it at the next yearly survey"
+        answer: 2
+        explanation: "Never tighten live: work on live parts is forbidden (DGUV V3 § 6), and reaching the joint means entering the 0.22 m live working zone. Report and mark it; critical means a planned outage now. Isolate with the five safety rules, earthed on both sides, clean the contact surfaces, replace annealed hardware, tighten to the manufacturer's torque with a calibrated wrench, and re-scan under load. Opening the disconnector under load draws an arc; a critical finding is not left for monitoring."
+    recommendation: "Scan a noisy HV joint without contact from the ground, at least 1.5 m from every live part; compare the same point on all phases. More than 15 K over the other phases is critical: report, plan an outage, isolate with the five safety rules, tighten to torque and re-scan. Never tighten live. Measure on a high-emissivity spot of the joint (oxide, bolt head): shiny bare metal reads far too cold, and a hot spot that moves when you change the viewing angle is a reflection."
+    common_mistake: "Walking or climbing closer to listen, opening the disconnector under load, or tightening the joint live with an insulated wrench."
+    sources: ["ANSI/NETA MTS Table 100.18 (via Fluke)", "IEC 62271-1 Table 14 (ex IEC 60694 Table 3)", "NFPA 70B:2023 7.4", "NFPA 70E 130.5(C) thermography row", "DGUV V3 § 6, § 7 Table 3", "EN 50110-1:2023 6.2", "docs/safety-basis.md § Thermography of a loose bolted joint (C12)"]
 
 # One emergency is drawn per run (seeded) and interrupts the route after station 2, with its own countdown.
 # Time out = the substation trips (outage): no life is lost, and unsafe shortcuts still cost lives as usual.
