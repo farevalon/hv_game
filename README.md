@@ -33,6 +33,10 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 **Docs:** <https://farevalon.github.io/hv_game/> ·
 **Agent kanban:** <https://farevalon.github.io/hv_game/kanban/>
 
+**Trailer** (about 80 s, sped up: one run with all five stations, the emergency and the final report):
+
+[![Trailer of the HV Safety Trainer: click to play the MP4](web/assets/trailer/poster.jpg)](https://farevalon.github.io/hv_game/play/assets/trailer/trailer.mp4)
+
 > Training aid only. It uses simplified, conservative values and does not replace site rules, the standards
 > (EN 50110-1, DGUV V3, EN 61936-1) or instruction by a qualified person.
 

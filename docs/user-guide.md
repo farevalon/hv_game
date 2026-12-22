@@ -30,6 +30,16 @@ kiosk that you troubleshoot before the substation trips (see [Clock and emergenc
 Open **<https://farevalon.github.io/hv_game/play/>** in Chrome, Edge or Firefox on a computer with a keyboard
 and mouse. Nothing is installed.
 
+#### Trailer
+
+To see what a run looks like before you play, watch the trailer (about 80 seconds, sped up, no sound):
+
+<video controls muted playsinline preload="metadata" width="960" style="max-width: 100%; height: auto;"
+       poster="https://farevalon.github.io/hv_game/play/assets/trailer/poster.jpg">
+  <source src="https://farevalon.github.io/hv_game/play/assets/trailer/trailer.mp4" type="video/mp4">
+  Your browser cannot play the video: <a href="https://farevalon.github.io/hv_game/play/assets/trailer/trailer.mp4">download the trailer (MP4)</a>.
+</video>
+
 ### On your own computer
 
 1. Install **uv** (it brings the right Python version with it), see [Tools to install](tools.md):

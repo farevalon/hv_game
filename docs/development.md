@@ -24,6 +24,30 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `http://localhost:8000/icons-preview.html` while `uv run python main.py` runs; on GitHub Pages it is
   served at `/play/icons-preview.html` with the game.
 
+## Trailer
+
+`web/assets/trailer/trailer.mp4` (and `poster.jpg`) is a sped-up recording of one run (seed 42), linked from the
+start screen, the docs home page, the user guide and the README. `scripts/record_trailer.mjs` re-makes it: it plays
+the route by script in headless Chromium (Playwright), captures it frame by frame with Chrome's screencast, marks each
+moment, then cuts, speeds up and captions the parts with ffmpeg and encodes an H.264 MP4 under 1,850 KiB (the
+large-file hook allows 2,000 KB). It changes no file of the game: the instrumentation (the game objects as
+`window.__t`, no pointer lock) is applied to the served copy of `js/main.js` only. The `--encode-only` step needs
+only ffmpeg (`FFMPEG`) and the font (`TRAILER_FONT`, default Arial Bold on Windows).
+
+```bash
+uv run python main.py --port 8768                                 # serve the game (another terminal)
+# once: playwright-core in a folder outside the repo (not committed), with its Chromium
+#   cd D:\tools\pw && npm i playwright-core && npx playwright-core install chromium
+uv run --no-project --with imageio-ffmpeg python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
+PW_NODE_MODULES=D:/tools/pw/node_modules FFMPEG=<path printed above> \
+  node scripts/record_trailer.mjs 8768 D:/tmp/trailer 42           # writes frames/, marks.json, trailer.mp4, poster.jpg
+node scripts/record_trailer.mjs --encode-only D:/tmp/trailer       # re-cut the same recording (speeds, captions)
+```
+
+Copy `trailer.mp4` and `poster.jpg` to `web/assets/trailer/`. Speeds and captions per moment are in `MOMENTS` at the
+top of the script. The docs and the README link to the published copy on GitHub Pages
+(`/play/assets/trailer/`), so the docs build needs no copy of the video.
+
 ## Lint and pre-commit
 
 ```bash

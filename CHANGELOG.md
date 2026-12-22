@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Trailer of version 1 (PR link pending, not merged yet)
+
+#### Added
+
+- Trailer (T-158): `web/assets/trailer/trailer.mp4`, a fast-paced, captioned recording of one run of version 1
+  (seed 42, 82 s, sped up 1-4.5x): the start screen, the yellow route, equipping PPE, proving the tester, a question, the
+  thermal camera, the E04 smoke emergency with the kiosk SCADA screen, the C11 cabinet fire with CO2, an electrocution
+  for touching the casualty and the C10 rescue, isolating, earthing and climbing at the C02 disconnector, a case summary
+  and the final report. H.264, no sound, under 2 MB, with a poster image (`poster.jpg`).
+- Links to it: "Watch the trailer" on the start screen (next to Documentation, opens in a new tab), a Trailer
+  section with the video on the docs home page and in the user guide, and the poster in the README (they point at the
+  published copy under `/play/assets/trailer/`).
+- `scripts/record_trailer.mjs` re-makes the trailer (Playwright in headless Chromium, ffmpeg for cutting, speed and
+  captions); how to run it is in the Development docs. It changes no game file: its instrumentation applies to the
+  served copy of `js/main.js` only.
+
 ### Three.js v1 cases C10–C12 and kiosk screen ([#27](https://github.com/farevalon/hv_game/pull/27), not merged yet)
 
 #### Added

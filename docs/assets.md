@@ -69,6 +69,12 @@ packed into the `rm` map; the fence colour and opacity maps were merged into one
 from the same search (Poly Haven Metal Plate as tread plate, ambientCG PaintedMetal017 as a danger sign) are not
 used and were left out.
 
+## Trailer
+
+`web/assets/trailer/trailer.mp4` and `poster.jpg` are a recording of the game itself (made with
+`scripts/record_trailer.mjs`, see [Development](development.md#trailer)), licensed like the project's own content
+(MIT, see `REUSE.toml`). The models and textures it shows are the CC0 assets credited on this page.
+
 ## Candidates not included
 
 Sketchfab models need a signed-in account to download, so these were found but not downloaded. They are CC BY

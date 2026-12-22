@@ -42,3 +42,11 @@ path = ["web/assets/textures/GalvanisedSteel/**", "web/assets/textures/Fence_Cha
 precedence = "override"
 SPDX-FileCopyrightText = "Lennart Demes, ambientCG (ambientcg.com)"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Trailer of version 1: a recording of the game (scripts/record_trailer.mjs). The CC0 assets it shows are credited in
+# docs/assets.md.
+[[annotations]]
+path = "web/assets/trailer/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Fernando Arevalo Navas"
+SPDX-License-Identifier = "MIT"
