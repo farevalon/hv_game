@@ -67,7 +67,8 @@ Two halves joined by one JSON file:
   route, emergency at `EmergencyIndex`, clocks, events as `GameEvent`s on `Emitted`), `Game.Zones.cs` (`Update`, vicinity/no-PPE, electrocution, respawn; distances
   only through `Zones`), `Game.Steps.cs` (inventory, equip/choose/interact steps, order rule, `ActionFor`/`InteractWith`),
   `Game.Climb.cs` (`Climb`/`ClimbEarly`/`ClimbDown`, `Elevation`, `Ladder`), `Game.Tools.cs` (tool in hand, use steps,
-  `UseAction`/`UseHeldTool`, emergency `Effect`), `Game.Report.cs` (report, hint); C10's casualty rules wait for T-199;
+  `UseAction`/`UseHeldTool`, emergency `Effect`), `Game.Report.cs` (report, hint; `GameReportTests` is a drift guard that
+  reads game.js's constants); C10's casualty rules wait for T-199;
   `StationData.cs` is the station input (game.js's JSON names) and `GameData.cs` what the game reports.
 
 Invariants that span files:

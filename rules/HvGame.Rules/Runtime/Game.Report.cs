@@ -1,5 +1,7 @@
 #nullable enable
 
+using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace HvGame.Rules
@@ -12,11 +14,19 @@ namespace HvGame.Rules
             Seed = Seed,
             Score = Score,
             Max = Cases.Count * 100,
+            Lives = Lives,
+            MaxLives = MaxLives,
             GameOver = GameOver,
             TimeUp = TimeUp,
             Outages = Outages,
+            RouteTimeLeft = JsRound(RouteTime),
             Completed = Results.Count(r => r.Completed),
+            Cases = Cases.Select((kase, i) => new ReportCase(Results[i], kase.Recommendation, kase.CommonMistake)).ToList(),
         };
+
+        /// <summary>JavaScript's <c>Math.round</c>: halves round up (towards +infinity), unlike <see cref="Math.Round(double)"/>.</summary>
+        public static double JsRound(double value) =>
+            double.IsInfinity(value) || double.IsNaN(value) ? value : Math.Floor(value + 0.5);
 
         /// <summary>Text for the HUD legend's bottom line.</summary>
         public string Hint(double x, double z)
@@ -86,6 +96,12 @@ namespace HvGame.Rules
         /// <summary>100 per route station, the emergency included.</summary>
         public int Max { get; set; }
 
+        /// <summary>Lives left.</summary>
+        public int Lives { get; set; }
+
+        /// <summary>Lives at the start (<see cref="Game.MaxLives"/>).</summary>
+        public int MaxLives { get; set; }
+
         /// <summary>No lives left.</summary>
         public bool GameOver { get; set; }
 
@@ -95,7 +111,53 @@ namespace HvGame.Rules
         /// <summary>Emergency time-outs.</summary>
         public int Outages { get; set; }
 
+        /// <summary>Seconds left on the route clock, rounded as JavaScript's <c>Math.round</c>.</summary>
+        public double RouteTimeLeft { get; set; }
+
         /// <summary>Completed stations.</summary>
         public int Completed { get; set; }
+
+        /// <summary>One entry per route station: its result with the case's recommendation and common mistake.</summary>
+        public IReadOnlyList<ReportCase> Cases { get; set; } = Array.Empty<ReportCase>();
+    }
+
+    /// <summary>A station in the report: game.js's <c>{...result, recommendation, common_mistake}</c>.</summary>
+    public sealed class ReportCase
+    {
+        internal ReportCase(CaseResult result, string recommendation, string commonMistake)
+        {
+            Id = result.Id;
+            Title = result.Title;
+            Emergency = result.Emergency;
+            Points = result.Points;
+            Completed = result.Completed;
+            Events = result.Events.ToList();
+            Recommendation = recommendation;
+            CommonMistake = commonMistake;
+        }
+
+        /// <summary>Case id.</summary>
+        public string Id { get; }
+
+        /// <summary>Title ("Emergency: ..." for the emergency).</summary>
+        public string Title { get; }
+
+        /// <summary>True for the emergency.</summary>
+        public bool Emergency { get; }
+
+        /// <summary>Points left.</summary>
+        public int Points { get; }
+
+        /// <summary>All steps done.</summary>
+        public bool Completed { get; }
+
+        /// <summary>Penalties and outages, in order.</summary>
+        public IReadOnlyList<ResultEvent> Events { get; }
+
+        /// <summary>The case's recommendation.</summary>
+        public string Recommendation { get; }
+
+        /// <summary>The case's common mistake.</summary>
+        public string CommonMistake { get; }
     }
 }

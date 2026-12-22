@@ -35,6 +35,11 @@ All notable changes to this project are documented here. The format follows
   need the held tool work as with E), `UsePrompt`, `ToolAdvice` and the use branches of E and the hint; the
   emergency's `Effect` (E01 overheat, E04 smoke) passed through; NUnit twins of the tool tests and the game-rule part
   of the C11 test with stations.js's slot-2 targets (T-190).
+- C# `Game` part 6 (`Game.Report.cs`): the complete report (seed, score, max, lives, max lives, game over, time up,
+  outages, route time left rounded as `Math.round`, completed, and each station's result with its recommendation and
+  common mistake) and the hint for every step type and state (away, emergency, equip with unsafe items, choose,
+  interact, use with and without the tool in hand, on a ladder, finished); a drift-guard test reads `web/js/game.js`
+  and checks its constants against the C# twins (T-75).
 
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 
