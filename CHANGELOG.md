@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Trailer of version 1 (PR link pending, not merged yet)
+### Trailer of version 1 ([#31](https://github.com/farevalon/hv_game/pull/31), not merged yet)
 
 #### Added
 
