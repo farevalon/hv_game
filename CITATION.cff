@@ -7,7 +7,7 @@ authors:
     family-names: Arevalo Navas
 repository-code: "https://github.com/farevalon/hv_game"
 url: "https://farevalon.github.io/hv_game/"
-license: MIT
+license-url: "https://github.com/farevalon/hv_game/blob/main/LICENSE"
 version: 0.1.0
 date-released: "2026-12-21"
 keywords:

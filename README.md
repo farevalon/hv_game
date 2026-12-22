@@ -1,6 +1,6 @@
 # HV Safety Trainer
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: All rights reserved](https://img.shields.io/badge/License-All%20rights%20reserved-lightgrey.svg)](LICENSE)
 [![Project Status: WIP](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)
 [![CI](https://github.com/farevalon/hv_game/actions/workflows/ci.yml/badge.svg)](https://github.com/farevalon/hv_game/actions/workflows/ci.yml)
 [![Docs](https://github.com/farevalon/hv_game/actions/workflows/pages.yml/badge.svg)](https://farevalon.github.io/hv_game/)
@@ -123,6 +123,9 @@ layout: docs `/`, game `/play/`, dashboard `/kanban/`).
 
 ## License
 
-[MIT](LICENSE). three.js (vendored in `web/vendor/three/`) is © the three.js authors, MIT. The models and
+Proprietary, all rights reserved ([LICENSE](LICENSE)): no copying, changing, hosting or other use without written
+permission; viewing the code and playing the published game are fine. Versions up to commit `0b0f84a` (PR #27) were
+published under MIT and stay MIT for those copies. Parts may be opened later under their own license (per path in `REUSE.toml`).
+three.js (vendored in `web/vendor/three/`) is © the three.js authors, MIT. The models and
 textures in `web/assets/` are CC0 1.0 (credits in `docs/assets.md`). Cite this project
 with [CITATION.cff](CITATION.cff).
