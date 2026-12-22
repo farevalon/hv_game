@@ -19,4 +19,5 @@ wheels/
 web/data/cases.json
 docs/kanban.md
 site/
+frozen/
 docs/cases.md

@@ -17,7 +17,10 @@ All notable changes to this project are documented here. The format follows
 
 #### Changed
 
-- README, docs overview, user guide and development page name the frozen v1 address; `pyproject.toml` version 1.0.0.
+- README, docs overview, user guide and development page name the frozen v1 address; `pyproject.toml` version
+  2.0.0.dev0 on `main` (version 2 in development). The tagged commit itself still carries version 0.1.0 in
+  `pyproject.toml`, since the tag marks the merge as it was.
+- Review follow-ups (T-156): `scripts/assemble_frozen.sh` in the Pages path filter, `frozen/` gitignored.
 
 ## [1.0.0] - 2026-12-22
 

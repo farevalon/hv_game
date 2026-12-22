@@ -14,6 +14,7 @@ on:
       - "kanban/**"
       - "CHANGELOG.md"
       - "scripts/assemble_site.sh"
+      - "scripts/assemble_frozen.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

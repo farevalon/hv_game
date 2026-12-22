@@ -61,7 +61,8 @@ Render's own dependency install. The command then exports the cases, runs
 the game under `/play/` and the dashboard under `/kanban/`, so the layouts cannot drift. The Pages workflow then
 checks out tag `v1.0.0` into `frozen/v1` and runs `scripts/assemble_frozen.sh frozen/v1 v1`, which exports that
 tag's own cases and copies its game to `/v1/play/` (with `/v1/` linking back to the docs): version 1 stays frozen
-while `main` moves on. To freeze a later version, tag it and add the same two steps with the new tag and name. No secrets are needed;
+while `main` moves on. To freeze a later version, tag it and add the same two steps with the new tag and name. Push the tag before
+merging: the checkout fails, and with it every Pages run, while the tag is missing on GitHub. No secrets are needed;
 `/kanban/board.json` is served with `Cache-Control: no-cache`. Render deploys on pushes to `main` that touch the
 paths in its `buildFilter`.
 
