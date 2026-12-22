@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), not merged yet)
+### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 
 #### Added
 
@@ -44,7 +44,7 @@ All notable changes to this project are documented here. The format follows
 **Claude Code usage:** 1 session, 204,154,847 tokens (3,060 in / 987,613 out / 6,096,925 cache write / 197,067,249 cache read), API-equivalent cost $91.82 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#34 (all work since 2026-12-22), so the lines overlap.
 no LLM calls).
 
-### Version 2 groundwork: release subsets and Q quick switch ([#34](https://github.com/farevalon/hv_game/pull/34), not merged yet)
+### Version 2 groundwork: release subsets and Q quick switch ([#34](https://github.com/farevalon/hv_game/pull/34), merged 2026-12-22)
 
 #### Added
 
