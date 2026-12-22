@@ -80,7 +80,7 @@ The trailer's music is CC0, not part of the project's own content; the audio fil
 
 | Track | Source | Author | Licence | Use |
 |---|---|---|---|---|
-| Tense Future Loop (`tensefutureloop.ogg`, 59 s) | [OpenGameArt: Tense Future Loop](https://opengameart.org/content/tense-future-loop) | gmason | CC0 1.0 (as stated on the page) | First 45 s under the trailer, 1 s fade-in, 2 s fade-out, AAC 80 kbit/s |
+| Tense Future Loop (`tensefutureloop.ogg`, 59 s) | [OpenGameArt: Tense Future Loop](https://opengameart.org/content/tense-future-loop) | gmason | CC0 1.0 (as stated on the page; [snapshot 2026-12-22](https://web.archive.org/web/20261222124620/https://opengameart.org/content/tense-future-loop)) | First 45 s under the trailer, 1 s fade-in, 2 s fade-out, AAC 80 kbit/s |
 
 ## Candidates not included
 
