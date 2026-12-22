@@ -41,6 +41,10 @@ All notable changes to this project are documented here. The format follows
   interact, use with and without the tool in hand, on a ladder, finished); a drift-guard test reads `web/js/game.js`
   and checks its constants against the C# twins (T-75).
 
+#### Usage
+
+**Claude Code usage:** 1 session, 244,628,173 tokens (3,678 in / 1,299,676 out / 7,273,967 cache write / 236,050,852 cache read), API-equivalent cost $111.93 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#35 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 
 #### Added
