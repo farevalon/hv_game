@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fix: mouse control lost after starting twice (PR link pending, not merged yet)
+### Fix: mouse control lost after starting twice ([#28](https://github.com/farevalon/hv_game/pull/28), not merged yet)
 
 #### Fixed
 
