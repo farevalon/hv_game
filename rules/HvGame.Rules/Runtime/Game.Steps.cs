@@ -59,10 +59,18 @@ namespace HvGame.Rules
             if (Equipped.Contains(id))
             {
                 Equipped.Remove(id);
+                if (Held == id)
+                {
+                    Hold(ToolSlots.FirstOrDefault()); // put down: the next carried tool, or an empty hand
+                }
                 return false;
             }
             Equipped.Add(id);
             Items.TryGetValue(id, out var item);
+            if (item?.Kind == "tool" && string.IsNullOrEmpty(Held))
+            {
+                Hold(id); // the first tool taken goes into the empty hand
+            }
             if (item?.Unsafe != null)
             {
                 Say($"Unsuitable: {item.Unsafe}", "danger", 6);
@@ -127,9 +135,10 @@ namespace HvGame.Rules
                 Say($"Press I and equip: {(items.Length > 0 ? items : "remove unsuitable items")}.", "info", 4);
                 return;
             }
-            if (step is UseStep)
+            if (step is UseStep use)
             {
-                return; // use steps: the tool advice comes with Game.Tools.cs (T-190)
+                Say($"{ToolAdvice(use)}: {use.Text}.", "info", 4);
+                return;
             }
             // interact step: the current target if it is within reach
             var interact = (InteractStep)step;
@@ -412,6 +421,10 @@ namespace HvGame.Rules
             }
             if (here && hit.Station == CaseIndex && hit.Target != null)
             {
+                if (step is UseStep use && use.Target == hit.Target)
+                {
+                    return new GameAction("step", UsePrompt(use, x, z));
+                }
                 if (step is InteractStep current && current.Target == hit.Target)
                 {
                     return new GameAction("step", InteractPrompt(current, x, z, "E"));
@@ -431,12 +444,13 @@ namespace HvGame.Rules
             // with a footprint or a front, so from behind a housing that hides the target (C11) the prompt still says
             // to go round to the front, whatever is in hand. Other use steps (a long reach such as the C12 camera)
             // keep "inspect" on the station's other meshes.
-            if (here && hit.Station == CaseIndex && step is InteractStep)
+            if (here && hit.Station == CaseIndex && (step is InteractStep || step is UseStep))
             {
                 var goal = TargetNamed(TargetOf(step));
-                if (goal != null && TargetDistance(goal, x, z) <= MaxOf(step))
+                var shaped = step is InteractStep || goal?.Box != null || goal?.Facing != null;
+                if (goal != null && shaped && TargetDistance(goal, x, z) <= MaxOf(step!))
                 {
-                    return new GameAction("step", InteractPrompt(step, x, z, "E"));
+                    return new GameAction("step", step is UseStep u ? UsePrompt(u, x, z) : InteractPrompt(step!, x, z, "E"));
                 }
             }
             return new GameAction("inspect", $"E: inspect the {hit.Label}");

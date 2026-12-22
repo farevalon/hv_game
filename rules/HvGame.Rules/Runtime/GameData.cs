@@ -217,7 +217,7 @@ namespace HvGame.Rules
     }
 
     /// <summary>
-    /// What E (<see cref="Game.ActionFor"/>) or X (<c>Game.UseAction</c>) does on an aimed object: game.js's
+    /// What E (<see cref="Game.ActionFor"/>) or X (<see cref="Game.UseAction"/>) does on an aimed object: game.js's
     /// <c>{kind, prompt}</c>, with the later step for <c>later</c>/<c>climb</c> and the part for the casualty kinds.
     /// </summary>
     public sealed class GameAction

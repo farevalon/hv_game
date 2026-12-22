@@ -104,6 +104,7 @@ namespace HvGame.Rules.Tests
         {
             while (game.Step != null)
             {
+                var before = (game.CaseIndex, game.StepIndex);
                 switch (game.Step)
                 {
                     case ChooseStep choose:
@@ -121,6 +122,10 @@ namespace HvGame.Rules.Tests
                     default:
                         game.Interact(0, 0);
                         break;
+                }
+                if ((game.CaseIndex, game.StepIndex) == before && game.Step != null)
+                {
+                    throw new InvalidOperationException($"step {game.Step.Id} cannot be finished from the origin");
                 }
             }
         }

@@ -29,6 +29,12 @@ All notable changes to this project are documented here. The format follows
 - C# `Game` part 4 (`Game.Climb.cs`): climb steps (`climb_to_m`), `Climb`, `ClimbEarly` (order rule, then the zone
   rule at the climbed height), `ClimbDown`, `Elevation` and `Ladder` (reset by respawn), the `climb` and `climbDown`
   kinds of `ActionFor` and the ladder lines of the hint; NUnit twins of the five C02/C09 climb tests (T-82).
+- C# `Game` part 5 (`Game.Tools.cs`): the tool in hand (`Hold`, `ToolSlots`, `SelectSlot`, `CycleTool`,
+  `SwitchToLastTool` with T-203's no-op cases, the put-down branch of `ToggleItem`), X (`UseAction`, `UseHeldTool`:
+  use steps in their window, wrong side, `outside_zones`, the wrong-tool charge once per step; interact steps that
+  need the held tool work as with E), `UsePrompt`, `ToolAdvice` and the use branches of E and the hint; the
+  emergency's `Effect` (E01 overheat, E04 smoke) passed through; NUnit twins of the tool tests and the game-rule part
+  of the C11 test with stations.js's slot-2 targets (T-190).
 
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 

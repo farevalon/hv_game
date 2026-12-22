@@ -66,6 +66,10 @@ namespace HvGame.Rules
             {
                 return $"Remove unsuitable items: {string.Join(", ", Labels(unsafeHeld))} (press I).";
             }
+            if (step is UseStep use)
+            {
+                return $"{ToolAdvice(use)} at the highlighted part.";
+            }
             return "Go to the highlighted part and press E.";
         }
     }

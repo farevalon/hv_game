@@ -81,7 +81,11 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   near-miss warning, de-energising by `deenergised_by`) and E on an aimed `Hit` (`ActionFor` kinds `decide`, `step`,
   `later`, `inspect`, `none`; `InteractWith`); `Game.Climb.cs` the climb steps (`Climb`, `ClimbEarly`: the order rule
   warns and the player climbs, then the zone rule judges at the climbed height; `ClimbDown`; on a ladder `ActionFor`
-  gives `climbDown` for anything but the current step or its question); `Game.Report.cs` the report and the hint.
+  gives `climbDown` for anything but the current step or its question); `Game.Tools.cs` the tool in hand (`Hold`,
+  `SelectSlot` 1-9, `CycleTool`, `SwitchToLastTool` Q, `ToolSlots` in pool order) and X (`UseAction` kinds `use`,
+  `wrongTool`, `idle`, `noTool`, `none`; `UseHeldTool` with the `[min_m, max_m]` window, `outside_zones` and the
+  distractor charge once per step), plus the emergency's `Effect` passed through from the pool; `Game.Report.cs` the
+  report and the hint. The casualty rules of C10 (`touch`, `pushFree`) come with T-199.
   `Equipped` is an insertion-ordered set like JavaScript's `Set`, so texts list items in game.js's order.
   `StationData.cs` has the plain station data the scene passes in (approach, live parts with box and voltage, targets
   with optional footprint `box` and `facing`, ladder `stands`) and the aimed `Hit`, with game.js's JSON names;
