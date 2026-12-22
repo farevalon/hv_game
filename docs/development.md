@@ -128,6 +128,10 @@ the branch ruleset; renaming a job blocks merging.
 | `test (ubuntu-latest)` | `uv sync --locked`, Node 22, `pytest --cov` |
 | `test (windows-latest)` | Same on Windows |
 
+The Unity workflow of version 2 (task T-101) needs a Unity license in three repository secrets,
+`UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD`; the owner adds them by following
+[Unity license for CI](unity-ci.md). The other jobs need no secrets.
+
 `.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
 (see [Architecture](architecture.md#published-site)).
 

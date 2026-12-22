@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2 (Unity), second wave: Unity license for CI (PR link and merge date to follow)
+
+#### Added
+
+- `docs/unity-ci.md`: numbered steps for the owner to give GitHub Actions a Unity Personal license for GameCI
+  (Unity Hub activation, `C:\ProgramData\Unity\Unity_lic.ulf`, the secrets `UNITY_LICENSE`, `UNITY_EMAIL`,
+  `UNITY_PASSWORD`, 2FA, checks, failures, renewal and security), with GameCI, Unity and GitHub sources checked
+  2026-12-22; in the nav and linked from Development (T-188).
+
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 
 #### Added
