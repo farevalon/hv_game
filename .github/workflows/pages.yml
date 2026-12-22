@@ -49,6 +49,7 @@ jobs:
         with:
           ref: v1.0.0
           path: frozen/v1
+          persist-credentials: false
       - name: Add the frozen version 1 game at /v1/play/
         run: bash scripts/assemble_frozen.sh frozen/v1 v1
       - uses: actions/upload-pages-artifact@v3
