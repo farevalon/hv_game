@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2 (Unity), wave 3: UI design reference (PR not opened yet)
+
+#### Added
+
+- `docs/unity-ui.md` (in the docs nav, linked from Development): wireframes of every v2.0 screen at 1366 × 768 with
+  notes for 1024 × 576, each with its layer (in-scene or overlay), data source and input action, including the HUD
+  tool bar with "Q: last tool", the SCADA full-screen view, the C06 thermogram, the death sequence and the unknown
+  release error; an Okabe-Ito palette with WCAG contrast ratios and a pattern and word for every zone and state;
+  the icon list of `web/js/icons.js`; VR (T-200) and mobile (T-177) notes; the UI Toolkit recommendation and
+  mapping; and the open questions version 1 leaves (T-83).
+
 ### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
 
 #### Added

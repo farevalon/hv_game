@@ -109,6 +109,12 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   first `uv run` may create the environment), and the tests then fail with a message that says so, instead of
   hanging.
 
+## Unity UI (version 2)
+
+The screens of version 2.0 are designed on [Unity UI (v2.0 wireframes)](unity-ui.md): one wireframe per screen
+with its data source and input action, the colour-blind-safe palette, the icon list and the UI Toolkit mapping.
+Read it before building or changing a Unity screen, and keep it in step when a screen changes.
+
 ## Trailer
 
 `web/assets/trailer/trailer.mp4` (and `poster.jpg`) is a 45 s trailer with music: six scenes of one run (seed 42),
