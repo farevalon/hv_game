@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2 (Unity), first wave: C# rules library (PR link pending, not merged yet)
+
+#### Added
+
+- `scripts/check_tools.py` also checks the .NET 8 SDK (newest SDK of `dotnet --list-sdks`, so an old 2.1 first on
+  the PATH shows as too old, with a hint), Git LFS, and optionally the Unity CLI and the Unity Editor 6000.7 with the
+  WebGL module; `docs/tools.md` has the install commands, the D: locations and the PATH trap (T-65).
+- `.gitattributes`: Git LFS for Unity binaries, only under `unity/**`; Unity YAML stays text. Docs on
+  `git lfs install` and GitHub's LFS quota (T-66).
+- `rules/`: the C# rules library `HvGame.Rules` (netstandard2.1, also a local Unity package with an asmdef
+  without engine references) and its NUnit tests (net8.0); `global.json` pins the SDK to 8.0.x; build output in
+  `rules/.build` (T-67).
+
+#### Usage
+
+**Claude Code usage:** pending (added with `scripts/usage.py` before the PR). **App LLM usage:** none (the game makes
+no LLM calls).
+
 ### Freeze version 1 (three.js) at /v1/play/ ([#32](https://github.com/farevalon/hv_game/pull/32), not merged yet)
 
 #### Added

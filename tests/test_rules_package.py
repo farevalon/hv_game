@@ -1,0 +1,47 @@
+"""The C# rules library as a local Unity package: package.json, asmdef and no UnityEngine use.
+
+These checks need no .NET SDK; `dotnet test rules` runs the C# tests themselves.
+"""
+
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+PACKAGE = ROOT / "rules" / "HvGame.Rules"
+
+
+def test_global_json_pins_sdk_8():
+    sdk = json.loads((ROOT / "global.json").read_text(encoding="utf-8"))["sdk"]
+    assert sdk["version"].startswith("8.0.")
+    assert sdk["rollForward"] == "latestFeature"
+
+
+def test_package_json_is_a_valid_upm_manifest():
+    manifest = json.loads((PACKAGE / "package.json").read_text(encoding="utf-8"))
+    assert re.fullmatch(r"com(\.[a-z0-9-]+){2,}", manifest["name"])  # reverse domain, lower case
+    assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"])
+    assert manifest["unity"] == "6000.7"
+    assert manifest["displayName"] and manifest["description"]
+
+
+def test_asmdef_has_no_engine_references():
+    asmdef = json.loads((PACKAGE / "Runtime" / "HvGame.Rules.asmdef").read_text(encoding="utf-8"))
+    assert asmdef["name"] == "HvGame.Rules"
+    assert asmdef["noEngineReferences"] is True
+    assert not [ref for ref in asmdef["references"] if "Unity" in ref]
+
+
+def test_sources_do_not_use_unity():
+    sources = list((ROOT / "rules").rglob("*.cs"))
+    assert sources
+    for path in sources:
+        if ".build" in path.parts:
+            continue
+        assert "UnityEngine" not in path.read_text(encoding="utf-8"), path
+
+
+def test_build_output_is_kept_out_of_the_package():
+    props = (ROOT / "rules" / "Directory.Build.props").read_text(encoding="utf-8")
+    assert ".build/bin/" in props and ".build/obj/" in props
+    assert "rules/.build/" in (ROOT / ".gitignore").read_text(encoding="utf-8")

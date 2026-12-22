@@ -24,3 +24,11 @@ docs/cases.md
 
 # agent worktrees (Claude Code isolation)
 .claude/worktrees/
+
+# C# rules library build output (rules/Directory.Build.props puts it in rules/.build)
+rules/.build/
+rules/**/bin/
+rules/**/obj/
+rules/**/*.user
+rules/.vs/
+rules/**/TestResults/

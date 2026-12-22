@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The game rules shared by Unity (as the local UPM package in this folder) and `dotnet test rules`.
+       netstandard2.1 and C# 9 so Unity 6 compiles the same sources; no UnityEngine reference. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <RootNamespace>HvGame.Rules</RootNamespace>
+    <AssemblyName>HvGame.Rules</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="**/*" />
+    <Compile Include="Runtime/**/*.cs" />
+  </ItemGroup>
+</Project>

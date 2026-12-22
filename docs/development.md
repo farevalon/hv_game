@@ -24,6 +24,28 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `http://localhost:8000/icons-preview.html` while `uv run python main.py` runs; on GitHub Pages it is
   served at `/play/icons-preview.html` with the game.
 
+## C# rules library (version 2)
+
+`rules/` holds the rules of version 2 in C#: `rules/HvGame.Rules` (netstandard2.1, no Unity reference) and its NUnit
+tests `rules/HvGame.Rules.Tests` (net8.0), in the solution `rules/HvGame.Rules.sln`. `global.json` pins the .NET SDK
+to 8.0.x (`rollForward: latestFeature`). It needs the .NET 8 SDK only, not Unity ([Tools](tools.md#version-2-unity)).
+
+```bash
+dotnet test rules                 # restore, build and run the C# tests
+dotnet build rules -c Release     # build only
+```
+
+If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path, e.g.
+`D:\dev-tools\dotnet\dotnet.exe test rules` ([the PATH trap](tools.md#the-path-trap-an-old-dotnet-first)).
+
+- The library folder is also a local Unity package: `rules/HvGame.Rules/package.json` (`com.hvgame.rules`) and
+  `Runtime/HvGame.Rules.asmdef` with `noEngineReferences: true`, so the Unity project can reference it as
+  `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` and both compile the same sources. Put sources in `Runtime/`
+  and never use `UnityEngine` there (`tests/test_rules_package.py` checks it, without .NET).
+- `rules/Directory.Build.props` sends all build output to `rules/.build/` (gitignored); `bin/` and `obj/` in the
+  package folder would be imported by Unity.
+- The library targets C# 9, the language version Unity compiles, and warnings are errors.
+
 ## Trailer
 
 `web/assets/trailer/trailer.mp4` (and `poster.jpg`) is a 45 s trailer with music: six scenes of one run (seed 42),

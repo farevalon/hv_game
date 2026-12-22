@@ -21,7 +21,12 @@ node --test tests/js/*.test.mjs          # JS tests only (needs web/data/cases.j
 uv run pre-commit run --all-files         # same checks as CI (hygiene, ruff, uv-lock, reuse, pytest)
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
+dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
 ```
+
+`dotnet` must be the .NET 8 SDK. If `dotnet --list-sdks` shows only an old SDK (a 2.1 in `C:\Program Files\dotnet`
+comes first on the machine PATH on the maintainer's PC), call `D:\dev-tools\dotnet\dotnet.exe test rules` by full
+path (T-202); keep `DOTNET_CLI_HOME` and `NUGET_PACKAGES` on D:. `uv run python scripts/check_tools.py` reports it.
 
 ## Architecture
 
@@ -46,6 +51,13 @@ Two halves joined by one JSON file:
   and in the full-screen view (E on the screen, Esc closes). `scene.js` also builds the perimeter fence (`buildPerimeterFence`, 2.0 m, gate at `layout.start`).
   `assets.js` loads the CC0 files in `web/assets/` (credits in `docs/assets.md`): `pbr(set)` textured materials, glTF
   models and props; in Node it returns plain materials and null models, so tests need no canvas or network.
+
+- **Rules library (C#, `rules/`, version 2)**: `rules/HvGame.Rules` (netstandard2.1, C# 9, nullable) is the C# twin
+  of the pure rules, used by Unity and by `dotnet test`. The folder is also a local UPM package (`package.json`,
+  `Runtime/HvGame.Rules.asmdef` with `noEngineReferences: true`): never use `UnityEngine` in it. Sources live in
+  `Runtime/`; `rules/Directory.Build.props` puts all build output in `rules/.build` (gitignored) so Unity never
+  imports `bin/`/`obj/`. Tests: `rules/HvGame.Rules.Tests` (net8.0, NUnit); `tests/test_rules_package.py` checks the
+  package files without .NET.
 
 Invariants that span files:
 
