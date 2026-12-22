@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
 - C# `Zones` (`Classify`, `Judge`, `DistanceToBox` with body radius, 2.25 m reach and ladder elevation; negative
   distance or elevation throws), the twin of `zones.py` and `zones.js`; its tests read the shared fixture
   `tests/parity/zones.json` and the voltage levels from the exported pool (T-71).
+- C# `Selection` (`Mulberry32`, `SelectIndices`, `SelectEmergency`, `ReleaseSubset`, `SelectRun`), the twin of
+  `generator.py` and `random.js`; its tests read `tests/parity/seeds.json` (full pool and release v2.0). An unknown
+  release, `""` included (T-204), throws `ArgumentException`; out-of-range counts and an empty emergency pool throw
+  like Python (T-69, and T-70's C# item).
 
 #### Usage
 

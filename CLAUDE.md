@@ -66,7 +66,7 @@ Two halves joined by one JSON file:
 
 Invariants that span files:
 
-- **Seed parity**: Python and JS (and later C#) selection must give the same cases and emergency for a seed (`select_indices`/
+- **Seed parity**: Python, JS and C# (`rules/HvGame.Rules/Runtime/Selection.cs`) selection must give the same cases and emergency for a seed (`select_indices`/
   `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds are asserted in both
   `tests/test_generator.py` and `tests/js/game.test.mjs`; change the algorithm in both places or neither.
   Release subsets (optional `releases` in the pool, e.g. `v2.0`): the same draw runs on the subset in its listed

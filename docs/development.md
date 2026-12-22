@@ -60,6 +60,8 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   model together.
 - `Zones.cs` is the third twin of the zone rule (`zones.py`, `zones.js`); its tests read the shared fixture
   `tests/parity/zones.json`, so the three agree on the same rows.
+- `Selection.cs` is the third twin of the seeded draw (`generator.py`, `random.js`); its tests read
+  `tests/parity/seeds.json`.
 - The C# tests export the pool themselves (`uv run hv-game export --out rules/.build/cases.json`) so they always
   match `cases/pool.yaml`; set `HVGAME_CASES_JSON` to use a file exported beforehand (CI), and without uv they fall
   back to `web/data/cases.json`.
