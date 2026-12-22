@@ -12,8 +12,9 @@ All notable changes to this project are documented here. The format follows
 
 - The project's own files (code, case content, docs, images, videos) are now proprietary, all rights reserved
   (`LICENSE`, `LICENSES/LicenseRef-Proprietary.txt`, `REUSE.toml`, `pyproject.toml`), instead of MIT (T-182, user
-  decision). Viewing the code and playing the published game stay allowed; versions published before 2026-12-22
-  remain MIT for those copies. three.js (MIT) and the CC0 assets keep their licenses. `CITATION.cff` links the
+  decision). Viewing the code and playing the published game stay allowed; versions up to commit 0b0f84a (PR #27)
+  remain MIT for those copies. `Private :: Do Not Upload` classifier (no accidental PyPI upload), a copyright line
+  in the docs footer, and a test keeping `LICENSE` and `LICENSES/LicenseRef-Proprietary.txt` identical. three.js (MIT) and the CC0 assets keep their licenses. `CITATION.cff` links the
   license instead of naming MIT; README badge and License section updated.
 
 ### Three.js v1 cases C10–C12 and kiosk screen ([#27](https://github.com/farevalon/hv_game/pull/27), not merged yet)

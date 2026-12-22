@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "First-person web game that trains staff to work safely in high-voltage premises (24 kV, 460 V, 240 V)."
 license = "LicenseRef-Proprietary"
 license-files = ["LICENSE"]
+classifiers = ["Private :: Do Not Upload"]
 readme = "README.md"
 authors = [
     { name = "fernando", email = "Fernando.ArevaloNavas@ruhr-uni-bochum.de" }

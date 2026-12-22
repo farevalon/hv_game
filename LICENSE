@@ -4,10 +4,11 @@ This software, including its source code, case content, documentation, images an
 is proprietary. No license is granted to copy, modify, merge, publish, distribute, sublicense, sell, host
 or otherwise use the Software, in whole or in part, without the prior written permission of the copyright
 holder. Viewing the source code where it is published, and playing the published game in a web browser for
-personal evaluation, are permitted.
+evaluation, including the assessment of this project, are permitted.
 
-Versions of this repository published before 2026-12-22 under the MIT License remain available under that
-license for anyone who obtained them; this notice applies to all later versions.
+Versions of this repository up to and including commit 0b0f84a (2026-12-22, the merge of pull request #27;
+tag v0.1.0-threejs and earlier) were published under the MIT License and remain available under it for anyone
+who obtained them; this notice applies to all later versions.
 
 Third-party components keep their own licenses, listed in REUSE.toml and LICENSES/: three.js
 (web/vendor/three/, MIT) and the CC0 1.0 models and textures in web/assets/ (credits in docs/assets.md).
