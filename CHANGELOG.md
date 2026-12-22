@@ -60,7 +60,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 145,910,571 tokens (2,130 in / 711,111 out / 4,323,541 cache write / 140,873,789 cache read), API-equivalent cost $65.55 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#32 (all work since 2026-12-22), so the lines overlap.
 
-### Freeze version 1 (three.js) at /v1/play/ ([#32](https://github.com/farevalon/hv_game/pull/32), not merged yet)
+### Freeze version 1 (three.js) at /v1/play/ ([#32](https://github.com/farevalon/hv_game/pull/32), merged 2026-12-22)
 
 #### Added
 
