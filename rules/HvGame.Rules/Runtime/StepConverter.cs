@@ -7,6 +7,7 @@ using Newtonsoft.Json.Linq;
 namespace HvGame.Rules
 {
     /// <summary>Reads a <see cref="Step"/> as the class its <c>type</c> field names; an unknown type fails.</summary>
+    [Preserve]
     public sealed class StepConverter : JsonConverter
     {
         /// <summary>The step types of schema.py, by their <c>type</c> value.</summary>
