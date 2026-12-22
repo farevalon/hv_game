@@ -15,7 +15,11 @@
 // Usage:
 //   node scripts/traces.mjs            # (re)write the traces (exports the pool with uv if web/data/cases.json is missing)
 //   node scripts/traces.mjs --check    # fail if a trace is missing, stale or extra (also a pytest test)
-//   node scripts/traces.mjs --pool <cases.json> [--check]
+//   node scripts/traces.mjs --pool <cases.json> [--dir <parity folder>] [--check]
+//
+// It also writes tests/parity/viewmodels.json (T-191): thermal.js's C06 grid, palette, joint readings and deltaClass
+// at the pool's band edges, runLabel, and SCADA/task-panel snapshots of plain runs over every emergency of the pool.
+// Every trace carries snapshots of taskPanelModel, guideLabels/guideProgress and scadaModel at its checkpoints.
 //
 // The generator is deterministic: no clock, no Math.random; the same pool and code give byte-identical files.
 import { spawnSync } from "node:child_process";
@@ -25,7 +29,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const TRACES_DIR = path.join(ROOT, "tests", "parity", "traces");
+export const PARITY_DIR = path.join(ROOT, "tests", "parity");
 const RELEASE = "v2.0";
 const EPS = 1e-6; // minimum distance of a scripted position from any boundary (one-ulp differences stay harmless)
 const FRAME_DT = 0.25; // seconds per scripted frame (binary fraction: clocks stay exact on both sides)
@@ -46,6 +50,9 @@ const { buildBackground } = await web("scene.js");
 const { Game, DEATH_SECONDS, STATION_RADIUS, TOUCH_REACH_M, PUSH_REACH_M } = await web("game.js");
 const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
 const { selectRun } = await web("random.js");
+const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
+const { scadaModel } = await web("scada.js");
+const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass } = await web("thermal.js");
 
 /** main.js's APPROACH_M (not exported: main.js runs the game on import), read from its source so both stay in step. */
 function approachM() {
@@ -146,14 +153,27 @@ function state(game) {
   };
 }
 
+/** The view models of taskpanel.js (with Guide me) and scada.js for the player at `at`, as plain JSON. */
+function views(game, at) {
+  const labels = guideLabels(game);
+  return JSON.parse(JSON.stringify({
+    at,
+    taskPanel: taskPanelModel(game, at, { guide: true }),
+    guide: labels,
+    guideProgress: guideProgress(labels),
+    scada: scadaModel(game),
+  }));
+}
+
 // ---- the recorder -----------------------------------------------------------------------------------------------
 class Recorder {
-  constructor(pool, seed, scenario, about) {
+  constructor(pool, seed, scenario, about, withViews) {
     Object.assign(this, setUp(pool, seed));
     this.pool = pool;
     this.seed = seed;
     this.scenario = scenario;
     this.about = about;
+    this.views = withViews; // state keys whose change records view-model snapshots, or null for none
     this.ops = [];
     this.pos = { ...this.game.start };
     this.current = null; // the op being recorded
@@ -189,6 +209,13 @@ class Recorder {
     if (!op.retarget.length) delete op.retarget;
     op.result = result === undefined ? null : result;
     op.state = state(this.game);
+    // View-model snapshots (T-191) at checkpoints: the first input, and every input that changes one of the
+    // scenario's checkpoint keys (see VIEW_SCENARIOS).
+    const before = this.ops.at(-1)?.state;
+    if (this.views && (!before || this.views.some((k) => before[k] !== op.state[k]))) {
+      const at = "x" in input ? { x: input.x, z: input.z } : { ...this.pos };
+      op.views = views(this.game, at);
+    }
     this.ops.push(op);
     return result;
   }
@@ -538,6 +565,16 @@ class Recorder {
 const xz = (p) => [p.x, p.z];
 
 // ---- scenarios -------------------------------------------------------------------------------------------------------
+/** Scenarios with view-model snapshots and the state keys whose change records one (the other scenarios repeat
+ * these states; this keeps the fixtures small): every step of both emergencies at full marks, the tool in hand and
+ * the clocks running out; each case, life and outage of the mistakes, deaths and emergency time-outs. */
+const EVERY_STEP = ["caseIndex", "stepIndex", "lives", "paused", "finished", "outages"];
+const EVERY_CASE = ["caseIndex", "lives", "finished", "outages"];
+const VIEW_SCENARIOS = [
+  [/^full-marks-seed-[12]$/, EVERY_STEP], [/^tool-switch$/, EVERY_STEP], [/^route-time-out$/, EVERY_STEP], [/^game-over$/, EVERY_STEP],
+  [/^mistakes-seed-1$/, EVERY_CASE], [/^death-and-respawn$/, EVERY_CASE], [/^emergency-time-out-/, EVERY_CASE],
+];
+
 /** Seeds whose v2.0 runs between them play every case and both emergencies: the first seed found for each. */
 function coveringSeeds(pool) {
   const release = pool.releases[RELEASE];
@@ -552,7 +589,7 @@ function coveringSeeds(pool) {
 }
 
 function record(pool, seed, name, about, play) {
-  const rec = new Recorder(pool, seed, name, about);
+  const rec = new Recorder(pool, seed, name, about, VIEW_SCENARIOS.find(([re]) => re.test(name))?.[1] ?? null);
   rec.initialStations = rec.game.stations.map((s, i) => ({ case: rec.game.cases[i].id, slot: rec.slots[i], ...JSON.parse(JSON.stringify(s)) }));
   for (const s of rec.initialStations) for (const part of s.live) delete part.stationIndex;
   play(rec);
@@ -637,6 +674,97 @@ export function scenarios(pool) {
   return out;
 }
 
+// ---- tests/parity/viewmodels.json: thermal.js, runLabel and SCADA runs over every emergency of the pool -------------
+const GRID = 16; // thermogram grid: (GRID + 1)^2 points of u, v in [0, 1]
+
+/** A Game of `cases` and `emergency` with every target at the origin and no live parts (as the Node tests' plain()). */
+function plainGame(pool, cases, emergency) {
+  const plain = (k) => ({
+    live: [],
+    targets: Object.fromEntries(k.steps.filter((s) => s.target).map((s) => [s.target, { x: 0, y: 1, z: 0 }])),
+    approach: { x: 0, z: 0 },
+  });
+  return new Game({ pool, cases, stations: cases.map(plain), seed: 1, start: { x: 0, z: 0 }, emergency, emergencyStation: plain(emergency) });
+}
+
+/**
+ * Play the current step of a plain game right (the C# test plays the same): a question answered right, the items of
+ * an equip step taken, an interact or use step done with its items from the middle of its window, (0, z).
+ */
+export function plainStep(game) {
+  const step = game.step;
+  if (step.type === "choose") {
+    game.interact(0, 0);
+    game.answer(step.answer);
+    game.closeQuestion();
+    return;
+  }
+  const wanted = step.type === "equip" ? step.items : [...(step.tool ? [step.tool] : []), ...step.requires];
+  for (const id of wanted) if (!game.equipped.has(id)) game.toggleItem(id);
+  if (step.type === "equip") {
+    game.checkEquip();
+    return;
+  }
+  const z = (step.min_m + step.max_m) / 2;
+  if (step.type === "use") {
+    game.hold(step.tool);
+    game.useHeldTool({ station: game.caseIndex, target: step.target, label: step.target, info: "" }, 0, z);
+  } else {
+    game.interact(0, z);
+  }
+}
+
+/** SCADA snapshots of plain runs: for each emergency of the pool, the first case of each voltage
+ * level, played right (and once with the emergency timed out). Covers the relay and gas-gauge branches v2.0 lacks. */
+function scadaRuns(pool) {
+  const cases = Object.keys(pool.voltages).map((key) => pool.cases.find((c) => c.voltage === key)).filter(Boolean);
+  const runs = [];
+  for (const emergency of pool.emergencies) {
+    for (const outage of [false, true]) {
+      const game = plainGame(pool, cases, emergency);
+      const snaps = [scadaModel(game)];
+      while (!game.finished) {
+        if (outage && game.kase.emergency && game.stepIndex === 0 && !game.paused) game.update(game.emergencyTime + 1, 0, 0);
+        else if (game.paused || !game.step) game.nextCase();
+        else plainStep(game);
+        if (!outage || game.caseIndex >= game.emergencyIndex) snaps.push(scadaModel(game)); // a time-out changes only the rest
+      }
+      runs.push({ emergency: emergency.id, cases: cases.map((c) => c.id), outage, snapshots: JSON.parse(JSON.stringify(snaps)) });
+    }
+  }
+  return runs;
+}
+
+/** The thermal.js grid, palette, readings and bands, runLabel, and the SCADA runs. */
+export function viewModels(pool) {
+  const t = THERMOGRAM;
+  const norm = (c) => (c - t.minC) / (t.maxC - t.minC);
+  const points = [];
+  for (let i = 0; i <= GRID; i++) for (let j = 0; j <= GRID; j++) points.push([i / GRID, j / GRID]);
+  for (const k of t.terminals) points.push([k.u, k.v], [k.u + 0.035, k.v + 0.025]);
+  const thermography = pool.thermography;
+  const edges = thermography.bands.flatMap((b) => [b.below_k, b.up_to_k]).filter((e) => e != null);
+  const deltas = [...new Set([0, ...edges.flatMap((e) => [e - 0.01, e, e + 0.01]), edges.at(-1) * 10])].sort((a, b) => a - b);
+  const critical = thermography.critical_above_c;
+  return {
+    about: "Generated by scripts/traces.mjs from web/js/thermal.js, taskpanel.js, scada.js and the pool; do not edit. Compare numbers within 1e-9; colours exactly (from the recorded temperature).",
+    thermogram: t,
+    hotSpot: hotSpot(),
+    grid: points.map(([u, v]) => {
+      const c = temperatureAt(u, v);
+      return { u, v, c, rgb: ironColour(norm(c)) };
+    }),
+    iron: [-0.1, ...Array.from({ length: 51 }, (_, i) => i / 50), 0.875, 0.885, 1.1].map((x) => ({ x, rgb: ironColour(x) })),
+    jointReadings: pool.cases.filter((c) => c.thermal).map((c) => ({ case: c.id, reading: jointReading(c.thermal) })),
+    deltaClass: [
+      ...deltas.map((deltaK) => ({ deltaK, hotC: null, band: deltaClass(deltaK, thermography).id })),
+      ...[critical - 0.01, critical, critical + 0.01].flatMap((hotC) => [0, edges[0]].map((deltaK) => ({ deltaK, hotC, band: deltaClass(deltaK, thermography, hotC).id }))),
+    ],
+    runLabels: [[42, null], [42, "v2.0"], [7, ""]].map(([seed, release]) => ({ seed, release, text: runLabel(seed, release) })),
+    scadaRuns: scadaRuns(pool),
+  };
+}
+
 // ---- files -------------------------------------------------------------------------------------------------------
 /** The trace file text: one input per line, so a diff shows which input changed. */
 export function render(trace) {
@@ -657,18 +785,30 @@ function loadPool(given) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
-/** Expected files: path -> text. */
-export function expected(pool) {
-  return Object.fromEntries(Object.entries(scenarios(pool)).map(([name, trace]) => [path.join(TRACES_DIR, `${name}.json`), render(trace)]));
+/** The view-model fixture text: one top-level key per line, one SCADA snapshot per line. */
+function renderViewModels(data) {
+  const { scadaRuns: runs, ...head } = data;
+  const lines = Object.entries(head).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  const run = ({ snapshots, ...rest }) => `  {${Object.entries(rest).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(", ")}, "snapshots": [\n${snapshots.map((s) => `    ${JSON.stringify(s)}`).join(",\n")}\n  ]}`;
+  lines.push(`"scadaRuns": [\n${runs.map(run).join(",\n")}\n]`);
+  return `{\n${lines.join(",\n")}\n}\n`;
 }
 
-/** Files that are missing, differ, or are not generated any more (relative paths). */
-export function stale(pool, dir = TRACES_DIR) {
-  const want = Object.fromEntries(Object.entries(expected(pool)).map(([p, t]) => [path.join(dir, path.basename(p)), t]));
+/** Expected files under the parity folder `dir`: path -> text (traces/<scenario>.json and viewmodels.json). */
+export function expected(pool, dir = PARITY_DIR) {
+  const files = Object.fromEntries(Object.entries(scenarios(pool)).map(([name, trace]) => [path.join(dir, "traces", `${name}.json`), render(trace)]));
+  files[path.join(dir, "viewmodels.json")] = renderViewModels(viewModels(pool));
+  return files;
+}
+
+/** Files that are missing, differ, or are not generated any more (a trace no scenario writes). */
+export function stale(pool, dir = PARITY_DIR) {
+  const want = expected(pool, dir);
   const bad = Object.entries(want)
     .filter(([p, text]) => !fs.existsSync(p) || fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") !== text)
     .map(([p]) => p);
-  const extra = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => path.join(dir, f)).filter((p) => !(p in want)) : [];
+  const traces = path.join(dir, "traces");
+  const extra = fs.existsSync(traces) ? fs.readdirSync(traces).filter((f) => f.endsWith(".json")).map((f) => path.join(traces, f)).filter((p) => !(p in want)) : [];
   return [...bad, ...extra];
 }
 
@@ -676,7 +816,7 @@ function main(argv) {
   const check = argv.includes("--check");
   const at = argv.indexOf("--pool");
   const dirAt = argv.indexOf("--dir");
-  const dir = dirAt >= 0 ? path.resolve(argv[dirAt + 1]) : TRACES_DIR;
+  const dir = dirAt >= 0 ? path.resolve(argv[dirAt + 1]) : PARITY_DIR; // holds traces/ and viewmodels.json
   const pool = loadPool(at >= 0 ? argv[at + 1] : undefined);
   if (check) {
     const outdated = stale(pool, dir);
@@ -684,12 +824,11 @@ function main(argv) {
     if (!outdated.length) console.log("traces are up to date");
     return outdated.length ? 1 : 0;
   }
-  fs.mkdirSync(dir, { recursive: true });
-  const files = expected(pool);
-  const names = new Set(Object.keys(files).map((p) => path.basename(p)));
-  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".json") && !names.has(f))) fs.rmSync(path.join(dir, f));
-  for (const [p, text] of Object.entries(files)) {
-    const out = path.join(dir, path.basename(p));
+  const traces = path.join(dir, "traces");
+  fs.mkdirSync(traces, { recursive: true });
+  const files = expected(pool, dir);
+  for (const f of fs.readdirSync(traces).filter((f) => f.endsWith(".json") && !(path.join(traces, f) in files))) fs.rmSync(path.join(traces, f));
+  for (const [out, text] of Object.entries(files)) {
     fs.writeFileSync(out, text);
     console.log(`wrote ${path.relative(ROOT, out)} (${Math.round(text.length / 1024)} KiB)`);
   }
