@@ -2,16 +2,16 @@
 import * as THREE from "three";
 import { createRenderer, createScene, buildBackground, buildRoute, MAT, Lightning } from "./scene.js";
 import { buildStation, gameTargets } from "./stations.js";
-import { FirstPersonControls, chooseView, nextView, slotForKey, VIEW_STORAGE_KEY } from "./controls.js";
+import { FirstPersonControls, chooseView, nextView, slotForKey, LAST_TOOL_KEY, VIEW_STORAGE_KEY } from "./controls.js";
 import { Player } from "./player.js";
 import { Game, MAX_LIVES, DEATH_SECONDS, partName } from "./game.js";
 import { Hud } from "./hud.js";
-import { Ui } from "./ui.js";
+import { Ui, showReleaseError } from "./ui.js";
 import { taskPanelModel, choosePanel, TASK_PANEL_STORAGE_KEY, guideLabels, chooseGuide, GUIDE_STORAGE_KEY } from "./taskpanel.js";
 import { GuideMarkers } from "./guide.js";
 import { scadaModel } from "./scada.js";
 import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } from "./audio.js";
-import { selectIndices, selectEmergency, newSeed } from "./random.js";
+import { selectRun, newSeed, UnknownReleaseError } from "./random.js";
 
 const CASES_PER_RUN = 5;
 const APPROACH_M = 2.2; // the route passes this far in front of each station
@@ -36,10 +36,22 @@ async function main() {
   const response = await fetch("data/cases.json");
   if (!response.ok) throw new Error(`could not load data/cases.json (${response.status}); run: uv run python main.py`);
   const pool = await response.json();
-  const param = Number.parseInt(new URLSearchParams(window.location.search).get("seed") ?? "", 10);
+  const params = new URLSearchParams(window.location.search);
+  const param = Number.parseInt(params.get("seed") ?? "", 10);
   const seed = Number.isFinite(param) && param >= 0 ? param : newSeed();
-  const cases = selectIndices(pool.cases.length, CASES_PER_RUN, seed).map((i) => pool.cases[i]);
-  const emergency = pool.emergencies?.length ? pool.emergencies[selectEmergency(pool.emergencies.length, seed)] : null;
+  // ?release=v2.0 plays a release subset of the pool (same run as `hv-game cases --seed N --release v2.0` and Unity).
+  // An unknown release is an error, never a fallback: the start screen names the known ones and Start stays off.
+  const release = params.get("release") || null; // an empty ?release= means no release (the pure functions throw on "")
+  let run;
+  try {
+    run = selectRun(pool, seed, release, CASES_PER_RUN);
+  } catch (error) {
+    if (!(error instanceof UnknownReleaseError)) throw error;
+    console.error(error.message);
+    showReleaseError(error);
+    return;
+  }
+  const { cases, emergency } = run;
   const layout = pool.layout;
 
   const renderer = createRenderer(document.getElementById("app"));
@@ -391,11 +403,11 @@ async function main() {
     })
     .on("vicinity", () => player.play("recoil"))
     .on("held", (id) => {
-      // Tool in hand (1-9, mouse wheel, or the first tool taken): shown in the hand, the view model and the HUD.
+      // Tool in hand (1-9, mouse wheel, Q = last tool, or the first tool taken): shown in the hand, the view model and the HUD.
       player.setEquipment(game.equipped, id);
       if (id) {
         const slot = game.toolSlots.indexOf(id) + 1;
-        hud.say(`In hand (${slot}): ${game.items[id].label}. X uses it.`, "info", 2);
+        hud.say(`In hand (${slot}): ${game.items[id].label}. X uses it, Q: last tool.`, "info", 2);
       }
       sounds.click();
     })
@@ -449,7 +461,7 @@ async function main() {
       // After the final electrocution, let the sequence play and fade out; after a time-out, show the message first.
       setTimeout(() => {
         hud.setVisible(false);
-        ui.report(report, () => reload(seed), () => reload());
+        ui.report({ ...report, release }, () => reload(seed), () => reload()); // replay keeps ?release=
       }, report.gameOver ? DEATH_SECONDS * 1000 + 300 : report.timeUp ? 2500 : 0);
     });
 
@@ -534,6 +546,8 @@ async function main() {
       game.useHeldTool(resolveHit(aimed), controls.position.x, controls.position.z); // use the tool in hand
     } else if (slotForKey(e.code) && !ui.open) {
       game.selectSlot(slotForKey(e.code));
+    } else if (e.code === LAST_TOOL_KEY && !ui.open) {
+      game.switchToLastTool(); // Q: back to the previously held tool ("held" updates hand, view model and HUD)
     }
   });
 
@@ -544,7 +558,7 @@ async function main() {
     hud.layout();
   });
 
-  ui.start(seed, cases, pool.voltages, Math.round(game.routeTimeTotal), () => {
+  ui.start(seed, cases, pool.voltages, Math.round(game.routeTimeTotal), release, () => {
     started = true;
     ui.showTaskPanel(panelOn);
     refreshPanel();
@@ -627,6 +641,7 @@ async function main() {
         requires: step?.type === "interact" ? game.labels(step.requires) : step?.type === "use" ? game.labels([step.tool, ...step.requires]) : [],
         hint: game.hint(x, z),
         seed,
+        release,
         score: game.score,
         lives: game.lives,
         maxLives: MAX_LIVES,

@@ -29,6 +29,43 @@ export function selectEmergency(poolSize, seed) {
   return Math.floor(mulberry32((seed ^ 0x5bd1e995) >>> 0)() * poolSize);
 }
 
+/** Thrown for a release name the pool does not define; `known` lists the defined ones. */
+export class UnknownReleaseError extends Error {
+  constructor(release, known) {
+    super(`unknown release "${release}" (known: ${known.length ? known.join(", ") : "none"})`);
+    this.name = "UnknownReleaseError";
+    this.release = release;
+    this.known = known;
+  }
+}
+
+/** Cases and emergencies a release plays, in its listed order; the whole pool without a release (null/undefined).
+ * Mirrors release_subset in generator.py. An unknown release, "" included, throws UnknownReleaseError (never a
+ * fallback); main.js maps an empty ?release= to null before calling. */
+export function releaseSubset(pool, release) {
+  if (release === null || release === undefined) {
+    return { cases: pool.cases, emergencies: pool.emergencies ?? [] };
+  }
+  const releases = pool.releases ?? {};
+  if (!Object.hasOwn(releases, release)) throw new UnknownReleaseError(release, Object.keys(releases).sort());
+  const byId = (list) => new Map((list ?? []).map((c) => [c.id, c]));
+  const cases = byId(pool.cases);
+  const emergencies = byId(pool.emergencies);
+  return {
+    cases: releases[release].cases.map((id) => cases.get(id)),
+    emergencies: releases[release].emergencies.map((id) => emergencies.get(id)),
+  };
+}
+
+/** The cases (route order) and emergency (null if none) of one run, optionally within a release. Mirrors select_run. */
+export function selectRun(pool, seed, release = null, count = 5) {
+  const { cases, emergencies } = releaseSubset(pool, release);
+  return {
+    cases: selectIndices(cases.length, count, seed).map((i) => cases[i]),
+    emergency: emergencies.length ? emergencies[selectEmergency(emergencies.length, seed)] : null,
+  };
+}
+
 /** A new random seed (shown in the HUD so a run can be replayed). */
 export function newSeed() {
   return Math.floor(Math.random() * 1_000_000);

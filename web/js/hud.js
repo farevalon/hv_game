@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { drawIcon } from "./icons.js";
 import { drawGuideStrip } from "./guide.js";
-import { guideProgress } from "./taskpanel.js";
+import { guideProgress, runLabel } from "./taskpanel.js";
 import { drawViewfinder } from "./thermal.js";
 
 const DIST = 0.5; // panels sit 0.5 m in front of the eye
@@ -51,6 +51,17 @@ class Panel {
   commit() {
     this.texture.needsUpdate = true;
   }
+}
+
+const HAND_LABEL_CHARS = 28; // the tool name fits the status panel's right half at 16 px
+
+/** Text of the tool-in-hand lines of the status panel (pure): [top, bottom], drawn above each other at the right of
+ * EQUIPPED. With a tool: its slot and the Q hint, then its name; with an empty hand, how to pick one (Q does nothing
+ * then, so it is not offered). */
+export function handLines(held) {
+  if (!held) return ["", "HAND EMPTY (1-9 / wheel)"];
+  const label = held.label.length > HAND_LABEL_CHARS ? `${held.label.slice(0, HAND_LABEL_CHARS - 1)}…` : held.label;
+  return [`IN HAND ${held.slot} · Q: last tool`, label];
 }
 
 /** Draw `text` wrapped to `maxWidth`; returns the y below the last line. */
@@ -125,7 +136,7 @@ export class Hud {
     p.commit();
   }
 
-  /** state: {routeIndex, routeTotal, kase, steps:[{text, done, current}], hint, requires:[labels], seed, score, lives, maxLives,
+  /** state: {routeIndex, routeTotal, kase, steps:[{text, done, current}], hint, requires:[labels], seed, release (or null), score, lives, maxLives,
    * guide (optional guideLabels() result: a strip of route numbers under the header)} */
   drawLegend(state) {
     const p = this.legend;
@@ -176,7 +187,10 @@ export class Hud {
     }
     g.fillStyle = "#90a4ae";
     g.font = "18px sans-serif";
-    g.fillText(`Seed ${state.seed}`, 500, 748);
+    const run = runLabel(state.seed, state.release); // with the release, so a v2.0 run can be replayed
+    g.textAlign = "right";
+    g.fillText(`${run[0].toUpperCase()}${run.slice(1)}`, 592, 748);
+    g.textAlign = "left";
     g.fillStyle = "#ffffff";
     g.font = "italic 22px sans-serif";
     wrap(g, state.hint, 28, Math.max(Math.min(y + 6, 735), 700), 560, 26);
@@ -220,11 +234,12 @@ export class Hud {
     g.fillStyle = "#b0bec5";
     g.font = "bold 20px sans-serif";
     g.fillText("EQUIPPED (I = inventory)", 20, 180);
-    // Tool in hand (1-9 or the mouse wheel select it, X uses it).
+    // Tool in hand (1-9 or the mouse wheel select it, Q = last tool, X uses it).
     g.fillStyle = state.held ? "#00e5ff" : "#78909c";
     g.font = "bold 16px sans-serif";
-    const hand = state.held ? `IN HAND ${state.held.slot}: ${state.held.label}` : "HAND EMPTY (1-9 / wheel)";
-    g.fillText(hand.length > 28 ? `${hand.slice(0, 27)}…` : hand, 282, 180);
+    const [handTop, handBottom] = handLines(state.held);
+    if (handTop) g.fillText(handTop, 282, 160);
+    g.fillText(handBottom, 282, 180);
     const items = state.items ?? [];
     if (items.length) {
       // One icon per equipped item (two rows of up to 11); unsuitable items are struck through in red.

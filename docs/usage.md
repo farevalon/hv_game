@@ -10,7 +10,11 @@
 | `uv run python main.py --kanban` | Serve only the kanban dashboard at <http://localhost:8000/kanban/> (no case export; `/` redirects there, game paths return 404). Combine with `--port` |
 
 The local server serves the `web/` folder; `Ctrl+C` stops it. A seed can be fixed in the URL:
-`http://localhost:8000/?seed=42`.
+`http://localhost:8000/?seed=42`. `?release=v2.0` plays only a release subset of the pool (`releases` in
+`cases/pool.yaml`; v2.0 is the subset of the first Unity release), so `?seed=42&release=v2.0` runs the same cases and
+emergency as `uv run hv-game cases --seed 42 --release v2.0` and as the Unity build. An unknown release name shows a
+message on the start screen naming the known releases, and Start stays disabled until the parameter is fixed or
+removed (it never falls back to the whole pool).
 
 ### Climbing (C02, C09)
 
@@ -21,11 +25,13 @@ else, climbs down. Climbing before the five safety rules are done is possible bu
 still live the zone rule judges the climbed height: the raised hand is then 1.5 m higher, so it can reach the live
 working zone and the player is electrocuted on the ladder.
 
-### Tool in hand (1–9, wheel, X)
+### Tool in hand (1–9, wheel, Q, X)
 
 The carried tools (items of `kind: tool`, never PPE) fill slots 1–9 in pool order; `game.toolSlots` lists them and
 `game.held` is the tool in hand (the first tool taken goes into an empty hand; putting it away passes to the next).
-`1`–`9` call `game.selectSlot(n)`, the wheel `game.cycleTool(±1)` (wrapping), and `X` calls
+`1`–`9` call `game.selectSlot(n)`, the wheel `game.cycleTool(±1)` (wrapping), `Q` (`LAST_TOOL_KEY` in
+`controls.js`) calls `game.switchToLastTool()`, which swaps `game.held` with `game.previousHeld` (set by `hold()`
+whenever the hand changes; a no-op without a previous tool or once it was put down), and `X` calls
 `game.useHeldTool(hit, x, z)`: an interact step whose `requires` lists the held tool works as with `E`, and a step of
 `type: use` (fields `tool`, `target`, `min_m`, `max_m`, `requires`, `done_text`; schema `UseStep`) completes only with
 its `tool` in hand, from within `[min_m, max_m]` of the target. Another tool fails with feedback (an unsuitable one
@@ -83,6 +89,7 @@ The `hv-game` command is installed by `uv sync` (entry point `hv_game.cli:main`)
 | `uv run hv-game export --out path.json` | Write it elsewhere |
 | `uv run hv-game export --check` | Fail if `web/data/cases.json` is missing or out of date |
 | `uv run hv-game cases --seed 42` | List the 5 cases (and their order) and the emergency that seed 42 selects, the same as the game |
+| `uv run hv-game cases --seed 42 --release v2.0` | The same for a release subset of the pool (`releases` in `cases/pool.yaml`); an unknown release exits with 1 and lists the known ones |
 | `uv run hv-game --pool other.yaml validate` | Use another pool file |
 
 Exit code 0 means success; an invalid pool prints a readable error and exits with 1.
@@ -92,6 +99,7 @@ Example:
 ```text
 $ uv run hv-game validate
 OK: 12 cases, 23 items, 3 voltage levels
+Release v2.0: 6 cases, 2 emergencies
 
 $ uv run hv-game cases --seed 42
 1. C08 [240 V] Prove the voltage tester (live-dead-live)
@@ -99,6 +107,14 @@ $ uv run hv-game cases --seed 42
 3. C11 [240 V] Fire in a live 240 V cabinet: put it out with CO2
 4. C10 [460 V] Emergency: a colleague in contact with a live part
 5. C02 [24 kV] Disconnector: isolate, earth, climb and replace an insulator
+Emergency: E04 [460 V] Smoke from a 460 V panel
+
+$ uv run hv-game cases --seed 42 --release v2.0
+1. C06 [240 V] Thermographic check of a panel
+2. C01 [24 kV] Keep distance from an open 24 kV cabinet
+3. C11 [240 V] Fire in a live 240 V cabinet: put it out with CO2
+4. C05 [460 V] Insulated tools in a 460 V panel
+5. C07 [24 kV] The five safety rules on a 24 kV feeder bay
 Emergency: E04 [460 V] Smoke from a 460 V panel
 ```
 

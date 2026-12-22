@@ -65,6 +65,7 @@ To see what a run looks like before you play, watch the trailer (about 45 second
 | `Shift` | Walk faster |
 | `E` | Act on the equipment under the crosshair (see [Aiming and E](#aiming-and-e)), or open the question at a decision step |
 | `1`–`9` or mouse wheel | Choose the tool in your hand from the tools you carry (see [Tool in hand](#tool-in-hand)) |
+| `Q` | Q: last tool. Switch back to the tool you held before; press again to switch back (like the last-weapon key in Quake) |
 | `X` | Use the tool in your hand on the equipment under the crosshair |
 | `C` | Climb down the ladder (only while you are on one) |
 | `I` | Open or close the inventory (PPE and tools) |
@@ -115,8 +116,10 @@ current step if you stand within its reach, as before.
 
 The tools you carry (not the PPE) fill numbered slots in the order of the inventory list. The first tool you take
 goes into your hand; `1`–`9` picks the tool in that slot, and the mouse wheel steps to the next or previous tool
-and wraps round. An empty slot keeps the current tool and tells you how many you carry. The tool in your hand has a
-cyan frame on the HUD (top right, **IN HAND**), shows in the worker's right hand in third person and, in first
+and wraps round. `Q` switches to the tool you held just before (**Q: last tool**), so pressing `Q` repeatedly
+toggles between your two latest tools, for example the voltage detector and the earthing set; it does nothing if
+you held no other tool before or have put that tool away. An empty slot keeps the current tool and tells you how many you carry. The tool in your hand has a
+cyan frame on the HUD (top right, **IN HAND** with its slot and the reminder **Q: last tool**, the name below), shows in the worker's right hand in third person and, in first
 person, in your own gloved (or bare) hand at the bottom right of the view.
 
 `X` uses the tool in your hand on what is under the crosshair. Where a step needs that tool (for example the
@@ -345,7 +348,10 @@ gives the same five stations in the same order and the same emergency. In the fi
 - **New random route** draws a new seed.
 
 A trainer can give everybody the same route by sharing a link with the seed, e.g.
-`https://farevalon.github.io/hv_game/play/?seed=42`.
+`https://farevalon.github.io/hv_game/play/?seed=42`. Adding `&release=v2.0` limits the draw to the six cases and two
+emergencies of version 2's first release (the same route as the Unity version for that seed); a misspelt release
+name shows a message on the start screen and the game does not start. The final report and the in-scene legend
+show the release next to the seed ("seed 42, release v2.0"): pass on both to replay the same route.
 
 ## Privacy and cost
 
