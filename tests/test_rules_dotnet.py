@@ -50,6 +50,9 @@ def skip_reason(env: dict[str, str] | None = None, which=shutil.which, run=check
     env = os.environ if env is None else env
     if env.get("HVGAME_SKIP_DOTNET", "").strip() not in ("", "0"):
         return "HVGAME_SKIP_DOTNET is set (CI runs the C# tests in the rules job)"
+    given = env.get("HVGAME_DOTNET", "").strip()
+    if given and not Path(given).is_file():
+        return f"HVGAME_DOTNET is set to {given}, which is not a file (point it at the .NET 8 dotnet executable)"
     dotnet = find_dotnet(env, which)
     if dotnet is None:
         return "dotnet not found (install the .NET 8 SDK or set HVGAME_DOTNET to its dotnet)"
@@ -74,6 +77,12 @@ def skip_reason(env: dict[str, str] | None = None, which=shutil.which, run=check
 )
 def test_skip_reason(env, on_path, sdks, runs):
     assert (skip_reason(env, which=lambda _: on_path, run=lambda _: sdks) is None) is runs
+
+
+def test_a_bad_hvgame_dotnet_is_named_in_the_skip_reason(tmp_path):
+    missing = str(tmp_path / "no" / "dotnet.exe")
+    reason = skip_reason({"HVGAME_DOTNET": missing}, which=lambda _: "/usr/bin/dotnet", run=lambda _: "8.0.416 [x]")
+    assert reason is not None and missing in reason and "HVGAME_DOTNET" in reason
 
 
 def test_hvgame_dotnet_wins_over_the_path(tmp_path):

@@ -16,7 +16,8 @@ All notable changes to this project are documented here. The format follows
   2026-12-22; in the nav and linked from Development (T-188).
 - CI job `rules` (`.github/workflows/ci.yml`): `actions/setup-dotnet` from `global.json` (SDK 8), `uv sync --locked`, the pool export,
   then `dotnet test rules` on it. pytest runs the C# tests too (`tests/test_rules_dotnet.py`) when it finds a .NET
-  SDK >= 8 (`HVGAME_DOTNET` or the `dotnet` on the PATH, checked with `dotnet --list-sdks`) and skips otherwise;
+  SDK >= 8 (`HVGAME_DOTNET` or the `dotnet` on the PATH, checked with `dotnet --list-sdks`) and skips otherwise,
+  naming a `HVGAME_DOTNET` that is not a file in the reason (T-223);
   the `test` job sets `HVGAME_SKIP_DOTNET=1`, so CI runs them once. Existing job names are unchanged. **Action for
   the maintainer:** add the `rules` check to the branch ruleset after its first green run (T-77).
 
