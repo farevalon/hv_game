@@ -41,6 +41,10 @@ All notable changes to this project are documented here. The format follows
   as "uv not installed" (a failing kill now surfaces in the timeout error), and a failed export is cached, so later
   tests fail at once with the same error (T-222).
 
+#### Usage
+
+**Claude Code usage:** 1 session, 254,212,224 tokens (3,834 in / 1,348,468 out / 7,481,098 cache write / 245,378,824 cache read), API-equivalent cost $115.85 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#36 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 
 #### Added
