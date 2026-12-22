@@ -6,6 +6,8 @@ What you need depends on what you want to do:
 - **Run the game locally**: Git (or a ZIP download), uv and a browser.
 - **Develop**: everything marked *required* below; the optional tools unlock JS tests, pull requests and the cost
   line in the changelog.
+- **Develop version 2 (Unity)**: also the .NET 8 SDK and Git LFS (required), and the Unity CLI and Unity Editor
+  6000.7.1f1 with the WebGL module (optional until you work in `unity/`). See [Version 2 (Unity)](#version-2-unity).
 
 | Software | Version | Needed | What it is for |
 |---|---|---|---|
@@ -16,6 +18,10 @@ What you need depends on what you want to do:
 | [Node.js](https://nodejs.org/) | 18 or newer (CI uses 22) | Optional | Runs the JS logic tests (`node --test tests/js/game.test.mjs`, also from pytest) and `npx ccusage` for the Claude Code token/cost line in the changelog |
 | Browser with WebGL | Current Chrome, Edge or Firefox | Required (to play) | Runs the game; needs pointer lock for the mouse |
 | [VS Code](https://code.visualstudio.com/) | any | Optional | Editor; the Ruff and Python extensions use the project's settings |
+| [.NET SDK](https://dotnet.microsoft.com/download/dotnet/8.0) | 8.0 (pinned by `global.json`) | Required (version 2) | Builds and tests the C# rules library in `rules/` (`dotnet test rules`) |
+| [Git LFS](https://git-lfs.com/) | 3.x | Required (version 2) | Stores the Unity binaries under `unity/` (textures, models, audio) |
+| [Unity CLI](https://unity.com/) (`unity`) or Unity Hub | CLI 1.4 or newer | Optional (version 2) | Installs the Unity Editor and its modules from the command line |
+| Unity Editor | 6000.7.1f1 (Unity 6 LTS) with the WebGL module | Optional (version 2) | Opens and builds the Unity project (`unity/`); not needed for the rules library |
 
 The dev tools come with `uv sync` (dependency group `dev` in `pyproject.toml`), at the locked versions:
 ruff (lint and format), pytest and pytest-cov (tests), pre-commit (the same checks as CI) and reuse (licence
@@ -64,16 +70,76 @@ uv sync                                   # downloads Python 3.12 if needed, ins
 uv run python scripts/check_tools.py      # checks the tools above
 ```
 
-`scripts/check_tools.py` looks for Git, uv, Python ≥ 3.12, gh and Node on the `PATH`, prints a table like the one
-below and exits with 1 if a required tool is missing or too old:
+`scripts/check_tools.py` looks for Git, uv, Python ≥ 3.12, gh, Node, the .NET SDK ≥ 8.0, Git LFS and the Unity CLI
+on the `PATH`, and for the Unity Editor 6000.7 with the WebGL module in the usual install folders. It prints a table
+like the one below, hints for each missing or too old tool, and exits with 1 if a required tool is missing or too
+old. The Unity tools are optional: they are reported but never fail the check.
 
 ```text
-Tool    Needed    Status  Version  Minimum  Used for
-git     required  ok      2.45.1   -        version control
-uv      required  ok      0.13.3   0.13     Python, dependencies and dev tools
-python  required  ok      3.12.1   3.12     runs the content tools and tests
-gh      optional  ok      2.106.0  -        GitHub CLI: pull requests, kanban sync
-node    optional  missing -        18       JS logic tests, npx ccusage
+Tool          Needed    Status   Version   Minimum  Used for
+git           required  ok       2.45.1    -        version control
+uv            required  ok       0.13.3    0.13     Python, dependencies and dev tools
+python        required  ok       3.12.15   3.12     runs the content tools and tests
+gh            optional  ok       2.106.0   -        GitHub CLI: pull requests, kanban sync
+node          optional  ok       24.24.0   18       JS logic tests, npx ccusage
+dotnet        required  too old  2.1.511   8.0      version 2: .NET SDK for the C# rules library (newest SDK listed)
+git-lfs       required  ok       3.5.1     3.0      version 2: Unity binaries under unity/ are stored in Git LFS
+unity         optional  ok       1.4.0     -        version 2: Unity CLI (installs editors and modules)
+unity editor  optional  ok       6000.7.1  6000.7   version 2: Unity Editor 6000.7.1f1 (6 LTS) with the WebGL module
 ```
+
+The .NET row shows the newest SDK that the `dotnet` found on the `PATH` lists (`dotnet --list-sdks`), so a too old
+`dotnet` first on the `PATH` shows as *too old* even when .NET 8 is installed elsewhere (see the trap below).
+
+## Version 2 (Unity)
+
+Version 2 adds a C# rules library (`rules/`, built with the .NET 8 SDK; no Unity needed) and, later, a Unity
+project (`unity/`, Unity 6000.7.1f1 LTS with the WebGL module; its binaries in Git LFS).
+
+Windows (winget):
+
+```powershell
+winget install --id Microsoft.DotNet.SDK.8 -e
+winget install --id GitHub.GitLFS -e        # also part of Git for Windows
+git lfs install                             # once per user: registers the LFS filters
+# optional, for unity/: the Unity CLI (or Unity Hub), then the Editor with the WebGL module
+unity install 6000.7.1f1 --module webgl --accept-eula
+```
+
+macOS: the .NET 8 SDK installer from dotnet.microsoft.com, `brew install git-lfs`,
+`git lfs install`. Linux: Microsoft's packages or the `dotnet-install.sh` script (`--channel 8.0`), and
+`git-lfs` from your package manager. The Unity Editor comes from the Unity CLI or Unity Hub on every system.
+
+`global.json` in the repository root pins the SDK to 8.0.x (`rollForward: latestFeature`), so a newer 8.0 feature
+band is fine; another major version is not used.
+
+### Installing on another drive
+
+Everything can live outside `C:`. On the maintainer's PC everything is on `D:`:
+
+| What | Where |
+|---|---|
+| .NET SDK 8.0.428 | `D:\dev-tools\dotnet` (installed with `dotnet-install.ps1 -Channel 8.0 -InstallDir D:\dev-tools\dotnet`) |
+| .NET CLI home, NuGet package cache | `DOTNET_CLI_HOME=D:\dev-tools\dotnet-home`, `NUGET_PACKAGES=D:\dev-tools\nuget\packages` |
+| Unity Editor 6000.7.1f1 (+ WebGL) | `D:\UnityEditors\6000.7.1f1` (`unity install-path` sets the folder) |
+
+`check_tools.py` searches `D:\UnityEditors`, `C:\Program Files\Unity\Hub\Editor`, `/Applications/Unity/Hub/Editor`
+and `~/Unity/Hub/Editor`; set `UNITY_EDITORS_DIR` to the folder that holds the version folders if yours is elsewhere.
+Also useful: `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `DOTNET_NOLOGO=1`.
+
+### The PATH trap: an old `dotnet` first
+
+On Windows the machine `PATH` comes before the user `PATH`. If an old SDK is installed in `C:\Program Files\dotnet`
+(for example 2.1), a new shell finds that `dotnet` first even after you installed .NET 8 elsewhere and added it to
+your user `PATH`. Then `dotnet --version` prints 2.1 (or, inside this repository, an error that the SDK requested by
+`global.json` was not found) and `dotnet test rules` fails. `check_tools.py` reports it as *too old* with a hint.
+
+Fixes, from quickest to cleanest:
+
+1. Call the right one by its full path: `D:\dev-tools\dotnet\dotnet.exe test rules` (the agents do this).
+2. Put its folder first for the session: `$env:PATH = "D:\dev-tools\dotnet;$env:PATH"` (PowerShell) or
+   `export PATH="/d/dev-tools/dotnet:$PATH"` (Git Bash).
+3. Permanently (task T-202, needs admin): uninstall the old SDK, or move `D:\dev-tools\dotnet` before
+   `C:\Program Files\dotnet` in the machine `PATH`.
 
 Continue with [Setup](setup.md).
