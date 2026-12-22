@@ -1,8 +1,7 @@
 {
   "enabledPlugins": {
     "openrouter@openrouter": true,
-    "langchain-skills@langchain-skills": true,
-    "unity@unity-agent-plugin": true
+    "langchain-skills@langchain-skills": true
   },
   "extraKnownMarketplaces": {
     "openrouter": {
