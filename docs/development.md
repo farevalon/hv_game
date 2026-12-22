@@ -58,7 +58,10 @@ static image has lazy Python/Poetry/uv wrappers on `PATH` and sets its own `UV_*
 and sets `UV_MANAGED_PYTHON=1`, so uv uses only a Python 3.12 it downloads itself; `SKIP_INSTALL_DEPS=true` stops
 Render's own dependency install. The command then exports the cases, runs
 `mkdocs build --strict` and `scripts/assemble_site.sh`, and publishes `site/`. Both hosts use that one script to put
-the game under `/play/` and the dashboard under `/kanban/`, so the layouts cannot drift. No secrets are needed;
+the game under `/play/` and the dashboard under `/kanban/`, so the layouts cannot drift. The Pages workflow then
+checks out tag `v1.0.0` into `frozen/v1` and runs `scripts/assemble_frozen.sh frozen/v1 v1`, which exports that
+tag's own cases and copies its game to `/v1/play/` (with `/v1/` linking back to the docs): version 1 stays frozen
+while `main` moves on. To freeze a later version, tag it and add the same two steps with the new tag and name. No secrets are needed;
 `/kanban/board.json` is served with `Cache-Control: no-cache`. Render deploys on pushes to `main` that touch the
 paths in its `buildFilter`.
 

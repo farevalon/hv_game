@@ -28,7 +28,8 @@ kiosk that you troubleshoot before the substation trips (see [Clock and emergenc
 ### Online (easiest)
 
 Open **<https://farevalon.github.io/hv_game/play/>** in Chrome, Edge or Firefox on a computer with a keyboard
-and mouse. Nothing is installed.
+and mouse. Nothing is installed. Version 1, the three.js game as frozen on 2026-12-22, stays playable unchanged at
+<https://farevalon.github.io/hv_game/v1/play/>, so you can compare it with later versions.
 
 ### On your own computer
 
