@@ -10,8 +10,8 @@ All notable changes to this project are documented here. The format follows
 
 #### Added
 
-- Tag `v1.0.0` on the last merge of version 1 (after the mouse fix #28, the license #29 and the trailer): the
-  finished three.js version (12 cases, kiosk SCADA screen) as version 1.
+- Tag `v1.0.0` on `74244bb`, the merge of the trailer (#31), which also contains the mouse fix (#28), the license
+  (#29) and Context7 (#30): the finished three.js version (12 cases, kiosk SCADA screen) as version 1.
 - The Pages workflow also builds the game from tag `v1.0.0` and publishes it at `/v1/play/`, a frozen copy that
   later changes on `main` (version 2 in Unity) never touch, so both versions can be compared side by side;
   `/v1/` points back to the documentation.
@@ -27,6 +27,40 @@ All notable changes to this project are documented here. The format follows
 
 Version 1: the three.js prototype, frozen at <https://farevalon.github.io/hv_game/v1/play/>.
 
+### Trailer of version 1 ([#31](https://github.com/farevalon/hv_game/pull/31), merged 2026-12-22)
+
+#### Added
+
+- Trailer (T-158): `web/assets/trailer/trailer.mp4`, a 44 s captioned recording of one run of version 1 (seed 42) in
+  six scenes with short fades, walking at 2x and key moments at normal speed: the start screen and the yellow route,
+  equipping PPE in the inventory, the thermal camera on a hot joint and its question, the E04 smoke emergency with the
+  kiosk SCADA screen, the C11 cabinet fire (alarm, then CO2) and the final report. H.264 960x540 with music (AAC):
+  "Tense Future Loop" by gmason, CC0 1.0, from OpenGameArt (credited in `docs/assets.md`; the audio file is not in the
+  repo). Under 2 MB, with a poster image (`poster.jpg`).
+- Links to it: "Watch the trailer" on the start screen (next to Documentation, opens in a new tab), a Trailer
+  section with the video on the docs home page and in the user guide, and the poster in the README (they point at the
+  published copy under `/play/assets/trailer/`).
+- `scripts/record_trailer.mjs` re-makes the trailer (Playwright in headless Chromium, ffmpeg for the scenes, speed,
+  captions and the music given in `TRAILER_MUSIC`); how to run it is in the Development docs. It changes no game file: its instrumentation applies to the
+  served copy of `js/main.js` only.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 121,858,445 tokens (1,784 in / 576,981 out / 3,674,368 cache write / 117,605,312 cache read), API-equivalent cost $54.52 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#30 (all work since 2026-12-22), so the lines overlap.
+
+### Context7 library docs for the agents ([#30](https://github.com/farevalon/hv_game/pull/30), merged 2026-12-22)
+
+#### Added
+
+- `.mcp.json` registers the Context7 MCP server (remote `https://mcp.context7.com/mcp`, no install, no key needed)
+  so Claude Code and the project agents look up current library docs (three.js, Playwright, pydantic, MkDocs, uv,
+  Unity) before using an API (T-184, user request). Rule in CLAUDE.md "Agent workflow"; setup and the optional
+  local-scope API key in docs/development.md.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 115,012,120 tokens (1,698 in / 548,046 out / 3,547,514 cache write / 110,914,862 cache read), API-equivalent cost $51.91 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28 and #29 (all work since 2026-12-22), so the lines overlap.
+
 ### License: all rights reserved ([#29](https://github.com/farevalon/hv_game/pull/29), merged 2026-12-22)
 
 #### Changed
@@ -41,7 +75,7 @@ Version 1: the three.js prototype, frozen at <https://farevalon.github.io/hv_gam
 
 #### Usage
 
-**Claude Code usage:** 0 sessions, 0 tokens (0 in / 0 out / 0 cache write / 0 cache read), API-equivalent cost $0.00 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: none; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28 (all work since 2026-12-22), so the two lines overlap.
+**Claude Code usage:** 1 session, 122,173,095 tokens (1,786 in / 577,759 out / 3,675,327 cache write / 117,918,223 cache read), API-equivalent cost $54.61 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28 and the trailer PR; regenerated (the first run read another folder's logs) (all work since 2026-12-22), so the two lines overlap.
 
 ### Fix: mouse control lost after starting twice ([#28](https://github.com/farevalon/hv_game/pull/28), merged 2026-12-22)
 

@@ -11,6 +11,17 @@ watches your distance to every live part.
 - **[Kanban dashboard](https://farevalon.github.io/hv_game/kanban/)**: live view of the agents' tasks.
 - **[Source code](https://github.com/farevalon/hv_game)** on GitHub.
 
+## Trailer
+
+About 45 seconds of one run, with music: the start screen, the yellow route, choosing PPE, the thermal camera on a hot
+joint, the emergency at the control kiosk, a cabinet fire put out with CO2 and the final report.
+
+<video controls playsinline preload="metadata" width="960" style="max-width: 100%; height: auto;"
+       poster="https://farevalon.github.io/hv_game/play/assets/trailer/poster.jpg">
+  <source src="https://farevalon.github.io/hv_game/play/assets/trailer/trailer.mp4" type="video/mp4">
+  Your browser cannot play the video: <a href="https://farevalon.github.io/hv_game/play/assets/trailer/trailer.mp4">download the trailer (MP4)</a>.
+</video>
+
 !!! warning "Training aid only"
     The game does not replace site rules, the current standards, the operator's instructions or instruction by a
     qualified (electrically skilled) person. Its distances and procedures are simplified, conservative values; see

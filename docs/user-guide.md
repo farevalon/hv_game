@@ -31,6 +31,16 @@ Open **<https://farevalon.github.io/hv_game/play/>** in Chrome, Edge or Firefox 
 and mouse. Nothing is installed. Version 1, the three.js game as frozen on 2026-12-22, stays playable unchanged at
 <https://farevalon.github.io/hv_game/v1/play/>, so you can compare it with later versions.
 
+#### Trailer
+
+To see what a run looks like before you play, watch the trailer (about 45 seconds, with music):
+
+<video controls playsinline preload="metadata" width="960" style="max-width: 100%; height: auto;"
+       poster="https://farevalon.github.io/hv_game/play/assets/trailer/poster.jpg">
+  <source src="https://farevalon.github.io/hv_game/play/assets/trailer/trailer.mp4" type="video/mp4">
+  Your browser cannot play the video: <a href="https://farevalon.github.io/hv_game/play/assets/trailer/trailer.mp4">download the trailer (MP4)</a>.
+</video>
+
 ### On your own computer
 
 1. Install **uv** (it brings the right Python version with it), see [Tools to install](tools.md):

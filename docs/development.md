@@ -24,6 +24,35 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `http://localhost:8000/icons-preview.html` while `uv run python main.py` runs; on GitHub Pages it is
   served at `/play/icons-preview.html` with the game.
 
+## Trailer
+
+`web/assets/trailer/trailer.mp4` (and `poster.jpg`) is a 45 s trailer with music: six scenes of one run (seed 42),
+linked from the start screen, the docs home page, the user guide and the README. `scripts/record_trailer.mjs`
+re-makes it: it plays the route by script in headless Chromium (Playwright), captures it frame by frame with Chrome's
+screencast and marks each moment; then ffmpeg cuts the clips listed in `SCENES` (windows relative to the marks, speed,
+caption, fades), lays the music under them and encodes an H.264/AAC MP4 under 1,850 KiB (the large-file hook allows
+2,000 KB). It changes no file of the game: the instrumentation (the game objects as `window.__t`, no pointer lock) is
+applied to the served copy of `js/main.js` only. The `--encode-only` step needs only ffmpeg (`FFMPEG`), the font
+(`TRAILER_FONT`, default Arial Bold on Windows) and the music (`TRAILER_MUSIC`, optional).
+
+The music must be CC0 (the project is proprietary). The current track, "Tense Future Loop" by gmason (CC0 1.0), is
+credited in [Third-party assets](assets.md#trailer); download it from its OpenGameArt page into a folder outside the
+repository, it is not committed.
+
+```bash
+uv run python main.py --port 8768                                 # serve the game (another terminal)
+# once: playwright-core in a folder outside the repo (not committed), with its Chromium
+#   cd D:\tools\pw && npm i playwright-core && npx playwright-core install chromium
+uv run --no-project --with imageio-ffmpeg python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
+PW_NODE_MODULES=D:/tools/pw/node_modules FFMPEG=<path printed above> TRAILER_MUSIC=D:/tmp/music/tensefutureloop.ogg \
+  node scripts/record_trailer.mjs 8768 D:/tmp/trailer 42           # writes frames/, marks.json, trailer.mp4, poster.jpg
+node scripts/record_trailer.mjs --encode-only D:/tmp/trailer       # re-cut the same recording (same variables)
+```
+
+Copy `trailer.mp4` and `poster.jpg` to `web/assets/trailer/`. The scene windows refer to the marks of one recording:
+after re-recording, check the frames and adjust `SCENES`. The docs and the README link to the published copy on
+GitHub Pages (`/play/assets/trailer/`), so the docs build needs no copy of the video.
+
 ## Lint and pre-commit
 
 ```bash
@@ -81,6 +110,26 @@ Pull request checklist:
    makes no LLM calls).
 4. Safety values changed only in `docs/safety-basis.md` and `cases/pool.yaml`, with sources.
 5. Seed and zone parity tests still pass in Python and JS.
+
+## Library docs for agents (Context7)
+
+`.mcp.json` registers the [Context7](https://context7.com) MCP server for Claude Code, so the agents can look up
+current documentation for the libraries this project uses (three.js 0.170, Playwright, pydantic, MkDocs, uv, and
+Unity for version 2) instead of relying on what the model remembers. It is the remote server
+`https://mcp.context7.com/mcp`: nothing is installed. Claude Code asks once to approve project servers; check with
+`claude mcp list`.
+
+It works without a key. For higher rate limits, get a free API key at context7.com and add it for yourself only, at
+local scope. That entry overrides the shared one and is stored in plain text in your own `~/.claude.json`, outside
+the repo, so it is never committed:
+
+```bash
+claude mcp add --scope local --transport http context7 https://mcp.context7.com/mcp \
+  --header "Authorization: Bearer $CONTEXT7_API_KEY"
+```
+
+Context7 accepts the key as `Authorization: Bearer <key>` (its README) or as a `CONTEXT7_API_KEY: <key>` header (its
+Claude Code example).
 
 ## Agents and the kanban board
 

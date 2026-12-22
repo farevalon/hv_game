@@ -42,3 +42,11 @@ path = ["web/assets/textures/GalvanisedSteel/**", "web/assets/textures/Fence_Cha
 precedence = "override"
 SPDX-FileCopyrightText = "Lennart Demes, ambientCG (ambientcg.com)"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Trailer: the recording is the project's own content; its soundtrack is "Tense Future Loop" by gmason (CC0 1.0,
+# https://opengameart.org/content/tense-future-loop; credits in docs/assets.md).
+[[annotations]]
+path = "web/assets/trailer/trailer.mp4"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "gmason (music)"]
+SPDX-License-Identifier = "LicenseRef-Proprietary AND CC0-1.0"
