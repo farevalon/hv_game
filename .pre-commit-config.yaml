@@ -4,8 +4,12 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # Unity writes its YAML, settings and .meta files itself (trailing spaces, no final newline); fixing them
+      # would only be undone by the next Editor run.
       - id: trailing-whitespace
+        exclude: ^(unity/|rules/HvGame\.Rules/.*\.meta$)
       - id: end-of-file-fixer
+        exclude: ^(unity/|rules/HvGame\.Rules/.*\.meta$)
       - id: check-yaml
         args: [--unsafe]  # mkdocs.yml uses !!python tags
       - id: check-toml
