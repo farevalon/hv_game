@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Context7 library docs for the agents (PR link pending, not merged yet)
+
+#### Added
+
+- `.mcp.json` registers the Context7 MCP server (remote `https://mcp.context7.com/mcp`, no install, no key needed)
+  so Claude Code and the project agents look up current library docs (three.js, Playwright, pydantic, MkDocs, uv,
+  Unity) before using an API (T-184, user request). Rule in CLAUDE.md "Agent workflow"; setup and the optional
+  local-scope API key in docs/development.md.
+
 ### License: all rights reserved ([#29](https://github.com/farevalon/hv_game/pull/29), not merged yet)
 
 #### Changed
