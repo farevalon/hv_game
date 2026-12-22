@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Plan version 2 (Unity) and version 3 (mobile) (PR link pending, not merged yet)
+### Plan version 2 (Unity) and version 3 (mobile) ([#33](https://github.com/farevalon/hv_game/pull/33), not merged yet)
 
 #### Added
 
