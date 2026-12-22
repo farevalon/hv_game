@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2, C# Game rules (PR link pending, not merged yet)
+
+#### Added
+
+- C# `Game` part 1 (`Game.cs`, `Game.Report.cs`), the twin of `web/js/game.js`: its constants, the route with the
+  emergency inserted at `EmergencyIndex` (`min(EmergencyAfter, cases)`), route and emergency clocks from
+  `pool.timing`, `Tick`, `Outage`, `NextCase`, route time-up, `Clock`, `Progress`, `Score`, `Penalise`, and every
+  event as a `GameEvent` with game.js's name and argument order on one stream (`Emitted`, plus `On`). Station input
+  types (`StationData`, `LivePart`, `Target`, `Box`, `Hit`) read game.js's JSON. NUnit tests mirror the Node tests
+  for clocks, part names, the emergency's place and countdown, outage and time-up, plus seed 42 on the whole pool and
+  on release v2.0 (T-72).
+
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 
 #### Added

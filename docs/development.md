@@ -71,6 +71,17 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   `tests/parity/zones.json`, so the three agree on the same rows.
 - `Selection.cs` is the third twin of the seeded draw (`generator.py`, `random.js`); its tests read
   `tests/parity/seeds.json`.
+- `Game` is the C# twin of `web/js/game.js`: one `partial class` split by concern, so each part can be reviewed on
+  its own. `Game.cs` holds game.js's constants (`Penalty`, `EmergencyAfter`, `MaxLives`, `StationRadius`,
+  `DeathSeconds`, `WarningInterval`, `VerdictRank`), the route with the emergency inserted at `EmergencyIndex`, both
+  clocks from `pool.timing` (`Tick`, `Outage`, `NextCase`) and the event stream; `Game.Report.cs` the report.
+  `StationData.cs` has the plain station data the scene passes in (approach, live parts with box and voltage, targets
+  with optional footprint `box` and `facing`, ladder `stands`) and the aimed `Hit`, with game.js's JSON names;
+  `GameData.cs` the values the game reports. Events: every `emit` of game.js is a `GameEvent` (game.js's name, its
+  arguments in the same order) raised on `Game.Emitted`, with `On(name, handler)` as in game.js; a C# run can be
+  compared with a web run event by event. Texts and event order follow game.js exactly; numbers in texts are
+  printed as JavaScript does (`Game.Num`). The tests (`Game*Tests.cs`) mirror the Node tests of the same name, with
+  hand-built stations as there and safety values and step distances from the pool.
 - The C# tests export the pool themselves (`uv run hv-game export --out rules/.build/cases.json`) so they always
   match `cases/pool.yaml`; set `HVGAME_CASES_JSON` to use a file exported beforehand (CI), and without uv they fall
   back to `web/data/cases.json`.
