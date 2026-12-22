@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
   `pyproject.toml`, since the tag marks the merge as it was.
 - Review follow-ups (T-156): `scripts/assemble_frozen.sh` in the Pages path filter, `frozen/` gitignored.
 
+#### Usage
+
+**Claude Code usage:** 1 session, 130,949,635 tokens (1,850 in / 591,363 out / 3,692,037 cache write / 126,664,385 cache read), API-equivalent cost $56.76 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#31 (all work since 2026-12-22), so the lines overlap.
+
 ## [1.0.0] - 2026-12-22
 
 Version 1: the three.js prototype, frozen at <https://farevalon.github.io/hv_game/v1/play/>.
