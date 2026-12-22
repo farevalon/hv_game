@@ -6,7 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fix: mouse control lost after starting twice ([#28](https://github.com/farevalon/hv_game/pull/28), not merged yet)
+### License: all rights reserved ([#29](https://github.com/farevalon/hv_game/pull/29), not merged yet)
+
+#### Changed
+
+- The project's own files (code, case content, docs, images, videos) are now proprietary, all rights reserved
+  (`LICENSE`, `LICENSES/LicenseRef-Proprietary.txt`, `REUSE.toml`, `pyproject.toml`), instead of MIT (T-182, user
+  decision). Viewing the code and playing the published game stay allowed; versions up to commit 0b0f84a (PR #27)
+  remain MIT for those copies. `Private :: Do Not Upload` classifier (no accidental PyPI upload), a copyright line
+  in the docs footer, and a test keeping `LICENSE` and `LICENSES/LicenseRef-Proprietary.txt` identical.
+  three.js (MIT) and the CC0 assets keep their licenses. `CITATION.cff` links the license instead of naming MIT;
+  README badge and License section updated.
+
+#### Usage
+
+**Claude Code usage:** 0 sessions, 0 tokens (0 in / 0 out / 0 cache write / 0 cache read), API-equivalent cost $0.00 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: none; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28 (all work since 2026-12-22), so the two lines overlap.
+
+### Fix: mouse control lost after starting twice ([#28](https://github.com/farevalon/hv_game/pull/28), merged 2026-12-22)
 
 #### Fixed
 
