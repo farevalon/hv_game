@@ -6,14 +6,21 @@ services:
     runtime: static
     branch: main
     autoDeployTrigger: commit  # deploy on every push to main (pull request previews stay off: no `previews` key)
-    # Render's static-site build image is not documented to ship Python, so install the standalone uv binary and let
-    # uv fetch Python 3.12 itself (UV_PYTHON below); nothing depends on a system Python.
+    # Render's static image puts lazy Python/Poetry/uv wrappers on PATH (/home/render/envwrappers) and sets its own
+    # UV_* variables (e.g. UV_NO_MANAGED_PYTHON, which points uv at those wrappers). On first use the python3 wrapper
+    # prints its install output into uv's interpreter query and the build fails. So: install the standalone uv into
+    # a fixed folder, call it by its full path, print the names of Render's UV_* settings and clear them all, and make uv use only a
+    # Python 3.12 it downloads itself (UV_MANAGED_PYTHON=1), never the wrappers.
     buildCommand: >-
-      curl -LsSf https://astral.sh/uv/install.sh | sh &&
-      export PATH="$HOME/.local/bin:$PATH" &&
-      uv sync --locked &&
-      uv run hv-game export &&
-      uv run --no-project --with-requirements docs/requirements.txt mkdocs build --strict &&
+      curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$HOME/.local/bin" sh &&
+      (env | grep -o '^UV_[A-Za-z0-9_]*' || true) &&
+      unset $(env | sed -n 's/^\(UV_[A-Za-z0-9_]*\)=.*/\1/p') &&
+      export UV_MANAGED_PYTHON=1 UV_PYTHON=3.12 &&
+      UV="$HOME/.local/bin/uv" &&
+      "$UV" --version &&
+      "$UV" sync --locked &&
+      "$UV" run hv-game export &&
+      "$UV" run --no-project --with-requirements docs/requirements.txt mkdocs build --strict &&
       bash scripts/assemble_site.sh
     staticPublishPath: site
     buildFilter:
@@ -35,5 +42,6 @@ services:
         name: Cache-Control
         value: no-cache
     envVars:
-      - key: UV_PYTHON
-        value: "3.12"
+      # Render would otherwise auto-install Python dependencies (Poetry/uv wrappers) before the build command.
+      - key: SKIP_INSTALL_DEPS
+        value: "true"

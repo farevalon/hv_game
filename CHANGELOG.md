@@ -85,6 +85,8 @@ All notable changes to this project are documented here. The format follows
 
 #### Changed
 
+- `.env.example` documents `RENDER_API_KEY` (empty) for checking and triggering Render deploys with the Render CLI or API.
+
 - The pool has 12 cases (`POOL_SIZE` = 12, C11 and C12 added), so seeds draw different cases: the known seeds in
   `tests/test_generator.py` and `tests/js/game.test.mjs` are now 42 → `[7, 5, 10, 9, 1]` and 1 → `[7, 1, 0, 11, 3]`
   (seed 42 draws C11, seed 1 draws C12). Emergencies are unchanged (independent stream).
@@ -97,7 +99,33 @@ All notable changes to this project are documented here. The format follows
   and `facesTarget` apply them to interact and use steps, so C11's CO2 window (≥ 1 m) holds beside and behind the
   cabinet, the spray works only from the walkway side, and the feeder pillar is switched from its far side.
 
-### Three.js v1: climbing, CC0 worker and visuals, tool in hand, Guide me, kanban Planned stage, Render ([#24](https://github.com/farevalon/hv_game/pull/24), not merged yet)
+#### Usage
+
+**Claude Code usage:** 1 session, 438,828,235 tokens (6,762 in / 2,675,028 out / 12,722,928 cache write / 423,423,517 cache read), API-equivalent cost $205.93 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-haiku-5-5, claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-21, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). The window is whole days (ccusage), so it overlaps the usage lines of #25 and #26, which ran in the same session.
+
+### Fix the Render build, part 2 ([#26](https://github.com/farevalon/hv_game/pull/26), merged 2026-12-21)
+
+#### Fixed
+
+- Render deploy (T-143): Render sets `UV_NO_MANAGED_PYTHON` itself, which uv refuses to combine with the
+  `UV_PYTHON_PREFERENCE` from #25. The build command now prints the names of Render's `UV_*` settings and clears all of them, exports
+  `UV_MANAGED_PYTHON=1` and `UV_PYTHON=3.12`, and installs uv into a fixed folder (`UV_INSTALL_DIR`) so the full path
+  always matches. The follow-up commit of #25 (install dir, PR link) had missed the merge and is included here.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 311,347,793 tokens (5,026 in / 2,012,511 out / 8,651,935 cache write / 300,678,321 cache read), API-equivalent cost $147.01 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-haiku-5-5, claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-21, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
+
+### Fix the Render build ([#25](https://github.com/farevalon/hv_game/pull/25), merged 2026-12-21)
+
+#### Fixed
+
+- Render deploy (T-142): Render's static image puts lazy Python/Poetry wrappers on `PATH`; the first call printed
+  their install output into uv's interpreter query and the build stopped. `render.yaml` now calls the standalone uv
+  by its full path with `UV_PYTHON_PREFERENCE=only-managed` (uv's own Python 3.12, never the wrappers) and sets
+  `SKIP_INSTALL_DEPS=true`.
+
+### Three.js v1: climbing, CC0 worker and visuals, tool in hand, Guide me, kanban Planned stage, Render ([#24](https://github.com/farevalon/hv_game/pull/24), merged 2026-12-21)
 
 PR [#23](https://github.com/farevalon/hv_game/pull/23) was merged before its last two commits arrived (the
 cost-label docs and the finished three.js game, `284724e` and `e9c49cf`). This PR brings them to `main` (their
