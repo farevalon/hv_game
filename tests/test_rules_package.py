@@ -40,8 +40,9 @@ def test_newtonsoft_comes_from_unitys_package():
     assert asmdef["overrideReferences"] is True
     assert asmdef["precompiledReferences"] == ["Newtonsoft.Json.dll"]
     csproj = (PACKAGE / "HvGame.Rules.csproj").read_text(encoding="utf-8")
-    # com.unity.nuget.newtonsoft-json 3.2.1 ships Newtonsoft.Json 13.0.2 (source in the csproj comment).
-    assert manifest["dependencies"]["com.unity.nuget.newtonsoft-json"] == "3.2.1"
+    # com.unity.nuget.newtonsoft-json 3.2.2 (built into Editor 6000.7.1f1) ships Newtonsoft.Json 13.0.2
+    # (source in the csproj comment).
+    assert manifest["dependencies"]["com.unity.nuget.newtonsoft-json"] == "3.2.2"
     assert '<PackageReference Include="Newtonsoft.Json" Version="13.0.2" />' in csproj
 
 
