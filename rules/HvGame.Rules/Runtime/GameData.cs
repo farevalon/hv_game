@@ -34,6 +34,49 @@ namespace HvGame.Rules
         public override string ToString() => $"{Name}({string.Join(", ", Args.Select(a => a?.ToString() ?? "null"))})";
     }
 
+    /// <summary>
+    /// A set that iterates in insertion order like a JavaScript <c>Set</c> (removing and adding again moves an item to
+    /// the end), so texts that list equipped items read as in game.js.
+    /// </summary>
+    public sealed class OrderedSet : IReadOnlyCollection<string>
+    {
+        private readonly List<string> _order = new List<string>();
+        private readonly HashSet<string> _members = new HashSet<string>();
+
+        /// <summary>Number of items.</summary>
+        public int Count => _order.Count;
+
+        /// <summary>True if the item is in the set.</summary>
+        public bool Contains(string item) => _members.Contains(item);
+
+        /// <summary>Add at the end; false if already present.</summary>
+        public bool Add(string item)
+        {
+            if (!_members.Add(item))
+            {
+                return false;
+            }
+            _order.Add(item);
+            return true;
+        }
+
+        /// <summary>Remove; false if absent.</summary>
+        public bool Remove(string item)
+        {
+            if (!_members.Remove(item))
+            {
+                return false;
+            }
+            _order.Remove(item);
+            return true;
+        }
+
+        /// <inheritdoc/>
+        public IEnumerator<string> GetEnumerator() => _order.GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     /// <summary>A penalty or outage entry of a station's result (game.js <c>{kind, text, penalty}</c>).</summary>
     public sealed class ResultEvent
     {
@@ -95,6 +138,82 @@ namespace HvGame.Rules
 
         /// <summary>The emergency countdown (else the route clock).</summary>
         public bool Emergency { get; }
+    }
+
+    /// <summary>The nearest live part within <see cref="Game.NearestRangeM"/> (game.js <c>update().nearest</c>).</summary>
+    public sealed class NearestPart
+    {
+        internal NearestPart(string label, double distance, Zone zone, bool victim)
+        {
+            Label = label;
+            Distance = distance;
+            Zone = zone;
+            Victim = victim;
+        }
+
+        /// <summary>Part name with its voltage.</summary>
+        public string Label { get; }
+
+        /// <summary>Distance by the zone rule, metres.</summary>
+        public double Distance { get; }
+
+        /// <summary>Zone the player is in for this part.</summary>
+        public Zone Zone { get; }
+
+        /// <summary>The part is a casualty in contact.</summary>
+        public bool Victim { get; }
+    }
+
+    /// <summary>What <see cref="Game.Update"/> reports for the HUD.</summary>
+    public sealed class UpdateResult
+    {
+        internal UpdateResult(NearestPart? nearest, Verdict verdict)
+        {
+            Nearest = nearest;
+            Verdict = verdict;
+        }
+
+        /// <summary>The nearest live part within range, or null.</summary>
+        public NearestPart? Nearest { get; }
+
+        /// <summary>The worst verdict over all live parts.</summary>
+        public Verdict Verdict { get; }
+    }
+
+    /// <summary>The argument of the <c>electrocuted</c> event.</summary>
+    public sealed class ElectrocutionInfo
+    {
+        internal ElectrocutionInfo(string name, string voltage, string text, Vec3 point, FloorPoint player, int lives, bool gameOver)
+        {
+            Name = name;
+            Voltage = voltage;
+            Text = text;
+            Point = point;
+            Player = player;
+            Lives = lives;
+            GameOver = gameOver;
+        }
+
+        /// <summary>Part name with its voltage.</summary>
+        public string Name { get; }
+
+        /// <summary>Voltage label.</summary>
+        public string Voltage { get; }
+
+        /// <summary>What happened.</summary>
+        public string Text { get; }
+
+        /// <summary>Where the arc strikes from, on the part.</summary>
+        public Vec3 Point { get; }
+
+        /// <summary>Where the player stood.</summary>
+        public FloorPoint Player { get; }
+
+        /// <summary>Lives left.</summary>
+        public int Lives { get; }
+
+        /// <summary>That was the last life.</summary>
+        public bool GameOver { get; }
     }
 
     /// <summary>Station number along the route (game.js <c>progress</c>).</summary>

@@ -1,0 +1,219 @@
+#nullable enable
+
+using System;
+
+namespace HvGame.Rules
+{
+    public sealed partial class Game
+    {
+        /// <summary>Parts farther than this are not reported as the nearest (game.js <c>update</c>).</summary>
+        public const double NearestRangeM = 6;
+
+        /// <summary>
+        /// The point of a box closest to the raised hand of a person at (x, z) with the feet
+        /// <paramref name="elevation"/> m above the ground: where the arc strikes from.
+        /// </summary>
+        public static Vec3 StrikePoint(double x, double z, Box box, double elevation = 0)
+        {
+            static double Clamp(double v, double lo, double hi) => Math.Min(Math.Max(v, lo), hi);
+            return new Vec3(
+                Clamp(x, box.Min.X, box.Max.X),
+                Clamp(elevation + Zones.ReachHeightM, box.Min.Y, box.Max.Y),
+                Clamp(z, box.Min.Z, box.Max.Z));
+        }
+
+        /// <summary>
+        /// Where the player restarts after electrocution: the current station's approach once reached, otherwise
+        /// the previous station's approach (or the route start before the first station).
+        /// </summary>
+        public FloorPoint RespawnPoint()
+        {
+            var station = Station;
+            if (Arrived && station != null)
+            {
+                return station.Approach.Copy();
+            }
+            var i = CaseIndex - 1;
+            return i >= 0 && i < Stations.Count ? Stations[i].Approach.Copy() : Start.Copy();
+        }
+
+        /// <summary>Worst zone verdict at (x, z) with the current equipment. No side effects.</summary>
+        public Verdict VerdictAt(double x, double z)
+        {
+            var worst = Verdict.Ok;
+            foreach (var part in LiveParts())
+            {
+                var verdict = Zones.Judge(DistanceTo(x, z, part), Pool.Voltages[part.Voltage], Equipped);
+                if (VerdictRank[verdict] > VerdictRank[worst])
+                {
+                    worst = verdict;
+                }
+            }
+            return worst;
+        }
+
+        /// <summary>Distance from the player at (x, z), at the current elevation, to a live part (the Zones rule).</summary>
+        public double DistanceTo(double x, double z, LivePart part) =>
+            Zones.DistanceToBox(x, z, part.Box.MinTuple, part.Box.MaxTuple, elevationM: Elevation);
+
+        // ---- per-frame update ---------------------------------------------------------------------------------
+
+        /// <summary>Check the player's position at (x, z). Returns the nearest part and the verdict for the HUD.</summary>
+        public UpdateResult Update(double dt, double x, double z)
+        {
+            Tick(dt);
+            WarningTimer = Math.Max(0, WarningTimer - dt);
+            NearestPart? nearest = null;
+            var worst = new ZoneHit(Verdict.Ok, null, null, 0);
+            foreach (var part in LiveParts())
+            {
+                var level = Pool.Voltages[part.Voltage];
+                var distance = DistanceTo(x, z, part);
+                var verdict = Zones.Judge(distance, level, Equipped);
+                if (nearest == null || distance < nearest.Distance)
+                {
+                    nearest = new NearestPart(PartName(part, level), distance, Zones.Classify(distance, level), part.Victim);
+                }
+                if (VerdictRank[verdict] > VerdictRank[worst.Verdict])
+                {
+                    worst = new ZoneHit(verdict, part, level, distance);
+                }
+            }
+            if (nearest != null && nearest.Distance > NearestRangeM)
+            {
+                nearest = null;
+            }
+
+            if (Dying)
+            {
+                DeathTime = Math.Max(0, DeathTime - Math.Max(dt, 0));
+                if (DeathTime == 0 && !Finished)
+                {
+                    Respawn();
+                }
+                return new UpdateResult(nearest, worst.Verdict);
+            }
+            if (Paused || Finished)
+            {
+                return new UpdateResult(nearest, worst.Verdict);
+            }
+            if (AtStation(x, z))
+            {
+                Arrived = true;
+            }
+
+            if (worst.Verdict == Verdict.Ok)
+            {
+                LastZoneLabel = null;
+            }
+            else if (worst.Verdict == Verdict.ViolationLiveZone)
+            {
+                Electrocute(worst.Part!, worst.Level!, x, z);
+            }
+            else
+            {
+                var part = worst.Part!;
+                var level = worst.Level!;
+                if (LastZoneLabel != part.Label)
+                {
+                    LastZoneLabel = part.Label;
+                    Emit("vicinity", PartName(part, level), worst.Verdict == Verdict.ViolationNoPpe);
+                    var advice = worst.Verdict == Verdict.Warning
+                        ? $"keep at least {Num(level.DvM)} m unless your task needs you here."
+                        : $"without {string.Join(", ", Labels(Missing(level.RequiredPpe)))}: step back.";
+                    Say($"Vicinity zone of {PartName(part, level)}: {advice}", "warning", 3);
+                }
+                if (worst.Verdict == Verdict.ViolationNoPpe)
+                {
+                    NoPpe(part, level);
+                }
+                if (WarningTimer == 0)
+                {
+                    Sound("warning");
+                    WarningTimer = WarningInterval;
+                }
+            }
+            return new UpdateResult(nearest, worst.Verdict);
+        }
+
+        /// <summary>Vicinity zone without the level's PPE: a warning, and a penalty once per station and part. No push-back.</summary>
+        public void NoPpe(LivePart part, VoltageLevel level)
+        {
+            var where = part.StationIndex ?? CaseIndex; // charged to the station where it happened
+            var key = $"{where}:{(part.StationIndex.HasValue ? part.StationIndex.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "bg")}:{part.Label}";
+            if (!NoPpeCharged.Add(key))
+            {
+                return; // once per charged station and part, whatever the case
+            }
+            var missing = Labels(Missing(level.RequiredPpe));
+            var text = $"Entered the {level.Label} vicinity zone ({Num(level.DvM)} m) of the {PartName(part, level)} without: {string.Join(", ", missing)}.";
+            Penalise("no_ppe", text, where);
+            Emit("alarm");
+            Sound("violation");
+            Say($"{text} Step back and put the PPE on.", "danger", 6);
+        }
+
+        /// <summary>
+        /// The player entered a live working zone: electrocution. One life is lost and the electrocution sequence
+        /// runs (<see cref="DeathSeconds"/>, input frozen, clocks paused), then the player respawns; the last life
+        /// ends the game. Emits <c>electrocuted</c> with an <see cref="ElectrocutionInfo"/>.
+        /// </summary>
+        public void Electrocute(LivePart part, VoltageLevel level, double x, double z)
+        {
+            var where = part.StationIndex ?? CaseIndex;
+            var name = PartName(part, level);
+            var text = level.DlM > 0
+                ? $"you came within {Num(level.DlM)} m of the {name} (live working zone). A flashover needs no contact."
+                : $"you touched the {name}. Never touch live parts{(part.Victim ? " or a casualty still in contact" : "")}.";
+            Penalise("live_zone", $"ELECTROCUTED: {text}", where);
+            Lives -= 1;
+            LastZoneLabel = null;
+            DeathTime = DeathSeconds;
+            var gameOver = Lives <= 0;
+            Emit("lives", Lives);
+            Emit("electrocuted", new ElectrocutionInfo(
+                name, level.Label, text, StrikePoint(x, z, part.Box, Elevation), new FloorPoint(x, z), Lives, gameOver));
+            Emit("alarm");
+            Sound("zap");
+            if (gameOver)
+            {
+                Say($"ELECTROCUTED ({level.Label}): {text} No lives left: game over.", "danger", 8);
+                Finished = true;
+                GameOver = true;
+                Emit("finished", Report());
+                return;
+            }
+            Say($"ELECTROCUTED ({level.Label}): {text} {Lives} {(Lives == 1 ? "life" : "lives")} left.", "danger", 7);
+        }
+
+        /// <summary>End of the electrocution sequence: restart at the respawn point (the station's steps done so far stay done).</summary>
+        public void Respawn()
+        {
+            DeathTime = 0;
+            Elevation = 0; // back on the ground, off any ladder
+            Ladder = null;
+            var p = RespawnPoint();
+            Emit("respawn", p.X, p.Z);
+            Say($"You restart at {(Arrived ? "this station" : "the last safe point of the route")}. {Hint(p.X, p.Z)}", "info", 5);
+        }
+
+        private readonly struct ZoneHit
+        {
+            public ZoneHit(Verdict verdict, LivePart? part, VoltageLevel? level, double distance)
+            {
+                Verdict = verdict;
+                Part = part;
+                Level = level;
+                Distance = distance;
+            }
+
+            public Verdict Verdict { get; }
+
+            public LivePart? Part { get; }
+
+            public VoltageLevel? Level { get; }
+
+            public double Distance { get; }
+        }
+    }
+}

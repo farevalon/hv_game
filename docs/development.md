@@ -74,7 +74,10 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
 - `Game` is the C# twin of `web/js/game.js`: one `partial class` split by concern, so each part can be reviewed on
   its own. `Game.cs` holds game.js's constants (`Penalty`, `EmergencyAfter`, `MaxLives`, `StationRadius`,
   `DeathSeconds`, `WarningInterval`, `VerdictRank`), the route with the emergency inserted at `EmergencyIndex`, both
-  clocks from `pool.timing` (`Tick`, `Outage`, `NextCase`) and the event stream; `Game.Report.cs` the report.
+  clocks from `pool.timing` (`Tick`, `Outage`, `NextCase`) and the event stream; `Game.Zones.cs` the per-frame
+  `Update` (vicinity warning, no-PPE charge once per charged station and part, electrocution, death sequence,
+  respawn), measuring only through `Zones.DistanceToBox` at `Elevation`; `Game.Report.cs` the report and the hint.
+  `Equipped` is an insertion-ordered set like JavaScript's `Set`, so texts list items in game.js's order.
   `StationData.cs` has the plain station data the scene passes in (approach, live parts with box and voltage, targets
   with optional footprint `box` and `facing`, ladder `stands`) and the aimed `Hit`, with game.js's JSON names;
   `GameData.cs` the values the game reports. Events: every `emit` of game.js is a `GameEvent` (game.js's name, its

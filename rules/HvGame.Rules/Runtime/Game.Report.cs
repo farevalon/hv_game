@@ -17,6 +17,50 @@ namespace HvGame.Rules
             Outages = Outages,
             Completed = Results.Count(r => r.Completed),
         };
+
+        /// <summary>Text for the HUD legend's bottom line.</summary>
+        public string Hint(double x, double z)
+        {
+            if (Finished)
+            {
+                return "Route complete.";
+            }
+            var step = Step;
+            if (step == null)
+            {
+                return "";
+            }
+            return GroundHint(x, z, step);
+        }
+
+        private string GroundHint(double x, double z, Step step)
+        {
+            if (!AtStation(x, z))
+            {
+                return InEmergency
+                    ? "EMERGENCY: go to the control kiosk (blue beacon)."
+                    : $"Follow the yellow line to station {Progress.Number}.";
+            }
+            if (step is EquipStep equip)
+            {
+                var unsafeItems = UnsafeEquipped();
+                if (unsafeItems.Count > 0)
+                {
+                    return $"Remove unsuitable items: {string.Join(", ", Labels(unsafeItems))} (press I).";
+                }
+                return $"Press I and equip: {string.Join(", ", Labels(Missing(equip.Items)))}.";
+            }
+            if (step is ChooseStep)
+            {
+                return "Press E to answer the question.";
+            }
+            var unsafeHeld = UnsafeEquipped();
+            if (unsafeHeld.Count > 0)
+            {
+                return $"Remove unsuitable items: {string.Join(", ", Labels(unsafeHeld))} (press I).";
+            }
+            return "Go to the highlighted part and press E.";
+        }
     }
 
     /// <summary>The final report of a run (game.js <c>report()</c>).</summary>

@@ -171,7 +171,7 @@ namespace HvGame.Rules
         public int StepIndex { get; set; }
 
         /// <summary>Ids of the equipped items (PPE worn, tools carried).</summary>
-        public HashSet<string> Equipped { get; } = new HashSet<string>();
+        public OrderedSet Equipped { get; } = new OrderedSet();
 
         /// <summary>Id of the carried tool in hand (1-9 / mouse wheel select it, X uses it), or null.</summary>
         public string? Held { get; set; }
@@ -316,7 +316,7 @@ namespace HvGame.Rules
             baseS + perStepS * cases.Sum(kase => kase.Steps.Count);
 
         /// <summary>A number as JavaScript prints it in a template string (1.5, 0.22, 2).</summary>
-        internal static string Num(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+        public static string Num(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
         /// <summary>Charge a penalty to a station's result (default: the current one).</summary>
         public void Penalise(string kind, string text, int? index = null)
@@ -325,6 +325,19 @@ namespace HvGame.Rules
             result.Points = Math.Max(0, result.Points - Penalty[kind]);
             result.Events.Add(new ResultEvent(kind, text, Penalty[kind]));
         }
+
+        // ---- inventory helpers --------------------------------------------------------------------------------
+
+        /// <summary>Equipped distractor items (those with <c>unsafe</c>), in equip order.</summary>
+        public List<string> UnsafeEquipped() =>
+            Equipped.Where(id => Items.TryGetValue(id, out var item) && item.Unsafe != null).ToList();
+
+        /// <summary>The ids of <paramref name="ids"/> that are not equipped.</summary>
+        public List<string> Missing(IEnumerable<string> ids) => ids.Where(id => !Equipped.Contains(id)).ToList();
+
+        /// <summary>Item labels (the id for an unknown item).</summary>
+        public List<string> Labels(IEnumerable<string> ids) =>
+            ids.Select(id => Items.TryGetValue(id, out var item) ? item.Label : id).ToList();
 
         /// <summary>True if (x, z) is within <see cref="StationRadius"/> of the current station's approach.</summary>
         public bool AtStation(double x, double z)

@@ -17,6 +17,10 @@ All notable changes to this project are documented here. The format follows
   types (`StationData`, `LivePart`, `Target`, `Box`, `Hit`) read game.js's JSON. NUnit tests mirror the Node tests
   for clocks, part names, the emergency's place and countdown, outage and time-up, plus seed 42 on the whole pool and
   on release v2.0 (T-72).
+- C# `Game` part 2 (`Game.Zones.cs`): `Update` every frame (vicinity warning, no-PPE charged once per charged station
+  and part, the nearest part within 6 m), `VerdictAt`, `DistanceTo` (through `Zones`, at `Elevation`), `NoPpe`,
+  `Electrocute` with lives and game over, `StrikePoint`, the death sequence and `Respawn`/`RespawnPoint`; NUnit
+  twins of the seven Node zone tests (T-73).
 
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 
