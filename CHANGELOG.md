@@ -38,6 +38,28 @@ All notable changes to this project are documented here. The format follows
 **Claude Code usage:** pending (generate with `uv run python scripts/usage.py` before the PR).
 **App LLM usage:** none (the game makes no LLM calls).
 
+### Plan version 2 (Unity) and version 3 (mobile) ([#33](https://github.com/farevalon/hv_game/pull/33), merged 2026-12-22)
+
+#### Added
+
+- Board plan for version 2 in Unity (T-50, milestones M0–M9): a C# rules library checked against the Python/JS
+  twins and against traces of `game.js`, a Unity WebGL build with GameCI in GitHub Actions, published at `/unity/`
+  next to the frozen `/v1/play/`; VR (OpenXR) later, with an Input System that is ready for it.
+- First release v2.0 with 6 cases and 2 emergencies (C01, C02, C05, C06, C07, C11; E01, E04), user-confirmed (T-185),
+  defined as a release subset of the one pool (T-186/T-187, same seed rule in Python, JS and C#; an unknown release
+  is an error everywhere); the full port follows as v2.1. v2.0.0 will be frozen at `/v2/unity/` (T-196).
+- Q quick switch to the last held tool, Quake style (T-203 in `/play/`, then T-190 in C#).
+- Version 3 (mobile) tasks T-160–T-181: landscape only, Chrome on Android and Safari on iOS, touch gestures.
+
+#### Changed
+
+- T-80 and T-81 superseded (version 1 is frozen at `/v1/play/`). T-127 (E04 extinguisher reach) planned before the
+  trace recording, with its value to come from the researcher's check in `docs/safety-basis.md`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 145,910,571 tokens (2,130 in / 711,111 out / 4,323,541 cache write / 140,873,789 cache read), API-equivalent cost $65.55 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#32 (all work since 2026-12-22), so the lines overlap.
+
 ### Freeze version 1 (three.js) at /v1/play/ ([#32](https://github.com/farevalon/hv_game/pull/32), not merged yet)
 
 #### Added
