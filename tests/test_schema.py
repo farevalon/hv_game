@@ -88,6 +88,21 @@ def test_emergencies_and_timing(pool):
     assert t.route_base_s > 0 and t.emergency_per_step_s > 0
 
 
+def test_co2_windows_match_the_safety_basis(pool):
+    """docs/safety-basis.md § CO2 extinguisher reach and LV distance (E04): 1.0-2.0 m from the body surface for a
+    5 kg extinguisher (DIN VDE 0132 Table 8 minimum, DGUV-I 205-034 effective range), + 0.25 m body radius."""
+    e04 = next(e for e in pool.emergencies if e.id == "E04")
+    extinguish = next(s for s in e04.steps if s.id == "e04-extinguish")
+    c11 = next(c for c in pool.cases if c.id == "C11")
+    spray = next(s for s in c11.steps if isinstance(s, UseStep))
+    assert isinstance(extinguish, InteractStep)
+    assert (extinguish.min_m, extinguish.max_m) == (1.25, 2.25)
+    assert (spray.min_m, spray.max_m) == (extinguish.min_m, extinguish.max_m)
+    assert "co2_extinguisher" in extinguish.requires
+    assert "5 kg" in extinguish.text
+    assert "5 kg" in next(i for i in pool.items if i.id == "co2_extinguisher").description
+
+
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [

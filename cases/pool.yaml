@@ -40,7 +40,7 @@ items:
   - {id: ct_shorting_link, kind: tool, label: "CT shorting links", description: "Links for short-circuiting current transformer secondaries at the test terminal block."}
   - {id: insulating_cover, kind: tool, label: "Insulating covers", description: "Rigid insulating shrouds/mats for adjacent live parts.", electrical: insulating}
   - {id: voltage_pen, kind: tool, label: "Non-contact voltage pen", description: "Single-pole pen that beeps near voltage.", unsafe: "A non-contact pen is not an approved tester: it can miss voltage. Verify absence of voltage only with a two-pole tester (IEC 61243-3)."}
-  - {id: co2_extinguisher, kind: tool, label: "CO2 fire extinguisher", description: "Carbon dioxide extinguisher, suitable for fires in electrical equipment.", electrical: conductive}
+  - {id: co2_extinguisher, kind: tool, label: "CO2 fire extinguisher", description: "5 kg carbon dioxide extinguisher (effective range about 1.5-2 m), suitable for fires in electrical equipment.", electrical: conductive}
   - {id: water_extinguisher, kind: tool, label: "Water fire extinguisher", description: "Water extinguisher for paper and wood fires.", unsafe: "This water extinguisher is not tested for live electrical equipment (EN 3-7 clause 9): water conducts. Use CO2 from at least 1 m on live LV equipment.", electrical: conductive}
   # Climbing and replacing parts (docs/safety-basis.md § Working at height and replacing parts)
   - {id: earthing_set, kind: tool, label: "Portable earthing set", description: "IEC 61230 earthing and short-circuiting set with an insulating earthing stick: connected to the earth point first, removed last.", electrical: insulating}
@@ -1017,13 +1017,15 @@ emergencies:
         items: [co2_extinguisher]
       - type: interact
         id: e04-extinguish
-        text: "Extinguish the small fire with CO2, keeping at least 1 m away"
+        text: "Extinguish the small fire with the 5 kg CO2 extinguisher from 1 to 2 m away"
         target: smoke_panel
-        # 1 m from the body surface (docs/safety-basis.md); interact distances are from the body centre (+0.25 m).
+        # 1.0-2.0 m from the body surface: DIN VDE 0132 Table 8 minimum, 5 kg effective range (DGUV-I 205-034 Table 3),
+        # docs/safety-basis.md § CO2 extinguisher reach and LV distance (E04); interact distances are from the body
+        # centre (+0.25 m).
         min_m: 1.25
-        max_m: 2.75
+        max_m: 2.25
         requires: [co2_extinguisher]
         done_text: "Fire out. Leave the area: CO2 is harmful in a small room. Ventilate before going back and wait for the fire brigade."
     recommendation: "Raise the alarm, isolate upstream from a safe place, fight only a small fire with CO2 from at least 1 m on live LV equipment, then leave and ventilate; leave at once if it spreads."
     common_mistake: "Opening a smoking panel, or using a water extinguisher that is not tested for live electrical equipment."
-    sources: ["DIN VDE 0132:2018-07 Table 8", "docs/safety-basis.md § Emergencies"]
+    sources: ["DIN VDE 0132:2018-07 Table 8", "DGUV-I 205-034 Table 3", "docs/safety-basis.md § Emergencies"]
