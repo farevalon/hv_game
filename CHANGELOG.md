@@ -30,7 +30,9 @@ All notable changes to this project are documented here. The format follows
   tests check both windows, and that the whole E04 window is open floor at the real kiosk (T-127).
 - The C# tests' pool export (`RepoData`) gives up after `HVGAME_EXPORT_TIMEOUT_S` seconds (default 300): it stops
   the uv process tree and fails with a message naming the command, the timeout and the way out, instead of hanging
-  `dotnet test` (T-220).
+  `dotnet test` (T-220). Hardening after review: the timeout is read before uv starts, only a failed start counts
+  as "uv not installed" (a failing kill now surfaces in the timeout error), and a failed export is cached, so later
+  tests fail at once with the same error (T-222).
 
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 
