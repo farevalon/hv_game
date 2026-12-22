@@ -465,6 +465,7 @@ async function main() {
   // If the browser refuses the lock (e.g. Resume clicked right after Esc), show the pause overlay again so the
   // player can retry, and let a click on the scene lock it too.
   const lockFailed = () => {
+    if (document.pointerLockElement === controls.dom) return; // another request already holds the lock
     controls.enabled = false;
     if (started && !ui.open && !game.finished) ui.pause(resume);
   };
@@ -478,7 +479,12 @@ async function main() {
   });
 
   document.addEventListener("pointerlockchange", () => {
-    if (document.pointerLockElement) return;
+    if (document.pointerLockElement) {
+      // A lock that lands while an overlay is open (or before Start, or after the report) would hide and capture
+      // the cursor behind it, so the overlay could not be clicked: release it at once.
+      if (!started || ui.open || game.finished) document.exitPointerLock();
+      return;
+    }
     controls.enabled = false;
     if (started && !ui.open && !game.finished) ui.pause(resume);
   });

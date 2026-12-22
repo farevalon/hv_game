@@ -6,7 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Three.js v1 cases C10–C12 and kiosk screen ([#27](https://github.com/farevalon/hv_game/pull/27), not merged yet)
+### Fix: mouse control lost after starting twice ([#28](https://github.com/farevalon/hv_game/pull/28), not merged yet)
+
+#### Fixed
+
+- Mouse look could stop working on GitHub Pages after starting twice (T-157, user report). A second click while the
+  first pointer-lock request was pending (a double-click on Start, or a click on the scene) made a second request;
+  the browser refused it, the pause overlay opened, and then the first lock landed behind the overlay: the cursor was
+  hidden and captured, so Resume could not be clicked. Now `controls.lock()` makes one request at a time and ignores
+  a refusal while the canvas holds the lock, a lock that lands while an overlay is open (or before Start, or after
+  the report) is released at once, the pending request also ends on `pointerlockchange`/`pointerlockerror`, and
+  Start acts once. New Node test `tests/js/controls.test.mjs`; a headless browser run with emulated pointer lock
+  reproduces the bug on the previous version and passes on this one.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 84,611,890 tokens (1,362 in / 457,892 out / 2,613,570 cache write / 81,539,066 cache read), API-equivalent cost $39.39 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). This window covers all work since 2026-12-22, so it overlaps the freeze, trailer, license and Unity setup work.
+
+### Three.js v1 cases C10–C12 and kiosk screen ([#27](https://github.com/farevalon/hv_game/pull/27), merged 2026-12-22)
 
 #### Added
 
