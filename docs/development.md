@@ -87,12 +87,16 @@ Unity for version 2) instead of relying on what the model remembers. It is the r
 `claude mcp list`.
 
 It works without a key. For higher rate limits, get a free API key at context7.com and add it for yourself only, at
-local scope (it overrides the shared entry and is never committed):
+local scope. That entry overrides the shared one and is stored in plain text in your own `~/.claude.json`, outside
+the repo, so it is never committed:
 
 ```bash
 claude mcp add --scope local --transport http context7 https://mcp.context7.com/mcp \
   --header "Authorization: Bearer $CONTEXT7_API_KEY"
 ```
+
+Context7 accepts the key as `Authorization: Bearer <key>` (its README) or as a `CONTEXT7_API_KEY: <key>` header (its
+Claude Code example).
 
 ## Agents and the kanban board
 
