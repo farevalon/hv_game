@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2, C# Game rules (PR link pending, not merged yet)
+### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
 
 #### Added
 
