@@ -261,6 +261,47 @@ test("emergency selection matches the Python generator", () => {
   assert.throws(() => selectEmergency(0, 1));
 });
 
+import { releaseSubset, selectRun, UnknownReleaseError } from "../../web/js/random.js";
+
+test("release v2.0 selection matches the Python generator", () => {
+  // Same table as tests/test_generator.py::RELEASE_KNOWN (the draw on the subset in its listed order).
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const known = {
+    42: [["C06", "C01", "C11", "C05", "C07"], "E04"],
+    1: [["C06", "C02", "C07", "C11", "C01"], "E01"],
+    2: [["C07", "C05", "C06", "C01", "C11"], "E04"],
+  };
+  for (const [seed, [ids, emergency]] of Object.entries(known)) {
+    const run = selectRun(pool, Number(seed), "v2.0");
+    assert.deepEqual([run.cases.map((c) => c.id), run.emergency.id], [ids, emergency]);
+  }
+  const subset = releaseSubset(pool, "v2.0");
+  assert.deepEqual(subset.cases.map((c) => c.id), ["C01", "C02", "C05", "C06", "C07", "C11"]);
+  assert.deepEqual(subset.emergencies.map((e) => e.id), ["E01", "E04"]);
+});
+
+test("without a release the run is the whole-pool draw", () => {
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  for (const release of [null, undefined, ""]) {
+    const run = selectRun(pool, 42, release);
+    assert.deepEqual(run.cases.map((c) => c.id), [7, 5, 10, 9, 1].map((i) => pool.cases[i].id));
+    assert.equal(run.emergency.id, pool.emergencies[selectEmergency(pool.emergencies.length, 42)].id);
+  }
+  assert.equal(selectRun({ cases: pool.cases }, 42).emergency, null);
+});
+
+test("an unknown release throws and names the known releases (no fallback)", () => {
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  for (const name of ["v9", "toString", "__proto__"]) {
+    assert.throws(
+      () => selectRun(pool, 42, name),
+      (error) => error instanceof UnknownReleaseError && error.release === name && error.known.includes("v2.0")
+        && error.message.includes("v2.0"),
+    );
+  }
+  assert.throws(() => releaseSubset({ cases: [] }, "v2.0"), /known: none/);
+});
+
 test("clocks scale with the number of steps", () => {
   const cases = [{ steps: [1, 2, 3] }, { steps: [1, 2] }];
   assert.equal(allowedSeconds(cases, 100, 10), 150);

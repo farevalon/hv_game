@@ -59,6 +59,19 @@ export function taskPanelHtml(m) {
   return `${head}<h4>Route</h4><ol class="tp-route">${route}</ol>${task}<p class="tp-foot">T: hide or show this panel</p>`;
 }
 
+/** Start screen for an unknown ?release=: the message names the known releases and Start stays disabled. */
+export function showReleaseError(error) {
+  for (const el of document.querySelectorAll(".overlay")) el.hidden = el.id !== "start";
+  const known = error.known.length ? error.known.join(", ") : "none";
+  const message = $("start-error");
+  message.textContent = `Unknown release "${error.release}" in the address (?release=). Known releases: ${known}. ` +
+    "Fix or remove the parameter, then reload.";
+  message.hidden = false;
+  $("start-cases").innerHTML = "";
+  $("start-button").disabled = true;
+  $("start-button").onclick = null;
+}
+
 export class Ui {
   constructor() {
     this.open = null;
@@ -141,8 +154,9 @@ export class Ui {
     $("task-panel").hidden = !on;
   }
 
-  start(seed, cases, voltages, routeSeconds, onStart) {
+  start(seed, cases, voltages, routeSeconds, release, onStart) {
     $("start-seed").textContent = seed;
+    $("start-release").textContent = release ? `, release ${release}` : "";
     $("start-time").textContent = `${Math.floor(routeSeconds / 60)} min ${routeSeconds % 60} s`;
     $("start-cases").innerHTML = cases
       .map((c) => `<li><b>${escape(voltages[c.voltage].label)}</b> ${escape(c.title)}</li>`)

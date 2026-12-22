@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
   release runs the unchanged seeded draw on its subset in listed order (`release_subset`, `select_run`);
   `hv-game cases --seed N --release v2.0` lists such a run, and an unknown release exits with 1 and names the known
   ones. Without a release every run is unchanged.
+- `/play/?release=v2.0` (T-187): the JS twin (`releaseSubset`, `selectRun` in `web/js/random.js`) plays the same
+  subset, so `/play/?seed=42&release=v2.0` runs the same cases and emergency as the CLI and Unity; the start screen
+  shows the release. An unknown release throws `UnknownReleaseError`: the start screen names the known releases and
+  Start stays disabled (no fallback to the whole pool).
 
 #### Usage
 

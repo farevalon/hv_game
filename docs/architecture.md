@@ -89,7 +89,9 @@ flowchart LR
 
 - `index.html` holds the HTML overlays and an import map for the vendored three.js 0.170 (`three`, and
   `three/addons/` for the vendored `GLTFLoader` with `BufferGeometryUtils` and `SkeletonUtils`).
-- `main.js` loads `data/cases.json`, picks the cases and the emergency for the seed (`?seed=` or a new one),
+- `main.js` loads `data/cases.json`, picks the cases and the emergency for the seed (`?seed=` or a new one) with
+  `selectRun` from `random.js`, within the release named by `?release=` if any (an unknown one throws
+  `UnknownReleaseError`; `showReleaseError` in `ui.js` then names the known releases and keeps Start disabled),
   builds the scene (the control kiosk stands at `layout.emergency_slot`, off the route) and runs the loop. It
   orders its scene stations by `game.emergencyIndex`, so effect indices match the game's route. It plays the
   emergency effects: siren, blinking alarm lamp, the emergency's optional `effect` from the pool (`smoke` at the

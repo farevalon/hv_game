@@ -6,12 +6,12 @@ import { FirstPersonControls, chooseView, nextView, slotForKey, VIEW_STORAGE_KEY
 import { Player } from "./player.js";
 import { Game, MAX_LIVES, DEATH_SECONDS, partName } from "./game.js";
 import { Hud } from "./hud.js";
-import { Ui } from "./ui.js";
+import { Ui, showReleaseError } from "./ui.js";
 import { taskPanelModel, choosePanel, TASK_PANEL_STORAGE_KEY, guideLabels, chooseGuide, GUIDE_STORAGE_KEY } from "./taskpanel.js";
 import { GuideMarkers } from "./guide.js";
 import { scadaModel } from "./scada.js";
 import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } from "./audio.js";
-import { selectIndices, selectEmergency, newSeed } from "./random.js";
+import { selectRun, newSeed, UnknownReleaseError } from "./random.js";
 
 const CASES_PER_RUN = 5;
 const APPROACH_M = 2.2; // the route passes this far in front of each station
@@ -36,10 +36,22 @@ async function main() {
   const response = await fetch("data/cases.json");
   if (!response.ok) throw new Error(`could not load data/cases.json (${response.status}); run: uv run python main.py`);
   const pool = await response.json();
-  const param = Number.parseInt(new URLSearchParams(window.location.search).get("seed") ?? "", 10);
+  const params = new URLSearchParams(window.location.search);
+  const param = Number.parseInt(params.get("seed") ?? "", 10);
   const seed = Number.isFinite(param) && param >= 0 ? param : newSeed();
-  const cases = selectIndices(pool.cases.length, CASES_PER_RUN, seed).map((i) => pool.cases[i]);
-  const emergency = pool.emergencies?.length ? pool.emergencies[selectEmergency(pool.emergencies.length, seed)] : null;
+  // ?release=v2.0 plays a release subset of the pool (same run as `hv-game cases --seed N --release v2.0` and Unity).
+  // An unknown release is an error, never a fallback: the start screen names the known ones and Start stays off.
+  const release = params.get("release") || null;
+  let run;
+  try {
+    run = selectRun(pool, seed, release, CASES_PER_RUN);
+  } catch (error) {
+    if (!(error instanceof UnknownReleaseError)) throw error;
+    console.error(error.message);
+    showReleaseError(error);
+    return;
+  }
+  const { cases, emergency } = run;
   const layout = pool.layout;
 
   const renderer = createRenderer(document.getElementById("app"));
@@ -544,7 +556,7 @@ async function main() {
     hud.layout();
   });
 
-  ui.start(seed, cases, pool.voltages, Math.round(game.routeTimeTotal), () => {
+  ui.start(seed, cases, pool.voltages, Math.round(game.routeTimeTotal), release, () => {
     started = true;
     ui.showTaskPanel(panelOn);
     refreshPanel();

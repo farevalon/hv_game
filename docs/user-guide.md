@@ -345,7 +345,9 @@ gives the same five stations in the same order and the same emergency. In the fi
 - **New random route** draws a new seed.
 
 A trainer can give everybody the same route by sharing a link with the seed, e.g.
-`https://farevalon.github.io/hv_game/play/?seed=42`.
+`https://farevalon.github.io/hv_game/play/?seed=42`. Adding `&release=v2.0` limits the draw to the six cases and two
+emergencies of version 2's first release (the same route as the Unity version for that seed); a misspelt release
+name shows a message on the start screen and the game does not start.
 
 ## Privacy and cost
 

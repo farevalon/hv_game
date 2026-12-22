@@ -56,7 +56,8 @@ Invariants that span files:
   Release subsets (optional `releases` in the pool, e.g. `v2.0`): the same draw runs on the subset in its listed
   order (`select_indices(len(cases), 5, seed)`, `select_emergency(len(emergencies), seed)`; `release_subset`/
   `select_run` in `generator.py`). Without a release nothing changes. An unknown release name is an error in every
-  twin (CLI exit 1 listing the known ones), never a silent fallback to the whole pool.
+  twin (CLI exit 1 listing the known ones; JS `releaseSubset`/`selectRun` in `random.js` throw `UnknownReleaseError`
+  and `/play/?release=x` shows the known ones on the start screen with Start disabled), never a silent fallback.
 - **Zone rule parity**: `safety/zones.py` and `web/js/zones.js` (distance from body surface, radius 0.25 m, and from
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
   elevation + 2.25 m; negative elevation raises in both; DL → violation always, DV → violation without the level's
@@ -116,7 +117,7 @@ this section for the project's specifics:
   DIN VDE 0105-100, DGUV V3 and DGUV information sheets, EN/IEC 61936-1, IEC 60903/60900/61243/61482,
   IEC 62271 (switchgear, SF6), IEC 60076 (transformers), NFPA 70E/OSHA as comparison. Findings go to
   `docs/safety-basis.md`, which is the only source for values in `cases/pool.yaml`.
-- **Tester:** start the game with `uv run python main.py` (port 8000; `?seed=<n>` fixes the run;
+- **Tester:** start the game with `uv run python main.py` (port 8000; `?seed=<n>` fixes the run, `&release=v2.0` limits it to a release subset;
   `uv run hv-game cases --seed <n>` lists a seed's cases). Without a browser, drive `web/js/` headless in Node.
 - **Rules:** every change, including one the user asks for mid-run, gets a task before work starts. Reviewer and
   tester findings become new executor tasks. A task moves to `done` only after the reviewer has passed it.

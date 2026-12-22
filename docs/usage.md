@@ -10,7 +10,11 @@
 | `uv run python main.py --kanban` | Serve only the kanban dashboard at <http://localhost:8000/kanban/> (no case export; `/` redirects there, game paths return 404). Combine with `--port` |
 
 The local server serves the `web/` folder; `Ctrl+C` stops it. A seed can be fixed in the URL:
-`http://localhost:8000/?seed=42`.
+`http://localhost:8000/?seed=42`. `?release=v2.0` plays only a release subset of the pool (`releases` in
+`cases/pool.yaml`; v2.0 is the subset of the first Unity release), so `?seed=42&release=v2.0` runs the same cases and
+emergency as `uv run hv-game cases --seed 42 --release v2.0` and as the Unity build. An unknown release name shows a
+message on the start screen naming the known releases, and Start stays disabled until the parameter is fixed or
+removed (it never falls back to the whole pool).
 
 ### Climbing (C02, C09)
 
