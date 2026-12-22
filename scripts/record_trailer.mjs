@@ -1,10 +1,11 @@
-// Record the trailer of the HV Safety Trainer: one good run, sped up, with captions.
+// Record the trailer of the HV Safety Trainer: about 45 s of one good run, in six captioned scenes, with music.
 //
 // What it does: opens the served game in headless Chromium (Playwright), plays one route by script (seed 42 by
 // default: C08, C06, the E04 emergency, C11, C10, C02), captures it frame by frame (Chrome's screencast, each frame
-// stamped with its arrival time) and marks each moment on the same clock. Then ffmpeg cuts the recording into those
-// moments, speeds up the walking, adds a caption to each part and encodes an H.264 MP4 under 1,850 KiB (below the
-// repo's 2,000 KB large-file limit) plus a JPG poster.
+// stamped with its arrival time) and marks each moment on the same clock. Then ffmpeg cuts the scenes listed in
+// SCENES out of the recording (windows relative to the marks, walking at 2x, key moments at 1x), adds a caption and a
+// short fade to each, lays the music under them and encodes an H.264/AAC MP4 under 1,850 KiB (below the repo's
+// 2,000 KB large-file limit) plus a JPG poster.
 //
 // Test instrumentation only: the script rewrites the *served* copy of js/main.js (page.route) to expose the game
 // objects as window.__t and to skip the pointer lock, which headless Chromium refuses. No file on disk changes.
@@ -17,10 +18,14 @@
 //   - Chromium: CHROME_PATH (default: Playwright's own download);
 //   - a full ffmpeg (with libx264 and drawtext): FFMPEG, e.g. the one of the Python package imageio-ffmpeg:
 //       uv run --no-project --with imageio-ffmpeg python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
+//   - the caption font: TRAILER_FONT (default Arial Bold on Windows);
+//   - the music, optional: TRAILER_MUSIC = an audio file under CC0 only (the project is proprietary). The trailer uses
+//     "Tense Future Loop" by gmason (https://opengameart.org/content/tense-future-loop, CC0 1.0), credited in
+//     docs/assets.md; the audio file is not in the repo. Without TRAILER_MUSIC the trailer has no sound.
 //
 // Run:
 //   PW_NODE_MODULES=D:/tools/pw/node_modules FFMPEG=<path to ffmpeg> node scripts/record_trailer.mjs <port> <outDir> [seed]
-//   node scripts/record_trailer.mjs --encode-only <outDir>     # re-cut an existing recording (frames/ + marks.json)
+//   TRAILER_MUSIC=<file> FFMPEG=<path> node scripts/record_trailer.mjs --encode-only <outDir>  # re-cut (frames/ + marks.json)
 //
 // Writes to <outDir>: frames/ (the recording, JPEG), marks.json (frame times and moments), trailer.mp4 and poster.jpg.
 // Copy the last two to web/assets/trailer/.
@@ -42,27 +47,33 @@ const FFMPEG = process.env.FFMPEG ?? "ffmpeg";
 const MAX_KB = 1850; // KiB: under 1,950 KB in decimal units too, below the 2,000 KB large-file hook
 const FONT = process.env.TRAILER_FONT ?? "C:/Windows/Fonts/arialbd.ttf";
 
-/** Moments of the trailer: playback speed and caption of the part that starts at each mark. */
-const MOMENTS = {
-  start: { speed: 1.0, caption: "HV Safety Trainer: version 1", bottom: true },
-  walk: { speed: 4.0, caption: "Follow the yellow route" },
-  equip: { speed: 4.0, caption: "Equip the PPE and the tools" },
-  prove: { speed: 4.0, caption: "Prove the tester: live, dead, live" },
-  question: { speed: 2.0, caption: "Answer the safety questions" },
-  thermal: { speed: 2.0, caption: "Thermal camera: find the hot joint" },
-  summary: { speed: 3.0, caption: "Case summary" },
-  emergency: { speed: 3.0, caption: "Emergency! Go to the kiosk" },
-  scada: { speed: 2.5, caption: "SCADA: read the alarm" },
-  smoke: { speed: 4.5, caption: "Trip the breaker, then CO2" },
-  fire: { speed: 4.5, caption: "Fire: alarm, isolate, then CO2" },
-  touch: { speed: 2.0, caption: "Touch a casualty = electrocution" },
-  rescue: { speed: 4.5, caption: "Switch off first, then help" },
-  isolate: { speed: 4.5, caption: "24 kV: isolate, lock, test, earth" },
-  climb: { speed: 3.5, caption: "Climb only when earthed" },
-  report: { speed: 1.0, caption: "Final report" },
-  end: { speed: 1.0, caption: "" },
-};
+const MUSIC = process.env.TRAILER_MUSIC ?? "";
+const FADE_S = 0.3; // fade through black between scenes
 
+/**
+ * The trailer's clips, in order: the window [from, to] seconds after the `n`-th mark called `mark` (to = null: up to
+ * the next mark), its playback speed and caption. A scene is one or more clips; `fadeIn`/`fadeOut` mark its ends.
+ */
+const SCENES = [
+  { mark: "start", from: 0.5, to: null, speed: 1, caption: "HV Safety Trainer: version 1", bottom: true, fadeIn: true },
+  { mark: "walk", from: 0, to: null, speed: 2, caption: "Follow the yellow route" },
+  { mark: "equip", from: 0, to: 5.5, speed: 1, caption: "Equip the PPE and the tools", fadeOut: true },
+  { mark: "thermal", from: 0, to: 8.1, speed: 1, caption: "Thermal camera: find the hot joint", fadeIn: true, fadeOut: true },
+  { mark: "emergency", from: 0, to: null, speed: 2, caption: "Emergency! Go to the kiosk", fadeIn: true },
+  { mark: "scada", from: 0, to: 4.7, speed: 1, caption: "SCADA: read the alarm", fadeOut: true },
+  { mark: "fire", from: 0.2, to: 4.7, speed: 1, caption: "Fire: alarm, isolate, then CO2", fadeIn: true },
+  { mark: "fire", from: 17.7, to: 24.2, speed: 1, caption: "Fire: alarm, isolate, then CO2", fadeOut: true },
+  { mark: "report", from: 0, to: 6, speed: 1, caption: "Final report", fadeIn: true, fadeOut: true },
+];
+
+if (!fs.existsSync(FONT)) {
+  console.error(`caption font not found: ${FONT} (set TRAILER_FONT to a .ttf file)`);
+  process.exit(2);
+}
+if (MUSIC && !fs.existsSync(MUSIC)) {
+  console.error(`music file not found: ${MUSIC} (TRAILER_MUSIC)`);
+  process.exit(2);
+}
 if (!encodeOnly) await record();
 encode();
 
@@ -372,6 +383,7 @@ async function record() {
   await p.evaluate(() => window.__t.openScada());
   await wait(4500);
   await p.keyboard.press("Escape");
+  mark("firstQuestion"); // the emergency's first step is a question
   await wait(400);
   await play();
   await playCase({ moments: { 1: "smoke" } });
@@ -439,15 +451,15 @@ function escPath(p) {
 function encode() {
   const { marks, frames } = JSON.parse(fs.readFileSync(path.join(OUT, "marks.json"), "utf8"));
   const FRAMES = path.join(OUT, "frames");
-  const parts = [];
-  for (let i = 0; i < marks.length - 1; i++) {
-    const m = MOMENTS[marks[i].name] ?? { speed: 2, caption: "" };
-    const start = marks[i].t; const end = marks[i + 1].t;
-    if (end - start < 0.2) continue;
-    parts.push({ ...m, start, end, out: (end - start) / m.speed });
-  }
-  const total = parts.reduce((s, x) => s + x.out, 0);
-  console.log(`trailer length ${total.toFixed(1)} s from ${parts.length} parts`);
+  const parts = SCENES.map((scene) => {
+    const k = marks.findIndex((m) => m.name === scene.mark);
+    if (k < 0) throw new Error(`no mark "${scene.mark}" in marks.json`);
+    const start = marks[k].t + scene.from;
+    const end = scene.to === null ? marks[k + 1].t : Math.min(marks[k].t + scene.to, marks.at(-1).t);
+    return { ...scene, start, end, out: (end - start) / scene.speed };
+  });
+  const total = parts.reduce((sum, x) => sum + x.out, 0);
+  console.log(`trailer length ${total.toFixed(1)} s from ${parts.length} clips`);
   const list = [];
   parts.forEach((part, i) => {
     const file = path.join(OUT, `part${String(i).padStart(2, "0")}.mp4`);
@@ -459,7 +471,11 @@ function encode() {
     const caption = part.caption
       ? `,drawtext=fontfile='${escPath(FONT)}':textfile='${escPath(textFile)}':fontsize=24:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=10:x=(w-text_w)/2:y=${y}`
       : "";
-    // The frames shown during the part, each for its time on screen divided by the part's speed.
+    const fades = [
+      part.fadeIn ? `,fade=t=in:st=0:d=${FADE_S}` : "",
+      part.fadeOut ? `,fade=t=out:st=${(part.out - FADE_S).toFixed(3)}:d=${FADE_S}` : "",
+    ].join("");
+    // The frames shown during the clip, each for its time on screen divided by the clip's speed.
     const at = frames.findLastIndex((f) => f.t <= part.start);
     const shown = frames.slice(Math.max(at, 0)).filter((f, k) => k === 0 || f.t < part.end);
     const lines = shown.map((f, k) => {
@@ -472,22 +488,31 @@ function encode() {
     fs.writeFileSync(listFile, lines.join("\n"));
     ff([
       "-f", "concat", "-safe", "0", "-i", listFile,
-      "-vf", `fps=24,scale=960:540:flags=lanczos:out_range=tv,format=yuv420p${caption}`,
+      "-vf", `fps=24,scale=960:540:flags=lanczos:out_range=tv,format=yuv420p${caption}${fades}`,
+      "-t", part.out.toFixed(3),
       "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", file,
     ]);
     list.push(`file '${file.replace(/\\/g, "/")}'`);
   });
   fs.writeFileSync(path.join(OUT, "parts.txt"), list.join("\n"));
-  ff(["-f", "concat", "-safe", "0", "-i", path.join(OUT, "parts.txt"), "-c", "copy", path.join(OUT, "joined.mp4")]);
-  // Two-pass to a bitrate that keeps the file under MAX_KB (5 % margin for the container).
-  const kbps = Math.floor(((MAX_KB * 8 * 1024) / 1000 / total) * 0.95);
+  const joined = path.join(OUT, "joined.mp4");
+  ff(["-f", "concat", "-safe", "0", "-i", path.join(OUT, "parts.txt"), "-c", "copy", joined]);
+  // Music: the start of the track, 1 s fade-in and 2 s fade-out, at a moderate level, AAC stereo.
+  const AUDIO_KBPS = MUSIC ? 80 : 0;
+  const duration = total;
+  const audio = MUSIC
+    ? ["-i", MUSIC, "-filter_complex", `[1:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:d=1,afade=t=out:st=${(duration - 2).toFixed(3)}:d=2,volume=0.55,aformat=channel_layouts=stereo[a]`,
+      "-map", "0:v", "-map", "[a]", "-c:a", "aac", "-b:a", `${AUDIO_KBPS}k`, "-shortest"]
+    : ["-an"];
+  // Two-pass video to a bitrate that keeps the file under MAX_KB (5 % margin for the container).
+  const kbps = Math.floor(((MAX_KB * 8 * 1024) / 1000 / total) * 0.95) - AUDIO_KBPS;
   const target = path.join(OUT, "trailer.mp4");
-  const common = ["-i", path.join(OUT, "joined.mp4"), "-an", "-c:v", "libx264", "-preset", "slow", "-b:v", `${kbps}k`, "-pix_fmt", "yuv420p"];
+  const video = ["-c:v", "libx264", "-preset", "slow", "-b:v", `${kbps}k`, "-pix_fmt", "yuv420p"];
   const passlog = path.join(OUT, "pass");
-  ff([...common, "-pass", "1", "-passlogfile", passlog, "-f", "mp4", process.platform === "win32" ? "NUL" : "/dev/null"]);
-  ff([...common, "-pass", "2", "-passlogfile", passlog, "-movflags", "+faststart", target]);
+  ff(["-i", joined, "-an", ...video, "-pass", "1", "-passlogfile", passlog, "-f", "mp4", process.platform === "win32" ? "NUL" : "/dev/null"]);
+  ff(["-i", joined, ...audio, ...video, "-pass", "2", "-passlogfile", passlog, "-movflags", "+faststart", target]);
   const kb = fs.statSync(target).size / 1024;
-  console.log(`trailer.mp4 ${kb.toFixed(0)} KB at ${kbps} kbit/s`);
+  console.log(`trailer.mp4 ${kb.toFixed(0)} KB, video ${kbps} kbit/s${MUSIC ? `, music ${AUDIO_KBPS} kbit/s` : ", no music"}`);
   if (kb > MAX_KB) throw new Error(`trailer.mp4 is ${kb.toFixed(0)} KB, over ${MAX_KB} KB`);
   // Poster: an uncaptioned frame of the recording, early in the thermal camera moment (heat image and viewfinder on
   // screen, no dialog), with the title on top.

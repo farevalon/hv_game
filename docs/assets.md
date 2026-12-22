@@ -73,7 +73,14 @@ used and were left out.
 
 `web/assets/trailer/trailer.mp4` and `poster.jpg` are a recording of the game itself (made with
 `scripts/record_trailer.mjs`, see [Development](development.md#trailer)), licensed like the project's own content
-(MIT, see `REUSE.toml`). The models and textures it shows are the CC0 assets credited on this page.
+(all rights reserved, LicenseRef-Proprietary; see `REUSE.toml` and `LICENSE`). The models and textures it shows are the CC0 assets credited on this page.
+
+The trailer's music is CC0, not part of the project's own content; the audio file itself is not in the repository
+(`scripts/record_trailer.mjs` reads it from `TRAILER_MUSIC`):
+
+| Track | Source | Author | Licence | Use |
+|---|---|---|---|---|
+| Tense Future Loop (`tensefutureloop.ogg`, 59 s) | [OpenGameArt: Tense Future Loop](https://opengameart.org/content/tense-future-loop) | gmason | CC0 1.0 (as stated on the page) | First 45 s under the trailer, 1 s fade-in, 2 s fade-out, AAC 80 kbit/s |
 
 ## Candidates not included
 

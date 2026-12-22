@@ -10,16 +10,17 @@ All notable changes to this project are documented here. The format follows
 
 #### Added
 
-- Trailer (T-158): `web/assets/trailer/trailer.mp4`, a fast-paced, captioned recording of one run of version 1
-  (seed 42, 82 s, sped up 1-4.5x): the start screen, the yellow route, equipping PPE, proving the tester, a question, the
-  thermal camera, the E04 smoke emergency with the kiosk SCADA screen, the C11 cabinet fire with CO2, an electrocution
-  for touching the casualty and the C10 rescue, isolating, earthing and climbing at the C02 disconnector, a case summary
-  and the final report. H.264, no sound, under 2 MB, with a poster image (`poster.jpg`).
+- Trailer (T-158): `web/assets/trailer/trailer.mp4`, a 44 s captioned recording of one run of version 1 (seed 42) in
+  six scenes with short fades, walking at 2x and key moments at normal speed: the start screen and the yellow route,
+  equipping PPE in the inventory, the thermal camera on a hot joint and its question, the E04 smoke emergency with the
+  kiosk SCADA screen, the C11 cabinet fire (alarm, then CO2) and the final report. H.264 960x540 with music (AAC):
+  "Tense Future Loop" by gmason, CC0 1.0, from OpenGameArt (credited in `docs/assets.md`; the audio file is not in the
+  repo). Under 2 MB, with a poster image (`poster.jpg`).
 - Links to it: "Watch the trailer" on the start screen (next to Documentation, opens in a new tab), a Trailer
   section with the video on the docs home page and in the user guide, and the poster in the README (they point at the
   published copy under `/play/assets/trailer/`).
-- `scripts/record_trailer.mjs` re-makes the trailer (Playwright in headless Chromium, ffmpeg for cutting, speed and
-  captions); how to run it is in the Development docs. It changes no game file: its instrumentation applies to the
+- `scripts/record_trailer.mjs` re-makes the trailer (Playwright in headless Chromium, ffmpeg for the scenes, speed,
+  captions and the music given in `TRAILER_MUSIC`); how to run it is in the Development docs. It changes no game file: its instrumentation applies to the
   served copy of `js/main.js` only.
 
 ### License: all rights reserved ([#29](https://github.com/farevalon/hv_game/pull/29), merged 2026-12-22)

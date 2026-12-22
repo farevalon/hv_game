@@ -32,9 +32,9 @@ and mouse. Nothing is installed.
 
 #### Trailer
 
-To see what a run looks like before you play, watch the trailer (about 80 seconds, sped up, no sound):
+To see what a run looks like before you play, watch the trailer (about 45 seconds, with music):
 
-<video controls muted playsinline preload="metadata" width="960" style="max-width: 100%; height: auto;"
+<video controls playsinline preload="metadata" width="960" style="max-width: 100%; height: auto;"
        poster="https://farevalon.github.io/hv_game/play/assets/trailer/poster.jpg">
   <source src="https://farevalon.github.io/hv_game/play/assets/trailer/trailer.mp4" type="video/mp4">
   Your browser cannot play the video: <a href="https://farevalon.github.io/hv_game/play/assets/trailer/trailer.mp4">download the trailer (MP4)</a>.
