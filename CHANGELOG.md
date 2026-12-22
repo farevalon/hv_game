@@ -6,6 +6,44 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), not merged yet)
+
+#### Added
+
+- `scripts/check_tools.py` also checks the .NET 8 SDK (newest SDK of `dotnet --list-sdks`, so an old 2.1 first on
+  the PATH shows as too old, with a hint), Git LFS, and optionally the Unity CLI and the Unity Editor 6000.7 with the
+  WebGL module; `docs/tools.md` has the install commands, the D: locations and the PATH trap (T-65).
+- `.gitattributes`: Git LFS for Unity binaries, only under `unity/**`; Unity YAML stays text. Docs on
+  `git lfs install` and GitHub's LFS quota (T-66).
+- `rules/`: the C# rules library `HvGame.Rules` (netstandard2.1, also a local Unity package with an asmdef
+  without engine references) and its NUnit tests (net8.0); `global.json` pins the SDK to 8.0.x; build output in
+  `rules/.build` (T-67).
+- C# pool model and `PoolLoader` (Newtonsoft.Json) for the exported `cases.json`, with schema.py's field names,
+  steps by `type` and the release subsets; strict, with errors that name the case and step (T-68).
+- C# `Zones` (`Classify`, `Judge`, `DistanceToBox` with body radius, 2.25 m reach and ladder elevation; negative
+  distance or elevation throws), the twin of `zones.py` and `zones.js`; its tests read the shared fixture
+  `tests/parity/zones.json` and the voltage levels from the exported pool (T-71).
+- C# `Selection` (`Mulberry32`, `SelectIndices`, `SelectEmergency`, `ReleaseSubset`, `SelectRun`), the twin of
+  `generator.py` and `random.js`; its tests read `tests/parity/seeds.json` (full pool and release v2.0). An unknown
+  release, `""` included (T-204), throws `ArgumentException`; out-of-range counts and an empty emergency pool throw
+  like Python (T-69, and T-70's C# item).
+
+#### Fixed
+
+- Review follow-ups: `LightingData.asset` to LFS (binary even with Force Text) and `eol=lf` on Unity YAML (T-209);
+  `#nullable enable` in each rules source, as Unity ignores `Directory.Build.props` (T-210); the pool model and the
+  step converter carry a library-defined `[Preserve]` against IL2CPP stripping, since Unity reads no `link.xml` in a
+  package (T-211); the NuGet Newtonsoft.Json is pinned to 13.0.2, the version `com.unity.nuget.newtonsoft-json`
+  3.2.1 ships (checked in the package from the Unity registry) (T-212).
+- `RepoData` drains uv's stdout and stderr concurrently (T-213); CLAUDE.md names the three parity twins (T-214);
+  `"releases": null` (and null `requires`/`outside_zones` in a step) is a `PoolFormatException`, not a later
+  `NullReferenceException` (T-215).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 204,154,847 tokens (3,060 in / 987,613 out / 6,096,925 cache write / 197,067,249 cache read), API-equivalent cost $91.82 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#34 (all work since 2026-12-22), so the lines overlap.
+no LLM calls).
+
 ### Version 2 groundwork: release subsets and Q quick switch ([#34](https://github.com/farevalon/hv_game/pull/34), not merged yet)
 
 #### Added

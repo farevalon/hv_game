@@ -1,0 +1,11 @@
+<Project>
+  <!-- Build output outside the project folders (rules/.build, gitignored): the HvGame.Rules folder is also a local
+       Unity package, and Unity must not import bin/ or obj/ (obj holds generated .cs files). -->
+  <PropertyGroup>
+    <BaseOutputPath>$(MSBuildThisFileDirectory).build/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).build/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

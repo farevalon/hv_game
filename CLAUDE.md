@@ -23,7 +23,12 @@ uv run pre-commit run --all-files         # same checks as CI (hygiene, ruff, uv
 uv run python scripts/parity.py           # regenerate tests/parity/*.json (seed + zone fixtures); --check
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
+dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
 ```
+
+`dotnet` must be the .NET 8 SDK. If `dotnet --list-sdks` shows only an old SDK (a 2.1 in `C:\Program Files\dotnet`
+comes first on the machine PATH on the maintainer's PC), call `D:\dev-tools\dotnet\dotnet.exe test rules` by full
+path (T-202); keep `DOTNET_CLI_HOME` and `NUGET_PACKAGES` on D:. `uv run python scripts/check_tools.py` reports it.
 
 ## Architecture
 
@@ -49,11 +54,22 @@ Two halves joined by one JSON file:
   `assets.js` loads the CC0 files in `web/assets/` (credits in `docs/assets.md`): `pbr(set)` textured materials, glTF
   models and props; in Node it returns plain materials and null models, so tests need no canvas or network.
 
+- **Rules library (C#, `rules/`, version 2)**: `rules/HvGame.Rules` (netstandard2.1, C# 9, nullable) is the C# twin
+  of the pure rules, used by Unity and by `dotnet test`. The folder is also a local UPM package (`package.json`,
+  `Runtime/HvGame.Rules.asmdef` with `noEngineReferences: true`): never use `UnityEngine` in it. Sources live in
+  `Runtime/`; `rules/Directory.Build.props` puts all build output in `rules/.build` (gitignored) so Unity never
+  imports `bin/`/`obj/`. `Pool.cs`/`Steps.cs` model `web/data/cases.json` with schema.py's field names verbatim
+  (Newtonsoft.Json; NuGet for dotnet, `com.unity.nuget.newtonsoft-json` in Unity); `PoolLoader` is strict like
+  `extra="forbid"` (an unknown field or step type fails, naming case and step), so a schema change must be mirrored
+  in C#. Tests: `rules/HvGame.Rules.Tests` (net8.0, NUnit); `tests/test_rules_package.py` checks the
+  package files without .NET.
+
 Invariants that span files:
 
-- **Seed parity**: Python and JS (and later C#) selection must give the same cases and emergency for a seed (`select_indices`/
-  `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds are asserted in both
-  `tests/test_generator.py` and `tests/js/game.test.mjs`; change the algorithm in both places or neither.
+- **Seed parity**: Python, JS and C# (`rules/HvGame.Rules/Runtime/Selection.cs`) selection must give the same cases and emergency for a seed (`select_indices`/
+  `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds live in
+  `tests/parity/seeds.json`, read by `tests/test_generator.py`, `tests/js/game.test.mjs` and the C# `SelectionTests`;
+  change the algorithm in all three places or none.
   Release subsets (optional `releases` in the pool, e.g. `v2.0`): the same draw runs on the subset in its listed
   order (`select_indices(len(cases), 5, seed)`, `select_emergency(len(emergencies), seed)`; `release_subset`/
   `select_run` in `generator.py`). Without a release nothing changes. An unknown release name is an error in every
@@ -61,9 +77,10 @@ Invariants that span files:
   and `/play/?release=x` shows the known ones on the start screen with Start disabled), never a silent fallback. "" is an unknown name in the pure functions; only `main.js` reads an empty `?release=` as none.
   Known values live in the shared fixtures `tests/parity/seeds.json` and `zones.json`, read by pytest, Node and
   the C# tests; regenerate with `scripts/parity.py` (a pytest test fails when they are stale), never by hand.
-- **Zone rule parity**: `safety/zones.py` and `web/js/zones.js` (distance from body surface, radius 0.25 m, and from
+- **Zone rule parity**: `safety/zones.py`, `web/js/zones.js` and `rules/HvGame.Rules/Runtime/Zones.cs` (version 2; its tests
+  read `tests/parity/zones.json`) (distance from body surface, radius 0.25 m, and from
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
-  elevation + 2.25 m; negative elevation raises in both; DL → violation always, DV → violation without the level's
+  elevation + 2.25 m; negative elevation raises in all three; DL → violation always, DV → violation without the level's
   `required_ppe`).
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
@@ -129,6 +146,9 @@ this section for the project's specifics:
 
 - Conventional Commits (enforced by a commit-msg hook); feature branches only.
 - REUSE: `REUSE.toml` covers all files; vendored three.js is annotated separately.
+- Git LFS only for the Unity binaries under `unity/**` (`.gitattributes`; run `git lfs install` once); Unity YAML
+  stays text (Force Text). Nothing else uses LFS (v1's `web/assets/` stays plain git); CI jobs other than the Unity
+  build check out without LFS files to stay within GitHub's free quota.
 - CHANGELOG: one section per PR with a usage line from `scripts/usage.py` (Claude Code tokens and API-equivalent cost via ccusage, an estimate at API list prices, not a bill;
   the game itself makes no LLM calls).
 - Docs: MkDocs `readthedocs` theme, `mkdocs build --strict`; Pages = docs at `/`, game at `/play/`, dashboard at

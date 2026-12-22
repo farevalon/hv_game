@@ -33,6 +33,48 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `http://localhost:8000/icons-preview.html` while `uv run python main.py` runs; on GitHub Pages it is
   served at `/play/icons-preview.html` with the game.
 
+## C# rules library (version 2)
+
+`rules/` holds the rules of version 2 in C#: `rules/HvGame.Rules` (netstandard2.1, no Unity reference) and its NUnit
+tests `rules/HvGame.Rules.Tests` (net8.0), in the solution `rules/HvGame.Rules.sln`. `global.json` pins the .NET SDK
+to 8.0.x (`rollForward: latestFeature`). It needs the .NET 8 SDK only, not Unity ([Tools](tools.md#version-2-unity)).
+
+```bash
+dotnet test rules                 # restore, build and run the C# tests
+dotnet build rules -c Release     # build only
+```
+
+If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path, e.g.
+`D:\dev-tools\dotnet\dotnet.exe test rules` ([the PATH trap](tools.md#the-path-trap-an-old-dotnet-first)).
+
+- The library folder is also a local Unity package: `rules/HvGame.Rules/package.json` (`com.hvgame.rules`) and
+  `Runtime/HvGame.Rules.asmdef` with `noEngineReferences: true`, so the Unity project can reference it as
+  `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` and both compile the same sources. Put sources in `Runtime/`
+  and never use `UnityEngine` there (`tests/test_rules_package.py` checks it, without .NET).
+- `rules/Directory.Build.props` sends all build output to `rules/.build/` (gitignored); `bin/` and `obj/` in the
+  package folder would be imported by Unity.
+- The library targets C# 9, the language version Unity compiles, and warnings are errors.
+- Each source in `Runtime/` starts with `#nullable enable`: Unity does not read `Directory.Build.props`, so the
+  nullable context must come from the file itself (`dotnet build rules/HvGame.Rules -p:Nullable=disable` checks it).
+- Code stripping (IL2CPP, WebGL): Newtonsoft fills the model's private setters by reflection, which Unity's linker
+  cannot see. Unity reads no `link.xml` inside a package (Unity Manual 6000.0, "Preserving code using annotations":
+  "You can't include a link.xml file in a package"), so the library defines its own `PreserveAttribute` (the linker
+  honours that name in any assembly and namespace) and marks every model type, every `[JsonProperty]` and the
+  `StepConverter` with it; `PreserveTests` checks that nothing is missed. If the Unity project ever needs more, its
+  own `unity/Assets/link.xml` can add `<linker><assembly fullname="HvGame.Rules" preserve="all"/></linker>`.
+- `PoolLoader` reads the exported pool (`web/data/cases.json`) into the C# model (`Pool.cs`, `Steps.cs`), with the
+  field names of `src/hv_game/cases/schema.py`. It is strict: a missing required field, a null where a value is
+  needed, an unknown field or an unknown step type fails with a message naming the case and step, e.g.
+  `case C02 step c02-operate (cases[1].steps[2]): unknown step type 'jump'`. Add a field to schema.py and the C#
+  model together.
+- `Zones.cs` is the third twin of the zone rule (`zones.py`, `zones.js`); its tests read the shared fixture
+  `tests/parity/zones.json`, so the three agree on the same rows.
+- `Selection.cs` is the third twin of the seeded draw (`generator.py`, `random.js`); its tests read
+  `tests/parity/seeds.json`.
+- The C# tests export the pool themselves (`uv run hv-game export --out rules/.build/cases.json`) so they always
+  match `cases/pool.yaml`; set `HVGAME_CASES_JSON` to use a file exported beforehand (CI), and without uv they fall
+  back to `web/data/cases.json`.
+
 ## Trailer
 
 `web/assets/trailer/trailer.mp4` (and `poster.jpg`) is a 45 s trailer with music: six scenes of one run (seed 42),
@@ -103,6 +145,32 @@ while `main` moves on. To freeze a later version, tag it and add the same two st
 merging: the checkout fails, and with it every Pages run, while the tag is missing on GitHub. No secrets are needed;
 `/kanban/board.json` is served with `Cache-Control: no-cache`. Render deploys on pushes to `main` that touch the
 paths in its `buildFilter`.
+
+## Git LFS
+
+Version 2 keeps its Unity binaries (textures, models, audio, video, fonts) in [Git LFS](https://git-lfs.com/), so the
+repository stays small. Install Git LFS (see [Tools](tools.md#version-2-unity)) and run once per user:
+
+```bash
+git lfs install      # registers the LFS filters in your global git config
+```
+
+- `.gitattributes` lists the tracked types, and only under `unity/**` (for example `unity/**/*.png`, `*.fbx`,
+  `*.glb`, `*.wav`, `*.ogg`, `*.mp4`, in any letter case). Unity's YAML files (`*.unity`, `*.prefab`, `*.meta`,
+  `*.asset`, `*.mat`, ...; the project uses Force Text serialization) stay plain text, so they diff and merge. They
+  carry `eol=lf`: Unity writes LF on every system, and Git's `core.autocrlf` must not rewrite them to CRLF.
+- Exception: `LightingData.asset` (baked lighting) is binary even with Force Text, so `.gitattributes` sends it to
+  LFS with `-text` after the YAML lines (later lines win; `git check-attr -a <file>` shows the result).
+- Nothing outside `unity/` uses LFS: the CC0 assets of version 1 in `web/assets/` stay plain git files, and the
+  tag `v1.0.0` and `/v1/play/` are untouched.
+- Check what goes to LFS with `git lfs ls-files` after `git add`. The `check-added-large-files` hook stays on; it
+  skips LFS files, so a large texture under `unity/` passes while the same file elsewhere is refused.
+- GitHub's free plan includes a limited LFS storage and bandwidth quota per account (see GitHub's "About storage and
+  bandwidth usage" page); every clone and CI checkout with LFS files downloads them and counts against it. So the
+  existing CI and Pages jobs check out without LFS files (the default of `actions/checkout`); only the Unity build
+  workflow (task T-101) checks out with `lfs: true` and caches `.git/lfs` between runs. Keep source files at full
+  resolution outside the repository (links in [Third-party assets](assets.md)) and commit only what the game uses.
+- There is no long-lived Unity branch: Unity work goes to `main` through feature branches like everything else.
 
 ## Commits and pull requests
 

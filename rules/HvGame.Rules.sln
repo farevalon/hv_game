@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HvGame.Rules", "HvGame.Rules\HvGame.Rules.csproj", "{BA30C546-02B3-4130-8553-C9199750091A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HvGame.Rules.Tests", "HvGame.Rules.Tests\HvGame.Rules.Tests.csproj", "{99AB7526-164E-4766-B6CA-56FE72EAD0B1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BA30C546-02B3-4130-8553-C9199750091A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BA30C546-02B3-4130-8553-C9199750091A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BA30C546-02B3-4130-8553-C9199750091A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BA30C546-02B3-4130-8553-C9199750091A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{99AB7526-164E-4766-B6CA-56FE72EAD0B1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{99AB7526-164E-4766-B6CA-56FE72EAD0B1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{99AB7526-164E-4766-B6CA-56FE72EAD0B1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{99AB7526-164E-4766-B6CA-56FE72EAD0B1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

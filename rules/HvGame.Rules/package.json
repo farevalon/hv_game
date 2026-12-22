@@ -1,0 +1,14 @@
+{
+  "name": "com.hvgame.rules",
+  "version": "0.1.0",
+  "displayName": "HV Safety Trainer Rules",
+  "description": "Game rules of the HV Safety Trainer (pool model, seeded case selection, safety zones) shared by the Unity game and dotnet test. No UnityEngine dependency.",
+  "unity": "6000.7",
+  "license": "LicenseRef-Proprietary",
+  "author": {
+    "name": "Fernando Arevalo Navas"
+  },
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  }
+}

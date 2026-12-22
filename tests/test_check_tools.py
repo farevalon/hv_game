@@ -21,6 +21,8 @@ _SPEC.loader.exec_module(check_tools)
         ("v24.24.0", (24, 24, 0)),
         ("gh version 2.106.0 (2026-11-25)\nhttps://github.com/cli/cli/releases/tag/v2.106.0", (2, 106, 0)),
         ("tool 1.2", (1, 2)),
+        ("git-lfs/3.5.1 (GitHub; windows amd64)", (3, 5, 1)),
+        ("6000.7.1f1", (6000, 7, 1)),
         ("no version here", None),
         ("", None),
     ],
@@ -94,40 +96,150 @@ def test_format_table_lists_every_tool():
     assert table[2].split()[:4] == ["gh", "optional", "missing", "-"]
 
 
-ALL_PRESENT = {"git": "git", "uv": "uv", "python": "python", "gh": "gh", "node": "node"}
+ALL_PRESENT = {
+    "git": "git",
+    "uv": "uv",
+    "python": "python",
+    "gh": "gh",
+    "node": "node",
+    "dotnet": "dotnet",
+    "git-lfs": "git-lfs",
+    "unity": "unity",
+}
 OUTPUTS = {
     "git": "git version 2.45.1",
     "uv": "uv 0.13.3",
     "python": "Python 3.12.1",
     "gh": "gh version 2.106.0",
     "node": "v22.11.0",
+    "dotnet": "8.0.428 [D:\\dev-tools\\dotnet\\sdk]",
+    "git-lfs": "git-lfs/3.5.1 (GitHub; windows amd64; go 1.21.7; git e237bb3a)",
+    "unity": "1.4.0",
 }
 
 
+def _main(capsys, paths=ALL_PRESENT, outputs=OUTPUTS, editor_dirs=()):
+    which, run, calls = _fake(paths, outputs)
+    code = check_tools.main([], which, run, editor_dirs)
+    return code, capsys.readouterr().out, calls
+
+
 def test_main_all_present(capsys):
-    which, run, _ = _fake(ALL_PRESENT, OUTPUTS)
-    assert check_tools.main([], which, run) == 0
-    assert "All required tools are installed." in capsys.readouterr().out
+    code, out, _ = _main(capsys)
+    assert code == 0
+    assert "All required tools are installed." in out
 
 
 def test_main_optional_missing_still_passes(capsys):
-    paths = {k: v for k, v in ALL_PRESENT.items() if k not in ("gh", "node")}
-    which, run, _ = _fake(paths, OUTPUTS)
-    assert check_tools.main([], which, run) == 0
-    assert "missing" in capsys.readouterr().out
+    paths = {k: v for k, v in ALL_PRESENT.items() if k not in ("gh", "node", "unity")}
+    code, out, _ = _main(capsys, paths)
+    assert code == 0
+    assert "missing" in out
 
 
 def test_main_required_missing_fails(capsys):
-    paths = {k: v for k, v in ALL_PRESENT.items() if k != "uv"}
-    which, run, _ = _fake(paths, OUTPUTS)
-    assert check_tools.main([], which, run) == 1
-    assert "required): uv" in capsys.readouterr().out
+    code, out, _ = _main(capsys, {k: v for k, v in ALL_PRESENT.items() if k != "uv"})
+    assert code == 1
+    assert "required): uv" in out
 
 
 def test_main_python_too_old_fails(capsys):
-    which, run, _ = _fake(ALL_PRESENT, {**OUTPUTS, "python": "Python 3.11.2"})
-    assert check_tools.main([], which, run) == 1
-    assert "python" in capsys.readouterr().out.splitlines()[-1]
+    code, out, _ = _main(capsys, outputs={**OUTPUTS, "python": "Python 3.11.2"})
+    assert code == 1
+    assert "python" in out.splitlines()[-1]
+
+
+def test_main_lists_the_version_2_tools(capsys):
+    _, out, calls = _main(capsys)
+    rows = {line.split("  ")[0].strip(): line.split() for line in out.splitlines()[1:10] if line.strip()}
+    assert rows["dotnet"][1:4] == ["required", "ok", "8.0.428"]
+    assert rows["git-lfs"][1:4] == ["required", "ok", "3.5.1"]
+    assert rows["unity"][1:4] == ["optional", "ok", "1.4.0"]
+    assert "unity editor" in out
+    assert ["dotnet", "--list-sdks"] in calls  # the SDK list, not the host's --version (which global.json can bend)
+
+
+def test_dotnet_takes_the_newest_listed_sdk():
+    tool = next(t for t in check_tools.TOOLS if t.name == "dotnet")
+    listing = "2.1.511 [C:\\Program Files\\dotnet\\sdk]\n8.0.428 [C:\\Program Files\\dotnet\\sdk]\n"
+    which, run, _ = _fake({"dotnet": "dotnet"}, {"dotnet": listing})
+    result = check_tools.check_tool(tool, which, run)
+    assert result.version == (8, 0, 428) and result.ok
+
+
+def test_old_dotnet_first_on_path_is_too_old_with_hint(capsys):
+    code, out, _ = _main(capsys, outputs={**OUTPUTS, "dotnet": "2.1.511 [C:\\Program Files\\dotnet\\sdk]"})
+    assert code == 1
+    assert "dotnet        required  too old  2.1.511" in out
+    hint = next(line for line in out.splitlines() if line.startswith("- dotnet"))
+    assert "D:\\dev-tools\\dotnet\\dotnet.exe" in hint and "T-202" in hint
+    assert "required): dotnet" in out
+
+
+def test_dotnet_without_sdks_is_too_old():
+    tool = next(t for t in check_tools.TOOLS if t.name == "dotnet")
+    which, run, _ = _fake({"dotnet": "dotnet"}, {"dotnet": ""})
+    assert check_tools.check_tool(tool, which, run).status == "too old"
+
+
+def test_missing_git_lfs_fails_with_hint(capsys):
+    code, out, _ = _main(capsys, {k: v for k, v in ALL_PRESENT.items() if k != "git-lfs"})
+    assert code == 1
+    assert "git lfs install" in out
+
+
+def _editor(root, version, webgl=True, exe="Editor/Unity.exe"):
+    folder = root / version
+    (folder / exe).parent.mkdir(parents=True, exist_ok=True)
+    (folder / exe).write_text("")
+    if webgl:
+        (folder / "Editor" / "Data" / "PlaybackEngines" / "WebGLSupport").mkdir(parents=True)
+    return folder
+
+
+def test_unity_editor_with_webgl_is_ok(tmp_path):
+    _editor(tmp_path, "6000.7.1f1")
+    result = check_tools.check_unity_editor([tmp_path / "absent", tmp_path])
+    assert result.ok and result.version == (6000, 7, 1) and result.status == "ok"
+    assert result.path.endswith("Unity.exe")
+
+
+def test_unity_editor_without_webgl_is_reported(tmp_path):
+    _editor(tmp_path, "6000.7.1f1", webgl=False)
+    result = check_tools.check_unity_editor([tmp_path])
+    assert result.found and not result.ok and result.status == "no WebGL module"
+
+
+def test_unity_editor_too_old_and_preference(tmp_path):
+    _editor(tmp_path, "2022.3.10f1")
+    assert check_tools.check_unity_editor([tmp_path]).status == "too old"
+    _editor(tmp_path, "6000.8.0f1", webgl=False)
+    _editor(tmp_path, "6000.7.1f1")
+    result = check_tools.check_unity_editor([tmp_path])
+    assert result.version == (6000, 7, 1) and result.ok  # a usable editor wins over a newer one without WebGL
+
+
+def test_unity_editor_ignores_other_folders_and_reads_macos_layout(tmp_path):
+    (tmp_path / "notes").mkdir()
+    (tmp_path / "6000.7.0f1").mkdir()  # no executable inside
+    mac = tmp_path / "6000.7.1f1"
+    (mac / "Unity.app").mkdir(parents=True)
+    (mac / "PlaybackEngines" / "WebGLSupport").mkdir(parents=True)
+    result = check_tools.check_unity_editor([tmp_path])
+    assert result.ok and result.version == (6000, 7, 1)
+
+
+def test_unity_editor_missing_is_optional(capsys, tmp_path):
+    code, out, _ = _main(capsys, editor_dirs=[tmp_path])
+    assert code == 0
+    assert "unity editor  optional  missing" in out
+    assert "--module webgl" in out
+
+
+def test_editor_roots_honour_the_environment(tmp_path):
+    roots = check_tools.editor_roots({"UNITY_EDITORS_DIR": str(tmp_path)})
+    assert roots[0] == tmp_path and len(roots) > 1
+    assert check_tools.editor_roots({})[0] != tmp_path
 
 
 def test_run_version_handles_missing_program():
