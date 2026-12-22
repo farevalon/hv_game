@@ -280,6 +280,16 @@ class Emergency(Case):
     effect: EmergencyEffect | None = Field(default=None, description="Scene effect played while it runs.")
 
 
+class Release(_Model):
+    """A named subset of the pool that one game version plays (e.g. ``v2.0`` for the first Unity release).
+
+    Selection applies the unchanged seeded draw to the subset in its listed order (``generator.release_subset``).
+    """
+
+    cases: list[str] = Field(min_length=CASES_PER_RUN, description="Case ids, in the order the draw indexes them.")
+    emergencies: list[str] = Field(min_length=1, description="Emergency ids, in the order the draw indexes them.")
+
+
 class Pool(_Model):
     """The whole case pool plus the shared tables the game needs."""
 
@@ -291,6 +301,9 @@ class Pool(_Model):
     cases: list[Case] = Field(min_length=POOL_SIZE, max_length=POOL_SIZE)
     emergencies: list[Emergency] = Field(min_length=1)
     thermography: Thermography | None = Field(default=None, description="Severity criteria for thermal readings.")
+    releases: dict[str, Release] = Field(
+        default_factory=dict, description="Named subsets of cases and emergencies per game version (optional)."
+    )
 
     @model_validator(mode="after")
     def _references(self) -> Pool:
@@ -328,6 +341,16 @@ class Pool(_Model):
                     _safe(where, [step.tool, *step.requires], unsafe_items)
                     if step.tool not in tool_items:
                         raise ValueError(f"{where}: {step.tool!r} is not a tool (kind: tool)")
+        case_ids = {case.id for case in self.cases}
+        emergency_ids = {emergency.id for emergency in self.emergencies}
+        for name, release in self.releases.items():
+            _unique(f"release {name} case", release.cases)
+            _unique(f"release {name} emergency", release.emergencies)
+            checks = (("case", release.cases, case_ids), ("emergency", release.emergencies, emergency_ids))
+            for what, ids, known in checks:
+                unknown = [i for i in ids if i not in known]
+                if unknown:
+                    raise ValueError(f"release {name}: unknown {what} ids {', '.join(unknown)}")
         return self
 
 

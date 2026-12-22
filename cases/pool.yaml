@@ -85,6 +85,13 @@ thermography:
     - {id: critical, label: "Critical (> 15 K)", action: "Major discrepancy: repair immediately, in a planned outage."}
   critical_above_c: 90   # bolted bare-copper joint in air: 90 °C maximum (IEC 62271-1 Table 14, ex IEC 60694 Table 3)
 
+# Release subsets: a game version can play part of the pool. The seeded draw then runs on the listed ids in their
+# listed order (src/hv_game/cases/generator.py release_subset; web/js/random.js). v2.0 = first Unity release.
+releases:
+  v2.0:
+    cases: [C01, C02, C05, C06, C07, C11]
+    emergencies: [E01, E04]
+
 cases:
   - id: C01
     title: "Keep distance from an open 24 kV cabinet"

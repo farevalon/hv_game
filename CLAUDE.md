@@ -15,6 +15,7 @@ uv run python main.py --no-serve          # only write web/data/cases.json
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
 uv run hv-game validate                   # check cases/pool.yaml against the schema
 uv run hv-game cases --seed 42            # which 5 cases a seed selects
+uv run hv-game cases --seed 42 --release v2.0   # the same within a release subset (pool `releases`)
 uv run python -m pytest                   # all tests (also runs tests/js via Node if installed)
 uv run python -m pytest tests/test_zones.py::test_judge   # a single test
 node --test tests/js/*.test.mjs          # JS tests only (needs web/data/cases.json)
@@ -52,6 +53,10 @@ Invariants that span files:
 - **Seed parity**: Python and JS selection must give the same cases and emergency for a seed (`select_indices`/
   `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds are asserted in both
   `tests/test_generator.py` and `tests/js/game.test.mjs`; change the algorithm in both places or neither.
+  Release subsets (optional `releases` in the pool, e.g. `v2.0`): the same draw runs on the subset in its listed
+  order (`select_indices(len(cases), 5, seed)`, `select_emergency(len(emergencies), seed)`; `release_subset`/
+  `select_run` in `generator.py`). Without a release nothing changes. An unknown release name is an error in every
+  twin (CLI exit 1 listing the known ones), never a silent fallback to the whole pool.
 - **Zone rule parity**: `safety/zones.py` and `web/js/zones.js` (distance from body surface, radius 0.25 m, and from
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
   elevation + 2.25 m; negative elevation raises in both; DL → violation always, DV → violation without the level's

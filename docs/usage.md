@@ -83,6 +83,7 @@ The `hv-game` command is installed by `uv sync` (entry point `hv_game.cli:main`)
 | `uv run hv-game export --out path.json` | Write it elsewhere |
 | `uv run hv-game export --check` | Fail if `web/data/cases.json` is missing or out of date |
 | `uv run hv-game cases --seed 42` | List the 5 cases (and their order) and the emergency that seed 42 selects, the same as the game |
+| `uv run hv-game cases --seed 42 --release v2.0` | The same for a release subset of the pool (`releases` in `cases/pool.yaml`); an unknown release exits with 1 and lists the known ones |
 | `uv run hv-game --pool other.yaml validate` | Use another pool file |
 
 Exit code 0 means success; an invalid pool prints a readable error and exits with 1.
@@ -92,6 +93,7 @@ Example:
 ```text
 $ uv run hv-game validate
 OK: 12 cases, 23 items, 3 voltage levels
+Release v2.0: 6 cases, 2 emergencies
 
 $ uv run hv-game cases --seed 42
 1. C08 [240 V] Prove the voltage tester (live-dead-live)
@@ -99,6 +101,14 @@ $ uv run hv-game cases --seed 42
 3. C11 [240 V] Fire in a live 240 V cabinet: put it out with CO2
 4. C10 [460 V] Emergency: a colleague in contact with a live part
 5. C02 [24 kV] Disconnector: isolate, earth, climb and replace an insulator
+Emergency: E04 [460 V] Smoke from a 460 V panel
+
+$ uv run hv-game cases --seed 42 --release v2.0
+1. C06 [240 V] Thermographic check of a panel
+2. C01 [24 kV] Keep distance from an open 24 kV cabinet
+3. C11 [240 V] Fire in a live 240 V cabinet: put it out with CO2
+4. C05 [460 V] Insulated tools in a 460 V panel
+5. C07 [24 kV] The five safety rules on a 24 kV feeder bay
 Emergency: E04 [460 V] Smoke from a 460 V panel
 ```
 

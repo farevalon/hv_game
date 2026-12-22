@@ -56,6 +56,13 @@ def test_distractor_items_explain_why(pool):
         (lambda d: d["voltages"]["hv24"].update(dl_m=2.0), "must be smaller"),
         (lambda d: d["cases"][1].update(id="C01"), "duplicate case"),
         (lambda d: d["layout"].update(max_structure_height_m=8), "less than or equal to 5"),
+        (lambda d: d["releases"]["v2.0"]["cases"].append("C99"), "unknown case ids C99"),
+        (lambda d: d["releases"]["v2.0"]["emergencies"].append("C03"), "unknown emergency ids C03"),
+        (lambda d: d["releases"]["v2.0"]["cases"].append("C01"), "duplicate release v2.0 case"),
+        (lambda d: d["releases"]["v2.0"]["emergencies"].append("E01"), "duplicate release v2.0 emergency"),
+        (lambda d: d["releases"]["v2.0"].update(cases=["C01", "C02", "C05", "C06"]), f"at least {CASES_PER_RUN}"),
+        (lambda d: d["releases"]["v2.0"].update(emergencies=[]), "at least 1"),
+        (lambda d: d["releases"]["v2.0"].update(extra=1), "Extra inputs"),
     ],
 )
 def test_invalid_pools_are_rejected(raw_pool, write_pool, mutate, message):
@@ -234,3 +241,14 @@ def test_invalid_thermography_is_rejected(raw_pool, write_pool, mutate, message)
 
 def _raw_c12(raw):
     return next(case for case in raw["cases"] if case["id"] == "C12")
+
+
+def test_releases_are_optional(raw_pool, write_pool):
+    del raw_pool["releases"]
+    assert load_pool(write_pool(raw_pool)).releases == {}
+
+
+def test_release_v2_0(pool):
+    release = pool.releases["v2.0"]
+    assert release.cases == ["C01", "C02", "C05", "C06", "C07", "C11"]
+    assert release.emergencies == ["E01", "E04"]

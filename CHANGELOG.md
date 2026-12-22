@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2 groundwork: release subsets and Q quick switch (PR link pending, not merged yet)
+
+#### Added
+
+- Release subsets (T-186): an optional top-level `releases` map in `cases/pool.yaml`, with
+  `v2.0: {cases: [C01, C02, C05, C06, C07, C11], emergencies: [E01, E04]}` for the first Unity release. The schema
+  rejects unknown ids, duplicates, fewer than 5 cases and no emergency; the export carries `releases` verbatim. A
+  release runs the unchanged seeded draw on its subset in listed order (`release_subset`, `select_run`);
+  `hv-game cases --seed N --release v2.0` lists such a run, and an unknown release exits with 1 and names the known
+  ones. Without a release every run is unchanged.
+
+#### Usage
+
+**Claude Code usage:** pending (generate with `uv run python scripts/usage.py` before the PR).
+**App LLM usage:** none (the game makes no LLM calls).
+
 ### Freeze version 1 (three.js) at /v1/play/ ([#32](https://github.com/farevalon/hv_game/pull/32), not merged yet)
 
 #### Added
