@@ -475,14 +475,19 @@ horn is held at arm's length. **Medium** (interpretation)
 **What it means for E04.** The game measures `min_m` / `max_m` from the **body centre** to the nearest face of the
 target (`targetDistance` in `web/js/game.js`), so a body-surface distance needs **+0.25 m**.
 
+- **Decision (user, 2026-12-22, after review): the kiosk has a 2 kg CO2 extinguisher.** The kiosk is a small room
+  (leave it after discharge, see § Fire or smoke in a 460 V LV panel), and DGUV-I 205-034 ch. 6 allows a 5 kg CO2
+  extinguisher in a closed room only with at least **27.5 m²** of free floor (2 kg: 11 m²). A 5 kg unit there would
+  contradict our own small-room rule.
 - Minimum: 1.0 m from the body surface (DIN VDE 0132 Table 8) → **`min_m` 1.25** (unchanged).
-- Maximum: the upper end of the 5 kg effective range, 2.0 m → **`max_m` 2.25** (was 2.75, which is 2.5 m from the
-  body surface: beyond the effective range of both sizes). This matches C11.
-- Window: **1.25–2.25 m** (body surface 1.0–2.0 m). The schema already has `min_m` on interact and use steps, and
+- Maximum: the upper end of the **2 kg** effective range, 1.5 m → **`max_m` 1.75** (was 2.75, which is 2.5 m from the
+  body surface: beyond the effective range of both sizes).
+- Window: **1.25–1.75 m** (body surface 1.0–1.5 m). The schema already has `min_m` on interact and use steps, and
   `max_m` must be greater than `min_m`, so no schema change is needed.
-- If a later version models a **2 kg** extinguisher (likely in a small kiosk, as 5 kg needs ≥ 27.5 m² of floor),
-  the window narrows to 1.25–1.75 m (body surface 1.0–1.5 m). The pool's `co2_extinguisher` item gives no size;
-  the step text and explanation should name 5 kg if 2.25 is used.
+- C11 is outdoors, where the floor-area limit does not apply, and keeps a **5 kg** extinguisher: 1.25–2.25 m (body
+  surface 1.0–2.0 m).
+- The pool keeps one `co2_extinguisher` item (its description gives both ranges); each step names its size in its
+  text (E04: 2 kg, C11: 5 kg), so no second tool item, icon or hand model is needed.
 
 ## Switching
 
@@ -717,16 +722,17 @@ gloves for handling; safety footwear.
   **alarm** (112, warn others), **isolate upstream** from a safe place, **extinguish** an incipient fire with
   **CO2**, **watch for re-ignition**. Stand **≥ 1.0 m** from the cabinet (DIN VDE 0132 Table 8) and within the
   effective range, so **1.0–2.0 m** with a 5 kg extinguisher (1.0–1.5 m with 2 kg). Pool interact distances are
-  measured to the body centre, so they add the 0.25 m body radius: C11 uses `min_m` **1.25** / `max_m` **2.25**,
-  with the same offset as E04. Keep the wind at your back,
+  measured to the body centre, so they add the 0.25 m body radius: C11 (5 kg) uses `min_m` **1.25** / `max_m`
+  **2.25**, with the same offset as E04 (2 kg, 1.25–1.75). Keep the wind at your back,
   aim at the base and sweep, in bursts, keeping agent in reserve. **Wrong agents:** water or foam not marked to
   EN 3-7 clause 9 (fail); ABC powder is also not accepted, but that is a **game simplification**: the 460 V table
   above allows BC powder at 1 m with the operator's consent (DIN VDE 0132 Table 7). Too close (< 1 m) fails. Aiming at the
   flames or from out of range does not put the fire out. Leave if the fire grows or the extinguisher is empty.
   Treat the cabinet as live until the five safety rules are done.
-- **Panel smoke (E04):** extinguish from **1.0–2.0 m** of the panel (body surface): DIN VDE 0132 Table 8
-  minimum, 5 kg CO2 effective range (DGUV-I 205-034 Table 3). Pool window `min_m` **1.25** / `max_m` **2.25**
-  (§ CO2 extinguisher reach and LV distance (E04)).
+- **Panel smoke (E04):** extinguish from **1.0–1.5 m** of the panel (body surface): DIN VDE 0132 Table 8
+  minimum, 2 kg CO2 effective range (DGUV-I 205-034 Table 3; the kiosk is a small room, and 5 kg needs ≥ 27.5 m² of
+  free floor, ch. 6). Pool window `min_m` **1.25** / `max_m` **1.75** (§ CO2 extinguisher reach and LV distance
+  (E04)).
 
 ## References
 

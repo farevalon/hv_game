@@ -1394,17 +1394,17 @@ test("C11 station stays within the height limits at every slot", async () => {
 });
 
 // ---- E04 smoke from the 460 V panel (T-127) -------------------------------------------------------------------------
-test("E04: CO2 on the kiosk's 460 V panel from 1-2 m (body surface); farther moves closer, nearer is too close", async () => {
+test("E04: the kiosk's 2 kg CO2 on the 460 V panel from 1-1.5 m (body surface); farther moves closer, nearer is too close", async () => {
   const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
   const { buildStation, gameTarget } = await importWeb("stations.js");
   const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
   const kase = pool.emergencies.find((e) => e.id === "E04");
   const step = kase.steps.find((s) => s.id === "e04-extinguish");
-  // docs/safety-basis.md § CO2 extinguisher reach and LV distance (E04): 1.0-2.0 m from the body surface (5 kg),
-  // + 0.25 m body radius; the same window as C11's CO2 use step.
+  // docs/safety-basis.md § CO2 extinguisher reach and LV distance (E04): 1.0-1.5 m from the body surface (2 kg in the
+  // small kiosk), + 0.25 m body radius; C11 outdoors keeps 5 kg (1.25-2.25).
   const c11 = pool.cases.find((c) => c.id === "C11").steps.find((s) => s.type === "use");
-  assert.deepEqual([step.min_m, step.max_m], [1.25, 2.25]);
-  assert.deepEqual([step.min_m, step.max_m], [c11.min_m, c11.max_m]);
+  assert.deepEqual([step.min_m, step.max_m], [1.25, 1.75]);
+  assert.deepEqual([c11.min_m, c11.max_m], [1.25, 2.25]);
   assert.deepEqual(step.requires, ["co2_extinguisher"]);
 
   const slot = pool.layout.emergency_slot;
@@ -1422,7 +1422,7 @@ test("E04: CO2 on the kiosk's 460 V panel from 1-2 m (body surface); farther mov
   // Every spot in the window is open floor: inside the movement limit and clear of the kiosk's obstacles.
   const limit = pool.layout.area_m / 2 - 0.3;
   const blocks = s.obstacles.map((m) => new THREE.Box3().setFromObject(m));
-  for (let d = step.min_m; d <= step.max_m + 1e-9; d += 0.25) {
+  for (let d = step.min_m; d <= step.max_m + 1e-9; d += 0.05) {
     const p = inFront(d);
     assert.ok(Math.abs(p.x) <= limit && Math.abs(p.z) <= limit, `${d} m in front of the panel is outside the fence`);
     for (const b of blocks) {
@@ -1442,7 +1442,7 @@ test("E04: CO2 on the kiosk's 460 V panel from 1-2 m (body surface); farther mov
   game.checkEquip();
   assert.equal(game.step.id, step.id);
 
-  let p = inFront(2.5); // 2.25 m from the body surface: beyond the 5 kg extinguisher's effective range
+  let p = inFront(2.0); // 1.75 m from the body surface: beyond the 2 kg extinguisher's effective range
   game.interactWith(hitAt("smoke_panel"), p.x, p.z);
   assert.equal(game.step.id, step.id);
   assert.equal(game.actionFor(hitAt("smoke_panel"), p.x, p.z).prompt, `Move closer (${step.max_m} m) — ${step.text}`);
@@ -1450,7 +1450,7 @@ test("E04: CO2 on the kiosk's 460 V panel from 1-2 m (body surface); farther mov
   game.interactWith(hitAt("smoke_panel"), p.x, p.z);
   assert.match(says().at(-1), /^Too close/);
   assert.equal(game.step.id, step.id);
-  p = inFront(2.2);
+  p = inFront(1.7);
   game.interactWith(hitAt("smoke_panel"), p.x, p.z);
   assert.equal(game.step, null);
   assert.ok(events.some(([name, , target]) => name === "effect" && target === "smoke_panel"));

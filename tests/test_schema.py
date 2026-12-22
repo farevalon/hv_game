@@ -89,18 +89,23 @@ def test_emergencies_and_timing(pool):
 
 
 def test_co2_windows_match_the_safety_basis(pool):
-    """docs/safety-basis.md § CO2 extinguisher reach and LV distance (E04): 1.0-2.0 m from the body surface for a
-    5 kg extinguisher (DIN VDE 0132 Table 8 minimum, DGUV-I 205-034 effective range), + 0.25 m body radius."""
+    """docs/safety-basis.md § CO2 extinguisher reach and LV distance (E04): from 1.0 m (DIN VDE 0132 Table 8) to the
+    effective range (DGUV-I 205-034 Table 3) from the body surface, + 0.25 m body radius. E04's small kiosk has a
+    2 kg extinguisher (5 kg needs >= 27.5 m2 of floor): 1.0-1.5 m; C11 outdoors keeps 5 kg: 1.0-2.0 m."""
     e04 = next(e for e in pool.emergencies if e.id == "E04")
     extinguish = next(s for s in e04.steps if s.id == "e04-extinguish")
     c11 = next(c for c in pool.cases if c.id == "C11")
     spray = next(s for s in c11.steps if isinstance(s, UseStep))
     assert isinstance(extinguish, InteractStep)
-    assert (extinguish.min_m, extinguish.max_m) == (1.25, 2.25)
-    assert (spray.min_m, spray.max_m) == (extinguish.min_m, extinguish.max_m)
-    assert "co2_extinguisher" in extinguish.requires
-    assert "5 kg" in extinguish.text
-    assert "5 kg" in next(i for i in pool.items if i.id == "co2_extinguisher").description
+    assert (extinguish.min_m, extinguish.max_m) == (1.25, 1.75)
+    assert (spray.min_m, spray.max_m) == (1.25, 2.25)
+    assert "co2_extinguisher" in extinguish.requires and spray.tool == "co2_extinguisher"
+    assert "2 kg" in extinguish.text and "5 kg" not in extinguish.text
+    assert "5 kg" in spray.text and "2 kg" not in spray.text
+    take = next(s for s in e04.steps if s.id == "e04-co2")
+    assert "2 kg" in take.text
+    description = next(i for i in pool.items if i.id == "co2_extinguisher").description
+    assert "1 to 1.5 m (2 kg)" in description and "1 to 2 m (5 kg)" in description
 
 
 @pytest.mark.parametrize(

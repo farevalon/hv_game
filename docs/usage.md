@@ -36,7 +36,8 @@ whenever the hand changes; a no-op without a previous tool or once it was put do
 `type: use` (fields `tool`, `target`, `min_m`, `max_m`, `requires`, `done_text`; schema `UseStep`) completes only with
 its `tool` in hand, from within `[min_m, max_m]` of the target. Another tool fails with feedback (an unsuitable one
 is charged once per step); an empty hand or nothing to use it on only gives a hint. C11 (cabinet fire) is the first
-use step: the CO2 extinguisher on `fire_base` from 1.25 to 2.25 m (1.0–2.0 m from the body surface). C12 (loose
+use step: the CO2 extinguisher (5 kg) on `fire_base` from 1.25 to 2.25 m (1.0–2.0 m from the body surface; E04's
+kiosk has a 2 kg one, 1.25 to 1.75 m). C12 (loose
 joint at a 24 kV disconnector) uses the thermographic camera on `hot_joint` from 1.5 to 6.5 m with
 `outside_zones: true`: `X` is refused while `game.verdictAt` is not `ok` (one `too_close` penalty per step). While
 the camera is held, `hud.js` shows the live viewfinder (`thermal.js` `drawViewfinder`) with the station's

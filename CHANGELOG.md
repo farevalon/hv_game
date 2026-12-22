@@ -22,10 +22,12 @@ All notable changes to this project are documented here. The format follows
 
 #### Fixed
 
-- E04's extinguish step works from 1.25 to 2.25 m (was 2.75 m), i.e. 1.0 to 2.0 m from the body surface: the
-  effective range of a 5 kg CO2 extinguisher (DGUV-I 205-034 Table 3, as recorded in `docs/safety-basis.md`
-  § CO2 extinguisher reach and LV distance (E04), T-221). The step text and the CO2 extinguisher item now name the
-  5 kg size; Python and Node tests check the window against the real kiosk (T-127).
+- E04's extinguish step works from 1.25 to 1.75 m (was 2.75 m), i.e. 1.0 to 1.5 m from the body surface: the
+  effective range of a **2 kg** CO2 extinguisher (DGUV-I 205-034 Table 3). The kiosk is a small room, where a 5 kg
+  unit needs at least 27.5 m² of free floor (ch. 6), so the user chose 2 kg there; C11 outdoors keeps 5 kg
+  (1.25–2.25 m). Recorded in `docs/safety-basis.md` § CO2 extinguisher reach and LV distance (E04) (T-221). One
+  `co2_extinguisher` item gives both ranges, and each step names its size (E04: 2 kg, C11: 5 kg); Python and Node
+  tests check both windows, and that the whole E04 window is open floor at the real kiosk (T-127).
 - The C# tests' pool export (`RepoData`) gives up after `HVGAME_EXPORT_TIMEOUT_S` seconds (default 300): it stops
   the uv process tree and fails with a message naming the command, the timeout and the way out, instead of hanging
   `dotnet test` (T-220).
