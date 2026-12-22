@@ -807,9 +807,14 @@ Not designed yet; this page keeps it possible:
 - Keys disappear: on-screen buttons for Interact, Use, Inventory, Pause and the tool bar as the slot selector; Q
   becomes a button on the tool bar. Hover-only information must not exist (none on this page relies on hover).
 
-## Open questions from version 1
+## Decisions on version 1's gaps
 
-Things version 1 does not have or does not define, which the UI tasks need decided (defaults proposed):
+**Decided by the user on 2026-12-22:** all twelve proposed defaults below apply to 2.0. The capped flash with a
+"Reduce flashing" setting (item 6) and the colour-blind-safe palette with non-colour cues (item 7) also go to the
+browser game `/play/` on main (T-230, T-231); the frozen `/v1/play/` stays unchanged. The pass mark moves into the
+pool (T-232).
+
+Things version 1 does not have or does not define (the defaults as proposed):
 
 1. **Help, settings, briefing and message log screens do not exist in version 1.** This page adds them; confirm
    they belong to 2.0 and not to 2.1.
