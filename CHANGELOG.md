@@ -19,7 +19,8 @@ All notable changes to this project are documented here. The format follows
 - `/play/?release=v2.0` (T-187): the JS twin (`releaseSubset`, `selectRun` in `web/js/random.js`) plays the same
   subset, so `/play/?seed=42&release=v2.0` runs the same cases and emergency as the CLI and Unity; the start screen
   shows the release. An unknown release throws `UnknownReleaseError`: the start screen names the known releases and
-  Start stays disabled (no fallback to the whole pool). An empty name is unknown too in the pure functions
+  Start stays disabled (no fallback to the whole pool). The report and the in-scene legend show
+  "seed N, release v2.0" (`runLabel` in `taskpanel.js`), so such a run can be replayed (T-207). An empty name is unknown too in the pure functions
   (`release_subset`, `releaseSubset`, the CLI); only `main.js` reads an empty `?release=` as no release (T-204).
 - `Q` switches to the last held tool (T-203, user requirement), like Quake's last-weapon key: `game.js` keeps
   `previousHeld` (set by `hold()` when the hand changes) and `switchToLastTool()` swaps it with the tool in hand, so

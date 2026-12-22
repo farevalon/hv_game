@@ -243,3 +243,11 @@ test("task panel shows the guide numbers only with Guide me on", async () => {
   assert.deepEqual(m.route.map((r) => r.guide), [1, 2, 3, 4]);
   assert.match(taskPanelHtml(m), /<b class="tp-guide">3<\/b>/);
 });
+
+test("runLabel: the seed, with the release when one is active (report and in-scene HUD, T-207)", async () => {
+  const { runLabel } = await import("../../web/js/taskpanel.js");
+  assert.equal(runLabel(42), "seed 42");
+  assert.equal(runLabel(42, null), "seed 42");
+  assert.equal(runLabel(42, "v2.0"), "seed 42, release v2.0");
+  assert.equal(runLabel(0, "v2.0"), "seed 0, release v2.0");
+});

@@ -461,7 +461,7 @@ async function main() {
       // After the final electrocution, let the sequence play and fade out; after a time-out, show the message first.
       setTimeout(() => {
         hud.setVisible(false);
-        ui.report(report, () => reload(seed), () => reload());
+        ui.report({ ...report, release }, () => reload(seed), () => reload()); // replay keeps ?release=
       }, report.gameOver ? DEATH_SECONDS * 1000 + 300 : report.timeUp ? 2500 : 0);
     });
 
@@ -641,6 +641,7 @@ async function main() {
         requires: step?.type === "interact" ? game.labels(step.requires) : step?.type === "use" ? game.labels([step.tool, ...step.requires]) : [],
         hint: game.hint(x, z),
         seed,
+        release,
         score: game.score,
         lives: game.lives,
         maxLives: MAX_LIVES,

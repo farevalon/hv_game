@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { drawIcon } from "./icons.js";
 import { drawGuideStrip } from "./guide.js";
-import { guideProgress } from "./taskpanel.js";
+import { guideProgress, runLabel } from "./taskpanel.js";
 import { drawViewfinder } from "./thermal.js";
 
 const DIST = 0.5; // panels sit 0.5 m in front of the eye
@@ -136,7 +136,7 @@ export class Hud {
     p.commit();
   }
 
-  /** state: {routeIndex, routeTotal, kase, steps:[{text, done, current}], hint, requires:[labels], seed, score, lives, maxLives,
+  /** state: {routeIndex, routeTotal, kase, steps:[{text, done, current}], hint, requires:[labels], seed, release (or null), score, lives, maxLives,
    * guide (optional guideLabels() result: a strip of route numbers under the header)} */
   drawLegend(state) {
     const p = this.legend;
@@ -187,7 +187,10 @@ export class Hud {
     }
     g.fillStyle = "#90a4ae";
     g.font = "18px sans-serif";
-    g.fillText(`Seed ${state.seed}`, 500, 748);
+    const run = runLabel(state.seed, state.release); // with the release, so a v2.0 run can be replayed
+    g.textAlign = "right";
+    g.fillText(`${run[0].toUpperCase()}${run.slice(1)}`, 592, 748);
+    g.textAlign = "left";
     g.fillStyle = "#ffffff";
     g.font = "italic 22px sans-serif";
     wrap(g, state.hint, 28, Math.max(Math.min(y + 6, 735), 700), 560, 26);
