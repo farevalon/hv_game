@@ -120,6 +120,9 @@ this section for the project's specifics:
 
 - Conventional Commits (enforced by a commit-msg hook); feature branches only.
 - REUSE: `REUSE.toml` covers all files; vendored three.js is annotated separately.
+- Git LFS only for the Unity binaries under `unity/**` (`.gitattributes`; run `git lfs install` once); Unity YAML
+  stays text (Force Text). Nothing else uses LFS (v1's `web/assets/` stays plain git); CI jobs other than the Unity
+  build check out without LFS files to stay within GitHub's free quota.
 - CHANGELOG: one section per PR with a usage line from `scripts/usage.py` (Claude Code tokens and API-equivalent cost via ccusage, an estimate at API list prices, not a bill;
   the game itself makes no LLM calls).
 - Docs: MkDocs `readthedocs` theme, `mkdocs build --strict`; Pages = docs at `/`, game at `/play/`, dashboard at

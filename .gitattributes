@@ -1,0 +1,50 @@
+# Git attributes. Git LFS only for the Unity binaries under unity/ (user decision 2026-12-22): textures, models,
+# audio, video and fonts. Everything else, including v1's web/assets/ and the tag v1.0.0, stays plain git.
+# Patterns match the extension in any letter case. Run `git lfs install` once (docs/development.md#git-lfs).
+
+# Unity binaries -> Git LFS
+unity/**/*.[pP][nN][gG] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[jJ][pP][gG] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[jJ][pP][eE][gG] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[tT][gG][aA] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[tT][iI][fF] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[tT][iI][fF][fF] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[pP][sS][dD] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[eE][xX][rR] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[hH][dD][rR] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[fF][bB][xX] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[oO][bB][jJ] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[bB][lL][eE][nN][dD] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[gG][lL][bB] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[wW][aA][vV] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[oO][gG][gG] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[mM][pP]3 filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[aA][iI][fF] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[aA][iI][fF][fF] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[mM][pP]4 filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[wW][eE][bB][mM] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[tT][tT][fF] filter=lfs diff=lfs merge=lfs -text
+unity/**/*.[oO][tT][fF] filter=lfs diff=lfs merge=lfs -text
+
+# Unity YAML (Force Text serialization): plain text, diffable and mergeable, never LFS
+unity/**/*.unity text
+unity/**/*.prefab text
+unity/**/*.meta text
+unity/**/*.asset text
+unity/**/*.mat text
+unity/**/*.anim text
+unity/**/*.controller text
+unity/**/*.overrideController text
+unity/**/*.physicMaterial text
+unity/**/*.mask text
+unity/**/*.playable text
+unity/**/*.signal text
+unity/**/*.lighting text
+unity/**/*.preset text
+unity/**/*.shadergraph text
+unity/**/*.shadersubgraph text
+unity/**/*.asmdef text
+unity/**/*.asmref text
+unity/**/*.inputactions text
+unity/**/*.uss text
+unity/**/*.uxml text

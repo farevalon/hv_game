@@ -95,6 +95,29 @@ merging: the checkout fails, and with it every Pages run, while the tag is missi
 `/kanban/board.json` is served with `Cache-Control: no-cache`. Render deploys on pushes to `main` that touch the
 paths in its `buildFilter`.
 
+## Git LFS
+
+Version 2 keeps its Unity binaries (textures, models, audio, video, fonts) in [Git LFS](https://git-lfs.com/), so the
+repository stays small. Install Git LFS (see [Tools](tools.md#version-2-unity)) and run once per user:
+
+```bash
+git lfs install      # registers the LFS filters in your global git config
+```
+
+- `.gitattributes` lists the tracked types, and only under `unity/**` (for example `unity/**/*.png`, `*.fbx`,
+  `*.glb`, `*.wav`, `*.ogg`, `*.mp4`, in any letter case). Unity's YAML files (`*.unity`, `*.prefab`, `*.meta`,
+  `*.asset`, `*.mat`, ...; the project uses Force Text serialization) stay plain text, so they diff and merge.
+- Nothing outside `unity/` uses LFS: the CC0 assets of version 1 in `web/assets/` stay plain git files, and the
+  tag `v1.0.0` and `/v1/play/` are untouched.
+- Check what goes to LFS with `git lfs ls-files` after `git add`. The `check-added-large-files` hook stays on; it
+  skips LFS files, so a large texture under `unity/` passes while the same file elsewhere is refused.
+- GitHub's free plan includes a limited LFS storage and bandwidth quota per account (see GitHub's "About storage and
+  bandwidth usage" page); every clone and CI checkout with LFS files downloads them and counts against it. So the
+  existing CI and Pages jobs check out without LFS files (the default of `actions/checkout`); only the Unity build
+  workflow (task T-101) checks out with `lfs: true` and caches `.git/lfs` between runs. Keep source files at full
+  resolution outside the repository (links in [Third-party assets](assets.md)) and commit only what the game uses.
+- There is no long-lived Unity branch: Unity work goes to `main` through feature branches like everything else.
+
 ## Commits and pull requests
 
 - Work on a feature branch (`feature/…`, `fix/…`, `docs/…`); never commit to `main`.
