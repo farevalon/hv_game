@@ -6,7 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), not merged yet)
+### E04 CO2 reach, CI job for the C# rules, Unity license guide ([#37](https://github.com/farevalon/hv_game/pull/37), not merged yet)
+
+#### Added
+
+- `docs/unity-ci.md`: numbered steps for the owner to give GitHub Actions a Unity Personal license for GameCI
+  (Unity Hub activation, `C:\ProgramData\Unity\Unity_lic.ulf`, the secrets `UNITY_LICENSE`, `UNITY_EMAIL`,
+  `UNITY_PASSWORD`, 2FA, checks, failures, renewal and security), with GameCI, Unity and GitHub sources checked
+  2026-12-22; in the nav and linked from Development (T-188).
+- `docs/safety-basis.md` § CO2 extinguisher reach and LV distance (E04): effective range of 2 kg and 5 kg CO2
+  extinguishers (DGUV-I 205-034 Table 3), the 1 m minimum on live LV (DIN VDE 0132 Table 8), the floor-area limit
+  for CO2 in closed rooms, and the game windows derived from them (T-221).
+- Board: wave 2 of version 2 planned, with descriptions, dependencies and done lists: the Game.cs parts T-72, T-73,
+  T-74, T-82, T-190, T-75 (in that order), T-76, T-191, T-77, T-188 and T-127, the researcher task T-221, and the
+  review follow-ups T-222 to T-224.
+- CI job `rules` (`.github/workflows/ci.yml`): `actions/setup-dotnet` from `global.json` (SDK 8), `uv sync --locked`, the pool export,
+  then `dotnet test rules` on it. pytest runs the C# tests too (`tests/test_rules_dotnet.py`) when it finds a .NET
+  SDK >= 8 (`HVGAME_DOTNET` or the `dotnet` on the PATH, checked with `dotnet --list-sdks`) and skips otherwise,
+  naming a `HVGAME_DOTNET` that is not a file in the reason (T-223);
+  the `test` job sets `HVGAME_SKIP_DOTNET=1`, so CI runs them once. Existing job names are unchanged. **Action for
+  the maintainer:** add the `rules` check to the branch ruleset after its first green run (T-77).
+
+#### Fixed
+
+- E04's extinguish step works from 1.25 to 1.75 m (was 2.75 m), i.e. 1.0 to 1.5 m from the body surface: the
+  effective range of a **2 kg** CO2 extinguisher (DGUV-I 205-034 Table 3). The kiosk is a small room, where a 5 kg
+  unit needs at least 27.5 m² of free floor (ch. 6), so the user chose 2 kg there; C11 outdoors keeps 5 kg
+  (1.25–2.25 m). Recorded in `docs/safety-basis.md` § CO2 extinguisher reach and LV distance (E04) (T-221). One
+  `co2_extinguisher` item gives both ranges, and each step names its size (E04: 2 kg, C11: 5 kg); Python and Node
+  tests check both windows, and that the whole E04 window is open floor at the real kiosk (T-127).
+- The C# tests' pool export (`RepoData`) gives up after `HVGAME_EXPORT_TIMEOUT_S` seconds (default 300): it stops
+  the uv process tree and fails with a message naming the command, the timeout and the way out, instead of hanging
+  `dotnet test` (T-220). Hardening after review: the timeout is read before uv starts, only a failed start counts
+  as "uv not installed" (a failing kill now surfaces in the timeout error), and a failed export is cached, so later
+  tests fail at once with the same error (T-222).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 254,212,224 tokens (3,834 in / 1,348,468 out / 7,481,098 cache write / 245,378,824 cache read), API-equivalent cost $115.85 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#36 (all work since 2026-12-22), so the lines overlap.
+
+### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 
 #### Added
 
@@ -42,9 +81,8 @@ All notable changes to this project are documented here. The format follows
 #### Usage
 
 **Claude Code usage:** 1 session, 204,154,847 tokens (3,060 in / 987,613 out / 6,096,925 cache write / 197,067,249 cache read), API-equivalent cost $91.82 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#34 (all work since 2026-12-22), so the lines overlap.
-no LLM calls).
 
-### Version 2 groundwork: release subsets and Q quick switch ([#34](https://github.com/farevalon/hv_game/pull/34), not merged yet)
+### Version 2 groundwork: release subsets and Q quick switch ([#34](https://github.com/farevalon/hv_game/pull/34), merged 2026-12-22)
 
 #### Added
 

@@ -418,7 +418,7 @@ and how to use the extinguisher.
 | Isolate upstream before or while fighting the fire: arcs generally stop only when the supply is switched off. LV switching may be done by skilled or instructed persons | Fire on electrical equipment ≤ 1 kV | DIN VDE 0132:2018 5.1.4 Note 2, 5.2.2 (see the 460 V panel fire subsection) | **High** |
 | Keep treating the cabinet as **live** after switching off. It is dead only after the five safety rules, including verifying that no voltage is present (back-feed is possible) | Isolation done by the trainee, not proven | EN 50110-1:2023 6.2 (section 4) | **High** |
 | Minimum distance **1 m** for an EN 3 CO2 extinguisher marked "up to 1000 V, 1 m" | Live LV equipment | DIN VDE 0132:2018 Table 8; DGUV-I 205-034 (2019) ch. 5 and ch. 10 (quoting ASR A2.2) | **High** |
-| Effective range about **1–1.5 m** (2 kg, at least 7 s discharge) or **1.5–2 m** (5 kg, at least 13 s) | Portable CO2 extinguisher at +20 °C | DGUV-I 205-034 ch. 5 Table 3 (values given as "approximately") | **Medium** |
+| Effective range about **1–1.5 m** (2 kg, at least 7 s discharge) or **1.5–2 m** (5 kg, at least 13 s) | Portable CO2 extinguisher at +20 °C | DGUV-I 205-034 ch. 5 Table 3 (values given as "approximately"; table read, see § CO2 extinguisher reach and LV distance (E04)) | **High** (the value) / **Medium** (how it is measured) |
 | Aim at the **seat of the fire** (the burning material), not at the flames: aim low at the base and sweep from side to side | Any portable extinguisher | DGUV-I 205-039 ("Die Flammen nicht direkt löschen, sondern das Brandgut"); OSHA eTool *Portable extinguishers – Use* (PASS: aim low, sweep at the base) | **High** |
 | Discharge in **bursts** (*stoßweise*), using only as much agent as needed, and keep some in reserve in case the fire re-ignites. Use several extinguishers at the same time, not one after another | Portable extinguishers, general rule | DGUV-I 205-039 | **High** |
 | Exception for CO2 indoors: in a room, empty the **whole** extinguisher, standing upright, then leave quickly and close the door. Fight liquid fires without stopping the discharge, or they re-ignite | CO2 in rooms (E04 kiosk), class B fires | DGUV-I 205-034 ch. 5, ch. 7 "Löschen im Raum" | **High** |
@@ -449,7 +449,46 @@ an open-air yard cabinet with visible flames. It teaches **how to extinguish**: 
 between the minimum distance and the effective range (1–2 m), keep the wind behind you, aim at the base in
 bursts, then watch for re-ignition and keep the cabinet treated as live. Suggestion for the executor: use
 **240 V** (an auxiliary/lighting cabinet) for C11, so that it differs from E04 in station, voltage and the
-decision taught. The distances are the same at both voltages.
+decision taught. The 1 m minimum is the same at both voltages; the upper limit depends on the extinguisher
+size (E04: 2 kg in the kiosk, 1–1.5 m; C11: 5 kg in the open yard, 1–2 m).
+
+### CO2 extinguisher reach and LV distance (E04)
+
+Question (T-127): E04's extinguish step allowed `max_m` 2.75, i.e. 2.5 m from the body surface. Is that within the
+reach of a portable CO2 extinguisher on a live 460 V panel?
+
+| Value / rule | Condition | Source | Confidence |
+|---|---|---|---|
+| **Effective range** (*effektive Einsatzreichweite*) about **1–1.5 m** for **2 kg** (≥ 7 s discharge, 34B), about **1.5–2 m** for **5 kg** (≥ 13 s, 89B), working pressure about 58 bar | Portable CO2 extinguisher at +20 °C | DGUV Information 205-034 (10/2019) ch. 5, Table 3 *Ausgewählte technische Daten tragbarer CO2-Feuerlöscher* (primary text read) | **High** |
+| Throw (*Spritzweite*) **5 m**, 13 s, 89B, "usable on electrical installations up to 1000 V (minimum distance 1 m)" | One 5 kg model (Jockel K 5 J), retailer page quoting the maker's data | <https://www.bueromarkt-ag.de/feuerloescher_jockel_k5j_5_kg,p-5650000.html>; other makers give 4–5 m in search snippets | **Medium** (single maker, via a retailer) |
+| Minimum distance **1 m** with CO2 on live equipment **up to 1 kV** (HV ≤ 30 kV: 3 m, 2 m under supervision) | Fire fighting in electrical installations | DIN VDE 0132:2018-07 Table 8 (see § Fire or smoke in a 460 V LV panel) | **High** |
+| EN 3 extinguishers suited to electrical installations are **marked** with the maximum voltage and the minimum distance, e.g. "bis 1000 V, Mindestabstand 1 m" | Marking, all EN 3 extinguishers | ASR A2.2 as quoted in DGUV-I 205-034 ch. 5 and ch. 10 (ASR A2.2 itself not read) | **High** (quote) |
+| A 5 kg CO2 extinguisher needs ≥ **27.5 m²** free floor area in a closed room, a 2 kg one ≥ **11 m²** (5.5 m²/kg) | Indoor use, CO2 must stay below the harmful level | DGUV-I 205-034 ch. 6 | **High** |
+| EN 3-7 sets fire ratings, minimum discharge durations and the dielectric test for water-based agents (clause 9); no throw or effective-range requirement was found | Extinguisher performance standard | DIN EN 3-7 (paywalled, not read) | **Low** |
+
+**The sources disagree on "range".** Maker figures of 4–5 m are the **maximum throw** of the jet; the DGUV
+figure of 1.5–2 m is the **effective** distance at which CO2 still puts a fire out (the gas disperses fast, and
+DGUV-I 205-034 ch. 5 warns that it vanishes very quickly outdoors). For a rule that says "the fire goes out from
+here", the effective range is the right value, and it is the more conservative one. We use it. Neither source says
+whether the distance is measured from the horn or from the operator; we read it as from the operator, since the
+horn is held at arm's length. **Medium** (interpretation)
+
+**What it means for E04.** The game measures `min_m` / `max_m` from the **body centre** to the nearest face of the
+target (`targetDistance` in `web/js/game.js`), so a body-surface distance needs **+0.25 m**.
+
+- **Decision (user, 2026-12-22, after review): the kiosk has a 2 kg CO2 extinguisher.** The kiosk is a small room
+  (leave it after discharge, see § Fire or smoke in a 460 V LV panel), and DGUV-I 205-034 ch. 6 allows a 5 kg CO2
+  extinguisher in a closed room only with at least **27.5 m²** of free floor (2 kg: 11 m²). A 5 kg unit there would
+  contradict our own small-room rule.
+- Minimum: 1.0 m from the body surface (DIN VDE 0132 Table 8) → **`min_m` 1.25** (unchanged).
+- Maximum: the upper end of the **2 kg** effective range, 1.5 m → **`max_m` 1.75** (was 2.75, which is 2.5 m from the
+  body surface: beyond the effective range of both sizes).
+- Window: **1.25–1.75 m** (body surface 1.0–1.5 m). The schema already has `min_m` on interact and use steps, and
+  `max_m` must be greater than `min_m`, so no schema change is needed.
+- C11 is outdoors, where the floor-area limit does not apply, and keeps a **5 kg** extinguisher: 1.25–2.25 m (body
+  surface 1.0–2.0 m).
+- The pool keeps one `co2_extinguisher` item (its description gives both ranges); each step names its size in its
+  text (E04: 2 kg, C11: 5 kg), so no second tool item, icon or hand model is needed.
 
 ## Switching
 
@@ -684,13 +723,17 @@ gloves for handling; safety footwear.
   **alarm** (112, warn others), **isolate upstream** from a safe place, **extinguish** an incipient fire with
   **CO2**, **watch for re-ignition**. Stand **≥ 1.0 m** from the cabinet (DIN VDE 0132 Table 8) and within the
   effective range, so **1.0–2.0 m** with a 5 kg extinguisher (1.0–1.5 m with 2 kg). Pool interact distances are
-  measured to the body centre, so they add the 0.25 m body radius: C11 uses `min_m` **1.25** / `max_m` **2.25**,
-  with the same offset as E04. Keep the wind at your back,
+  measured to the body centre, so they add the 0.25 m body radius: C11 (5 kg) uses `min_m` **1.25** / `max_m`
+  **2.25**, with the same offset as E04 (2 kg, 1.25–1.75). Keep the wind at your back,
   aim at the base and sweep, in bursts, keeping agent in reserve. **Wrong agents:** water or foam not marked to
   EN 3-7 clause 9 (fail); ABC powder is also not accepted, but that is a **game simplification**: the 460 V table
   above allows BC powder at 1 m with the operator's consent (DIN VDE 0132 Table 7). Too close (< 1 m) fails. Aiming at the
   flames or from out of range does not put the fire out. Leave if the fire grows or the extinguisher is empty.
   Treat the cabinet as live until the five safety rules are done.
+- **Panel smoke (E04):** extinguish from **1.0–1.5 m** of the panel (body surface): DIN VDE 0132 Table 8
+  minimum, 2 kg CO2 effective range (DGUV-I 205-034 Table 3; the kiosk is a small room, and 5 kg needs ≥ 27.5 m² of
+  free floor, ch. 6). Pool window `min_m` **1.25** / `max_m` **1.75** (§ CO2 extinguisher reach and LV distance
+  (E04)).
 
 ## References
 
@@ -806,6 +849,8 @@ gloves for handling; safety footwear.
   <https://vorschriften.bgn-branchenwissen.de/daten/dguv/3/8.htm>
 - DGUV Information 205-034 *Einsatz von Kohlendioxid (CO2)-Feuerlöschern in Räumen* (10/2019), chapters 2, 5, 7,
   10 and Table 3 (full text read): <https://publikationen.dguv.de/widgets/pdf/download/article/3573>
+- Jockel K 5 J (5 kg CO2) data via a retailer page (throw 5 m, 13 s, 89B, up to 1000 V / 1 m):
+  <https://www.bueromarkt-ag.de/feuerloescher_jockel_k5j_5_kg,p-5650000.html>
 - DGUV Information 205-039 *Feuerlöscher richtig einsetzen* (folding card, 08/2021, full text read):
   <https://publikationen.dguv.de/widgets/pdf/download/article/4069>; same rules on the poster DGUV-I 205-025
   (05/2016): <https://publikationen.dguv.de/widgets/pdf/download/article/3110>

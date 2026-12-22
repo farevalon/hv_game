@@ -1393,6 +1393,69 @@ test("C11 station stays within the height limits at every slot", async () => {
   }
 });
 
+// ---- E04 smoke from the 460 V panel (T-127) -------------------------------------------------------------------------
+test("E04: the kiosk's 2 kg CO2 on the 460 V panel from 1-1.5 m (body surface); farther moves closer, nearer is too close", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildStation, gameTarget } = await importWeb("stations.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.emergencies.find((e) => e.id === "E04");
+  const step = kase.steps.find((s) => s.id === "e04-extinguish");
+  // docs/safety-basis.md § CO2 extinguisher reach and LV distance (E04): 1.0-1.5 m from the body surface (2 kg in the
+  // small kiosk), + 0.25 m body radius; C11 outdoors keeps 5 kg (1.25-2.25).
+  const c11 = pool.cases.find((c) => c.id === "C11").steps.find((s) => s.type === "use");
+  assert.deepEqual([step.min_m, step.max_m], [1.25, 1.75]);
+  assert.deepEqual([c11.min_m, c11.max_m], [1.25, 2.25]);
+  assert.deepEqual(step.requires, ["co2_extinguisher"]);
+
+  const slot = pool.layout.emergency_slot;
+  const s = buildStation(kase, slot);
+  const targets = Object.fromEntries(Object.entries(s.targets).map(([name, o]) => [name, gameTarget(o)])); // as main.js
+  const approach = { x: slot.x + s.front.x * 2.2, z: slot.z + s.front.z * 2.2 }; // main.js APPROACH_M
+  const game = new Game({ pool, cases: [kase], stations: [{ live: [], targets, approach }], seed: 1, start: approach });
+  const events = [];
+  for (const name of ["say", "effect"]) game.on(name, (...args) => events.push([name, ...args]));
+  const says = () => events.filter(([name]) => name === "say").map(([, text]) => text);
+  const hitAt = (target) => ({ station: 0, target, label: target, info: "" });
+  const fire = targets.smoke_panel;
+  const inFront = (d) => ({ x: fire.x + s.front.x * d, z: fire.z + s.front.z * d }); // d metres in front of the panel
+
+  // Every spot in the window is open floor: inside the movement limit and clear of the kiosk's obstacles.
+  const limit = pool.layout.area_m / 2 - 0.3;
+  const blocks = s.obstacles.map((m) => new THREE.Box3().setFromObject(m));
+  for (let d = step.min_m; d <= step.max_m + 1e-9; d += 0.05) {
+    const p = inFront(d);
+    assert.ok(Math.abs(p.x) <= limit && Math.abs(p.z) <= limit, `${d} m in front of the panel is outside the fence`);
+    for (const b of blocks) {
+      const gap = Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.z - p.z, 0, p.z - b.max.z));
+      assert.ok(gap >= 0.25, `${d} m in front of the panel is inside an obstacle`);
+    }
+  }
+
+  game.interact(approach.x, approach.z);
+  game.answer(kase.steps[0].answer);
+  game.closeQuestion();
+  for (const target of ["phone", "breaker_control"]) {
+    const t = targets[target];
+    game.interactWith(hitAt(target), t.x + s.front.x * 0.6, t.z + s.front.z * 0.6);
+  }
+  game.toggleItem("co2_extinguisher");
+  game.checkEquip();
+  assert.equal(game.step.id, step.id);
+
+  let p = inFront(2.0); // 1.75 m from the body surface: beyond the 2 kg extinguisher's effective range
+  game.interactWith(hitAt("smoke_panel"), p.x, p.z);
+  assert.equal(game.step.id, step.id);
+  assert.equal(game.actionFor(hitAt("smoke_panel"), p.x, p.z).prompt, `Move closer (${step.max_m} m) — ${step.text}`);
+  p = inFront(1.0); // 0.75 m from the body surface: closer than the 1 m minimum on live LV equipment
+  game.interactWith(hitAt("smoke_panel"), p.x, p.z);
+  assert.match(says().at(-1), /^Too close/);
+  assert.equal(game.step.id, step.id);
+  p = inFront(1.7);
+  game.interactWith(hitAt("smoke_panel"), p.x, p.z);
+  assert.equal(game.step, null);
+  assert.ok(events.some(([name, , target]) => name === "effect" && target === "smoke_panel"));
+});
+
 // ---- C10 casualty in contact with a live part (T-110) ----------------------------------------------------------------
 /** C10 on its real station at slot 0, wired as main.js does (effects run on the station). */
 async function c10Game() {

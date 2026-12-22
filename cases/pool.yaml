@@ -40,7 +40,7 @@ items:
   - {id: ct_shorting_link, kind: tool, label: "CT shorting links", description: "Links for short-circuiting current transformer secondaries at the test terminal block."}
   - {id: insulating_cover, kind: tool, label: "Insulating covers", description: "Rigid insulating shrouds/mats for adjacent live parts.", electrical: insulating}
   - {id: voltage_pen, kind: tool, label: "Non-contact voltage pen", description: "Single-pole pen that beeps near voltage.", unsafe: "A non-contact pen is not an approved tester: it can miss voltage. Verify absence of voltage only with a two-pole tester (IEC 61243-3)."}
-  - {id: co2_extinguisher, kind: tool, label: "CO2 fire extinguisher", description: "Carbon dioxide extinguisher, suitable for fires in electrical equipment.", electrical: conductive}
+  - {id: co2_extinguisher, kind: tool, label: "CO2 fire extinguisher", description: "Carbon dioxide extinguisher, suitable for fires in electrical equipment: use from 1 to 1.5 m (2 kg) or 1 to 2 m (5 kg).", electrical: conductive}
   - {id: water_extinguisher, kind: tool, label: "Water fire extinguisher", description: "Water extinguisher for paper and wood fires.", unsafe: "This water extinguisher is not tested for live electrical equipment (EN 3-7 clause 9): water conducts. Use CO2 from at least 1 m on live LV equipment.", electrical: conductive}
   # Climbing and replacing parts (docs/safety-basis.md § Working at height and replacing parts)
   - {id: earthing_set, kind: tool, label: "Portable earthing set", description: "IEC 61230 earthing and short-circuiting set with an insulating earthing stick: connected to the earth point first, removed last.", electrical: insulating}
@@ -702,11 +702,11 @@ cases:
         explanation: "On live LV equipment use CO2 from at least 1 m (DIN VDE 0132 Table 8); a 5 kg CO2 extinguisher reaches about 1.5-2 m. Aim at the burning material at the base, not at the flames, in bursts, and keep agent in reserve: outdoors CO2 blows away fast and the fire can flare up again. Water not marked to EN 3-7 clause 9 conducts."
       - type: use
         id: c11-extinguish
-        text: "Put the fire out with the CO2 extinguisher: aim at the base from 1 to 2 m"
+        text: "Put the fire out with the 5 kg CO2 extinguisher: aim at the base from 1 to 2 m"
         tool: co2_extinguisher
         target: fire_base
         # 1.0-2.0 m from the body surface (DIN VDE 0132 Table 8 minimum; 5 kg effective range, DGUV-I 205-034);
-        # interact distances are from the body centre, so +0.25 m as in E04.
+        # interact distances are from the body centre, so +0.25 m as in E04 (which uses 2 kg: 1.25-1.75).
         min_m: 1.25
         max_m: 2.25
         requires: []
@@ -1013,17 +1013,19 @@ emergencies:
         done_text: "Panel supply switched off upstream."
       - type: equip
         id: e04-co2
-        text: "Take the CO2 extinguisher"
+        text: "Take the kiosk's 2 kg CO2 extinguisher"
         items: [co2_extinguisher]
       - type: interact
         id: e04-extinguish
-        text: "Extinguish the small fire with CO2, keeping at least 1 m away"
+        text: "Extinguish the small fire with the 2 kg CO2 extinguisher from 1 to 1.5 m away"
         target: smoke_panel
-        # 1 m from the body surface (docs/safety-basis.md); interact distances are from the body centre (+0.25 m).
+        # 1.0-1.5 m from the body surface: DIN VDE 0132 Table 8 minimum, 2 kg effective range (DGUV-I 205-034 Table 3;
+        # the kiosk is a small room, and a 5 kg unit needs >= 27.5 m2 of free floor, ch. 6), docs/safety-basis.md
+        # § CO2 extinguisher reach and LV distance (E04); interact distances are from the body centre (+0.25 m).
         min_m: 1.25
-        max_m: 2.75
+        max_m: 1.75
         requires: [co2_extinguisher]
         done_text: "Fire out. Leave the area: CO2 is harmful in a small room. Ventilate before going back and wait for the fire brigade."
     recommendation: "Raise the alarm, isolate upstream from a safe place, fight only a small fire with CO2 from at least 1 m on live LV equipment, then leave and ventilate; leave at once if it spreads."
     common_mistake: "Opening a smoking panel, or using a water extinguisher that is not tested for live electrical equipment."
-    sources: ["DIN VDE 0132:2018-07 Table 8", "docs/safety-basis.md § Emergencies"]
+    sources: ["DIN VDE 0132:2018-07 Table 8", "DGUV-I 205-034 Table 3", "docs/safety-basis.md § Emergencies"]
