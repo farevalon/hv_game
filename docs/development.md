@@ -141,6 +141,10 @@ the branch ruleset; renaming a job blocks merging.
 The `rules` check must be added to the branch ruleset by hand (repository Settings, Rules) after its first green
 run; until then it runs but does not block merging.
 
+The Unity workflow of version 2 (task T-101) needs a Unity license in three repository secrets,
+`UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD`; the owner adds them by following
+[Unity license for CI](unity-ci.md). The other jobs need no secrets.
+
 `.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
 (see [Architecture](architecture.md#published-site)).
 

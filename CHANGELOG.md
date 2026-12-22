@@ -6,10 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### E04 CO2 reach and CI job for the C# rules (PR link pending, not merged yet)
+### E04 CO2 reach, CI job for the C# rules, Unity license guide (PR link pending, not merged yet)
 
 #### Added
 
+- `docs/unity-ci.md`: numbered steps for the owner to give GitHub Actions a Unity Personal license for GameCI
+  (Unity Hub activation, `C:\ProgramData\Unity\Unity_lic.ulf`, the secrets `UNITY_LICENSE`, `UNITY_EMAIL`,
+  `UNITY_PASSWORD`, 2FA, checks, failures, renewal and security), with GameCI, Unity and GitHub sources checked
+  2026-12-22; in the nav and linked from Development (T-188).
 - CI job `rules` (`.github/workflows/ci.yml`): `actions/setup-dotnet` from `global.json` (SDK 8), `uv sync --locked`, the pool export,
   then `dotnet test rules` on it. pytest runs the C# tests too (`tests/test_rules_dotnet.py`) when it finds a .NET
   SDK >= 8 (`HVGAME_DOTNET` or the `dotnet` on the PATH, checked with `dotnet --list-sdks`) and skips otherwise;

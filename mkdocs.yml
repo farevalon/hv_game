@@ -26,6 +26,7 @@ nav:
   - Case pool: cases.md
   - Kanban: kanban.md
   - Development: development.md
+  - Unity license for CI: unity-ci.md
   - Tools to install: tools.md
   - API reference: api.md
   - Requirements map: requirements.md
