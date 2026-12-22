@@ -59,7 +59,7 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("max_m", Required = Required.Always)] public double MaxM { get; private set; }
 
         /// <summary>Item ids that must be equipped.</summary>
-        [Preserve, JsonProperty("requires")] public IReadOnlyList<string> Requires { get; private set; } = new List<string>();
+        [Preserve, JsonProperty("requires", Required = Required.DisallowNull)] public IReadOnlyList<string> Requires { get; private set; } = new List<string>();
 
         /// <summary>Text shown when done.</summary>
         [Preserve, JsonProperty("done_text", Required = Required.Always)] public string DoneText { get; private set; } = "";
@@ -85,12 +85,12 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("max_m", Required = Required.Always)] public double MaxM { get; private set; }
 
         /// <summary>Other item ids that must be equipped.</summary>
-        [Preserve, JsonProperty("requires")] public IReadOnlyList<string> Requires { get; private set; } = new List<string>();
+        [Preserve, JsonProperty("requires", Required = Required.DisallowNull)] public IReadOnlyList<string> Requires { get; private set; } = new List<string>();
 
         /// <summary>Text shown when done.</summary>
         [Preserve, JsonProperty("done_text", Required = Required.Always)] public string DoneText { get; private set; } = "";
 
         /// <summary>The tool works only with the player outside every vicinity zone.</summary>
-        [Preserve, JsonProperty("outside_zones")] public bool OutsideZones { get; private set; }
+        [Preserve, JsonProperty("outside_zones", Required = Required.DisallowNull)] public bool OutsideZones { get; private set; }
     }
 }

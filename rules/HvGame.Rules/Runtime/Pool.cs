@@ -40,7 +40,7 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("thermography")] public Thermography? Thermography { get; private set; }
 
         /// <summary>Named subsets of cases and emergencies per game version (e.g. <c>v2.0</c>); empty if none.</summary>
-        [Preserve, JsonProperty("releases")]
+        [Preserve, JsonProperty("releases", Required = Required.DisallowNull)]
         public IReadOnlyDictionary<string, Release> Releases { get; private set; } = new Dictionary<string, Release>();
     }
 

@@ -76,6 +76,26 @@ namespace HvGame.Rules.Tests
             Assert.That(PoolLoader.Load(raw.ToString()).Releases, Is.Empty);
         }
 
+        [Test]
+        public void NullReleasesIsAFormatError()
+        {
+            // Optional means absent, not null (schema.py rejects null too): no NullReferenceException later.
+            var raw = Raw();
+            raw["releases"] = JValue.CreateNull();
+            Assert.That(Fails(raw).Message, Does.Contain("releases"));
+        }
+
+        [TestCase("interact", "requires")]
+        [TestCase("use", "requires")]
+        [TestCase("use", "outside_zones")]
+        public void NullOptionalStepFieldIsAFormatError(string type, string field)
+        {
+            var raw = Raw();
+            var (_, caseToken, _, step) = FirstStep(raw, type);
+            step[field] = JValue.CreateNull();
+            Assert.That(Fails(raw).Message, Does.Contain($"case {caseToken["id"]} step {step["id"]}").And.Contain(field));
+        }
+
         private static JObject Raw() => JObject.Parse(File.ReadAllText(RepoData.CasesJson));
 
         private static PoolFormatException Fails(JObject raw) =>

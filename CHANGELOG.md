@@ -35,6 +35,9 @@ All notable changes to this project are documented here. The format follows
   step converter carry a library-defined `[Preserve]` against IL2CPP stripping, since Unity reads no `link.xml` in a
   package (T-211); the NuGet Newtonsoft.Json is pinned to 13.0.2, the version `com.unity.nuget.newtonsoft-json`
   3.2.1 ships (checked in the package from the Unity registry) (T-212).
+- `RepoData` drains uv's stdout and stderr concurrently (T-213); CLAUDE.md names the three parity twins (T-214);
+  `"releases": null` (and null `requires`/`outside_zones` in a step) is a `PoolFormatException`, not a later
+  `NullReferenceException` (T-215).
 
 #### Usage
 
