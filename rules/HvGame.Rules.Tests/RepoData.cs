@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using NUnit.Framework;
 
 namespace HvGame.Rules.Tests
@@ -65,13 +66,28 @@ namespace HvGame.Rules.Tests
                     RedirectStandardError = true,
                     UseShellExecute = false,
                 };
-                using var process = Process.Start(start)!;
-                process.StandardOutput.ReadToEnd();
-                var error = process.StandardError.ReadToEnd();
-                process.WaitForExit();
+                // Both pipes are drained by events at the same time: reading one to the end first can deadlock when
+                // the other fills its buffer (e.g. a long uv error on stderr).
+                var errors = new StringBuilder();
+                using var process = new Process { StartInfo = start };
+                process.OutputDataReceived += (_, _) => { };
+                process.ErrorDataReceived += (_, e) =>
+                {
+                    if (e.Data != null)
+                    {
+                        lock (errors)
+                        {
+                            errors.AppendLine(e.Data);
+                        }
+                    }
+                };
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                process.WaitForExit(); // without a timeout it also waits until both pipes are drained
                 if (process.ExitCode != 0)
                 {
-                    throw new InvalidOperationException($"uv run hv-game export failed: {error}");
+                    throw new InvalidOperationException($"uv run hv-game export failed: {errors}");
                 }
                 return true;
             }
