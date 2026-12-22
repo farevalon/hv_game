@@ -67,6 +67,7 @@ export class Game {
     this.stepIndex = 0;
     this.equipped = new Set();
     this.held = null; // id of the carried tool in hand (1-9 / mouse wheel select it, X uses it), or null
+    this.previousHeld = null; // what was in the hand before the last change (Q switches back to it), or null
     this.deenergised = new Set(); // station indices
     this.results = cases.map((kase) => ({
       id: kase.id,
@@ -207,9 +208,19 @@ export class Game {
   hold(id) {
     const next = id && this.equipped.has(id) && this.items[id]?.kind === "tool" ? id : null;
     if (next === this.held) return this.held;
+    this.previousHeld = this.held;
     this.held = next;
     this.emit("held", next);
     return next;
+  }
+
+  /** Key Q (Quake's last-weapon toggle): swap the tool in hand with the previously held one, so repeated Q toggles
+   * between the two. No-op (returns the hand unchanged, no event) if there is no previous tool, the hand was empty
+   * before, or the previous tool is no longer carried (put down). */
+  switchToLastTool() {
+    const last = this.previousHeld;
+    if (!last || last === this.held || !this.equipped.has(last) || this.items[last]?.kind !== "tool") return this.held;
+    return this.hold(last);
   }
 
   /** Key 1-9: hold the tool in slot `n` (1-based). An empty slot or no tools gives feedback and keeps the hand. */
