@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### License: all rights reserved (PR link pending, not merged yet)
+### License: all rights reserved ([#29](https://github.com/farevalon/hv_game/pull/29), not merged yet)
 
 #### Changed
 
