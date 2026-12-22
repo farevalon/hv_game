@@ -108,6 +108,10 @@ export class FirstPersonControls {
       this.wheelAccum = accum;
       if (step) this.onToolWheel?.(step);
     });
+    // A pending lock request also ends with these events, so `lock()` cannot stay blocked if a browser's promise never
+    // settles (or `requestPointerLock` returns no promise at all).
+    document.addEventListener("pointerlockchange", () => (this.lockPending = false));
+    document.addEventListener("pointerlockerror", () => (this.lockPending = false));
     document.addEventListener("keydown", (e) => this.keys.add(e.code));
     document.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => this.keys.clear());
@@ -130,12 +134,25 @@ export class FirstPersonControls {
     return this.setView(nextView(this.view, this.allowThirdPerson));
   }
 
-  /** Request pointer lock; a refused lock (browser timing, focus) calls `onLockError` instead of throwing. */
+  /** Request pointer lock; a refused lock (browser timing, focus) calls `onLockError` instead of throwing.
+   * Only one request at a time: a second click while the first request is pending (double-click on Start, a click
+   * on the scene) would be refused by the browser and pause the game while the first lock still lands. */
   lock() {
+    if (this.lockPending || document.pointerLockElement === this.dom) return;
+    this.lockPending = true;
+    const settled = () => {
+      this.lockPending = false;
+    };
     try {
       const request = this.dom.requestPointerLock?.();
-      request?.catch?.(() => this.onLockError?.());
+      if (request?.then) {
+        request.then(settled, () => {
+          settled();
+          if (document.pointerLockElement !== this.dom) this.onLockError?.();
+        });
+      } else settled(); // older browsers: the outcome arrives as pointerlockchange / pointerlockerror
     } catch {
+      settled();
       this.onLockError?.(); // older browsers throw synchronously
     }
   }
