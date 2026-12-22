@@ -30,7 +30,14 @@ namespace HvGame.Rules
             {
                 return "";
             }
-            return GroundHint(x, z, step);
+            var ladder = Elevation > 0
+                ? $"On the ladder ({Num(Elevation)} m): movement is locked; C or E climbs down. "
+                : "";
+            if (Elevation > 0 && step is InteractStep down && down.ClimbToM == 0)
+            {
+                return "On the ladder: press C or E to climb down.";
+            }
+            return ladder + GroundHint(x, z, step);
         }
 
         private string GroundHint(double x, double z, Step step)

@@ -26,6 +26,9 @@ All notable changes to this project are documented here. The format follows
   near-miss warned once, then charged), `FlagPenalty`, `Answer`, `CloseQuestion`, `CompleteStep` (de-energising, the
   effect event, `caseDone`) and `ActionFor`/`InteractWith` for E on an aimed object; NUnit twins of the Node step
   tests and the E halves of the footprint and wrong-side prompt tests (T-74).
+- C# `Game` part 4 (`Game.Climb.cs`): climb steps (`climb_to_m`), `Climb`, `ClimbEarly` (order rule, then the zone
+  rule at the climbed height), `ClimbDown`, `Elevation` and `Ladder` (reset by respawn), the `climb` and `climbDown`
+  kinds of `ActionFor` and the ladder lines of the hint; NUnit twins of the five C02/C09 climb tests (T-82).
 
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 

@@ -343,6 +343,10 @@ namespace HvGame.Rules
             }
             if (acted)
             {
+                if (step is InteractStep climbing && climbing.ClimbToM.HasValue)
+                {
+                    Climb(climbing);
+                }
                 Emit("effect", CaseIndex, TargetOf(step));
                 // One message: the step's done_text, with the isolation note appended when this step isolates the station.
                 Say(isolated.Length > 0 ? $"{DoneTextOf(step)} {isolated}" : DoneTextOf(step), "success", 4);
@@ -380,7 +384,13 @@ namespace HvGame.Rules
         /// </summary>
         public GameAction ActionFor(Hit? hit, double x, double z)
         {
-            return GroundAction(hit, x, z);
+            var action = GroundAction(hit, x, z);
+            // On a ladder, E acts on the current step (or opens its question); anything else means climbing down.
+            if (Elevation > 0 && !Finished && !Paused && !Dying && action.Kind != "step" && action.Kind != "decide")
+            {
+                return new GameAction("climbDown", "E or C: climb down the ladder");
+            }
+            return action;
         }
 
         private GameAction GroundAction(Hit? hit, double x, double z)
@@ -407,6 +417,10 @@ namespace HvGame.Rules
                     return new GameAction("step", InteractPrompt(current, x, z, "E"));
                 }
                 var later = Kase!.Steps.Skip(StepIndex + 1).OfType<InteractStep>().FirstOrDefault(s => s.Target == hit.Target);
+                if (later != null && later.ClimbToM > 0 && Elevation == 0)
+                {
+                    return new GameAction("climb", $"E: {later.Text}", step: later);
+                }
                 if (later != null && Elevation == 0)
                 {
                     return new GameAction("later", $"E: use the {hit.Label}", step: later);
@@ -441,6 +455,12 @@ namespace HvGame.Rules
                     break;
                 case "later":
                     OutOfOrder(action.Step!);
+                    break;
+                case "climb":
+                    ClimbEarly(action.Step!, x, z);
+                    break;
+                case "climbDown":
+                    ClimbDown(x, z);
                     break;
                 case "inspect":
                     var label = hit!.Label;
