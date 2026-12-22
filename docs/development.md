@@ -53,6 +53,8 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
 - `rules/Directory.Build.props` sends all build output to `rules/.build/` (gitignored); `bin/` and `obj/` in the
   package folder would be imported by Unity.
 - The library targets C# 9, the language version Unity compiles, and warnings are errors.
+- Each source in `Runtime/` starts with `#nullable enable`: Unity does not read `Directory.Build.props`, so the
+  nullable context must come from the file itself (`dotnet build rules/HvGame.Rules -p:Nullable=disable` checks it).
 - `PoolLoader` reads the exported pool (`web/data/cases.json`) into the C# model (`Pool.cs`, `Steps.cs`), with the
   field names of `src/hv_game/cases/schema.py`. It is strict: a missing required field, a null where a value is
   needed, an unknown field or an unknown step type fails with a message naming the case and step, e.g.

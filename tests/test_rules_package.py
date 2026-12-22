@@ -55,3 +55,9 @@ def test_build_output_is_kept_out_of_the_package():
     props = (ROOT / "rules" / "Directory.Build.props").read_text(encoding="utf-8")
     assert ".build/bin/" in props and ".build/obj/" in props
     assert "rules/.build/" in (ROOT / ".gitignore").read_text(encoding="utf-8")
+
+
+def test_runtime_sources_enable_nullable_themselves():
+    # Unity does not read rules/Directory.Build.props: without the directive the `?` annotations warn (CS8632).
+    for path in (PACKAGE / "Runtime").glob("*.cs"):
+        assert path.read_text(encoding="utf-8").startswith("#nullable enable"), path
