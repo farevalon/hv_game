@@ -147,7 +147,10 @@ export class Ui {
     $("start-cases").innerHTML = cases
       .map((c) => `<li><b>${escape(voltages[c.voltage].label)}</b> ${escape(c.title)}</li>`)
       .join("");
-    $("start-button").onclick = onStart;
+    $("start-button").onclick = () => {
+      $("start-button").onclick = null; // Start acts once (a double-click must not start the run twice)
+      onStart();
+    };
     this.show("start");
   }
 

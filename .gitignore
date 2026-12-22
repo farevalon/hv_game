@@ -21,3 +21,6 @@ docs/kanban.md
 site/
 frozen/
 docs/cases.md
+
+# agent worktrees (Claude Code isolation)
+.claude/worktrees/
