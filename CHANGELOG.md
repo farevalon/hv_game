@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Context7 library docs for the agents (PR link pending, not merged yet)
+### Context7 library docs for the agents ([#30](https://github.com/farevalon/hv_game/pull/30), not merged yet)
 
 #### Added
 
