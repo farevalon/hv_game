@@ -41,7 +41,7 @@ All notable changes to this project are documented here. The format follows
 
 #### Usage
 
-**Claude Code usage:** 0 sessions, 0 tokens (0 in / 0 out / 0 cache write / 0 cache read), API-equivalent cost $0.00 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: none; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28 (all work since 2026-12-22), so the two lines overlap.
+**Claude Code usage:** 1 session, 122,173,095 tokens (1,786 in / 577,759 out / 3,675,327 cache write / 117,918,223 cache read), API-equivalent cost $54.61 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28 and the trailer PR; regenerated (the first run read another folder's logs) (all work since 2026-12-22), so the two lines overlap.
 
 ### Fix: mouse control lost after starting twice ([#28](https://github.com/farevalon/hv_game/pull/28), merged 2026-12-22)
 
