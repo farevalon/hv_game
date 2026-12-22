@@ -20,7 +20,8 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   time-up, and the emergency seed parity (`selectEmergency` against `select_emergency`).
 - Shared parity fixtures: `tests/parity/seeds.json` (mulberry32 floats, `select_indices`/`select_emergency` draws,
   and the case ids and emergency of runs for the whole pool and each release, plus unknown release names) and
-  `tests/parity/zones.json` (zone and verdict per distance and voltage level, and distance, zone and verdict for
+  `tests/parity/zones.json` (zone and verdict per distance and voltage level, the distances derived from each
+  level's `dl_m` and `dv_m` in the pool: on each boundary and 0.1 mm either side, the midpoint, contact and far; and distance, zone and verdict for
   positions around boxes, on the ground and on a ladder, plus negative elevations that must raise). Voltage levels
   are pool keys, so the safety values still come only from `cases/pool.yaml`. `tests/test_generator.py`,
   `tests/test_zones.py`, `tests/js/game.test.mjs` and the C# rules tests (version 2) read them.
