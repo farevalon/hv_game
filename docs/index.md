@@ -6,6 +6,8 @@ you face one danger: you choose PPE and tools, decide on current practice and ac
 watches your distance to every live part.
 
 - **[Play the game](https://farevalon.github.io/hv_game/play/)**: runs in the browser, nothing to install.
+- **[Version 1, frozen](https://farevalon.github.io/hv_game/v1/play/)**: the three.js version as tagged `v1.0.0`,
+  kept unchanged so it can be compared with later versions.
 - **[Kanban dashboard](https://farevalon.github.io/hv_game/kanban/)**: live view of the agents' tasks.
 - **[Source code](https://github.com/farevalon/hv_game)** on GitHub.
 

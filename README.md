@@ -30,6 +30,7 @@ first person with **V**), dressed in the PPE you pick. Nobody pulls you back: en
 costs points, and entering a live working zone electrocutes you (lightning arc, collapse, one life lost).
 
 **Play:** <https://farevalon.github.io/hv_game/play/> ·
+**Version 1 (frozen, three.js):** <https://farevalon.github.io/hv_game/v1/play/> ·
 **Docs:** <https://farevalon.github.io/hv_game/> ·
 **Agent kanban:** <https://farevalon.github.io/hv_game/kanban/>
 
@@ -113,7 +114,8 @@ The docs site covers:
 - [requirements map](https://farevalon.github.io/hv_game/requirements/)
 - [changelog](CHANGELOG.md)
 
-Hosting: GitHub Pages (`.github/workflows/pages.yml`) or Render (`render.yaml`, a static-site Blueprint with the same
+Hosting: GitHub Pages (`.github/workflows/pages.yml`; it also publishes the frozen version 1 from tag `v1.0.0` at
+`/v1/play/`, which later changes on `main` never touch) or Render (`render.yaml`, a static-site Blueprint with the same
 layout: docs `/`, game `/play/`, dashboard `/kanban/`).
 
 ## Contributors

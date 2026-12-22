@@ -124,4 +124,7 @@ this section for the project's specifics:
   the game itself makes no LLM calls).
 - Docs: MkDocs `readthedocs` theme, `mkdocs build --strict`; Pages = docs at `/`, game at `/play/`, dashboard at
   `/kanban/` (assembled by `scripts/assemble_site.sh`, called from `.github/workflows/pages.yml` and from `render.yaml`,
-  the Render static-site Blueprint with the same layout).
+  the Render static-site Blueprint with the same layout; Render is suspended, GitHub Pages is the live host).
+- Frozen versions: version 1 (three.js) is tag `v1.0.0`, published unchanged at `/v1/play/` by `pages.yml`
+  (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work,
+  such as version 2 in Unity, goes on `main` and must leave `/v1/play/` working.

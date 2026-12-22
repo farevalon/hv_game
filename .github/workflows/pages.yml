@@ -1,4 +1,4 @@
-# Publishes one GitHub Pages site: docs at /, the game at /play/, the kanban dashboard at /kanban/.
+# Publishes one GitHub Pages site: docs at /, the game at /play/, the kanban dashboard at /kanban/, frozen v1 at /v1/play/.
 # Repo setting: Pages -> Source: GitHub Actions. The docs build is the same command as the CI docs job.
 name: Pages
 
@@ -14,6 +14,7 @@ on:
       - "kanban/**"
       - "CHANGELOG.md"
       - "scripts/assemble_site.sh"
+      - "scripts/assemble_frozen.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -42,6 +43,15 @@ jobs:
       - run: mkdocs build --strict
       - name: Add the game and the kanban dashboard
         run: bash scripts/assemble_site.sh
+      # Version 1 (three.js) stays playable, unchanged, at /v1/play/: built from its tag, never from main,
+      # so later versions can be compared with it side by side.
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.0.0
+          path: frozen/v1
+          persist-credentials: false
+      - name: Add the frozen version 1 game at /v1/play/
+        run: bash scripts/assemble_frozen.sh frozen/v1 v1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

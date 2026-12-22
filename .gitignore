@@ -19,6 +19,7 @@ wheels/
 web/data/cases.json
 docs/kanban.md
 site/
+frozen/
 docs/cases.md
 
 # agent worktrees (Claude Code isolation)

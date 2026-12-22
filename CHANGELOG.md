@@ -6,7 +6,32 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Trailer of version 1 ([#31](https://github.com/farevalon/hv_game/pull/31), not merged yet)
+### Freeze version 1 (three.js) at /v1/play/ ([#32](https://github.com/farevalon/hv_game/pull/32), not merged yet)
+
+#### Added
+
+- Tag `v1.0.0` on `74244bb`, the merge of the trailer (#31), which also contains the mouse fix (#28), the license
+  (#29) and Context7 (#30): the finished three.js version (12 cases, kiosk SCADA screen) as version 1.
+- The Pages workflow also builds the game from tag `v1.0.0` and publishes it at `/v1/play/`, a frozen copy that
+  later changes on `main` (version 2 in Unity) never touch, so both versions can be compared side by side;
+  `/v1/` points back to the documentation.
+
+#### Changed
+
+- README, docs overview, user guide and development page name the frozen v1 address; `pyproject.toml` version
+  2.0.0.dev0 on `main` (version 2 in development). The tagged commit itself still carries version 0.1.0 in
+  `pyproject.toml`, since the tag marks the merge as it was.
+- Review follow-ups (T-156): `scripts/assemble_frozen.sh` in the Pages path filter, `frozen/` gitignored.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 130,949,635 tokens (1,850 in / 591,363 out / 3,692,037 cache write / 126,664,385 cache read), API-equivalent cost $56.76 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#31 (all work since 2026-12-22), so the lines overlap.
+
+## [1.0.0] - 2026-12-22
+
+Version 1: the three.js prototype, frozen at <https://farevalon.github.io/hv_game/v1/play/>.
+
+### Trailer of version 1 ([#31](https://github.com/farevalon/hv_game/pull/31), merged 2026-12-22)
 
 #### Added
 
