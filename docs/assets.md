@@ -69,6 +69,19 @@ packed into the `rm` map; the fence colour and opacity maps were merged into one
 from the same search (Poly Haven Metal Plate as tread plate, ambientCG PaintedMetal017 as a danger sign) are not
 used and were left out.
 
+## Trailer
+
+`web/assets/trailer/trailer.mp4` and `poster.jpg` are a recording of the game itself (made with
+`scripts/record_trailer.mjs`, see [Development](development.md#trailer)), licensed like the project's own content
+(all rights reserved, LicenseRef-Proprietary; see `REUSE.toml` and `LICENSE`). The models and textures it shows are the CC0 assets credited on this page.
+
+The trailer's music is CC0, not part of the project's own content; the audio file itself is not in the repository
+(`scripts/record_trailer.mjs` reads it from `TRAILER_MUSIC`):
+
+| Track | Source | Author | Licence | Use |
+|---|---|---|---|---|
+| Tense Future Loop (`tensefutureloop.ogg`, 59 s) | [OpenGameArt: Tense Future Loop](https://opengameart.org/content/tense-future-loop) | gmason | CC0 1.0 (as stated on the page; [snapshot 2026-12-22](https://web.archive.org/web/20261222124620/https://opengameart.org/content/tense-future-loop)) | First 45 s under the trailer, 1 s fade-in, 2 s fade-out, AAC 80 kbit/s |
+
 ## Candidates not included
 
 Sketchfab models need a signed-in account to download, so these were found but not downloaded. They are CC BY
