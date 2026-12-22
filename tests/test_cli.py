@@ -19,6 +19,32 @@ def test_cases_for_seed(capsys):
     assert lines[-1].startswith("Emergency: E")
 
 
+def test_validate_lists_releases(capsys):
+    assert cli.main(["validate"]) == 0
+    assert "Release v2.0: 6 cases, 2 emergencies" in capsys.readouterr().out
+
+
+def test_cases_for_seed_and_release(capsys, pool):
+    assert cli.main(["cases", "--seed", "42", "--release", "v2.0"]) == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert [line.split()[1] for line in lines[:5]] == ["C06", "C01", "C11", "C05", "C07"]
+    assert lines[-1].startswith("Emergency: E04") and len(lines) == 6
+
+
+def test_cases_without_release_unchanged(capsys, pool):
+    from hv_game.cases.generator import select_cases, select_emergency
+
+    assert cli.main(["cases", "--seed", "42"]) == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert [line.split()[1] for line in lines[:5]] == [c.id for c in select_cases(pool.cases, 42)]
+    assert lines[-1].split()[1] == pool.emergencies[select_emergency(len(pool.emergencies), 42)].id
+
+
+def test_unknown_release_exits_with_message(capsys):
+    assert cli.main(["cases", "--seed", "42", "--release", "v9"]) == 1
+    assert "unknown release 'v9'" in capsys.readouterr().err
+
+
 def test_export_and_check(tmp_path, capsys):
     out = tmp_path / "cases.json"
     assert cli.main(["export", "--check", "--out", str(out)]) == 1

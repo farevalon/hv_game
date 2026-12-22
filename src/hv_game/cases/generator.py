@@ -2,13 +2,16 @@
 
 The web game draws its cases in ``web/js/random.js`` with the same algorithm (mulberry32 + partial Fisher-Yates), so
 a seed gives the same cases in Python and in the browser. ``tests/test_generator.py`` checks the two agree.
+
+A release (``Pool.releases``) narrows the pool to a listed subset; the same draw then runs on the subset in its listed
+order (``release_subset`` + ``select_run``), so a seed picks the same subset positions in every twin.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
-from hv_game.cases.schema import CASES_PER_RUN, Case
+from hv_game.cases.schema import CASES_PER_RUN, Case, Emergency, Pool
 
 _MASK = 0xFFFFFFFF
 EMERGENCY_SALT = 0x5BD1E995
@@ -55,3 +58,25 @@ def select_emergency(pool_size: int, seed: int) -> int:
 def select_cases(cases: Sequence[Case], seed: int, count: int = CASES_PER_RUN) -> list[Case]:
     """Pick the cases for one run, in the order they appear along the route."""
     return [cases[i] for i in select_indices(len(cases), count, seed)]
+
+
+def release_subset(pool: Pool, release: str | None = None) -> tuple[list[Case], list[Emergency]]:
+    """Cases and emergencies a release plays, in its listed order; the whole pool when ``release`` is None.
+
+    Raises ``ValueError`` for a release the pool does not define.
+    """
+    if release is None:
+        return list(pool.cases), list(pool.emergencies)
+    if release not in pool.releases:
+        known = ", ".join(sorted(pool.releases)) or "none"
+        raise ValueError(f"unknown release {release!r} (known: {known})")
+    subset = pool.releases[release]
+    cases = {case.id: case for case in pool.cases}
+    emergencies = {emergency.id: emergency for emergency in pool.emergencies}
+    return [cases[i] for i in subset.cases], [emergencies[i] for i in subset.emergencies]
+
+
+def select_run(pool: Pool, seed: int, release: str | None = None) -> tuple[list[Case], Emergency]:
+    """The cases (route order) and the emergency of one run, optionally restricted to a release."""
+    cases, emergencies = release_subset(pool, release)
+    return select_cases(cases, seed), emergencies[select_emergency(len(emergencies), seed)]
