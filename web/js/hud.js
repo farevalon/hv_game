@@ -53,6 +53,17 @@ class Panel {
   }
 }
 
+const HAND_LABEL_CHARS = 28; // the tool name fits the status panel's right half at 16 px
+
+/** Text of the tool-in-hand lines of the status panel (pure): [top, bottom], drawn above each other at the right of
+ * EQUIPPED. With a tool: its slot and the Q hint, then its name; with an empty hand, how to pick one (Q does nothing
+ * then, so it is not offered). */
+export function handLines(held) {
+  if (!held) return ["", "HAND EMPTY (1-9 / wheel)"];
+  const label = held.label.length > HAND_LABEL_CHARS ? `${held.label.slice(0, HAND_LABEL_CHARS - 1)}…` : held.label;
+  return [`IN HAND ${held.slot} · Q: last tool`, label];
+}
+
 /** Draw `text` wrapped to `maxWidth`; returns the y below the last line. */
 function wrap(g, text, x, y, maxWidth, lineHeight) {
   let line = "";
@@ -223,8 +234,9 @@ export class Hud {
     // Tool in hand (1-9 or the mouse wheel select it, Q = last tool, X uses it).
     g.fillStyle = state.held ? "#00e5ff" : "#78909c";
     g.font = "bold 16px sans-serif";
-    const hand = state.held ? `IN HAND ${state.held.slot}: ${state.held.label}` : "HAND EMPTY (1-9 / wheel)";
-    g.fillText(hand.length > 28 ? `${hand.slice(0, 27)}…` : hand, 282, 180);
+    const [handTop, handBottom] = handLines(state.held);
+    if (handTop) g.fillText(handTop, 282, 160);
+    g.fillText(handBottom, 282, 180);
     const items = state.items ?? [];
     if (items.length) {
       // One icon per equipped item (two rows of up to 11); unsuitable items are struck through in red.

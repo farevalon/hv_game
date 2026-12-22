@@ -25,7 +25,8 @@ All notable changes to this project are documented here. The format follows
   `previousHeld` (set by `hold()` when the hand changes) and `switchToLastTool()` swaps it with the tool in hand, so
   repeated `Q` toggles between the two; no-op without a previous tool or after it was put down. `LAST_TOOL_KEY` in
   `controls.js`, wired in `main.js`; "Q: last tool" in the start screen controls, the in-hand message, the user guide
-  and the README. `1`–`9` and the wheel are unchanged. Only `/play/` gets it; the frozen `/v1/play/` (tag `v1.0.0`)
+  and the README; the in-scene HUD (the legend VR keeps) shows "IN HAND n · Q: last tool" above the tool's name
+  (`handLines` in `hud.js`, T-205). `1`–`9` and the wheel are unchanged. Only `/play/` gets it; the frozen `/v1/play/` (tag `v1.0.0`)
   is untouched.
 - Shared parity fixtures (T-70): `tests/parity/seeds.json` (mulberry32, draws, whole-pool and release runs, unknown
   release names) and `tests/parity/zones.json` (zones, verdicts and distances per voltage level, on the ground and
