@@ -32,6 +32,16 @@ def test_asmdef_has_no_engine_references():
     assert not [ref for ref in asmdef["references"] if "Unity" in ref]
 
 
+def test_newtonsoft_comes_from_unitys_package():
+    # The library reads the pool with Newtonsoft.Json: NuGet for dotnet, Unity's package inside Unity.
+    manifest = json.loads((PACKAGE / "package.json").read_text(encoding="utf-8"))
+    asmdef = json.loads((PACKAGE / "Runtime" / "HvGame.Rules.asmdef").read_text(encoding="utf-8"))
+    assert "com.unity.nuget.newtonsoft-json" in manifest["dependencies"]
+    assert asmdef["overrideReferences"] is True
+    assert asmdef["precompiledReferences"] == ["Newtonsoft.Json.dll"]
+    assert 'Include="Newtonsoft.Json"' in (PACKAGE / "HvGame.Rules.csproj").read_text(encoding="utf-8")
+
+
 def test_sources_do_not_use_unity():
     sources = list((ROOT / "rules").rglob("*.cs"))
     assert sources

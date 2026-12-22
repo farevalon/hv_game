@@ -45,6 +45,14 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
 - `rules/Directory.Build.props` sends all build output to `rules/.build/` (gitignored); `bin/` and `obj/` in the
   package folder would be imported by Unity.
 - The library targets C# 9, the language version Unity compiles, and warnings are errors.
+- `PoolLoader` reads the exported pool (`web/data/cases.json`) into the C# model (`Pool.cs`, `Steps.cs`), with the
+  field names of `src/hv_game/cases/schema.py`. It is strict: a missing required field, a null where a value is
+  needed, an unknown field or an unknown step type fails with a message naming the case and step, e.g.
+  `case C02 step c02-operate (cases[1].steps[2]): unknown step type 'jump'`. Add a field to schema.py and the C#
+  model together.
+- The C# tests export the pool themselves (`uv run hv-game export --out rules/.build/cases.json`) so they always
+  match `cases/pool.yaml`; set `HVGAME_CASES_JSON` to use a file exported beforehand (CI), and without uv they fall
+  back to `web/data/cases.json`.
 
 ## Trailer
 

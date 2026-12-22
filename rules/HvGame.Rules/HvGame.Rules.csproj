@@ -9,6 +9,10 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Unity: com.unity.nuget.newtonsoft-json (package.json dependency, Newtonsoft.Json.dll in the asmdef). -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Remove="**/*" />
     <Compile Include="Runtime/**/*.cs" />
   </ItemGroup>

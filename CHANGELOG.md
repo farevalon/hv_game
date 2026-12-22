@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
 - `rules/`: the C# rules library `HvGame.Rules` (netstandard2.1, also a local Unity package with an asmdef
   without engine references) and its NUnit tests (net8.0); `global.json` pins the SDK to 8.0.x; build output in
   `rules/.build` (T-67).
+- C# pool model and `PoolLoader` (Newtonsoft.Json) for the exported `cases.json`, with schema.py's field names,
+  steps by `type` and the release subsets; strict, with errors that name the case and step (T-68).
 
 #### Usage
 

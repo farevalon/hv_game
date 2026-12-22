@@ -57,7 +57,10 @@ Two halves joined by one JSON file:
   of the pure rules, used by Unity and by `dotnet test`. The folder is also a local UPM package (`package.json`,
   `Runtime/HvGame.Rules.asmdef` with `noEngineReferences: true`): never use `UnityEngine` in it. Sources live in
   `Runtime/`; `rules/Directory.Build.props` puts all build output in `rules/.build` (gitignored) so Unity never
-  imports `bin/`/`obj/`. Tests: `rules/HvGame.Rules.Tests` (net8.0, NUnit); `tests/test_rules_package.py` checks the
+  imports `bin/`/`obj/`. `Pool.cs`/`Steps.cs` model `web/data/cases.json` with schema.py's field names verbatim
+  (Newtonsoft.Json; NuGet for dotnet, `com.unity.nuget.newtonsoft-json` in Unity); `PoolLoader` is strict like
+  `extra="forbid"` (an unknown field or step type fails, naming case and step), so a schema change must be mirrored
+  in C#. Tests: `rules/HvGame.Rules.Tests` (net8.0, NUnit); `tests/test_rules_package.py` checks the
   package files without .NET.
 
 Invariants that span files:

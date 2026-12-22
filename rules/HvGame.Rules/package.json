@@ -7,5 +7,8 @@
   "license": "LicenseRef-Proprietary",
   "author": {
     "name": "Fernando Arevalo Navas"
+  },
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
   }
 }
