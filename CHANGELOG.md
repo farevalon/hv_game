@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Three.js v1 cases C10–C12 and kiosk screen (PR not opened yet)
+### Three.js v1 cases C10–C12 and kiosk screen ([#27](https://github.com/farevalon/hv_game/pull/27), not merged yet)
 
 #### Added
 
