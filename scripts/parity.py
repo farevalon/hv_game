@@ -37,10 +37,12 @@ INDEX_SEEDS = [42, 1]  # the long-standing tests/test_generator.py::KNOWN seeds
 EMERGENCY_SEEDS = [1, 2, 3, 4, 42]  # tests/test_generator.py::EMERGENCY_KNOWN
 RUN_SEEDS = [42, 1, 2, 3, 4, 7, 123456]
 MULBERRY_SEEDS = [123, 0, 0xFFFFFFFF]
-UNKNOWN_RELEASES = ["v9", "V2.0", "toString", "__proto__"]
+UNKNOWN_RELEASES = ["", "v9", "V2.0", "toString", "__proto__"]  # "" too: callers map an empty ?release= to none
 
-# Distances against each level's dl_m / dv_m boundaries (inside, on, just past).
-CLASSIFY_DISTANCES = [0.0, 0.1, 0.22, 0.2201, 0.3, 0.5, 0.5001, 1.0, 1.5, 1.5001, 2.0, 3.0]
+# Distances per voltage level come from the pool (level_distances): each of dl_m and dv_m exactly, and BOUNDARY_STEP_M
+# inside and outside it, plus the midpoint between them and these fixed points (contact and far away).
+BOUNDARY_STEP_M = 1e-4
+FIXED_DISTANCES = [0.0, 10.0]
 
 # Positions around boxes: (label, x, z, box_min, box_max, elevation_m)
 CONDUCTOR = ((-1.0, 3.0, -0.05), (1.0, 3.2, 0.05))
@@ -104,6 +106,18 @@ def _first_floats(seed: int, count: int) -> list[float]:
     return [rand() for _ in range(count)]
 
 
+def level_distances(level) -> list[float]:
+    """Test distances for one voltage level: its boundaries (on, just inside, just outside), the midpoint, fixed points.
+
+    Derived from the pool's ``dl_m`` and ``dv_m``, so a changed value still tests its boundaries.
+    """
+    points = set(FIXED_DISTANCES)
+    for boundary in (level.dl_m, level.dv_m):
+        points.update(boundary + delta for delta in (-BOUNDARY_STEP_M, 0.0, BOUNDARY_STEP_M))
+    points.add((level.dl_m + level.dv_m) / 2)
+    return sorted({_round(d) for d in points if d >= 0})
+
+
 def zones_fixture() -> dict:
     """Zone, verdict and distance for distances and positions, per voltage level of the pool."""
     pool = load_pool()
@@ -111,12 +125,12 @@ def zones_fixture() -> dict:
     classify_rows = [
         {"voltage": key, "distance_m": d, "zone": str(classify(d, level))}
         for key, level in levels.items()
-        for d in CLASSIFY_DISTANCES
+        for d in level_distances(level)
     ]
     judge_rows = []
     for key, level in levels.items():
         kits = {"none": [], "partial": level.required_ppe[:1], "required": list(level.required_ppe)}
-        for d in CLASSIFY_DISTANCES:
+        for d in level_distances(level):
             for kit, equipped in kits.items():
                 judge_rows.append(
                     {

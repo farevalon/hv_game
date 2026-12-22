@@ -1,6 +1,7 @@
 // HTML overlays (start, pause, inventory, question, case summary, report). They release the pointer lock while open.
 import { iconDataUrl } from "./icons.js";
 import { drawScada } from "./scadadraw.js";
+import { runLabel } from "./taskpanel.js";
 const $ = (id) => document.getElementById(id);
 const PASS_PERCENT = 80;
 
@@ -281,7 +282,7 @@ export class Ui {
         : passed
         ? "Passed: you worked safely."
         : `Not passed (pass mark ${PASS_PERCENT} %): review the recommendations and try again.`;
-    $("rep-seed").textContent = report.seed;
+    $("rep-seed").textContent = runLabel(report.seed, report.release); // "seed N[, release v2.0]": enough to replay it
     $("rep-cases").innerHTML = report.cases
       .map(
         (c) => `<tr><td>${escape(c.title)}</td><td>${c.completed ? c.points : c.events.some((e) => e.kind === "outage") ? "outage (0)" : "not completed (0)"}</td><td>${c.events.length}</td><td>${escape(c.recommendation)}</td></tr>`,

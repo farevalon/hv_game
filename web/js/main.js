@@ -41,7 +41,7 @@ async function main() {
   const seed = Number.isFinite(param) && param >= 0 ? param : newSeed();
   // ?release=v2.0 plays a release subset of the pool (same run as `hv-game cases --seed N --release v2.0` and Unity).
   // An unknown release is an error, never a fallback: the start screen names the known ones and Start stays off.
-  const release = params.get("release") || null;
+  const release = params.get("release") || null; // an empty ?release= means no release (the pure functions throw on "")
   let run;
   try {
     run = selectRun(pool, seed, release, CASES_PER_RUN);
@@ -461,7 +461,7 @@ async function main() {
       // After the final electrocution, let the sequence play and fade out; after a time-out, show the message first.
       setTimeout(() => {
         hud.setVisible(false);
-        ui.report(report, () => reload(seed), () => reload());
+        ui.report({ ...report, release }, () => reload(seed), () => reload()); // replay keeps ?release=
       }, report.gameOver ? DEATH_SECONDS * 1000 + 300 : report.timeUp ? 2500 : 0);
     });
 
@@ -641,6 +641,7 @@ async function main() {
         requires: step?.type === "interact" ? game.labels(step.requires) : step?.type === "use" ? game.labels([step.tool, ...step.requires]) : [],
         hint: game.hint(x, z),
         seed,
+        release,
         score: game.score,
         lives: game.lives,
         maxLives: MAX_LIVES,

@@ -39,10 +39,11 @@ export class UnknownReleaseError extends Error {
   }
 }
 
-/** Cases and emergencies a release plays, in its listed order; the whole pool without a release (null/undefined/"").
- * Mirrors release_subset in generator.py. An unknown release throws UnknownReleaseError (never a fallback). */
+/** Cases and emergencies a release plays, in its listed order; the whole pool without a release (null/undefined).
+ * Mirrors release_subset in generator.py. An unknown release, "" included, throws UnknownReleaseError (never a
+ * fallback); main.js maps an empty ?release= to null before calling. */
 export function releaseSubset(pool, release) {
-  if (release === null || release === undefined || release === "") {
+  if (release === null || release === undefined) {
     return { cases: pool.cases, emergencies: pool.emergencies ?? [] };
   }
   const releases = pool.releases ?? {};

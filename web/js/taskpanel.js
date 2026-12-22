@@ -5,6 +5,12 @@ import { MAX_LIVES } from "./game.js";
 export const TASK_PANEL_STORAGE_KEY = "hv-task-panel";
 export const GUIDE_STORAGE_KEY = "hv-guide";
 
+/** "seed 42" or, with a release, "seed 42, release v2.0": what a player needs to replay the same run (the report
+ * and the in-scene HUD show it; a seed alone plays a different route without its ?release=). */
+export function runLabel(seed, release = null) {
+  return release ? `seed ${seed}, release ${release}` : `seed ${seed}`;
+}
+
 /** Task panel on or off from a stored "on"/"off" value (default on; the in-scene legend shows when it is off). */
 export function choosePanel(stored) {
   return stored !== "off";

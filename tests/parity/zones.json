@@ -10,7 +10,7 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.1,
+   "distance_m": 0.2199,
    "zone": "live"
   },
   {
@@ -25,22 +25,12 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.3,
+   "distance_m": 0.86,
    "zone": "vicinity"
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.5,
-   "zone": "vicinity"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 0.5001,
-   "zone": "vicinity"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 1.0,
+   "distance_m": 1.4999,
    "zone": "vicinity"
   },
   {
@@ -55,12 +45,7 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 2.0,
-   "zone": "safe"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 3.0,
+   "distance_m": 10.0,
    "zone": "safe"
   },
   {
@@ -70,22 +55,17 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.1,
+   "distance_m": 0.0001,
    "zone": "vicinity"
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.22,
+   "distance_m": 0.25,
    "zone": "vicinity"
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.2201,
-   "zone": "vicinity"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 0.3,
+   "distance_m": 0.4999,
    "zone": "vicinity"
   },
   {
@@ -100,27 +80,7 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 1.0,
-   "zone": "safe"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 1.5,
-   "zone": "safe"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 1.5001,
-   "zone": "safe"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 2.0,
-   "zone": "safe"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 3.0,
+   "distance_m": 10.0,
    "zone": "safe"
   },
   {
@@ -130,22 +90,17 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.1,
+   "distance_m": 0.0001,
    "zone": "vicinity"
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.22,
+   "distance_m": 0.25,
    "zone": "vicinity"
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.2201,
-   "zone": "vicinity"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 0.3,
+   "distance_m": 0.4999,
    "zone": "vicinity"
   },
   {
@@ -160,27 +115,7 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 1.0,
-   "zone": "safe"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 1.5,
-   "zone": "safe"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 1.5001,
-   "zone": "safe"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 2.0,
-   "zone": "safe"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 3.0,
+   "distance_m": 10.0,
    "zone": "safe"
   }
  ],
@@ -215,14 +150,14 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.1,
+   "distance_m": 0.2199,
    "kit": "none",
    "equipped": [],
    "verdict": "violation_live_zone"
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.1,
+   "distance_m": 0.2199,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -231,7 +166,7 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.1,
+   "distance_m": 0.2199,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -299,14 +234,14 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.3,
+   "distance_m": 0.86,
    "kit": "none",
    "equipped": [],
    "verdict": "violation_no_ppe"
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.3,
+   "distance_m": 0.86,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -315,7 +250,7 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.3,
+   "distance_m": 0.86,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -327,14 +262,14 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.5,
+   "distance_m": 1.4999,
    "kit": "none",
    "equipped": [],
    "verdict": "violation_no_ppe"
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.5,
+   "distance_m": 1.4999,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -343,63 +278,7 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 0.5,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "warning"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 0.5001,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "violation_no_ppe"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 0.5001,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "violation_no_ppe"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 0.5001,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "warning"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 1.0,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "violation_no_ppe"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 1.0,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "violation_no_ppe"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 1.0,
+   "distance_m": 1.4999,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -467,14 +346,14 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 2.0,
+   "distance_m": 10.0,
    "kit": "none",
    "equipped": [],
    "verdict": "ok"
   },
   {
    "voltage": "hv24",
-   "distance_m": 2.0,
+   "distance_m": 10.0,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -483,35 +362,7 @@
   },
   {
    "voltage": "hv24",
-   "distance_m": 2.0,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 3.0,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 3.0,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "hv24",
-   "distance_m": 3.0,
+   "distance_m": 10.0,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -552,14 +403,14 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.1,
+   "distance_m": 0.0001,
    "kit": "none",
    "equipped": [],
    "verdict": "violation_no_ppe"
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.1,
+   "distance_m": 0.0001,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -568,7 +419,7 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.1,
+   "distance_m": 0.0001,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -581,14 +432,14 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.22,
+   "distance_m": 0.25,
    "kit": "none",
    "equipped": [],
    "verdict": "violation_no_ppe"
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.22,
+   "distance_m": 0.25,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -597,7 +448,7 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.22,
+   "distance_m": 0.25,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -610,14 +461,14 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.2201,
+   "distance_m": 0.4999,
    "kit": "none",
    "equipped": [],
    "verdict": "violation_no_ppe"
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.2201,
+   "distance_m": 0.4999,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -626,36 +477,7 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 0.2201,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "warning"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 0.3,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "violation_no_ppe"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 0.3,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "violation_no_ppe"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 0.3,
+   "distance_m": 0.4999,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -726,14 +548,14 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 1.0,
+   "distance_m": 10.0,
    "kit": "none",
    "equipped": [],
    "verdict": "ok"
   },
   {
    "voltage": "lv460",
-   "distance_m": 1.0,
+   "distance_m": 10.0,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -742,123 +564,7 @@
   },
   {
    "voltage": "lv460",
-   "distance_m": 1.0,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 1.5,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 1.5,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 1.5,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 1.5001,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 1.5001,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 1.5001,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 2.0,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 2.0,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 2.0,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 3.0,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 3.0,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv460",
-   "distance_m": 3.0,
+   "distance_m": 10.0,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -900,14 +606,14 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.1,
+   "distance_m": 0.0001,
    "kit": "none",
    "equipped": [],
    "verdict": "violation_no_ppe"
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.1,
+   "distance_m": 0.0001,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -916,7 +622,7 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.1,
+   "distance_m": 0.0001,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -929,14 +635,14 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.22,
+   "distance_m": 0.25,
    "kit": "none",
    "equipped": [],
    "verdict": "violation_no_ppe"
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.22,
+   "distance_m": 0.25,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -945,7 +651,7 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.22,
+   "distance_m": 0.25,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -958,14 +664,14 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.2201,
+   "distance_m": 0.4999,
    "kit": "none",
    "equipped": [],
    "verdict": "violation_no_ppe"
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.2201,
+   "distance_m": 0.4999,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -974,36 +680,7 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 0.2201,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "warning"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 0.3,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "violation_no_ppe"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 0.3,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "violation_no_ppe"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 0.3,
+   "distance_m": 0.4999,
    "kit": "required",
    "equipped": [
     "arc_suit",
@@ -1074,14 +751,14 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 1.0,
+   "distance_m": 10.0,
    "kit": "none",
    "equipped": [],
    "verdict": "ok"
   },
   {
    "voltage": "lv240",
-   "distance_m": 1.0,
+   "distance_m": 10.0,
    "kit": "partial",
    "equipped": [
     "arc_suit"
@@ -1090,123 +767,7 @@
   },
   {
    "voltage": "lv240",
-   "distance_m": 1.0,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 1.5,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 1.5,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 1.5,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 1.5001,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 1.5001,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 1.5001,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 2.0,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 2.0,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 2.0,
-   "kit": "required",
-   "equipped": [
-    "arc_suit",
-    "face_shield",
-    "gloves_class0",
-    "helmet",
-    "boots"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 3.0,
-   "kit": "none",
-   "equipped": [],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 3.0,
-   "kit": "partial",
-   "equipped": [
-    "arc_suit"
-   ],
-   "verdict": "ok"
-  },
-  {
-   "voltage": "lv240",
-   "distance_m": 3.0,
+   "distance_m": 10.0,
    "kit": "required",
    "equipped": [
     "arc_suit",
