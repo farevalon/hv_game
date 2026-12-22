@@ -20,6 +20,7 @@ uv run python -m pytest                   # all tests (also runs tests/js via No
 uv run python -m pytest tests/test_zones.py::test_judge   # a single test
 node --test tests/js/*.test.mjs          # JS tests only (needs web/data/cases.json)
 uv run pre-commit run --all-files         # same checks as CI (hygiene, ruff, uv-lock, reuse, pytest)
+uv run python scripts/parity.py           # regenerate tests/parity/*.json (seed + zone fixtures); --check
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 ```
@@ -50,7 +51,7 @@ Two halves joined by one JSON file:
 
 Invariants that span files:
 
-- **Seed parity**: Python and JS selection must give the same cases and emergency for a seed (`select_indices`/
+- **Seed parity**: Python and JS (and later C#) selection must give the same cases and emergency for a seed (`select_indices`/
   `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds are asserted in both
   `tests/test_generator.py` and `tests/js/game.test.mjs`; change the algorithm in both places or neither.
   Release subsets (optional `releases` in the pool, e.g. `v2.0`): the same draw runs on the subset in its listed
@@ -58,6 +59,8 @@ Invariants that span files:
   `select_run` in `generator.py`). Without a release nothing changes. An unknown release name is an error in every
   twin (CLI exit 1 listing the known ones; JS `releaseSubset`/`selectRun` in `random.js` throw `UnknownReleaseError`
   and `/play/?release=x` shows the known ones on the start screen with Start disabled), never a silent fallback.
+  Known values live in the shared fixtures `tests/parity/seeds.json` and `zones.json`, read by pytest, Node and
+  the C# tests; regenerate with `scripts/parity.py` (a pytest test fails when they are stale), never by hand.
 - **Zone rule parity**: `safety/zones.py` and `web/js/zones.js` (distance from body surface, radius 0.25 m, and from
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
   elevation + 2.25 m; negative elevation raises in both; DL → violation always, DV → violation without the level's

@@ -84,6 +84,7 @@ uv run hv-game cases --seed 42 --release v2.0   # the same within the v2.0 subse
 uv run hv-game export            # write web/data/cases.json
 uv run python scripts/kanban.py  # agent kanban board (move/render/sync)
 uv run python scripts/usage.py   # CHANGELOG usage line (Claude Code tokens, API-equivalent cost)
+uv run python scripts/parity.py  # regenerate the parity fixtures tests/parity/*.json (--check)
 ```
 
 ## Structure
@@ -99,8 +100,8 @@ web/                    static game (three.js, no build): index.html, js/, css/,
 kanban/board.json       agent tasks (planner, researcher, executor, reviewer, tester, generalist)
 .claude/agents/         the project's Claude Code agents
 docs/                   MkDocs site (readthedocs theme) incl. safety-basis.md
-scripts/                kanban.py, usage.py, check_tools.py
-tests/                  pytest + tests/js (node --test)
+scripts/                kanban.py, usage.py, check_tools.py, parity.py
+tests/                  pytest + tests/js (node --test) + tests/parity (shared seed/zone fixtures)
 ```
 
 ## Documentation
