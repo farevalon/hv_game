@@ -20,3 +20,6 @@ web/data/cases.json
 docs/kanban.md
 site/
 docs/cases.md
+
+# agent worktrees (Claude Code isolation)
+.claude/worktrees/
