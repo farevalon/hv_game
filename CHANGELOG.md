@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### E04 CO2 reach, CI job for the C# rules, Unity license guide (PR link pending, not merged yet)
+### E04 CO2 reach, CI job for the C# rules, Unity license guide ([#37](https://github.com/farevalon/hv_game/pull/37), not merged yet)
 
 #### Added
 
