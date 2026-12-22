@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2 (Unity), first wave: C# rules library (PR link pending, not merged yet)
+### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), not merged yet)
 
 #### Added
 
