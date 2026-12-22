@@ -27,6 +27,7 @@ namespace HvGame.Rules.Tests
         /// <remarks>
         /// HVGAME_CASES_JSON names a file exported beforehand (CI). Otherwise the pool is exported with
         /// <c>uv run hv-game export</c> into rules/.build/cases.json; without uv, web/data/cases.json is used if present.
+        /// The export is stopped after HVGAME_EXPORT_TIMEOUT_S seconds (default 300) with an error that says so.
         /// </remarks>
         public static string CasesJson => _casesJson ??= FindOrExport();
 
@@ -53,6 +54,28 @@ namespace HvGame.Rules.Tests
             }
             throw new InvalidOperationException(
                 "no exported pool: install uv, or run `uv run hv-game export`, or set HVGAME_CASES_JSON");
+        }
+
+        /// <summary>Environment variable with the export timeout in seconds.</summary>
+        internal const string TimeoutVariable = "HVGAME_EXPORT_TIMEOUT_S";
+
+        /// <summary>Default export timeout: generous, as the first <c>uv run</c> may create the environment.</summary>
+        internal static readonly TimeSpan DefaultExportTimeout = TimeSpan.FromSeconds(300);
+
+        /// <summary>The export timeout from the value of <see cref="TimeoutVariable"/>; empty means the default.</summary>
+        /// <exception cref="InvalidOperationException">The value is not a positive whole number of seconds.</exception>
+        internal static TimeSpan ExportTimeout(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return DefaultExportTimeout;
+            }
+            if (int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seconds)
+                && seconds > 0 && seconds <= int.MaxValue / 1000)
+            {
+                return TimeSpan.FromSeconds(seconds);
+            }
+            throw new InvalidOperationException($"{TimeoutVariable} must be a positive whole number of seconds, not '{value}'");
         }
 
         private static bool TryExport(string output)
@@ -84,7 +107,23 @@ namespace HvGame.Rules.Tests
                 process.Start();
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
-                process.WaitForExit(); // without a timeout it also waits until both pipes are drained
+                var timeout = ExportTimeout(Environment.GetEnvironmentVariable(TimeoutVariable));
+                if (!process.WaitForExit((int)timeout.TotalMilliseconds))
+                {
+                    try
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // it exited between the timed wait and the kill
+                    }
+                    throw new InvalidOperationException(
+                        $"uv run hv-game export did not finish within {timeout.TotalSeconds:0} s and was stopped. " +
+                        $"Run `uv sync` and `uv run hv-game export` by hand to see why, set {TimeoutVariable} " +
+                        "(seconds) for a slower machine, or set HVGAME_CASES_JSON to a pool exported beforehand.");
+                }
+                process.WaitForExit(); // the timed wait does not wait for the output events; this one does
                 if (process.ExitCode != 0)
                 {
                     throw new InvalidOperationException($"uv run hv-game export failed: {errors}");

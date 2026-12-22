@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
   effective range of a 5 kg CO2 extinguisher (DGUV-I 205-034 Table 3, as recorded in `docs/safety-basis.md`
   § CO2 extinguisher reach and LV distance (E04), T-221). The step text and the CO2 extinguisher item now name the
   5 kg size; Python and Node tests check the window against the real kiosk (T-127).
+- The C# tests' pool export (`RepoData`) gives up after `HVGAME_EXPORT_TIMEOUT_S` seconds (default 300): it stops
+  the uv process tree and fails with a message naming the command, the timeout and the way out, instead of hanging
+  `dotnet test` (T-220).
 
 ### Version 2 (Unity), first wave: C# rules library ([#35](https://github.com/farevalon/hv_game/pull/35), merged 2026-12-22)
 

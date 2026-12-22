@@ -73,7 +73,9 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   `tests/parity/seeds.json`.
 - The C# tests export the pool themselves (`uv run hv-game export --out rules/.build/cases.json`) so they always
   match `cases/pool.yaml`; set `HVGAME_CASES_JSON` to use a file exported beforehand (CI), and without uv they fall
-  back to `web/data/cases.json`.
+  back to `web/data/cases.json`. The export is stopped after `HVGAME_EXPORT_TIMEOUT_S` seconds (default 300, as the
+  first `uv run` may create the environment), and the tests then fail with a message that says so, instead of
+  hanging.
 
 ## Trailer
 
