@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Freeze version 1 (three.js) at /v1/play/ (PR link pending, not merged yet)
+### Freeze version 1 (three.js) at /v1/play/ ([#32](https://github.com/farevalon/hv_game/pull/32), not merged yet)
 
 #### Added
 
