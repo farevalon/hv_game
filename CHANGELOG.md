@@ -33,7 +33,8 @@ All notable changes to this project are documented here. The format follows
 - Review follow-ups: `LightingData.asset` to LFS (binary even with Force Text) and `eol=lf` on Unity YAML (T-209);
   `#nullable enable` in each rules source, as Unity ignores `Directory.Build.props` (T-210); the pool model and the
   step converter carry a library-defined `[Preserve]` against IL2CPP stripping, since Unity reads no `link.xml` in a
-  package (T-211).
+  package (T-211); the NuGet Newtonsoft.Json is pinned to 13.0.2, the version `com.unity.nuget.newtonsoft-json`
+  3.2.1 ships (checked in the package from the Unity registry) (T-212).
 
 #### Usage
 

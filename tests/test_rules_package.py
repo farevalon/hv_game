@@ -39,7 +39,10 @@ def test_newtonsoft_comes_from_unitys_package():
     assert "com.unity.nuget.newtonsoft-json" in manifest["dependencies"]
     assert asmdef["overrideReferences"] is True
     assert asmdef["precompiledReferences"] == ["Newtonsoft.Json.dll"]
-    assert 'Include="Newtonsoft.Json"' in (PACKAGE / "HvGame.Rules.csproj").read_text(encoding="utf-8")
+    csproj = (PACKAGE / "HvGame.Rules.csproj").read_text(encoding="utf-8")
+    # com.unity.nuget.newtonsoft-json 3.2.1 ships Newtonsoft.Json 13.0.2 (source in the csproj comment).
+    assert manifest["dependencies"]["com.unity.nuget.newtonsoft-json"] == "3.2.1"
+    assert '<PackageReference Include="Newtonsoft.Json" Version="13.0.2" />' in csproj
 
 
 def test_sources_do_not_use_unity():
