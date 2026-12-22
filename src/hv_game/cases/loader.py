@@ -1,4 +1,4 @@
-"""Load the case pool from YAML and export it as JSON for the web game."""
+"""Load the case pool from YAML and export it as JSON for the web game and the Unity game."""
 
 from __future__ import annotations
 
@@ -17,6 +17,9 @@ POOL_PATH = ROOT / "cases" / "pool.yaml"
 
 EXPORT_PATH = ROOT / "web" / "data" / "cases.json"
 """Where the web game reads the pool from."""
+
+UNITY_EXPORT_PATH = ROOT / "unity" / "Assets" / "StreamingAssets" / "cases.json"
+"""Where the Unity game (version 2) reads the pool from: the same JSON, all releases (picked at run time)."""
 
 
 def load_pool(path: Path = POOL_PATH) -> Pool:
