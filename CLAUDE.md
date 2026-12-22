@@ -20,6 +20,7 @@ uv run python -m pytest                   # all tests (also runs tests/js via No
 uv run python -m pytest tests/test_zones.py::test_judge   # a single test
 node --test tests/js/*.test.mjs          # JS tests only (needs web/data/cases.json)
 uv run pre-commit run --all-files         # same checks as CI (hygiene, ruff, uv-lock, reuse, pytest)
+uv run python scripts/parity.py           # regenerate tests/parity/*.json (seed + zone fixtures); --check
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
@@ -39,7 +40,7 @@ Two halves joined by one JSON file:
   `web/js/random.js` and `web/js/zones.js`.
 - **Game (static, `web/`)**: ES modules + vendored three.js 0.170 via an import map, no build step.
   `main.js` wires everything; `game.js` holds all rules (route, steps, zones, penalties, report, the tool in hand:
-  1–9/wheel select a carried tool, `X` → `useHeldTool`, steps of `type: use`) and is pure (no
+  1–9/wheel select a carried tool, `Q` → `switchToLastTool` (back to `previousHeld`, Quake-style), `X` → `useHeldTool`, steps of `type: use`) and is pure (no
   three.js/DOM) so `tests/js/game.test.mjs` runs it in Node; `stations.js` has one builder per `station` value;
   `controls.js` is input plus camera placement (third person by default, `V` = first person; VR forces first
   person; `climbTo` puts the feet on a ladder and locks movement, `C` climbs down via `game.climbDown`); `player.js` is the worker model, its animations and the first-person view model of the held tool (no rules); `thermal.js` draws the C06 heat map and the C12 live viewfinder of the held thermographic camera (pure; `deltaClass` applies the pool's `thermography` bands);
@@ -65,7 +66,7 @@ Two halves joined by one JSON file:
 
 Invariants that span files:
 
-- **Seed parity**: Python and JS selection must give the same cases and emergency for a seed (`select_indices`/
+- **Seed parity**: Python and JS (and later C#) selection must give the same cases and emergency for a seed (`select_indices`/
   `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds are asserted in both
   `tests/test_generator.py` and `tests/js/game.test.mjs`; change the algorithm in both places or neither.
   Release subsets (optional `releases` in the pool, e.g. `v2.0`): the same draw runs on the subset in its listed
@@ -73,6 +74,8 @@ Invariants that span files:
   `select_run` in `generator.py`). Without a release nothing changes. An unknown release name is an error in every
   twin (CLI exit 1 listing the known ones; JS `releaseSubset`/`selectRun` in `random.js` throw `UnknownReleaseError`
   and `/play/?release=x` shows the known ones on the start screen with Start disabled), never a silent fallback.
+  Known values live in the shared fixtures `tests/parity/seeds.json` and `zones.json`, read by pytest, Node and
+  the C# tests; regenerate with `scripts/parity.py` (a pytest test fails when they are stale), never by hand.
 - **Zone rule parity**: `safety/zones.py` and `web/js/zones.js` (distance from body surface, radius 0.25 m, and from
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
   elevation + 2.25 m; negative elevation raises in both; DL → violation always, DV → violation without the level's

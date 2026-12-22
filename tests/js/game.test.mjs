@@ -2,10 +2,64 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mulberry32, selectIndices } from "../../web/js/random.js";
-import { classify, judge, distanceToBox } from "../../web/js/zones.js";
+import { mulberry32, selectIndices, selectEmergency, selectRun, releaseSubset, UnknownReleaseError } from "../../web/js/random.js";
+import { classify, judge, distanceToBox, BODY_RADIUS_M, REACH_HEIGHT_M } from "../../web/js/zones.js";
 import { Game, PENALTY, DEATH_SECONDS, strikePoint } from "../../web/js/game.js";
 import { THERMOGRAM, hotSpot, temperatureAt, ironColour, drawThermogram } from "../../web/js/thermal.js";
+
+// Shared parity fixtures (scripts/parity.py; also read by tests/test_generator.py, tests/test_zones.py and the C# tests).
+const SEEDS = JSON.parse(readFileSync(new URL("../parity/seeds.json", import.meta.url), "utf8"));
+const ZONES = JSON.parse(readFileSync(new URL("../parity/zones.json", import.meta.url), "utf8"));
+const POOL = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+
+test("parity fixture: mulberry32, selectIndices and selectEmergency match the Python generator", () => {
+  for (const { seed, first } of SEEDS.mulberry32) {
+    const rand = mulberry32(seed);
+    assert.deepEqual(first.map(() => rand()), first, `mulberry32(${seed})`);
+  }
+  for (const { pool_size, count, seed, indices } of SEEDS.select_indices) {
+    assert.deepEqual(selectIndices(pool_size, count, seed), indices, `selectIndices(${pool_size}, ${count}, ${seed})`);
+  }
+  for (const { pool_size, seed, index } of SEEDS.select_emergency) {
+    assert.equal(selectEmergency(pool_size, seed), index, `selectEmergency(${pool_size}, ${seed})`);
+  }
+  assert.equal(SEEDS.emergency_salt, 0x5bd1e995);
+  assert.equal(SEEDS.pool_size, POOL.cases.length);
+});
+
+test("parity fixture: runs of the whole pool and of each release match the Python generator", () => {
+  assert.deepEqual(POOL.releases, SEEDS.releases);
+  for (const { seed, release, cases, emergency } of SEEDS.runs) {
+    const run = selectRun(POOL, seed, release, SEEDS.cases_per_run);
+    assert.deepEqual([run.cases.map((c) => c.id), run.emergency.id], [cases, emergency], `seed ${seed} release ${release}`);
+  }
+  for (const name of SEEDS.unknown_releases) assert.throws(() => selectRun(POOL, 42, name), UnknownReleaseError, name);
+});
+
+test("parity fixture: zones, verdicts and distances match zones.py", () => {
+  assert.equal(ZONES.body_radius_m, BODY_RADIUS_M);
+  assert.equal(ZONES.reach_height_m, REACH_HEIGHT_M);
+  const levels = POOL.voltages;
+  for (const { voltage, distance_m, zone } of ZONES.classify) {
+    assert.equal(classify(distance_m, levels[voltage]), zone, `${voltage} ${distance_m}`);
+  }
+  for (const { voltage, distance_m, kit, equipped, verdict } of ZONES.judge) {
+    assert.equal(judge(distance_m, levels[voltage], new Set(equipped)), verdict, `${voltage} ${distance_m} ${kit}`);
+  }
+  const box = (min, max) => ({ min: { x: min[0], y: min[1], z: min[2] }, max: { x: max[0], y: max[1], z: max[2] } });
+  for (const p of ZONES.positions) {
+    const d = distanceToBox(p.x, p.z, box(p.min, p.max), undefined, undefined, p.elevation_m);
+    assert.ok(Math.abs(d - p.distance_m) < 1e-9, `${p.label}: ${d} != ${p.distance_m}`);
+    for (const [key, level] of Object.entries(levels)) {
+      assert.equal(classify(d, level), p.zone[key], `${p.label} ${key}`);
+      assert.equal(judge(d, level, new Set()), p.verdict_without_ppe[key], `${p.label} ${key} no PPE`);
+      assert.equal(judge(d, level, new Set(level.required_ppe)), p.verdict_with_required_ppe[key], `${p.label} ${key} PPE`);
+    }
+  }
+  for (const p of ZONES.negative_elevation_raises) {
+    assert.throws(() => distanceToBox(p.x, p.z, box(p.min, p.max), undefined, undefined, p.elevation_m), RangeError);
+  }
+});
 
 const hv = { label: "24 kV", dl_m: 0.22, dv_m: 1.5, required_ppe: ["arc_suit", "helmet"] };
 const lv = { label: "460 V", dl_m: 0, dv_m: 0.5, required_ppe: ["gloves"] };
@@ -251,7 +305,6 @@ test("the thermogram shows the C06 hot terminal with a neutral ΔT reading", () 
   assert.ok(rects > 1000);
 });
 
-import { selectEmergency } from "../../web/js/random.js";
 import { allowedSeconds, partName } from "../../web/js/game.js";
 
 test("emergency selection matches the Python generator", () => {
@@ -260,8 +313,6 @@ test("emergency selection matches the Python generator", () => {
   for (const [seed, index] of Object.entries(known)) assert.equal(selectEmergency(4, Number(seed)), index);
   assert.throws(() => selectEmergency(0, 1));
 });
-
-import { releaseSubset, selectRun, UnknownReleaseError } from "../../web/js/random.js";
 
 test("release v2.0 selection matches the Python generator", () => {
   // Same table as tests/test_generator.py::RELEASE_KNOWN (the draw on the subset in its listed order).
@@ -956,6 +1007,45 @@ test("1-9 and the wheel select carried tools only, in pool order, wrapping; empt
   game.toggleItem("insulating_cover");
   assert.equal(game.held, null);
   assert.equal(game.hold("helmet"), null); // only a carried tool can be held
+});
+
+test("Q (switchToLastTool) swaps the tool in hand with the previous one, Quake-style; no-op without one", () => {
+  const { game } = makeGame();
+  const held = [];
+  game.on("held", (id) => held.push(id));
+  const helds = () => held;
+  assert.equal(game.previousHeld, null);
+  assert.equal(game.switchToLastTool(), null); // nothing carried, no previous tool
+  game.toggleItem("insulating_cover"); // first tool: into the empty hand (the previous hand was empty)
+  assert.equal(game.held, "insulating_cover");
+  assert.equal(game.previousHeld, null);
+  const before = helds().length;
+  assert.equal(game.switchToLastTool(), "insulating_cover"); // empty previous: no-op, no event
+  assert.equal(helds().length, before);
+  game.toggleItem("hv_detector");
+  game.toggleItem("padlock_tag");
+  game.selectSlot(1); // hv_detector
+  assert.equal(game.previousHeld, "insulating_cover");
+  assert.equal(game.switchToLastTool(), "insulating_cover");
+  assert.equal(game.switchToLastTool(), "hv_detector"); // repeated Q toggles between the two
+  assert.equal(game.switchToLastTool(), "insulating_cover");
+  assert.equal(helds().at(-1), "insulating_cover"); // emits "held" like hold()
+  game.cycleTool(-1); // the wheel also sets the previous tool: insulating_cover -> padlock_tag
+  assert.equal(game.held, "padlock_tag");
+  assert.equal(game.switchToLastTool(), "insulating_cover");
+  game.selectSlot(1); // hv_detector, previous insulating_cover
+  game.toggleItem("insulating_cover"); // put the previous tool down
+  const count = helds().length;
+  assert.equal(game.switchToLastTool(), "hv_detector"); // previous no longer carried: no-op
+  assert.equal(helds().length, count);
+  game.toggleItem("hv_detector"); // put the tool in hand down: the next carried tool (padlock) takes its place
+  assert.equal(game.held, "padlock_tag");
+  assert.equal(game.previousHeld, "hv_detector");
+  assert.equal(game.switchToLastTool(), "padlock_tag"); // hv_detector was put down: no-op
+  game.toggleItem("hv_detector"); // carried again: Q goes back to it
+  assert.equal(game.switchToLastTool(), "hv_detector");
+  game.selectSlot(1); // already in hand: no change, the previous tool stays
+  assert.equal(game.previousHeld, "padlock_tag");
 });
 
 test("X uses the held tool: an interact step that needs it works as with E; no tool, wrong place give feedback", () => {

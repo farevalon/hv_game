@@ -11,7 +11,8 @@ globalThis.document ??= { addEventListener: (type, fn) => (handlers[type] ??= []
 const fire = (type) => (handlers[type] ?? []).forEach((fn) => fn({}));
 globalThis.window ??= { addEventListener: () => {} };
 const THREE = await import(three);
-const { FirstPersonControls: Controls } = await import("../../web/js/controls.js");
+const { FirstPersonControls: Controls, LAST_TOOL_KEY, slotForKey } = await import("../../web/js/controls.js");
+const { readFileSync, readdirSync } = await import("node:fs");
 
 /** A canvas stand-in whose requestPointerLock returns a promise the test settles by hand. */
 function fakeCanvas() {
@@ -101,4 +102,20 @@ test("a browser without a promise ends the request through pointerlockchange", (
   fire("pointerlockchange");
   controls.lock();
   assert.equal(requests, 2);
+});
+
+test("Q is the last-tool key and no other binding uses it (T-203)", () => {
+  assert.equal(LAST_TOOL_KEY, "KeyQ");
+  assert.equal(slotForKey("KeyQ"), null);
+  const dir = new URL("../../web/js/", import.meta.url);
+  const sources = Object.fromEntries(
+    readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => [f, readFileSync(new URL(f, dir), "utf8")]),
+  );
+  // Every key code the game binds, across all modules: Q appears only as LAST_TOOL_KEY in controls.js.
+  const bound = new Set(Object.values(sources).flatMap((src) => [...src.matchAll(/"Key([A-Z])"/g)].map((m) => m[1])));
+  assert.deepEqual([...bound].sort(), ["A", "C", "D", "E", "I", "M", "Q", "S", "T", "V", "W", "X"]);
+  const withQ = Object.entries(sources).filter(([, src]) => /"KeyQ"|'KeyQ'|e\.key === "q"/i.test(src)).map(([f]) => f);
+  assert.deepEqual(withQ, ["controls.js"]);
+  assert.equal(sources["controls.js"].match(/"KeyQ"/g).length, 1);
+  assert.match(sources["main.js"], /e\.code === LAST_TOOL_KEY && !ui\.open\) \{\s*game\.switchToLastTool\(\)/);
 });

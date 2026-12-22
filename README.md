@@ -46,8 +46,8 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 1. Open the **Play** link above in Chrome, Edge or Firefox on a computer. Nothing needs installing.
 2. Read the five stations on the start screen and click **Start**. Then click into the view to capture the mouse.
 3. Move with **W A S D** and look with the mouse. Aim the crosshair at equipment and press **E** to act, inspect or
-   answer. Press **I** to put on PPE or pick tools, **1–9** or the mouse wheel to choose the tool in your hand and
-   **X** to use it, **V** to switch between third and first person, and **M** for
+   answer. Press **I** to put on PPE or pick tools, **1–9** or the mouse wheel to choose the tool in your hand,
+   **Q** for the last tool (switch back and forth like in Quake) and **X** to use it, **V** to switch between third and first person, and **M** for
    sound on or off, **T** to hide or show the task panel. Tick **Guide me** on the start screen for numbered
    markers above the stations in route order (current one yellow, done ones ticked). Where a part must be replaced at height, **E** on the
    ladder climbs it (you cannot walk while on it) and **C** climbs down; climbing before the part is switched off
@@ -84,6 +84,7 @@ uv run hv-game cases --seed 42 --release v2.0   # the same within the v2.0 subse
 uv run hv-game export            # write web/data/cases.json
 uv run python scripts/kanban.py  # agent kanban board (move/render/sync)
 uv run python scripts/usage.py   # CHANGELOG usage line (Claude Code tokens, API-equivalent cost)
+uv run python scripts/parity.py  # regenerate the parity fixtures tests/parity/*.json (--check)
 ```
 
 ## Structure
@@ -101,8 +102,8 @@ web/                    static game (three.js, no build): index.html, js/, css/,
 kanban/board.json       agent tasks (planner, researcher, executor, reviewer, tester, generalist)
 .claude/agents/         the project's Claude Code agents
 docs/                   MkDocs site (readthedocs theme) incl. safety-basis.md
-scripts/                kanban.py, usage.py, check_tools.py
-tests/                  pytest + tests/js (node --test)
+scripts/                kanban.py, usage.py, check_tools.py, parity.py
+tests/                  pytest + tests/js (node --test) + tests/parity (shared seed/zone fixtures)
 ```
 
 ## Documentation

@@ -220,7 +220,7 @@ export class Hud {
     g.fillStyle = "#b0bec5";
     g.font = "bold 20px sans-serif";
     g.fillText("EQUIPPED (I = inventory)", 20, 180);
-    // Tool in hand (1-9 or the mouse wheel select it, X uses it).
+    // Tool in hand (1-9 or the mouse wheel select it, Q = last tool, X uses it).
     g.fillStyle = state.held ? "#00e5ff" : "#78909c";
     g.font = "bold 16px sans-serif";
     const hand = state.held ? `IN HAND ${state.held.slot}: ${state.held.label}` : "HAND EMPTY (1-9 / wheel)";

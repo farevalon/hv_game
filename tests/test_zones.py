@@ -1,10 +1,18 @@
-"""Approach zones (EN 50110-1 / DGUV V3 values from the pool)."""
+"""Approach zones (EN 50110-1 / DGUV V3 values from the pool).
 
+Besides the cases below, every row of the shared parity fixture ``tests/parity/zones.json`` (scripts/parity.py) is
+checked; ``tests/js/game.test.mjs`` and the C# rules tests read the same file.
+"""
+
+import json
 import math
+from pathlib import Path
 
 import pytest
 
-from hv_game.safety.zones import Verdict, Zone, classify, distance_to_box, judge
+from hv_game.safety.zones import BODY_RADIUS_M, REACH_HEIGHT_M, Verdict, Zone, classify, distance_to_box, judge
+
+ZONES = json.loads((Path(__file__).parent / "parity" / "zones.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture
@@ -52,3 +60,33 @@ def test_distance_from_a_ladder():
 def test_negative_elevation():
     with pytest.raises(ValueError):
         distance_to_box(0, 0, (0, 0, 0), (1, 1, 1), elevation_m=-0.1)
+
+
+def test_fixture_constants():
+    assert (ZONES["body_radius_m"], ZONES["reach_height_m"]) == (BODY_RADIUS_M, REACH_HEIGHT_M)
+
+
+@pytest.mark.parametrize("row", ZONES["classify"], ids=lambda r: f"{r['voltage']}-{r['distance_m']}")
+def test_classify_fixture(pool, row):
+    assert classify(row["distance_m"], pool.voltages[row["voltage"]]) == row["zone"]
+
+
+@pytest.mark.parametrize("row", ZONES["judge"], ids=lambda r: f"{r['voltage']}-{r['distance_m']}-{r['kit']}")
+def test_judge_fixture(pool, row):
+    assert judge(row["distance_m"], pool.voltages[row["voltage"]], row["equipped"]) == row["verdict"]
+
+
+@pytest.mark.parametrize("row", ZONES["positions"], ids=lambda r: r["label"])
+def test_position_fixture(pool, row):
+    d = distance_to_box(row["x"], row["z"], row["min"], row["max"], elevation_m=row["elevation_m"])
+    assert d == pytest.approx(row["distance_m"], abs=1e-9)
+    for key, level in pool.voltages.items():
+        assert classify(d, level) == row["zone"][key]
+        assert judge(d, level, []) == row["verdict_without_ppe"][key]
+        assert judge(d, level, level.required_ppe) == row["verdict_with_required_ppe"][key]
+
+
+@pytest.mark.parametrize("row", ZONES["negative_elevation_raises"], ids=lambda r: str(r["elevation_m"]))
+def test_negative_elevation_fixture(row):
+    with pytest.raises(ValueError):
+        distance_to_box(row["x"], row["z"], row["min"], row["max"], elevation_m=row["elevation_m"])
