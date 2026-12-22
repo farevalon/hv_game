@@ -67,8 +67,9 @@ Two halves joined by one JSON file:
 Invariants that span files:
 
 - **Seed parity**: Python, JS and C# (`rules/HvGame.Rules/Runtime/Selection.cs`) selection must give the same cases and emergency for a seed (`select_indices`/
-  `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds are asserted in both
-  `tests/test_generator.py` and `tests/js/game.test.mjs`; change the algorithm in both places or neither.
+  `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds live in
+  `tests/parity/seeds.json`, read by `tests/test_generator.py`, `tests/js/game.test.mjs` and the C# `SelectionTests`;
+  change the algorithm in all three places or none.
   Release subsets (optional `releases` in the pool, e.g. `v2.0`): the same draw runs on the subset in its listed
   order (`select_indices(len(cases), 5, seed)`, `select_emergency(len(emergencies), seed)`; `release_subset`/
   `select_run` in `generator.py`). Without a release nothing changes. An unknown release name is an error in every
@@ -79,7 +80,7 @@ Invariants that span files:
 - **Zone rule parity**: `safety/zones.py`, `web/js/zones.js` and `rules/HvGame.Rules/Runtime/Zones.cs` (version 2; its tests
   read `tests/parity/zones.json`) (distance from body surface, radius 0.25 m, and from
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
-  elevation + 2.25 m; negative elevation raises in both; DL → violation always, DV → violation without the level's
+  elevation + 2.25 m; negative elevation raises in all three; DL → violation always, DV → violation without the level's
   `required_ppe`).
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
