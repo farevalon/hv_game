@@ -58,6 +58,8 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   needed, an unknown field or an unknown step type fails with a message naming the case and step, e.g.
   `case C02 step c02-operate (cases[1].steps[2]): unknown step type 'jump'`. Add a field to schema.py and the C#
   model together.
+- `Zones.cs` is the third twin of the zone rule (`zones.py`, `zones.js`); its tests read the shared fixture
+  `tests/parity/zones.json`, so the three agree on the same rows.
 - The C# tests export the pool themselves (`uv run hv-game export --out rules/.build/cases.json`) so they always
   match `cases/pool.yaml`; set `HVGAME_CASES_JSON` to use a file exported beforehand (CI), and without uv they fall
   back to `web/data/cases.json`.

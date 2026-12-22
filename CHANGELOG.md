@@ -20,6 +20,9 @@ All notable changes to this project are documented here. The format follows
   `rules/.build` (T-67).
 - C# pool model and `PoolLoader` (Newtonsoft.Json) for the exported `cases.json`, with schema.py's field names,
   steps by `type` and the release subsets; strict, with errors that name the case and step (T-68).
+- C# `Zones` (`Classify`, `Judge`, `DistanceToBox` with body radius, 2.25 m reach and ladder elevation; negative
+  distance or elevation throws), the twin of `zones.py` and `zones.js`; its tests read the shared fixture
+  `tests/parity/zones.json` and the voltage levels from the exported pool (T-71).
 
 #### Usage
 

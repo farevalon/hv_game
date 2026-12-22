@@ -76,7 +76,8 @@ Invariants that span files:
   and `/play/?release=x` shows the known ones on the start screen with Start disabled), never a silent fallback.
   Known values live in the shared fixtures `tests/parity/seeds.json` and `zones.json`, read by pytest, Node and
   the C# tests; regenerate with `scripts/parity.py` (a pytest test fails when they are stale), never by hand.
-- **Zone rule parity**: `safety/zones.py` and `web/js/zones.js` (distance from body surface, radius 0.25 m, and from
+- **Zone rule parity**: `safety/zones.py`, `web/js/zones.js` and `rules/HvGame.Rules/Runtime/Zones.cs` (version 2; its tests
+  read `tests/parity/zones.json`) (distance from body surface, radius 0.25 m, and from
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
   elevation + 2.25 m; negative elevation raises in both; DL → violation always, DV → violation without the level's
   `required_ppe`).
