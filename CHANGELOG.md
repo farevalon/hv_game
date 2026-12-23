@@ -37,7 +37,11 @@ All notable changes to this project are documented here. The format follows
   unknown JSON field fails (`MissingMemberHandling.Error`), so a field game.js's stations gain must be added in C#
   too (T-233).
 
-### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
+#### Usage
+
+**Claude Code usage:** 1 session, 354,884,198 tokens (5,062 in / 1,792,914 out / 10,316,180 cache write / 342,770,042 cache read), API-equivalent cost $159.66 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#37 (all work since 2026-12-22), so the lines overlap.
+
+### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), merged 2026-12-22)
 
 #### Added
 
