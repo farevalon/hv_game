@@ -150,8 +150,10 @@ visible Editor window.
 
 ```text
 unity/
-  Assets/Scenes/Boot.unity          empty boot scene, the only scene in Build Settings
+  Assets/Scenes/Boot.unity          boot scene (camera, Boot + start screen), the only scene in Build Settings
   Assets/Scripts/HvGame.Game.asmdef the game assembly (references HvGame.Rules and Unity.InputSystem)
+  Assets/Scripts/Boot/              Boot, RunOptions, BootResult, StartScreen (T-85)
+  Assets/UI/                        UI Toolkit: PanelSettings, Theme/ (Hv.tss, tokens.uss), Screens/ (Start)
   Assets/Settings/URP-Web*.asset    the one URP tier (pipeline + renderer); a mobile tier gets a URP-Mobile pair
   Assets/Tests/EditMode             edit-mode tests (HvGame.Tests.EditMode, Editor only)
   Assets/Tests/PlayMode             play-mode tests (HvGame.Tests.PlayMode)
@@ -180,7 +182,8 @@ unity/
   (`-warnaserror+:CS8632`) makes a missing `#nullable enable` a compile error in Unity too.
 - **Tests:** `HvGame.Tests.EditMode` checks that the rules assembly loads, that `Game.Num` prints numbers as
   JavaScript does under Mono (`Num(0.1 + 0.2) == "0.30000000000000004"`, `Num(2.25) == "2.25"`) and that Boot is
-  the only build scene; `HvGame.Tests.PlayMode` loads the Boot scene.
+  the only build scene; `HvGame.Tests.PlayMode` loads the Boot scene. The Boot tests are listed under
+  [Boot scene and start screen](#boot-scene-and-start-screen).
 - **Git:** `unity/.gitignore` keeps `Library/`, `Temp/`, `Obj/`, `Logs/`, `UserSettings/`, `Builds/` and the
   generated `*.csproj`/`*.sln` out; binaries go to Git LFS (see [Git LFS](#git-lfs)). The whitespace hooks of
   pre-commit skip what Unity writes itself (`ProjectSettings/`, `packages-lock.json`, `.meta`, `.asset`, `.unity`,
@@ -191,9 +194,31 @@ Open, compile and test it headless (the Editor's first import takes several minu
 ```bash
 # compile check: import and compile, then quit (read the log for "error CS")
 D:/UnityEditors/6000.7.1f1/Editor/Unity.exe -batchmode -nographics -quit -projectPath unity -buildTarget WebGL -logFile D:/claude-tmp/unity-open.log
-# edit-mode tests (Unity's -runTests); --mode PlayMode for the play-mode tests
-unity test unity --mode EditMode --output D:/claude-tmp/editmode-results.xml --timeout 1500 -- -nographics
+# edit-mode tests (exports cases.json first; --platform editmode|playmode|all, default editmode)
+uv run python scripts/unity.py test
 ```
+
+`scripts/unity.py test` is the local test runner (T-227): it runs `hv-game export --unity`, then
+`Unity.exe -batchmode -nographics -projectPath unity -buildTarget WebGL -runTests -testPlatform <EditMode|PlayMode>`
+once per platform (one Editor at a time), reads the NUnit XML and prints passed / failed / skipped with the
+failing tests. It runs edit mode by default: play mode runs in CI (`unity.yml`), and `--platform playmode|all` runs
+it locally when needed. Results and logs go to `unity/Logs/` (`results-<platform>.xml`, `<platform>.log`; gitignored).
+
+- **Editor:** `HVGAME_UNITY` (path to `Unity.exe`) if set; else the project's version from
+  `ProjectSettings/ProjectVersion.txt` in the folders `scripts/check_tools.py` searches (`UNITY_EDITORS_DIR`,
+  `D:/UnityEditors`, the Hub folders); else `unity editors path <version>` of the Unity CLI. Another Editor version
+  is never used, as it would upgrade the project.
+- **Time-out:** `HVGAME_UNITY_TIMEOUT_S` per Unity run, default 1800 s for tests (the first import of a fresh
+  checkout takes several minutes) and 5400 s for `build`; on a time-out the Editor and its child processes are stopped by PID.
+- **Exit codes:** 0 all passed, 1 a test failed, 2 bad arguments, 3 no Editor, 4 the project is open in another
+  Editor (`unity/Temp/UnityLockfile` is held; a stale file after a crash does not block), 5 time-out, 6 Unity ended
+  without results (the compiler error lines of the log are printed, nothing else from it).
+- **Caches on another drive:** the runner passes the environment through, so set `UPM_CACHE_ROOT` (package cache)
+  and `TEMP`/`TMP` in your shell when the system drive must stay free, e.g. on the maintainer's PC
+  `UPM_CACHE_ROOT=D:\Unity\cache TEMP=D:\Unity\Temp TMP=D:\Unity\Temp`.
+- `tests/test_unity_runner.py` covers the runner with a fake Editor (a Python script that writes a canned NUnit XML);
+  the real run is opt-in (`HVGAME_UNITY_TESTS=1 uv run python -m pytest tests/test_unity_runner.py`), so pytest and
+  pre-commit stay fast.
 
 To work in the Editor, open `unity/` in Unity Hub or with `unity open unity` (accept the Editor terms once when
 asked). Always open the `unity/` folder, never the repository root.
@@ -206,6 +231,88 @@ every start, and `uv run hv-game export --unity --check` fails when the copy is 
 release subset (`releases` in the pool); the game picks the release at run time, like `/play/?release=`, so there is
 no `--release` on export. The file and the `.meta` Unity creates for it are gitignored: run the export before opening
 the project or starting a batchmode run (the CI Unity job does the same).
+
+### Boot scene and start screen
+
+`Assets/Scenes/Boot.unity` holds the camera and one `Boot` object with three components (T-85):
+
+- `Boot` (`Assets/Scripts/Boot/Boot.cs`) loads `StreamingAssets/cases.json` with `UnityWebRequest`, the same code
+  path in the Editor (a `file://` URI) and in WebGL (the page's `StreamingAssets/` URL), and shows a load error when
+  the request fails. It reads `?seed=` and `?release=` from `Application.absoluteURL` in a web build, from the
+  command-line arguments `-seed N -release R` elsewhere, or from `Boot.QueryOverride` in tests.
+  `Boot.CaseIds` is the drawn route (the emergency at its position) for browser checks (T-102).
+- `RunOptions` reads the address like /play/: the seed is the leading integer of `?seed=` (JavaScript `parseInt`)
+  if it is >= 0, else a random seed below 1,000,000; an absent or empty `?release=` means
+  `RunOptions.DefaultRelease` (`v2.0`, the one place that value lives; T-199 switches to the whole pool).
+- `BootResult.Create` parses the pool with the rules package's `PoolLoader`, draws the run with
+  `Selection.SelectRun` and creates the rules `Game` (with placeholder stations until M4 builds the world). An
+  unknown release (also a wrong case such as `V2.0`) is never replaced: the start screen names the bad value and
+  the known releases, and Start stays disabled, as in /play/. A bad pool is a load error.
+- `StartScreen` with a `PanelRenderer` (UI Toolkit, `Assets/UI/Screens/Start.uxml` and `Start.uss`,
+  `Assets/UI/PanelSettings.asset` at 1366 x 768 with the theme `Assets/UI/Theme/Hv.tss`, which imports the default
+  runtime theme and `tokens.uss`, the palette of [Unity UI](unity-ui.md#palette)) shows the run label, the five
+  stations with id and voltage, the emergency line and the route clock. Start acts once; the briefing and the
+  world come with M4. On a load error only the message and Reload are shown.
+
+Tests: edit mode `RunOptionsTests` (address parsing) and `BootResultTests` (bad JSON, unknown release, ready run);
+play mode `BootTests` loads the Boot scene and checks that seed 42 with `v2.0` draws the cases and emergency of
+`tests/parity/seeds.json` (the fixture generated from the Python selection, the same as
+`uv run hv-game cases --seed 42 --release v2.0`), that an unknown release keeps Start disabled with the known
+releases named, that a missing `cases.json` shows the load error, and that an empty `?release=` plays `v2.0`.
+
+### WebGL build
+
+The WebGL game is built on GitHub, not on a laptop: the `unity-build` job of `.github/workflows/unity.yml` (T-101)
+runs the build script below and uploads the artifact `unity-webgl`, and the size check runs on that artifact. To
+look at a CI build locally, unpack the artifact into `unity/Builds/WebGL` and serve it:
+
+```bash
+uv run python scripts/unity.py size      # the size check alone (no Editor), on unity/Builds/WebGL or a given folder
+uv run python main.py --port 8777        # then open http://localhost:8777/unity/?seed=42&release=v2.0
+uv run python scripts/unity.py build     # heavy, optional: a local build (export, build, size check)
+```
+
+A local build is possible but heavy: the first build of a checkout compiles IL2CPP and the engine to WebAssembly
+and did not finish within 30 minutes on the maintainer's laptop (stopped at the time-out); later builds reuse
+`unity/Library/Bee`. No local build has completed yet, so the download size is only known from CI.
+
+- **Build script:** `unity/Assets/Editor/BuildScript.cs` (assembly `HvGame.Editor`, Editor only).
+  `HvGame.Editor.BuildScript.WebGL()` is the menu item *HV Game > Build WebGL* and the batchmode entry
+  (`-executeMethod HvGame.Editor.BuildScript.WebGL`, GameCI's `buildMethod` in T-101). It builds the enabled scenes
+  of the Build Settings to `unity/Builds/WebGL` (gitignored by `unity/.gitignore`, deleted first so no stale file
+  counts), logs the result and, in batchmode, exits with 1 when `BuildReport.summary.result` is not `Succeeded`,
+  with the error messages in the log.
+- **Settings** (applied by the build script on every build and also stored in `ProjectSettings/`, so the Editor,
+  local builds and CI agree): Brotli with the decompression fallback (below); Strip Engine Code; managed stripping **High** (the rules
+  package marks every type Newtonsoft fills by reflection with its own `[Preserve]`, see the rules section; a
+  `unity/Assets/link.xml` is only needed if a stripped build fails to load the pool); exceptions *Explicitly
+  Thrown Exceptions Only* (`PoolLoader` and `Boot` catch thrown exceptions, so *None* would abort on a bad pool);
+  IL2CPP code generation *Optimize size*; the *Minimal* WebGL template; data caching on; no debug symbols. The Wasm
+  code optimisation (*Disk Size*) is stored per machine in `Library/`, so the script sets it on every build.
+- **Size budget:** `scripts/unity.py size` (and `build` after building) sums the files in `Build/` (what the
+  loader downloads, compressed as served) and fails with exit code 8 above 40 MB (1 MB = 1,000,000 bytes);
+  `HVGAME_WEBGL_MAX_MB` overrides it for experiments. CI runs the same `size` command on the artifact, so the
+  budget is checked in one place. A failed local build exits with 7; its log is `unity/Logs/build-webgl.log` and
+  its time-out defaults to 5400 s (`HVGAME_UNITY_TIMEOUT_S`).
+- **Compression: Brotli with the decompression fallback.** The Unity 6000.7 manual,
+  [Deploy a Web application](https://docs.unity.com/en-us/engine/6000.7/manual/platform-specific/webgl/building-distribution/deploying),
+  says the browser decompresses natively only when the server sends `Content-Encoding: br` (or `gzip`) with the
+  file, that Chrome and Firefox decode Brotli natively only over HTTPS, and that the decompression fallback embeds
+  a JavaScript decompressor (files get a `.unityweb` extension) for when "server configuration is unavailable to
+  you", at the cost of a larger loader and no WebAssembly streaming. GitHub Pages, the live host, serves files as
+  they are and lets no one set `Content-Encoding`, so a build without the fallback would not start there with
+  either format. With the fallback needed anyway, Brotli is chosen over gzip because its files are smaller, which
+  matters for the 40 MB budget and the download; the loader decompresses it in JavaScript on any host, HTTP or
+  HTTPS. Revisit this if the game moves to a host whose headers can be set (then: fallback off, `Content-Encoding`
+  on the server, WebAssembly streaming).
+- **Serving:** `main.py` serves `unity/Builds/WebGL` at `/unity/` when `index.html` exists, else a 404 page that
+  says to unpack the CI artifact there (or to build it). Types: `application/wasm` for `.wasm`, `application/javascript` for `.js`,
+  `application/octet-stream` for `.data` and `.unityweb`, also for their `.br`/`.gz` variants, which get
+  `Content-Encoding: br`/`gzip` (a build without the fallback); `.unityweb` files get no `Content-Encoding`, the
+  loader decompresses them. `tests/test_main.py` checks this with a fake build folder.
+- **Browser check** (on a CI build, T-102): headless Chromium only (Playwright, `headless: true`, SwiftShader for
+  WebGL), never a visible window; open `/unity/?seed=42&release=v2.0` and wait for the console line
+  `[Boot] seed 42, release v2.0: ...`.
 
 ## Unity UI (version 2)
 
@@ -270,9 +377,22 @@ the branch ruleset; renaming a job blocks merging.
 The `rules` check must be added to the branch ruleset by hand (repository Settings, Rules) after its first green
 run; until then it runs but does not block merging.
 
-The Unity workflow of version 2 (task T-101) needs a Unity license in three repository secrets,
-`UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD`; the owner adds them by following
-[Unity license for CI](unity-ci.md). The other jobs need no secrets.
+`.github/workflows/unity.yml` (version 2, task T-101) runs with GameCI on pushes to `main` and pull requests that
+touch `unity/`, `rules/`, `cases/`, `src/hv_game/`, `scripts/unity.py` or the workflow itself:
+
+| Job | What it runs |
+|---|---|
+| `unity-test` | free disk space, checkout with the cached LFS store, `uv run hv-game export --unity`, the Library cache, `game-ci/unity-test-runner` (edit and play mode; all play-mode tests of the slice run here), results as the artifact `unity-test-results` |
+| `unity-build` | the same setup, `game-ci/unity-builder` with `buildMethod: HvGame.Editor.BuildScript.WebGL`, then `uv run python scripts/unity.py size unity/Builds/WebGL` (40 MB budget) and the artifact `unity-webgl` |
+
+**These two jobs are not required checks yet**: they go into the branch ruleset only after they have run green
+(task T-228), so a failing or skipped Unity run does not block merging until then. Pull requests from forks get
+no secrets and skip both jobs; the workflow never uses `pull_request_target`. Versions, image and sources:
+[GameCI version and image](unity-ci.md#gameci-version-and-image).
+
+The Unity workflow needs a Unity license in three repository secrets, `UNITY_LICENSE`, `UNITY_EMAIL` and
+`UNITY_PASSWORD`; the owner adds them by following [Unity license for CI](unity-ci.md). A step checks that they are
+set without printing them. The other workflows need no secrets, and the Pages workflow checks out without LFS.
 
 `.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
 (see [Architecture](architecture.md#published-site)).

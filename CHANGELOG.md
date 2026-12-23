@@ -6,7 +6,57 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Live dashboard: tasks removed from main stay removed (PR link pending, not merged yet)
+### Version 2, Unity boot and WebGL build ([#50](https://github.com/farevalon/hv_game/pull/50), not merged yet)
+
+#### Added
+
+- `scripts/unity.py test [--platform editmode|playmode|all]`: runs the Unity edit- and play-mode tests headless
+  with the installed Editor (`HVGAME_UNITY`, else the project's version in the folders `check_tools.py` searches,
+  else `unity editors path`), after `hv-game export --unity`; one Editor at a time, NUnit summary with the failing
+  tests, exit codes for failed tests, a missing Editor, a project open in another Editor, a time-out
+  (`HVGAME_UNITY_TIMEOUT_S`) and a run without results; Ctrl+C stops the Editor it started. It runs edit mode by
+  default (play mode runs in CI). `tests/test_unity_runner.py` covers it with a fake Editor; the real run is opt-in
+  (`HVGAME_UNITY_TESTS=1`) (T-227).
+- Unity Boot scene (T-85): `Boot` loads `StreamingAssets/cases.json` with UnityWebRequest (Editor and WebGL),
+  reads `?seed=&release=` like /play/ (`RunOptions`, default release `v2.0` in one constant, random seed when
+  absent), parses with `PoolLoader`, draws with `Selection.SelectRun` and creates the rules `Game`; a UI Toolkit
+  start screen (`Assets/UI/`: PanelSettings, theme with the Okabe-Ito tokens, `Start.uxml`/`Start.uss`) shows the
+  run label, the five stations, the emergency and the route clock, or the unknown-release message with Start
+  disabled, or the load error with Reload (also for an unexpected exception while drawing). `Boot.CaseIds`
+  exposes the drawn route. Edit-mode tests for the address
+  parsing and the boot result, play-mode tests for seed 42 + `v2.0` against `tests/parity/seeds.json`, an unknown
+  release, a missing `cases.json` and an empty `?release=`.
+- WebGL build script (T-86): `HvGame.Editor.BuildScript.WebGL` (menu *HV Game > Build WebGL* and batchmode
+  `-executeMethod`, GameCI's `buildMethod`) builds the Build Settings scenes to `unity/Builds/WebGL` and exits 1 on a
+  failed build. Release settings: Brotli with the decompression fallback (GitHub Pages sends no `Content-Encoding`;
+  reason and source in docs/development.md), engine and managed stripping (High), explicitly thrown exceptions only,
+  IL2CPP *Optimize size*, the Minimal template. `scripts/unity.py size` checks a build's download (files in
+  `Build/`) against the 40 MB budget (`HVGAME_WEBGL_MAX_MB`) without an Editor, for CI's artifact;
+  `scripts/unity.py build` is the heavy, optional local build. `main.py` serves `unity/Builds/WebGL` at `/unity/`
+  with `application/wasm`/`application/javascript` types and `Content-Encoding` only for `.br`/`.gz`, or a 404 page
+  saying how to get a build (`tests/test_main.py`, fake build folder). No local build has completed (the first one
+  did not finish within 30 minutes on the laptop), so the size comes from the CI artifact.
+- `.github/workflows/unity.yml` (T-101): GameCI jobs `unity-test` (`game-ci/unity-test-runner@v4.4.1`, edit and
+  play mode) and `unity-build` (`game-ci/unity-builder@v6.0.1` with `cliVersion` v0.1.85 and
+  `HvGame.Editor.BuildScript.WebGL`, then `scripts/unity.py size` and the artifact `unity-webgl`, kept 5 days), both
+  on the image `unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0`, with free disk space, a cached LFS store and Library
+  cache, a check that the three Unity secrets are set that never prints them, and fork pull requests skipped. The
+  jobs are not required checks yet (T-228). The version and image decision of T-250 is in docs/unity-ci.md
+  ("GameCI version and image"); `tests/test_workflows.py` checks the triggers, pins, job names, secret handling,
+  caches and the size step.
+- The `.meta` files Unity writes for `Scada.cs`, `TaskPanel.cs` and `Thermal.cs` in the rules package, so their
+  GUIDs stay stable (T-227).
+
+#### Fixed
+
+- First CI run: the builder's default semantic versioning refused the checkout as "dirty" (now `versioning: None`),
+  and the test runner's CLI wrapper rejected `coverageEnabled: false` as an unknown argument (input removed).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 777,634,492 tokens (8,278 in / 2,752,375 out / 15,554,786 cache write / 759,319,053 cache read), API-equivalent cost $289.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#49 (all work since 2026-12-22), so the lines overlap.
+
+### Live dashboard: tasks removed from main stay removed ([#49](https://github.com/farevalon/hv_game/pull/49), merged 2026-12-23)
 
 #### Fixed
 
@@ -14,6 +64,8 @@ All notable changes to this project are documented here. The format follows
   `docs/future-features.md`): a task missing from the base whose number is at or below the base's highest is not
   re-added from older branches; new tasks on branches (higher numbers) still show. `live.removed` counts them.
   Against the real repository the dashboard went from 62 tasks "ahead" to the 4 really in flight.
+
+### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
 
 ### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), not merged yet)
 

@@ -1,0 +1,23 @@
+/* Design tokens of version 2.0 (docs/unity-ui.md, Palette): Okabe-Ito zone and state colours, panel, text, sizes. */
+:root {
+    --zone-safe: #009E73;
+    --zone-vicinity: #E69F00;
+    --zone-live: #D55E00;
+    --zone-none: #9E9E9E;
+    --accent-current: #F0E442;
+    --accent-held: #56B4E9;
+    --fill-info: #0072B2;
+    --fill-success: #007A59;
+    --fill-danger: #B34700;
+    --text: #FFFFFF;
+    --text-muted: #B0BEC5;
+    --panel: #0C121C;
+    --backdrop: #05080D;
+
+    --font-title: 32px;
+    --font-body: 18px;
+    --font-small: 14px;
+    --space-s: 6px;
+    --space-m: 12px;
+    --space-l: 24px;
+}

@@ -1,0 +1,98 @@
+/* Start screen (docs/unity-ui.md, screen 1). Colours and sizes come from Theme/tokens.uss. */
+.start-screen {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--backdrop);
+}
+
+.card {
+    width: 80%;
+    max-width: 960px;
+    padding: var(--space-l);
+    background-color: var(--panel);
+    border-radius: 8px;
+}
+
+.title {
+    font-size: var(--font-title);
+    -unity-font-style: bold;
+    color: var(--text);
+    margin-bottom: var(--space-s);
+}
+
+.lead,
+.station,
+.heading {
+    font-size: var(--font-body);
+    color: var(--text);
+    white-space: normal;
+}
+
+.heading {
+    -unity-font-style: bold;
+    margin-right: var(--space-m);
+}
+
+.muted {
+    font-size: var(--font-body);
+    color: var(--text-muted);
+}
+
+.error {
+    display: none;
+    margin-top: var(--space-m);
+    padding: var(--space-s) var(--space-m);
+    font-size: var(--font-body);
+    color: var(--text);
+    background-color: var(--fill-danger);
+    white-space: normal;
+    border-radius: 4px;
+}
+
+.run-card {
+    margin-top: var(--space-m);
+}
+
+.run-header {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--space-s);
+}
+
+.stations {
+    margin-bottom: var(--space-s);
+}
+
+.station {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.actions {
+    flex-direction: row;
+    margin-top: var(--space-l);
+}
+
+.button {
+    min-width: 140px;
+    min-height: 44px;
+    font-size: var(--font-body);
+    margin-right: var(--space-m);
+}
+
+.primary {
+    -unity-font-style: bold;
+}
+
+.disclaimer {
+    margin-top: var(--space-m);
+    font-size: var(--font-small);
+    color: var(--text-muted);
+    white-space: normal;
+}
+
+.hidden {
+    display: none;
+}

@@ -10,7 +10,7 @@ section of a substation. English UI only. Status: WIP prototype for a 6–10 h a
 
 ```bash
 uv sync                                   # install (Python 3.12, dev tools in the dev group)
-uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/)
+uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/, Unity build: /unity/)
 uv run python main.py --no-serve          # only write web/data/cases.json (+ the Unity copy)
 uv run hv-game export --unity            # write unity/Assets/StreamingAssets/cases.json (--check: fail if stale)
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
@@ -26,8 +26,18 @@ uv run python scripts/parity.py           # regenerate tests/parity/*.json (seed
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
-unity test unity --mode EditMode --output D:/claude-tmp/editmode.xml -- -nographics   # Unity edit-mode tests (batchmode)
+uv run python scripts/unity.py test       # Unity edit-mode tests, batchmode (--platform playmode|all; play mode runs in CI)
+uv run python scripts/unity.py size       # size check (40 MB budget) of unity/Builds/WebGL, e.g. the CI artifact
+uv run python scripts/unity.py build      # local WebGL build: heavy, optional, never on the laptop (CI builds it)
 ```
+
+`scripts/unity.py` finds the Editor (`HVGAME_UNITY`, else the project's version in `D:\UnityEditors` and the Hub
+folders, else `unity editors path`), exports `cases.json` first, runs one Editor at a time with `-batchmode
+-nographics`, and exits non-zero on failed tests (1), no Editor (3), a project open in another Editor (4), a
+time-out (5, `HVGAME_UNITY_TIMEOUT_S`, default 1800 s, 5400 s for `build`), no results (6), a failed build (7) or a
+build above the 40 MB download budget (8, `HVGAME_WEBGL_MAX_MB`). `build` runs `HvGame.Editor.BuildScript.WebGL`
+(Brotli with the decompression fallback, as GitHub Pages sends no `Content-Encoding`; see docs/development.md). Results/logs: `unity/Logs/`. Its real run
+in pytest is opt-in (`HVGAME_UNITY_TESTS=1`).
 
 `dotnet` must be the .NET 8 SDK. If `dotnet --list-sdks` shows only an old SDK (a 2.1 in `C:\Program Files\dotnet`
 comes first on the machine PATH on the maintainer's PC), call `D:\dev-tools\dotnet\dotnet.exe test rules` by full
@@ -96,6 +106,13 @@ Two halves joined by one JSON file:
   in Boot, not a pool release, since a release needs 5 cases), simple geometry, released at `/unity/` and frozen at
   `/v2/unity/`; WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
   release `v2.0` stays the trace-parity subset. Everything else is in `docs/future-features.md` (v2.1 and later).
+
+- **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
+  (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
+  page address (`RunOptions`; the default release `v2.0` lives only in `RunOptions.DefaultRelease`; an unknown
+  release shows the known ones with Start disabled, never a fallback), draws with `Selection.SelectRun` and shows
+  the UI Toolkit start screen (`Assets/UI/`, see docs/unity-ui.md). New Unity code and assets need their `.meta`
+  files committed.
 
 Invariants that span files:
 
