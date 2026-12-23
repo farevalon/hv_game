@@ -6,6 +6,38 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### /play/: pause screen with help, task and restart ([#51](https://github.com/farevalon/hv_game/pull/51), not merged yet)
+
+#### Added
+
+- The pause screen (`Esc`) of `/play/` shows how to play (the controls and the distance meter legend ✓ SAFE,
+  ⚠ VICINITY ZONE, ⛔ LIVE WORKING ZONE! with their patterns from `palette.js`), the current task and goal (station,
+  case and voltage, goal, current step and what it still needs, stations done, score, lives and the stopped clocks,
+  from `taskPanelModel`) and **Restart this route** (same seed and release) and **New random route** (keeps the
+  release), each behind a confirmation that the run's progress is lost (docs/unity-ui.md screens 15 and 16,
+  decision 9). It keeps the view, sound, Guide me and Reduce flashing options; the card scrolls on small screens
+  (1024 × 576) with the buttons kept on top. Focus starts on Resume, Tab follows the reading order, and Esc resumes
+  or cancels the confirmation (T-241).
+- `web/js/help.js`: the controls list and zone legend, one source for the start and pause screens;
+  `pauseSummary(model)` in `taskpanel.js` and `pauseTaskHtml` in `ui.js`. Node tests in `tests/js/help.test.mjs`.
+- The help list of the start and pause screens names the answer keys `1`–`4` and the SCADA screen controls (`E` on
+  the kiosk's screen opens it full screen, `Esc` or `E` closes it), as the user guide does (T-244).
+- The pause screen's progress also counts the stations passed through an outage or missed, apart from the done ones
+  ("Done 2 of 6, 1 outage, 1 missed"; only what happened is named) (T-245).
+- The pause dialog keeps the keyboard focus inside its card: `Tab` after the last option goes back to Resume (or the
+  confirmation's buttons), `Shift`+`Tab` on the first goes to the last, and a focus outside the card comes back in;
+  a radio group is one stop (`trapFocus` in `ui.js`) (T-246).
+
+#### Changed
+
+- The start screen's controls are rendered from `help.js` as a two-column list instead of two lines of HTML.
+- After `Esc` resumes from the pause screen the browser refuses the pointer lock (Esc is not a user gesture), so the
+  run goes on with the keyboard and a message asks for a click on the view to look around; `Esc` pauses again.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 805,374,695 tokens (8,460 in / 2,801,412 out / 15,756,389 cache write / 786,808,434 cache read), API-equivalent cost $297.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#50 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 2, Unity boot and WebGL build ([#50](https://github.com/farevalon/hv_game/pull/50), not merged yet)
 
 #### Added
