@@ -140,9 +140,15 @@ namespace HvGame.Tests
             Assert.AreEqual(GameInfo.GameScene, SceneManager.GetActiveScene().name);
             yield return null;
             Assert.IsNotNull(GameRunner.Current, "the Game scene has no GameRunner");
-            Assert.AreSame(result.Game, GameRunner.Current.Game, "the Game instance is handed over");
+            Assert.AreSame(result, GameRunner.Current.Run, "the run is handed over");
             Assert.AreSame(result.Pool, GameRunner.Current.Run.Pool);
+            Assert.AreEqual(result.Game.Seed, GameRunner.Current.Game.Seed, "the runner's game (built stations) has the seed");
             CollectionAssert.AreEqual(new[] { "C01", "E04" }, GameRunner.Current.Game.Cases.Select(c => c.Id).ToArray());
+            // Boot's Game is only a preview: the runner's game must agree with it on the route and the clocks.
+            Assert.AreEqual(result.Game.EmergencyIndex, GameRunner.Current.Game.EmergencyIndex, "emergency index");
+            Assert.AreEqual(result.Game.RouteTimeTotal, GameRunner.Current.Game.RouteTimeTotal, 1e-9, "route clock");
+            Assert.AreEqual(result.Game.EmergencyTimeTotal, GameRunner.Current.Game.EmergencyTimeTotal, 1e-9,
+                "emergency clock");
         }
     }
 }

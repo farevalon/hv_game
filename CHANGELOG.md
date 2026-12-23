@@ -6,7 +6,60 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### v2.0 slice: station builders for C01 and the E04 kiosk ([#54](https://github.com/farevalon/hv_game/pull/54), not merged yet)
+### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), not merged yet)
+
+#### Added
+
+- `GameRunner` (T-252, `Assets/Scripts/Run/`) wires the Game scene like main.js: it takes the run from `RunContext`
+  (consumed), builds the greybox site and the route's stations, creates the rules' `Game` with the builders'
+  `StationData` and the site's background live parts, spawns the first-person player at `layout.start` facing the
+  first station, and calls `Game.Update(dt, feet x, feet z, bumped)` every frame after the player moved (dt capped at
+  0.1 s; dt 0 and no bump while a panel is open or the player is not active; `CheckEquip` while active). `PlayerGate`
+  freezes the player's input before it moves while a panel is open. Electrocution freeze, respawn teleport and target
+  refresh after effects are left to T-91. Step effects (the C01 barrier) and the kiosk smoke of an
+  emergency with `effect: smoke` are applied from the rule events. A directional sun and trilight ambient after
+  scene.js light the site.
+- `RunPlan` (pure): the stations in `Game.Cases` order with the kiosk spliced in at `EmergencyIndex`, the route line
+  without the kiosk leg (main.js `buildRoute`, T-254 #1), the spawn pose; cases whose station template is not built
+  yet get a bare station so `?release=` draws still start.
+- `GameEventHub`: the rules' events re-raised as C# events (`Emitted`, `On(name, handler)`, `Started`, `Updated`), a
+  throwing handler is logged and does not stop the others; `GameEventNames` lists the 15 names. `Started` is raised
+  after the panels' first attach.
+- Panel registry: `IGamePanel`, `GamePanelRegistry.Panels` (one line per panel for T-90/T-91/T-93/T-95/T-96/T-192),
+  `GamePanelHost` (each panel's create, `Attach`, `Tick`, `Open` and `Detach` in a try/log, so a throwing panel never
+  stops the others); the scene's one PanelRenderer loads `UI/Screens/Game.uxml` with the empty containers hud,
+  inventory, question, scada, summary, report, pause. This is the last edit of `Game.unity` in the slice.
+- `PlayerMotion.YawTowards` and `FromV1Yaw` (T-253 #3): v1's rig yaw faces (-sin, -cos), the Unity player (sin, cos).
+- `FirstPersonPlayer.Active` (main.js `controls.enabled`): true while the cursor is locked or a gamepad is in use;
+  before the first click and after Esc the player reads no input and the rules get dt 0. Its movement step is capped
+  at 0.1 s (`PlayerMotion.MaxStepSeconds`), as main.js.
+
+#### Changed
+
+- `RunContext.Take()` consumes the hand-over; `RunContext` and `GameRunner` statics reset on
+  `SubsystemRegistration` (domain reload is off; T-253 #4). Boot's `Game` is now a preview for the start screen.
+- `SitePlan.ForSlice`/`SliceSlots` removed: they put the kiosk on the route line; `SitePlan.For` takes the cases'
+  slots only (`RunPlan` does).
+
+#### Tests
+
+- Edit mode `RunPlanTests` (route order, StationData to the rules, route line, spawn pose, release draw, vicinity
+  event through the hub, hub, event names against the rules' `Emit` calls, registry, Game.uxml containers, host,
+  hand-over consumed) and yaw tests in `PlayerMotionTests`; play mode `GameSceneTests` (Boot, Start, route C01/E04 with
+  EmergencyIndex 1, stations and site exist, player at the start, clock stands until the player is active, then runs,
+  C01 vicinity warning without PPE, walking into C01's vicinity with `Player.Step` warns without a bump, an open panel
+  freezes player and rules); `RunPlanTests` isolates a throwing panel; `BootTests` compares the runner's
+  `EmergencyIndex` and both clocks with Boot's preview; `PlayerMotionTests` checks the 0.1 s step cap.
+
+#### Usage
+
+Usage line pending: generated with `scripts/usage.py` when the PR is opened.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 991,113,765 tokens (9,834 in / 3,236,781 out / 18,101,333 cache write / 969,765,817 cache read), API-equivalent cost $356.89 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#54 (all work since 2026-12-22), so the lines overlap.
+
+### v2.0 slice: station builders for C01 and the E04 kiosk ([#54](https://github.com/farevalon/hv_game/pull/54), merged 2026-12-23)
 
 #### Added
 

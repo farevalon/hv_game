@@ -100,7 +100,11 @@ Two halves joined by one JSON file:
   `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` (so Unity writes `.meta` files into `rules/HvGame.Rules`;
   commit them; `Runtime/csc.rsp` makes CS8632 an error). Build Settings hold `Assets/Scenes/Boot.unity`, then
   `Assets/Scenes/Game.unity` (loaded by Start; the run is handed over in the static `RunContext`); `Assets/Scripts/HvGame.Game.asmdef` is the game assembly; tests in `Assets/Tests/EditMode` and
-  `Assets/Tests/PlayMode`. Run the Editor in batchmode only (`-batchmode -nographics`); details in
+  `Assets/Tests/PlayMode`. `Assets/Scenes/Game.unity` holds only `GameRunner` (`Assets/Scripts/Run/`: takes the
+  run from `RunContext`, builds site and stations from the pure `RunPlan`, spawns the player, calls `Game.Update`
+  each frame, re-raises rule events on `GameEventHub`) and one PanelRenderer (`UI/Screens/Game.uxml`, empty
+  containers); panels register in code in `GamePanelRegistry` with one line each, never by editing Game.unity.
+  Run the Editor in batchmode only (`-batchmode -nographics`); details in
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
   `SliceRoute.Route` in `Assets/Scripts/Boot/`, played when the address names no release; not a pool release, since

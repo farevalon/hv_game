@@ -6,7 +6,7 @@ namespace HvGame.Game
 {
     /// <summary>
     /// Hands the run from the Boot scene to the Game scene: Start stores the ready <see cref="BootResult"/> (pool,
-    /// route and the rules' <c>Game</c>) here before loading the Game scene, whose <see cref="GameRunner"/> reads it.
+    /// route and the rules' <c>Game</c>) here before loading the Game scene, whose <see cref="GameRunner"/> takes it (<see cref="Take"/>).
     /// Static, so it survives the scene change; holds no rules.
     /// </summary>
     public static class RunContext
@@ -25,7 +25,22 @@ namespace HvGame.Game
             Current = result;
         }
 
+        /// <summary>
+        /// Take the run and forget it (GameRunner does, so a later Game scene without a new Start gets none instead
+        /// of replaying a finished run).
+        /// </summary>
+        public static BootResult? Take()
+        {
+            var result = Current;
+            Current = null;
+            return result;
+        }
+
         /// <summary>Forget the run (tests, and a return to Boot).</summary>
         public static void Clear() => Current = null;
+
+        // Domain reload is off (Enter Play Mode options): statics survive between play sessions unless reset here.
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Current = null;
     }
 }

@@ -55,7 +55,10 @@ namespace HvGame.Game
         /// <summary>The drawn emergency, or null.</summary>
         public Emergency? Emergency { get; private set; }
 
-        /// <summary>The run (stations are placeholders until M4 builds the world).</summary>
+        /// <summary>
+        /// A preview of the run for the start screen (route, emergency index, clocks) with placeholder stations; the
+        /// Game scene's <see cref="GameRunner"/> plays a new game with the built stations (<see cref="RunPlan"/>).
+        /// </summary>
         public RulesGame? Game { get; private set; }
 
         /// <summary>True when the run is the fixed <see cref="SliceRoute"/>, false when drawn from a release.</summary>
@@ -133,7 +136,7 @@ namespace HvGame.Game
         private static BootResult Ready(
             Pool pool, RunOptions options, IReadOnlyList<Case> cases, Emergency emergency, IReadOnlyList<string> known, bool slice)
         {
-            // Placeholder stations (no live parts, no targets) until the world exists (M4); Game needs one per case.
+            // Placeholder stations (no live parts, no targets): a preview; RunPlan gives the Game scene the built ones.
             var start = new FloorPoint(pool.Layout.Start.X, pool.Layout.Start.Z);
             var stations = cases.Select(_ => Placeholder(start)).ToList();
             var game = new RulesGame(pool, cases, stations, options.Seed, start, null, emergency, Placeholder(start));

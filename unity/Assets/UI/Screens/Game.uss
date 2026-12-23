@@ -1,0 +1,12 @@
+/* Game scene panel containers (T-252): full-screen layers; panels add their own styles. */
+.game-ui {
+    flex-grow: 1;
+}
+
+.panel-slot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}

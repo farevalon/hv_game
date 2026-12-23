@@ -154,8 +154,9 @@ namespace HvGame.Game
         public IReadOnlyList<SitePart> Parts => _parts;
 
         /// <summary>
-        /// The plan for the given station slots: the route runs from <c>layout.start</c> to the approach of each
-        /// slot in <paramref name="stations"/> (route order; the kiosk is <c>layout.emergency_slot</c>) and back.
+        /// The plan for the given case slots: the route runs from <c>layout.start</c> to the approach of each slot in
+        /// <paramref name="stations"/> (route order) and back. Pass only the cases' slots: the emergency's kiosk at
+        /// <c>layout.emergency_slot</c> is off the route line (main.js <c>buildRoute</c>; <see cref="RunPlan"/>).
         /// </summary>
         public static SitePlan For(Layout layout, IEnumerable<Slot> stations)
         {
@@ -164,23 +165,6 @@ namespace HvGame.Game
                 throw new ArgumentNullException(nameof(layout));
             }
             return new SitePlan(layout, RoutePoints(layout, stations));
-        }
-
-        /// <summary>
-        /// The v2.0.0 slice: C01 at the first slot (cases take <c>layout.slots</c> in route order, main.js:93), then
-        /// the kiosk at <c>layout.emergency_slot</c> for E04.
-        /// </summary>
-        public static SitePlan ForSlice(Layout layout, int caseCount = 1) =>
-            For(layout, SliceSlots(layout, caseCount));
-
-        /// <summary>The slots of <paramref name="caseCount"/> cases in route order, then the emergency slot.</summary>
-        public static IEnumerable<Slot> SliceSlots(Layout layout, int caseCount)
-        {
-            for (var i = 0; i < caseCount && i < layout.Slots.Count; i++)
-            {
-                yield return layout.Slots[i];
-            }
-            yield return layout.EmergencySlot;
         }
 
         /// <summary>

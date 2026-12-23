@@ -1,39 +1,261 @@
 #nullable enable
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HvGame.Rules;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.UIElements;
 using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.Game
 {
     /// <summary>
-    /// The Game scene's entry (a stub until T-252 builds the world): takes the run Boot handed over in
-    /// <see cref="RunContext"/>. Holds no rules; everything goes through the rules' <c>Game</c>.
+    /// The Game scene's entry (T-252), wired like web/js/main.js: takes the run Boot handed over in
+    /// <see cref="RunContext"/>, builds the site and the stations of <see cref="RunPlan"/>, creates the rules'
+    /// <c>Game</c> with their <see cref="StationData"/> and the background live parts, spawns the
+    /// <see cref="FirstPersonPlayer"/> at <c>layout.start</c> facing the first station, and calls
+    /// <c>Game.Update(dt, feet x, feet z, bumped)</c> every frame (after the player moved: execution order 100).
+    /// Rule events are re-raised on <see cref="Events"/>; the panels of <see cref="GamePanelRegistry"/> attach to the
+    /// containers of the scene's one PanelRenderer (UI/Screens/Game.uxml). Holds no rules: the visual effects of
+    /// steps and of the emergency's <c>effect</c> are the only scene changes made here.
+    /// Play runs only while <see cref="FirstPersonPlayer.Active"/> (main.js <c>controls.enabled</c>) and no panel is
+    /// open; <see cref="PlayerGate"/> freezes the player's input before it moves while a panel is open.
+    /// Not here yet (T-91): the electrocution freeze, the respawn teleport and refreshing aim targets after effects.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public sealed class GameRunner : MonoBehaviour
     {
+        /// <summary>Longest frame step passed to the rules, seconds (main.js clamps the clock's delta to 0.1).</summary>
+        public const float MaxFrameSeconds = 0.1f;
+
+        private readonly List<BuiltStation?> _stations = new List<BuiltStation?>();
+        private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
+        private PanelRenderer? _panel;
+        private int _uiVersion;
+        private bool _started;
+
         /// <summary>The GameRunner of the loaded scene, if any.</summary>
         public static GameRunner? Current { get; private set; }
 
         /// <summary>The handed-over run (null if the scene was opened without Boot).</summary>
         public BootResult? Run { get; private set; }
 
-        /// <summary>The rules' game of the run.</summary>
-        public RulesGame? Game => Run?.Game;
+        /// <summary>The world of the run as data (null without a run).</summary>
+        public RunPlan? Plan { get; private set; }
+
+        /// <summary>The rules' game of the run, with the built stations (null without a run).</summary>
+        public RulesGame? Game => Plan?.Game;
+
+        /// <summary>The rule events, re-raised for panels and scene effects.</summary>
+        public GameEventHub Events { get; } = new GameEventHub();
+
+        /// <summary>The attached panels.</summary>
+        public GamePanelHost Panels { get; } = new GamePanelHost();
+
+        /// <summary>The built site (null without a run).</summary>
+        public BuiltSite? Site { get; private set; }
+
+        /// <summary>The built stations in <c>Game.Cases</c> order (null where a template is not built yet).</summary>
+        public IReadOnlyList<BuiltStation?> Stations => _stations;
+
+        /// <summary>The player (null without a run).</summary>
+        public FirstPersonPlayer? Player { get; private set; }
+
+        /// <summary>The result of the last <c>Game.Update</c> (nearest part, verdict), or null before the first.</summary>
+        public UpdateResult? LastUpdate { get; private set; }
+
+        /// <summary>The root of the panel containers, once the UI is loaded.</summary>
+        public VisualElement? UiRoot { get; private set; }
+
+        /// <summary>
+        /// True while play runs (main.js <c>running</c>): no panel open, and the player is active (cursor locked or
+        /// gamepad in use) or the death sequence runs. Otherwise the rules get dt = 0 and no bump.
+        /// </summary>
+        public bool Running => Game != null && Player != null && !Panels.AnyOpen && (Player.Active || Game.Dying);
+
+        // Domain reload is off: forget a runner of an earlier play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Current = null;
 
         private void Awake()
         {
             Current = this;
-            Run = RunContext.Current;
+            Run = RunContext.Take();
             if (Run == null)
             {
                 Debug.LogWarning("[Game] no run handed over; start from the Boot scene");
                 return;
             }
-            Debug.Log($"[Game] run: {string.Join(" ", System.Linq.Enumerable.Select(Run.Game!.Cases, c => c.Id))}");
+            Plan = RunPlan.For(Run.Pool!, Run.Cases, Run.Emergency, Run.Options!.Seed);
+            if (Plan.Unbuilt.Count > 0)
+            {
+                Debug.LogWarning($"[Game] no station built yet for {string.Join(", ", Plan.Unbuilt)} (docs/future-features.md)");
+            }
+            Plan.Game.Emitted += Events.Raise;
+            BuildWorld(Plan);
+            gameObject.AddComponent<PlayerGate>().Runner = this;
+            WireEffects();
+            Debug.Log($"[Game] run: {string.Join(" ", Plan.Game.Cases.Select(c => c.Id))}");
+            _panel = GetComponent<PanelRenderer>();
+            if (_panel != null)
+            {
+                _panel.RegisterUIReloadCallback(OnUIReload);
+            }
+            else
+            {
+                Debug.LogWarning("[Game] the scene has no PanelRenderer: no panels");
+                RaiseStartedOnce();
+            }
+        }
+
+        // Started comes after the panels' first attach, so a panel that subscribes in Attach sees it.
+        private void RaiseStartedOnce()
+        {
+            if (_started)
+            {
+                return;
+            }
+            _started = true;
+            Events.RaiseStarted(this);
+        }
+
+        /// <summary>
+        /// Freezes the player's move and look input while a panel is open (main.js stops the controls behind an
+        /// overlay). <see cref="PlayerGate"/> calls it every frame before the player moves; the runner again after
+        /// the panels' tick.
+        /// </summary>
+        public void GatePlayer()
+        {
+            if (Player != null)
+            {
+                Player.InputEnabled = !Panels.AnyOpen;
+            }
+        }
+
+        private void BuildWorld(RunPlan plan)
+        {
+            var world = new GameObject("World").transform;
+            Site = SiteBuilder.Build(plan.Site, world);
+            foreach (var station in plan.RouteStations)
+            {
+                _stations.Add(station != null ? StationBuilder.Build(station, world) : null);
+            }
+            AddLight(world);
+            var spawn = plan.Spawn;
+            Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Site.Layout.AreaM);
+            Player.Eye.clearFlags = CameraClearFlags.SolidColor;
+            Player.Eye.backgroundColor = Sky;
+        }
+
+        // scene.js createScene: sky 0xbfd4e6, hemisphere light 0xe8f1ff over 0x6b6250, sun 0xfff4e0 from (7, 14, 5).
+        private static readonly Color Sky = new Color32(0xBF, 0xD4, 0xE6, 0xFF);
+
+        private static void AddLight(Transform parent)
+        {
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color32(0xE8, 0xF1, 0xFF, 0xFF);
+            RenderSettings.ambientEquatorColor = new Color32(0xA9, 0xA9, 0xA7, 0xFF);
+            RenderSettings.ambientGroundColor = new Color32(0x6B, 0x62, 0x50, 0xFF);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.transform.SetParent(parent, false);
+            sun.type = LightType.Directional;
+            sun.color = new Color32(0xFF, 0xF4, 0xE0, 0xFF);
+            sun.intensity = 1.3f;
+            sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.LookRotation(-new Vector3(7f, 14f, 5f).normalized);
+        }
+
+        /// <summary>
+        /// Scene effects of rule events (main.js <c>game.on</c>): a done step runs its station's effect (the C01
+        /// barrier is placed); an emergency with <c>effect: smoke</c> shows the kiosk's smoke until it ends.
+        /// </summary>
+        private void WireEffects()
+        {
+            _subscriptions.Add(Events.On(GameEventNames.Effect, e =>
+            {
+                var index = Convert.ToInt32(e.Args[0], System.Globalization.CultureInfo.InvariantCulture);
+                var target = e.Arg<string>(1);
+                StationAt(index)?.ApplyEffect(target);
+            }));
+            _subscriptions.Add(Events.On(GameEventNames.Emergency, e =>
+            {
+                if (e.Arg<Case>(0) is Emergency emergency && emergency.Effect == "smoke")
+                {
+                    SetSmoke(true);
+                }
+            }));
+            _subscriptions.Add(Events.On(GameEventNames.Outage, _ => SetSmoke(false)));
+            _subscriptions.Add(Events.On(GameEventNames.CaseDone, e =>
+            {
+                if (e.Arg<Case>(0) is Emergency)
+                {
+                    SetSmoke(false);
+                }
+            }));
+        }
+
+        private BuiltStation? StationAt(int index) => index >= 0 && index < _stations.Count ? _stations[index] : null;
+
+        private void SetSmoke(bool on)
+        {
+            var kiosk = Game != null ? StationAt(Game.EmergencyIndex) : null;
+            if (kiosk != null && kiosk.Groups.TryGetValue("Smoke", out var smoke))
+            {
+                smoke.SetActive(on);
+            }
+        }
+
+        private void OnUIReload(PanelRenderer panelRenderer, VisualElement root, int version)
+        {
+            if (version == _uiVersion)
+            {
+                return;
+            }
+            _uiVersion = version;
+            Panels.Detach();
+            UiRoot = root;
+            Panels.Attach(this, root, GamePanelRegistry.Panels);
+            RaiseStartedOnce();
+        }
+
+        private void Update()
+        {
+            var game = Game;
+            var player = Player;
+            if (game == null || player == null)
+            {
+                return;
+            }
+            var dt = Mathf.Min(Time.deltaTime, MaxFrameSeconds);
+            var running = Running;
+            // main.js: the rules always see the feet; overlays pass dt = 0 and no bump (the rules' own Paused, e.g. a
+            // question, and the death sequence are handled inside Game.Update).
+            var result = game.Update(running ? dt : 0, player.FeetX, player.FeetZ, running && player.Bumped);
+            LastUpdate = result;
+            if (player.Active && !Panels.AnyOpen)
+            {
+                game.CheckEquip(); // main.js: started && controls.enabled
+            }
+            Events.RaiseUpdated(result, dt);
+            Panels.Tick(dt);
+            GatePlayer();
         }
 
         private void OnDestroy()
         {
+            Panels.Detach();
+            foreach (var subscription in _subscriptions)
+            {
+                subscription.Dispose();
+            }
+            _subscriptions.Clear();
+            if (Plan != null)
+            {
+                Plan.Game.Emitted -= Events.Raise;
+            }
+            _panel?.UnregisterUIReloadCallback(OnUIReload);
             if (Current == this)
             {
                 Current = null;

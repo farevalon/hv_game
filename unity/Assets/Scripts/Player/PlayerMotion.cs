@@ -21,6 +21,9 @@ namespace HvGame.Game
         /// <summary>Camera height above the feet in first person, metres (controls.js EYE_HEIGHT).</summary>
         public const float EyeHeight = 1.7f;
 
+        /// <summary>Longest movement step, seconds (main.js clamps the clock's delta to 0.1).</summary>
+        public const float MaxStepSeconds = 0.1f;
+
         /// <summary>Margin between the area edge and the movement limit, metres (main.js).</summary>
         public const float LimitMargin = 0.3f;
 
@@ -69,6 +72,21 @@ namespace HvGame.Game
             // forward = (sin, cos), right = (cos, −sin) in (x, z).
             return ((sin * moveY + cos * moveX) * distance, (cos * moveY - sin * moveX) * distance);
         }
+
+        /// <summary>
+        /// The heading that faces along (<paramref name="dx"/>, <paramref name="dz"/>) in this class's convention
+        /// (0 = +z, forward = (sin yaw, cos yaw)); 0 for a zero vector. Version 1 faces a point with
+        /// controls.js <c>lookAt</c> (rig yaw <c>atan2(-dx, -dz)</c>, forward = (-sin, -cos)): see
+        /// <see cref="FromV1Yaw"/>.
+        /// </summary>
+        public static float YawTowards(double dx, double dz) =>
+            dx == 0 && dz == 0 ? 0f : (float)Math.Atan2(dx, dz);
+
+        /// <summary>
+        /// Converts a version 1 rig yaw (three.js <c>rig.rotation.y</c>, forward = (-sin, -cos) because a three.js
+        /// camera looks along -z) to this class's heading (forward = (sin, cos)): the two differ by half a turn.
+        /// </summary>
+        public static float FromV1Yaw(double v1Yaw) => (float)Math.IEEERemainder(v1Yaw + Math.PI, 2 * Math.PI);
 
         /// <summary>
         /// Limits a step from (x, z) so the end stays inside the limit; returns the allowed step. Reaching the limit
