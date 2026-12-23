@@ -173,11 +173,9 @@ namespace HvGame.Tests
             var approach = game.Stations[0].Approach;
             var update = game.Update(0, approach.X, approach.Z, false);
             var withZone = HudModel.Of(game, update, "");
-            if (update.Nearest != null)
-            {
-                Assert.AreEqual(HudFormat.ZoneOf(update.Nearest.Zone).Text, withZone.Zone.Text);
-                Assert.AreEqual(HudFormat.Distance(update.Nearest.Distance), withZone.Distance);
-            }
+            Assert.IsNotNull(update.Nearest, "C01's live parts are in range at its approach");
+            Assert.AreEqual(HudFormat.ZoneOf(update.Nearest.Zone).Text, withZone.Zone.Text);
+            Assert.AreEqual(HudFormat.Distance(update.Nearest.Distance), withZone.Distance);
 
             // A carried tool in hand: slot 1 highlighted, the hand lines name it.
             var tool = game.Pool.Items.First(i => i.Kind == "tool");

@@ -1,0 +1,106 @@
+/* Crosshair and aim prompt (T-90, docs/unity-ui.md screens 4 and 10), built by AimPanel. Every colour is a token of
+   Theme/tokens.uss (palette.js): no colour literals here. As in hud.js: the crosshair is white, and sky blue
+   (--accent-held, "active crosshair") and larger while a prompt shows; the prompt sits just below it, centred and
+   as wide as its text, on the dark panel, or on the primary fill (--fill-info, white text 5.19:1) when it is an
+   action to take now (step, decide, use, pushFree). The fill is not the only cue: an action prompt is also bold. */
+
+.aim-crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 24px;
+    height: 24px;
+    translate: -50% -50%;
+    opacity: 0.9;
+}
+
+.aim-crosshair--active {
+    width: 34px;
+    height: 34px;
+    opacity: 1;
+}
+
+.aim-crosshair-dot {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    translate: -50% -50%;
+    border-radius: 2px;
+    background-color: var(--text);
+}
+
+.aim-crosshair--active .aim-crosshair-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+}
+
+.aim-crosshair-tick {
+    position: absolute;
+    background-color: var(--text);
+}
+
+.aim-crosshair--active .aim-crosshair-dot,
+.aim-crosshair--active .aim-crosshair-tick {
+    background-color: var(--accent-held);
+}
+
+.aim-crosshair-tick--n,
+.aim-crosshair-tick--s {
+    left: 50%;
+    width: 3px;
+    height: 25%;
+    translate: -50% 0;
+}
+
+.aim-crosshair-tick--n {
+    top: 0;
+}
+
+.aim-crosshair-tick--s {
+    bottom: 0;
+}
+
+.aim-crosshair-tick--w,
+.aim-crosshair-tick--e {
+    top: 50%;
+    width: 25%;
+    height: 3px;
+    translate: 0 -50%;
+}
+
+.aim-crosshair-tick--w {
+    left: 0;
+}
+
+.aim-crosshair-tick--e {
+    right: 0;
+}
+
+/* A full-width row just below the crosshair that centres the prompt; the prompt itself fits its text. */
+.aim-prompt-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 55%;
+    flex-direction: row;
+    justify-content: center;
+}
+
+.aim-prompt {
+    max-width: 80%;
+    padding: var(--space-s) var(--space-m);
+    border-radius: 8px;
+    font-size: var(--font-body);
+    color: var(--text);
+    background-color: var(--panel);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.aim-prompt--action {
+    background-color: var(--fill-info);
+    -unity-font-style: bold;
+}

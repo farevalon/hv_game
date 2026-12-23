@@ -236,6 +236,10 @@ task panel takes the left side (screen 5).
 - **View and sound toggles**: two small icons at the top right of the status panel (`view_first`/`view_third`,
   `sound_on`/`sound_off`). Actions `ToggleView` (V), `ToggleSound` (M).
 - **Crosshair**: white; cyan and larger when something can be acted on. Hidden in VR (the ray replaces it).
+- **Implemented in the slice (T-93, T-90)**: lives, clocks, current case and step, distance meter, hand lines and
+  tool bar (`HudPanel`, `Hud.uss`), and the crosshair (`AimPanel`, `Aim.uss`: a dot and four ticks in `--text`,
+  larger and `--accent-held` while a prompt shows, as hud.js). Both share the `hud` container. Not yet: the
+  Guide-me strip, the equipped icons, the view and sound toggles and the 1024 × 576 layout.
 - **Data refresh**: version 1 redraws the HUD about 10 times a second and only when the text changes; version 2
   binds the view models and updates only changed fields.
 - **1024 × 576**: the legend's briefing line is dropped (title and steps stay); the equipped row shows one row of
@@ -400,6 +404,12 @@ Layer: `in-scene`, just below the crosshair. Version 1: `Hud.setPrompt`.
 - **Data**: `Game.ActionFor(aimed)` → `GameAction` (`Prompt`, `Kind`: step, decide, use, climb, inspect …);
   the kiosk screen gives `E: open the SCADA screen (full screen)`.
 - **Primary** (teal) for kinds step, decide, use, climb; otherwise dark. The prompt names the key as text.
+- **Implemented in the slice (T-90)**: `AimPanel` shows the rules' text (`Game.UseAction` when it is a use or
+  pushFree, else `Game.ActionFor`) in `.aim-prompt` (`Aim.uss`, tokens only) at `top: 55%`, centred and as wide as
+  its text. The primary fill is `--fill-info` (white text 5.19:1; hud.js uses the same token, the palette has no
+  teal), set by `.aim-prompt--action` with bold text for step, decide, use and pushFree, the kinds main.js
+  emphasises. The aimed object is tinted cyan; a pick volume without a mesh (C01's barrier spot, E04's smoke panel)
+  gets a cyan outline box instead (main.js `BoxHelper`).
 - **VR (T-200)**: no screen-space-only prompts. In VR the same prompt hangs at the aimed object's hit point, and
   the key name comes from the active binding (e.g. `Trigger: open the isolator`), not a hard-coded `E`.
 
