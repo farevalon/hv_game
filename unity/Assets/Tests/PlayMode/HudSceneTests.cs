@@ -77,6 +77,14 @@ namespace HvGame.Tests
             var hudContainer = runner.UiRoot.Q(GamePanelSlots.Hud);
             Assert.AreSame(hudContainer, hud.View.Root.parent, "the HUD lives in the hud container");
 
+            // The HUD and the aim panel share the hud container (one slot, several panels): each keeps its elements.
+            var aim = runner.Panels.Panels.OfType<AimPanel>().SingleOrDefault();
+            Assert.IsNotNull(aim, "the aim panel is attached");
+            Assert.AreSame(hudContainer, aim.Crosshair.parent, "the crosshair lives in the hud container");
+            Assert.AreSame(hudContainer, aim.PromptLabel.parent.parent, "the prompt row lives in the hud container");
+            Assert.IsTrue(hudContainer.Contains(hud.View.Root), "attaching the aim panel kept the HUD");
+            Assert.AreEqual(3, hudContainer.childCount, "HUD root, crosshair and prompt row");
+
             runner.Player.Active = true;
             var (x, z) = VicinityPoint(runner.Game, 0);
             runner.Player.Teleport((float)x, (float)z, runner.Player.Yaw);

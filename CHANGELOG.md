@@ -38,8 +38,11 @@ All notable changes to this project are documented here. The format follows
 - `AimPanel` (T-90, `Assets/Scripts/Interaction/`), registered with one line in `GamePanelRegistry`: every frame the
   ray from the camera centre finds the object aimed at within reach (main.js `findAimed`: 2.5 m from the feet, the
   current step's target `max_m + 0.3`, the nearest object blocks), tints it (a `MaterialPropertyBlock` half way to
-  main.js' highlight cyan; cleared when nothing is aimed) and shows the rules' prompt (`Game.UseAction` for a
-  `use`, else `Game.ActionFor`) in a line in the HUD container. Interact (E) calls `Game.InteractWith`, UseHeldTool (X)
+  main.js' highlight cyan; cleared when nothing is aimed), outlines an aimed pick volume without a mesh (C01's
+  barrier spot, E04's smoke panel) with one reused cyan box on its collider bounds (main.js `BoxHelper`), and shows
+  the rules' prompt (`Game.UseAction` for a `use` or `pushFree`, else `Game.ActionFor`) just below a crosshair
+  (white; sky blue and larger while a prompt shows) in the HUD container, styled by `Assets/UI/Hud/Aim.uss` (tokens
+  only; `.aim-prompt--action` has the primary fill `--fill-info`). Interact (E) calls `Game.InteractWith`, UseHeldTool (X)
   `Game.UseHeldTool`, with the aimed hit and the feet; E on the kiosk's SCADA screen raises `ScadaRequested` for the
   SCADA panel (T-192).
 - `Aiming` (pure): the aimed collider as the rules' `Hit` with main.js' labels and info texts (targets, live parts with
@@ -47,8 +50,11 @@ All notable changes to this project are documented here. The format follows
   prompt choice. `AimRay` casts through triggers and classifies colliders by the builders' markers; the background
   live parts get trigger colliders so they can be touched as in main.js.
 - Tests: edit-mode `AimingTests` (hit mapping, reach, prompt text, marker classification); play-mode
-  `AimPanelTests` (C01: E at the approach opens the question; aiming at the barrier spot shows `E: <step text>`, E
-  completes the step and the barrier moves; the aimed rail is tinted and the tint clears).
+  `AimPanelTests` (C01: E at the approach opens the question; aiming at the barrier spot shows `E: <step text>` on
+  the primary fill with the active crosshair and the outline box, E completes the step and the barrier moves; the
+  aimed rail is tinted and the tint and box clear; E04 walk: decision, phone, breaker_control, CO2 extinguisher and
+  the extinguish step through the aim panel, with the events, prompts and actions of game.js's trace
+  `full-marks-seed-2.json`).
 - HUD panel (T-93, `Assets/Scripts/Ui/`, styles in `Assets/UI/Hud/Hud.uss`), registered with one line in
   `GamePanelRegistry` (no scene edit; `Game.uxml` loads `Hud.uss`). Every frame it shows the runner's `Game` and
   `LastUpdate`: the station header (or `⚠ EMERGENCY`), score, lives as hearts (♥ left, ♡ lost) and `Lives n/3`, the
@@ -61,13 +67,14 @@ All notable changes to this project are documented here. The format follows
   display only, no rules.
 - Tests: edit-mode `HudTests` (zone state → symbol/word/class/pattern, clock format and LOW threshold, hearts, tool
   bar slots, hand lines, run label, the model of a slice game, the view, the registry line); play-mode
-  `HudSceneTests` (C01's vicinity shows the hatched vicinity state); pytest `test_unity_tokens.py` (`tokens.uss`
-  equals palette.js, `Hud.uss` uses only tokens).
+  `HudSceneTests` (C01's vicinity shows the hatched vicinity state; the HUD and the aim panel share the `hud`
+  container and both keep their elements); pytest `test_unity_tokens.py` (`tokens.uss` equals palette.js, `Hud.uss`
+  and `Aim.uss` use only tokens, the aim styles, every `.uss.meta` names the StyleSheet importer).
+- Panel slots may hold several panels (the HUD and the aim panel share `hud`); each panel type is registered once.
 
 #### Not yet
 
-- The play-mode walk through E04's phone, breaker and extinguish steps against the trace (T-90's third done item) and
-  the overheat alarm text of the transformer tank (overheat emergencies, v2.1).
+- The overheat alarm text of the transformer tank (overheat emergencies, v2.1).
 
 #### Usage
 

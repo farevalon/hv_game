@@ -30,7 +30,10 @@ namespace HvGame.Game
         void Detach();
     }
 
-    /// <summary>The names of the containers in UI/Screens/Game.uxml, one per panel.</summary>
+    /// <summary>
+    /// The names of the containers in UI/Screens/Game.uxml. A container may hold several panels (the HUD and the aim
+    /// prompt share <see cref="Hud"/>): each panel adds its own elements and never clears the container.
+    /// </summary>
     public static class GamePanelSlots
     {
         /// <summary>HUD: lives, clocks, distance meter, messages (T-93).</summary>
@@ -78,15 +81,16 @@ namespace HvGame.Game
     /// <summary>
     /// The panel registry: each panel of the Game scene registers here with one line, so no later task edits
     /// Game.unity (scene rule of the v2.0.0 slice). Add a line like
-    /// <c>new GamePanelEntry(GamePanelSlots.Hud, () => new HudPanel()),</c>.
+    /// <c>new GamePanelEntry(GamePanelSlots.Hud, () => new HudPanel()),</c>. Several entries may name the same slot;
+    /// each panel type is registered once (RunPlanTests.RegistryNamesKnownSlotsAndEachPanelOnce).
     /// </summary>
     public static class GamePanelRegistry
     {
         /// <summary>The panels, attached in this order.</summary>
         public static readonly IReadOnlyList<GamePanelEntry> Panels = new GamePanelEntry[]
         {
-            // T-93 HUD, T-90 aim prompt, T-95 inventory/question/messages, T-96 pause/summary/report, T-192 SCADA:
-            // one line each here.
+            // T-93 HUD, T-90 crosshair and aim prompt, T-95 inventory/question/messages, T-96 pause/summary/report,
+            // T-192 SCADA: one line each here; a slot may take several panels, a panel type appears once.
             new GamePanelEntry(GamePanelSlots.Hud, () => new HudPanel()),
             new GamePanelEntry(GamePanelSlots.Hud, () => new AimPanel()),
             new GamePanelEntry(GamePanelSlots.Hud, () => new ElectrocutionPanel()),

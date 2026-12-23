@@ -1,9 +1,13 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using HvGame.Game;
 using HvGame.Rules;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -118,6 +122,25 @@ namespace HvGame.Tests
             Assert.AreEqual($"E: {step.Text}", aim.Prompt, "the prompt is the rules' text");
             Assert.AreEqual(aim.Prompt, aim.PromptLabel.text);
             Assert.AreEqual(DisplayStyle.Flex, aim.PromptLabel.style.display.value, "the prompt line is shown");
+            Assert.IsTrue(aim.PromptLabel.ClassListContains("aim-prompt"));
+            Assert.IsTrue(aim.PromptLabel.ClassListContains("aim-prompt--action"), "the current step: primary fill");
+            Assert.IsTrue(aim.Crosshair.ClassListContains("aim-crosshair--active"), "the crosshair is active");
+
+            // The barrier spot is a point target: an invisible pick volume, so no tint but the outline box on it.
+            Assert.IsNull(aim.Tinted, "a pick volume has no mesh to tint");
+            var pick = aim.AimedObject.GetComponent<Collider>();
+            Assert.IsNotNull(aim.Highlight, "the outline box exists");
+            Assert.IsTrue(aim.Highlight.activeSelf, "the outline box is shown on the barrier spot");
+            Assert.AreEqual(12, aim.Highlight.transform.childCount, "twelve edges");
+            Assert.That(Vector3.Distance(pick.bounds.center, aim.Highlight.transform.position), Is.LessThan(1e-4f),
+                "the box is centred on the pick volume");
+            var size = pick.bounds.size;
+            var longest = Enumerable.Range(0, 12)
+                .Select(i => aim.Highlight.transform.GetChild(i).localScale)
+                .Max(v => Mathf.Max(v.x, v.y, v.z));
+            Assert.AreEqual(Mathf.Max(size.x, size.y, size.z) + AimPanel.HighlightEdgeM, longest, 1e-4f,
+                "the edges span the collider's bounds");
+            var highlight = aim.Highlight;
 
             var effects = new List<GameEvent>();
             runner.Events.On(GameEventNames.Effect, effects.Add);
@@ -140,6 +163,7 @@ namespace HvGame.Tests
             Assert.AreSame(rail, aim.AimedObject);
             Assert.AreSame(railRenderer, aim.Tinted);
             Assert.IsTrue(railRenderer.HasPropertyBlock(), "the rail is tinted");
+            Assert.IsFalse(highlight.activeSelf, "a mesh is tinted, not outlined");
             Assert.AreEqual(game.ActionFor(aim.AimedHit, player.FeetX, player.FeetZ).Prompt, aim.Prompt);
 
             aim.RayOverride = new Ray(eye, Vector3.up);
@@ -147,7 +171,185 @@ namespace HvGame.Tests
             Assert.IsNull(aim.Aimed);
             Assert.IsNull(aim.Tinted, "nothing is tinted when nothing is aimed");
             Assert.IsFalse(railRenderer.HasPropertyBlock(), "the rail's tint is cleared");
+            Assert.AreSame(highlight, aim.Highlight, "one outline box, reused");
+            Assert.IsFalse(highlight.activeSelf, "no outline when nothing is aimed");
+            Assert.AreEqual(DisplayStyle.None, aim.PromptLabel.style.display.value, "no prompt");
+            Assert.IsFalse(aim.Crosshair.ClassListContains("aim-crosshair--active"), "the crosshair is white again");
             aim.RayOverride = null;
         }
+
+        /// <summary>The game.js trace whose emergency is E04 at full marks (scripts/traces.mjs).</summary>
+        private const string E04Trace = "full-marks-seed-2.json";
+
+        /// <summary>
+        /// E04 in the slice, played through the aim panel like the trace of game.js plays it: the decision, the phone,
+        /// breaker_control, taking the CO2 extinguisher and the extinguish step (an interact step that requires it).
+        /// The rules' events (names and arguments), the prompts and E's actions must match the trace's E04 ops.
+        /// C01 is skipped with <c>Game.NextCase</c> (the summary panel's call, T-96); the trace's E04 sits at another
+        /// route index, so effect indices are compared as "the emergency" and positions are moved by the difference
+        /// of the kiosk approaches. The inventory panel is T-95: the test toggles the item through the rules.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator E04WalkMatchesTheGameJsTrace()
+        {
+            var path = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "tests", "parity", "traces", E04Trace));
+            var trace = JObject.Parse(File.ReadAllText(path));
+            Assert.AreEqual("E04", (string)trace["emergency"], $"{E04Trace} plays E04");
+            var traceEmergency = (int)trace["emergencyIndex"];
+            var ops = ((JArray)trace["ops"]).Cast<JObject>().ToList();
+            var first = ops.FindIndex(o => (string)o["op"] == "next"
+                && ((JArray)o["events"]).Any(e => (string)e[0] == "emergency"));
+            Assert.GreaterOrEqual(first, 0, "the trace starts E04 with a next op");
+            var last = ops.FindIndex(first + 1, o => (string)o["op"] == "next");
+            Assert.Greater(last, first, "the trace leaves E04 with a next op");
+
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var player = runner.Player;
+            var game = runner.Game;
+            var aim = Aim(runner);
+            player.Active = true;
+            Assert.AreEqual(1, game.EmergencyIndex, "the slice plays E04 after C01");
+            var kiosk = game.Stations[game.EmergencyIndex];
+            var traceApproach = trace["stations"][traceEmergency]["approach"];
+            var dx = kiosk.Approach.X - (double)traceApproach["x"];
+            var dz = kiosk.Approach.Z - (double)traceApproach["z"];
+
+            var expected = new List<string>();
+            var actual = new List<string>();
+            void Record(GameEvent e) => actual.Add(Format(e.Name, e.Args.Select(ArgOf).ToList(), game.EmergencyIndex));
+            game.Emitted += Record;
+            try
+            {
+                JObject lastFrame = null;
+                foreach (var op in ops.Skip(first).Take(last - first))
+                {
+                    var kind = (string)op["op"];
+                    switch (kind)
+                    {
+                        case "next":
+                            game.NextCase();
+                            break;
+                        case "frame":
+                            Place(player, kiosk, op, dx, dz);
+                            yield return null;
+                            yield return null;
+                            lastFrame = op;
+                            break;
+                        case "e":
+                        {
+                            var hit = op["hit"] as JObject;
+                            var x = (float)((double)op["x"] + dx);
+                            var z = (float)((double)op["z"] + dz);
+                            if (hit != null)
+                            {
+                                var target = kiosk.Targets[(string)hit["target"]];
+                                LookAt(player, x, z, new Vector3((float)target.X, (float)target.Y, (float)target.Z));
+                            }
+                            else
+                            {
+                                player.Teleport(x, z, player.Yaw);
+                            }
+                            yield return null;
+                            yield return null;
+                            if (hit != null)
+                            {
+                                Assert.AreEqual((string)hit["target"], aim.AimedHit?.Target, $"aimed: {aim.Aimed}");
+                                Assert.AreEqual(game.EmergencyIndex, aim.AimedHit.Station);
+                                var promptE = lastFrame?["result"]?["e"];
+                                if (promptE != null)
+                                {
+                                    Assert.AreEqual((string)promptE["prompt"], aim.Prompt, "the prompt is game.js's");
+                                }
+                            }
+                            var action = aim.PressInteract();
+                            Assert.AreEqual((string)op["result"]["kind"], action?.Kind, $"E at {hit?["target"]}");
+                            Assert.AreEqual((string)op["result"]["prompt"], action?.Prompt);
+                            break;
+                        }
+                        case "answer":
+                            Assert.AreEqual((bool)op["result"]["correct"], game.Answer((int)op["index"]).Correct);
+                            break;
+                        case "close":
+                            game.CloseQuestion();
+                            break;
+                        case "toggle":
+                            Assert.AreEqual((bool)op["result"], game.ToggleItem((string)op["id"]));
+                            break;
+                        default:
+                            Assert.Fail($"op {kind} is not scripted here: extend the walk");
+                            break;
+                    }
+                    foreach (JArray e in (JArray)op["events"])
+                    {
+                        expected.Add(Format((string)e[0], e.Skip(1).Select(ArgOf).ToList(), traceEmergency));
+                    }
+                    CollectionAssert.AreEqual(expected, actual, $"events after op {kind} (expected | actual)");
+                }
+            }
+            finally
+            {
+                game.Emitted -= Record;
+            }
+            Assert.IsTrue(game.Results[game.EmergencyIndex].Completed, "E04 is completed");
+            Assert.AreEqual(100, game.Results[game.EmergencyIndex].Points);
+        }
+
+        /// <summary>A frame op's feet, moved by the approach difference; its aim, if any, turns the view there.</summary>
+        private static void Place(FirstPersonPlayer player, StationData kiosk, JObject op, double dx, double dz)
+        {
+            var x = (float)((double)op["x"] + dx);
+            var z = (float)((double)op["z"] + dz);
+            if (op["aim"] is JObject aimed && aimed["target"] != null
+                && kiosk.Targets.TryGetValue((string)aimed["target"], out var t))
+            {
+                LookAt(player, x, z, new Vector3((float)t.X, (float)t.Y, (float)t.Z));
+            }
+            else
+            {
+                player.Teleport(x, z, player.Yaw);
+            }
+        }
+
+        // One event as text: its name and arguments, with the emergency's route index written as "emergency" (effect)
+        // and objects reduced to what the trace records (case id, step id, a result's id, points and completion).
+        private static string Format(string name, IReadOnlyList<string> args, int emergencyIndex)
+        {
+            var parts = args.ToList();
+            var index = emergencyIndex.ToString(CultureInfo.InvariantCulture);
+            if (name == "effect" && parts.Count > 0 && parts[0] == index)
+            {
+                parts[0] = "emergency";
+            }
+            return $"{name}({string.Join(", ", parts)})";
+        }
+
+        private static string Number(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+
+        private static string ArgOf(object arg) => arg switch
+        {
+            null => "null",
+            string s => s,
+            bool b => b ? "true" : "false",
+            int i => Number(i),
+            double d => Number(d),
+            Case c => c.Id,
+            Step step => step.Id,
+            CaseResult r => $"{r.Id}:{Number(r.Points)}:{(r.Completed ? "true" : "false")}",
+            _ => arg.ToString(),
+        };
+
+        private static string ArgOf(JToken arg) => arg.Type switch
+        {
+            JTokenType.Null => "null",
+            JTokenType.String => (string)arg,
+            JTokenType.Boolean => (bool)arg ? "true" : "false",
+            JTokenType.Integer or JTokenType.Float => Number(arg.Value<double>()),
+            JTokenType.Object when arg["case"] != null => (string)arg["case"],
+            JTokenType.Object when arg["step"] != null => (string)arg["step"],
+            JTokenType.Object when arg["points"] != null =>
+                $"{(string)arg["id"]}:{Number((double)arg["points"])}:{((bool)arg["completed"] ? "true" : "false")}",
+            _ => arg.ToString(Formatting.None),
+        };
     }
 }

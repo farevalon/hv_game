@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using HvGame.Rules;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -10,23 +11,32 @@ namespace HvGame.Game
 {
     /// <summary>
     /// Aiming and interaction (T-90), wired like web/js/main.js: every frame the ray from the camera centre finds the
-    /// object aimed at within reach (<see cref="AimRay"/>, <see cref="Aiming.FirstInReach"/>), tints it, and the
-    /// prompt line shows the rules' text (<c>Game.UseAction</c> or <c>Game.ActionFor</c>); the Interact action (E)
-    /// calls <c>Game.InteractWith</c>, UseHeldTool (X) <c>Game.UseHeldTool</c>, with the aimed hit and the feet. E on
-    /// the kiosk's SCADA screen raises <see cref="ScadaRequested"/> for the SCADA panel (T-192) instead. No rules
-    /// here. Registered in <see cref="GamePanelRegistry"/>; its prompt line lives in the HUD container.
+    /// object aimed at within reach (<see cref="AimRay"/>, <see cref="Aiming.FirstInReach"/>) and marks it (a mesh is
+    /// tinted; a pick volume without one, such as a point target, gets the outline box <see cref="Highlight"/>); the
+    /// crosshair turns active and the prompt line below it shows the rules' text (<c>Game.UseAction</c> or
+    /// <c>Game.ActionFor</c>). The Interact action (E) calls <c>Game.InteractWith</c>, UseHeldTool (X)
+    /// <c>Game.UseHeldTool</c>, with the aimed hit and the feet. E on the kiosk's SCADA screen raises
+    /// <see cref="ScadaRequested"/> for the SCADA panel (T-192) instead. No rules here. Registered in
+    /// <see cref="GamePanelRegistry"/>; the crosshair and prompt live in the HUD container, styled by UI/Hud/Aim.uss.
     /// </summary>
     public sealed class AimPanel : IGamePanel
     {
         /// <summary>The tint of the aimed object (main.js highlight 0x00e5ff), mixed half with its own colour.</summary>
         public static readonly Color TintColour = new Color32(0x00, 0xE5, 0xFF, 0xFF);
 
+        /// <summary>Thickness of the outline box's edges, metres.</summary>
+        public const float HighlightEdgeM = 0.015f;
+
+        private static readonly Dictionary<Color32, Material> HighlightMaterials = new Dictionary<Color32, Material>();
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         private GameRunner? _runner;
         private AimRay? _ray;
         private Label? _label;
+        private VisualElement? _row;
+        private VisualElement? _crosshair;
+        private GameObject? _highlight;
         private PlayerActions? _actions;
         private MaterialPropertyBlock? _block;
 
@@ -54,8 +64,19 @@ namespace HvGame.Game
         /// <summary>The prompt shown ("" for none): exactly the rules' text, or the SCADA screen's.</summary>
         public string Prompt { get; private set; } = "";
 
+        /// <summary>True if the prompt is an action to take now (the <c>aim-prompt--action</c> fill).</summary>
+        public bool Emphasis { get; private set; }
+
         /// <summary>The prompt line.</summary>
         public Label? PromptLabel => _label;
+
+        /// <summary>The crosshair (white; <c>aim-crosshair--active</c>, cyan and larger, while a prompt shows).</summary>
+        public VisualElement? Crosshair => _crosshair;
+
+        /// <summary>
+        /// The outline box of an aimed pick volume without a mesh (null until first needed; inactive when hidden).
+        /// </summary>
+        public GameObject? Highlight => _highlight;
 
         /// <summary>
         /// Overrides the aim ray (tests); null uses the player's camera centre. Takes effect at the next
@@ -68,19 +89,17 @@ namespace HvGame.Game
         {
             _runner = runner;
             _ray = new AimRay(runner.Stations, runner.Site);
+            // Styles in UI/Hud/Aim.uss (tokens only): the crosshair at the centre, the prompt just below it in a
+            // full-width row that centres the fitted label.
+            _crosshair = BuildCrosshair();
+            container.Add(_crosshair);
+            _row = new VisualElement { name = "aim-prompt-row", pickingMode = PickingMode.Ignore };
+            _row.AddToClassList("aim-prompt-row");
             _label = new Label { name = "aim-prompt", pickingMode = PickingMode.Ignore };
             _label.AddToClassList("aim-prompt");
-            var s = _label.style;
-            s.position = Position.Absolute;
-            s.left = 0;
-            s.right = 0;
-            s.bottom = Length.Percent(18);
-            s.unityTextAlign = TextAnchor.MiddleCenter;
-            s.color = Color.white;
-            s.fontSize = 20;
-            s.alignSelf = Align.Center;
-            s.display = DisplayStyle.None;
-            container.Add(_label);
+            _label.style.display = DisplayStyle.None;
+            _row.Add(_label);
+            container.Add(_row);
             _actions = runner.Player?.Actions;
             if (_actions != null)
             {
@@ -102,8 +121,16 @@ namespace HvGame.Game
                 _actions = null;
             }
             SetTint(null);
-            _label?.RemoveFromHierarchy();
+            if (_highlight != null)
+            {
+                SiteBuilder.DestroyNow(_highlight);
+                _highlight = null;
+            }
+            _row?.RemoveFromHierarchy();
+            _crosshair?.RemoveFromHierarchy();
+            _row = null;
             _label = null;
+            _crosshair = null;
             _runner = null;
         }
 
@@ -114,6 +141,7 @@ namespace HvGame.Game
             var player = _runner?.Player;
             if (game == null || player == null || _ray == null)
             {
+                SetHighlight(null);
                 Show("", false);
                 return;
             }
@@ -135,7 +163,11 @@ namespace HvGame.Game
                 }
             }
             AimedHit = Aiming.HitFor(game, Aimed);
-            SetTint(AimedObject != null ? AimedObject.GetComponent<Renderer>() : null);
+            var renderer = AimedObject != null ? AimedObject.GetComponent<Renderer>() : null;
+            SetTint(renderer);
+            // main.js outlines every aimed object (BoxHelper); here a mesh is tinted and a pick volume without one
+            // (a point target such as C01's barrier spot or E04's smoke_panel) gets the outline box.
+            SetHighlight(AimedObject != null && renderer == null ? AimedObject.GetComponent<Collider>() : null);
             if (Aimed?.Kind == AimKind.Screen)
             {
                 Show(Aiming.ScreenPrompt, true);
@@ -187,6 +219,7 @@ namespace HvGame.Game
         private void Show(string prompt, bool emphasised)
         {
             Prompt = prompt;
+            Emphasis = emphasised;
             if (_label == null)
             {
                 return;
@@ -194,8 +227,90 @@ namespace HvGame.Game
             _label.text = prompt;
             _label.style.display = prompt.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             _label.EnableInClassList("aim-prompt--action", emphasised);
-            _label.style.backgroundColor = new Color(0f, 0f, 0f, emphasised ? 0.7f : 0.45f);
-            _label.style.unityFontStyleAndWeight = emphasised ? FontStyle.Bold : FontStyle.Normal;
+            // hud.js drawCross(Boolean(text)): the crosshair is active whenever there is something to do or read.
+            _crosshair?.EnableInClassList("aim-crosshair--active", prompt.Length > 0);
+        }
+
+        /// <summary>The crosshair: a centre dot and four ticks (styles in Aim.uss).</summary>
+        private static VisualElement BuildCrosshair()
+        {
+            var cross = new VisualElement { name = "aim-crosshair", pickingMode = PickingMode.Ignore };
+            cross.AddToClassList("aim-crosshair");
+            foreach (var part in new[] { "dot", "n", "s", "w", "e" })
+            {
+                var child = new VisualElement { name = $"aim-crosshair-{part}", pickingMode = PickingMode.Ignore };
+                child.AddToClassList(part == "dot" ? "aim-crosshair-dot" : "aim-crosshair-tick");
+                if (part != "dot")
+                {
+                    child.AddToClassList($"aim-crosshair-tick--{part}");
+                }
+                cross.Add(child);
+            }
+            return cross;
+        }
+
+        /// <summary>
+        /// The one outline box (main.js <c>THREE.BoxHelper</c> in 0x00e5ff): twelve thin cyan edges on the world
+        /// bounds of <paramref name="collider"/>, or hidden for null. Created on first use and reused.
+        /// </summary>
+        private void SetHighlight(Collider? collider)
+        {
+            if (collider == null)
+            {
+                if (_highlight != null)
+                {
+                    _highlight.SetActive(false);
+                }
+                return;
+            }
+            if (_highlight == null) // not ??=: a destroyed GameObject is a fake null
+            {
+                _highlight = BuildHighlight();
+            }
+            var bounds = collider.bounds;
+            _highlight.transform.position = bounds.center;
+            var size = bounds.size;
+            var edges = _highlight.transform;
+            var i = 0;
+            // Four edges along each axis, at the corners of the other two.
+            for (var axis = 0; axis < 3; axis++)
+            {
+                for (var corner = 0; corner < 4; corner++)
+                {
+                    var offset = Vector3.zero;
+                    var scale = Vector3.one * HighlightEdgeM;
+                    var a = (axis + 1) % 3;
+                    var b = (axis + 2) % 3;
+                    offset[a] = ((corner & 1) == 0 ? -0.5f : 0.5f) * size[a];
+                    offset[b] = ((corner & 2) == 0 ? -0.5f : 0.5f) * size[b];
+                    scale[axis] = size[axis] + HighlightEdgeM;
+                    var edge = edges.GetChild(i++);
+                    edge.localPosition = offset;
+                    edge.localScale = scale;
+                }
+            }
+            _highlight.SetActive(true);
+        }
+
+        private static GameObject BuildHighlight()
+        {
+            var root = new GameObject("Aim highlight");
+            var material = SiteBuilder.MaterialFor(TintColour, HighlightMaterials);
+            for (var i = 0; i < 12; i++)
+            {
+                var edge = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                edge.name = $"Edge {i}";
+                SiteBuilder.DestroyNow(edge.GetComponent<Collider>()); // never aimed at, never an obstacle
+                var renderer = edge.GetComponent<Renderer>();
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (material != null)
+                {
+                    renderer.sharedMaterial = material;
+                }
+                edge.transform.SetParent(root.transform, false);
+            }
+            root.SetActive(false);
+            return root;
         }
 
         // A MaterialPropertyBlock keeps the shared station materials unchanged; clearing it restores the colour.
