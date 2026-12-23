@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: false # the site needs no Unity binaries (Git LFS quota)
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --locked
       - name: Export the case data for the game

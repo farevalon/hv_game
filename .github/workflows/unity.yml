@@ -13,6 +13,8 @@ on:
       - "cases/**"
       - "src/hv_game/**"
       - "scripts/unity.py"
+      - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/unity.yml"
   pull_request:
     paths:
@@ -21,6 +23,8 @@ on:
       - "cases/**"
       - "src/hv_game/**"
       - "scripts/unity.py"
+      - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/unity.yml"
 
 permissions:
