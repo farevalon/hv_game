@@ -92,6 +92,10 @@ Two halves joined by one JSON file:
   Settings; `Assets/Scripts/HvGame.Game.asmdef` is the game assembly; tests in `Assets/Tests/EditMode` and
   `Assets/Tests/PlayMode`. Run the Editor in batchmode only (`-batchmode -nographics`); details in
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
+  Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant
+  in Boot, not a pool release, since a release needs 5 cases), simple geometry, released at `/unity/` and frozen at
+  `/v2/unity/`; WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
+  release `v2.0` stays the trace-parity subset. Everything else is in `docs/future-features.md` (v2.1 and later).
 
 Invariants that span files:
 
