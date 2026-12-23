@@ -19,6 +19,10 @@ the package). The web game's JavaScript is described in [Architecture](architect
 
 ::: hv_game.safety.zones
 
+## Live kanban board
+
+::: hv_game.kanban.live
+
 ## Command line
 
 ::: hv_game.cli

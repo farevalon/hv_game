@@ -6,7 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), not merged yet)
+### Kanban dashboard: live view across branches ([#41](https://github.com/farevalon/hv_game/pull/41), not merged yet)
+
+#### Changed
+
+- Board: T-189 (Unity secrets, added by the user on 2026-12-22) is done; the move lived only on the stale branch
+  `chore/plan-wave3`.
+
+#### Added
+
+- Laptop health badge in the local dashboard header (`/kanban/health.json`, `hv_game.kanban.health`): GREEN, YELLOW or
+  RED with a symbol and the CPU and RAM figures from the load monitor's CSV (`HVGAME_HWMON_LOG`), refreshed every 15 s,
+  localhost only; the limits are the project's "healthy hardware before development" rule.
+- Live board for the local dashboard (T-239): `src/hv_game/kanban/live.py` merges the checkout's working-tree
+  `kanban/board.json` with the board of every worktree (`git worktree list`, uncommitted changes included) and of
+  every local branch that is not checked out anywhere (one `git cat-file --batch`; a checked-out branch counts
+  through its working tree, so a task moved back there is not overridden by its committed status). Per task the most advanced status wins (backlog < planned <
+  research < in_progress < review < testing < done), tasks that exist only on a branch are included, and each task
+  records its source and whether it is ahead of the local board. Branches without a board are skipped, invalid
+  boards with a warning; detached worktrees are named after their folder. Read-only: git runs without any
+  inherited `GIT_*` variable (except `GIT_EXEC_PATH`, `GIT_CEILING_DIRECTORIES`) and with `GIT_OPTIONAL_LOCKS=0`.
+- `main.py` (both the full server and `--kanban`) serves it at `/kanban/live.json`, computed on every request
+  (`Cache-Control: no-store`), still bound to 127.0.0.1 and answering only to a `localhost`/`127.0.0.1` Host
+  header (403 otherwise, against DNS rebinding). GitHub Pages and `scripts/assemble_site.sh` are unchanged
+  and keep showing the committed board.
+- Dashboard: a "show live (all branches)" toggle (on by default, only on localhost; remembered in the browser) and
+  a badge "on <branch> · not merged" with a tooltip on cards whose status comes from another branch or worktree;
+  the tooltip gives the source's last commit date, and the badge is dimmed when that is older than 2 days
+  (`STALE_DAYS`, a probably stale branch). The header counts them by branches and worktrees and lists any warnings
+  in its tooltip. Helpers in `web/kanban/live.js`.
+- Tests: `tests/test_kanban_live.py` (merge rules, parsers, a temporary repository with branches, a broken board,
+  a worktree with uncommitted changes and a detached one, nothing written), `/kanban/live.json` handler tests in
+  `tests/test_cli.py`, `tests/js/kanban.test.mjs`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 527,285,860 tokens (6,748 in / 2,323,622 out / 13,233,180 cache write / 511,722,310 cache read), API-equivalent cost $219.21 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#40 (all work since 2026-12-22), so the lines overlap.
+
+### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), merged 2026-12-23)
+
+### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), merged 2026-12-23)
 
 #### Changed
 

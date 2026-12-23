@@ -1,0 +1,63 @@
+"""Laptop health for the local dashboard: the monitor log reader and the /kanban/health.json route."""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from hv_game.kanban.health import LOG_ENV, STALE_SECONDS, classify, health_from_env, read_health
+
+
+@pytest.mark.parametrize(
+    ("cpu", "ram", "state"),
+    [
+        (10, 50, "GREEN"),
+        (69.9, 79.9, "GREEN"),
+        (70, 10, "YELLOW"),
+        (10, 80, "YELLOW"),
+        (85, 88, "YELLOW"),
+        (85.1, 10, "RED"),
+        (10, 88.1, "RED"),
+        (100, 91, "RED"),
+    ],
+)
+def test_classify_limits(cpu, ram, state):
+    assert classify(cpu, ram) == state
+
+
+def test_missing_log_is_not_available(tmp_path):
+    assert read_health(None)["available"] is False
+    missing = read_health(tmp_path / "none.csv")
+    assert missing["available"] is False and LOG_ENV in missing["reason"]
+
+
+def test_reads_latest_and_recomputes_state(tmp_path):
+    log = tmp_path / "load.csv"
+    log.write_text("time,cpu,cpu_avg,ram,state\n12:00:00,20,30,50,GREEN\nbad,row\n12:00:15,99,90,70,GREEN\n")
+    now = log.stat().st_mtime + 5
+    health = read_health(log, now)
+    assert health["available"] and not health["stale"]
+    assert health["latest"] == {"time": "12:00:15", "cpu": 99.0, "cpu_avg": 90.0, "ram": 70.0, "state": "RED"}
+    assert len(health["history"]) == 2
+
+
+def test_stale_log(tmp_path):
+    log = tmp_path / "load.csv"
+    log.write_text("time,cpu,cpu_avg,ram,state\n12:00:00,20,30,50,GREEN\n")
+    assert read_health(log, log.stat().st_mtime + STALE_SECONDS + 1)["stale"] is True
+
+
+def test_header_only_log(tmp_path):
+    log = tmp_path / "load.csv"
+    log.write_text("time,cpu,cpu_avg,ram,state\n")
+    assert read_health(log)["available"] is False
+
+
+def test_env_names_the_log(tmp_path, monkeypatch):
+    log = tmp_path / "load.csv"
+    log.write_text("time,cpu,cpu_avg,ram,state\n12:00:00,20,30,50,GREEN\n")
+    monkeypatch.setenv(LOG_ENV, os.fspath(log))
+    assert health_from_env()["latest"]["state"] == "GREEN"
+    monkeypatch.delenv(LOG_ENV)
+    assert health_from_env()["available"] is False
