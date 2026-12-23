@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Touching live parts or an energised casualty electrocutes (PR link pending, not merged yet)
+### Touching live parts or an energised casualty electrocutes ([#45](https://github.com/farevalon/hv_game/pull/45), not merged yet)
 
 #### Changed
 
