@@ -1,0 +1,145 @@
+#nullable enable
+
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// Controller of the start screen (docs/unity-ui.md, screen 1, minimal for M3): the run label, the five stations,
+    /// the emergency line and Start; or the unknown-release message with Start disabled; or the load error with
+    /// Reload. Display only: the run comes from <see cref="Boot.Result"/>.
+    /// </summary>
+    [RequireComponent(typeof(PanelRenderer))]
+    public sealed class StartScreen : MonoBehaviour
+    {
+        [SerializeField] private Boot? boot;
+
+        private PanelRenderer? _panel;
+        private int _uiVersion;
+        private Label? _run;
+        private Label? _error;
+        private VisualElement? _stations;
+        private Label? _emergency;
+        private Label? _clock;
+        private Button? _start;
+        private Button? _reload;
+
+        /// <summary>The screen's root, for tests (null until the panel is ready).</summary>
+        public VisualElement? Root { get; private set; }
+
+        /// <summary>True once Start was pressed (M4 opens the briefing and the world from here).</summary>
+        public bool Started { get; private set; }
+
+        /// <summary>Whether Start can be pressed now.</summary>
+        public bool StartEnabled => _start != null && _start.enabledSelf;
+
+        /// <summary>The visible error text, or "" when none is shown.</summary>
+        public string ErrorText => _error != null && _error.style.display != DisplayStyle.None ? _error.text : "";
+
+        /// <summary>The station rows as shown ("1. C06 [240 V] Thermographic check of a panel").</summary>
+        public string[] StationLines =>
+            _stations?.Children().OfType<Label>().Select(l => l.text).ToArray() ?? new string[0];
+
+        private void Awake()
+        {
+            boot ??= GetComponent<Boot>();
+            _panel = GetComponent<PanelRenderer>();
+            _panel.RegisterUIReloadCallback(OnUIReload);
+            if (boot != null)
+            {
+                boot.Finished += _ => Refresh();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            _panel?.UnregisterUIReloadCallback(OnUIReload);
+        }
+
+        private void OnUIReload(PanelRenderer panelRenderer, VisualElement root, int version)
+        {
+            if (version == _uiVersion)
+            {
+                return;
+            }
+            _uiVersion = version;
+            Root = root;
+            _run = root.Q<Label>("run");
+            _error = root.Q<Label>("error");
+            _stations = root.Q<VisualElement>("stations");
+            _emergency = root.Q<Label>("emergency");
+            _clock = root.Q<Label>("clock");
+            _start = root.Q<Button>("start");
+            _reload = root.Q<Button>("reload");
+            _start.clicked += OnStart;
+            _reload.clicked += OnReload;
+            Refresh();
+        }
+
+        /// <summary>Show the current Boot result (also called when Boot finishes).</summary>
+        public void Refresh()
+        {
+            if (Root == null || boot == null)
+            {
+                return;
+            }
+            var result = boot.Result;
+            var status = result?.Status ?? BootStatus.Loading;
+            var options = result?.Options;
+            _run!.text = options != null ? $"seed {options.Seed}, release {options.Release}" : "";
+            _stations!.Clear();
+            _emergency!.text = "";
+            _clock!.text = "";
+            Show(_error!, status == BootStatus.UnknownRelease || status == BootStatus.LoadError);
+            _error!.text = result?.Message ?? "";
+            Show(_reload!, status == BootStatus.LoadError);
+            Show(_start!, status != BootStatus.LoadError);
+            _start!.SetEnabled(status == BootStatus.Ready && !Started);
+            Root.Q<VisualElement>("run-card").EnableInClassList("hidden", status == BootStatus.LoadError);
+            if (status == BootStatus.Loading)
+            {
+                _stations.Add(new Label("Loading the stations ..."));
+                return;
+            }
+            if (status != BootStatus.Ready)
+            {
+                return;
+            }
+            var pool = result!.Pool!;
+            var number = 1;
+            foreach (var kase in result.Cases)
+            {
+                var label = new Label($"{number++}. {kase.Id} [{pool.Voltages[kase.Voltage].Label}] {kase.Title}");
+                label.AddToClassList("station");
+                _stations.Add(label);
+            }
+            var game = result.Game!;
+            _emergency.text = result.Emergency != null
+                ? $"+ one emergency ({result.Emergency.Id}) after station {game.EmergencyIndex}"
+                : "";
+            var seconds = (int)System.Math.Round(game.RouteTimeTotal);
+            _clock.text = $"Route clock: {seconds / 60} min {seconds % 60} s";
+        }
+
+        private void OnStart()
+        {
+            if (Started || boot?.Result?.Status != BootStatus.Ready)
+            {
+                return; // acts once: a double click must not start two runs
+            }
+            Started = true;
+            _start!.SetEnabled(false);
+            Debug.Log("[Boot] Start pressed (the briefing and the world come with M4)");
+        }
+
+        private static void OnReload()
+        {
+            UnityEngine.SceneManagement.SceneManager.LoadScene(GameInfo.BootScene);
+        }
+
+        private static void Show(VisualElement element, bool visible) =>
+            element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+}

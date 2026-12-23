@@ -34,3 +34,6 @@ rules/**/obj/
 rules/**/*.user
 rules/.vs/
 rules/**/TestResults/
+
+# GameCI workflow (unity.yml): list of LFS object ids used as a cache key
+.lfs-assets-id

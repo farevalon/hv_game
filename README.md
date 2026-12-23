@@ -89,6 +89,8 @@ uv run python scripts/kanban.py  # agent kanban board (move/render/sync)
 uv run python scripts/usage.py   # CHANGELOG usage line (Claude Code tokens, API-equivalent cost)
 uv run python scripts/parity.py  # regenerate the parity fixtures tests/parity/*.json (--check)
 node scripts/traces.mjs          # regenerate the trace fixtures tests/parity/traces/ from game.js (--check)
+uv run python scripts/unity.py test   # version 2: Unity edit-mode tests, headless (needs Unity 6000.7.1f1; play mode in CI)
+uv run python scripts/unity.py size   # version 2: size check of a WebGL build (CI builds it); main.py serves it at /unity/
 ```
 
 ## Structure
@@ -103,12 +105,12 @@ src/hv_game/
   cli.py                hv-game command
 rules/                  version 2: C# rules library (HvGame.Rules, netstandard2.1, also a local Unity package) + NUnit tests
 global.json             pins the .NET SDK to 8.0.x for rules/
-unity/                  version 2: Unity 6000.7.1f1 project (URP, WebGL, Input System; Boot scene, test assemblies)
+unity/                  version 2: Unity 6000.7.1f1 project (URP, WebGL, Input System; Boot scene + start screen, tests)
 web/                    static game (three.js, no build): index.html, js/, css/, vendor/, assets/ (CC0 models, textures), kanban/ dashboard
 kanban/board.json       agent tasks (planner, researcher, executor, reviewer, tester, generalist)
 .claude/agents/         the project's Claude Code agents
 docs/                   MkDocs site (readthedocs theme) incl. safety-basis.md
-scripts/                kanban.py, usage.py, check_tools.py, parity.py, traces.mjs
+scripts/                kanban.py, usage.py, check_tools.py, parity.py, traces.mjs, unity.py (Unity tests/build)
 tests/                  pytest + tests/js (node --test) + tests/parity (shared seed/zone fixtures, traces/ of game.js runs)
 ```
 

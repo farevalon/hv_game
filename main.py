@@ -6,6 +6,9 @@ Usage::
     uv run python main.py --port 9000
     uv run python main.py --no-serve # export only (web/data and unity/Assets/StreamingAssets)
     uv run python main.py --kanban   # serve only the kanban dashboard (no export), live across local branches
+
+The Unity WebGL build (version 2) is served at ``/unity/`` when ``unity/Builds/WebGL`` exists (built by CI,
+or locally with the heavy, optional ``uv run python scripts/unity.py build``).
 """
 
 from __future__ import annotations
@@ -25,6 +28,20 @@ from hv_game.kanban.health import health_from_env
 from hv_game.kanban.live import live_board
 
 WEB_DIR = ROOT / "web"
+UNITY_BUILD = ROOT / "unity" / "Builds" / "WebGL"
+"""The Unity WebGL build (``scripts/unity.py build``), served at ``/unity/``."""
+UNITY_BUILD_COMMAND = "uv run python scripts/unity.py build"
+
+# Unity's build files: the type of the uncompressed file, and Content-Encoding for .br/.gz (a build without the
+# decompression fallback). Files with the fallback end in .unityweb and are decompressed by the loader itself.
+UNITY_TYPES = {
+    ".wasm": "application/wasm",
+    ".js": "application/javascript",
+    ".data": "application/octet-stream",
+    ".symbols.json": "application/json",
+    ".unityweb": "application/octet-stream",
+}
+CONTENT_ENCODINGS = {".br": "br", ".gz": "gzip"}
 
 
 def build() -> list[Path]:
@@ -57,8 +74,24 @@ def _route(path: str) -> str:
     return path.split("?", 1)[0].split("#", 1)[0]
 
 
+def _is_unity(route: str) -> bool:
+    return route == "/unity" or route.startswith("/unity/")
+
+
+def unity_file_headers(name: str) -> tuple[str | None, str | None]:
+    """(Content-Type, Content-Encoding) for a Unity build file name, or (None, None) when it is not one."""
+    lower = name.lower()
+    encoding = next((enc for ext, enc in CONTENT_ENCODINGS.items() if lower.endswith(ext)), None)
+    inner = lower[: lower.rfind(".")] if encoding else lower
+    for ext, ctype in UNITY_TYPES.items():
+        if inner.endswith(ext):
+            return ctype, encoding
+    return None, encoding
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
-    """Serve ``web/`` like the published site: game at ``/`` and ``/play/``, dashboard at ``/kanban/``.
+    """Serve ``web/`` like the published site: game at ``/`` and ``/play/``, dashboard at ``/kanban/``, and the Unity
+    WebGL build at ``/unity/`` when it exists.
 
     Locally ``/kanban/live.json`` adds the live board (``hv_game.kanban.live.live_board`` over ``live_root``),
     computed on every request so a reload shows moves made on other branches and worktrees.
@@ -70,6 +103,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         route = _route(path)
         if route == "/kanban/board.json":
             return str(BOARD)
+        if _is_unity(route):
+            saved = self.directory
+            self.directory = str(UNITY_BUILD)  # the stdlib's own safe mapping, rooted at the build
+            try:
+                return super().translate_path(path[len("/unity") :] or "/")
+            finally:
+                self.directory = saved
         if route.startswith("/play/"):
             path = path[len("/play") :]
         return super().translate_path(path)
@@ -79,6 +119,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_live()
         if _route(self.path) == HEALTH_ROUTE:
             return self.send_live(self.health_body)
+        if _is_unity(_route(self.path)) and not (UNITY_BUILD / "index.html").is_file():
+            explain = (
+                "unity/Builds/WebGL does not exist yet. Unpack the CI artifact unity-webgl there, or build it"
+                f" (heavy) with: {UNITY_BUILD_COMMAND}"
+            )
+            self.send_error(404, "No Unity WebGL build", explain)
+            return None
         return super().send_head()
 
     def send_live(self, make_body=None):
@@ -112,6 +159,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return json.dumps(health_from_env()).encode(), 200
         except OSError as error:
             return json.dumps({"available": False, "reason": str(error)}).encode(), 200
+
+    def guess_type(self, path) -> str:
+        ctype, _ = unity_file_headers(str(path))
+        return ctype or super().guess_type(path)
+
+    def send_response(self, code, message=None) -> None:
+        self._status = code
+        super().send_response(code, message)
+
+    def end_headers(self) -> None:
+        route = _route(self.path)
+        if _is_unity(route) and getattr(self, "_status", None) == 200:  # never on an error page
+            _, encoding = unity_file_headers(route)
+            if encoding:
+                self.send_header("Content-Encoding", encoding)
+        super().end_headers()
 
 
 class KanbanHandler(Handler):
@@ -185,7 +248,8 @@ def serve(port: int, directory: Path = WEB_DIR, kanban_only: bool = False) -> in
         if kanban_only:
             print(f"Kanban dashboard: {url}/kanban/  (Ctrl+C to stop)")
         else:
-            print(f"HV safety trainer: {url}/  ·  kanban: {url}/kanban/  (Ctrl+C to stop)")
+            unity = f"  ·  Unity: {url}/unity/" if (UNITY_BUILD / "index.html").is_file() else ""
+            print(f"HV safety trainer: {url}/  ·  kanban: {url}/kanban/{unity}  (Ctrl+C to stop)")
         try:
             server.serve_forever()
         except KeyboardInterrupt:

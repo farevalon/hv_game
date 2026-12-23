@@ -1,0 +1,125 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// The seed and release of a run, read from the page address (<c>?seed=&amp;release=</c>) like /play/ does
+    /// (web/js/main.js). No rules here: the draw itself is <c>HvGame.Rules.Selection.SelectRun</c>.
+    /// </summary>
+    public sealed class RunOptions
+    {
+        /// <summary>
+        /// The release version 2.0 plays when the address names none (the only place this value lives; T-199 switches
+        /// it to the whole pool).
+        /// </summary>
+        public const string DefaultRelease = "v2.0";
+
+        /// <summary>Random seeds are drawn from 0 to this value minus one, like web/js/random.js <c>newSeed</c>.</summary>
+        public const int SeedRange = 1_000_000;
+
+        /// <summary>Create the options.</summary>
+        public RunOptions(long seed, string release, bool seedFromAddress)
+        {
+            Seed = seed;
+            Release = release;
+            SeedFromAddress = seedFromAddress;
+        }
+
+        /// <summary>The run's seed.</summary>
+        public long Seed { get; }
+
+        /// <summary>The release subset to draw from (never null or empty; unknown names are reported by Boot).</summary>
+        public string Release { get; }
+
+        /// <summary>True when the seed came from <c>?seed=</c>, false when it was drawn at random.</summary>
+        public bool SeedFromAddress { get; }
+
+        /// <summary>A random seed in [0, <see cref="SeedRange"/>).</summary>
+        public static long NewSeed() => UnityEngine.Random.Range(0, SeedRange);
+
+        /// <summary>
+        /// Read <c>seed</c> and <c>release</c> from a URL or a bare query string. The seed follows /play/: the leading
+        /// integer of the value (JavaScript <c>parseInt</c>) if it is &gt;= 0, else <paramref name="newSeed"/>. An absent
+        /// or empty <c>release</c> means <see cref="DefaultRelease"/>; any other value is kept as written, so an unknown
+        /// name reaches the selection and is reported, never replaced.
+        /// </summary>
+        public static RunOptions FromUrl(string? url, Func<long> newSeed)
+        {
+            var query = ParseQuery(url);
+            var seed = query.TryGetValue("seed", out var seedText) ? ParseSeed(seedText) : null;
+            var release = query.TryGetValue("release", out var releaseText) && releaseText.Length > 0
+                ? releaseText
+                : DefaultRelease;
+            return new RunOptions(seed ?? newSeed(), release, seed.HasValue);
+        }
+
+        /// <summary>The first value of each query parameter, decoded like <c>URLSearchParams</c> (+ is a space).</summary>
+        public static Dictionary<string, string> ParseQuery(string? url)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (string.IsNullOrEmpty(url))
+            {
+                return result;
+            }
+            var text = url!;
+            var hash = text.IndexOf('#');
+            if (hash >= 0)
+            {
+                text = text.Substring(0, hash);
+            }
+            var start = text.IndexOf('?');
+            text = start >= 0 ? text.Substring(start + 1) : text;
+            foreach (var pair in text.Split('&'))
+            {
+                if (pair.Length == 0)
+                {
+                    continue;
+                }
+                var eq = pair.IndexOf('=');
+                var key = Decode(eq >= 0 ? pair.Substring(0, eq) : pair);
+                var value = eq >= 0 ? Decode(pair.Substring(eq + 1)) : "";
+                if (!result.ContainsKey(key))
+                {
+                    result[key] = value;
+                }
+            }
+            return result;
+        }
+
+        /// <summary>JavaScript <c>Number.parseInt(text, 10)</c> restricted to seeds: null unless it gives an integer &gt;= 0.</summary>
+        public static long? ParseSeed(string text)
+        {
+            var i = 0;
+            while (i < text.Length && char.IsWhiteSpace(text[i]))
+            {
+                i++;
+            }
+            var negative = false;
+            if (i < text.Length && (text[i] == '+' || text[i] == '-'))
+            {
+                negative = text[i] == '-';
+                i++;
+            }
+            var digits = 0;
+            long value = 0;
+            for (; i < text.Length && text[i] >= '0' && text[i] <= '9'; i++, digits++)
+            {
+                if (value > (long.MaxValue - 9) / 10)
+                {
+                    return null; // beyond what a seed can be
+                }
+                value = value * 10 + (text[i] - '0');
+            }
+            if (digits == 0 || (negative && value != 0))
+            {
+                return null;
+            }
+            return value;
+        }
+
+        private static string Decode(string text) => Uri.UnescapeDataString(text.Replace('+', ' '));
+    }
+}

@@ -17,7 +17,8 @@ from time to time: if a screen looks different from what is described here, the 
 
 ## The method in short
 
-GameCI's current method for Personal licenses (GameCI actions v4 and newer) is:
+GameCI's current method for Personal licenses (the actions this project uses, see
+[GameCI version and image](#gameci-version-and-image)) is:
 
 1. Activate a Personal license in Unity Hub on your own PC. This writes a license file `Unity_lic.ulf`.
 2. Store the **whole content** of that file as the GitHub secret `UNITY_LICENSE`, and your Unity login as the
@@ -171,6 +172,37 @@ failing at activation after months of working, renew the file as above.
   `pull_request_target` to work around it.
 - GameCI does not store your credentials or the license file; the secrets are used only during the build and test
   steps (GameCI, [Activation](https://game.ci/docs/github/activation)).
+
+## GameCI version and image
+
+Decided for the workflow `.github/workflows/unity.yml` (T-101) from the research of T-250 (2026-12-23):
+
+- **Editor image:** `unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0` exists on Docker Hub (generation 4, pushed
+  2026-12-17, about 7.9 GB). There are no generation-3 tags for 6000.7.1f1, so `game-ci/unity-builder@v4`, whose
+  default is generation 3, fails without an image override. The project stays on 6000.7.1f1.
+- **Build:** `game-ci/unity-builder@v6.0.1`, a thin wrapper around `game-ci/cli` (`unityVersion: auto` reads
+  `ProjectVersion.txt`), with `cliVersion: v0.1.85` pinned so a run is reproducible, `targetPlatform: WebGL`,
+  `projectPath: unity`, `customImage` set to the image above and `buildMethod: HvGame.Editor.BuildScript.WebGL`.
+  Its inputs were checked in the action's `action.yml` at tag v6.0.1.
+- **Tests:** `game-ci/unity-test-runner@v4.4.1` with `containerRegistryImageVersion: 4` and the same image,
+  `testMode: all` (edit and play mode), code coverage off (the package is not installed); its inputs were checked
+  in `action.yml` at tag v4.4.1.
+- **Pins:** release tags (`v6.0.1`, `v4.4.1`), not moving major tags, so a new GameCI release changes nothing until
+  the pins are raised on purpose.
+- **Runner:** a standard `ubuntu-latest` runner (public repository: free; 4 CPUs, 16 GB RAM, 14 GB SSD). A
+  free-disk-space step runs first because of the image size. The LFS store (`.git/lfs`, keyed on
+  `git lfs ls-files -l`) and `unity/Library` (keyed on the hashes of `Assets`, `Packages`, `ProjectSettings` and the
+  rules package) are cached; artifacts (`unity-webgl`, `unity-test-results`) are kept 5 days (500 MB of artifact
+  storage on the free plan).
+- **Expected time:** the first run about 25 to 45 minutes (an estimate), later runs 10 to 20 minutes with the caches.
+- **Known issues** (GameCI): IL2CPP memory use, shared memory (fixed in v6), stale `Library/*.pid` files (fixed in
+  `game-ci/cli` 0.1.74 and later).
+
+Sources: [unity-builder releases](https://github.com/game-ci/unity-builder/releases),
+[unity-test-runner releases](https://github.com/game-ci/unity-test-runner/releases),
+[unityci/editor tags](https://hub.docker.com/r/unityci/editor/tags),
+[GitHub-hosted runners](https://docs.github.com/en/actions/using-github-hosted-runners/using-github-hosted-runners/about-github-hosted-runners)
+and [Actions billing](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions).
 
 ## Sources
 
