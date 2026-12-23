@@ -108,6 +108,11 @@ namespace HvGame.Rules.Tests
             var emergency = EmergencyById(run.Value<string>("emergency")!);
             var game = new Game(GamePool, cases, cases.Select(PlainAtOrigin).ToList(), 1, new FloorPoint(0, 0),
                 emergency: emergency, emergencyStation: PlainAtOrigin(emergency));
+            if (run["walk"] is JArray walk)
+            {
+                ReplayOverflow(game, run, walk);
+                return;
+            }
             var snapshots = ((JArray)run["snapshots"]!).ToList();
             var where = $"{emergency.Id}{(outage ? " outage" : "")}";
             var actual = new List<JToken> { TraceJson.Ser(Scada.Model(game)) };
@@ -134,6 +139,37 @@ namespace HvGame.Rules.Tests
             for (var i = 0; i < snapshots.Count; i++)
             {
                 TraceJson.AssertSame(snapshots[i], actual[i], $"{where} snapshot {i}");
+            }
+        }
+
+        [Test]
+        public void TheAlarmListOverflowsInOneRun()
+        {
+            var overflow = Fixture["scadaRuns"]!.Where(r => r["walk"] != null).ToList();
+            Assert.That(overflow, Has.Count.EqualTo(1));
+            Assert.That(overflow[0]["snapshots"]!.Last()!.Value<int>("more"), Is.GreaterThan(0));
+        }
+
+        /// <summary>traces.mjs overflowRun(): the recorded test parts added to the plain stations, then one frame at
+        /// each recorded position, with the SCADA model compared after each.</summary>
+        private static void ReplayOverflow(Game game, JToken run, JArray walk)
+        {
+            var live = run["live"]!.ToObject<List<List<LivePart>>>()!;
+            for (var i = 0; i < game.Stations.Count; i++)
+            {
+                foreach (var part in live[i])
+                {
+                    part.StationIndex = i; // as the Game sets it for the parts it is given
+                    game.Stations[i].Live.Add(part);
+                }
+            }
+            var snapshots = ((JArray)run["snapshots"]!).ToList();
+            Assert.That(snapshots, Has.Count.EqualTo(walk.Count + 1));
+            TraceJson.AssertSame(snapshots[0], TraceJson.Ser(Scada.Model(game)), "overflow snapshot 0");
+            for (var i = 0; i < walk.Count; i++)
+            {
+                game.Update(0.25, walk[i]![0]!.Value<double>(), walk[i]![1]!.Value<double>());
+                TraceJson.AssertSame(snapshots[i + 1], TraceJson.Ser(Scada.Model(game)), $"overflow snapshot {i + 1}");
             }
         }
 

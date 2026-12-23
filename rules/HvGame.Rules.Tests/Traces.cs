@@ -47,13 +47,22 @@ namespace HvGame.Rules.Tests
         public JArray Ops => (JArray)Json["ops"]!;
 
         /// <summary>The stations in route order (the emergency kiosk at <see cref="EmergencyIndex"/>), as recorded at the start.</summary>
-        public List<StationData> Stations() => Json["stations"]!.ToObject<List<StationData>>()!;
+        public List<StationData> Stations() => Json["stations"]!.Select(ReadStation).ToList();
+
+        /// <summary>A recorded station without the trace's own fields (<c>case</c>, <c>slot</c>), read strictly.</summary>
+        private static StationData ReadStation(JToken json)
+        {
+            var copy = (JObject)json.DeepClone();
+            copy.Remove("case");
+            copy.Remove("slot");
+            return copy.ToObject<StationData>()!;
+        }
 
         /// <summary>The recorded station of case <paramref name="id"/>, with its layout slot (an index, or "emergency").</summary>
         public (StationData Station, JToken Slot) StationOf(string id)
         {
             var json = Json["stations"]!.Single(s => s.Value<string>("case") == id);
-            return (json.ToObject<StationData>()!, json["slot"]!);
+            return (ReadStation(json), json["slot"]!);
         }
 
         /// <summary>The C# Game of this trace: the same seed, release, stations, background and start.</summary>

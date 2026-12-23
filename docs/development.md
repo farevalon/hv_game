@@ -47,13 +47,16 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `tests/test_traces.py`, skipped without Node) fails on a missing, stale or extra trace. Rerun it after changing
   game.js, stations.js or the pool, and review the diff.
 - View-model fixtures (version 2, T-191): the same script records snapshots of `taskPanelModel` (with Guide me),
-  `guideLabels`/`guideProgress` and `scadaModel` at the checkpoints of eight traces (every step of the full-marks
-  runs, the tool switch and both time-outs and game over; every case and life of the mistakes, death and
-  emergency time-out runs), and writes `tests/parity/viewmodels.json`: the C06 thermogram and `hotSpot`, a 17 × 17
+  `guideLabels`/`guideProgress` and `scadaModel` at the checkpoints of nine traces (`VIEW_SCENARIOS`): every step
+  of the two full-marks runs with seeds 1 and 2, the tool switch, the route time-out and game over; every case, life
+  and outage of mistakes seed 1, the death and respawn run and the two emergency time-out runs. It also writes `tests/parity/viewmodels.json`: the C06 thermogram and `hotSpot`, a 17 × 17
   grid of `temperatureAt` with its `ironColour`, palette points, `jointReading` of every case with a `thermal` block,
   `deltaClass` at and 0.01 K around each band edge of the pool's `thermography` (and around `critical_above_c`),
   `runLabel`, and SCADA snapshots of plain runs (targets at the origin) over every emergency of the pool, played
-  right and timed out, which cover the relay and gas-gauge branches that v2.0 lacks. The C# `TraceParityTests` and
+  right (a snapshot after every move) and timed out (snapshots from the emergency on; the earlier ones repeat the
+  played-right run), which cover the relay and gas-gauge branches that v2.0 lacks, plus a run whose alarm list
+  overflows (`more` > 0: no-PPE warnings at a row of test parts per station). The mistakes run with seed 1 climbs
+  down C02's ladder with C (`climbDown`). The C# `TraceParityTests` and
   `ViewModelParityTests` compare `TaskPanel.cs`, `Scada.cs` and `Thermal.cs` with them (numbers within 1e-9; colours
   exactly, from the recorded temperature, as `Math.exp` may differ by one ulp). `--check` covers this file too.
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.

@@ -75,6 +75,29 @@ namespace HvGame.Rules.Tests
         }
 
         [Test]
+        public void EveryInputKindIsPlayedInSomeTrace()
+        {
+            var kinds = Trace.Names().SelectMany(n => Trace.Load(n).Ops.Select(op => op.Value<string>("op"))).ToHashSet();
+            Assert.That(kinds, Is.SupersetOf(new[] { "frame", "e", "x", "c", "toggle", "slot", "q", "wheel", "answer", "close", "next" }));
+        }
+
+        [Test]
+        public void StationDataIsReadStrictly()
+        {
+            var station = JObject.Parse("""{"live": [], "targets": {"t": {"x": 0, "y": 1, "z": 0}}, "approach": {"x": 0, "z": 0}}""");
+            Assert.That(station.ToObject<StationData>()!.Targets["t"].Y, Is.EqualTo(1));
+            foreach (var (path, field) in new[] { ("$", "slot"), ("$.targets.t", "size"), ("$.approach", "y") })
+            {
+                var bad = (JObject)station.DeepClone();
+                ((JObject)bad.SelectToken(path)!)[field] = 1;
+                Assert.Throws<Newtonsoft.Json.JsonSerializationException>(() => bad.ToObject<StationData>(), $"{field} at {path}");
+            }
+            var part = JObject.Parse("""{"label": "p", "voltage": "hv24", "box": {"min": {"x": 0, "y": 0, "z": 0}, "max": {"x": 1, "y": 1, "z": 1}}, "colour": 1}""");
+            Assert.Throws<Newtonsoft.Json.JsonSerializationException>(() => part.ToObject<LivePart>());
+            Assert.Throws<Newtonsoft.Json.JsonSerializationException>(() => JObject.Parse("""{"station": 0, "mesh": 1}""").ToObject<Hit>());
+        }
+
+        [Test]
         public void AChangedOutputIsReportedWithItsPath()
         {
             var expected = JObject.Parse("""{"a": [1, {"b": "x"}], "n": 0.1}""");

@@ -26,6 +26,16 @@ All notable changes to this project are documented here. The format follows
   `tests/parity/viewmodels.json` (thermal grid and palette, `deltaClass` at the band edges, `runLabel`, SCADA runs over
   every emergency of the pool); `TraceParityTests` and `ViewModelParityTests` compare the C# outputs with them, and
   `--check` covers the new snapshots. No difference between the JS and C# view models was found.
+- Trace parity follow-ups (T-233): mistakes seed 1 climbs down C02's ladder with C (`climbDown`), so every input
+  kind is replayed (a test checks it); `viewmodels.json` has a SCADA run whose alarm list overflows (`more` > 0);
+  `tests/test_traces.py` also expects `--check` to fail on a changed value and on a deleted trace;
+  `docs/development.md` names the nine traces with view snapshots and what the time-out runs record.
+
+#### Changed
+
+- `StationData`, `LivePart`, `Target`, `Box`, `Vec3`, `FloorPoint` and `Hit` are read strictly, like the pool: an
+  unknown JSON field fails (`MissingMemberHandling.Error`), so a field game.js's stations gain must be added in C#
+  too (T-233).
 
 ### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
 

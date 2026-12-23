@@ -447,7 +447,9 @@ class Recorder {
       // On a ladder the player stays at the stand: the climb-down step (or the step up there) acts from here.
       this.take([...(step.requires ?? [])]);
       this.frame(this.pos.x, this.pos.z, FRAME_DT, hit);
-      act(hit, this.pos.x, this.pos.z);
+      // With mistakes the climb-down step is done with C (climbDown) instead of E.
+      if (mistakes && step.type === "interact" && step.climb_to_m === 0) this.c();
+      else act(hit, this.pos.x, this.pos.z);
       return;
     }
     if (mistakes) this.mistakesFor(step, hit, act);
@@ -732,7 +734,39 @@ function scadaRuns(pool) {
       runs.push({ emergency: emergency.id, cases: cases.map((c) => c.id), outage, snapshots: JSON.parse(JSON.stringify(snaps)) });
     }
   }
+  runs.push(overflowRun(pool, cases));
   return runs;
+}
+
+/**
+ * A SCADA run whose alarm list overflows (more > 0): the stations of a plain game get a row of small live parts of a
+ * level with dl_m = 0 (no electrocution), and the player walks into the vicinity zone of each without PPE, so each
+ * part logs a no-PPE warning. The parts (`live` per route station) and the positions (`walk`) are recorded.
+ */
+function overflowRun(pool, cases) {
+  const emergency = pool.emergencies[0];
+  const voltage = Object.keys(pool.voltages).find((k) => pool.voltages[k].dl_m === 0);
+  const level = pool.voltages[voltage];
+  const PARTS = 3;
+  const game = plainGame(pool, cases, emergency);
+  const live = game.stations.map((station, i) => {
+    station.live = Array.from({ length: PARTS }, (_, k) => ({
+      label: `test part ${i}.${k}`,
+      voltage,
+      box: { min: { x: 2 + 2 * k, y: 1, z: 3 * i - 0.1 }, max: { x: 2.2 + 2 * k, y: 1.2, z: 3 * i + 0.1 } },
+      deenergisable: false,
+      stationIndex: i,
+    }));
+    return station.live.map(({ stationIndex, ...part }) => part);
+  });
+  const walk = live.flatMap((parts) => parts.map((p) => [p.box.min.x - BODY_RADIUS_M - level.dv_m / 2, (p.box.min.z + p.box.max.z) / 2]));
+  const snaps = [scadaModel(game)];
+  for (const [x, z] of walk) {
+    game.update(FRAME_DT, x, z);
+    snaps.push(scadaModel(game));
+  }
+  if (!(snaps.at(-1).more > 0)) throw new Error("the overflow run does not overflow the alarm list");
+  return { emergency: emergency.id, cases: cases.map((c) => c.id), outage: false, live, walk, snapshots: JSON.parse(JSON.stringify(snaps)) };
 }
 
 /** The thermal.js grid, palette, readings and bands, runLabel, and the SCADA runs. */

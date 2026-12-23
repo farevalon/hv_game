@@ -74,7 +74,7 @@ Two halves joined by one JSON file:
   `Game.Climb.cs` (`Climb`/`ClimbEarly`/`ClimbDown`, `Elevation`, `Ladder`), `Game.Tools.cs` (tool in hand, use steps,
   `UseAction`/`UseHeldTool`, emergency `Effect`), `Game.Report.cs` (report, hint; `GameReportTests` is a drift guard that
   reads game.js's constants); C10's casualty rules wait for T-199;
-  `StationData.cs` is the station input (game.js's JSON names) and `GameData.cs` what the game reports.
+  `StationData.cs` is the station input (game.js's JSON names, read strictly: an unknown field fails) and `GameData.cs` what the game reports.
   View models (T-191), derived from `Game` only: `TaskPanel.cs` (taskpanel.js: `Model`, `GuideLabels`, `Progress`,
   `RunLabel`), `Scada.cs` (scada.js `scadaModel`) and `Thermal.cs` (thermal.js's C06 thermogram, `IronColour`,
   `JointReading`, `DeltaClass` with the pool's bands; the C12 viewfinder comes with C12).

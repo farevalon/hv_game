@@ -50,15 +50,27 @@ def test_check_fails_after_editing_a_fixture_and_on_an_extra_trace(cases_json, t
     check = ("--check", "--pool", str(cases_json), "--dir", str(tmp_path))
     assert _traces(*check).returncode == 0
 
-    for name in ("traces/game-over.json", "viewmodels.json"):
+    # A changed value (not just formatting) in a trace and in viewmodels.json.
+    for name, old, value in (
+        ("traces/game-over.json", '"lives":2', '"lives":7'),
+        ("viewmodels.json", '"blinking":false', '"blinking":true'),
+    ):
         edited = tmp_path / name
         original = edited.read_text(encoding="utf-8")
-        edited.write_text(
-            original.replace('"lives":', '"lives": ', 1).replace('"rgb":[', '"rgb":[ ', 1), encoding="utf-8"
-        )
+        assert old in original
+        edited.write_text(original.replace(old, value, 1), encoding="utf-8")
         result = _traces(*check)
         assert result.returncode == 1 and f"{Path(name).name} is out of date" in result.stderr
         edited.write_text(original, encoding="utf-8")
+
+    # A missing trace.
+    missing = tmp_path / "traces" / "tool-switch.json"
+    kept = missing.read_text(encoding="utf-8")
+    missing.unlink()
+    result = _traces(*check)
+    assert result.returncode == 1 and "tool-switch.json is out of date" in result.stderr
+    missing.write_text(kept, encoding="utf-8")
+    assert _traces(*check).returncode == 0
 
     (tmp_path / "traces" / "left-over.json").write_text("{}", encoding="utf-8")
     result = _traces(*check)
