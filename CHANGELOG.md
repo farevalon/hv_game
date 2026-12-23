@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2, trace parity and C# view models (PR link pending, not merged yet)
+### Version 2, trace parity and C# view models ([#38](https://github.com/farevalon/hv_game/pull/38), not merged yet)
 
 #### Added
 
