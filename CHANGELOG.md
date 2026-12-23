@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### /play/: pause screen with help, task and restart (PR link pending, not merged yet)
+### /play/: pause screen with help, task and restart ([#51](https://github.com/farevalon/hv_game/pull/51), not merged yet)
 
 #### Added
 
