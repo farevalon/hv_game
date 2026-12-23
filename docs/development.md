@@ -377,9 +377,22 @@ the branch ruleset; renaming a job blocks merging.
 The `rules` check must be added to the branch ruleset by hand (repository Settings, Rules) after its first green
 run; until then it runs but does not block merging.
 
-The Unity workflow of version 2 (task T-101) needs a Unity license in three repository secrets,
-`UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD`; the owner adds them by following
-[Unity license for CI](unity-ci.md). The other jobs need no secrets.
+`.github/workflows/unity.yml` (version 2, task T-101) runs with GameCI on pushes to `main` and pull requests that
+touch `unity/`, `rules/`, `cases/`, `src/hv_game/`, `scripts/unity.py` or the workflow itself:
+
+| Job | What it runs |
+|---|---|
+| `unity-test` | free disk space, checkout with the cached LFS store, `uv run hv-game export --unity`, the Library cache, `game-ci/unity-test-runner` (edit and play mode; all play-mode tests of the slice run here), results as the artifact `unity-test-results` |
+| `unity-build` | the same setup, `game-ci/unity-builder` with `buildMethod: HvGame.Editor.BuildScript.WebGL`, then `uv run python scripts/unity.py size unity/Builds/WebGL` (40 MB budget) and the artifact `unity-webgl` |
+
+**These two jobs are not required checks yet**: they go into the branch ruleset only after they have run green
+(task T-228), so a failing or skipped Unity run does not block merging until then. Pull requests from forks get
+no secrets and skip both jobs; the workflow never uses `pull_request_target`. Versions, image and sources:
+[GameCI version and image](unity-ci.md#gameci-version-and-image).
+
+The Unity workflow needs a Unity license in three repository secrets, `UNITY_LICENSE`, `UNITY_EMAIL` and
+`UNITY_PASSWORD`; the owner adds them by following [Unity license for CI](unity-ci.md). A step checks that they are
+set without printing them. The other workflows need no secrets, and the Pages workflow checks out without LFS.
 
 `.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
 (see [Architecture](architecture.md#published-site)).

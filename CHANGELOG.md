@@ -36,6 +36,14 @@ All notable changes to this project are documented here. The format follows
   with `application/wasm`/`application/javascript` types and `Content-Encoding` only for `.br`/`.gz`, or a 404 page
   saying how to get a build (`tests/test_main.py`, fake build folder). No local build has completed (the first one
   did not finish within 30 minutes on the laptop), so the size comes from the CI artifact.
+- `.github/workflows/unity.yml` (T-101): GameCI jobs `unity-test` (`game-ci/unity-test-runner@v4.4.1`, edit and
+  play mode) and `unity-build` (`game-ci/unity-builder@v6.0.1` with `cliVersion` v0.1.85 and
+  `HvGame.Editor.BuildScript.WebGL`, then `scripts/unity.py size` and the artifact `unity-webgl`, kept 5 days), both
+  on the image `unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0`, with free disk space, a cached LFS store and Library
+  cache, a check that the three Unity secrets are set that never prints them, and fork pull requests skipped. The
+  jobs are not required checks yet (T-228). The version and image decision of T-250 is in docs/unity-ci.md
+  ("GameCI version and image"); `tests/test_workflows.py` checks the triggers, pins, job names, secret handling,
+  caches and the size step.
 - The `.meta` files Unity writes for `Scada.cs`, `TaskPanel.cs` and `Thermal.cs` in the rules package, so their
   GUIDs stay stable (T-227).
 

@@ -1,0 +1,209 @@
+name: Unity
+
+# Version 2 (Unity 6000.7.1f1) in CI with GameCI: edit- and play-mode tests, and the WebGL build with the 40 MB
+# download check. Decision, pins and sources: docs/unity-ci.md (GameCI version and image). The jobs are not required
+# checks yet (T-228). The licence comes from three repository secrets and is never printed.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "unity/**"
+      - "rules/**"
+      - "cases/**"
+      - "src/hv_game/**"
+      - "scripts/unity.py"
+      - ".github/workflows/unity.yml"
+  pull_request:
+    paths:
+      - "unity/**"
+      - "rules/**"
+      - "cases/**"
+      - "src/hv_game/**"
+      - "scripts/unity.py"
+      - ".github/workflows/unity.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pins (docs/unity-ci.md): the editor image for 6000.7.1f1 with the WebGL module, generation 4.
+  UNITY_IMAGE: unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0
+
+jobs:
+  unity-test:
+    name: unity-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Fork pull requests get no secrets, so they cannot activate Unity: skip them (never pull_request_target).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      checks: write # the test runner publishes a check run with the results
+    steps:
+      - name: Free disk space (the editor image is about 8 GB)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: false # LFS objects come from the cache below, then git lfs pull fetches only what is missing
+
+      - name: LFS object list
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+
+      - name: Restore the LFS cache
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+
+      - name: Fetch LFS objects
+        run: git lfs pull
+
+      - name: Check the Unity secrets are set (never prints them)
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$UNITY_LICENSE" ] || missing="$missing UNITY_LICENSE"
+          [ -n "$UNITY_EMAIL" ] || missing="$missing UNITY_EMAIL"
+          [ -n "$UNITY_PASSWORD" ] || missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Unity secrets not set:$missing (see docs/unity-ci.md)"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Export the pool to StreamingAssets/cases.json
+        run: uv run hv-game export --unity
+
+      - name: Restore the Library cache
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: library-test-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**', 'rules/HvGame.Rules/**') }}
+          restore-keys: library-test-
+
+      - name: Edit- and play-mode tests
+        uses: game-ci/unity-test-runner@v4.4.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          testMode: all
+          containerRegistryImageVersion: 4
+          customImage: ${{ env.UNITY_IMAGE }}
+          coverageEnabled: false # the code coverage package is not installed
+          artifactsPath: unity-test-results
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Unity test results
+
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-test-results
+          path: unity-test-results
+          retention-days: 5
+          if-no-files-found: ignore
+
+  unity-build:
+    name: unity-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Free disk space (the editor image is about 8 GB, IL2CPP needs room)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: LFS object list
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+
+      - name: Restore the LFS cache
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+
+      - name: Fetch LFS objects
+        run: git lfs pull
+
+      - name: Check the Unity secrets are set (never prints them)
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$UNITY_LICENSE" ] || missing="$missing UNITY_LICENSE"
+          [ -n "$UNITY_EMAIL" ] || missing="$missing UNITY_EMAIL"
+          [ -n "$UNITY_PASSWORD" ] || missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Unity secrets not set:$missing (see docs/unity-ci.md)"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Export the pool to StreamingAssets/cases.json
+        run: uv run hv-game export --unity
+
+      - name: Restore the Library cache
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: library-webgl-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**', 'rules/HvGame.Rules/**') }}
+          restore-keys: library-webgl-
+
+      - name: WebGL build (HvGame.Editor.BuildScript.WebGL)
+        uses: game-ci/unity-builder@v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.85 # pinned game-ci/cli release, so runs are reproducible
+          targetPlatform: WebGL
+          projectPath: unity
+          customImage: ${{ env.UNITY_IMAGE }}
+          buildMethod: HvGame.Editor.BuildScript.WebGL # writes unity/Builds/WebGL, exits 1 on a failed build
+
+      - name: Size check (40 MB download budget)
+        run: uv run python scripts/unity.py size unity/Builds/WebGL
+
+      - name: Upload the WebGL build
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-webgl
+          path: unity/Builds/WebGL
+          retention-days: 5
+          if-no-files-found: error
