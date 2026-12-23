@@ -155,11 +155,14 @@ unity/
   Assets/Scripts/HvGame.Game.asmdef the game assembly (references HvGame.Rules and Unity.InputSystem)
   Assets/Scripts/Boot/              Boot, RunOptions, BootResult, StartScreen (T-85), SliceRoute, RunContext (T-251)
   Assets/Scripts/Run/               GameRunner, the Game scene's entry (T-251; T-252 builds the world)
+  Assets/Scripts/Player/            FirstPersonPlayer (CharacterController, eye camera, cursor lock), PlayerActions,
+                                    PlayerMotion (pure: speeds, look, area limit area/2 - 0.3) (T-89)
+  Assets/Input/HvGame.inputactions  the one actions asset, the project-wide actions: Player map (every game input)
+                                    and the template's UI map (UI Toolkit); no script reads devices directly
   Assets/UI/                        UI Toolkit: PanelSettings, Theme/ (Hv.tss, tokens.uss), Screens/ (Start)
   Assets/Settings/URP-Web*.asset    the one URP tier (pipeline + renderer); a mobile tier gets a URP-Mobile pair
   Assets/Tests/EditMode             edit-mode tests (HvGame.Tests.EditMode, Editor only)
   Assets/Tests/PlayMode             play-mode tests (HvGame.Tests.PlayMode)
-  Assets/InputSystem_Actions.inputactions   the Input System's project-wide actions (from the template)
   Packages/manifest.json            packages; packages-lock.json is committed
   ProjectSettings/                  Force Text YAML
 ```

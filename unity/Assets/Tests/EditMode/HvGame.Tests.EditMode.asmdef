@@ -5,7 +5,8 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "HvGame.Rules",
-        "HvGame.Game"
+        "HvGame.Game",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"

@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### v2.0 slice: first-person player (PR link pending, not merged yet)
+
+#### Added
+
+- `FirstPersonPlayer` (T-89, `Assets/Scripts/Player/`): a CharacterController capsule (radius 0.25 m) with the camera
+  at v1's eye height 1.7 m, walk 2.2 / run 3.6 m/s, mouse look 0.0022 rad/pixel with pitch within ±1.4 rad, collisions
+  that set `Bumped` (the contact rule's input), the area limit `layout.area_m / 2 - 0.3` (not a bump), and the cursor
+  lock on a click (a refused lock leaves the cursor free and logs nothing). It reports feet x/z and elevation 0 for
+  `Game.Update`; GameRunner spawns it in T-252. `PlayerMotion` holds the pure maths, `PlayerActions` the Player map.
+- Edit-mode tests: one actions asset that is the project-wide one, every Player action bound on keyboard/mouse, no
+  control shared by two Player actions, v1's keys, no direct device reads in scripts; the clamp keeps the player
+  inside the limit. Play-mode tests (CI): walk, wall bump, limit, frozen input, cursor lock without log entries.
+
+#### Changed
+
+- The template's `InputSystem_Actions.inputactions` became `Assets/Input/HvGame.inputactions` (same GUID, still the
+  project-wide actions): its Player map now has the game's actions (Move, Look, Sprint, LockCursor, Interact,
+  UseHeldTool, Inventory, SelectSlot1-9, CycleTool, NextTool, ToggleView, ToggleTaskPanel, ToggleSound, ClimbDown,
+  Pause) with keyboard/mouse and gamepad bindings; the UI map is unchanged.
+
 ### v2.0 slice: route C01 then E04 and the Game scene (PR link pending, not merged yet)
 
 #### Added

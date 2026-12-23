@@ -113,7 +113,11 @@ Two halves joined by one JSON file:
   page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`
   lives only in `RunOptions.DefaultRelease`; an unknown release shows the known ones with Start disabled, never a
   fallback), draws with `Selection.SelectRun` and shows
-  the UI Toolkit start screen (`Assets/UI/`, see docs/unity-ui.md). New Unity code and assets need their `.meta`
+  the UI Toolkit start screen (`Assets/UI/`, see docs/unity-ui.md). All input goes through the one actions asset
+  `Assets/Input/HvGame.inputactions` (project-wide; `PlayerActions` wraps its Player map; never read devices directly).
+  `Assets/Scripts/Player/`: `FirstPersonPlayer` (CharacterController, eye camera, cursor lock on click) reports feet
+  x/z, elevation 0 and `Bumped` for `Game.Update`; `PlayerMotion` is its pure maths (area limit area/2 - 0.3).
+  New Unity code and assets need their `.meta`
   files committed.
 
 Invariants that span files:

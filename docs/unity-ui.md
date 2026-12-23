@@ -795,9 +795,12 @@ for 1024 × 576), one controller per screen, and one `UiRouter` that shows one o
 
 ## VR notes (T-200, T-201)
 
-- Every action named on this page is an Input System action in one map (`Player`: Move, Look, Interact,
-  UseHeldTool, SelectSlot1..9, CycleTool, NextTool, ClimbDown, Inventory, ToggleTaskPanel, ToggleView,
-  ToggleSound, Pause, Help; `UI`: Submit, Cancel, Answer1..4). Prompts and Help read the binding display strings,
+- Every action named on this page is an Input System action in one map (`Player`: Move, Look, Sprint, LockCursor,
+  Interact, UseHeldTool, SelectSlot1..9, CycleTool, NextTool, ClimbDown, Inventory, ToggleTaskPanel, ToggleView,
+  ToggleSound, Pause, Help; `UI`: Submit, Cancel, Answer1..4). The asset is `unity/Assets/Input/HvGame.inputactions`
+  (T-89: the Player map without Help, which comes with its screen; the `UI` map is still the template's, Answer1..4
+  come with the question card). Keyboard/mouse and gamepad bindings; an edit-mode test keeps Player free of shared
+  controls. Prompts and Help read the binding display strings,
   so no text hard-codes a key.
 - **In-scene HUD option**: the legend, status, tool bar, message line and prompt are world-space panels already;
   for VR they move from the camera rig to a body-locked or wrist anchor. The task panel (overlay) is not used in
