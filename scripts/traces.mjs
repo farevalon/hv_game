@@ -3,7 +3,7 @@
 // Each trace is one scripted run of release v2.0 for a seed: the run is drawn with random.js, the stations are built by
 // stations.js at the layout slots main.js uses (assets.js gives plain materials in Node, so no canvas or network), and
 // a scripted player feeds the Game the calls main.js makes (a frame = update(dt, x, z) + checkEquip(), E =
-// interactWith (a live part aimed at carries `live`, its index in the station's list), X = useHeldTool, I = toggleItem, 1-9 = selectSlot, Q = nextTool, the wheel = cycleTool, the
+// interactWith (a live part aimed at carries `live`, its index in the station's list), X = useHeldTool, I = toggleItem, 1-9 = selectSlot, Q = nextTool, hold(null) = an empty hand (not a key: main.js never empties the hand while tools are carried; the trace sets it to cover Q's slot-1 branch), the wheel = cycleTool, the
 // question and summary dialogs = answer/closeQuestion/nextCase, C = climbDown). The trace holds the station data as
 // the Game sees it (approach, live boxes, targets with box/facing, ladder stands), the inputs, and per input the
 // outputs: the event stream with its arguments, the return value and the state (points, lives, clocks, hand, ...).
@@ -270,6 +270,10 @@ class Recorder {
 
   q() {
     return this.op({ op: "q" }, () => this.game.nextTool());
+  }
+
+  emptyHand() {
+    return this.op({ op: "hold", id: null }, () => this.game.hold(null));
   }
 
   wheel(direction) {
@@ -677,7 +681,7 @@ export function scenarios(pool) {
       while (!rec.game.finished) rec.playCase(false);
     });
   }
-  add("tool-switch", a, "Tools in hand: 1-9 (an empty slot too), Q through all carried tools with wrap, the wheel both ways, the held tool put down, Q after that.", (rec) => {
+  add("tool-switch", a, "Tools in hand: 1-9 (an empty slot too), Q through all carried tools with wrap, the wheel both ways, the held tool put down, Q after that, Q from an empty hand (slot 1).", (rec) => {
     rec.frame(...xz(rec.approach()));
     const tools = pool.items.filter((i) => i.kind === "tool" && !i.unsafe).slice(0, 3).map((i) => i.id);
     rec.q(); // no tools carried: no-op
@@ -698,6 +702,8 @@ export function scenarios(pool) {
     rec.q();
     rec.slot(1);
     rec.q();
+    rec.emptyHand(); // tools carried, hand empty
+    rec.q(); // empty hand: slot 1
     rec.playCase(false);
   });
   add("out-of-order", a, "A later step's target first: the first press is a near-miss warning, the repeat is charged; then the case is done in order.", (rec) => {

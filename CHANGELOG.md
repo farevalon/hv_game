@@ -24,7 +24,8 @@ All notable changes to this project are documented here. The format follows
 #### Added
 
 - Node and NUnit tests: Q cycles through 3 tools, wraps, takes slot 1 from an empty hand, is a silent no-op with none
-  carried, skips a tool put down mid-cycle. The `tool-switch` trace now steps Q through all three tools with wrap;
+  carried, skips a tool put down mid-cycle. The `tool-switch` trace now steps Q through all three tools with wrap
+  and from an empty hand (a trace `hold` op with null, as no key empties the hand while tools are carried);
   every trace state drops `previousHeld`.
 
 **Claude Code usage:** pending (generated with `scripts/usage.py` when the PR is opened). **App LLM usage:** none

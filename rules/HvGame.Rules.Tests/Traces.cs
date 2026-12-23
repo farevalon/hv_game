@@ -172,6 +172,8 @@ namespace HvGame.Rules.Tests
                     return Game.SelectSlot(op.Value<int>("n"));
                 case "q":
                     return Game.NextTool();
+                case "hold":
+                    return Game.Hold(op.Value<string?>("id"));
                 case "wheel":
                     return Game.CycleTool(op.Value<double>("direction"));
                 case "answer":
