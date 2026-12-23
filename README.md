@@ -86,6 +86,7 @@ uv run python scripts/kanban.py  # agent kanban board (move/render/sync)
 uv run python scripts/usage.py   # CHANGELOG usage line (Claude Code tokens, API-equivalent cost)
 uv run python scripts/parity.py  # regenerate the parity fixtures tests/parity/*.json (--check)
 node scripts/traces.mjs          # regenerate the trace fixtures tests/parity/traces/ from game.js (--check)
+uv run python scripts/unity.py test   # version 2: Unity edit- and play-mode tests, headless (needs Unity 6000.7.1f1)
 ```
 
 ## Structure
@@ -104,7 +105,7 @@ web/                    static game (three.js, no build): index.html, js/, css/,
 kanban/board.json       agent tasks (planner, researcher, executor, reviewer, tester, generalist)
 .claude/agents/         the project's Claude Code agents
 docs/                   MkDocs site (readthedocs theme) incl. safety-basis.md
-scripts/                kanban.py, usage.py, check_tools.py, parity.py, traces.mjs
+scripts/                kanban.py, usage.py, check_tools.py, parity.py, traces.mjs, unity.py (Unity tests/build)
 tests/                  pytest + tests/js (node --test) + tests/parity (shared seed/zone fixtures, traces/ of game.js runs)
 ```
 

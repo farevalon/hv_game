@@ -184,7 +184,8 @@ def editor_roots(env: dict[str, str] | None = None) -> list[Path]:
     return roots
 
 
-def _editor_exe(folder: Path) -> Path | None:
+def editor_exe(folder: Path) -> Path | None:
+    """The Editor executable in an install folder (``<root>/<version>``), or None."""
     for exe in (folder / "Editor" / "Unity.exe", folder / "Editor" / "Unity", folder / "Unity.app"):
         if exe.exists():
             return exe
@@ -203,7 +204,7 @@ def check_unity_editor(roots: Iterable[Path] | None = None) -> Result:
             continue
         for folder in root.iterdir():
             version = parse_version(folder.name)
-            exe = _editor_exe(folder) if version else None
+            exe = editor_exe(folder) if version else None
             if version and exe:
                 new_enough = version >= (EDITOR_TOOL.min_version or ())
                 found.append((new_enough and _has_webgl(folder), new_enough, version, exe))

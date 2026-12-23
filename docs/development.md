@@ -191,9 +191,30 @@ Open, compile and test it headless (the Editor's first import takes several minu
 ```bash
 # compile check: import and compile, then quit (read the log for "error CS")
 D:/UnityEditors/6000.7.1f1/Editor/Unity.exe -batchmode -nographics -quit -projectPath unity -buildTarget WebGL -logFile D:/claude-tmp/unity-open.log
-# edit-mode tests (Unity's -runTests); --mode PlayMode for the play-mode tests
-unity test unity --mode EditMode --output D:/claude-tmp/editmode-results.xml --timeout 1500 -- -nographics
+# edit- and play-mode tests (exports cases.json first; --platform editmode|playmode|all, default all)
+uv run python scripts/unity.py test
 ```
+
+`scripts/unity.py test` is the local test runner (T-227): it runs `hv-game export --unity`, then
+`Unity.exe -batchmode -nographics -projectPath unity -buildTarget WebGL -runTests -testPlatform <EditMode|PlayMode>`
+once per platform (one Editor at a time), reads the NUnit XML and prints passed / failed / skipped with the failing
+tests. Results and logs go to `unity/Logs/` (`results-<platform>.xml`, `<platform>.log`; gitignored).
+
+- **Editor:** `HVGAME_UNITY` (path to `Unity.exe`) if set; else the project's version from
+  `ProjectSettings/ProjectVersion.txt` in the folders `scripts/check_tools.py` searches (`UNITY_EDITORS_DIR`,
+  `D:/UnityEditors`, the Hub folders); else `unity editors path <version>` of the Unity CLI. Another Editor version
+  is never used, as it would upgrade the project.
+- **Time-out:** `HVGAME_UNITY_TIMEOUT_S` per Unity run, default 1800 s (the first import of a fresh checkout takes
+  several minutes); on a time-out the Editor and its child processes are stopped by PID.
+- **Exit codes:** 0 all passed, 1 a test failed, 2 bad arguments, 3 no Editor, 4 the project is open in another
+  Editor (`unity/Temp/UnityLockfile` is held; a stale file after a crash does not block), 5 time-out, 6 Unity ended
+  without results (the compiler error lines of the log are printed, nothing else from it).
+- **Caches on another drive:** the runner passes the environment through, so set `UPM_CACHE_ROOT` (package cache)
+  and `TEMP`/`TMP` in your shell when the system drive must stay free, e.g. on the maintainer's PC
+  `UPM_CACHE_ROOT=D:\Unity\cache TEMP=D:\Unity\Temp TMP=D:\Unity\Temp`.
+- `tests/test_unity_runner.py` covers the runner with a fake Editor (a Python script that writes a canned NUnit XML);
+  the real run is opt-in (`HVGAME_UNITY_TESTS=1 uv run python -m pytest tests/test_unity_runner.py`), so pytest and
+  pre-commit stay fast.
 
 To work in the Editor, open `unity/` in Unity Hub or with `unity open unity` (accept the Editor terms once when
 asked). Always open the `unity/` folder, never the repository root.

@@ -26,8 +26,14 @@ uv run python scripts/parity.py           # regenerate tests/parity/*.json (seed
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
-unity test unity --mode EditMode --output D:/claude-tmp/editmode.xml -- -nographics   # Unity edit-mode tests (batchmode)
+uv run python scripts/unity.py test       # Unity edit- + play-mode tests, batchmode (--platform editmode|playmode)
 ```
+
+`scripts/unity.py` finds the Editor (`HVGAME_UNITY`, else the project's version in `D:\UnityEditors` and the Hub
+folders, else `unity editors path`), exports `cases.json` first, runs one Editor at a time with `-batchmode
+-nographics`, and exits non-zero on failed tests (1), no Editor (3), a project open in another Editor (4), a
+time-out (5, `HVGAME_UNITY_TIMEOUT_S`, default 1800 s) or no results (6). Results/logs: `unity/Logs/`. Its real run
+in pytest is opt-in (`HVGAME_UNITY_TESTS=1`).
 
 `dotnet` must be the .NET 8 SDK. If `dotnet --list-sdks` shows only an old SDK (a 2.1 in `C:\Program Files\dotnet`
 comes first on the machine PATH on the maintainer's PC), call `D:\dev-tools\dotnet\dotnet.exe test rules` by full

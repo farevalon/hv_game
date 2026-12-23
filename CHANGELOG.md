@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2, Unity boot and WebGL build (PR link pending, not merged yet)
+
+#### Added
+
+- `scripts/unity.py test [--platform editmode|playmode|all]`: runs the Unity edit- and play-mode tests headless
+  with the installed Editor (`HVGAME_UNITY`, else the project's version in the folders `check_tools.py` searches,
+  else `unity editors path`), after `hv-game export --unity`; one Editor at a time, NUnit summary with the failing
+  tests, exit codes for failed tests, a missing Editor, a project open in another Editor, a time-out
+  (`HVGAME_UNITY_TIMEOUT_S`) and a run without results. `tests/test_unity_runner.py` covers it with a fake Editor;
+  the real run is opt-in (`HVGAME_UNITY_TESTS=1`) (T-227).
+- The `.meta` files Unity writes for `Scada.cs`, `TaskPanel.cs` and `Thermal.cs` in the rules package, so their
+  GUIDs stay stable (T-227).
+
 ### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), not merged yet)
 
 #### Added
