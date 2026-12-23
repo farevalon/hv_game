@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Plan v2.0 as a 5-day vertical slice (PR not opened yet)
+### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), not merged yet)
 
 #### Changed
 
@@ -26,7 +26,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 690,376,485 tokens (7,708 in / 2,618,564 out / 14,227,790 cache write / 673,522,423 cache read), API-equivalent cost $263.06 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#47 (all work since 2026-12-22), so the lines overlap.
 
-### Q steps to the next carried tool ([#47](https://github.com/farevalon/hv_game/pull/47), not merged yet)
+### Q steps to the next carried tool ([#47](https://github.com/farevalon/hv_game/pull/47), merged 2026-12-23)
 
 #### Changed
 
