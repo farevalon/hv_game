@@ -173,7 +173,27 @@ namespace HvGame.Tests
             Assert.IsFalse(railRenderer.HasPropertyBlock(), "the rail's tint is cleared");
             Assert.AreSame(highlight, aim.Highlight, "one outline box, reused");
             Assert.IsFalse(highlight.activeSelf, "no outline when nothing is aimed");
-            Assert.AreEqual(DisplayStyle.None, aim.PromptLabel.style.display.value, "no prompt");
+            // C01's next step (c01-refit) is a question: at the station E decides whatever is aimed at, the sky too,
+            // so the rules still give the decide prompt and the line stays shown.
+            Assert.IsInstanceOf<ChooseStep>(game.Step);
+            Assert.AreEqual(game.ActionFor(null, player.FeetX, player.FeetZ).Prompt, aim.Prompt);
+            StringAssert.StartsWith("E: decide", aim.Prompt);
+            Assert.AreEqual(aim.Prompt, aim.PromptLabel.text);
+            Assert.AreEqual(DisplayStyle.Flex, aim.PromptLabel.style.display.value, "the decide prompt is shown");
+            Assert.IsTrue(aim.Crosshair.ClassListContains("aim-crosshair--active"), "the crosshair is active");
+
+            // Away from the station (the kiosk's approach) with nothing aimed, the rules give no prompt: the line is
+            // hidden and the crosshair is white again.
+            var away = game.Stations[game.EmergencyIndex].Approach;
+            Assert.IsFalse(game.AtStation(away.X, away.Z), "the kiosk's approach is outside C01's station radius");
+            player.Teleport((float)away.X, (float)away.Z, player.Yaw);
+            aim.RayOverride = new Ray(player.Eye.transform.position, Vector3.up);
+            aim.Refresh();
+            Assert.IsNull(aim.Aimed);
+            Assert.AreEqual("", aim.Prompt, "no prompt");
+            Assert.AreEqual("", aim.PromptLabel.text);
+            Assert.AreEqual(DisplayStyle.None, aim.PromptLabel.style.display.value, "the prompt line is hidden");
+            Assert.IsFalse(aim.PromptLabel.ClassListContains("aim-prompt--action"));
             Assert.IsFalse(aim.Crosshair.ClassListContains("aim-crosshair--active"), "the crosshair is white again");
             aim.RayOverride = null;
         }
@@ -187,7 +207,8 @@ namespace HvGame.Tests
         /// The rules' events (names and arguments), the prompts and E's actions must match the trace's E04 ops.
         /// C01 is skipped with <c>Game.NextCase</c> (the summary panel's call, T-96); the trace's E04 sits at another
         /// route index, so effect indices are compared as "the emergency" and positions are moved by the difference
-        /// of the kiosk approaches. The inventory panel is T-95: the test toggles the item through the rules.
+        /// of the kiosk approaches. The carried items and the tool in hand are set to the trace's before E04. The
+        /// inventory panel is T-95: the test toggles the item through the rules.
         /// </summary>
         [UnityTest]
         public IEnumerator E04WalkMatchesTheGameJsTrace()
@@ -214,6 +235,24 @@ namespace HvGame.Tests
             var traceApproach = trace["stations"][traceEmergency]["approach"];
             var dx = kiosk.Approach.X - (double)traceApproach["x"];
             var dz = kiosk.Approach.Z - (double)traceApproach["z"];
+
+            // C01 is skipped, so nothing it would have carried is: set the carried items and the tool in hand to the
+            // trace's state before E04 (the state after the op before the "next" that starts it) through the rules'
+            // inventory, so taking the CO2 extinguisher emits what game.js emitted (no "held": the hand is not empty).
+            // This runs before the recording starts; ToggleItem announces only unsafe items, and the trace has none.
+            var before = ops[first - 1]["state"];
+            var carried = ((JArray)before["equipped"]).Select(t => (string)t).ToList();
+            foreach (var id in game.Equipped.Where(id => !carried.Contains(id)).ToList())
+            {
+                game.ToggleItem(id);
+            }
+            foreach (var id in carried.Where(id => !game.Equipped.Contains(id)))
+            {
+                game.ToggleItem(id);
+            }
+            game.Hold((string)before["held"]);
+            CollectionAssert.AreEquivalent(carried, game.Equipped, "carried as in the trace before E04");
+            Assert.AreEqual((string)before["held"], game.Held, "in hand as in the trace before E04");
 
             var expected = new List<string>();
             var actual = new List<string>();
