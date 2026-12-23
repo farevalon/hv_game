@@ -207,8 +207,8 @@ tests. Results and logs go to `unity/Logs/` (`results-<platform>.xml`, `<platfor
   `ProjectSettings/ProjectVersion.txt` in the folders `scripts/check_tools.py` searches (`UNITY_EDITORS_DIR`,
   `D:/UnityEditors`, the Hub folders); else `unity editors path <version>` of the Unity CLI. Another Editor version
   is never used, as it would upgrade the project.
-- **Time-out:** `HVGAME_UNITY_TIMEOUT_S` per Unity run, default 1800 s (the first import of a fresh checkout takes
-  several minutes); on a time-out the Editor and its child processes are stopped by PID.
+- **Time-out:** `HVGAME_UNITY_TIMEOUT_S` per Unity run, default 1800 s for tests (the first import of a fresh
+  checkout takes several minutes) and 5400 s for `build`; on a time-out the Editor and its child processes are stopped by PID.
 - **Exit codes:** 0 all passed, 1 a test failed, 2 bad arguments, 3 no Editor, 4 the project is open in another
   Editor (`unity/Temp/UnityLockfile` is held; a stale file after a crash does not block), 5 time-out, 6 Unity ended
   without results (the compiler error lines of the log are printed, nothing else from it).
@@ -258,6 +258,51 @@ play mode `BootTests` loads the Boot scene and checks that seed 42 with `v2.0` d
 `tests/parity/seeds.json` (the fixture generated from the Python selection, the same as
 `uv run hv-game cases --seed 42 --release v2.0`), that an unknown release keeps Start disabled with the known
 releases named, that a missing `cases.json` shows the load error, and that an empty `?release=` plays `v2.0`.
+
+### Build the WebGL game locally
+
+```bash
+uv run python scripts/unity.py build     # export cases.json, build to unity/Builds/WebGL, print and check the size
+uv run python main.py --port 8777        # then open http://localhost:8777/unity/?seed=42&release=v2.0
+```
+
+- **Build script:** `unity/Assets/Editor/BuildScript.cs` (assembly `HvGame.Editor`, Editor only).
+  `HvGame.Editor.BuildScript.WebGL()` is the menu item *HV Game > Build WebGL* and the batchmode entry
+  (`-executeMethod HvGame.Editor.BuildScript.WebGL`, GameCI's `buildMethod` in T-101). It builds the enabled scenes
+  of the Build Settings to `unity/Builds/WebGL` (gitignored by `unity/.gitignore`, deleted first so no stale file
+  counts), logs the result and, in batchmode, exits with 1 when `BuildReport.summary.result` is not `Succeeded`,
+  with the error messages in the log.
+- **Settings** (applied by the build script and saved to `ProjectSettings/`, so the Editor, local builds and CI
+  agree): Brotli with the decompression fallback (below); Strip Engine Code; managed stripping **High** (the rules
+  package marks every type Newtonsoft fills by reflection with its own `[Preserve]`, see the rules section; a
+  `unity/Assets/link.xml` is only needed if a stripped build fails to load the pool); exceptions *Explicitly
+  Thrown Exceptions Only* (`PoolLoader` and `Boot` catch thrown exceptions, so *None* would abort on a bad pool);
+  IL2CPP code generation *Optimize size*; the *Minimal* WebGL template; data caching on; no debug symbols. The Wasm
+  code optimisation (*Disk Size*) is stored per machine in `Library/`, so the script sets it on every build.
+- **Size budget:** `scripts/unity.py build` sums the files in `Builds/WebGL/Build/` (what the loader downloads,
+  compressed as served) and fails with exit code 8 above 40 MB (1 MB = 1,000,000 bytes); `HVGAME_WEBGL_MAX_MB`
+  overrides it for experiments. A failed build exits with 7. The build log is `unity/Logs/build-webgl.log`. A
+  build's time-out defaults to 5400 s (`HVGAME_UNITY_TIMEOUT_S`): the first WebGL build of a checkout compiles
+  IL2CPP and the engine to WebAssembly and took over 30 minutes on the maintainer's laptop; later builds reuse
+  `unity/Library/Bee`.
+- **Compression: Brotli with the decompression fallback.** The Unity 6000.7 manual,
+  [Deploy a Web application](https://docs.unity.com/en-us/engine/6000.7/manual/platform-specific/webgl/building-distribution/deploying),
+  says the browser decompresses natively only when the server sends `Content-Encoding: br` (or `gzip`) with the
+  file, that Chrome and Firefox decode Brotli natively only over HTTPS, and that the decompression fallback embeds
+  a JavaScript decompressor (files get a `.unityweb` extension) for when "server configuration is unavailable to
+  you", at the cost of a larger loader and no WebAssembly streaming. GitHub Pages, the live host, serves files as
+  they are and lets no one set `Content-Encoding`, so a build without the fallback would not start there with
+  either format. With the fallback needed anyway, Brotli is chosen over gzip because its files are smaller, which
+  matters for the 40 MB budget and the download; the loader decompresses it in JavaScript on any host, HTTP or
+  HTTPS. Revisit this if the game moves to a host whose headers can be set (then: fallback off, `Content-Encoding`
+  on the server, WebAssembly streaming).
+- **Serving:** `main.py` serves `unity/Builds/WebGL` at `/unity/` when `index.html` exists, else a 404 page with
+  the build command. Types: `application/wasm` for `.wasm`, `application/javascript` for `.js`,
+  `application/octet-stream` for `.data` and `.unityweb`, also for their `.br`/`.gz` variants, which get
+  `Content-Encoding: br`/`gzip` (a build without the fallback); `.unityweb` files get no `Content-Encoding`, the
+  loader decompresses them. `tests/test_main.py` checks this with a fake build folder.
+- **Browser check:** headless Chromium only (Playwright, `headless: true`, SwiftShader for WebGL), never a visible
+  window; open `/unity/?seed=42&release=v2.0` and wait for the console line `[Boot] seed 42, release v2.0: ...`.
 
 ## Unity UI (version 2)
 

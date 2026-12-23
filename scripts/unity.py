@@ -1,9 +1,14 @@
-"""Run the Unity project's edit- and play-mode tests headless with the installed Editor.
+"""Run the Unity project's tests, or build the WebGL game, headless with the installed Editor.
 
 Usage::
 
     uv run python scripts/unity.py test                      # edit-mode, then play-mode tests
     uv run python scripts/unity.py test --platform editmode  # one platform: editmode | playmode | all
+    uv run python scripts/unity.py build                     # WebGL build to unity/Builds/WebGL + size check
+
+``build`` runs ``-executeMethod HvGame.Editor.BuildScript.WebGL`` and then sums the download (the files in
+``Builds/WebGL/Build``, compressed as served); it fails above ``HVGAME_WEBGL_MAX_MB`` (default 40, in MB of
+1,000,000 bytes). Its log is ``unity/Logs/build-webgl.log``.
 
 It exports the case pool to ``unity/Assets/StreamingAssets/cases.json`` first (``hv-game export --unity``), then runs
 ``Unity -batchmode -nographics -projectPath unity -buildTarget WebGL -runTests -testPlatform <p>`` once per platform,
@@ -15,8 +20,9 @@ The Editor is ``HVGAME_UNITY`` (path to ``Unity.exe``) if set, else the project'
 ``HVGAME_UNITY_TIMEOUT_S`` limits each Unity run (default 1800 s: the first import of a fresh checkout takes minutes).
 Results and logs go to ``unity/Logs/`` (gitignored): ``results-<platform>.xml`` and ``<platform>.log``.
 
-Exit codes: 0 all tests passed; 1 a test failed; 2 bad arguments; 3 no Editor found; 4 the project is open in
-another Editor; 5 time-out; 6 Unity ended without results (compile error, licence, crash: read the log).
+Exit codes: 0 all tests passed (or the build is done and within budget); 1 a test failed; 2 bad arguments; 3 no
+Editor found; 4 the project is open in another Editor; 5 time-out; 6 Unity ended without results (compile error,
+licence, crash: read the log); 7 the build failed; 8 the build is larger than the budget.
 Nothing from the environment or the licence is printed; only test names, counts and compiler error lines.
 """
 
@@ -40,9 +46,14 @@ from check_tools import editor_exe, editor_roots
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "unity"
 LOGS = PROJECT / "Logs"
+BUILD_DIR = PROJECT / "Builds" / "WebGL"
 DEFAULT_TIMEOUT_S = 1800
+DEFAULT_BUILD_TIMEOUT_S = 5400  # the first WebGL build compiles IL2CPP and the engine to Wasm: over 30 min on a laptop
+DEFAULT_MAX_MB = 40.0
+MB = 1_000_000
+BUILD_METHOD = "HvGame.Editor.BuildScript.WebGL"
 
-OK, FAILED, USAGE, NO_EDITOR, LOCKED, TIMEOUT, UNITY_ERROR = 0, 1, 2, 3, 4, 5, 6
+OK, FAILED, USAGE, NO_EDITOR, LOCKED, TIMEOUT, UNITY_ERROR, BUILD_FAILED, TOO_LARGE = range(9)
 
 PLATFORMS = {"editmode": "EditMode", "playmode": "PlayMode"}
 
@@ -142,12 +153,12 @@ def project_locked(project: Path = PROJECT) -> bool:
 # ---- running Unity ---------------------------------------------------------------------------------------------
 
 
-def timeout_seconds(env: Mapping[str, str] | None = None) -> float:
-    """``HVGAME_UNITY_TIMEOUT_S`` or the default; a bad value is an argument error."""
+def timeout_seconds(env: Mapping[str, str] | None = None, default: float = DEFAULT_TIMEOUT_S) -> float:
+    """``HVGAME_UNITY_TIMEOUT_S`` or ``default``; a bad value is an argument error."""
     env = os.environ if env is None else env
     text = env.get("HVGAME_UNITY_TIMEOUT_S", "")
     if not text:
-        return DEFAULT_TIMEOUT_S
+        return default
     try:
         value = float(text)
     except ValueError:
@@ -157,16 +168,36 @@ def timeout_seconds(env: Mapping[str, str] | None = None) -> float:
     return value
 
 
+def max_megabytes(env: Mapping[str, str] | None = None) -> float:
+    """``HVGAME_WEBGL_MAX_MB`` (for experiments) or the 40 MB budget."""
+    env = os.environ if env is None else env
+    text = env.get("HVGAME_WEBGL_MAX_MB", "")
+    if not text:
+        return DEFAULT_MAX_MB
+    try:
+        value = float(text)
+    except ValueError:
+        raise RunnerError(f"HVGAME_WEBGL_MAX_MB must be a number of MB, got {text!r}", USAGE) from None
+    if value <= 0:
+        raise RunnerError(f"HVGAME_WEBGL_MAX_MB must be positive, got {text!r}", USAGE)
+    return value
+
+
 def kill_tree(process: subprocess.Popen) -> None:
-    """Stop the Editor started here and its child processes (shader compiler, bee), by PID only."""
+    """Stop the Editor started here and its child processes (shader compiler, bee, IL2CPP), by PID only."""
     if os.name == "nt":
-        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True, check=False, timeout=60)
+        command = ["taskkill", "/PID", str(process.pid), "/T", "/F"]
+        subprocess.run(command, capture_output=True, check=False, timeout=120)
     else:
         try:
             os.killpg(process.pid, 9)
         except OSError:
-            process.kill()
-    process.wait(timeout=60)
+            pass
+    try:
+        process.wait(timeout=120)
+    except subprocess.TimeoutExpired:
+        process.kill()  # the same PID; a busy machine can take a while to end the tree
+        process.wait(timeout=120)
 
 
 def run_unity(command: Sequence[str], timeout: float) -> int:
@@ -213,7 +244,14 @@ def test_command(editor: Sequence[str], project: Path, platform: str, results: P
     ]
 
 
-_COMPILER_ERROR = re.compile(r"error CS\d{4}|Scripts have compiler errors|Aborting batchmode")
+def build_command(editor: Sequence[str], project: Path, log: Path) -> list[str]:
+    """The WebGL build through the Editor build script (it exits 1 itself when the build fails)."""
+    return [*base_command(editor, project, log), "-executeMethod", BUILD_METHOD, "-quit"]
+
+
+_COMPILER_ERROR = re.compile(
+    r"error CS\d{4}|Scripts have compiler errors|Aborting batchmode|\[BuildScript\]|executeMethod class"
+)
 
 
 def log_errors(log: Path, limit: int = 10) -> list[str]:
@@ -287,6 +325,8 @@ class Context:
     project: Path = PROJECT
     logs: Path = LOGS
     timeout: float = DEFAULT_TIMEOUT_S
+    build_dir: Path = BUILD_DIR
+    max_mb: float = DEFAULT_MAX_MB
     run: Callable[[Sequence[str], float], int] = run_unity
     export: Callable[[], None] = export_cases
 
@@ -328,11 +368,51 @@ def command_test(ctx: Context, platform: str) -> int:
     return OK
 
 
+@dataclass(frozen=True)
+class BuildSize:
+    """Bytes of a WebGL build: the download (``Build/``, as served) and the whole folder."""
+
+    download: int
+    total: int
+    files: tuple[tuple[str, int], ...]
+
+
+def build_size(build_dir: Path) -> BuildSize:
+    """Sum the files of a build folder; the download is what the loader fetches from ``Build/``."""
+    files = sorted((p.relative_to(build_dir).as_posix(), p.stat().st_size) for p in build_dir.rglob("*") if p.is_file())
+    download = sum(size for name, size in files if name.startswith("Build/"))
+    return BuildSize(download, sum(size for _, size in files), tuple(files))
+
+
+def command_build(ctx: Context) -> int:
+    """``build``: export, build WebGL, print the size; 0 only when the build exists and is within the budget."""
+    ctx.export()
+    ctx.logs.mkdir(parents=True, exist_ok=True)
+    log = ctx.logs / "build-webgl.log"
+    print(f"Building WebGL to {ctx.build_dir} (log: {log}) ...", flush=True)
+    code = ctx.run(build_command(ctx.editor, ctx.project, log), ctx.timeout)
+    if code != 0 or not (ctx.build_dir / "index.html").is_file():
+        details = "".join(f"\n  {line}" for line in log_errors(log))
+        print(f"error: the WebGL build failed (Unity exit code {code}); see {log}{details}", file=sys.stderr)
+        return BUILD_FAILED
+    size = build_size(ctx.build_dir)
+    for name, nbytes in size.files:
+        if name.startswith("Build/"):
+            print(f"  {name:<40} {nbytes / MB:8.2f} MB")
+    print(f"Download (Build/, compressed): {size.download / MB:.2f} MB; whole folder: {size.total / MB:.2f} MB")
+    if size.download > ctx.max_mb * MB:
+        print(f"error: the download is above the budget of {ctx.max_mb:g} MB (HVGAME_WEBGL_MAX_MB)", file=sys.stderr)
+        return TOO_LARGE
+    print(f"Within the budget of {ctx.max_mb:g} MB. Serve it with `uv run python main.py` at /unity/.")
+    return OK
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     test = sub.add_parser("test", help="run the edit- and/or play-mode tests in batchmode")
     test.add_argument("--platform", choices=["editmode", "playmode", "all"], default="all")
+    sub.add_parser("build", help="build the WebGL game to unity/Builds/WebGL and check its size")
     return parser
 
 
@@ -340,14 +420,18 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     """Entry point; returns the exit code (see the module docstring)."""
     args = build_parser().parse_args(argv)
     try:
-        timeout = timeout_seconds(env)
+        building = args.command == "build"
+        timeout = timeout_seconds(env, DEFAULT_BUILD_TIMEOUT_S if building else DEFAULT_TIMEOUT_S)
+        max_mb = max_megabytes(env) if building else DEFAULT_MAX_MB
         editor = find_editor(env)
         if project_locked(PROJECT):
             raise RunnerError(
                 f"{PROJECT} is open in another Unity Editor (Temp/UnityLockfile is held); close it and run again",
                 LOCKED,
             )
-        ctx = Context(editor=[str(editor)], timeout=timeout, run=run_unity, export=export_cases)
+        ctx = Context(editor=[str(editor)], timeout=timeout, max_mb=max_mb, run=run_unity, export=export_cases)
+        if args.command == "build":
+            return command_build(ctx)
         return command_test(ctx, args.platform)
     except RunnerError as error:
         print(f"error: {error}", file=sys.stderr)

@@ -10,7 +10,7 @@ section of a substation. English UI only. Status: WIP prototype for a 6–10 h a
 
 ```bash
 uv sync                                   # install (Python 3.12, dev tools in the dev group)
-uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/)
+uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/, Unity build: /unity/)
 uv run python main.py --no-serve          # only write web/data/cases.json (+ the Unity copy)
 uv run hv-game export --unity            # write unity/Assets/StreamingAssets/cases.json (--check: fail if stale)
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
@@ -27,12 +27,15 @@ uv run python scripts/kanban.py           # print the kanban board; `move T-3 re
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
 uv run python scripts/unity.py test       # Unity edit- + play-mode tests, batchmode (--platform editmode|playmode)
+uv run python scripts/unity.py build      # Unity WebGL build to unity/Builds/WebGL (<= 40 MB), served at /unity/
 ```
 
 `scripts/unity.py` finds the Editor (`HVGAME_UNITY`, else the project's version in `D:\UnityEditors` and the Hub
 folders, else `unity editors path`), exports `cases.json` first, runs one Editor at a time with `-batchmode
 -nographics`, and exits non-zero on failed tests (1), no Editor (3), a project open in another Editor (4), a
-time-out (5, `HVGAME_UNITY_TIMEOUT_S`, default 1800 s) or no results (6). Results/logs: `unity/Logs/`. Its real run
+time-out (5, `HVGAME_UNITY_TIMEOUT_S`, default 1800 s, 5400 s for `build`), no results (6), a failed build (7) or a
+build above the 40 MB download budget (8, `HVGAME_WEBGL_MAX_MB`). `build` runs `HvGame.Editor.BuildScript.WebGL`
+(Brotli with the decompression fallback, as GitHub Pages sends no `Content-Encoding`; see docs/development.md). Results/logs: `unity/Logs/`. Its real run
 in pytest is opt-in (`HVGAME_UNITY_TESTS=1`).
 
 `dotnet` must be the .NET 8 SDK. If `dotnet --list-sdks` shows only an old SDK (a 2.1 in `C:\Program Files\dotnet`

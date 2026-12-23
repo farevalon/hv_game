@@ -55,6 +55,17 @@ FAKE_EDITOR = textwrap.dedent(
     Path(value("-logFile")).write_text(log)
     if mode == "sleep":
         time.sleep(60)
+    if mode.startswith("build"):
+        assert value("-executeMethod") == "HvGame.Editor.BuildScript.WebGL"
+        if mode == "build-fail":
+            Path(value("-logFile")).write_text("[BuildScript] WebGL build Failed with 1 error(s)\\nLICENSE secret\\n")
+            sys.exit(1)
+        out = Path(value("-projectPath")) / "Builds" / "WebGL"
+        (out / "Build").mkdir(parents=True, exist_ok=True)
+        (out / "index.html").write_bytes(b"x" * 1000)
+        (out / "Build" / "WebGL.wasm.unityweb").write_bytes(b"w" * 3_000_000)
+        (out / "Build" / "WebGL.data.unityweb").write_bytes(b"d" * 1_500_000)
+        sys.exit(0)
     if mode != "noresults":
         xml = Path(__file__).with_name("results.xml").read_text()
         Path(value("-testResults")).write_text(xml)
@@ -70,7 +81,7 @@ def fake(tmp_path):
     editor.write_text(FAKE_EDITOR, encoding="utf-8")
     exported = []
 
-    def make(mode: str, xml: str = NUNIT_PASS, timeout: float = 60):
+    def make(mode: str, xml: str = NUNIT_PASS, timeout: float = 60, max_mb: float = 40):
         (tmp_path / "mode.txt").write_text(mode, encoding="utf-8")
         (tmp_path / "results.xml").write_text(xml, encoding="utf-8")
         ctx = unity.Context(
@@ -78,6 +89,8 @@ def fake(tmp_path):
             project=tmp_path / "project",
             logs=tmp_path / "Logs",
             timeout=timeout,
+            build_dir=tmp_path / "project" / "Builds" / "WebGL",
+            max_mb=max_mb,
             run=unity.run_unity,
             export=lambda: exported.append(True),
         )
@@ -168,6 +181,70 @@ def test_timeout_stops_the_editor(fake):
 def test_no_tests_is_an_error(fake):
     ctx, _ = fake("pass", '<test-run total="0" passed="0" failed="0" skipped="0"></test-run>')
     assert unity.command_test(ctx, "editmode") == unity.UNITY_ERROR
+
+
+def test_build_command_arguments(tmp_path):
+    command = unity.build_command(["Unity.exe"], tmp_path / "unity", tmp_path / "b.log")
+    pairs = dict(itertools.pairwise(command))
+    assert pairs["-executeMethod"] == "HvGame.Editor.BuildScript.WebGL"
+    assert pairs["-buildTarget"] == "WebGL"
+    assert "-batchmode" in command and "-nographics" in command and "-quit" in command
+
+
+def test_build_prints_size_within_budget(fake, capsys):
+    ctx, exported = fake("build")
+    assert unity.command_build(ctx) == unity.OK
+    out = capsys.readouterr().out
+    assert exported == [True]
+    assert "Build/WebGL.wasm.unityweb" in out
+    assert "Download (Build/, compressed): 4.50 MB; whole folder: 4.50 MB" in out
+    assert "Within the budget of 40 MB" in out
+
+
+def test_build_above_budget_fails(fake, capsys):
+    ctx, _ = fake("build", max_mb=4)
+    assert unity.command_build(ctx) == unity.TOO_LARGE
+    assert "above the budget of 4 MB" in capsys.readouterr().err
+
+
+def test_failed_build_exits_seven_without_licence_lines(fake, capsys):
+    ctx, _ = fake("build-fail")
+    assert unity.command_build(ctx) == unity.BUILD_FAILED
+    err = capsys.readouterr().err
+    assert "[BuildScript] WebGL build Failed" in err
+    assert "LICENSE" not in err
+
+
+def test_build_size_counts_the_build_folder(tmp_path):
+    (tmp_path / "Build").mkdir()
+    (tmp_path / "Build" / "a.unityweb").write_bytes(b"1234")
+    (tmp_path / "index.html").write_bytes(b"12")
+    size = unity.build_size(tmp_path)
+    assert (size.download, size.total) == (4, 6)
+    assert size.files == (("Build/a.unityweb", 4), ("index.html", 2))
+
+
+@pytest.mark.parametrize(("text", "expected"), [("", 40.0), ("12.5", 12.5)])
+def test_max_megabytes(text, expected):
+    assert unity.max_megabytes({"HVGAME_WEBGL_MAX_MB": text}) == expected
+
+
+@pytest.mark.parametrize("text", ["x", "0"])
+def test_max_megabytes_rejects_bad_values(text):
+    with pytest.raises(unity.RunnerError) as error:
+        unity.max_megabytes({"HVGAME_WEBGL_MAX_MB": text})
+    assert error.value.code == unity.USAGE
+
+
+def test_main_build_uses_the_budget(monkeypatch, tmp_path):
+    exe = tmp_path / "Unity.exe"
+    exe.write_text("", encoding="utf-8")
+    seen = {}
+    monkeypatch.setattr(unity, "project_locked", lambda project: False)
+    monkeypatch.setattr(unity, "command_build", lambda ctx: seen.update(max_mb=ctx.max_mb, timeout=ctx.timeout))
+    env = {"HVGAME_UNITY": str(exe), "HVGAME_WEBGL_MAX_MB": "25"}
+    assert unity.main(["build"], env=env) is None  # the fake command returns None
+    assert seen == {"max_mb": 25.0, "timeout": unity.DEFAULT_BUILD_TIMEOUT_S}  # builds get the longer default
 
 
 @pytest.mark.parametrize(("text", "expected"), [("", unity.DEFAULT_TIMEOUT_S), ("90", 90.0), ("2.5", 2.5)])
