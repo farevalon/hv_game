@@ -194,14 +194,15 @@ Open, compile and test it headless (the Editor's first import takes several minu
 ```bash
 # compile check: import and compile, then quit (read the log for "error CS")
 D:/UnityEditors/6000.7.1f1/Editor/Unity.exe -batchmode -nographics -quit -projectPath unity -buildTarget WebGL -logFile D:/claude-tmp/unity-open.log
-# edit- and play-mode tests (exports cases.json first; --platform editmode|playmode|all, default all)
+# edit-mode tests (exports cases.json first; --platform editmode|playmode|all, default editmode)
 uv run python scripts/unity.py test
 ```
 
 `scripts/unity.py test` is the local test runner (T-227): it runs `hv-game export --unity`, then
 `Unity.exe -batchmode -nographics -projectPath unity -buildTarget WebGL -runTests -testPlatform <EditMode|PlayMode>`
-once per platform (one Editor at a time), reads the NUnit XML and prints passed / failed / skipped with the failing
-tests. Results and logs go to `unity/Logs/` (`results-<platform>.xml`, `<platform>.log`; gitignored).
+once per platform (one Editor at a time), reads the NUnit XML and prints passed / failed / skipped with the
+failing tests. It runs edit mode by default: play mode runs in CI (`unity.yml`), and `--platform playmode|all` runs
+it locally when needed. Results and logs go to `unity/Logs/` (`results-<platform>.xml`, `<platform>.log`; gitignored).
 
 - **Editor:** `HVGAME_UNITY` (path to `Unity.exe`) if set; else the project's version from
   `ProjectSettings/ProjectVersion.txt` in the folders `scripts/check_tools.py` searches (`UNITY_EDITORS_DIR`,

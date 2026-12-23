@@ -329,6 +329,40 @@ def test_project_locked(tmp_path):
     assert not unity.project_locked(project)  # a stale file from a crash does not block
 
 
+def test_project_locked_when_the_editor_holds_the_file(tmp_path, monkeypatch):
+    lock = tmp_path / "unity" / "Temp" / "UnityLockfile"
+    lock.parent.mkdir(parents=True)
+    lock.write_text("", encoding="utf-8")
+    real_open = Path.open
+
+    def held(self, *args, **kwargs):
+        if self == lock:
+            raise PermissionError(13, "The process cannot access the file", str(self))
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", held)
+    assert unity.project_locked(tmp_path / "unity")
+
+
+def test_ctrl_c_stops_the_editor_and_re_raises(monkeypatch):
+    class Process:
+        pid = 4242
+
+        def wait(self, timeout=None):
+            raise KeyboardInterrupt
+
+    killed = []
+    monkeypatch.setattr(unity.subprocess, "Popen", lambda *a, **k: Process())
+    monkeypatch.setattr(unity, "kill_tree", lambda process: killed.append(process.pid))
+    with pytest.raises(KeyboardInterrupt):
+        unity.run_unity(["Unity.exe"], timeout=10)
+    assert killed == [4242]
+
+
+def test_default_platform_is_editmode():
+    assert unity.build_parser().parse_args(["test"]).platform == "editmode"
+
+
 def test_main_missing_editor(monkeypatch, capsys):
     monkeypatch.setattr(unity, "editor_roots", lambda env: [])
     monkeypatch.setattr(unity, "cli_editor", lambda version: None)

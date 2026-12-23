@@ -2,8 +2,8 @@
 
 Usage::
 
-    uv run python scripts/unity.py test                      # edit-mode, then play-mode tests
-    uv run python scripts/unity.py test --platform editmode  # one platform: editmode | playmode | all
+    uv run python scripts/unity.py test                      # edit-mode tests (the default)
+    uv run python scripts/unity.py test --platform all       # editmode | playmode | all (play mode runs in CI)
     uv run python scripts/unity.py build                     # WebGL build to unity/Builds/WebGL + size check
 
 ``build`` runs ``-executeMethod HvGame.Editor.BuildScript.WebGL`` and then sums the download (the files in
@@ -208,6 +208,9 @@ def run_unity(command: Sequence[str], timeout: float) -> int:
     )
     try:
         return process.wait(timeout=timeout)
+    except KeyboardInterrupt:  # Ctrl+C: do not leave a headless Editor (and its children) running
+        kill_tree(process)
+        raise
     except subprocess.TimeoutExpired:
         kill_tree(process)
         raise RunnerError(
@@ -411,7 +414,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     test = sub.add_parser("test", help="run the edit- and/or play-mode tests in batchmode")
-    test.add_argument("--platform", choices=["editmode", "playmode", "all"], default="all")
+    test.add_argument("--platform", choices=["editmode", "playmode", "all"], default="editmode")
     sub.add_parser("build", help="build the WebGL game to unity/Builds/WebGL and check its size")
     return parser
 

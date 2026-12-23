@@ -77,7 +77,19 @@ namespace HvGame.Game
                         $"could not load {CasesFile}{status}: {request.error}. Run `uv run hv-game export --unity` and rebuild."));
                     yield break;
                 }
-                Finish(BootResult.Create(request.downloadHandler.text, options));
+                BootResult result;
+                try
+                {
+                    result = BootResult.Create(request.downloadHandler.text, options);
+                }
+                catch (Exception error)
+                {
+                    // Boundary: Create turns the expected failures (bad pool, unknown release) into results; anything
+                    // else (a rules bug, a schema the C# model lags behind) must still reach the start screen as a
+                    // visible load error instead of leaving it on "Loading" with only a console exception.
+                    result = BootResult.LoadFailed(options, $"{error.GetType().Name}: {error.Message}");
+                }
+                Finish(result);
             }
         }
 

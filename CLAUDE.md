@@ -26,7 +26,7 @@ uv run python scripts/parity.py           # regenerate tests/parity/*.json (seed
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
-uv run python scripts/unity.py test       # Unity edit- + play-mode tests, batchmode (--platform editmode|playmode)
+uv run python scripts/unity.py test       # Unity edit-mode tests, batchmode (--platform playmode|all; play mode runs in CI)
 uv run python scripts/unity.py build      # Unity WebGL build to unity/Builds/WebGL (<= 40 MB), served at /unity/
 ```
 
