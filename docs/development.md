@@ -409,6 +409,8 @@ column headers keep the counts), then the cards (group by stage or by agent; loc
 often before committing, so the board of the `main` checkout lags until their pull requests merge. The local
 server therefore also serves `/kanban/live.json`, computed on every request by `src/hv_game/kanban/live.py`:
 
+**Laptop health (local only).** "No healthy hardware, no development": a load monitor outside the repository samples CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before `uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json` (`hv_game.kanban.health`), refreshed every 15 s: GREEN (CPU average < 70 % and RAM < 80 %: work may start, at most two agents, one Unity or browser run at a time), YELLOW (CPU 70-85 % or RAM 80-88 %: start nothing new), RED (CPU > 85 % or RAM > 88 %: pause agents after their current command). Without the variable, or with a log older than two minutes, the badge says the monitor is off. The route answers to localhost only, like the live board.
+
 - base: the checkout's working-tree `kanban/board.json`;
 - overlays: the working-tree board of every worktree (`git worktree list --porcelain`, uncommitted changes
   included; a detached worktree is named after its folder) and the committed board of every local branch

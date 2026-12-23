@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
 
 #### Added
 
+- Laptop health badge in the local dashboard header (`/kanban/health.json`, `hv_game.kanban.health`): GREEN, YELLOW or
+  RED with a symbol and the CPU and RAM figures from the load monitor's CSV (`HVGAME_HWMON_LOG`), refreshed every 15 s,
+  localhost only; the limits are the project's "healthy hardware before development" rule.
 - Live board for the local dashboard (T-239): `src/hv_game/kanban/live.py` merges the checkout's working-tree
   `kanban/board.json` with the board of every worktree (`git worktree list`, uncommitted changes included) and of
   every local branch that is not checked out anywhere (one `git cat-file --batch`; a checked-out branch counts
@@ -36,7 +39,11 @@ All notable changes to this project are documented here. The format follows
   a worktree with uncommitted changes and a detached one, nothing written), `/kanban/live.json` handler tests in
   `tests/test_cli.py`, `tests/js/kanban.test.mjs`.
 
-### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), not merged yet)
+#### Usage
+
+**Claude Code usage:** 1 session, 527,285,860 tokens (6,748 in / 2,323,622 out / 13,233,180 cache write / 511,722,310 cache read), API-equivalent cost $219.21 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#40 (all work since 2026-12-22), so the lines overlap.
+
+### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), merged 2026-12-23)
 
 ### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), merged 2026-12-23)
 
