@@ -237,8 +237,43 @@ namespace HvGame.Tests
             host.Detach();
             Assert.IsTrue(hud.Detached && pause.Detached);
             Assert.IsEmpty(host.Panels);
-            Assert.Throws<ArgumentException>(() =>
-                host.Attach(null, root, new[] { new GamePanelEntry("nope", () => new FakePanel()) }));
+        }
+
+        [Test]
+        public void HostIsolatesPanelsThatThrow()
+        {
+            var root = GamePanelHost.BuildContainers();
+            var errors = new List<Exception>();
+            var host = new GamePanelHost { OnError = errors.Add };
+            var broken = new FakePanel { ThrowOnAttach = true };
+            var hud = new FakePanel();
+            var pause = new FakePanel();
+            host.Attach(null, root, new[]
+            {
+                new GamePanelEntry(GamePanelSlots.Inventory, () => broken),
+                new GamePanelEntry("nope", () => new FakePanel()),
+                new GamePanelEntry(GamePanelSlots.Question, () => throw new InvalidOperationException("ctor")),
+                new GamePanelEntry(GamePanelSlots.Hud, () => hud),
+                new GamePanelEntry(GamePanelSlots.Pause, () => pause),
+            });
+            Assert.AreEqual(3, errors.Count, "a throwing Attach, a missing slot and a throwing constructor");
+            Assert.IsInstanceOf<ArgumentException>(errors[1], "the missing slot is named");
+            CollectionAssert.AreEqual(new[] { hud, pause }, host.Panels, "the later panels still attach");
+            Assert.AreSame(root.Q<VisualElement>("hud"), hud.Container);
+
+            errors.Clear();
+            hud.ThrowOnTick = true;
+            hud.ThrowOnOpen = true;
+            host.Tick(0.25f);
+            Assert.AreEqual(0.25f, pause.Ticked, "a throwing Tick does not stop the next panel");
+            Assert.IsFalse(host.AnyOpen, "a throwing Open counts as closed");
+            pause.Open = true;
+            Assert.IsTrue(host.AnyOpen, "the next panel is still asked");
+            hud.ThrowOnDetach = true;
+            host.Detach();
+            Assert.IsTrue(pause.Detached, "a throwing Detach does not stop the next panel");
+            Assert.IsEmpty(host.Panels);
+            Assert.AreEqual(4, errors.Count, "Tick, Open twice, Detach");
         }
 
         [Test]
@@ -253,7 +288,13 @@ namespace HvGame.Tests
 
         private sealed class FakePanel : IGamePanel
         {
-            public bool Open { get; set; }
+            private bool _open;
+
+            public bool Open
+            {
+                get => ThrowOnOpen ? throw new InvalidOperationException("open") : _open;
+                set => _open = value;
+            }
 
             public VisualElement Container;
 
@@ -261,11 +302,40 @@ namespace HvGame.Tests
 
             public bool Detached;
 
-            public void Attach(GameRunner runner, VisualElement container) => Container = container;
+            public bool ThrowOnAttach;
 
-            public void Tick(float dt) => Ticked += dt;
+            public bool ThrowOnTick;
 
-            public void Detach() => Detached = true;
+            public bool ThrowOnOpen;
+
+            public bool ThrowOnDetach;
+
+            public void Attach(GameRunner runner, VisualElement container)
+            {
+                if (ThrowOnAttach)
+                {
+                    throw new InvalidOperationException("attach");
+                }
+                Container = container;
+            }
+
+            public void Tick(float dt)
+            {
+                if (ThrowOnTick)
+                {
+                    throw new InvalidOperationException("tick");
+                }
+                Ticked += dt;
+            }
+
+            public void Detach()
+            {
+                if (ThrowOnDetach)
+                {
+                    throw new InvalidOperationException("detach");
+                }
+                Detached = true;
+            }
         }
     }
 }

@@ -37,7 +37,7 @@ namespace HvGame.Tests
         [Test]
         public void FenceLiesOnTheAreaEdge()
         {
-            var plan = SitePlan.ForSlice(Layout);
+            var plan = SitePlan.For(Layout, Layout.Slots.Take(1));
             var half = Layout.AreaM / 2;
             Assert.AreEqual(half, plan.Half, 1e-9);
             var fence = plan.Parts.Where(p => p.Kind == SitePartKind.Fence).ToList();
@@ -62,7 +62,7 @@ namespace HvGame.Tests
         [Test]
         public void GateSitsAtTheStart()
         {
-            var plan = SitePlan.ForSlice(Layout);
+            var plan = SitePlan.For(Layout, Layout.Slots.Take(1));
             Assert.AreEqual(Layout.Start.X, plan.Gate.X, 1e-9, "gate centre at start x");
             Assert.AreEqual(Layout.AreaM / 2, plan.Gate.Z, 1e-9, "gate on the entrance side");
             Assert.Less(Layout.AreaM / 2 - Layout.Start.Z, SiteDimensions.GateWidthM, "the start is behind the gate");
@@ -83,7 +83,7 @@ namespace HvGame.Tests
         [Test]
         public void NothingIsTallerThanTheMaximumStructureHeight()
         {
-            var plan = SitePlan.ForSlice(Layout);
+            var plan = SitePlan.For(Layout, Layout.Slots.Take(1));
             Assert.AreEqual(5.0, Layout.MaxStructureHeightM, 1e-9, "pool value");
             foreach (var p in plan.Parts)
             {
@@ -95,7 +95,7 @@ namespace HvGame.Tests
         [Test]
         public void LivePartsAreHighEnoughExceptTheDocumentedBushings()
         {
-            var plan = SitePlan.ForSlice(Layout);
+            var plan = SitePlan.For(Layout, Layout.Slots.Take(1));
             var live = plan.BackgroundLive();
             Assert.AreEqual(9, live.Count, "3 terminals, 3 droppers, 3 conductors");
             var exceptions = new[] { "transformer bushing", "24 kV dropper" };
@@ -121,7 +121,7 @@ namespace HvGame.Tests
             var trace = JObject.Parse(File.ReadAllText(Path.Combine(RepoRoot, "tests", "parity", "traces",
                 "full-marks-seed-1.json")));
             var expected = (JArray)trace["background"];
-            var live = SitePlan.ForSlice(Layout).BackgroundLive();
+            var live = SitePlan.For(Layout, Layout.Slots.Take(1)).BackgroundLive();
             Assert.AreEqual(expected.Count, live.Count);
             for (var i = 0; i < live.Count; i++)
             {
@@ -144,33 +144,29 @@ namespace HvGame.Tests
         [Test]
         public void RoutePointsComeFromThePool()
         {
-            var plan = SitePlan.ForSlice(Layout);
+            var plan = SitePlan.For(Layout, Layout.Slots.Take(1));
             var slot = Layout.Slots[0];
-            var kiosk = Layout.EmergencySlot;
             var route = plan.Route;
-            Assert.AreEqual(4, route.Count, "start, C01, kiosk, start");
+            Assert.AreEqual(3, route.Count, "start, C01, start (the kiosk is off the route line, main.js buildRoute)");
             Assert.AreEqual((Layout.Start.X, Layout.Start.Z), route[0]);
-            Assert.AreEqual((Layout.Start.X, Layout.Start.Z), route[3]);
+            Assert.AreEqual((Layout.Start.X, Layout.Start.Z), route[2]);
             // The approach is APPROACH_M in front of the slot (main.js), along (sin, cos) of facing_deg.
             var a = slot.FacingDeg * System.Math.PI / 180;
             Assert.AreEqual(slot.X + System.Math.Sin(a) * SiteDimensions.ApproachM, route[1].X, 1e-9);
             Assert.AreEqual(slot.Z + System.Math.Cos(a) * SiteDimensions.ApproachM, route[1].Z, 1e-9);
-            var k = kiosk.FacingDeg * System.Math.PI / 180;
-            Assert.AreEqual(kiosk.X + System.Math.Sin(k) * SiteDimensions.ApproachM, route[2].X, 1e-9);
-            Assert.AreEqual(kiosk.Z + System.Math.Cos(k) * SiteDimensions.ApproachM, route[2].Z, 1e-9);
             // Every point stays inside the movement limit (area/2 - 0.3).
             foreach (var (x, z) in route)
             {
                 Assert.LessOrEqual(System.Math.Abs(x), Layout.AreaM / 2 - 0.3);
                 Assert.LessOrEqual(System.Math.Abs(z), Layout.AreaM / 2 - 0.3);
             }
-            Assert.AreEqual(3, plan.Parts.Count(p => p.Kind == SitePartKind.Route), "one strip per leg");
+            Assert.AreEqual(2, plan.Parts.Count(p => p.Kind == SitePartKind.Route), "one strip per leg");
         }
 
         [Test]
         public void BuilderMakesThePartsWithCollidersOnSolidParts()
         {
-            var plan = SitePlan.ForSlice(Layout);
+            var plan = SitePlan.For(Layout, Layout.Slots.Take(1));
             _site = SiteBuilder.Build(plan);
             Assert.AreEqual("Site", _site.Root.name);
             Assert.AreEqual(plan.Parts.Count, _site.Objects.Count);

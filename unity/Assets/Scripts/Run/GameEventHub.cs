@@ -78,7 +78,10 @@ namespace HvGame.Game
         /// <summary>Every rules event, before the named handlers.</summary>
         public event Action<GameEvent>? Emitted;
 
-        /// <summary>Raised once the world is built, the game exists and the player stands at the start.</summary>
+        /// <summary>
+        /// Raised once the world is built, the game exists, the player stands at the start and the panels have attached
+        /// (after their first <c>Attach</c>, so a panel subscribing there gets it).
+        /// </summary>
         public event Action<GameRunner>? Started;
 
         /// <summary>Raised every frame after <c>Game.Update</c>, with its result and the frame's dt.</summary>

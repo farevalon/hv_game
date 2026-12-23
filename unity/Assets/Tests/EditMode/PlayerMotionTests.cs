@@ -87,6 +87,13 @@ namespace HvGame.Tests
         }
 
         [Test]
+        public void StepTimeIsCappedLikeMainJs()
+        {
+            Assert.AreEqual(0.1f, PlayerMotion.MaxStepSeconds, "main.js: Math.min(clock.getDelta(), 0.1)");
+            Assert.AreEqual(GameRunner.MaxFrameSeconds, PlayerMotion.MaxStepSeconds, "player and rules use one cap");
+        }
+
+        [Test]
         public void DiagonalsAreNotFaster()
         {
             var (dx, dz) = PlayerMotion.Step(1, 1, 0.3f, false, 1);

@@ -25,6 +25,8 @@ namespace HvGame.Game
         private CharacterController _controller = null!;
         private float _yaw;
         private float _pitch;
+        private bool _gamepad;
+        private bool? _active;
 
         /// <summary>The input actions (null until <see cref="Create"/> or <see cref="Bind"/>).</summary>
         public PlayerActions? Actions { get; private set; }
@@ -37,6 +39,21 @@ namespace HvGame.Game
 
         /// <summary>False while a panel is open or input is frozen (death sequence): no move, no look.</summary>
         public bool InputEnabled { get; set; } = true;
+
+        /// <summary>
+        /// True while the player is in play: the cursor is locked (mouse look), or a gamepad is the input in use
+        /// (main.js <c>controls.enabled</c>, the pointer lock). Before the first click and after Esc it is false: the
+        /// player reads no move or look input and GameRunner passes dt = 0 to the rules. Setting it (play-mode tests)
+        /// overrides the cursor and gamepad state until <see cref="ClearActive"/>.
+        /// </summary>
+        public bool Active
+        {
+            get => _active ?? (Cursor.lockState == CursorLockMode.Locked || _gamepad);
+            set => _active = value;
+        }
+
+        /// <summary>Drops a value set on <see cref="Active"/>: the cursor and gamepad state decide again.</summary>
+        public void ClearActive() => _active = null;
 
         /// <summary>True if an obstacle stopped the body in the last step (game.js contact rule input).</summary>
         public bool Bumped { get; private set; }
@@ -195,9 +212,20 @@ namespace HvGame.Game
             {
                 return;
             }
-            var dt = Time.deltaTime;
+            // main.js clamps the clock's delta to 0.1 s: a long frame never makes one long step through a collider.
+            var dt = Mathf.Min(Time.deltaTime, PlayerMotion.MaxStepSeconds);
             var look = Actions.Look;
             var pointer = look.activeControl?.device is Pointer;
+            var device = look.activeControl?.device ?? Actions.Move.activeControl?.device;
+            if (device != null)
+            {
+                _gamepad = device is Gamepad; // a stick makes the player active; mouse or keys need the pointer lock
+            }
+            if (!Active)
+            {
+                Bumped = false;
+                return;
+            }
             // Mouse look only while the cursor is locked: an unlocked pointer moves over the page instead.
             if (!pointer || Cursor.lockState == CursorLockMode.Locked)
             {
@@ -235,7 +263,11 @@ namespace HvGame.Game
             Cursor.visible = false;
         }
 
-        private void OnPause(InputAction.CallbackContext _) => ReleaseCursor();
+        private void OnPause(InputAction.CallbackContext _)
+        {
+            _gamepad = false;
+            ReleaseCursor();
+        }
 
         private void ApplyRotation()
         {

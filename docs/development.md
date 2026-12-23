@@ -151,10 +151,13 @@ visible Editor window.
 ```text
 unity/
   Assets/Scenes/Boot.unity          boot scene (camera, Boot + start screen), first in Build Settings
-  Assets/Scenes/Game.unity          game scene Start loads (GameRunner stub until T-252), second in Build Settings
+  Assets/Scenes/Game.unity          game scene Start loads (GameRunner + one PanelRenderer), second in Build Settings
   Assets/Scripts/HvGame.Game.asmdef the game assembly (references HvGame.Rules and Unity.InputSystem)
   Assets/Scripts/Boot/              Boot, RunOptions, BootResult, StartScreen (T-85), SliceRoute, RunContext (T-251)
-  Assets/Scripts/Run/               GameRunner, the Game scene's entry (T-251; T-252 builds the world)
+  Assets/Scripts/Run/               GameRunner (the Game scene's entry: builds the world, plays the rules' Game),
+                                    RunPlan (pure: stations in Game.Cases order, kiosk at EmergencyIndex, spawn),
+                                    GameEventHub (rule events as C# events), GamePanels (IGamePanel,
+                                    GamePanelRegistry, GamePanelHost), PlayerGate (T-252)
   Assets/Scripts/Player/            FirstPersonPlayer (CharacterController, eye camera, cursor lock), PlayerActions,
                                     PlayerMotion (pure: speeds, look, area limit area/2 - 0.3) (T-89)
   Assets/Scripts/Site/              SitePlan (pure: the greybox site from the pool's layout: ground, fence + gate at
@@ -165,7 +168,8 @@ unity/
                                     StationBuilder (primitives, colliders, effects), StationTarget/Live/Screen (T-88)
   Assets/Input/HvGame.inputactions  the one actions asset, the project-wide actions: Player map (every game input)
                                     and the template's UI map (UI Toolkit); no script reads devices directly
-  Assets/UI/                        UI Toolkit: PanelSettings, Theme/ (Hv.tss, tokens.uss), Screens/ (Start)
+  Assets/UI/                        UI Toolkit: PanelSettings, Theme/ (Hv.tss, tokens.uss), Screens/ (Start, and
+                                    Game.uxml with one empty container per panel slot)
   Assets/Settings/URP-Web*.asset    the one URP tier (pipeline + renderer); a mobile tier gets a URP-Mobile pair
   Assets/Tests/EditMode             edit-mode tests (HvGame.Tests.EditMode, Editor only)
   Assets/Tests/PlayMode             play-mode tests (HvGame.Tests.PlayMode)
@@ -272,7 +276,37 @@ the project or starting a batchmode run (the CI Unity job does the same).
   with id and voltage and the route clock: for the slice C01 and the emergency E04 with their titles and briefings,
   for a drawn release the five stations and the emergency line. Start acts once: it stores the ready `BootResult`
   (pool, route and the rules `Game`) in the static `RunContext` and loads the Game scene, whose `GameRunner` takes it
-  over (T-252 builds the world from it). On a load error only the message and Reload are shown.
+  over (consumed). On a load error only the message and Reload are shown. Boot's `Game` has placeholder stations and
+  is only the start screen's preview; the runner builds the played `Game`.
+
+### Game scene
+
+`GameRunner` (T-252) wires the Game scene like `web/js/main.js`. `RunPlan.For` (pure) places each case at
+`layout.slots[i]` and the emergency's kiosk at `layout.emergency_slot`, off the route line (main.js `buildRoute`),
+creates the rules' `Game` with the builders' `StationData` and the site's background live parts, and splices the
+kiosk into `RouteStations` at `Game.EmergencyIndex`, so a `Game.Cases` index is also a built-station index. The
+runner builds the site and stations from it, spawns the `FirstPersonPlayer` at `layout.start` facing the first
+station, and every frame (execution order 100, after the player moved) calls
+`Game.Update(dt, feet x, feet z, bumped)` with dt capped at 0.1 s. Play runs only while the player is `Active`
+(cursor locked, or a gamepad in use: main.js `controls.enabled`) and no panel is open; otherwise the rules get
+dt 0 and no bump, and the player reads no input. `PlayerGate` (execution order -100) sets
+`Player.InputEnabled = !Panels.AnyOpen` before the player moves, so an open overlay never lets the player walk.
+Step effects (the C01 barrier) and the kiosk smoke come from the rule events. The electrocution freeze, the respawn
+teleport and refreshing aim targets after effects are T-91.
+
+Panels talk to the run only through the runner: `GameEventHub` re-raises the rules' events (`Emitted`,
+`On(name, handler)`, `Started` once the panels have first attached, `Updated` every frame); `GamePanelRegistry.Panels`
+gets one line per panel (slot + factory), so later tasks never edit `Game.unity`; `GamePanelHost` attaches each
+panel to its container of `UI/Screens/Game.uxml` (hud, inventory, question, scada, summary, report, pause). The hub
+and the host run every handler and panel call in a try/log: a panel that throws (also in `Attach`) is logged and
+does not stop the others.
+
+Tests: edit mode `RunPlanTests` (route order, StationData to the rules, route line, spawn pose, release draw, hub,
+event names against the rules' `Emit` calls, registry, Game.uxml containers, host, a throwing panel isolated,
+hand-over consumed), `PlayerMotionTests` (yaw, the 0.1 s step cap) and `SiteTests`; play mode `GameSceneTests`
+(route C01/E04 with EmergencyIndex 1, stations, site and player at the start, the clock stands until the player is
+active, an open panel freezes player and rules, walking into C01's vicinity warns without a bump) and `BootTests`
+(the runner's `Game` matches Boot's preview in seed, cases, `EmergencyIndex` and both clocks).
 
 Tests: edit mode `RunOptionsTests` (address parsing), `BootResultTests` (bad JSON, unknown release, ready run) and
 `SliceRouteTests` (the slice constant, the default run, `?release=v2.0` against the fixture, the `RunContext` handover);

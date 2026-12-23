@@ -21,6 +21,9 @@ namespace HvGame.Game
         /// <summary>Camera height above the feet in first person, metres (controls.js EYE_HEIGHT).</summary>
         public const float EyeHeight = 1.7f;
 
+        /// <summary>Longest movement step, seconds (main.js clamps the clock's delta to 0.1).</summary>
+        public const float MaxStepSeconds = 0.1f;
+
         /// <summary>Margin between the area edge and the movement limit, metres (main.js).</summary>
         public const float LimitMargin = 0.3f;
 

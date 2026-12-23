@@ -92,41 +92,65 @@ namespace HvGame.Game
 
     /// <summary>
     /// Holds the attached panels of a run: creates each registered panel, attaches it to its container and ticks
-    /// it. Plain C# so edit-mode tests drive it with a hand-made container tree.
+    /// it. Each panel call (create, <c>Attach</c>, <c>Tick</c>, <c>Open</c>, <c>Detach</c>) runs in the same try/log
+    /// pattern as <see cref="GameEventHub"/>: a panel that throws is reported to <see cref="OnError"/> and does not
+    /// stop the other panels or the frame loop. Plain C# so edit-mode tests drive it with a hand-made container tree.
     /// </summary>
     public sealed class GamePanelHost
     {
         private readonly List<IGamePanel> _panels = new List<IGamePanel>();
 
-        /// <summary>The attached panels, in registry order.</summary>
+        /// <summary>The attached panels, in registry order (a panel whose attach failed is left out).</summary>
         public IReadOnlyList<IGamePanel> Panels => _panels;
 
-        /// <summary>True while any panel is open (play stops).</summary>
-        public bool AnyOpen => _panels.Any(p => p.Open);
+        /// <summary>Where a panel's exception goes (default: Unity's console).</summary>
+        public Action<Exception> OnError { get; set; } = UnityEngine.Debug.LogException;
+
+        /// <summary>True while any panel is open (play stops). A panel whose <c>Open</c> throws counts as closed.</summary>
+        public bool AnyOpen
+        {
+            get
+            {
+                var open = false;
+                foreach (var panel in _panels)
+                {
+                    open |= Call(() => panel.Open);
+                }
+                return open;
+            }
+        }
 
         /// <summary>
         /// Creates and attaches the <paramref name="entries"/> to the containers named by their slot under
-        /// <paramref name="root"/>.
+        /// <paramref name="root"/>. A slot that names no container (a typo, or Game.uxml lacks it) or a panel that
+        /// throws in its constructor or <c>Attach</c> is reported to <see cref="OnError"/> and skipped; the later
+        /// panels still attach.
         /// </summary>
-        /// <exception cref="ArgumentException">A slot names no container (e.g. a typo, or Game.uxml lacks it).</exception>
         public void Attach(GameRunner runner, VisualElement root, IEnumerable<GamePanelEntry> entries)
         {
             foreach (var entry in entries)
             {
-                var container = root.Q<VisualElement>(entry.Slot)
-                    ?? throw new ArgumentException($"Game.uxml has no container \"{entry.Slot}\"", nameof(entries));
-                var panel = entry.Create();
-                panel.Attach(runner, container);
-                _panels.Add(panel);
+                var panel = Call<IGamePanel?>(() =>
+                {
+                    var container = root.Q<VisualElement>(entry.Slot)
+                        ?? throw new ArgumentException($"Game.uxml has no container \"{entry.Slot}\"", nameof(entries));
+                    var created = entry.Create();
+                    created.Attach(runner, container);
+                    return created;
+                });
+                if (panel != null)
+                {
+                    _panels.Add(panel);
+                }
             }
         }
 
         /// <summary>Ticks every panel.</summary>
         public void Tick(float dt)
         {
-            foreach (var panel in _panels)
+            foreach (var panel in _panels.ToList())
             {
-                panel.Tick(dt);
+                Call(() => panel.Tick(dt));
             }
         }
 
@@ -135,9 +159,28 @@ namespace HvGame.Game
         {
             foreach (var panel in _panels)
             {
-                panel.Detach();
+                Call(panel.Detach);
             }
             _panels.Clear();
+        }
+
+        private void Call(Action action) => Call<object?>(() =>
+        {
+            action();
+            return null;
+        });
+
+        private T Call<T>(Func<T> action)
+        {
+            try
+            {
+                return action();
+            }
+            catch (Exception error) // a broken panel must not stop the other panels or the frame loop
+            {
+                OnError(error);
+                return default!;
+            }
         }
 
         /// <summary>The empty container tree of Game.uxml, built in code (tests, and a scene without the panel).</summary>

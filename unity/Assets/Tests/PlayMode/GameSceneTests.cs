@@ -14,8 +14,10 @@ namespace HvGame.Tests
 {
     /// <summary>
     /// T-252: Boot, Start, then the Game scene runs the slice: route C01 then E04 (EmergencyIndex 1) with the built
-    /// stations, the player at layout.start, Game.Update every frame (the route clock runs), and stepping into C01's
-    /// vicinity zone without PPE raises the warning on the event hub.
+    /// stations, the player at layout.start, Game.Update every frame (the route clock runs once the player is active,
+    /// main.js <c>running</c>), an open panel freezes the player, and walking into C01's vicinity zone without PPE
+    /// raises the warning on the event hub. Tests set <see cref="FirstPersonPlayer.Active"/>: batchmode has no pointer
+    /// lock.
     /// </summary>
     public class GameSceneTests
     {
@@ -76,11 +78,23 @@ namespace HvGame.Tests
             Assert.AreEqual(start.Z, player.FeetZ, 1e-3);
             Assert.AreEqual(runner.Plan.Spawn.Yaw, player.Yaw, 1e-5);
 
+            // Before the first click (no pointer lock, no gamepad) the rules get dt = 0: the clock stands.
+            player.Active = false;
             var before = game.RouteTime;
+            for (var i = 0; i < 3; i++)
+            {
+                yield return null;
+            }
+            Assert.IsFalse(runner.Running, "not running while the player is inactive");
+            Assert.AreEqual(before, game.RouteTime, "the route clock stands before the first click");
+            Assert.AreEqual(start.X, player.FeetX, 1e-3, "the player has not moved");
+
+            player.Active = true;
             for (var i = 0; i < 5; i++)
             {
                 yield return null;
             }
+            Assert.IsTrue(runner.Running);
             Assert.Less(game.RouteTime, before, "Game.Update runs the route clock every frame");
             Assert.IsNotNull(runner.LastUpdate);
             Assert.IsNotNull(runner.UiRoot, "the panel containers are loaded");
@@ -115,6 +129,7 @@ namespace HvGame.Tests
         {
             yield return StartSlice();
             var runner = GameRunner.Current;
+            runner.Player.Active = true;
             var seen = new List<GameEvent>();
             runner.Events.On(GameEventNames.Vicinity, seen.Add);
             var (x, z) = VicinityPoint(runner.Game, 0);
@@ -127,6 +142,98 @@ namespace HvGame.Tests
             StringAssert.Contains("24 kV", seen[0].Arg<string>(0));
             Assert.IsTrue(seen[0].Arg<bool>(1), "without the 24 kV PPE");
             Assert.AreEqual(Verdict.ViolationNoPpe, runner.LastUpdate.Verdict);
+        }
+
+        [UnityTest]
+        public IEnumerator WalkingIntoC01sVicinityWarnsWithoutBumping()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var player = runner.Player;
+            player.Active = true;
+            var seen = new List<GameEvent>();
+            runner.Events.On(GameEventNames.Vicinity, seen.Add);
+            var game = runner.Game;
+            var (tx, tz) = VicinityPoint(game, 0);
+            // Start 1 m further out on the same line (outside DV), facing the target, and walk there step by step.
+            var part = game.Stations[0].Live[0].Box;
+            double cx = (part.Min.X + part.Max.X) / 2, cz = (part.Min.Z + part.Max.Z) / 2;
+            double ux = tx - cx, uz = tz - cz;
+            var length = Math.Sqrt(ux * ux + uz * uz);
+            ux /= length;
+            uz /= length;
+            player.Teleport((float)(tx + ux), (float)(tz + uz), PlayerMotion.YawTowards(-ux, -uz));
+            yield return null;
+            Assert.IsEmpty(seen, "no warning at the start, outside DV");
+            const float dt = 0.02f;
+            for (var i = 0; i < 200; i++)
+            {
+                var left = Math.Sqrt((player.FeetX - tx) * (player.FeetX - tx) + (player.FeetZ - tz) * (player.FeetZ - tz));
+                if (left < 0.05)
+                {
+                    break;
+                }
+                player.Step(new Vector2(0f, 1f), false, dt);
+                Assert.IsFalse(player.Bumped, $"bumped at ({player.FeetX:0.00}, {player.FeetZ:0.00})");
+                yield return null;
+            }
+            yield return null;
+            Assert.AreEqual(tx, player.FeetX, 0.1, "reached the vicinity point");
+            Assert.AreEqual(tz, player.FeetZ, 0.1);
+            // At least the warning for the part walked at (a neighbouring phase may warn first, once per part).
+            Assert.IsNotEmpty(seen, "a vicinity warning");
+            foreach (var warning in seen)
+            {
+                StringAssert.Contains("24 kV", warning.Arg<string>(0));
+                Assert.IsTrue(warning.Arg<bool>(1), "without the 24 kV PPE");
+            }
+            Assert.AreEqual(HvGame.Rules.Game.MaxLives, game.Lives, "no life lost: the vicinity zone only warns");
+        }
+
+        [UnityTest]
+        public IEnumerator AnOpenPanelFreezesThePlayerAndTheRules()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var player = runner.Player;
+            player.Active = true;
+            var panel = new OpenPanel();
+            runner.Panels.Attach(runner, runner.UiRoot, new[] { new GamePanelEntry(GamePanelSlots.Pause, () => panel) });
+            yield return null;
+            Assert.IsFalse(player.InputEnabled, "an open panel freezes the player's input");
+            Assert.IsFalse(runner.Running);
+            var (x, z) = (player.FeetX, player.FeetZ);
+            var clock = runner.Game.RouteTime;
+            player.Step(new Vector2(0f, 1f), true, 0.1f);
+            yield return null;
+            Assert.AreEqual(x, player.FeetX, 1e-5, "no walking behind a panel");
+            Assert.AreEqual(z, player.FeetZ, 1e-5);
+            Assert.AreEqual(clock, runner.Game.RouteTime, "the rules get dt = 0");
+
+            panel.Open = false;
+            yield return null;
+            Assert.IsTrue(player.InputEnabled, "closing the panel frees the player");
+            Assert.IsTrue(runner.Running);
+            player.Step(new Vector2(0f, 1f), false, 0.1f);
+            var moved = Math.Sqrt((player.FeetX - x) * (player.FeetX - x) + (player.FeetZ - z) * (player.FeetZ - z));
+            Assert.Greater(moved, 0.1, "the player walks again");
+        }
+
+        private sealed class OpenPanel : IGamePanel
+        {
+            public bool Open { get; set; } = true;
+
+            public void Attach(GameRunner runner, VisualElement container)
+            {
+            }
+
+            public void Tick(float dt)
+            {
+            }
+
+            public void Detach()
+            {
+            }
         }
     }
 }

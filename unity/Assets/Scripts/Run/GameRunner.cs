@@ -20,6 +20,9 @@ namespace HvGame.Game
     /// Rule events are re-raised on <see cref="Events"/>; the panels of <see cref="GamePanelRegistry"/> attach to the
     /// containers of the scene's one PanelRenderer (UI/Screens/Game.uxml). Holds no rules: the visual effects of
     /// steps and of the emergency's <c>effect</c> are the only scene changes made here.
+    /// Play runs only while <see cref="FirstPersonPlayer.Active"/> (main.js <c>controls.enabled</c>) and no panel is
+    /// open; <see cref="PlayerGate"/> freezes the player's input before it moves while a panel is open.
+    /// Not here yet (T-91): the electrocution freeze, the respawn teleport and refreshing aim targets after effects.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class GameRunner : MonoBehaviour
@@ -31,6 +34,7 @@ namespace HvGame.Game
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
         private PanelRenderer? _panel;
         private int _uiVersion;
+        private bool _started;
 
         /// <summary>The GameRunner of the loaded scene, if any.</summary>
         public static GameRunner? Current { get; private set; }
@@ -65,8 +69,11 @@ namespace HvGame.Game
         /// <summary>The root of the panel containers, once the UI is loaded.</summary>
         public VisualElement? UiRoot { get; private set; }
 
-        /// <summary>True while play runs: no panel open, and the player can move (or the death sequence runs).</summary>
-        public bool Running => Game != null && Player != null && !Panels.AnyOpen && (Player.InputEnabled || Game.Dying);
+        /// <summary>
+        /// True while play runs (main.js <c>running</c>): no panel open, and the player is active (cursor locked or
+        /// gamepad in use) or the death sequence runs. Otherwise the rules get dt = 0 and no bump.
+        /// </summary>
+        public bool Running => Game != null && Player != null && !Panels.AnyOpen && (Player.Active || Game.Dying);
 
         // Domain reload is off: forget a runner of an earlier play session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -88,6 +95,7 @@ namespace HvGame.Game
             }
             Plan.Game.Emitted += Events.Raise;
             BuildWorld(Plan);
+            gameObject.AddComponent<PlayerGate>().Runner = this;
             WireEffects();
             Debug.Log($"[Game] run: {string.Join(" ", Plan.Game.Cases.Select(c => c.Id))}");
             _panel = GetComponent<PanelRenderer>();
@@ -98,8 +106,32 @@ namespace HvGame.Game
             else
             {
                 Debug.LogWarning("[Game] the scene has no PanelRenderer: no panels");
+                RaiseStartedOnce();
             }
+        }
+
+        // Started comes after the panels' first attach, so a panel that subscribes in Attach sees it.
+        private void RaiseStartedOnce()
+        {
+            if (_started)
+            {
+                return;
+            }
+            _started = true;
             Events.RaiseStarted(this);
+        }
+
+        /// <summary>
+        /// Freezes the player's move and look input while a panel is open (main.js stops the controls behind an
+        /// overlay). <see cref="PlayerGate"/> calls it every frame before the player moves; the runner again after
+        /// the panels' tick.
+        /// </summary>
+        public void GatePlayer()
+        {
+            if (Player != null)
+            {
+                Player.InputEnabled = !Panels.AnyOpen;
+            }
         }
 
         private void BuildWorld(RunPlan plan)
@@ -185,6 +217,7 @@ namespace HvGame.Game
             Panels.Detach();
             UiRoot = root;
             Panels.Attach(this, root, GamePanelRegistry.Panels);
+            RaiseStartedOnce();
         }
 
         private void Update()
@@ -201,12 +234,13 @@ namespace HvGame.Game
             // question, and the death sequence are handled inside Game.Update).
             var result = game.Update(running ? dt : 0, player.FeetX, player.FeetZ, running && player.Bumped);
             LastUpdate = result;
-            if (running && player.InputEnabled)
+            if (player.Active && !Panels.AnyOpen)
             {
-                game.CheckEquip();
+                game.CheckEquip(); // main.js: started && controls.enabled
             }
             Events.RaiseUpdated(result, dt);
             Panels.Tick(dt);
+            GatePlayer();
         }
 
         private void OnDestroy()
