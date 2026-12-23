@@ -61,7 +61,8 @@ namespace HvGame.Rules.Tests
                 case Report report:
                     return new JObject
                     {
-                        ["seed"] = report.Seed, ["score"] = report.Score, ["max"] = report.Max, ["lives"] = report.Lives,
+                        ["seed"] = report.Seed, ["score"] = report.Score, ["max"] = report.Max, ["percent"] = report.Percent,
+                        ["passPercent"] = report.PassPercent, ["passed"] = report.Passed, ["lives"] = report.Lives,
                         ["maxLives"] = report.MaxLives, ["gameOver"] = report.GameOver, ["timeUp"] = report.TimeUp,
                         ["outages"] = report.Outages, ["routeTimeLeft"] = report.RouteTimeLeft, ["completed"] = report.Completed,
                         ["cases"] = new JArray(report.Cases.Select(Ser)),

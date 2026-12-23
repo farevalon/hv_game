@@ -908,18 +908,29 @@ export class Game {
     }
   }
 
+  /**
+   * The final report. percent = rounded share of the maximum; passed = no game over, no time-out, every station and
+   * the emergency completed and percent >= passPercent (pool.pass_percent, the one source of the pass mark).
+   */
   report() {
+    const max = this.cases.length * 100;
+    const percent = Math.round((100 * this.score) / max);
+    const completed = this.results.filter((r) => r.completed).length;
+    const passPercent = this.pool.pass_percent;
     return {
       seed: this.seed,
       score: this.score,
-      max: this.cases.length * 100,
+      max,
+      percent,
+      passPercent,
+      passed: !this.gameOver && !this.timeUp && completed === this.cases.length && percent >= passPercent,
       lives: this.lives,
       maxLives: MAX_LIVES,
       gameOver: this.gameOver,
       timeUp: this.timeUp,
       outages: this.outages,
       routeTimeLeft: Math.round(this.routeTime),
-      completed: this.results.filter((r) => r.completed).length,
+      completed,
       cases: this.cases.map((kase, i) => ({
         ...this.results[i],
         recommendation: kase.recommendation,

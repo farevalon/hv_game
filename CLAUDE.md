@@ -120,6 +120,9 @@ Invariants that span files:
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
   elevation + 2.25 m; negative elevation raises in all three; DL → violation always, DV → violation without the level's
   `required_ppe`).
+- **Game settings live in the pool too**: clocks (`timing`) and the pass mark (`pass_percent`, schema default 80,
+  1-100; the export always writes it, and game.js `report()` / C# `Game.Report` derive `percent`, `passPercent` and
+  `passed` from it, so `ui.js` and Unity keep no copy).
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
   must keep unprotected live parts ≥ `live_part_min_height_m` (3.0 m) and structures ≤ 5 m. Deliberate exception: the
@@ -168,6 +171,14 @@ this section for the project's specifics:
   testing → done, or back to in_progress with a new bug task. The dashboard groups by stage or by agent.
   `uv run python scripts/kanban.py` prints it; `... move <id> <column>` moves a task; `... render` writes
   `docs/kanban.md`. The board is shown on the docs Kanban page and the dashboard `web/kanban/` (`/kanban/`).
+  Live view: agents move tasks on their own branches and worktrees, so locally (`main.py`, `main.py --kanban`)
+  the dashboard reads `/kanban/live.json`, built per request by `src/hv_game/kanban/live.py`: the checkout's board
+  merged read-only with every worktree's working-tree board and the committed board of every local branch not
+  checked out anywhere, the most advanced status per task winning (git runs with all `GIT_*` variables dropped,
+  so hooks never redirect it; `/kanban/live.json` answers only to a localhost Host header); cards ahead of the local board get an "on <branch> · not merged" badge, and
+  the "show live (all branches)" toggle switches back to the plain board. Pages has no live.json and shows the
+  committed board. A task moved back (failed review) shows its higher status while an older, not checked-out
+  branch still has it; the badge is dimmed when its source's last commit is over 2 days old.
   `... sync` mirrors tasks to GitHub Issues with `KANBAN_GITHUB_TOKEN` from `.env`. That is outward-facing, so
   run it only when the user asks, and the token must never reach `web/` or `site/`.
 - **Library docs (Context7):** `.mcp.json` registers the Context7 MCP server (remote, `https://mcp.context7.com/mcp`,

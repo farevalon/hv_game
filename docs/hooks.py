@@ -45,7 +45,7 @@ def _metres(value: float) -> str:
 
 
 def render_cases(pool: dict) -> str:
-    """Render the case pool as a Markdown page: voltages, items, layout, timing, the cases and the emergencies."""
+    """Render the case pool as a Markdown page: voltages, items, layout, timing, pass mark, cases, emergencies."""
     items = {item["id"]: item for item in pool["items"]}
     voltages = pool["voltages"]
 
@@ -114,6 +114,12 @@ def render_cases(pool: dict) -> str:
     timing = pool.get("timing")
     if timing:
         out += _timing_lines(timing, pool["cases"], pool.get("emergencies", []))
+    if pool.get("pass_percent") is not None:
+        out += [
+            "",
+            f"Pass mark: {pool['pass_percent']} % (`pass_percent`): a run passes with no game over, no time-out, every "
+            "station and the emergency completed, and a rounded score of at least this share of the maximum.",
+        ]
 
     if pool.get("thermography"):
         out += _thermography_lines(pool["thermography"])
