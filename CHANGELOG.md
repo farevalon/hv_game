@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Live dashboard: tasks removed from main stay removed (PR link pending, not merged yet)
+
+#### Fixed
+
+- The live board no longer brings back tasks that were removed from the checkout's board (e.g. the 64 moved to
+  `docs/future-features.md`): a task missing from the base whose number is at or below the base's highest is not
+  re-added from older branches; new tasks on branches (higher numbers) still show. `live.removed` counts them.
+  Against the real repository the dashboard went from 62 tasks "ahead" to the 4 really in flight.
+
 ### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), not merged yet)
 
 #### Changed
