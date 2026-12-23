@@ -409,9 +409,15 @@ column headers keep the counts), then the cards (group by stage or by agent; loc
 often before committing, so the board of the `main` checkout lags until their pull requests merge. The local
 server therefore also serves `/kanban/live.json`, computed on every request by `src/hv_game/kanban/live.py`:
 
-**Laptop health (local only).** "No healthy hardware, no development": a load monitor outside the repository samples CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before `uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json` (`hv_game.kanban.health`), refreshed every 15 s: GREEN (CPU average < 70 % and RAM < 80 %: work may start, at most two agents, one Unity or browser run at a time), YELLOW (CPU 70-85 % or RAM 80-85 %: start nothing new), RED (CPU > 85 % or RAM > 85 % for more than 3 minutes,
-or above 90 % at once: pause agents after their current command); recovery needs a margin (RED to YELLOW below
-80 %, YELLOW to GREEN below 65 % CPU and 75 % RAM). The badge shows the monitor's own state. Without the variable, or with a log older than two minutes, the badge says the monitor is off. The route answers to localhost only, like the live board.
+**Laptop health (local only).** "No healthy hardware, no development": a load monitor outside the repository samples
+CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before
+`uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json`
+(`hv_game.kanban.health`), refreshed every 15 s. Levels (CPU is a rolling average of about 2 minutes): GREEN (CPU
+below 65 % and RAM below 80 %: work may start, two agents below 40 % CPU and 70 % RAM, else one), YELLOW (CPU 65-80 %
+or RAM 80-85 %: start nothing new), RED (CPU above 80 % or RAM above 85 % for more than 3 minutes, or CPU above 85 % /
+RAM above 90 % at once: pause agents after their current command). Recovery needs a margin: RED to YELLOW below 75 %
+CPU and 80 % RAM, YELLOW to GREEN below 60 % CPU and 75 % RAM. The badge shows the monitor's own state; without the
+variable, or with a log older than two minutes, it says the monitor is off. The route answers to localhost only.
 
 - base: the checkout's working-tree `kanban/board.json`;
 - overlays: the working-tree board of every worktree (`git worktree list --porcelain`, uncommitted changes
