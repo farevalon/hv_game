@@ -63,6 +63,11 @@
     .card .live { display: table; margin-top: 6px; color: var(--muted); font-size: .72rem; border: 1px dashed var(--muted); border-radius: 4px; padding: 0 6px; cursor: help; }
     .card .live.stale { opacity: .55; border-style: dotted; }
     #updated[title] { cursor: help; text-decoration: underline dotted; }
+    #health { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; font-weight: 600; cursor: help; border: 2px solid currentColor; }
+    #health.GREEN { color: #00704f; background: #e6f4ef; }
+    #health.YELLOW { color: #7a4a00; background: #fff4d6; border-style: dashed; }
+    #health.RED { color: #8a1010; background: #fde8e8; border-style: double; border-width: 3px; }
+    #health.off { color: var(--muted); background: transparent; border-style: dotted; font-weight: 400; }
     .empty { color: var(--muted); font-style: italic; padding: 4px; }
     .error { background: #ffebee; color: #b71c1c; padding: 12px; border-radius: 8px; }
   </style>
@@ -71,7 +76,8 @@
   <header>
     <h1>Agent kanban dashboard</h1>
     <p>HV Safety Trainer · work of the planner, researcher, executor, reviewer, tester and generalist agents ·
-      <a href="../">Documentation</a> · <a href="../play/">Play the game</a> · <span id="updated"></span></p>
+      <a href="../">Documentation</a> · <a href="../play/">Play the game</a> · <span id="updated"></span>
+      <span id="health" hidden role="status" aria-live="polite"></span></p>
   </header>
   <main>
     <div class="overview">
@@ -84,7 +90,7 @@
     <section class="board" id="board"></section>
   </main>
   <script type="module">
-    import { isLocalHost, liveBadge, liveSummary } from "./live.js";
+    import { isLocalHost, liveBadge, liveSummary, healthBadge } from "./live.js";
     const TITLES = { backlog: "Backlog", planned: "Planned", research: "Research", in_progress: "In progress", review: "Review", testing: "Testing", done: "Done" };
     const OWNERS = { backlog: "planner", planned: "planner", research: "researcher", in_progress: "executor", review: "reviewer", testing: "tester", done: "" };
     const AGENTS = ["planner", "researcher", "executor", "reviewer", "tester", "generalist"];
@@ -226,6 +232,17 @@
     }
     load();
     setInterval(load, 60000);
+    // Laptop health (local server only): CPU and RAM from the load monitor, every 15 s.
+    async function loadHealth() {
+      const el = document.getElementById("health");
+      try {
+        const response = await fetch(`health.json?t=${Date.now()}`);
+        if (!response.ok) { el.hidden = true; return; }
+        const badge = healthBadge(await response.json());
+        el.className = badge.cls; el.textContent = badge.text; el.title = badge.title; el.hidden = false;
+      } catch { el.hidden = true; }
+    }
+    if (local) { loadHealth(); setInterval(loadHealth, 15000); }
   </script>
 </body>
 </html>

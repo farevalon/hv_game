@@ -65,3 +65,25 @@ export function liveSummary(board) {
   if (live.warnings && live.warnings.length) text += ` · ${plural(live.warnings.length, "warning")}`;
   return text;
 }
+
+const HEALTH_SYMBOL = { GREEN: "✓", YELLOW: "⚠", RED: "⛔" };
+const HEALTH_WORD = { GREEN: "healthy", YELLOW: "busy: start nothing new", RED: "overloaded: pause agents" };
+
+/**
+ * The laptop-health badge from /kanban/health.json: `{cls, text, title}`. The state has a symbol and a word, not only
+ * a colour. A stale log (monitor not running) or a missing one shows as "monitor off".
+ */
+export function healthBadge(health) {
+  if (!health || !health.available) {
+    return { cls: "off", text: "laptop: monitor off", title: (health && health.reason) || "no health data" };
+  }
+  const { latest, limits = {} } = health;
+  if (health.stale) {
+    return { cls: "off", text: `laptop: monitor stopped (${Math.round(health.age_seconds / 60)} min ago)`, title: "Start the load monitor again" };
+  }
+  const state = latest.state;
+  const text = `${HEALTH_SYMBOL[state] ?? "?"} laptop ${state} · CPU ${Math.round(latest.cpu_avg)} % · RAM ${Math.round(latest.ram)} %`;
+  const title = [`${state}: ${HEALTH_WORD[state] ?? ""}`, `sample ${latest.time}, CPU now ${Math.round(latest.cpu)} %`,
+    ...Object.entries(limits).map(([k, v]) => `${k.toUpperCase()}: ${v}`)].join("\n");
+  return { cls: state, text, title };
+}

@@ -1,5 +1,7 @@
 """Command line and main.py entry point."""
 
+import json
+
 import pytest
 
 import main as entry
@@ -280,3 +282,21 @@ def test_live_json_answers_only_to_a_local_host_header(monkeypatch, host, status
     code, _, body = _get(entry.KanbanHandler, "/kanban/live.json", headers={"Host": host})
     assert code == status
     assert ("secret" in json.loads(body)) is (status == 200)
+
+
+@pytest.mark.parametrize("handler_class", [entry.KanbanHandler, entry.Handler])
+def test_health_json_reads_the_monitor_log(handler_class, tmp_path, monkeypatch):
+    log = tmp_path / "load.csv"
+    log.write_text("time,cpu,cpu_avg,ram,state\n12:00:00,95,90,70,RED\n")
+    monkeypatch.setenv("HVGAME_HWMON_LOG", str(log))
+    status, headers, body = _get(handler_class, "/kanban/health.json")
+    data = json.loads(body)
+    assert status == 200 and headers["Cache-Control"] == "no-store"
+    assert data["available"] and data["latest"]["state"] == "RED"
+    monkeypatch.delenv("HVGAME_HWMON_LOG")
+    assert json.loads(_get(handler_class, "/kanban/health.json")[2])["available"] is False
+
+
+def test_health_json_answers_only_to_localhost():
+    status, _, _ = _get(entry.KanbanHandler, "/kanban/health.json", headers={"Host": "evil.example"})
+    assert status == 403
