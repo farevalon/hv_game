@@ -238,3 +238,22 @@ def test_live_board_rejects_an_invalid_local_board(tmp_path):
     (tmp_path / "kanban" / "board.json").write_text("{", encoding="utf-8")
     with pytest.raises(ValueError, match=r"invalid board\.json"):
         live.live_board(tmp_path)
+
+
+def test_tasks_removed_from_the_base_are_not_re_added():
+    base = {"tasks": [{"id": "T-1", "status": "done"}, {"id": "T-5", "status": "planned"}]}
+    old = live.Overlay(
+        "old-branch",
+        "branch",
+        {
+            "tasks": [
+                {"id": "T-3", "status": "backlog"},  # removed from the base (number below its highest, T-5)
+                {"id": "T-5", "status": "review"},
+                {"id": "T-6", "status": "in_progress"},  # new on the branch (above the base's highest)
+            ]
+        },
+    )
+    merged = live.merge_boards(base, [old])
+    ids = [t["id"] for t in merged["tasks"]]
+    assert ids == ["T-1", "T-5", "T-6"]
+    assert merged["live"]["removed"] == 1 and merged["live"]["ahead"] == 2
