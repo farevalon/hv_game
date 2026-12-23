@@ -33,6 +33,10 @@ All notable changes to this project are documented here. The format follows
   another station, no approach within touching reach at any slot) and NUnit `GameTouchTests`.
 - User guide: what counts as touching, and an FAQ entry; CLAUDE.md: the contact rule under *No protective push-back*.
 
+#### Usage
+
+**Claude Code usage:** 1 session, 627,162,260 tokens (7,272 in / 2,485,355 out / 13,742,837 cache write / 610,926,796 cache read), API-equivalent cost $245.25 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#44 (all work since 2026-12-22), so the lines overlap.
+
 ### Laptop health: badge every 5 s, relaxed CPU limits ([#44](https://github.com/farevalon/hv_game/pull/44), merged 2026-12-23)
 
 #### Changed
