@@ -18,8 +18,8 @@ LOG_ENV = "HVGAME_HWMON_LOG"
 
 LIMITS = {
     "green": "CPU (rolling average) below 70 % and RAM below 80 %: work may start, at most two agents",
-    "yellow": "CPU 70-85 % or RAM 80-88 %: start nothing new, let running steps finish",
-    "red": "CPU above 85 % or RAM above 88 %: pause agents after their current command",
+    "yellow": "CPU 70-85 % or RAM 80-85 %: start nothing new, let running steps finish",
+    "red": "CPU above 85 % or RAM above 85 %: pause agents after their current command",
 }
 STALE_SECONDS = 120
 """A log not written for this long means the monitor is not running."""
@@ -29,7 +29,7 @@ HISTORY = 40
 
 def classify(cpu_avg: float, ram: float) -> str:
     """The state for a rolling CPU average and the RAM use, both in percent."""
-    if cpu_avg > 85 or ram > 88:
+    if cpu_avg > 85 or ram > 85:
         return "RED"
     if cpu_avg >= 70 or ram >= 80:
         return "YELLOW"

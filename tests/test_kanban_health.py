@@ -16,9 +16,9 @@ from hv_game.kanban.health import LOG_ENV, STALE_SECONDS, classify, health_from_
         (69.9, 79.9, "GREEN"),
         (70, 10, "YELLOW"),
         (10, 80, "YELLOW"),
-        (85, 88, "YELLOW"),
+        (85, 85, "YELLOW"),
         (85.1, 10, "RED"),
-        (10, 88.1, "RED"),
+        (10, 85.1, "RED"),
         (100, 91, "RED"),
     ],
 )
