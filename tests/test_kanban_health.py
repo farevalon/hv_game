@@ -34,11 +34,11 @@ def test_missing_log_is_not_available(tmp_path):
 
 def test_reads_latest_and_recomputes_state(tmp_path):
     log = tmp_path / "load.csv"
-    log.write_text("time,cpu,cpu_avg,ram,state\n12:00:00,20,30,50,GREEN\nbad,row\n12:00:15,99,90,70,GREEN\n")
+    log.write_text("time,cpu,cpu_avg,ram,state\n12:00:00,20,30,50,GREEN\nbad,row\n12:00:15,99,90,70,YELLOW\n")
     now = log.stat().st_mtime + 5
     health = read_health(log, now)
     assert health["available"] and not health["stale"]
-    assert health["latest"] == {"time": "12:00:15", "cpu": 99.0, "cpu_avg": 90.0, "ram": 70.0, "state": "RED"}
+    assert health["latest"] == {"time": "12:00:15", "cpu": 99.0, "cpu_avg": 90.0, "ram": 70.0, "state": "YELLOW"}
     assert len(health["history"]) == 2
 
 
@@ -61,3 +61,20 @@ def test_env_names_the_log(tmp_path, monkeypatch):
     assert health_from_env()["latest"]["state"] == "GREEN"
     monkeypatch.delenv(LOG_ENV)
     assert health_from_env()["available"] is False
+
+
+@pytest.mark.parametrize(
+    ("row", "state"),
+    [
+        ("12:00:00,95,88,70,YELLOW", "YELLOW"),  # inside the 85-90 % tolerance: the monitor's state counts
+        ("12:00:00,99,91,70,GREEN", "RED"),  # above 90 % is RED whatever the row says
+        ("12:00:00,50,60,91,GREEN", "RED"),
+        ("12:00:00,50,82,70,RED", "RED"),  # hysteresis: still RED until below 80 %
+        ("12:00:00,50,60,70,", "GREEN"),  # no state in the row: classify
+        ("12:00:00,50,60,70,BOGUS", "GREEN"),
+    ],
+)
+def test_monitor_state_with_tolerance(tmp_path, row, state):
+    log = tmp_path / "load.csv"
+    log.write_text("time,cpu,cpu_avg,ram,state\n" + row + "\n")
+    assert read_health(log, log.stat().st_mtime)["latest"]["state"] == state
