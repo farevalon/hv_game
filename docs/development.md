@@ -159,6 +159,15 @@ unity test unity --mode EditMode --output D:/claude-tmp/editmode-results.xml --t
 To work in the Editor, open `unity/` in Unity Hub or with `unity open unity` (accept the Editor terms once when
 asked). Always open the `unity/` folder, never the repository root.
 
+### Case data for the Unity game
+
+The Unity game reads the same pool JSON as the web game from `unity/Assets/StreamingAssets/cases.json`.
+`uv run hv-game export --unity` writes it (byte-identical to `web/data/cases.json`), `main.py` writes both files on
+every start, and `uv run hv-game export --unity --check` fails when the copy is missing or stale. The file holds every
+release subset (`releases` in the pool); the game picks the release at run time, like `/play/?release=`, so there is
+no `--release` on export. The file and the `.meta` Unity creates for it are gitignored: run the export before opening
+the project or starting a batchmode run (the CI Unity job does the same).
+
 ## Trailer
 
 `web/assets/trailer/trailer.mp4` (and `poster.jpg`) is a 45 s trailer with music: six scenes of one run (seed 42),

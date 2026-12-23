@@ -11,7 +11,8 @@ section of a substation. English UI only. Status: WIP prototype for a 6–10 h a
 ```bash
 uv sync                                   # install (Python 3.12, dev tools in the dev group)
 uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/)
-uv run python main.py --no-serve          # only write web/data/cases.json
+uv run python main.py --no-serve          # only write web/data/cases.json (+ the Unity copy)
+uv run hv-game export --unity            # write unity/Assets/StreamingAssets/cases.json (--check: fail if stale)
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
 uv run hv-game validate                   # check cases/pool.yaml against the schema
 uv run hv-game cases --seed 42            # which 5 cases a seed selects

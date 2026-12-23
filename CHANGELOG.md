@@ -26,6 +26,10 @@ All notable changes to this project are documented here. The format follows
   same Newtonsoft.Json 13.0.2 DLL as the NuGet package `dotnet test` uses (verified from the Editor's tgz) (T-219).
 - pre-commit's whitespace and end-of-file hooks skip `unity/` and the rules `.meta` files, which Unity writes itself.
 - Docs: `docs/development.md` "Unity project (version 2)", CLAUDE.md and the README structure.
+- `hv-game export --unity` writes the pool to `unity/Assets/StreamingAssets/cases.json` (creating the folders),
+  byte-identical to `web/data/cases.json`; `--unity --check` fails with the command to run when the copy is missing
+  or stale. The whole pool is exported and the Unity game picks the release at run time. `main.py` writes both files
+  (with and without `--no-serve`); the file and its `.meta` are gitignored (T-79).
 
 ### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
 
