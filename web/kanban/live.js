@@ -82,7 +82,8 @@ export function healthBadge(health) {
     return { cls: "off", text: `laptop: monitor stopped (${Math.round(health.age_seconds / 60)} min ago)`, title: "Start the load monitor again" };
   }
   const state = latest.state;
-  const text = `${HEALTH_SYMBOL[state] ?? "?"} laptop ${state} · CPU ${Math.round(latest.cpu_avg)} % · RAM ${Math.round(latest.ram)} %`;
+  const temp = latest.temp_avg != null ? ` · ${Math.round(latest.temp_avg)} °C` : "";
+  const text = `${HEALTH_SYMBOL[state] ?? "?"} laptop ${state} · CPU ${Math.round(latest.cpu_avg)} % · RAM ${Math.round(latest.ram)} %${temp}`;
   const title = [`${state}: ${HEALTH_WORD[state] ?? ""}`, `sample ${latest.time}, CPU now ${Math.round(latest.cpu)} %`,
     ...Object.entries(limits).map(([k, v]) => `${k.toUpperCase()}: ${v}`)].join("\n");
   return { cls: state, text, title };

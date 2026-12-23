@@ -1,7 +1,8 @@
-"""Laptop health for the local dashboard: the latest CPU and memory load from a monitor log.
+"""Laptop health for the local dashboard: the latest CPU, memory and temperature from a monitor log.
 
 A load monitor (outside the repository, e.g. a PowerShell script started for a development session) appends one CSV
-row per sample: ``time,cpu,cpu_avg,ram,state``. ``HVGAME_HWMON_LOG`` names that file; this module only reads it.
+row per sample: ``time,cpu,cpu_avg,ram,state`` and, when it reads a Core Temp log, ``temp,temp_avg``
+(hottest core, deg C). ``HVGAME_HWMON_LOG`` names that file; this module only reads it.
 The limits are the project's rule "healthy hardware before development": GREEN lets work start (at most two
 agents, one Unity or browser run at a time), YELLOW starts nothing new, RED pauses agents after their current step.
 """
@@ -20,6 +21,8 @@ LIMITS = {
     "green": "CPU (rolling average) below 65 % and RAM below 80 %: work may start (two agents below 40 % CPU and "
     "70 % RAM, else one)",
     "yellow": "CPU 65-80 % or RAM 80-85 %: start nothing new, let running steps finish",
+    "temperature": "hottest core (2-minute average): YELLOW from 85 \u00b0C, RED from 90 \u00b0C for more than a "
+    "minute or 95 \u00b0C at once; back 5 \u00b0C lower",
     "red": "CPU above 80 % or RAM above 85 % for more than 3 minutes, or CPU above 85 % / RAM above 90 % at once: "
     "pause agents after their current command; back to YELLOW below 75 % CPU and 80 % RAM, to GREEN below 60 % "
     "CPU and 75 % RAM",
@@ -75,9 +78,19 @@ def read_health(log: Path | None, now: float | None = None) -> dict:
             cpu, avg, ram = _number(row.get("cpu")), _number(row.get("cpu_avg")), _number(row.get("ram"))
             if cpu is None or avg is None or ram is None:
                 continue
-            rows.append(
-                {"time": row.get("time", ""), "cpu": cpu, "cpu_avg": avg, "ram": ram, "state": _state(row, avg, ram)}
-            )
+            sample = {
+                "time": row.get("time", ""),
+                "cpu": cpu,
+                "cpu_avg": avg,
+                "ram": ram,
+                "state": _state(row, avg, ram),
+            }
+            temp, temp_avg = _number(row.get("temp")), _number(row.get("temp_avg"))
+            if temp is not None:  # the hottest core in deg C, when the monitor reads Core Temp's log
+                sample.update(temp=temp, temp_avg=temp_avg if temp_avg is not None else temp)
+                if temp >= 95:  # never let a logged state hide a hard overheat
+                    sample["state"] = "RED"
+            rows.append(sample)
     if not rows:
         summary["reason"] = "the monitor log has no samples yet"
         return summary

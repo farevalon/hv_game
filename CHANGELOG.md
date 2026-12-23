@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Laptop health: temperature in the monitor and the dashboard badge (PR link pending, not merged yet)
+
+#### Added
+
+- The dashboard's laptop-health badge shows the hottest core's temperature (2-minute average) when the load monitor
+  reads Core Temp's log, and its limits: YELLOW from 85 °C, RED from 90 °C for more than a minute or 95 °C at once;
+  back 5 °C lower. A row at 95 °C or more is RED whatever its logged state (`hv_game.kanban.health`).
+
+
 ### Pass mark from the case pool ([#42](https://github.com/farevalon/hv_game/pull/42), not merged yet)
 
 #### Changed

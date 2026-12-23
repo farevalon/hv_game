@@ -416,7 +416,8 @@ CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_
 below 65 % and RAM below 80 %: work may start, two agents below 40 % CPU and 70 % RAM, else one), YELLOW (CPU 65-80 %
 or RAM 80-85 %: start nothing new), RED (CPU above 80 % or RAM above 85 % for more than 3 minutes, or CPU above 85 % /
 RAM above 90 % at once: pause agents after their current command). Recovery needs a margin: RED to YELLOW below 75 %
-CPU and 80 % RAM, YELLOW to GREEN below 60 % CPU and 75 % RAM. The badge shows the monitor's own state; without the
+CPU and 80 % RAM, YELLOW to GREEN below 60 % CPU and 75 % RAM. With Core Temp logging to `D:\Tools\CoreTemp`, the monitor adds the hottest core's temperature (YELLOW from
+85 °C, RED from 90 °C for over a minute or 95 °C at once) and the badge shows it. The badge shows the monitor's own state; without the
 variable, or with a log older than two minutes, it says the monitor is off. The route answers to localhost only.
 
 - base: the checkout's working-tree `kanban/board.json`;
