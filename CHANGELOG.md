@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows
 #### Fixed
 
 - The WebGL player (IL2CPP) stopped at the start screen with `Could not start the game: pool JSON is invalid at
-  voltages.hv24: Cannot deserialize readonly or fixed size dictionary` (T-255, found by the day-5 tester; the Mono
+  voltages.hv24: Cannot deserialize readonly or fixed size dictionary` (T-256, found by the day-5 tester; the Mono
   Editor and its play-mode tests passed). Newtonsoft builds a `ReadOnlyDictionary`/`ReadOnlyCollection` by
   reflection for `IReadOnlyDictionary`/`IReadOnlyList` members, which IL2CPP cannot do. Every JSON-facing collection
   of the rules' pool model is now concrete: `Pool` (`Voltages`, `Items`, `Cases`, `Emergencies`, `Releases`),
