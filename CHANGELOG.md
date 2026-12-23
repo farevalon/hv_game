@@ -46,6 +46,41 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 374,434,683 tokens (5,246 in / 1,846,336 out / 10,703,739 cache write / 361,879,362 cache read), API-equivalent cost $166.54 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#38 (all work since 2026-12-22), so the lines overlap.
 
+### Version 2, trace parity and C# view models ([#38](https://github.com/farevalon/hv_game/pull/38), merged 2026-12-23)
+
+#### Added
+
+- Trace parity (T-76): `scripts/traces.mjs` records 13 scripted runs of release v2.0 from `web/js/game.js` with the
+  stations of `stations.js` at main.js's slots into `tests/parity/traces/*.json`: the whole route at full marks and
+  with typical mistakes (seeds 1, 2 and 42: every v2.0 case, E01 and E04, E04 extinguished at its 1.75 m limit), a
+  death and respawn, game over, a route time-out, an emergency time-out per emergency, tool switching (1-9, Q, the
+  wheel) and an out-of-order near-miss. The C# `TraceParityTests` replay every trace on `Game` with identical events,
+  return values, state and report, through one serializer with game.js's JSON names (`TraceJson`). `--check` (pytest
+  `tests/test_traces.py`) fails on a stale, missing or extra trace. The C11 test reads its slot-2 targets from the
+  seed-42 trace instead of literals. No difference between game.js and the C# Game was found.
+- C# view models (T-191) in `rules/HvGame.Rules/Runtime`, without UnityEngine: `TaskPanel.cs` (taskpanel.js:
+  `Model`, `GuideLabels`, `Progress`, `RunLabel`), `Scada.cs` (scada.js: the single-line diagram states from step
+  targets and the emergency's `effect`, the alarm list, `MaxAlarms`) and `Thermal.cs` (thermal.js's C06 parts:
+  `Thermogram`, `HotSpot`, `TemperatureAt`, `IronColour`, `JointReading`, and `DeltaClass` with the pool's
+  `thermography` bands). `scripts/traces.mjs` adds view-model snapshots at trace checkpoints and writes
+  `tests/parity/viewmodels.json` (thermal grid and palette, `deltaClass` at the band edges, `runLabel`, SCADA runs over
+  every emergency of the pool); `TraceParityTests` and `ViewModelParityTests` compare the C# outputs with them, and
+  `--check` covers the new snapshots. No difference between the JS and C# view models was found.
+- Trace parity follow-ups (T-233): mistakes seed 1 climbs down C02's ladder with C (`climbDown`), so every input
+  kind is replayed (a test checks it); `viewmodels.json` has a SCADA run whose alarm list overflows (`more` > 0);
+  `tests/test_traces.py` also expects `--check` to fail on a changed value and on a deleted trace;
+  `docs/development.md` names the nine traces with view snapshots and what the time-out runs record.
+
+#### Changed
+
+- `StationData`, `LivePart`, `Target`, `Box`, `Vec3`, `FloorPoint` and `Hit` are read strictly, like the pool: an
+  unknown JSON field fails (`MissingMemberHandling.Error`), so a field game.js's stations gain must be added in C#
+  too (T-233).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 354,884,198 tokens (5,062 in / 1,792,914 out / 10,316,180 cache write / 342,770,042 cache read), API-equivalent cost $159.66 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#37 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), merged 2026-12-22)
 
 #### Added
