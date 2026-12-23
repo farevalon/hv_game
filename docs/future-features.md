@@ -111,3 +111,4 @@ Low-severity findings in `/play/`; `/v1/play/` is frozen and never changes.
 
 - **T-80** Frozen three.js game from a tag (done as T-51: tag v1.0.0 at /v1/play/).
 - **T-81** C11 HV fuse + C12 surge arrester via GRP ladder (version 1 already ships 12 cases and climbing).
+- C01 barrier: the "DANGER KEEP OUT" sign stations.js adds to the moved barrier (Unity greybox leaves it out; no rule affected). From the review of T-88.

@@ -300,6 +300,8 @@ The Pages workflow (`.github/workflows/pages.yml`) builds one site:
 |---|---|
 | `/` | This documentation (MkDocs, `readthedocs` theme) |
 | `/play/` | The game: a copy of `web/` with the generated `data/cases.json` |
+| `/v1/play/` | Version 1, frozen: the game of tag `v1.0.0` (`scripts/assemble_frozen.sh`) |
+| `/unity/` | Version 2 (Unity): a "coming soon" page, or the latest green WebGL build of `unity.yml` once the repository variable `UNITY_PUBLISH` is `true` (see [Unity CI](unity-ci.md#publishing-at-unity)) |
 | `/kanban/` | The kanban dashboard (`web/kanban/`) with `kanban/board.json` (the local server adds `/kanban/live.json`, the board merged across local branches and worktrees) |
 
 ## Invariants across files

@@ -43,7 +43,47 @@ All notable changes to this project are documented here. The format follows
 
 Usage line pending: generated with `scripts/usage.py` when the PR is opened.
 
-### v2.0 slice: route C01 then E04, Game scene, first-person player, greybox site ([#52](https://github.com/farevalon/hv_game/pull/52), not merged yet)
+### v2.0 slice: station builders for C01 and the E04 kiosk ([#54](https://github.com/farevalon/hv_game/pull/54), not merged yet)
+
+#### Added
+
+- Station builders of the slice (T-88, `Assets/Scripts/Stations/`): `StationPlan` ports stations.js' `cabinet_24kv`
+  (C01: open cell with the 24 kV terminations, barrier spot 2.0 m in front, the barrier parked behind) and
+  `control_room` (the E04 kiosk: panel wall, SCADA screen, phone, breaker control, the other kiosk targets, the
+  closed 460 V panel and its smoke) at a layout slot, and gives the rules' `StationData` (live parts, targets,
+  approach, stands). `StationBuilder` makes primitives with box colliders on solid parts and trigger colliders with
+  `StationTarget` / `StationLive` / `StationScreen` for the aim, and runs the visual effects (barrier moves, smoke
+  clears). Edit-mode `StationTests`: the StationData equals the traces' station input for C01 (slots 1, 3, 4) and the
+  kiosk within 1e-6 m, every step target exists with a collider, the built colliders match the data, and every slot
+  stays inside the fence and under 5 m.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 940,443,092 tokens (9,500 in / 3,138,605 out / 17,792,703 cache write / 919,502,284 cache read), API-equivalent cost $343.20 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#53 (all work since 2026-12-22), so the lines overlap.
+
+### /unity/: coming-soon page and publish switch ([#53](https://github.com/farevalon/hv_game/pull/53), merged 2026-12-23)
+
+#### Added
+
+- `/unity/` on GitHub Pages: `scripts/assemble_site.sh` writes a small "coming soon" page in the docs' colours that
+  links `/play/`, `/v1/play/` and the documentation (T-100). Version 2 goes live there only when playable.
+- Publish switch: with the repository variable `UNITY_PUBLISH` set to `true`, `pages.yml` downloads the
+  `unity-webgl` artifact of the latest successful `unity.yml` run on `main` (`gh run download`, `actions: read`)
+  and the new `scripts/assemble_unity.sh` serves it at `/unity/`, refusing a build without the decompression
+  fallback. Only push or manual runs of this repository count, never a fork's branch named `main`. Without an
+  unexpired artifact a push or manual run keeps the coming-soon page with a warning and still deploys; only a run
+  triggered by a green Unity run on `main` (`workflow_run`, only while the switch is on) fails.
+- `unity.yml`: `workflow_dispatch` (a fresh build in one click) and `unity-webgl` kept 30 days instead of 5. The Pages job still needs no Unity and no LFS. The
+  maintainer turns the switch on in T-195, after the slice tester pass.
+- Tests in `tests/test_workflows.py` for pages.yml (switch off keeps the coming-soon page, switch on runs the
+  artifact steps, never LFS) and for `assemble_unity.sh`. Docs: `docs/unity-ci.md` (Publishing at /unity/),
+  `docs/development.md`, `docs/architecture.md`, `CLAUDE.md`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 902,988,414 tokens (9,240 in / 3,062,644 out / 17,433,169 cache write / 882,483,361 cache read), API-equivalent cost $332.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#52 (all work since 2026-12-22), so the lines overlap.
+
+### v2.0 slice: route C01 then E04, Game scene, first-person player, greybox site ([#52](https://github.com/farevalon/hv_game/pull/52), merged 2026-12-23)
 
 #### Added
 
@@ -74,15 +114,6 @@ Usage line pending: generated with `scripts/usage.py` when the PR is opened.
   draws E04.
 - Game scene (`Assets/Scenes/Game.unity`, second in Build Settings) with a `GameRunner` stub; Start stores the ready
   run (pool, route, the rules `Game`) in the static `RunContext` and loads it.
-- Station builders of the slice (T-88, `Assets/Scripts/Stations/`): `StationPlan` ports stations.js' `cabinet_24kv`
-  (C01: open cell with the 24 kV terminations, barrier spot 2.0 m in front, the barrier parked behind) and
-  `control_room` (the E04 kiosk: panel wall, SCADA screen, phone, breaker control, the other kiosk targets, the
-  closed 460 V panel and its smoke) at a layout slot, and gives the rules' `StationData` (live parts, targets,
-  approach, stands). `StationBuilder` makes primitives with box colliders on solid parts and trigger colliders with
-  `StationTarget` / `StationLive` / `StationScreen` for the aim, and runs the visual effects (barrier moves, smoke
-  clears). Edit-mode `StationTests`: the StationData equals the traces' station input for C01 (slots 1, 3, 4) and the
-  kiosk within 1e-6 m, every step target exists with a collider, the built colliders match the data, and every slot
-  stays inside the fence and under 5 m.
 - Edit-mode `SliceRouteTests` (constant, default run, `?release=v2.0` against `tests/parity/seeds.json`, unknown
   release, handover); play-mode tests for the slice's start screen and the Game scene load.
 
