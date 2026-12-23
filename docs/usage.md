@@ -29,9 +29,9 @@ working zone and the player is electrocuted on the ladder.
 
 The carried tools (items of `kind: tool`, never PPE) fill slots 1–9 in pool order; `game.toolSlots` lists them and
 `game.held` is the tool in hand (the first tool taken goes into an empty hand; putting it away passes to the next).
-`1`–`9` call `game.selectSlot(n)`, the wheel `game.cycleTool(±1)` (wrapping), `Q` (`LAST_TOOL_KEY` in
-`controls.js`) calls `game.switchToLastTool()`, which swaps `game.held` with `game.previousHeld` (set by `hold()`
-whenever the hand changes; a no-op without a previous tool or once it was put down), and `X` calls
+`1`–`9` call `game.selectSlot(n)`, the wheel `game.cycleTool(±1)` (wrapping), `Q` (`NEXT_TOOL_KEY` in
+`controls.js`) calls `game.nextTool()`, which holds the next carried tool in slot order, wrapping from the last to
+the first (an empty hand takes slot 1; a no-op when no tool is carried), and `X` calls
 `game.useHeldTool(hit, x, z)`: an interact step whose `requires` lists the held tool works as with `E`, and a step of
 `type: use` (fields `tool`, `target`, `min_m`, `max_m`, `requires`, `done_text`; schema `UseStep`) completes only with
 its `tool` in hand, from within `[min_m, max_m]` of the target. Another tool fails with feedback (an unsuitable one

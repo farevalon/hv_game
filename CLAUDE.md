@@ -47,7 +47,7 @@ Two halves joined by one JSON file:
   `web/js/random.js` and `web/js/zones.js`.
 - **Game (static, `web/`)**: ES modules + vendored three.js 0.170 via an import map, no build step.
   `main.js` wires everything; `game.js` holds all rules (route, steps, zones, penalties, report, the tool in hand:
-  1–9/wheel select a carried tool, `Q` → `switchToLastTool` (back to `previousHeld`, Quake-style), `X` → `useHeldTool`, steps of `type: use`) and is pure (no
+  1–9/wheel select a carried tool, `Q` → `nextTool` (the next carried tool in slot order, wrapping; Quake's next weapon), `X` → `useHeldTool`, steps of `type: use`) and is pure (no
   three.js/DOM) so `tests/js/game.test.mjs` runs it in Node; `stations.js` has one builder per `station` value;
   `controls.js` is input plus camera placement (third person by default, `V` = first person; VR forces first
   person; `climbTo` puts the feet on a ladder and locks movement, `C` climbs down via `game.climbDown`); `player.js` is the worker model, its animations and the first-person view model of the held tool (no rules); `thermal.js` draws the C06 heat map and the C12 live viewfinder of the held thermographic camera (pure; `deltaClass` applies the pool's `thermography` bands);
@@ -92,6 +92,10 @@ Two halves joined by one JSON file:
   Settings; `Assets/Scripts/HvGame.Game.asmdef` is the game assembly; tests in `Assets/Tests/EditMode` and
   `Assets/Tests/PlayMode`. Run the Editor in batchmode only (`-batchmode -nographics`); details in
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
+  Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant
+  in Boot, not a pool release, since a release needs 5 cases), simple geometry, released at `/unity/` and frozen at
+  `/v2/unity/`; WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
+  release `v2.0` stays the trace-parity subset. Everything else is in `docs/future-features.md` (v2.1 and later).
 
 Invariants that span files:
 
@@ -120,6 +124,9 @@ Invariants that span files:
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
   elevation + 2.25 m; negative elevation raises in all three; DL → violation always, DV → violation without the level's
   `required_ppe`).
+- **Game settings live in the pool too**: clocks (`timing`) and the pass mark (`pass_percent`, schema default 80,
+  1-100; the export always writes it, and game.js `report()` / C# `Game.Report` derive `percent`, `passPercent` and
+  `passed` from it, so `ui.js` and Unity keep no copy).
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
   must keep unprotected live parts ≥ `live_part_min_height_m` (3.0 m) and structures ≤ 5 m. Deliberate exception: the
@@ -131,7 +138,13 @@ Invariants that span files:
   against it at the entrance. Fence panels are obstacles; the movement limit stays `area_m/2 − 0.3`.
 - **No protective push-back**: entering a live working zone emits `electrocuted` (life lost, lightning, death
   sequence of `DEATH_SECONDS`), then `respawn` at the station approach; the vicinity zone without PPE only warns and
-  penalises once per station and part. E acts on the aimed object via `game.actionFor`/`interactWith`; `interact(x, z)`
+  penalises once per station and part. Contact rule (T-240): touching is electrocution at every station. A bump
+  (`controls.tryMove` stops the body at the obstacle and sets `bumped`; main.js passes it as `update(dt, x, z, bumped)`)
+  with an energised part within `CONTACT_M` (0.1 m, a collision tolerance, not a safety value) of the body surface is
+  contact (LV DL is 0 m, so the collider alone would never let the zone rule fire); E on an energised part within
+  `TOUCH_REACH_M` is the action `touch` (hits carry `live`, the part's index in its station's or the background's
+  list), unless E there means the current step. Dead parts (`deenergisable` after `deenergised_by`) and parts whose
+  `coveredBy` step is done (C05's insulating covers) cannot be touched. Mirrored in `Game.Zones.cs`/`Game.Steps.cs`. E acts on the aimed object via `game.actionFor`/`interactWith`; `interact(x, z)`
   remains for tests.
 - **Emergencies**: one of `emergencies` in the pool is drawn per run and inserted into the route after
   `EMERGENCY_AFTER` (game.js); `Game.emergencyIndex` gives the position. `main.js` splices the kiosk station into
@@ -162,6 +175,14 @@ this section for the project's specifics:
   testing → done, or back to in_progress with a new bug task. The dashboard groups by stage or by agent.
   `uv run python scripts/kanban.py` prints it; `... move <id> <column>` moves a task; `... render` writes
   `docs/kanban.md`. The board is shown on the docs Kanban page and the dashboard `web/kanban/` (`/kanban/`).
+  Live view: agents move tasks on their own branches and worktrees, so locally (`main.py`, `main.py --kanban`)
+  the dashboard reads `/kanban/live.json`, built per request by `src/hv_game/kanban/live.py`: the checkout's board
+  merged read-only with every worktree's working-tree board and the committed board of every local branch not
+  checked out anywhere, the most advanced status per task winning (git runs with all `GIT_*` variables dropped,
+  so hooks never redirect it; `/kanban/live.json` answers only to a localhost Host header); cards ahead of the local board get an "on <branch> · not merged" badge, and
+  the "show live (all branches)" toggle switches back to the plain board. Pages has no live.json and shows the
+  committed board. A task moved back (failed review) shows its higher status while an older, not checked-out
+  branch still has it; the badge is dimmed when its source's last commit is over 2 days old.
   `... sync` mirrors tasks to GitHub Issues with `KANBAN_GITHUB_TOKEN` from `.env`. That is outward-facing, so
   run it only when the user asks, and the token must never reach `web/` or `site/`.
 - **Library docs (Context7):** `.mcp.json` registers the Context7 MCP server (remote, `https://mcp.context7.com/mcp`,

@@ -108,6 +108,9 @@ namespace HvGame.Rules
         /// <summary>The step target this part covers (a casualty), or null.</summary>
         [Preserve, JsonProperty("target")] public string? Target { get; set; }
 
+        /// <summary>The step target whose step fits insulating covers over the part (C05); after it the part cannot be touched.</summary>
+        [Preserve, JsonProperty("coveredBy")] public string? CoveredBy { get; set; }
+
         /// <summary>Route index of the part's station, set by the <see cref="Game"/>; null for the background.</summary>
         [Preserve, JsonProperty("stationIndex")] public int? StationIndex { get; set; }
     }
@@ -190,6 +193,10 @@ namespace HvGame.Rules
 
         /// <summary>Step target name of the mesh, or null.</summary>
         [Preserve, JsonProperty("target")] public string? Target { get; set; }
+
+        /// <summary>Index of the aimed live part in its station's <see cref="StationData.Live"/> (the background's for
+        /// a null <see cref="Station"/>), or null if the mesh is not a live part.</summary>
+        [Preserve, JsonProperty("live")] public int? Live { get; set; }
 
         /// <summary>Label, e.g. "24 kV switchgear bay".</summary>
         [Preserve, JsonProperty("label")] public string Label { get; set; } = "";

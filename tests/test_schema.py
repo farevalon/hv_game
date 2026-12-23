@@ -2,7 +2,7 @@
 
 import pytest
 
-from hv_game.cases.loader import load_pool
+from hv_game.cases.loader import load_pool, pool_to_json
 from hv_game.cases.schema import (
     CASES_PER_RUN,
     LADDER_MAX_STANDING_M,
@@ -272,3 +272,27 @@ def test_release_v2_0(pool):
     release = pool.releases["v2.0"]
     assert release.cases == ["C01", "C02", "C05", "C06", "C07", "C11"]
     assert release.emergencies == ["E01", "E04"]
+
+
+def test_pass_mark_is_in_the_pool(pool):
+    assert pool.pass_percent == 80  # user decision 2026-12-22 (docs/unity-ui.md decision 3)
+
+
+def test_pass_mark_defaults_to_80_and_is_exported(raw_pool, write_pool):
+    del raw_pool["pass_percent"]
+    pool = load_pool(write_pool(raw_pool))
+    assert pool.pass_percent == 80
+    assert '"pass_percent": 80' in pool_to_json(pool)  # JS and C# read it from the export, never a default of their own
+
+
+@pytest.mark.parametrize("value", [0, 101, -5, 80.5, "high"])
+def test_invalid_pass_mark_is_rejected(raw_pool, write_pool, value):
+    raw_pool["pass_percent"] = value
+    with pytest.raises(ValueError, match="pass_percent"):
+        load_pool(write_pool(raw_pool))
+
+
+@pytest.mark.parametrize("value", [1, 100])
+def test_pass_mark_bounds_are_inclusive(raw_pool, write_pool, value):
+    raw_pool["pass_percent"] = value
+    assert load_pool(write_pool(raw_pool)).pass_percent == value

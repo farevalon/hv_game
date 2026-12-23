@@ -149,7 +149,7 @@ namespace HvGame.Rules.Tests
             switch (op.Value<string>("op"))
             {
                 case "frame":
-                    var update = Game.Update(op.Value<double>("dt"), X(), Z());
+                    var update = Game.Update(op.Value<double>("dt"), X(), Z(), op.Value<bool?>("bumped") ?? false);
                     Game.CheckEquip();
                     var frame = new JObject { ["update"] = TraceJson.Ser(update), ["hint"] = Game.Hint(X(), Z()) };
                     if (op.ContainsKey("aim"))
@@ -171,7 +171,9 @@ namespace HvGame.Rules.Tests
                 case "slot":
                     return Game.SelectSlot(op.Value<int>("n"));
                 case "q":
-                    return Game.SwitchToLastTool();
+                    return Game.NextTool();
+                case "hold":
+                    return Game.Hold(op.Value<string?>("id"));
                 case "wheel":
                     return Game.CycleTool(op.Value<double>("direction"));
                 case "answer":
@@ -198,7 +200,6 @@ namespace HvGame.Rules.Tests
             ["completed"] = new JArray(game.Results.Select(r => r.Completed)),
             ["penalties"] = new JArray(game.Results.Select(r => r.Events.Count)),
             ["held"] = game.Held,
-            ["previousHeld"] = game.PreviousHeld,
             ["equipped"] = new JArray(game.Equipped),
             ["elevation"] = game.Elevation,
             ["routeTime"] = game.RouteTime,

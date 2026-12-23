@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mulberry32, selectIndices, selectEmergency, selectRun, releaseSubset, UnknownReleaseError } from "../../web/js/random.js";
 import { classify, judge, distanceToBox, BODY_RADIUS_M, REACH_HEIGHT_M } from "../../web/js/zones.js";
-import { Game, PENALTY, DEATH_SECONDS, strikePoint } from "../../web/js/game.js";
+import { Game, PENALTY, DEATH_SECONDS, CONTACT_M, TOUCH_REACH_M, strikePoint } from "../../web/js/game.js";
 import { THERMOGRAM, hotSpot, temperatureAt, ironColour, drawThermogram } from "../../web/js/thermal.js";
 
 // Shared parity fixtures (scripts/parity.py; also read by tests/test_generator.py, tests/test_zones.py and the C# tests).
@@ -186,6 +186,36 @@ test("a full case: choose, equip, interact in order, de-energise, finish", () =>
   const report = events.find(([name]) => name === "finished")[1];
   assert.equal(report.max, 100);
   assert.equal(report.cases[0].recommendation, kase.recommendation);
+});
+
+test("the pass mark comes from the pool (pass_percent), not from the UI", () => {
+  const { game } = makeGame();
+  game.interact(0, 0);
+  game.answer(0);
+  game.closeQuestion();
+  game.toggleItem("fleece_jacket"); // -10: 90 % at the end
+  game.toggleItem("fleece_jacket");
+  for (const id of game.step.items) game.toggleItem(id);
+  game.checkEquip();
+  while (game.step) {
+    const target = game.station.targets[game.step.target];
+    game.interact(target.x, target.z);
+  }
+  game.nextCase();
+  const pool = game.pool;
+  assert.equal(typeof pool.pass_percent, "number"); // the export always writes it (schema default 80)
+  let report = game.report();
+  assert.equal(report.percent, 100 - PENALTY.unsafe_item);
+  assert.equal(report.passPercent, pool.pass_percent);
+  assert.equal(report.passed, report.percent >= pool.pass_percent);
+  game.pool = { ...pool, pass_percent: report.percent }; // exactly at the mark passes
+  assert.equal(game.report().passed, true);
+  game.pool = { ...pool, pass_percent: report.percent + 1 }; // one point above fails
+  report = game.report();
+  assert.equal(report.passPercent, report.percent + 1);
+  assert.equal(report.passed, false);
+  const ui = readFileSync(new URL("../../web/js/ui.js", import.meta.url), "utf8");
+  assert.ok(!/PASS_PERCENT|pct >=/.test(ui), "ui.js shows report.passed and report.passPercent, it keeps no pass mark");
 });
 
 test("missing tools and wrong answers cost points once per step", () => {
@@ -561,8 +591,12 @@ test("the player can walk out of, or is pushed out of, an obstacle that moved on
   controls.tryMove(0.05, 0); // towards the nearest edge: allowed
   assert.ok(Math.abs(controls.position.x - 0.35) < 1e-9);
   controls.teleport(0.9, 0); // free, 0.4 m from the box
-  controls.tryMove(-0.2, 0); // would overlap: blocked
-  assert.equal(controls.position.x, 0.9);
+  controls.bumped = false;
+  controls.tryMove(-0.2, 0); // would overlap: stops with the body touching the box, and reports the bump
+  assert.ok(Math.abs(controls.position.x - 0.75) < 1e-4 && controls.position.x >= 0.75, `${controls.position.x}`);
+  assert.equal(controls.bumped, true);
+  controls.tryMove(-0.2, 0); // already touching: stays
+  assert.ok(Math.abs(controls.position.x - 0.75) < 1e-4);
   controls.teleport(0.1, 0);
   assert.equal(controls.pushOut((x) => x < 0), true); // pushed to the nearest free spot the predicate accepts
   assert.ok(controls.isFree(controls.position.x, controls.position.z) && controls.position.x < 0);
@@ -1006,43 +1040,40 @@ test("1-9 and the wheel select carried tools only, in pool order, wrapping; empt
   assert.equal(game.hold("helmet"), null); // only a carried tool can be held
 });
 
-test("Q (switchToLastTool) swaps the tool in hand with the previous one, Quake-style; no-op without one", () => {
+test("Q (nextTool) steps to the next carried tool in slot order, wrapping; empty hand takes slot 1; none carried: no-op", () => {
   const { game } = makeGame();
   const held = [];
   game.on("held", (id) => held.push(id));
-  const helds = () => held;
-  assert.equal(game.previousHeld, null);
-  assert.equal(game.switchToLastTool(), null); // nothing carried, no previous tool
-  game.toggleItem("insulating_cover"); // first tool: into the empty hand (the previous hand was empty)
-  assert.equal(game.held, "insulating_cover");
-  assert.equal(game.previousHeld, null);
-  const before = helds().length;
-  assert.equal(game.switchToLastTool(), "insulating_cover"); // empty previous: no-op, no event
-  assert.equal(helds().length, before);
+  const said = [];
+  game.on("say", (text) => said.push(text));
+  assert.equal(game.nextTool(), null); // nothing carried: no-op, no event
+  assert.deepEqual([held.length, said.length], [0, 0]);
+  game.toggleItem("insulating_cover");
   game.toggleItem("hv_detector");
   game.toggleItem("padlock_tag");
-  game.selectSlot(1); // hv_detector
-  assert.equal(game.previousHeld, "insulating_cover");
-  assert.equal(game.switchToLastTool(), "insulating_cover");
-  assert.equal(game.switchToLastTool(), "hv_detector"); // repeated Q toggles between the two
-  assert.equal(game.switchToLastTool(), "insulating_cover");
-  assert.equal(helds().at(-1), "insulating_cover"); // emits "held" like hold()
-  game.cycleTool(-1); // the wheel also sets the previous tool: insulating_cover -> padlock_tag
-  assert.equal(game.held, "padlock_tag");
-  assert.equal(game.switchToLastTool(), "insulating_cover");
-  game.selectSlot(1); // hv_detector, previous insulating_cover
-  game.toggleItem("insulating_cover"); // put the previous tool down
-  const count = helds().length;
-  assert.equal(game.switchToLastTool(), "hv_detector"); // previous no longer carried: no-op
-  assert.equal(helds().length, count);
-  game.toggleItem("hv_detector"); // put the tool in hand down: the next carried tool (padlock) takes its place
-  assert.equal(game.held, "padlock_tag");
-  assert.equal(game.previousHeld, "hv_detector");
-  assert.equal(game.switchToLastTool(), "padlock_tag"); // hv_detector was put down: no-op
-  game.toggleItem("hv_detector"); // carried again: Q goes back to it
-  assert.equal(game.switchToLastTool(), "hv_detector");
-  game.selectSlot(1); // already in hand: no change, the previous tool stays
-  assert.equal(game.previousHeld, "padlock_tag");
+  const [s1, s2, s3] = game.toolSlots; // slot order = pool order (keys 1-3)
+  assert.equal(game.toolSlots.length, 3);
+  game.hold(null);
+  assert.equal(game.nextTool(), s1); // empty hand: slot 1
+  assert.equal(game.nextTool(), s2); // each press: the following slot
+  assert.equal(game.nextTool(), s3);
+  assert.equal(game.nextTool(), s1); // wraps from the last to the first
+  assert.equal(held.at(-1), s1); // emits "held" like hold()
+  game.selectSlot(3);
+  assert.equal(game.nextTool(), s1); // after 1-9, Q continues from that slot
+  game.cycleTool(-1); // the wheel is unchanged: s1 -> s3
+  assert.equal(game.held, s3);
+  game.selectSlot(1);
+  game.toggleItem(s2); // a tool put down mid-cycle drops out of the cycle
+  assert.equal(game.nextTool(), s3);
+  assert.equal(game.nextTool(), s1);
+  game.toggleItem(s1); // put the tool in hand down: the next carried tool takes its place
+  assert.equal(game.held, s3);
+  const count = held.length;
+  assert.equal(game.nextTool(), s3); // one tool carried and in hand: no change, no event
+  assert.equal(held.length, count);
+  assert.equal("switchToLastTool" in game, false);
+  assert.equal("previousHeld" in game, false);
 });
 
 test("X uses the held tool: an interact step that needs it works as with E; no tool, wrong place give feedback", () => {
@@ -1883,6 +1914,187 @@ test("every interact and use step's max_m can be reached from inside the station
         const t = gameTarget(s.targets[step.target]);
         const reach = game.targetDistance(t, approach.x, approach.z) + STATION_RADIUS;
         assert.ok(step.max_m <= reach, `${kase.id} ${step.id} at (${slot.x}, ${slot.z}): max_m ${step.max_m} > ${reach.toFixed(2)} m`);
+      }
+    }
+  }
+});
+
+// ---- touching live parts (T-240): a bump into an energised part's collider, or E on it within arm's reach ----------
+/** Cases on their real stations at the first slots, wired as main.js does, with the real collision of controls.js. */
+async function touchGame(ids) {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildStation, gameTargets } = await importWeb("stations.js");
+  const { FirstPersonControls } = await importWeb("controls.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const cases = ids.map((id) => [...pool.cases, ...pool.emergencies].find((c) => c.id === id));
+  const built = cases.map((kase, i) => buildStation(kase, pool.layout.slots[i]));
+  const boxOf = (m) => new THREE.Box3().setFromObject(m);
+  const stations = built.map((s, i) => ({
+    live: s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: boxOf(p.mesh), deenergisable: p.deenergisable, victim: p.victim, target: p.target, coveredBy: p.coveredBy })),
+    targets: gameTargets(s),
+    approach: { x: pool.layout.slots[i].x + s.front.x * 2.2, z: pool.layout.slots[i].z + s.front.z * 2.2 }, // main.js APPROACH_M
+  }));
+  const game = new Game({ pool, cases, stations, seed: 1, start: stations[0].approach });
+  const events = [];
+  for (const name of ["say", "electrocuted", "respawn"]) game.on(name, (...args) => events.push([name, ...args]));
+  game.on("effect", (index, target) => {
+    built[index].effects[target]?.();
+    Object.assign(game.stations[index].targets, gameTargets(built[index]));
+  });
+  const controls = new FirstPersonControls(new THREE.PerspectiveCamera(), {}, 9.7);
+  const obstacles = () => (controls.obstacles = built.flatMap((s) => s.obstacles).map(boxOf));
+  obstacles();
+  /** Walk from (x, z) along (dx, dz) at walking pace, feeding the game each frame as main.js does, until stopped. */
+  const walk = (from, dir, frames = 120) => {
+    controls.teleport(from.x, from.z);
+    for (let i = 0; i < frames && !game.dying; i++) {
+      controls.bumped = false;
+      controls.tryMove(dir.x * 0.037, dir.z * 0.037); // 2.2 m/s at 60 fps
+      game.update(1 / 60, controls.position.x, controls.position.z, controls.bumped);
+    }
+    return { x: controls.position.x, z: controls.position.z };
+  };
+  return { THREE, pool, cases, built, game, events, controls, walk, obstacles, boxOf };
+}
+
+/** Play the current case's steps right from its approach (items taken, interact steps from the target). */
+function playRight(game) {
+  const kase = game.kase;
+  while (game.kase === kase && game.step) {
+    const step = game.step;
+    const a = game.station.approach;
+    if (step.type === "choose") {
+      game.interact(a.x, a.z);
+      game.answer(step.answer);
+      game.closeQuestion();
+    } else if (step.type === "equip") {
+      for (const id of step.items) if (!game.equipped.has(id)) game.toggleItem(id);
+      game.checkEquip();
+    } else {
+      for (const id of step.requires) if (!game.equipped.has(id)) game.toggleItem(id);
+      const t = game.station.targets[step.target];
+      const k = (step.min_m + step.max_m) / 2 / Math.hypot(a.x - t.x, a.z - t.z);
+      game.interact(t.x + (a.x - t.x) * k, t.z + (a.z - t.z) * k);
+    }
+  }
+}
+
+test("contact: walking into the open front of a live LV panel electrocutes; its side does not; covered busbars do not", async () => {
+  const { built, game, events, walk } = await touchGame(["C05"]);
+  const s = built[0];
+  const bars = game.stations[0].live;
+  const c = { x: (bars[0].box.min.x + bars[0].box.max.x) / 2, z: (bars[0].box.min.z + bars[0].box.max.z) / 2 };
+  const front = { x: c.x + s.front.x * 1.5, z: c.z + s.front.z * 1.5 };
+  const stop = walk(front, { x: -s.front.x, z: -s.front.z });
+  assert.equal(game.lives, 2, "the bump into the open front is contact");
+  const zap = events.find(([name]) => name === "electrocuted")[1];
+  assert.match(zap.text, /^you touched the live 460 V busbar\. Never touch live parts\.$/);
+  const gap = Math.min(...bars.map((p) => game.distanceTo(stop.x, stop.z, p)));
+  assert.ok(gap > 0 && gap <= CONTACT_M, `the collider stops the body ${gap} m from the busbars`);
+  game.update(DEATH_SECONDS + 0.1, stop.x, stop.z); // respawn
+  // Along the side of the open panel (sheet metal): stopped, but the busbars stay farther than CONTACT_M.
+  const side = { x: -s.front.z, z: s.front.x }; // across the panel front
+  const sideStart = { x: c.x + side.x * 1.6 - s.front.x * 0.25, z: c.z + side.z * 1.6 - s.front.z * 0.25 };
+  const sideStop = walk(sideStart, { x: -side.x, z: -side.z });
+  assert.equal(game.lives, 2, "the side wall is not contact");
+  assert.ok(Math.min(...bars.map((p) => game.distanceTo(sideStop.x, sideStop.z, p))) > CONTACT_M);
+  // With the insulating covers fitted (c05-cover) the busbars cannot be touched: no contact, E inspects.
+  playRight(game);
+  assert.equal(game.results[0].completed, true);
+  walk(front, { x: -s.front.x, z: -s.front.z });
+  assert.equal(game.lives, 2, "covered busbars: no contact");
+  game.nextCase();
+  assert.equal(game.finished, true);
+});
+
+test("contact: walking into the energised casualty electrocutes; after the main switch they can be approached", async () => {
+  const { built, game, events, walk } = await touchGame(["C10"]);
+  const s = built[0];
+  const casualty = game.stations[0].live.find((p) => p.victim);
+  const c = { x: (casualty.box.min.x + casualty.box.max.x) / 2, z: (casualty.box.min.z + casualty.box.max.z) / 2 };
+  const from = { x: c.x + s.front.x * 2, z: c.z + s.front.z * 2 };
+  walk(from, { x: -s.front.x, z: -s.front.z });
+  assert.equal(game.lives, 2);
+  assert.match(events.find(([name]) => name === "electrocuted")[1].text, /^you touched the 460 V casualty \(still in contact\)\. .*or a casualty still in contact/);
+  game.update(DEATH_SECONDS + 0.1, from.x, from.z);
+  // Switch off at the main switch (c10-first answered, c10-isolate done): the casualty leaves the circuit.
+  const a = game.station.approach;
+  game.interact(a.x, a.z);
+  game.answer(game.step.answer);
+  game.closeQuestion();
+  const iso = game.station.targets.isolator;
+  game.interact(iso.x + s.front.x * 0.6, iso.z + s.front.z * 0.6);
+  assert.equal(game.deenergised.has(0), true);
+  walk(from, { x: -s.front.x, z: -s.front.z });
+  assert.equal(game.lives, 2, "the casualty on the floor is no longer live");
+});
+
+test("E on an energised live part within arm's reach is a touch, at any station; not beyond reach, dead or covered", async () => {
+  const { built, game, events } = await touchGame(["C10", "C05"]);
+  const [c10, c05] = built;
+  const victimIndex = game.stations[0].live.findIndex((p) => p.victim);
+  const barAt = (i) => {
+    const b = game.stations[i].live[0].box;
+    return { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2 };
+  };
+  const hit = (station, live) => ({ station, target: null, live, label: "busbar", info: "live" });
+  // C05's busbars while C10 is the current station: E within reach touches them (any station).
+  const b = barAt(1);
+  const near = { x: b.x + c05.front.x * 0.5, z: b.z + c05.front.z * 0.5 }; // in front of the open panel, within reach
+  assert.ok(game.distanceTo(near.x, near.z, game.stations[1].live[0]) <= TOUCH_REACH_M);
+  const touch = game.actionFor(hit(1, 0), near.x, near.z);
+  assert.equal(touch.kind, "touch");
+  assert.equal(touch.prompt, "E: touch the 460 V busbar (LIVE)");
+  const far = { x: b.x + c05.front.x * 1.4, z: b.z + c05.front.z * 1.4 };
+  assert.ok(game.distanceTo(far.x, far.z, game.stations[1].live[0]) > TOUCH_REACH_M);
+  assert.equal(game.actionFor(hit(1, 0), far.x, far.z).kind, "inspect");
+  game.interactWith(hit(1, 0), near.x, near.z);
+  assert.equal(game.lives, 2);
+  assert.match(events.find(([name]) => name === "electrocuted")[1].text, /^you touched the live 460 V busbar\./);
+  game.update(DEATH_SECONDS + 0.1, near.x, near.z);
+  // The casualty's zone box (hit.live) away from the current station's question flow: a touch too.
+  const v = game.stations[0].live[victimIndex].box;
+  const vc = { x: (v.min.x + v.max.x) / 2 + c10.front.x * 0.9, z: (v.min.z + v.max.z) / 2 + c10.front.z * 0.9 };
+  game.update(0.1, game.station.approach.x, game.station.approach.z);
+  // Isolate C10: the casualty is dead, its busbars stay live (the station keeps them live, see stations.js).
+  playRight(game);
+  game.nextCase(); // C05 is current now: C10's parts are at another station
+  assert.equal(game.actionFor(hit(0, victimIndex), vc.x, vc.z).kind, "inspect", "a de-energised part is not a touch");
+  const c10bar = barAt(0);
+  const c10near = { x: c10bar.x + c10.front.x * 0.5, z: c10bar.z + c10.front.z * 0.5 };
+  assert.equal(game.actionFor(hit(0, 0), c10near.x, c10near.z).kind, "touch", "C10's busbars stay live after the main switch");
+  // C05 current: during the cover step E on a busbar is the step (fitting the covers), after it the busbars are covered.
+  const a = game.station.approach;
+  game.update(0.1, a.x, a.z);
+  game.interact(a.x, a.z);
+  game.answer(game.step.answer);
+  game.closeQuestion();
+  assert.equal(game.actionFor(hit(1, 0), near.x, near.z).kind, "touch", "before the PPE and covers: a touch");
+  for (const id of game.step.items) if (!game.equipped.has(id)) game.toggleItem(id);
+  game.checkEquip();
+  assert.equal(game.step.id, "c05-cover");
+  const cover = game.actionFor(hit(1, 0), near.x, near.z);
+  assert.equal(cover.kind, "step", "E on a busbar while fitting the covers is the step");
+  game.interactWith(hit(1, 0), near.x, near.z);
+  assert.equal(game.results[1].completed, true);
+  game.nextCase();
+  assert.equal(game.covered(game.stations[1].live[0]), true);
+  assert.equal(game.touchPart(hit(1, 0), near.x, near.z), null, "covered busbars cannot be touched");
+});
+
+test("no station approach is within touching reach of a live part at any slot (E from the route never touches)", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildStation } = await importWeb("stations.js");
+  const { distanceToBox } = await importWeb("zones.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  for (const kase of [...pool.cases, ...pool.emergencies]) {
+    const slots = kase.station === "control_room" ? [pool.layout.emergency_slot] : pool.layout.slots;
+    for (const slot of slots) {
+      const s = buildStation(kase, slot);
+      const a = { x: slot.x + s.front.x * 2.2, z: slot.z + s.front.z * 2.2 };
+      for (const p of s.live) {
+        const d = distanceToBox(a.x, a.z, new THREE.Box3().setFromObject(p.mesh));
+        assert.ok(d > TOUCH_REACH_M && d > CONTACT_M, `${kase.id} at (${slot.x}, ${slot.z}): ${p.label} ${d.toFixed(2)} m from the approach`);
       }
     }
   }

@@ -5,7 +5,7 @@ Usage::
     uv run python main.py            # export cases (web + Unity), serve on http://localhost:8000
     uv run python main.py --port 9000
     uv run python main.py --no-serve # export only (web/data and unity/Assets/StreamingAssets)
-    uv run python main.py --kanban   # serve only the kanban dashboard (no export)
+    uv run python main.py --kanban   # serve only the kanban dashboard (no export), live across local branches
 """
 
 from __future__ import annotations
@@ -13,12 +13,16 @@ from __future__ import annotations
 import argparse
 import functools
 import http.server
+import io
+import json
 import os
 import socket
 import sys
 from pathlib import Path
 
 from hv_game.cases.loader import EXPORT_PATH, ROOT, UNITY_EXPORT_PATH, export_pool, load_pool
+from hv_game.kanban.health import health_from_env
+from hv_game.kanban.live import live_board
 
 WEB_DIR = ROOT / "web"
 
@@ -33,18 +37,81 @@ def build() -> list[Path]:
 
 
 BOARD = ROOT / "kanban" / "board.json"
+LIVE_ROUTE = "/kanban/live.json"
+"""The board merged across local branches and worktrees; only the local server has it (not GitHub Pages)."""
+HEALTH_ROUTE = "/kanban/health.json"
+"""Laptop load (CPU, RAM) from the local monitor log, see ``hv_game.kanban.health``; local server only."""
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+"""Host names the live board answers to; any other Host header (DNS rebinding) gets 403."""
+
+
+def host_name(header: str | None) -> str:
+    """The host part of a Host header, lower case, without the port (``[::1]:80`` -> ``[::1]``)."""
+    host = (header or "").strip().lower()
+    if host.startswith("["):
+        return host.split("]", 1)[0] + "]"
+    return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+
+
+def _route(path: str) -> str:
+    return path.split("?", 1)[0].split("#", 1)[0]
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    """Serve ``web/`` like the published site: game at ``/`` and ``/play/``, dashboard at ``/kanban/``."""
+    """Serve ``web/`` like the published site: game at ``/`` and ``/play/``, dashboard at ``/kanban/``.
+
+    Locally ``/kanban/live.json`` adds the live board (``hv_game.kanban.live.live_board`` over ``live_root``),
+    computed on every request so a reload shows moves made on other branches and worktrees.
+    """
+
+    live_root: Path = ROOT
 
     def translate_path(self, path: str) -> str:
-        route = path.split("?", 1)[0].split("#", 1)[0]
+        route = _route(path)
         if route == "/kanban/board.json":
             return str(BOARD)
         if route.startswith("/play/"):
             path = path[len("/play") :]
         return super().translate_path(path)
+
+    def send_head(self):
+        if _route(self.path) == LIVE_ROUTE:
+            return self.send_live()
+        if _route(self.path) == HEALTH_ROUTE:
+            return self.send_live(self.health_body)
+        return super().send_head()
+
+    def send_live(self, make_body=None):
+        """Send the merged board (or ``make_body()``, e.g. the laptop health) as JSON, 500 with a message on errors.
+
+        Only for a Host header of ``LOCAL_HOSTS``: a page on another site whose name resolves to 127.0.0.1 (DNS
+        rebinding) gets 403 instead of the data.
+        """
+        if host_name(self.headers.get("Host")) not in LOCAL_HOSTS:
+            body, status = json.dumps({"error": "served to localhost only"}).encode(), 403
+        else:
+            body, status = (make_body or self.live_body)()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        return io.BytesIO(body)
+
+    def live_body(self) -> tuple[bytes, int]:
+        """The merged board as JSON bytes and the status code."""
+        try:
+            body, status = json.dumps(live_board(self.live_root), ensure_ascii=False).encode(), 200
+        except (OSError, ValueError) as error:
+            body, status = json.dumps({"error": str(error)}).encode(), 500
+        return body, status
+
+    def health_body(self) -> tuple[bytes, int]:
+        """The laptop health summary as JSON bytes and the status code."""
+        try:
+            return json.dumps(health_from_env()).encode(), 200
+        except OSError as error:
+            return json.dumps({"available": False, "reason": str(error)}).encode(), 200
 
 
 class KanbanHandler(Handler):
@@ -60,6 +127,10 @@ class KanbanHandler(Handler):
             self.send_header("Location", "/kanban/")
             self.end_headers()
             return None
+        if route == LIVE_ROUTE:
+            return self.send_live()
+        if route == HEALTH_ROUTE:
+            return self.send_live(self.health_body)
         target = Path(self.translate_path(self.path)).resolve()
         inside = target == BOARD.resolve() or target.is_relative_to((WEB_DIR / "kanban").resolve())
         if not route.startswith("/kanban/") or not inside:  # /play/kanban/ would also map to web/kanban

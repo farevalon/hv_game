@@ -13,6 +13,8 @@ _SPEC.loader.exec_module(kanban)
 def test_real_board_loads():
     board = kanban.load()
     assert {t["agent"] for t in board["tasks"]} <= set(kanban.AGENTS)
+    ids = [t["id"] for t in board["tasks"]]
+    assert len(ids) == len(set(ids)), "task ids must be unique (check board merges)"
 
 
 def test_move_and_render(tmp_path):

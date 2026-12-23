@@ -12,7 +12,7 @@ export const CONTROLS = Object.freeze([
   { keys: ["Mouse"], text: "look around" },
   { keys: ["E"], text: "interact / answer / climb" },
   { keys: ["1–9", "Wheel"], text: "tool in hand" },
-  { keys: ["Q"], text: "last tool (press again to swap back)" },
+  { keys: ["Q"], text: "next tool" },
   { keys: ["X"], text: "use the tool in hand" },
   { keys: ["C"], text: "climb down a ladder" },
   { keys: ["I"], text: "inventory (PPE and tools)" },

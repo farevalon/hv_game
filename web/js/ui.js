@@ -10,7 +10,6 @@ const $ = (id) => document.getElementById(id);
 if (typeof document !== "undefined") {
   for (const [name, value] of Object.entries(cssVariables())) document.documentElement.style.setProperty(name, value);
 }
-const PASS_PERCENT = 80;
 
 function escape(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -369,19 +368,17 @@ export class Ui {
   }
 
   report(report, onReplay, onNew) {
-    const pct = Math.round((100 * report.score) / report.max);
-    const passed = !report.gameOver && !report.timeUp && report.completed === report.cases.length && pct >= PASS_PERCENT;
     $("rep-title").textContent = report.gameOver ? "Game over" : report.timeUp ? "Time is up" : "Final report";
-    $("rep-score").textContent = `${report.score} / ${report.max} (${pct} %)`;
+    $("rep-score").textContent = `${report.score} / ${report.max} (${report.percent} %)`;
     $("rep-lives").textContent = `${report.lives} of ${report.maxLives}`;
     $("rep-completed").textContent = `${report.completed} of ${report.cases.length}`;
     $("rep-verdict").textContent = report.gameOver
       ? "Game over: electrocuted three times. In a real installation each one could have been fatal. Review the recommendations and try again."
       : report.timeUp
         ? "Time is up before the route was finished. Plan your moves, but never skip a safety step to save time."
-        : passed
+        : report.passed
         ? "Passed: you worked safely."
-        : `Not passed (pass mark ${PASS_PERCENT} %): review the recommendations and try again.`;
+        : `Not passed (pass mark ${report.passPercent} %): review the recommendations and try again.`;
     $("rep-seed").textContent = runLabel(report.seed, report.release); // "seed N[, release v2.0]": enough to replay it
     $("rep-cases").innerHTML = report.cases
       .map(

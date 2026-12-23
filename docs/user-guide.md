@@ -65,7 +65,7 @@ To see what a run looks like before you play, watch the trailer (about 45 second
 | `Shift` | Walk faster |
 | `E` | Act on the equipment under the crosshair (see [Aiming and E](#aiming-and-e)), or open the question at a decision step |
 | `1`–`9` or mouse wheel | Choose the tool in your hand from the tools you carry (see [Tool in hand](#tool-in-hand)) |
-| `Q` | Q: last tool. Switch back to the tool you held before; press again to switch back (like the last-weapon key in Quake) |
+| `Q` | Q: next tool. Take the next tool you carry, in slot order; after the last one it starts again at slot 1 (like the next-weapon key in Quake) |
 | `X` | Use the tool in your hand on the equipment under the crosshair |
 | `C` | Climb down the ladder (only while you are on one) |
 | `I` | Open or close the inventory (PPE and tools) |
@@ -143,10 +143,10 @@ current step if you stand within its reach, as before.
 
 The tools you carry (not the PPE) fill numbered slots in the order of the inventory list. The first tool you take
 goes into your hand; `1`–`9` picks the tool in that slot, and the mouse wheel steps to the next or previous tool
-and wraps round. `Q` switches to the tool you held just before (**Q: last tool**), so pressing `Q` repeatedly
-toggles between your two latest tools, for example the voltage detector and the earthing set; it does nothing if
-you held no other tool before or have put that tool away. An empty slot keeps the current tool and tells you how many you carry. The tool in your hand has a
-cyan frame on the HUD (top right, **IN HAND** with its slot and the reminder **Q: last tool**, the name below), shows in the worker's right hand in third person and, in first
+and wraps round. `Q` takes the next tool you carry (**Q: next tool**), so pressing `Q` repeatedly
+steps through all your tools in slot order and starts again at slot 1 after the last one; with an empty hand it
+takes slot 1, and it does nothing if you carry no tools. An empty slot keeps the current tool and tells you how many you carry. The tool in your hand has a
+cyan frame on the HUD (top right, **IN HAND** with its slot and the reminder **Q: next tool**, the name below), shows in the worker's right hand in third person and, in first
 person, in your own gloved (or bare) hand at the bottom right of the view.
 
 `X` uses the tool in your hand on what is under the crosshair. Where a step needs that tool (for example the
@@ -316,6 +316,19 @@ penalty below) when you:
 - touch a live 460 V or 240 V part;
 - touch a casualty who is still in contact with a live part.
 
+What counts as **touching**, at every station (not only the one you are working at):
+
+- **walking into** a live part: bumping into the open front of a live low-voltage cabinet (its busbars are just
+  behind the opening) or into a casualty who is still in contact. The sheet-metal sides and back of a cabinet, and a
+  closed cabinet, are not contact;
+- pressing **E** while aiming at a live part within arm's reach (0.7 m from your body). The prompt warns you first:
+  *E: touch the 460 V busbar (LIVE)*. During a step on that part (fitting insulating covers in *Insulated tools in a
+  460 V panel*) E does the step instead.
+
+Parts that are switched off (and earthed) by the station's isolation step, and busbars behind fitted insulating
+covers, are no longer live to the touch. Stop in front of an open cabinet instead of walking up to it: the steps there
+work from up to 1 m away.
+
 In the rescue case the casualty (a worker in a green vest and white hard hat) stands rigid at the 460 V panel, one
 fist clenched on a busbar, with small sparks at the hand, and the panel hums; they cannot let go or call out. Within arm's reach the prompt reads *E: pull the casualty free by hand*: pressing E
 then electrocutes you. Pushing them free with an object in hand (X) earns nothing while the main switch is a few
@@ -366,7 +379,7 @@ points.
 All clocks stop while a question is open (and while any menu, the inventory or a summary is open).
 
 You **pass** when all of these hold: no game over, no time-out (neither *Time is up* nor an outage), all stations
-and the emergency completed, and at least **80 %** of the maximum.
+and the emergency completed, and at least **80 %** of the maximum (the pass mark is set in the case pool).
 
 The final report is titled **Final report**, **Game over** (no lives left) or **Time is up** (route clock ran
 out). It shows your score, the stations completed (the emergency counts as one row), the lives left and the
@@ -427,6 +440,10 @@ and the route continues.
 You came too close to a live part, often one overhead: distances are also measured from your raised hand. Behind
 the transformer this means its bushings. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
 colour and keep it green or, with full PPE, amber.
+
+**I was electrocuted when I walked up to a panel.**
+You walked into the open front of a live low-voltage cabinet (or into the casualty): that is touching the busbars.
+Stop before the cabinet; the step works from up to 1 m away.
 
 **After the electrocution I am somewhere else.**
 You restart at the approach point of the station you were working at, or at the previous station if you had not

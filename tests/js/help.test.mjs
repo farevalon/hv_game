@@ -30,18 +30,18 @@ test("the controls list names each key main.js handles once, Q included", () => 
   for (const key of ["W", "A", "S", "D", "Shift", "E", "1–9", "Wheel", "Q", "X", "C", "I", "V", "M", "T", "Esc"]) {
     assert.ok(keys.includes(key), key);
   }
-  // Every key code main.js reacts to has a line (Escape → Esc, Digit → 1–9, LAST_TOOL_KEY → Q).
+  // Every key code main.js reacts to has a line (Escape → Esc, Digit → 1–9, NEXT_TOOL_KEY → Q).
   const main = read("../../web/js/main.js");
   const codes = new Set([...main.matchAll(/e\.code === "Key([A-Z])"/g)].map((m) => m[1]));
   for (const letter of codes) assert.ok(keys.includes(letter), `main.js handles Key${letter}`);
-  assert.match(read("../../web/js/controls.js"), /LAST_TOOL_KEY = "KeyQ"/);
+  assert.match(read("../../web/js/controls.js"), /NEXT_TOOL_KEY = "KeyQ"/);
   assert.equal(CONTROLS.filter((c) => c.keys.includes("Q")).length, 1);
 });
 
 test("controlsHtml draws key caps and escapes the text", () => {
   const out = controlsHtml();
   assert.equal(out.match(/<li>/g).length, CONTROLS.length);
-  assert.match(out, /<kbd>Q<\/kbd> <span>last tool/);
+  assert.match(out, /<kbd>Q<\/kbd> <span>next tool/);
   assert.match(controlsHtml([{ keys: ["<"], text: "a & b" }]), /<kbd>&lt;<\/kbd> <span>a &amp; b<\/span>/);
 });
 

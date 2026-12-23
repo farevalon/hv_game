@@ -114,10 +114,10 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   `later`, `inspect`, `none`; `InteractWith`); `Game.Climb.cs` the climb steps (`Climb`, `ClimbEarly`: the order rule
   warns and the player climbs, then the zone rule judges at the climbed height; `ClimbDown`; on a ladder `ActionFor`
   gives `climbDown` for anything but the current step or its question); `Game.Tools.cs` the tool in hand (`Hold`,
-  `SelectSlot` 1-9, `CycleTool`, `SwitchToLastTool` Q, `ToolSlots` in pool order) and X (`UseAction` kinds `use`,
+  `SelectSlot` 1-9, `CycleTool`, `NextTool` Q, `ToolSlots` in pool order) and X (`UseAction` kinds `use`,
   `wrongTool`, `idle`, `noTool`, `none`; `UseHeldTool` with the `[min_m, max_m]` window, `outside_zones` and the
   distractor charge once per step), plus the emergency's `Effect` passed through from the pool; `Game.Report.cs` the
-  report (every field of game.js's `report()`, `RouteTimeLeft` rounded as `Math.round`) and the hint for every step
+  report (every field of game.js's `report()`, `RouteTimeLeft` and `Percent` rounded as `Math.round`) and the hint for every step
   type and state. `GameReportTests` reads `web/js/game.js` and fails if `PENALTY`, `EMERGENCY_AFTER`, `MAX_LIVES`,
   `STATION_RADIUS`, `DEATH_SECONDS`, `WARNING_INTERVAL` or `VERDICT_RANK` changes without its C# twin. The casualty rules of C10 (`touch`, `pushFree`) come with T-199.
   `Equipped` is an insertion-ordered set like JavaScript's `Set`, so texts list items in game.js's order.
@@ -403,6 +403,50 @@ The board appears on the [Kanban](kanban.md) page of this site (rendered at ever
 with a bar by stage, one box per agent (done / total and open; click to filter), one count box per stage on the
 same grid as the board so each sits above its column (hidden when the board wraps on narrow screens; the
 column headers keep the counts), then the cards (group by stage or by agent; local:
-`uv run python main.py --kanban`). `scripts/kanban.py sync` mirrors the tasks to GitHub
+`uv run python main.py --kanban`).
+
+**Live view (local only).** Agents move tasks on their own branches and in worktrees under `.claude/worktrees/`,
+often before committing, so the board of the `main` checkout lags until their pull requests merge. The local
+server therefore also serves `/kanban/live.json`, computed on every request by `src/hv_game/kanban/live.py`:
+
+**Laptop health (local only).** "No healthy hardware, no development": a load monitor outside the repository samples
+CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before
+`uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json`
+(`hv_game.kanban.health`), refreshed every 5 s (the monitor samples every 5 s). Levels (CPU is a rolling average of about 2 minutes; with Turbo Boost off the
+temperature rule protects the hardware, so the CPU limits are relaxed): GREEN (CPU below 80 % and RAM below 85 %: work
+may start; three agents below 50 % CPU, 70 % RAM and 75 °C, two below 65 % CPU and 75 % RAM, else one, and with RAM
+80-85 % only light work: no browser tests or Unity builds), YELLOW (CPU 80-90 % or RAM 85-90 %: start nothing new), RED
+(CPU or RAM above 90 % for more than 3 minutes, or CPU above 95 % / RAM above 93 % at once: pause agents after their
+current command). Recovery needs a margin: RED to YELLOW below 85 % CPU and RAM, YELLOW to GREEN below 75 % CPU and
+80 % RAM. Full RAM does not harm the hardware, it only swaps; heat does, hence the strict temperature rule. With Core Temp logging to
+`D:\Tools\CoreTemp`, the monitor adds the hottest core's temperature (cores must never reach 95 °C: YELLOW from 83 °C
+average, RED from 88 °C average for over a minute or 92 °C on any core at once) and the badge shows it. The badge shows the monitor's own state; without the
+variable, or with a log older than two minutes, it says the monitor is off. The route answers to localhost only.
+
+- base: the checkout's working-tree `kanban/board.json`;
+- overlays: the working-tree board of every worktree (`git worktree list --porcelain`, uncommitted changes
+  included; a detached worktree is named after its folder) and the committed board of every local branch
+  that is not checked out in any worktree (`git for-each-ref refs/heads`, read with one `git cat-file --batch`);
+  a checked-out branch counts only through its working tree, so a task moved back there is not overridden by its
+  committed status;
+- per task the most advanced status wins (backlog < planned < research < in_progress < review < testing < done);
+  tasks that exist only on a branch are included; each task records its source and whether it is ahead of the
+  local board;
+- branches without a board are skipped, an invalid board is skipped with a warning (shown in the tooltip of the
+  header line); nothing is ever written to other branches or worktrees (git runs with every inherited `GIT_*`
+  variable dropped and `GIT_OPTIONAL_LOCKS=0`);
+- `/kanban/live.json` answers only to a `localhost` or `127.0.0.1` Host header (403 otherwise, against DNS
+  rebinding).
+
+The dashboard turns this on by default when it runs on localhost ("show live (all branches)" switches back to the
+plain board) and marks the cards whose status comes from elsewhere with "on <branch> · not merged"; the tooltip
+names the branch or worktree, the local status and the source's last commit date; the badge is dimmed when
+that commit is more than two days old (`STALE_DAYS` in `web/kanban/live.js`), a hint of a stale branch. It reloads every minute, or on a page reload. GitHub Pages has
+no `live.json`, so `/kanban/` there shows the committed board without the toggle. One limit: a task moved *back*
+(a failed review) keeps showing its higher status while an older local branch that is not checked out still
+holds it; delete merged
+branches to clear that.
+
+`scripts/kanban.py sync` mirrors the tasks to GitHub
 Issues with `KANBAN_GITHUB_TOKEN` from `.env`; the token is never published. Syncing is outward-facing, so it
 runs only when the user asks.
