@@ -20,7 +20,8 @@ All notable changes to this project are documented here. The format follows
   legend, the task panel, the Guide-me markers, the messages and the unsuitable-item strike. The distance meter's bar
   is solid (SAFE), hatched (⚠ VICINITY ZONE), cross-hatched (⛔ LIVE WORKING ZONE!) or dotted (none in range); a low
   clock turns orange with a pulsing outline and LOW TIME (task panel: an outline and LOW); the warning message has
-  dark text; panels are 88 % opaque so the contrast table holds. The start screen shows the zones as patterned
+  dark text; HUD and task panels are 97 % opaque, so every text token keeps 4.5:1 over the bright sky, and the
+  current task-panel row has a side bar instead of a tinted fill. The start screen shows the zones as patterned
   badges. The frozen `/v1/play/` is unchanged (T-231).
 
 #### Added

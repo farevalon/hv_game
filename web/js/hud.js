@@ -6,7 +6,7 @@ import { drawGuideStrip } from "./guide.js";
 import { guideProgress, runLabel } from "./taskpanel.js";
 import { drawViewfinder } from "./thermal.js";
 import { flashOpacity, flashColour, FLASH_SECONDS } from "./flash.js";
-import { PALETTE, panelFill, rgba, textOn, zoneStyle, clockStyle } from "./palette.js";
+import { PALETTE, FILL_ALPHA, panelFill, rgba, textOn, zoneStyle, clockStyle } from "./palette.js";
 
 const DIST = 0.5; // panels sit 0.5 m in front of the eye
 
@@ -335,7 +335,7 @@ export class Hud {
     p.clear();
     p.g.font = "bold 34px sans-serif";
     const width = Math.min(p.g.measureText(text).width + 40, p.canvas.width);
-    p.g.fillStyle = primary ? rgba(PALETTE["fill-info"], 0.95) : panelFill();
+    p.g.fillStyle = primary ? rgba(PALETTE["fill-info"], FILL_ALPHA) : panelFill();
     p.g.beginPath();
     p.g.roundRect((p.canvas.width - width) / 2, 0, width, 64, 14);
     p.g.fill();
@@ -354,7 +354,7 @@ export class Hud {
     const fill = fills[kind] ?? fills.info;
     const p = this.message;
     p.clear();
-    p.box(rgba(fill, 0.95));
+    p.box(rgba(fill, FILL_ALPHA));
     p.g.fillStyle = textOn(fill);
     p.g.font = "bold 36px sans-serif";
     wrap(p.g, text, 32, 62, 1336, 44);

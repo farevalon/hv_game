@@ -610,7 +610,10 @@ deuteranopia; version 2.0 replaces them. Each colour is a USS custom property in
 is one edit.
 
 Contrast ratios (WCAG 2.x relative luminance) against the HUD panel `#0C121C` (version 1's panel colour taken as
-opaque; panels must therefore be at least 85 % opaque) and of white or black text on the colour as a fill:
+opaque) and of white or black text on the colour as a fill. Panels must therefore be at least 97 % opaque: blended
+at 97 % over white or the sky (`#BFD4E6`), every text token still has 4.5:1 or more (the weakest, `--zone-live`,
+4.55), while at 88 % `--zone-live` falls to 3.5 and `--zone-safe` to 4.0 (checked by `tests/js/palette.test.mjs`).
+Highlighted rows use an outline or a side bar, not a tinted fill behind coloured text.
 
 | Token | Colour | Use | vs panel | White on it | Black on it |
 |---|---|---|---|---|---|
@@ -647,7 +650,7 @@ Rules that follow from the table:
 | Not completed / missed | `--zone-live` | ✗ | `not completed` |
 | Unsuitable item | `--zone-live` | red diagonal strike over the icon | the item's `unsafe` text in the message |
 | Tool in hand | `--accent-held` | frame, raised bold slot number | `IN HAND n · Q: last tool` |
-| Low clock | `--zone-vicinity` | pulsing outline | the time itself |
+| Low clock | `--zone-vicinity` | pulsing outline | the time and `LOW TIME` (HUD), `LOW` (task panel) |
 | Emergency | `--fill-danger` | ⚠ and the emergency icon | `EMERGENCY`, `emergency countdown` |
 | SCADA closed / open / tripped | voltage colour / grey | ■ / □ / □ with tag | `TRIPPED`, `ISOLATED`, `EARTHED`, `not proven dead` |
 

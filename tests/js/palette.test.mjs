@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import {
-  PALETTE, PANEL_ALPHA, ZONE_STYLES, zoneStyle, clockStyle, clockLow, contrastRatio, relativeLuminance, textOn,
-  cssVariables, rgba,
+  PALETTE, PANEL_ALPHA, FILL_ALPHA, ZONE_STYLES, zoneStyle, clockStyle, clockLow, contrastRatio, relativeLuminance,
+  textOn, cssVariables, rgba, blend,
 } from "../../web/js/palette.js";
 
 const three = new URL("../../web/vendor/three/three.module.js", import.meta.url).href;
@@ -47,7 +47,7 @@ test("computed contrast ratios match the table (WCAG 2.x relative luminance)", (
   }
   assert.equal(relativeLuminance("#000000"), 0);
   assert.equal(relativeLuminance("#FFFFFF"), 1);
-  assert.ok(PANEL_ALPHA >= 0.85, "the table assumes panels at least 85 % opaque");
+  assert.ok(PANEL_ALPHA >= 0.97, "panels at least 97 % opaque (docs/unity-ui.md)");
 });
 
 test("coloured text on the dark panel is >= 4.5:1 for every token the HUD and task panel use as text", () => {
@@ -156,4 +156,37 @@ test("the palette reaches the CSS as custom properties", () => {
   assert.equal(vars["--fill-danger"], "#B34700");
   assert.equal(vars["--panel-fill"], rgba(PALETTE.panel, PANEL_ALPHA));
   assert.equal(rgba("#0C121C", 0.5), "rgba(12, 18, 28, 0.5)");
+});
+
+const TEXT_TOKENS = ["zone-safe", "zone-vicinity", "zone-live", "zone-none", "accent-current", "accent-held", "text", "text-muted"];
+const SKY = "#BFD4E6"; // the scene's sky behind the HUD and task panel
+const BACKGROUNDS = ["#FFFFFF", SKY, "#000000"];
+
+test("text tokens keep >= 4.5:1 on the panel at PANEL_ALPHA over white, the sky and black", () => {
+  for (const bg of BACKGROUNDS) {
+    const panel = blend(PALETTE.panel, PANEL_ALPHA, bg);
+    for (const token of TEXT_TOKENS) {
+      const ratio = contrastRatio(PALETTE[token], panel);
+      assert.ok(ratio >= 4.5, `${token} over ${bg}: ${ratio.toFixed(2)}`);
+    }
+  }
+  // The reviewer's case: at 0.88 over the sky --zone-live fails, so the alpha matters.
+  assert.ok(contrastRatio(PALETTE["zone-live"], blend(PALETTE.panel, 0.88, SKY)) < 4.5);
+  assert.equal(blend("#000000", 0.5, "#FFFFFF"), "#808080");
+});
+
+test("message and prompt fills at FILL_ALPHA keep >= 4.5:1 for their text over white, the sky and black", () => {
+  for (const bg of BACKGROUNDS) {
+    for (const token of ["fill-info", "fill-success", "zone-vicinity", "fill-danger"]) {
+      const ratio = contrastRatio(textOn(PALETTE[token]), blend(PALETTE[token], FILL_ALPHA, bg));
+      assert.ok(ratio >= 4.5, `${token} over ${bg}: ${ratio.toFixed(2)}`);
+    }
+  }
+});
+
+test("the current task-panel row is marked by a side bar, not a tinted fill behind coloured text", () => {
+  const css = read("../../web/css/style.css");
+  const rule = css.split("\n").find((l) => l.startsWith(".tp-route .tp-current, .tp-steps .tp-current {"));
+  assert.match(rule, /box-shadow: inset 3px 0 0 var\(--accent-current\)/);
+  assert.doesNotMatch(rule, /background/);
 });

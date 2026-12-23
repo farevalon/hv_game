@@ -88,7 +88,8 @@ th, td { border-bottom: 1px solid #e0e0e0; padding: 6px 8px; text-align: left; v
 .tp-name { flex: 1; }
 .tp-pts { color: var(--zone-safe); white-space: nowrap; }
 .tp-route .tp-done, .tp-steps .tp-done { color: var(--zone-safe); }
-.tp-route .tp-current, .tp-steps .tp-current { background: rgba(240, 228, 66, 0.14); color: var(--accent-current); font-weight: 600; }
+/* Current row: a yellow side bar, not a tinted fill (a tint lowers the contrast of coloured text such as the "!"). */
+.tp-route .tp-current, .tp-steps .tp-current { box-shadow: inset 3px 0 0 var(--accent-current); color: var(--accent-current); font-weight: 600; }
 .tp-route .tp-outage, .tp-route .tp-missed { color: var(--zone-live); }
 .tp-route .tp-outage .tp-pts, .tp-route .tp-missed .tp-pts { color: var(--zone-live); }
 .tp-route .tp-todo, .tp-steps .tp-todo { color: var(--text-muted); }

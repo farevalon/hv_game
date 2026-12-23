@@ -19,8 +19,18 @@ export const PALETTE = Object.freeze({
   "text-muted": "#B0BEC5",
 });
 
-/** Opacity of the HUD and task panel backgrounds: the contrast table assumes the panel colour at >= 85 %. */
-export const PANEL_ALPHA = 0.88;
+/** Opacity of the HUD and task panel backgrounds. At 0.97 every text token keeps >= 4.5:1 over white and over the
+ * sky (#BFD4E6); at 0.88 --zone-live drops to 3.5 (tests/js/palette.test.mjs blends it). */
+export const PANEL_ALPHA = 0.97;
+
+/** Opacity of the message-line and prompt fills (text keeps >= 4.5:1 over white, the sky and black). */
+export const FILL_ALPHA = 0.95;
+
+/** `hex` drawn at `alpha` over the opaque `background` (sRGB blending, as canvas and CSS do): "#RRGGBB". */
+export function blend(hex, alpha, background) {
+  const ch = (h, i) => Number.parseInt(h.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round(alpha * ch(hex, i) + (1 - alpha) * ch(background, i)).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
 
 /** The panel colour as an rgba() string at PANEL_ALPHA (or `alpha`). */
 export function panelFill(alpha = PANEL_ALPHA) {
