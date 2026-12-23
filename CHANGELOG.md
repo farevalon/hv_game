@@ -38,8 +38,6 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 805,374,695 tokens (8,460 in / 2,801,412 out / 15,756,389 cache write / 786,808,434 cache read), API-equivalent cost $297.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#50 (all work since 2026-12-22), so the lines overlap.
 
-### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
-
 ### Live dashboard: tasks removed from main stay removed ([#49](https://github.com/farevalon/hv_game/pull/49), merged 2026-12-23)
 
 #### Fixed
