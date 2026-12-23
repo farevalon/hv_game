@@ -10,6 +10,12 @@ All notable changes to this project are documented here. The format follows
 
 #### Added
 
+- `docs/unity-ui.md` (in the docs nav, linked from Development): wireframes of every v2.0 screen at 1366 × 768 with
+  notes for 1024 × 576, each with its layer (in-scene or overlay), data source and input action, including the HUD
+  tool bar with "Q: last tool", the SCADA full-screen view, the C06 thermogram, the death sequence and the unknown
+  release error; an Okabe-Ito palette with WCAG contrast ratios and a pattern and word for every zone and state;
+  the icon list of `web/js/icons.js`; VR (T-200) and mobile (T-177) notes; the UI Toolkit recommendation and
+  mapping; and the open questions version 1 leaves (T-83).
 - `unity/`: the Unity project of version 2 (Editor 6000.7.1f1), created from the URP blank template with the Unity
   CLI in batch mode: URP with one `URP-Web` tier, WebGL target, Force Text, visible meta files, linear colour space,
   Input System Package only. Template samples, Collab and unused modules removed; `packages-lock.json` committed.

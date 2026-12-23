@@ -168,6 +168,12 @@ release subset (`releases` in the pool); the game picks the release at run time,
 no `--release` on export. The file and the `.meta` Unity creates for it are gitignored: run the export before opening
 the project or starting a batchmode run (the CI Unity job does the same).
 
+## Unity UI (version 2)
+
+The screens of version 2.0 are designed on [Unity UI (v2.0 wireframes)](unity-ui.md): one wireframe per screen
+with its data source and input action, the colour-blind-safe palette, the icon list and the UI Toolkit mapping.
+Read it before building or changing a Unity screen, and keep it in step when a screen changes.
+
 ## Trailer
 
 `web/assets/trailer/trailer.mp4` (and `poster.jpg`) is a 45 s trailer with music: six scenes of one run (seed 42),
