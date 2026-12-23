@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Q steps to the next carried tool (PR link pending, not merged yet)
+### Q steps to the next carried tool ([#47](https://github.com/farevalon/hv_game/pull/47), not merged yet)
 
 #### Changed
 
