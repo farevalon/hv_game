@@ -17,6 +17,10 @@ All notable changes to this project are documented here. The format follows
   `tests/parity/traces` are regenerated (only these three report fields added). Tests: schema (default, bounds,
   export), Node (the verdict follows the pool value, at and one above the mark), C# (loader, report) (T-232).
 
+#### Usage
+
+**Claude Code usage:** 1 session, 531,484,299 tokens (6,770 in / 2,331,087 out / 13,275,162 cache write / 515,871,280 cache read), API-equivalent cost $220.42 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#41 (all work since 2026-12-22), so the lines overlap.
+
 ### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), not merged yet)
 
 #### Changed
