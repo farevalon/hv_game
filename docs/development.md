@@ -412,18 +412,25 @@ server therefore also serves `/kanban/live.json`, computed on every request by `
 - base: the checkout's working-tree `kanban/board.json`;
 - overlays: the working-tree board of every worktree (`git worktree list --porcelain`, uncommitted changes
   included; a detached worktree is named after its folder) and the committed board of every local branch
-  (`git for-each-ref refs/heads`, read with one `git cat-file --batch`);
+  that is not checked out in any worktree (`git for-each-ref refs/heads`, read with one `git cat-file --batch`);
+  a checked-out branch counts only through its working tree, so a task moved back there is not overridden by its
+  committed status;
 - per task the most advanced status wins (backlog < planned < research < in_progress < review < testing < done);
   tasks that exist only on a branch are included; each task records its source and whether it is ahead of the
   local board;
 - branches without a board are skipped, an invalid board is skipped with a warning (shown in the tooltip of the
-  header line); nothing is ever written to other branches or worktrees.
+  header line); nothing is ever written to other branches or worktrees (git runs with every inherited `GIT_*`
+  variable dropped and `GIT_OPTIONAL_LOCKS=0`);
+- `/kanban/live.json` answers only to a `localhost` or `127.0.0.1` Host header (403 otherwise, against DNS
+  rebinding).
 
 The dashboard turns this on by default when it runs on localhost ("show live (all branches)" switches back to the
 plain board) and marks the cards whose status comes from elsewhere with "on <branch> · not merged"; the tooltip
-names the branch or worktree and the local status. It reloads every minute, or on a page reload. GitHub Pages has
+names the branch or worktree, the local status and the source's last commit date; the badge is dimmed when
+that commit is more than two days old (`STALE_DAYS` in `web/kanban/live.js`), a hint of a stale branch. It reloads every minute, or on a page reload. GitHub Pages has
 no `live.json`, so `/kanban/` there shows the committed board without the toggle. One limit: a task moved *back*
-(a failed review) keeps showing its higher status while an older local branch still holds it; delete merged
+(a failed review) keeps showing its higher status while an older local branch that is not checked out still
+holds it; delete merged
 branches to clear that.
 
 `scripts/kanban.py sync` mirrors the tasks to GitHub

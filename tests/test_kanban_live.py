@@ -16,8 +16,10 @@ COLUMNS = list(live.STAGES)
 def _isolated_git(monkeypatch):
     """Inside a git hook (pre-commit runs pytest) GIT_DIR/GIT_INDEX_FILE point at the real repository: drop them,
     so the temporary repositories below never touch it."""
-    for key in live.REPO_ENV:
-        monkeypatch.delenv(key, raising=False)
+    import os
+
+    for key in [k for k in os.environ if k.startswith("GIT_")]:
+        monkeypatch.delenv(key)
 
 
 def _board(*tasks):
@@ -31,7 +33,12 @@ def _task(tid, status, **extra):
 def test_merge_takes_the_most_advanced_status_and_records_the_source():
     base = _board(_task("T-1", "in_progress", issue=7), _task("T-2", "review"), _task("T-3", "done"))
     overlays = [
-        Overlay("feature/a", "worktree", _board(_task("T-1", "review", description="new"), _task("T-2", "planned"))),
+        Overlay(
+            "feature/a",
+            "worktree",
+            _board(_task("T-1", "review", description="new"), _task("T-2", "planned")),
+            "2026-12-20T10:00:00+01:00",
+        ),
         Overlay("feature/b", "branch", _board(_task("T-1", "review"), _task("T-3", "in_progress"))),
     ]
     merged = merge_boards(base, overlays)
@@ -45,9 +52,16 @@ def test_merge_takes_the_most_advanced_status_and_records_the_source():
         "kind": "worktree",
         "ahead": True,
         "base_status": "in_progress",
+        "committed": "2026-12-20T10:00:00+01:00",
     }
     # behind or equal: the local status stays
-    assert by_id["T-2"]["live"] == {"source": "local", "kind": "local", "ahead": False, "base_status": "review"}
+    assert by_id["T-2"]["live"] == {
+        "source": "local",
+        "kind": "local",
+        "ahead": False,
+        "base_status": "review",
+        "committed": None,
+    }
     assert by_id["T-3"]["status"] == "done" and not by_id["T-3"]["live"]["ahead"]
     assert merged["live"]["ahead"] == 1
     assert [s["name"] for s in merged["live"]["sources"]] == ["local", "feature/a", "feature/b"]
@@ -62,7 +76,13 @@ def test_merge_includes_branch_only_tasks_in_id_order_and_skips_bad_tasks():
     warnings = []
     merged = merge_boards(base, overlays, warnings)
     assert [t["id"] for t in merged["tasks"]] == ["T-2", "T-9", "T-10"]
-    assert merged["tasks"][1]["live"] == {"source": "x", "kind": "branch", "ahead": True, "base_status": None}
+    assert merged["tasks"][1]["live"] == {
+        "source": "x",
+        "kind": "branch",
+        "ahead": True,
+        "base_status": None,
+        "committed": None,
+    }
     assert any("T-11" in w and "weird" in w for w in warnings)
     assert merged["live"]["warnings"] == warnings
 
@@ -74,12 +94,16 @@ def test_parse_helpers():
         "worktree D:/bare\nbare\n"
     )
     assert live.parse_worktrees(porcelain) == [
-        {"path": "D:/repo", "branch": "main", "bare": False},
-        {"path": "D:/repo/.claude/worktrees/x", "branch": None, "bare": False},
-        {"path": "D:/bare", "branch": None, "bare": True},
+        {"path": "D:/repo", "head": "abc", "branch": "main", "bare": False},
+        {"path": "D:/repo/.claude/worktrees/x", "head": "def", "branch": None, "bare": False},
+        {"path": "D:/bare", "head": None, "branch": None, "bare": True},
     ]
     out = b"aaa blob 2\n{}\nb:kanban/board.json missing\nccc blob 0\n\n"
     assert live.parse_cat_file_batch(out, ["a", "b", "c"]) == {"a": b"{}", "b": None, "c": b""}
+    # a tree at the path: its binary content (newlines included) is skipped by size, the next blob still parses
+    tree = b"40000 x\x00\n\nbin\n"
+    out = b"ttt tree " + str(len(tree)).encode() + b"\n" + tree + b"\nddd blob 2\n[]\n"
+    assert live.parse_cat_file_batch(out, ["t", "d"]) == {"t": None, "d": b"[]"}
     warnings = []
     assert live.parse_board(b"{not json", "branch z", warnings) is None
     assert live.parse_board(b"[]", "branch y", warnings) is None
@@ -126,7 +150,20 @@ def test_live_board_reads_branches_and_worktrees_without_writing(tmp_path):
     _git(repo, "switch", "-q", "-c", "broken")
     (repo / "kanban" / "board.json").write_text("{oops", encoding="utf-8")
     _commit(repo, "broken board")
+    _git(repo, "switch", "-q", "-c", "tree-board")  # kanban/board.json is a folder here
+    (repo / "kanban" / "board.json").unlink()
+    (repo / "kanban" / "board.json").mkdir()
+    (repo / "kanban" / "board.json" / "x").write_text("x\n\n", encoding="utf-8")
+    _commit(repo, "board is a tree")
     _git(repo, "switch", "-q", "main")
+    # a branch that committed T-4 in review; its worktree moved it back (failed review), uncommitted
+    _git(repo, "switch", "-q", "-c", "feature/back")
+    _write(repo, _board(_task("T-1", "planned"), _task("T-2", "planned"), _task("T-4", "review")))
+    _commit(repo, "T-4 to review")
+    _git(repo, "switch", "-q", "main")
+    back = tmp_path / "back"
+    _git(repo, "worktree", "add", "-q", str(back), "feature/back")
+    _write(back, _board(_task("T-1", "planned"), _task("T-2", "planned"), _task("T-4", "in_progress")))
 
     # a worktree with an uncommitted move, and a detached one with its own uncommitted move
     wt = tmp_path / "wt"
@@ -145,6 +182,8 @@ def test_live_board_reads_branches_and_worktrees_without_writing(tmp_path):
     board = live.live_board(repo)
     by_id = {t["id"]: t for t in board["tasks"]}
     assert by_id["T-1"]["status"] == "review"
+    committed = by_id["T-1"]["live"].pop("committed")
+    assert committed and committed[:4].isdigit() and "T" in committed  # ISO date of the branch's last commit
     assert by_id["T-1"]["live"] == {
         "source": "feature/committed",
         "kind": "branch",
@@ -155,10 +194,17 @@ def test_live_board_reads_branches_and_worktrees_without_writing(tmp_path):
     assert by_id["T-2"]["live"]["source"] == "feature/wt"  # uncommitted worktree change included
     assert by_id["T-3"]["live"]["source"] == "det (detached)" and by_id["T-3"]["live"]["base_status"] is None
     assert by_id["T-5"]["live"]["source"] == "feature/committed"
-    assert [t["id"] for t in board["tasks"]] == ["T-1", "T-2", "T-3", "T-5"]
-    names = {s["name"] for s in board["live"]["sources"]}
-    assert {"feature/committed", "feature/wt", "det (detached)", "main"} <= names
-    assert "old-no-board" not in names and "broken" not in names  # no board: silent; invalid JSON: warning
+    assert by_id["T-3"]["live"]["committed"]  # the detached worktree's HEAD date
+    # moved back in a worktree: its working tree wins over the branch's committed "review"
+    assert by_id["T-4"]["status"] == "in_progress" and by_id["T-4"]["live"]["kind"] == "worktree"
+    assert [t["id"] for t in board["tasks"]] == ["T-1", "T-2", "T-3", "T-4", "T-5"]
+    sources = {(s["name"], s["kind"]) for s in board["live"]["sources"]}
+    assert {("feature/committed", "branch"), ("feature/wt", "worktree"), ("det (detached)", "worktree")} <= sources
+    # checked-out branches count only through their working tree (main is the base itself)
+    assert not {("main", "branch"), ("feature/wt", "branch"), ("feature/back", "branch")} & sources
+    names = {name for name, _ in sources}
+    assert not {"old-no-board", "broken", "tree-board"} & names  # no board or a tree: silent; invalid JSON: warning
+    assert not any("tree-board" in w for w in board["live"]["warnings"])
     assert any(w.startswith("branch broken: invalid board.json") for w in board["live"]["warnings"])
 
     # read-only: nothing written to the checkout, the worktree or the refs

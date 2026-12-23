@@ -1,13 +1,29 @@
 // Live view of the dashboard: the board merged across local branches and worktrees (main.py serves it at
 // /kanban/live.json, built by src/hv_game/kanban/live.py). Pure helpers, tested in tests/js/kanban.test.mjs.
 
+/** A source whose last commit is older than this many days gets a dimmed badge (probably a stale branch). */
+export const STALE_DAYS = 2;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Whether the page is served by the local server (the live board exists only there, not on GitHub Pages). */
 export function isLocalHost(hostname) {
   return ["localhost", "127.0.0.1", "[::1]", "::1"].includes(hostname);
 }
 
+/** Whole days between the source's last commit and `now`, or null if the date is unknown. */
+export function commitAgeDays(live, now = Date.now()) {
+  const time = live && live.committed ? Date.parse(live.committed) : NaN;
+  return Number.isNaN(time) ? null : Math.max(0, Math.floor((now - time) / DAY_MS));
+}
+
+/** Whether the source's last commit is older than STALE_DAYS. */
+export function isStale(live, now = Date.now()) {
+  const time = live && live.committed ? Date.parse(live.committed) : NaN;
+  return !Number.isNaN(time) && now - time > STALE_DAYS * DAY_MS;
+}
+
 /** Tooltip of a task whose status comes from another branch or worktree. */
-export function liveTooltip(task, titles = {}) {
+export function liveTooltip(task, titles = {}, now = Date.now()) {
   const live = task.live;
   const status = titles[task.status] ?? task.status;
   const where = live.kind === "worktree"
@@ -16,26 +32,36 @@ export function liveTooltip(task, titles = {}) {
   const base = live.base_status
     ? `this checkout's board still says "${titles[live.base_status] ?? live.base_status}"`
     : "this checkout's board does not have this task yet";
-  return `"${status}" comes from ${where}; ${base}. It is not merged yet.`;
+  let text = `"${status}" comes from ${where}; ${base}. It is not merged yet.`;
+  const days = commitAgeDays(live, now);
+  if (days !== null) {
+    const age = days === 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`;
+    text += ` Last commit on ${live.source}: ${live.committed.slice(0, 10)} (${age})`;
+    text += isStale(live, now) ? `, older than ${STALE_DAYS} days: possibly a stale branch.` : ".";
+  }
+  return text;
 }
 
-/** HTML of the "on <branch> · not merged" badge, or "" for a task shown with the local status. */
-export function liveBadge(task, esc, titles = {}) {
+/** HTML of the "on <branch> · not merged" badge (class "stale" when old), or "" for a task shown with the local status. */
+export function liveBadge(task, esc, titles = {}, now = Date.now()) {
   if (!task.live || !task.live.ahead) return "";
-  return `<span class="live" title="${esc(liveTooltip(task, titles))}">on ${esc(task.live.source)} · not merged</span>`;
+  const cls = isStale(task.live, now) ? "live stale" : "live";
+  return `<span class="${cls}" title="${esc(liveTooltip(task, titles, now))}">on ${esc(task.live.source)} · not merged</span>`;
 }
 
-/** One line for the header: how many tasks are ahead of the local board and from how many places. */
+const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+
+/** One line for the header: how many tasks are ahead of the local board and from how many branches and worktrees. */
 export function liveSummary(board) {
   const live = board && board.live;
   if (!live) return "";
   const ahead = board.tasks.filter((t) => t.live && t.live.ahead);
-  const places = new Set(ahead.map((t) => t.live.source)).size;
+  const from = (kind) => new Set(ahead.filter((t) => t.live.kind === kind).map((t) => t.live.source)).size;
   const others = live.sources.length - 1;
   let text = ahead.length
-    ? `live: ${ahead.length} task${ahead.length === 1 ? "" : "s"} not merged, from ${places} branch${places === 1 ? "" : "es"}`
+    ? `live: ${plural(ahead.length, "task")} not merged, from ${plural(from("branch"), "branch", "branches")} and ${plural(from("worktree"), "worktree")}`
     : "live: nothing ahead of this checkout";
-  text += ` (${others} other board${others === 1 ? "" : "s"} read)`;
-  if (live.warnings && live.warnings.length) text += ` · ${live.warnings.length} warning${live.warnings.length === 1 ? "" : "s"}`;
+  text += ` (${plural(others, "other board")} read)`;
+  if (live.warnings && live.warnings.length) text += ` · ${plural(live.warnings.length, "warning")}`;
   return text;
 }

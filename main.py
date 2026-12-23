@@ -38,6 +38,16 @@ def build() -> list[Path]:
 BOARD = ROOT / "kanban" / "board.json"
 LIVE_ROUTE = "/kanban/live.json"
 """The board merged across local branches and worktrees; only the local server has it (not GitHub Pages)."""
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+"""Host names the live board answers to; any other Host header (DNS rebinding) gets 403."""
+
+
+def host_name(header: str | None) -> str:
+    """The host part of a Host header, lower case, without the port (``[::1]:80`` -> ``[::1]``)."""
+    host = (header or "").strip().lower()
+    if host.startswith("["):
+        return host.split("]", 1)[0] + "]"
+    return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
 
 
 def _route(path: str) -> str:
@@ -47,7 +57,7 @@ def _route(path: str) -> str:
 class Handler(http.server.SimpleHTTPRequestHandler):
     """Serve ``web/`` like the published site: game at ``/`` and ``/play/``, dashboard at ``/kanban/``.
 
-    Locally ``/kanban/live.json`` adds the live board (:func:`hv_game.kanban.live.live_board` over ``live_root``),
+    Locally ``/kanban/live.json`` adds the live board (``hv_game.kanban.live.live_board`` over ``live_root``),
     computed on every request so a reload shows moves made on other branches and worktrees.
     """
 
@@ -67,17 +77,29 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().send_head()
 
     def send_live(self):
-        """Send the merged board as JSON (500 with a message if the local board cannot be read)."""
-        try:
-            body, status = json.dumps(live_board(self.live_root), ensure_ascii=False).encode(), 200
-        except (OSError, ValueError) as error:
-            body, status = json.dumps({"error": str(error)}).encode(), 500
+        """Send the merged board as JSON (500 with a message if the local board cannot be read).
+
+        Only for a Host header of ``LOCAL_HOSTS``: a page on another site whose name resolves to 127.0.0.1 (DNS
+        rebinding) gets 403 instead of the board.
+        """
+        if host_name(self.headers.get("Host")) not in LOCAL_HOSTS:
+            body, status = json.dumps({"error": "the live board is served to localhost only"}).encode(), 403
+        else:
+            body, status = self.live_body()
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         return io.BytesIO(body)
+
+    def live_body(self) -> tuple[bytes, int]:
+        """The merged board as JSON bytes and the status code."""
+        try:
+            body, status = json.dumps(live_board(self.live_root), ensure_ascii=False).encode(), 200
+        except (OSError, ValueError) as error:
+            body, status = json.dumps({"error": str(error)}).encode(), 500
+        return body, status
 
 
 class KanbanHandler(Handler):

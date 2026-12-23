@@ -197,7 +197,7 @@ def test_port_out_of_range_is_an_argparse_error(port):
     assert error.value.code == 2
 
 
-def _get(handler_class, path):
+def _get(handler_class, path, headers=None):
     """(status, headers, body) of one GET against a throwaway localhost server."""
     import functools
     import http.client
@@ -209,7 +209,7 @@ def _get(handler_class, path):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1])
-            conn.request("GET", path)
+            conn.request("GET", path, headers=headers or {})
             response = conn.getresponse()
             result = response.status, dict(response.getheaders()), response.read()
             conn.close()
@@ -258,3 +258,25 @@ def test_live_json_merges_a_real_checkout(tmp_path, monkeypatch):
     status, _, body = _get(entry.KanbanHandler, "/kanban/live.json")
     board = json.loads(body)
     assert status == 200 and board["tasks"] and all("live" in t for t in board["tasks"])
+
+
+@pytest.mark.parametrize(
+    ("host", "status"),
+    [
+        ("localhost:8000", 200),
+        ("LOCALHOST", 200),
+        ("127.0.0.1:8778", 200),
+        ("evil.example:8000", 403),  # DNS rebinding: another site's name resolving to 127.0.0.1
+        ("evil.example", 403),
+        ("localhost.evil.example", 403),
+        ("[::1]:8000", 403),
+        ("", 403),
+    ],
+)
+def test_live_json_answers_only_to_a_local_host_header(monkeypatch, host, status):
+    import json
+
+    monkeypatch.setattr(entry, "live_board", lambda root: {"tasks": [], "secret": True})
+    code, _, body = _get(entry.KanbanHandler, "/kanban/live.json", headers={"Host": host})
+    assert code == status
+    assert ("secret" in json.loads(body)) is (status == 200)

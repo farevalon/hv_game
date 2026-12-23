@@ -8,20 +8,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Kanban dashboard: live view across branches (PR link pending, not merged yet)
 
+#### Changed
+
+- Board: T-189 (Unity secrets, added by the user on 2026-12-22) is done; the move lived only on the stale branch
+  `chore/plan-wave3`.
+
 #### Added
 
 - Live board for the local dashboard (T-239): `src/hv_game/kanban/live.py` merges the checkout's working-tree
   `kanban/board.json` with the board of every worktree (`git worktree list`, uncommitted changes included) and of
-  every local branch (one `git cat-file --batch`). Per task the most advanced status wins (backlog < planned <
+  every local branch that is not checked out anywhere (one `git cat-file --batch`; a checked-out branch counts
+  through its working tree, so a task moved back there is not overridden by its committed status). Per task the most advanced status wins (backlog < planned <
   research < in_progress < review < testing < done), tasks that exist only on a branch are included, and each task
   records its source and whether it is ahead of the local board. Branches without a board are skipped, invalid
-  boards with a warning; detached worktrees are named after their folder. Read-only.
+  boards with a warning; detached worktrees are named after their folder. Read-only: git runs without any
+  inherited `GIT_*` variable (except `GIT_EXEC_PATH`, `GIT_CEILING_DIRECTORIES`) and with `GIT_OPTIONAL_LOCKS=0`.
 - `main.py` (both the full server and `--kanban`) serves it at `/kanban/live.json`, computed on every request
-  (`Cache-Control: no-store`), still bound to 127.0.0.1. GitHub Pages and `scripts/assemble_site.sh` are unchanged
+  (`Cache-Control: no-store`), still bound to 127.0.0.1 and answering only to a `localhost`/`127.0.0.1` Host
+  header (403 otherwise, against DNS rebinding). GitHub Pages and `scripts/assemble_site.sh` are unchanged
   and keep showing the committed board.
 - Dashboard: a "show live (all branches)" toggle (on by default, only on localhost; remembered in the browser) and
   a badge "on <branch> · not merged" with a tooltip on cards whose status comes from another branch or worktree;
-  the header counts them and lists any warnings in its tooltip. Helpers in `web/kanban/live.js`.
+  the tooltip gives the source's last commit date, and the badge is dimmed when that is older than 2 days
+  (`STALE_DAYS`, a probably stale branch). The header counts them by branches and worktrees and lists any warnings
+  in its tooltip. Helpers in `web/kanban/live.js`.
 - Tests: `tests/test_kanban_live.py` (merge rules, parsers, a temporary repository with branches, a broken board,
   a worktree with uncommitted changes and a detached one, nothing written), `/kanban/live.json` handler tests in
   `tests/test_cli.py`, `tests/js/kanban.test.mjs`.
