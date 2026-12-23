@@ -13,12 +13,12 @@ from hv_game.kanban.health import LOG_ENV, STALE_SECONDS, classify, health_from_
     ("cpu", "ram", "state"),
     [
         (10, 50, "GREEN"),
-        (79.9, 79.9, "GREEN"),
+        (79.9, 84.9, "GREEN"),
         (80, 10, "YELLOW"),
-        (10, 80, "YELLOW"),
-        (90, 85, "YELLOW"),
+        (10, 85, "YELLOW"),
+        (90, 90, "YELLOW"),
         (90.1, 10, "RED"),
-        (10, 85.1, "RED"),
+        (10, 90.1, "RED"),
         (100, 91, "RED"),
     ],
 )
@@ -68,7 +68,7 @@ def test_env_names_the_log(tmp_path, monkeypatch):
     [
         ("12:00:00,95,93,70,YELLOW", "YELLOW"),  # inside the 90-95 % CPU tolerance: the monitor's state counts
         ("12:00:00,99,96,70,GREEN", "RED"),  # above 95 % CPU is RED whatever the row says
-        ("12:00:00,50,60,91,GREEN", "RED"),
+        ("12:00:00,50,60,94,GREEN", "RED"),
         ("12:00:00,50,88,70,RED", "RED"),  # hysteresis: still RED until below 85 %
         ("12:00:00,50,60,70,", "GREEN"),  # no state in the row: classify
         ("12:00:00,50,60,70,BOGUS", "GREEN"),

@@ -31,7 +31,15 @@ All notable changes to this project are documented here. The format follows
 **Claude Code usage:** pending (generated with `scripts/usage.py` when the PR is opened). **App LLM usage:** none
 (the game makes no LLM calls).
 
-### Touching live parts or an energised casualty electrocutes ([#45](https://github.com/farevalon/hv_game/pull/45), not merged yet)
+### Laptop health: RAM ceiling 90 % ([#46](https://github.com/farevalon/hv_game/pull/46), merged 2026-12-23)
+
+#### Changed
+
+- RAM limits raised (user decision; full RAM only swaps, it does not harm the hardware): GREEN below 85 %, YELLOW
+  85-90 %, RED above 90 % for 3 minutes or 93 % at once. With RAM 80-85 % only one light agent works (no browser tests
+  or Unity builds). CPU and temperature limits unchanged.
+
+### Touching live parts or an energised casualty electrocutes ([#45](https://github.com/farevalon/hv_game/pull/45), merged 2026-12-23)
 
 #### Changed
 
