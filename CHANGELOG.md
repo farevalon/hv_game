@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Pass mark from the case pool (PR link pending, not merged yet)
+### Pass mark from the case pool ([#42](https://github.com/farevalon/hv_game/pull/42), not merged yet)
 
 #### Changed
 
