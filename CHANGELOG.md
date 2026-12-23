@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
   or cancels the confirmation (T-241).
 - `web/js/help.js`: the controls list and zone legend, one source for the start and pause screens;
   `pauseSummary(model)` in `taskpanel.js` and `pauseTaskHtml` in `ui.js`. Node tests in `tests/js/help.test.mjs`.
+- The help list of the start and pause screens names the answer keys `1`–`4` and the SCADA screen controls (`E` on
+  the kiosk's screen opens it full screen, `Esc` or `E` closes it), as the user guide does (T-244).
 
 #### Changed
 

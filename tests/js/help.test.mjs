@@ -26,8 +26,9 @@ test("the start and pause screens render the controls from help.js, not from the
 
 test("the controls list names each key main.js handles once, Q included", () => {
   const keys = CONTROLS.flatMap((c) => c.keys);
-  assert.equal(new Set(keys).size, keys.length, "no key twice");
-  for (const key of ["W", "A", "S", "D", "Shift", "E", "1–9", "Wheel", "Q", "X", "C", "I", "V", "M", "T", "Esc"]) {
+  const twice = keys.filter((k, i) => keys.indexOf(k) !== i);
+  assert.deepEqual(twice, ["E"], "no key twice, except E's second line for the SCADA screen");
+  for (const key of ["W", "A", "S", "D", "Shift", "E", "1–4", "1–9", "Wheel", "Q", "X", "C", "I", "V", "M", "T", "Esc"]) {
     assert.ok(keys.includes(key), key);
   }
   // Every key code main.js reacts to has a line (Escape → Esc, Digit → 1–9, NEXT_TOOL_KEY → Q).
@@ -36,6 +37,20 @@ test("the controls list names each key main.js handles once, Q included", () => 
   for (const letter of codes) assert.ok(keys.includes(letter), `main.js handles Key${letter}`);
   assert.match(read("../../web/js/controls.js"), /NEXT_TOOL_KEY = "KeyQ"/);
   assert.equal(CONTROLS.filter((c) => c.keys.includes("Q")).length, 1);
+});
+
+test("the help list names the answer keys 1–4 and the SCADA screen controls (T-244)", () => {
+  const answer = CONTROLS.find((c) => c.keys.includes("1–4"));
+  assert.match(answer.text, /answer a question/);
+  const scada = CONTROLS.find((c) => c.keys.includes("E") && /SCADA/.test(c.text));
+  assert.ok(scada, "a line for the SCADA screen");
+  assert.match(scada.text, /open it full screen/);
+  assert.match(scada.text, /Esc or E closes/);
+  // main.js really handles them: Digit keys for answers (ui.js), Escape and KeyE close the SCADA view.
+  assert.match(read("../../web/js/main.js"), /ui\.open === "scada" && \(e\.code === "Escape" \|\| e\.code === "KeyE"\)/);
+  const out = controlsHtml();
+  assert.match(out, /<kbd>1–4<\/kbd> <span>answer a question/);
+  assert.match(out, /<kbd>E<\/kbd> <span>on the kiosk&#39;s SCADA screen/);
 });
 
 test("controlsHtml draws key caps and escapes the text", () => {

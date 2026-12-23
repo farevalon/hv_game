@@ -4,13 +4,16 @@ import { ZONE_STYLES } from "./palette.js";
 
 /**
  * The controls, in reading order: {keys: [key labels, each drawn as a key cap], text}. Change a key's meaning here
- * only (e.g. Q); the start and pause screens both render this list.
+ * only (e.g. Q); the start and pause screens both render this list. A key may have a second line for another
+ * context (E on the SCADA screen, T-244).
  */
 export const CONTROLS = Object.freeze([
   { keys: ["W", "A", "S", "D"], text: "move" },
   { keys: ["Shift"], text: "walk faster" },
   { keys: ["Mouse"], text: "look around" },
   { keys: ["E"], text: "interact / answer / climb" },
+  { keys: ["1–4"], text: "answer a question (or click the answer)" },
+  { keys: ["E"], text: "on the kiosk's SCADA screen: open it full screen; Esc or E closes it" },
   { keys: ["1–9", "Wheel"], text: "tool in hand" },
   { keys: ["Q"], text: "next tool" },
   { keys: ["X"], text: "use the tool in hand" },
