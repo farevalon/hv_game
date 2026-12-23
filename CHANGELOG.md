@@ -44,6 +44,10 @@ All notable changes to this project are documented here. The format follows
 - The play-mode walk through E04's phone, breaker and extinguish steps against the trace (T-90's third done item) and
   the overheat alarm text of the transformer tank (overheat emergencies, v2.1).
 
+#### Usage
+
+**Claude Code usage:** 1 session, 1,014,549,804 tokens (10,050 in / 3,340,923 out / 18,446,571 cache write / 992,752,260 cache read), API-equivalent cost $365.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#55 (all work since 2026-12-22), so the lines overlap.
+
 ### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), merged 2026-12-23)
 
 #### Added
