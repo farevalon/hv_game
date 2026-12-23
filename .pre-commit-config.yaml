@@ -7,9 +7,9 @@ repos:
       # Unity writes its YAML, settings and .meta files itself (trailing spaces, no final newline); fixing them
       # would only be undone by the next Editor run.
       - id: trailing-whitespace
-        exclude: ^(unity/|rules/HvGame\.Rules/.*\.meta$)
+        exclude: &unity_written ^(unity/(ProjectSettings/|Packages/packages-lock\.json$|.*\.(meta|asset|unity|prefab|mat|inputactions)$)|rules/HvGame\.Rules/.*\.meta$)
       - id: end-of-file-fixer
-        exclude: ^(unity/|rules/HvGame\.Rules/.*\.meta$)
+        exclude: *unity_written
       - id: check-yaml
         args: [--unsafe]  # mkdocs.yml uses !!python tags
       - id: check-toml
