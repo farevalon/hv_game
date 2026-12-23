@@ -11,7 +11,8 @@ section of a substation. English UI only. Status: WIP prototype for a 6–10 h a
 ```bash
 uv sync                                   # install (Python 3.12, dev tools in the dev group)
 uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/)
-uv run python main.py --no-serve          # only write web/data/cases.json
+uv run python main.py --no-serve          # only write web/data/cases.json (+ the Unity copy)
+uv run hv-game export --unity            # write unity/Assets/StreamingAssets/cases.json (--check: fail if stale)
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
 uv run hv-game validate                   # check cases/pool.yaml against the schema
 uv run hv-game cases --seed 42            # which 5 cases a seed selects
@@ -25,6 +26,7 @@ uv run python scripts/parity.py           # regenerate tests/parity/*.json (seed
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
+unity test unity --mode EditMode --output D:/claude-tmp/editmode.xml -- -nographics   # Unity edit-mode tests (batchmode)
 ```
 
 `dotnet` must be the .NET 8 SDK. If `dotnet --list-sdks` shows only an old SDK (a 2.1 in `C:\Program Files\dotnet`
@@ -78,6 +80,13 @@ Two halves joined by one JSON file:
   View models (T-191), derived from `Game` only: `TaskPanel.cs` (taskpanel.js: `Model`, `GuideLabels`, `Progress`,
   `RunLabel`), `Scada.cs` (scada.js `scadaModel`) and `Thermal.cs` (thermal.js's C06 thermogram, `IronColour`,
   `JointReading`, `DeltaClass` with the pool's bands; the C12 viewfinder comes with C12).
+- **Unity project (`unity/`, version 2)**: Editor 6000.7.1f1, URP (one tier, `Assets/Settings/URP-Web*.asset`),
+  WebGL target, Force Text, Input System only, linear colour space. `Packages/manifest.json` links the rules as
+  `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` (so Unity writes `.meta` files into `rules/HvGame.Rules`;
+  commit them; `Runtime/csc.rsp` makes CS8632 an error). `Assets/Scenes/Boot.unity` is the only scene in Build
+  Settings; `Assets/Scripts/HvGame.Game.asmdef` is the game assembly; tests in `Assets/Tests/EditMode` and
+  `Assets/Tests/PlayMode`. Run the Editor in batchmode only (`-batchmode -nographics`); details in
+  `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
 
 Invariants that span files:
 

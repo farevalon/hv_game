@@ -6,7 +6,47 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2, trace parity and C# view models ([#38](https://github.com/farevalon/hv_game/pull/38), not merged yet)
+### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), not merged yet)
+
+#### Added
+
+- `docs/unity-ui.md` (in the docs nav, linked from Development): wireframes of every v2.0 screen at 1366 × 768 with
+  notes for 1024 × 576, each with its layer (in-scene or overlay), data source and input action, including the HUD
+  tool bar with "Q: last tool", the SCADA full-screen view, the C06 thermogram, the death sequence and the unknown
+  release error; an Okabe-Ito palette with WCAG contrast ratios and a pattern and word for every zone and state;
+  the icon list of `web/js/icons.js`; VR (T-200) and mobile (T-177) notes; the UI Toolkit recommendation and
+  mapping; and the decisions on version 1's gaps (T-83).
+- `unity/`: the Unity project of version 2 (Editor 6000.7.1f1), created from the URP blank template with the Unity
+  CLI in batch mode: URP with one `URP-Web` tier, WebGL target, Force Text, visible meta files, linear colour space,
+  Input System Package only. Template samples, Collab and unused modules removed; `packages-lock.json` committed.
+  The rules library is a local package (`com.hvgame.rules`, `file:../../rules/HvGame.Rules`); `Assets/Scenes/Boot.unity`
+  (empty) is the only scene in Build Settings; game assembly `HvGame.Game`; edit-mode tests (rules assembly loads,
+  `Game.Num` prints JavaScript-style numbers under Mono, from T-78; Boot is the only build scene) and a play-mode
+  test (Boot loads) (T-84).
+- `unity/.gitignore`; `.gitattributes` keeps the `.meta` files Unity writes into `rules/HvGame.Rules` as LF text;
+  `rules/HvGame.Rules/Runtime/csc.rsp` makes CS8632 a compile error in Unity (T-84).
+- `hv-game export --unity` writes the pool to `unity/Assets/StreamingAssets/cases.json` (creating the folders),
+  byte-identical to `web/data/cases.json`; `--unity --check` fails with the command to run when the copy is missing
+  or stale. The whole pool is exported and the Unity game picks the release at run time. `main.py` writes both files
+  (with and without `--no-serve`); the file and its `.meta` are gitignored, the folder is committed with a README
+  (T-79, T-84).
+- Unity player name *HV Safety Trainer*, company *Fernando Arevalo Navas*; the `Web` quality level is WebGL's
+  default and excludes neither WebGL nor the mobile targets of version 3; uGUI removed (UI Toolkit only) (T-84).
+- `mkdocs.yml` validates link anchors (`validation: anchors: warn`), so `--strict` fails on a broken `#anchor`.
+
+#### Changed
+
+- The rules package depends on `com.unity.nuget.newtonsoft-json` 3.2.2, the Editor's built-in version, with the
+  same Newtonsoft.Json 13.0.2 DLL as the NuGet package `dotnet test` uses (verified from the Editor's tgz) (T-219).
+- pre-commit's whitespace and end-of-file hooks skip the files Unity writes itself (ProjectSettings, the lock file,
+  `.meta`, `.asset`, `.unity`, `.prefab`, `.mat`, `.inputactions`, the rules `.meta` files).
+- Docs: `docs/development.md` "Unity project (version 2)", CLAUDE.md and the README structure.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 374,434,683 tokens (5,246 in / 1,846,336 out / 10,703,739 cache write / 361,879,362 cache read), API-equivalent cost $166.54 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#38 (all work since 2026-12-22), so the lines overlap.
+
+### Version 2, trace parity and C# view models ([#38](https://github.com/farevalon/hv_game/pull/38), merged 2026-12-23)
 
 #### Added
 

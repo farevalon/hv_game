@@ -16,6 +16,10 @@ theme:
     - powershell
   navigation_depth: 3
 
+# Broken #anchors in links are warnings, so --strict fails on them too.
+validation:
+  anchors: warn
+
 nav:
   - Overview: index.md
   - User guide: user-guide.md
@@ -27,6 +31,7 @@ nav:
   - Kanban: kanban.md
   - Development: development.md
   - Unity license for CI: unity-ci.md
+  - Unity UI (v2.0 wireframes): unity-ui.md
   - Tools to install: tools.md
   - API reference: api.md
   - Requirements map: requirements.md

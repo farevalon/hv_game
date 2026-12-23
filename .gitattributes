@@ -50,6 +50,9 @@ unity/**/*.inputactions text eol=lf
 unity/**/*.uss text eol=lf
 unity/**/*.uxml text eol=lf
 
+# The local package com.hvgame.rules (rules/HvGame.Rules) lives outside unity/; Unity writes .meta files there too
+rules/HvGame.Rules/**/*.meta text eol=lf
+
 # Exceptions: Unity writes these .asset files in binary even with Force Text. They come after the YAML lines so
 # they win, and go to LFS (a text attribute with autocrlf would corrupt them).
 unity/**/LightingData.asset filter=lfs diff=lfs merge=lfs -text -eol

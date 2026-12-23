@@ -139,6 +139,80 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   first `uv run` may create the environment), and the tests then fail with a message that says so, instead of
   hanging.
 
+## Unity project (version 2)
+
+`unity/` is the Unity project of version 2: Editor 6000.7.1f1, URP, for WebGL. It was created with the Unity CLI
+(`unity projects create unity --template 3d --bare --no-cloud`); `--template 3d` names the Editor's built-in URP
+blank template, `com.unity.template.urp-blank` 17.3.2, and its samples were removed. The build target is not a
+project setting: Unity keeps the active platform in the ignored `Library/`, so pass `-buildTarget WebGL` when you
+open, test or build the project headless (and switch to Web in Build Profiles in the Editor). Run the Editor only in batch mode on shared machines; the agents never open a
+visible Editor window.
+
+```text
+unity/
+  Assets/Scenes/Boot.unity          empty boot scene, the only scene in Build Settings
+  Assets/Scripts/HvGame.Game.asmdef the game assembly (references HvGame.Rules and Unity.InputSystem)
+  Assets/Settings/URP-Web*.asset    the one URP tier (pipeline + renderer); a mobile tier gets a URP-Mobile pair
+  Assets/Tests/EditMode             edit-mode tests (HvGame.Tests.EditMode, Editor only)
+  Assets/Tests/PlayMode             play-mode tests (HvGame.Tests.PlayMode)
+  Assets/InputSystem_Actions.inputactions   the Input System's project-wide actions (from the template)
+  Packages/manifest.json            packages; packages-lock.json is committed
+  ProjectSettings/                  Force Text YAML
+```
+
+- **Settings:** asset serialization Force Text, visible meta files, linear colour space, Active Input Handling =
+  Input System Package only (no legacy Input Manager, ready for VR), one quality level `Web` that uses
+  `URP-Web.asset` (also the default render pipeline) and is WebGL's default (it excludes no platform the game
+  targets); player name *HV Safety Trainer*, company *Fernando Arevalo Navas*.
+- `ProjectSettings/PackageManager.policy` is the project's package security policy (Project Settings > Package
+  Manager > Security; the default threshold accepts packages from Unity, the Asset Store and your organizations).
+  It applies to every contributor, so it is committed, not ignored.
+- **Packages:** URP 17.7.0, Input System 6.7.0, Test Framework 1.9.0, the IDE packages (Rider, Visual
+  Studio) and the built-in modules the game may use; Collab and unused modules (2D physics, terrain, cloth, vehicles,
+  wind, video, AI navigation, analytics, ...) are removed to keep the WebGL build small. UI Toolkit is the built-in
+  `com.unity.modules.uielements`; uGUI is removed (nothing depends on it, the UI is UI Toolkit only).
+- `Assets/StreamingAssets/` holds the pool `cases.json` (written by `uv run hv-game export --unity`, gitignored);
+  its `README.md` keeps the folder and its GUID in git.
+- **The rules as a local package:** `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` (relative to
+  `unity/Packages/`). Unity compiles the same sources as `dotnet test rules` and resolves its dependency
+  `com.unity.nuget.newtonsoft-json` 3.2.2 (built into the Editor, Newtonsoft.Json 13.0.2). Unity writes `.meta`
+  files into `rules/HvGame.Rules/`; they are committed so GUIDs stay stable. `Runtime/csc.rsp`
+  (`-warnaserror+:CS8632`) makes a missing `#nullable enable` a compile error in Unity too.
+- **Tests:** `HvGame.Tests.EditMode` checks that the rules assembly loads, that `Game.Num` prints numbers as
+  JavaScript does under Mono (`Num(0.1 + 0.2) == "0.30000000000000004"`, `Num(2.25) == "2.25"`) and that Boot is
+  the only build scene; `HvGame.Tests.PlayMode` loads the Boot scene.
+- **Git:** `unity/.gitignore` keeps `Library/`, `Temp/`, `Obj/`, `Logs/`, `UserSettings/`, `Builds/` and the
+  generated `*.csproj`/`*.sln` out; binaries go to Git LFS (see [Git LFS](#git-lfs)). The whitespace hooks of
+  pre-commit skip what Unity writes itself (`ProjectSettings/`, `packages-lock.json`, `.meta`, `.asset`, `.unity`,
+  `.prefab`, `.mat`, `.inputactions`, and the rules `.meta` files); scripts and asmdefs are checked.
+
+Open, compile and test it headless (the Editor's first import takes several minutes; caches stay in `unity/Library`):
+
+```bash
+# compile check: import and compile, then quit (read the log for "error CS")
+D:/UnityEditors/6000.7.1f1/Editor/Unity.exe -batchmode -nographics -quit -projectPath unity -buildTarget WebGL -logFile D:/claude-tmp/unity-open.log
+# edit-mode tests (Unity's -runTests); --mode PlayMode for the play-mode tests
+unity test unity --mode EditMode --output D:/claude-tmp/editmode-results.xml --timeout 1500 -- -nographics
+```
+
+To work in the Editor, open `unity/` in Unity Hub or with `unity open unity` (accept the Editor terms once when
+asked). Always open the `unity/` folder, never the repository root.
+
+### Case data for the Unity game
+
+The Unity game reads the same pool JSON as the web game from `unity/Assets/StreamingAssets/cases.json`.
+`uv run hv-game export --unity` writes it (byte-identical to `web/data/cases.json`), `main.py` writes both files on
+every start, and `uv run hv-game export --unity --check` fails when the copy is missing or stale. The file holds every
+release subset (`releases` in the pool); the game picks the release at run time, like `/play/?release=`, so there is
+no `--release` on export. The file and the `.meta` Unity creates for it are gitignored: run the export before opening
+the project or starting a batchmode run (the CI Unity job does the same).
+
+## Unity UI (version 2)
+
+The screens of version 2.0 are designed on [Unity UI (v2.0 wireframes)](unity-ui.md): one wireframe per screen
+with its data source and input action, the colour-blind-safe palette, the icon list and the UI Toolkit mapping.
+Read it before building or changing a Unity screen, and keep it in step when a screen changes.
+
 ## Trailer
 
 `web/assets/trailer/trailer.mp4` (and `poster.jpg`) is a 45 s trailer with music: six scenes of one run (seed 42),
