@@ -204,6 +204,35 @@ Sources: [unity-builder releases](https://github.com/game-ci/unity-builder/relea
 [GitHub-hosted runners](https://docs.github.com/en/actions/using-github-hosted-runners/using-github-hosted-runners/about-github-hosted-runners)
 and [Actions billing](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions).
 
+## Publishing at /unity/
+
+Version 2 goes live at `/unity/` on GitHub Pages only when it is playable (user decision, 2026-12-22). The switch is a
+**repository variable**, not a secret: `UNITY_PUBLISH` (Settings → Secrets and variables → Actions → Variables).
+
+- **Off** (unset, or anything but `true`; the state until the release): `scripts/assemble_site.sh` writes a small
+  "coming soon" page at `/unity/` in the docs' colours, linking `/play/` (the current three.js game), `/v1/play/`
+  and the documentation. No Unity build is downloaded, and a finished `unity.yml` run does not redeploy the site.
+- **On** (`true`): after the usual site assembly, `.github/workflows/pages.yml` looks up, with `gh api`, the
+  successful `unity.yml` runs on `main`, newest first, takes the first whose `unity-webgl` artifact has not expired,
+  downloads it with `gh run download` (the job has `actions: read`) and runs `scripts/assemble_unity.sh`, which
+  replaces the "coming soon" page with the build. If no such artifact exists, the step fails with an error that
+  says so and nothing is deployed; the live site stays as it was. Artifacts are kept 5 days, so after a quiet week
+  re-run the last Unity run on `main` first (Actions → Unity → the run → Re-run all jobs; `unity.yml` has no
+  manual trigger). A green Unity run on `main` triggers the Pages workflow (`workflow_run`), so a new build goes
+  live by itself.
+- **Who turns it on:** the maintainer, after the slice tester pass, as part of the release task T-195, with the
+  user's OK. Agents do not change repository variables.
+- **No Unity, no LFS in Pages:** the Pages job only downloads the finished build; it checks out with `lfs: false`
+  and needs no Unity secrets.
+- **MIME types:** GitHub Pages sets the types from the extension and sends no `Content-Encoding`. The build uses
+  Brotli with the decompression fallback (see [Development](development.md)), so its `Build/` files end in
+  `.unityweb` and are served as `application/octet-stream`; the loader detects the compression and decompresses
+  them in JavaScript. `assemble_unity.sh` refuses a build with `.br`/`.gz` files (no fallback), which would not
+  start on Pages.
+
+To check the "coming soon" page locally: `uv run hv-game export`, `mkdocs build --strict`, then
+`bash scripts/assemble_site.sh` and open `site/unity/index.html`.
+
 ## Sources
 
 Checked on 2026-12-22.

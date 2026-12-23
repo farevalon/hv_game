@@ -1,4 +1,6 @@
-# Publishes one GitHub Pages site: docs at /, the game at /play/, the kanban dashboard at /kanban/, frozen v1 at /v1/play/.
+# Publishes one GitHub Pages site: docs at /, the game at /play/, the kanban dashboard at /kanban/, frozen v1 at /v1/play/,
+# and version 2 (Unity) at /unity/: a 'coming soon' page, or, when the repository variable UNITY_PUBLISH is `true`,
+# the `unity-webgl` artifact of the latest successful unity.yml run on main (no Unity, no LFS here; docs/unity-ci.md).
 # Repo setting: Pages -> Source: GitHub Actions. The docs build is the same command as the CI docs job.
 name: Pages
 
@@ -15,11 +17,18 @@ on:
       - "CHANGELOG.md"
       - "scripts/assemble_site.sh"
       - "scripts/assemble_frozen.sh"
+      - "scripts/assemble_unity.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
+  # A new green Unity build on main republishes /unity/ (only when UNITY_PUBLISH is on, see the build job's `if`).
+  workflow_run:
+    workflows: [Unity]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
+  actions: read # find and download the unity-webgl artifact of unity.yml
   pages: write
   id-token: write
 
@@ -30,6 +39,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && vars.UNITY_PUBLISH == 'true')
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,6 +66,32 @@ jobs:
           persist-credentials: false
       - name: Add the frozen version 1 game at /v1/play/
         run: bash scripts/assemble_frozen.sh frozen/v1 v1
+      # Version 2 (Unity) goes live only when playable: the maintainer sets the repository variable UNITY_PUBLISH to
+      # `true` after the slice tester pass (T-195). Off (unset): /unity/ keeps assemble_site.sh's 'coming soon' page.
+      - name: Download the latest green Unity WebGL build (UNITY_PUBLISH)
+        if: vars.UNITY_PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          run_id=""
+          for id in $(gh api "repos/$REPO/actions/workflows/unity.yml/runs?branch=main&status=success&per_page=20" \
+                        --jq '.workflow_runs[].id'); do
+            if gh api "repos/$REPO/actions/runs/$id/artifacts?name=unity-webgl" \
+                 --jq '.artifacts[] | select(.expired | not) | .id' | grep -q .; then
+              run_id="$id"
+              break
+            fi
+          done
+          if [ -z "$run_id" ]; then
+            echo "::error::UNITY_PUBLISH is true, but no successful unity.yml run on main has an unexpired unity-webgl artifact (kept 5 days). Re-run the Unity workflow on main, or set UNITY_PUBLISH to false (docs/unity-ci.md)."
+            exit 1
+          fi
+          echo "Unity WebGL build from run $run_id"
+          gh run download "$run_id" --repo "$REPO" --name unity-webgl --dir unity-webgl
+      - name: Serve the Unity build at /unity/ (UNITY_PUBLISH)
+        if: vars.UNITY_PUBLISH == 'true'
+        run: bash scripts/assemble_unity.sh unity-webgl
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### /unity/: coming-soon page and publish switch (PR link pending, not merged yet)
+
+#### Added
+
+- `/unity/` on GitHub Pages: `scripts/assemble_site.sh` writes a small "coming soon" page in the docs' colours that
+  links `/play/`, `/v1/play/` and the documentation (T-100). Version 2 goes live there only when playable.
+- Publish switch: with the repository variable `UNITY_PUBLISH` set to `true`, `pages.yml` downloads the
+  `unity-webgl` artifact of the latest successful `unity.yml` run on `main` (`gh run download`, `actions: read`)
+  and the new `scripts/assemble_unity.sh` serves it at `/unity/`; it fails with a clear error if no unexpired
+  artifact exists, and refuses a build without the decompression fallback. A green Unity run on `main` triggers
+  Pages (`workflow_run`) only while the switch is on. The Pages job still needs no Unity and no LFS. The
+  maintainer turns the switch on in T-195, after the slice tester pass.
+- Tests in `tests/test_workflows.py` for pages.yml (switch off keeps the coming-soon page, switch on runs the
+  artifact steps, never LFS) and for `assemble_unity.sh`. Docs: `docs/unity-ci.md` (Publishing at /unity/),
+  `docs/development.md`, `docs/architecture.md`, `CLAUDE.md`.
+
 ### Version 2, Unity boot and WebGL build ([#50](https://github.com/farevalon/hv_game/pull/50), not merged yet)
 
 #### Added

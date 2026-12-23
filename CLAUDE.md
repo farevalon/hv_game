@@ -230,6 +230,11 @@ this section for the project's specifics:
 - Docs: MkDocs `readthedocs` theme, `mkdocs build --strict`; Pages = docs at `/`, game at `/play/`, dashboard at
   `/kanban/` (assembled by `scripts/assemble_site.sh`, called from `.github/workflows/pages.yml` and from `render.yaml`,
   the Render static-site Blueprint with the same layout; Render is suspended, GitHub Pages is the live host).
+- `/unity/` (version 2): `assemble_site.sh` writes a 'coming soon' page there (links to `/play/`, `/v1/play/`). Only
+  when the repository variable `UNITY_PUBLISH` is `true` does `pages.yml` download the `unity-webgl` artifact of the
+  latest successful `unity.yml` run on main (`gh run download`, `actions: read`; fails if none is left) and
+  `scripts/assemble_unity.sh` put it at `/unity/`. pages.yml never needs Unity or LFS (`lfs: false`). The maintainer
+  turns the switch on after the slice tester pass (T-195), not an agent.
 - Frozen versions: version 1 (three.js) is tag `v1.0.0`, published unchanged at `/v1/play/` by `pages.yml`
   (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work,
   such as version 2 in Unity, goes on `main` and must leave `/v1/play/` working.
