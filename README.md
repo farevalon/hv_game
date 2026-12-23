@@ -47,7 +47,7 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 2. Read the five stations on the start screen and click **Start**. Then click into the view to capture the mouse.
 3. Move with **W A S D** and look with the mouse. Aim the crosshair at equipment and press **E** to act, inspect or
    answer. Press **I** to put on PPE or pick tools, **1–9** or the mouse wheel to choose the tool in your hand,
-   **Q** for the last tool (switch back and forth like in Quake) and **X** to use it, **V** to switch between third and first person, and **M** for
+   **Q** for the next tool (step through all you carry, like in Quake) and **X** to use it, **V** to switch between third and first person, and **M** for
    sound on or off, **T** to hide or show the task panel. Tick **Guide me** on the start screen for numbered
    markers above the stations in route order (current one yellow, done ones ticked). Where a part must be replaced at height, **E** on the
    ladder climbs it (you cannot walk while on it) and **C** climbs down; climbing before the part is switched off

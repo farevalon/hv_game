@@ -1,6 +1,6 @@
 // Player controls: pointer-lock mouse look, WASD/arrow movement, collision with station footprints, and the
 // camera (third person over the shoulder by default, V = first person). Input is kept apart from the game rules
-// (game.js), so a VR controller can replace this module later; the mouse wheel, keys 1-9 and Q (last tool) only pick
+// (game.js), so a VR controller can replace this module later; the mouse wheel, keys 1-9 and Q (next tool) only pick
 // the tool in hand (main.js passes them to the game); VR = first person (setView("first"), and set
 // `allowThirdPerson = false` so V cannot switch back).
 import * as THREE from "three";
@@ -19,8 +19,8 @@ export function nextView(view, allowThirdPerson = true) {
   return view === "first" && allowThirdPerson ? "third" : "first";
 }
 
-/** Key that switches to the previously held tool (Quake's last-weapon toggle); main.js passes it to the game. */
-export const LAST_TOOL_KEY = "KeyQ";
+/** Key that steps to the next carried tool (Quake's next weapon); main.js passes it to the game. */
+export const NEXT_TOOL_KEY = "KeyQ";
 
 /** Tool slot (1-9) for a key code (Digit1-9 or Numpad1-9), else null (pure). */
 export function slotForKey(code) {

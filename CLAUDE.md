@@ -47,7 +47,7 @@ Two halves joined by one JSON file:
   `web/js/random.js` and `web/js/zones.js`.
 - **Game (static, `web/`)**: ES modules + vendored three.js 0.170 via an import map, no build step.
   `main.js` wires everything; `game.js` holds all rules (route, steps, zones, penalties, report, the tool in hand:
-  1–9/wheel select a carried tool, `Q` → `switchToLastTool` (back to `previousHeld`, Quake-style), `X` → `useHeldTool`, steps of `type: use`) and is pure (no
+  1–9/wheel select a carried tool, `Q` → `nextTool` (the next carried tool in slot order, wrapping; Quake's next weapon), `X` → `useHeldTool`, steps of `type: use`) and is pure (no
   three.js/DOM) so `tests/js/game.test.mjs` runs it in Node; `stations.js` has one builder per `station` value;
   `controls.js` is input plus camera placement (third person by default, `V` = first person; VR forces first
   person; `climbTo` puts the feet on a ladder and locks movement, `C` climbs down via `game.climbDown`); `player.js` is the worker model, its animations and the first-person view model of the held tool (no rules); `thermal.js` draws the C06 heat map and the C12 live viewfinder of the held thermographic camera (pure; `deltaClass` applies the pool's `thermography` bands);

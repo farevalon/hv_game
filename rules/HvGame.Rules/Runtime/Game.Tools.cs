@@ -33,26 +33,25 @@ namespace HvGame.Rules
             {
                 return Held;
             }
-            PreviousHeld = Held;
             Held = next;
             Emit("held", next);
             return next;
         }
 
         /// <summary>
-        /// Key Q (Quake's last-weapon toggle): swap the tool in hand with the previously held one, so repeated Q
-        /// toggles between the two. No-op (returns the hand unchanged, no event) if there is no previous tool, the hand
-        /// was empty before, or the previous tool is no longer carried (put down).
+        /// Key Q (Quake's next weapon): hold the next carried tool in slot order (the 1-9 order of
+        /// <see cref="ToolSlots"/>, as the wheel), wrapping from the last to the first; an empty hand takes slot 1. No
+        /// tools carried: no-op (no event).
         /// </summary>
-        public string? SwitchToLastTool()
+        public string? NextTool()
         {
-            var last = PreviousHeld;
-            if (string.IsNullOrEmpty(last) || last == Held || !Equipped.Contains(last!)
-                || !Items.TryGetValue(last!, out var item) || item.Kind != "tool")
+            var slots = ToolSlots;
+            if (slots.Count == 0)
             {
                 return Held;
             }
-            return Hold(last);
+            var at = Held == null ? -1 : slots.ToList().IndexOf(Held);
+            return Hold(slots[(at + 1) % slots.Count]);
         }
 
         /// <summary>Key 1-9: hold the tool in slot <paramref name="n"/> (1-based). An empty slot or no tools gives feedback and keeps the hand.</summary>

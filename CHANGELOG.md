@@ -6,7 +6,32 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Laptop health: RAM ceiling 90 % (PR link pending, not merged yet)
+### Q steps to the next carried tool ([#47](https://github.com/farevalon/hv_game/pull/47), not merged yet)
+
+#### Changed
+
+- `Q` steps to the next carried tool, like Quake's next-weapon key (T-248, user request: Q should go through all
+  the selected tools, not only the last one). Each press holds the following tool in slot order (the 1-9 order of
+  `toolSlots`, as the wheel), wrapping from the last to the first; with an empty hand Q takes slot 1; with no tools
+  carried it does nothing (no message). 1-9 and the wheel are unchanged. `game.nextTool()` replaces
+  `switchToLastTool()`, `previousHeld` is gone (`held` is still emitted through `hold()`), and `LAST_TOOL_KEY` is
+  now `NEXT_TOOL_KEY`. C# twin: `Game.NextTool()` replaces `SwitchToLastTool()`, `PreviousHeld` removed.
+- Hints say *Q: next tool*: the start-screen controls, the in-hand message, the in-scene HUD (`IN HAND n · Q: next
+  tool`, and `HAND EMPTY (1-9 / wheel / Q)` as Q now takes slot 1 then), the user guide, the README, CLAUDE.md,
+  `docs/usage.md`, `docs/development.md` and `docs/unity-ui.md` (tool bar hint `Q: next`, no previous-tool badge,
+  the Input System action `NextTool`); the board texts of T-190 and T-200.
+
+#### Added
+
+- Node and NUnit tests: Q cycles through 3 tools, wraps, takes slot 1 from an empty hand, is a silent no-op with none
+  carried, skips a tool put down mid-cycle. The `tool-switch` trace now steps Q through all three tools with wrap
+  and from an empty hand (a trace `hold` op with null, as no key empties the hand while tools are carried);
+  every trace state drops `previousHeld`.
+
+**Claude Code usage:** 1 session, 663,537,604 tokens (7,556 in / 2,548,415 out / 14,051,401 cache write / 646,930,232 cache read), API-equivalent cost $255.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#46 (all work since 2026-12-22), so the lines overlap.
+(the game makes no LLM calls).
+
+### Laptop health: RAM ceiling 90 % ([#46](https://github.com/farevalon/hv_game/pull/46), merged 2026-12-23)
 
 #### Changed
 
@@ -14,7 +39,7 @@ All notable changes to this project are documented here. The format follows
   85-90 %, RED above 90 % for 3 minutes or 93 % at once. With RAM 80-85 % only one light agent works (no browser tests
   or Unity builds). CPU and temperature limits unchanged.
 
-### Touching live parts or an energised casualty electrocutes ([#45](https://github.com/farevalon/hv_game/pull/45), not merged yet)
+### Touching live parts or an energised casualty electrocutes ([#45](https://github.com/farevalon/hv_game/pull/45), merged 2026-12-23)
 
 #### Changed
 
