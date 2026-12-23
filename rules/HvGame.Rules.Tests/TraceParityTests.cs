@@ -118,7 +118,7 @@ namespace HvGame.Rules.Tests
             var report = (JObject)TraceJson.Ser(game.Report());
             Assert.That(report.Properties().Select(p => p.Name), Is.EquivalentTo(new[]
             {
-                "seed", "score", "max", "lives", "maxLives", "gameOver", "timeUp", "outages", "routeTimeLeft", "completed", "cases",
+                "seed", "score", "max", "percent", "passPercent", "passed", "lives", "maxLives", "gameOver", "timeUp", "outages", "routeTimeLeft", "completed", "cases",
             }));
             Assert.That(((JObject)report["cases"]![0]!).ContainsKey("common_mistake"), Is.True);
             Assert.That(TraceJson.Ser(CaseById("C07")).ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo("""{"case":"C07"}"""));

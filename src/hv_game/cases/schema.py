@@ -298,6 +298,12 @@ class Pool(_Model):
     items: list[Item]
     layout: Layout
     timing: Timing
+    pass_percent: int = Field(
+        default=80,
+        ge=1,
+        le=100,
+        description="Pass mark: the share of the maximum score (rounded percent) a finished run needs to pass.",
+    )
     cases: list[Case] = Field(min_length=POOL_SIZE, max_length=POOL_SIZE)
     emergencies: list[Emergency] = Field(min_length=1)
     thermography: Thermography | None = Field(default=None, description="Severity criteria for thermal readings.")

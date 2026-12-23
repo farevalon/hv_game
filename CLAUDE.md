@@ -120,6 +120,9 @@ Invariants that span files:
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches
   elevation + 2.25 m; negative elevation raises in all three; DL → violation always, DV → violation without the level's
   `required_ppe`).
+- **Game settings live in the pool too**: clocks (`timing`) and the pass mark (`pass_percent`, schema default 80,
+  1-100; the export always writes it, and game.js `report()` / C# `Game.Report` derive `percent`, `passPercent` and
+  `passed` from it, so `ui.js` and Unity keep no copy).
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
   must keep unprotected live parts ≥ `live_part_min_height_m` (3.0 m) and structures ≤ 5 m. Deliberate exception: the

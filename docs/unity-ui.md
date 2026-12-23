@@ -594,9 +594,10 @@ Layer: `overlay`. Version 1: `#report`, `Ui.report`.
 +----------------------------------------------------------------------------------------------+
 ```
 
-- **Data**: `Game.Report` (score, max, completed, cases with points, events, recommendation; lives, maxLives,
-  gameOver, timeUp, seed) and the release. Verdicts as in version 1: game over, time is up, *Passed* (no game over,
-  no time-out, everything completed, at least 80 %), or *Not passed (pass mark 80 %)*; the verdict starts with ✓
+- **Data**: `Game.Report` (score, max, percent, passPercent, passed, completed, cases with points, events,
+  recommendation; lives, maxLives, gameOver, timeUp, seed) and the release. Verdicts as in version 1: game over, time
+  is up, *Passed* (`Report.Passed`: no game over, no time-out, everything completed, at least the pool's
+  `pass_percent`, 80 %), or *Not passed (pass mark 80 %)*, the mark from `Report.PassPercent`; the verdict starts with ✓
   or ✗ so it does not rely on colour.
 - **Actions**: *Replay this route* (same seed and release), *New random route* (new seed, same release), *Copy
   seed* (new: copies `seed 42, release v2.0` and the replay URL to the clipboard; on WebGL through a small JS
@@ -829,8 +830,9 @@ Things version 1 does not have or does not define, and what 2.0 does:
 2. **Tool bar**: version 1 has no tool bar, only the IN HAND line and a cyan frame in the EQUIPPED row. Slots
    above 9 are reachable only by the wheel. 2.0 shows slots 1-9 and a `+n` cell (HUD wireframe, screen 4); the
    wheel reaches the rest.
-3. **Pass mark**: 80 % is a constant in `ui.js` (`PASS_PERCENT`), not in the pool or the C# `Game.Report`.
-   Decided: move it into `pool.yaml` or `Game` so both versions and the report share it.
+3. **Pass mark**: version 1 kept 80 % as a constant in `ui.js` (`PASS_PERCENT`). Done (T-232): it is
+   `pass_percent` in `cases/pool.yaml` (schema default 80, 1-100), and game.js's `report()` and the C#
+   `Game.Report` carry `percent`, `passPercent` and `passed`, so both versions show the same verdict.
 4. **Copy seed**: version 1 shows the run label but has no copy button. Decided: add it (needs a small WebGL
    JavaScript plugin for the clipboard).
 5. **Clock option** on the start screen (e.g. a practice run without a time limit): not in version 1. Decided:

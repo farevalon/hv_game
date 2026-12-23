@@ -117,7 +117,7 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   `SelectSlot` 1-9, `CycleTool`, `SwitchToLastTool` Q, `ToolSlots` in pool order) and X (`UseAction` kinds `use`,
   `wrongTool`, `idle`, `noTool`, `none`; `UseHeldTool` with the `[min_m, max_m]` window, `outside_zones` and the
   distractor charge once per step), plus the emergency's `Effect` passed through from the pool; `Game.Report.cs` the
-  report (every field of game.js's `report()`, `RouteTimeLeft` rounded as `Math.round`) and the hint for every step
+  report (every field of game.js's `report()`, `RouteTimeLeft` and `Percent` rounded as `Math.round`) and the hint for every step
   type and state. `GameReportTests` reads `web/js/game.js` and fails if `PENALTY`, `EMERGENCY_AFTER`, `MAX_LIVES`,
   `STATION_RADIUS`, `DEATH_SECONDS`, `WARNING_INTERVAL` or `VERDICT_RANK` changes without its C# twin. The casualty rules of C10 (`touch`, `pushFree`) come with T-199.
   `Equipped` is an insertion-ordered set like JavaScript's `Set`, so texts list items in game.js's order.

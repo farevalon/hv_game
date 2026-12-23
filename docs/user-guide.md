@@ -346,7 +346,7 @@ points.
 All clocks stop while a question is open (and while any menu, the inventory or a summary is open).
 
 You **pass** when all of these hold: no game over, no time-out (neither *Time is up* nor an outage), all stations
-and the emergency completed, and at least **80 %** of the maximum.
+and the emergency completed, and at least **80 %** of the maximum (the pass mark is set in the case pool).
 
 The final report is titled **Final report**, **Game over** (no lives left) or **Time is up** (route clock ran
 out). It shows your score, the stations completed (the emergency counts as one row), the lives left and the

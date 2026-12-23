@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Pass mark from the case pool (PR link pending, not merged yet)
+
+#### Changed
+
+- The pass mark (80 %) is `pass_percent` in `cases/pool.yaml` instead of the `PASS_PERCENT` constant in
+  `web/js/ui.js`. The schema validates it (integer 1-100, default 80, always written to `cases.json`); the C# `Pool`
+  reads it as a required field. game.js's `report()` and its C# twin `Game.Report` gain `percent`, `passPercent` and
+  `passed`, and the final report screen shows those instead of computing its own verdict. The parity traces in
+  `tests/parity/traces` are regenerated (only these three report fields added). Tests: schema (default, bounds,
+  export), Node (the verdict follows the pool value, at and one above the mark), C# (loader, report) (T-232).
+
 ### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), not merged yet)
 
 #### Changed
