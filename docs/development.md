@@ -160,6 +160,9 @@ unity/
   Assets/Scripts/Site/              SitePlan (pure: the greybox site from the pool's layout: ground, fence + gate at
                                     layout.start, route line, unfenced transformer and 5 m portal; background live
                                     parts for Game), SiteBuilder (primitives, colliders), SiteDimensions (T-87)
+  Assets/Scripts/Stations/          StationPlan (pure: a station from stations.js' builder at a slot, Data() =
+                                    the rules' StationData), StationTemplates (cabinet_24kv, control_room),
+                                    StationBuilder (primitives, colliders, effects), StationTarget/Live/Screen (T-88)
   Assets/Input/HvGame.inputactions  the one actions asset, the project-wide actions: Player map (every game input)
                                     and the template's UI map (UI Toolkit); no script reads devices directly
   Assets/UI/                        UI Toolkit: PanelSettings, Theme/ (Hv.tss, tokens.uss), Screens/ (Start)

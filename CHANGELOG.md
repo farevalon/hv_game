@@ -6,7 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### /unity/: coming-soon page and publish switch ([#53](https://github.com/farevalon/hv_game/pull/53), not merged yet)
+### v2.0 slice: station builders for C01 and the E04 kiosk ([#54](https://github.com/farevalon/hv_game/pull/54), not merged yet)
+
+#### Added
+
+- Station builders of the slice (T-88, `Assets/Scripts/Stations/`): `StationPlan` ports stations.js' `cabinet_24kv`
+  (C01: open cell with the 24 kV terminations, barrier spot 2.0 m in front, the barrier parked behind) and
+  `control_room` (the E04 kiosk: panel wall, SCADA screen, phone, breaker control, the other kiosk targets, the
+  closed 460 V panel and its smoke) at a layout slot, and gives the rules' `StationData` (live parts, targets,
+  approach, stands). `StationBuilder` makes primitives with box colliders on solid parts and trigger colliders with
+  `StationTarget` / `StationLive` / `StationScreen` for the aim, and runs the visual effects (barrier moves, smoke
+  clears). Edit-mode `StationTests`: the StationData equals the traces' station input for C01 (slots 1, 3, 4) and the
+  kiosk within 1e-6 m, every step target exists with a collider, the built colliders match the data, and every slot
+  stays inside the fence and under 5 m.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 940,443,092 tokens (9,500 in / 3,138,605 out / 17,792,703 cache write / 919,502,284 cache read), API-equivalent cost $343.20 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#53 (all work since 2026-12-22), so the lines overlap.
+
+### /unity/: coming-soon page and publish switch ([#53](https://github.com/farevalon/hv_game/pull/53), merged 2026-12-23)
 
 #### Added
 

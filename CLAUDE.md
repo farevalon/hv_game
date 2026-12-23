@@ -122,6 +122,12 @@ Two halves joined by one JSON file:
   bushings at 2.3 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
   traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
   sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up.
+  `Assets/Scripts/Stations/` (T-88): `StationPlan.For(case, slot)` is a station as data (stations.js' builder for the
+  case's `station`, in `StationTemplates`: `cabinet_24kv` and `control_room` only; others throw) and its `Data()` is
+  the `StationData` for `Game`, equal to the traces' station input (`StationTests`); change a template together with
+  stations.js and `node scripts/traces.mjs`. `StationBuilder` makes primitives: solid parts block, targets/live
+  parts/SCADA screen are triggers with `StationTarget`/`StationLive`/`StationScreen` for the aim; `ApplyEffect`
+  runs stations.js' visual effects (barrier, smoke).
   New Unity code and assets need their `.meta`
   files committed.
 
