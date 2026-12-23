@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Kanban dashboard: live view across branches (PR link pending, not merged yet)
+
+#### Added
+
+- Live board for the local dashboard (T-239): `src/hv_game/kanban/live.py` merges the checkout's working-tree
+  `kanban/board.json` with the board of every worktree (`git worktree list`, uncommitted changes included) and of
+  every local branch (one `git cat-file --batch`). Per task the most advanced status wins (backlog < planned <
+  research < in_progress < review < testing < done), tasks that exist only on a branch are included, and each task
+  records its source and whether it is ahead of the local board. Branches without a board are skipped, invalid
+  boards with a warning; detached worktrees are named after their folder. Read-only.
+- `main.py` (both the full server and `--kanban`) serves it at `/kanban/live.json`, computed on every request
+  (`Cache-Control: no-store`), still bound to 127.0.0.1. GitHub Pages and `scripts/assemble_site.sh` are unchanged
+  and keep showing the committed board.
+- Dashboard: a "show live (all branches)" toggle (on by default, only on localhost; remembered in the browser) and
+  a badge "on <branch> · not merged" with a tooltip on cards whose status comes from another branch or worktree;
+  the header counts them and lists any warnings in its tooltip. Helpers in `web/kanban/live.js`.
+- Tests: `tests/test_kanban_live.py` (merge rules, parsers, a temporary repository with branches, a broken board,
+  a worktree with uncommitted changes and a detached one, nothing written), `/kanban/live.json` handler tests in
+  `tests/test_cli.py`, `tests/js/kanban.test.mjs`.
+
 ### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), not merged yet)
 
 #### Added

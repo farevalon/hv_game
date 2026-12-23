@@ -60,6 +60,8 @@
     .card summary { cursor: pointer; color: var(--muted); }
     .card details p { margin: 4px 0; }
     .card details ul { margin: 4px 0; padding-left: 18px; }
+    .card .live { display: table; margin-top: 6px; color: var(--muted); font-size: .72rem; border: 1px dashed var(--muted); border-radius: 4px; padding: 0 6px; cursor: help; }
+    #updated[title] { cursor: help; text-decoration: underline dotted; }
     .empty { color: var(--muted); font-style: italic; padding: 4px; }
     .error { background: #ffebee; color: #b71c1c; padding: 12px; border-radius: 8px; }
   </style>
@@ -80,14 +82,20 @@
     <section class="summary" id="summary" aria-label="Tasks per stage"></section>
     <section class="board" id="board"></section>
   </main>
-  <script>
+  <script type="module">
+    import { isLocalHost, liveBadge, liveSummary } from "./live.js";
     const TITLES = { backlog: "Backlog", planned: "Planned", research: "Research", in_progress: "In progress", review: "Review", testing: "Testing", done: "Done" };
     const OWNERS = { backlog: "planner", planned: "planner", research: "researcher", in_progress: "executor", review: "reviewer", testing: "tester", done: "" };
     const AGENTS = ["planner", "researcher", "executor", "reviewer", "tester", "generalist"];
     let board = null;
     let agentFilter = null;
     let groupBy = "stage";
+    // Live view (local server only): the board merged across all local branches and worktrees, on by default.
+    const local = isLocalHost(location.hostname);
+    let liveAvailable = local;  // turns false if the server has no live.json (an older main.py or a plain server)
+    let liveOn = true;
     try {
+      liveOn = localStorage.getItem("kanban-live") !== "off";
       agentFilter = localStorage.getItem("kanban-agent");
       if (!AGENTS.includes(agentFilter)) agentFilter = null;  // a stale saved name would filter everything away
       groupBy = localStorage.getItem("kanban-group") || "stage";
@@ -121,7 +129,16 @@
           tasks.filter((t) => t.agent === a && t.status !== "done").length, a)).join("");
       const filters = document.getElementById("filters");
       filters.innerHTML = `<span>Group by</span>` +
-        ["stage", "agent"].map((g) => `<button class="chip" data-group="${g}" aria-pressed="${groupBy === g}">${g}</button>`).join("");
+        ["stage", "agent"].map((g) => `<button class="chip" data-group="${g}" aria-pressed="${groupBy === g}">${g}</button>`).join("") +
+        (liveAvailable ? `<button class="chip" data-live aria-pressed="${liveOn}" title="Merge the boards of every local branch and worktree (uncommitted moves included); off: this checkout's board.json only">show live (all branches)</button>` : "");
+      const liveChip = filters.querySelector("[data-live]");
+      if (liveChip) {
+        liveChip.onclick = () => {
+          liveOn = !liveOn;
+          try { localStorage.setItem("kanban-live", liveOn ? "on" : "off"); } catch { /* ignore */ }
+          load();
+        };
+      }
       for (const chip of filters.querySelectorAll("[data-group]")) {
         chip.onclick = () => {
           groupBy = chip.dataset.group;
@@ -149,6 +166,7 @@
       const card = (t, showStage) => `
           <article class="card" style="--a: var(--${esc(t.agent)})">
             <span class="id">${esc(t.id)}</span>${esc(t.title)}${details(t)}
+            ${liveBadge(t, esc, TITLES)}
             <div class="meta">${showStage
               ? `<span class="stage" style="--s: var(--${esc(t.status)})">${esc(TITLES[t.status] ?? t.status)}</span>`
               : `<span class="agent">${esc(t.agent)}</span>`}
@@ -172,10 +190,30 @@
         boardEl.innerHTML = board.columns.map((c) => column(c, TITLES[c] ?? c, c,
           visible.filter((t) => t.status === c), OWNERS[c] ? `owner: ${OWNERS[c]}` : "", false)).join("");
       }
-      document.getElementById("updated").textContent = `loaded ${new Date().toLocaleTimeString()}`;
+      const updated = document.getElementById("updated");
+      const note = board.live ? liveSummary(board) : (liveError || "");
+      updated.textContent = (note ? `${note} · ` : "") + `loaded ${new Date().toLocaleTimeString()}`;
+      const warnings = board.live ? board.live.warnings : [];
+      if (warnings.length) updated.title = warnings.join("\n"); else updated.removeAttribute("title");
     }
 
+    let liveError = "";
     async function load() {
+      liveError = "";
+      if (liveAvailable && liveOn) {
+        try {
+          const response = await fetch(`live.json?t=${Date.now()}`);
+          if (response.ok) {
+            board = await response.json();
+            render();
+            return;
+          }
+          if (response.status === 404) liveAvailable = false;  // no live view on this server
+          else liveError = `live view failed (HTTP ${response.status}), showing this checkout's board`;
+        } catch (error) {
+          liveError = `live view failed (${error.message}), showing this checkout's board`;
+        }
+      }
       try {
         const response = await fetch(`board.json?t=${Date.now()}`);
         if (!response.ok) throw new Error(`board.json: HTTP ${response.status}`);

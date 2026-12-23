@@ -5,7 +5,7 @@ Usage::
     uv run python main.py            # export cases (web + Unity), serve on http://localhost:8000
     uv run python main.py --port 9000
     uv run python main.py --no-serve # export only (web/data and unity/Assets/StreamingAssets)
-    uv run python main.py --kanban   # serve only the kanban dashboard (no export)
+    uv run python main.py --kanban   # serve only the kanban dashboard (no export), live across local branches
 """
 
 from __future__ import annotations
@@ -13,12 +13,15 @@ from __future__ import annotations
 import argparse
 import functools
 import http.server
+import io
+import json
 import os
 import socket
 import sys
 from pathlib import Path
 
 from hv_game.cases.loader import EXPORT_PATH, ROOT, UNITY_EXPORT_PATH, export_pool, load_pool
+from hv_game.kanban.live import live_board
 
 WEB_DIR = ROOT / "web"
 
@@ -33,18 +36,48 @@ def build() -> list[Path]:
 
 
 BOARD = ROOT / "kanban" / "board.json"
+LIVE_ROUTE = "/kanban/live.json"
+"""The board merged across local branches and worktrees; only the local server has it (not GitHub Pages)."""
+
+
+def _route(path: str) -> str:
+    return path.split("?", 1)[0].split("#", 1)[0]
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
-    """Serve ``web/`` like the published site: game at ``/`` and ``/play/``, dashboard at ``/kanban/``."""
+    """Serve ``web/`` like the published site: game at ``/`` and ``/play/``, dashboard at ``/kanban/``.
+
+    Locally ``/kanban/live.json`` adds the live board (:func:`hv_game.kanban.live.live_board` over ``live_root``),
+    computed on every request so a reload shows moves made on other branches and worktrees.
+    """
+
+    live_root: Path = ROOT
 
     def translate_path(self, path: str) -> str:
-        route = path.split("?", 1)[0].split("#", 1)[0]
+        route = _route(path)
         if route == "/kanban/board.json":
             return str(BOARD)
         if route.startswith("/play/"):
             path = path[len("/play") :]
         return super().translate_path(path)
+
+    def send_head(self):
+        if _route(self.path) == LIVE_ROUTE:
+            return self.send_live()
+        return super().send_head()
+
+    def send_live(self):
+        """Send the merged board as JSON (500 with a message if the local board cannot be read)."""
+        try:
+            body, status = json.dumps(live_board(self.live_root), ensure_ascii=False).encode(), 200
+        except (OSError, ValueError) as error:
+            body, status = json.dumps({"error": str(error)}).encode(), 500
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        return io.BytesIO(body)
 
 
 class KanbanHandler(Handler):
@@ -60,6 +93,8 @@ class KanbanHandler(Handler):
             self.send_header("Location", "/kanban/")
             self.end_headers()
             return None
+        if route == LIVE_ROUTE:
+            return self.send_live()
         target = Path(self.translate_path(self.path)).resolve()
         inside = target == BOARD.resolve() or target.is_relative_to((WEB_DIR / "kanban").resolve())
         if not route.startswith("/kanban/") or not inside:  # /play/kanban/ would also map to web/kanban

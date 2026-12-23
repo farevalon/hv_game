@@ -68,7 +68,7 @@ are no paid services. The full guide is in the [user guide](https://farevalon.gi
 ```bash
 uv sync                          # Python 3.12 + dev tools
 uv run python main.py            # http://localhost:8000/ (game) and /kanban/ (dashboard)
-uv run python main.py --kanban   # only the dashboard, http://localhost:8000/kanban/
+uv run python main.py --kanban   # only the dashboard, http://localhost:8000/kanban/ (live across local branches)
 uv run python -m pytest          # tests (Python + JS logic via Node)
 uv run pre-commit install        # hooks, incl. the Conventional Commits message check
 ```
@@ -96,6 +96,7 @@ cases/pool.yaml         the 12 cases, voltage levels, PPE/tools, layout (single 
 src/hv_game/
   cases/                schema (pydantic), loader/exporter, seeded generator
   safety/zones.py       approach-zone rules (twin of web/js/zones.js)
+  kanban/live.py        live kanban board merged across local branches and worktrees (local dashboard)
   cli.py                hv-game command
 rules/                  version 2: C# rules library (HvGame.Rules, netstandard2.1, also a local Unity package) + NUnit tests
 global.json             pins the .NET SDK to 8.0.x for rules/

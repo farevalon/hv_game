@@ -403,6 +403,29 @@ The board appears on the [Kanban](kanban.md) page of this site (rendered at ever
 with a bar by stage, one box per agent (done / total and open; click to filter), one count box per stage on the
 same grid as the board so each sits above its column (hidden when the board wraps on narrow screens; the
 column headers keep the counts), then the cards (group by stage or by agent; local:
-`uv run python main.py --kanban`). `scripts/kanban.py sync` mirrors the tasks to GitHub
+`uv run python main.py --kanban`).
+
+**Live view (local only).** Agents move tasks on their own branches and in worktrees under `.claude/worktrees/`,
+often before committing, so the board of the `main` checkout lags until their pull requests merge. The local
+server therefore also serves `/kanban/live.json`, computed on every request by `src/hv_game/kanban/live.py`:
+
+- base: the checkout's working-tree `kanban/board.json`;
+- overlays: the working-tree board of every worktree (`git worktree list --porcelain`, uncommitted changes
+  included; a detached worktree is named after its folder) and the committed board of every local branch
+  (`git for-each-ref refs/heads`, read with one `git cat-file --batch`);
+- per task the most advanced status wins (backlog < planned < research < in_progress < review < testing < done);
+  tasks that exist only on a branch are included; each task records its source and whether it is ahead of the
+  local board;
+- branches without a board are skipped, an invalid board is skipped with a warning (shown in the tooltip of the
+  header line); nothing is ever written to other branches or worktrees.
+
+The dashboard turns this on by default when it runs on localhost ("show live (all branches)" switches back to the
+plain board) and marks the cards whose status comes from elsewhere with "on <branch> · not merged"; the tooltip
+names the branch or worktree and the local status. It reloads every minute, or on a page reload. GitHub Pages has
+no `live.json`, so `/kanban/` there shows the committed board without the toggle. One limit: a task moved *back*
+(a failed review) keeps showing its higher status while an older local branch still holds it; delete merged
+branches to clear that.
+
+`scripts/kanban.py sync` mirrors the tasks to GitHub
 Issues with `KANBAN_GITHUB_TOKEN` from `.env`; the token is never published. Syncing is outward-facing, so it
 runs only when the user asks.
