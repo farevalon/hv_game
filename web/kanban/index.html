@@ -232,7 +232,7 @@
     }
     load();
     setInterval(load, 60000);
-    // Laptop health (local server only): CPU and RAM from the load monitor, every 15 s.
+    // Laptop health (local server only): CPU, RAM and temperature from the load monitor, every 5 s.
     async function loadHealth() {
       const el = document.getElementById("health");
       try {
@@ -242,7 +242,7 @@
         el.className = badge.cls; el.textContent = badge.text; el.title = badge.title; el.hidden = false;
       } catch { el.hidden = true; }
     }
-    if (local) { loadHealth(); setInterval(loadHealth, 15000); }
+    if (local) { loadHealth(); setInterval(loadHealth, 5000); }
   </script>
 </body>
 </html>

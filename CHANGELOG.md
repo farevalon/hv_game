@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Laptop health: badge every 5 s, relaxed CPU limits (PR link pending, not merged yet)
+
+#### Changed
+
+- The dashboard's health badge reloads `/kanban/health.json` every 5 s instead of 15 s; the load monitor samples
+  every 5 s too (user request).
+- CPU % limits relaxed now that Turbo Boost is off and the temperature rule protects the hardware (user decision):
+  YELLOW from 80 %, RED above 90 % for 3 minutes or 95 % at once; up to three agents when CPU < 50 %, RAM < 70 % and
+  the cores < 75 °C. Temperature and RAM limits unchanged.
+
+
 ### Laptop health: temperature in the monitor and the dashboard badge ([#43](https://github.com/farevalon/hv_game/pull/43), not merged yet)
 
 #### Added
