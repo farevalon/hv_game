@@ -11,14 +11,13 @@ namespace HvGame.Game
 {
     /// <summary>
     /// The electrocution overlay (T-91), like hud.js' flash and fader and main.js' messages for the emergency, the
-    /// outage and the end of the run: a full-screen flash on <c>electrocuted</c> following
+    /// outage: a full-screen flash on <c>electrocuted</c> following
     /// <see cref="FlashSchedule.Opacity"/> (white-blue strobe at most 2.5 flashes a second, or with "Reduce flashing"
     /// one steady red fade), a fade to black at the end of the death sequence and back in after the respawn, and a
-    /// banner with the emergency's alarm, the rules' danger messages (electrocution, outage, route time-out) and, once
-    /// the run is over, its last message. Timing comes from the rules (<c>Game.DeathTime</c>), so a paused sequence
+    /// banner with the emergency's alarm (main.js composes it; it is not a rules <c>say</c>). The rules' messages
+    /// (electrocution, outage, route time-out, ...) show once, on the <see cref="MessagePanel"/>'s line (T-95). Timing comes from the rules (<c>Game.DeathTime</c>), so a paused sequence
     /// pauses the flash too. Never open; display only. Attaching it also adds the <see cref="DeathSequence"/> (freeze,
     /// respawn teleport, target refresh and push-out). Registered in <see cref="GamePanelRegistry"/> (HUD container).
-    /// TODO(T-95): when the message panel shows every <c>say</c>, drop the danger messages here.
     /// </summary>
     public sealed class ElectrocutionPanel : IGamePanel
     {
@@ -94,13 +93,6 @@ namespace HvGame.Game
 
             var events = runner.Events;
             _subscriptions.Add(events.On(GameEventNames.Respawn, _ => _fadeIn = FlashSchedule.DeathFadeSeconds));
-            _subscriptions.Add(events.On(GameEventNames.Say, e =>
-            {
-                if (e.Arg<string>(1) == "danger")
-                {
-                    Show(e.Arg<string>(0), Convert.ToDouble(e.Args[2], CultureInfo.InvariantCulture));
-                }
-            }));
             _subscriptions.Add(events.On(GameEventNames.Emergency, e =>
             {
                 // main.js: `${kase.alarm} Go to the control kiosk: ${Math.round(seconds)} s.` for 7 s.
@@ -110,7 +102,6 @@ namespace HvGame.Game
                     Show($"{emergency.Alarm} Go to the control kiosk: {seconds.ToString(CultureInfo.InvariantCulture)} s.", 7);
                 }
             }));
-            _subscriptions.Add(events.On(GameEventNames.Finished, _ => _bannerTime = double.PositiveInfinity));
             Sequence = DeathSequence.For(runner);
             Tick(0);
         }
@@ -125,9 +116,9 @@ namespace HvGame.Game
 
         private void Show(string text, double seconds)
         {
-            if (_banner == null || double.IsPositiveInfinity(_bannerTime))
+            if (_banner == null)
             {
-                return; // the run is over: its last message stays
+                return;
             }
             _banner.text = text;
             _banner.style.display = DisplayStyle.Flex;
@@ -168,7 +159,7 @@ namespace HvGame.Game
             _fade.style.opacity = FadeOpacity;
             _fade.style.display = FadeOpacity > 0.001f ? DisplayStyle.Flex : DisplayStyle.None;
 
-            if (_bannerTime > 0 && !double.IsPositiveInfinity(_bannerTime) && (_bannerTime -= dt) <= 0)
+            if (_bannerTime > 0 && (_bannerTime -= dt) <= 0)
             {
                 _banner.style.display = DisplayStyle.None;
                 _bannerShown = false;

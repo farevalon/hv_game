@@ -1,0 +1,44 @@
+/* Message line (T-95, docs/unity-ui.md screen 9), built by MessagePanel: bottom centre, the palette's fills with the
+   contrast table's text colour (white on info/success/danger, dark on the orange warning). Every colour is a token of
+   Theme/tokens.uss; the kind also has a symbol (never colour alone). */
+
+.message-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 40px;
+    flex-direction: row;
+    justify-content: center;
+}
+
+.message-line {
+    max-width: 70%;
+    padding: var(--space-s) var(--space-l);
+    font-size: 22px;
+    -unity-font-style: bold;
+    white-space: normal;
+    -unity-text-align: middle-center;
+    border-radius: 6px;
+    color: var(--text);
+    background-color: var(--fill-info);
+}
+
+.message--info {
+    background-color: var(--fill-info);
+    color: var(--text);
+}
+
+.message--success {
+    background-color: var(--fill-success);
+    color: var(--text);
+}
+
+.message--warning {
+    background-color: var(--zone-vicinity);
+    color: var(--panel);
+}
+
+.message--danger {
+    background-color: var(--fill-danger);
+    color: var(--text);
+}

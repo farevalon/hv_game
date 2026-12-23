@@ -170,12 +170,16 @@ unity/
                                     (ray from the camera centre through triggers, classified by the markers),
                                     AimPanel (tint or outline box, crosshair, prompt line; E/X to the rules) (T-90)
   Assets/Scripts/Ui/                HudModel/HudFormat (pure: Game + LastUpdate to the HUD's texts and states),
-                                    HudView (element tree, ZoneBar patterns), HudPanel (registry panel) (T-93)
+                                    HudView (element tree, ZoneBar patterns), HudPanel (registry panel) (T-93);
+                                    PanelModels (pure: InventoryModel, QuestionModel, MessageLog), InventoryPanel,
+                                    QuestionPanel, MessagePanel, PanelInput (UI-map actions) (T-95)
   Assets/Input/HvGame.inputactions  the one actions asset, the project-wide actions: Player map (every game input)
-                                    and the template's UI map (UI Toolkit); no script reads devices directly
+                                    and the UI map (UI Toolkit's, plus Answer1..4 on keys 1-4 for the question
+                                    card, T-95); no script reads devices directly
   Assets/UI/                        UI Toolkit: PanelSettings, Theme/ (Hv.tss, tokens.uss), Screens/ (Start, and
-                                    Game.uxml with one empty container per panel slot), Hud/ (Hud.uss, Aim.uss:
-                                    tokens only, checked by tests/test_unity_tokens.py)
+                                    Game.uxml with one empty container per panel slot), Hud/ (Hud.uss, Aim.uss),
+                                    Messages/, Overlay/, Inventory/, Question/ (one .uss each; all tokens only,
+                                    checked by tests/test_unity_tokens.py)
   Assets/Settings/URP-Web*.asset    the one URP tier (pipeline + renderer); a mobile tier gets a URP-Mobile pair
   Assets/Tests/EditMode             edit-mode tests (HvGame.Tests.EditMode, Editor only)
   Assets/Tests/PlayMode             play-mode tests (HvGame.Tests.PlayMode)

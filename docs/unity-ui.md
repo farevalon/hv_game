@@ -346,6 +346,12 @@ Layer: `overlay`. Version 1: `#inventory`, `Ui.inventory`.
 - **1024 × 576**: tabs PPE / Tools instead of both groups at once; cards 4 per row.
 - **v1 → v2.0**: tabs at the small size; the ON word and check mark. Keyboard/gamepad focus order (row by row) is
   needed for VR later (UI Toolkit has no custom navigation order, so the order follows the layout).
+- **Implemented in the slice (T-95)**: `InventoryPanel` (inventory container, `Inventory/Inventory.uss` and the
+  shared `Overlay/Overlay.uss`) with the pure `InventoryModel`: tabs PPE / Tools at every size (caption with the
+  count of equipped items), text cards (label, description, `✓ ON` and a 4 px `--zone-safe` border when equipped;
+  no icons yet), a click or Submit on a focused card calls `Game.ToggleItem`. Once a distractor is equipped its card
+  gets a red diagonal strike and `✗ UNSUITABLE` (the rules' message gives the reason); before that nothing marks
+  it. I toggles, Done or Esc closes; focus starts on the first card. Play stops while it is open (`Open`).
 
 ### 8. Question card
 
@@ -373,6 +379,10 @@ Layer: `overlay`. Version 1: `#question`, `Ui.question`.
 - **Feedback**: `✓ Correct.` or `✗ Not safe.` in words, plus the colour; the right option gets a tick, a wrong
   pick a cross.
 - **1024 × 576**: options full width, at least 44 px high.
+- **Implemented in the slice (T-95)**: `QuestionPanel` (question container, `Question/Question.uss`) with the pure
+  `QuestionModel`; opens on the rules' `question` event, keys 1-4 are the `UI` map's Answer1..4 (also the keypad).
+  Esc closes only once answered (as Continue); Submit/Esc in the frame of the answer is ignored, so the Enter that
+  picked a focused option cannot skip the explanation.
 
 ### 9. Message line and log
 
@@ -389,6 +399,10 @@ Layer: `in-scene` (bottom centre). Version 1: `Hud.say(text, kind, seconds)`.
 - **Log (new)**: the last 20 messages, newest first, with the station number, readable in Pause (screen 15).
   Version 1 has no log, so a message that is replaced quickly is lost; the log fixes that without changing the line.
 - **1024 × 576**: font one step smaller, two lines at most (ellipsis).
+- **Implemented in the slice (T-95)**: `MessagePanel` (HUD container, after the electrocution flash so a message stays
+  readable over the death fade; `Messages/Messages.uss`) with the pure `MessageLog` (line, seconds, last 20 newest
+  first with the station number; after the run the last message stays). It is the only place a `say` message shows:
+  the electrocution banner keeps only the emergency alarm, which main.js composes and is not a `say`.
 
 ### 10. Aim prompt
 
@@ -811,8 +825,8 @@ for 1024 × 576), one controller per screen, and one `UiRouter` that shows one o
 - Every action named on this page is an Input System action in one map (`Player`: Move, Look, Sprint, LockCursor,
   Interact, UseHeldTool, SelectSlot1..9, CycleTool, NextTool, ClimbDown, Inventory, ToggleTaskPanel, ToggleView,
   ToggleSound, Pause, Help; `UI`: Submit, Cancel, Answer1..4). The asset is `unity/Assets/Input/HvGame.inputactions`
-  (T-89: the Player map without Help, which comes with its screen; the `UI` map is still the template's, Answer1..4
-  come with the question card). Keyboard/mouse and gamepad bindings; an edit-mode test keeps Player free of shared
+  (T-89: the Player map without Help, which comes with its screen; the `UI` map is the template's plus Answer1..4 on
+  keys 1-4 and the keypad, T-95). Keyboard/mouse and gamepad bindings; an edit-mode test keeps Player free of shared
   controls. Prompts and Help read the binding display strings,
   so no text hard-codes a key.
 - **In-scene HUD option**: the legend, status, tool bar, message line and prompt are world-space panels already;
