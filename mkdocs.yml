@@ -29,6 +29,7 @@ nav:
   - Safety basis: safety-basis.md
   - Case pool: cases.md
   - Kanban: kanban.md
+  - Future features: future-features.md
   - Development: development.md
   - Unity license for CI: unity-ci.md
   - Unity UI (v2.0 wireframes): unity-ui.md

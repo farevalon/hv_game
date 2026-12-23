@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Plan v2.0 as a 5-day vertical slice (PR not opened yet)
+
+#### Changed
+
+- Version 2 re-planned for a hard 5-day limit (T-249, user decision 2026-12-23): v2.0.0 is a vertical slice, case
+  C01 then emergency E04 end to end in Unity with simple geometry, built and tested on GitHub (GameCI, T-101 first;
+  the laptop runs edit-mode tests only), released at `/unity/` and frozen at `/v2/unity/` on day 5 with the user's
+  OK. Unity tasks narrowed to the slice (T-86 to T-106, T-192, T-195, T-196); new tasks T-250 (GameCI version and
+  editor image), T-251 (Boot slice route) and T-252 (Game scene wiring). CLAUDE.md states the scope.
+
+#### Added
+
+- `docs/future-features.md` (in the docs nav, linked from the README): the 64 non-essential tasks taken off the
+  board (version 3 mobile, the other v2.0 and v2.1 cases, VR, Unity polish, version 1 polish, tooling), grouped,
+  by their old ids. `tests/test_kanban.py` checks that task ids are unique.
+
 ### Q steps to the next carried tool ([#47](https://github.com/farevalon/hv_game/pull/47), not merged yet)
 
 #### Changed

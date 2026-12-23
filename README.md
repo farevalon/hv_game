@@ -122,6 +122,7 @@ The docs site covers:
 - [development](https://farevalon.github.io/hv_game/development/)
 - [API reference](https://farevalon.github.io/hv_game/api/)
 - [requirements map](https://farevalon.github.io/hv_game/requirements/)
+- [future features](https://farevalon.github.io/hv_game/future-features/) (planned after v2.0.0; source: [docs/future-features.md](docs/future-features.md))
 - [changelog](CHANGELOG.md)
 
 Hosting: GitHub Pages (`.github/workflows/pages.yml`; it also publishes the frozen version 1 from tag `v1.0.0` at
