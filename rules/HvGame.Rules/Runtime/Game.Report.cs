@@ -9,20 +9,30 @@ namespace HvGame.Rules
     public sealed partial class Game
     {
         /// <summary>The final report (game.js <c>report()</c>), also carried by the <c>finished</c> event.</summary>
-        public Report Report() => new Report
+        public Report Report()
         {
-            Seed = Seed,
-            Score = Score,
-            Max = Cases.Count * 100,
-            Lives = Lives,
-            MaxLives = MaxLives,
-            GameOver = GameOver,
-            TimeUp = TimeUp,
-            Outages = Outages,
-            RouteTimeLeft = JsRound(RouteTime),
-            Completed = Results.Count(r => r.Completed),
-            Cases = Cases.Select((kase, i) => new ReportCase(Results[i], kase.Recommendation, kase.CommonMistake)).ToList(),
-        };
+            var max = Cases.Count * 100;
+            var percent = JsRound(100.0 * Score / max);
+            var completed = Results.Count(r => r.Completed);
+            var passPercent = Pool.PassPercent;
+            return new Report
+            {
+                Seed = Seed,
+                Score = Score,
+                Max = max,
+                Percent = percent,
+                PassPercent = passPercent,
+                Passed = !GameOver && !TimeUp && completed == Cases.Count && percent >= passPercent,
+                Lives = Lives,
+                MaxLives = MaxLives,
+                GameOver = GameOver,
+                TimeUp = TimeUp,
+                Outages = Outages,
+                RouteTimeLeft = JsRound(RouteTime),
+                Completed = completed,
+                Cases = Cases.Select((kase, i) => new ReportCase(Results[i], kase.Recommendation, kase.CommonMistake)).ToList(),
+            };
+        }
 
         /// <summary>JavaScript's <c>Math.round</c>: halves round up (towards +infinity), unlike <see cref="Math.Round(double)"/>.</summary>
         public static double JsRound(double value) =>
@@ -95,6 +105,16 @@ namespace HvGame.Rules
 
         /// <summary>100 per route station, the emergency included.</summary>
         public int Max { get; set; }
+
+        /// <summary>Score as a percent of <see cref="Max"/>, rounded as JavaScript's <c>Math.round</c>.</summary>
+        public double Percent { get; set; }
+
+        /// <summary>The pass mark, percent (<see cref="Pool.PassPercent"/>, the pool's <c>pass_percent</c>).</summary>
+        public int PassPercent { get; set; }
+
+        /// <summary>No game over, no time-out, every station and the emergency completed, and
+        /// <see cref="Percent"/> at least <see cref="PassPercent"/>.</summary>
+        public bool Passed { get; set; }
 
         /// <summary>Lives left.</summary>
         public int Lives { get; set; }

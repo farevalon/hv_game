@@ -188,6 +188,36 @@ test("a full case: choose, equip, interact in order, de-energise, finish", () =>
   assert.equal(report.cases[0].recommendation, kase.recommendation);
 });
 
+test("the pass mark comes from the pool (pass_percent), not from the UI", () => {
+  const { game } = makeGame();
+  game.interact(0, 0);
+  game.answer(0);
+  game.closeQuestion();
+  game.toggleItem("fleece_jacket"); // -10: 90 % at the end
+  game.toggleItem("fleece_jacket");
+  for (const id of game.step.items) game.toggleItem(id);
+  game.checkEquip();
+  while (game.step) {
+    const target = game.station.targets[game.step.target];
+    game.interact(target.x, target.z);
+  }
+  game.nextCase();
+  const pool = game.pool;
+  assert.equal(typeof pool.pass_percent, "number"); // the export always writes it (schema default 80)
+  let report = game.report();
+  assert.equal(report.percent, 100 - PENALTY.unsafe_item);
+  assert.equal(report.passPercent, pool.pass_percent);
+  assert.equal(report.passed, report.percent >= pool.pass_percent);
+  game.pool = { ...pool, pass_percent: report.percent }; // exactly at the mark passes
+  assert.equal(game.report().passed, true);
+  game.pool = { ...pool, pass_percent: report.percent + 1 }; // one point above fails
+  report = game.report();
+  assert.equal(report.passPercent, report.percent + 1);
+  assert.equal(report.passed, false);
+  const ui = readFileSync(new URL("../../web/js/ui.js", import.meta.url), "utf8");
+  assert.ok(!/PASS_PERCENT|pct >=/.test(ui), "ui.js shows report.passed and report.passPercent, it keeps no pass mark");
+});
+
 test("missing tools and wrong answers cost points once per step", () => {
   const { game } = makeGame();
   game.interact(0, 0);

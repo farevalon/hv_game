@@ -72,6 +72,10 @@ timing:
   emergency_base_s: 45
   emergency_per_step_s: 25
 
+# Pass mark of the final report (a training setting, not a safety value): a run passes with no game over, no time-out,
+# every station and the emergency completed, and a rounded score of at least this percent of the maximum.
+pass_percent: 80
+
 # Severity of a thermographic reading (C12): Delta-T of a component over the same point on a similar phase at the same
 # load (docs/safety-basis.md § Thermography of a loose bolted joint, "Values for the game"). Each band ends at its upper
 # limit: `below_k` excludes it (normal < 1 K), `up_to_k` includes it (investigate <= 3 K, warning <= 15 K); the last band

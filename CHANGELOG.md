@@ -6,7 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Kanban dashboard: live view across branches ([#41](https://github.com/farevalon/hv_game/pull/41), not merged yet)
+### Pass mark from the case pool ([#42](https://github.com/farevalon/hv_game/pull/42), not merged yet)
+
+#### Changed
+
+- The pass mark (80 %) is `pass_percent` in `cases/pool.yaml` instead of the `PASS_PERCENT` constant in
+  `web/js/ui.js`. The schema validates it (integer 1-100, default 80, always written to `cases.json`); the C# `Pool`
+  reads it as a required field. game.js's `report()` and its C# twin `Game.Report` gain `percent`, `passPercent` and
+  `passed`, and the final report screen shows those instead of computing its own verdict. The parity traces in
+  `tests/parity/traces` are regenerated (only these three report fields added). Tests: schema (default, bounds,
+  export), Node (the verdict follows the pool value, at and one above the mark), C# (loader, report) (T-232).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 531,484,299 tokens (6,770 in / 2,331,087 out / 13,275,162 cache write / 515,871,280 cache read), API-equivalent cost $220.42 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#41 (all work since 2026-12-22), so the lines overlap.
+
+### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), not merged yet)
+
+### Kanban dashboard: live view across branches ([#41](https://github.com/farevalon/hv_game/pull/41), merged 2026-12-23)
 
 #### Changed
 

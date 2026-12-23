@@ -76,6 +76,9 @@ namespace HvGame.Rules.Tests
             Assert.That(report.Seed, Is.EqualTo(1));
             Assert.That(report.Max, Is.EqualTo(100));
             Assert.That(report.Score, Is.EqualTo(100 - Game.Penalty["unsafe_item"]));
+            Assert.That(report.Percent, Is.EqualTo(100 - Game.Penalty["unsafe_item"]));
+            Assert.That(report.PassPercent, Is.EqualTo(game.Pool.PassPercent));
+            Assert.That(report.Passed, Is.True, "90 % of the maximum, everything completed: at or above the pool's 80 %");
             Assert.That(report.Lives, Is.EqualTo(Game.MaxLives));
             Assert.That(report.MaxLives, Is.EqualTo(Game.MaxLives));
             Assert.That(report.GameOver, Is.False);
@@ -106,6 +109,7 @@ namespace HvGame.Rules.Tests
             var report = events.Named("finished").Single().Arg<Report>(0);
             Assert.That((report.GameOver, report.Lives, report.MaxLives, report.Completed, report.Score),
                 Is.EqualTo((true, 0, Game.MaxLives, 0, 0)));
+            Assert.That((report.Percent, report.Passed), Is.EqualTo((0.0, false)));
             Assert.That(report.Cases[0].Events.Count(e => e.Kind == "live_zone"), Is.EqualTo(3));
         }
 

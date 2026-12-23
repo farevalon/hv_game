@@ -17,9 +17,12 @@ LOG_ENV = "HVGAME_HWMON_LOG"
 """Environment variable with the path of the monitor's CSV log (set it in your shell, never in the repo)."""
 
 LIMITS = {
-    "green": "CPU (rolling average) below 70 % and RAM below 80 %: work may start, at most two agents",
-    "yellow": "CPU 70-85 % or RAM 80-88 %: start nothing new, let running steps finish",
-    "red": "CPU above 85 % or RAM above 88 %: pause agents after their current command",
+    "green": "CPU (rolling average) below 65 % and RAM below 80 %: work may start (two agents below 40 % CPU and "
+    "70 % RAM, else one)",
+    "yellow": "CPU 65-80 % or RAM 80-85 %: start nothing new, let running steps finish",
+    "red": "CPU above 80 % or RAM above 85 % for more than 3 minutes, or CPU above 85 % / RAM above 90 % at once: "
+    "pause agents after their current command; back to YELLOW below 75 % CPU and 80 % RAM, to GREEN below 60 % "
+    "CPU and 75 % RAM",
 }
 STALE_SECONDS = 120
 """A log not written for this long means the monitor is not running."""
@@ -29,9 +32,9 @@ HISTORY = 40
 
 def classify(cpu_avg: float, ram: float) -> str:
     """The state for a rolling CPU average and the RAM use, both in percent."""
-    if cpu_avg > 85 or ram > 88:
+    if cpu_avg > 80 or ram > 85:
         return "RED"
-    if cpu_avg >= 70 or ram >= 80:
+    if cpu_avg >= 65 or ram >= 80:
         return "YELLOW"
     return "GREEN"
 
@@ -43,12 +46,24 @@ def _number(text: str | None) -> float | None:
         return None
 
 
+def _state(row: dict, cpu_avg: float, ram: float) -> str:
+    """The monitor's own state (it applies the tolerance band and the hysteresis), else ``classify``.
+
+    Above the hard limits (CPU 85 %, RAM 90 %) the state is RED whatever the row says, so a log can never hide a
+    hard overload.
+    """
+    logged = (row.get("state") or "").strip().upper()
+    if cpu_avg > 85 or ram > 90:
+        return "RED"
+    return logged if logged in ("GREEN", "YELLOW", "RED") else classify(cpu_avg, ram)
+
+
 def read_health(log: Path | None, now: float | None = None) -> dict:
     """The health summary for the dashboard from the monitor log ``log`` (``None`` or missing: not available).
 
     Returns ``available``, and when available ``latest`` (time, cpu, cpu_avg, ram, state), ``history`` (the last
-    ``HISTORY`` samples), ``stale`` (no sample for ``STALE_SECONDS``) and ``limits``. The state is recomputed from the
-    numbers with ``classify`` so a log row can never claim a better state than its values.
+    ``HISTORY`` samples), ``stale`` (no sample for ``STALE_SECONDS``) and ``limits``. The state is the monitor's
+    own (with its tolerance band and hysteresis, see ``_state``); rows without one use ``classify``.
     """
     summary: dict = {"available": False, "limits": LIMITS, "env": LOG_ENV}
     if log is None or not log.is_file():
@@ -61,7 +76,7 @@ def read_health(log: Path | None, now: float | None = None) -> dict:
             if cpu is None or avg is None or ram is None:
                 continue
             rows.append(
-                {"time": row.get("time", ""), "cpu": cpu, "cpu_avg": avg, "ram": ram, "state": classify(avg, ram)}
+                {"time": row.get("time", ""), "cpu": cpu, "cpu_avg": avg, "ram": ram, "state": _state(row, avg, ram)}
             )
     if not rows:
         summary["reason"] = "the monitor log has no samples yet"
