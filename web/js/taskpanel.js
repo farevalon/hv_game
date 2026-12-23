@@ -137,7 +137,8 @@ export function taskPanelModel(game, position = null, { guide = false } = {}) {
 /**
  * What the pause screen shows of the run (T-241), derived only from a taskPanelModel() result `m` (no rules of its
  * own): {station: "Station n of N" | "Emergency" | null (no entry current), title, voltage, emergency, goal (the
- * briefing), step: null | {number, total, text}, needs, hint, done (route entries completed), total (route entries,
+ * briefing), step: null | {number, total, text}, needs, hint, done (route entries completed), outage (emergency
+ * timed out), missed (passed or ended without being completed; T-245), total (route entries,
  * the emergency included), stations (route entries without the emergency), score, lives, maxLives, routeSeconds,
  * routeTotal, emergencySeconds, emergencyTotal}.
  */
@@ -156,6 +157,8 @@ export function pauseSummary(m) {
     needs: c?.needs ?? [],
     hint: c?.hint ?? "",
     done: m.route.filter((r) => r.status === "done").length,
+    outage: m.route.filter((r) => r.status === "outage").length,
+    missed: m.route.filter((r) => r.status === "missed").length,
     total: m.route.length,
     stations,
     score: m.score,

@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format follows
   `pauseSummary(model)` in `taskpanel.js` and `pauseTaskHtml` in `ui.js`. Node tests in `tests/js/help.test.mjs`.
 - The help list of the start and pause screens names the answer keys `1`–`4` and the SCADA screen controls (`E` on
   the kiosk's screen opens it full screen, `Esc` or `E` closes it), as the user guide does (T-244).
+- The pause screen's progress also counts the stations passed through an outage or missed, apart from the done ones
+  ("Done 2 of 6, 1 outage, 1 missed"; only what happened is named) (T-245).
 
 #### Changed
 

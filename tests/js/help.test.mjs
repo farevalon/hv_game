@@ -103,6 +103,8 @@ test("pauseSummary: station, case, voltage, goal, current step, needs, progress 
   assert.deepEqual(p.step, { number: 1, total: first.steps.length, text: first.steps[0].text });
   assert.deepEqual(p.needs, m.current.needs);
   assert.equal(p.done, 0);
+  assert.equal(p.outage, 0);
+  assert.equal(p.missed, 0);
   assert.equal(p.total, game.cases.length);
   assert.equal(p.stations, 3);
   assert.equal(p.score, game.score);
@@ -129,6 +131,26 @@ test("pauseSummary: the second step and the emergency entry", () => {
   assert.equal(p.emergency, true);
   assert.equal(p.done, em);
   assert.equal(p.emergencySeconds, 30);
+});
+
+test("pauseSummary and pauseTaskHtml count outage and missed entries apart from done (T-245)", async () => {
+  const { pauseTaskHtml } = await import("../../web/js/ui.js");
+  const m = taskPanelModel(makeGame());
+  const statuses = ["done", "missed", "outage", "current"];
+  m.route = m.route.map((r, i) => ({ ...r, status: statuses[i] ?? "todo" }));
+  const p = pauseSummary(m);
+  assert.deepEqual([p.done, p.outage, p.missed, p.total], [1, 1, 1, 4]);
+  assert.match(pauseTaskHtml(p), /Done <b>1 of 4<\/b>, <b>1<\/b> outage, <b>1<\/b> missed/);
+  // Only what happened is named.
+  assert.doesNotMatch(pauseTaskHtml({ ...p, outage: 0, missed: 0 }), /outage|missed/);
+});
+
+test("pauseSummary: game.outage() at the emergency counts an outage, the stations skipped before it as missed", () => {
+  const game = makeGame();
+  game.caseIndex = game.emergencyIndex; // the stations before it were passed without completing them
+  game.outage(); // the rule the emergency countdown calls at 0
+  const p = pauseSummary(taskPanelModel(game));
+  assert.deepEqual([p.done, p.outage, p.missed], [0, 1, game.emergencyIndex]);
 });
 
 test("pauseSummary: a finished run has no station, step or goal", () => {

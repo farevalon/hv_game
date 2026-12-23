@@ -82,7 +82,9 @@ export function pauseTaskHtml(p) {
   };
   const hearts = `${"♥".repeat(Math.max(0, p.lives))}${"♡".repeat(Math.max(0, p.maxLives - p.lives))}`;
   const extra = p.total - p.stations;
-  const progress = `<p class="pause-progress"><span>Done <b>${p.done} of ${p.total}</b>${extra ? ` (${p.stations} stations + the emergency)` : ""}</span>
+  // Entries passed without completing them count too (T-245): "Done 2 of 6, 1 outage, 1 missed".
+  const passed = `${p.outage ? `, <b>${p.outage}</b> outage` : ""}${p.missed ? `, <b>${p.missed}</b> missed` : ""}`;
+  const progress = `<p class="pause-progress"><span>Done <b>${p.done} of ${p.total}</b>${passed}${extra ? ` (${p.stations} stations + the emergency)` : ""}</span>
     <span>Score <b>${p.score}</b></span> <span>Lives <b aria-hidden="true">${hearts}</b> ${p.lives} of ${p.maxLives}</span></p>
     <p class="pause-progress">${clock("Route clock", p.routeSeconds, p.routeTotal)}
     ${p.emergencySeconds === null ? "" : clock("Emergency countdown", p.emergencySeconds, p.emergencyTotal)}</p>`;
