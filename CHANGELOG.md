@@ -6,7 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### v2.0 slice: route C01 then E04, Game scene, first-person player, greybox site ([#52](https://github.com/farevalon/hv_game/pull/52), not merged yet)
+### /unity/: coming-soon page and publish switch ([#53](https://github.com/farevalon/hv_game/pull/53), not merged yet)
+
+#### Added
+
+- `/unity/` on GitHub Pages: `scripts/assemble_site.sh` writes a small "coming soon" page in the docs' colours that
+  links `/play/`, `/v1/play/` and the documentation (T-100). Version 2 goes live there only when playable.
+- Publish switch: with the repository variable `UNITY_PUBLISH` set to `true`, `pages.yml` downloads the
+  `unity-webgl` artifact of the latest successful `unity.yml` run on `main` (`gh run download`, `actions: read`)
+  and the new `scripts/assemble_unity.sh` serves it at `/unity/`, refusing a build without the decompression
+  fallback. Only push or manual runs of this repository count, never a fork's branch named `main`. Without an
+  unexpired artifact a push or manual run keeps the coming-soon page with a warning and still deploys; only a run
+  triggered by a green Unity run on `main` (`workflow_run`, only while the switch is on) fails.
+- `unity.yml`: `workflow_dispatch` (a fresh build in one click) and `unity-webgl` kept 30 days instead of 5. The Pages job still needs no Unity and no LFS. The
+  maintainer turns the switch on in T-195, after the slice tester pass.
+- Tests in `tests/test_workflows.py` for pages.yml (switch off keeps the coming-soon page, switch on runs the
+  artifact steps, never LFS) and for `assemble_unity.sh`. Docs: `docs/unity-ci.md` (Publishing at /unity/),
+  `docs/development.md`, `docs/architecture.md`, `CLAUDE.md`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 902,988,414 tokens (9,240 in / 3,062,644 out / 17,433,169 cache write / 882,483,361 cache read), API-equivalent cost $332.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#52 (all work since 2026-12-22), so the lines overlap.
+
+### v2.0 slice: route C01 then E04, Game scene, first-person player, greybox site ([#52](https://github.com/farevalon/hv_game/pull/52), merged 2026-12-23)
 
 #### Added
 

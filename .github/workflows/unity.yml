@@ -16,6 +16,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/unity.yml"
+  workflow_dispatch: # a fresh build on main in one click (e.g. for Pages, docs/unity-ci.md#publishing-at-unity)
   pull_request:
     paths:
       - "unity/**"
@@ -209,5 +210,5 @@ jobs:
         with:
           name: unity-webgl
           path: unity/Builds/WebGL
-          retention-days: 5
+          retention-days: 30 # Pages publishes the latest one at /unity/ (UNITY_PUBLISH)
           if-no-files-found: error

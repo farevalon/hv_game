@@ -431,6 +431,15 @@ merging: the checkout fails, and with it every Pages run, while the tag is missi
 `/kanban/board.json` is served with `Cache-Control: no-cache`. Render deploys on pushes to `main` that touch the
 paths in its `buildFilter`.
 
+Version 2 (Unity) goes live at `/unity/` only when it is playable. Until then `scripts/assemble_site.sh` writes a
+small "coming soon" page there that links `/play/` and `/v1/play/`; Render gets the same page. The switch is the
+repository variable `UNITY_PUBLISH` (GitHub → Settings → Secrets and variables → Actions → Variables): with it set
+to `true`, the Pages workflow downloads the `unity-webgl` artifact of the latest successful `unity.yml` run on
+`main` (push or manual runs of this repository only) and `scripts/assemble_unity.sh` serves it at `/unity/`; a green
+Unity run on `main` then also republishes the site. Without an unexpired build (kept 30 days) a push run keeps the
+coming-soon page with a warning; Actions → Unity → Run workflow makes a fresh one. The Pages job never builds Unity and checks out without LFS. The maintainer turns the switch on after the
+slice tester pass, in the release task T-195. Details: [Unity CI](unity-ci.md#publishing-at-unity).
+
 ## Git LFS
 
 Version 2 keeps its Unity binaries (textures, models, audio, video, fonts) in [Git LFS](https://git-lfs.com/), so the
