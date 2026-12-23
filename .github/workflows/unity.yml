@@ -110,7 +110,6 @@ jobs:
           testMode: all
           containerRegistryImageVersion: 4
           customImage: ${{ env.UNITY_IMAGE }}
-          coverageEnabled: false # the code coverage package is not installed
           artifactsPath: unity-test-results
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: Unity test results
@@ -196,6 +195,7 @@ jobs:
           projectPath: unity
           customImage: ${{ env.UNITY_IMAGE }}
           buildMethod: HvGame.Editor.BuildScript.WebGL # writes unity/Builds/WebGL, exits 1 on a failed build
+          versioning: None # no git-derived version: the semantic default refuses the CI checkout as 'dirty'
 
       - name: Size check (40 MB download budget)
         run: uv run python scripts/unity.py size unity/Builds/WebGL

@@ -47,6 +47,11 @@ All notable changes to this project are documented here. The format follows
 - The `.meta` files Unity writes for `Scada.cs`, `TaskPanel.cs` and `Thermal.cs` in the rules package, so their
   GUIDs stay stable (T-227).
 
+#### Fixed
+
+- First CI run: the builder's default semantic versioning refused the checkout as "dirty" (now `versioning: None`),
+  and the test runner's CLI wrapper rejected `coverageEnabled: false` as an unknown argument (input removed).
+
 #### Usage
 
 **Claude Code usage:** 1 session, 777,634,492 tokens (8,278 in / 2,752,375 out / 15,554,786 cache write / 759,319,053 cache read), API-equivalent cost $289.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#49 (all work since 2026-12-22), so the lines overlap.
