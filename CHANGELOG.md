@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format follows
   dark text; HUD and task panels are 97 % opaque, so every text token keeps 4.5:1 over the bright sky, and the
   current task-panel row has a side bar instead of a tinted fill. The start screen shows the zones as patterned
   badges. The frozen `/v1/play/` is unchanged (T-231).
+- The task panel view model gains `routeTotal` and `emergencyTotal` (for the low-clock warning); the C# `TaskPanel`
+  mirrors them and the parity traces in `tests/parity/traces` are regenerated (only these two fields added).
 
 #### Added
 
