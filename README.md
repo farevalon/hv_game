@@ -47,15 +47,18 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 2. Read the five stations on the start screen and click **Start**. Then click into the view to capture the mouse.
 3. Move with **W A S D** and look with the mouse. Aim the crosshair at equipment and press **E** to act, inspect or
    answer. Press **I** to put on PPE or pick tools, **1–9** or the mouse wheel to choose the tool in your hand,
-   **Q** for the last tool (switch back and forth like in Quake) and **X** to use it, **V** to switch between third and first person, and **M** for
+   **Q** for the next tool (step through all you carry, like in Quake) and **X** to use it, **V** to switch between third and first person, and **M** for
    sound on or off, **T** to hide or show the task panel. Tick **Guide me** on the start screen for numbered
    markers above the stations in route order (current one yellow, done ones ticked). Where a part must be replaced at height, **E** on the
    ladder climbs it (you cannot walk while on it) and **C** climbs down; climbing before the part is switched off
    and earthed gets you electrocuted on the ladder.
-4. Follow the yellow line and the task panel (left). Watch the distance meter (top right):
-   - green: safe
-   - amber: vicinity zone, PPE needed
-   - red: live working zone, never allowed
+4. Follow the yellow line and the task panel (left). Watch the distance meter (top right; colour-blind-safe colours,
+   each zone also has its own pattern and word):
+   - solid bluish green, **SAFE**
+   - hatched orange, **⚠ VICINITY ZONE**: PPE needed
+   - cross-hatched vermillion, **⛔ LIVE WORKING ZONE**: never allowed
+
+   Tick **Reduce flashing** on the start screen if flashing light bothers you.
 5. Each completed station scores up to 100 points. Being **electrocuted** (entering a live working zone) costs one
    of your **3 lives**, and you restart at the station; after the third the game is over. To pass, complete all 5 stations with at least 80 %.
    Replay the same route with its seed, or start a new random one.
@@ -68,7 +71,7 @@ are no paid services. The full guide is in the [user guide](https://farevalon.gi
 ```bash
 uv sync                          # Python 3.12 + dev tools
 uv run python main.py            # http://localhost:8000/ (game) and /kanban/ (dashboard)
-uv run python main.py --kanban   # only the dashboard, http://localhost:8000/kanban/
+uv run python main.py --kanban   # only the dashboard, http://localhost:8000/kanban/ (live across local branches)
 uv run python -m pytest          # tests (Python + JS logic via Node)
 uv run pre-commit install        # hooks, incl. the Conventional Commits message check
 ```
@@ -98,6 +101,7 @@ cases/pool.yaml         the 12 cases, voltage levels, PPE/tools, layout (single 
 src/hv_game/
   cases/                schema (pydantic), loader/exporter, seeded generator
   safety/zones.py       approach-zone rules (twin of web/js/zones.js)
+  kanban/live.py        live kanban board merged across local branches and worktrees (local dashboard)
   cli.py                hv-game command
 rules/                  version 2: C# rules library (HvGame.Rules, netstandard2.1, also a local Unity package) + NUnit tests
 global.json             pins the .NET SDK to 8.0.x for rules/
@@ -120,6 +124,7 @@ The docs site covers:
 - [development](https://farevalon.github.io/hv_game/development/)
 - [API reference](https://farevalon.github.io/hv_game/api/)
 - [requirements map](https://farevalon.github.io/hv_game/requirements/)
+- [future features](https://farevalon.github.io/hv_game/future-features/) (planned after v2.0.0; source: [docs/future-features.md](docs/future-features.md))
 - [changelog](CHANGELOG.md)
 
 Hosting: GitHub Pages (`.github/workflows/pages.yml`; it also publishes the frozen version 1 from tag `v1.0.0` at

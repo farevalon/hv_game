@@ -71,3 +71,9 @@ def test_use_step_outside_zones_and_thermography_section(hooks, raw_pool):
     assert line.endswith("Only from outside every vicinity zone.")
     page = hooks.render_cases(raw_pool)
     assert "## Thermography" in page and "| Critical (> 15 K) | no limit |" in page
+
+
+def test_cases_page_shows_the_pass_mark_from_the_pool(hooks, raw_pool):
+    assert f"Pass mark: {raw_pool['pass_percent']} %" in hooks.render_cases(raw_pool)
+    raw_pool["pass_percent"] = 75
+    assert "Pass mark: 75 %" in hooks.render_cases(raw_pool)

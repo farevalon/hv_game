@@ -2,8 +2,13 @@
 import { iconDataUrl } from "./icons.js";
 import { drawScada } from "./scadadraw.js";
 import { runLabel } from "./taskpanel.js";
+import { clockLow, cssVariables } from "./palette.js";
 const $ = (id) => document.getElementById(id);
-const PASS_PERCENT = 80;
+
+// The palette (palette.js) as CSS custom properties for the overlays and the task panel: one source of the colours.
+if (typeof document !== "undefined") {
+  for (const [name, value] of Object.entries(cssVariables())) document.documentElement.style.setProperty(name, value);
+}
 
 function escape(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -29,13 +34,20 @@ function img(id, size, opts) {
   return url ? `<img src="${url}" width="${size}" height="${size}" alt="">` : "";
 }
 
+/** A clock of the task panel; low time (palette.js clockLow) adds the class tp-low (orange outline) and the word LOW,
+ * so the warning is not colour alone. */
+function clockHtml(cls, title, iconId, seconds, total) {
+  const low = clockLow(seconds, total);
+  return `<span class="${cls}${low ? " tp-low" : ""}" title="${title}${low ? ": low time" : ""}">${img(iconId, 18, { dark: true })} ${clockText(seconds)}${low ? " <b>LOW</b>" : ""}</span>`;
+}
+
 /** HTML of the task panel for a taskPanelModel() result. All pool text is escaped. */
 export function taskPanelHtml(m) {
   const hearts = Array.from({ length: m.maxLives }, (_, i) => img("lives", 18, { dark: true, active: i < m.lives })).join("");
   const head = `<div class="tp-head"><span class="tp-lives" title="Lives">${hearts || `♥ ${m.lives}`}</span>
     <span>Score <b>${m.score}</b></span>
-    <span class="tp-clock" title="Route clock">${img("clock", 18, { dark: true })} ${clockText(m.routeSeconds)}</span>
-    ${m.emergencySeconds === null ? "" : `<span class="tp-emergency" title="Emergency countdown">${img("emergency", 18, { dark: true })} ${clockText(m.emergencySeconds)}</span>`}</div>`;
+    ${clockHtml("tp-clock", "Route clock", "clock", m.routeSeconds, m.routeTotal)}
+    ${m.emergencySeconds === null ? "" : clockHtml("tp-emergency", "Emergency countdown", "emergency", m.emergencySeconds, m.emergencyTotal)}</div>`;
   const route = m.route.map((r) => {
     const extra = r.status === "done" ? `${r.points}` : r.status === "outage" ? "outage" : r.status === "missed" ? "not completed" : "";
     const label = r.emergency ? "!" : r.number;
@@ -105,6 +117,20 @@ export class Ui {
     for (const input of document.querySelectorAll("input.sound-option")) input.checked = Boolean(sound);
     const guide = this.guideGet?.();
     for (const input of document.querySelectorAll("input.guide-option")) input.checked = Boolean(guide);
+    const reduce = this.reduceFlashGet?.();
+    for (const input of document.querySelectorAll("input.reduce-flash-option")) input.checked = Boolean(reduce);
+  }
+
+  /** Wire the "Reduce flashing" checkboxes (start and pause screens): get() → on?, set(on). */
+  bindReduceFlash(get, set) {
+    this.reduceFlashGet = get;
+    for (const input of document.querySelectorAll("input.reduce-flash-option")) {
+      input.onchange = () => {
+        set(input.checked);
+        this.syncView();
+      };
+    }
+    this.syncView();
   }
 
   /** Wire the "Guide me" checkboxes (start and pause screens): get() → on?, set(on). */
@@ -269,19 +295,17 @@ export class Ui {
   }
 
   report(report, onReplay, onNew) {
-    const pct = Math.round((100 * report.score) / report.max);
-    const passed = !report.gameOver && !report.timeUp && report.completed === report.cases.length && pct >= PASS_PERCENT;
     $("rep-title").textContent = report.gameOver ? "Game over" : report.timeUp ? "Time is up" : "Final report";
-    $("rep-score").textContent = `${report.score} / ${report.max} (${pct} %)`;
+    $("rep-score").textContent = `${report.score} / ${report.max} (${report.percent} %)`;
     $("rep-lives").textContent = `${report.lives} of ${report.maxLives}`;
     $("rep-completed").textContent = `${report.completed} of ${report.cases.length}`;
     $("rep-verdict").textContent = report.gameOver
       ? "Game over: electrocuted three times. In a real installation each one could have been fatal. Review the recommendations and try again."
       : report.timeUp
         ? "Time is up before the route was finished. Plan your moves, but never skip a safety step to save time."
-        : passed
+        : report.passed
         ? "Passed: you worked safely."
-        : `Not passed (pass mark ${PASS_PERCENT} %): review the recommendations and try again.`;
+        : `Not passed (pass mark ${report.passPercent} %): review the recommendations and try again.`;
     $("rep-seed").textContent = runLabel(report.seed, report.release); // "seed N[, release v2.0]": enough to replay it
     $("rep-cases").innerHTML = report.cases
       .map(

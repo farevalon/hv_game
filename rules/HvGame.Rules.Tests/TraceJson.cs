@@ -61,7 +61,8 @@ namespace HvGame.Rules.Tests
                 case Report report:
                     return new JObject
                     {
-                        ["seed"] = report.Seed, ["score"] = report.Score, ["max"] = report.Max, ["lives"] = report.Lives,
+                        ["seed"] = report.Seed, ["score"] = report.Score, ["max"] = report.Max, ["percent"] = report.Percent,
+                        ["passPercent"] = report.PassPercent, ["passed"] = report.Passed, ["lives"] = report.Lives,
                         ["maxLives"] = report.MaxLives, ["gameOver"] = report.GameOver, ["timeUp"] = report.TimeUp,
                         ["outages"] = report.Outages, ["routeTimeLeft"] = report.RouteTimeLeft, ["completed"] = report.Completed,
                         ["cases"] = new JArray(report.Cases.Select(Ser)),
@@ -99,7 +100,8 @@ namespace HvGame.Rules.Tests
                     return new JObject
                     {
                         ["lives"] = m.Lives, ["maxLives"] = m.MaxLives, ["score"] = m.Score, ["routeSeconds"] = m.RouteSeconds,
-                        ["emergencySeconds"] = m.EmergencySeconds, ["finished"] = m.Finished,
+                        ["routeTotal"] = m.RouteTotal, ["emergencySeconds"] = m.EmergencySeconds,
+                        ["emergencyTotal"] = m.EmergencyTotal, ["finished"] = m.Finished,
                         ["route"] = new JArray(m.Route.Select(Ser)), ["current"] = Ser(m.Current),
                     };
                 case RouteEntry r:

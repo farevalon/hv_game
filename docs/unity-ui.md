@@ -135,7 +135,7 @@ Layer: `overlay`. New in version 2.0; its text is version 1's start-screen rules
 |       control kiosk at the entrance. A time-out is an outage (0 points), no life lost.       |
 |  [ ★] Each station scores up to 100. Pass: all stations done and at least 80 %.              |
 |                                                                                              |
-|  Keys: WASD move · E act · 1-9 / wheel tool · Q: last tool · X use · I inventory · T panel   |
+|  Keys: WASD move · E act · 1-9 / wheel tool · Q: next tool · X use · I inventory · T panel   |
 |                                                                                              |
 |                                            [ Begin ]                                         |
 +----------------------------------------------------------------------------------------------+
@@ -187,7 +187,7 @@ task panel takes the left side (screen 5).
 | | Keep distance from an open 24 kV |                      | ▨ 24 kV busbar   ZONE: keep    | |
 | | 24 kV · Front cover off, live    |                      |   out unless task needs it     | |
 | | STEPS HERE                       |                      | EQUIPPED (I) IN HAND 2 ·       | |
-| |  ✔ Decide how to react           |                      |              Q: last tool      | |
+| |  ✔ Decide how to react           |                      |              Q: next tool      | |
 | |  ▶ Set up the barrier ...        |                      |              HV voltage det…   | |
 | |  ○ Decide who may refit          |                      | [suit][shld][glv][hlm][(det)]  | |
 | | Needs: (nothing missing)         |                      | ⏱ 08:41  route clock           | |
@@ -200,13 +200,13 @@ task panel takes the left side (screen 5).
 |                 [ E: set up the barrier and sign ]   <- aim prompt (10)                      |
 |                                                                                              |
 |   +-tool bar (bottom centre)---------------------------------------------------------+       |
-|   | 1 det | 2 [[pad]] | 3 ear Q | 4 ins | 5 · | 6 · | 7 · | 8 · | 9 · | +n | Q: last |       |
+|   | 1 det | 2 [[pad]] | 3 ear   | 4 ins | 5 · | 6 · | 7 · | 8 · | 9 · | +n | Q: next |       |
 |   +----------------------------------------------------------------------------------+       |
 | +-message line (bottom, screen 9)------------------------------------------------------+     |
-| | In hand (2): Personal padlock and tag. X uses it, Q: last tool.                      |     |
+| | In hand (2): Personal padlock and tag. X uses it, Q: next tool.                      |     |
 | +--------------------------------------------------------------------------------------+     |
 +----------------------------------------------------------------------------------------------+
-  [[pad]] = tool in hand (cyan frame, bold slot number); Q = badge on the previous tool's slot;
+  [[pad]] = tool in hand (cyan frame, bold slot number); Q steps to the next slot (3), wrapping after the last;
   +n = number of carried tools above slot 9 (reached with the wheel), shown only when there are any
 ```
 
@@ -222,11 +222,11 @@ task panel takes the left side (screen 5).
   `none in range`). Data: `Game.Nearest` (label, distance, zone). Colours and patterns: [Palette](#palette).
 - **Equipped**: one icon per equipped item, two rows of up to 11; an unsuitable item is struck through with a red
   diagonal (shape + colour). Data: `Game.Equipped`, `pool.items[...].unsafe`.
-- **Tool in hand and tool bar**: the status panel keeps version 1's two lines, `IN HAND n · Q: last tool` and the
-  tool's name (ellipsised after 28 characters), or `HAND EMPTY (1-9 / wheel)` (no Q hint then: Q does nothing).
+- **Tool in hand and tool bar**: the status panel keeps version 1's two lines, `IN HAND n · Q: next tool` and the
+  tool's name (ellipsised after 28 characters), or `HAND EMPTY (1-9 / wheel / Q)` (Q takes slot 1 then).
   The **tool bar** (new in 2.0) shows slots 1-9 of `Game.ToolSlots` with their number and icon; the held slot has
-  a cyan frame *and* a raised, bold number; the slot of `Game.PreviousHeld` shows a small `Q` badge; the bar ends
-  with the hint `Q: last tool`. Actions: `SelectSlot1..9` (1-9), `CycleTool` (wheel), `SwitchToLastTool` (Q),
+  a cyan frame *and* a raised, bold number; the bar ends with the hint `Q: next`. Actions: `SelectSlot1..9` (1-9),
+  `CycleTool` (wheel), `NextTool` (Q: the next carried slot, wrapping),
   `UseHeldTool` (X).
 - **View and sound toggles**: two small icons at the top right of the status panel (`view_first`/`view_third`,
   `sound_on`/`sound_off`). Actions `ToggleView` (V), `ToggleSound` (M).
@@ -538,7 +538,7 @@ Layer: `overlay`. New in 2.0 (version 1 lists the keys only on the start card an
 |  Help: controls                                                                 [ Close ]    |
 |  Move          W A S D / arrows      Walk faster   Shift       Look        mouse             |
 |  Act           E (aimed object; decide; climb)       Use tool in hand   X                    |
-|  Tool in hand  1-9 or mouse wheel    Last tool     Q: last tool (press again to swap back)   |
+|  Tool in hand  1-9 or mouse wheel    Next tool     Q: next tool (wraps after the last)       |
 |  Climb down    C                     Inventory     I           Task panel  T                 |
 |  View          V (first/third)       Sound         M           Pause       Esc               |
 |  Answer        1-4 or click          SCADA screen  E on it; Esc or E closes                  |
@@ -598,9 +598,10 @@ Layer: `overlay`. Version 1: `#report`, `Ui.report`.
 +----------------------------------------------------------------------------------------------+
 ```
 
-- **Data**: `Game.Report` (score, max, completed, cases with points, events, recommendation; lives, maxLives,
-  gameOver, timeUp, seed) and the release. Verdicts as in version 1: game over, time is up, *Passed* (no game over,
-  no time-out, everything completed, at least 80 %), or *Not passed (pass mark 80 %)*; the verdict starts with ✓
+- **Data**: `Game.Report` (score, max, percent, passPercent, passed, completed, cases with points, events,
+  recommendation; lives, maxLives, gameOver, timeUp, seed) and the release. Verdicts as in version 1: game over, time
+  is up, *Passed* (`Report.Passed`: no game over, no time-out, everything completed, at least the pool's
+  `pass_percent`, 80 %), or *Not passed (pass mark 80 %)*, the mark from `Report.PassPercent`; the verdict starts with ✓
   or ✗ so it does not rely on colour.
 - **Actions**: *Replay this route* (same seed and release), *New random route* (new seed, same release), *Copy
   seed* (new: copies `seed 42, release v2.0` and the replay URL to the clipboard; on WebGL through a small JS
@@ -615,7 +616,10 @@ deuteranopia; version 2.0 replaces them. Each colour is a USS custom property in
 is one edit.
 
 Contrast ratios (WCAG 2.x relative luminance) against the HUD panel `#0C121C` (version 1's panel colour taken as
-opaque; panels must therefore be at least 85 % opaque) and of white or black text on the colour as a fill:
+opaque) and of white or black text on the colour as a fill. Panels must therefore be at least 97 % opaque: blended
+at 97 % over white or the sky (`#BFD4E6`), every text token still has 4.5:1 or more (the weakest, `--zone-live`,
+4.55), while at 88 % `--zone-live` falls to 3.5 and `--zone-safe` to 4.0 (checked by `tests/js/palette.test.mjs`).
+Highlighted rows use an outline or a side bar, not a tinted fill behind coloured text.
 
 | Token | Colour | Use | vs panel | White on it | Black on it |
 |---|---|---|---|---|---|
@@ -651,8 +655,8 @@ Rules that follow from the table:
 | Outage | `--zone-live` | ⚡ | `outage` |
 | Not completed / missed | `--zone-live` | ✗ | `not completed` |
 | Unsuitable item | `--zone-live` | red diagonal strike over the icon | the item's `unsafe` text in the message |
-| Tool in hand | `--accent-held` | frame, raised bold slot number | `IN HAND n · Q: last tool` |
-| Low clock | `--zone-vicinity` | pulsing outline | the time itself |
+| Tool in hand | `--accent-held` | frame, raised bold slot number | `IN HAND n · Q: next tool` |
+| Low clock | `--zone-vicinity` | pulsing outline | the time and `LOW TIME` (HUD), `LOW` (task panel) |
 | Emergency | `--fill-danger` | ⚠ and the emergency icon | `EMERGENCY`, `emergency countdown` |
 | SCADA closed / open / tripped | voltage colour / grey | ■ / □ / □ with tag | `TRIPPED`, `ISOLATED`, `EARTHED`, `not proven dead` |
 
@@ -770,7 +774,7 @@ for 1024 × 576), one controller per screen, and one `UiRouter` that shows one o
 | Briefing | `Briefing.uxml` | overlay | `BriefingScreen` | `pool.voltages`, `Game.RouteTimeTotal` |
 | Settings | `Settings.uxml` | overlay | `SettingsScreen` | `PlayerPrefs` |
 | HUD legend | `HudLegend.uxml` | world space, camera rig | `HudController` | `TaskPanelModel`, `GuideLabels`, `Game.Progress` |
-| HUD status + tool bar | `HudStatus.uxml`, `ToolBar.uxml` | world space, camera rig | `HudController` | `Game.Nearest`, `Equipped`, `Held`, `PreviousHeld`, `ToolSlots`, `Clock` |
+| HUD status + tool bar | `HudStatus.uxml`, `ToolBar.uxml` | world space, camera rig | `HudController` | `Game.Nearest`, `Equipped`, `Held`, `ToolSlots`, `Clock` |
 | Message line, aim prompt, crosshair | `HudCentre.uxml` | world space, camera rig | `HudController` | `say` event, `Game.ActionFor` |
 | Task panel | `TaskPanel.uxml` | overlay (left) | `TaskPanelView` | `TaskPanelModel` |
 | Guide-me markers | (not UI: world-space quads) | scene | `GuideMarkers` | `GuideLabels` |
@@ -787,7 +791,7 @@ for 1024 × 576), one controller per screen, and one `UiRouter` that shows one o
 ## VR notes (T-200, T-201)
 
 - Every action named on this page is an Input System action in one map (`Player`: Move, Look, Interact,
-  UseHeldTool, SelectSlot1..9, CycleTool, SwitchToLastTool, ClimbDown, Inventory, ToggleTaskPanel, ToggleView,
+  UseHeldTool, SelectSlot1..9, CycleTool, NextTool, ClimbDown, Inventory, ToggleTaskPanel, ToggleView,
   ToggleSound, Pause, Help; `UI`: Submit, Cancel, Answer1..4). Prompts and Help read the binding display strings,
   so no text hard-codes a key.
 - **In-scene HUD option**: the legend, status, tool bar, message line and prompt are world-space panels already;
@@ -819,6 +823,10 @@ Not designed yet; this page keeps it possible:
 browser game `/play/` on main (T-230, T-231); the frozen `/v1/play/` stays unchanged. The pass mark moves into the
 pool (T-232).
 
+On `/play/` the flash schedule is `web/js/flash.js` and the palette, zone patterns and clock cues are
+`web/js/palette.js` (its Node test checks the tokens against the table in [Palette](#palette)); Unity takes the same
+values.
+
 Things version 1 does not have or does not define, and what 2.0 does:
 
 1. **Help, settings, briefing and message log screens do not exist in version 1.** They are part of 2.0 (screens 2,
@@ -826,8 +834,9 @@ Things version 1 does not have or does not define, and what 2.0 does:
 2. **Tool bar**: version 1 has no tool bar, only the IN HAND line and a cyan frame in the EQUIPPED row. Slots
    above 9 are reachable only by the wheel. 2.0 shows slots 1-9 and a `+n` cell (HUD wireframe, screen 4); the
    wheel reaches the rest.
-3. **Pass mark**: 80 % is a constant in `ui.js` (`PASS_PERCENT`), not in the pool or the C# `Game.Report`.
-   Decided: move it into `pool.yaml` or `Game` so both versions and the report share it.
+3. **Pass mark**: version 1 kept 80 % as a constant in `ui.js` (`PASS_PERCENT`). Done (T-232): it is
+   `pass_percent` in `cases/pool.yaml` (schema default 80, 1-100), and game.js's `report()` and the C#
+   `Game.Report` carry `percent`, `passPercent` and `passed`, so both versions show the same verdict.
 4. **Copy seed**: version 1 shows the run label but has no copy button. Decided: add it (needs a small WebGL
    JavaScript plugin for the clipboard).
 5. **Clock option** on the start screen (e.g. a practice run without a time limit): not in version 1. Decided:

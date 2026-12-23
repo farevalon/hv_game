@@ -150,7 +150,8 @@ namespace HvGame.Rules
             }
 
             return new TaskPanelModel(
-                game.Lives, Game.MaxLives, game.Score, game.RouteTime, game.InEmergency ? game.EmergencyTime : (double?)null,
+                game.Lives, Game.MaxLives, game.Score, game.RouteTime, game.RouteTimeTotal,
+                game.InEmergency ? game.EmergencyTime : (double?)null, game.InEmergency ? game.EmergencyTimeTotal : (double?)null,
                 game.Finished, route, current);
         }
     }
@@ -198,14 +199,16 @@ namespace HvGame.Rules
     /// <summary>What the task panel shows (taskpanel.js <c>taskPanelModel</c>).</summary>
     public sealed class TaskPanelModel
     {
-        internal TaskPanelModel(int lives, int maxLives, int score, double routeSeconds, double? emergencySeconds, bool finished,
-            IReadOnlyList<RouteEntry> route, CurrentCase? current)
+        internal TaskPanelModel(int lives, int maxLives, int score, double routeSeconds, double routeTotal,
+            double? emergencySeconds, double? emergencyTotal, bool finished, IReadOnlyList<RouteEntry> route, CurrentCase? current)
         {
             Lives = lives;
             MaxLives = maxLives;
             Score = score;
             RouteSeconds = routeSeconds;
+            RouteTotal = routeTotal;
             EmergencySeconds = emergencySeconds;
+            EmergencyTotal = emergencyTotal;
             Finished = finished;
             Route = route;
             Current = current;
@@ -223,8 +226,14 @@ namespace HvGame.Rules
         /// <summary>Seconds left on the route clock.</summary>
         public double RouteSeconds { get; }
 
+        /// <summary>Total seconds of the route clock (for the low-time warning, palette.js <c>clockLow</c>).</summary>
+        public double RouteTotal { get; }
+
         /// <summary>Seconds left on the emergency countdown, or null unless an emergency runs.</summary>
         public double? EmergencySeconds { get; }
+
+        /// <summary>Total seconds of the emergency countdown, or null unless an emergency runs.</summary>
+        public double? EmergencyTotal { get; }
 
         /// <summary>The run is over.</summary>
         public bool Finished { get; }

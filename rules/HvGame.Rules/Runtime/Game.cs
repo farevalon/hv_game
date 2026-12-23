@@ -41,6 +41,17 @@ namespace HvGame.Rules
         /// <summary>Electrocution sequence: input frozen, clocks paused, then respawn (game.js <c>DEATH_SECONDS</c>).</summary>
         public const double DeathSeconds = 3.2;
 
+        /// <summary>E on an energised live part (or a casualty still in contact) within this distance of the body
+        /// surface is touching it (game.js <c>TOUCH_REACH_M</c>).</summary>
+        public const double TouchReachM = 0.7;
+
+        /// <summary>
+        /// A bump into an obstacle with an energised, uncovered live part within this distance of the body surface is
+        /// touching it (game.js <c>CONTACT_M</c>): colliders are a few centimetres bigger than the conductors they hold.
+        /// A game tolerance for the collision geometry, not a safety distance.
+        /// </summary>
+        public const double ContactM = 0.1;
+
         /// <summary>Seconds between warning sounds in the vicinity zone (game.js <c>WARNING_INTERVAL</c>).</summary>
         public const double WarningInterval = 1.2;
 
@@ -176,11 +187,11 @@ namespace HvGame.Rules
         /// <summary>Id of the carried tool in hand (1-9 / mouse wheel select it, X uses it), or null.</summary>
         public string? Held { get; set; }
 
-        /// <summary>What was in the hand before the last change (Q switches back to it), or null.</summary>
-        public string? PreviousHeld { get; set; }
-
         /// <summary>Route indices of the stations whose deenergisable parts are isolated.</summary>
         public HashSet<int> Deenergised { get; } = new HashSet<int>();
+
+        /// <summary>"&lt;caseIndex&gt;:&lt;target&gt;" of completed interact/use steps (insulating covers fitted, C05).</summary>
+        public HashSet<string> ActedTargets { get; } = new HashSet<string>();
 
         /// <summary>One result per route station.</summary>
         public IReadOnlyList<CaseResult> Results { get; }

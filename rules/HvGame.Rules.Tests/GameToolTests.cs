@@ -87,42 +87,38 @@ namespace HvGame.Rules.Tests
         }
 
         [Test]
-        public void QSwitchToLastToolSwapsTheToolInHandWithThePreviousOneQuakeStyleNoOpWithoutOne()
+        public void QNextToolStepsToTheNextCarriedToolInSlotOrderWrappingEmptyHandTakesSlot1NoneCarriedNoOp()
         {
             var (game, _, events) = MakeGame();
             List<string?> Helds() => events.Named("held").Select(e => (string?)e.Args[0]).ToList();
-            Assert.That(game.PreviousHeld, Is.Null);
-            Assert.That(game.SwitchToLastTool(), Is.Null); // nothing carried, no previous tool
-            game.ToggleItem("insulating_cover"); // first tool: into the empty hand (the previous hand was empty)
-            Assert.That(game.Held, Is.EqualTo("insulating_cover"));
-            Assert.That(game.PreviousHeld, Is.Null);
-            var before = Helds().Count;
-            Assert.That(game.SwitchToLastTool(), Is.EqualTo("insulating_cover")); // empty previous: no-op, no event
-            Assert.That(Helds().Count, Is.EqualTo(before));
+            Assert.That(game.NextTool(), Is.Null); // nothing carried: no-op, no event
+            Assert.That(Helds(), Is.Empty);
+            Assert.That(events.Named("say"), Is.Empty);
+            game.ToggleItem("insulating_cover");
             game.ToggleItem("hv_detector");
             game.ToggleItem("padlock_tag");
-            game.SelectSlot(1); // hv_detector
-            Assert.That(game.PreviousHeld, Is.EqualTo("insulating_cover"));
-            Assert.That(game.SwitchToLastTool(), Is.EqualTo("insulating_cover"));
-            Assert.That(game.SwitchToLastTool(), Is.EqualTo("hv_detector")); // repeated Q toggles between the two
-            Assert.That(game.SwitchToLastTool(), Is.EqualTo("insulating_cover"));
-            Assert.That(Helds().Last(), Is.EqualTo("insulating_cover")); // emits "held" like Hold
-            game.CycleTool(-1); // the wheel also sets the previous tool: insulating_cover -> padlock_tag
-            Assert.That(game.Held, Is.EqualTo("padlock_tag"));
-            Assert.That(game.SwitchToLastTool(), Is.EqualTo("insulating_cover"));
-            game.SelectSlot(1); // hv_detector, previous insulating_cover
-            game.ToggleItem("insulating_cover"); // put the previous tool down
+            var slots = game.ToolSlots.ToList(); // slot order = pool order (keys 1-3)
+            Assert.That(slots, Has.Count.EqualTo(3));
+            string s1 = slots[0], s2 = slots[1], s3 = slots[2];
+            game.Hold(null);
+            Assert.That(game.NextTool(), Is.EqualTo(s1)); // empty hand: slot 1
+            Assert.That(game.NextTool(), Is.EqualTo(s2)); // each press: the following slot
+            Assert.That(game.NextTool(), Is.EqualTo(s3));
+            Assert.That(game.NextTool(), Is.EqualTo(s1)); // wraps from the last to the first
+            Assert.That(Helds().Last(), Is.EqualTo(s1)); // emits "held" like Hold
+            game.SelectSlot(3);
+            Assert.That(game.NextTool(), Is.EqualTo(s1)); // after 1-9, Q continues from that slot
+            game.CycleTool(-1); // the wheel is unchanged: s1 -> s3
+            Assert.That(game.Held, Is.EqualTo(s3));
+            game.SelectSlot(1);
+            game.ToggleItem(s2); // a tool put down mid-cycle drops out of the cycle
+            Assert.That(game.NextTool(), Is.EqualTo(s3));
+            Assert.That(game.NextTool(), Is.EqualTo(s1));
+            game.ToggleItem(s1); // put the tool in hand down: the next carried tool takes its place
+            Assert.That(game.Held, Is.EqualTo(s3));
             var count = Helds().Count;
-            Assert.That(game.SwitchToLastTool(), Is.EqualTo("hv_detector")); // previous no longer carried: no-op
+            Assert.That(game.NextTool(), Is.EqualTo(s3)); // one tool carried and in hand: no change, no event
             Assert.That(Helds().Count, Is.EqualTo(count));
-            game.ToggleItem("hv_detector"); // put the tool in hand down: the next carried tool (padlock) takes its place
-            Assert.That(game.Held, Is.EqualTo("padlock_tag"));
-            Assert.That(game.PreviousHeld, Is.EqualTo("hv_detector"));
-            Assert.That(game.SwitchToLastTool(), Is.EqualTo("padlock_tag")); // hv_detector was put down: no-op
-            game.ToggleItem("hv_detector"); // carried again: Q goes back to it
-            Assert.That(game.SwitchToLastTool(), Is.EqualTo("hv_detector"));
-            game.SelectSlot(1); // already in hand: no change, the previous tool stays
-            Assert.That(game.PreviousHeld, Is.EqualTo("padlock_tag"));
         }
 
         [Test]

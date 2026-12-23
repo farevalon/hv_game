@@ -1,6 +1,8 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace HvGame.Rules
 {
@@ -56,20 +58,71 @@ namespace HvGame.Rules
         public double DistanceTo(double x, double z, LivePart part) =>
             Zones.DistanceToBox(x, z, part.Box.MinTuple, part.Box.MaxTuple, elevationM: Elevation);
 
+        /// <summary>True while <paramref name="part"/> is energised (the rule of <see cref="LiveParts"/>).</summary>
+        public bool IsLive(LivePart part) =>
+            !(part.Deenergisable && part.StationIndex.HasValue && Deenergised.Contains(part.StationIndex.Value));
+
+        /// <summary>True once insulating covers are on <paramref name="part"/>: the step on its <c>coveredBy</c> target is done.</summary>
+        public bool Covered(LivePart part) =>
+            part.CoveredBy != null && ActedTargets.Contains($"{(part.StationIndex.HasValue ? part.StationIndex.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "undefined")}:{part.CoveredBy}");
+
+        /// <summary>True if touching <paramref name="part"/> now is contact with a live conductor.</summary>
+        public bool Touchable(LivePart part) => IsLive(part) && !Covered(part);
+
+        /// <summary>
+        /// The live part <paramref name="hit"/> aims at: <see cref="Hit.Live"/> indexes its station's live parts (the
+        /// background's for a null station); a casualty's hit box (its target) means the casualty. Null otherwise.
+        /// </summary>
+        public LivePart? LivePartOf(Hit? hit)
+        {
+            if (hit == null)
+            {
+                return null;
+            }
+            IReadOnlyList<LivePart>? parts = hit.Station.HasValue
+                ? (hit.Station.Value >= 0 && hit.Station.Value < Stations.Count ? Stations[hit.Station.Value].Live : null)
+                : Background;
+            if (parts == null)
+            {
+                return null;
+            }
+            if (hit.Live.HasValue)
+            {
+                return hit.Live.Value >= 0 && hit.Live.Value < parts.Count ? parts[hit.Live.Value] : null;
+            }
+            return hit.Target != null ? parts.FirstOrDefault(p => p.Victim && p.Target == hit.Target) : null;
+        }
+
+        /// <summary>The energised, uncovered live part <paramref name="hit"/> aims at within <see cref="TouchReachM"/>
+        /// of the body surface at (x, z), or null: E on it is touching it.</summary>
+        public LivePart? TouchPart(Hit? hit, double x, double z)
+        {
+            var part = LivePartOf(hit);
+            return part != null && Touchable(part) && DistanceTo(x, z, part) <= TouchReachM ? part : null;
+        }
+
         // ---- per-frame update ---------------------------------------------------------------------------------
 
-        /// <summary>Check the player's position at (x, z). Returns the nearest part and the verdict for the HUD.</summary>
-        public UpdateResult Update(double dt, double x, double z)
+        /// <summary>
+        /// Check the player's position at (x, z); <paramref name="bumped"/>: an obstacle stopped the movement this
+        /// frame (contact rule, see <see cref="ContactM"/>). Returns the nearest part and the verdict for the HUD.
+        /// </summary>
+        public UpdateResult Update(double dt, double x, double z, bool bumped = false)
         {
             Tick(dt);
             WarningTimer = Math.Max(0, WarningTimer - dt);
             NearestPart? nearest = null;
             var worst = new ZoneHit(Verdict.Ok, null, null, 0);
+            ZoneHit? contact = null; // the nearest touchable part within ContactM, if the player bumped into something
             foreach (var part in LiveParts())
             {
                 var level = Pool.Voltages[part.Voltage];
                 var distance = DistanceTo(x, z, part);
                 var verdict = Zones.Judge(distance, level, Equipped);
+                if (bumped && distance <= ContactM && (contact == null || distance < contact.Value.Distance) && !Covered(part))
+                {
+                    contact = new ZoneHit(verdict, part, level, distance);
+                }
                 if (nearest == null || distance < nearest.Distance)
                 {
                     nearest = new NearestPart(PartName(part, level), distance, Zones.Classify(distance, level), part.Victim);
@@ -109,6 +162,10 @@ namespace HvGame.Rules
             else if (worst.Verdict == Verdict.ViolationLiveZone)
             {
                 Electrocute(worst.Part!, worst.Level!, x, z);
+            }
+            else if (contact != null)
+            {
+                Electrocute(contact.Value.Part!, contact.Value.Level!, x, z, touched: true); // bumped into its collider: contact
             }
             else
             {
@@ -156,15 +213,16 @@ namespace HvGame.Rules
         /// <summary>
         /// The player entered a live working zone: electrocution. One life is lost and the electrocution sequence
         /// runs (<see cref="DeathSeconds"/>, input frozen, clocks paused), then the player respawns; the last life
-        /// ends the game. Emits <c>electrocuted</c> with an <see cref="ElectrocutionInfo"/>.
+        /// ends the game. <paramref name="touched"/>: by contact (a bump into its collider, or E on it), not by
+        /// entering the zone at a distance. Emits <c>electrocuted</c> with an <see cref="ElectrocutionInfo"/>.
         /// </summary>
-        public void Electrocute(LivePart part, VoltageLevel level, double x, double z)
+        public void Electrocute(LivePart part, VoltageLevel level, double x, double z, bool touched = false)
         {
             var where = part.StationIndex ?? CaseIndex;
             var name = PartName(part, level);
-            var text = level.DlM > 0
+            var text = level.DlM > 0 && !touched
                 ? $"you came within {Num(level.DlM)} m of the {name} (live working zone). A flashover needs no contact."
-                : $"you touched the {name}. Never touch live parts{(part.Victim ? " or a casualty still in contact" : "")}.";
+                : $"you touched the {(part.Victim ? "" : "live ")}{name}. Never touch live parts{(part.Victim ? " or a casualty still in contact" : "")}.";
             Penalise("live_zone", $"ELECTROCUTED: {text}", where);
             Lives -= 1;
             LastZoneLabel = null;

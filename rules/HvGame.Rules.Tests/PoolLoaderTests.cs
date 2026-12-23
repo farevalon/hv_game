@@ -51,6 +51,7 @@ namespace HvGame.Rules.Tests
             Assert.That(Pool.Voltages["hv24"].DvM, Is.EqualTo((double)hv["dv_m"]!));
             Assert.That(Pool.Voltages["hv24"].RequiredPpe, Is.EqualTo(hv["required_ppe"]!.ToObject<string[]>()));
             Assert.That(Pool.Timing.RouteBaseS, Is.EqualTo((double)raw["timing"]!["route_base_s"]!));
+            Assert.That(Pool.PassPercent, Is.EqualTo((int)raw["pass_percent"]!));
             Assert.That(Pool.Layout.EmergencySlot.FacingDeg, Is.EqualTo((double)raw["layout"]!["emergency_slot"]!["facing_deg"]!));
             Assert.That(Pool.Cases.Select(c => c.Id), Is.EqualTo(raw["cases"]!.Select(c => (string)c["id"]!)));
             Assert.That(Pool.Emergencies.Select(e => e.Effect), Is.EqualTo(raw["emergencies"]!.Select(e => (string?)e["effect"])));
@@ -171,6 +172,15 @@ namespace HvGame.Rules.Tests
             var raw = Raw();
             raw.Remove("layout");
             Assert.That(Fails(raw).Message, Does.Contain("'layout'"));
+        }
+
+        [Test]
+        public void MissingPassPercentFails()
+        {
+            // The export always writes the schema's default, so C# keeps no second copy of the pass mark.
+            var raw = Raw();
+            raw.Remove("pass_percent");
+            Assert.That(Fails(raw).Message, Does.Contain("'pass_percent'"));
         }
 
         [Test]

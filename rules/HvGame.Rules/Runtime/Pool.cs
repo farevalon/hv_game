@@ -29,6 +29,9 @@ namespace HvGame.Rules
         /// <summary>Route and emergency clocks.</summary>
         [Preserve, JsonProperty("timing", Required = Required.Always)] public Timing Timing { get; private set; } = null!;
 
+        /// <summary>Pass mark of the final report, percent of the maximum score (1-100; the export always writes it).</summary>
+        [Preserve, JsonProperty("pass_percent", Required = Required.Always)] public int PassPercent { get; private set; }
+
         /// <summary>The cases, in pool order (the order the seeded draw indexes).</summary>
         [Preserve, JsonProperty("cases", Required = Required.Always)] public IReadOnlyList<Case> Cases { get; private set; } = null!;
 

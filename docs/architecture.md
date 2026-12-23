@@ -82,6 +82,8 @@ flowchart LR
   whole pool.
 - `safety/zones.py` classifies a distance into safe / vicinity / live zone and judges it against the equipped
   items, like `web/js/zones.js`.
+- `kanban/live.py` merges the kanban boards of the checkout, its worktrees and local branches for the local
+  dashboard (`/kanban/live.json`, see [Development](development.md#agents-and-the-kanban-board)).
 - `cli.py` exposes `validate`, `export` and `cases --seed N [--release NAME]` (which also prints the seed's
   emergency; an unknown release exits with 1 and lists the known ones).
 
@@ -298,7 +300,7 @@ The Pages workflow (`.github/workflows/pages.yml`) builds one site:
 |---|---|
 | `/` | This documentation (MkDocs, `readthedocs` theme) |
 | `/play/` | The game: a copy of `web/` with the generated `data/cases.json` |
-| `/kanban/` | The kanban dashboard (`web/kanban/`) with `kanban/board.json` |
+| `/kanban/` | The kanban dashboard (`web/kanban/`) with `kanban/board.json` (the local server adds `/kanban/live.json`, the board merged across local branches and worktrees) |
 
 ## Invariants across files
 

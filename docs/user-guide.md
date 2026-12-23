@@ -65,7 +65,7 @@ To see what a run looks like before you play, watch the trailer (about 45 second
 | `Shift` | Walk faster |
 | `E` | Act on the equipment under the crosshair (see [Aiming and E](#aiming-and-e)), or open the question at a decision step |
 | `1`–`9` or mouse wheel | Choose the tool in your hand from the tools you carry (see [Tool in hand](#tool-in-hand)) |
-| `Q` | Q: last tool. Switch back to the tool you held before; press again to switch back (like the last-weapon key in Quake) |
+| `Q` | Q: next tool. Take the next tool you carry, in slot order; after the last one it starts again at slot 1 (like the next-weapon key in Quake) |
 | `X` | Use the tool in your hand on the equipment under the crosshair |
 | `C` | Climb down the ladder (only while you are on one) |
 | `I` | Open or close the inventory (PPE and tools) |
@@ -75,18 +75,25 @@ To see what a run looks like before you play, watch the trailer (about 45 second
 | `1`–`4` | Answer a question (or click the answer) |
 | `Esc` | Pause and release the mouse |
 
-**View and sound.** The start screen and the pause screen have a *View and sound* box: **Third person (see your
+**View and sound.** The start screen and the pause screen have a *View, sound, guide and flashing* box: **Third person (see your
 worker)**, the default, or **First person**, and a **Sound** checkbox. The browser remembers both. A trainer can
 fix the view with a link: `?view=first` or `?view=third` (the link wins over the remembered choice), e.g.
 `https://farevalon.github.io/hv_game/play/?seed=42&view=first`.
 
 **Guide me.** The same box has a **Guide me** checkbox (off by default; the browser remembers it). With it on, a
 numbered marker floats above every station of your run, in the order you visit them, and you can see it through
-walls and equipment: the **current station** is a large yellow number, finished stations show a green ✓ (a red ✗
-if they were not completed), and the next ones are grey. The emergency kiosk gets its number only when the alarm
+walls and equipment: the **current station** is a large yellow number, finished stations show a bluish-green ✓ (a
+vermillion ✗ if they were not completed), and the next ones are grey. The emergency kiosk gets its number only when the alarm
 starts; the stations after it then move up by one (e.g. station 3 becomes 4). The task panel shows the same numbers
 in its route list, and the in-scene legend a *GUIDE* row. The markers only show the way: they change nothing in the
 scoring or the safety zones.
+
+**Reduce flashing.** The same box has a **Reduce flashing** checkbox; the browser remembers it. Until you choose,
+it follows your system's *reduce motion* setting (off unless that is on). Without it, an electrocution shows a
+white-blue strobe of two short pulses (0.8 s, never more than three flashes a second); the lightning arc pulses with
+it and changes shape only with each pulse. With it on there is no strobe at all: the view turns red (dark
+vermillion) once and fades out steadily, and the lightning arc keeps one shape and fades the same way. Tick it if
+flashing light bothers you or if you are sensitive to it (photosensitive epilepsy).
 
 **Your worker.** In third person you see your worker from behind, over the shoulder. The camera moves in when a
 cabinet or wall is between it and the worker. The worker wears what you equip: the arc-rated suit (dark navy with
@@ -116,10 +123,10 @@ current step if you stand within its reach, as before.
 
 The tools you carry (not the PPE) fill numbered slots in the order of the inventory list. The first tool you take
 goes into your hand; `1`–`9` picks the tool in that slot, and the mouse wheel steps to the next or previous tool
-and wraps round. `Q` switches to the tool you held just before (**Q: last tool**), so pressing `Q` repeatedly
-toggles between your two latest tools, for example the voltage detector and the earthing set; it does nothing if
-you held no other tool before or have put that tool away. An empty slot keeps the current tool and tells you how many you carry. The tool in your hand has a
-cyan frame on the HUD (top right, **IN HAND** with its slot and the reminder **Q: last tool**, the name below), shows in the worker's right hand in third person and, in first
+and wraps round. `Q` takes the next tool you carry (**Q: next tool**), so pressing `Q` repeatedly
+steps through all your tools in slot order and starts again at slot 1 after the last one; with an empty hand it
+takes slot 1, and it does nothing if you carry no tools. An empty slot keeps the current tool and tells you how many you carry. The tool in your hand has a
+cyan frame on the HUD (top right, **IN HAND** with its slot and the reminder **Q: next tool**, the name below), shows in the worker's right hand in third person and, in first
 person, in your own gloved (or bare) hand at the bottom right of the view.
 
 `X` uses the tool in your hand on what is under the crosshair. Where a step needs that tool (for example the
@@ -158,13 +165,14 @@ A semi-transparent panel on the left of the screen shows what to do. It does not
 prompt, and the browser remembers whether you hid it with `T`.
 
 - **Top:** your **lives** as hearts (grey: lost), your **score**, the **route clock** and, while the emergency runs,
-  its **countdown** in red.
+  its **countdown** in vermillion. When little time is left a clock turns orange, gets an outline and the word
+  **LOW**.
 - **Route:** all stations in order, including the emergency (its title appears when the alarm starts), each with
   its voltage and status (with **Guide me** on, each number is the one on the marker above the station):
-    - ✓ green with the points: station done;
+    - ✓ bluish green with the points: station done;
     - ▶ yellow, highlighted: the **current station**;
-    - ⚡ red *outage*: the emergency countdown ran out;
-    - ✗ red *not completed*: the run ended (game over or time-up) before it was finished;
+    - ⚡ vermillion *outage*: the emergency countdown ran out;
+    - ✗ vermillion *not completed*: the run ended (game over or time-up) before it was finished;
     - ○ grey: still to do.
 - **Current task:** the station's title, voltage and briefing, then its steps: ✓ done, ▶ the **current step**
   (highlighted), ○ still to do. **Needs:** shows, with their icons, the PPE or tools the current step requires that
@@ -184,21 +192,27 @@ will use.
 
 The status panel shows the **nearest live part**, its voltage, and your distance to it in metres. Distance is
 measured from the surface of your body and from your raised hand (2.25 m above the floor), so parts overhead
-count too. The colour tells you the zone:
+count too. The bar at its left edge, its colour and the word next to the distance tell you the zone; the bar's
+pattern and the word are there so that you can tell the zones apart without seeing colours (the colours are the
+colour-blind-safe Okabe-Ito set):
 
-| Colour | Zone | 24 kV | 460 V / 240 V | What happens |
-|---|---|---|---|---|
-| Green | Safe | more than 1.5 m | more than 0.5 m | Nothing |
-| Amber | Vicinity zone (DV) | 0.22 m to 1.5 m | contact to 0.5 m | Allowed only with the level's PPE; a warning sound plays. Without the PPE: −20, once per part and station. Nobody stops you |
-| Red | Live working zone (DL) | 0.22 m or closer | contact | You are **electrocuted** and lose a life. Nobody pulls you back |
-| Grey | No live part within 6 m | | | Nothing |
+| Bar | Word | Zone | 24 kV | 460 V / 240 V | What happens |
+|---|---|---|---|---|---|
+| Solid, bluish green | **SAFE** | Safe | more than 1.5 m | more than 0.5 m | Nothing |
+| Hatched, orange | **⚠ VICINITY ZONE** | Vicinity zone (DV) | 0.22 m to 1.5 m | contact to 0.5 m | Allowed only with the level's PPE; a warning sound plays. Without the PPE: −20, once per part and station. Nobody stops you |
+| Cross-hatched, vermillion | **⛔ LIVE WORKING ZONE!** | Live working zone (DL) | 0.22 m or closer | contact | You are **electrocuted** and lose a life. Nobody pulls you back |
+| Dotted outline, grey | **none in range** | No live part within 6 m | | | Nothing |
 
 The values come from the [case pool](cases.md) and the [safety basis](safety-basis.md). When a station has been
 isolated and earthed as part of its steps, its parts are no longer live and stop counting.
 
 Below the meter, **EQUIPPED** shows an icon for each item you wear or carry. An unsuitable item is struck through
-in red. The two small icons at the top right show the view mode (`V`) and whether sound is on (`M`). At the bottom is the **clock**: the route
-clock in white (amber when little time is left) or the emergency countdown in red.
+with a vermillion diagonal. The two small icons at the top right show the view mode (`V`) and whether sound is on (`M`). At the bottom is the **clock**: the route
+clock in white or the emergency countdown in vermillion. When little time is left (under a minute, or under a
+quarter of the total) the clock turns orange, gets a pulsing outline and its caption adds **LOW TIME**.
+
+The messages at the bottom of the view are blue (information), bluish green (success), orange with dark text
+(warning) and dark vermillion (danger); their text has a contrast ratio of at least 4.5:1.
 
 ## The inventory
 
@@ -230,12 +244,12 @@ summary is open. If it runs out, the run ends with the report titled **Time is u
 the seed): transformer overtemperature, feeder protection trip, SF6 low-pressure alarm, or smoke from a 460 V
 panel. What happens:
 
-1. A siren sounds, the alarm text appears and the task panel shows the emergency and its countdown in red (the in-scene legend: **⚠ EMERGENCY**).
+1. A siren sounds, the alarm text appears and the task panel shows the emergency and its countdown in vermillion (the in-scene legend: **⚠ EMERGENCY**).
 2. Go to the **control kiosk** near the entrance: it is off the yellow route and marked by the **blue beacon**;
    its alarm lamp blinks.
 3. Work through the emergency's steps like a station: acknowledge the alarm, check from a safe place, answer the
    decisions, use the controls (and, for the fire, the right extinguisher).
-4. The **emergency countdown** (red) runs instead of the route clock; the route clock waits until the emergency
+4. The **emergency countdown** (vermillion) runs instead of the route clock; the route clock waits until the emergency
    is over. The countdown is also a base plus a time per step.
 
 **The SCADA screen.** The control kiosk has a screen below its controls, as in a real substation control room. It
@@ -282,6 +296,19 @@ penalty below) when you:
 - touch a live 460 V or 240 V part;
 - touch a casualty who is still in contact with a live part.
 
+What counts as **touching**, at every station (not only the one you are working at):
+
+- **walking into** a live part: bumping into the open front of a live low-voltage cabinet (its busbars are just
+  behind the opening) or into a casualty who is still in contact. The sheet-metal sides and back of a cabinet, and a
+  closed cabinet, are not contact;
+- pressing **E** while aiming at a live part within arm's reach (0.7 m from your body). The prompt warns you first:
+  *E: touch the 460 V busbar (LIVE)*. During a step on that part (fitting insulating covers in *Insulated tools in a
+  460 V panel*) E does the step instead.
+
+Parts that are switched off (and earthed) by the station's isolation step, and busbars behind fitted insulating
+covers, are no longer live to the touch. Stop in front of an open cabinet instead of walking up to it: the steps there
+work from up to 1 m away.
+
 In the rescue case the casualty (a worker in a green vest and white hard hat) stands rigid at the 460 V panel, one
 fist clenched on a busbar, with small sparks at the hand, and the panel hums; they cannot let go or call out. Within arm's reach the prompt reads *E: pull the casualty free by hand*: pressing E
 then electrocutes you. Pushing them free with an object in hand (X) earns nothing while the main switch is a few
@@ -291,7 +318,7 @@ are electrocuted. Switch off at the main switch first: the casualty lets go and 
 call 112 and give first aid.
 
 What you see: a lightning arc jumps from the nearest point of the live part to your worker, with a white-blue flash
-and a loud crack. The message names the part and its voltage. Your worker convulses, is thrown back and collapses;
+(two short pulses, never more than three flashes a second; with *Reduce flashing* one steady red fade) and a loud crack. The message names the part and its voltage. Your worker convulses, is thrown back and collapses;
 the camera shakes and pulls out (in first person it drops and tilts to the ground). Then the screen fades to black.
 For these few seconds you cannot move and the clocks stop.
 
@@ -332,7 +359,7 @@ points.
 All clocks stop while a question is open (and while any menu, the inventory or a summary is open).
 
 You **pass** when all of these hold: no game over, no time-out (neither *Time is up* nor an outage), all stations
-and the emergency completed, and at least **80 %** of the maximum.
+and the emergency completed, and at least **80 %** of the maximum (the pass mark is set in the case pool).
 
 The final report is titled **Final report**, **Game over** (no lives left) or **Time is up** (route clock ran
 out). It shows your score, the stations completed (the emergency counts as one row), the lives left and the
@@ -381,7 +408,7 @@ settings and close other heavy tabs.
 
 **The clock stopped.**
 That is intended. The route clock pauses while a menu, the inventory, a question or a summary is open, and it
-waits while the emergency runs (the red emergency countdown runs instead). It starts again when you return to
+waits while the emergency runs (the vermillion emergency countdown runs instead). It starts again when you return to
 the route.
 
 **The lights went out and the siren stopped.**
@@ -392,6 +419,10 @@ and the route continues.
 You came too close to a live part, often one overhead: distances are also measured from your raised hand. Behind
 the transformer this means its bushings. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
 colour and keep it green or, with full PPE, amber.
+
+**I was electrocuted when I walked up to a panel.**
+You walked into the open front of a live low-voltage cabinet (or into the casualty): that is touching the busbars.
+Stop before the cabinet; the step works from up to 1 m away.
 
 **After the electrocution I am somewhere else.**
 You restart at the approach point of the station you were working at, or at the previous station if you had not
