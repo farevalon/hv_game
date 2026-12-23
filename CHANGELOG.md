@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas (PR link pending, not merged yet)
+
+#### Fixed
+
+- The WebGL player (IL2CPP) stopped at the start screen with `Could not start the game: pool JSON is invalid at
+  voltages.hv24: Cannot deserialize readonly or fixed size dictionary` (T-255, found by the day-5 tester; the Mono
+  Editor and its play-mode tests passed). Newtonsoft builds a `ReadOnlyDictionary`/`ReadOnlyCollection` by
+  reflection for `IReadOnlyDictionary`/`IReadOnlyList` members, which IL2CPP cannot do. Every JSON-facing collection
+  of the rules' pool model is now concrete: `Pool` (`Voltages`, `Items`, `Cases`, `Emergencies`, `Releases`),
+  `VoltageLevel.RequiredPpe`, `Layout.Slots`, `Case.Steps`/`Sources`, `Release.Cases`/`Emergencies`,
+  `ThermalScene.Phases`, `Thermography.Bands`, and the steps' `Items`, `Options` and `Requires`
+  (`Dictionary<,>`/`List<>`, private setters; strictness unchanged). `PreserveTests` rejects interface, abstract or
+  array collections in `[JsonProperty]` members and checks the pool loads into concrete types.
+
+#### Added
+
+- WebGL smoke test in `unity.yml` (`unity-build`, after the size check): Node 22 and Playwright Chromium in the
+  runner's temp folder, then `scripts/webgl_smoke.mjs` serves `unity/Builds/WebGL`, loads it headless with SwiftShader
+  and waits up to 180 s for Boot's `[Boot] seed ...` line; Boot's load error, the template's load error, a page error
+  or the timeout fail the job (no artifact, so Pages never publishes a player that cannot start). It also checks the
+  canvas fills the window. Tests: `tests/js/webgl_smoke.test.mjs`, `tests/test_workflows.py`; docs:
+  `docs/unity-ci.md#webgl-smoke-test`.
+- WebGL template `unity/Assets/WebGLTemplates/HvGame` (`PROJECT:HvGame`, set in ProjectSettings and by
+  `BuildScript.ApplyWebSettings`): Minimal's loader with a canvas that fills the window and follows its size
+  (`matchWebGLToCanvasSize`), on the panel colour `#0C121C`, without margins or scroll bars; a loading percentage
+  and a visible load error. Brotli with the decompression fallback unchanged.
+
+#### Usage
+
+Usage line pending: generated with `scripts/usage.py` when the PR is opened.
+
 ### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), not merged yet)
 
 #### Added
