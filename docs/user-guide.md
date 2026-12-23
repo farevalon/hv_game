@@ -84,8 +84,8 @@ To see what a run looks like before you play, watch the trailer (about 45 second
   kept). Both ask first, because your progress in this run is lost: click *Yes* to go on or *Cancel* (or press
   `Esc`) to go back.
 - **Current task and goal**: the station you are at (e.g. *Station 2 of 5*, or *Emergency*), the case title with its
-  voltage, its goal, the current step and the equipment it still needs, then how far you are (stations done, and any lost to an outage or missed, score,
-  lives) and the clocks.
+  voltage, its goal, the current step and the equipment it still needs, then how far you are (stations done, and
+  any lost to an outage or missed, score, lives) and the clocks.
 - **How to play**: the same controls list as the start screen, and the legend of the distance meter: **✓ SAFE**
   (solid), **⚠ VICINITY ZONE** (hatched; only with the PPE when your task needs it) and **⛔ LIVE WORKING ZONE!**
   (cross-hatched; never).

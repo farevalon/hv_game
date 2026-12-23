@@ -24,6 +24,9 @@ All notable changes to this project are documented here. The format follows
   the kiosk's screen opens it full screen, `Esc` or `E` closes it), as the user guide does (T-244).
 - The pause screen's progress also counts the stations passed through an outage or missed, apart from the done ones
   ("Done 2 of 6, 1 outage, 1 missed"; only what happened is named) (T-245).
+- The pause dialog keeps the keyboard focus inside its card: `Tab` after the last option goes back to Resume (or the
+  confirmation's buttons), `Shift`+`Tab` on the first goes to the last, and a focus outside the card comes back in;
+  a radio group is one stop (`trapFocus` in `ui.js`) (T-246).
 
 #### Changed
 

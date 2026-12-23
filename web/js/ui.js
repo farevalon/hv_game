@@ -114,9 +114,51 @@ export function showReleaseError(error) {
   $("start-button").onclick = null;
 }
 
+/**
+ * Focus trap of a modal dialog (T-246): where Tab (`back` false) or Shift+Tab (`back` true) must move the focus from
+ * `active`, given the dialog's tab stops `stops` in order: the other end when it would leave the dialog, the first
+ * (or, going back, the last) stop when the focus is outside it, else null (the browser moves it). Pure.
+ */
+export function trapFocus(stops, active, back) {
+  if (!stops.length) return null;
+  const i = stops.indexOf(active);
+  if (i < 0) return back ? stops[stops.length - 1] : stops[0];
+  if (back && i === 0) return stops[stops.length - 1];
+  if (!back && i === stops.length - 1) return stops[0];
+  return null;
+}
+
+const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
+
+/** The tab stops inside `root`, in order: enabled and not hidden; a radio group is one stop (its checked radio). */
+function tabStops(root) {
+  const stops = [];
+  const groups = new Set();
+  for (const el of root.querySelectorAll(FOCUSABLE)) {
+    if (el.disabled || el.closest("[hidden]")) continue;
+    if (el.type === "radio" && el.name) {
+      if (groups.has(el.name)) continue;
+      const group = [...root.querySelectorAll(`input[type="radio"][name="${el.name}"]`)].filter((r) => !r.disabled);
+      groups.add(el.name);
+      stops.push(group.find((r) => r.checked) ?? group[0]);
+    } else stops.push(el);
+  }
+  return stops;
+}
+
 export class Ui {
   constructor() {
     this.open = null;
+    // The pause card is a modal dialog (aria-modal): Tab and Shift+Tab cycle inside it (T-246).
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab" || this.open !== "pause") return;
+      const stops = tabStops(document.querySelector("#pause [role=dialog]"));
+      const target = trapFocus(stops, document.activeElement, e.shiftKey);
+      if (target) {
+        e.preventDefault();
+        target.focus();
+      }
+    });
     // How to play: the start and pause screens render the same controls list and zone legend (web/js/help.js).
     for (const list of document.querySelectorAll("[data-controls]")) list.innerHTML = controlsHtml();
     for (const list of document.querySelectorAll("[data-zones]")) list.innerHTML = zoneLegendHtml();

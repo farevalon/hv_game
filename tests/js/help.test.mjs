@@ -179,3 +179,20 @@ test("pauseTaskHtml escapes pool text, marks the clocks as stopped and flags low
   assert.match(out, /Done <b>0 of 4<\/b> \(3 stations \+ the emergency\)/);
   assert.match(pauseTaskHtml({ ...p, title: null }), /route is finished/);
 });
+
+test("trapFocus keeps Tab and Shift+Tab inside the pause dialog (T-246)", async () => {
+  const { trapFocus } = await import("../../web/js/ui.js");
+  const [a, b, c, outside] = ["resume", "restart", "flash", "body"];
+  const stops = [a, b, c];
+  assert.equal(trapFocus(stops, c, false), a, "Tab on the last stop wraps to the first");
+  assert.equal(trapFocus(stops, a, true), c, "Shift+Tab on the first stop wraps to the last");
+  assert.equal(trapFocus(stops, a, false), null, "inside: the browser moves the focus");
+  assert.equal(trapFocus(stops, b, true), null);
+  assert.equal(trapFocus(stops, outside, false), a, "focus outside the dialog comes back in");
+  assert.equal(trapFocus(stops, outside, true), c);
+  assert.equal(trapFocus([], a, false), null);
+  assert.equal(trapFocus([a], a, false), a);
+  // The pause card is declared modal, and ui.js traps the focus only while it is open.
+  assert.match(html, /id="pause"[^]*?role="dialog" aria-modal="true"/);
+  assert.match(read("../../web/js/ui.js"), /e\.key !== "Tab" \|\| this\.open !== "pause"/);
+});
