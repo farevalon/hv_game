@@ -24,12 +24,13 @@ namespace HvGame.Tests
         }
 
         [Test]
-        public void BootIsTheOnlyBuildScene()
+        public void BuildScenesAreBootThenGame()
         {
             var scenes = EditorBuildSettings.scenes;
-            Assert.AreEqual(1, scenes.Length);
+            Assert.AreEqual(2, scenes.Length);
             Assert.AreEqual("Assets/Scenes/" + GameInfo.BootScene + ".unity", scenes[0].path);
-            Assert.IsTrue(scenes[0].enabled);
+            Assert.AreEqual("Assets/Scenes/" + GameInfo.GameScene + ".unity", scenes[1].path);
+            Assert.IsTrue(scenes[0].enabled && scenes[1].enabled);
         }
     }
 }

@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### v2.0 slice: route C01 then E04 and the Game scene (PR link pending, not merged yet)
+
+#### Added
+
+- `SliceRoute.Route` (T-251): the one constant of the v2.0.0 slice, case C01 then emergency E04, played by Boot when
+  the address names no release (the seed is still read and shown; `?release=v2.0` still draws with the seed). The
+  rules place E04 after C01 (`Min(EmergencyAfter, 1) = 1`). For comparison, `/v1/play/?seed=35` starts with C01 and
+  draws E04.
+- Game scene (`Assets/Scenes/Game.unity`, second in Build Settings) with a `GameRunner` stub; Start stores the ready
+  run (pool, route, the rules `Game`) in the static `RunContext` and loads it.
+- Edit-mode `SliceRouteTests` (constant, default run, `?release=v2.0` against `tests/parity/seeds.json`, unknown
+  release, handover); play-mode tests for the slice's start screen and the Game scene load.
+
+#### Changed
+
+- The start screen shows the slice's two stations with their titles and briefings (heading and run label name the
+  slice); a drawn release looks as before. An absent or empty `?release=` now plays the slice instead of drawing
+  from `v2.0`.
+
 ### Version 2, Unity boot and WebGL build ([#50](https://github.com/farevalon/hv_game/pull/50), not merged yet)
 
 #### Added

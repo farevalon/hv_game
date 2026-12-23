@@ -79,7 +79,9 @@ def test_unity_project_links_the_rules_package():
     assert (unity / "Packages" / "packages-lock.json").is_file()
     assert "com.unity.collab-proxy" not in manifest["dependencies"]
     build = (unity / "ProjectSettings" / "EditorBuildSettings.asset").read_text(encoding="utf-8")
-    assert build.count("path: ") == 1 and "path: Assets/Scenes/Boot.unity" in build
+    # Boot first (the start screen), then the Game scene Start loads (T-251).
+    scenes = [line.split("path: ", 1)[1].strip() for line in build.splitlines() if "path: " in line]
+    assert scenes == ["Assets/Scenes/Boot.unity", "Assets/Scenes/Game.unity"]
     settings = (unity / "ProjectSettings" / "ProjectSettings.asset").read_text(encoding="utf-8")
     assert "activeInputHandler: 1" in settings  # Input System Package only
     assert "m_ActiveColorSpace: 1" in settings  # linear

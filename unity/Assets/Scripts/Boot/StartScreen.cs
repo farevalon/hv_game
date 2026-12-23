@@ -1,15 +1,18 @@
 #nullable enable
 
 using System.Linq;
+using HvGame.Rules;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace HvGame.Game
 {
     /// <summary>
-    /// Controller of the start screen (docs/unity-ui.md, screen 1, minimal for M3): the run label, the five stations,
-    /// the emergency line and Start; or the unknown-release message with Start disabled; or the load error with
-    /// Reload. Display only: the run comes from <see cref="Boot.Result"/>.
+    /// Controller of the start screen (docs/unity-ui.md, screen 1, minimal for M3): the run label, the stations (the
+    /// v2.0.0 slice: C01 and the emergency E04 with their briefings; a drawn release: the five stations and the
+    /// emergency line) and Start, which hands the run to the Game scene; or the unknown-release message with Start
+    /// disabled; or the load error with Reload. Display only: the run comes from <see cref="Boot.Result"/>.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class StartScreen : MonoBehaviour
@@ -18,6 +21,7 @@ namespace HvGame.Game
 
         private PanelRenderer? _panel;
         private int _uiVersion;
+        private Label? _heading;
         private Label? _run;
         private Label? _error;
         private VisualElement? _stations;
@@ -29,7 +33,7 @@ namespace HvGame.Game
         /// <summary>The screen's root, for tests (null until the panel is ready).</summary>
         public VisualElement? Root { get; private set; }
 
-        /// <summary>True once Start was pressed (M4 opens the briefing and the world from here).</summary>
+        /// <summary>True once Start was pressed (the Game scene is then loading).</summary>
         public bool Started { get; private set; }
 
         /// <summary>Whether Start can be pressed now.</summary>
@@ -39,8 +43,16 @@ namespace HvGame.Game
         public string ErrorText => _error != null && _error.style.display != DisplayStyle.None ? _error.text : "";
 
         /// <summary>The station rows as shown ("1. C06 [240 V] Thermographic check of a panel").</summary>
-        public string[] StationLines =>
-            _stations?.Children().OfType<Label>().Select(l => l.text).ToArray() ?? new string[0];
+        public string[] StationLines => Texts("station");
+
+        /// <summary>The briefings shown under the stations (the slice only), in the same order.</summary>
+        public string[] BriefingLines => Texts("briefing");
+
+        /// <summary>The heading above the stations.</summary>
+        public string Heading => _heading?.text ?? "";
+
+        /// <summary>The run label ("seed 42, v2.0.0 slice").</summary>
+        public string RunLabel => _run?.text ?? "";
 
         private void Awake()
         {
@@ -66,6 +78,7 @@ namespace HvGame.Game
             }
             _uiVersion = version;
             Root = root;
+            _heading = root.Q<Label>("heading");
             _run = root.Q<Label>("run");
             _error = root.Q<Label>("error");
             _stations = root.Q<VisualElement>("stations");
@@ -73,7 +86,7 @@ namespace HvGame.Game
             _clock = root.Q<Label>("clock");
             _start = root.Q<Button>("start");
             _reload = root.Q<Button>("reload");
-            _start.clicked += OnStart;
+            _start.clicked += PressStart;
             _reload.clicked += OnReload;
             Refresh();
         }
@@ -88,7 +101,11 @@ namespace HvGame.Game
             var result = boot.Result;
             var status = result?.Status ?? BootStatus.Loading;
             var options = result?.Options;
-            _run!.text = options != null ? $"seed {options.Seed}, release {options.Release}" : "";
+            var slice = result?.Slice ?? options?.PlaysSlice ?? false;
+            _heading!.text = slice ? $"Your stations ({SliceRoute.Name})" : "Your 5 stations";
+            _run!.text = options == null ? ""
+                : slice ? $"seed {options.Seed}, {SliceRoute.Name}"
+                : $"seed {options.Seed}, release {options.Release}";
             _stations!.Clear();
             _emergency!.text = "";
             _clock!.text = "";
@@ -108,35 +125,66 @@ namespace HvGame.Game
                 return;
             }
             var pool = result!.Pool!;
+            var game = result.Game!;
             var number = 1;
             foreach (var kase in result.Cases)
             {
-                var label = new Label($"{number++}. {kase.Id} [{pool.Voltages[kase.Voltage].Label}] {kase.Title}");
-                label.AddToClassList("station");
-                _stations.Add(label);
+                AddStation(pool, $"{number++}. ", kase, result.Slice);
             }
-            var game = result.Game!;
-            _emergency.text = result.Emergency != null
-                ? $"+ one emergency ({result.Emergency.Id}) after station {game.EmergencyIndex}"
-                : "";
+            if (result.Slice && result.Emergency != null)
+            {
+                // The slice's emergency is fixed, so its title and briefing are shown (a drawn one stays hidden).
+                AddStation(pool, $"Emergency after station {game.EmergencyIndex}: ", result.Emergency, true);
+            }
+            else
+            {
+                _emergency.text = result.Emergency != null
+                    ? $"+ one emergency ({result.Emergency.Id}) after station {game.EmergencyIndex}"
+                    : "";
+            }
             var seconds = (int)System.Math.Round(game.RouteTimeTotal);
             _clock.text = $"Route clock: {seconds / 60} min {seconds % 60} s";
         }
 
-        private void OnStart()
+        /// <summary>
+        /// Start: hand the ready run to <see cref="RunContext"/> and load the Game scene. Acts once (a double click must
+        /// not start two runs) and only when the run is ready.
+        /// </summary>
+        public void PressStart()
         {
-            if (Started || boot?.Result?.Status != BootStatus.Ready)
+            var result = boot?.Result;
+            if (Started || result == null || result.Status != BootStatus.Ready)
             {
-                return; // acts once: a double click must not start two runs
+                return;
             }
             Started = true;
-            _start!.SetEnabled(false);
-            Debug.Log("[Boot] Start pressed (the briefing and the world come with M4)");
+            _start?.SetEnabled(false);
+            RunContext.Set(result);
+            SceneManager.LoadScene(GameInfo.GameScene);
         }
+
+        private void AddStation(Pool pool, string prefix, Case kase, bool withBriefing)
+        {
+            var row = new VisualElement();
+            row.AddToClassList("station-row");
+            var title = new Label($"{prefix}{kase.Id} [{pool.Voltages[kase.Voltage].Label}] {kase.Title}");
+            title.AddToClassList("station");
+            row.Add(title);
+            if (withBriefing)
+            {
+                var briefing = new Label(kase.Briefing);
+                briefing.AddToClassList("briefing");
+                row.Add(briefing);
+            }
+            _stations!.Add(row);
+        }
+
+        private string[] Texts(string className) =>
+            _stations?.Query<Label>(className: className).ToList().Select(l => l.text).ToArray() ?? new string[0];
 
         private static void OnReload()
         {
-            UnityEngine.SceneManagement.SceneManager.LoadScene(GameInfo.BootScene);
+            SceneManager.LoadScene(GameInfo.BootScene);
         }
 
         private static void Show(VisualElement element, bool visible) =>

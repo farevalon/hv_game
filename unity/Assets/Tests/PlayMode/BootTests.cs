@@ -13,7 +13,8 @@ namespace HvGame.Tests
     /// <summary>
     /// The Boot scene with the exported StreamingAssets/cases.json (scripts/unity.py exports it first): the drawn run
     /// must equal the shared fixture tests/parity/seeds.json (generated from the Python CLI's selection), an unknown
-    /// release keeps Start disabled with the known releases named, and a missing file shows the load error.
+    /// release keeps Start disabled with the known releases named, and a missing file shows the load error. Without a
+    /// release the run is the v2.0.0 slice (C01, E04), and Start hands it to the Game scene (T-251).
     /// </summary>
     public class BootTests
     {
@@ -27,6 +28,7 @@ namespace HvGame.Tests
         {
             Boot.QueryOverride = null;
             Boot.CasesUrlOverride = null;
+            RunContext.Clear();
         }
 
         private static IEnumerator LoadBoot(string query, string casesUrl = null)
@@ -101,13 +103,46 @@ namespace HvGame.Tests
         }
 
         [UnityTest]
-        public IEnumerator NoReleaseInTheAddressPlaysTheDefault()
+        public IEnumerator NoReleaseInTheAddressPlaysTheSlice()
         {
             yield return LoadBoot("?seed=7&release=");
-            Assert.AreEqual(BootStatus.Ready, Boot.Current.Result.Status);
-            Assert.AreEqual(RunOptions.DefaultRelease, Boot.Current.Result.Options.Release);
-            var run = Seeds["runs"].First(r => (long)r["seed"] == 7 && (string)r["release"] == RunOptions.DefaultRelease);
-            CollectionAssert.AreEqual(run["cases"].Select(c => (string)c).ToList(), Boot.Current.Result.Cases.Select(c => c.Id).ToList());
+            var result = Boot.Current.Result;
+            Assert.AreEqual(BootStatus.Ready, result.Status, result.Message);
+            Assert.IsTrue(result.Slice);
+            CollectionAssert.AreEqual(new[] { "C01", "E04" }, Boot.Current.CaseIds.ToArray());
+
+            var screen = Object.FindAnyObjectByType<StartScreen>();
+            Assert.IsNotNull(screen.Root, "the start screen panel is not ready");
+            Assert.IsTrue(screen.StartEnabled);
+            StringAssert.StartsWith("seed 7, ", screen.RunLabel);
+            StringAssert.Contains(SliceRoute.Name, screen.Heading);
+            var lines = screen.StationLines;
+            Assert.AreEqual(2, lines.Length);
+            StringAssert.StartsWith("1. C01 [", lines[0]);
+            StringAssert.StartsWith("Emergency after station 1: E04 [", lines[1]);
+            CollectionAssert.AreEqual(result.Game.Cases.Select(c => c.Briefing).ToArray(), screen.BriefingLines);
+        }
+
+        [UnityTest]
+        public IEnumerator StartLoadsTheGameSceneWithTheRun()
+        {
+            yield return LoadBoot("?seed=7");
+            var result = Boot.Current.Result;
+            var screen = Object.FindAnyObjectByType<StartScreen>();
+            screen.PressStart();
+            screen.PressStart(); // a double click starts one run
+            var waited = 0f;
+            while (SceneManager.GetActiveScene().name != GameInfo.GameScene && waited < 20f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.AreEqual(GameInfo.GameScene, SceneManager.GetActiveScene().name);
+            yield return null;
+            Assert.IsNotNull(GameRunner.Current, "the Game scene has no GameRunner");
+            Assert.AreSame(result.Game, GameRunner.Current.Game, "the Game instance is handed over");
+            Assert.AreSame(result.Pool, GameRunner.Current.Run.Pool);
+            CollectionAssert.AreEqual(new[] { "C01", "E04" }, GameRunner.Current.Game.Cases.Select(c => c.Id).ToArray());
         }
     }
 }

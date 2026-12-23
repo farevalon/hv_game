@@ -113,6 +113,11 @@ Layer: `overlay`. Version 1: `#start` in `index.html`, `Ui.start`.
   (with their case id, for the M3 checks), one emergency line (id and route position, never its title), the route
   clock, Start, Reload and the disclaimer; `StartScreen` in `Assets/Scripts/Boot/`. View, sound, Guide me,
   Settings, Help and the links follow with the later UI tasks.
+- **v2.0.0 slice** (T-251): without `?release=` the run is the fixed slice (C01, then the emergency E04 after
+  station 1). The heading reads *Your stations (v2.0.0 slice)*, the run label `seed N, v2.0.0 slice`, and each of the
+  two rows shows its title and, below it, its briefing; the emergency's title is shown here because the slice's
+  emergency is fixed. Start hands the run to the Game scene (`RunContext`). `?release=v2.0` shows the drawn
+  layout above.
 - **1024 × 576**: the two columns stack; the lead text shortens to its first sentence; the station list keeps one
   line per station (titles ellipsised).
 - **v1 → v2.0**: the controls list and the scoring rules move to the briefing and Help (version 1 put everything
