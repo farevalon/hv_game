@@ -3,7 +3,7 @@
 // Each trace is one scripted run of release v2.0 for a seed: the run is drawn with random.js, the stations are built by
 // stations.js at the layout slots main.js uses (assets.js gives plain materials in Node, so no canvas or network), and
 // a scripted player feeds the Game the calls main.js makes (a frame = update(dt, x, z) + checkEquip(), E =
-// interactWith, X = useHeldTool, I = toggleItem, 1-9 = selectSlot, Q = switchToLastTool, the wheel = cycleTool, the
+// interactWith (a live part aimed at carries `live`, its index in the station's list), X = useHeldTool, I = toggleItem, 1-9 = selectSlot, Q = switchToLastTool, the wheel = cycleTool, the
 // question and summary dialogs = answer/closeQuestion/nextCase, C = climbDown). The trace holds the station data as
 // the Game sees it (approach, live boxes, targets with box/facing, ladder stands), the inputs, and per input the
 // outputs: the event stream with its arguments, the return value and the state (points, lives, clocks, hand, ...).
@@ -47,7 +47,7 @@ const web = (name) => import(pathToFileURL(path.join(ROOT, "web", "js", name)).h
 const THREE = await import(THREE_URL);
 const { buildStation, gameTargets } = await web("stations.js");
 const { buildBackground } = await web("scene.js");
-const { Game, DEATH_SECONDS, STATION_RADIUS, TOUCH_REACH_M, PUSH_REACH_M } = await web("game.js");
+const { Game, DEATH_SECONDS, STATION_RADIUS, TOUCH_REACH_M, PUSH_REACH_M, CONTACT_M } = await web("game.js");
 const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
 const { selectRun } = await web("random.js");
 const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
@@ -78,7 +78,7 @@ export function setUp(pool, seed) {
   const approaches = stations.map((s, i) => approachOf(s, layout.slots[i]));
   const kiosk = emergency ? buildStation(emergency, layout.emergency_slot) : null;
   const toGameStation = (s, approach) => ({
-    live: s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: boxOf(p.mesh), deenergisable: p.deenergisable, victim: p.victim, target: p.target })),
+    live: s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: boxOf(p.mesh), deenergisable: p.deenergisable, victim: p.victim, target: p.target, coveredBy: p.coveredBy })),
     targets: gameTargets(s),
     approach,
     stands: Object.fromEntries(Object.entries(s.climb ?? {}).map(([name, c]) => {
@@ -224,14 +224,21 @@ class Recorder {
     return { station, target, label: target ?? "equipment", info: "" };
   }
 
-  // Inputs, as main.js calls them.
-  frame(x = this.pos.x, z = this.pos.z, dt = FRAME_DT, aim = undefined) {
+  /** A live part of a station (route index) as main.js resolves it: `live` is its index in the station's list. */
+  liveHit(station, live) {
+    const part = this.game.stations[station].live[live];
+    return { station, target: part.target ?? null, live, label: part.label, info: "" };
+  }
+
+  // Inputs, as main.js calls them. `bumped`: an obstacle stopped the movement this frame (controls.bumped).
+  frame(x = this.pos.x, z = this.pos.z, dt = FRAME_DT, aim = undefined, bumped = false) {
     this.checkMargins(x, z);
     this.pos = { x, z };
     const input = { op: "frame", dt, x, z };
     if (aim !== undefined) input.aim = aim;
+    if (bumped) input.bumped = true;
     return this.op(input, () => {
-      const out = { update: updateResult(this.game.update(dt, x, z)) };
+      const out = { update: updateResult(this.game.update(dt, x, z, bumped)) };
       this.game.checkEquip();
       out.hint = this.game.hint(x, z);
       if (aim !== undefined) {
@@ -302,7 +309,7 @@ class Recorder {
       if (h !== 0 && near(h, BODY_RADIUS_M)) return `the body radius of ${part.label}`;
       const d = game.distanceTo(x, z, part);
       const dy = Math.max(box.min.y - (game.elevation + REACH_HEIGHT_M), 0, game.elevation - box.max.y);
-      for (const [name, b] of [["dl_m", level.dl_m], ["dv_m", level.dv_m], ["the nearest range", 6], ["the touch reach", TOUCH_REACH_M], ["the push reach", PUSH_REACH_M]]) {
+      for (const [name, b] of [["dl_m", level.dl_m], ["dv_m", level.dv_m], ["the nearest range", 6], ["the touch reach", TOUCH_REACH_M], ["the push reach", PUSH_REACH_M], ["the contact distance", CONTACT_M]]) {
         if (near(d, b) && !(d === 0 && b === 0 && h < BODY_RADIUS_M && dy === 0)) return `${name} of ${part.label}`;
       }
     }
@@ -532,6 +539,18 @@ class Recorder {
     if (!game.finished) this.next();
   }
 
+  /** Where the body stops when walking straight into the front of live part `live` of the current station: the
+   * collider keeps it `gap` m (body surface) in front of the part, as controls.js does at the open LV panel. `index`:
+   * the station's route index (default the current one). */
+  frontOf(live, gap, index = this.game.caseIndex) {
+    const { box } = this.game.stations[index].live[live];
+    const front = this.routeStations[index].front;
+    const c = { x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2 };
+    const half = Math.abs(front.x) * (box.max.x - box.min.x) / 2 + Math.abs(front.z) * (box.max.z - box.min.z) / 2;
+    const r = half + BODY_RADIUS_M + gap;
+    return { x: Math.round((c.x + front.x * r) * 1e4) / 1e4, z: Math.round((c.z + front.z * r) * 1e4) / 1e4 };
+  }
+
   /** Walk into a live working zone, then wait out the electrocution sequence (frames until the respawn). */
   die() {
     const p = this.deadlySpot();
@@ -616,6 +635,30 @@ export function scenarios(pool) {
     rec.frame(...xz(rec.approach()));
     rec.die();
     while (!rec.game.finished) rec.playCase(false);
+  });
+  const c05Seed = [a, b].find((seed) => selectRun(pool, seed, RELEASE).cases.some((c) => c.id === "C05"));
+  add("touch-live", c05Seed, "Touching live parts at the C05 460 V panel: a bump into its open front (contact), E on a live busbar within arm's reach (and from beyond it: inspect), then the case played right; the covered busbars cannot be touched.", (rec) => {
+    const game = rec.game;
+    while (game.kase.id !== "C05") rec.playCase(false);
+    rec.frame(...xz(rec.approach()));
+    rec.playStep(false); // the question first: at the station E opens it whatever is aimed at
+    const bar = rec.liveHit(game.caseIndex, 0);
+    const stop = rec.frontOf(0, 0.08); // the open panel's collider stops the body 0.08 m in front of the busbars
+    rec.frame(stop.x, stop.z, FRAME_DT, bar); // standing there without a bump: the vicinity zone only
+    rec.frame(stop.x, stop.z, FRAME_DT, bar, true); // pushing against the panel: contact
+    while (game.dying) rec.frame(rec.pos.x, rec.pos.z, 0.5);
+    const far = rec.frontOf(0, 1.0);
+    rec.frame(far.x, far.z, FRAME_DT, bar);
+    rec.e(bar, far.x, far.z); // beyond arm's reach: inspect
+    const near = rec.frontOf(0, 0.4);
+    rec.frame(near.x, near.z, FRAME_DT, bar);
+    rec.e(bar, near.x, near.z); // within arm's reach: touching it
+    while (game.dying) rec.frame(rec.pos.x, rec.pos.z, 0.5);
+    while (game.caseIndex < game.cases.length && game.kase.id === "C05" && game.step) rec.playStep(false);
+    rec.next();
+    rec.frame(stop.x, stop.z, FRAME_DT, bar, true); // the covers are on: a bump into the panel is not contact
+    rec.e(bar, near.x, near.z); // nor is E on a covered busbar: inspect
+    while (!game.finished) rec.playCase(false);
   });
   add("game-over", a, "Three electrocutions: the third ends the run (game over) with its report.", (rec) => {
     rec.frame(...xz(rec.approach()));

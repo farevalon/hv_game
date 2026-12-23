@@ -6,7 +6,38 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Laptop health: badge every 5 s, relaxed CPU limits (PR link pending, not merged yet)
+### Touching live parts or an energised casualty electrocutes ([#45](https://github.com/farevalon/hv_game/pull/45), not merged yet)
+
+#### Changed
+
+- Walking into the collider of an energised live part is contact, at every station: the open front of a live LV
+  cabinet (its busbars sit 0.08 m behind the opening) and the casualty still in contact (C10). Before, the collider
+  stopped the body a few centimetres short, and as the LV live working zone is contact (0 m) the zone rule never
+  fired. `controls.tryMove` now stops the body at the obstacle (bisection) and sets `bumped`; `game.update(dt, x, z,
+  bumped)` electrocutes when an energised part is within `CONTACT_M` (0.1 m, a collision tolerance, no safety value
+  changed) of the body surface. Sides, backs and closed cabinets stay farther away and are not contact (T-240).
+- E on an energised live part within arm's reach (`TOUCH_REACH_M`, 0.7 m) is the action `touch` with the prompt
+  *E: touch the … (LIVE)* and the message *you touched the live …*, at every station; aimed hits carry `live`, the
+  part's index in its station's (or the background's) list. Not on parts made dead by the station's isolation step,
+  not on C05's busbars once the insulating covers are fitted (`coveredBy` on the station's live parts), and not when
+  E there means the current step. On a ladder, touching wins over climbing down.
+- C# twin: `Game.Update(dt, x, z, bumped)`, `TouchPart`, `LivePartOf`, `IsLive`, `Covered`, `ActedTargets`,
+  `TouchReachM`/`ContactM` (in the drift guard), `LivePart.CoveredBy`, `Hit.Live`; the action `touch` in
+  `ActionFor`/`InteractWith` (the C10-specific first casualty check stays with T-199).
+
+#### Added
+
+- Trace `touch-live` (a bump into the C05 panel, E on a live busbar from beyond and within reach, the covered
+  busbars after the case); the five traces with C05 gain `coveredBy` in their station data only. Node tests with the
+  real stations and collision (C05 front vs side vs covered, C10 casualty before and after the main switch, E at
+  another station, no approach within touching reach at any slot) and NUnit `GameTouchTests`.
+- User guide: what counts as touching, and an FAQ entry; CLAUDE.md: the contact rule under *No protective push-back*.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 627,162,260 tokens (7,272 in / 2,485,355 out / 13,742,837 cache write / 610,926,796 cache read), API-equivalent cost $245.25 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#44 (all work since 2026-12-22), so the lines overlap.
+
+### Laptop health: badge every 5 s, relaxed CPU limits ([#44](https://github.com/farevalon/hv_game/pull/44), merged 2026-12-23)
 
 #### Changed
 
@@ -17,7 +48,7 @@ All notable changes to this project are documented here. The format follows
   the cores < 75 °C. Temperature and RAM limits unchanged.
 
 
-### Laptop health: temperature in the monitor and the dashboard badge ([#43](https://github.com/farevalon/hv_game/pull/43), not merged yet)
+### Laptop health: temperature in the monitor and the dashboard badge ([#43](https://github.com/farevalon/hv_game/pull/43), merged 2026-12-23)
 
 #### Added
 
@@ -31,7 +62,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 566,115,283 tokens (6,926 in / 2,377,629 out / 13,426,516 cache write / 550,304,212 cache read), API-equivalent cost $229.17 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#42 (all work since 2026-12-22), so the lines overlap.
 
-### Pass mark from the case pool ([#42](https://github.com/farevalon/hv_game/pull/42), not merged yet)
+### Pass mark from the case pool ([#42](https://github.com/farevalon/hv_game/pull/42), merged 2026-12-23)
 
 #### Changed
 
@@ -45,8 +76,6 @@ All notable changes to this project are documented here. The format follows
 #### Usage
 
 **Claude Code usage:** 1 session, 531,484,299 tokens (6,770 in / 2,331,087 out / 13,275,162 cache write / 515,871,280 cache read), API-equivalent cost $220.42 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#41 (all work since 2026-12-22), so the lines overlap.
-
-### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), not merged yet)
 
 ### Kanban dashboard: live view across branches ([#41](https://github.com/farevalon/hv_game/pull/41), merged 2026-12-23)
 

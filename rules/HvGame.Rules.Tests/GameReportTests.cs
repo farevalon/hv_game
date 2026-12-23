@@ -35,6 +35,8 @@ namespace HvGame.Rules.Tests
             Assert.That(JsNumber("STATION_RADIUS"), Is.EqualTo(Game.StationRadius));
             Assert.That(JsNumber("DEATH_SECONDS"), Is.EqualTo(Game.DeathSeconds));
             Assert.That(JsNumber("WARNING_INTERVAL"), Is.EqualTo(Game.WarningInterval));
+            Assert.That(JsNumber("TOUCH_REACH_M"), Is.EqualTo(Game.TouchReachM));
+            Assert.That(JsNumber("CONTACT_M"), Is.EqualTo(Game.ContactM));
             var ranks = JsTable("VERDICT_RANK");
             Assert.That(ranks["ok"], Is.EqualTo(Game.VerdictRank[Verdict.Ok]));
             Assert.That(ranks["warning"], Is.EqualTo(Game.VerdictRank[Verdict.Warning]));

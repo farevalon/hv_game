@@ -1,6 +1,6 @@
 // Station templates: one builder per `station` value in cases/pool.yaml (see Station in schema.py).
 // Local frame: origin on the floor at the station centre, front facing +z. Heights are real metres.
-// A builder returns {group, live: [{label, mesh, victim?}], targets: {name: Object3D}, obstacles: [mesh],
+// A builder returns {group, live: [{label, mesh, victim?, coveredBy?}], targets: {name: Object3D}, obstacles: [mesh],
 // effects: {stepTarget: fn}} where effects run when the step using that target is completed.
 import * as THREE from "three";
 import { MAT, box, insulator, sign } from "./scene.js";
@@ -230,6 +230,7 @@ const BUILDERS = {
 
   lv_panel_460(s) {
     lvPanel(s, "460 V", 0);
+    for (const part of s.live) part.coveredBy = "terminals"; // the c05-cover step fits insulating covers over them
     target(s, "terminals", new THREE.Object3D()).position.set(0, 1.6, 0.05);
     const cover = add(s, box(1.35, 0.45, 0.03, MAT.cover, 0, 1.4, -0.04));
     cover.visible = false;

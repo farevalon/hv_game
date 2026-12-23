@@ -102,7 +102,7 @@ async function main() {
   const kioskApproach = kiosk && { x: kioskSlot.x + kiosk.front.x * APPROACH_M, z: kioskSlot.z + kiosk.front.z * APPROACH_M };
 
   const toGameStation = (s, approach) => ({
-    live: s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: boxOf(p.mesh), deenergisable: p.deenergisable, victim: p.victim, target: p.target })),
+    live: s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: boxOf(p.mesh), deenergisable: p.deenergisable, victim: p.victim, target: p.target, coveredBy: p.coveredBy })),
     targets: gameTargets(s),
     approach,
     stands: Object.fromEntries(Object.entries(s.climb ?? {}).map(([name, c]) => {
@@ -245,7 +245,7 @@ async function main() {
       const step = kase.steps.find((st) => st.target === name);
       register(object, { station: i, target: name, label: humanize(name), info: `part of the station "${kase.title}".${step ? ` Step: ${step.text}.` : ""}` });
     }
-    for (const p of s.live) register(p.mesh, { station: i, target: p.target ?? null, label: partName(p, pool.voltages[p.voltage ?? kase.voltage]), info: liveInfo(pool.voltages[p.voltage ?? kase.voltage]) });
+    s.live.forEach((p, k) => register(p.mesh, { station: i, target: p.target ?? null, live: k, label: partName(p, pool.voltages[p.voltage ?? kase.voltage]), info: liveInfo(pool.voltages[p.voltage ?? kase.voltage]) }));
     for (const mesh of s.obstacles) register(mesh, { station: i, target: null, label: equipmentName(kase, level), info: kase.briefing });
   });
   let transformerAlarm = false;
@@ -258,7 +258,7 @@ async function main() {
   // Kiosk SCADA screen (scada.js): E on it opens the full-screen view (ui.js).
   const scadaScreen = kiosk?.screen.mesh ?? null;
   if (scadaScreen) register(scadaScreen, { station: null, target: null, label: "SCADA screen", info: "live single-line diagram and alarm list of the section." });
-  for (const p of background.live) register(p.mesh, { station: null, target: null, label: partName(p, pool.voltages[p.voltage]), info: liveInfo(pool.voltages[p.voltage]) });
+  background.live.forEach((p, k) => register(p.mesh, { station: null, target: null, live: k, label: partName(p, pool.voltages[p.voltage]), info: liveInfo(pool.voltages[p.voltage]) }));
   for (const mesh of background.fence) register(mesh, { station: null, target: null, label: "perimeter fence", info: "2.0 m chain-link fence; its gate is kept locked when nobody passes. Everything inside is a closed electrical operating area, for skilled or instructed persons only." });
   for (const mesh of background.obstacles) register(mesh, { station: null, target: null, label: "5 m portal mast", info: "galvanised steel portal carrying the 24 kV conductors at 4.4 m." });
   const raycaster = new THREE.Raycaster();
@@ -266,7 +266,8 @@ async function main() {
   highlight.visible = false;
   scene.add(highlight);
   let aimed = null; // the interactable aimed at and in reach
-  const resolveHit = (i) => i && { station: i.station, target: i.target, label: i.label, info: typeof i.info === "function" ? i.info() : i.info };
+  // `live`: index of a live part in its station's (or the background's) list, so E on it can be a touch (game.js).
+  const resolveHit = (i) => i && { station: i.station, target: i.target, ...(i.live !== undefined && { live: i.live }), label: i.label, info: typeof i.info === "function" ? i.info() : i.info };
   const aimOrigin = new THREE.Vector3();
   const aimDir = new THREE.Vector3();
   const screenCentre = new THREE.Vector2(0, 0);
@@ -615,7 +616,7 @@ async function main() {
     const { x, z } = controls.position;
     // The electrocution sequence keeps running while the pointer is locked or released, but not behind an overlay.
     const running = started && !ui.open && (controls.enabled || game.dying);
-    const { nearest } = game.update(running ? dt : 0, x, z);
+    const { nearest } = game.update(running ? dt : 0, x, z, running && controls.bumped); // a bump can be contact
     if (started && controls.enabled) game.checkEquip();
 
     const kase = game.kase;

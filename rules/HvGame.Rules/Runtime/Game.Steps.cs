@@ -352,6 +352,7 @@ namespace HvGame.Rules
             }
             if (acted)
             {
+                ActedTargets.Add($"{CaseIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)}:{TargetOf(step)}");
                 if (step is InteractStep climbing && climbing.ClimbToM.HasValue)
                 {
                     Climb(climbing);
@@ -388,14 +389,18 @@ namespace HvGame.Rules
         /// <c>decide</c> (a question step at this station: E opens it whatever is aimed at), <c>step</c> (the current
         /// step's target), <c>later</c> (a later step's target at this station: the order rule applies),
         /// <c>climb</c> (the ladder of a later climb step), <c>climbDown</c> (on a ladder, anything but the current
-        /// step), <c>inspect</c> (plain equipment, or anything away from the current station: info only) or
-        /// <c>none</c>. The casualty kind <c>touch</c> comes with C10 (T-199).
+        /// step), <c>inspect</c> (plain equipment, or anything away from the current station: info only),
+        /// <c>touch</c> (an energised, uncovered live part, or a casualty's hit box, within <see cref="TouchReachM"/>,
+        /// at any station, unless E there means the current step: an electrocution, see <see cref="TouchPart"/>) or
+        /// <c>none</c>. game.js's first casualty check (E on the casualty at the current station before its question)
+        /// comes with C10 (T-199).
         /// </summary>
         public GameAction ActionFor(Hit? hit, double x, double z)
         {
             var action = GroundAction(hit, x, z);
             // On a ladder, E acts on the current step (or opens its question); anything else means climbing down.
-            if (Elevation > 0 && !Finished && !Paused && !Dying && action.Kind != "step" && action.Kind != "decide")
+            // Touching a live part from the ladder is still touching it.
+            if (Elevation > 0 && !Finished && !Paused && !Dying && action.Kind != "step" && action.Kind != "decide" && action.Kind != "touch")
             {
                 return new GameAction("climbDown", "E or C: climb down the ladder");
             }
@@ -453,6 +458,12 @@ namespace HvGame.Rules
                     return new GameAction("step", step is UseStep u ? UsePrompt(u, x, z) : InteractPrompt(step!, x, z, "E"));
                 }
             }
+            // An energised live part (or casualty) within arm's reach, at any station: E means touching it.
+            var live = TouchPart(hit, x, z);
+            if (live != null)
+            {
+                return new GameAction("touch", $"E: touch the {PartName(live, Pool.Voltages[live.Voltage])} (LIVE)", part: live);
+            }
             return new GameAction("inspect", $"E: inspect the {hit.Label}");
         }
 
@@ -475,6 +486,9 @@ namespace HvGame.Rules
                     break;
                 case "climbDown":
                     ClimbDown(x, z);
+                    break;
+                case "touch":
+                    Electrocute(action.Part!, Pool.Voltages[action.Part!.Voltage], x, z, touched: true);
                     break;
                 case "inspect":
                     var label = hit!.Label;

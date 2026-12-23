@@ -296,6 +296,19 @@ penalty below) when you:
 - touch a live 460 V or 240 V part;
 - touch a casualty who is still in contact with a live part.
 
+What counts as **touching**, at every station (not only the one you are working at):
+
+- **walking into** a live part: bumping into the open front of a live low-voltage cabinet (its busbars are just
+  behind the opening) or into a casualty who is still in contact. The sheet-metal sides and back of a cabinet, and a
+  closed cabinet, are not contact;
+- pressing **E** while aiming at a live part within arm's reach (0.7 m from your body). The prompt warns you first:
+  *E: touch the 460 V busbar (LIVE)*. During a step on that part (fitting insulating covers in *Insulated tools in a
+  460 V panel*) E does the step instead.
+
+Parts that are switched off (and earthed) by the station's isolation step, and busbars behind fitted insulating
+covers, are no longer live to the touch. Stop in front of an open cabinet instead of walking up to it: the steps there
+work from up to 1 m away.
+
 In the rescue case the casualty (a worker in a green vest and white hard hat) stands rigid at the 460 V panel, one
 fist clenched on a busbar, with small sparks at the hand, and the panel hums; they cannot let go or call out. Within arm's reach the prompt reads *E: pull the casualty free by hand*: pressing E
 then electrocutes you. Pushing them free with an object in hand (X) earns nothing while the main switch is a few
@@ -406,6 +419,10 @@ and the route continues.
 You came too close to a live part, often one overhead: distances are also measured from your raised hand. Behind
 the transformer this means its bushings. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
 colour and keep it green or, with full PPE, amber.
+
+**I was electrocuted when I walked up to a panel.**
+You walked into the open front of a live low-voltage cabinet (or into the casualty): that is touching the busbars.
+Stop before the cabinet; the step works from up to 1 m away.
 
 **After the electrocution I am somewhere else.**
 You restart at the approach point of the station you were working at, or at the previous station if you had not

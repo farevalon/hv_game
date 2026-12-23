@@ -86,6 +86,7 @@ export class FirstPersonControls {
     this.bounds = bounds;
     this.keys = new Set();
     this.obstacles = []; // THREE.Box3 footprints
+    this.bumped = false; // an obstacle stopped the body this frame
     this.enabled = false;
     this.frozen = false; // input ignored (electrocution sequence)
     this.climbing = false; // on a ladder: movement locked to the ladder (look around only), feet at rig.position.y
@@ -183,6 +184,7 @@ export class FirstPersonControls {
 
   update(dt) {
     this.speed = 0;
+    this.bumped = false; // set by tryMove when an obstacle stops the body this frame (game.js contact rule)
     if (this.enabled && !this.frozen && !this.climbing) this.move(dt);
     this.updateCamera();
   }
@@ -230,18 +232,41 @@ export class FirstPersonControls {
     this.camera.rotation.set(0, 0, e.roll);
   }
 
+  /**
+   * Move the body by (dx, dz) within the bounds. A move into an obstacle stops with the body touching it (the
+   * largest free part of the move, by bisection) and sets `bumped`: the gap to the conductors inside a collider is
+   * then fixed, which game.js's contact rule (CONTACT_M) relies on.
+   */
   tryMove(dx, dz) {
     const p = this.rig.position;
     const nx = THREE.MathUtils.clamp(p.x + dx, -this.bounds, this.bounds);
     const nz = THREE.MathUtils.clamp(p.z + dz, -this.bounds, this.bounds);
-    for (const b of this.obstacles) {
-      const after = footprintDistance(nx, nz, b);
-      // Blocked if the body would overlap the box, unless the move gets out of an overlap it is already in
-      // (an effect can move an object onto the player: a placed barrier, a casualty laid down).
-      if (after < BODY_RADIUS_M && after <= footprintDistance(p.x, p.z, b)) return;
+    if (!this.blocked(p.x, p.z, nx, nz)) {
+      p.x = nx;
+      p.z = nz;
+      return;
     }
-    p.x = nx;
-    p.z = nz;
+    this.bumped = true;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      if (this.blocked(p.x, p.z, p.x + (nx - p.x) * mid, p.z + (nz - p.z) * mid)) hi = mid;
+      else lo = mid;
+    }
+    const [x, z] = [p.x + (nx - p.x) * lo, p.z + (nz - p.z) * lo];
+    p.x = x;
+    p.z = z;
+  }
+
+  /** True if moving the body from (x0, z0) to (x, z) runs into an obstacle: it would overlap the box, unless the
+   * move gets out of an overlap it is already in (an effect can move an object onto the player: a placed barrier,
+   * a casualty laid down). */
+  blocked(x0, z0, x, z) {
+    return this.obstacles.some((b) => {
+      const after = footprintDistance(x, z, b);
+      return after < BODY_RADIUS_M && after <= footprintDistance(x0, z0, b);
+    });
   }
 
   /** True if the body at (x, z) is inside the bounds and clear of every obstacle. */

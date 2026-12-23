@@ -134,7 +134,13 @@ Invariants that span files:
   against it at the entrance. Fence panels are obstacles; the movement limit stays `area_m/2 − 0.3`.
 - **No protective push-back**: entering a live working zone emits `electrocuted` (life lost, lightning, death
   sequence of `DEATH_SECONDS`), then `respawn` at the station approach; the vicinity zone without PPE only warns and
-  penalises once per station and part. E acts on the aimed object via `game.actionFor`/`interactWith`; `interact(x, z)`
+  penalises once per station and part. Contact rule (T-240): touching is electrocution at every station. A bump
+  (`controls.tryMove` stops the body at the obstacle and sets `bumped`; main.js passes it as `update(dt, x, z, bumped)`)
+  with an energised part within `CONTACT_M` (0.1 m, a collision tolerance, not a safety value) of the body surface is
+  contact (LV DL is 0 m, so the collider alone would never let the zone rule fire); E on an energised part within
+  `TOUCH_REACH_M` is the action `touch` (hits carry `live`, the part's index in its station's or the background's
+  list), unless E there means the current step. Dead parts (`deenergisable` after `deenergised_by`) and parts whose
+  `coveredBy` step is done (C05's insulating covers) cannot be touched. Mirrored in `Game.Zones.cs`/`Game.Steps.cs`. E acts on the aimed object via `game.actionFor`/`interactWith`; `interact(x, z)`
   remains for tests.
 - **Emergencies**: one of `emergencies` in the pool is drawn per run and inserted into the route after
   `EMERGENCY_AFTER` (game.js); `Game.emergencyIndex` gives the position. `main.js` splices the kiosk station into
