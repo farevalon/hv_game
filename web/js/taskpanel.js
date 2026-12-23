@@ -67,7 +67,8 @@ export function guideProgress(labels) {
 
 /**
  * Everything the task panel shows, from `game` (a Game) and optionally the player's position {x, z} for the hint:
- * {lives, maxLives, score, routeSeconds, emergencySeconds (null unless an emergency runs), finished,
+ * {lives, maxLives, score, routeSeconds, routeTotal, emergencySeconds and emergencyTotal (null unless an emergency
+ *  runs), finished,
  *  route: [{index, number (station number, null for the emergency), guide (the "Guide me" number, or null when
  *  `options.guide` is off or the entry is hidden), title, voltage, emergency, status, points}],
  *  current: null | {title, voltage, emergency, briefing, stepIndex, steps: [{text, status}], needs: [{id, label}], hint}}.
@@ -124,7 +125,9 @@ export function taskPanelModel(game, position = null, { guide = false } = {}) {
     maxLives: MAX_LIVES,
     score: game.score,
     routeSeconds: game.routeTime,
+    routeTotal: game.routeTimeTotal,
     emergencySeconds: kase?.emergency ? game.emergencyTime : null,
+    emergencyTotal: kase?.emergency ? game.emergencyTimeTotal : null,
     finished: game.finished,
     route,
     current,

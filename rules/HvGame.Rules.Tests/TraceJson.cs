@@ -99,7 +99,8 @@ namespace HvGame.Rules.Tests
                     return new JObject
                     {
                         ["lives"] = m.Lives, ["maxLives"] = m.MaxLives, ["score"] = m.Score, ["routeSeconds"] = m.RouteSeconds,
-                        ["emergencySeconds"] = m.EmergencySeconds, ["finished"] = m.Finished,
+                        ["routeTotal"] = m.RouteTotal, ["emergencySeconds"] = m.EmergencySeconds,
+                        ["emergencyTotal"] = m.EmergencyTotal, ["finished"] = m.Finished,
                         ["route"] = new JArray(m.Route.Select(Ser)), ["current"] = Ser(m.Current),
                     };
                 case RouteEntry r:

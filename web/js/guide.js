@@ -3,16 +3,19 @@
 // Display only: the sprites are added to the scene (not to a station group), are not raycast targets or obstacles,
 // and never reach the game rules.
 import * as THREE from "three";
+import { PALETTE, textOn } from "./palette.js";
 
 const SIZE = 128; // canvas pixels per marker
 const SCALE_M = 1.0; // marker size in the scene
 const LIFT_M = 0.7; // above the top of the station
 const MIN_HEIGHT_M = 2.6; // never lower than this, so it floats above the player's head
+// Okabe-Ito fills of palette.js with the text colour of the contrast table; the state is also in the text (✓, ✗,
+// the number) and the size, so colour is never the only signal.
 const STYLE = {
-  current: { fill: "#ffd400", ring: "#ffffff", text: "#1a1a1a", opacity: 1 },
-  done: { fill: "#2e7d32", ring: "#c8e6c9", text: "#ffffff", opacity: 0.9 },
-  missed: { fill: "#b71c1c", ring: "#ffcdd2", text: "#ffffff", opacity: 0.85 },
-  todo: { fill: "#37474f", ring: "#90a4ae", text: "#eceff1", opacity: 0.55 },
+  current: { fill: PALETTE["accent-current"], ring: PALETTE.text, text: textOn(PALETTE["accent-current"]), opacity: 1 },
+  done: { fill: PALETTE["fill-success"], ring: PALETTE["zone-safe"], text: textOn(PALETTE["fill-success"]), opacity: 0.92 },
+  missed: { fill: PALETTE["fill-danger"], ring: PALETTE["zone-live"], text: textOn(PALETTE["fill-danger"]), opacity: 0.92 },
+  todo: { fill: "#37474f", ring: PALETTE["zone-none"], text: "#eceff1", opacity: 0.55 },
 };
 
 /** Draw one round label (`text` in the colours of `state`) centred at (cx, cy) with radius r on a 2D context. */
@@ -37,7 +40,7 @@ export function drawGuideBadge(g, text, state, cx, cy, r) {
 
 /** Legend strip: "GUIDE" and one badge per visible label, left to right from (x, y) (y = the strip's centre). */
 export function drawGuideStrip(g, labels, x, y, r = 15) {
-  g.fillStyle = "#b0bec5";
+  g.fillStyle = PALETTE["text-muted"];
   g.font = "bold 18px sans-serif";
   g.textBaseline = "middle";
   g.fillText("GUIDE", x, y);
