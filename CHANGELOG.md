@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### /unity/: coming-soon page and publish switch (PR link pending, not merged yet)
+### /unity/: coming-soon page and publish switch ([#53](https://github.com/farevalon/hv_game/pull/53), not merged yet)
 
 #### Added
 
@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
 - Tests in `tests/test_workflows.py` for pages.yml (switch off keeps the coming-soon page, switch on runs the
   artifact steps, never LFS) and for `assemble_unity.sh`. Docs: `docs/unity-ci.md` (Publishing at /unity/),
   `docs/development.md`, `docs/architecture.md`, `CLAUDE.md`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 902,988,414 tokens (9,240 in / 3,062,644 out / 17,433,169 cache write / 882,483,361 cache read), API-equivalent cost $332.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#52 (all work since 2026-12-22), so the lines overlap.
 
 ### Version 2, Unity boot and WebGL build ([#50](https://github.com/farevalon/hv_game/pull/50), not merged yet)
 
