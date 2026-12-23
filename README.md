@@ -100,7 +100,7 @@ src/hv_game/
   cli.py                hv-game command
 rules/                  version 2: C# rules library (HvGame.Rules, netstandard2.1, also a local Unity package) + NUnit tests
 global.json             pins the .NET SDK to 8.0.x for rules/
-unity/                  version 2: Unity 6000.7.1f1 project (URP, WebGL, Input System; Boot scene, test assemblies)
+unity/                  version 2: Unity 6000.7.1f1 project (URP, WebGL, Input System; Boot scene + start screen, tests)
 web/                    static game (three.js, no build): index.html, js/, css/, vendor/, assets/ (CC0 models, textures), kanban/ dashboard
 kanban/board.json       agent tasks (planner, researcher, executor, reviewer, tester, generalist)
 .claude/agents/         the project's Claude Code agents

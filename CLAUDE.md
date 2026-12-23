@@ -94,6 +94,13 @@ Two halves joined by one JSON file:
   `Assets/Tests/PlayMode`. Run the Editor in batchmode only (`-batchmode -nographics`); details in
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
 
+- **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
+  (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
+  page address (`RunOptions`; the default release `v2.0` lives only in `RunOptions.DefaultRelease`; an unknown
+  release shows the known ones with Start disabled, never a fallback), draws with `Selection.SelectRun` and shows
+  the UI Toolkit start screen (`Assets/UI/`, see docs/unity-ui.md). New Unity code and assets need their `.meta`
+  files committed.
+
 Invariants that span files:
 
 - **Seed parity**: Python, JS and C# (`rules/HvGame.Rules/Runtime/Selection.cs`) selection must give the same cases and emergency for a seed (`select_indices`/

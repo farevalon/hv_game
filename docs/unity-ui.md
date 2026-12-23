@@ -109,6 +109,10 @@ Layer: `overlay`. Version 1: `#start` in `index.html`, `Ui.start`.
   empty and **Start is disabled**; nothing else is clickable except Help and the links.
 - **Load error**: if `cases.json` cannot be loaded, the same card shows only *Could not start the game: <reason>*
   and a Reload button (version 1: the `#error` box).
+- **Built so far** (M3, T-85): a minimal version with the title, a short lead, the run label, the five stations
+  (with their case id, for the M3 checks), one emergency line (id and route position, never its title), the route
+  clock, Start, Reload and the disclaimer; `StartScreen` in `Assets/Scripts/Boot/`. View, sound, Guide me,
+  Settings, Help and the links follow with the later UI tasks.
 - **1024 × 576**: the two columns stack; the lead text shortens to its first sentence; the station list keeps one
   line per station (titles ellipsised).
 - **v1 → v2.0**: the controls list and the scoring rules move to the briefing and Help (version 1 put everything

@@ -16,6 +16,14 @@ All notable changes to this project are documented here. The format follows
   tests, exit codes for failed tests, a missing Editor, a project open in another Editor, a time-out
   (`HVGAME_UNITY_TIMEOUT_S`) and a run without results. `tests/test_unity_runner.py` covers it with a fake Editor;
   the real run is opt-in (`HVGAME_UNITY_TESTS=1`) (T-227).
+- Unity Boot scene (T-85): `Boot` loads `StreamingAssets/cases.json` with UnityWebRequest (Editor and WebGL),
+  reads `?seed=&release=` like /play/ (`RunOptions`, default release `v2.0` in one constant, random seed when
+  absent), parses with `PoolLoader`, draws with `Selection.SelectRun` and creates the rules `Game`; a UI Toolkit
+  start screen (`Assets/UI/`: PanelSettings, theme with the Okabe-Ito tokens, `Start.uxml`/`Start.uss`) shows the
+  run label, the five stations, the emergency and the route clock, or the unknown-release message with Start
+  disabled, or the load error with Reload. `Boot.CaseIds` exposes the drawn route. Edit-mode tests for the address
+  parsing and the boot result, play-mode tests for seed 42 + `v2.0` against `tests/parity/seeds.json`, an unknown
+  release, a missing `cases.json` and an empty `?release=`.
 - The `.meta` files Unity writes for `Scada.cs`, `TaskPanel.cs` and `Thermal.cs` in the rules package, so their
   GUIDs stay stable (T-227).
 

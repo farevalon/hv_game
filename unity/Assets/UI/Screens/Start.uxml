@@ -1,0 +1,24 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Start.uss" />
+    <ui:VisualElement name="start-screen" class="start-screen">
+        <ui:VisualElement class="card">
+            <ui:Label text="HV Safety Trainer" class="title" />
+            <ui:Label text="Walk the route through a 20 m x 20 m section of a substation (24 kV, 460 V, 240 V)." class="lead" />
+            <ui:Label name="error" class="error" />
+            <ui:VisualElement name="run-card" class="run-card">
+                <ui:VisualElement class="run-header">
+                    <ui:Label text="Your 5 stations" class="heading" />
+                    <ui:Label name="run" class="muted" />
+                </ui:VisualElement>
+                <ui:VisualElement name="stations" class="stations" />
+                <ui:Label name="emergency" class="muted" />
+                <ui:Label name="clock" class="muted" />
+            </ui:VisualElement>
+            <ui:VisualElement class="actions">
+                <ui:Button name="start" text="Start" class="button primary" />
+                <ui:Button name="reload" text="Reload" class="button" />
+            </ui:VisualElement>
+            <ui:Label text="Training aid only: it does not replace site rules, the standards or instruction by a qualified person." class="disclaimer" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

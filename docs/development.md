@@ -150,8 +150,10 @@ visible Editor window.
 
 ```text
 unity/
-  Assets/Scenes/Boot.unity          empty boot scene, the only scene in Build Settings
+  Assets/Scenes/Boot.unity          boot scene (camera, Boot + start screen), the only scene in Build Settings
   Assets/Scripts/HvGame.Game.asmdef the game assembly (references HvGame.Rules and Unity.InputSystem)
+  Assets/Scripts/Boot/              Boot, RunOptions, BootResult, StartScreen (T-85)
+  Assets/UI/                        UI Toolkit: PanelSettings, Theme/ (Hv.tss, tokens.uss), Screens/ (Start)
   Assets/Settings/URP-Web*.asset    the one URP tier (pipeline + renderer); a mobile tier gets a URP-Mobile pair
   Assets/Tests/EditMode             edit-mode tests (HvGame.Tests.EditMode, Editor only)
   Assets/Tests/PlayMode             play-mode tests (HvGame.Tests.PlayMode)
@@ -180,7 +182,8 @@ unity/
   (`-warnaserror+:CS8632`) makes a missing `#nullable enable` a compile error in Unity too.
 - **Tests:** `HvGame.Tests.EditMode` checks that the rules assembly loads, that `Game.Num` prints numbers as
   JavaScript does under Mono (`Num(0.1 + 0.2) == "0.30000000000000004"`, `Num(2.25) == "2.25"`) and that Boot is
-  the only build scene; `HvGame.Tests.PlayMode` loads the Boot scene.
+  the only build scene; `HvGame.Tests.PlayMode` loads the Boot scene. The Boot tests are listed under
+  [Boot scene and start screen](#boot-scene-and-start-screen).
 - **Git:** `unity/.gitignore` keeps `Library/`, `Temp/`, `Obj/`, `Logs/`, `UserSettings/`, `Builds/` and the
   generated `*.csproj`/`*.sln` out; binaries go to Git LFS (see [Git LFS](#git-lfs)). The whitespace hooks of
   pre-commit skip what Unity writes itself (`ProjectSettings/`, `packages-lock.json`, `.meta`, `.asset`, `.unity`,
@@ -227,6 +230,34 @@ every start, and `uv run hv-game export --unity --check` fails when the copy is 
 release subset (`releases` in the pool); the game picks the release at run time, like `/play/?release=`, so there is
 no `--release` on export. The file and the `.meta` Unity creates for it are gitignored: run the export before opening
 the project or starting a batchmode run (the CI Unity job does the same).
+
+### Boot scene and start screen
+
+`Assets/Scenes/Boot.unity` holds the camera and one `Boot` object with three components (T-85):
+
+- `Boot` (`Assets/Scripts/Boot/Boot.cs`) loads `StreamingAssets/cases.json` with `UnityWebRequest`, the same code
+  path in the Editor (a `file://` URI) and in WebGL (the page's `StreamingAssets/` URL), and shows a load error when
+  the request fails. It reads `?seed=` and `?release=` from `Application.absoluteURL` in a web build, from the
+  command-line arguments `-seed N -release R` elsewhere, or from `Boot.QueryOverride` in tests.
+  `Boot.CaseIds` is the drawn route (the emergency at its position) for browser checks (T-102).
+- `RunOptions` reads the address like /play/: the seed is the leading integer of `?seed=` (JavaScript `parseInt`)
+  if it is >= 0, else a random seed below 1,000,000; an absent or empty `?release=` means
+  `RunOptions.DefaultRelease` (`v2.0`, the one place that value lives; T-199 switches to the whole pool).
+- `BootResult.Create` parses the pool with the rules package's `PoolLoader`, draws the run with
+  `Selection.SelectRun` and creates the rules `Game` (with placeholder stations until M4 builds the world). An
+  unknown release (also a wrong case such as `V2.0`) is never replaced: the start screen names the bad value and
+  the known releases, and Start stays disabled, as in /play/. A bad pool is a load error.
+- `StartScreen` with a `PanelRenderer` (UI Toolkit, `Assets/UI/Screens/Start.uxml` and `Start.uss`,
+  `Assets/UI/PanelSettings.asset` at 1366 x 768 with the theme `Assets/UI/Theme/Hv.tss`, which imports the default
+  runtime theme and `tokens.uss`, the palette of [Unity UI](unity-ui.md#palette)) shows the run label, the five
+  stations with id and voltage, the emergency line and the route clock. Start acts once; the briefing and the
+  world come with M4. On a load error only the message and Reload are shown.
+
+Tests: edit mode `RunOptionsTests` (address parsing) and `BootResultTests` (bad JSON, unknown release, ready run);
+play mode `BootTests` loads the Boot scene and checks that seed 42 with `v2.0` draws the cases and emergency of
+`tests/parity/seeds.json` (the fixture generated from the Python selection, the same as
+`uv run hv-game cases --seed 42 --release v2.0`), that an unknown release keeps Start disabled with the known
+releases named, that a missing `cases.json` shows the load error, and that an empty `?release=` plays `v2.0`.
 
 ## Unity UI (version 2)
 
