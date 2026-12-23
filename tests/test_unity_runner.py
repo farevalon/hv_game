@@ -215,6 +215,15 @@ def test_failed_build_exits_seven_without_licence_lines(fake, capsys):
     assert "LICENSE" not in err
 
 
+def test_size_command_checks_an_existing_build(tmp_path, capsys):
+    (tmp_path / "Build").mkdir()
+    (tmp_path / "Build" / "WebGL.wasm.unityweb").write_bytes(b"w" * 2_000_000)
+    assert unity.main(["size", str(tmp_path)], env={}) == unity.OK
+    assert "Download (Build/, compressed): 2.00 MB" in capsys.readouterr().out
+    assert unity.main(["size", str(tmp_path)], env={"HVGAME_WEBGL_MAX_MB": "1"}) == unity.TOO_LARGE
+    assert unity.main(["size", str(tmp_path / "none")], env={}) == unity.BUILD_FAILED
+
+
 def test_build_size_counts_the_build_folder(tmp_path):
     (tmp_path / "Build").mkdir()
     (tmp_path / "Build" / "a.unityweb").write_bytes(b"1234")

@@ -5,9 +5,12 @@ Usage::
     uv run python scripts/unity.py test                      # edit-mode tests (the default)
     uv run python scripts/unity.py test --platform all       # editmode | playmode | all (play mode runs in CI)
     uv run python scripts/unity.py build                     # WebGL build to unity/Builds/WebGL + size check
+    uv run python scripts/unity.py size [DIR]                # only the size check of a build (CI's artifact)
 
-``build`` runs ``-executeMethod HvGame.Editor.BuildScript.WebGL`` and then sums the download (the files in
-``Builds/WebGL/Build``, compressed as served); it fails above ``HVGAME_WEBGL_MAX_MB`` (default 40, in MB of
+``build`` is heavy (the first build of a checkout compiles IL2CPP and the engine to WebAssembly, over 30 minutes on
+a laptop) and optional: CI builds the game (``.github/workflows/unity.yml``) and runs ``size`` on the artifact.
+``build`` runs ``-executeMethod HvGame.Editor.BuildScript.WebGL`` and then, like ``size``, sums the download (the
+files in ``Builds/WebGL/Build``, compressed as served); it fails above ``HVGAME_WEBGL_MAX_MB`` (default 40, in MB of
 1,000,000 bytes). Its log is ``unity/Logs/build-webgl.log``.
 
 It exports the case pool to ``unity/Assets/StreamingAssets/cases.json`` first (``hv-game export --unity``), then runs
@@ -398,15 +401,23 @@ def command_build(ctx: Context) -> int:
         details = "".join(f"\n  {line}" for line in log_errors(log))
         print(f"error: the WebGL build failed (Unity exit code {code}); see {log}{details}", file=sys.stderr)
         return BUILD_FAILED
-    size = build_size(ctx.build_dir)
+    return check_size(ctx.build_dir, ctx.max_mb)
+
+
+def check_size(build_dir: Path, max_mb: float) -> int:
+    """Print a build's download size per file; ``TOO_LARGE`` above ``max_mb`` (used by ``build`` and by ``size``)."""
+    if not (build_dir / "Build").is_dir():
+        print(f"error: {build_dir} has no Build/ folder; is it a Unity WebGL build?", file=sys.stderr)
+        return BUILD_FAILED
+    size = build_size(build_dir)
     for name, nbytes in size.files:
         if name.startswith("Build/"):
             print(f"  {name:<40} {nbytes / MB:8.2f} MB")
     print(f"Download (Build/, compressed): {size.download / MB:.2f} MB; whole folder: {size.total / MB:.2f} MB")
-    if size.download > ctx.max_mb * MB:
-        print(f"error: the download is above the budget of {ctx.max_mb:g} MB (HVGAME_WEBGL_MAX_MB)", file=sys.stderr)
+    if size.download > max_mb * MB:
+        print(f"error: the download is above the budget of {max_mb:g} MB (HVGAME_WEBGL_MAX_MB)", file=sys.stderr)
         return TOO_LARGE
-    print(f"Within the budget of {ctx.max_mb:g} MB. Serve it with `uv run python main.py` at /unity/.")
+    print(f"Within the budget of {max_mb:g} MB.")
     return OK
 
 
@@ -415,7 +426,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     test = sub.add_parser("test", help="run the edit- and/or play-mode tests in batchmode")
     test.add_argument("--platform", choices=["editmode", "playmode", "all"], default="editmode")
-    sub.add_parser("build", help="build the WebGL game to unity/Builds/WebGL and check its size")
+    sub.add_parser("build", help="build the WebGL game to unity/Builds/WebGL and check its size (heavy)")
+    size = sub.add_parser("size", help="check the download size of an existing WebGL build (no Editor; used by CI)")
+    size.add_argument("build_dir", nargs="?", type=Path, default=BUILD_DIR)
     return parser
 
 
@@ -423,6 +436,8 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     """Entry point; returns the exit code (see the module docstring)."""
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "size":
+            return check_size(args.build_dir, max_megabytes(env))
         building = args.command == "build"
         timeout = timeout_seconds(env, DEFAULT_BUILD_TIMEOUT_S if building else DEFAULT_TIMEOUT_S)
         max_mb = max_megabytes(env) if building else DEFAULT_MAX_MB

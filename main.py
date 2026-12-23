@@ -120,7 +120,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if _route(self.path) == HEALTH_ROUTE:
             return self.send_live(self.health_body)
         if _is_unity(_route(self.path)) and not (UNITY_BUILD / "index.html").is_file():
-            explain = f"unity/Builds/WebGL does not exist yet. Build it with: {UNITY_BUILD_COMMAND}"
+            explain = (
+                "unity/Builds/WebGL does not exist yet. Unpack the CI artifact unity-webgl there, or build it"
+                f" (heavy) with: {UNITY_BUILD_COMMAND}"
+            )
             self.send_error(404, "No Unity WebGL build", explain)
             return None
         return super().send_head()

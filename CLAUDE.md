@@ -27,7 +27,8 @@ uv run python scripts/kanban.py           # print the kanban board; `move T-3 re
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
 uv run python scripts/unity.py test       # Unity edit-mode tests, batchmode (--platform playmode|all; play mode runs in CI)
-uv run python scripts/unity.py build      # Unity WebGL build to unity/Builds/WebGL (<= 40 MB), served at /unity/
+uv run python scripts/unity.py size       # size check (40 MB budget) of unity/Builds/WebGL, e.g. the CI artifact
+uv run python scripts/unity.py build      # local WebGL build: heavy, optional, never on the laptop (CI builds it)
 ```
 
 `scripts/unity.py` finds the Editor (`HVGAME_UNITY`, else the project's version in `D:\UnityEditors` and the Hub

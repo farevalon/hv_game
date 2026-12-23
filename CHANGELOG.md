@@ -14,16 +14,28 @@ All notable changes to this project are documented here. The format follows
   with the installed Editor (`HVGAME_UNITY`, else the project's version in the folders `check_tools.py` searches,
   else `unity editors path`), after `hv-game export --unity`; one Editor at a time, NUnit summary with the failing
   tests, exit codes for failed tests, a missing Editor, a project open in another Editor, a time-out
-  (`HVGAME_UNITY_TIMEOUT_S`) and a run without results. `tests/test_unity_runner.py` covers it with a fake Editor;
-  the real run is opt-in (`HVGAME_UNITY_TESTS=1`) (T-227).
+  (`HVGAME_UNITY_TIMEOUT_S`) and a run without results; Ctrl+C stops the Editor it started. It runs edit mode by
+  default (play mode runs in CI). `tests/test_unity_runner.py` covers it with a fake Editor; the real run is opt-in
+  (`HVGAME_UNITY_TESTS=1`) (T-227).
 - Unity Boot scene (T-85): `Boot` loads `StreamingAssets/cases.json` with UnityWebRequest (Editor and WebGL),
   reads `?seed=&release=` like /play/ (`RunOptions`, default release `v2.0` in one constant, random seed when
   absent), parses with `PoolLoader`, draws with `Selection.SelectRun` and creates the rules `Game`; a UI Toolkit
   start screen (`Assets/UI/`: PanelSettings, theme with the Okabe-Ito tokens, `Start.uxml`/`Start.uss`) shows the
   run label, the five stations, the emergency and the route clock, or the unknown-release message with Start
-  disabled, or the load error with Reload. `Boot.CaseIds` exposes the drawn route. Edit-mode tests for the address
+  disabled, or the load error with Reload (also for an unexpected exception while drawing). `Boot.CaseIds`
+  exposes the drawn route. Edit-mode tests for the address
   parsing and the boot result, play-mode tests for seed 42 + `v2.0` against `tests/parity/seeds.json`, an unknown
   release, a missing `cases.json` and an empty `?release=`.
+- WebGL build script (T-86): `HvGame.Editor.BuildScript.WebGL` (menu *HV Game > Build WebGL* and batchmode
+  `-executeMethod`, GameCI's `buildMethod`) builds the Build Settings scenes to `unity/Builds/WebGL` and exits 1 on a
+  failed build. Release settings: Brotli with the decompression fallback (GitHub Pages sends no `Content-Encoding`;
+  reason and source in docs/development.md), engine and managed stripping (High), explicitly thrown exceptions only,
+  IL2CPP *Optimize size*, the Minimal template. `scripts/unity.py size` checks a build's download (files in
+  `Build/`) against the 40 MB budget (`HVGAME_WEBGL_MAX_MB`) without an Editor, for CI's artifact;
+  `scripts/unity.py build` is the heavy, optional local build. `main.py` serves `unity/Builds/WebGL` at `/unity/`
+  with `application/wasm`/`application/javascript` types and `Content-Encoding` only for `.br`/`.gz`, or a 404 page
+  saying how to get a build (`tests/test_main.py`, fake build folder). No local build has completed (the first one
+  did not finish within 30 minutes on the laptop), so the size comes from the CI artifact.
 - The `.meta` files Unity writes for `Scada.cs`, `TaskPanel.cs` and `Thermal.cs` in the rules package, so their
   GUIDs stay stable (T-227).
 
