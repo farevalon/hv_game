@@ -1,0 +1,14 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Game.uss" />
+    <!-- The Game scene's panel containers (T-252), empty: each panel fills its own from code
+         (GamePanelRegistry). Names = GamePanelSlots; back to front. -->
+    <ui:VisualElement name="game-ui" class="game-ui" picking-mode="Ignore">
+        <ui:VisualElement name="hud" class="panel-slot" picking-mode="Ignore" />
+        <ui:VisualElement name="inventory" class="panel-slot" picking-mode="Ignore" />
+        <ui:VisualElement name="question" class="panel-slot" picking-mode="Ignore" />
+        <ui:VisualElement name="scada" class="panel-slot" picking-mode="Ignore" />
+        <ui:VisualElement name="summary" class="panel-slot" picking-mode="Ignore" />
+        <ui:VisualElement name="report" class="panel-slot" picking-mode="Ignore" />
+        <ui:VisualElement name="pause" class="panel-slot" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

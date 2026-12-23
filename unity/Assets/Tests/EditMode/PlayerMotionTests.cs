@@ -9,6 +9,36 @@ namespace HvGame.Tests
     {
         private const float Eps = 1e-4f;
 
+        [TestCase(1, 0)]
+        [TestCase(0, 1)]
+        [TestCase(-1, 0)]
+        [TestCase(0, -1)]
+        [TestCase(-7.5 + 1.2, 4.0 - 8.5)]
+        public void YawTowardsWalksAlongTheDirection(double dx, double dz)
+        {
+            var yaw = PlayerMotion.YawTowards(dx, dz);
+            var (sx, sz) = PlayerMotion.Step(0f, 1f, yaw, false, 1f);
+            var length = Math.Sqrt(dx * dx + dz * dz);
+            Assert.AreEqual(dx / length * PlayerMotion.WalkSpeed, sx, Eps);
+            Assert.AreEqual(dz / length * PlayerMotion.WalkSpeed, sz, Eps);
+            Assert.AreEqual(0f, PlayerMotion.YawTowards(0, 0));
+        }
+
+        [TestCase(0.0)]
+        [TestCase(1.0)]
+        [TestCase(-2.5)]
+        [TestCase(3.0)]
+        public void V1YawFacesTheSameWay(double v1Yaw)
+        {
+            // controls.js: the rig looks along (-sin yaw, -cos yaw); lookAt(x, z) sets yaw = atan2(-dx, -dz).
+            var yaw = PlayerMotion.FromV1Yaw(v1Yaw);
+            var (sx, sz) = PlayerMotion.Step(0f, 1f, yaw, false, 1f);
+            Assert.AreEqual(-Math.Sin(v1Yaw) * PlayerMotion.WalkSpeed, sx, Eps);
+            Assert.AreEqual(-Math.Cos(v1Yaw) * PlayerMotion.WalkSpeed, sz, Eps);
+            Assert.LessOrEqual(Math.Abs(yaw), Math.PI + Eps);
+            Assert.AreEqual(PlayerMotion.YawTowards(3, -4), PlayerMotion.FromV1Yaw(Math.Atan2(-3, 4)), Eps);
+        }
+
         [Test]
         public void LimitIsHalfTheAreaMinusTheMargin()
         {

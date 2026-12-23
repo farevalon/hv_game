@@ -6,6 +6,43 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### v2.0 slice: Game scene wiring (PR link pending, not merged yet)
+
+#### Added
+
+- `GameRunner` (T-252, `Assets/Scripts/Run/`) wires the Game scene like main.js: it takes the run from `RunContext`
+  (consumed), builds the greybox site and the route's stations, creates the rules' `Game` with the builders'
+  `StationData` and the site's background live parts, spawns the first-person player at `layout.start` facing the
+  first station, and calls `Game.Update(dt, feet x, feet z, bumped)` every frame after the player moved (dt 0 and no
+  bump while a panel is open; `CheckEquip` while playing). Step effects (the C01 barrier) and the kiosk smoke of an
+  emergency with `effect: smoke` are applied from the rule events. A directional sun and trilight ambient after
+  scene.js light the site.
+- `RunPlan` (pure): the stations in `Game.Cases` order with the kiosk spliced in at `EmergencyIndex`, the route line
+  without the kiosk leg (main.js `buildRoute`, T-254 #1), the spawn pose; cases whose station template is not built
+  yet get a bare station so `?release=` draws still start.
+- `GameEventHub`: the rules' events re-raised as C# events (`Emitted`, `On(name, handler)`, `Started`, `Updated`), a
+  throwing handler is logged and does not stop the others; `GameEventNames` lists the 15 names.
+- Panel registry: `IGamePanel`, `GamePanelRegistry.Panels` (one line per panel for T-90/T-91/T-93/T-95/T-96/T-192),
+  `GamePanelHost`; the scene's one PanelRenderer loads `UI/Screens/Game.uxml` with the empty containers hud,
+  inventory, question, scada, summary, report, pause. This is the last edit of `Game.unity` in the slice.
+- `PlayerMotion.YawTowards` and `FromV1Yaw` (T-253 #3): v1's rig yaw faces (-sin, -cos), the Unity player (sin, cos).
+
+#### Changed
+
+- `RunContext.Take()` consumes the hand-over; `RunContext` and `GameRunner` statics reset on
+  `SubsystemRegistration` (domain reload is off; T-253 #4). Boot's `Game` is now a preview for the start screen.
+
+#### Tests
+
+- Edit mode `RunPlanTests` (route order, StationData to the rules, route line, spawn pose, release draw, vicinity
+  event through the hub, hub, event names against the rules' `Emit` calls, registry, Game.uxml containers, host,
+  hand-over consumed) and yaw tests in `PlayerMotionTests`; play mode `GameSceneTests` (Boot, Start, route C01/E04 with
+  EmergencyIndex 1, stations and site exist, player at the start, route clock runs, C01 vicinity warning without PPE).
+
+#### Usage
+
+Usage line pending: generated with `scripts/usage.py` when the PR is opened.
+
 ### v2.0 slice: route C01 then E04, Game scene, first-person player, greybox site ([#52](https://github.com/farevalon/hv_game/pull/52), not merged yet)
 
 #### Added

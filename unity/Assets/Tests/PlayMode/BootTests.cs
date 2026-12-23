@@ -140,8 +140,9 @@ namespace HvGame.Tests
             Assert.AreEqual(GameInfo.GameScene, SceneManager.GetActiveScene().name);
             yield return null;
             Assert.IsNotNull(GameRunner.Current, "the Game scene has no GameRunner");
-            Assert.AreSame(result.Game, GameRunner.Current.Game, "the Game instance is handed over");
+            Assert.AreSame(result, GameRunner.Current.Run, "the run is handed over");
             Assert.AreSame(result.Pool, GameRunner.Current.Run.Pool);
+            Assert.AreEqual(result.Game.Seed, GameRunner.Current.Game.Seed, "the runner's game (built stations) has the seed");
             CollectionAssert.AreEqual(new[] { "C01", "E04" }, GameRunner.Current.Game.Cases.Select(c => c.Id).ToArray());
         }
     }

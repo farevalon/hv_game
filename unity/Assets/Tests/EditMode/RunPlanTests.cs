@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using HvGame.Game;
+using HvGame.Rules;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace HvGame.Tests
+{
+    /// <summary>
+    /// T-252 without a scene: the run's world as data (stations in Game.Cases order with the kiosk at
+    /// EmergencyIndex, the rules get the builders' StationData and the site's background, the spawn pose faces the
+    /// first station), the event hub, the panel registry and host, and the hand-over being consumed.
+    /// </summary>
+    public class RunPlanTests
+    {
+        private static string PoolJson =>
+            File.ReadAllText(Path.Combine(Application.dataPath, "StreamingAssets", "cases.json"));
+
+        private static BootResult Slice() =>
+            BootResult.Create(PoolJson, new RunOptions(7, RunOptions.DefaultRelease, true, releaseFromAddress: false));
+
+        private static RunPlan PlanOf(BootResult run) =>
+            RunPlan.For(run.Pool, run.Cases, run.Emergency, run.Options.Seed);
+
+        [TearDown]
+        public void Clean() => RunContext.Clear();
+
+        [Test]
+        public void SliceRouteIsC01ThenTheKiosk()
+        {
+            var run = Slice();
+            Assert.AreEqual(BootStatus.Ready, run.Status, run.Message);
+            var plan = PlanOf(run);
+            var game = plan.Game;
+            CollectionAssert.AreEqual(new[] { "C01", "E04" }, game.Cases.Select(c => c.Id).ToArray());
+            Assert.AreEqual(1, game.EmergencyIndex);
+            Assert.AreEqual(7, game.Seed);
+            CollectionAssert.AreEqual(new[] { "C01", "E04" }, plan.RouteStations.Select(s => s.Case.Id).ToArray());
+            Assert.AreSame(plan.Kiosk, plan.RouteStations[game.EmergencyIndex]);
+            Assert.AreSame(run.Pool.Layout.Slots[0], plan.RouteStations[0].Slot, "cases take layout.slots in route order");
+            Assert.AreSame(run.Pool.Layout.EmergencySlot, plan.Kiosk.Slot, "the kiosk stands at emergency_slot");
+            Assert.IsEmpty(plan.Unbuilt);
+        }
+
+        [Test]
+        public void TheRulesGetTheBuildersStationData()
+        {
+            var plan = PlanOf(Slice());
+            var game = plan.Game;
+            Assert.AreEqual(plan.RouteStations.Count, game.Stations.Count);
+            for (var i = 0; i < game.Stations.Count; i++)
+            {
+                var expected = plan.RouteStations[i].Data();
+                var actual = game.Stations[i];
+                Assert.AreEqual(expected.Approach.X, actual.Approach.X, 1e-9, $"station {i} approach x");
+                Assert.AreEqual(expected.Approach.Z, actual.Approach.Z, 1e-9, $"station {i} approach z");
+                CollectionAssert.AreEquivalent(expected.Targets.Keys, actual.Targets.Keys, $"station {i} targets");
+                CollectionAssert.AreEqual(expected.Live.Select(p => p.Label), actual.Live.Select(p => p.Label));
+                Assert.IsTrue(actual.Live.All(p => p.StationIndex == i), "live parts know their route index");
+            }
+            Assert.Greater(game.Stations[0].Live.Count, 0, "C01's cable terminations are live");
+            CollectionAssert.AreEqual(plan.Site.BackgroundLive().Select(p => p.Label), game.Background.Select(p => p.Label));
+            Assert.Greater(game.Background.Count, 0);
+        }
+
+        [Test]
+        public void RouteLineSkipsTheKiosk()
+        {
+            var run = Slice();
+            var plan = PlanOf(run);
+            var layout = run.Pool.Layout;
+            var expected = new List<(double, double)>
+            {
+                (layout.Start.X, layout.Start.Z), SitePlan.Approach(layout.Slots[0]), (layout.Start.X, layout.Start.Z),
+            };
+            CollectionAssert.AreEqual(expected, plan.Site.Route, "main.js buildRoute: start, case approaches, start");
+        }
+
+        [Test]
+        public void PlayerStartsAtTheStartFacingTheFirstStation()
+        {
+            var run = Slice();
+            var plan = PlanOf(run);
+            var start = run.Pool.Layout.Start;
+            Assert.AreEqual(start.X, plan.Spawn.X, 1e-6);
+            Assert.AreEqual(start.Z, plan.Spawn.Z, 1e-6);
+            var (ax, az) = plan.RouteStations[0].Approach;
+            var (dx, dz) = PlayerMotion.Step(0f, 1f, plan.Spawn.Yaw, false, 1f);
+            var length = Math.Sqrt((ax - start.X) * (ax - start.X) + (az - start.Z) * (az - start.Z));
+            Assert.AreEqual((ax - start.X) / length, dx / PlayerMotion.WalkSpeed, 1e-4, "walks towards approach x");
+            Assert.AreEqual((az - start.Z) / length, dz / PlayerMotion.WalkSpeed, 1e-4, "walks towards approach z");
+        }
+
+        [Test]
+        public void ReleaseDrawKeepsTheRouteOrderWithBareStations()
+        {
+            var run = BootResult.Create(PoolJson, new RunOptions(42, "v2.0", true));
+            Assert.AreEqual(BootStatus.Ready, run.Status, run.Message);
+            var plan = PlanOf(run);
+            var game = plan.Game;
+            Assert.AreEqual(6, game.Cases.Count);
+            Assert.AreEqual(game.Cases.Count, plan.RouteStations.Count);
+            for (var i = 0; i < game.Cases.Count; i++)
+            {
+                var station = plan.RouteStations[i];
+                if (station == null)
+                {
+                    CollectionAssert.Contains(plan.Unbuilt, game.Cases[i].Id);
+                    Assert.IsEmpty(game.Stations[i].Live, "a bare station has no live parts");
+                }
+                else
+                {
+                    Assert.AreEqual(game.Cases[i].Id, station.Case.Id, $"route index {i}");
+                }
+            }
+            Assert.AreEqual(run.Emergency.Id, game.Cases[game.EmergencyIndex].Id);
+        }
+
+        [Test]
+        public void VicinityOfC01WithoutPpeReachesTheHub()
+        {
+            var plan = PlanOf(Slice());
+            var game = plan.Game;
+            var hub = new GameEventHub();
+            game.Emitted += hub.Raise;
+            var seen = new List<GameEvent>();
+            using (hub.On(GameEventNames.Vicinity, seen.Add))
+            {
+                var (x, z) = VicinityPoint(game, 0);
+                game.Update(0.1, x, z);
+            }
+            Assert.AreEqual(1, seen.Count, "one vicinity warning");
+            Assert.IsTrue(seen[0].Arg<bool>(1), "without the 24 kV PPE");
+            Assert.Less(game.RouteTime, game.RouteTimeTotal, "the route clock ran");
+        }
+
+        /// <summary>
+        /// A feet position in front of the first live part of route station <paramref name="index"/>, halfway between
+        /// the level's DL and DV from the body surface (towards the station's approach).
+        /// </summary>
+        internal static (double X, double Z) VicinityPoint(HvGame.Rules.Game game, int index)
+        {
+            var station = game.Stations[index];
+            var part = station.Live[0];
+            var level = game.Pool.Voltages[part.Voltage];
+            var box = part.Box;
+            double cx = (box.Min.X + box.Max.X) / 2, cz = (box.Min.Z + box.Max.Z) / 2;
+            double vx = station.Approach.X - cx, vz = station.Approach.Z - cz;
+            var length = Math.Sqrt(vx * vx + vz * vz);
+            vx /= length;
+            vz /= length;
+            var half = Math.Abs(vx) * (box.Max.X - box.Min.X) / 2 + Math.Abs(vz) * (box.Max.Z - box.Min.Z) / 2;
+            var reach = half + FirstPersonPlayer.BodyRadius + (level.DlM + level.DvM) / 2;
+            return (cx + vx * reach, cz + vz * reach);
+        }
+
+        [Test]
+        public void HubRaisesToAllThenNamedHandlersAndSurvivesAThrowingOne()
+        {
+            var hub = new GameEventHub();
+            var errors = new List<Exception>();
+            hub.OnError = errors.Add;
+            var calls = new List<string>();
+            hub.Emitted += e => calls.Add("all:" + e.Name);
+            hub.Emitted += _ => throw new InvalidOperationException("broken panel");
+            var sub = hub.On("say", e => calls.Add("say:" + e.Arg<string>(0)));
+            hub.On("lives", _ => calls.Add("lives"));
+            hub.Raise(new GameEvent("say", new object[] { "hello", "info", 3.0 }));
+            sub.Dispose();
+            sub.Dispose(); // twice is harmless
+            hub.Raise(new GameEvent("say", new object[] { "again", "info", 3.0 }));
+            CollectionAssert.AreEqual(new[] { "all:say", "say:hello", "all:say" }, calls);
+            Assert.AreEqual(2, errors.Count);
+        }
+
+        [Test]
+        public void EventNamesAreTheOnesTheRulesEmit()
+        {
+            var rules = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "rules", "HvGame.Rules", "Runtime"));
+            var emitted = new HashSet<string>();
+            foreach (var file in Directory.GetFiles(rules, "Game*.cs"))
+            {
+                foreach (Match m in Regex.Matches(File.ReadAllText(file), "Emit\\(\"([a-zA-Z]+)\""))
+                {
+                    emitted.Add(m.Groups[1].Value);
+                }
+            }
+            emitted.Add(GameEventNames.Say); // via Say()
+            emitted.Add(GameEventNames.Sound); // via Sound()
+            CollectionAssert.AreEquivalent(emitted, GameEventNames.All);
+        }
+
+        [Test]
+        public void RegistryNamesKnownSlotsOnce()
+        {
+            var slots = GamePanelRegistry.Panels.Select(p => p.Slot).ToList();
+            CollectionAssert.IsSubsetOf(slots, GamePanelSlots.All);
+            CollectionAssert.AllItemsAreUnique(slots);
+        }
+
+        [Test]
+        public void GameUxmlHasOneContainerPerSlot()
+        {
+            var uxml = File.ReadAllText(Path.Combine(Application.dataPath, "UI", "Screens", "Game.uxml"));
+            var names = Regex.Matches(uxml, "class=\"panel-slot\"").Count;
+            Assert.AreEqual(GamePanelSlots.All.Count, names);
+            foreach (var slot in GamePanelSlots.All)
+            {
+                StringAssert.Contains($"name=\"{slot}\" class=\"panel-slot\"", uxml);
+            }
+        }
+
+        [Test]
+        public void HostAttachesTicksAndDetachesPanels()
+        {
+            var root = GamePanelHost.BuildContainers();
+            var hud = new FakePanel();
+            var pause = new FakePanel();
+            var host = new GamePanelHost();
+            host.Attach(null, root, new[]
+            {
+                new GamePanelEntry(GamePanelSlots.Hud, () => hud),
+                new GamePanelEntry(GamePanelSlots.Pause, () => pause),
+            });
+            Assert.AreSame(root.Q<VisualElement>("hud"), hud.Container);
+            Assert.AreSame(root.Q<VisualElement>("pause"), pause.Container);
+            Assert.IsFalse(host.AnyOpen);
+            pause.Open = true;
+            Assert.IsTrue(host.AnyOpen, "an open overlay stops play");
+            host.Tick(0.5f);
+            Assert.AreEqual(0.5f, hud.Ticked);
+            host.Detach();
+            Assert.IsTrue(hud.Detached && pause.Detached);
+            Assert.IsEmpty(host.Panels);
+            Assert.Throws<ArgumentException>(() =>
+                host.Attach(null, root, new[] { new GamePanelEntry("nope", () => new FakePanel()) }));
+        }
+
+        [Test]
+        public void RunContextIsConsumed()
+        {
+            var run = Slice();
+            RunContext.Set(run);
+            Assert.AreSame(run, RunContext.Take());
+            Assert.IsNull(RunContext.Current);
+            Assert.IsNull(RunContext.Take());
+        }
+
+        private sealed class FakePanel : IGamePanel
+        {
+            public bool Open { get; set; }
+
+            public VisualElement Container;
+
+            public float Ticked;
+
+            public bool Detached;
+
+            public void Attach(GameRunner runner, VisualElement container) => Container = container;
+
+            public void Tick(float dt) => Ticked += dt;
+
+            public void Detach() => Detached = true;
+        }
+    }
+}
