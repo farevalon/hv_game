@@ -6,10 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### v2.0 slice: HUD (PR link pending, not merged yet)
+### v2.0 slice: aim and interact, HUD (PR link pending, not merged yet)
 
 #### Added
 
+- `AimPanel` (T-90, `Assets/Scripts/Interaction/`), registered with one line in `GamePanelRegistry`: every frame the
+  ray from the camera centre finds the object aimed at within reach (main.js `findAimed`: 2.5 m from the feet, the
+  current step's target `max_m + 0.3`, the nearest object blocks), tints it (a `MaterialPropertyBlock` half way to
+  main.js' highlight cyan; cleared when nothing is aimed) and shows the rules' prompt (`Game.UseAction` for a
+  `use`, else `Game.ActionFor`) in a line in the HUD container. Interact (E) calls `Game.InteractWith`, UseHeldTool (X)
+  `Game.UseHeldTool`, with the aimed hit and the feet; E on the kiosk's SCADA screen raises `ScadaRequested` for the
+  SCADA panel (T-192).
+- `Aiming` (pure): the aimed collider as the rules' `Hit` with main.js' labels and info texts (targets, live parts with
+  their index for the touch rule, station housings, the SCADA screen, fence, tank and masts), the reach rule and the
+  prompt choice. `AimRay` casts through triggers and classifies colliders by the builders' markers; the background
+  live parts get trigger colliders so they can be touched as in main.js.
+- Tests: edit-mode `AimingTests` (hit mapping, reach, prompt text, marker classification); play-mode
+  `AimPanelTests` (C01: E at the approach opens the question; aiming at the barrier spot shows `E: <step text>`, E
+  completes the step and the barrier moves; the aimed rail is tinted and the tint clears).
 - HUD panel (T-93, `Assets/Scripts/Ui/`, styles in `Assets/UI/Hud/Hud.uss`), registered with one line in
   `GamePanelRegistry` (no scene edit; `Game.uxml` loads `Hud.uss`). Every frame it shows the runner's `Game` and
   `LastUpdate`: the station header (or `⚠ EMERGENCY`), score, lives as hearts (♥ left, ♡ lost) and `Lives n/3`, the
@@ -25,11 +39,12 @@ All notable changes to this project are documented here. The format follows
   `HudSceneTests` (C01's vicinity shows the hatched vicinity state); pytest `test_unity_tokens.py` (`tokens.uss`
   equals palette.js, `Hud.uss` uses only tokens).
 
-#### Usage
+#### Not yet
 
-Usage line pending: generated with `scripts/usage.py` when the PR is opened.
+- The play-mode walk through E04's phone, breaker and extinguish steps against the trace (T-90's third done item) and
+  the overheat alarm text of the transformer tank (overheat emergencies, v2.1).
 
-### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), not merged yet)
+### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), merged 2026-12-23)
 
 #### Added
 
