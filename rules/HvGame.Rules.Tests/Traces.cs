@@ -149,7 +149,7 @@ namespace HvGame.Rules.Tests
             switch (op.Value<string>("op"))
             {
                 case "frame":
-                    var update = Game.Update(op.Value<double>("dt"), X(), Z());
+                    var update = Game.Update(op.Value<double>("dt"), X(), Z(), op.Value<bool?>("bumped") ?? false);
                     Game.CheckEquip();
                     var frame = new JObject { ["update"] = TraceJson.Ser(update), ["hint"] = Game.Hint(X(), Z()) };
                     if (op.ContainsKey("aim"))

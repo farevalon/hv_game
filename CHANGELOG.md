@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Touching live parts or an energised casualty electrocutes (PR link pending, not merged yet)
+
+#### Changed
+
+- Walking into the collider of an energised live part is contact, at every station: the open front of a live LV
+  cabinet (its busbars sit 0.08 m behind the opening) and the casualty still in contact (C10). Before, the collider
+  stopped the body a few centimetres short, and as the LV live working zone is contact (0 m) the zone rule never
+  fired. `controls.tryMove` now stops the body at the obstacle (bisection) and sets `bumped`; `game.update(dt, x, z,
+  bumped)` electrocutes when an energised part is within `CONTACT_M` (0.1 m, a collision tolerance, no safety value
+  changed) of the body surface. Sides, backs and closed cabinets stay farther away and are not contact (T-240).
+- E on an energised live part within arm's reach (`TOUCH_REACH_M`, 0.7 m) is the action `touch` with the prompt
+  *E: touch the … (LIVE)* and the message *you touched the live …*, at every station; aimed hits carry `live`, the
+  part's index in its station's (or the background's) list. Not on parts made dead by the station's isolation step,
+  not on C05's busbars once the insulating covers are fitted (`coveredBy` on the station's live parts), and not when
+  E there means the current step. On a ladder, touching wins over climbing down.
+- C# twin: `Game.Update(dt, x, z, bumped)`, `TouchPart`, `LivePartOf`, `IsLive`, `Covered`, `ActedTargets`,
+  `TouchReachM`/`ContactM` (in the drift guard), `LivePart.CoveredBy`, `Hit.Live`; the action `touch` in
+  `ActionFor`/`InteractWith` (the C10-specific first casualty check stays with T-199).
+
+#### Added
+
+- Trace `touch-live` (a bump into the C05 panel, E on a live busbar from beyond and within reach, the covered
+  busbars after the case); the five traces with C05 gain `coveredBy` in their station data only. Node tests with the
+  real stations and collision (C05 front vs side vs covered, C10 casualty before and after the main switch, E at
+  another station, no approach within touching reach at any slot) and NUnit `GameTouchTests`.
+- User guide: what counts as touching, and an FAQ entry; CLAUDE.md: the contact rule under *No protective push-back*.
+
 ### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), not merged yet)
 
 #### Changed

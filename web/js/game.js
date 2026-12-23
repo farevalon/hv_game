@@ -9,6 +9,12 @@ export const STATION_RADIUS = 5.0; // metres from the station's approach point w
 export const DEATH_SECONDS = 3.2; // electrocution sequence: input frozen, clocks paused, then respawn
 export const TOUCH_REACH_M = 0.7; // E on a casualty still in contact within arm's reach (from the body surface) = touch
 export const PUSH_REACH_M = 1.5; // X on them with a held object (a broom handle's length)
+/** Bumping into an obstacle (main.js passes controls.bumped to update) with an energised, uncovered live part within
+ * this distance of the body surface counts as touching it: the collider of an open cabinet or a casualty is a few
+ * centimetres bigger than the conductors it holds (busbars 0.08 m behind an open LV panel's front, the casualty
+ * 0.05 m inside its box), so the body stops just short of them. Not a safety distance (those live in the pool): a
+ * game tolerance for the collision geometry. Sides and backs of a cabinet stay farther away (0.15 m and more). */
+export const CONTACT_M = 0.1;
 const WARNING_INTERVAL = 1.2;
 const VERDICT_RANK = { ok: 0, warning: 1, violation_no_ppe: 2, violation_live_zone: 3 };
 
@@ -30,8 +36,9 @@ export function strikePoint(x, z, box, elevation = 0) {
 }
 
 /**
- * stations: [{live: [{label, voltage, box: {min, max}, deenergisable, victim?, target?}] (victim: a casualty in
- * contact; target: the step target it covers, see liveVictim), targets: {name: {x, y, z}}, approach: {x, z},
+ * stations: [{live: [{label, voltage, box: {min, max}, deenergisable, victim?, target?, coveredBy?}] (victim: a
+ * casualty in contact; target: the step target it covers, see liveVictim; coveredBy: the step target whose step
+ * fits insulating covers over the part, after which it cannot be touched, C05), targets: {name: {x, y, z}}, approach: {x, z},
  * stands (optional): {ladderTarget: {x, z}} where the player stands while on that ladder}]
  * background: [{label, voltage, box}] (always live).
  * emergency / emergencyStation (optional): an emergency case and its station, inserted into the route after
@@ -69,6 +76,7 @@ export class Game {
     this.held = null; // id of the carried tool in hand (1-9 / mouse wheel select it, X uses it), or null
     this.previousHeld = null; // what was in the hand before the last change (Q switches back to it), or null
     this.deenergised = new Set(); // station indices
+    this.actedTargets = new Set(); // "<caseIndex>:<target>" of completed interact/use steps (insulating covers fitted)
     this.results = cases.map((kase) => ({
       id: kase.id,
       title: kase.emergency ? `Emergency: ${kase.title}` : kase.title,
@@ -264,17 +272,54 @@ export class Game {
     return distanceToBox(x, z, part.box, undefined, undefined, this.elevation);
   }
 
+  /** True while `part` is energised (the rule of liveParts: a deenergisable part dies with its station). */
+  isLive(part) {
+    return !(part.deenergisable && part.stationIndex !== undefined && this.deenergised.has(part.stationIndex));
+  }
+
+  /** True once insulating covers are on `part`: the step on its `coveredBy` target at its station is done (C05). */
+  covered(part) {
+    return Boolean(part.coveredBy) && this.actedTargets.has(`${part.stationIndex}:${part.coveredBy}`);
+  }
+
+  /** True if touching `part` now is contact with a live conductor: energised and not behind insulating covers. */
+  touchable(part) {
+    return this.isLive(part) && !this.covered(part);
+  }
+
+  /** The live part `hit` aims at: `hit.live` indexes its station's live parts (the background's for station null);
+   * a casualty's hit box (target `victim`) means the casualty. Null for anything else. */
+  livePartOf(hit) {
+    if (!hit) return null;
+    const parts = hit.station === null || hit.station === undefined ? this.background : this.stations[hit.station]?.live;
+    if (!parts) return null;
+    if (Number.isInteger(hit.live)) return parts[hit.live] ?? null;
+    return hit.target ? parts.find((p) => p.victim && p.target === hit.target) ?? null : null;
+  }
+
+  /** The energised, uncovered live part `hit` aims at within TOUCH_REACH_M of the body surface at (x, z), or null:
+   * E on it is touching it (at any station, see groundAction). */
+  touchPart(hit, x, z) {
+    const part = this.livePartOf(hit);
+    return part && this.touchable(part) && this.distanceTo(x, z, part) <= TOUCH_REACH_M ? part : null;
+  }
+
   // ---- per-frame update --------------------------------------------------------------------------------------
-  /** Check the player's position at (x, z). Returns {nearest, verdict} for the HUD. */
-  update(dt, x, z) {
+  /** Check the player's position at (x, z); `bumped`: the movement was stopped by an obstacle this frame (contact
+   * rule, see CONTACT_M). Returns {nearest, verdict} for the HUD. */
+  update(dt, x, z, bumped = false) {
     this.tick(dt);
     this.warningTimer = Math.max(0, this.warningTimer - dt);
     let nearest = null;
     let worst = { verdict: "ok" };
+    let contact = null; // the nearest touchable part within CONTACT_M, if the player bumped into something
     for (const part of this.liveParts()) {
       const level = this.pool.voltages[part.voltage];
       const distance = this.distanceTo(x, z, part);
       const verdict = judge(distance, level, this.equipped);
+      if (bumped && distance <= CONTACT_M && (!contact || distance < contact.distance) && !this.covered(part)) {
+        contact = { part, level, distance, touched: true };
+      }
       if (!nearest || distance < nearest.distance) {
         nearest = { label: partName(part, level), distance, zone: classify(distance, level), victim: part.victim };
       }
@@ -294,6 +339,8 @@ export class Game {
       this.lastZoneLabel = null;
     } else if (worst.verdict === "violation_live_zone") {
       this.electrocute(worst, x, z);
+    } else if (contact) {
+      this.electrocute(contact, x, z); // bumped into the collider of an energised part: contact
     } else {
       if (this.lastZoneLabel !== worst.part.label) {
         this.lastZoneLabel = worst.part.label;
@@ -329,14 +376,15 @@ export class Game {
   /**
    * The player entered a live working zone: electrocution. One life is lost and the electrocution sequence runs
    * (DEATH_SECONDS, input frozen, clocks paused), then the player respawns; the last life ends the game.
+   * `touched`: by contact (a bump into its collider, or E on it), not by entering the zone at a distance.
    * Emits "electrocuted" with {name, voltage, text, point (on the part), player {x, z}, lives, gameOver}.
    */
-  electrocute({ part, level }, x, z) {
+  electrocute({ part, level, touched = false }, x, z) {
     const where = part.stationIndex ?? this.caseIndex;
     const name = partName(part, level);
-    const text = level.dl_m > 0
+    const text = level.dl_m > 0 && !touched
       ? `you came within ${level.dl_m} m of the ${name} (live working zone). A flashover needs no contact.`
-      : `you touched the ${name}. Never touch live parts${part.victim ? " or a casualty still in contact" : ""}.`;
+      : `you touched the ${part.victim ? "" : "live "}${name}. Never touch live parts${part.victim ? " or a casualty still in contact" : ""}.`;
     this.penalise("live_zone", `ELECTROCUTED: ${text}`, where);
     this.lives -= 1;
     this.lastZoneLabel = null;
@@ -654,13 +702,15 @@ export class Game {
    * target), "later" (a later step's target at this station: the order rule applies), "climb" (the ladder of a
    * later climb step: the order rule applies, but the player does climb, and the zone rule judges the height),
    * "climbDown" (on a ladder, anything but the current step), "inspect" (plain equipment, or anything away from the
-   * current station: info only), "touch" (a casualty still in contact within arm's reach, with `part`: grabbing
-   * them is an electrocution, see liveVictim), or "none".
+   * current station: info only), "touch" (with `part`: a casualty still in contact within arm's reach, see
+   * liveVictim, or any energised, uncovered live part within TOUCH_REACH_M, see touchPart, unless E there means the
+   * current step: touching it is an electrocution), or "none".
    */
   actionFor(hit, x, z) {
     const action = this.groundAction(hit, x, z);
     // On a ladder, E acts on the current step (or opens its question); anything else means climbing down.
-    if (this.elevation > 0 && !this.finished && !this.paused && !this.dying && action.kind !== "step" && action.kind !== "decide") {
+    // Touching a live part from the ladder is still touching it.
+    if (this.elevation > 0 && !this.finished && !this.paused && !this.dying && action.kind !== "step" && action.kind !== "decide" && action.kind !== "touch") {
       return { kind: "climbDown", prompt: "E or C: climb down the ladder" };
     }
     return action;
@@ -694,6 +744,9 @@ export class Game {
         return { kind: "step", prompt: step.type === "use" ? this.usePrompt(step, x, z) : this.interactPrompt(step, x, z, "E") };
       }
     }
+    // An energised live part (or casualty) within arm's reach, at any station: E means touching it.
+    const live = this.touchPart(hit, x, z);
+    if (live) return { kind: "touch", prompt: `E: touch the ${partName(live, this.pool.voltages[live.voltage])} (LIVE)`, part: live };
     return { kind: "inspect", prompt: `E: inspect the ${hit.label}` };
   }
 
@@ -703,7 +756,7 @@ export class Game {
     if (action.kind === "decide" || action.kind === "step" || (action.kind === "none" && !hit)) {
       this.interact(x, z);
     } else if (action.kind === "touch") {
-      this.electrocute({ part: action.part, level: this.pool.voltages[action.part.voltage] }, x, z);
+      this.electrocute({ part: action.part, level: this.pool.voltages[action.part.voltage], touched: true }, x, z);
     } else if (action.kind === "later") {
       this.outOfOrder(action.step);
     } else if (action.kind === "climb") {
@@ -823,6 +876,7 @@ export class Game {
       isolated = stillLive ? "Other exposed parts at this station stay live: keep your distance from them." : "The station's live parts are now isolated.";
     }
     if (acted) {
+      this.actedTargets.add(`${this.caseIndex}:${step.target}`);
       if (step.climb_to_m !== undefined && step.climb_to_m !== null) this.climb(step);
       this.emit("effect", this.caseIndex, step.target);
       // One message: the step's done_text, with the isolation note appended when this step isolates the station.
