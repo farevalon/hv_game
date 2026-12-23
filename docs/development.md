@@ -111,9 +111,11 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
 
 ## Unity project (version 2)
 
-`unity/` is the Unity project of version 2: Editor 6000.7.1f1, URP, build target WebGL. It was created from the
-Editor's URP blank template with the Unity CLI (`unity projects create unity --template 3d --bare --no-cloud`), and
-the template's samples were removed. Run the Editor only in batch mode on shared machines; the agents never open a
+`unity/` is the Unity project of version 2: Editor 6000.7.1f1, URP, for WebGL. It was created with the Unity CLI
+(`unity projects create unity --template 3d --bare --no-cloud`); `--template 3d` names the Editor's built-in URP
+blank template, `com.unity.template.urp-blank` 17.3.2, and its samples were removed. The build target is not a
+project setting: Unity keeps the active platform in the ignored `Library/`, so pass `-buildTarget WebGL` when you
+open, test or build the project headless (and switch to Web in Build Profiles in the Editor). Run the Editor only in batch mode on shared machines; the agents never open a
 visible Editor window.
 
 ```text
@@ -130,11 +132,17 @@ unity/
 
 - **Settings:** asset serialization Force Text, visible meta files, linear colour space, Active Input Handling =
   Input System Package only (no legacy Input Manager, ready for VR), one quality level `Web` that uses
-  `URP-Web.asset` (also the default render pipeline).
-- **Packages:** URP 17.7.0, Input System 6.7.0, Test Framework 1.9.0, uGUI 2.7.0, the IDE packages (Rider, Visual
+  `URP-Web.asset` (also the default render pipeline) and is WebGL's default (it excludes no platform the game
+  targets); player name *HV Safety Trainer*, company *Fernando Arevalo Navas*.
+- `ProjectSettings/PackageManager.policy` is the project's package security policy (Project Settings > Package
+  Manager > Security; the default threshold accepts packages from Unity, the Asset Store and your organizations).
+  It applies to every contributor, so it is committed, not ignored.
+- **Packages:** URP 17.7.0, Input System 6.7.0, Test Framework 1.9.0, the IDE packages (Rider, Visual
   Studio) and the built-in modules the game may use; Collab and unused modules (2D physics, terrain, cloth, vehicles,
   wind, video, AI navigation, analytics, ...) are removed to keep the WebGL build small. UI Toolkit is the built-in
-  `com.unity.modules.uielements`.
+  `com.unity.modules.uielements`; uGUI is removed (nothing depends on it, the UI is UI Toolkit only).
+- `Assets/StreamingAssets/` holds the pool `cases.json` (written by `uv run hv-game export --unity`, gitignored);
+  its `README.md` keeps the folder and its GUID in git.
 - **The rules as a local package:** `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` (relative to
   `unity/Packages/`). Unity compiles the same sources as `dotnet test rules` and resolves its dependency
   `com.unity.nuget.newtonsoft-json` 3.2.2 (built into the Editor, Newtonsoft.Json 13.0.2). Unity writes `.meta`
@@ -145,7 +153,8 @@ unity/
   the only build scene; `HvGame.Tests.PlayMode` loads the Boot scene.
 - **Git:** `unity/.gitignore` keeps `Library/`, `Temp/`, `Obj/`, `Logs/`, `UserSettings/`, `Builds/` and the
   generated `*.csproj`/`*.sln` out; binaries go to Git LFS (see [Git LFS](#git-lfs)). The whitespace hooks of
-  pre-commit skip `unity/` and the rules `.meta` files, as Unity writes those files itself.
+  pre-commit skip what Unity writes itself (`ProjectSettings/`, `packages-lock.json`, `.meta`, `.asset`, `.unity`,
+  `.prefab`, `.mat`, `.inputactions`, and the rules `.meta` files); scripts and asmdefs are checked.
 
 Open, compile and test it headless (the Editor's first import takes several minutes; caches stay in `unity/Library`):
 

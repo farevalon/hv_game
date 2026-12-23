@@ -11,7 +11,8 @@
   <ItemGroup>
     <!-- Same Newtonsoft.Json as Unity uses: com.unity.nuget.newtonsoft-json 3.2.2 (package.json dependency,
          Newtonsoft.Json.dll in the asmdef) ships 13.0.2. 3.2.2 is the built-in package of Editor 6000.7.1f1, so the
-         project resolves it without a registry download. Verified 2026-12-22 from the Editor's own copy
+         project resolves it from the Editor's bundled copy (packages-lock.json records it as a registry source).
+         Verified 2026-12-22 from that copy
          (Editor/Data/Resources/PackageManager/Editor/com.unity.nuget.newtonsoft-json-3.2.2.tgz): its package.json says
          "Currently synced to version 13.0.2" and Runtime/Newtonsoft.Json.dll and Runtime/AOT/Newtonsoft.Json.dll have
          file version 13.0.2 (13.0.2+cf0a2469). The package CHANGELOG (3.1.0: "Updated AOT and Editor DLLs to

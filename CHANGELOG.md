@@ -15,7 +15,7 @@ All notable changes to this project are documented here. The format follows
   tool bar with "Q: last tool", the SCADA full-screen view, the C06 thermogram, the death sequence and the unknown
   release error; an Okabe-Ito palette with WCAG contrast ratios and a pattern and word for every zone and state;
   the icon list of `web/js/icons.js`; VR (T-200) and mobile (T-177) notes; the UI Toolkit recommendation and
-  mapping; and the open questions version 1 leaves (T-83).
+  mapping; and the decisions on version 1's gaps (T-83).
 - `unity/`: the Unity project of version 2 (Editor 6000.7.1f1), created from the URP blank template with the Unity
   CLI in batch mode: URP with one `URP-Web` tier, WebGL target, Force Text, visible meta files, linear colour space,
   Input System Package only. Template samples, Collab and unused modules removed; `packages-lock.json` committed.
@@ -25,17 +25,22 @@ All notable changes to this project are documented here. The format follows
   test (Boot loads) (T-84).
 - `unity/.gitignore`; `.gitattributes` keeps the `.meta` files Unity writes into `rules/HvGame.Rules` as LF text;
   `rules/HvGame.Rules/Runtime/csc.rsp` makes CS8632 a compile error in Unity (T-84).
+- `hv-game export --unity` writes the pool to `unity/Assets/StreamingAssets/cases.json` (creating the folders),
+  byte-identical to `web/data/cases.json`; `--unity --check` fails with the command to run when the copy is missing
+  or stale. The whole pool is exported and the Unity game picks the release at run time. `main.py` writes both files
+  (with and without `--no-serve`); the file and its `.meta` are gitignored, the folder is committed with a README
+  (T-79, T-84).
+- Unity player name *HV Safety Trainer*, company *Fernando Arevalo Navas*; the `Web` quality level is WebGL's
+  default and excludes neither WebGL nor the mobile targets of version 3; uGUI removed (UI Toolkit only) (T-84).
+- `mkdocs.yml` validates link anchors (`validation: anchors: warn`), so `--strict` fails on a broken `#anchor`.
 
 #### Changed
 
 - The rules package depends on `com.unity.nuget.newtonsoft-json` 3.2.2, the Editor's built-in version, with the
   same Newtonsoft.Json 13.0.2 DLL as the NuGet package `dotnet test` uses (verified from the Editor's tgz) (T-219).
-- pre-commit's whitespace and end-of-file hooks skip `unity/` and the rules `.meta` files, which Unity writes itself.
+- pre-commit's whitespace and end-of-file hooks skip the files Unity writes itself (ProjectSettings, the lock file,
+  `.meta`, `.asset`, `.unity`, `.prefab`, `.mat`, `.inputactions`, the rules `.meta` files).
 - Docs: `docs/development.md` "Unity project (version 2)", CLAUDE.md and the README structure.
-- `hv-game export --unity` writes the pool to `unity/Assets/StreamingAssets/cases.json` (creating the folders),
-  byte-identical to `web/data/cases.json`; `--unity --check` fails with the command to run when the copy is missing
-  or stale. The whole pool is exported and the Unity game picks the release at run time. `main.py` writes both files
-  (with and without `--no-serve`); the file and its `.meta` are gitignored (T-79).
 
 ### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), merged 2026-12-22)
 
