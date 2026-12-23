@@ -55,7 +55,11 @@ All notable changes to this project are documented here. The format follows
 
 Usage line pending: generated with `scripts/usage.py` when the PR is opened.
 
-### v2.0 slice: station builders for C01 and the E04 kiosk ([#54](https://github.com/farevalon/hv_game/pull/54), not merged yet)
+#### Usage
+
+**Claude Code usage:** 1 session, 991,113,765 tokens (9,834 in / 3,236,781 out / 18,101,333 cache write / 969,765,817 cache read), API-equivalent cost $356.89 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#54 (all work since 2026-12-22), so the lines overlap.
+
+### v2.0 slice: station builders for C01 and the E04 kiosk ([#54](https://github.com/farevalon/hv_game/pull/54), merged 2026-12-23)
 
 #### Added
 
