@@ -1,5 +1,7 @@
 """Command line and main.py entry point."""
 
+import json
+
 import pytest
 
 import main as entry
@@ -195,3 +197,106 @@ def test_port_out_of_range_is_an_argparse_error(port):
     with pytest.raises(SystemExit) as error:
         entry.main(["--kanban", "--port", port])
     assert error.value.code == 2
+
+
+def _get(handler_class, path, headers=None):
+    """(status, headers, body) of one GET against a throwaway localhost server."""
+    import functools
+    import http.client
+    import http.server
+    import threading
+
+    handler = functools.partial(handler_class, directory=str(entry.WEB_DIR))
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1])
+            conn.request("GET", path, headers=headers or {})
+            response = conn.getresponse()
+            result = response.status, dict(response.getheaders()), response.read()
+            conn.close()
+            return result
+        finally:
+            server.shutdown()
+
+
+@pytest.mark.parametrize("handler_class", [entry.KanbanHandler, entry.Handler])
+def test_live_json_is_computed_on_every_request(monkeypatch, handler_class):
+    import json
+
+    calls = []
+
+    def fake_live_board(root):
+        calls.append(root)
+        return {"columns": ["done"], "tasks": [{"id": f"T-{len(calls)}"}], "live": {"ahead": 0}}
+
+    monkeypatch.setattr(entry, "live_board", fake_live_board)
+    first = _get(handler_class, "/kanban/live.json?t=1")
+    second = _get(handler_class, "/kanban/live.json?t=2")
+    assert first[0] == second[0] == 200
+    assert first[1]["Cache-Control"] == "no-store" and first[1]["Content-Type"].startswith("application/json")
+    assert json.loads(first[2])["tasks"] == [{"id": "T-1"}] and json.loads(second[2])["tasks"] == [{"id": "T-2"}]
+    assert calls == [entry.ROOT, entry.ROOT]
+
+
+def test_live_json_reports_an_unreadable_board_as_500(monkeypatch):
+    import json
+
+    def broken(root):
+        raise ValueError("kanban/board.json: invalid board.json")
+
+    monkeypatch.setattr(entry, "live_board", broken)
+    status, _, body = _get(entry.KanbanHandler, "/kanban/live.json")
+    assert status == 500 and "invalid" in json.loads(body)["error"]
+
+
+def test_live_json_merges_a_real_checkout(tmp_path, monkeypatch):
+    import json
+
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    (tmp_path / "kanban").mkdir()
+    (tmp_path / "kanban" / "board.json").write_bytes(entry.BOARD.read_bytes())
+    monkeypatch.setattr(entry.KanbanHandler, "live_root", tmp_path)
+    status, _, body = _get(entry.KanbanHandler, "/kanban/live.json")
+    board = json.loads(body)
+    assert status == 200 and board["tasks"] and all("live" in t for t in board["tasks"])
+
+
+@pytest.mark.parametrize(
+    ("host", "status"),
+    [
+        ("localhost:8000", 200),
+        ("LOCALHOST", 200),
+        ("127.0.0.1:8778", 200),
+        ("evil.example:8000", 403),  # DNS rebinding: another site's name resolving to 127.0.0.1
+        ("evil.example", 403),
+        ("localhost.evil.example", 403),
+        ("[::1]:8000", 403),
+        ("", 403),
+    ],
+)
+def test_live_json_answers_only_to_a_local_host_header(monkeypatch, host, status):
+    import json
+
+    monkeypatch.setattr(entry, "live_board", lambda root: {"tasks": [], "secret": True})
+    code, _, body = _get(entry.KanbanHandler, "/kanban/live.json", headers={"Host": host})
+    assert code == status
+    assert ("secret" in json.loads(body)) is (status == 200)
+
+
+@pytest.mark.parametrize("handler_class", [entry.KanbanHandler, entry.Handler])
+def test_health_json_reads_the_monitor_log(handler_class, tmp_path, monkeypatch):
+    log = tmp_path / "load.csv"
+    log.write_text("time,cpu,cpu_avg,ram,state\n12:00:00,95,90,70,RED\n")
+    monkeypatch.setenv("HVGAME_HWMON_LOG", str(log))
+    status, headers, body = _get(handler_class, "/kanban/health.json")
+    data = json.loads(body)
+    assert status == 200 and headers["Cache-Control"] == "no-store"
+    assert data["available"] and data["latest"]["state"] == "RED"
+    monkeypatch.delenv("HVGAME_HWMON_LOG")
+    assert json.loads(_get(handler_class, "/kanban/health.json")[2])["available"] is False
+
+
+def test_health_json_answers_only_to_localhost():
+    status, _, _ = _get(entry.KanbanHandler, "/kanban/health.json", headers={"Host": "evil.example"})
+    assert status == 403
