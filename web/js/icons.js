@@ -1,12 +1,13 @@
 // Flat vector pictograms for PPE, tools and HUD toggles. Drawn with canvas paths (no emoji, no image files), so the
 // same icon looks identical on the in-scene HUD canvases, in the HTML overlays and later in VR.
 // Design grid: 24 x 24 units, 2-unit strokes, rounded joins; scaled to the requested size.
-// No dependencies and no DOM access at import time.
+// No DOM access at import time; the strike colour comes from palette.js (pure).
+import { PALETTE as UI_PALETTE } from "./palette.js";
 
 const OUTLINE = "#1f2a33";
 const GREY_LINE = "#78909c"; // inactive: greyed outline
 const GREY_FILL = "rgba(120, 144, 156, 0.18)";
-const STRIKE = "#e53935";
+const STRIKE = UI_PALETTE["zone-live"]; // unsuitable item: vermillion diagonal strike (shape + colour)
 const LIGHT_LINE = "#dfe6ea"; // outline on dark backgrounds (opts.dark), e.g. the HUD panels
 
 /** Small shared palette: PPE high-vis, tools steel/blue, hazard yellow/black, UI blue. */

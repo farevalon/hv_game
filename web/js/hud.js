@@ -5,6 +5,8 @@ import { drawIcon } from "./icons.js";
 import { drawGuideStrip } from "./guide.js";
 import { guideProgress, runLabel } from "./taskpanel.js";
 import { drawViewfinder } from "./thermal.js";
+import { flashOpacity, flashColour, FLASH_SECONDS } from "./flash.js";
+import { PALETTE, FILL_ALPHA, panelFill, rgba, textOn, zoneStyle, clockStyle } from "./palette.js";
 
 const DIST = 0.5; // panels sit 0.5 m in front of the eye
 
@@ -40,7 +42,7 @@ class Panel {
     this.g.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  box(color = "rgba(12, 18, 28, 0.78)") {
+  box(color = panelFill()) {
     const g = this.g;
     g.fillStyle = color;
     g.beginPath();
@@ -79,7 +81,42 @@ function wrap(g, text, x, y, maxWidth, lineHeight) {
   return y + lineHeight;
 }
 
-const ZONE_COLOURS = { safe: "#4caf50", vicinity: "#ffb300", live: "#e53935", none: "#90a4ae" };
+/**
+ * Zone bar of the distance meter at (x, y, w, h) in the zone's colour and pattern (palette.js zoneStyle): solid
+ * (safe), diagonal hatching (vicinity), cross-hatching (live), dotted outline (none in range), so the states differ
+ * without colour too (greyscale, colour-blindness).
+ */
+export function drawZoneBar(g, zone, x, y, w, h) {
+  const style = zoneStyle(zone);
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  if (style.pattern === "dotted") {
+    g.strokeStyle = style.colour;
+    g.lineWidth = 3;
+    g.setLineDash([3, 5]);
+    g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  } else {
+    g.fillStyle = style.colour;
+    g.fillRect(x, y, w, h);
+    if (style.pattern !== "solid") {
+      g.strokeStyle = PALETTE.panel;
+      g.lineWidth = 3;
+      g.beginPath();
+      for (let d = -w; d < h + w; d += 10) { // diagonals "/" every 10 px
+        g.moveTo(x, y + d + w);
+        g.lineTo(x + w, y + d);
+        if (style.pattern === "crosshatch") { // and "\"
+          g.moveTo(x, y + d);
+          g.lineTo(x + w, y + d + w);
+        }
+      }
+      g.stroke();
+    }
+  }
+  g.restore();
+}
 
 export class Hud {
   constructor(camera) {
@@ -98,8 +135,11 @@ export class Hud {
     this.viewfinder = new Panel(camera, 480, 360); // thermographic camera in hand (C12): live heat map
     this.viewfinder.mesh.visible = false;
     this.flicker = false;
+    this.reduceFlash = false; // "Reduce flashing": a steady fade instead of the strobe (set by main.js)
     this.messageTime = 0;
     this.flashTime = 0;
+    this.flashElapsed = 0;
+    this.flashLength = 0;
     this.drawCross();
     this.layout();
   }
@@ -123,11 +163,11 @@ export class Hud {
   drawCross(active = false) {
     const p = this.cross;
     p.clear();
-    p.g.fillStyle = active ? "#00e5ff" : "rgba(255,255,255,0.9)";
+    p.g.fillStyle = active ? PALETTE["accent-held"] : "rgba(255,255,255,0.9)";
     p.g.beginPath();
     p.g.arc(32, 32, active ? 7 : 4, 0, Math.PI * 2); // centre dot
     p.g.fill();
-    p.g.strokeStyle = active ? "rgba(0,229,255,0.9)" : "rgba(255,255,255,0.55)";
+    p.g.strokeStyle = active ? rgba(PALETTE["accent-held"], 0.9) : "rgba(255,255,255,0.55)";
     p.g.lineWidth = 5;
     p.g.beginPath();
     p.g.moveTo(32, 8); p.g.lineTo(32, 20); p.g.moveTo(32, 44); p.g.lineTo(32, 56);
@@ -144,16 +184,16 @@ export class Hud {
     p.clear();
     p.box();
     const pr = state.progress;
-    g.fillStyle = pr.emergency ? "#ff5252" : "#ffd400";
+    g.fillStyle = pr.emergency ? PALETTE["zone-live"] : PALETTE["accent-current"];
     g.font = "bold 30px sans-serif";
     // With Guide me on, number the header like the markers (the kiosk counts once inserted), so they never disagree.
     const gp = state.guide ? guideProgress(state.guide) : null;
     const [num, total] = gp && gp.number !== null ? [gp.number, gp.total] : [pr.number, pr.total];
     g.fillText(pr.emergency ? "⚠ EMERGENCY" : `Station ${num} of ${total}`, 28, 50);
-    g.fillStyle = "#cfd8dc";
+    g.fillStyle = PALETTE["text-muted"];
     g.font = "22px sans-serif";
     g.fillText(`Score ${state.score}`, 330, 50);
-    g.fillStyle = "#ef5350";
+    g.fillStyle = PALETTE["zone-live"]; // full ♥ per life left, empty ♡ per life lost (shape, not only colour)
     g.font = "30px sans-serif";
     g.fillText("♥".repeat(state.lives) + "♡".repeat(Math.max(state.maxLives - state.lives, 0)), 480, 52);
     let y = 98;
@@ -162,36 +202,36 @@ export class Hud {
       y = 138;
     }
     if (state.kase) {
-      g.fillStyle = "#ffffff";
+      g.fillStyle = PALETTE.text;
       g.font = "bold 28px sans-serif";
       y = wrap(g, state.kase.title, 28, y, 560, 34);
-      g.fillStyle = "#90caf9";
+      g.fillStyle = PALETTE["accent-held"];
       g.font = "22px sans-serif";
       y = wrap(g, `${state.voltageLabel} · ${state.briefing}`, 28, y + 2, 560, 28) + 6;
       g.font = "bold 22px sans-serif";
-      g.fillStyle = "#b0bec5";
+      g.fillStyle = PALETTE["text-muted"];
       g.fillText("STEPS HERE", 28, y);
       y += 34;
       for (const step of state.steps) {
         g.font = step.current ? "bold 24px sans-serif" : "22px sans-serif";
-        g.fillStyle = step.done ? "#66bb6a" : step.current ? "#ffd400" : "#cfd8dc";
+        g.fillStyle = step.done ? PALETTE["zone-safe"] : step.current ? PALETTE["accent-current"] : PALETTE["text-muted"];
         g.fillText(step.done ? "✔" : step.current ? "▶" : "○", 28, y);
         y = wrap(g, step.text, 62, y, 530, 29) + 4;
         if (y > 640) break;
       }
     }
     if (state.requires?.length) {
-      g.fillStyle = "#ffcc80";
+      g.fillStyle = PALETTE["zone-vicinity"];
       g.font = "20px sans-serif";
       y = wrap(g, `Needs: ${state.requires.join(", ")}`, 28, Math.min(y + 4, 690), 560, 26);
     }
-    g.fillStyle = "#90a4ae";
+    g.fillStyle = PALETTE["text-muted"];
     g.font = "18px sans-serif";
     const run = runLabel(state.seed, state.release); // with the release, so a v2.0 run can be replayed
     g.textAlign = "right";
     g.fillText(`${run[0].toUpperCase()}${run.slice(1)}`, 592, 748);
     g.textAlign = "left";
-    g.fillStyle = "#ffffff";
+    g.fillStyle = PALETTE.text;
     g.font = "italic 22px sans-serif";
     wrap(g, state.hint, 28, Math.max(Math.min(y + 6, 735), 700), 560, 26);
     p.commit();
@@ -206,52 +246,55 @@ export class Hud {
     p.box();
     const n = state.nearest;
     const zone = n ? n.zone : "none";
-    g.fillStyle = ZONE_COLOURS[zone];
-    g.fillRect(20, 20, 18, 120);
-    g.fillStyle = "#ffffff";
+    const style = zoneStyle(zone); // colour + pattern + symbol + word: never colour alone
+    drawZoneBar(g, zone, 20, 20, 18, 120);
+    g.fillStyle = PALETTE.text;
     g.font = "bold 26px sans-serif";
     g.fillText("Nearest live part", 54, 48);
     if (n) {
       g.font = "bold 44px sans-serif";
-      g.fillStyle = ZONE_COLOURS[zone];
+      g.fillStyle = style.colour;
       g.fillText(`${n.distance.toFixed(2)} m`, 54, 100);
       g.font = "22px sans-serif";
-      g.fillStyle = "#cfd8dc";
+      g.fillStyle = PALETTE["text-muted"];
       g.fillText(n.label.slice(0, 40), 54, 134);
-      g.fillStyle = ZONE_COLOURS[zone];
-      if (zone === "vicinity") {
+      g.fillStyle = style.colour;
+      if (zone === "vicinity") { // the word in three lines, clear of the view and sound icons at x = 512
         g.font = "bold 18px sans-serif";
-        g.fillText("VICINITY ZONE: keep out unless", 230, 86);
-        g.fillText("your task needs it (PPE)", 230, 108);
+        g.fillText(`${style.symbol} VICINITY ZONE:`, 230, 72);
+        g.font = "bold 16px sans-serif";
+        g.fillText("keep out unless your task", 230, 94);
+        g.fillText("needs it (PPE)", 230, 114);
       } else {
         g.font = "bold 22px sans-serif";
-        g.fillText({ safe: "SAFE", live: "LIVE WORKING ZONE!" }[zone], 230, 100);
+        g.fillText(`${style.symbol} ${style.word}`, 230, 100);
       }
     } else {
       g.font = "24px sans-serif";
-      g.fillText("none in range", 54, 100);
+      g.fillStyle = PALETTE["text-muted"];
+      g.fillText(style.word, 54, 100);
     }
-    g.fillStyle = "#b0bec5";
+    g.fillStyle = PALETTE["text-muted"];
     g.font = "bold 20px sans-serif";
     g.fillText("EQUIPPED (I = inventory)", 20, 180);
     // Tool in hand (1-9 or the mouse wheel select it, Q = last tool, X uses it).
-    g.fillStyle = state.held ? "#00e5ff" : "#78909c";
+    g.fillStyle = state.held ? PALETTE["accent-held"] : PALETTE["text-muted"];
     g.font = "bold 16px sans-serif";
     const [handTop, handBottom] = handLines(state.held);
     if (handTop) g.fillText(handTop, 282, 160);
     g.fillText(handBottom, 282, 180);
     const items = state.items ?? [];
     if (items.length) {
-      // One icon per equipped item (two rows of up to 11); unsuitable items are struck through in red.
+      // One icon per equipped item (two rows of up to 11); unsuitable items are struck through in vermillion.
       items.slice(0, 22).forEach((item, i) => drawIcon(g, item.id, 20 + (i % 11) * 47, 192 + Math.floor(i / 11) * 46, 40, { dark: true, unsafe: item.unsafe }));
       const at = items.slice(0, 22).findIndex((item) => item.id === state.held?.id);
-      if (at >= 0) { // the tool in hand gets a cyan frame
-        g.strokeStyle = "#00e5ff";
+      if (at >= 0) { // the tool in hand gets a sky-blue frame
+        g.strokeStyle = PALETTE["accent-held"];
         g.lineWidth = 3;
         g.strokeRect(20 + (at % 11) * 47 - 3, 192 + Math.floor(at / 11) * 46 - 3, 46, 46);
       }
     } else {
-      g.fillStyle = "#ffffff";
+      g.fillStyle = PALETTE.text;
       g.font = "20px sans-serif";
       g.fillText("nothing", 20, 208);
     }
@@ -262,13 +305,20 @@ export class Hud {
     if (c && Number.isFinite(c.seconds)) {
       const t = Math.ceil(c.seconds);
       const text = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
-      const low = c.seconds < Math.min(60, c.total * 0.25);
-      g.fillStyle = c.emergency ? "#ff5252" : low ? "#ffb300" : "#ffffff";
+      const cs = clockStyle(c); // low time: orange, a pulsing outline and the words LOW TIME (not colour alone)
+      g.fillStyle = cs.colour;
       g.font = "bold 34px sans-serif";
       g.fillText(`⏱ ${text}`, 20, 310);
-      g.font = "20px sans-serif";
-      g.fillStyle = "#b0bec5";
-      g.fillText(c.emergency ? "emergency countdown" : "route clock", 170, 308);
+      if (cs.outline) {
+        g.strokeStyle = cs.colour;
+        g.lineWidth = cs.outline;
+        g.beginPath();
+        g.roundRect(10, 274, 150, 48, 8);
+        g.stroke();
+      }
+      g.font = cs.low ? "bold 20px sans-serif" : "20px sans-serif";
+      g.fillStyle = cs.low ? cs.colour : PALETTE["text-muted"];
+      g.fillText(cs.caption, 170, 308);
     }
     p.commit();
   }
@@ -285,11 +335,11 @@ export class Hud {
     p.clear();
     p.g.font = "bold 34px sans-serif";
     const width = Math.min(p.g.measureText(text).width + 40, p.canvas.width);
-    p.g.fillStyle = primary ? "rgba(0,120,140,0.88)" : "rgba(12,18,28,0.78)";
+    p.g.fillStyle = primary ? rgba(PALETTE["fill-info"], FILL_ALPHA) : panelFill();
     p.g.beginPath();
     p.g.roundRect((p.canvas.width - width) / 2, 0, width, 64, 14);
     p.g.fill();
-    p.g.fillStyle = "#ffffff";
+    p.g.fillStyle = PALETTE.text;
     p.g.textAlign = "center";
     p.g.fillText(text, p.canvas.width / 2, 44, p.canvas.width - 40);
     p.g.textAlign = "left";
@@ -298,11 +348,14 @@ export class Hud {
 
   /** Show a message at the bottom; kind: info | success | warning | danger. */
   say(text, kind = "info", seconds = 4) {
-    const colours = { info: "rgba(21,101,192,0.88)", success: "rgba(46,125,50,0.9)", warning: "rgba(239,108,0,0.9)", danger: "rgba(183,28,28,0.92)" };
+    // Fills of the palette with the text colour of the contrast table (white on info/success/danger, dark on the
+    // orange warning), nearly opaque so the ratio holds over the scene.
+    const fills = { info: PALETTE["fill-info"], success: PALETTE["fill-success"], warning: PALETTE["zone-vicinity"], danger: PALETTE["fill-danger"] };
+    const fill = fills[kind] ?? fills.info;
     const p = this.message;
     p.clear();
-    p.box(colours[kind]);
-    p.g.fillStyle = "#ffffff";
+    p.box(rgba(fill, FILL_ALPHA));
+    p.g.fillStyle = textOn(fill);
     p.g.font = "bold 36px sans-serif";
     wrap(p.g, text, 32, 62, 1336, 44);
     p.commit();
@@ -310,12 +363,15 @@ export class Hud {
     this.messageTime = seconds;
   }
 
-  /** Red full-view flash for a violation. */
+  /** Vermillion full-view flash for a violation (one fade, no strobe). */
   alarm() {
-    this.flashColour("rgba(229,57,53,0.45)", 0.6);
+    // An electrocution emits "alarm" in the same tick: its flash (strobe or Reduce flashing) keeps running.
+    if (this.flicker && this.flashTime > 0) return;
+    this.flashColour(rgba(PALETTE["zone-live"], 0.45), 0.6);
   }
 
-  /** Full-view flash in `colour` for `seconds`; `flicker` makes it strobe (electrocution). */
+  /** Full-view flash in `colour` for `seconds`; `flicker` makes it strobe (electrocution, on the capped schedule of
+   * flash.js: at most 3 flashes a second). */
   flashColour(colour, seconds, flicker = false) {
     const p = this.flash;
     p.clear();
@@ -324,12 +380,14 @@ export class Hud {
     p.commit();
     p.mesh.visible = true;
     this.flashTime = seconds;
+    this.flashElapsed = 0;
+    this.flashLength = seconds;
     this.flicker = flicker;
   }
 
-  /** White/blue strobing flash of an electrocution. */
-  electrocuted(seconds = 0.8) {
-    this.flashColour("rgba(225,240,255,0.85)", seconds, true);
+  /** Electrocution flash: the white-blue strobe, or with "Reduce flashing" a steady red fade (flash.js). */
+  electrocuted(seconds = FLASH_SECONDS) {
+    this.flashColour(flashColour(this.reduceFlash), seconds, true);
   }
 
   /** Black overlay with opacity `alpha` (0 = none): death fade-out and fade-in. */
@@ -349,8 +407,10 @@ export class Hud {
     if (this.messageTime > 0 && (this.messageTime -= dt) <= 0) this.message.mesh.visible = false;
     if (this.flashTime > 0 && (this.flashTime -= dt) <= 0) this.flash.mesh.visible = false;
     if (this.flashTime > 0) {
-      const base = Math.min(1, this.flashTime / 0.3);
-      this.flash.mesh.material.opacity = this.flicker ? base * (Math.random() > 0.4 ? 1 : 0.15) : base;
+      this.flashElapsed += dt;
+      this.flash.mesh.material.opacity = this.flicker
+        ? flashOpacity(this.flashElapsed, { reduced: this.reduceFlash, seconds: this.flashLength })
+        : Math.min(1, this.flashTime / 0.3);
     }
   }
 

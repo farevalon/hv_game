@@ -51,6 +51,11 @@ Two halves joined by one JSON file:
   three.js/DOM) so `tests/js/game.test.mjs` runs it in Node; `stations.js` has one builder per `station` value;
   `controls.js` is input plus camera placement (third person by default, `V` = first person; VR forces first
   person; `climbTo` puts the feet on a ladder and locks movement, `C` climbs down via `game.climbDown`); `player.js` is the worker model, its animations and the first-person view model of the held tool (no rules); `thermal.js` draws the C06 heat map and the C12 live viewfinder of the held thermographic camera (pure; `deltaClass` applies the pool's `thermography` bands);
+  `flash.js` is the pure schedule of the electrocution flash (at most 3 flashes a second, WCAG 2.3.1; "Reduce
+  flashing", stored in localStorage as `hv-reduce-flashing`, gives one steady fade), followed by `hud.js` and the
+  lightning light in `scene.js`; `palette.js` is the one source of the UI colours (the Okabe-Ito tokens and contrast
+  table of `docs/unity-ui.md`, checked by a Node test; zone patterns and words; low-clock cues), set as CSS custom
+  properties by `ui.js`; Unity (version 2) uses the same values.
   `audio.js` synthesises the sounds and the ambient HV hum; `icons.js` draws the PPE/tool/HUD pictograms; `hud.js` draws the legend/status as canvas panels attached to the
   camera (in-scene, VR-ready); `ui.js` is the HTML overlays (start, inventory, questions, summary, report) and the task panel (left sidebar);
   `taskpanel.js` is its pure view model (`taskPanelModel(game)`, and `guideLabels(game)` for Guide me); `guide.js`

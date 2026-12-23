@@ -86,8 +86,8 @@ test("active, inactive, unsafe and color change the drawing", () => {
     assert.notDeepEqual(active, unsafe, id);
     // inactive = greyed: no full-colour fills or strokes remain except the red unsafe marker
     for (const c of colours(inactive)) assert.match(String(c), /78909c|120, 144, 156/, `${id} inactive uses ${c}`);
-    assert.ok(colours(unsafe).includes("#e53935"), `${id} unsafe has no red strike`);
-    assert.ok(colours(record(id, { active: false, unsafe: true })).includes("#e53935"));
+    assert.ok(colours(unsafe).includes("#D55E00"), `${id} unsafe has no vermillion strike (palette zone-live)`);
+    assert.ok(colours(record(id, { active: false, unsafe: true })).includes("#D55E00"));
   }
   assert.ok(colours(record("helmet", { color: "#123456" })).includes("#123456"));
   assert.notDeepEqual(record("helmet", { tile: true }), record("helmet"));

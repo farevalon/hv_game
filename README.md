@@ -52,10 +52,13 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
    markers above the stations in route order (current one yellow, done ones ticked). Where a part must be replaced at height, **E** on the
    ladder climbs it (you cannot walk while on it) and **C** climbs down; climbing before the part is switched off
    and earthed gets you electrocuted on the ladder.
-4. Follow the yellow line and the task panel (left). Watch the distance meter (top right):
-   - green: safe
-   - amber: vicinity zone, PPE needed
-   - red: live working zone, never allowed
+4. Follow the yellow line and the task panel (left). Watch the distance meter (top right; colour-blind-safe colours,
+   each zone also has its own pattern and word):
+   - solid bluish green, **SAFE**
+   - hatched orange, **⚠ VICINITY ZONE**: PPE needed
+   - cross-hatched vermillion, **⛔ LIVE WORKING ZONE**: never allowed
+
+   Tick **Reduce flashing** on the start screen if flashing light bothers you.
 5. Each completed station scores up to 100 points. Being **electrocuted** (entering a live working zone) costs one
    of your **3 lives**, and you restart at the station; after the third the game is over. To pass, complete all 5 stations with at least 80 %.
    Replay the same route with its seed, or start a new random one.
