@@ -19,3 +19,15 @@ test("health badge: no log or a stale log shows the monitor as off", () => {
   assert.equal(stale.cls, "off");
   assert.match(stale.text, /stopped \(10 min ago\)/);
 });
+
+test("health badge shows the temperature when the monitor reads it", () => {
+  const b = healthBadge({ available: true, stale: false, age_seconds: 5, limits: {},
+    latest: { time: "12:00:00", cpu: 30, cpu_avg: 30, ram: 60, state: "YELLOW", temp: 87, temp_avg: 86.4 } });
+  assert.match(b.text, /CPU 30 % · RAM 60 % · 86 °C$/);
+});
+
+test("health badge lists each core's average temperature", () => {
+  const b = healthBadge({ available: true, stale: false, age_seconds: 5, limits: {},
+    latest: { time: "12:00:00", cpu: 30, cpu_avg: 30, ram: 60, state: "GREEN", temp: 80, temp_avg: 78, cores_avg: [76, 77.4, 75, 78] } });
+  assert.match(b.text, /· 78 °C \(cores 76\/77\/75\/78\)$/);
+});

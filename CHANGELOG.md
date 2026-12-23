@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Laptop health: temperature in the monitor and the dashboard badge ([#43](https://github.com/farevalon/hv_game/pull/43), not merged yet)
+
+#### Added
+
+- The dashboard's laptop-health badge shows the hottest core's temperature (2-minute average) when the load monitor
+  reads Core Temp's log, and its limits. Cores must never reach 95 °C (user rule), so: YELLOW from 83 °C (2-minute
+  average), RED from 88 °C average for more than a minute or 92 °C on any core at once; back 5 °C lower. A row at
+  92 °C or more is RED whatever its logged state (`hv_game.kanban.health`). The monitor samples every 10 s.
+- The badge also lists each core's 2-minute average temperature (`cores_avg`), e.g. `78 °C (cores 76/77/75/78)`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 566,115,283 tokens (6,926 in / 2,377,629 out / 13,426,516 cache write / 550,304,212 cache read), API-equivalent cost $229.17 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#42 (all work since 2026-12-22), so the lines overlap.
+
 ### Pass mark from the case pool ([#42](https://github.com/farevalon/hv_game/pull/42), not merged yet)
 
 #### Changed
