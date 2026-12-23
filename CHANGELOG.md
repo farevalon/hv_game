@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas (PR link pending, not merged yet)
+### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas ([#60](https://github.com/farevalon/hv_game/pull/60), not merged yet)
 
 #### Fixed
 
