@@ -3,7 +3,9 @@
 Tasks taken off the [kanban board](kanban.md) on 2026-12-23, when version 2 was re-planned for a hard
 5-day limit (task T-249). Version 2.0.0 is a vertical slice: case **C01** (open 24 kV cabinet: zones,
 electrocution, question) and emergency **E04** (kiosk SCADA alarm, 2 kg CO2), end to end in Unity with simple
-geometry, at `/unity/` and frozen at `/v2/unity/`. Everything below waits until after that release. Nothing was
+geometry, at `/unity/` and frozen at `/v2/unity/`. The slice is one constant, `SliceRoute.Route` in
+`unity/Assets/Scripts/Boot/SliceRoute.cs` (T-251); for comparison, `/v1/play/?seed=35` starts with C01 and draws
+E04. Everything below waits until after that release. Nothing was
 deleted: the ids are the old task ids (their history is in git, `kanban/board.json` before this change), and an
 item goes back on the board as a backlog task with the same id when it is picked up.
 

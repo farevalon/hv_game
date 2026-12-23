@@ -49,7 +49,7 @@ namespace HvGame.Game
         /// <summary>The pool (null on a load error).</summary>
         public Pool? Pool { get; private set; }
 
-        /// <summary>The five drawn cases in route order, without the emergency.</summary>
+        /// <summary>The cases in route order, without the emergency (five drawn, or the slice's).</summary>
         public IReadOnlyList<Case> Cases { get; private set; } = Array.Empty<Case>();
 
         /// <summary>The drawn emergency, or null.</summary>
@@ -57,6 +57,9 @@ namespace HvGame.Game
 
         /// <summary>The run (stations are placeholders until M4 builds the world).</summary>
         public RulesGame? Game { get; private set; }
+
+        /// <summary>True when the run is the fixed <see cref="SliceRoute"/>, false when drawn from a release.</summary>
+        public bool Slice { get; private set; }
 
         /// <summary>The release names the pool defines, sorted (for the unknown-release message).</summary>
         public IReadOnlyList<string> KnownReleases { get; private set; } = Array.Empty<string>();
@@ -69,8 +72,9 @@ namespace HvGame.Game
             new BootResult(BootStatus.LoadError, options, $"Could not start the game: {reason}");
 
         /// <summary>
-        /// Parse the pool and draw the run for <paramref name="options"/>; an unknown release or a bad pool gives a
-        /// result with that status instead of throwing.
+        /// Parse the pool and set up the run for <paramref name="options"/>: the <see cref="SliceRoute"/> when the address
+        /// names no release, else the seed's draw from the release. An unknown release, a bad pool or a slice id the
+        /// pool lacks gives a result with that status instead of throwing.
         /// </summary>
         public static BootResult Create(string json, RunOptions options)
         {
@@ -84,6 +88,22 @@ namespace HvGame.Game
                 return LoadFailed(options, error.Message);
             }
             var known = pool.Releases.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
+            if (options.PlaysSlice)
+            {
+                var route = SliceRoute.Route;
+                var sliceCases = route.Cases.Select(id => pool.Cases.FirstOrDefault(c => c.Id == id)).ToList();
+                var sliceEmergency = pool.Emergencies.FirstOrDefault(e => e.Id == route.Emergency);
+                var missing = route.Cases.Where((id, i) => sliceCases[i] == null).ToList();
+                if (sliceEmergency == null)
+                {
+                    missing.Add(route.Emergency);
+                }
+                if (missing.Count > 0)
+                {
+                    return LoadFailed(options, $"the pool has no {string.Join(", ", missing)} for the slice route");
+                }
+                return Ready(pool, options, sliceCases.OfType<Case>().ToList(), sliceEmergency!, known, slice: true);
+            }
             if (!pool.Releases.ContainsKey(options.Release))
             {
                 var list = known.Count > 0 ? string.Join(", ", known) : "none";
@@ -107,6 +127,12 @@ namespace HvGame.Game
             {
                 return LoadFailed(options, error.Message);
             }
+            return Ready(pool, options, cases, emergency, known, slice: false);
+        }
+
+        private static BootResult Ready(
+            Pool pool, RunOptions options, IReadOnlyList<Case> cases, Emergency emergency, IReadOnlyList<string> known, bool slice)
+        {
             // Placeholder stations (no live parts, no targets) until the world exists (M4); Game needs one per case.
             var start = new FloorPoint(pool.Layout.Start.X, pool.Layout.Start.Z);
             var stations = cases.Select(_ => Placeholder(start)).ToList();
@@ -118,6 +144,7 @@ namespace HvGame.Game
                 Emergency = emergency,
                 Game = game,
                 KnownReleases = known,
+                Slice = slice,
             };
         }
 

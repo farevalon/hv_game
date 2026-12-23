@@ -11,8 +11,9 @@ namespace HvGame.Game
 {
     /// <summary>
     /// The Boot scene's loader: reads <c>StreamingAssets/cases.json</c> with UnityWebRequest (the same path in the
-    /// Editor and in WebGL), takes the seed and release from the page address, and draws the run with the rules
-    /// package (<see cref="BootResult.Create"/>). The start screen shows <see cref="Result"/>.
+    /// Editor and in WebGL), takes the seed and release from the page address, and sets up the run with the rules
+    /// package (<see cref="BootResult.Create"/>): the fixed <see cref="SliceRoute"/> by default, the seed's draw when
+    /// <c>?release=</c> names one. The start screen shows <see cref="Result"/>.
     /// </summary>
     public sealed class Boot : MonoBehaviour
     {
@@ -98,7 +99,8 @@ namespace HvGame.Game
             Result = result;
             if (result.Status == BootStatus.Ready)
             {
-                Debug.Log($"[Boot] seed {result.Options!.Seed}, release {result.Options.Release}: {string.Join(" ", CaseIds)}");
+                var run = result.Slice ? SliceRoute.Name : $"release {result.Options!.Release}";
+                Debug.Log($"[Boot] seed {result.Options!.Seed}, {run}: {string.Join(" ", CaseIds)}");
             }
             else
             {

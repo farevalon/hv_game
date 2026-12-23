@@ -21,11 +21,18 @@ namespace HvGame.Game
         public const int SeedRange = 1_000_000;
 
         /// <summary>Create the options.</summary>
-        public RunOptions(long seed, string release, bool seedFromAddress)
+        /// <param name="seed">The run's seed.</param>
+        /// <param name="release">The release to draw from.</param>
+        /// <param name="seedFromAddress">Whether the seed came from <c>?seed=</c>.</param>
+        /// <param name="releaseFromAddress">
+        /// Whether the address named the release; false plays <see cref="SliceRoute"/> instead of the draw.
+        /// </param>
+        public RunOptions(long seed, string release, bool seedFromAddress, bool releaseFromAddress = true)
         {
             Seed = seed;
             Release = release;
             SeedFromAddress = seedFromAddress;
+            ReleaseFromAddress = releaseFromAddress;
         }
 
         /// <summary>The run's seed.</summary>
@@ -37,23 +44,31 @@ namespace HvGame.Game
         /// <summary>True when the seed came from <c>?seed=</c>, false when it was drawn at random.</summary>
         public bool SeedFromAddress { get; }
 
+        /// <summary>True when <c>?release=</c> named a release (drawn with the seed), false for the default.</summary>
+        public bool ReleaseFromAddress { get; }
+
+        /// <summary>
+        /// True when the run plays the fixed <see cref="SliceRoute"/> (version 2.0.0: no release in the address);
+        /// the seed is still read and shown.
+        /// </summary>
+        public bool PlaysSlice => !ReleaseFromAddress;
+
         /// <summary>A random seed in [0, <see cref="SeedRange"/>).</summary>
         public static long NewSeed() => UnityEngine.Random.Range(0, SeedRange);
 
         /// <summary>
         /// Read <c>seed</c> and <c>release</c> from a URL or a bare query string. The seed follows /play/: the leading
         /// integer of the value (JavaScript <c>parseInt</c>) if it is &gt;= 0, else <paramref name="newSeed"/>. An absent
-        /// or empty <c>release</c> means <see cref="DefaultRelease"/>; any other value is kept as written, so an unknown
-        /// name reaches the selection and is reported, never replaced.
+        /// or empty <c>release</c> means <see cref="DefaultRelease"/> and plays the slice (<see cref="PlaysSlice"/>); any
+        /// other value is kept as written and drawn, so an unknown name reaches the selection and is reported, never
+        /// replaced.
         /// </summary>
         public static RunOptions FromUrl(string? url, Func<long> newSeed)
         {
             var query = ParseQuery(url);
             var seed = query.TryGetValue("seed", out var seedText) ? ParseSeed(seedText) : null;
-            var release = query.TryGetValue("release", out var releaseText) && releaseText.Length > 0
-                ? releaseText
-                : DefaultRelease;
-            return new RunOptions(seed ?? newSeed(), release, seed.HasValue);
+            var named = query.TryGetValue("release", out var releaseText) && releaseText.Length > 0;
+            return new RunOptions(seed ?? newSeed(), named ? releaseText : DefaultRelease, seed.HasValue, named);
         }
 
         /// <summary>The first value of each query parameter, decoded like <c>URLSearchParams</c> (+ is a space).</summary>

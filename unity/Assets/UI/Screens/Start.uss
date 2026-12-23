@@ -70,6 +70,18 @@
     white-space: nowrap;
 }
 
+/* The slice (v2.0.0) shows each station's briefing under its title. */
+.station-row {
+    margin-bottom: var(--space-s);
+}
+
+.briefing {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+    white-space: normal;
+    margin-left: var(--space-m);
+}
+
 .actions {
     flex-direction: row;
     margin-top: var(--space-l);

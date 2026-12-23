@@ -7,7 +7,7 @@
             <ui:Label name="error" class="error" />
             <ui:VisualElement name="run-card" class="run-card">
                 <ui:VisualElement class="run-header">
-                    <ui:Label text="Your 5 stations" class="heading" />
+                    <ui:Label name="heading" text="Your 5 stations" class="heading" />
                     <ui:Label name="run" class="muted" />
                 </ui:VisualElement>
                 <ui:VisualElement name="stations" class="stations" />
