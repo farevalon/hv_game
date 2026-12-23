@@ -89,6 +89,7 @@ namespace HvGame.Game
             // one line each here.
             new GamePanelEntry(GamePanelSlots.Hud, () => new HudPanel()),
             new GamePanelEntry(GamePanelSlots.Hud, () => new AimPanel()),
+            new GamePanelEntry(GamePanelSlots.Hud, () => new ElectrocutionPanel()),
         };
     }
 

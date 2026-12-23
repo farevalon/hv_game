@@ -21,6 +21,7 @@ uv run python -m pytest                   # all tests (also tests/js via Node an
 uv run python -m pytest tests/test_zones.py::test_judge   # a single test
 node --test tests/js/*.test.mjs          # JS tests only (needs web/data/cases.json)
 node scripts/traces.mjs                   # rewrite the C# trace fixtures from game.js (--check: stale?)
+node scripts/flash_fixture.mjs            # rewrite tests/parity/flash.json (Unity FlashSchedule) from flash.js
 uv run pre-commit run --all-files         # same checks as CI (hygiene, ruff, uv-lock, reuse, pytest)
 uv run python scripts/parity.py           # regenerate tests/parity/*.json (seed + zone fixtures); --check
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
