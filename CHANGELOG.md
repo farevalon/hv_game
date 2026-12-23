@@ -28,7 +28,7 @@ All notable changes to this project are documented here. The format follows
   and from an empty hand (a trace `hold` op with null, as no key empties the hand while tools are carried);
   every trace state drops `previousHeld`.
 
-**Claude Code usage:** pending (generated with `scripts/usage.py` when the PR is opened). **App LLM usage:** none
+**Claude Code usage:** 1 session, 663,537,604 tokens (7,556 in / 2,548,415 out / 14,051,401 cache write / 646,930,232 cache read), API-equivalent cost $255.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#46 (all work since 2026-12-22), so the lines overlap.
 (the game makes no LLM calls).
 
 ### Laptop health: RAM ceiling 90 % ([#46](https://github.com/farevalon/hv_game/pull/46), merged 2026-12-23)
