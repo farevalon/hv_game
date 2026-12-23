@@ -33,7 +33,7 @@ def uses(flow, job):
 
 def test_triggers(flow):
     on = flow["on"]
-    assert set(on) == {"push", "pull_request"}  # never pull_request_target
+    assert set(on) == {"push", "pull_request", "workflow_dispatch"}  # never pull_request_target
     assert on["push"]["branches"] == ["main"]
     for event in ("push", "pull_request"):
         paths = on[event]["paths"]
@@ -99,7 +99,7 @@ def test_build_uses_the_build_script_and_the_shared_size_check(flow):
     upload = next(step for step in steps(flow, "unity-build") if "upload-artifact" in step.get("uses", ""))
     assert upload["with"]["name"] == "unity-webgl"
     assert upload["with"]["path"] == "unity/Builds/WebGL"
-    assert upload["with"]["retention-days"] <= 7
+    assert upload["with"]["retention-days"] == 30  # Pages publishes the latest one at /unity/
 
 
 def test_lfs_cache_and_library_cache(flow):
@@ -145,11 +145,36 @@ def test_pages_switch_off_keeps_the_coming_soon_page(pages):
     # Every Unity step is behind the switch, and comes after assemble_site.sh wrote the coming-soon page.
     unity = [i for i, step in enumerate(build) if "unity" in (step.get("name", "") + step.get("run", "")).lower()]
     assert unity and all(i > assemble for i in unity)
-    assert all(build[i].get("if") == SWITCH for i in unity)
+    assert all(build[i].get("if", "").startswith(SWITCH) for i in unity)
     # A run triggered by unity.yml builds nothing while the switch is off (nor after a failed Unity run).
     condition = pages["jobs"]["build"]["if"]
     assert "github.event_name != 'workflow_run'" in condition
     assert "github.event.workflow_run.conclusion == 'success'" in condition and SWITCH in condition
+
+
+def test_pages_publishes_only_this_repositorys_main_builds(pages):
+    # Never a fork pull request whose branch is named main: the job's `if` and the API query both check it.
+    condition = " ".join(pages["jobs"]["build"]["if"].split())
+    assert "github.event.workflow_run.event == 'push'" in condition
+    assert "github.event.workflow_run.head_repository.full_name == github.repository" in condition
+    assert "pull_request" not in condition
+    run = next(step for step in steps(pages, "build") if "gh run download" in step.get("run", ""))["run"]
+    assert '.event == \\"push\\"' in run
+    assert '.head_repository.full_name == \\"$REPO\\"' in run
+    assert "pull_request" not in run
+
+
+def test_pages_without_an_artifact_falls_back_unless_triggered_by_unity(pages):
+    build = steps(pages, "build")
+    download = next(step for step in build if "gh run download" in step.get("run", ""))
+    run = download["run"]
+    assert download["id"] == "unity" and download["env"]["EVENT"] == "${{ github.event_name }}"
+    fail = run.split('if [ "$EVENT" = "workflow_run" ]; then', 1)[1].split("fi", 1)[0]
+    assert "::error::" in fail and "exit 1" in fail
+    assert "::warning::" in run and 'echo "found=false" >> "$GITHUB_OUTPUT"' in run and "exit 0" in run
+    assert run.rstrip().endswith('echo "found=true" >> "$GITHUB_OUTPUT"')
+    serve = build[build.index(download) + 1]
+    assert serve["if"] == f"{SWITCH} && steps.unity.outputs.found == 'true'"
 
 
 def test_coming_soon_page_links_the_playable_versions():
@@ -171,10 +196,9 @@ def test_pages_switch_on_downloads_the_latest_green_artifact(pages):
     run = download["run"]
     assert "actions/workflows/unity.yml/runs?branch=main&status=success" in run
     assert "--name unity-webgl" in run and "select(.expired | not)" in run
-    assert "::error::" in run and "exit 1" in run  # the switch is on but there is no build: fail clearly
     assert download["env"]["GH_TOKEN"] == "${{ github.token }}"
     serve = build[build.index(download) + 1]
-    assert serve["if"] == SWITCH and serve["run"] == "bash scripts/assemble_unity.sh unity-webgl"
+    assert serve["run"] == "bash scripts/assemble_unity.sh unity-webgl"
     upload = next(i for i, step in enumerate(build) if "upload-pages-artifact" in step.get("uses", ""))
     assert build.index(serve) < upload
 

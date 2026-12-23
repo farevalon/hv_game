@@ -39,9 +39,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # After a Unity run: only a green push (or manual) run of this repository's main, never a fork's branch named
+    # main, and only while UNITY_PUBLISH is on.
     if: >-
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && vars.UNITY_PUBLISH == 'true')
+      (github.event.workflow_run.conclusion == 'success' && vars.UNITY_PUBLISH == 'true' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,15 +72,20 @@ jobs:
         run: bash scripts/assemble_frozen.sh frozen/v1 v1
       # Version 2 (Unity) goes live only when playable: the maintainer sets the repository variable UNITY_PUBLISH to
       # `true` after the slice tester pass (T-195). Off (unset): /unity/ keeps assemble_site.sh's 'coming soon' page.
+      # Only artifacts of push or manual runs of this repository's main (never a fork pull request whose branch is
+      # named main). Without one, a push or manual Pages run keeps the coming-soon page with a warning and still
+      # deploys; only a run triggered by unity.yml fails, so the other paths never fail because of Unity.
       - name: Download the latest green Unity WebGL build (UNITY_PUBLISH)
+        id: unity
         if: vars.UNITY_PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
         run: |
           run_id=""
-          for id in $(gh api "repos/$REPO/actions/workflows/unity.yml/runs?branch=main&status=success&per_page=20" \
-                        --jq '.workflow_runs[].id'); do
+          for id in $(gh api "repos/$REPO/actions/workflows/unity.yml/runs?branch=main&status=success&per_page=30" \
+                        --jq ".workflow_runs[] | select((.event == \"push\" or .event == \"workflow_dispatch\") and .head_repository.full_name == \"$REPO\") | .id"); do
             if gh api "repos/$REPO/actions/runs/$id/artifacts?name=unity-webgl" \
                  --jq '.artifacts[] | select(.expired | not) | .id' | grep -q .; then
               run_id="$id"
@@ -84,13 +93,20 @@ jobs:
             fi
           done
           if [ -z "$run_id" ]; then
-            echo "::error::UNITY_PUBLISH is true, but no successful unity.yml run on main has an unexpired unity-webgl artifact (kept 5 days). Re-run the Unity workflow on main, or set UNITY_PUBLISH to false (docs/unity-ci.md)."
-            exit 1
+            msg="UNITY_PUBLISH is true, but no successful push or manual unity.yml run on main has an unexpired unity-webgl artifact (kept 30 days). Run the Unity workflow on main (Actions, Unity, Run workflow), or set UNITY_PUBLISH to false (docs/unity-ci.md)."
+            if [ "$EVENT" = "workflow_run" ]; then
+              echo "::error::$msg"
+              exit 1
+            fi
+            echo "::warning::$msg /unity/ keeps the coming-soon page."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           echo "Unity WebGL build from run $run_id"
           gh run download "$run_id" --repo "$REPO" --name unity-webgl --dir unity-webgl
+          echo "found=true" >> "$GITHUB_OUTPUT"
       - name: Serve the Unity build at /unity/ (UNITY_PUBLISH)
-        if: vars.UNITY_PUBLISH == 'true'
+        if: vars.UNITY_PUBLISH == 'true' && steps.unity.outputs.found == 'true'
         run: bash scripts/assemble_unity.sh unity-webgl
       - uses: actions/upload-pages-artifact@v3
         with:

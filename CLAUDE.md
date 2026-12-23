@@ -232,7 +232,8 @@ this section for the project's specifics:
   the Render static-site Blueprint with the same layout; Render is suspended, GitHub Pages is the live host).
 - `/unity/` (version 2): `assemble_site.sh` writes a 'coming soon' page there (links to `/play/`, `/v1/play/`). Only
   when the repository variable `UNITY_PUBLISH` is `true` does `pages.yml` download the `unity-webgl` artifact of the
-  latest successful `unity.yml` run on main (`gh run download`, `actions: read`; fails if none is left) and
+  latest successful push/manual `unity.yml` run of this repo's main (`gh run download`, `actions: read`; none left:
+  coming-soon page with a warning, only a `workflow_run`-triggered run fails) and
   `scripts/assemble_unity.sh` put it at `/unity/`. pages.yml never needs Unity or LFS (`lfs: false`). The maintainer
   turns the switch on after the slice tester pass (T-195), not an agent.
 - Frozen versions: version 1 (three.js) is tag `v1.0.0`, published unchanged at `/v1/play/` by `pages.yml`

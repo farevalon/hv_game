@@ -192,7 +192,7 @@ Decided for the workflow `.github/workflows/unity.yml` (T-101) from the research
 - **Runner:** a standard `ubuntu-latest` runner (public repository: free; 4 CPUs, 16 GB RAM, 14 GB SSD). A
   free-disk-space step runs first because of the image size. The LFS store (`.git/lfs`, keyed on
   `git lfs ls-files -l`) and `unity/Library` (keyed on the hashes of `Assets`, `Packages`, `ProjectSettings` and the
-  rules package) are cached; artifacts (`unity-webgl`, `unity-test-results`) are kept 5 days (500 MB of artifact
+  rules package) are cached; artifacts (`unity-webgl`, `unity-test-results`) are kept 30 and 5 days (500 MB of artifact
   storage on the free plan).
 - **Expected time:** the first run about 25 to 45 minutes (an estimate), later runs 10 to 20 minutes with the caches.
 - **Known issues** (GameCI): IL2CPP memory use, shared memory (fixed in v6), stale `Library/*.pid` files (fixed in
@@ -215,11 +215,15 @@ Version 2 goes live at `/unity/` on GitHub Pages only when it is playable (user 
 - **On** (`true`): after the usual site assembly, `.github/workflows/pages.yml` looks up, with `gh api`, the
   successful `unity.yml` runs on `main`, newest first, takes the first whose `unity-webgl` artifact has not expired,
   downloads it with `gh run download` (the job has `actions: read`) and runs `scripts/assemble_unity.sh`, which
-  replaces the "coming soon" page with the build. If no such artifact exists, the step fails with an error that
-  says so and nothing is deployed; the live site stays as it was. Artifacts are kept 5 days, so after a quiet week
-  re-run the last Unity run on `main` first (Actions → Unity → the run → Re-run all jobs; `unity.yml` has no
-  manual trigger). A green Unity run on `main` triggers the Pages workflow (`workflow_run`), so a new build goes
-  live by itself.
+  replaces the "coming soon" page with the build. A green Unity run on `main` triggers the Pages workflow
+  (`workflow_run`), so a new build goes live by itself.
+- **Only this repository's own builds:** Pages takes artifacts only from `push` or `workflow_dispatch` runs whose
+  head repository is this repository (the API query and the build job's `if` both check it), never from a fork's
+  pull request whose branch happens to be named `main`.
+- **No build left:** `unity-webgl` is kept 30 days. If none is left, a push or manual Pages run still deploys,
+  with a warning, and `/unity/` keeps the "coming soon" page; only a run triggered by `unity.yml` fails, so `/`,
+  `/play/`, `/v1/play/` and `/kanban/` never fail because of Unity. A fresh build is one click: Actions → Unity →
+  Run workflow on `main` (`workflow_dispatch`).
 - **Who turns it on:** the maintainer, after the slice tester pass, as part of the release task T-195, with the
   user's OK. Agents do not change repository variables.
 - **No Unity, no LFS in Pages:** the Pages job only downloads the finished build; it checks out with `lfs: false`
