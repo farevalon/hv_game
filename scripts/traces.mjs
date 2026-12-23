@@ -3,7 +3,7 @@
 // Each trace is one scripted run of release v2.0 for a seed: the run is drawn with random.js, the stations are built by
 // stations.js at the layout slots main.js uses (assets.js gives plain materials in Node, so no canvas or network), and
 // a scripted player feeds the Game the calls main.js makes (a frame = update(dt, x, z) + checkEquip(), E =
-// interactWith (a live part aimed at carries `live`, its index in the station's list), X = useHeldTool, I = toggleItem, 1-9 = selectSlot, Q = switchToLastTool, the wheel = cycleTool, the
+// interactWith (a live part aimed at carries `live`, its index in the station's list), X = useHeldTool, I = toggleItem, 1-9 = selectSlot, Q = nextTool, the wheel = cycleTool, the
 // question and summary dialogs = answer/closeQuestion/nextCase, C = climbDown). The trace holds the station data as
 // the Game sees it (approach, live boxes, targets with box/facing, ladder stands), the inputs, and per input the
 // outputs: the event stream with its arguments, the return value and the state (points, lives, clocks, hand, ...).
@@ -138,7 +138,6 @@ function state(game) {
     completed: game.results.map((r) => r.completed),
     penalties: game.results.map((r) => r.events.length),
     held: game.held,
-    previousHeld: game.previousHeld,
     equipped: [...game.equipped],
     elevation: game.elevation,
     routeTime: game.routeTime,
@@ -270,7 +269,7 @@ class Recorder {
   }
 
   q() {
-    return this.op({ op: "q" }, () => this.game.switchToLastTool());
+    return this.op({ op: "q" }, () => this.game.nextTool());
   }
 
   wheel(direction) {
@@ -678,15 +677,16 @@ export function scenarios(pool) {
       while (!rec.game.finished) rec.playCase(false);
     });
   }
-  add("tool-switch", a, "Tools in hand: 1-9 (an empty slot too), Q back and forth, the wheel both ways, the held tool put down, Q after that.", (rec) => {
+  add("tool-switch", a, "Tools in hand: 1-9 (an empty slot too), Q through all carried tools with wrap, the wheel both ways, the held tool put down, Q after that.", (rec) => {
     rec.frame(...xz(rec.approach()));
     const tools = pool.items.filter((i) => i.kind === "tool" && !i.unsafe).slice(0, 3).map((i) => i.id);
-    rec.q(); // nothing held before: no-op
+    rec.q(); // no tools carried: no-op
     rec.slot(1); // no tools: feedback
     rec.wheel(1);
     for (const id of tools) rec.toggle(id);
     rec.slot(2);
     rec.slot(3);
+    rec.q(); // slot 3 -> wraps to slot 1
     rec.q();
     rec.q();
     rec.slot(9);

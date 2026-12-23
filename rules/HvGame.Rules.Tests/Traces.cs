@@ -171,7 +171,7 @@ namespace HvGame.Rules.Tests
                 case "slot":
                     return Game.SelectSlot(op.Value<int>("n"));
                 case "q":
-                    return Game.SwitchToLastTool();
+                    return Game.NextTool();
                 case "wheel":
                     return Game.CycleTool(op.Value<double>("direction"));
                 case "answer":
@@ -198,7 +198,6 @@ namespace HvGame.Rules.Tests
             ["completed"] = new JArray(game.Results.Select(r => r.Completed)),
             ["penalties"] = new JArray(game.Results.Select(r => r.Events.Count)),
             ["held"] = game.Held,
-            ["previousHeld"] = game.PreviousHeld,
             ["equipped"] = new JArray(game.Equipped),
             ["elevation"] = game.Elevation,
             ["routeTime"] = game.RouteTime,

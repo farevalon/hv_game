@@ -114,7 +114,7 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   `later`, `inspect`, `none`; `InteractWith`); `Game.Climb.cs` the climb steps (`Climb`, `ClimbEarly`: the order rule
   warns and the player climbs, then the zone rule judges at the climbed height; `ClimbDown`; on a ladder `ActionFor`
   gives `climbDown` for anything but the current step or its question); `Game.Tools.cs` the tool in hand (`Hold`,
-  `SelectSlot` 1-9, `CycleTool`, `SwitchToLastTool` Q, `ToolSlots` in pool order) and X (`UseAction` kinds `use`,
+  `SelectSlot` 1-9, `CycleTool`, `NextTool` Q, `ToolSlots` in pool order) and X (`UseAction` kinds `use`,
   `wrongTool`, `idle`, `noTool`, `none`; `UseHeldTool` with the `[min_m, max_m]` window, `outside_zones` and the
   distractor charge once per step), plus the emergency's `Effect` passed through from the pool; `Game.Report.cs` the
   report (every field of game.js's `report()`, `RouteTimeLeft` and `Percent` rounded as `Math.round`) and the hint for every step

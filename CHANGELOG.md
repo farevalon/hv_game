@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Q steps to the next carried tool (PR link pending, not merged yet)
+
+#### Changed
+
+- `Q` steps to the next carried tool, like Quake's next-weapon key (T-248, user request: Q should go through all
+  the selected tools, not only the last one). Each press holds the following tool in slot order (the 1-9 order of
+  `toolSlots`, as the wheel), wrapping from the last to the first; with an empty hand Q takes slot 1; with no tools
+  carried it does nothing (no message). 1-9 and the wheel are unchanged. `game.nextTool()` replaces
+  `switchToLastTool()`, `previousHeld` is gone (`held` is still emitted through `hold()`), and `LAST_TOOL_KEY` is
+  now `NEXT_TOOL_KEY`. C# twin: `Game.NextTool()` replaces `SwitchToLastTool()`, `PreviousHeld` removed.
+- Hints say *Q: next tool*: the start-screen controls, the in-hand message, the in-scene HUD (`IN HAND n · Q: next
+  tool`, and `HAND EMPTY (1-9 / wheel / Q)` as Q now takes slot 1 then), the user guide, the README, CLAUDE.md,
+  `docs/usage.md`, `docs/development.md` and `docs/unity-ui.md` (tool bar hint `Q: next`, no previous-tool badge,
+  the Input System action `NextTool`); the board texts of T-190 and T-200.
+
+#### Added
+
+- Node and NUnit tests: Q cycles through 3 tools, wraps, takes slot 1 from an empty hand, is a silent no-op with none
+  carried, skips a tool put down mid-cycle. The `tool-switch` trace now steps Q through all three tools with wrap;
+  every trace state drops `previousHeld`.
+
+**Claude Code usage:** pending (generated with `scripts/usage.py` when the PR is opened). **App LLM usage:** none
+(the game makes no LLM calls).
+
 ### Touching live parts or an energised casualty electrocutes ([#45](https://github.com/farevalon/hv_game/pull/45), not merged yet)
 
 #### Changed

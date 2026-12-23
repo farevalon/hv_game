@@ -187,9 +187,6 @@ namespace HvGame.Rules
         /// <summary>Id of the carried tool in hand (1-9 / mouse wheel select it, X uses it), or null.</summary>
         public string? Held { get; set; }
 
-        /// <summary>What was in the hand before the last change (Q switches back to it), or null.</summary>
-        public string? PreviousHeld { get; set; }
-
         /// <summary>Route indices of the stations whose deenergisable parts are isolated.</summary>
         public HashSet<int> Deenergised { get; } = new HashSet<int>();
 

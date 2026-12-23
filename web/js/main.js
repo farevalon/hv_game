@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { createRenderer, createScene, buildBackground, buildRoute, MAT, Lightning } from "./scene.js";
 import { buildStation, gameTargets } from "./stations.js";
-import { FirstPersonControls, chooseView, nextView, slotForKey, LAST_TOOL_KEY, VIEW_STORAGE_KEY } from "./controls.js";
+import { FirstPersonControls, chooseView, nextView, slotForKey, NEXT_TOOL_KEY, VIEW_STORAGE_KEY } from "./controls.js";
 import { Player } from "./player.js";
 import { Game, MAX_LIVES, DEATH_SECONDS, partName } from "./game.js";
 import { Hud } from "./hud.js";
@@ -419,11 +419,11 @@ async function main() {
     })
     .on("vicinity", () => player.play("recoil"))
     .on("held", (id) => {
-      // Tool in hand (1-9, mouse wheel, Q = last tool, or the first tool taken): shown in the hand, the view model and the HUD.
+      // Tool in hand (1-9, mouse wheel, Q = next tool, or the first tool taken): shown in the hand, the view model and the HUD.
       player.setEquipment(game.equipped, id);
       if (id) {
         const slot = game.toolSlots.indexOf(id) + 1;
-        hud.say(`In hand (${slot}): ${game.items[id].label}. X uses it, Q: last tool.`, "info", 2);
+        hud.say(`In hand (${slot}): ${game.items[id].label}. X uses it, Q: next tool.`, "info", 2);
       }
       sounds.click();
     })
@@ -562,8 +562,8 @@ async function main() {
       game.useHeldTool(resolveHit(aimed), controls.position.x, controls.position.z); // use the tool in hand
     } else if (slotForKey(e.code) && !ui.open) {
       game.selectSlot(slotForKey(e.code));
-    } else if (e.code === LAST_TOOL_KEY && !ui.open) {
-      game.switchToLastTool(); // Q: back to the previously held tool ("held" updates hand, view model and HUD)
+    } else if (e.code === NEXT_TOOL_KEY && !ui.open) {
+      game.nextTool(); // Q: the next carried tool in slot order, wrapping ("held" updates hand, view model and HUD)
     }
   });
 
