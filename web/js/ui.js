@@ -2,6 +2,7 @@
 import { iconDataUrl } from "./icons.js";
 import { drawScada } from "./scadadraw.js";
 import { runLabel } from "./taskpanel.js";
+import { controlsHtml, zoneLegendHtml } from "./help.js";
 import { clockLow, cssVariables } from "./palette.js";
 const $ = (id) => document.getElementById(id);
 
@@ -73,6 +74,32 @@ export function taskPanelHtml(m) {
   return `${head}<h4>Route</h4><ol class="tp-route">${route}</ol>${task}<p class="tp-foot">T: hide or show this panel</p>`;
 }
 
+/** HTML of the pause screen's "Current task and goal" for a pauseSummary() (taskpanel.js). All pool text is escaped;
+ * the clocks show as stopped. */
+export function pauseTaskHtml(p) {
+  const clock = (title, seconds, total) => {
+    const low = clockLow(seconds, total);
+    return `<span class="pause-clock">${title} <b>${clockText(seconds)}</b>${low ? ' <b class="low">LOW</b>' : ""} (stopped)</span>`;
+  };
+  const hearts = `${"♥".repeat(Math.max(0, p.lives))}${"♡".repeat(Math.max(0, p.maxLives - p.lives))}`;
+  const extra = p.total - p.stations;
+  const progress = `<p class="pause-progress"><span>Done <b>${p.done} of ${p.total}</b>${extra ? ` (${p.stations} stations + the emergency)` : ""}</span>
+    <span>Score <b>${p.score}</b></span> <span>Lives <b aria-hidden="true">${hearts}</b> ${p.lives} of ${p.maxLives}</span></p>
+    <p class="pause-progress">${clock("Route clock", p.routeSeconds, p.routeTotal)}
+    ${p.emergencySeconds === null ? "" : clock("Emergency countdown", p.emergencySeconds, p.emergencyTotal)}</p>`;
+  if (!p.title) return `<p>No station is open: the route is finished.</p>${progress}`;
+  const step = p.step
+    ? `<p class="pause-step"><b>Step ${p.step.number} of ${p.step.total}:</b> ${escape(p.step.text)}</p>`
+    : "<p class=\"pause-step\">All steps of this station are done.</p>";
+  const needs = p.needs.length
+    ? `<p class="pause-needs"><b>It needs:</b> ${p.needs.map((n) => `<span>${img(n.id, 22, { tile: true })} ${escape(n.label)}</span>`).join(" ")}</p>`
+    : "";
+  return `<p class="pause-station${p.emergency ? " em" : ""}">${escape(p.station ?? "")}</p>
+    <p class="pause-title"><b>${escape(p.title)}</b>${p.voltage ? ` <span class="pause-voltage">${escape(p.voltage)}</span>` : ""}</p>
+    <p class="pause-goal"><b>Goal:</b> ${escape(p.goal)}</p>${step}${needs}
+    ${p.hint ? `<p class="pause-hint">${escape(p.hint)}</p>` : ""}${progress}`;
+}
+
 /** Start screen for an unknown ?release=: the message names the known releases and Start stays disabled. */
 export function showReleaseError(error) {
   for (const el of document.querySelectorAll(".overlay")) el.hidden = el.id !== "start";
@@ -89,6 +116,9 @@ export function showReleaseError(error) {
 export class Ui {
   constructor() {
     this.open = null;
+    // How to play: the start and pause screens render the same controls list and zone legend (web/js/help.js).
+    for (const list of document.querySelectorAll("[data-controls]")) list.innerHTML = controlsHtml();
+    for (const list of document.querySelectorAll("[data-zones]")) list.innerHTML = zoneLegendHtml();
   }
 
   show(id) {
@@ -196,9 +226,52 @@ export class Ui {
     this.show("start");
   }
 
-  pause(onResume) {
+  /**
+   * Pause screen (T-241): `summary` is a pauseSummary() and `run` the run label; Resume calls onResume, and Restart
+   * this route / New random route call onRestart / onNew after a confirmation. Focus starts on Resume.
+   */
+  pause({ summary, run, onResume, onRestart, onNew }) {
+    this.pauseResume = onResume;
+    this.pausedAt = performance.now();
+    $("pause-run").textContent = run ? `(${run})` : "";
+    $("pause-task").innerHTML = pauseTaskHtml(summary);
     $("pause-button").onclick = onResume;
+    $("pause-restart").onclick = () => this.pauseConfirm("restart", onRestart);
+    $("pause-new").onclick = () => this.pauseConfirm("new", onNew);
+    this.pauseCancel();
     this.show("pause");
+    $("pause-button").focus();
+  }
+
+  /** Ask before a restart or a new route; Yes calls `onYes`, Cancel (or Esc) goes back to the pause buttons. */
+  pauseConfirm(kind, onYes) {
+    const restart = kind === "restart";
+    $("pause-confirm-text").textContent = restart
+      ? "Restart this route from the start (same stations and emergency)? Your progress in this run is lost."
+      : "Start a new random route? Your progress in this run is lost.";
+    $("pause-confirm-yes").textContent = restart ? "Yes, restart this route" : "Yes, new random route";
+    $("pause-confirm-yes").onclick = onYes;
+    $("pause-confirm-no").onclick = () => this.pauseCancel();
+    this.confirmFrom = restart ? "pause-restart" : "pause-new";
+    $("pause-actions").hidden = true;
+    $("pause-confirm").hidden = false;
+    $("pause-confirm-no").focus(); // the safe answer first
+  }
+
+  pauseCancel() {
+    const open = !$("pause-confirm").hidden;
+    $("pause-confirm").hidden = true;
+    $("pause-actions").hidden = false;
+    if (open && this.confirmFrom) $(this.confirmFrom).focus();
+    this.confirmFrom = null;
+  }
+
+  /** Esc on the pause screen: closes the confirmation if open, else resumes. The Esc that released the pointer lock
+   * (and opened this screen) must not close it again at once, so Esc within 400 ms of opening is ignored. */
+  pauseEscape() {
+    if (this.open !== "pause") return;
+    if (!$("pause-confirm").hidden) this.pauseCancel();
+    else if (performance.now() - this.pausedAt > 400) this.pauseResume?.();
   }
 
   inventory(items, equipped, onToggle, onClose) {

@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### /play/: pause screen with help, task and restart (PR link pending, not merged yet)
+
+#### Added
+
+- The pause screen (`Esc`) of `/play/` shows how to play (the controls and the distance meter legend ✓ SAFE,
+  ⚠ VICINITY ZONE, ⛔ LIVE WORKING ZONE! with their patterns from `palette.js`), the current task and goal (station,
+  case and voltage, goal, current step and what it still needs, stations done, score, lives and the stopped clocks,
+  from `taskPanelModel`) and **Restart this route** (same seed and release) and **New random route** (keeps the
+  release), each behind a confirmation that the run's progress is lost (docs/unity-ui.md screens 15 and 16,
+  decision 9). It keeps the view, sound, Guide me and Reduce flashing options; the card scrolls on small screens
+  (1024 × 576) with the buttons kept on top. Focus starts on Resume, Tab follows the reading order, and Esc resumes
+  or cancels the confirmation (T-241).
+- `web/js/help.js`: the controls list and zone legend, one source for the start and pause screens;
+  `pauseSummary(model)` in `taskpanel.js` and `pauseTaskHtml` in `ui.js`. Node tests in `tests/js/help.test.mjs`.
+
+#### Changed
+
+- The start screen's controls are rendered from `help.js` as a two-column list instead of two lines of HTML.
+- After `Esc` resumes from the pause screen the browser refuses the pointer lock (Esc is not a user gesture), so the
+  run goes on with the keyboard and a message asks for a click on the view to look around; `Esc` pauses again.
+
 ### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), not merged yet)
 
 #### Changed

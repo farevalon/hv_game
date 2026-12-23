@@ -58,7 +58,7 @@ Two halves joined by one JSON file:
   properties by `ui.js`; Unity (version 2) uses the same values.
   `audio.js` synthesises the sounds and the ambient HV hum; `icons.js` draws the PPE/tool/HUD pictograms; `hud.js` draws the legend/status as canvas panels attached to the
   camera (in-scene, VR-ready); `ui.js` is the HTML overlays (start, inventory, questions, summary, report) and the task panel (left sidebar);
-  `taskpanel.js` is its pure view model (`taskPanelModel(game)`, and `guideLabels(game)` for Guide me); `guide.js`
+  `taskpanel.js` is its pure view model (`taskPanelModel(game)`, `guideLabels(game)` for Guide me, `pauseSummary(model)` for the pause screen); `help.js` is the controls list and zone legend, the one source for the start and pause screens (pause = help, current task, restart / new route via `reload`); `guide.js`
   draws the Guide-me numbered station markers (sprites) and the legend strip, display only; `T` swaps the task panel with the in-scene legend, which stays
   for VR. `scada.js` is the pure view model of the kiosk SCADA screen (`scadaModel(game)`: single-line diagram states
   from step targets and the emergency's `effect`, plus the alarm list), drawn by `scadadraw.js` on the kiosk's canvas

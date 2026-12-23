@@ -524,6 +524,9 @@ Layer: `overlay`. Version 1: `#pause` (view, sound, guide choices and Resume).
   **Closes**: Resume (click, so the browser lets the game lock the cursor again).
 - **Data**: run label, `Game.Progress`, `Game.Clock`, the message log (screen 9).
 - **v1 → v2.0**: settings move to their own screen; Help, Restart and the message log are new.
+- **`/play/` on main (T-241)**: the pause card already shows the controls and zone legend (`web/js/help.js`, shared
+  with the start screen), the current task and goal (`pauseSummary` in `taskpanel.js`), and *Restart this route* /
+  *New random route* behind a confirmation; settings stay on the card. Esc resumes (the lock then needs a click).
 
 ### 16. Help
 

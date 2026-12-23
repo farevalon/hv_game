@@ -7,7 +7,9 @@ import { Player } from "./player.js";
 import { Game, MAX_LIVES, DEATH_SECONDS, partName } from "./game.js";
 import { Hud } from "./hud.js";
 import { Ui, showReleaseError } from "./ui.js";
-import { taskPanelModel, choosePanel, TASK_PANEL_STORAGE_KEY, guideLabels, chooseGuide, GUIDE_STORAGE_KEY } from "./taskpanel.js";
+import {
+  taskPanelModel, choosePanel, TASK_PANEL_STORAGE_KEY, guideLabels, chooseGuide, GUIDE_STORAGE_KEY, pauseSummary, runLabel,
+} from "./taskpanel.js";
 import { GuideMarkers } from "./guide.js";
 import { scadaModel } from "./scada.js";
 import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } from "./audio.js";
@@ -483,18 +485,41 @@ async function main() {
   let started = false;
   let death = null; // {t, gameOver} while the electrocution sequence runs
   let fadeIn = 0;
+  // The run was resumed with Esc (true, "hinted" once the player was told to click): browsers do not accept Esc as a
+  // gesture for the pointer lock, so the lock is refused and the run goes on with the keyboard until a click.
+  let keyResume = false;
   const resume = () => {
     ui.hide();
     controls.enabled = true;
     controls.lock();
   };
+  // Pause screen (T-241): help, the current task and goal from taskPanelModel, and restart / new route. Both reuse
+  // reload(), as the report's buttons do: the same seed (and ?release=), or a new seed keeping ?release=.
+  const pause = () => {
+    controls.enabled = false;
+    keyResume = false;
+    ui.pause({
+      summary: pauseSummary(taskPanelModel(game, controls.position, { guide: guideOn })),
+      run: runLabel(seed, release),
+      onResume: resume,
+      onRestart: () => reload(seed),
+      onNew: () => reload(),
+    });
+  };
 
   // If the browser refuses the lock (e.g. Resume clicked right after Esc), show the pause overlay again so the
-  // player can retry, and let a click on the scene lock it too.
+  // player can retry, and let a click on the scene lock it too. After Esc on the pause screen (no gesture, so the
+  // lock is refused) the run goes on with the keyboard and a click on the view captures the mouse.
   const lockFailed = () => {
     if (document.pointerLockElement === controls.dom) return; // another request already holds the lock
+    if (keyResume && started && !ui.open && !game.finished) {
+      if (keyResume === "hinted") return; // the promise and pointerlockerror may both report it: one hint
+      keyResume = "hinted";
+      hud.say("Resumed. Click the view to look around with the mouse (the browser needs a click).", "info", 4);
+      return;
+    }
     controls.enabled = false;
-    if (started && !ui.open && !game.finished) ui.pause(resume);
+    if (started && !ui.open && !game.finished) pause();
   };
   controls.onLockError = lockFailed;
   controls.onToolWheel = (step) => {
@@ -502,18 +527,22 @@ async function main() {
   };
   document.addEventListener("pointerlockerror", lockFailed);
   renderer.domElement.addEventListener("click", () => {
-    if (started && !ui.open && !game.finished && !document.pointerLockElement) resume();
+    if (started && !ui.open && !game.finished && !document.pointerLockElement) {
+      keyResume = false; // a click is a gesture: a refused lock now pauses as usual
+      resume();
+    }
   });
 
   document.addEventListener("pointerlockchange", () => {
     if (document.pointerLockElement) {
+      keyResume = false;
       // A lock that lands while an overlay is open (or before Start, or after the report) would hide and capture
       // the cursor behind it, so the overlay could not be clicked: release it at once.
       if (!started || ui.open || game.finished) document.exitPointerLock();
       return;
     }
     controls.enabled = false;
-    if (started && !ui.open && !game.finished) ui.pause(resume);
+    if (started && !ui.open && !game.finished) pause();
   });
 
   document.addEventListener("keydown", (e) => {
@@ -522,6 +551,20 @@ async function main() {
       return;
     }
     if (!started || game.finished) return;
+    if (e.code === "Escape" && !e.repeat) {
+      if (ui.open === "pause") {
+        keyResume = true;
+        ui.pauseEscape(); // closes the confirmation, else resumes
+        if (ui.open) keyResume = false; // still paused (confirmation closed, or the Esc that opened the screen)
+        return;
+      }
+      // Esc while the run goes on without the lock (after Esc resumed it): pause again. With the lock held the
+      // browser releases it and pointerlockchange opens the pause screen.
+      if (!ui.open && !document.pointerLockElement) {
+        pause();
+        return;
+      }
+    }
     if (e.code === "KeyM") {
       setSound(isMuted());
       ui.syncView();
