@@ -89,11 +89,31 @@ namespace HvGame.Rules.Tests
             _events.Clear();
             _retarget = op["retarget"] as JArray ?? new JArray();
             var result = TraceJson.Ser(Execute(op));
-            return new JObject
+            var output = new JObject
             {
                 ["events"] = new JArray(_events.Select(TraceJson.Event)),
                 ["result"] = result,
                 ["state"] = State(Game),
+            };
+            if (op["views"] is JObject views)
+            {
+                output["views"] = Views(Game, views["at"]!.ToObject<FloorPoint>()!);
+            }
+            return output;
+        }
+
+        /// <summary>The view models at a checkpoint, as traces.mjs records them (T-191): the task panel with Guide me
+        /// for the player at <paramref name="at"/>, the Guide-me labels and progress, and the SCADA screen.</summary>
+        public static JObject Views(Game game, FloorPoint at)
+        {
+            var labels = TaskPanel.GuideLabels(game);
+            return new JObject
+            {
+                ["at"] = TraceJson.Ser(at),
+                ["taskPanel"] = TraceJson.Ser(TaskPanel.Model(game, at, guide: true)),
+                ["guide"] = new JArray(labels.Select(TraceJson.Ser)),
+                ["guideProgress"] = TraceJson.Ser(TaskPanel.Progress(labels)),
+                ["scada"] = TraceJson.Ser(Scada.Model(game)),
             };
         }
 

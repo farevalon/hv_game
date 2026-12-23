@@ -75,6 +75,9 @@ Two halves joined by one JSON file:
   `UseAction`/`UseHeldTool`, emergency `Effect`), `Game.Report.cs` (report, hint; `GameReportTests` is a drift guard that
   reads game.js's constants); C10's casualty rules wait for T-199;
   `StationData.cs` is the station input (game.js's JSON names) and `GameData.cs` what the game reports.
+  View models (T-191), derived from `Game` only: `TaskPanel.cs` (taskpanel.js: `Model`, `GuideLabels`, `Progress`,
+  `RunLabel`), `Scada.cs` (scada.js `scadaModel`) and `Thermal.cs` (thermal.js's C06 thermogram, `IronColour`,
+  `JointReading`, `DeltaClass` with the pool's bands; the C12 viewfinder comes with C12).
 
 Invariants that span files:
 
@@ -94,6 +97,10 @@ Invariants that span files:
   the C# `TraceParityTests` replay them and must match (numbers within 1e-9). game.js is the reference: fix a
   difference in C#, or raise a game.js bug. After changing game.js, stations.js or the pool, run
   `node scripts/traces.mjs` and review the diff; `--check` (pytest `tests/test_traces.py`) fails on stale traces.
+  The same script records view-model snapshots (task panel, Guide me, SCADA) at trace checkpoints and writes
+  `tests/parity/viewmodels.json` (thermal grid, palette, `deltaClass` at the pool's band edges, SCADA runs over every
+  emergency); `TraceParityTests` and `ViewModelParityTests` compare the C# view models with them. Change taskpanel.js,
+  scada.js or thermal.js together with their C# twins.
 - **Zone rule parity**: `safety/zones.py`, `web/js/zones.js` and `rules/HvGame.Rules/Runtime/Zones.cs` (version 2; its tests
   read `tests/parity/zones.json`) (distance from body surface, radius 0.25 m, and from
   the raised hand at 2.25 m above the feet; on a ladder the feet are at `Game.elevation`, so the hand reaches

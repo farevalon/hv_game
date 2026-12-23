@@ -94,6 +94,84 @@ namespace HvGame.Rules.Tests
                     return new JObject { ["x"] = v.X, ["y"] = v.Y, ["z"] = v.Z };
                 case FloorPoint p:
                     return new JObject { ["x"] = p.X, ["z"] = p.Z };
+                // ---- view models (T-191): taskpanel.js, scada.js, thermal.js shapes ----
+                case TaskPanelModel m:
+                    return new JObject
+                    {
+                        ["lives"] = m.Lives, ["maxLives"] = m.MaxLives, ["score"] = m.Score, ["routeSeconds"] = m.RouteSeconds,
+                        ["emergencySeconds"] = m.EmergencySeconds, ["finished"] = m.Finished,
+                        ["route"] = new JArray(m.Route.Select(Ser)), ["current"] = Ser(m.Current),
+                    };
+                case RouteEntry r:
+                    return new JObject
+                    {
+                        ["index"] = r.Index, ["number"] = r.Number, ["guide"] = r.Guide, ["title"] = r.Title, ["voltage"] = r.Voltage,
+                        ["emergency"] = r.Emergency, ["status"] = r.Status, ["points"] = r.Points,
+                    };
+                case CurrentCase c:
+                    return new JObject
+                    {
+                        ["title"] = c.Title, ["voltage"] = c.Voltage, ["emergency"] = c.Emergency, ["briefing"] = c.Briefing,
+                        ["stepIndex"] = c.StepIndex,
+                        ["steps"] = new JArray(c.Steps.Select(s => new JObject { ["text"] = s.Text, ["status"] = s.Status })),
+                        ["needs"] = new JArray(c.Needs.Select(n => new JObject { ["id"] = n.Id, ["label"] = n.Label })),
+                        ["hint"] = c.Hint,
+                    };
+                case GuideLabel g:
+                    return new JObject { ["index"] = g.Index, ["number"] = g.Number, ["state"] = g.State, ["text"] = g.Text };
+                case GuideProgress g:
+                    return new JObject { ["number"] = g.Number, ["total"] = g.Total };
+                case ScadaModel s:
+                    return new JObject
+                    {
+                        ["title"] = s.Title,
+                        ["status"] = new JObject
+                        {
+                            ["station"] = s.Status.Station, ["total"] = s.Status.Total, ["emergency"] = s.Status.Emergency,
+                            ["clockSeconds"] = s.Status.ClockSeconds, ["finished"] = s.Status.Finished,
+                        },
+                        ["devices"] = new JObject(s.Devices.Select(d => new JProperty(d.Id, Ser(d)))),
+                        ["bay"] = Ser(s.Bay),
+                        ["alarms"] = new JArray(s.Alarms.Select(a => new JObject { ["severity"] = a.Severity, ["state"] = a.State, ["text"] = a.Text })),
+                        ["activeAlarms"] = s.ActiveAlarms, ["more"] = s.More, ["blinking"] = s.Blinking,
+                    };
+                case ScadaDevice d:
+                    var device = new JObject
+                    {
+                        ["id"] = d.Id, ["kind"] = d.Kind, ["label"] = d.Label, ["voltage"] = d.Voltage, ["voltageLabel"] = d.VoltageLabel,
+                        ["state"] = d.State, ["energised"] = d.Energised, ["unproven"] = d.Unproven, ["unprovenBelow"] = d.UnprovenBelow,
+                        ["flags"] = new JArray(d.Flags), ["parent"] = d.Parent,
+                    };
+                    if (d.Kind == "bay")
+                    {
+                        device["caseId"] = d.CaseId;
+                        device["earthed"] = d.Earthed;
+                        device["isolated"] = d.Isolated;
+                    }
+                    return device;
+                case Terminal t:
+                    return new JObject { ["label"] = t.Label, ["u"] = t.U, ["v"] = t.V, ["c"] = t.C };
+                case Thermogram t:
+                    return new JObject
+                    {
+                        ["minC"] = t.MinC, ["maxC"] = t.MaxC, ["ambientC"] = t.AmbientC, ["terminals"] = new JArray(t.Terminals.Select(Ser)),
+                    };
+                case HotSpotReading h:
+                    return new JObject
+                    {
+                        ["label"] = h.Hot.Label, ["u"] = h.Hot.U, ["v"] = h.Hot.V, ["c"] = h.Hot.C, ["deltaK"] = h.DeltaK,
+                        ["neighbour"] = Ser(h.Neighbour),
+                    };
+                case PhaseReading ph:
+                    return new JObject { ["label"] = ph.Label, ["c"] = ph.C };
+                case JointReadingInfo j:
+                    return new JObject
+                    {
+                        ["hot"] = Ser(j.Hot), ["reference"] = Ser(j.Reference), ["deltaK"] = j.DeltaK, ["aboveAmbientK"] = j.AboveAmbientK,
+                        ["ambientC"] = j.AmbientC, ["loadPct"] = j.LoadPct,
+                    };
+                case int[] rgb:
+                    return new JArray(rgb);
                 default:
                     throw new ArgumentException($"no trace JSON for {value.GetType().Name}", nameof(value));
             }

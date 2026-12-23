@@ -18,6 +18,14 @@ All notable changes to this project are documented here. The format follows
   return values, state and report, through one serializer with game.js's JSON names (`TraceJson`). `--check` (pytest
   `tests/test_traces.py`) fails on a stale, missing or extra trace. The C11 test reads its slot-2 targets from the
   seed-42 trace instead of literals. No difference between game.js and the C# Game was found.
+- C# view models (T-191) in `rules/HvGame.Rules/Runtime`, without UnityEngine: `TaskPanel.cs` (taskpanel.js:
+  `Model`, `GuideLabels`, `Progress`, `RunLabel`), `Scada.cs` (scada.js: the single-line diagram states from step
+  targets and the emergency's `effect`, the alarm list, `MaxAlarms`) and `Thermal.cs` (thermal.js's C06 parts:
+  `Thermogram`, `HotSpot`, `TemperatureAt`, `IronColour`, `JointReading`, and `DeltaClass` with the pool's
+  `thermography` bands). `scripts/traces.mjs` adds view-model snapshots at trace checkpoints and writes
+  `tests/parity/viewmodels.json` (thermal grid and palette, `deltaClass` at the band edges, `runLabel`, SCADA runs over
+  every emergency of the pool); `TraceParityTests` and `ViewModelParityTests` compare the C# outputs with them, and
+  `--check` covers the new snapshots. No difference between the JS and C# view models was found.
 
 ### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
 

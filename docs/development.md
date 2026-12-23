@@ -46,6 +46,16 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   report (numbers within 1e-9). The generator is deterministic; `node scripts/traces.mjs --check` (also
   `tests/test_traces.py`, skipped without Node) fails on a missing, stale or extra trace. Rerun it after changing
   game.js, stations.js or the pool, and review the diff.
+- View-model fixtures (version 2, T-191): the same script records snapshots of `taskPanelModel` (with Guide me),
+  `guideLabels`/`guideProgress` and `scadaModel` at the checkpoints of eight traces (every step of the full-marks
+  runs, the tool switch and both time-outs and game over; every case and life of the mistakes, death and
+  emergency time-out runs), and writes `tests/parity/viewmodels.json`: the C06 thermogram and `hotSpot`, a 17 × 17
+  grid of `temperatureAt` with its `ironColour`, palette points, `jointReading` of every case with a `thermal` block,
+  `deltaClass` at and 0.01 K around each band edge of the pool's `thermography` (and around `critical_above_c`),
+  `runLabel`, and SCADA snapshots of plain runs (targets at the origin) over every emergency of the pool, played
+  right and timed out, which cover the relay and gas-gauge branches that v2.0 lacks. The C# `TraceParityTests` and
+  `ViewModelParityTests` compare `TaskPanel.cs`, `Scada.cs` and `Thermal.cs` with them (numbers within 1e-9; colours
+  exactly, from the recorded temperature, as `Math.exp` may differ by one ulp). `--check` covers this file too.
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
 - Icon preview (developer page, not linked from the game): `web/icons-preview.html` draws every icon of
   `web/js/icons.js` on light and dark backgrounds, to check them by eye. Open it at

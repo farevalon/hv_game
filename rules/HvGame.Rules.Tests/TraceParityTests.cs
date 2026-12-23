@@ -46,6 +46,7 @@ namespace HvGame.Rules.Tests
             Assert.That(game.EmergencyIndex, Is.EqualTo(trace.EmergencyIndex));
             var replay = new Replay(game);
             var ops = trace.Ops;
+            var snapshots = 0;
             for (var i = 0; i < ops.Count; i++)
             {
                 var op = (JObject)ops[i];
@@ -54,7 +55,13 @@ namespace HvGame.Rules.Tests
                 TraceJson.AssertSame(op["events"], actual["events"], $"{where} events");
                 TraceJson.AssertSame(op["result"], actual["result"], $"{where} result");
                 TraceJson.AssertSame(op["state"], actual["state"], $"{where} state");
+                if (op.ContainsKey("views"))
+                {
+                    TraceJson.AssertSame(op["views"], actual["views"], $"{where} views");
+                    snapshots += 1;
+                }
             }
+            TestContext.Out.WriteLine($"{name}: {ops.Count} inputs, {snapshots} view-model snapshots");
             var report = trace.Json["report"]!;
             if (report.Type == JTokenType.Null)
             {
