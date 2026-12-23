@@ -412,12 +412,12 @@ server therefore also serves `/kanban/live.json`, computed on every request by `
 **Laptop health (local only).** "No healthy hardware, no development": a load monitor outside the repository samples
 CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before
 `uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json`
-(`hv_game.kanban.health`), refreshed every 15 s. Levels (CPU is a rolling average of about 2 minutes): GREEN (CPU
+(`hv_game.kanban.health`), refreshed every 15 s (the monitor samples every 10 s). Levels (CPU is a rolling average of about 2 minutes): GREEN (CPU
 below 65 % and RAM below 80 %: work may start, two agents below 40 % CPU and 70 % RAM, else one), YELLOW (CPU 65-80 %
 or RAM 80-85 %: start nothing new), RED (CPU above 80 % or RAM above 85 % for more than 3 minutes, or CPU above 85 % /
 RAM above 90 % at once: pause agents after their current command). Recovery needs a margin: RED to YELLOW below 75 %
-CPU and 80 % RAM, YELLOW to GREEN below 60 % CPU and 75 % RAM. With Core Temp logging to `D:\Tools\CoreTemp`, the monitor adds the hottest core's temperature (YELLOW from
-85 °C, RED from 90 °C for over a minute or 95 °C at once) and the badge shows it. The badge shows the monitor's own state; without the
+CPU and 80 % RAM, YELLOW to GREEN below 60 % CPU and 75 % RAM. With Core Temp logging to `D:\Tools\CoreTemp`, the monitor adds the hottest core's temperature (cores must
+never reach 95 °C: YELLOW from 83 °C average, RED from 88 °C average for over a minute or 92 °C on any core at once) and the badge shows it. The badge shows the monitor's own state; without the
 variable, or with a log older than two minutes, it says the monitor is off. The route answers to localhost only.
 
 - base: the checkout's working-tree `kanban/board.json`;

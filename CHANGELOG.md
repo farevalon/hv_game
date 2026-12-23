@@ -11,8 +11,10 @@ All notable changes to this project are documented here. The format follows
 #### Added
 
 - The dashboard's laptop-health badge shows the hottest core's temperature (2-minute average) when the load monitor
-  reads Core Temp's log, and its limits: YELLOW from 85 °C, RED from 90 °C for more than a minute or 95 °C at once;
-  back 5 °C lower. A row at 95 °C or more is RED whatever its logged state (`hv_game.kanban.health`).
+  reads Core Temp's log, and its limits. Cores must never reach 95 °C (user rule), so: YELLOW from 83 °C (2-minute
+  average), RED from 88 °C average for more than a minute or 92 °C on any core at once; back 5 °C lower. A row at
+  92 °C or more is RED whatever its logged state (`hv_game.kanban.health`). The monitor samples every 10 s.
+- The badge also lists each core's 2-minute average temperature (`cores_avg`), e.g. `78 °C (cores 76/77/75/78)`.
 
 #### Usage
 

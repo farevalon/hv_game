@@ -1,10 +1,11 @@
 """Laptop health for the local dashboard: the latest CPU, memory and temperature from a monitor log.
 
 A load monitor (outside the repository, e.g. a PowerShell script started for a development session) appends one CSV
-row per sample: ``time,cpu,cpu_avg,ram,state`` and, when it reads a Core Temp log, ``temp,temp_avg``
-(hottest core, deg C). ``HVGAME_HWMON_LOG`` names that file; this module only reads it.
-The limits are the project's rule "healthy hardware before development": GREEN lets work start (at most two
-agents, one Unity or browser run at a time), YELLOW starts nothing new, RED pauses agents after their current step.
+row per sample: ``time,cpu,cpu_avg,ram,state`` and, when it reads a Core Temp log, ``temp,temp_avg`` (hottest
+core, deg C) and ``cores_avg`` (each core's 2-minute average, ``;``-separated). ``HVGAME_HWMON_LOG`` names that file;
+this module only reads it. The limits are the project's rule "healthy hardware before development": GREEN lets work
+start (at most two agents, one Unity or browser run at a time), YELLOW starts nothing new, RED pauses agents after
+their current step. Cores must never reach 95 deg C (user rule), so the temperature limits keep a margin below it.
 """
 
 from __future__ import annotations
@@ -21,12 +22,14 @@ LIMITS = {
     "green": "CPU (rolling average) below 65 % and RAM below 80 %: work may start (two agents below 40 % CPU and "
     "70 % RAM, else one)",
     "yellow": "CPU 65-80 % or RAM 80-85 %: start nothing new, let running steps finish",
-    "temperature": "hottest core (2-minute average): YELLOW from 85 \u00b0C, RED from 90 \u00b0C for more than a "
-    "minute or 95 \u00b0C at once; back 5 \u00b0C lower",
+    "temperature": "hottest core: YELLOW from 83 \u00b0C (2-minute average), RED from 88 \u00b0C average for more "
+    "than a minute or 92 \u00b0C on any core at once, so cores stay below 95 \u00b0C; back 5 \u00b0C lower",
     "red": "CPU above 80 % or RAM above 85 % for more than 3 minutes, or CPU above 85 % / RAM above 90 % at once: "
     "pause agents after their current command; back to YELLOW below 75 % CPU and 80 % RAM, to GREEN below 60 % "
     "CPU and 75 % RAM",
 }
+HARD_TEMP_C = 92
+"""Any core at or above this is RED at once: the user's rule is that cores never reach 95 deg C."""
 STALE_SECONDS = 120
 """A log not written for this long means the monitor is not running."""
 HISTORY = 40
@@ -88,7 +91,10 @@ def read_health(log: Path | None, now: float | None = None) -> dict:
             temp, temp_avg = _number(row.get("temp")), _number(row.get("temp_avg"))
             if temp is not None:  # the hottest core in deg C, when the monitor reads Core Temp's log
                 sample.update(temp=temp, temp_avg=temp_avg if temp_avg is not None else temp)
-                if temp >= 95:  # never let a logged state hide a hard overheat
+                cores = [_number(c) for c in (row.get("cores_avg") or "").split(";")]
+                if cores and all(c is not None for c in cores):
+                    sample["cores_avg"] = cores  # each core's 2-minute average, core 0 first
+                if temp >= HARD_TEMP_C:  # never let a logged state hide a hard overheat
                     sample["state"] = "RED"
             rows.append(sample)
     if not rows:

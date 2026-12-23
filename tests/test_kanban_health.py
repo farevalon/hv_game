@@ -83,11 +83,11 @@ def test_monitor_state_with_tolerance(tmp_path, row, state):
 def test_temperature_columns(tmp_path):
     log = tmp_path / "load.csv"
     log.write_text(
-        "time,cpu,cpu_avg,ram,state,temp,temp_avg\n12:00:00,20,30,50,YELLOW,86,85\n12:00:15,20,30,50,GREEN,96,88\n"
+        "time,cpu,cpu_avg,ram,state,temp,temp_avg\n12:00:00,20,30,50,YELLOW,86,85\n12:00:15,20,30,50,GREEN,92,88\n"
     )
     health = read_health(log, log.stat().st_mtime)
     assert health["history"][0]["temp_avg"] == 85.0 and health["history"][0]["state"] == "YELLOW"
-    assert health["latest"]["state"] == "RED"  # 95 deg C or more is RED whatever the row says
+    assert health["latest"]["state"] == "RED"  # 92 deg C or more is RED whatever the row says
     assert "temperature" in health["limits"]
 
 
@@ -95,3 +95,9 @@ def test_rows_without_temperature_have_none(tmp_path):
     log = tmp_path / "load.csv"
     log.write_text("time,cpu,cpu_avg,ram,state,temp,temp_avg\n12:00:00,20,30,50,GREEN,,\n")
     assert "temp" not in read_health(log, log.stat().st_mtime)["latest"]
+
+
+def test_per_core_averages(tmp_path):
+    log = tmp_path / "load.csv"
+    log.write_text("time,cpu,cpu_avg,ram,state,temp,temp_avg,cores_avg\n12:00:00,20,30,50,GREEN,80,78,76;77;75;78\n")
+    assert read_health(log, log.stat().st_mtime)["latest"]["cores_avg"] == [76.0, 77.0, 75.0, 78.0]
