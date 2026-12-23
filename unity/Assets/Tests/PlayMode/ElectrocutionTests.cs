@@ -29,6 +29,25 @@ namespace HvGame.Tests
             RunContext.Clear();
         }
 
+        /// <summary>
+        /// Leaves an empty scene behind: the Game scene's site (the transformer tank near the origin) would otherwise
+        /// stay loaded for the next fixture, e.g. FirstPersonPlayerTests, which builds its own player at the origin.
+        /// </summary>
+        [UnityTearDown]
+        public IEnumerator UnloadTheGameScene()
+        {
+            var empty = SceneManager.CreateScene($"ElectrocutionTestsEmpty{Time.frameCount}");
+            SceneManager.SetActiveScene(empty);
+            for (var i = SceneManager.sceneCount - 1; i >= 0; i--)
+            {
+                var scene = SceneManager.GetSceneAt(i);
+                if (scene != empty && scene.isLoaded)
+                {
+                    yield return SceneManager.UnloadSceneAsync(scene);
+                }
+            }
+        }
+
         /// <summary>Records, every frame before the player moves, whether its input is enabled while the rules' game is dying.</summary>
         [DefaultExecutionOrder(-10)]
         private sealed class InputProbe : MonoBehaviour
