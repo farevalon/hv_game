@@ -1,0 +1,874 @@
+// Trace parity fixtures: tests/parity/traces/<scenario>.json, recorded from the JS twin (web/js/game.js).
+//
+// Each trace is one scripted run of release v2.0 for a seed: the run is drawn with random.js, the stations are built by
+// stations.js at the layout slots main.js uses (assets.js gives plain materials in Node, so no canvas or network), and
+// a scripted player feeds the Game the calls main.js makes (a frame = update(dt, x, z) + checkEquip(), E =
+// interactWith, X = useHeldTool, I = toggleItem, 1-9 = selectSlot, Q = switchToLastTool, the wheel = cycleTool, the
+// question and summary dialogs = answer/closeQuestion/nextCase, C = climbDown). The trace holds the station data as
+// the Game sees it (approach, live boxes, targets with box/facing, ladder stands), the inputs, and per input the
+// outputs: the event stream with its arguments, the return value and the state (points, lives, clocks, hand, ...).
+// The C# rules replay every trace (rules/HvGame.Rules.Tests/TraceParityTests.cs) and must give the same outputs.
+//
+// Positions are chosen at least EPS m inside every boundary the rules compare against (zones, reach windows, the
+// station radius, a target's front plane), as Math.hypot and C#'s Math.Sqrt can differ by one ulp.
+//
+// Usage:
+//   node scripts/traces.mjs            # (re)write the traces (exports the pool with uv if web/data/cases.json is missing)
+//   node scripts/traces.mjs --check    # fail if a trace is missing, stale or extra (also a pytest test)
+//   node scripts/traces.mjs --pool <cases.json> [--dir <parity folder>] [--check]
+//
+// It also writes tests/parity/viewmodels.json (T-191): thermal.js's C06 grid, palette, joint readings and deltaClass
+// at the pool's band edges, runLabel, and SCADA/task-panel snapshots of plain runs over every emergency of the pool.
+// Every trace carries snapshots of taskPanelModel, guideLabels/guideProgress and scadaModel at its checkpoints.
+//
+// The generator is deterministic: no clock, no Math.random; the same pool and code give byte-identical files.
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { register } from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const PARITY_DIR = path.join(ROOT, "tests", "parity");
+const RELEASE = "v2.0";
+const EPS = 1e-6; // minimum distance of a scripted position from any boundary (one-ulp differences stay harmless)
+const FRAME_DT = 0.25; // seconds per scripted frame (binary fraction: clocks stay exact on both sides)
+const WAIT_DT = 20; // seconds per frame while waiting for a clock to run out
+
+// ---- loading the web modules in Node (as tests/js/game.test.mjs does) -------------------------------------------------
+const THREE_URL = pathToFileURL(path.join(ROOT, "web", "vendor", "three", "three.module.js")).href;
+register(`data:text/javascript,${encodeURIComponent(
+  `export async function resolve(s, c, n) { return s === "three" ? { url: ${JSON.stringify(THREE_URL)}, shortCircuit: true } : n(s, c); }`,
+)}`);
+const ctx = new Proxy({}, { get: (t, k) => (k === "measureText" ? () => ({ width: 10 }) : () => {}), set: () => true });
+globalThis.document ??= { createElement: () => ({ getContext: () => ctx, width: 0, height: 0, style: {} }), addEventListener: () => {} };
+globalThis.window ??= { addEventListener: () => {} };
+const web = (name) => import(pathToFileURL(path.join(ROOT, "web", "js", name)).href);
+const THREE = await import(THREE_URL);
+const { buildStation, gameTargets } = await web("stations.js");
+const { buildBackground } = await web("scene.js");
+const { Game, DEATH_SECONDS, STATION_RADIUS, TOUCH_REACH_M, PUSH_REACH_M } = await web("game.js");
+const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
+const { selectRun } = await web("random.js");
+const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
+const { scadaModel } = await web("scada.js");
+const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass } = await web("thermal.js");
+
+/** main.js's APPROACH_M (not exported: main.js runs the game on import), read from its source so both stay in step. */
+function approachM() {
+  const match = fs.readFileSync(path.join(ROOT, "web", "js", "main.js"), "utf8").match(/const APPROACH_M = ([\d.]+);/);
+  if (!match) throw new Error("APPROACH_M not found in web/js/main.js");
+  return Number(match[1]);
+}
+const APPROACH_M = approachM();
+
+function boxOf(object) {
+  const b = new THREE.Box3().setFromObject(object);
+  return { min: { x: b.min.x, y: b.min.y, z: b.min.z }, max: { x: b.max.x, y: b.max.y, z: b.max.z } };
+}
+
+// ---- the run, set up as main.js does ----------------------------------------------------------------------------------
+/** Build the Game of `seed` (release v2.0) with main.js's stations, background and approaches. */
+export function setUp(pool, seed) {
+  const { cases, emergency } = selectRun(pool, seed, RELEASE);
+  const layout = pool.layout;
+  const background = buildBackground(new THREE.Scene(), layout);
+  const stations = cases.map((kase, i) => buildStation(kase, layout.slots[i]));
+  const approachOf = (s, slot) => ({ x: slot.x + s.front.x * APPROACH_M, z: slot.z + s.front.z * APPROACH_M });
+  const approaches = stations.map((s, i) => approachOf(s, layout.slots[i]));
+  const kiosk = emergency ? buildStation(emergency, layout.emergency_slot) : null;
+  const toGameStation = (s, approach) => ({
+    live: s.live.map((p) => ({ label: p.label, voltage: p.voltage, box: boxOf(p.mesh), deenergisable: p.deenergisable, victim: p.victim, target: p.target })),
+    targets: gameTargets(s),
+    approach,
+    stands: Object.fromEntries(Object.entries(s.climb ?? {}).map(([name, c]) => {
+      const v = c.stand.getWorldPosition(new THREE.Vector3());
+      return [name, { x: v.x, z: v.z }];
+    })),
+  });
+  const game = new Game({
+    pool,
+    cases,
+    seed,
+    start: layout.start,
+    background: background.live.map((p) => ({ label: p.label, voltage: p.voltage, box: boxOf(p.mesh) })),
+    stations: stations.map((s, i) => toGameStation(s, approaches[i])),
+    emergency,
+    emergencyStation: kiosk && toGameStation(kiosk, approachOf(kiosk, layout.emergency_slot)),
+  });
+  const routeStations = [...stations];
+  const slots = cases.map((_, i) => i);
+  if (kiosk) {
+    routeStations.splice(game.emergencyIndex, 0, kiosk);
+    slots.splice(game.emergencyIndex, 0, "emergency");
+  }
+  return { game, cases, emergency, routeStations, slots };
+}
+
+// ---- serialising outputs (the C# trace serializer gives the same shapes) -------------------------------------------
+const isCase = (v) => v && typeof v === "object" && Array.isArray(v.steps) && typeof v.id === "string";
+const isStep = (v) => v && typeof v === "object" && typeof v.type === "string" && typeof v.id === "string" && !Array.isArray(v.steps);
+
+/** An event argument or return value as plain JSON: a case is {case: id} (game.js passes a copy of the emergency with
+ * `emergency: true`, so only the id is compared), a step {step: id}, an action {kind, prompt}. */
+function ser(v) {
+  if (v === undefined) return null;
+  if (v === null || typeof v !== "object") return v;
+  if (isCase(v)) return { case: v.id };
+  if (isStep(v)) return { step: v.id };
+  if (Array.isArray(v)) return v.map(ser);
+  if (typeof v.kind === "string" && typeof v.prompt === "string") return { kind: v.kind, prompt: v.prompt };
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, ser(x)]));
+}
+
+function updateResult({ nearest, verdict }) {
+  return {
+    nearest: nearest && { label: nearest.label, distance: nearest.distance, zone: nearest.zone, victim: Boolean(nearest.victim) },
+    verdict,
+  };
+}
+
+function state(game) {
+  return {
+    caseIndex: game.caseIndex,
+    stepIndex: game.stepIndex,
+    lives: game.lives,
+    score: game.score,
+    points: game.results.map((r) => r.points),
+    completed: game.results.map((r) => r.completed),
+    penalties: game.results.map((r) => r.events.length),
+    held: game.held,
+    previousHeld: game.previousHeld,
+    equipped: [...game.equipped],
+    elevation: game.elevation,
+    routeTime: game.routeTime,
+    emergencyTime: game.emergencyTime,
+    deathTime: game.deathTime,
+    arrived: game.arrived,
+    paused: game.paused,
+    finished: game.finished,
+    gameOver: game.gameOver,
+    timeUp: game.timeUp,
+    outages: game.outages,
+  };
+}
+
+/** The view models of taskpanel.js (with Guide me) and scada.js for the player at `at`, as plain JSON. */
+function views(game, at) {
+  const labels = guideLabels(game);
+  return JSON.parse(JSON.stringify({
+    at,
+    taskPanel: taskPanelModel(game, at, { guide: true }),
+    guide: labels,
+    guideProgress: guideProgress(labels),
+    scada: scadaModel(game),
+  }));
+}
+
+// ---- the recorder -----------------------------------------------------------------------------------------------
+class Recorder {
+  constructor(pool, seed, scenario, about, withViews) {
+    Object.assign(this, setUp(pool, seed));
+    this.pool = pool;
+    this.seed = seed;
+    this.scenario = scenario;
+    this.about = about;
+    this.views = withViews; // state keys whose change records view-model snapshots, or null for none
+    this.ops = [];
+    this.pos = { ...this.game.start };
+    this.current = null; // the op being recorded
+    const game = this.game;
+    const emit = game.emit.bind(game);
+    game.emit = (event, ...args) => {
+      this.current?.events.push([event, ...args.map(ser)]);
+      emit(event, ...args);
+    };
+    // main.js's scene handlers that change what the Game sees: a raised ladder and step effects can move targets,
+    // which main.js re-reads after each effect. A change is recorded with the effect, for the C# replay.
+    game.on("climb", ({ x, z, station, target }) => {
+      this.routeStations[station]?.climb?.[target]?.raise();
+      this.pos = { x, z };
+    });
+    game.on("effect", (index, targetName) => {
+      this.routeStations[index].effects[targetName]?.();
+      const targets = gameTargets(this.routeStations[index]);
+      if (JSON.stringify(targets) !== JSON.stringify(game.stations[index].targets)) {
+        Object.assign(game.stations[index].targets, targets);
+        this.current.retarget.push({ event: this.current.events.length - 1, station: index, targets });
+      }
+    });
+    game.on("respawn", (x, z) => (this.pos = { x, z }));
+  }
+
+  /** Run one input, recording its events, return value and the state after it. */
+  op(input, run) {
+    this.current = { ...input, events: [], retarget: [] };
+    const result = run();
+    const op = this.current;
+    this.current = null;
+    if (!op.retarget.length) delete op.retarget;
+    op.result = result === undefined ? null : result;
+    op.state = state(this.game);
+    // View-model snapshots (T-191) at checkpoints: the first input, and every input that changes one of the
+    // scenario's checkpoint keys (see VIEW_SCENARIOS).
+    const before = this.ops.at(-1)?.state;
+    if (this.views && (!before || this.views.some((k) => before[k] !== op.state[k]))) {
+      const at = "x" in input ? { x: input.x, z: input.z } : { ...this.pos };
+      op.views = views(this.game, at);
+    }
+    this.ops.push(op);
+    return result;
+  }
+
+  hit(target, station = this.game.caseIndex) {
+    return { station, target, label: target ?? "equipment", info: "" };
+  }
+
+  // Inputs, as main.js calls them.
+  frame(x = this.pos.x, z = this.pos.z, dt = FRAME_DT, aim = undefined) {
+    this.checkMargins(x, z);
+    this.pos = { x, z };
+    const input = { op: "frame", dt, x, z };
+    if (aim !== undefined) input.aim = aim;
+    return this.op(input, () => {
+      const out = { update: updateResult(this.game.update(dt, x, z)) };
+      this.game.checkEquip();
+      out.hint = this.game.hint(x, z);
+      if (aim !== undefined) {
+        out.e = ser(this.game.actionFor(aim, x, z));
+        out.x = ser(this.game.useAction(aim, x, z));
+      }
+      return out;
+    });
+  }
+
+  e(hit, x = this.pos.x, z = this.pos.z) {
+    return this.op({ op: "e", hit, x, z }, () => ser(this.game.interactWith(hit, x, z)));
+  }
+
+  x(hit, x = this.pos.x, z = this.pos.z) {
+    return this.op({ op: "x", hit, x, z }, () => ser(this.game.useHeldTool(hit, x, z)));
+  }
+
+  c() {
+    return this.op({ op: "c", x: this.pos.x, z: this.pos.z }, () => this.game.climbDown(this.pos.x, this.pos.z));
+  }
+
+  toggle(id) {
+    return this.op({ op: "toggle", id }, () => this.game.toggleItem(id));
+  }
+
+  slot(n) {
+    return this.op({ op: "slot", n }, () => this.game.selectSlot(n));
+  }
+
+  q() {
+    return this.op({ op: "q" }, () => this.game.switchToLastTool());
+  }
+
+  wheel(direction) {
+    return this.op({ op: "wheel", direction }, () => this.game.cycleTool(direction));
+  }
+
+  answer(index) {
+    return this.op({ op: "answer", index }, () => ser(this.game.answer(index)));
+  }
+
+  close() {
+    return this.op({ op: "close" }, () => this.game.closeQuestion());
+  }
+
+  next() {
+    return this.op({ op: "next" }, () => this.game.nextCase());
+  }
+
+  // ---- positions -------------------------------------------------------------------------------------------------
+  /** Throw unless (x, z) is at least EPS from every boundary the rules compare a distance with. */
+  checkMargins(x, z) {
+    const problem = this.marginProblem(x, z);
+    if (problem) throw new Error(`${this.scenario}: (${x}, ${z}) is within ${EPS} m of ${problem}`);
+  }
+
+  marginProblem(x, z) {
+    const game = this.game;
+    const near = (a, b) => Math.abs(a - b) <= EPS;
+    const parts = [...game.background, ...game.stations.flatMap((s) => s.live)];
+    for (const part of parts) {
+      const level = this.pool.voltages[part.voltage];
+      const { box } = part;
+      const dx = Math.max(box.min.x - x, 0, x - box.max.x);
+      const dz = Math.max(box.min.z - z, 0, z - box.max.z);
+      const h = Math.hypot(dx, dz);
+      if (h !== 0 && near(h, BODY_RADIUS_M)) return `the body radius of ${part.label}`;
+      const d = game.distanceTo(x, z, part);
+      const dy = Math.max(box.min.y - (game.elevation + REACH_HEIGHT_M), 0, game.elevation - box.max.y);
+      for (const [name, b] of [["dl_m", level.dl_m], ["dv_m", level.dv_m], ["the nearest range", 6], ["the touch reach", TOUCH_REACH_M], ["the push reach", PUSH_REACH_M]]) {
+        if (near(d, b) && !(d === 0 && b === 0 && h < BODY_RADIUS_M && dy === 0)) return `${name} of ${part.label}`;
+      }
+    }
+    for (const station of [game.station, game.stations[game.caseIndex + 1]].filter(Boolean)) {
+      if (near(Math.hypot(x - station.approach.x, z - station.approach.z), STATION_RADIUS)) return "the station radius";
+    }
+    const station = game.station;
+    if (station) {
+      const bounds = new Set((game.kase?.steps ?? []).flatMap((s) => [s.min_m, s.max_m]).filter((b) => b !== undefined));
+      for (const [name, goal] of Object.entries(station.targets)) {
+        const d = game.targetDistance(goal, x, z);
+        for (const b of bounds) if (near(d, b)) return `a reach bound (${b} m) of target ${name}`;
+        if (goal.facing && near((x - goal.x) * goal.facing.x + (z - goal.z) * goal.facing.z, 0)) return `the front plane of ${name}`;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * A position for working on `name` at distance `want` (in (lo, hi), default the middle of the step's window) from
+   * the target: on the ground, at the station, on the target's front side, outside every live working zone (and in a
+   * vicinity zone only if `vicinity`), and clear of every boundary. Candidates go round the target starting from the
+   * side facing the approach; the first that fits wins.
+   */
+  spot(name, { lo, hi, want = (lo + hi) / 2, vicinity = true, front = true } = {}) {
+    const game = this.game;
+    const goal = game.station.targets[name];
+    const a = game.station.approach;
+    const base = Math.atan2(a.z - goal.z, a.x - goal.x);
+    const wants = [want, ...[0.25, 0.5, 0.75].flatMap((f) => [lo + (want - lo) * f, want + (hi - want) * f])];
+    let fallback = null;
+    for (const w of wants) {
+      for (let k = 0; k <= 180; k += 2) {
+        for (const sign of k === 0 || k === 180 ? [1] : [1, -1]) {
+          const angle = base + (sign * k * Math.PI) / 180;
+          const p = this.along(goal, angle, w);
+          if (!p) continue;
+          const d = game.targetDistance(goal, p.x, p.z);
+          if (!(d > lo + EPS && d < hi - EPS)) continue;
+          if (front && !game.facesTarget(goal, p.x, p.z)) continue;
+          if (!game.atStation(p.x, p.z) || this.marginProblem(p.x, p.z)) continue;
+          const verdict = game.verdictAt(p.x, p.z);
+          if (verdict === "ok") return p;
+          if (verdict === "warning" && vicinity) fallback ??= p;
+        }
+      }
+      if (fallback) return fallback;
+    }
+    throw new Error(`${this.scenario}: no position at ${lo}..${hi} m from ${name}`);
+  }
+
+  /** The point at target distance `d` from `goal` along `angle` (bisection: the distance grows along the ray). */
+  along(goal, angle, d) {
+    const at = (r) => ({ x: goal.x + r * Math.cos(angle), z: goal.z + r * Math.sin(angle) });
+    let lo = 0;
+    let hi = d + 5;
+    if (this.game.targetDistance(goal, at(hi).x, at(hi).z) < d) return null;
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2;
+      const p = at(mid);
+      if (this.game.targetDistance(goal, p.x, p.z) < d) lo = mid;
+      else hi = mid;
+    }
+    const p = at(hi);
+    return { x: Math.round(p.x * 1e4) / 1e4, z: Math.round(p.z * 1e4) / 1e4 };
+  }
+
+  /** The approach of the current station, checked against the margins. */
+  approach() {
+    const a = this.game.station.approach;
+    return { x: a.x, z: a.z };
+  }
+
+  /** A position in a live working zone (of the current station if possible, else the background), the nearest to
+   * the player first. */
+  deadlySpot() {
+    const game = this.game;
+    const parts = [...game.liveParts()].sort((p, q) => (q.stationIndex === game.caseIndex) - (p.stationIndex === game.caseIndex));
+    for (const part of parts) {
+      const { min, max } = part.box;
+      const cx = (min.x + max.x) / 2;
+      const cz = (min.z + max.z) / 2;
+      for (let r = 0; r <= 1.5; r += 0.05) {
+        for (let k = 0; k < 360; k += 15) {
+          const x = Math.round((cx + r * Math.cos((k * Math.PI) / 180)) * 1e4) / 1e4;
+          const z = Math.round((cz + r * Math.sin((k * Math.PI) / 180)) * 1e4) / 1e4;
+          if (game.verdictAt(x, z) === "violation_live_zone" && !this.marginProblem(x, z)) return { x, z };
+        }
+      }
+    }
+    throw new Error(`${this.scenario}: no live working zone within reach`);
+  }
+
+  // ---- playing a case --------------------------------------------------------------------------------------------
+  /** Take the items a step needs (I), as a player does before the step. */
+  take(ids) {
+    for (const id of ids) if (!this.game.equipped.has(id)) this.toggle(id);
+  }
+
+  /** Hold `tool` (1-9). */
+  holdTool(tool) {
+    if (this.game.held !== tool) this.slot(this.game.toolSlots.indexOf(tool) + 1);
+  }
+
+  /** Play the current step right (with the typical mistakes first if `mistakes`). */
+  playStep(mistakes = false) {
+    const game = this.game;
+    const step = game.step;
+    if (step.type === "choose") {
+      if (game.elevation === 0) this.frame(...xz(this.approachOrHere()));
+      this.e(null);
+      const wrong = (step.answer + 1) % step.options.length;
+      this.answer(mistakes ? wrong : step.answer);
+      this.close();
+    } else if (step.type === "equip") {
+      if (mistakes) {
+        const distractor = this.pool.items.find((i) => i.unsafe && i.kind === "ppe" && !game.equipped.has(i.id));
+        if (distractor) {
+          this.toggle(distractor.id);
+          this.take(step.items);
+          this.frame(); // blocked: the distractor is worn
+          this.toggle(distractor.id);
+        }
+      }
+      this.take(step.items);
+      this.frame();
+    } else if (step.type === "interact" || step.type === "use") {
+      this.actStep(step, mistakes);
+    }
+  }
+
+  approachOrHere() {
+    return this.game.atStation(this.pos.x, this.pos.z) ? this.pos : this.approach();
+  }
+
+  actStep(step, mistakes) {
+    const game = this.game;
+    const act = step.type === "use" ? (h, x, z) => this.x(h, x, z) : (h, x, z) => this.e(h, x, z);
+    const hit = this.hit(step.target);
+    const onLadder = game.elevation > 0;
+    if (onLadder) {
+      // On a ladder the player stays at the stand: the climb-down step (or the step up there) acts from here.
+      this.take([...(step.requires ?? [])]);
+      this.frame(this.pos.x, this.pos.z, FRAME_DT, hit);
+      // With mistakes the climb-down step is done with C (climbDown) instead of E.
+      if (mistakes && step.type === "interact" && step.climb_to_m === 0) this.c();
+      else act(hit, this.pos.x, this.pos.z);
+      return;
+    }
+    if (mistakes) this.mistakesFor(step, hit, act);
+    this.take([...(step.requires ?? []), ...(step.tool ? [step.tool] : [])]);
+    if (step.tool) this.holdTool(step.tool);
+    // With mistakes, a step with a distance window (C06, C11, E04) is done from its far end: the pool's max_m holds.
+    const window = mistakes && step.min_m > 0
+      ? { lo: step.max_m - 0.02, hi: step.max_m, want: step.max_m - 0.01 }
+      : { lo: step.min_m, hi: step.max_m };
+    const p = this.spot(step.target, window);
+    this.frame(p.x, p.z, FRAME_DT, hit);
+    act(hit, p.x, p.z);
+  }
+
+  /** Typical mistakes before doing a step right: a later step first (twice), too far, too close, an item missing,
+   * the wrong tool. Each is skipped where the case gives no chance for it. */
+  mistakesFor(step, hit, act) {
+    const game = this.game;
+    const later = game.kase.steps.slice(game.stepIndex + 1).find((s) => s.type === "interact" && s.target !== step.target && !(s.climb_to_m > 0));
+    if (later && step.type === "interact") {
+      const p = this.spot(later.target, { lo: later.min_m, hi: later.max_m });
+      const laterHit = this.hit(later.target);
+      this.frame(p.x, p.z, FRAME_DT, laterHit);
+      this.e(laterHit, p.x, p.z); // near-miss: a warning only
+      this.e(laterHit, p.x, p.z); // the repeat is charged
+    }
+    this.take([...(step.requires ?? []), ...(step.tool ? [step.tool] : [])]);
+    if (step.tool) this.holdTool(step.tool);
+    const far = this.trySpot(step.target, { lo: step.max_m, hi: step.max_m + 0.6, want: step.max_m + 0.05 });
+    if (far) {
+      this.frame(far.x, far.z, FRAME_DT, hit);
+      act(hit, far.x, far.z);
+    }
+    if (step.min_m > 0.05) {
+      const close = this.trySpot(step.target, { lo: 0, hi: step.min_m });
+      if (close) {
+        this.frame(close.x, close.z, FRAME_DT, hit);
+        act(hit, close.x, close.z);
+      }
+    }
+    const p = this.spot(step.target, { lo: step.min_m, hi: step.max_m });
+    const needed = step.requires?.find((id) => id !== step.tool);
+    if (needed) {
+      this.toggle(needed); // put down: the step is tried without it
+      this.frame(p.x, p.z, FRAME_DT, hit);
+      act(hit, p.x, p.z);
+      this.toggle(needed);
+    }
+    if (step.type === "use") {
+      const wrong = this.pool.items.find((i) => i.kind === "tool" && i.unsafe && i.id !== step.tool);
+      this.toggle(wrong.id);
+      this.holdTool(wrong.id);
+      this.frame(p.x, p.z, FRAME_DT, hit);
+      this.x(hit, p.x, p.z); // the wrong (unsuitable) tool on the target
+      this.toggle(wrong.id);
+      this.holdTool(step.tool);
+    }
+  }
+
+  trySpot(name, window) {
+    try {
+      return this.spot(name, window);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Play the current case to its end and continue (nextCase); with `mistakes`, each step's mistakes first. */
+  playCase(mistakes = false) {
+    const game = this.game;
+    const index = game.caseIndex;
+    if (game.elevation === 0) this.frame(...xz(this.approach()));
+    while (!game.finished && game.caseIndex === index && game.step) {
+      const before = `${game.caseIndex}:${game.stepIndex}`;
+      this.playStep(mistakes);
+      if (`${game.caseIndex}:${game.stepIndex}` === before && !game.finished && !game.dying) {
+        throw new Error(`${this.scenario}: step ${game.step.id} did not complete`);
+      }
+    }
+    if (!game.finished) this.next();
+  }
+
+  /** Walk into a live working zone, then wait out the electrocution sequence (frames until the respawn). */
+  die() {
+    const p = this.deadlySpot();
+    this.frame(p.x, p.z);
+    while (this.game.dying) this.frame(p.x, p.z, 0.5);
+  }
+
+  /** Frames of WAIT_DT at the current position until `done()`. */
+  waitUntil(done) {
+    for (let i = 0; i < 1000 && !done(); i++) this.frame(this.pos.x, this.pos.z, WAIT_DT);
+    if (!done()) throw new Error(`${this.scenario}: waited too long`);
+  }
+
+  trace() {
+    const game = this.game;
+    return {
+      about: `${this.about} Generated by scripts/traces.mjs from web/js/game.js and the pool; do not edit.`,
+      scenario: this.scenario,
+      seed: this.seed,
+      release: RELEASE,
+      cases: this.cases.map((c) => c.id),
+      emergency: this.emergency?.id ?? null,
+      emergencyIndex: game.emergencyIndex,
+      start: game.start,
+      background: game.background.map(({ label, voltage, box }) => ({ label, voltage, box })),
+      stations: this.initialStations,
+      ops: this.ops,
+      report: game.finished ? ser(game.report()) : null,
+    };
+  }
+}
+
+const xz = (p) => [p.x, p.z];
+
+// ---- scenarios -------------------------------------------------------------------------------------------------------
+/** Scenarios with view-model snapshots and the state keys whose change records one (the other scenarios repeat
+ * these states; this keeps the fixtures small): every step of both emergencies at full marks, the tool in hand and
+ * the clocks running out; each case, life and outage of the mistakes, deaths and emergency time-outs. */
+const EVERY_STEP = ["caseIndex", "stepIndex", "lives", "paused", "finished", "outages"];
+const EVERY_CASE = ["caseIndex", "lives", "finished", "outages"];
+const VIEW_SCENARIOS = [
+  [/^full-marks-seed-[12]$/, EVERY_STEP], [/^tool-switch$/, EVERY_STEP], [/^route-time-out$/, EVERY_STEP], [/^game-over$/, EVERY_STEP],
+  [/^mistakes-seed-1$/, EVERY_CASE], [/^death-and-respawn$/, EVERY_CASE], [/^emergency-time-out-/, EVERY_CASE],
+];
+
+/** Seeds whose v2.0 runs between them play every case and both emergencies: the first seed found for each. */
+function coveringSeeds(pool) {
+  const release = pool.releases[RELEASE];
+  const runs = [];
+  for (let seed = 1; seed < 1000 && runs.length < 2; seed++) {
+    const { cases, emergency } = selectRun(pool, seed, RELEASE);
+    const ids = new Set(cases.map((c) => c.id));
+    if (!runs.length) runs.push({ seed, ids, emergency: emergency.id });
+    else if (emergency.id !== runs[0].emergency && release.cases.every((id) => ids.has(id) || runs[0].ids.has(id))) runs.push({ seed, ids, emergency: emergency.id });
+  }
+  return runs.map((r) => r.seed);
+}
+
+function record(pool, seed, name, about, play) {
+  const rec = new Recorder(pool, seed, name, about, VIEW_SCENARIOS.find(([re]) => re.test(name))?.[1] ?? null);
+  rec.initialStations = rec.game.stations.map((s, i) => ({ case: rec.game.cases[i].id, slot: rec.slots[i], ...JSON.parse(JSON.stringify(s)) }));
+  for (const s of rec.initialStations) for (const part of s.live) delete part.stationIndex;
+  play(rec);
+  return rec.trace();
+}
+
+/** Every scenario: name -> trace. */
+export function scenarios(pool) {
+  const [a, b] = coveringSeeds(pool);
+  const out = {};
+  const add = (name, seed, about, play) => (out[name] = record(pool, seed, name, about, play));
+  const full = (mistakes) => (rec) => {
+    while (!rec.game.finished) rec.playCase(mistakes);
+  };
+  for (const seed of [a, b, 42].filter((s, i, all) => all.indexOf(s) === i)) {
+    add(`full-marks-seed-${seed}`, seed, "The whole route played right: every station at full marks.", full(false));
+    add(`mistakes-seed-${seed}`, seed, "The whole route with typical mistakes at every step: a later step first (twice), too far, too close, an item put down, the wrong tool, a distractor worn, wrong answers; use steps done at the far end of their window.", full(true));
+  }
+  add("death-and-respawn", a, "Electrocuted before reaching the first station (respawn at the start) and again at it (respawn at its approach); then the route is finished.", (rec) => {
+    rec.frame(rec.pos.x, rec.pos.z);
+    rec.die();
+    rec.frame(...xz(rec.approach()));
+    rec.die();
+    while (!rec.game.finished) rec.playCase(false);
+  });
+  add("game-over", a, "Three electrocutions: the third ends the run (game over) with its report.", (rec) => {
+    rec.frame(...xz(rec.approach()));
+    while (!rec.game.finished) rec.die();
+  });
+  add("route-time-out", a, "The first station is done, then the route clock runs out: time up.", (rec) => {
+    rec.playCase(false);
+    rec.frame(...xz(rec.approach()));
+    rec.waitUntil(() => rec.game.finished);
+  });
+  for (const seed of [a, b]) {
+    add(`emergency-time-out-seed-${seed}`, seed, "The emergency countdown runs out at the kiosk (outage, no life lost); the route is then finished.", (rec) => {
+      while (!rec.game.kase.emergency) rec.playCase(false);
+      rec.frame(...xz(rec.approach()));
+      rec.waitUntil(() => rec.game.paused);
+      rec.next();
+      while (!rec.game.finished) rec.playCase(false);
+    });
+  }
+  add("tool-switch", a, "Tools in hand: 1-9 (an empty slot too), Q back and forth, the wheel both ways, the held tool put down, Q after that.", (rec) => {
+    rec.frame(...xz(rec.approach()));
+    const tools = pool.items.filter((i) => i.kind === "tool" && !i.unsafe).slice(0, 3).map((i) => i.id);
+    rec.q(); // nothing held before: no-op
+    rec.slot(1); // no tools: feedback
+    rec.wheel(1);
+    for (const id of tools) rec.toggle(id);
+    rec.slot(2);
+    rec.slot(3);
+    rec.q();
+    rec.q();
+    rec.slot(9);
+    rec.wheel(1);
+    rec.wheel(1);
+    rec.wheel(-1);
+    rec.q();
+    rec.toggle(rec.game.held); // put the held tool down: the next carried tool goes into the hand
+    rec.q();
+    rec.slot(1);
+    rec.q();
+    rec.playCase(false);
+  });
+  add("out-of-order", a, "A later step's target first: the first press is a near-miss warning, the repeat is charged; then the case is done in order.", (rec) => {
+    const game = rec.game;
+    const hasLater = () => game.kase.steps.some((s, i) => s.type === "interact" && game.kase.steps.slice(i + 1).some((t) => t.type === "interact" && t.target !== s.target && !(t.climb_to_m > 0)));
+    while (!hasLater()) rec.playCase(false);
+    rec.frame(...xz(rec.approach()));
+    while (game.step.type !== "interact") rec.playStep(false);
+    const step = game.step;
+    const later = game.kase.steps.slice(game.stepIndex + 1).find((s) => s.type === "interact" && s.target !== step.target && !(s.climb_to_m > 0));
+    rec.take(step.requires);
+    const p = rec.spot(later.target, { lo: later.min_m, hi: later.max_m });
+    const hit = rec.hit(later.target);
+    rec.frame(p.x, p.z, FRAME_DT, hit);
+    rec.e(hit, p.x, p.z);
+    rec.e(hit, p.x, p.z);
+    rec.playCase(false);
+  });
+  return out;
+}
+
+// ---- tests/parity/viewmodels.json: thermal.js, runLabel and SCADA runs over every emergency of the pool -------------
+const GRID = 16; // thermogram grid: (GRID + 1)^2 points of u, v in [0, 1]
+
+/** A Game of `cases` and `emergency` with every target at the origin and no live parts (as the Node tests' plain()). */
+function plainGame(pool, cases, emergency) {
+  const plain = (k) => ({
+    live: [],
+    targets: Object.fromEntries(k.steps.filter((s) => s.target).map((s) => [s.target, { x: 0, y: 1, z: 0 }])),
+    approach: { x: 0, z: 0 },
+  });
+  return new Game({ pool, cases, stations: cases.map(plain), seed: 1, start: { x: 0, z: 0 }, emergency, emergencyStation: plain(emergency) });
+}
+
+/**
+ * Play the current step of a plain game right (the C# test plays the same): a question answered right, the items of
+ * an equip step taken, an interact or use step done with its items from the middle of its window, (0, z).
+ */
+export function plainStep(game) {
+  const step = game.step;
+  if (step.type === "choose") {
+    game.interact(0, 0);
+    game.answer(step.answer);
+    game.closeQuestion();
+    return;
+  }
+  const wanted = step.type === "equip" ? step.items : [...(step.tool ? [step.tool] : []), ...step.requires];
+  for (const id of wanted) if (!game.equipped.has(id)) game.toggleItem(id);
+  if (step.type === "equip") {
+    game.checkEquip();
+    return;
+  }
+  const z = (step.min_m + step.max_m) / 2;
+  if (step.type === "use") {
+    game.hold(step.tool);
+    game.useHeldTool({ station: game.caseIndex, target: step.target, label: step.target, info: "" }, 0, z);
+  } else {
+    game.interact(0, z);
+  }
+}
+
+/** SCADA snapshots of plain runs: for each emergency of the pool, the first case of each voltage
+ * level, played right (and once with the emergency timed out). Covers the relay and gas-gauge branches v2.0 lacks. */
+function scadaRuns(pool) {
+  const cases = Object.keys(pool.voltages).map((key) => pool.cases.find((c) => c.voltage === key)).filter(Boolean);
+  const runs = [];
+  for (const emergency of pool.emergencies) {
+    for (const outage of [false, true]) {
+      const game = plainGame(pool, cases, emergency);
+      const snaps = [scadaModel(game)];
+      while (!game.finished) {
+        if (outage && game.kase.emergency && game.stepIndex === 0 && !game.paused) game.update(game.emergencyTime + 1, 0, 0);
+        else if (game.paused || !game.step) game.nextCase();
+        else plainStep(game);
+        if (!outage || game.caseIndex >= game.emergencyIndex) snaps.push(scadaModel(game)); // a time-out changes only the rest
+      }
+      runs.push({ emergency: emergency.id, cases: cases.map((c) => c.id), outage, snapshots: JSON.parse(JSON.stringify(snaps)) });
+    }
+  }
+  runs.push(overflowRun(pool, cases));
+  return runs;
+}
+
+/**
+ * A SCADA run whose alarm list overflows (more > 0): the stations of a plain game get a row of small live parts of a
+ * level with dl_m = 0 (no electrocution), and the player walks into the vicinity zone of each without PPE, so each
+ * part logs a no-PPE warning. The parts (`live` per route station) and the positions (`walk`) are recorded.
+ */
+function overflowRun(pool, cases) {
+  const emergency = pool.emergencies[0];
+  const voltage = Object.keys(pool.voltages).find((k) => pool.voltages[k].dl_m === 0);
+  const level = pool.voltages[voltage];
+  const PARTS = 3;
+  const game = plainGame(pool, cases, emergency);
+  const live = game.stations.map((station, i) => {
+    station.live = Array.from({ length: PARTS }, (_, k) => ({
+      label: `test part ${i}.${k}`,
+      voltage,
+      box: { min: { x: 2 + 2 * k, y: 1, z: 3 * i - 0.1 }, max: { x: 2.2 + 2 * k, y: 1.2, z: 3 * i + 0.1 } },
+      deenergisable: false,
+      stationIndex: i,
+    }));
+    return station.live.map(({ stationIndex, ...part }) => part);
+  });
+  const walk = live.flatMap((parts) => parts.map((p) => [p.box.min.x - BODY_RADIUS_M - level.dv_m / 2, (p.box.min.z + p.box.max.z) / 2]));
+  const snaps = [scadaModel(game)];
+  for (const [x, z] of walk) {
+    game.update(FRAME_DT, x, z);
+    snaps.push(scadaModel(game));
+  }
+  if (!(snaps.at(-1).more > 0)) throw new Error("the overflow run does not overflow the alarm list");
+  return { emergency: emergency.id, cases: cases.map((c) => c.id), outage: false, live, walk, snapshots: JSON.parse(JSON.stringify(snaps)) };
+}
+
+/** The thermal.js grid, palette, readings and bands, runLabel, and the SCADA runs. */
+export function viewModels(pool) {
+  const t = THERMOGRAM;
+  const norm = (c) => (c - t.minC) / (t.maxC - t.minC);
+  const points = [];
+  for (let i = 0; i <= GRID; i++) for (let j = 0; j <= GRID; j++) points.push([i / GRID, j / GRID]);
+  for (const k of t.terminals) points.push([k.u, k.v], [k.u + 0.035, k.v + 0.025]);
+  const thermography = pool.thermography;
+  const edges = thermography.bands.flatMap((b) => [b.below_k, b.up_to_k]).filter((e) => e != null);
+  const deltas = [...new Set([0, ...edges.flatMap((e) => [e - 0.01, e, e + 0.01]), edges.at(-1) * 10])].sort((a, b) => a - b);
+  const critical = thermography.critical_above_c;
+  return {
+    about: "Generated by scripts/traces.mjs from web/js/thermal.js, taskpanel.js, scada.js and the pool; do not edit. Compare numbers within 1e-9; colours exactly (from the recorded temperature).",
+    thermogram: t,
+    hotSpot: hotSpot(),
+    grid: points.map(([u, v]) => {
+      const c = temperatureAt(u, v);
+      return { u, v, c, rgb: ironColour(norm(c)) };
+    }),
+    iron: [-0.1, ...Array.from({ length: 51 }, (_, i) => i / 50), 0.875, 0.885, 1.1].map((x) => ({ x, rgb: ironColour(x) })),
+    jointReadings: pool.cases.filter((c) => c.thermal).map((c) => ({ case: c.id, reading: jointReading(c.thermal) })),
+    deltaClass: [
+      ...deltas.map((deltaK) => ({ deltaK, hotC: null, band: deltaClass(deltaK, thermography).id })),
+      ...[critical - 0.01, critical, critical + 0.01].flatMap((hotC) => [0, edges[0]].map((deltaK) => ({ deltaK, hotC, band: deltaClass(deltaK, thermography, hotC).id }))),
+    ],
+    runLabels: [[42, null], [42, "v2.0"], [7, ""]].map(([seed, release]) => ({ seed, release, text: runLabel(seed, release) })),
+    scadaRuns: scadaRuns(pool),
+  };
+}
+
+// ---- files -------------------------------------------------------------------------------------------------------
+/** The trace file text: one input per line, so a diff shows which input changed. */
+export function render(trace) {
+  const { ops, ...head } = trace;
+  const lines = Object.entries(head).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  lines.push(`"ops": [\n${ops.map((op) => `  ${JSON.stringify(op)}`).join(",\n")}\n]`);
+  return `{\n${lines.join(",\n")}\n}\n`;
+}
+
+function loadPool(given) {
+  let file = given ?? path.join(ROOT, "web", "data", "cases.json");
+  if (!given && !fs.existsSync(file)) {
+    const result = spawnSync("uv", ["run", "hv-game", "export"], { cwd: ROOT, stdio: "inherit", shell: process.platform === "win32" });
+    if (result.status !== 0) throw new Error("web/data/cases.json is missing and `uv run hv-game export` failed");
+  }
+  if (!fs.existsSync(file)) throw new Error(`pool not found: ${file}`);
+  file = path.resolve(file);
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+/** The view-model fixture text: one top-level key per line, one SCADA snapshot per line. */
+function renderViewModels(data) {
+  const { scadaRuns: runs, ...head } = data;
+  const lines = Object.entries(head).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  const run = ({ snapshots, ...rest }) => `  {${Object.entries(rest).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(", ")}, "snapshots": [\n${snapshots.map((s) => `    ${JSON.stringify(s)}`).join(",\n")}\n  ]}`;
+  lines.push(`"scadaRuns": [\n${runs.map(run).join(",\n")}\n]`);
+  return `{\n${lines.join(",\n")}\n}\n`;
+}
+
+/** Expected files under the parity folder `dir`: path -> text (traces/<scenario>.json and viewmodels.json). */
+export function expected(pool, dir = PARITY_DIR) {
+  const files = Object.fromEntries(Object.entries(scenarios(pool)).map(([name, trace]) => [path.join(dir, "traces", `${name}.json`), render(trace)]));
+  files[path.join(dir, "viewmodels.json")] = renderViewModels(viewModels(pool));
+  return files;
+}
+
+/** Files that are missing, differ, or are not generated any more (a trace no scenario writes). */
+export function stale(pool, dir = PARITY_DIR) {
+  const want = expected(pool, dir);
+  const bad = Object.entries(want)
+    .filter(([p, text]) => !fs.existsSync(p) || fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") !== text)
+    .map(([p]) => p);
+  const traces = path.join(dir, "traces");
+  const extra = fs.existsSync(traces) ? fs.readdirSync(traces).filter((f) => f.endsWith(".json")).map((f) => path.join(traces, f)).filter((p) => !(p in want)) : [];
+  return [...bad, ...extra];
+}
+
+function main(argv) {
+  const check = argv.includes("--check");
+  const at = argv.indexOf("--pool");
+  const dirAt = argv.indexOf("--dir");
+  const dir = dirAt >= 0 ? path.resolve(argv[dirAt + 1]) : PARITY_DIR; // holds traces/ and viewmodels.json
+  const pool = loadPool(at >= 0 ? argv[at + 1] : undefined);
+  if (check) {
+    const outdated = stale(pool, dir);
+    for (const p of outdated) console.error(`${path.relative(ROOT, p)} is out of date: run \`node scripts/traces.mjs\``);
+    if (!outdated.length) console.log("traces are up to date");
+    return outdated.length ? 1 : 0;
+  }
+  const traces = path.join(dir, "traces");
+  fs.mkdirSync(traces, { recursive: true });
+  const files = expected(pool, dir);
+  for (const f of fs.readdirSync(traces).filter((f) => f.endsWith(".json") && !(path.join(traces, f) in files))) fs.rmSync(path.join(traces, f));
+  for (const [out, text] of Object.entries(files)) {
+    fs.writeFileSync(out, text);
+    console.log(`wrote ${path.relative(ROOT, out)} (${Math.round(text.length / 1024)} KiB)`);
+  }
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
+}

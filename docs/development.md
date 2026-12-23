@@ -29,6 +29,36 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `tests/test_zones.py`, `tests/js/game.test.mjs` and the C# rules tests (version 2) read them.
   `uv run python scripts/parity.py` regenerates them from the Python implementation and `--check` (also
   `tests/test_parity.py`) fails when they are out of date; review the diff before committing a regenerated file.
+- Trace fixtures (version 2): `tests/parity/traces/*.json`, one scripted run each of release v2.0, recorded from
+  `web/js/game.js` by `node scripts/traces.mjs`. The generator draws the run with `random.js`, builds the stations
+  with `stations.js` at the layout slots `main.js` uses (its `APPROACH_M` is read from `main.js`), and plays the
+  calls `main.js` makes: frames (`update` + `checkEquip`, with `actionFor`/`useAction`/`hint` when aiming), E, X, I,
+  1-9, Q, the wheel, answers, `closeQuestion`, `nextCase`, C. Each trace holds the station data (approach, live
+  boxes, targets with box and facing, ladder stands), the inputs and, per input, the events with their arguments, the
+  return value and the state (points, lives, clocks, hand); main.js's effect handler is replayed too (a target an
+  effect moves is recorded with the effect). Scenarios: the whole route at full marks and with typical mistakes for
+  two seeds that between them play every v2.0 case and both emergencies, plus seed 42 (C11 at slot 2); a death and
+  respawn; game over on the third death; a route time-out; an emergency time-out (outage) per emergency; tool
+  switching (1-9, Q, the wheel); an out-of-order near-miss. Positions keep at least 1e-6 m from every boundary
+  (zones, reach windows, station radius, a target's front), as `Math.hypot` and C#'s `Math.Sqrt` can differ by one
+  ulp. Case arguments are compared by id (game.js passes a copy of the emergency). The C# `TraceParityTests` replay
+  every trace through one serializer (`TraceJson`, game.js's JSON names) and compare events, results, state and
+  report (numbers within 1e-9). The generator is deterministic; `node scripts/traces.mjs --check` (also
+  `tests/test_traces.py`, skipped without Node) fails on a missing, stale or extra trace. Rerun it after changing
+  game.js, stations.js or the pool, and review the diff.
+- View-model fixtures (version 2, T-191): the same script records snapshots of `taskPanelModel` (with Guide me),
+  `guideLabels`/`guideProgress` and `scadaModel` at the checkpoints of nine traces (`VIEW_SCENARIOS`): every step
+  of the two full-marks runs with seeds 1 and 2, the tool switch, the route time-out and game over; every case, life
+  and outage of mistakes seed 1, the death and respawn run and the two emergency time-out runs. It also writes `tests/parity/viewmodels.json`: the C06 thermogram and `hotSpot`, a 17 × 17
+  grid of `temperatureAt` with its `ironColour`, palette points, `jointReading` of every case with a `thermal` block,
+  `deltaClass` at and 0.01 K around each band edge of the pool's `thermography` (and around `critical_above_c`),
+  `runLabel`, and SCADA snapshots of plain runs (targets at the origin) over every emergency of the pool, played
+  right (a snapshot after every move) and timed out (snapshots from the emergency on; the earlier ones repeat the
+  played-right run), which cover the relay and gas-gauge branches that v2.0 lacks, plus a run whose alarm list
+  overflows (`more` > 0: no-PPE warnings at a row of test parts per station). The mistakes run with seed 1 climbs
+  down C02's ladder with C (`climbDown`). The C# `TraceParityTests` and
+  `ViewModelParityTests` compare `TaskPanel.cs`, `Scada.cs` and `Thermal.cs` with them (numbers within 1e-9; colours
+  exactly, from the recorded temperature, as `Math.exp` may differ by one ulp). `--check` covers this file too.
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
 - Icon preview (developer page, not linked from the game): `web/icons-preview.html` draws every icon of
   `web/js/icons.js` on light and dark backgrounds, to check them by eye. Open it at
@@ -108,6 +138,74 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
   back to `web/data/cases.json`. The export is stopped after `HVGAME_EXPORT_TIMEOUT_S` seconds (default 300, as the
   first `uv run` may create the environment), and the tests then fail with a message that says so, instead of
   hanging.
+
+## Unity project (version 2)
+
+`unity/` is the Unity project of version 2: Editor 6000.7.1f1, URP, for WebGL. It was created with the Unity CLI
+(`unity projects create unity --template 3d --bare --no-cloud`); `--template 3d` names the Editor's built-in URP
+blank template, `com.unity.template.urp-blank` 17.3.2, and its samples were removed. The build target is not a
+project setting: Unity keeps the active platform in the ignored `Library/`, so pass `-buildTarget WebGL` when you
+open, test or build the project headless (and switch to Web in Build Profiles in the Editor). Run the Editor only in batch mode on shared machines; the agents never open a
+visible Editor window.
+
+```text
+unity/
+  Assets/Scenes/Boot.unity          empty boot scene, the only scene in Build Settings
+  Assets/Scripts/HvGame.Game.asmdef the game assembly (references HvGame.Rules and Unity.InputSystem)
+  Assets/Settings/URP-Web*.asset    the one URP tier (pipeline + renderer); a mobile tier gets a URP-Mobile pair
+  Assets/Tests/EditMode             edit-mode tests (HvGame.Tests.EditMode, Editor only)
+  Assets/Tests/PlayMode             play-mode tests (HvGame.Tests.PlayMode)
+  Assets/InputSystem_Actions.inputactions   the Input System's project-wide actions (from the template)
+  Packages/manifest.json            packages; packages-lock.json is committed
+  ProjectSettings/                  Force Text YAML
+```
+
+- **Settings:** asset serialization Force Text, visible meta files, linear colour space, Active Input Handling =
+  Input System Package only (no legacy Input Manager, ready for VR), one quality level `Web` that uses
+  `URP-Web.asset` (also the default render pipeline) and is WebGL's default (it excludes no platform the game
+  targets); player name *HV Safety Trainer*, company *Fernando Arevalo Navas*.
+- `ProjectSettings/PackageManager.policy` is the project's package security policy (Project Settings > Package
+  Manager > Security; the default threshold accepts packages from Unity, the Asset Store and your organizations).
+  It applies to every contributor, so it is committed, not ignored.
+- **Packages:** URP 17.7.0, Input System 6.7.0, Test Framework 1.9.0, the IDE packages (Rider, Visual
+  Studio) and the built-in modules the game may use; Collab and unused modules (2D physics, terrain, cloth, vehicles,
+  wind, video, AI navigation, analytics, ...) are removed to keep the WebGL build small. UI Toolkit is the built-in
+  `com.unity.modules.uielements`; uGUI is removed (nothing depends on it, the UI is UI Toolkit only).
+- `Assets/StreamingAssets/` holds the pool `cases.json` (written by `uv run hv-game export --unity`, gitignored);
+  its `README.md` keeps the folder and its GUID in git.
+- **The rules as a local package:** `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` (relative to
+  `unity/Packages/`). Unity compiles the same sources as `dotnet test rules` and resolves its dependency
+  `com.unity.nuget.newtonsoft-json` 3.2.2 (built into the Editor, Newtonsoft.Json 13.0.2). Unity writes `.meta`
+  files into `rules/HvGame.Rules/`; they are committed so GUIDs stay stable. `Runtime/csc.rsp`
+  (`-warnaserror+:CS8632`) makes a missing `#nullable enable` a compile error in Unity too.
+- **Tests:** `HvGame.Tests.EditMode` checks that the rules assembly loads, that `Game.Num` prints numbers as
+  JavaScript does under Mono (`Num(0.1 + 0.2) == "0.30000000000000004"`, `Num(2.25) == "2.25"`) and that Boot is
+  the only build scene; `HvGame.Tests.PlayMode` loads the Boot scene.
+- **Git:** `unity/.gitignore` keeps `Library/`, `Temp/`, `Obj/`, `Logs/`, `UserSettings/`, `Builds/` and the
+  generated `*.csproj`/`*.sln` out; binaries go to Git LFS (see [Git LFS](#git-lfs)). The whitespace hooks of
+  pre-commit skip what Unity writes itself (`ProjectSettings/`, `packages-lock.json`, `.meta`, `.asset`, `.unity`,
+  `.prefab`, `.mat`, `.inputactions`, and the rules `.meta` files); scripts and asmdefs are checked.
+
+Open, compile and test it headless (the Editor's first import takes several minutes; caches stay in `unity/Library`):
+
+```bash
+# compile check: import and compile, then quit (read the log for "error CS")
+D:/UnityEditors/6000.7.1f1/Editor/Unity.exe -batchmode -nographics -quit -projectPath unity -buildTarget WebGL -logFile D:/claude-tmp/unity-open.log
+# edit-mode tests (Unity's -runTests); --mode PlayMode for the play-mode tests
+unity test unity --mode EditMode --output D:/claude-tmp/editmode-results.xml --timeout 1500 -- -nographics
+```
+
+To work in the Editor, open `unity/` in Unity Hub or with `unity open unity` (accept the Editor terms once when
+asked). Always open the `unity/` folder, never the repository root.
+
+### Case data for the Unity game
+
+The Unity game reads the same pool JSON as the web game from `unity/Assets/StreamingAssets/cases.json`.
+`uv run hv-game export --unity` writes it (byte-identical to `web/data/cases.json`), `main.py` writes both files on
+every start, and `uv run hv-game export --unity --check` fails when the copy is missing or stale. The file holds every
+release subset (`releases` in the pool); the game picks the release at run time, like `/play/?release=`, so there is
+no `--release` on export. The file and the `.meta` Unity creates for it are gitignored: run the export before opening
+the project or starting a batchmode run (the CI Unity job does the same).
 
 ## Unity UI (version 2)
 

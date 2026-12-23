@@ -54,6 +54,33 @@ def test_export_and_check(tmp_path, capsys):
     assert "up to date" in capsys.readouterr().out
 
 
+def test_export_unity_writes_streaming_assets(monkeypatch, tmp_path, capsys, pool):
+    web = tmp_path / "web" / "cases.json"
+    unity = tmp_path / "unity" / "Assets" / "StreamingAssets" / "cases.json"  # folders do not exist yet
+    monkeypatch.setattr(cli, "EXPORT_PATH", web)
+    monkeypatch.setattr(cli, "UNITY_EXPORT_PATH", unity)
+    assert cli.main(["export", "--unity"]) == 0
+    assert unity.read_text(encoding="utf-8") == pool_to_json(pool)
+    assert not web.exists()
+    assert cli.main(["export"]) == 0
+    assert unity.read_bytes() == web.read_bytes()  # one file for all releases, byte-identical to the web copy
+
+
+def test_export_unity_check(monkeypatch, tmp_path, capsys):
+    unity = tmp_path / "StreamingAssets" / "cases.json"
+    monkeypatch.setattr(cli, "UNITY_EXPORT_PATH", unity)
+    assert cli.main(["export", "--unity", "--check"]) == 1  # missing
+    err = capsys.readouterr().err
+    assert "missing" in err and "hv-game export --unity" in err
+    assert cli.main(["export", "--unity"]) == 0
+    assert cli.main(["export", "--unity", "--check"]) == 0  # current
+    assert "up to date" in capsys.readouterr().out
+    unity.write_text(unity.read_text(encoding="utf-8").replace('"C01"', '"CXX"', 1), encoding="utf-8")
+    assert cli.main(["export", "--unity", "--check"]) == 1  # stale
+    err = capsys.readouterr().err
+    assert "out of date" in err and "hv-game export --unity" in err
+
+
 def test_invalid_pool_exits_with_message(write_pool, capsys):
     path = write_pool("version: 1")
     assert cli.main(["--pool", str(path), "validate"]) == 1
@@ -61,15 +88,21 @@ def test_invalid_pool_exits_with_message(write_pool, capsys):
 
 
 def test_main_builds_without_serving(monkeypatch, tmp_path, pool):
-    out = tmp_path / "cases.json"
-    monkeypatch.setattr(entry, "build", lambda: entry.export_pool(pool, out))
+    web = tmp_path / "web" / "cases.json"
+    unity = tmp_path / "unity" / "Assets" / "StreamingAssets" / "cases.json"
+    monkeypatch.setattr(entry, "EXPORT_PATH", web)
+    monkeypatch.setattr(entry, "UNITY_EXPORT_PATH", unity)
     served = []
     monkeypatch.setattr(entry, "serve", served.append)
     assert entry.main(["--no-serve"]) == 0
-    assert out.read_text(encoding="utf-8") == pool_to_json(pool)
+    assert web.read_text(encoding="utf-8") == pool_to_json(pool)
+    assert unity.read_bytes() == web.read_bytes()
     assert served == []
+    unity.unlink()
+    web.unlink()
     assert entry.main(["--port", "8123"]) == 0
     assert served == [8123]
+    assert web.exists() and unity.exists()  # serving builds both too
 
 
 def test_handler_routes(tmp_path):

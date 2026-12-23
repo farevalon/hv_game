@@ -2,9 +2,9 @@
 
 Usage::
 
-    uv run python main.py            # export cases, serve on http://localhost:8000
+    uv run python main.py            # export cases (web + Unity), serve on http://localhost:8000
     uv run python main.py --port 9000
-    uv run python main.py --no-serve # export only
+    uv run python main.py --no-serve # export only (web/data and unity/Assets/StreamingAssets)
     uv run python main.py --kanban   # serve only the kanban dashboard (no export)
 """
 
@@ -18,14 +18,18 @@ import socket
 import sys
 from pathlib import Path
 
-from hv_game.cases.loader import ROOT, export_pool, load_pool
+from hv_game.cases.loader import EXPORT_PATH, ROOT, UNITY_EXPORT_PATH, export_pool, load_pool
 
 WEB_DIR = ROOT / "web"
 
 
-def build() -> Path:
-    """Validate the case pool and write ``web/data/cases.json``."""
-    return export_pool(load_pool())
+def build() -> list[Path]:
+    """Validate the case pool and write it for both games: ``web/data/cases.json`` and the Unity StreamingAssets copy.
+
+    Both files have the same content (the whole pool; each game picks the release at run time).
+    """
+    pool = load_pool()
+    return [export_pool(pool, EXPORT_PATH), export_pool(pool, UNITY_EXPORT_PATH)]
 
 
 BOARD = ROOT / "kanban" / "board.json"
@@ -130,7 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.kanban:
         return serve(args.port, kanban_only=True) or 0
     try:
-        print(f"wrote {build()}")
+        for path in build():
+            print(f"wrote {path}")
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1

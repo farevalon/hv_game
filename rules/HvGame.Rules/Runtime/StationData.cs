@@ -7,10 +7,11 @@ namespace HvGame.Rules
 {
     // What the scene gives the rules about each station, as web/js/main.js passes it from stations.js to the Game
     // (plain data, no scene objects). The JSON names are those of game.js, so a scene can be dumped from the web game
-    // and replayed in C# (T-76). Geometry only: safety values stay in the pool.
+    // and replayed in C# (T-76). Geometry only: safety values stay in the pool. Reading is strict like PoolLoader: an
+    // unknown field fails (MissingMemberHandling.Error per type), so a field game.js adds must be added here too.
 
     /// <summary>A point in metres (x and z on the floor, y up).</summary>
-    [Preserve]
+    [Preserve, JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
     public sealed class Vec3
     {
         /// <summary>Create the origin (for JSON).</summary>
@@ -35,7 +36,7 @@ namespace HvGame.Rules
     }
 
     /// <summary>A position on the floor (x, z), metres; also used for a horizontal unit direction.</summary>
-    [Preserve]
+    [Preserve, JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
     public sealed class FloorPoint
     {
         /// <summary>Create the origin (for JSON).</summary>
@@ -59,7 +60,7 @@ namespace HvGame.Rules
     }
 
     /// <summary>An axis-aligned box, metres.</summary>
-    [Preserve]
+    [Preserve, JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
     public sealed class Box
     {
         /// <summary>Create an empty box (for JSON).</summary>
@@ -86,7 +87,7 @@ namespace HvGame.Rules
     /// <summary>
     /// A live part: a conductor the zone rule measures to. Background parts (always live) have no station.
     /// </summary>
-    [Preserve]
+    [Preserve, JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
     public sealed class LivePart
     {
         /// <summary>Label, e.g. "busbar" or "24 kV feeder conductors".</summary>
@@ -115,7 +116,7 @@ namespace HvGame.Rules
     /// A step target: a point and, for an extended object, its footprint <see cref="Box"/> (distances go to the box)
     /// and the unit direction its front <see cref="Facing"/> (steps work only from the front).
     /// </summary>
-    [Preserve]
+    [Preserve, JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
     public sealed class Target
     {
         /// <summary>Create a target at the origin (for JSON).</summary>
@@ -148,7 +149,7 @@ namespace HvGame.Rules
     }
 
     /// <summary>One station of the route as the rules see it.</summary>
-    [Preserve]
+    [Preserve, JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
     public sealed class StationData
     {
         /// <summary>Live parts of the station.</summary>
@@ -169,7 +170,7 @@ namespace HvGame.Rules
     /// What the player aims at when pressing E or X: a mesh of a station (<see cref="Station"/> = its route index)
     /// or of the background (null), maybe a step target, with a label and an info text.
     /// </summary>
-    [Preserve]
+    [Preserve, JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
     public sealed class Hit
     {
         /// <summary>Create an empty hit (for JSON).</summary>

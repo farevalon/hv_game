@@ -1,0 +1,22 @@
+{
+    "name": "HvGame.Tests.PlayMode",
+    "rootNamespace": "HvGame.Tests",
+    "references": [
+        "UnityEngine.TestRunner",
+        "HvGame.Rules",
+        "HvGame.Game"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

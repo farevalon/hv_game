@@ -138,7 +138,7 @@ Layer: `overlay`. New in version 2.0; its text is version 1's start-screen rules
 ```
 
 - **Data**: zone values from `pool.voltages` (`dv_m`, `dl_m`; never typed into the UI), `Game.MaxLives`,
-  `Game.RouteTimeTotal`, `EmergencyAfter`, the pass mark (see [Open questions](#open-questions-from-version-1)).
+  `Game.RouteTimeTotal`, `EmergencyAfter`, the pass mark (see [Decisions](#decisions-on-version-1s-gaps)).
 - **Opens**: Start. **Closes**: Begin (`Submit`), which locks the cursor and starts the clocks; the first message
   says *Follow the yellow line to station 1*.
 - **1024 × 576**: the key line wraps to two lines.
@@ -166,8 +166,8 @@ Layer: `overlay`. Version 1 has no settings screen: the same choices sit on the 
   `hv-task-panel`); the URL parameter `?view=` wins over the stored value, as in version 1.
 - **Opens**: Settings on Start or Pause. **Closes**: Done or `Cancel` (Esc), back to the caller.
 - **v1 → v2.0**: the task-panel toggle and mouse sensitivity are new here (version 1: `T` only, no sensitivity).
-  Whether to offer a clock option (e.g. no time limit for a first run) is open, see
-  [Open questions](#open-questions-from-version-1).
+  There is no clock option (e.g. no time limit for a first run) in 2.0, see
+  [Decisions](#decisions-on-version-1s-gaps).
 
 ### 4. HUD
 
@@ -196,13 +196,14 @@ task panel takes the left side (screen 5).
 |                 [ E: set up the barrier and sign ]   <- aim prompt (10)                      |
 |                                                                                              |
 |   +-tool bar (bottom centre)---------------------------------------------------------+       |
-|   | 1 det | 2 [[pad]] | 3 ear Q | 4 ins | 5 · | 6 · | 7 · | 8 · | 9 · | Q: last tool |       |
+|   | 1 det | 2 [[pad]] | 3 ear Q | 4 ins | 5 · | 6 · | 7 · | 8 · | 9 · | +n | Q: last |       |
 |   +----------------------------------------------------------------------------------+       |
 | +-message line (bottom, screen 9)------------------------------------------------------+     |
 | | In hand (2): Personal padlock and tag. X uses it, Q: last tool.                      |     |
 | +--------------------------------------------------------------------------------------+     |
 +----------------------------------------------------------------------------------------------+
-  [[pad]] = tool in hand (cyan frame, bold slot number); Q = badge on the previous tool's slot
+  [[pad]] = tool in hand (cyan frame, bold slot number); Q = badge on the previous tool's slot;
+  +n = number of carried tools above slot 9 (reached with the wheel), shown only when there are any
 ```
 
 - **Lives**: hearts, full ♥ for each life left and an empty ♡ outline for each lost one (shape, not only colour).
@@ -479,7 +480,7 @@ Layer: `in-scene` (full-view flash and fade planes in front of the camera; versi
   `Game.Dying`.
 - **Accessibility**: the strobe flickers; keep it below 3 flashes per second (WCAG 2.3.1) and offer *Reduce
   flashing* in Settings (a steady flash instead). Version 1's random flicker can exceed that, see
-  [Open questions](#open-questions-from-version-1).
+  [Decisions](#decisions-on-version-1s-gaps).
 - **v1 → v2.0**: no separate game-over overlay: as in version 1, the report's title says **Game over**.
 
 ### 14. Outage blackout
@@ -821,28 +822,31 @@ On `/play/` the flash schedule is `web/js/flash.js` and the palette, zone patter
 `web/js/palette.js` (its Node test checks the tokens against the table in [Palette](#palette)); Unity takes the same
 values.
 
-Things version 1 does not have or does not define (the defaults as proposed):
+Things version 1 does not have or does not define, and what 2.0 does:
 
-1. **Help, settings, briefing and message log screens do not exist in version 1.** This page adds them; confirm
-   they belong to 2.0 and not to 2.1.
+1. **Help, settings, briefing and message log screens do not exist in version 1.** They are part of 2.0 (screens 2,
+   3, 9 and 16 above).
 2. **Tool bar**: version 1 has no tool bar, only the IN HAND line and a cyan frame in the EQUIPPED row. Slots
-   above 9 are reachable only by the wheel. Proposed: show slots 1-9 and an `+n` cell; the wheel reaches the rest.
+   above 9 are reachable only by the wheel. 2.0 shows slots 1-9 and a `+n` cell (HUD wireframe, screen 4); the
+   wheel reaches the rest.
 3. **Pass mark**: 80 % is a constant in `ui.js` (`PASS_PERCENT`), not in the pool or the C# `Game.Report`.
-   Proposed: move it into `pool.yaml` or `Game` so both versions and the report share it.
-4. **Copy seed**: version 1 shows the run label but has no copy button. Proposed: add it (needs a small WebGL
+   Decided: move it into `pool.yaml` or `Game` so both versions and the report share it.
+4. **Copy seed**: version 1 shows the run label but has no copy button. Decided: add it (needs a small WebGL
    JavaScript plugin for the clipboard).
-5. **Clock option** on the start screen (e.g. a practice run without a time limit): not in version 1. Proposed:
+5. **Clock option** on the start screen (e.g. a practice run without a time limit): not in version 1. Decided:
    not in 2.0, since the time pressure is part of the emergency training.
 6. **Flashing**: version 1's electrocution flash strobes at random each frame, which can exceed 3 flashes per
-   second. Proposed: cap it in 2.0 and add *Reduce flashing*.
+   second. 2.0 caps it at 3 flashes per second at most and adds the *Reduce flashing* setting, the same as `/play/`
+   gets with T-230.
 7. **Colours**: version 1's red/green zone colours are not colour-blind safe; version 2.0 switches to Okabe-Ito
-   (above). Decide whether version 1 (frozen at `v1.0.0`, `/v1/play/`) stays as it is (proposed: yes, frozen) and
-   whether `/play/` on `main` follows.
-8. **C06 full-screen thermogram**: version 1 shows it only on the panel front. Proposed: add the optional
+   (above) with non-colour cues. `/play/` on `main` gets the same palette (T-231); the frozen `/v1/play/`
+   (`v1.0.0`) stays unchanged.
+8. **C06 full-screen thermogram**: version 1 shows it only on the panel front. Decided: add the optional
    full-screen view in 2.0 for small screens.
-9. **Restart route from Pause**: not in version 1 (only from the report). Proposed: add it, with a confirmation.
+9. **Restart route from Pause**: not in version 1 (only from the report). Decided: add it, with a confirmation.
 10. **Unused icons** `pause`, `inventory`, `interact`, `warning`, `electrocution` are defined in `icons.js` but not
     drawn anywhere in version 1; the table above gives them a use.
-11. **Game over overlay**: version 1 has none (the report title says *Game over*). Proposed: keep it so.
-12. **Keyboard focus in overlays**: version 1 only focuses Continue after an answer; the other overlays need a
-    defined focus order for gamepad and VR.
+11. **Game over overlay**: version 1 has none (the report title says *Game over*). Decided: keep it so.
+12. **Keyboard focus in overlays**: version 1 only focuses Continue after an answer. In 2.0 every overlay has a
+    default focus order, also for gamepad and VR: focus starts on the first actionable control, Tab (and the
+    gamepad's d-pad) moves in reading order, and Esc (gamepad B) closes the overlay where it can be closed.

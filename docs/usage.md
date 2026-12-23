@@ -4,9 +4,9 @@
 
 | Command | What it does |
 |---|---|
-| `uv run python main.py` | Validate the case pool, write `web/data/cases.json` and serve the game at <http://localhost:8000/> |
+| `uv run python main.py` | Validate the case pool, write `web/data/cases.json` and its Unity copy `unity/Assets/StreamingAssets/cases.json`, and serve the game at <http://localhost:8000/> |
 | `uv run python main.py --port 9000` | Same, on another port |
-| `uv run python main.py --no-serve` | Only write `web/data/cases.json` |
+| `uv run python main.py --no-serve` | Only write `web/data/cases.json` and `unity/Assets/StreamingAssets/cases.json` |
 | `uv run python main.py --kanban` | Serve only the kanban dashboard at <http://localhost:8000/kanban/> (no case export; `/` redirects there, game paths return 404). Combine with `--port` |
 
 The local server serves the `web/` folder; `Ctrl+C` stops it. A seed can be fixed in the URL:
@@ -89,6 +89,8 @@ The `hv-game` command is installed by `uv sync` (entry point `hv_game.cli:main`)
 | `uv run hv-game export` | Write the validated pool to `web/data/cases.json` |
 | `uv run hv-game export --out path.json` | Write it elsewhere |
 | `uv run hv-game export --check` | Fail if `web/data/cases.json` is missing or out of date |
+| `uv run hv-game export --unity` | Write the same JSON to `unity/Assets/StreamingAssets/cases.json` for the Unity game (version 2), creating the folders; byte-identical to `web/data/cases.json`. The whole pool goes in: the release is picked when the game starts, not at export |
+| `uv run hv-game export --unity --check` | Fail (exit 1, naming the command to run) if the Unity copy is missing or out of date |
 | `uv run hv-game cases --seed 42` | List the 5 cases (and their order) and the emergency that seed 42 selects, the same as the game |
 | `uv run hv-game cases --seed 42 --release v2.0` | The same for a release subset of the pool (`releases` in `cases/pool.yaml`); an unknown release exits with 1 and lists the known ones |
 | `uv run hv-game --pool other.yaml validate` | Use another pool file |

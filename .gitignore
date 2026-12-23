@@ -17,6 +17,8 @@ wheels/
 
 # Generated (rebuilt by `uv run python main.py`, CI and the docs build)
 web/data/cases.json
+unity/Assets/StreamingAssets/cases.json
+unity/Assets/StreamingAssets/cases.json.meta
 docs/kanban.md
 site/
 frozen/

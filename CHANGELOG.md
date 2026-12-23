@@ -33,7 +33,7 @@ All notable changes to this project are documented here. The format follows
   custom properties), with WCAG contrast helpers and the zone and clock styles; Node tests check the tokens against
   the doc's table and every text-on-fill pair at 4.5:1 or more (T-231).
 
-### Version 2 (Unity), wave 3: UI design reference (PR not opened yet)
+### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), merged 2026-12-23)
 
 #### Added
 
@@ -42,9 +42,73 @@ All notable changes to this project are documented here. The format follows
   tool bar with "Q: last tool", the SCADA full-screen view, the C06 thermogram, the death sequence and the unknown
   release error; an Okabe-Ito palette with WCAG contrast ratios and a pattern and word for every zone and state;
   the icon list of `web/js/icons.js`; VR (T-200) and mobile (T-177) notes; the UI Toolkit recommendation and
-  mapping; and the open questions version 1 leaves (T-83).
+  mapping; and the decisions on version 1's gaps (T-83).
+- `unity/`: the Unity project of version 2 (Editor 6000.7.1f1), created from the URP blank template with the Unity
+  CLI in batch mode: URP with one `URP-Web` tier, WebGL target, Force Text, visible meta files, linear colour space,
+  Input System Package only. Template samples, Collab and unused modules removed; `packages-lock.json` committed.
+  The rules library is a local package (`com.hvgame.rules`, `file:../../rules/HvGame.Rules`); `Assets/Scenes/Boot.unity`
+  (empty) is the only scene in Build Settings; game assembly `HvGame.Game`; edit-mode tests (rules assembly loads,
+  `Game.Num` prints JavaScript-style numbers under Mono, from T-78; Boot is the only build scene) and a play-mode
+  test (Boot loads) (T-84).
+- `unity/.gitignore`; `.gitattributes` keeps the `.meta` files Unity writes into `rules/HvGame.Rules` as LF text;
+  `rules/HvGame.Rules/Runtime/csc.rsp` makes CS8632 a compile error in Unity (T-84).
+- `hv-game export --unity` writes the pool to `unity/Assets/StreamingAssets/cases.json` (creating the folders),
+  byte-identical to `web/data/cases.json`; `--unity --check` fails with the command to run when the copy is missing
+  or stale. The whole pool is exported and the Unity game picks the release at run time. `main.py` writes both files
+  (with and without `--no-serve`); the file and its `.meta` are gitignored, the folder is committed with a README
+  (T-79, T-84).
+- Unity player name *HV Safety Trainer*, company *Fernando Arevalo Navas*; the `Web` quality level is WebGL's
+  default and excludes neither WebGL nor the mobile targets of version 3; uGUI removed (UI Toolkit only) (T-84).
+- `mkdocs.yml` validates link anchors (`validation: anchors: warn`), so `--strict` fails on a broken `#anchor`.
 
-### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
+#### Changed
+
+- The rules package depends on `com.unity.nuget.newtonsoft-json` 3.2.2, the Editor's built-in version, with the
+  same Newtonsoft.Json 13.0.2 DLL as the NuGet package `dotnet test` uses (verified from the Editor's tgz) (T-219).
+- pre-commit's whitespace and end-of-file hooks skip the files Unity writes itself (ProjectSettings, the lock file,
+  `.meta`, `.asset`, `.unity`, `.prefab`, `.mat`, `.inputactions`, the rules `.meta` files).
+- Docs: `docs/development.md` "Unity project (version 2)", CLAUDE.md and the README structure.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 374,434,683 tokens (5,246 in / 1,846,336 out / 10,703,739 cache write / 361,879,362 cache read), API-equivalent cost $166.54 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#38 (all work since 2026-12-22), so the lines overlap.
+
+### Version 2, trace parity and C# view models ([#38](https://github.com/farevalon/hv_game/pull/38), merged 2026-12-23)
+
+#### Added
+
+- Trace parity (T-76): `scripts/traces.mjs` records 13 scripted runs of release v2.0 from `web/js/game.js` with the
+  stations of `stations.js` at main.js's slots into `tests/parity/traces/*.json`: the whole route at full marks and
+  with typical mistakes (seeds 1, 2 and 42: every v2.0 case, E01 and E04, E04 extinguished at its 1.75 m limit), a
+  death and respawn, game over, a route time-out, an emergency time-out per emergency, tool switching (1-9, Q, the
+  wheel) and an out-of-order near-miss. The C# `TraceParityTests` replay every trace on `Game` with identical events,
+  return values, state and report, through one serializer with game.js's JSON names (`TraceJson`). `--check` (pytest
+  `tests/test_traces.py`) fails on a stale, missing or extra trace. The C11 test reads its slot-2 targets from the
+  seed-42 trace instead of literals. No difference between game.js and the C# Game was found.
+- C# view models (T-191) in `rules/HvGame.Rules/Runtime`, without UnityEngine: `TaskPanel.cs` (taskpanel.js:
+  `Model`, `GuideLabels`, `Progress`, `RunLabel`), `Scada.cs` (scada.js: the single-line diagram states from step
+  targets and the emergency's `effect`, the alarm list, `MaxAlarms`) and `Thermal.cs` (thermal.js's C06 parts:
+  `Thermogram`, `HotSpot`, `TemperatureAt`, `IronColour`, `JointReading`, and `DeltaClass` with the pool's
+  `thermography` bands). `scripts/traces.mjs` adds view-model snapshots at trace checkpoints and writes
+  `tests/parity/viewmodels.json` (thermal grid and palette, `deltaClass` at the band edges, `runLabel`, SCADA runs over
+  every emergency of the pool); `TraceParityTests` and `ViewModelParityTests` compare the C# outputs with them, and
+  `--check` covers the new snapshots. No difference between the JS and C# view models was found.
+- Trace parity follow-ups (T-233): mistakes seed 1 climbs down C02's ladder with C (`climbDown`), so every input
+  kind is replayed (a test checks it); `viewmodels.json` has a SCADA run whose alarm list overflows (`more` > 0);
+  `tests/test_traces.py` also expects `--check` to fail on a changed value and on a deleted trace;
+  `docs/development.md` names the nine traces with view snapshots and what the time-out runs record.
+
+#### Changed
+
+- `StationData`, `LivePart`, `Target`, `Box`, `Vec3`, `FloorPoint` and `Hit` are read strictly, like the pool: an
+  unknown JSON field fails (`MissingMemberHandling.Error`), so a field game.js's stations gain must be added in C#
+  too (T-233).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 354,884,198 tokens (5,062 in / 1,792,914 out / 10,316,180 cache write / 342,770,042 cache read), API-equivalent cost $159.66 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#37 (all work since 2026-12-22), so the lines overlap.
+
+### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), merged 2026-12-22)
 
 #### Added
 
