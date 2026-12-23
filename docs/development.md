@@ -29,6 +29,36 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `tests/test_zones.py`, `tests/js/game.test.mjs` and the C# rules tests (version 2) read them.
   `uv run python scripts/parity.py` regenerates them from the Python implementation and `--check` (also
   `tests/test_parity.py`) fails when they are out of date; review the diff before committing a regenerated file.
+- Trace fixtures (version 2): `tests/parity/traces/*.json`, one scripted run each of release v2.0, recorded from
+  `web/js/game.js` by `node scripts/traces.mjs`. The generator draws the run with `random.js`, builds the stations
+  with `stations.js` at the layout slots `main.js` uses (its `APPROACH_M` is read from `main.js`), and plays the
+  calls `main.js` makes: frames (`update` + `checkEquip`, with `actionFor`/`useAction`/`hint` when aiming), E, X, I,
+  1-9, Q, the wheel, answers, `closeQuestion`, `nextCase`, C. Each trace holds the station data (approach, live
+  boxes, targets with box and facing, ladder stands), the inputs and, per input, the events with their arguments, the
+  return value and the state (points, lives, clocks, hand); main.js's effect handler is replayed too (a target an
+  effect moves is recorded with the effect). Scenarios: the whole route at full marks and with typical mistakes for
+  two seeds that between them play every v2.0 case and both emergencies, plus seed 42 (C11 at slot 2); a death and
+  respawn; game over on the third death; a route time-out; an emergency time-out (outage) per emergency; tool
+  switching (1-9, Q, the wheel); an out-of-order near-miss. Positions keep at least 1e-6 m from every boundary
+  (zones, reach windows, station radius, a target's front), as `Math.hypot` and C#'s `Math.Sqrt` can differ by one
+  ulp. Case arguments are compared by id (game.js passes a copy of the emergency). The C# `TraceParityTests` replay
+  every trace through one serializer (`TraceJson`, game.js's JSON names) and compare events, results, state and
+  report (numbers within 1e-9). The generator is deterministic; `node scripts/traces.mjs --check` (also
+  `tests/test_traces.py`, skipped without Node) fails on a missing, stale or extra trace. Rerun it after changing
+  game.js, stations.js or the pool, and review the diff.
+- View-model fixtures (version 2, T-191): the same script records snapshots of `taskPanelModel` (with Guide me),
+  `guideLabels`/`guideProgress` and `scadaModel` at the checkpoints of nine traces (`VIEW_SCENARIOS`): every step
+  of the two full-marks runs with seeds 1 and 2, the tool switch, the route time-out and game over; every case, life
+  and outage of mistakes seed 1, the death and respawn run and the two emergency time-out runs. It also writes `tests/parity/viewmodels.json`: the C06 thermogram and `hotSpot`, a 17 × 17
+  grid of `temperatureAt` with its `ironColour`, palette points, `jointReading` of every case with a `thermal` block,
+  `deltaClass` at and 0.01 K around each band edge of the pool's `thermography` (and around `critical_above_c`),
+  `runLabel`, and SCADA snapshots of plain runs (targets at the origin) over every emergency of the pool, played
+  right (a snapshot after every move) and timed out (snapshots from the emergency on; the earlier ones repeat the
+  played-right run), which cover the relay and gas-gauge branches that v2.0 lacks, plus a run whose alarm list
+  overflows (`more` > 0: no-PPE warnings at a row of test parts per station). The mistakes run with seed 1 climbs
+  down C02's ladder with C (`climbDown`). The C# `TraceParityTests` and
+  `ViewModelParityTests` compare `TaskPanel.cs`, `Scada.cs` and `Thermal.cs` with them (numbers within 1e-9; colours
+  exactly, from the recorded temperature, as `Math.exp` may differ by one ulp). `--check` covers this file too.
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
 - Icon preview (developer page, not linked from the game): `web/icons-preview.html` draws every icon of
   `web/js/icons.js` on light and dark backgrounds, to check them by eye. Open it at
