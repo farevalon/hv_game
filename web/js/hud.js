@@ -5,6 +5,7 @@ import { drawIcon } from "./icons.js";
 import { drawGuideStrip } from "./guide.js";
 import { guideProgress, runLabel } from "./taskpanel.js";
 import { drawViewfinder } from "./thermal.js";
+import { flashOpacity, flashColour, FLASH_SECONDS } from "./flash.js";
 
 const DIST = 0.5; // panels sit 0.5 m in front of the eye
 
@@ -98,8 +99,11 @@ export class Hud {
     this.viewfinder = new Panel(camera, 480, 360); // thermographic camera in hand (C12): live heat map
     this.viewfinder.mesh.visible = false;
     this.flicker = false;
+    this.reduceFlash = false; // "Reduce flashing": a steady fade instead of the strobe (set by main.js)
     this.messageTime = 0;
     this.flashTime = 0;
+    this.flashElapsed = 0;
+    this.flashLength = 0;
     this.drawCross();
     this.layout();
   }
@@ -315,7 +319,8 @@ export class Hud {
     this.flashColour("rgba(229,57,53,0.45)", 0.6);
   }
 
-  /** Full-view flash in `colour` for `seconds`; `flicker` makes it strobe (electrocution). */
+  /** Full-view flash in `colour` for `seconds`; `flicker` makes it strobe (electrocution, on the capped schedule of
+   * flash.js: at most 3 flashes a second). */
   flashColour(colour, seconds, flicker = false) {
     const p = this.flash;
     p.clear();
@@ -324,12 +329,14 @@ export class Hud {
     p.commit();
     p.mesh.visible = true;
     this.flashTime = seconds;
+    this.flashElapsed = 0;
+    this.flashLength = seconds;
     this.flicker = flicker;
   }
 
-  /** White/blue strobing flash of an electrocution. */
-  electrocuted(seconds = 0.8) {
-    this.flashColour("rgba(225,240,255,0.85)", seconds, true);
+  /** Electrocution flash: the white-blue strobe, or with "Reduce flashing" a steady red fade (flash.js). */
+  electrocuted(seconds = FLASH_SECONDS) {
+    this.flashColour(flashColour(this.reduceFlash), seconds, true);
   }
 
   /** Black overlay with opacity `alpha` (0 = none): death fade-out and fade-in. */
@@ -349,8 +356,10 @@ export class Hud {
     if (this.messageTime > 0 && (this.messageTime -= dt) <= 0) this.message.mesh.visible = false;
     if (this.flashTime > 0 && (this.flashTime -= dt) <= 0) this.flash.mesh.visible = false;
     if (this.flashTime > 0) {
-      const base = Math.min(1, this.flashTime / 0.3);
-      this.flash.mesh.material.opacity = this.flicker ? base * (Math.random() > 0.4 ? 1 : 0.15) : base;
+      this.flashElapsed += dt;
+      this.flash.mesh.material.opacity = this.flicker
+        ? flashOpacity(this.flashElapsed, { reduced: this.reduceFlash, seconds: this.flashLength })
+        : Math.min(1, this.flashTime / 0.3);
     }
   }
 

@@ -75,7 +75,7 @@ To see what a run looks like before you play, watch the trailer (about 45 second
 | `1`–`4` | Answer a question (or click the answer) |
 | `Esc` | Pause and release the mouse |
 
-**View and sound.** The start screen and the pause screen have a *View and sound* box: **Third person (see your
+**View and sound.** The start screen and the pause screen have a *View, sound, guide and flashing* box: **Third person (see your
 worker)**, the default, or **First person**, and a **Sound** checkbox. The browser remembers both. A trainer can
 fix the view with a link: `?view=first` or `?view=third` (the link wins over the remembered choice), e.g.
 `https://farevalon.github.io/hv_game/play/?seed=42&view=first`.
@@ -87,6 +87,11 @@ if they were not completed), and the next ones are grey. The emergency kiosk get
 starts; the stations after it then move up by one (e.g. station 3 becomes 4). The task panel shows the same numbers
 in its route list, and the in-scene legend a *GUIDE* row. The markers only show the way: they change nothing in the
 scoring or the safety zones.
+
+**Reduce flashing.** The same box has a **Reduce flashing** checkbox (off by default; the browser remembers it).
+The electrocution flash is already limited to at most three flashes a second; with this option on there is no
+strobe at all: the view turns red once and fades out steadily, and the light of the lightning arc fades the same
+way. Tick it if flashing light bothers you or if you are sensitive to it (photosensitive epilepsy).
 
 **Your worker.** In third person you see your worker from behind, over the shoulder. The camera moves in when a
 cabinet or wall is between it and the worker. The worker wears what you equip: the arc-rated suit (dark navy with
@@ -291,7 +296,7 @@ are electrocuted. Switch off at the main switch first: the casualty lets go and 
 call 112 and give first aid.
 
 What you see: a lightning arc jumps from the nearest point of the live part to your worker, with a white-blue flash
-and a loud crack. The message names the part and its voltage. Your worker convulses, is thrown back and collapses;
+(two short pulses, never more than three flashes a second) and a loud crack. The message names the part and its voltage. Your worker convulses, is thrown back and collapses;
 the camera shakes and pulls out (in first person it drops and tilts to the ground). Then the screen fades to black.
 For these few seconds you cannot move and the clocks stop.
 

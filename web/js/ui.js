@@ -105,6 +105,20 @@ export class Ui {
     for (const input of document.querySelectorAll("input.sound-option")) input.checked = Boolean(sound);
     const guide = this.guideGet?.();
     for (const input of document.querySelectorAll("input.guide-option")) input.checked = Boolean(guide);
+    const reduce = this.reduceFlashGet?.();
+    for (const input of document.querySelectorAll("input.reduce-flash-option")) input.checked = Boolean(reduce);
+  }
+
+  /** Wire the "Reduce flashing" checkboxes (start and pause screens): get() → on?, set(on). */
+  bindReduceFlash(get, set) {
+    this.reduceFlashGet = get;
+    for (const input of document.querySelectorAll("input.reduce-flash-option")) {
+      input.onchange = () => {
+        set(input.checked);
+        this.syncView();
+      };
+    }
+    this.syncView();
   }
 
   /** Wire the "Guide me" checkboxes (start and pause screens): get() → on?, set(on). */

@@ -1,6 +1,7 @@
 // Scene: renderer, lights, ground, the always-live background installation and the route line.
 import * as THREE from "three";
 import { pbr, metricUv, placeProp, setMaxAnisotropy, texture } from "./assets.js";
+import { flashOpacity } from "./flash.js";
 
 // Metalness stays low: there is no environment map, so metallic surfaces (the steel maps are fully metallic) would
 // reflect nothing and render almost black; 0.12 keeps a slight sheen on galvanised steel.
@@ -466,10 +467,13 @@ export class Lightning {
     this.flicker = 0;
   }
 
-  strike(from, to, seconds = 0.6) {
+  /** `reduced` ("Reduce flashing"): the flash light fades once instead of pulsing (flash.js). */
+  strike(from, to, seconds = 0.6, { reduced = false } = {}) {
     this.from = new THREE.Vector3(from.x, from.y, from.z);
     this.to = new THREE.Vector3(to.x, to.y, to.z);
     this.time = seconds;
+    this.duration = seconds;
+    this.reduced = reduced;
     this.flicker = 0;
     this.group.visible = true;
   }
@@ -482,10 +486,12 @@ export class Lightning {
       this.light.intensity = 0;
       return;
     }
+    // The light that brightens the scene follows the capped flash schedule (at most 3 flashes a second, WCAG 2.3.1);
+    // the bolts stay visible and only change shape, so they never blink on and off.
+    this.light.intensity = 70 * flashOpacity(this.duration - this.time, { reduced: this.reduced, seconds: this.duration });
     this.flicker -= dt;
     if (this.flicker > 0) return;
     this.flicker = 0.045; // re-jag about 20 times a second
-    this.group.visible = Math.random() > 0.15; // short dark frames read as flicker
     const length = this.from.distanceTo(this.to);
     const up = new THREE.Vector3(0, 1, 0);
     this.bolts.forEach((segments, b) => {
@@ -506,6 +512,5 @@ export class Lightning {
       });
     });
     this.light.position.copy(this.from).lerp(this.to, 0.5);
-    this.light.intensity = 30 + Math.random() * 40;
   }
 }

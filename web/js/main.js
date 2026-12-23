@@ -12,6 +12,7 @@ import { GuideMarkers } from "./guide.js";
 import { scadaModel } from "./scada.js";
 import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } from "./audio.js";
 import { selectRun, newSeed, UnknownReleaseError } from "./random.js";
+import { chooseReduceFlash, REDUCE_FLASH_STORAGE_KEY } from "./flash.js";
 
 const CASES_PER_RUN = 5;
 const APPROACH_M = 2.2; // the route passes this far in front of each station
@@ -307,6 +308,16 @@ async function main() {
   const ui = new Ui();
   ui.bindView(() => controls.view, setView);
   ui.bindSound(() => !isMuted(), setSound);
+  // Reduce flashing (start/pause screens, off by default): the electrocution flash becomes one steady red fade.
+  try {
+    hud.reduceFlash = chooseReduceFlash(window.localStorage.getItem(REDUCE_FLASH_STORAGE_KEY));
+  } catch {
+    // Storage blocked: the capped strobe is used.
+  }
+  ui.bindReduceFlash(() => hud.reduceFlash, (on) => {
+    hud.reduceFlash = on;
+    remember(REDUCE_FLASH_STORAGE_KEY, on ? "on" : "off");
+  });
   player.setEquipment(new Set(), null);
   // 2D task panel (left) on flat screen; T swaps it with the in-scene legend (kept for VR). Remembered if possible.
   let panelOn = true;
@@ -375,8 +386,8 @@ async function main() {
     .on("electrocuted", (info) => {
       // Electrocution sequence (DEATH_SECONDS): arc from the live part to the body, flash, frozen input, collapse.
       const chest = controls.position.clone().add(new THREE.Vector3(0, 1.25, 0));
-      lightning.strike(info.point, chest, 0.6);
-      hud.electrocuted(0.8);
+      lightning.strike(info.point, chest, 0.6, { reduced: hud.reduceFlash });
+      hud.electrocuted();
       player.play("electrocute", { point: info.point });
       controls.frozen = true;
       death = { t: 0, gameOver: info.gameOver };

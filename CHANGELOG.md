@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### /play/: safer flash and colour-blind-safe colours (PR link pending, not merged yet)
+
+#### Changed
+
+- The electrocution flash of `/play/` strobes on a fixed schedule of at most 3 flashes a second (WCAG 2.3.1)
+  instead of flickering at random every frame; the lightning arc's light follows the same schedule and its bolts no
+  longer blink. The schedule is a pure function (`web/js/flash.js`) with Node tests over the whole
+  `DEATH_SECONDS`, at several frame rates (T-230).
+
+#### Added
+
+- *Reduce flashing* on the start and pause screens (off by default, remembered in `localStorage`): the
+  electrocution flash becomes one steady red fade (T-230).
+
 ### Version 2 (Unity), wave 3: UI design reference (PR not opened yet)
 
 #### Added
