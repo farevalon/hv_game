@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Laptop health: temperature in the monitor and the dashboard badge (PR link pending, not merged yet)
+### Laptop health: temperature in the monitor and the dashboard badge ([#43](https://github.com/farevalon/hv_game/pull/43), not merged yet)
 
 #### Added
 
