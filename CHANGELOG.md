@@ -56,8 +56,6 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 777,634,492 tokens (8,278 in / 2,752,375 out / 15,554,786 cache write / 759,319,053 cache read), API-equivalent cost $289.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#49 (all work since 2026-12-22), so the lines overlap.
 
-### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
-
 ### Live dashboard: tasks removed from main stay removed ([#49](https://github.com/farevalon/hv_game/pull/49), merged 2026-12-23)
 
 #### Fixed
@@ -66,6 +64,8 @@ All notable changes to this project are documented here. The format follows
   `docs/future-features.md`): a task missing from the base whose number is at or below the base's highest is not
   re-added from older branches; new tasks on branches (higher numbers) still show. `live.removed` counts them.
   Against the real repository the dashboard went from 62 tasks "ahead" to the 4 really in flight.
+
+### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
 
 ### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), not merged yet)
 
