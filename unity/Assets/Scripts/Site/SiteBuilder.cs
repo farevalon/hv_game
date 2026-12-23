@@ -78,7 +78,7 @@ namespace HvGame.Game
         }
 
         /// <summary>One material per colour, a copy of the pipeline's default (URP Lit) material.</summary>
-        private static Material? MaterialFor(Color32 colour, Dictionary<Color32, Material> cache)
+        internal static Material? MaterialFor(Color32 colour, Dictionary<Color32, Material> cache)
         {
             if (cache.TryGetValue(colour, out var material))
             {
@@ -108,7 +108,7 @@ namespace HvGame.Game
         }
 
         // Immediate also in play mode: the primitive's own collider must be gone before the site is used.
-        private static void DestroyNow(Object? o)
+        internal static void DestroyNow(Object? o)
         {
             if (o != null)
             {
