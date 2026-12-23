@@ -20,6 +20,30 @@ All notable changes to this project are documented here. The format follows
 - Edit-mode `ScadaViewTests` replay the E04 runs of `tests/parity/viewmodels.json` (with and without the outage) and
   compare every snapshot's alarms, `more`, device states and flags with the view and the screen; play-mode
   `ScadaSceneTests` open the view with E at the kiosk screen and close it with Esc and with E.
+- `PausePanel` (T-96, pause container, `Assets/UI/Pause/Pause.uss`): Esc (Player/Pause, gamepad Start) or losing
+  the cursor lock during play opens it and the clocks stop; it shows the run label, the current station, task, goal
+  and step with the stopped clocks (`PauseModel`, from `TaskPanel.Model`), Resume, *Restart this route* and *New
+  random route* behind a confirmation (texts of /play/; No is focused first; Yes reloads Boot with the same or a new
+  seed through `Boot.Reload` and `RunOptions.QueryFor`, so the slice stays the slice and a release stays drawn), a
+  *Reduce flashing* checkbox that sets `ElectrocutionPanel.ReduceFlash` (PlayerPrefs `hv-reduce-flashing`, now read
+  once and cached), and how to play (`HowToPlay.Controls`, /play/'s list; `tests/test_unity_controls.py` keeps it
+  equal to `web/js/help.js`). Esc closes the confirmation, else resumes.
+- `SummaryPanel` (summary container, `Assets/UI/Summary/Summary.uss`): 0.9 s after the rules' `caseDone` (a station
+  done or the emergency's outage) the case summary of version 1 (`SummaryModel`: score, penalties or *No mistakes.
+  Well done.*, recommendation, common mistake, sources); Continue (focused, Enter) calls `Game.NextCase`. Fixes: after
+  an outage the game no longer stays paused.
+- `ReportPanel` (report container, `Assets/UI/Report/Report.uss`): when the run ends (`finished`, also passed on by
+  `DeathSequence.RunEnded`) and the death sequence is over, the final report from `Game.Report` (`ReportModel`: score
+  and percent, ✓ Passed / ✗ Not passed with the pool's pass mark from `Report.PassPercent`, game over, time is up,
+  lives, one row per entry with points, `outage (0)` or `not completed (0)`); *Replay this route* (focused), *New
+  random route* and *Copy seed*: the run label, plus the replay address in a web build, through `Clipboard` and the
+  small `Assets/Plugins/WebGL/Clipboard.jslib` (Clipboard API; elsewhere `GUIUtility.systemCopyBuffer`).
+- Focus order (decision 12): each overlay focuses its first control, Tab follows the reading order, Esc closes the
+  pause screen and the SCADA view; the summary and the report need their buttons.
+- Edit-mode `RunScreenModelTests` (pause, summary and report models, restart queries, replay address, cached
+  setting); play-mode `RunScreenSceneTests`: Esc pauses and resumes with the clocks stopped and the checkbox sets
+  the setting, the summary after C01 and Enter continues into E04, an outage's summary then the report, and a
+  finished run's report with Passed and 100 %, Copy seed and New random route reloading Boot with the new seed.
 
 ### v2.0 slice: inventory, question card, messages (PR link pending, not merged yet)
 

@@ -1,0 +1,120 @@
+/* Pause screen (T-96, docs/unity-ui.md screen 15), built by PausePanel. Colours are tokens of Theme/tokens.uss only.
+   Left: run, current task, actions, confirmation and the "Reduce flashing" checkbox; right: how to play. */
+
+.pause-card {
+    width: 92%;
+    max-width: 1180px;
+}
+
+.pause-head {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--space-m);
+}
+
+.pause-run {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+}
+
+.pause-columns {
+    flex-direction: row;
+}
+
+.pause-main {
+    flex-grow: 3;
+    flex-basis: 0;
+    margin-right: var(--space-l);
+}
+
+.pause-help {
+    flex-grow: 2;
+    flex-basis: 0;
+    padding: var(--space-m);
+    border-width: 1px;
+    border-color: var(--text-muted);
+    border-radius: 4px;
+}
+
+.pause-station {
+    font-size: var(--font-small);
+    -unity-font-style: bold;
+    color: var(--text-muted);
+}
+
+.pause-title {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--text);
+    white-space: normal;
+    margin-bottom: var(--space-s);
+}
+
+.pause-line {
+    font-size: var(--font-small);
+    color: var(--text);
+    white-space: normal;
+    margin-bottom: var(--space-s);
+}
+
+.pause-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.pause-actions .overlay-button {
+    align-self: auto;
+    margin-right: var(--space-s);
+}
+
+.pause-confirm {
+    margin-top: var(--space-m);
+    padding: var(--space-m);
+    border-width: 2px;
+    border-color: var(--zone-vicinity);
+    border-radius: 6px;
+}
+
+.pause-toggle {
+    margin-top: var(--space-m);
+}
+
+.pause-toggle .unity-base-field__label,
+.pause-toggle .unity-toggle__text {
+    font-size: var(--font-small);
+    color: var(--text);
+}
+
+.pause-help-heading {
+    font-size: var(--font-small);
+    -unity-font-style: bold;
+    color: var(--text-muted);
+    margin-bottom: var(--space-s);
+}
+
+.pause-key-row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 2px;
+}
+
+/* A key cap: an outlined box, so keys read as keys without colour. */
+.pause-key {
+    font-size: var(--font-small);
+    -unity-font-style: bold;
+    color: var(--text);
+    padding: 0 var(--space-s);
+    margin-right: 4px;
+    border-width: 1px;
+    border-color: var(--text-muted);
+    border-radius: 3px;
+}
+
+.pause-key-text {
+    font-size: var(--font-small);
+    color: var(--text);
+    white-space: normal;
+    flex-shrink: 1;
+    margin-left: var(--space-s);
+}

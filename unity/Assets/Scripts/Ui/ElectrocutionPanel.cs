@@ -37,16 +37,29 @@ namespace HvGame.Game
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
         private bool _bannerShown;
 
-        /// <summary>"Reduce flashing" (PlayerPrefs <see cref="FlashSchedule.ReduceFlashKey"/>, "on"/"off"; default off).</summary>
+        private static bool? _reduceFlash;
+
+        /// <summary>
+        /// "Reduce flashing" (PlayerPrefs <see cref="FlashSchedule.ReduceFlashKey"/>, "on"/"off"; default off). Read
+        /// from PlayerPrefs once and cached (Tick reads it every frame); the pause screen's checkbox sets it (T-96).
+        /// </summary>
         public static bool ReduceFlash
         {
-            get => FlashSchedule.ChooseReduceFlash(PlayerPrefs.GetString(FlashSchedule.ReduceFlashKey, ""));
+            get => _reduceFlash ??= FlashSchedule.ChooseReduceFlash(PlayerPrefs.GetString(FlashSchedule.ReduceFlashKey, ""));
             set
             {
+                _reduceFlash = value;
                 PlayerPrefs.SetString(FlashSchedule.ReduceFlashKey, value ? "on" : "off");
                 PlayerPrefs.Save();
             }
         }
+
+        /// <summary>Drops the cached setting: the next read goes to PlayerPrefs again (tests that edit PlayerPrefs).</summary>
+        public static void ForgetReduceFlash() => _reduceFlash = null;
+
+        // Domain reload is off: read PlayerPrefs again in a new play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => _reduceFlash = null;
 
         /// <summary>The scene side of the death sequence (null before <see cref="Attach"/>).</summary>
         public DeathSequence? Sequence { get; private set; }
