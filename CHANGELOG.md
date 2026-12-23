@@ -28,7 +28,51 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 902,988,414 tokens (9,240 in / 3,062,644 out / 17,433,169 cache write / 882,483,361 cache read), API-equivalent cost $332.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#52 (all work since 2026-12-22), so the lines overlap.
 
-### /play/: pause screen with help, task and restart ([#51](https://github.com/farevalon/hv_game/pull/51), not merged yet)
+### v2.0 slice: route C01 then E04, Game scene, first-person player, greybox site ([#52](https://github.com/farevalon/hv_game/pull/52), merged 2026-12-23)
+
+#### Added
+
+- Greybox site of the Game scene (T-87, `Assets/Scripts/Site/`), built at runtime from the pool's `layout`:
+  `SitePlan` (pure) ports scene.js's ground, perimeter fence (2.0 m, posts at most 2.5 m apart, the 4 m closed gate
+  at `layout.start` on the entrance side), the yellow route line (start, C01's approach, the kiosk's approach at
+  `layout.emergency_slot`, start; approach 2.2 m in front of each slot as main.js) and the unfenced central
+  transformer with its 5 m portal, bushing terminals at 2.3 m (the documented exception), droppers and conductors.
+  `BackgroundLive()` gives these live parts as rule input for `Game` (GameRunner hands them over in T-252).
+  `SiteBuilder` makes one primitive per part with flat URP Lit colours (route and live parts from the unity-ui.md
+  palette) and box colliders on ground, fence, gate and structures. `SiteDimensions` holds scene.js's sizes, each
+  naming its source line; safety values stay in the pool.
+- Edit-mode `SiteTests`: the fence lies at `area_m / 2` and closes every side but the gate, the gate sits at the
+  start, nothing is taller than `max_structure_height_m`, live parts are at least `live_part_min_height_m` except the
+  documented bushings and droppers, the background live parts equal the traces' (`/play/`'s), the route points come
+  from the pool, and the builder puts colliders on solid parts only.
+- `FirstPersonPlayer` (T-89, `Assets/Scripts/Player/`): a CharacterController capsule (radius 0.25 m) with the camera
+  at v1's eye height 1.7 m, walk 2.2 / run 3.6 m/s, mouse look 0.0022 rad/pixel with pitch within ±1.4 rad, collisions
+  that set `Bumped` (the contact rule's input), the area limit `layout.area_m / 2 - 0.3` (not a bump), and the cursor
+  lock on a click (a refused lock leaves the cursor free and logs nothing). It reports feet x/z and elevation 0 for
+  `Game.Update`; GameRunner spawns it in T-252. `PlayerMotion` holds the pure maths, `PlayerActions` the Player map.
+- Edit-mode tests: one actions asset that is the project-wide one, every Player action bound on keyboard/mouse, no
+  control shared by two Player actions, v1's keys, no direct device reads in scripts; the clamp keeps the player
+  inside the limit. Play-mode tests (CI): walk, wall bump, limit, frozen input, cursor lock without log entries.
+- `SliceRoute.Route` (T-251): the one constant of the v2.0.0 slice, case C01 then emergency E04, played by Boot when
+  the address names no release (the seed is still read and shown; `?release=v2.0` still draws with the seed). The
+  rules place E04 after C01 (`Min(EmergencyAfter, 1) = 1`). For comparison, `/v1/play/?seed=35` starts with C01 and
+  draws E04.
+- Game scene (`Assets/Scenes/Game.unity`, second in Build Settings) with a `GameRunner` stub; Start stores the ready
+  run (pool, route, the rules `Game`) in the static `RunContext` and loads it.
+- Edit-mode `SliceRouteTests` (constant, default run, `?release=v2.0` against `tests/parity/seeds.json`, unknown
+  release, handover); play-mode tests for the slice's start screen and the Game scene load.
+
+#### Changed
+
+- The template's `InputSystem_Actions.inputactions` became `Assets/Input/HvGame.inputactions` (same GUID, still the
+  project-wide actions): its Player map now has the game's actions (Move, Look, Sprint, LockCursor, Interact,
+  UseHeldTool, Inventory, SelectSlot1-9, CycleTool, NextTool, ToggleView, ToggleTaskPanel, ToggleSound, ClimbDown,
+  Pause) with keyboard/mouse and gamepad bindings; the UI map is unchanged.
+- The start screen shows the slice's two stations with their titles and briefings (heading and run label name the
+  slice); a drawn release looks as before. An absent or empty `?release=` now plays the slice instead of drawing
+  from `v2.0`.
+
+### /play/: pause screen with help, task and restart ([#51](https://github.com/farevalon/hv_game/pull/51), merged 2026-12-23)
 
 #### Added
 
@@ -119,7 +163,6 @@ All notable changes to this project are documented here. The format follows
   re-added from older branches; new tasks on branches (higher numbers) still show. `live.removed` counts them.
   Against the real repository the dashboard went from 62 tasks "ahead" to the 4 really in flight.
 
-### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
 
 ### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), not merged yet)
 

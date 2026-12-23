@@ -1,0 +1,95 @@
+#nullable enable
+
+using System;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// Pure movement and look maths of the first-person player (no UnityEngine, so edit-mode tests cover it). Values
+    /// are version 1's (web/js/controls.js: WALK, RUN, EYE_HEIGHT, the 0.0022 rad/pixel mouse look, the ±1.4 rad pitch;
+    /// web/js/main.js: the movement limit <c>layout.area_m / 2 - 0.3</c>). Not game rules: those stay in the rules'
+    /// <c>Game</c>; the player only feeds its feet position and <c>bumped</c> to <c>Game.Update</c>.
+    /// </summary>
+    public static class PlayerMotion
+    {
+        /// <summary>Walking speed, m/s (controls.js WALK).</summary>
+        public const float WalkSpeed = 2.2f;
+
+        /// <summary>Running speed with Sprint held, m/s (controls.js RUN).</summary>
+        public const float RunSpeed = 3.6f;
+
+        /// <summary>Camera height above the feet in first person, metres (controls.js EYE_HEIGHT).</summary>
+        public const float EyeHeight = 1.7f;
+
+        /// <summary>Margin between the area edge and the movement limit, metres (main.js).</summary>
+        public const float LimitMargin = 0.3f;
+
+        /// <summary>Mouse look, radians per pixel of pointer movement (controls.js).</summary>
+        public const float MouseRadiansPerPixel = 0.0022f;
+
+        /// <summary>Stick look at full deflection, radians per second (gamepad; no v1 equivalent).</summary>
+        public const float StickRadiansPerSecond = 2.5f;
+
+        /// <summary>Largest pitch up or down, radians (controls.js clamps the pivot to ±1.4).</summary>
+        public const float MaxPitch = 1.4f;
+
+        /// <summary>The movement limit for a square area of side <paramref name="areaM"/>: |x|, |z| ≤ area/2 − 0.3.</summary>
+        public static float Limit(double areaM)
+        {
+            if (!(areaM > 2 * LimitMargin))
+            {
+                throw new ArgumentOutOfRangeException(nameof(areaM), areaM, "area must be larger than twice the margin");
+            }
+            return (float)(areaM / 2 - LimitMargin);
+        }
+
+        /// <summary>Clamps one coordinate to [−limit, limit].</summary>
+        public static float Clamp(float value, float limit) => Math.Max(-limit, Math.Min(limit, value));
+
+        /// <summary>
+        /// The horizontal step for a move input (x = strafe right, y = forward, each −1..1) at heading
+        /// <paramref name="yaw"/> (radians, 0 = facing +z, positive turns towards +x as Unity's Y rotation).
+        /// Diagonals are normalised like v1; a stick's partial deflection keeps its length below 1.
+        /// </summary>
+        public static (float dx, float dz) Step(float moveX, float moveY, float yaw, bool sprint, float dt)
+        {
+            var length = (float)Math.Sqrt(moveX * moveX + moveY * moveY);
+            if (length < 1e-4f || dt <= 0)
+            {
+                return (0f, 0f);
+            }
+            if (length > 1f)
+            {
+                moveX /= length;
+                moveY /= length;
+            }
+            var distance = (sprint ? RunSpeed : WalkSpeed) * dt;
+            var sin = (float)Math.Sin(yaw);
+            var cos = (float)Math.Cos(yaw);
+            // forward = (sin, cos), right = (cos, −sin) in (x, z).
+            return ((sin * moveY + cos * moveX) * distance, (cos * moveY - sin * moveX) * distance);
+        }
+
+        /// <summary>
+        /// Limits a step from (x, z) so the end stays inside the limit; returns the allowed step. Reaching the limit
+        /// is not a bump (v1's tryMove clamps first and sets <c>bumped</c> only for obstacles).
+        /// </summary>
+        public static (float dx, float dz) ClampStep(float x, float z, float dx, float dz, float limit) =>
+            (Clamp(x + dx, limit) - x, Clamp(z + dz, limit) - z);
+
+        /// <summary>
+        /// New (yaw, pitch) after a look input: pointer deltas are pixels (no <paramref name="dt"/>), stick values are
+        /// rates (scaled by <paramref name="dt"/>). Pitch is positive looking down (Unity's X rotation) and clamped.
+        /// </summary>
+        public static (float yaw, float pitch) Look(float yaw, float pitch, float lookX, float lookY, bool pointer,
+            float dt)
+        {
+            var scale = pointer ? MouseRadiansPerPixel : StickRadiansPerSecond * dt;
+            yaw += lookX * scale;
+            pitch = Math.Max(-MaxPitch, Math.Min(MaxPitch, pitch - lookY * scale));
+            const float tau = (float)(2 * Math.PI);
+            yaw %= tau;
+            return (yaw, pitch);
+        }
+    }
+}

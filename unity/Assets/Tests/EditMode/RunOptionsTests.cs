@@ -33,6 +33,8 @@ namespace HvGame.Tests
             Assert.AreEqual(42, options.Seed);
             Assert.AreEqual("v2.0", options.Release);
             Assert.IsTrue(options.SeedFromAddress);
+            Assert.IsTrue(options.ReleaseFromAddress);
+            Assert.IsFalse(options.PlaysSlice, "a release in the address draws");
         }
 
         [TestCase(null)]
@@ -46,6 +48,7 @@ namespace HvGame.Tests
             Assert.AreEqual(123, options.Seed);
             Assert.AreEqual(RunOptions.DefaultRelease, options.Release);
             Assert.IsFalse(options.SeedFromAddress);
+            Assert.IsTrue(options.PlaysSlice, "no release in the address plays the slice");
         }
 
         [Test]

@@ -20,7 +20,8 @@ web/data/cases.json
 unity/Assets/StreamingAssets/cases.json
 unity/Assets/StreamingAssets/cases.json.meta
 docs/kanban.md
-site/
+# the docs build at the root only (not unity/Assets/Scripts/Site/: git on Windows ignores case)
+/site/
 frozen/
 docs/cases.md
 

@@ -98,20 +98,31 @@ Two halves joined by one JSON file:
 - **Unity project (`unity/`, version 2)**: Editor 6000.7.1f1, URP (one tier, `Assets/Settings/URP-Web*.asset`),
   WebGL target, Force Text, Input System only, linear colour space. `Packages/manifest.json` links the rules as
   `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` (so Unity writes `.meta` files into `rules/HvGame.Rules`;
-  commit them; `Runtime/csc.rsp` makes CS8632 an error). `Assets/Scenes/Boot.unity` is the only scene in Build
-  Settings; `Assets/Scripts/HvGame.Game.asmdef` is the game assembly; tests in `Assets/Tests/EditMode` and
+  commit them; `Runtime/csc.rsp` makes CS8632 an error). Build Settings hold `Assets/Scenes/Boot.unity`, then
+  `Assets/Scenes/Game.unity` (loaded by Start; the run is handed over in the static `RunContext`); `Assets/Scripts/HvGame.Game.asmdef` is the game assembly; tests in `Assets/Tests/EditMode` and
   `Assets/Tests/PlayMode`. Run the Editor in batchmode only (`-batchmode -nographics`); details in
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
-  Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant
-  in Boot, not a pool release, since a release needs 5 cases), simple geometry, released at `/unity/` and frozen at
+  Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
+  `SliceRoute.Route` in `Assets/Scripts/Boot/`, played when the address names no release; not a pool release, since
+  a release needs 5 cases; `/v1/play/?seed=35` starts with C01 and draws E04, for comparison), simple geometry, released at `/unity/` and frozen at
   `/v2/unity/`; WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
   release `v2.0` stays the trace-parity subset. Everything else is in `docs/future-features.md` (v2.1 and later).
 
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
   (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
-  page address (`RunOptions`; the default release `v2.0` lives only in `RunOptions.DefaultRelease`; an unknown
-  release shows the known ones with Start disabled, never a fallback), draws with `Selection.SelectRun` and shows
-  the UI Toolkit start screen (`Assets/UI/`, see docs/unity-ui.md). New Unity code and assets need their `.meta`
+  page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`
+  lives only in `RunOptions.DefaultRelease`; an unknown release shows the known ones with Start disabled, never a
+  fallback), draws with `Selection.SelectRun` and shows
+  the UI Toolkit start screen (`Assets/UI/`, see docs/unity-ui.md). All input goes through the one actions asset
+  `Assets/Input/HvGame.inputactions` (project-wide; `PlayerActions` wraps its Player map; never read devices directly).
+  `Assets/Scripts/Player/`: `FirstPersonPlayer` (CharacterController, eye camera, cursor lock on click) reports feet
+  x/z, elevation 0 and `Bumped` for `Game.Update`; `PlayerMotion` is its pure maths (area limit area/2 - 0.3).
+  `Assets/Scripts/Site/` (T-87): `SitePlan` is the greybox site as data from the pool's `layout` (ground, fence 2.0 m
+  with the gate at `layout.start`, the route line start → approaches → start, the unfenced transformer with its
+  bushings at 2.3 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
+  traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
+  sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up.
+  New Unity code and assets need their `.meta`
   files committed.
 
 Invariants that span files:

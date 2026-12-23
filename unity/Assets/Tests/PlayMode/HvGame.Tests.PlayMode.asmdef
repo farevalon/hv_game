@@ -4,7 +4,8 @@
     "references": [
         "UnityEngine.TestRunner",
         "HvGame.Rules",
-        "HvGame.Game"
+        "HvGame.Game",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

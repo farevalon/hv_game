@@ -1,0 +1,80 @@
+using System;
+using HvGame.Game;
+using NUnit.Framework;
+
+namespace HvGame.Tests
+{
+    /// <summary>T-89: the movement maths, above all the area limit area/2 − 0.3 (web/js/main.js).</summary>
+    public class PlayerMotionTests
+    {
+        private const float Eps = 1e-4f;
+
+        [Test]
+        public void LimitIsHalfTheAreaMinusTheMargin()
+        {
+            Assert.AreEqual(9.7f, PlayerMotion.Limit(20), Eps);
+            Assert.Throws<ArgumentOutOfRangeException>(() => PlayerMotion.Limit(0.5));
+            Assert.Throws<ArgumentOutOfRangeException>(() => PlayerMotion.Limit(double.NaN));
+        }
+
+        [Test]
+        public void ClampStepKeepsThePlayerInsideTheLimit()
+        {
+            var limit = PlayerMotion.Limit(20);
+            var rng = new Random(89);
+            for (var i = 0; i < 2000; i++)
+            {
+                var x = (float)(rng.NextDouble() * 2 - 1) * limit;
+                var z = (float)(rng.NextDouble() * 2 - 1) * limit;
+                var dx = (float)(rng.NextDouble() * 2 - 1) * 30;
+                var dz = (float)(rng.NextDouble() * 2 - 1) * 30;
+                var (sx, sz) = PlayerMotion.ClampStep(x, z, dx, dz, limit);
+                Assert.LessOrEqual(Math.Abs(x + sx), limit + Eps);
+                Assert.LessOrEqual(Math.Abs(z + sz), limit + Eps);
+            }
+        }
+
+        [Test]
+        public void ClampStepLetsTheOtherAxisSlide()
+        {
+            var (dx, dz) = PlayerMotion.ClampStep(9.7f, 0f, 1f, 0.5f, 9.7f);
+            Assert.AreEqual(0f, dx, Eps);
+            Assert.AreEqual(0.5f, dz, Eps);
+        }
+
+        [Test]
+        public void StepFollowsTheHeadingAtWalkAndRunSpeed()
+        {
+            var (dx, dz) = PlayerMotion.Step(0, 1, 0, false, 1);
+            Assert.AreEqual(0f, dx, Eps);
+            Assert.AreEqual(PlayerMotion.WalkSpeed, dz, Eps);
+            (dx, dz) = PlayerMotion.Step(0, 1, (float)(Math.PI / 2), true, 0.5f);
+            Assert.AreEqual(PlayerMotion.RunSpeed / 2, dx, Eps);
+            Assert.AreEqual(0f, dz, Eps);
+            (dx, dz) = PlayerMotion.Step(1, 0, 0, false, 1); // strafe right at heading +z is +x
+            Assert.AreEqual(PlayerMotion.WalkSpeed, dx, Eps);
+            Assert.AreEqual(0f, dz, Eps);
+        }
+
+        [Test]
+        public void DiagonalsAreNotFaster()
+        {
+            var (dx, dz) = PlayerMotion.Step(1, 1, 0.3f, false, 1);
+            Assert.AreEqual(PlayerMotion.WalkSpeed, Math.Sqrt(dx * dx + dz * dz), Eps);
+            Assert.AreEqual((0f, 0f), PlayerMotion.Step(0, 0, 0, true, 1));
+        }
+
+        [Test]
+        public void LookScalesPointerAndStickAndClampsPitch()
+        {
+            var (yaw, pitch) = PlayerMotion.Look(0, 0, 100, 0, true, 1);
+            Assert.AreEqual(100 * PlayerMotion.MouseRadiansPerPixel, yaw, Eps);
+            (yaw, _) = PlayerMotion.Look(0, 0, 1, 0, false, 0.1f);
+            Assert.AreEqual(PlayerMotion.StickRadiansPerSecond * 0.1f, yaw, Eps);
+            (_, pitch) = PlayerMotion.Look(0, 0, 0, -10000, true, 1);
+            Assert.AreEqual(PlayerMotion.MaxPitch, pitch, Eps, "moving the mouse down looks down, up to the limit");
+            (_, pitch) = PlayerMotion.Look(0, 0, 0, 10000, true, 1);
+            Assert.AreEqual(-PlayerMotion.MaxPitch, pitch, Eps);
+        }
+    }
+}

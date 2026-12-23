@@ -150,14 +150,22 @@ visible Editor window.
 
 ```text
 unity/
-  Assets/Scenes/Boot.unity          boot scene (camera, Boot + start screen), the only scene in Build Settings
+  Assets/Scenes/Boot.unity          boot scene (camera, Boot + start screen), first in Build Settings
+  Assets/Scenes/Game.unity          game scene Start loads (GameRunner stub until T-252), second in Build Settings
   Assets/Scripts/HvGame.Game.asmdef the game assembly (references HvGame.Rules and Unity.InputSystem)
-  Assets/Scripts/Boot/              Boot, RunOptions, BootResult, StartScreen (T-85)
+  Assets/Scripts/Boot/              Boot, RunOptions, BootResult, StartScreen (T-85), SliceRoute, RunContext (T-251)
+  Assets/Scripts/Run/               GameRunner, the Game scene's entry (T-251; T-252 builds the world)
+  Assets/Scripts/Player/            FirstPersonPlayer (CharacterController, eye camera, cursor lock), PlayerActions,
+                                    PlayerMotion (pure: speeds, look, area limit area/2 - 0.3) (T-89)
+  Assets/Scripts/Site/              SitePlan (pure: the greybox site from the pool's layout: ground, fence + gate at
+                                    layout.start, route line, unfenced transformer and 5 m portal; background live
+                                    parts for Game), SiteBuilder (primitives, colliders), SiteDimensions (T-87)
+  Assets/Input/HvGame.inputactions  the one actions asset, the project-wide actions: Player map (every game input)
+                                    and the template's UI map (UI Toolkit); no script reads devices directly
   Assets/UI/                        UI Toolkit: PanelSettings, Theme/ (Hv.tss, tokens.uss), Screens/ (Start)
   Assets/Settings/URP-Web*.asset    the one URP tier (pipeline + renderer); a mobile tier gets a URP-Mobile pair
   Assets/Tests/EditMode             edit-mode tests (HvGame.Tests.EditMode, Editor only)
   Assets/Tests/PlayMode             play-mode tests (HvGame.Tests.PlayMode)
-  Assets/InputSystem_Actions.inputactions   the Input System's project-wide actions (from the template)
   Packages/manifest.json            packages; packages-lock.json is committed
   ProjectSettings/                  Force Text YAML
 ```
@@ -242,23 +250,34 @@ the project or starting a batchmode run (the CI Unity job does the same).
   command-line arguments `-seed N -release R` elsewhere, or from `Boot.QueryOverride` in tests.
   `Boot.CaseIds` is the drawn route (the emergency at its position) for browser checks (T-102).
 - `RunOptions` reads the address like /play/: the seed is the leading integer of `?seed=` (JavaScript `parseInt`)
-  if it is >= 0, else a random seed below 1,000,000; an absent or empty `?release=` means
-  `RunOptions.DefaultRelease` (`v2.0`, the one place that value lives; T-199 switches to the whole pool).
-- `BootResult.Create` parses the pool with the rules package's `PoolLoader`, draws the run with
-  `Selection.SelectRun` and creates the rules `Game` (with placeholder stations until M4 builds the world). An
+  if it is >= 0, else a random seed below 1,000,000; an absent or empty `?release=` plays the slice
+  (`RunOptions.PlaysSlice`, below) and keeps `RunOptions.DefaultRelease` (`v2.0`) only as the label of the release
+  that would be drawn.
+- **The v2.0.0 slice** (T-251): `SliceRoute.Route` in `Assets/Scripts/Boot/SliceRoute.cs` is the one constant of
+  the route version 2.0.0 plays, case C01 then emergency E04 (not a pool release: a release needs five cases). Boot
+  plays it when the address names no release, so the seed draw is ignored (the seed is still read and shown);
+  `?release=v2.0` still draws with the seed as before. The rules place E04 at `Min(Game.EmergencyAfter, 1) = 1`,
+  after C01. To compare with version 1, `/v1/play/?seed=35` starts with C01 and draws E04 (`uv run hv-game cases
+  --seed 35`).
+- `BootResult.Create` parses the pool with the rules package's `PoolLoader`, takes the slice's cases by id (a missing
+  id is a load error) or draws the run with `Selection.SelectRun`, and creates the rules `Game` (with placeholder stations until M4 builds the world). An
   unknown release (also a wrong case such as `V2.0`) is never replaced: the start screen names the bad value and
   the known releases, and Start stays disabled, as in /play/. A bad pool is a load error.
 - `StartScreen` with a `PanelRenderer` (UI Toolkit, `Assets/UI/Screens/Start.uxml` and `Start.uss`,
   `Assets/UI/PanelSettings.asset` at 1366 x 768 with the theme `Assets/UI/Theme/Hv.tss`, which imports the default
-  runtime theme and `tokens.uss`, the palette of [Unity UI](unity-ui.md#palette)) shows the run label, the five
-  stations with id and voltage, the emergency line and the route clock. Start acts once; the briefing and the
-  world come with M4. On a load error only the message and Reload are shown.
+  runtime theme and `tokens.uss`, the palette of [Unity UI](unity-ui.md#palette)) shows the run label, the stations
+  with id and voltage and the route clock: for the slice C01 and the emergency E04 with their titles and briefings,
+  for a drawn release the five stations and the emergency line. Start acts once: it stores the ready `BootResult`
+  (pool, route and the rules `Game`) in the static `RunContext` and loads the Game scene, whose `GameRunner` takes it
+  over (T-252 builds the world from it). On a load error only the message and Reload are shown.
 
-Tests: edit mode `RunOptionsTests` (address parsing) and `BootResultTests` (bad JSON, unknown release, ready run);
+Tests: edit mode `RunOptionsTests` (address parsing), `BootResultTests` (bad JSON, unknown release, ready run) and
+`SliceRouteTests` (the slice constant, the default run, `?release=v2.0` against the fixture, the `RunContext` handover);
 play mode `BootTests` loads the Boot scene and checks that seed 42 with `v2.0` draws the cases and emergency of
 `tests/parity/seeds.json` (the fixture generated from the Python selection, the same as
 `uv run hv-game cases --seed 42 --release v2.0`), that an unknown release keeps Start disabled with the known
-releases named, that a missing `cases.json` shows the load error, and that an empty `?release=` plays `v2.0`.
+releases named, that a missing `cases.json` shows the load error, that an empty `?release=` plays the slice with
+both briefings, and that Start loads the Game scene with the same `Game` instance.
 
 ### WebGL build
 
