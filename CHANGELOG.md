@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### /play/: safer flash and colour-blind-safe colours (PR link pending, not merged yet)
+### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), not merged yet)
 
 #### Changed
 
