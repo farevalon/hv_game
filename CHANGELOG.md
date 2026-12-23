@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Kanban dashboard: live view across branches (PR link pending, not merged yet)
+### Kanban dashboard: live view across branches ([#41](https://github.com/farevalon/hv_game/pull/41), not merged yet)
 
 #### Changed
 
