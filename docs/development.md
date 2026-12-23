@@ -413,11 +413,12 @@ server therefore also serves `/kanban/live.json`, computed on every request by `
 CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before
 `uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json`
 (`hv_game.kanban.health`), refreshed every 5 s (the monitor samples every 5 s). Levels (CPU is a rolling average of about 2 minutes; with Turbo Boost off the
-temperature rule protects the hardware, so the CPU limits are relaxed): GREEN (CPU below 80 % and RAM below 80 %: work
-may start; three agents below 50 % CPU, 70 % RAM and 75 °C, two below 65 % CPU and 75 % RAM, else one), YELLOW (CPU
-80-90 % or RAM 80-85 %: start nothing new), RED (CPU above 90 % or RAM above 85 % for more than 3 minutes, or CPU
-above 95 % / RAM above 90 % at once: pause agents after their current command). Recovery needs a margin: RED to YELLOW
-below 85 % CPU and 80 % RAM, YELLOW to GREEN below 75 % CPU and 75 % RAM. With Core Temp logging to
+temperature rule protects the hardware, so the CPU limits are relaxed): GREEN (CPU below 80 % and RAM below 85 %: work
+may start; three agents below 50 % CPU, 70 % RAM and 75 °C, two below 65 % CPU and 75 % RAM, else one, and with RAM
+80-85 % only light work: no browser tests or Unity builds), YELLOW (CPU 80-90 % or RAM 85-90 %: start nothing new), RED
+(CPU or RAM above 90 % for more than 3 minutes, or CPU above 95 % / RAM above 93 % at once: pause agents after their
+current command). Recovery needs a margin: RED to YELLOW below 85 % CPU and RAM, YELLOW to GREEN below 75 % CPU and
+80 % RAM. Full RAM does not harm the hardware, it only swaps; heat does, hence the strict temperature rule. With Core Temp logging to
 `D:\Tools\CoreTemp`, the monitor adds the hottest core's temperature (cores must never reach 95 °C: YELLOW from 83 °C
 average, RED from 88 °C average for over a minute or 92 °C on any core at once) and the badge shows it. The badge shows the monitor's own state; without the
 variable, or with a log older than two minutes, it says the monitor is off. The route answers to localhost only.

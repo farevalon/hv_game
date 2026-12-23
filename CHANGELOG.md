@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Laptop health: RAM ceiling 90 % (PR link pending, not merged yet)
+
+#### Changed
+
+- RAM limits raised (user decision; full RAM only swaps, it does not harm the hardware): GREEN below 85 %, YELLOW
+  85-90 %, RED above 90 % for 3 minutes or 93 % at once. With RAM 80-85 % only one light agent works (no browser tests
+  or Unity builds). CPU and temperature limits unchanged.
+
 ### Touching live parts or an energised casualty electrocutes ([#45](https://github.com/farevalon/hv_game/pull/45), not merged yet)
 
 #### Changed
