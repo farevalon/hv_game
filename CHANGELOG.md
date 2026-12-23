@@ -35,6 +35,10 @@ All notable changes to this project are documented here. The format follows
   custom properties), with WCAG contrast helpers and the zone and clock styles; Node tests check the tokens against
   the doc's table and every text-on-fill pair at 4.5:1 or more (T-231).
 
+#### Usage
+
+**Claude Code usage:** 1 session, 413,616,120 tokens (5,664 in / 1,989,835 out / 11,756,662 cache write / 399,863,959 cache read), API-equivalent cost $182.39 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#39 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), merged 2026-12-23)
 
 #### Added
