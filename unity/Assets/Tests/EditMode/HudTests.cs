@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using HvGame.Game;
@@ -169,11 +170,14 @@ namespace HvGame.Tests
             Assert.AreEqual("route clock", model.Clock.Caption);
             Assert.AreEqual("HAND EMPTY (1-9 / wheel / Q)", model.HandBottom);
 
-            // The zone from Game.Update's result at C01's approach.
-            var approach = game.Stations[0].Approach;
-            var update = game.Update(0, approach.X, approach.Z, false);
-            var withZone = HudModel.Of(game, update, "");
-            Assert.IsNotNull(update.Nearest, "C01's live parts are in range at its approach");
+            // The zone from Game.Update's result in C01's vicinity zone. Boot's game has placeholder stations (no live
+            // parts), so this uses the game RunPlan builds for the Game scene, at HudSceneTests' vicinity point.
+            var planned = RunPlan.For(run.Pool, run.Cases, run.Emergency, run.Options.Seed).Game;
+            var (vx, vz) = VicinityPoint(planned, 0);
+            var update = planned.Update(0, vx, vz, false);
+            var withZone = HudModel.Of(planned, update, "");
+            Assert.IsNotNull(update.Nearest, "C01's live parts are in range in its vicinity zone");
+            Assert.AreEqual(Zone.Vicinity, update.Nearest.Zone, "the rules put the point in the vicinity zone");
             Assert.AreEqual(HudFormat.ZoneOf(update.Nearest.Zone).Text, withZone.Zone.Text);
             Assert.AreEqual(HudFormat.Distance(update.Nearest.Distance), withZone.Distance);
 
@@ -185,6 +189,23 @@ namespace HvGame.Tests
             Assert.IsTrue(holding.Tools.Slots[0].Held);
             Assert.AreEqual(tool.Id, holding.Tools.Slots[0].Id);
             Assert.AreEqual("IN HAND 1 · Q: next tool", holding.HandTop);
+        }
+
+        // Halfway between DL and DV in front of C01's first live part, towards its approach (as HudSceneTests).
+        private static (double X, double Z) VicinityPoint(HvGame.Rules.Game game, int index)
+        {
+            var station = game.Stations[index];
+            var part = station.Live[0];
+            var level = game.Pool.Voltages[part.Voltage];
+            var box = part.Box;
+            double cx = (box.Min.X + box.Max.X) / 2, cz = (box.Min.Z + box.Max.Z) / 2;
+            double vx = station.Approach.X - cx, vz = station.Approach.Z - cz;
+            var length = Math.Sqrt(vx * vx + vz * vz);
+            vx /= length;
+            vz /= length;
+            var half = Math.Abs(vx) * (box.Max.X - box.Min.X) / 2 + Math.Abs(vz) * (box.Max.Z - box.Min.Z) / 2;
+            var reach = half + FirstPersonPlayer.BodyRadius + (level.DlM + level.DvM) / 2;
+            return (cx + vx * reach, cz + vz * reach);
         }
 
         [Test]
