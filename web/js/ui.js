@@ -2,7 +2,13 @@
 import { iconDataUrl } from "./icons.js";
 import { drawScada } from "./scadadraw.js";
 import { runLabel } from "./taskpanel.js";
+import { clockLow, cssVariables } from "./palette.js";
 const $ = (id) => document.getElementById(id);
+
+// The palette (palette.js) as CSS custom properties for the overlays and the task panel: one source of the colours.
+if (typeof document !== "undefined") {
+  for (const [name, value] of Object.entries(cssVariables())) document.documentElement.style.setProperty(name, value);
+}
 const PASS_PERCENT = 80;
 
 function escape(text) {
@@ -29,13 +35,20 @@ function img(id, size, opts) {
   return url ? `<img src="${url}" width="${size}" height="${size}" alt="">` : "";
 }
 
+/** A clock of the task panel; low time (palette.js clockLow) adds the class tp-low (orange outline) and the word LOW,
+ * so the warning is not colour alone. */
+function clockHtml(cls, title, iconId, seconds, total) {
+  const low = clockLow(seconds, total);
+  return `<span class="${cls}${low ? " tp-low" : ""}" title="${title}${low ? ": low time" : ""}">${img(iconId, 18, { dark: true })} ${clockText(seconds)}${low ? " <b>LOW</b>" : ""}</span>`;
+}
+
 /** HTML of the task panel for a taskPanelModel() result. All pool text is escaped. */
 export function taskPanelHtml(m) {
   const hearts = Array.from({ length: m.maxLives }, (_, i) => img("lives", 18, { dark: true, active: i < m.lives })).join("");
   const head = `<div class="tp-head"><span class="tp-lives" title="Lives">${hearts || `♥ ${m.lives}`}</span>
     <span>Score <b>${m.score}</b></span>
-    <span class="tp-clock" title="Route clock">${img("clock", 18, { dark: true })} ${clockText(m.routeSeconds)}</span>
-    ${m.emergencySeconds === null ? "" : `<span class="tp-emergency" title="Emergency countdown">${img("emergency", 18, { dark: true })} ${clockText(m.emergencySeconds)}</span>`}</div>`;
+    ${clockHtml("tp-clock", "Route clock", "clock", m.routeSeconds, m.routeTotal)}
+    ${m.emergencySeconds === null ? "" : clockHtml("tp-emergency", "Emergency countdown", "emergency", m.emergencySeconds, m.emergencyTotal)}</div>`;
   const route = m.route.map((r) => {
     const extra = r.status === "done" ? `${r.points}` : r.status === "outage" ? "outage" : r.status === "missed" ? "not completed" : "";
     const label = r.emergency ? "!" : r.number;

@@ -82,15 +82,15 @@ fix the view with a link: `?view=first` or `?view=third` (the link wins over the
 
 **Guide me.** The same box has a **Guide me** checkbox (off by default; the browser remembers it). With it on, a
 numbered marker floats above every station of your run, in the order you visit them, and you can see it through
-walls and equipment: the **current station** is a large yellow number, finished stations show a green ✓ (a red ✗
-if they were not completed), and the next ones are grey. The emergency kiosk gets its number only when the alarm
+walls and equipment: the **current station** is a large yellow number, finished stations show a bluish-green ✓ (a
+vermillion ✗ if they were not completed), and the next ones are grey. The emergency kiosk gets its number only when the alarm
 starts; the stations after it then move up by one (e.g. station 3 becomes 4). The task panel shows the same numbers
 in its route list, and the in-scene legend a *GUIDE* row. The markers only show the way: they change nothing in the
 scoring or the safety zones.
 
 **Reduce flashing.** The same box has a **Reduce flashing** checkbox (off by default; the browser remembers it).
 The electrocution flash is already limited to at most three flashes a second; with this option on there is no
-strobe at all: the view turns red once and fades out steadily, and the light of the lightning arc fades the same
+strobe at all: the view turns red (dark vermillion) once and fades out steadily, and the light of the lightning arc fades the same
 way. Tick it if flashing light bothers you or if you are sensitive to it (photosensitive epilepsy).
 
 **Your worker.** In third person you see your worker from behind, over the shoulder. The camera moves in when a
@@ -163,13 +163,14 @@ A semi-transparent panel on the left of the screen shows what to do. It does not
 prompt, and the browser remembers whether you hid it with `T`.
 
 - **Top:** your **lives** as hearts (grey: lost), your **score**, the **route clock** and, while the emergency runs,
-  its **countdown** in red.
+  its **countdown** in vermillion. When little time is left a clock turns orange, gets an outline and the word
+  **LOW**.
 - **Route:** all stations in order, including the emergency (its title appears when the alarm starts), each with
   its voltage and status (with **Guide me** on, each number is the one on the marker above the station):
-    - ✓ green with the points: station done;
+    - ✓ bluish green with the points: station done;
     - ▶ yellow, highlighted: the **current station**;
-    - ⚡ red *outage*: the emergency countdown ran out;
-    - ✗ red *not completed*: the run ended (game over or time-up) before it was finished;
+    - ⚡ vermillion *outage*: the emergency countdown ran out;
+    - ✗ vermillion *not completed*: the run ended (game over or time-up) before it was finished;
     - ○ grey: still to do.
 - **Current task:** the station's title, voltage and briefing, then its steps: ✓ done, ▶ the **current step**
   (highlighted), ○ still to do. **Needs:** shows, with their icons, the PPE or tools the current step requires that
@@ -189,21 +190,27 @@ will use.
 
 The status panel shows the **nearest live part**, its voltage, and your distance to it in metres. Distance is
 measured from the surface of your body and from your raised hand (2.25 m above the floor), so parts overhead
-count too. The colour tells you the zone:
+count too. The bar at its left edge, its colour and the word next to the distance tell you the zone; the bar's
+pattern and the word are there so that you can tell the zones apart without seeing colours (the colours are the
+colour-blind-safe Okabe-Ito set):
 
-| Colour | Zone | 24 kV | 460 V / 240 V | What happens |
-|---|---|---|---|---|
-| Green | Safe | more than 1.5 m | more than 0.5 m | Nothing |
-| Amber | Vicinity zone (DV) | 0.22 m to 1.5 m | contact to 0.5 m | Allowed only with the level's PPE; a warning sound plays. Without the PPE: −20, once per part and station. Nobody stops you |
-| Red | Live working zone (DL) | 0.22 m or closer | contact | You are **electrocuted** and lose a life. Nobody pulls you back |
-| Grey | No live part within 6 m | | | Nothing |
+| Bar | Word | Zone | 24 kV | 460 V / 240 V | What happens |
+|---|---|---|---|---|---|
+| Solid, bluish green | **SAFE** | Safe | more than 1.5 m | more than 0.5 m | Nothing |
+| Hatched, orange | **⚠ VICINITY ZONE** | Vicinity zone (DV) | 0.22 m to 1.5 m | contact to 0.5 m | Allowed only with the level's PPE; a warning sound plays. Without the PPE: −20, once per part and station. Nobody stops you |
+| Cross-hatched, vermillion | **⛔ LIVE WORKING ZONE!** | Live working zone (DL) | 0.22 m or closer | contact | You are **electrocuted** and lose a life. Nobody pulls you back |
+| Dotted outline, grey | **none in range** | No live part within 6 m | | | Nothing |
 
 The values come from the [case pool](cases.md) and the [safety basis](safety-basis.md). When a station has been
 isolated and earthed as part of its steps, its parts are no longer live and stop counting.
 
 Below the meter, **EQUIPPED** shows an icon for each item you wear or carry. An unsuitable item is struck through
-in red. The two small icons at the top right show the view mode (`V`) and whether sound is on (`M`). At the bottom is the **clock**: the route
-clock in white (amber when little time is left) or the emergency countdown in red.
+with a vermillion diagonal. The two small icons at the top right show the view mode (`V`) and whether sound is on (`M`). At the bottom is the **clock**: the route
+clock in white or the emergency countdown in vermillion. When little time is left (under a minute, or under a
+quarter of the total) the clock turns orange, gets a pulsing outline and its caption adds **LOW TIME**.
+
+The messages at the bottom of the view are blue (information), bluish green (success), orange with dark text
+(warning) and dark vermillion (danger); their text has a contrast ratio of at least 4.5:1.
 
 ## The inventory
 
@@ -235,12 +242,12 @@ summary is open. If it runs out, the run ends with the report titled **Time is u
 the seed): transformer overtemperature, feeder protection trip, SF6 low-pressure alarm, or smoke from a 460 V
 panel. What happens:
 
-1. A siren sounds, the alarm text appears and the task panel shows the emergency and its countdown in red (the in-scene legend: **⚠ EMERGENCY**).
+1. A siren sounds, the alarm text appears and the task panel shows the emergency and its countdown in vermillion (the in-scene legend: **⚠ EMERGENCY**).
 2. Go to the **control kiosk** near the entrance: it is off the yellow route and marked by the **blue beacon**;
    its alarm lamp blinks.
 3. Work through the emergency's steps like a station: acknowledge the alarm, check from a safe place, answer the
    decisions, use the controls (and, for the fire, the right extinguisher).
-4. The **emergency countdown** (red) runs instead of the route clock; the route clock waits until the emergency
+4. The **emergency countdown** (vermillion) runs instead of the route clock; the route clock waits until the emergency
    is over. The countdown is also a base plus a time per step.
 
 **The SCADA screen.** The control kiosk has a screen below its controls, as in a real substation control room. It
@@ -386,7 +393,7 @@ settings and close other heavy tabs.
 
 **The clock stopped.**
 That is intended. The route clock pauses while a menu, the inventory, a question or a summary is open, and it
-waits while the emergency runs (the red emergency countdown runs instead). It starts again when you return to
+waits while the emergency runs (the vermillion emergency countdown runs instead). It starts again when you return to
 the route.
 
 **The lights went out and the siren stopped.**

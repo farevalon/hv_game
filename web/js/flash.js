@@ -2,6 +2,7 @@
 // flash at each moment, as a pure function, so Node tests can prove the limit over the whole DEATH_SECONDS.
 // Version 1 strobed at random every frame (up to ~30 changes a second); here the strobe has a fixed period of
 // FLASH_PERIOD_S (2.5 flashes a second at most) and "Reduce flashing" replaces it with one steady fade.
+import { PALETTE, rgba } from "./palette.js";
 
 export const REDUCE_FLASH_STORAGE_KEY = "hv-reduce-flashing";
 export const FLASH_SECONDS = 0.8; // length of the electrocution flash (strobe or steady fade)
@@ -34,7 +35,8 @@ export function flashOpacity(t, { reduced = false, seconds = FLASH_SECONDS } = {
   return envelope * (phase < FLASH_ON_S ? 1 : FLASH_DIM);
 }
 
-/** Colour of the full-view flash: white-blue strobe, or the steady red fade with "Reduce flashing". */
+/** Colour of the full-view flash: white-blue strobe, or with "Reduce flashing" the steady red fade (the palette's
+ * dark vermillion, `fill-danger`). */
 export function flashColour(reduced) {
-  return reduced ? "rgb(179, 71, 0)" : "rgba(225, 240, 255, 0.85)";
+  return reduced ? rgba(PALETTE["fill-danger"], 1) : "rgba(225, 240, 255, 0.85)";
 }

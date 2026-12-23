@@ -14,11 +14,20 @@ All notable changes to this project are documented here. The format follows
   instead of flickering at random every frame; the lightning arc's light follows the same schedule and its bolts no
   longer blink. The schedule is a pure function (`web/js/flash.js`) with Node tests over the whole
   `DEATH_SECONDS`, at several frame rates (T-230).
+- `/play/` uses the colour-blind-safe palette instead of version 1's red and green in the HUD canvas, the in-scene
+  legend, the task panel, the Guide-me markers, the messages and the unsuitable-item strike. The distance meter's bar
+  is solid (SAFE), hatched (⚠ VICINITY ZONE), cross-hatched (⛔ LIVE WORKING ZONE!) or dotted (none in range); a low
+  clock turns orange with a pulsing outline and LOW TIME (task panel: an outline and LOW); the warning message has
+  dark text; panels are 88 % opaque so the contrast table holds. The start screen shows the zones as patterned
+  badges. The frozen `/v1/play/` is unchanged (T-231).
 
 #### Added
 
 - *Reduce flashing* on the start and pause screens (off by default, remembered in `localStorage`): the
   electrocution flash becomes one steady red fade (T-230).
+- `web/js/palette.js`: the Okabe-Ito tokens and contrast table of `docs/unity-ui.md` in one module (also set as CSS
+  custom properties), with WCAG contrast helpers and the zone and clock styles; Node tests check the tokens against
+  the doc's table and every text-on-fill pair at 4.5:1 or more (T-231).
 
 ### Version 2 (Unity), wave 3: UI design reference (PR not opened yet)
 

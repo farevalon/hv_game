@@ -90,7 +90,7 @@ test("the setting is off by default and persists as on/off; the reduced fade is 
   assert.equal(chooseReduceFlash(null), false);
   assert.equal(chooseReduceFlash("off"), false);
   assert.equal(chooseReduceFlash("on"), true);
-  assert.match(flashColour(true), /^rgb\(179, 71, 0\)$/);
+  assert.equal(flashColour(true), "rgba(179, 71, 0, 1)", "the palette's fill-danger (dark vermillion)");
   assert.notEqual(flashColour(false), flashColour(true));
 });
 

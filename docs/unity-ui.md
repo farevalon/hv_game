@@ -814,6 +814,10 @@ Not designed yet; this page keeps it possible:
 browser game `/play/` on main (T-230, T-231); the frozen `/v1/play/` stays unchanged. The pass mark moves into the
 pool (T-232).
 
+On `/play/` the flash schedule is `web/js/flash.js` and the palette, zone patterns and clock cues are
+`web/js/palette.js` (its Node test checks the tokens against the table in [Palette](#palette)); Unity takes the same
+values.
+
 Things version 1 does not have or does not define (the defaults as proposed):
 
 1. **Help, settings, briefing and message log screens do not exist in version 1.** This page adds them; confirm
