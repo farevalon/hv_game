@@ -133,3 +133,40 @@ export function taskPanelModel(game, position = null, { guide = false } = {}) {
     current,
   };
 }
+
+/**
+ * What the pause screen shows of the run (T-241), derived only from a taskPanelModel() result `m` (no rules of its
+ * own): {station: "Station n of N" | "Emergency" | null (no entry current), title, voltage, emergency, goal (the
+ * briefing), step: null | {number, total, text}, needs, hint, done (route entries completed), outage (emergency
+ * timed out), missed (passed or ended without being completed; T-245), total (route entries,
+ * the emergency included), stations (route entries without the emergency), score, lives, maxLives, routeSeconds,
+ * routeTotal, emergencySeconds, emergencyTotal}.
+ */
+export function pauseSummary(m) {
+  const entry = m.route.find((r) => r.status === "current") ?? null;
+  const stations = m.route.filter((r) => !r.emergency).length;
+  const c = m.current;
+  const stepIndex = c ? c.steps.findIndex((s) => s.status === "current") : -1;
+  return {
+    station: !entry ? null : entry.emergency ? "Emergency" : `Station ${entry.number} of ${stations}`,
+    title: c?.title ?? null,
+    voltage: c?.voltage ?? "",
+    emergency: Boolean(c?.emergency),
+    goal: c?.briefing ?? "",
+    step: stepIndex < 0 ? null : { number: stepIndex + 1, total: c.steps.length, text: c.steps[stepIndex].text },
+    needs: c?.needs ?? [],
+    hint: c?.hint ?? "",
+    done: m.route.filter((r) => r.status === "done").length,
+    outage: m.route.filter((r) => r.status === "outage").length,
+    missed: m.route.filter((r) => r.status === "missed").length,
+    total: m.route.length,
+    stations,
+    score: m.score,
+    lives: m.lives,
+    maxLives: m.maxLives,
+    routeSeconds: m.routeSeconds,
+    routeTotal: m.routeTotal,
+    emergencySeconds: m.emergencySeconds,
+    emergencyTotal: m.emergencyTotal,
+  };
+}

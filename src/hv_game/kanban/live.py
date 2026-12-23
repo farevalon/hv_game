@@ -89,7 +89,9 @@ def merge_boards(base: dict, overlays: list[Overlay], warnings: list[str] | None
     ``worktree`` or ``branch``; ``ahead`` is true when the status comes from elsewhere and is not on the base board
     yet; ``base_status`` is the base's status (``None`` for a task the base does not have); ``committed`` the date
     of the source's last commit (``None`` for the base). The board gets
-    ``live = {"sources", "ahead", "warnings"}``.
+    ``live = {"sources", "ahead", "removed", "warnings"}``. Tasks the base no longer has but whose number is at or
+    below its highest (removed there, e.g. moved to ``docs/future-features.md``) are not re-added; ``removed`` counts
+    them.
     """
     warnings = [] if warnings is None else warnings
     base_tasks = _tasks(base, LOCAL, warnings)
@@ -100,6 +102,14 @@ def merge_boards(base: dict, overlays: list[Overlay], warnings: list[str] | None
             if current is None or RANK[task["status"]] > RANK[current[0]["status"]]:
                 chosen[tid] = (task, overlay)
 
+    # A task missing from the base whose number is at or below the base's highest was removed there (e.g. moved to
+    # docs/future-features.md): older branches must not bring it back. New tasks on branches get higher numbers.
+    highest = max((_task_id_key(tid)[1] for tid in base_tasks if _task_id_key(tid)[0] == 0), default=0)
+    removed = [
+        tid for tid in chosen if tid not in base_tasks and _task_id_key(tid)[0] == 0 and _task_id_key(tid)[1] <= highest
+    ]
+    for tid in removed:
+        del chosen[tid]
     order = [t["id"] for t in base.get("tasks") or [] if isinstance(t, dict) and t.get("id") in base_tasks]
     order += sorted((tid for tid in chosen if tid not in base_tasks), key=_task_id_key)
     tasks = []
@@ -125,6 +135,7 @@ def merge_boards(base: dict, overlays: list[Overlay], warnings: list[str] | None
         "sources": [{"name": LOCAL, "kind": LOCAL, "committed": None}]
         + [{"name": o.name, "kind": o.kind, "committed": o.committed} for o in overlays],
         "ahead": sum(t["live"]["ahead"] for t in tasks),
+        "removed": len(removed),
         "warnings": list(warnings),
     }
     return result

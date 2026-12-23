@@ -73,7 +73,27 @@ To see what a run looks like before you play, watch the trailer (about 45 second
 | `M` | Sound on or off |
 | `T` | Show or hide the task panel (left); when it is hidden, the legend is drawn in the 3D view instead |
 | `1`–`4` | Answer a question (or click the answer) |
-| `Esc` | Pause and release the mouse |
+| `Esc` | Pause and release the mouse; on the pause screen, `Esc` resumes (see [Pause screen](#pause-screen)) |
+
+### Pause screen
+
+`Esc` (or switching to another window) pauses the run. The clocks stop while the pause screen is open. It shows:
+
+- **Resume**, **Restart this route** and **New random route** at the top. *Restart this route* starts the same
+  stations and emergency again (same seed and release); *New random route* draws new ones (a release in the link is
+  kept). Both ask first, because your progress in this run is lost: click *Yes* to go on or *Cancel* (or press
+  `Esc`) to go back.
+- **Current task and goal**: the station you are at (e.g. *Station 2 of 5*, or *Emergency*), the case title with its
+  voltage, its goal, the current step and the equipment it still needs, then how far you are (stations done, and
+  any lost to an outage or missed, score, lives) and the clocks.
+- **How to play**: the same controls list as the start screen, and the legend of the distance meter: **✓ SAFE**
+  (solid), **⚠ VICINITY ZONE** (hatched; only with the PPE when your task needs it) and **⛔ LIVE WORKING ZONE!**
+  (cross-hatched; never).
+- The *View, sound, guide and flashing* box (below).
+
+The keyboard works too: the focus starts on *Resume*, `Tab` moves through the buttons and options, and `Esc`
+resumes. After `Esc` the browser does not hand the mouse back by itself: you can walk with the keys at once, and a
+click on the view lets you look around with the mouse again. On a small screen, scroll inside the pause card.
 
 **View and sound.** The start screen and the pause screen have a *View, sound, guide and flashing* box: **Third person (see your
 worker)**, the default, or **First person**, and a **Sound** checkbox. The browser remembers both. A trainer can
@@ -400,7 +420,8 @@ another web server run `uv run python main.py --no-serve` first.
 Click inside the 3D view: the browser only hands the mouse to the game after a click (pointer lock).
 
 **The mouse suddenly stopped turning the view and the game paused.**
-`Esc` (or switching windows) releases the mouse and pauses the game. Click *Resume*, or click the view again.
+`Esc` (or switching windows) releases the mouse and pauses the game. Click *Resume*, or click the view again
+(after `Esc` resumes the game, the keys work at once, but the mouse needs a click on the view).
 
 **The game is slow or the view stays black.**
 The game needs WebGL. Use a current Chrome, Edge or Firefox, enable hardware acceleration in the browser

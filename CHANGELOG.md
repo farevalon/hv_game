@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### v2.0 slice: greybox site (PR link pending, not merged yet)
+### v2.0 slice: route C01 then E04, Game scene, first-person player, greybox site ([#52](https://github.com/farevalon/hv_game/pull/52), not merged yet)
 
 #### Added
 
@@ -23,11 +23,6 @@ All notable changes to this project are documented here. The format follows
   start, nothing is taller than `max_structure_height_m`, live parts are at least `live_part_min_height_m` except the
   documented bushings and droppers, the background live parts equal the traces' (`/play/`'s), the route points come
   from the pool, and the builder puts colliders on solid parts only.
-
-### v2.0 slice: first-person player (PR link pending, not merged yet)
-
-#### Added
-
 - `FirstPersonPlayer` (T-89, `Assets/Scripts/Player/`): a CharacterController capsule (radius 0.25 m) with the camera
   at v1's eye height 1.7 m, walk 2.2 / run 3.6 m/s, mouse look 0.0022 rad/pixel with pitch within ±1.4 rad, collisions
   that set `Bumped` (the contact rule's input), the area limit `layout.area_m / 2 - 0.3` (not a bump), and the cursor
@@ -36,18 +31,6 @@ All notable changes to this project are documented here. The format follows
 - Edit-mode tests: one actions asset that is the project-wide one, every Player action bound on keyboard/mouse, no
   control shared by two Player actions, v1's keys, no direct device reads in scripts; the clamp keeps the player
   inside the limit. Play-mode tests (CI): walk, wall bump, limit, frozen input, cursor lock without log entries.
-
-#### Changed
-
-- The template's `InputSystem_Actions.inputactions` became `Assets/Input/HvGame.inputactions` (same GUID, still the
-  project-wide actions): its Player map now has the game's actions (Move, Look, Sprint, LockCursor, Interact,
-  UseHeldTool, Inventory, SelectSlot1-9, CycleTool, NextTool, ToggleView, ToggleTaskPanel, ToggleSound, ClimbDown,
-  Pause) with keyboard/mouse and gamepad bindings; the UI map is unchanged.
-
-### v2.0 slice: route C01 then E04 and the Game scene (PR link pending, not merged yet)
-
-#### Added
-
 - `SliceRoute.Route` (T-251): the one constant of the v2.0.0 slice, case C01 then emergency E04, played by Boot when
   the address names no release (the seed is still read and shown; `?release=v2.0` still draws with the seed). The
   rules place E04 after C01 (`Min(EmergencyAfter, 1) = 1`). For comparison, `/v1/play/?seed=35` starts with C01 and
@@ -59,9 +42,45 @@ All notable changes to this project are documented here. The format follows
 
 #### Changed
 
+- The template's `InputSystem_Actions.inputactions` became `Assets/Input/HvGame.inputactions` (same GUID, still the
+  project-wide actions): its Player map now has the game's actions (Move, Look, Sprint, LockCursor, Interact,
+  UseHeldTool, Inventory, SelectSlot1-9, CycleTool, NextTool, ToggleView, ToggleTaskPanel, ToggleSound, ClimbDown,
+  Pause) with keyboard/mouse and gamepad bindings; the UI map is unchanged.
 - The start screen shows the slice's two stations with their titles and briefings (heading and run label name the
   slice); a drawn release looks as before. An absent or empty `?release=` now plays the slice instead of drawing
   from `v2.0`.
+
+### /play/: pause screen with help, task and restart ([#51](https://github.com/farevalon/hv_game/pull/51), merged 2026-12-23)
+
+#### Added
+
+- The pause screen (`Esc`) of `/play/` shows how to play (the controls and the distance meter legend ✓ SAFE,
+  ⚠ VICINITY ZONE, ⛔ LIVE WORKING ZONE! with their patterns from `palette.js`), the current task and goal (station,
+  case and voltage, goal, current step and what it still needs, stations done, score, lives and the stopped clocks,
+  from `taskPanelModel`) and **Restart this route** (same seed and release) and **New random route** (keeps the
+  release), each behind a confirmation that the run's progress is lost (docs/unity-ui.md screens 15 and 16,
+  decision 9). It keeps the view, sound, Guide me and Reduce flashing options; the card scrolls on small screens
+  (1024 × 576) with the buttons kept on top. Focus starts on Resume, Tab follows the reading order, and Esc resumes
+  or cancels the confirmation (T-241).
+- `web/js/help.js`: the controls list and zone legend, one source for the start and pause screens;
+  `pauseSummary(model)` in `taskpanel.js` and `pauseTaskHtml` in `ui.js`. Node tests in `tests/js/help.test.mjs`.
+- The help list of the start and pause screens names the answer keys `1`–`4` and the SCADA screen controls (`E` on
+  the kiosk's screen opens it full screen, `Esc` or `E` closes it), as the user guide does (T-244).
+- The pause screen's progress also counts the stations passed through an outage or missed, apart from the done ones
+  ("Done 2 of 6, 1 outage, 1 missed"; only what happened is named) (T-245).
+- The pause dialog keeps the keyboard focus inside its card: `Tab` after the last option goes back to Resume (or the
+  confirmation's buttons), `Shift`+`Tab` on the first goes to the last, and a focus outside the card comes back in;
+  a radio group is one stop (`trapFocus` in `ui.js`) (T-246).
+
+#### Changed
+
+- The start screen's controls are rendered from `help.js` as a two-column list instead of two lines of HTML.
+- After `Esc` resumes from the pause screen the browser refuses the pointer lock (Esc is not a user gesture), so the
+  run goes on with the keyboard and a message asks for a click on the view to look around; `Esc` pauses again.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 805,374,695 tokens (8,460 in / 2,801,412 out / 15,756,389 cache write / 786,808,434 cache read), API-equivalent cost $297.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#50 (all work since 2026-12-22), so the lines overlap.
 
 ### Version 2, Unity boot and WebGL build ([#50](https://github.com/farevalon/hv_game/pull/50), not merged yet)
 
@@ -113,7 +132,17 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 777,634,492 tokens (8,278 in / 2,752,375 out / 15,554,786 cache write / 759,319,053 cache read), API-equivalent cost $289.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#49 (all work since 2026-12-22), so the lines overlap.
 
-### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
+### Live dashboard: tasks removed from main stay removed ([#49](https://github.com/farevalon/hv_game/pull/49), merged 2026-12-23)
+
+#### Fixed
+
+- The live board no longer brings back tasks that were removed from the checkout's board (e.g. the 64 moved to
+  `docs/future-features.md`): a task missing from the base whose number is at or below the base's highest is not
+  re-added from older branches; new tasks on branches (higher numbers) still show. `live.removed` counts them.
+  Against the real repository the dashboard went from 62 tasks "ahead" to the 4 really in flight.
+
+
+### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), not merged yet)
 
 #### Changed
 
