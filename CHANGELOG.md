@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format follows
   board (version 3 mobile, the other v2.0 and v2.1 cases, VR, Unity polish, version 1 polish, tooling), grouped,
   by their old ids. `tests/test_kanban.py` checks that task ids are unique.
 
+#### Usage
+
+**Claude Code usage:** 1 session, 690,376,485 tokens (7,708 in / 2,618,564 out / 14,227,790 cache write / 673,522,423 cache read), API-equivalent cost $263.06 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#47 (all work since 2026-12-22), so the lines overlap.
+
 ### Q steps to the next carried tool ([#47](https://github.com/farevalon/hv_game/pull/47), not merged yet)
 
 #### Changed
