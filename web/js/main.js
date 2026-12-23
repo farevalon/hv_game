@@ -308,12 +308,16 @@ async function main() {
   const ui = new Ui();
   ui.bindView(() => controls.view, setView);
   ui.bindSound(() => !isMuted(), setSound);
-  // Reduce flashing (start/pause screens, off by default): the electrocution flash becomes one steady red fade.
+  // Reduce flashing (start/pause screens): the electrocution flash becomes one steady red fade. With nothing stored
+  // (or storage blocked) the system's "reduce motion" setting decides; otherwise off.
+  const prefersReducedMotion = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  let storedFlash = null;
   try {
-    hud.reduceFlash = chooseReduceFlash(window.localStorage.getItem(REDUCE_FLASH_STORAGE_KEY));
+    storedFlash = window.localStorage.getItem(REDUCE_FLASH_STORAGE_KEY);
   } catch {
-    // Storage blocked: the capped strobe is used.
+    // Storage blocked: prefers-reduced-motion decides.
   }
+  hud.reduceFlash = chooseReduceFlash(storedFlash, prefersReducedMotion);
   ui.bindReduceFlash(() => hud.reduceFlash, (on) => {
     hud.reduceFlash = on;
     remember(REDUCE_FLASH_STORAGE_KEY, on ? "on" : "off");

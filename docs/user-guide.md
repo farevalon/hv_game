@@ -88,10 +88,12 @@ starts; the stations after it then move up by one (e.g. station 3 becomes 4). Th
 in its route list, and the in-scene legend a *GUIDE* row. The markers only show the way: they change nothing in the
 scoring or the safety zones.
 
-**Reduce flashing.** The same box has a **Reduce flashing** checkbox (off by default; the browser remembers it).
-The electrocution flash is already limited to at most three flashes a second; with this option on there is no
-strobe at all: the view turns red (dark vermillion) once and fades out steadily, and the light of the lightning arc fades the same
-way. Tick it if flashing light bothers you or if you are sensitive to it (photosensitive epilepsy).
+**Reduce flashing.** The same box has a **Reduce flashing** checkbox; the browser remembers it. Until you choose,
+it follows your system's *reduce motion* setting (off unless that is on). Without it, an electrocution shows a
+white-blue strobe of two short pulses (0.8 s, never more than three flashes a second); the lightning arc pulses with
+it and changes shape only with each pulse. With it on there is no strobe at all: the view turns red (dark
+vermillion) once and fades out steadily, and the lightning arc keeps one shape and fades the same way. Tick it if
+flashing light bothers you or if you are sensitive to it (photosensitive epilepsy).
 
 **Your worker.** In third person you see your worker from behind, over the shoulder. The camera moves in when a
 cabinet or wall is between it and the worker. The worker wears what you equip: the arc-rated suit (dark navy with
@@ -303,7 +305,7 @@ are electrocuted. Switch off at the main switch first: the casualty lets go and 
 call 112 and give first aid.
 
 What you see: a lightning arc jumps from the nearest point of the live part to your worker, with a white-blue flash
-(two short pulses, never more than three flashes a second) and a loud crack. The message names the part and its voltage. Your worker convulses, is thrown back and collapses;
+(two short pulses, never more than three flashes a second; with *Reduce flashing* one steady red fade) and a loud crack. The message names the part and its voltage. Your worker convulses, is thrown back and collapses;
 the camera shakes and pulls out (in first person it drops and tilts to the ground). Then the screen fades to black.
 For these few seconds you cannot move and the clocks stop.
 

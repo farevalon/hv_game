@@ -10,10 +10,12 @@ All notable changes to this project are documented here. The format follows
 
 #### Changed
 
-- The electrocution flash of `/play/` strobes on a fixed schedule of at most 3 flashes a second (WCAG 2.3.1)
-  instead of flickering at random every frame; the lightning arc's light follows the same schedule and its bolts no
-  longer blink. The schedule is a pure function (`web/js/flash.js`) with Node tests over the whole
-  `DEATH_SECONDS`, at several frame rates (T-230).
+- The electrocution flash of `/play/` strobes on a fixed schedule (two white-blue pulses in 0.8 s, at most 3
+  flashes a second, WCAG 2.3.1) instead of flickering at random every frame. The violation alarm that game.js emits
+  in the same tick no longer replaces it. The lightning arc's light and bolts fade with the same schedule, and the
+  bolts change shape once per pulse instead of about 20 times a second. The schedule is a pure function
+  (`web/js/flash.js`); Node tests cover the whole `DEATH_SECONDS` at several frame rates, the HUD driven through
+  `electrocuted` and `alarm`, and the lightning (T-230).
 - `/play/` uses the colour-blind-safe palette instead of version 1's red and green in the HUD canvas, the in-scene
   legend, the task panel, the Guide-me markers, the messages and the unsuitable-item strike. The distance meter's bar
   is solid (SAFE), hatched (⚠ VICINITY ZONE), cross-hatched (⛔ LIVE WORKING ZONE!) or dotted (none in range); a low
@@ -23,8 +25,9 @@ All notable changes to this project are documented here. The format follows
 
 #### Added
 
-- *Reduce flashing* on the start and pause screens (off by default, remembered in `localStorage`): the
-  electrocution flash becomes one steady red fade (T-230).
+- *Reduce flashing* on the start and pause screens (remembered in `localStorage`; until chosen it follows the
+  system's `prefers-reduced-motion`, otherwise off): the electrocution flash becomes one steady red fade and the
+  lightning arc keeps one shape and fades (T-230).
 - `web/js/palette.js`: the Okabe-Ito tokens and contrast table of `docs/unity-ui.md` in one module (also set as CSS
   custom properties), with WCAG contrast helpers and the zone and clock styles; Node tests check the tokens against
   the doc's table and every text-on-fill pair at 4.5:1 or more (T-231).

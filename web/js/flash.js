@@ -13,9 +13,11 @@ export const FADE_OUT_S = 0.3; // the envelope falls to 0 over the last FADE_OUT
 export const REDUCED_PEAK = 0.55; // peak opacity of the steady red fade
 export const REDUCED_RISE_S = 0.12; // the steady fade rises over this time, then falls once to 0
 
-/** "Reduce flashing" on or off from a stored "on"/"off" value (default off: the capped strobe). */
-export function chooseReduceFlash(stored) {
-  return stored === "on";
+/** "Reduce flashing" on or off: a stored "on"/"off" wins; with nothing stored, the system's prefers-reduced-motion
+ * (`prefersReducedMotion`, true or false) decides (default off: the capped strobe). */
+export function chooseReduceFlash(stored, prefersReducedMotion = false) {
+  if (stored === "on" || stored === "off") return stored === "on";
+  return Boolean(prefersReducedMotion);
 }
 
 /**
@@ -33,6 +35,12 @@ export function flashOpacity(t, { reduced = false, seconds = FLASH_SECONDS } = {
   const envelope = Math.min(1, (seconds - t) / FADE_OUT_S);
   const phase = t % FLASH_PERIOD_S;
   return envelope * (phase < FLASH_ON_S ? 1 : FLASH_DIM);
+}
+
+/** Index of the lightning bolts' jagged shape `t` seconds into a strike: a new shape once per strobe pulse (2.5 a
+ * second), or one shape for the whole strike with "Reduce flashing". */
+export function boltShape(t, { reduced = false } = {}) {
+  return reduced ? 0 : Math.floor(Math.max(t, 0) / FLASH_PERIOD_S);
 }
 
 /** Colour of the full-view flash: white-blue strobe, or with "Reduce flashing" the steady red fade (the palette's

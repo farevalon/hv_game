@@ -365,6 +365,8 @@ export class Hud {
 
   /** Vermillion full-view flash for a violation (one fade, no strobe). */
   alarm() {
+    // An electrocution emits "alarm" in the same tick: its flash (strobe or Reduce flashing) keeps running.
+    if (this.flicker && this.flashTime > 0) return;
     this.flashColour(rgba(PALETTE["zone-live"], 0.45), 0.6);
   }
 

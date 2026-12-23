@@ -2,10 +2,17 @@
 // electrocution sequence (WCAG 2.3.1), and "Reduce flashing" is one steady fade.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import { DEATH_SECONDS } from "../../web/js/game.js";
 import {
-  flashOpacity, flashColour, chooseReduceFlash, FLASH_SECONDS, FLASH_PERIOD_S, REDUCE_FLASH_STORAGE_KEY,
+  flashOpacity, flashColour, chooseReduceFlash, boltShape, FLASH_SECONDS, FLASH_PERIOD_S, REDUCE_FLASH_STORAGE_KEY,
 } from "../../web/js/flash.js";
+
+const three = new URL("../../web/vendor/three/three.module.js", import.meta.url).href;
+register(`data:text/javascript,${encodeURIComponent(`export async function resolve(s, c, n) { return s === "three" ? { url: ${JSON.stringify(three)}, shortCircuit: true } : n(s, c); }`)}`);
+const THREE = await import("three");
+const { Hud } = await import("../../web/js/hud.js");
+const { Lightning } = await import("../../web/js/scene.js");
 
 const STEP = 0.001; // 1 ms samples
 const THRESHOLD = 0.1; // a change of 10 % of full opacity counts (WCAG: 10 % relative luminance)
@@ -59,7 +66,9 @@ test("the strobe is capped at every frame rate (the HUD samples it once per fram
     // Spread the frame samples onto the 1 ms grid the counter expects.
     const grid = [];
     values.forEach((v, i) => { const until = Math.round((i * 1000) / fps); while (grid.length <= until) grid.push(v); });
-    assert.ok(maxFlashesPerSecond(transitions(grid)) <= 3, `${fps} fps`);
+    const times = transitions(grid);
+    assert.ok(times.length >= 4, `${fps} fps: the strobe flashes (at least 2 pulses seen)`);
+    assert.ok(maxFlashesPerSecond(times) <= 3, `${fps} fps`);
   }
 });
 
@@ -90,6 +99,11 @@ test("the setting is off by default and persists as on/off; the reduced fade is 
   assert.equal(chooseReduceFlash(null), false);
   assert.equal(chooseReduceFlash("off"), false);
   assert.equal(chooseReduceFlash("on"), true);
+  // Nothing stored: prefers-reduced-motion decides; a stored choice always wins.
+  assert.equal(chooseReduceFlash(null, true), true);
+  assert.equal(chooseReduceFlash("garbage", true), true);
+  assert.equal(chooseReduceFlash("off", true), false);
+  assert.equal(chooseReduceFlash("on", false), true);
   assert.equal(flashColour(true), "rgba(179, 71, 0, 1)", "the palette's fill-danger (dark vermillion)");
   assert.notEqual(flashColour(false), flashColour(true));
 });
@@ -104,4 +118,70 @@ test("the counter catches version 1's random per-frame flicker (it would fail th
     grid.push(Math.min(1, (800 - ms) / 300) * frame);
   }
   assert.ok(maxFlashesPerSecond(transitions(grid)) > 3);
+});
+
+/** A canvas whose 2D context accepts every call (Node has no canvas). */
+function stubDocument() {
+  const g = new Proxy({}, { get: (_, name) => (name === "measureText" ? () => ({ width: 0 }) : () => {}), set: () => true });
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => g }) };
+}
+
+/** Run a Hud's flash: `electrocuted` then `alarm` in the same tick (as game.js emits them), then frames of `dt`.
+ * Returns the flash opacity every 1 ms (0 once the flash panel is hidden). */
+function hudFlash(reduced, dt = 0.001) {
+  stubDocument();
+  const hud = new Hud(new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 80));
+  hud.reduceFlash = reduced;
+  hud.electrocuted();
+  hud.alarm(); // must not replace the electrocution flash
+  const values = [0];
+  for (let t = 0; t <= DEATH_SECONDS; t += dt) {
+    hud.update(dt);
+    values.push(hud.flash.mesh.visible ? hud.flash.mesh.material.opacity : 0);
+  }
+  delete globalThis.document;
+  return values;
+}
+
+test("Hud: the alarm emitted with an electrocution leaves its flash schedule alone; the two modes differ", () => {
+  const strobe = hudFlash(false);
+  const reduced = hudFlash(true);
+  const strobeTimes = transitions(strobe);
+  assert.ok(strobeTimes.length >= 4, "the strobe pulses (the alarm did not replace it with one fade)");
+  assert.ok(maxFlashesPerSecond(strobeTimes) <= 3);
+  assert.equal(transitions(reduced).length, 2, "Reduce flashing: one rise and one fall");
+  assert.ok(Math.max(...reduced) < 0.6, "the reduced fade keeps its own peak");
+  // Same as the pure schedule, sample by sample (the HUD adds dt before it reads the opacity).
+  for (const [i, v] of strobe.entries()) if (i > 0 && i < 790) assert.ok(Math.abs(v - flashOpacity(i * 0.001)) < 1e-6, `strobe at ${i} ms`);
+  assert.notDeepEqual(strobe.slice(0, 800), reduced.slice(0, 800));
+});
+
+test("Hud: an alarm on its own (vicinity zone without PPE) is still one vermillion fade", () => {
+  stubDocument();
+  const hud = new Hud(new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 80));
+  hud.alarm();
+  assert.equal(hud.flicker, false);
+  assert.ok(hud.flash.mesh.visible);
+  delete globalThis.document;
+});
+
+test("lightning bolts change shape at most 3 times a second, never with Reduce flashing, and fade with the flash", () => {
+  for (const reduced of [false, true]) {
+    for (const seconds of [0.6, DEATH_SECONDS]) {
+      const bolt = new Lightning({ add() {} });
+      bolt.strike({ x: 0, y: 2, z: 0 }, { x: 1, y: 1, z: 0 }, seconds, { reduced });
+      const changes = [];
+      let last = 0;
+      for (let ms = 1; ms <= seconds * 1000; ms++) {
+        bolt.update(0.001);
+        if (bolt.shapes !== last) { changes.push(ms / 1000); last = bolt.shapes; }
+        if (bolt.time > 0) assert.ok(Math.abs(bolt.light.intensity - 70 * flashOpacity(seconds - bolt.time, { reduced, seconds })) < 1e-9);
+      }
+      if (reduced) assert.equal(changes.length, 1, "one shape for the whole strike");
+      for (const t of changes) assert.ok(changes.filter((u) => u >= t && u < t + 1).length <= 3, `${seconds} s strike`);
+    }
+  }
+  assert.equal(boltShape(0.39), 0);
+  assert.equal(boltShape(0.41), 1);
+  assert.equal(boltShape(2.5, { reduced: true }), 0);
 });

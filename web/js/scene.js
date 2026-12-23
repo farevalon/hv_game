@@ -1,7 +1,7 @@
 // Scene: renderer, lights, ground, the always-live background installation and the route line.
 import * as THREE from "three";
 import { pbr, metricUv, placeProp, setMaxAnisotropy, texture } from "./assets.js";
-import { flashOpacity } from "./flash.js";
+import { flashOpacity, boltShape } from "./flash.js";
 
 // Metalness stays low: there is no environment map, so metallic surfaces (the steel maps are fully metallic) would
 // reflect nothing and render almost black; 0.12 keeps a slight sheen on galvanised steel.
@@ -443,7 +443,7 @@ export function buildRoute(scene, points) {
 }
 
 /**
- * Lightning arc for an electrocution: jagged, flickering bolts (thin emissive cylinders) from a live part to the
+ * Lightning arc for an electrocution: jagged bolts (thin emissive cylinders) from a live part to the
  * player, with a flash light. `strike(from, to, seconds)` starts it; call `update(dt)` every frame.
  */
 export class Lightning {
@@ -453,6 +453,8 @@ export class Lightning {
     scene.add(this.group);
     const core = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
     const glow = new THREE.MeshBasicMaterial({ color: 0x6fb7ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.materials = [[core, 0.95], [glow, 0.55]]; // with their full opacity, scaled by the flash schedule
+    this.shapes = 0; // bolt shapes drawn since the last strike (re-jags), for tests
     const geometry = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
     this.bolts = Array.from({ length: bolts }, (_, b) => Array.from({ length: segments }, () => {
       const pair = [new THREE.Mesh(geometry, core), new THREE.Mesh(geometry, glow)];
@@ -464,7 +466,6 @@ export class Lightning {
     this.light = new THREE.PointLight(0xb3d9ff, 0, 12);
     this.group.add(this.light);
     this.time = 0;
-    this.flicker = 0;
   }
 
   /** `reduced` ("Reduce flashing"): the flash light fades once instead of pulsing (flash.js). */
@@ -474,7 +475,8 @@ export class Lightning {
     this.time = seconds;
     this.duration = seconds;
     this.reduced = reduced;
-    this.flicker = 0;
+    this.shape = -1;
+    this.shapes = 0;
     this.group.visible = true;
   }
 
@@ -486,12 +488,17 @@ export class Lightning {
       this.light.intensity = 0;
       return;
     }
-    // The light that brightens the scene follows the capped flash schedule (at most 3 flashes a second, WCAG 2.3.1);
-    // the bolts stay visible and only change shape, so they never blink on and off.
-    this.light.intensity = 70 * flashOpacity(this.duration - this.time, { reduced: this.reduced, seconds: this.duration });
-    this.flicker -= dt;
-    if (this.flicker > 0) return;
-    this.flicker = 0.045; // re-jag about 20 times a second
+    // Light and bolts follow the capped flash schedule (at most 3 flashes a second, WCAG 2.3.1): their brightness is
+    // flashOpacity, and the bolts take a new jagged shape only once per strobe pulse (boltShape), never with
+    // "Reduce flashing" (one shape that fades).
+    const elapsed = this.duration - this.time;
+    const level = flashOpacity(elapsed, { reduced: this.reduced, seconds: this.duration });
+    this.light.intensity = 70 * level;
+    for (const [material, full] of this.materials) material.opacity = full * level;
+    const shape = boltShape(elapsed, { reduced: this.reduced });
+    if (shape === this.shape) return;
+    this.shape = shape;
+    this.shapes += 1;
     const length = this.from.distanceTo(this.to);
     const up = new THREE.Vector3(0, 1, 0);
     this.bolts.forEach((segments, b) => {
