@@ -1,6 +1,8 @@
-"""The Unity workflow (.github/workflows/unity.yml): triggers, pins, secrets handling and the shared size check."""
+"""The Unity workflow (unity.yml): triggers, pins, secrets and the size check; pages.yml's /unity/ publish switch."""
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -31,7 +33,7 @@ def uses(flow, job):
 
 def test_triggers(flow):
     on = flow["on"]
-    assert set(on) == {"push", "pull_request"}  # never pull_request_target
+    assert set(on) == {"push", "pull_request", "workflow_dispatch"}  # never pull_request_target
     assert on["push"]["branches"] == ["main"]
     for event in ("push", "pull_request"):
         paths = on[event]["paths"]
@@ -97,10 +99,149 @@ def test_build_uses_the_build_script_and_the_shared_size_check(flow):
     upload = next(step for step in steps(flow, "unity-build") if "upload-artifact" in step.get("uses", ""))
     assert upload["with"]["name"] == "unity-webgl"
     assert upload["with"]["path"] == "unity/Builds/WebGL"
-    assert upload["with"]["retention-days"] <= 7
+    assert upload["with"]["retention-days"] == 30  # Pages publishes the latest one at /unity/
 
 
 def test_lfs_cache_and_library_cache(flow):
     for job in flow["jobs"]:
         caches = [step["with"]["path"] for step in steps(flow, job) if "actions/cache" in step.get("uses", "")]
         assert ".git/lfs" in caches and "unity/Library" in caches
+
+
+# Pages (.github/workflows/pages.yml): /unity/ is a 'coming soon' page until the UNITY_PUBLISH switch is on (T-100).
+
+ROOT = Path(__file__).parents[1]
+PAGES = ROOT / ".github" / "workflows" / "pages.yml"
+SWITCH = "vars.UNITY_PUBLISH == 'true'"
+
+
+@pytest.fixture(scope="module")
+def pages_text() -> str:
+    return PAGES.read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def pages(pages_text) -> dict:
+    data = yaml.safe_load(pages_text)
+    data["on"] = data.pop(True, data.get("on"))
+    return data
+
+
+def test_pages_never_uses_lfs_or_unity(pages, pages_text):
+    for spec in pages["jobs"].values():
+        for step in spec.get("steps", []):
+            if "actions/checkout" in step.get("uses", ""):
+                assert step.get("with", {}).get("lfs", False) is False, step
+            assert "game-ci/" not in step.get("uses", "")
+            assert "lfs pull" not in step.get("run", "")
+    assert "lfs: true" not in pages_text
+    assert "secrets.UNITY_" not in pages_text
+
+
+def test_pages_switch_off_keeps_the_coming_soon_page(pages):
+    build = steps(pages, "build")
+    runs = [step.get("run", "") for step in build]
+    assemble = runs.index("bash scripts/assemble_site.sh")
+    # Every Unity step is behind the switch, and comes after assemble_site.sh wrote the coming-soon page.
+    unity = [i for i, step in enumerate(build) if "unity" in (step.get("name", "") + step.get("run", "")).lower()]
+    assert unity and all(i > assemble for i in unity)
+    assert all(build[i].get("if", "").startswith(SWITCH) for i in unity)
+    # A run triggered by unity.yml builds nothing while the switch is off (nor after a failed Unity run).
+    condition = pages["jobs"]["build"]["if"]
+    assert "github.event_name != 'workflow_run'" in condition
+    assert "github.event.workflow_run.conclusion == 'success'" in condition and SWITCH in condition
+
+
+def test_pages_publishes_only_this_repositorys_main_builds(pages):
+    # Never a fork pull request whose branch is named main: the job's `if` and the API query both check it.
+    condition = " ".join(pages["jobs"]["build"]["if"].split())
+    assert "github.event.workflow_run.event == 'push'" in condition
+    assert "github.event.workflow_run.head_repository.full_name == github.repository" in condition
+    assert "pull_request" not in condition
+    run = next(step for step in steps(pages, "build") if "gh run download" in step.get("run", ""))["run"]
+    assert '.event == \\"push\\"' in run
+    assert '.head_repository.full_name == \\"$REPO\\"' in run
+    assert "pull_request" not in run
+
+
+def test_pages_without_an_artifact_falls_back_unless_triggered_by_unity(pages):
+    build = steps(pages, "build")
+    download = next(step for step in build if "gh run download" in step.get("run", ""))
+    run = download["run"]
+    assert download["id"] == "unity" and download["env"]["EVENT"] == "${{ github.event_name }}"
+    fail = run.split('if [ "$EVENT" = "workflow_run" ]; then', 1)[1].split("fi", 1)[0]
+    assert "::error::" in fail and "exit 1" in fail
+    assert "::warning::" in run and 'echo "found=false" >> "$GITHUB_OUTPUT"' in run and "exit 0" in run
+    assert run.rstrip().endswith('echo "found=true" >> "$GITHUB_OUTPUT"')
+    serve = build[build.index(download) + 1]
+    assert serve["if"] == f"{SWITCH} && steps.unity.outputs.found == 'true'"
+
+
+def test_coming_soon_page_links_the_playable_versions():
+    script = (ROOT / "scripts" / "assemble_site.sh").read_text(encoding="utf-8")
+    assert "cat > site/unity/index.html" in script
+    page = script.split("cat > site/unity/index.html <<'HTML'", 1)[1].split("\nHTML", 1)[0]
+    assert "coming soon" in page.lower()
+    for href in ('href="../play/"', 'href="../v1/play/"', 'href="../"'):
+        assert href in page
+    assert "<script" not in page  # light: no Unity loader, no JavaScript
+
+
+def test_pages_switch_on_downloads_the_latest_green_artifact(pages):
+    assert pages["permissions"]["actions"] == "read"
+    assert pages["on"]["workflow_run"] == {"workflows": ["Unity"], "types": ["completed"], "branches": ["main"]}
+    build = steps(pages, "build")
+    download = next(step for step in build if "gh run download" in step.get("run", ""))
+    assert download["if"] == SWITCH
+    run = download["run"]
+    assert "actions/workflows/unity.yml/runs?branch=main&status=success" in run
+    assert "--name unity-webgl" in run and "select(.expired | not)" in run
+    assert download["env"]["GH_TOKEN"] == "${{ github.token }}"
+    serve = build[build.index(download) + 1]
+    assert serve["run"] == "bash scripts/assemble_unity.sh unity-webgl"
+    upload = next(i for i, step in enumerate(build) if "upload-pages-artifact" in step.get("uses", ""))
+    assert build.index(serve) < upload
+
+
+def test_pages_other_paths_unchanged(pages):
+    runs = [step.get("run", "") for step in steps(pages, "build")]
+    assert "mkdocs build --strict" in runs
+    assert "bash scripts/assemble_frozen.sh frozen/v1 v1" in runs
+    frozen = next(step for step in steps(pages, "build") if step.get("with", {}).get("ref") == "v1.0.0")
+    assert frozen["with"]["path"] == "frozen/v1"
+    paths = pages["on"]["push"]["paths"]
+    assert "scripts/assemble_unity.sh" in paths and "scripts/assemble_site.sh" in paths
+
+
+BASH = shutil.which("bash")
+
+
+def _site(tmp_path):
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(ROOT / "scripts" / "assemble_unity.sh", tmp_path / "scripts")
+    (tmp_path / "site" / "unity").mkdir(parents=True)
+    (tmp_path / "site" / "index.html").write_text("docs", encoding="utf-8")
+    (tmp_path / "site" / "unity" / "index.html").write_text("coming soon", encoding="utf-8")
+    build = tmp_path / "unity-webgl"
+    (build / "Build").mkdir(parents=True)
+    (build / "index.html").write_text("unity", encoding="utf-8")
+    return build
+
+
+@pytest.mark.skipif(BASH is None, reason="needs bash")
+def test_assemble_unity_replaces_the_coming_soon_page(tmp_path):
+    build = _site(tmp_path)
+    (build / "Build" / "WebGL.wasm.unityweb").write_bytes(b"x")
+    subprocess.run([BASH, "scripts/assemble_unity.sh", "unity-webgl"], cwd=tmp_path, check=True, capture_output=True)
+    assert (tmp_path / "site" / "unity" / "index.html").read_text(encoding="utf-8") == "unity"
+    assert (tmp_path / "site" / "unity" / "Build" / "WebGL.wasm.unityweb").exists()
+    assert (tmp_path / "site" / "index.html").read_text(encoding="utf-8") == "docs"
+
+
+@pytest.mark.skipif(BASH is None, reason="needs bash")
+def test_assemble_unity_refuses_a_build_without_the_decompression_fallback(tmp_path):
+    build = _site(tmp_path)
+    (build / "Build" / "WebGL.wasm.br").write_bytes(b"x")
+    result = subprocess.run([BASH, "scripts/assemble_unity.sh", "unity-webgl"], cwd=tmp_path, capture_output=True)
+    assert result.returncode != 0 and b"decompression fallback" in result.stderr
+    assert (tmp_path / "site" / "unity" / "index.html").read_text(encoding="utf-8") == "coming soon"
