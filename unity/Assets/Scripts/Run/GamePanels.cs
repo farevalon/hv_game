@@ -87,6 +87,7 @@ namespace HvGame.Game
         {
             // T-93 HUD, T-90 aim prompt, T-95 inventory/question/messages, T-96 pause/summary/report, T-192 SCADA:
             // one line each here.
+            new GamePanelEntry(GamePanelSlots.Hud, () => new HudPanel()),
         };
     }
 

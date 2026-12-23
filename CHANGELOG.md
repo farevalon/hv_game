@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### v2.0 slice: HUD (PR link pending, not merged yet)
+
+#### Added
+
+- HUD panel (T-93, `Assets/Scripts/Ui/`, styles in `Assets/UI/Hud/Hud.uss`), registered with one line in
+  `GamePanelRegistry` (no scene edit; `Game.uxml` loads `Hud.uss`). Every frame it shows the runner's `Game` and
+  `LastUpdate`: the station header (or `⚠ EMERGENCY`), score, lives as hearts (♥ left, ♡ lost) and `Lives n/3`, the
+  current case and step (`▶`, from `TaskPanel.Model`), the run label; the distance meter (nearest live part, its
+  distance with two decimals and the zone state `✓ SAFE` / `⚠ VICINITY ZONE: ...` / `⛔ LIVE WORKING ZONE!` /
+  `none in range`, each with its pattern: solid, hatched, cross-hatched or dashed bar drawn by `ZoneBar`); the
+  running clock (`⏱ mm:ss`, route clock or emergency countdown, with `LOW TIME` and a pulsing outline below
+  min(60 s, 25 %)); the hand lines of hud.js; and the tool bar with slots 1-9 of `Game.ToolSlots`, the held one
+  framed with a raised bold number, `+n` above slot 9 and `Q: next`. `HudFormat`/`HudModel` are the pure mapping;
+  display only, no rules.
+- Tests: edit-mode `HudTests` (zone state → symbol/word/class/pattern, clock format and LOW threshold, hearts, tool
+  bar slots, hand lines, run label, the model of a slice game, the view, the registry line); play-mode
+  `HudSceneTests` (C01's vicinity shows the hatched vicinity state); pytest `test_unity_tokens.py` (`tokens.uss`
+  equals palette.js, `Hud.uss` uses only tokens).
+
+#### Usage
+
+Usage line pending: generated with `scripts/usage.py` when the PR is opened.
+
 ### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), not merged yet)
 
 #### Added
