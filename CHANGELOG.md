@@ -42,6 +42,10 @@ All notable changes to this project are documented here. The format follows
   `.meta`, `.asset`, `.unity`, `.prefab`, `.mat`, `.inputactions`, the rules `.meta` files).
 - Docs: `docs/development.md` "Unity project (version 2)", CLAUDE.md and the README structure.
 
+#### Usage
+
+**Claude Code usage:** 1 session, 374,434,683 tokens (5,246 in / 1,846,336 out / 10,703,739 cache write / 361,879,362 cache read), API-equivalent cost $166.54 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#38 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), merged 2026-12-22)
 
 #### Added
