@@ -117,6 +117,11 @@ Two halves joined by one JSON file:
   `Assets/Input/HvGame.inputactions` (project-wide; `PlayerActions` wraps its Player map; never read devices directly).
   `Assets/Scripts/Player/`: `FirstPersonPlayer` (CharacterController, eye camera, cursor lock on click) reports feet
   x/z, elevation 0 and `Bumped` for `Game.Update`; `PlayerMotion` is its pure maths (area limit area/2 - 0.3).
+  `Assets/Scripts/Site/` (T-87): `SitePlan` is the greybox site as data from the pool's `layout` (ground, fence 2.0 m
+  with the gate at `layout.start`, the route line start → approaches → start, the unfenced transformer with its
+  bushings at 2.3 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
+  traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
+  sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up.
   New Unity code and assets need their `.meta`
   files committed.
 

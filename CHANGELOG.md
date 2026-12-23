@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### v2.0 slice: greybox site (PR link pending, not merged yet)
+
+#### Added
+
+- Greybox site of the Game scene (T-87, `Assets/Scripts/Site/`), built at runtime from the pool's `layout`:
+  `SitePlan` (pure) ports scene.js's ground, perimeter fence (2.0 m, posts at most 2.5 m apart, the 4 m closed gate
+  at `layout.start` on the entrance side), the yellow route line (start, C01's approach, the kiosk's approach at
+  `layout.emergency_slot`, start; approach 2.2 m in front of each slot as main.js) and the unfenced central
+  transformer with its 5 m portal, bushing terminals at 2.3 m (the documented exception), droppers and conductors.
+  `BackgroundLive()` gives these live parts as rule input for `Game` (GameRunner hands them over in T-252).
+  `SiteBuilder` makes one primitive per part with flat URP Lit colours (route and live parts from the unity-ui.md
+  palette) and box colliders on ground, fence, gate and structures. `SiteDimensions` holds scene.js's sizes, each
+  naming its source line; safety values stay in the pool.
+- Edit-mode `SiteTests`: the fence lies at `area_m / 2` and closes every side but the gate, the gate sits at the
+  start, nothing is taller than `max_structure_height_m`, live parts are at least `live_part_min_height_m` except the
+  documented bushings and droppers, the background live parts equal the traces' (`/play/`'s), the route points come
+  from the pool, and the builder puts colliders on solid parts only.
+
 ### v2.0 slice: first-person player (PR link pending, not merged yet)
 
 #### Added

@@ -157,6 +157,9 @@ unity/
   Assets/Scripts/Run/               GameRunner, the Game scene's entry (T-251; T-252 builds the world)
   Assets/Scripts/Player/            FirstPersonPlayer (CharacterController, eye camera, cursor lock), PlayerActions,
                                     PlayerMotion (pure: speeds, look, area limit area/2 - 0.3) (T-89)
+  Assets/Scripts/Site/              SitePlan (pure: the greybox site from the pool's layout: ground, fence + gate at
+                                    layout.start, route line, unfenced transformer and 5 m portal; background live
+                                    parts for Game), SiteBuilder (primitives, colliders), SiteDimensions (T-87)
   Assets/Input/HvGame.inputactions  the one actions asset, the project-wide actions: Player map (every game input)
                                     and the template's UI map (UI Toolkit); no script reads devices directly
   Assets/UI/                        UI Toolkit: PanelSettings, Theme/ (Hv.tss, tokens.uss), Screens/ (Start)
