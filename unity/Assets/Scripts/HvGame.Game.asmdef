@@ -1,0 +1,17 @@
+{
+    "name": "HvGame.Game",
+    "rootNamespace": "HvGame.Game",
+    "references": [
+        "HvGame.Rules",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

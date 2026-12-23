@@ -65,3 +65,22 @@ def test_runtime_sources_enable_nullable_themselves():
     # Unity does not read rules/Directory.Build.props: without the directive the `?` annotations warn (CS8632).
     for path in (PACKAGE / "Runtime").glob("*.cs"):
         assert path.read_text(encoding="utf-8").startswith("#nullable enable"), path
+
+
+def test_unity_makes_missing_nullable_an_error():
+    # Unity reads csc.rsp beside the asmdef: CS8632 (a `?` annotation outside a nullable context) fails the compile.
+    assert "-warnaserror+:CS8632" in (PACKAGE / "Runtime" / "csc.rsp").read_text(encoding="utf-8").split()
+
+
+def test_unity_project_links_the_rules_package():
+    unity = ROOT / "unity"
+    manifest = json.loads((unity / "Packages" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["dependencies"]["com.hvgame.rules"] == "file:../../rules/HvGame.Rules"
+    assert (unity / "Packages" / "packages-lock.json").is_file()
+    assert "com.unity.collab-proxy" not in manifest["dependencies"]
+    build = (unity / "ProjectSettings" / "EditorBuildSettings.asset").read_text(encoding="utf-8")
+    assert build.count("path: ") == 1 and "path: Assets/Scenes/Boot.unity" in build
+    settings = (unity / "ProjectSettings" / "ProjectSettings.asset").read_text(encoding="utf-8")
+    assert "activeInputHandler: 1" in settings  # Input System Package only
+    assert "m_ActiveColorSpace: 1" in settings  # linear
+    assert "m_SerializationMode: 2" in (unity / "ProjectSettings" / "EditorSettings.asset").read_text(encoding="utf-8")

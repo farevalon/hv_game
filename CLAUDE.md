@@ -24,6 +24,7 @@ uv run python scripts/parity.py           # regenerate tests/parity/*.json (seed
 uv run python scripts/kanban.py           # print the kanban board; `move T-3 review`; `sync` (GitHub Issues)
 pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 8 via global.json; see below)
+unity test unity --mode EditMode --output D:/claude-tmp/editmode.xml -- -nographics   # Unity edit-mode tests (batchmode)
 ```
 
 `dotnet` must be the .NET 8 SDK. If `dotnet --list-sdks` shows only an old SDK (a 2.1 in `C:\Program Files\dotnet`
@@ -74,6 +75,13 @@ Two halves joined by one JSON file:
   `UseAction`/`UseHeldTool`, emergency `Effect`), `Game.Report.cs` (report, hint; `GameReportTests` is a drift guard that
   reads game.js's constants); C10's casualty rules wait for T-199;
   `StationData.cs` is the station input (game.js's JSON names) and `GameData.cs` what the game reports.
+- **Unity project (`unity/`, version 2)**: Editor 6000.7.1f1, URP (one tier, `Assets/Settings/URP-Web*.asset`),
+  WebGL target, Force Text, Input System only, linear colour space. `Packages/manifest.json` links the rules as
+  `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` (so Unity writes `.meta` files into `rules/HvGame.Rules`;
+  commit them; `Runtime/csc.rsp` makes CS8632 an error). `Assets/Scenes/Boot.unity` is the only scene in Build
+  Settings; `Assets/Scripts/HvGame.Game.asmdef` is the game assembly; tests in `Assets/Tests/EditMode` and
+  `Assets/Tests/PlayMode`. Run the Editor in batchmode only (`-batchmode -nographics`); details in
+  `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
 
 Invariants that span files:
 

@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2, Unity project (PR link pending, not merged yet)
+
+#### Added
+
+- `unity/`: the Unity project of version 2 (Editor 6000.7.1f1), created from the URP blank template with the Unity
+  CLI in batch mode: URP with one `URP-Web` tier, WebGL target, Force Text, visible meta files, linear colour space,
+  Input System Package only. Template samples, Collab and unused modules removed; `packages-lock.json` committed.
+  The rules library is a local package (`com.hvgame.rules`, `file:../../rules/HvGame.Rules`); `Assets/Scenes/Boot.unity`
+  (empty) is the only scene in Build Settings; game assembly `HvGame.Game`; edit-mode tests (rules assembly loads,
+  `Game.Num` prints JavaScript-style numbers under Mono, from T-78; Boot is the only build scene) and a play-mode
+  test (Boot loads) (T-84).
+- `unity/.gitignore`; `.gitattributes` keeps the `.meta` files Unity writes into `rules/HvGame.Rules` as LF text;
+  `rules/HvGame.Rules/Runtime/csc.rsp` makes CS8632 a compile error in Unity (T-84).
+
+#### Changed
+
+- The rules package depends on `com.unity.nuget.newtonsoft-json` 3.2.2, the Editor's built-in version, with the
+  same Newtonsoft.Json 13.0.2 DLL as the NuGet package `dotnet test` uses (verified from the Editor's tgz) (T-219).
+- pre-commit's whitespace and end-of-file hooks skip `unity/` and the rules `.meta` files, which Unity writes itself.
+- Docs: `docs/development.md` "Unity project (version 2)", CLAUDE.md and the README structure.
+
 ### Version 2, C# Game rules ([#36](https://github.com/farevalon/hv_game/pull/36), not merged yet)
 
 #### Added
