@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### v2.0 slice: SCADA view, pause, case summary and report (PR link pending, not merged yet)
+
+#### Added
+
+- `ScadaPanel` (T-192, `Assets/Scripts/Ui/ScadaPanel.cs`, scada container, `Assets/UI/Scada/Scada.uss`): E on the
+  kiosk's SCADA screen (`AimPanel.ScadaRequested`) opens the full-screen view of the C# `Scada.Model`; Esc (UI
+  Cancel), E or Close closes it, and the clocks pause while it is open. `ScadaView` (pure) puts the model into words:
+  the title and status line, one labelled coloured box per device of the single-line diagram (indented under its
+  parent; symbol ■/□, `TRIPPED`, live / not proven dead / dead and the flags, so the state is never colour alone)
+  and the alarm list with severity icon and word, at most 8 rows and `+ n older`; active alarms blink once a second.
+  Cut: the in-scene kiosk screen stays a plain plane (world-space twin listed in `docs/future-features.md`).
+- Edit-mode `ScadaViewTests` replay the E04 runs of `tests/parity/viewmodels.json` (with and without the outage) and
+  compare every snapshot's alarms, `more`, device states and flags with the view and the screen; play-mode
+  `ScadaSceneTests` open the view with E at the kiosk screen and close it with Esc and with E.
+
 ### v2.0 slice: inventory, question card, messages (PR link pending, not merged yet)
 
 #### Added

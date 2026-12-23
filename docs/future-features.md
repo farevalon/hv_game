@@ -28,6 +28,7 @@ User decision 2026-12-23: simple geometry first; no audio, particles, art import
 - **T-98** Effects: lightning arc, smoke and flames, overheat glow, blackout; C06 thermal heat map view (v2.0.0 uses a static smoke placeholder and a screen flash).
 - **T-99** Audio: audio.js sounds as clips, positional HV hum, corona buzz, mute and volume.
 - **T-193** Worker model (Quaternius CC0 GLB), animations, ladder pose, first-person view model of the held tool (v2.0.0 is first person with a capsule).
+- **In-scene SCADA screen** (cut from T-192): the kiosk's screen as a world-space UI Toolkit panel (or a render texture) of the same `ScadaScreen` tree, so VR can read it without the full-screen view (v2.0.0 shows the SCADA model only in the full-screen view, E on the screen; the kiosk screen is a plain coloured plane).
 - **T-194** Guide me: numbered station markers and legend strip from GuideLabels.
 - **T-229** Import the CC0 art into unity/Assets via LFS, URP materials, WebGL import settings (v2.0.0 uses primitives and plain URP colours).
 

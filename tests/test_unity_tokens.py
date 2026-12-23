@@ -1,4 +1,6 @@
-"""Unity UI colours (T-93, T-90, T-95): Theme/tokens.uss matches palette.js; the Game scene's USS use only its tokens.
+"""Unity UI colours (T-93, T-90, T-95, T-192, T-96): Theme/tokens.uss matches palette.js.
+
+The Game scene's USS use only its tokens.
 
 Needs no Unity: the files are text. palette.js is the one source of the UI colours (docs/unity-ui.md, Palette).
 """
@@ -40,6 +42,7 @@ GAME_USS = [
     "Overlay/Overlay.uss",
     "Inventory/Inventory.uss",
     "Question/Question.uss",
+    "Scada/Scada.uss",
 ]
 
 
