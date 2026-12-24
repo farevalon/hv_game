@@ -350,7 +350,8 @@ Layer: `overlay`. Version 1: `#inventory`, `Ui.inventory`.
   shared `Overlay/Overlay.uss`) with the pure `InventoryModel`: tabs PPE / Tools at every size (caption with the
   count of equipped items), text cards (label, description, `✓ ON` and a 4 px `--zone-safe` border when equipped;
   no icons yet), a click or Submit on a focused card calls `Game.ToggleItem`. Once a distractor is equipped its card
-  gets a red diagonal strike and `✗ UNSUITABLE` (the rules' message gives the reason); before that nothing marks
+  gets a red diagonal strike, `✗ UNSUITABLE` and the item's `unsafe` text on the panel fill over the strike (T-257:
+  the rules' message says it too, but the message line is dimmed behind the backdrop); before that nothing marks
   it. I toggles, Done or Esc closes; focus starts on the first card. Play stops while it is open (`Open`).
 
 ### 8. Question card
@@ -382,7 +383,8 @@ Layer: `overlay`. Version 1: `#question`, `Ui.question`.
 - **Implemented in the slice (T-95)**: `QuestionPanel` (question container, `Question/Question.uss`) with the pure
   `QuestionModel`; opens on the rules' `question` event, keys 1-4 are the `UI` map's Answer1..4 (also the keypad).
   Esc closes only once answered (as Continue); Submit/Esc in the frame of the answer is ignored, so the Enter that
-  picked a focused option cannot skip the explanation.
+  picked a focused option cannot skip the explanation. No option is picked in the frame the card opened (T-257): the
+  gamepad's south button is both Interact and the UI's Submit on the focused first option.
 
 ### 9. Message line and log
 
@@ -686,7 +688,7 @@ Rules that follow from the table:
 | To do | `--zone-none` | ○ | |
 | Outage | `--zone-live` | ⚡ | `outage` |
 | Not completed / missed | `--zone-live` | ✗ | `not completed` |
-| Unsuitable item | `--zone-live` | red diagonal strike over the icon | the item's `unsafe` text in the message |
+| Unsuitable item | `--zone-live` | red diagonal strike over the icon | the item's `unsafe` text on the card and in the message |
 | Tool in hand | `--accent-held` | frame, raised bold slot number | `IN HAND n · Q: next tool` |
 | Low clock | `--zone-vicinity` | pulsing outline | the time and `LOW TIME` (HUD), `LOW` (task panel) |
 | Emergency | `--fill-danger` | ⚠ and the emergency icon | `EMERGENCY`, `emergency countdown` |
@@ -827,7 +829,11 @@ for 1024 × 576), one controller per screen, and one `UiRouter` that shows one o
   ToggleSound, Pause, Help; `UI`: Submit, Cancel, Answer1..4). The asset is `unity/Assets/Input/HvGame.inputactions`
   (T-89: the Player map without Help, which comes with its screen; the `UI` map is the template's plus Answer1..4 on
   keys 1-4 and the keypad, T-95). Keyboard/mouse and gamepad bindings; an edit-mode test keeps Player free of shared
-  controls. Prompts and Help read the binding display strings,
+  controls. While an overlay is open, `PlayerActionGate` (T-257) turns the Player map's play actions off
+  (SelectSlot1..9, NextTool, CycleTool, UseHeldTool, Interact, ClimbDown, ToggleView, Pause), so key 2 answers a
+  question without selecting tool slot 2 and the Esc that closes a panel does not also pause; Inventory, the `UI`
+  map, ToggleTaskPanel and ToggleSound stay on, and a panel may keep what it needs (the SCADA view keeps Interact,
+  as E closes it). Prompts and Help read the binding display strings,
   so no text hard-codes a key.
 - **In-scene HUD option**: the legend, status, tool bar, message line and prompt are world-space panels already;
   for VR they move from the camera rig to a body-locked or wrist anchor. The task panel (overlay) is not used in

@@ -134,6 +134,9 @@ namespace HvGame.Game
             }
         }
 
+        /// <summary>The open panels, in registry order. A panel whose <c>Open</c> throws counts as closed.</summary>
+        public IReadOnlyList<IGamePanel> OpenPanels => _panels.Where(panel => Call(() => panel.Open)).ToList();
+
         /// <summary>
         /// Creates and attaches the <paramref name="entries"/> to the containers named by their slot under
         /// <paramref name="root"/>. A slot that names no container (a typo, or Game.uxml lacks it) or a panel that

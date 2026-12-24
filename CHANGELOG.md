@@ -6,7 +6,34 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Docs: v2.0.0 Unity slice ([#72](https://github.com/farevalon/hv_game/pull/72), not merged yet)
+### Unity: panel review follow-ups ([#73](https://github.com/farevalon/hv_game/pull/73), not merged yet)
+
+#### Fixed
+
+- T-257 (review of #58): an equipped distractor's card now shows the item's `unsafe` reason on the panel fill over
+  the red strike, so it is readable over the inventory (the message line, which says it too, is dimmed behind the
+  backdrop). `InventoryCard.Reason`, `.inv-item-reason` (tokens only).
+- The gamepad's south button opened the question (Interact) and could also pick option 1 through the UI's Submit on
+  the focused first option: `QuestionPanel` ignores option picks in the frame the card opened.
+- While a panel is open the Player map's play actions are off (`PlayerActionGate`, applied in
+  `GameRunner.GatePlayer`): SelectSlot1-9, NextTool, CycleTool, UseHeldTool, Interact, ClimbDown, ToggleView and
+  Pause. Key 2 on the question answers it without selecting tool slot 2, and the Esc that closes the inventory or the
+  answered question no longer risks opening the pause screen. Inventory, the UI map, ToggleTaskPanel and
+  ToggleSound stay on; the SCADA view keeps Interact (`IKeepsPlayerActions`), as E closes it.
+- `MessageLog`/`MessagePanel` docstrings say what the logged station number is (CaseIndex + 1, 0 after the run).
+
+#### Added
+
+- Play-mode tests: the reason on the struck card; a virtual gamepad's south button opens the question without
+  answering it; no pick in the opening frame; play actions off under the inventory and the question (two tools, key
+  2, `Held` unchanged); Esc before the answer keeps the question, Enter or Esc after it continues, Esc closes the
+  inventory, none of them opens the pause screen. Edit-mode tests for `PlayerActionGate` and `InventoryCard.Reason`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,369,001,637 tokens (13,904 in / 4,528,096 out / 23,505,918 cache write / 1,340,953,719 cache read), API-equivalent cost $487.34 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#72 (all work since 2026-12-22), so the lines overlap.
+
+### Docs: v2.0.0 Unity slice ([#72](https://github.com/farevalon/hv_game/pull/72), merged 2026-12-24)
 
 #### Added
 
