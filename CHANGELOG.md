@@ -6,7 +6,56 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), not merged yet)
+### v2.0 slice: aim and interact, HUD ([#56](https://github.com/farevalon/hv_game/pull/56), not merged yet)
+
+#### Added
+
+- `AimPanel` (T-90, `Assets/Scripts/Interaction/`), registered with one line in `GamePanelRegistry`: every frame the
+  ray from the camera centre finds the object aimed at within reach (main.js `findAimed`: 2.5 m from the feet, the
+  current step's target `max_m + 0.3`, the nearest object blocks), tints it (a `MaterialPropertyBlock` half way to
+  main.js' highlight cyan; cleared when nothing is aimed), outlines an aimed pick volume without a mesh (C01's
+  barrier spot, E04's smoke panel) with one reused cyan box on its collider bounds (main.js `BoxHelper`), and shows
+  the rules' prompt (`Game.UseAction` for a `use` or `pushFree`, else `Game.ActionFor`) just below a crosshair
+  (white; sky blue and larger while a prompt shows) in the HUD container, styled by `Assets/UI/Hud/Aim.uss` (tokens
+  only; `.aim-prompt--action` has the primary fill `--fill-info`). Interact (E) calls `Game.InteractWith`, UseHeldTool (X)
+  `Game.UseHeldTool`, with the aimed hit and the feet; E on the kiosk's SCADA screen raises `ScadaRequested` for the
+  SCADA panel (T-192).
+- `Aiming` (pure): the aimed collider as the rules' `Hit` with main.js' labels and info texts (targets, live parts with
+  their index for the touch rule, station housings, the SCADA screen, fence, tank and masts), the reach rule and the
+  prompt choice. `AimRay` casts through triggers and classifies colliders by the builders' markers; the background
+  live parts get trigger colliders so they can be touched as in main.js.
+- Tests: edit-mode `AimingTests` (hit mapping, reach, prompt text, marker classification); play-mode
+  `AimPanelTests` (C01: E at the approach opens the question; aiming at the barrier spot shows `E: <step text>` on
+  the primary fill with the active crosshair and the outline box, E completes the step and the barrier moves; the
+  aimed rail is tinted and the tint and box clear; E04 walk: decision, phone, breaker_control, CO2 extinguisher and
+  the extinguish step through the aim panel, with the events, prompts and actions of game.js's trace
+  `full-marks-seed-2.json`).
+- HUD panel (T-93, `Assets/Scripts/Ui/`, styles in `Assets/UI/Hud/Hud.uss`), registered with one line in
+  `GamePanelRegistry` (no scene edit; `Game.uxml` loads `Hud.uss`). Every frame it shows the runner's `Game` and
+  `LastUpdate`: the station header (or `⚠ EMERGENCY`), score, lives as hearts (♥ left, ♡ lost) and `Lives n/3`, the
+  current case and step (`▶`, from `TaskPanel.Model`), the run label; the distance meter (nearest live part, its
+  distance with two decimals and the zone state `✓ SAFE` / `⚠ VICINITY ZONE: ...` / `⛔ LIVE WORKING ZONE!` /
+  `none in range`, each with its pattern: solid, hatched, cross-hatched or dashed bar drawn by `ZoneBar`); the
+  running clock (`⏱ mm:ss`, route clock or emergency countdown, with `LOW TIME` and a pulsing outline below
+  min(60 s, 25 %)); the hand lines of hud.js; and the tool bar with slots 1-9 of `Game.ToolSlots`, the held one
+  framed with a raised bold number, `+n` above slot 9 and `Q: next`. `HudFormat`/`HudModel` are the pure mapping;
+  display only, no rules.
+- Tests: edit-mode `HudTests` (zone state → symbol/word/class/pattern, clock format and LOW threshold, hearts, tool
+  bar slots, hand lines, run label, the model of a slice game, the view, the registry line); play-mode
+  `HudSceneTests` (C01's vicinity shows the hatched vicinity state; the HUD and the aim panel share the `hud`
+  container and both keep their elements); pytest `test_unity_tokens.py` (`tokens.uss` equals palette.js, `Hud.uss`
+  and `Aim.uss` use only tokens, the aim styles, every `.uss.meta` names the StyleSheet importer).
+- Panel slots may hold several panels (the HUD and the aim panel share `hud`); each panel type is registered once.
+
+#### Not yet
+
+- The overheat alarm text of the transformer tank (overheat emergencies, v2.1).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,014,549,804 tokens (10,050 in / 3,340,923 out / 18,446,571 cache write / 992,752,260 cache read), API-equivalent cost $365.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#55 (all work since 2026-12-22), so the lines overlap.
+
+### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), merged 2026-12-23)
 
 #### Added
 

@@ -196,11 +196,14 @@ namespace HvGame.Tests
         }
 
         [Test]
-        public void RegistryNamesKnownSlotsOnce()
+        public void RegistryNamesKnownSlotsAndEachPanelOnce()
         {
+            // Several panels may share a slot (the HUD and the aim prompt both live in "hud"), but each panel type is
+            // registered once and every slot is a known container in Game.uxml.
             var slots = GamePanelRegistry.Panels.Select(p => p.Slot).ToList();
-            CollectionAssert.IsSubsetOf(slots, GamePanelSlots.All);
-            CollectionAssert.AllItemsAreUnique(slots);
+            CollectionAssert.IsSubsetOf(slots.Distinct().ToList(), GamePanelSlots.All);
+            var types = GamePanelRegistry.Panels.Select(p => p.Create().GetType()).ToList();
+            CollectionAssert.AllItemsAreUnique(types);
         }
 
         [Test]

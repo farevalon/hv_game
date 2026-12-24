@@ -100,10 +100,15 @@ Two halves joined by one JSON file:
   `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` (so Unity writes `.meta` files into `rules/HvGame.Rules`;
   commit them; `Runtime/csc.rsp` makes CS8632 an error). Build Settings hold `Assets/Scenes/Boot.unity`, then
   `Assets/Scenes/Game.unity` (loaded by Start; the run is handed over in the static `RunContext`); `Assets/Scripts/HvGame.Game.asmdef` is the game assembly; tests in `Assets/Tests/EditMode` and
-  `Assets/Tests/PlayMode`. `Assets/Scenes/Game.unity` holds only `GameRunner` (`Assets/Scripts/Run/`: takes the
+  `Assets/Tests/PlayMode`. `Assets/Scripts/Interaction` is aiming (T-90): `AimRay` casts from the camera centre through the
+  builders' trigger markers, `Aiming` (pure) maps the hit to the rules' `Hit`, `AimPanel` (a registered panel) tints
+  the aimed object, shows `Game.ActionFor`'s prompt and calls `InteractWith`/`UseHeldTool` on E/X. `Assets/Scenes/Game.unity` holds only `GameRunner` (`Assets/Scripts/Run/`: takes the
   run from `RunContext`, builds site and stations from the pure `RunPlan`, spawns the player, calls `Game.Update`
   each frame, re-raises rule events on `GameEventHub`) and one PanelRenderer (`UI/Screens/Game.uxml`, empty
   containers); panels register in code in `GamePanelRegistry` with one line each, never by editing Game.unity.
+  UI panels live in `Assets/Scripts/Ui/` (the HUD: `HudFormat`/`HudModel` pure mapping, `HudView` tree, `HudPanel`;
+  styles `Assets/UI/Hud/Hud.uss`, loaded by Game.uxml); USS colours only as tokens of `UI/Theme/tokens.uss`, which
+  must equal palette.js (`tests/test_unity_tokens.py`).
   Run the Editor in batchmode only (`-batchmode -nographics`); details in
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,

@@ -1,0 +1,271 @@
+/* HUD (T-93, docs/unity-ui.md screen 4), built by HudView. Every colour is a token of Theme/tokens.uss (palette.js):
+   no colour literals here. Colour is never the only cue: zones also have a pattern (ZoneBar), a symbol and a word;
+   the low clock an outline and the words LOW TIME; the held tool a frame and a raised bold number. */
+
+.hud-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.hud-box {
+    position: absolute;
+    top: var(--space-m);
+    padding: var(--space-m);
+    background-color: var(--panel);
+    border-radius: 8px;
+}
+
+/* Legend (top left): station, score, lives, current case and step, run label. */
+.hud-legend {
+    left: var(--space-m);
+    width: 440px;
+}
+
+.hud-legend-top {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.hud-header {
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: var(--accent-current);
+    margin-right: var(--space-m);
+}
+
+.hud-header.hud-emergency {
+    color: var(--zone-live);
+}
+
+.hud-muted {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+    margin-right: var(--space-s);
+}
+
+.hud-hearts {
+    font-size: 22px;
+    color: var(--zone-live);
+    margin-right: var(--space-s);
+}
+
+.hud-case {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--text);
+    white-space: normal;
+    margin-top: var(--space-s);
+}
+
+.hud-step {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--accent-current);
+    white-space: normal;
+    margin-top: var(--space-s);
+}
+
+.hud-run {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+    -unity-text-align: middle-right;
+    margin-top: var(--space-s);
+}
+
+/* Status (top right): distance meter, tool in hand, clock. */
+.hud-status {
+    right: var(--space-m);
+    width: 400px;
+}
+
+.hud-meter {
+    flex-direction: row;
+}
+
+.zone-bar {
+    width: 18px;
+    min-height: 110px;
+    margin-right: var(--space-m);
+}
+
+/* The bar's background is the zone colour; its color is the pattern's (ZoneBar draws hatching in it). */
+.zone-bar.zone-safe {
+    background-color: var(--zone-safe);
+    color: var(--zone-safe);
+}
+
+.zone-bar.zone-vicinity {
+    background-color: var(--zone-vicinity);
+    color: var(--panel);
+}
+
+.zone-bar.zone-live {
+    background-color: var(--zone-live);
+    color: var(--panel);
+}
+
+.zone-bar.zone-none {
+    color: var(--zone-none);
+}
+
+.hud-readout {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.hud-title {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--text);
+}
+
+.hud-distance {
+    font-size: var(--font-title);
+    -unity-font-style: bold;
+    color: var(--text);
+}
+
+.hud-zone-word {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--text);
+    white-space: normal;
+}
+
+.hud-distance.zone-safe,
+.hud-zone-word.zone-safe {
+    color: var(--zone-safe);
+}
+
+.hud-distance.zone-vicinity,
+.hud-zone-word.zone-vicinity {
+    color: var(--zone-vicinity);
+}
+
+.hud-distance.zone-live,
+.hud-zone-word.zone-live {
+    color: var(--zone-live);
+}
+
+.hud-zone-word.zone-none {
+    color: var(--text-muted);
+}
+
+.hud-hand {
+    font-size: var(--font-small);
+    -unity-font-style: bold;
+    color: var(--text-muted);
+    margin-top: var(--space-s);
+}
+
+.hud-hand-held,
+.hud-hand-top {
+    color: var(--accent-held);
+}
+
+.hud-clock-box {
+    flex-direction: row;
+    align-items: center;
+    align-self: flex-start;
+    margin-top: var(--space-m);
+    padding: 2px var(--space-s);
+    border-radius: 8px;
+    border-color: var(--zone-vicinity);
+}
+
+.hud-clock {
+    font-size: 28px;
+    -unity-font-style: bold;
+    color: var(--text);
+    margin-right: var(--space-m);
+}
+
+.hud-clock-caption {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+}
+
+.clock-low .hud-clock,
+.clock-low .hud-clock-caption {
+    color: var(--zone-vicinity);
+    -unity-font-style: bold;
+}
+
+.clock-emergency {
+    border-color: var(--zone-live);
+}
+
+.clock-emergency .hud-clock {
+    color: var(--zone-live);
+}
+
+.clock-emergency.hud-clock-pulse .hud-clock-caption {
+    color: var(--zone-live);
+    -unity-font-style: bold;
+}
+
+/* Tool bar (bottom centre): slots 1-9, +n, "Q: next". */
+.hud-toolbar {
+    position: absolute;
+    bottom: 110px;
+    left: 0;
+    right: 0;
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-end;
+}
+
+.hud-slot {
+    width: 104px;
+    height: 52px;
+    margin: 0 2px;
+    padding: 2px var(--space-s);
+    background-color: var(--panel);
+    border-radius: 6px;
+    border-width: 2px;
+    border-color: var(--panel);
+}
+
+.hud-slot-number {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+}
+
+.hud-slot-label {
+    font-size: var(--font-small);
+    color: var(--text);
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.hud-slot-empty .hud-slot-label {
+    color: var(--zone-none);
+}
+
+/* The tool in hand: sky-blue frame and a raised, bold number (not colour alone). */
+.hud-slot-held {
+    border-width: 3px;
+    border-color: var(--accent-held);
+    translate: 0 -6px;
+}
+
+.hud-slot-held .hud-slot-number {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--accent-held);
+}
+
+.hud-tool-overflow,
+.hud-tool-hint {
+    font-size: var(--font-small);
+    -unity-font-style: bold;
+    color: var(--text);
+    background-color: var(--panel);
+    padding: var(--space-s);
+    margin-left: 2px;
+    border-radius: 6px;
+}
