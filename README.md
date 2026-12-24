@@ -71,8 +71,8 @@ your distance from an open 24 kV cabinet) followed by one emergency (E04, smoke 
 geometry and v1's textures, lights and sounds. Once the maintainer releases it after a play test, it plays at
 [/unity/](https://farevalon.github.io/hv_game/unity/); until then that page says "coming soon". Controls: **W A S D**
 or arrows to move, **click once** into the view and then the mouse looks around, **E** act or answer (**1–4** also
-answer), **I** inventory, **X** use the tool in hand, **V** first or third person (third by default), **M** sound,
-**Esc** pause. See [Version 2 (Unity slice)](https://farevalon.github.io/hv_game/user-guide/#version-2-unity-slice)
+answer), **I** inventory, **1–9**, the wheel or **Q** choose the tool in hand, **X** use it, **V** first or third
+person (third by default), **M** sound, **Esc** pause. See [Version 2 (Unity slice)](https://farevalon.github.io/hv_game/user-guide/#version-2-unity-slice)
 in the user guide.
 
 ## Quick start (developers)

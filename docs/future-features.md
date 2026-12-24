@@ -9,6 +9,15 @@ E04. Everything below waits until after that release. Nothing was
 deleted: the ids are the old task ids (their history is in git, `kanban/board.json` before this change), and an
 item goes back on the board as a backlog task with the same id when it is picked up.
 
+## Deferred after v2.0.0 (maintainer: essentials only, 2026-12-24)
+
+Open slice follow-ups the release review (T-105) took off the board; each is back in backlog with this note.
+
+- **T-254** Greybox follow-ups: route line through the case stations only (v1 `buildRoute` leaves the kiosk off it), a C# route-clearance test, symbol references instead of main.js line numbers.
+- **T-255** T-91 review follow-ups: effect targets refreshed from the built objects' transforms, one freeze owner (`GatePlayer`), scene tests for alarm, outage, time-out and respawn facing, the emergency alarm on the message line, main.js `FADE_S` guarded (its Reduce-flashing toggle came with T-96).
+- **T-282** Mouse-wheel parity: `Run/ToolInput` steps once per 0.15 s, while controls.js `wheelStep` adds up 50 px of wheel delta per step (a quick three-notch flick moves three tools on /play/, one in Unity); its comment cites `WHEEL_NOTCH` as seconds.
+- **T-283** Test hardening: `PanelSceneTests` checks the T-270 card click only `if (director != null)`, and `PlayerViewTests` the standing head only if the bone is found; assert both are present.
+
 ## Version 2.1 and later: the rest of the Unity port
 
 After v2.0.0 (the C01 + E04 slice). The pool release `v2.0` (C01, C02, C05, C06, C07, C11; E01, E04) stays the trace-parity subset, so these cases already have C# rules and traces; they need stations, views and a playtest in Unity.
@@ -24,17 +33,17 @@ User decision 2026-12-23: simple geometry first; no audio, particles, art import
 
 - **T-92** Main menu, briefing screens, settings persisted in PlayerPrefs (v2.0.0 has only the Boot start screen (T-85, T-251)).
 - **T-94** Task panel from TaskPanelModel, T toggle, no overlap at 1366x768 and 1024x576 (v2.0.0 shows the current step in the HUD (T-93)).
-- **T-97** Accessibility: key rebinding, text size, colour-blind palette, subtitles, reduce flashes, keyboard navigation (v2.0.0 keeps the zone word next to the colour and <= 3 flashes/s (T-91, T-93)).
+- **T-97** Accessibility: key rebinding, text size, colour-blind palette, subtitles, reduce flashes, keyboard navigation (v2.0.0 keeps the zone word next to the colour, <= 3 flashes/s and a Reduce flashing checkbox on the pause screen (T-91, T-93, T-96)).
 - **T-98** Effects: lightning arc, smoke and flames, overheat glow, blackout; C06 thermal heat map view (v2.0.0 uses a static smoke placeholder and a screen flash).
-- **T-99** Audio: a volume setting, the C10/C12 station hums, E01's cooling fans and the inventory click (T-266 brought audio.js's sounds as generated clips, the hum and 24 kV buzz with distance and pan, and M to mute).
-- **T-193** Worker model (Quaternius CC0 GLB), animations, ladder pose, first-person view model of the held tool (v2.0.0 has third person with v1's worker, Idle/Walk/Run blended by speed; still missing: the PPE recolouring, the death clip, the ladder pose and the held-tool view model).
+- **T-99** Audio: a volume setting, the C10/C12 station hums, E01's cooling fans (T-266 brought audio.js's sounds as generated clips, the hum and 24 kV buzz with distance and pan, and M to mute; T-270 the inventory click).
+- **T-193** Worker model (Quaternius CC0 GLB), animations, ladder pose, first-person view model of the held tool (v2.0.0 has third person with v1's worker, Idle/Walk/Run blended by speed; the shock and fall on electrocution (T-275); still missing: the PPE recolouring, the ladder pose and the held-tool view model).
 - **In-scene SCADA screen** (cut from T-192): the kiosk's screen as a world-space UI Toolkit panel (or a render texture) of the same `ScadaScreen` tree, so VR can read it without the full-screen view (v2.0.0 shows the SCADA model only in the full-screen view, E on the screen; the kiosk screen is a plain coloured plane).
 - **T-194** Guide me: numbered station markers and legend strip from GuideLabels.
 - **Surface relief and roughness maps** (left out of T-279): URP Simple Lit fixes the normal-map strength at 1 (it
   ignores `_BumpScale`) and has no roughness map, so the gravel and concrete cannot get v1's stronger relief or the
   `rm` maps' roughness variation there. Moving the textured materials to URP Lit (bump scale, detail maps, a smoothness
   map built from v1's `rm` maps) would add both, at the cost of more shader variants and a larger WebGL build.
-- **T-229** Import the CC0 art into unity/Assets via LFS, URP materials, WebGL import settings (v2.0.0 uses primitives and plain URP colours).
+- **T-229** Import the CC0 art into unity/Assets via LFS, URP materials, WebGL import settings (v2.0.0 uses primitives with v1's CC0 textures (T-264) and v1's worker glb (T-265)).
 
 ## Rules library (C#) hardening
 
@@ -43,7 +52,6 @@ User decision 2026-12-23: simple geometry first; no audio, particles, art import
 
 ## CI, testing and release hardening
 
-- **T-102** Headless WebGL smoke in CI (Playwright): /unity/ loads, window.hvGameReady lists the case ids, no console errors (the T-103 tester pass checks this by hand (headless) for v2.0.0).
 - **T-104** Browser and performance matrix: Chrome, Edge, Firefox; load time, size, fps, 1366x768 (v2.0.0 is checked in headless Chromium only).
 - **T-228** USER: make the Unity jobs required in the branch ruleset after 5 green runs on main (not reachable within 5 days).
 
@@ -52,9 +60,10 @@ User decision 2026-12-23: simple geometry first; no audio, particles, art import
 - **T-200** VR-ready rules for v2: all input via Input System actions, replaceable first-person rig, in-scene HUD option (the slice already routes all input through one actions asset (T-89)).
 - **T-201** VR with OpenXR + XR Interaction Toolkit (WebXR or a headset build).
 
-## Version 3: mobile and touch
+## Mobile and touch
 
-Twenty tasks planned 2026-12-22; nothing of it is needed for version 2.
+Twenty tasks planned 2026-12-22 as "version 3"; nothing of it is needed for version 2. Version 3 is now the Godot
+desktop and VR game (T-267, T-268; its assistant plan is T-280), so these wait for a later version.
 
 - **T-161** (three.js) Input mode: detect touch vs mouse as a pure model, ?input= override.
 - **T-162** (three.js) Touch gestures 1: gesture classifier; one-finger walk, two-finger look, pinch.
@@ -115,5 +124,6 @@ Low-severity findings in `/play/`; `/v1/play/` is frozen and never changes.
 ## Superseded (history only, no work left)
 
 - **T-80** Frozen three.js game from a tag (done as T-51: tag v1.0.0 at /v1/play/).
+- **T-102** Headless WebGL smoke in CI (done as T-256's `scripts/webgl_smoke.mjs` and T-258's `scripts/webgl_playthrough.mjs` in `unity.yml`).
 - **T-81** C11 HV fuse + C12 surge arrester via GRP ladder (version 1 already ships 12 cases and climbing).
 - C01 barrier: the "DANGER KEEP OUT" sign stations.js adds to the moved barrier (Unity greybox leaves it out; no rule affected). From the review of T-88.

@@ -31,6 +31,7 @@ nav:
   - Kanban: kanban.md
   - Future features: future-features.md
   - "Version 3 (Godot): VR MVP design": godot-v3-vr-mvp.md
+  - "Version 3 (Godot): RAG assistant plan": godot-v3-assistant.md
   - Development: development.md
   - Unity license for CI: unity-ci.md
   - Unity UI (v2.0 wireframes): unity-ui.md
