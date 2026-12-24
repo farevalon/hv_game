@@ -411,7 +411,25 @@ async function main() {
       await page.mouse.move(LOCK_POINT.x - LOOK_PIXELS, LOCK_POINT.y, { steps: 10 });
       record(`${stamp()} [play] moved the mouse ${LOOK_PIXELS} px left`);
       await sleep(1500); // the look line comes at most a second after the previous one
-      const check = lookCheck(before, lastHeading);
+      let check = lookCheck(before, lastHeading);
+      if (!check.verified) {
+        // Under a real pointer lock, headless Chromium's CDP mouse moves carry no movementX/Y, so the game sees no
+        // delta. Send the same move as mousemove events with movementX (what a real mouse produces while locked).
+        const sent = await page.evaluate((pixels) => {
+          const target = document.pointerLockElement ?? document.querySelector("canvas");
+          if (!target) return 0;
+          const steps = 10;
+          for (let i = 0; i < steps; i++) {
+            const init = { bubbles: true, cancelable: true, movementX: -pixels / steps, movementY: 0 };
+            target.dispatchEvent(new MouseEvent("mousemove", init));
+          }
+          return steps;
+        }, LOOK_PIXELS);
+        record(`${stamp()} [play] no turn from the CDP mouse move; sent ${sent} mousemove events with movementX`);
+        await sleep(1500);
+        check = lookCheck(before, lastHeading);
+        how += ", movementX events";
+      }
       return { ...check, note: `${check.note}; ${how}` };
     };
     const press = async (key, label) => {

@@ -93,8 +93,12 @@ namespace HvGame.Tests
             Assert.IsFalse(runner.Running, "not running while the player is inactive");
             Assert.AreEqual(before, game.RouteTime, "the route clock stands while inactive");
             Assert.AreEqual(start.X, player.FeetX, 1e-3, "the player has not moved");
+            // T-263: in play from the spawn, so going inactive with no panel open is a lost lock: the pause screen opens.
+            var pause = runner.Panels.Panels.OfType<PausePanel>().First();
+            Assert.IsTrue(pause.Open, "losing play with no panel open opens the pause screen");
 
             player.Active = true;
+            pause.Resume();
             for (var i = 0; i < 5; i++)
             {
                 yield return null;
