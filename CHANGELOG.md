@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Freeze version 2 (Unity WebGL slice) as tag v2.0.0 (PR link pending, not merged yet)
+### Freeze version 2 (Unity WebGL slice) as tag v2.0.0 ([#78](https://github.com/farevalon/hv_game/pull/78), not merged yet)
 
 #### Added
 
