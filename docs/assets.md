@@ -52,7 +52,12 @@ Details (read from the glTF JSON):
 | `web/assets/props/Toolbox.glb` | [Poly Pizza: Toolbox](https://poly.pizza/m/3ImQcIK0Gp) | CreativeTrio | CC0 1.0 | 18,656 B | Toolbox (0.25 m) |
 
 The props come from FBX conversions with large node scales; `placeProp()` scales each to a target height. They
-are decoration only (no collision) and stand in the corners, off the route and outside every zone. Two ladders
+are decoration only (no collision) and stand in the corners, off the route and outside every zone. The Unity client
+(version 2, T-278) uses the same three files, copied unchanged to `unity/Assets/Resources/Props/TrafficCone.glb`,
+`unity/Assets/Resources/Props/Sign_AFrame.glb` and `unity/Assets/Resources/Props/Toolbox.glb` (Git LFS, same
+authors and licence). glTFast imports them in the Editor; `SiteBuilder` places them as scene.js `placeProps`
+(`SitePlan.Props`), scales each to its height and draws it with the URP greybox material in each glTF material's
+colour (the toolbox keeps its base texture), without colliders. Two ladders
 from Poly Pizza ([Ladder](https://poly.pizza/m/h2xOIRr1OP), Quaternius; [Metal Ladder](https://poly.pizza/m/9clpHNZoya),
 hat_my_guy; both CC0) were checked but are not used: the game's ladder is built from primitives.
 

@@ -51,8 +51,145 @@ namespace HvGame.Game
                 objects.Add((part, Create(part, root.transform,
                     MaterialFor(part.Surface, colour, part.Tiling, materials))));
             }
+            var props = BuildProps(plan, root.transform);
             Physics.SyncTransforms();
-            return new BuiltSite(plan, root, objects);
+            return new BuiltSite(plan, root, objects, props);
+        }
+
+        private static readonly Dictionary<(Color32, Texture?), Material> PropMaterials =
+            new Dictionary<(Color32, Texture?), Material>();
+
+        /// <summary>
+        /// v1's props (T-278, scene.js <c>placeProp</c>) under a child "Props": each glb from Resources (imported by
+        /// glTFast, as the worker), scaled uniformly to its height, its footprint centred on (x, z) and its bottom on
+        /// the ground, turned by its yaw. Drawn with greybox copies in each glTF material's colour (and base texture),
+        /// never glTFast's shaders; colliders removed (decoration, as in v1). A missing model is skipped with a warning.
+        /// </summary>
+        private static List<(SiteProp Prop, GameObject Object)> BuildProps(SitePlan plan, Transform root)
+        {
+            var holder = new GameObject("Props");
+            holder.transform.SetParent(root, false);
+            var built = new List<(SiteProp, GameObject)>();
+            foreach (var prop in plan.Props)
+            {
+                var prefab = Resources.Load<GameObject>(prop.Resource);
+                if (prefab == null)
+                {
+                    Debug.LogWarning($"[Site] prop Resources/{prop.Resource} not found (glTFast import missing?); skipped");
+                    continue;
+                }
+                var place = new GameObject(prefab.name);
+                place.transform.SetParent(holder.transform, false);
+                var model = Object.Instantiate(prefab, place.transform, false);
+                model.name = prefab.name;
+                foreach (var c in model.GetComponentsInChildren<Collider>(true))
+                {
+                    DestroyNow(c);
+                }
+                var renderers = model.GetComponentsInChildren<Renderer>(true);
+                foreach (var r in renderers)
+                {
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                    RecolourWithGreybox(r, PropMaterials);
+                }
+                var size = LocalBounds(place.transform, renderers).size;
+                if (size.y > 1e-6f)
+                {
+                    model.transform.localScale *= (float)prop.HeightM / size.y;
+                }
+                var bounds = LocalBounds(place.transform, renderers);
+                model.transform.localPosition -= new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                place.transform.localPosition = new Vector3((float)prop.X, 0f, (float)prop.Z);
+                place.transform.localRotation = Quaternion.Euler(0f, (float)prop.YawDeg, 0f);
+                built.Add((prop, place));
+            }
+            return built;
+        }
+
+        /// <summary>The renderers' bounds in <paramref name="frame"/>'s space (the eight corners of each world box).</summary>
+        private static Bounds LocalBounds(Transform frame, Renderer[] renderers)
+        {
+            var first = true;
+            var bounds = new Bounds();
+            foreach (var r in renderers)
+            {
+                var b = r.bounds;
+                for (var i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y,
+                        (i & 4) == 0 ? b.min.z : b.max.z);
+                    var p = frame.InverseTransformPoint(corner);
+                    if (first)
+                    {
+                        bounds = new Bounds(p, Vector3.zero);
+                        first = false;
+                    }
+                    else
+                    {
+                        bounds.Encapsulate(p);
+                    }
+                }
+            }
+            return bounds;
+        }
+
+        /// <summary>
+        /// The base colour of an imported material: glTFast's <c>baseColorFactor</c>, else URP's <c>_BaseColor</c> or
+        /// the built-in <c>_Color</c>; null if it has none.
+        /// </summary>
+        internal static Color? BaseColourOf(Material m) =>
+            m.HasProperty("baseColorFactor") ? m.GetColor("baseColorFactor")
+            : m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor")
+            : m.HasProperty("_Color") ? m.GetColor("_Color")
+            : (Color?)null;
+
+        /// <summary>The base colour texture of an imported material (glTFast's <c>baseColorTexture</c>), or null.</summary>
+        internal static Texture? BaseTextureOf(Material m)
+        {
+            foreach (var name in new[] { "baseColorTexture", "_BaseMap", "_MainTex" })
+            {
+                if (m.HasProperty(name) && m.GetTexture(name) is { } texture && texture != null)
+                {
+                    return texture;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Replaces each material of an imported model by a copy of the greybox asset in its base colour and base
+        /// texture (one copy per colour and texture): one URP shader for the whole scene, never the importer's.
+        /// </summary>
+        internal static void RecolourWithGreybox(Renderer renderer, Dictionary<(Color32, Texture?), Material> cache)
+        {
+            var shared = renderer.sharedMaterials;
+            for (var i = 0; i < shared.Length; i++)
+            {
+                var m = shared[i];
+                var colour = m == null ? null : BaseColourOf(m);
+                if (m == null || colour is not { } c)
+                {
+                    continue;
+                }
+                var texture = BaseTextureOf(m);
+                var key = ((Color32)c, texture);
+                if (!cache.TryGetValue(key, out var copy) || copy == null)
+                {
+                    var template = DefaultMaterial();
+                    if (template == null)
+                    {
+                        continue;
+                    }
+                    copy = new Material(template) { name = $"Prop #{ColorUtility.ToHtmlStringRGB(c)}", color = c };
+                    if (texture != null)
+                    {
+                        copy.mainTexture = texture;
+                    }
+                    cache[key] = copy;
+                }
+                shared[i] = copy;
+            }
+            renderer.sharedMaterials = shared;
         }
 
         private static GameObject Create(SitePart part, Transform parent, Material? material)
@@ -272,11 +409,13 @@ namespace HvGame.Game
     /// <summary>A built site: its plan, root and the GameObject of each part.</summary>
     public sealed class BuiltSite
     {
-        internal BuiltSite(SitePlan plan, GameObject root, IReadOnlyList<(SitePart Part, GameObject Object)> objects)
+        internal BuiltSite(SitePlan plan, GameObject root, IReadOnlyList<(SitePart Part, GameObject Object)> objects,
+            IReadOnlyList<(SiteProp Prop, GameObject Object)> props)
         {
             Plan = plan;
             Root = root;
             Objects = objects;
+            Props = props;
         }
 
         /// <summary>The plan the site was built from.</summary>
@@ -287,5 +426,8 @@ namespace HvGame.Game
 
         /// <summary>Each part with its GameObject, in plan order.</summary>
         public IReadOnlyList<(SitePart Part, GameObject Object)> Objects { get; }
+
+        /// <summary>Each placed prop with its GameObject (under the child "Props"); a prop whose model is missing is left out.</summary>
+        public IReadOnlyList<(SiteProp Prop, GameObject Object)> Props { get; }
     }
 }

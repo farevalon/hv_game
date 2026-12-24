@@ -6,6 +6,7 @@ CreatePrimitive adds its collider in native code, which the stripper cannot see.
 """
 
 import re
+import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -168,3 +169,42 @@ def test_texture_metas_stay_within_the_webgl_budget() -> None:
         assert "    enableMipMap: 1\n" in text and "    wrapU: 0\n" in text, f"{meta.name}: mipmaps, repeat"
     for folder in [TEXTURES, *(p for p in TEXTURES.rglob("*") if p.is_dir())]:
         assert folder.with_name(folder.name + ".meta").is_file(), f"{folder} needs its .meta"
+
+
+# T-278: v1's CC0 props, copied to Resources/Props (imported by glTFast like the worker, Git LFS like every Unity
+# binary) and placed by SitePlan.Props; drawn with greybox copies, never glTFast's shaders.
+PROPS = ASSETS / "Resources" / "Props"
+SITE_PLAN_CS = ASSETS / "Scripts" / "Site" / "SitePlan.cs"
+
+
+def test_props_are_v1_copies_with_metas_in_lfs() -> None:
+    glbs = sorted(PROPS.glob("*.glb"))
+    assert {g.name for g in glbs} == {"TrafficCone.glb", "Sign_AFrame.glb", "Toolbox.glb"}
+    assert (PROPS.parent / "Props.meta").is_file(), "the Props folder needs its .meta"
+    all_guids = [_guid(m) for m in ASSETS.rglob("*.meta")]
+    for glb in glbs:
+        meta = glb.with_name(glb.name + ".meta")
+        assert meta.is_file(), meta
+        assert all_guids.count(_guid(meta)) == 1, f"{meta.name}: guid not unique"
+        attr = subprocess.run(
+            ["git", "check-attr", "filter", "--", glb.relative_to(ROOT).as_posix()],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        assert attr.strip().endswith("filter: lfs"), attr
+        source = ROOT / "web" / "assets" / "props" / glb.name
+        data = glb.read_bytes()
+        if not data.startswith(b"version https://git-lfs"):  # CI jobs without LFS see the pointer
+            assert data == source.read_bytes(), f"{glb.name} must be v1's file unchanged"
+
+
+def test_every_prop_is_placed_and_every_placed_prop_exists() -> None:
+    placed = set(re.findall(r'new SiteProp\("Props/(\w+)"', SITE_PLAN_CS.read_text(encoding="utf-8")))
+    assert placed == {g.stem for g in PROPS.glob("*.glb")}
+    reuse = (ROOT / "REUSE.toml").read_text(encoding="utf-8")
+    assets_md = (ROOT / "docs" / "assets.md").read_text(encoding="utf-8")
+    for name in placed:
+        assert f"unity/Assets/Resources/Props/{name}.glb" in reuse, f"REUSE.toml: credit {name}"
+        assert f"unity/Assets/Resources/Props/{name}.glb" in assets_md, f"docs/assets.md: list {name}"

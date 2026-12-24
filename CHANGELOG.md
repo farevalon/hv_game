@@ -26,6 +26,17 @@ holds.
   mast colliders are unchanged; `ShapeTests` check the shed count and profile, the radiators and that a box fitted
   to a round live part's mesh (as `AimRay` adds) is its rule box.
 
+#### Added
+
+- T-278: v1's CC0 props (four traffic cones, the A-frame warning sign, the toolbox) stand in the section's corners
+  as in scene.js `placeProps`: the glbs are copied unchanged to `unity/Assets/Resources/Props/` (Git LFS, imported
+  by glTFast like the worker), `SitePlan.Props` holds positions, heights and turns, and `SiteBuilder` scales each to
+  its height, removes colliders and draws it with greybox copies in each glTF material's colour and base texture
+  (`RecolourWithGreybox`; `PlayerView` shares `BaseColourOf`). Tests: the props stay > 3 m from every slot and off
+  every possible route leg, are built at their heights in greybox materials without colliders;
+  `tests/test_unity_stripping.py` checks the files (v1's bytes, `.meta`, LFS), that each is placed, and the credits
+  in `REUSE.toml` and `docs/assets.md`.
+
 ### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), not merged yet)
 
 #### Added

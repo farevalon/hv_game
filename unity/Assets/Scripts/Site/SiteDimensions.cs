@@ -86,6 +86,9 @@ namespace HvGame.Game
         public const double ConductorSize = 0.04, ConductorY = 4.4,
             ConductorInsulatorR = 0.04, ConductorInsulatorH = 0.35, ConductorInsulatorY = 4.45;
 
+        /// <summary>The props stand this far in from the fence line, metres (scene.js:274 <c>c = half - 0.75</c>).</summary>
+        public const double PropInsetM = 0.75;
+
         /// <summary>Radiator banks: z from and to of each bank on a short side, metres (scene.js:261).</summary>
         public static readonly (double Z0, double Z1)[] RadiatorBanksZ = { (-0.02, 0.3), (0.9, 1.22) };
 

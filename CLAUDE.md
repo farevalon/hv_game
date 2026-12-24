@@ -165,6 +165,9 @@ Two halves joined by one JSON file:
   boxes; T-277: shed insulators, round masts/conductors/droppers, radiators as `Detail` parts); a part's `Mesh` says
   which, the builders swap it into the primitive at scale 1 and keep its box collider. Live parts keep their rule
   boxes (a round bar fills its box exactly), so `BackgroundLive`/`StationData` never change with the look.
+  `SitePlan.Props` (T-278) places v1's CC0 props (`Assets/Resources/Props/*.glb`, glTFast, LFS) as scene.js
+  `placeProps`; `SiteBuilder` scales them, removes colliders and redraws them with greybox copies
+  (`RecolourWithGreybox`, base colour and texture), never glTFast's shaders.
   `Assets/Scripts/Stations/` (T-88): `StationPlan.For(case, slot)` is a station as data (stations.js' builder for the
   case's `station`, in `StationTemplates`: `cabinet_24kv` and `control_room` only; others throw, so `RunPlan` gives them a bare approach, `Unbuilt`) and its `Data()` is
   the `StationData` for `Game`, equal to the traces' station input (`StationTests`); change a template together with

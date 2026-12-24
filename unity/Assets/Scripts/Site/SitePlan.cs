@@ -157,16 +157,49 @@ namespace HvGame.Game
     }
 
     /// <summary>
+    /// A CC0 prop of v1 (scene.js <c>placeProps</c>, T-278): a glb in <c>Assets/Resources</c>, scaled uniformly to
+    /// <see cref="HeightM"/>, standing on the ground at (x, z), turned by <see cref="YawDeg"/>. Decoration only: no
+    /// collider, no rule input.
+    /// </summary>
+    public sealed class SiteProp
+    {
+        internal SiteProp(string resource, double heightM, double x, double z, double yawDeg = 0)
+        {
+            Resource = resource;
+            HeightM = heightM;
+            X = x;
+            Z = z;
+            YawDeg = yawDeg;
+        }
+
+        /// <summary>The model under <c>Assets/Resources</c>, without extension (e.g. <c>Props/TrafficCone</c>).</summary>
+        public string Resource { get; }
+
+        /// <summary>Height the model is scaled to, metres.</summary>
+        public double HeightM { get; }
+
+        /// <summary>Centre x on the ground, metres.</summary>
+        public double X { get; }
+
+        /// <summary>Centre z on the ground, metres.</summary>
+        public double Z { get; }
+
+        /// <summary>Turn about the vertical, degrees (three.js <c>rotation.y</c> in degrees: the same rotation in Unity).</summary>
+        public double YawDeg { get; }
+    }
+
+    /// <summary>
     /// The greybox site as data, from the pool's <c>layout</c> (T-87): ground, the perimeter fence with its gate at
     /// <c>layout.start</c>, the route line from the start to the stations' approaches, and the unfenced central
     /// transformer with its 5 m portal. A port of scene.js's <c>buildBackground</c>, <c>buildPerimeterFence</c> and
-    /// <c>buildRoute</c> without the signs and props; each part names its v1 surface (<see cref="Surface"/>, T-264). Pure (no GameObjects), so edit-mode tests check it;
+    /// <c>buildRoute</c> without the signs, with v1's props (<see cref="Props"/>); each part names its v1 surface (<see cref="Surface"/>, T-264). Pure (no GameObjects), so edit-mode tests check it;
     /// <see cref="SiteBuilder"/> turns it into primitives. Holds no rules: the background live parts are handed to the
     /// rules' <c>Game</c> as its <c>background</c> (T-252).
     /// </summary>
     public sealed class SitePlan
     {
         private readonly List<SitePart> _parts = new List<SitePart>();
+        private readonly List<SiteProp> _props = new List<SiteProp>();
 
         private SitePlan(Layout layout, IReadOnlyList<(double X, double Z)> route)
         {
@@ -179,6 +212,7 @@ namespace HvGame.Game
             AddFence();
             AddRoute();
             AddTransformer();
+            AddProps();
         }
 
         /// <summary>The pool layout the plan comes from.</summary>
@@ -195,6 +229,9 @@ namespace HvGame.Game
 
         /// <summary>All parts.</summary>
         public IReadOnlyList<SitePart> Parts => _parts;
+
+        /// <summary>v1's CC0 props in the corners of the section (T-278).</summary>
+        public IReadOnlyList<SiteProp> Props => _props;
 
         /// <summary>
         /// The plan for the given case slots: the route runs from <c>layout.start</c> to the approach of each slot in
@@ -367,6 +404,21 @@ namespace HvGame.Game
                 Add("Conductor", SitePartKind.Live, x, ConductorY, PortalZ + span / 2, ConductorSize, ConductorSize, span,
                     "24 kV conductor", round: true);
             }
+        }
+
+        /// <summary>
+        /// scene.js:274-280 <c>placeProps</c>: traffic cones, an A-frame warning sign and a toolbox in the corners,
+        /// <see cref="PropInsetM"/> in from the fence line (off the route and its walkway, more than 3 m from every slot).
+        /// </summary>
+        private void AddProps()
+        {
+            var c = Half - PropInsetM;
+            _props.Add(new SiteProp("Props/TrafficCone", 0.5, -c, -c + 0.6));
+            _props.Add(new SiteProp("Props/TrafficCone", 0.5, -c + 0.6, -c));
+            _props.Add(new SiteProp("Props/Sign_AFrame", 0.9, c - 0.2, -c + 0.2, -45));
+            _props.Add(new SiteProp("Props/TrafficCone", 0.5, c, -c + 1.2));
+            _props.Add(new SiteProp("Props/Toolbox", 0.25, -c + 0.1, c - 0.4, 0.4 * 180 / Math.PI));
+            _props.Add(new SiteProp("Props/TrafficCone", 0.5, -c + 0.9, c - 0.1));
         }
 
         /// <summary>
