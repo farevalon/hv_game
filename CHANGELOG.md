@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Release review of the v2.0.0 slice; v3 assistant plan (PR not opened yet)
+### Release review of the v2.0.0 slice; v3 assistant plan ([#77](https://github.com/farevalon/hv_game/pull/77), not merged yet)
 
 #### Added
 
