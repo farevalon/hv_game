@@ -69,7 +69,7 @@ holds.
 
 **Claude Code usage:** 1 session, 1,414,019,163 tokens (14,362 in / 4,634,914 out / 23,924,310 cache write / 1,385,445,577 cache read), API-equivalent cost $501.12 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#74 (all work since 2026-12-22), so the lines overlap.
 
-### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), not merged yet)
+### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), merged 2026-12-24)
 
 #### Added
 
