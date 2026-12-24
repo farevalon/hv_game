@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### CI: scripted WebGL play-through with screenshots (PR link pending, not merged yet)
+### CI: scripted WebGL play-through with screenshots; greybox material ([#61](https://github.com/farevalon/hv_game/pull/61), not merged yet)
 
 #### Added
 
@@ -36,7 +36,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,207,578,242 tokens (11,676 in / 3,896,463 out / 20,823,987 cache write / 1,182,846,116 cache read), API-equivalent cost $427.18 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#60 (all work since 2026-12-22), so the lines overlap.
 
-### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas ([#60](https://github.com/farevalon/hv_game/pull/60), not merged yet)
+### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas ([#60](https://github.com/farevalon/hv_game/pull/60), merged 2026-12-24)
 
 #### Fixed
 
