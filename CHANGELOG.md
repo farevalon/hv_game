@@ -47,6 +47,8 @@ All notable changes to this project are documented here. The format follows
 
 ### v2.0 slice: inventory, question card, messages (PR link pending, not merged yet)
 
+### v2.0 slice: inventory, question card, messages ([#58](https://github.com/farevalon/hv_game/pull/58), not merged yet)
+
 #### Added
 
 - `InventoryPanel` (T-95, `Assets/Scripts/Ui/`, inventory container, styles `Assets/UI/Inventory/Inventory.uss` and
