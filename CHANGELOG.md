@@ -6,7 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: v1 lighting and sounds ([#66](https://github.com/farevalon/hv_game/pull/66), not merged yet)
+### Docs: quality-pass review and follow-ups (PR link pending, not merged yet)
+
+#### Changed
+
+- Board: T-263 to T-266 passed the post-merge review and moved to testing (the maintainer's re-play is the tester
+  pass); the review's low findings are planned as T-269 (Resume should take the pointer lock), T-270 (inventory
+  click, AudioDirector comment), T-271 (these docs) and T-272 (a test for the worker's facing).
+
+#### Fixed
+
+- CHANGELOG: #66 marked merged; #65's usage line filled in. docs/future-features.md: T-193 no longer says v2.0.0 is
+  first person with a capsule (third person with v1's worker since #65).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,325,667,452 tokens (13,316 in / 4,381,161 out / 22,783,430 cache write / 1,298,489,545 cache read), API-equivalent cost $471.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#66 (all work since 2026-12-22), so the lines overlap.
+
+### Unity: v1 lighting and sounds ([#66](https://github.com/farevalon/hv_game/pull/66), merged 2026-12-24)
 
 #### Added
 
@@ -70,7 +87,7 @@ All notable changes to this project are documented here. The format follows
   of the model; CLAUDE.md and `docs/unity-ci.md` describe the view and the new play-through step.
 - Board: T-265 to in_progress, then to review.
 
-**Claude Code usage:** pending (run `scripts/usage.py` before the PR; not run here, it calls ccusage). **App LLM
+**Claude Code usage:** 1 session, 1,325,667,452 tokens (13,316 in / 4,381,161 out / 22,783,430 cache write / 1,298,489,545 cache read), API-equivalent cost $471.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#65 (all work since 2026-12-22), so the lines overlap. **App LLM
 usage:** none (the game makes no LLM calls).
 
 ### Unity: v1 textures on the site and stations ([#64](https://github.com/farevalon/hv_game/pull/64), merged 2026-12-24)
