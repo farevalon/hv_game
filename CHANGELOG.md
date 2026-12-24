@@ -76,7 +76,7 @@ All notable changes to this project are documented here. The format follows
   the setting, the summary after C01 and Enter continues into E04, an outage's summary then the report, and a
   finished run's report with Passed and 100 %, Copy seed and New random route reloading Boot with the new seed.
 
-### v2.0 slice: inventory, question card, messages ([#58](https://github.com/farevalon/hv_game/pull/58), not merged yet)
+### v2.0 slice: inventory, question card, messages ([#58](https://github.com/farevalon/hv_game/pull/58), merged 2026-12-24)
 
 #### Added
 
@@ -112,7 +112,7 @@ All notable changes to this project are documented here. The format follows
   danger messages (electrocution, outage, route time-out) and the run's last message now show once, on the message
   line.
 
-### v2.0 slice: electrocution, respawn, emergency effects ([#57](https://github.com/farevalon/hv_game/pull/57), not merged yet)
+### v2.0 slice: electrocution, respawn, emergency effects ([#57](https://github.com/farevalon/hv_game/pull/57), merged 2026-12-24)
 
 #### Added
 
@@ -137,7 +137,7 @@ All notable changes to this project are documented here. The format follows
   input frozen in every frame of the death sequence, respawn at the approach with input back; a placed barrier pushes
   the player out).
 
-### v2.0 slice: aim and interact, HUD ([#56](https://github.com/farevalon/hv_game/pull/56), not merged yet)
+### v2.0 slice: aim and interact, HUD ([#56](https://github.com/farevalon/hv_game/pull/56), merged 2026-12-24)
 
 #### Added
 
