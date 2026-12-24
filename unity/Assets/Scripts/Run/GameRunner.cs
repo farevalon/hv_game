@@ -36,6 +36,8 @@ namespace HvGame.Game
         private int _uiVersion;
         private bool _started;
         private (float X, float Z, float At) _logged;
+        private (float Yaw, float At) _lookLogged;
+        private bool _lockLogged;
 
         /// <summary>The GameRunner of the loaded scene, if any.</summary>
         public static GameRunner? Current { get; private set; }
@@ -71,8 +73,8 @@ namespace HvGame.Game
         public VisualElement? UiRoot { get; private set; }
 
         /// <summary>
-        /// True while play runs (main.js <c>running</c>): no panel open, and the player is active (cursor locked or
-        /// gamepad in use) or the death sequence runs. Otherwise the rules get dt = 0 and no bump.
+        /// True while play runs (main.js <c>running</c>): no panel open, and the player is active (in play, with or
+        /// without the pointer lock, T-263; or a gamepad in use) or the death sequence runs. Otherwise the rules get dt = 0 and no bump.
         /// </summary>
         public bool Running => Game != null && Player != null && !Panels.AnyOpen && (Player.Active || Game.Dying);
 
@@ -150,6 +152,7 @@ namespace HvGame.Game
             Player.Eye.backgroundColor = Sky;
             Debug.Log(SpawnLine(Player.FeetX, Player.FeetZ, Player.Yaw));
             _logged = (Player.FeetX, Player.FeetZ, Time.unscaledTime);
+            _lookLogged = (Player.Yaw, Time.unscaledTime);
         }
 
         /// <summary>
@@ -170,6 +173,42 @@ namespace HvGame.Game
         public static string PositionLine(float x, float z) =>
             FormattableString.Invariant($"[Player] pos x={x:0.00} z={z:0.00}");
 
+        /// <summary>Heading change since the last <c>[Player] look</c> line that logs a new heading, degrees.</summary>
+        public const float LookLogMinDegrees = 2f;
+
+        /// <summary>
+        /// The console line of a new heading (T-263; the CI play-through checks a mouse turn with it): yaw and pitch,
+        /// degrees.
+        /// </summary>
+        public static string LookLine(float yaw, float pitch) =>
+            FormattableString.Invariant($"[Player] look yaw={yaw * Mathf.Rad2Deg:0.0} pitch={pitch * Mathf.Rad2Deg:0.0}");
+
+        /// <summary>The console line when the pointer lock is taken or released (T-263).</summary>
+        public static string LockLine(bool locked) => locked ? "[Player] pointer lock on" : "[Player] pointer lock off";
+
+        /// <summary>The smallest difference between two headings, degrees in [0, 180].</summary>
+        public static float HeadingDifferenceDegrees(float a, float b) =>
+            Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, b * Mathf.Rad2Deg));
+
+        // At most once a second, and only after the heading changed: never a line per frame.
+        private void LogLook(FirstPersonPlayer player)
+        {
+            var locked = player.PointerLocked;
+            if (locked != _lockLogged)
+            {
+                _lockLogged = locked;
+                Debug.Log(LockLine(locked));
+            }
+            var now = Time.unscaledTime;
+            var (yaw, t) = _lookLogged;
+            if (now - t < PositionLogMinSeconds || HeadingDifferenceDegrees(yaw, player.Yaw) < LookLogMinDegrees)
+            {
+                return;
+            }
+            _lookLogged = (player.Yaw, now);
+            Debug.Log(LookLine(player.Yaw, player.Pitch));
+        }
+
         /// <summary>
         /// Whether a new <c>[Player] pos</c> line is due (pure, T-262): at least <see cref="PositionLogMinSeconds"/>
         /// after the last line and at least <see cref="PositionLogMinMetres"/> away from its position, so never a
@@ -186,6 +225,7 @@ namespace HvGame.Game
             return dx * dx + dz * dz >= PositionLogMinMetres * PositionLogMinMetres;
         }
 
+        // At most once a second, and only after the feet moved: never a line per frame.
         private void LogPosition(FirstPersonPlayer player)
         {
             var now = Time.unscaledTime;
@@ -294,6 +334,7 @@ namespace HvGame.Game
             Panels.Tick(dt);
             GatePlayer();
             LogPosition(player);
+            LogLook(player);
         }
 
         private void OnDestroy()

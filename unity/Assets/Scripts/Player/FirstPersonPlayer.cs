@@ -28,6 +28,7 @@ namespace HvGame.Game
         private bool _gamepad;
         private bool? _active;
         private readonly PointerLookSettle _lookSettle = new PointerLookSettle();
+        private readonly PlayActivity _activity = new PlayActivity();
 
         /// <summary>The input actions (null until <see cref="Create"/> or <see cref="Bind"/>).</summary>
         public PlayerActions? Actions { get; private set; }
@@ -42,16 +43,27 @@ namespace HvGame.Game
         public bool InputEnabled { get; set; } = true;
 
         /// <summary>
-        /// True while the player is in play: the cursor is locked (mouse look), or a gamepad is the input in use
-        /// (main.js <c>controls.enabled</c>, the pointer lock). Before the first click and after Esc it is false: the
-        /// player reads no move or look input and GameRunner passes dt = 0 to the rules. Setting it (play-mode tests)
-        /// overrides the cursor and gamepad state until <see cref="ClearActive"/>.
+        /// True while the player is in play (main.js <c>controls.enabled</c>, T-263): from the spawn on, with or
+        /// without the pointer lock (<see cref="PlayActivity"/>; keyboard movement works unlocked, mouse look needs the
+        /// lock), or while a gamepad is the input in use. Losing the lock during play (the browser's Esc) makes it
+        /// false until a panel closes or a click: the player reads no move or look input, GameRunner passes dt = 0 to
+        /// the rules and the pause screen opens. Setting it (play-mode tests) overrides this until
+        /// <see cref="ClearActive"/>.
         /// </summary>
         public bool Active
         {
-            get => _active ?? (Cursor.lockState == CursorLockMode.Locked || _gamepad);
+            get => _active ?? (_activity.InPlay || _gamepad);
             set => _active = value;
         }
+
+        /// <summary>True while the pointer is locked to the game (<see cref="CursorLock.Locked"/>; mouse look).</summary>
+        public bool PointerLocked => CursorLock.Locked;
+
+        /// <summary>True while a gamepad is the input in use (a stick looks without the lock).</summary>
+        public bool GamepadInUse => _gamepad;
+
+        /// <summary>True if the "Click to look around" hint should show (<see cref="PlayActivity.ShowLookHint"/>).</summary>
+        public bool LookHint => PlayActivity.ShowLookHint(Active, InputEnabled, PointerLocked, _gamepad);
 
         /// <summary>Drops a value set on <see cref="Active"/>: the cursor and gamepad state decide again.</summary>
         public void ClearActive() => _active = null;
@@ -183,11 +195,7 @@ namespace HvGame.Game
         }
 
         /// <summary>Releases the mouse (panels, pause). The next click locks it again.</summary>
-        public static void ReleaseCursor()
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
+        public static void ReleaseCursor() => CursorLock.Release();
 
         private void Awake() => _controller = GetComponent<CharacterController>();
 
@@ -220,17 +228,22 @@ namespace HvGame.Game
             var device = look.activeControl?.device ?? Actions.Move.activeControl?.device;
             if (device != null)
             {
-                _gamepad = device is Gamepad; // a stick makes the player active; mouse or keys need the pointer lock
+                _gamepad = device is Gamepad; // a stick looks without the pointer lock; the mouse needs it
             }
-            // Every frame, so the settle sees the frame the lock is taken even while inactive.
-            var pointerLook = _lookSettle.Allow(Cursor.lockState == CursorLockMode.Locked);
+            // Every frame, so the settle and the activity see the frame the lock is taken or lost even while inactive.
+            var locked = CursorLock.Locked;
+            var pointerLook = _lookSettle.Allow(locked);
+            _activity.Update(locked, InputEnabled);
+            // WebGL: a click on the canvas takes the lock inside the browser gesture while in play and no panel is open.
+            CursorLock.Want(InputEnabled && Active);
             if (!Active)
             {
                 Bumped = false;
                 return;
             }
             // Mouse look only while the cursor is locked (an unlocked pointer moves over the page instead), and not on
-            // the frames the lock settles: the lock click's own pointer move is not a turn (T-261).
+            // the frames the lock settles: the lock click's own pointer move is not a turn (T-261). Keys move without
+            // the lock, as on /play/ (T-263).
             if (!pointer || pointerLook)
             {
                 Turn(look.ReadValue<Vector2>(), pointer, dt);
@@ -254,17 +267,22 @@ namespace HvGame.Game
         private void OnLockCursor(InputAction.CallbackContext _) => RequestCursorLock();
 
         /// <summary>
-        /// Asks for the pointer lock (on a click; WebGL: the browser grants it only inside a user gesture). If the host
-        /// refuses, the cursor just stays free and the next click asks again; nothing is logged.
+        /// A click on the game view (the LockCursor action): back in play (main.js click on the view: <c>resume</c>)
+        /// and asks for the pointer lock (<see cref="CursorLock.Request"/>; in WebGL the canvas's mousedown listener
+        /// has already asked inside the browser gesture). Not while a panel is open. If the host refuses, the cursor
+        /// stays free and the next click asks again; nothing is logged.
         /// </summary>
         public void RequestCursorLock()
         {
-            if (!InputEnabled || Cursor.lockState == CursorLockMode.Locked)
+            if (!InputEnabled)
             {
                 return;
             }
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            _activity.Resume();
+            if (!CursorLock.Locked)
+            {
+                CursorLock.Request();
+            }
         }
 
         private void OnPause(InputAction.CallbackContext _)

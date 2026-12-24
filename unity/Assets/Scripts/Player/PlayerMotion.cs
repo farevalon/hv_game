@@ -146,4 +146,47 @@ namespace HvGame.Game
             return true;
         }
     }
+
+    /// <summary>
+    /// Whether the player is in play (main.js <c>controls.enabled</c>), apart from the pointer lock (T-263). As on
+    /// /play/, the run goes on with the keyboard without the lock (WASD move; mouse look needs the lock, a click takes
+    /// it): the player is in play from the spawn, and again whenever a panel closes (main.js <c>resume</c>) or the
+    /// lock is taken. Only losing the lock during play, with no panel open (WebGL: the browser's own Esc), stops it,
+    /// which opens the pause screen (main.js <c>pointerlockchange</c>). A panel releasing the lock as it opens is not
+    /// a loss: input is already disabled then. Pure (no UnityEngine): call <see cref="Update"/> once per frame.
+    /// </summary>
+    public sealed class PlayActivity
+    {
+        private bool _wasLocked;
+        private bool _wasInputEnabled = true;
+
+        /// <summary>True while in play (keyboard movement allowed; mouse look also needs the lock).</summary>
+        public bool InPlay { get; private set; } = true;
+
+        /// <summary>Updates <see cref="InPlay"/> from this frame's lock state and whether input is enabled (no panel).</summary>
+        public bool Update(bool locked, bool inputEnabled)
+        {
+            if (_wasLocked && !locked && _wasInputEnabled && inputEnabled)
+            {
+                InPlay = false; // the lock was lost during play: pause
+            }
+            if (locked || (inputEnabled && !_wasInputEnabled))
+            {
+                InPlay = true; // the lock was taken, or a panel closed
+            }
+            _wasLocked = locked;
+            _wasInputEnabled = inputEnabled;
+            return InPlay;
+        }
+
+        /// <summary>Back in play (a click on the game view, main.js <c>resume</c>).</summary>
+        public void Resume() => InPlay = true;
+
+        /// <summary>
+        /// True if the "Click to look around" hint shows: in play, no panel open (input enabled), the pointer not
+        /// locked and no gamepad in use (a stick looks without the lock).
+        /// </summary>
+        public static bool ShowLookHint(bool inPlay, bool inputEnabled, bool locked, bool gamepad) =>
+            inPlay && inputEnabled && !locked && !gamepad;
+    }
 }

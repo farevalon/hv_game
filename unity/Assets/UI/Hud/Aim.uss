@@ -104,3 +104,23 @@
     background-color: var(--fill-info);
     -unity-font-style: bold;
 }
+
+/* T-263: "Click to look around" while in play without the pointer lock (the keys already move), below the prompt,
+   in the small font on the dark panel (white text, as the prompt). */
+.aim-look-hint-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 63%;
+    flex-direction: row;
+    justify-content: center;
+}
+
+.aim-look-hint {
+    padding: var(--space-s) var(--space-m);
+    border-radius: 8px;
+    font-size: var(--font-small);
+    color: var(--text);
+    background-color: var(--panel);
+    -unity-text-align: middle-center;
+}

@@ -36,6 +36,8 @@ namespace HvGame.Game
         private Label? _label;
         private VisualElement? _row;
         private VisualElement? _crosshair;
+        private VisualElement? _hintRow;
+        private Label? _hint;
         private GameObject? _highlight;
         private PlayerActions? _actions;
         private MaterialPropertyBlock? _block;
@@ -66,6 +68,15 @@ namespace HvGame.Game
 
         /// <summary>True if the prompt is an action to take now (the <c>aim-prompt--action</c> fill).</summary>
         public bool Emphasis { get; private set; }
+
+        /// <summary>The text of the look hint shown while in play without the pointer lock (T-263).</summary>
+        public const string LookHintText = "Click to look around";
+
+        /// <summary>True while the "Click to look around" hint shows.</summary>
+        public bool LookHintShown { get; private set; }
+
+        /// <summary>The look hint line (below the prompt).</summary>
+        public Label? LookHintLabel => _hint;
 
         /// <summary>The prompt line.</summary>
         public Label? PromptLabel => _label;
@@ -100,6 +111,14 @@ namespace HvGame.Game
             _label.style.display = DisplayStyle.None;
             _row.Add(_label);
             container.Add(_row);
+            // T-263: while in play without the pointer lock, a small hint below the prompt (keys already move).
+            _hintRow = new VisualElement { name = "aim-look-hint-row", pickingMode = PickingMode.Ignore };
+            _hintRow.AddToClassList("aim-look-hint-row");
+            _hint = new Label(LookHintText) { name = "aim-look-hint", pickingMode = PickingMode.Ignore };
+            _hint.AddToClassList("aim-look-hint");
+            _hint.style.display = DisplayStyle.None;
+            _hintRow.Add(_hint);
+            container.Add(_hintRow);
             _actions = runner.Player?.Actions;
             if (_actions != null)
             {
@@ -128,6 +147,9 @@ namespace HvGame.Game
             }
             _row?.RemoveFromHierarchy();
             _crosshair?.RemoveFromHierarchy();
+            _hintRow?.RemoveFromHierarchy();
+            _hintRow = null;
+            _hint = null;
             _row = null;
             _label = null;
             _crosshair = null;
@@ -143,8 +165,10 @@ namespace HvGame.Game
             {
                 SetHighlight(null);
                 Show("", false);
+                ShowLookHint(false);
                 return;
             }
+            ShowLookHint(player.LookHint && !_runner!.Panels.AnyOpen && !game.Dying && !game.Finished);
             Aimed = null;
             AimedObject = null;
             // main.js: nothing is aimed behind an overlay, while dying or after the end.
@@ -215,6 +239,15 @@ namespace HvGame.Game
         private void OnInteract(InputAction.CallbackContext _) => PressInteract();
 
         private void OnUse(InputAction.CallbackContext _) => PressUse();
+
+        private void ShowLookHint(bool show)
+        {
+            LookHintShown = show;
+            if (_hint != null)
+            {
+                _hint.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+        }
 
         private void Show(string prompt, bool emphasised)
         {

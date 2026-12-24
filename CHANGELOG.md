@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: v1 textures on the site and stations (PR link pending, not merged yet)
+### Unity: v1 textures on the site and stations ([#64](https://github.com/farevalon/hv_game/pull/64), not merged yet)
 
 #### Added
 
@@ -50,7 +50,37 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,283,110,807 tokens (12,720 in / 4,185,221 out / 22,032,126 cache write / 1,256,880,740 cache read), API-equivalent cost $454.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#63 (all work since 2026-12-22), so the lines overlap.
 
-### CI: stricter WebGL play-through checks (PR link pending, not merged yet)
+### Unity WebGL: mouse look after one click, keyboard without lock ([#63](https://github.com/farevalon/hv_game/pull/63), merged 2026-12-24)
+
+#### Fixed
+
+- Mouse look did not work in the WebGL build (user play test in Brave, T-263): `FirstPersonPlayer` set
+  `Cursor.lockState` from the LockCursor action's callback, which runs in Unity's Update after the browser's mousedown
+  has returned, so the browser refused `requestPointerLock` or deferred it to a later click; and while unlocked the
+  player read no input at all. New `unity/Assets/Plugins/WebGL/PointerLock.jslib`: a mousedown listener on the Unity
+  canvas asks for the lock inside the gesture while the game wants it (in play, no panel open); `CursorLock`
+  (`Assets/Scripts/Player/`) wraps it in WebGL builds and `Cursor.lockState` elsewhere. Panels and pause still
+  release the lock.
+
+#### Changed
+
+- Keys move without the pointer lock, as on /play/ (`PlayActivity`, pure, edit-mode tested): the player is in play
+  from the spawn and after every panel closes; only losing the lock during play (the browser's Esc) pauses. Mouse
+  look still needs the lock. While in play without it, a "Click to look around" hint shows below the aim prompt
+  (`AimPanel`, `Aim.uss`, tokens only). The route clock therefore runs from the spawn, as /play/'s runs from Start.
+- `GameRunner` logs `[Player] look yaw=.. pitch=..` (at most once a second after a turn of 2 degrees) and
+  `[Player] pointer lock on|off`.
+- `scripts/webgl_playthrough.mjs`: a new Look step clicks once and moves the mouse 200 px; it fails the run unless the
+  click took the pointer lock through the game's own request and the yaw turned more than 5 degrees. The pointer-lock
+  emulation is off by default; only if headless Chromium refuses the real lock does it grant the game's own request.
+  The moved screenshot is now `06-moved.png`. Node tests for the look-line parsing and the check;
+  `docs/unity-ci.md#webgl-play-through`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,262,806,038 tokens (12,504 in / 4,106,050 out / 21,810,549 cache write / 1,236,876,935 cache read), API-equivalent cost $447.95 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#62 (all work since 2026-12-22), so the lines overlap.
+
+### CI: stricter WebGL play-through checks; v2 quality pass and version 3 planned ([#62](https://github.com/farevalon/hv_game/pull/62), merged 2026-12-24)
 
 #### Changed
 
@@ -79,7 +109,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,254,324,131 tokens (12,404 in / 4,074,495 out / 21,758,632 cache write / 1,228,478,600 cache read), API-equivalent cost $445.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#61 (all work since 2026-12-22), so the lines overlap.
 
-### CI: scripted WebGL play-through with screenshots; greybox material ([#61](https://github.com/farevalon/hv_game/pull/61), not merged yet)
+### CI: scripted WebGL play-through with screenshots; greybox material ([#61](https://github.com/farevalon/hv_game/pull/61), merged 2026-12-24)
 
 #### Added
 

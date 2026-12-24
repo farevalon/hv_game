@@ -2,20 +2,25 @@
 // slice can be looked at without a browser on the maintainer's laptop (software WebGL there runs at ~97 % CPU).
 // It reuses the smoke test's server and launch (scripts/webgl_smoke.mjs) and, after Boot's "[Boot] seed" line:
 //   01 start screen -> Start (Enter, Tab + Enter, then clicks down the Start button's column) -> GameRunner's
-//   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause, Esc -> hold W: 05 moved.
+//   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause, Esc -> click + mouse move: 05 look ->
+//   hold W: 06 moved.
 // The start screen and the Game scene log a line, and GameRunner logs "[Player] spawn" and "[Player] pos" (at most
 // once a second while moving, every 0.05 m): "moved" is verified when the feet moved more than 0.3 m while W was held,
-// and an unverified "moved" (no "[Player] pos" line after W, or less than 0.3 m) fails the run (T-262). Inventory and
-// pause have no console line: they keep their screenshot and are reported as "not verified" (with whether the screen
-// changed), never failed.
+// and an unverified "moved" (no "[Player] pos" line after W, or less than 0.3 m) fails the run (T-262). "look"
+// (T-263): one click must take the pointer lock through the game's own code (the canvas mousedown listener of
+// Plugins/WebGL/PointerLock.jslib), and a mouse move must turn the view: GameRunner's "[Player] look yaw=.." line
+// (at most once a second after a turn of 2 degrees) must differ from the yaw before by more than 5 degrees. The lock
+// is the browser's real one; if headless Chromium refuses it, an init script grants the game's own
+// requestPointerLock (it never locks by itself, so the game's request path is still tested). A failed look fails the
+// run. Inventory and pause have no console line: they keep their screenshot and are reported as "not verified"
+// (with whether the screen changed), never failed.
 // The run also fails on a console error, an exception, Boot's "Could not start the game", the template's load error, a
-// page error, a time limit, or a 3D view with more than 3 % error magenta (a missing or stripped shader, T-260/T-262)
-// in the HUD or moved screenshot.
-// The pointer lock is emulated with an init script (headless Chromium may refuse it); its absence never fails.
+// page error, a time limit, a failed look, or a 3D view with more than 3 % error magenta (a missing or stripped shader,
+// T-260/T-262) in the HUD or moved screenshot.
 //
 // Usage: node scripts/webgl_playthrough.mjs [build dir] [--out <dir>] [--timeout <s>] [--hold <s>]
 //        (defaults: unity/Builds/WebGL, webgl-playthrough, 180 s per wait, W held 3 s)
-// Writes <out>/01-start.png ... 05-moved.png, console.log (every console line) and summary.txt.
+// Writes <out>/01-start.png ... 06-moved.png, console.log (every console line) and summary.txt.
 // Needs playwright like the smoke test (PW_NODE_MODULES). docs/unity-ci.md#webgl-play-through.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -55,6 +60,55 @@ export function parsePlayerLine(text) {
   const line = { kind: m[1], x, z };
   if (m[1] === "spawn" && m[4] !== undefined) line.yaw = Number(m[4]);
   return line;
+}
+
+/** GameRunner's heading line (T-263): "[Player] look yaw=.. pitch=.." (degrees) at most once a second after a turn. */
+export const LOOK_LINE = /\[Player\] look yaw=(-?[\d.]+)(?: pitch=(-?[\d.]+))?/;
+
+/** A console text -> { kind: "look", yaw, pitch } (degrees; pitch may be undefined), or null if it is no look line. */
+export function parseLookLine(text) {
+  const m = LOOK_LINE.exec(text);
+  if (!m) return null;
+  const yaw = Number(m[1]);
+  if (!Number.isFinite(yaw)) return null;
+  const line = { kind: "look", yaw };
+  if (m[2] !== undefined && Number.isFinite(Number(m[2]))) line.pitch = Number(m[2]);
+  return line;
+}
+
+/** A console text -> the heading it reports ({ kind: "spawn" | "look", yaw, ... }), or null. */
+export function parseHeading(text) {
+  const look = parseLookLine(text);
+  if (look) return look;
+  const player = parsePlayerLine(text);
+  return player?.kind === "spawn" && player.yaw !== undefined && Number.isFinite(player.yaw) ? player : null;
+}
+
+/** The smallest difference between two headings in degrees, in [0, 180]. */
+export function headingDifference(a, b) {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+/** Turn that verifies the "look" step, degrees (the mouse move below turns the view by about 25 degrees). */
+export const LOOK_MIN_DEG = 5;
+
+/** Pixels the mouse moves left for the "look" step (0.0022 rad a pixel in PlayerMotion: about 25 degrees; left keeps
+ * the pointer inside the 1280 px viewport from LOCK_POINT). */
+export const LOOK_PIXELS = 200;
+
+/**
+ * The "look" step from the headings before and after the mouse move: { verified, note }. Verified when both are known,
+ * the one after came from a new line, and they differ by more than <min> degrees (the short way round).
+ */
+export function lookCheck(before, after, min = LOOK_MIN_DEG) {
+  if (!before) return { verified: false, note: "no [Player] spawn or look line before the mouse move" };
+  if (!after || after === before) return { verified: false, note: "no [Player] look line after the mouse move" };
+  const turn = headingDifference(before.yaw, after.yaw);
+  const where = `yaw ${before.yaw} -> ${after.yaw}, ${turn.toFixed(1)} deg`;
+  return turn > min
+    ? { verified: true, note: `[Player] turned ${where}` }
+    : { verified: false, note: `[Player] turned only ${where} (limit ${min} deg)` };
 }
 
 /**
@@ -202,17 +256,32 @@ export function summarize(steps, failures) {
   return lines;
 }
 
-/** Init script: a fake pointer lock that requestPointerLock grants and exitPointerLock releases, with the events. */
+/**
+ * Init script: a switchable stand-in for the pointer lock. Off (window.__hvLockShim false, the default) everything is
+ * the browser's own. On, requestPointerLock is granted and exitPointerLock releases, with the events: only a page
+ * call to requestPointerLock locks, so the game's own request path is still what the "look" step tests.
+ */
 export const POINTER_LOCK_SHIM = `(() => {
+  const realElement = Object.getOwnPropertyDescriptor(Document.prototype, "pointerLockElement");
+  const realRequest = Element.prototype.requestPointerLock;
+  const realExit = Document.prototype.exitPointerLock;
   let locked = null;
+  window.__hvLockShim = false;
   const change = () => document.dispatchEvent(new Event("pointerlockchange"));
-  Object.defineProperty(Document.prototype, "pointerLockElement", { configurable: true, get: () => locked });
-  Element.prototype.requestPointerLock = function () {
+  Object.defineProperty(Document.prototype, "pointerLockElement", {
+    configurable: true,
+    get() { return window.__hvLockShim ? locked : realElement && realElement.get ? realElement.get.call(this) : null; },
+  });
+  Element.prototype.requestPointerLock = function (...args) {
+    if (!window.__hvLockShim) return realRequest ? realRequest.apply(this, args) : undefined;
     locked = this;
     setTimeout(change, 0);
     return Promise.resolve();
   };
-  Document.prototype.exitPointerLock = function () { if (locked) { locked = null; setTimeout(change, 0); } };
+  Document.prototype.exitPointerLock = function (...args) {
+    if (!window.__hvLockShim) return realExit ? realExit.apply(this, args) : undefined;
+    if (locked) { locked = null; setTimeout(change, 0); }
+  };
 })();`;
 
 export function parsePlayArgs(argv) {
@@ -246,6 +315,7 @@ async function main() {
   const seen = new Set();
   const steps = [];
   let lastPlayer = null; // the latest [Player] spawn or pos line
+  let lastHeading = null; // the latest [Player] spawn or look line
   const record = (line) => {
     log.push(line);
     console.log(line);
@@ -266,6 +336,8 @@ async function main() {
       record(`${stamp()} [console.${message.type()}] ${text.slice(0, 1000)}`);
       const player = parsePlayerLine(text);
       if (player) lastPlayer = player;
+      const heading = parseHeading(text);
+      if (heading) lastHeading = heading;
       const kind = classifyPlay({ type: message.type(), text, url: where });
       if (kind === "error") failures.push(`console ${message.type()}: ${text.slice(0, 300)}`);
       else if (kind) seen.add(kind);
@@ -306,13 +378,59 @@ async function main() {
       steps.push({ name, file, status, note: extra });
       record(`${stamp()} [play] ${name}: ${file}, ${status}${extra ? ` (${extra})` : ""}`);
     };
+    const lockHeld = () => page.evaluate(() => document.pointerLockElement !== null);
     const lock = async () => {
-      // The Player map's LockCursor (left button); the shim grants the lock. Right of the centre, where no panel has a
-      // button (a click on the pause card could press Restart).
+      // The Player map's LockCursor (left button). Right of the centre, where no panel has a button (a click on the
+      // pause card could press Restart). Keys move without the lock (T-263), so its absence is no failure here.
       await page.mouse.click(LOCK_POINT.x, LOCK_POINT.y);
       await sleep(500);
-      const held = await page.evaluate(() => document.pointerLockElement !== null);
-      record(`${stamp()} [play] pointer lock ${held ? "held" : "not held (movement may be ignored; not a failure)"}`);
+      const held = await lockHeld();
+      record(`${stamp()} [play] pointer lock ${held ? "held" : "not held (keys still move; not a failure here)"}`);
+    };
+    // T-263: one click takes the lock through the game's own request, and a mouse move turns the view.
+    const look = async () => {
+      await page.mouse.move(LOCK_POINT.x, LOCK_POINT.y);
+      await page.mouse.click(LOCK_POINT.x, LOCK_POINT.y);
+      await sleep(800);
+      let how = "real pointer lock";
+      if (!(await lockHeld())) {
+        record(`${stamp()} [play] the browser refused the real pointer lock; granting the game's own request instead`);
+        await page.evaluate(() => {
+          window.__hvLockShim = true;
+        });
+        await page.mouse.click(LOCK_POINT.x, LOCK_POINT.y);
+        await sleep(800);
+        how = "emulated grant of the game's requestPointerLock";
+      }
+      if (!(await lockHeld())) {
+        return { verified: false, note: "one click did not take the pointer lock (the game made no requestPointerLock)" };
+      }
+      record(`${stamp()} [play] pointer lock held (${how})`);
+      await sleep(1200); // a [Player] look line still due from earlier turns comes out first
+      const before = lastHeading;
+      await page.mouse.move(LOCK_POINT.x - LOOK_PIXELS, LOCK_POINT.y, { steps: 10 });
+      record(`${stamp()} [play] moved the mouse ${LOOK_PIXELS} px left`);
+      await sleep(1500); // the look line comes at most a second after the previous one
+      let check = lookCheck(before, lastHeading);
+      if (!check.verified) {
+        // Under a real pointer lock, headless Chromium's CDP mouse moves carry no movementX/Y, so the game sees no
+        // delta. Send the same move as mousemove events with movementX (what a real mouse produces while locked).
+        const sent = await page.evaluate((pixels) => {
+          const target = document.pointerLockElement ?? document.querySelector("canvas");
+          if (!target) return 0;
+          const steps = 10;
+          for (let i = 0; i < steps; i++) {
+            const init = { bubbles: true, cancelable: true, movementX: -pixels / steps, movementY: 0 };
+            target.dispatchEvent(new MouseEvent("mousemove", init));
+          }
+          return steps;
+        }, LOOK_PIXELS);
+        record(`${stamp()} [play] no turn from the CDP mouse move; sent ${sent} mousemove events with movementX`);
+        await sleep(1500);
+        check = lookCheck(before, lastHeading);
+        how += ", movementX events";
+      }
+      return { ...check, note: `${check.note}; ${how}` };
     };
     const press = async (key, label) => {
       await page.keyboard.press(key);
@@ -381,7 +499,12 @@ async function main() {
     await press("Escape", "Esc");
     await shot("pause", "04-pause.png", false, "no console line for the pause screen");
     await press("Escape", "Esc (resume)");
-    await lock();
+    const turned = await look();
+    await shot("look", "05-look.png", turned.verified, turned.note);
+    if (!turned.verified) {
+      await finish(`look: ${turned.note}`);
+      return 1;
+    }
     const before = lastPlayer;
     await page.keyboard.down("w");
     record(`${stamp()} [play] holding W for ${options.hold} s`);
@@ -389,7 +512,7 @@ async function main() {
     await page.keyboard.up("w");
     await sleep(1500); // the last [Player] pos line comes at most a second after the previous one
     const moved = movedCheck(before, lastPlayer);
-    await shot("moved", "05-moved.png", moved.verified, moved.note, true);
+    await shot("moved", "06-moved.png", moved.verified, moved.note, true);
     if (!moved.verified) {
       // T-262: walking is the one step with a console line, so no movement fails the run.
       steps[steps.length - 1].status = "failed";
