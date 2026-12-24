@@ -78,7 +78,12 @@ namespace HvGame.Tests
             Assert.AreEqual(start.Z, player.FeetZ, 1e-3);
             Assert.AreEqual(runner.Plan.Spawn.Yaw, player.Yaw, 1e-5);
 
-            // Before the first click (no pointer lock, no gamepad) the rules get dt = 0: the clock stands.
+            // T-263: in play from the spawn without the pointer lock (batchmode has none), as on /play/: keys move.
+            player.ClearActive();
+            Assert.IsTrue(player.Active, "in play before the first click");
+            Assert.IsFalse(player.PointerLocked);
+
+            // While inactive (the lock was lost during play: paused) the rules get dt = 0: the clock stands.
             player.Active = false;
             var before = game.RouteTime;
             for (var i = 0; i < 3; i++)
@@ -86,10 +91,14 @@ namespace HvGame.Tests
                 yield return null;
             }
             Assert.IsFalse(runner.Running, "not running while the player is inactive");
-            Assert.AreEqual(before, game.RouteTime, "the route clock stands before the first click");
+            Assert.AreEqual(before, game.RouteTime, "the route clock stands while inactive");
             Assert.AreEqual(start.X, player.FeetX, 1e-3, "the player has not moved");
+            // T-263: in play from the spawn, so going inactive with no panel open is a lost lock: the pause screen opens.
+            var pause = runner.Panels.Panels.OfType<PausePanel>().First();
+            Assert.IsTrue(pause.Open, "losing play with no panel open opens the pause screen");
 
             player.Active = true;
+            pause.Resume();
             for (var i = 0; i < 5; i++)
             {
                 yield return null;

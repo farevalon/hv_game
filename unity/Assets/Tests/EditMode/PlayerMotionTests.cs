@@ -56,6 +56,51 @@ namespace HvGame.Tests
         }
 
         [Test]
+        public void PlayerIsInPlayWithoutTheLock()
+        {
+            // T-263, main.js controls.enabled: in play from the spawn; keys move before the first click.
+            var activity = new PlayActivity();
+            Assert.IsTrue(activity.Update(false, true), "in play from the spawn, unlocked");
+            Assert.IsTrue(activity.Update(false, true), "stays in play while unlocked");
+            Assert.IsTrue(activity.Update(true, true), "the click takes the lock");
+            Assert.IsFalse(activity.Update(false, true), "the browser's Esc releases the lock during play: pause");
+            Assert.IsFalse(activity.Update(false, false), "the pause screen is open");
+            Assert.IsTrue(activity.Update(false, true), "Resume closes it: keys move again, unlocked");
+        }
+
+        [Test]
+        public void PanelReleasingTheLockIsNotALoss()
+        {
+            var activity = new PlayActivity();
+            activity.Update(true, true);
+            Assert.IsTrue(activity.Update(true, false), "a panel opens (input off) while the lock still holds");
+            Assert.IsTrue(activity.Update(false, false), "the panel released the lock: not a loss");
+            Assert.IsTrue(activity.Update(false, true), "the panel closed: in play, unlocked");
+        }
+
+        [Test]
+        public void ClickResumesAfterALostLock()
+        {
+            var activity = new PlayActivity();
+            activity.Update(true, true);
+            Assert.IsFalse(activity.Update(false, true));
+            activity.Resume();
+            Assert.IsTrue(activity.InPlay, "a click on the view resumes (main.js resume)");
+            Assert.IsTrue(activity.Update(false, true), "and the unlocked frame after it is no new loss");
+        }
+
+        [TestCase(true, true, false, false, true)]
+        [TestCase(true, true, true, false, false)]
+        [TestCase(true, false, false, false, false)]
+        [TestCase(false, true, false, false, false)]
+        [TestCase(true, true, false, true, false)]
+        public void LookHintShowsOnlyInPlayUnlocked(bool inPlay, bool inputEnabled, bool locked, bool gamepad,
+            bool expected)
+        {
+            Assert.AreEqual(expected, PlayActivity.ShowLookHint(inPlay, inputEnabled, locked, gamepad));
+        }
+
+        [Test]
         public void LimitIsHalfTheAreaMinusTheMargin()
         {
             Assert.AreEqual(9.7f, PlayerMotion.Limit(20), Eps);
