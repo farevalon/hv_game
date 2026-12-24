@@ -171,14 +171,16 @@ namespace HvGame.Game
             }
             var flags = _controller.Move(new Vector3(dx, 0f, dz));
             Bumped = (flags & CollisionFlags.Sides) != 0;
-            // The controller may push the capsule back out of a collider; keep the limit and the ground height.
+            // The controller may push the capsule back out of a collider, or step it onto a low plinth (stepOffset);
+            // keep the limit and the feet on the ground (y 0): heights come only from the rules (Game.Elevation), as
+            // on /play/, where the body never leaves the ground plane.
             p = transform.position;
             var cx = PlayerMotion.Clamp(p.x, Limit);
             var cz = PlayerMotion.Clamp(p.z, Limit);
-            if (cx != p.x || cz != p.z)
+            if (cx != p.x || cz != p.z || p.y != 0f)
             {
                 _controller.enabled = false;
-                transform.position = new Vector3(cx, p.y, cz);
+                transform.position = new Vector3(cx, 0f, cz);
                 _controller.enabled = true;
             }
         }
