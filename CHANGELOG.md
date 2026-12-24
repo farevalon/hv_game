@@ -6,7 +6,32 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### v2.0 slice: aim and interact, HUD ([#56](https://github.com/farevalon/hv_game/pull/56), not merged yet)
+### v2.0 slice: electrocution, respawn, emergency effects ([#57](https://github.com/farevalon/hv_game/pull/57), not merged yet)
+
+#### Added
+
+- `ElectrocutionPanel` (T-91, `Assets/Scripts/Ui/`), registered with one line in `GamePanelRegistry` (HUD container):
+  on `electrocuted` a full-screen flash following `FlashSchedule` (the C# port of flash.js: white-blue strobe at most
+  2.5 flashes a second, or with "Reduce flashing" one steady fill-danger fade; the setting is PlayerPrefs
+  `hv-reduce-flashing`, "on"/"off"), the fade to black at the end of the death sequence and back in after the
+  respawn (main.js `animateDeath`), timed from the rules' `Game.DeathTime`; a banner with the emergency's alarm text
+  (main.js' "... Go to the control kiosk: n s."), the rules' danger messages (electrocution, outage, route time-out)
+  and, after the run ends, its last message.
+- `DeathSequence` (`Assets/Scripts/Run/`, added by the panel): input frozen while `Game.Dying` and after the run
+  ends; on `respawn` the player is teleported to the event's point, steps out of any obstacle to a free spot outside
+  a violation and faces the station's first target or its approach; on `effect`, after `ApplyEffect`, the station's
+  target points are re-read into the rules and the player is pushed out of a placed barrier (controls.js `pushOut`,
+  ported as the pure `PushOut`); on `finished`, `RunEnded` with the report (the report screen is T-96). The emergency
+  smoke stays GameRunner's static placeholder.
+- `scripts/flash_fixture.mjs` writes `tests/parity/flash.json` (flash.js opacity samples, constants and
+  `chooseReduceFlash`); a Node test in `tests/js/flash.test.mjs` fails when it is stale.
+- Tests: edit-mode `FlashScheduleTests` (opacity equals flash.js at every fixture sample, at most 3 flashes a second
+  at 30/60/90/144 fps and over the whole sequence, the reduced mode is one fade, the death fade, `PushOut`);
+  play-mode `ElectrocutionTests` (C01's live working zone without PPE: electrocuted, one life lost, the flash shows,
+  input frozen in every frame of the death sequence, respawn at the approach with input back; a placed barrier pushes
+  the player out).
+
+### v2.0 slice: aim and interact, HUD ([#56](https://github.com/farevalon/hv_game/pull/56), merged 2026-12-24)
 
 #### Added
 

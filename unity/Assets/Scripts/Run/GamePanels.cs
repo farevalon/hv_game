@@ -93,6 +93,7 @@ namespace HvGame.Game
             // T-192 SCADA: one line each here; a slot may take several panels, a panel type appears once.
             new GamePanelEntry(GamePanelSlots.Hud, () => new HudPanel()),
             new GamePanelEntry(GamePanelSlots.Hud, () => new AimPanel()),
+            new GamePanelEntry(GamePanelSlots.Hud, () => new ElectrocutionPanel()),
         };
     }
 
