@@ -9,7 +9,8 @@ namespace HvGame.Game
     /// Builds the greybox site (T-87) at runtime from a <see cref="SitePlan"/>: one primitive per part under a root
     /// "Site", URP Simple Lit materials (v1's textured sets per <see cref="SitePart.Surface"/>, else the flat greybox
     /// colour; T-264), box colliders on solid parts (ground, fence, gate, structures) and none on the
-    /// route line, insulators and live parts. Positions are the pool's x/z as Unity world x/z, the same frame as
+    /// route line, insulators, radiators and live parts. v1's shapes (rounded housings, shed insulators, round bars;
+    /// <see cref="SitePart.Mesh"/>) replace the primitive's mesh, drawn at real size; colliders stay the part's box. Positions are the pool's x/z as Unity world x/z, the same frame as
     /// <see cref="FirstPersonPlayer"/>. No rules: GameRunner (T-252) hands <see cref="SitePlan.BackgroundLive"/> to the
     /// rules' <c>Game</c>.
     /// </summary>
@@ -28,6 +29,7 @@ namespace HvGame.Game
             [SitePartKind.Insulator] = new Color32(0x7A, 0x4A, 0x2A, 0xFF),
             [SitePartKind.Live] = new Color32(0xD5, 0x5E, 0x00, 0xFF),
             [SitePartKind.Paving] = new Color32(0xA0, 0xA0, 0xA0, 0xFF),
+            [SitePartKind.Detail] = new Color32(0x7D, 0x8C, 0x80, 0xFF), // the radiators: the tank's RAL 7033
         };
 
         /// <summary>Colour of the surroundings outside the fence (a darker ground).</summary>
@@ -49,29 +51,183 @@ namespace HvGame.Game
                 objects.Add((part, Create(part, root.transform,
                     MaterialFor(part.Surface, colour, part.Tiling, materials))));
             }
+            var props = BuildProps(plan, root.transform);
             Physics.SyncTransforms();
-            return new BuiltSite(plan, root, objects);
+            return new BuiltSite(plan, root, objects, props);
+        }
+
+        private static readonly Dictionary<(Color32, Texture?), Material> PropMaterials =
+            new Dictionary<(Color32, Texture?), Material>();
+
+        /// <summary>
+        /// v1's props (T-278, scene.js <c>placeProp</c>) under a child "Props": each glb from Resources (imported by
+        /// glTFast, as the worker), scaled uniformly to its height, its footprint centred on (x, z) and its bottom on
+        /// the ground, turned by its yaw. Drawn with greybox copies in each glTF material's colour (and base texture),
+        /// never glTFast's shaders; colliders removed (decoration, as in v1). A missing model is skipped with a warning.
+        /// </summary>
+        private static List<(SiteProp Prop, GameObject Object)> BuildProps(SitePlan plan, Transform root)
+        {
+            var holder = new GameObject("Props");
+            holder.transform.SetParent(root, false);
+            var built = new List<(SiteProp, GameObject)>();
+            foreach (var prop in plan.Props)
+            {
+                var prefab = Resources.Load<GameObject>(prop.Resource);
+                if (prefab == null)
+                {
+                    Debug.LogWarning($"[Site] prop Resources/{prop.Resource} not found (glTFast import missing?); skipped");
+                    continue;
+                }
+                var place = new GameObject(prefab.name);
+                place.transform.SetParent(holder.transform, false);
+                var model = Object.Instantiate(prefab, place.transform, false);
+                model.name = prefab.name;
+                foreach (var c in model.GetComponentsInChildren<Collider>(true))
+                {
+                    DestroyNow(c);
+                }
+                var renderers = model.GetComponentsInChildren<Renderer>(true);
+                foreach (var r in renderers)
+                {
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                    RecolourWithGreybox(r, PropMaterials);
+                }
+                var size = LocalBounds(place.transform, renderers).size;
+                if (size.y > 1e-6f)
+                {
+                    model.transform.localScale *= (float)prop.HeightM / size.y;
+                }
+                var bounds = LocalBounds(place.transform, renderers);
+                model.transform.localPosition -= new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                place.transform.localPosition = new Vector3((float)prop.X, 0f, (float)prop.Z);
+                place.transform.localRotation = Quaternion.Euler(0f, (float)prop.YawDeg, 0f);
+                built.Add((prop, place));
+            }
+            return built;
+        }
+
+        /// <summary>The renderers' bounds in <paramref name="frame"/>'s space (the eight corners of each world box).</summary>
+        private static Bounds LocalBounds(Transform frame, Renderer[] renderers)
+        {
+            var first = true;
+            var bounds = new Bounds();
+            foreach (var r in renderers)
+            {
+                var b = r.bounds;
+                for (var i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y,
+                        (i & 4) == 0 ? b.min.z : b.max.z);
+                    var p = frame.InverseTransformPoint(corner);
+                    if (first)
+                    {
+                        bounds = new Bounds(p, Vector3.zero);
+                        first = false;
+                    }
+                    else
+                    {
+                        bounds.Encapsulate(p);
+                    }
+                }
+            }
+            return bounds;
+        }
+
+        /// <summary>
+        /// The base colour of an imported material: glTFast's <c>baseColorFactor</c>, else URP's <c>_BaseColor</c> or
+        /// the built-in <c>_Color</c>; null if it has none.
+        /// </summary>
+        internal static Color? BaseColourOf(Material m) =>
+            m.HasProperty("baseColorFactor") ? m.GetColor("baseColorFactor")
+            : m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor")
+            : m.HasProperty("_Color") ? m.GetColor("_Color")
+            : (Color?)null;
+
+        /// <summary>The base colour texture of an imported material (glTFast's <c>baseColorTexture</c>), or null.</summary>
+        internal static Texture? BaseTextureOf(Material m)
+        {
+            foreach (var name in new[] { "baseColorTexture", "_BaseMap", "_MainTex" })
+            {
+                if (m.HasProperty(name) && m.GetTexture(name) is { } texture && texture != null)
+                {
+                    return texture;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Replaces each material of an imported model by a copy of the greybox asset in its base colour and base
+        /// texture (one copy per colour and texture): one URP shader for the whole scene, never the importer's.
+        /// </summary>
+        internal static void RecolourWithGreybox(Renderer renderer, Dictionary<(Color32, Texture?), Material> cache)
+        {
+            var shared = renderer.sharedMaterials;
+            for (var i = 0; i < shared.Length; i++)
+            {
+                var m = shared[i];
+                var colour = m == null ? null : BaseColourOf(m);
+                if (m == null || colour is not { } c)
+                {
+                    continue;
+                }
+                var texture = BaseTextureOf(m);
+                var key = ((Color32)c, texture);
+                if (!cache.TryGetValue(key, out var copy) || copy == null)
+                {
+                    var template = DefaultMaterial();
+                    if (template == null)
+                    {
+                        continue;
+                    }
+                    copy = new Material(template) { name = $"Prop #{ColorUtility.ToHtmlStringRGB(c)}", color = c };
+                    if (texture != null)
+                    {
+                        copy.mainTexture = texture;
+                    }
+                    cache[key] = copy;
+                }
+                shared[i] = copy;
+            }
+            renderer.sharedMaterials = shared;
         }
 
         private static GameObject Create(SitePart part, Transform parent, Material? material)
         {
             var go = GameObject.CreatePrimitive(part.Shape == SiteShape.Box ? PrimitiveType.Cube : PrimitiveType.Cylinder);
+            // (an insulator starts as a cylinder too; its lathe mesh replaces the primitive's below)
             go.name = part.Name;
             go.transform.SetParent(parent, false);
             go.transform.localPosition = new Vector3((float)part.X, (float)(part.Y + part.H / 2), (float)part.Z);
             go.transform.localRotation = Quaternion.Euler(0f, (float)part.YawDeg, 0f);
-            // Unity's cylinder is 2 units high: half the height on y.
-            var sy = part.Shape == SiteShape.Cylinder ? part.H / 2 : part.H;
-            go.transform.localScale = new Vector3((float)part.W, (float)sy, (float)part.D);
+            var mesh = ShapeMesh(part.Mesh, part.W, part.H, part.D, part.Rounding);
+            if (mesh != null)
+            {
+                // A generated mesh is drawn at its real size (T-276).
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                go.transform.localScale = Vector3.one;
+            }
+            else
+            {
+                // Unity's cylinder is 2 units high: half the height on y.
+                var sy = part.Shape == SiteShape.Cylinder ? part.H / 2 : part.H;
+                go.transform.localScale = new Vector3((float)part.W, (float)sy, (float)part.D);
+            }
             // Every solid part gets a box collider (the cylinder's capsule would round the post tops); others none.
             var primitiveCollider = go.GetComponent<Collider>();
-            if (part.Shape == SiteShape.Cylinder || !part.Solid)
+            if (part.Shape != SiteShape.Box || !part.Solid)
             {
                 DestroyNow(primitiveCollider);
                 if (part.Solid)
                 {
                     go.AddComponent<BoxCollider>();
                 }
+            }
+            if (mesh != null && go.TryGetComponent<BoxCollider>(out var box))
+            {
+                // The collider stays the part's box, whatever the mesh draws inside it.
+                box.center = Vector3.zero;
+                box.size = new Vector3((float)part.W, (float)part.H, (float)part.D);
             }
             if (material != null)
             {
@@ -80,18 +236,50 @@ namespace HvGame.Game
             return go;
         }
 
+        private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
+
+        /// <summary>
+        /// The generated mesh of a part of size w × h × d (one per kind and size, shared), or null for
+        /// <see cref="PartMesh.Primitive"/>, which keeps the primitive's own mesh.
+        /// </summary>
+        internal static Mesh? ShapeMesh(PartMesh kind, double w, double h, double d, double rounding)
+        {
+            if (kind == PartMesh.Primitive)
+            {
+                return null;
+            }
+            var key = System.FormattableString.Invariant($"{kind} {w:R} {h:R} {d:R} {rounding:R}");
+            if (Meshes.TryGetValue(key, out var mesh) && mesh != null)
+            {
+                return mesh;
+            }
+            var data = kind switch
+            {
+                PartMesh.Rounded => ShapeMeshes.RoundedBox(w, h, d, rounding),
+                PartMesh.Box => ShapeMeshes.Box(w, h, d),
+                PartMesh.Cylinder => ShapeMeshes.Cylinder(w, h, d),
+                PartMesh.Insulator => ShapeMeshes.Insulator(w / 2, h),
+                _ => throw new System.ArgumentOutOfRangeException(nameof(kind), kind, null),
+            };
+            mesh = data.ToMesh(key);
+            Meshes[key] = mesh;
+            return mesh;
+        }
+
         /// <summary>
         /// One material per (surface, tint, tiling): a copy of the surface's asset in <c>Resources/Materials</c> (URP
         /// Simple Lit with v1's texture set) or of the greybox asset <c>Resources/Greybox.mat</c>, tinted with the
         /// surface's fixed tint (<see cref="Surfaces.LinearTint"/>) or else <paramref name="colour"/>, its texture
-        /// repeated <paramref name="tiling"/> times across the part (all maps share <c>_BaseMap</c>'s tiling).
+        /// repeated <paramref name="tiling"/> times across the part (all maps share <c>_BaseMap</c>'s tiling), with the
+        /// asset's smoothness unless <paramref name="smoothness"/> gives the part's own (T-279: v1's per-material
+        /// roughness; Simple Lit reads it from <c>_SpecColor.a</c>, so both are set).
         /// </summary>
         internal static Material? MaterialFor(Surface surface, Color32 colour, (double U, double V) tiling,
-            Dictionary<MaterialKey, Material> cache)
+            Dictionary<MaterialKey, Material> cache, double? smoothness = null)
         {
             var tint = Tint(surface, colour);
             var scale = new Vector2((float)tiling.U, (float)tiling.V);
-            var key = new MaterialKey(surface, tint, scale);
+            var key = new MaterialKey(surface, tint, scale, smoothness);
             if (cache.TryGetValue(key, out var material))
             {
                 return material;
@@ -109,6 +297,13 @@ namespace HvGame.Game
             if (surface != Surface.Greybox)
             {
                 material.mainTextureScale = scale;
+            }
+            if (smoothness is { } s)
+            {
+                material.SetFloat("_Smoothness", (float)s);
+                var spec = material.GetColor("_SpecColor");
+                spec.a = (float)s;
+                material.SetColor("_SpecColor", spec);
             }
             cache[key] = material;
             return material;
@@ -146,11 +341,12 @@ namespace HvGame.Game
         /// <summary>The cache key of <see cref="MaterialFor"/>.</summary>
         internal readonly struct MaterialKey : System.IEquatable<MaterialKey>
         {
-            public MaterialKey(Surface surface, Color tint, Vector2 tiling)
+            public MaterialKey(Surface surface, Color tint, Vector2 tiling, double? smoothness = null)
             {
                 Surface = surface;
                 Tint = tint;
                 Tiling = tiling;
+                Smoothness = smoothness;
             }
 
             public Surface Surface { get; }
@@ -159,12 +355,15 @@ namespace HvGame.Game
 
             public Vector2 Tiling { get; }
 
+            public double? Smoothness { get; }
+
             public bool Equals(MaterialKey other) =>
-                Surface == other.Surface && Tint.Equals(other.Tint) && Tiling.Equals(other.Tiling);
+                Surface == other.Surface && Tint.Equals(other.Tint) && Tiling.Equals(other.Tiling)
+                && Smoothness == other.Smoothness;
 
             public override bool Equals(object? obj) => obj is MaterialKey other && Equals(other);
 
-            public override int GetHashCode() => System.HashCode.Combine(Surface, Tint, Tiling);
+            public override int GetHashCode() => System.HashCode.Combine(Surface, Tint, Tiling, Smoothness);
         }
 
         private static readonly Dictionary<Surface, Material?> Textured = new Dictionary<Surface, Material?>();
@@ -224,11 +423,13 @@ namespace HvGame.Game
     /// <summary>A built site: its plan, root and the GameObject of each part.</summary>
     public sealed class BuiltSite
     {
-        internal BuiltSite(SitePlan plan, GameObject root, IReadOnlyList<(SitePart Part, GameObject Object)> objects)
+        internal BuiltSite(SitePlan plan, GameObject root, IReadOnlyList<(SitePart Part, GameObject Object)> objects,
+            IReadOnlyList<(SiteProp Prop, GameObject Object)> props)
         {
             Plan = plan;
             Root = root;
             Objects = objects;
+            Props = props;
         }
 
         /// <summary>The plan the site was built from.</summary>
@@ -239,5 +440,8 @@ namespace HvGame.Game
 
         /// <summary>Each part with its GameObject, in plan order.</summary>
         public IReadOnlyList<(SitePart Part, GameObject Object)> Objects { get; }
+
+        /// <summary>Each placed prop with its GameObject (under the child "Props"); a prop whose model is missing is left out.</summary>
+        public IReadOnlyList<(SiteProp Prop, GameObject Object)> Props { get; }
     }
 }

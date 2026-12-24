@@ -160,7 +160,14 @@ Two halves joined by one JSON file:
   with the gate at `layout.start`, the route line start → approaches → start, the unfenced transformer with its
   bushings at 2.3 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
   traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
-  sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up.
+  sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up. `ShapeMeshes` (pure)
+  generates v1's shapes at real size with UVs in metres (T-276: the rounded housing of tank and cabinet-coloured
+  boxes; T-277: shed insulators, round masts/conductors/droppers, radiators as `Detail` parts); a part's `Mesh` says
+  which, the builders swap it into the primitive at scale 1 and keep its box collider. Live parts keep their rule
+  boxes (a round bar fills its box exactly), so `BackgroundLive`/`StationData` never change with the look.
+  `SitePlan.Props` (T-278) places v1's CC0 props (`Assets/Resources/Props/*.glb`, glTFast, LFS) as scene.js
+  `placeProps`; `SiteBuilder` scales them, removes colliders and redraws them with greybox copies
+  (`RecolourWithGreybox`, base colour and texture), never glTFast's shaders.
   `Assets/Scripts/Stations/` (T-88): `StationPlan.For(case, slot)` is a station as data (stations.js' builder for the
   case's `station`, in `StationTemplates`: `cabinet_24kv` and `control_room` only; others throw, so `RunPlan` gives them a bare approach, `Unbuilt`) and its `Data()` is
   the `StationData` for `Game`, equal to the traces' station input (`StationTests`); change a template together with
@@ -179,7 +186,8 @@ Two halves joined by one JSON file:
   rm maps; hand-written TextureImporter metas, max 1024 px, WebGL override) and one URP Simple Lit material per set
   in `Assets/Resources/Materials/`; each `SitePart`/`StationPart` names its `Surface` (`Site/Surface.cs`: scene.js's
   `MAT` entry, its material, tile size and fixed tint), and `MaterialFor(surface, colour, tiling)` copies the asset
-  once per surface, tint and tiling (part size / tile metres, `mainTextureScale`). `tests/test_unity_stripping.py`
+  once per surface, tint and tiling (`mainTextureScale`: 1 / tile metres on the metric-UV meshes every textured box
+  uses since T-279, part size / tile metres on the posts' cylinders). `tests/test_unity_stripping.py`
   checks the assets and guids, `SurfaceTests` the mapping.
   New Unity code and assets need their `.meta`
   files committed.

@@ -52,7 +52,12 @@ Details (read from the glTF JSON):
 | `web/assets/props/Toolbox.glb` | [Poly Pizza: Toolbox](https://poly.pizza/m/3ImQcIK0Gp) | CreativeTrio | CC0 1.0 | 18,656 B | Toolbox (0.25 m) |
 
 The props come from FBX conversions with large node scales; `placeProp()` scales each to a target height. They
-are decoration only (no collision) and stand in the corners, off the route and outside every zone. Two ladders
+are decoration only (no collision) and stand in the corners, off the route and outside every zone. The Unity client
+(version 2, T-278) uses the same three files, copied unchanged to `unity/Assets/Resources/Props/TrafficCone.glb`,
+`unity/Assets/Resources/Props/Sign_AFrame.glb` and `unity/Assets/Resources/Props/Toolbox.glb` (Git LFS, same
+authors and licence). glTFast imports them in the Editor; `SiteBuilder` places them as scene.js `placeProps`
+(`SitePlan.Props`), scales each to its height and draws it with the URP greybox material in each glTF material's
+colour (the toolbox keeps its base texture), without colliders. Two ladders
 from Poly Pizza ([Ladder](https://poly.pizza/m/h2xOIRr1OP), Quaternius; [Metal Ladder](https://poly.pizza/m/9clpHNZoya),
 hat_my_guy; both CC0) were checked but are not used: the game's ladder is built from primitives.
 
@@ -83,7 +88,12 @@ used and were left out.
 The Unity client uses the same CC0 sets (T-264), copied to `unity/Assets/Textures/<Set>/` (Git LFS) with one URP
 Simple Lit material per set in `unity/Assets/Resources/Materials/`. Only the albedo and normal maps are copied (URP
 Simple Lit has no roughness map; each material takes v1's roughness as a constant); the gravel normal map is
-imported at 512 px. The Unity copy of `Fence_ChainLink_albedo.png` keeps the source's alpha (the wire) and sets every
+imported at 1024 px like v1's (T-279; it was 512 px). Every textured box has UVs in metres on each face as v1's
+`metricUv` (`ShapeMeshes.Box`/`RoundedBox`, T-279), so the materials tile 1 / tile size and each tile shows at its
+real size; the smoothness of each material is 1 - v1's roughness, and the dark cabinet parts get `MAT.cabinetDark`'s
+own at runtime (`tests/test_unity_stripping.py` compares tile sizes and smoothness with assets.js and scene.js).
+URP Simple Lit keeps the normal-map strength at 1 and has no roughness map (docs/future-features.md). The Unity
+copy of `Fence_ChainLink_albedo.png` keeps the source's alpha (the wire) and sets every
 pixel's colour to v1's wire colour 0xc3c9ce, as v1 uses only the alpha. Authors, sources and licences are the same
 as in the table above; `REUSE.toml` annotates the image files in both folders (the `.meta` files are the project's own).
 

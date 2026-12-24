@@ -99,7 +99,8 @@ namespace HvGame.Game
             {
                 go = GameObject.CreatePrimitive(part.Shape == StationShape.Box ? PrimitiveType.Cube : PrimitiveType.Sphere);
                 go.name = part.Name;
-                var material = SiteBuilder.MaterialFor(part.Surface, Colours[part.Colour], part.Tiling, Materials);
+                var material = SiteBuilder.MaterialFor(part.Surface, Colours[part.Colour], part.Tiling, Materials,
+                    part.Smoothness);
                 if (material != null)
                 {
                     go.GetComponent<Renderer>().sharedMaterial = material;
@@ -112,8 +113,22 @@ namespace HvGame.Game
             go.transform.localRotation = Quaternion.AngleAxis((float)(rx * Mathf.Rad2Deg), Vector3.right)
                 * Quaternion.AngleAxis((float)(ry * Mathf.Rad2Deg), Vector3.up)
                 * Quaternion.AngleAxis((float)(rz * Mathf.Rad2Deg), Vector3.forward);
-            go.transform.localScale = new Vector3((float)part.W, (float)part.H, (float)part.D);
+            var size = new Vector3((float)part.W, (float)part.H, (float)part.D);
+            var mesh = part.Kind == StationPartKind.Pick
+                ? null
+                : SiteBuilder.ShapeMesh(part.Mesh, part.W, part.H, part.D, part.Rounding);
+            go.transform.localScale = mesh != null ? Vector3.one : size;
             var collider = go.GetComponent<Collider>();
+            if (mesh != null)
+            {
+                // A generated mesh is drawn at its real size (T-276); the collider stays the part's box.
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                if (collider is BoxCollider box)
+                {
+                    box.center = Vector3.zero;
+                    box.size = size;
+                }
+            }
             switch (part.Kind)
             {
                 case StationPartKind.Solid:

@@ -6,7 +6,49 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: slice follow-ups, tool keys and controls ([#75](https://github.com/farevalon/hv_game/pull/75), not merged yet)
+### Unity: v1 shapes and props (visual detail) ([#76](https://github.com/farevalon/hv_game/pull/76), not merged yet)
+
+From the maintainer's play test on 2026-12-24 ("textures and details can be improved, too squared"). Only the
+look changes: live-part boxes, colliders, `BackgroundLive` and `StationData` stay as they were, so the trace parity
+holds.
+
+#### Changed
+
+- T-276: the transformer tank, the C01 cabinets and the kiosk's cabinet housings are rounded as in v1 (scene.js
+  `boxGeometry`: rounded vertical edges, bevelled top and bottom, the same extents). `ShapeMeshes` (Site) is the
+  pure mesh generator, with UVs in metres (scene.js `metricUv`) so the materials tile 1 / tile size
+  (`Surfaces.MetricTiling`); the builders draw the mesh at scale 1 and keep the box colliders. `ShapeTests`:
+  bounds, unit normals, outward faces, metric UVs, the built colliders.
+- T-277: the bushings and the portal's insulator strings are v1's shed insulators (scene.js `insulator`: a lathe
+  profile with a shed every ~9 cm, `ShapeMeshes.Insulator`, `SiteShape.Insulator`); radiator banks stand on the
+  tank's short sides (scene.js `buildRadiators`, `SitePartKind.Detail`, no collider); the portal masts, conductors
+  and droppers are drawn round inside their boxes (`SitePart.Round`; v1 draws them square). The live parts' boxes, `BackgroundLive` and the
+  mast colliders are unchanged; `ShapeTests` check the shed count and profile, the radiators and that a box fitted
+  to a round live part's mesh (as `AimRay` adds) is its rule box.
+- T-279: every textured box (ground, walkway, slab, fence panels and rails, gate leaf, painted-steel station parts)
+  uses the metric-UV box (`ShapeMeshes.Box`), so every face shows each tile at its real size as v1's `metricUv`;
+  before, the cube's UVs stretched one tiling across the smaller faces. The gravel normal map is imported at v1's
+  1024 px (was 512 px), the dark cabinet parts get v1's own roughness (`StationPart.Smoothness`, `MaterialFor`'s
+  smoothness, written to `_SpecColor.a` as Simple Lit reads it), and `tests/test_unity_stripping.py` checks the tile
+  sizes against assets.js and each material's smoothness against scene.js. URP Simple Lit ignores `_BumpScale` and
+  has no roughness map, so stronger relief and v1's `rm` maps wait for URP Lit (docs/future-features.md).
+
+#### Added
+
+- T-278: v1's CC0 props (four traffic cones, the A-frame warning sign, the toolbox) stand in the section's corners
+  as in scene.js `placeProps`: the glbs are copied unchanged to `unity/Assets/Resources/Props/` (Git LFS, imported
+  by glTFast like the worker), `SitePlan.Props` holds positions, heights and turns, and `SiteBuilder` scales each to
+  its height, removes colliders and draws it with greybox copies in each glTF material's colour and base texture
+  (`RecolourWithGreybox`; `PlayerView` shares `BaseColourOf`). Tests: the props stay > 3 m from every slot and off
+  every possible route leg, are built at their heights in greybox materials without colliders;
+  `tests/test_unity_stripping.py` checks the files (v1's bytes, `.meta`, LFS), that each is placed, and the credits
+  in `REUSE.toml` and `docs/assets.md`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,435,860,855 tokens (14,586 in / 4,713,459 out / 24,036,096 cache write / 1,407,096,714 cache read), API-equivalent cost $507.66 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#75 (all work since 2026-12-22), so the lines overlap.
+
+### Unity: slice follow-ups, tool keys and controls ([#75](https://github.com/farevalon/hv_game/pull/75), merged 2026-12-24)
 
 #### Added
 
@@ -27,7 +69,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,414,019,163 tokens (14,362 in / 4,634,914 out / 23,924,310 cache write / 1,385,445,577 cache read), API-equivalent cost $501.12 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#74 (all work since 2026-12-22), so the lines overlap.
 
-### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), not merged yet)
+### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), merged 2026-12-24)
 
 #### Added
 
