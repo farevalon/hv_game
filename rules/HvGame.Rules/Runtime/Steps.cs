@@ -25,7 +25,7 @@ namespace HvGame.Rules
     public sealed class EquipStep : Step
     {
         /// <summary>Item ids.</summary>
-        [Preserve, JsonProperty("items", Required = Required.Always)] public IReadOnlyList<string> Items { get; private set; } = null!;
+        [Preserve, JsonProperty("items", Required = Required.Always)] public List<string> Items { get; private set; } = null!;
     }
 
     /// <summary>A decision with one correct option.</summary>
@@ -36,7 +36,7 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("question", Required = Required.Always)] public string Question { get; private set; } = "";
 
         /// <summary>Options (2 to 4).</summary>
-        [Preserve, JsonProperty("options", Required = Required.Always)] public IReadOnlyList<string> Options { get; private set; } = null!;
+        [Preserve, JsonProperty("options", Required = Required.Always)] public List<string> Options { get; private set; } = null!;
 
         /// <summary>Index of the correct option.</summary>
         [Preserve, JsonProperty("answer", Required = Required.Always)] public int Answer { get; private set; }
@@ -59,7 +59,7 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("max_m", Required = Required.Always)] public double MaxM { get; private set; }
 
         /// <summary>Item ids that must be equipped.</summary>
-        [Preserve, JsonProperty("requires", Required = Required.DisallowNull)] public IReadOnlyList<string> Requires { get; private set; } = new List<string>();
+        [Preserve, JsonProperty("requires", Required = Required.DisallowNull)] public List<string> Requires { get; private set; } = new List<string>();
 
         /// <summary>Text shown when done.</summary>
         [Preserve, JsonProperty("done_text", Required = Required.Always)] public string DoneText { get; private set; } = "";
@@ -85,7 +85,7 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("max_m", Required = Required.Always)] public double MaxM { get; private set; }
 
         /// <summary>Other item ids that must be equipped.</summary>
-        [Preserve, JsonProperty("requires", Required = Required.DisallowNull)] public IReadOnlyList<string> Requires { get; private set; } = new List<string>();
+        [Preserve, JsonProperty("requires", Required = Required.DisallowNull)] public List<string> Requires { get; private set; } = new List<string>();
 
         /// <summary>Text shown when done.</summary>
         [Preserve, JsonProperty("done_text", Required = Required.Always)] public string DoneText { get; private set; } = "";

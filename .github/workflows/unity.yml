@@ -13,6 +13,7 @@ on:
       - "cases/**"
       - "src/hv_game/**"
       - "scripts/unity.py"
+      - "scripts/webgl_smoke.mjs"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/unity.yml"
@@ -24,6 +25,7 @@ on:
       - "cases/**"
       - "src/hv_game/**"
       - "scripts/unity.py"
+      - "scripts/webgl_smoke.mjs"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/unity.yml"
@@ -204,6 +206,26 @@ jobs:
 
       - name: Size check (40 MB download budget)
         run: uv run python scripts/unity.py size unity/Builds/WebGL
+
+      # The IL2CPP player can fail where the Mono Editor and its play-mode tests pass (e.g. Newtonsoft building generic
+      # types by reflection), so start the built player once: docs/unity-ci.md#webgl-smoke-test.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright Chromium (into the runner's temp folder, not the repo)
+        env:
+          # ~/.cache is left root-owned by the Unity Docker build, so the browser goes to the temp folder too.
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/pw-browsers
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.49.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: WebGL smoke test (headless Chromium, the player must start a game)
+        env:
+          PW_NODE_MODULES: ${{ runner.temp }}/pw/node_modules
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/pw-browsers
+        run: node scripts/webgl_smoke.mjs unity/Builds/WebGL --timeout 180
 
       - name: Upload the WebGL build
         uses: actions/upload-artifact@v4

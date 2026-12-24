@@ -1,4 +1,5 @@
-"""The Unity workflow (unity.yml): triggers, pins, secrets and the size check; pages.yml's /unity/ publish switch."""
+"""The Unity workflow (unity.yml): triggers, pins, secrets, the size check and the WebGL smoke test; the WebGL
+template; pages.yml's /unity/ publish switch."""
 
 import re
 import shutil
@@ -245,3 +246,50 @@ def test_assemble_unity_refuses_a_build_without_the_decompression_fallback(tmp_p
     result = subprocess.run([BASH, "scripts/assemble_unity.sh", "unity-webgl"], cwd=tmp_path, capture_output=True)
     assert result.returncode != 0 and b"decompression fallback" in result.stderr
     assert (tmp_path / "site" / "unity" / "index.html").read_text(encoding="utf-8") == "coming soon"
+
+
+# WebGL smoke test (docs/unity-ci.md#webgl-smoke-test): the built IL2CPP player must start a game in headless Chromium.
+
+
+def test_build_starts_the_player_after_the_size_check(flow):
+    build = steps(flow, "unity-build")
+    runs = [step.get("run", "") for step in build]
+    size = runs.index("uv run python scripts/unity.py size unity/Builds/WebGL")
+    smoke = next(i for i, run in enumerate(runs) if run.startswith("node scripts/webgl_smoke.mjs unity/Builds/WebGL"))
+    upload = next(i for i, step in enumerate(build) if "upload-artifact" in step.get("uses", ""))
+    assert size < smoke < upload  # a player that cannot start is never uploaded, so Pages never publishes it
+    node = next(i for i, step in enumerate(build) if "actions/setup-node" in step.get("uses", ""))
+    install = next(i for i, run in enumerate(runs) if 'playwright" install --with-deps chromium' in run)
+    assert size < node < install < smoke
+    assert '"$RUNNER_TEMP/pw"' in runs[install] and re.search(r"playwright@\d+\.\d+\.\d+", runs[install])
+    assert build[smoke]["env"]["PW_NODE_MODULES"] == "${{ runner.temp }}/pw/node_modules"
+    for event in ("push", "pull_request"):
+        assert "scripts/webgl_smoke.mjs" in flow["on"][event]["paths"]
+
+
+def test_smoke_script_waits_for_boot_and_fails_on_its_errors():
+    script = (ROOT / "scripts" / "webgl_smoke.mjs").read_text(encoding="utf-8")
+    for flag in ("--use-gl=swiftshader", "--enable-unsafe-swiftshader"):
+        assert flag in script
+    assert "Could not start the game" in script and '"pageerror"' in script and "timeout" in script
+    boot = (ROOT / "unity" / "Assets" / "Scripts" / "Boot" / "Boot.cs").read_text(encoding="utf-8")
+    assert 'Debug.Log($"[Boot] seed {' in boot  # the ready line the script waits for
+    result = (ROOT / "unity" / "Assets" / "Scripts" / "Boot" / "BootResult.cs").read_text(encoding="utf-8")
+    assert '"Could not start the game: {reason}"' in result
+
+
+def test_webgl_template_fills_the_window():
+    template = ROOT / "unity" / "Assets" / "WebGLTemplates" / "HvGame"
+    page = (template / "index.html").read_text(encoding="utf-8")
+    for meta in (template.parent.with_suffix(".meta"), template.with_suffix(".meta"), template / "index.html.meta"):
+        assert re.search(r"^guid: [0-9a-f]{32}$", meta.read_text(encoding="utf-8"), re.M), meta
+    tags = ("LOADER_FILENAME", "DATA_FILENAME", "FRAMEWORK_FILENAME", "CODE_FILENAME", '"StreamingAssets"')
+    for tag in tags:
+        assert tag in page, tag
+    assert "100vw" in page and "100vh" in page and "overflow: hidden" in page and "matchWebGLToCanvasSize: true" in page
+    settings = (ROOT / "unity" / "ProjectSettings" / "ProjectSettings.asset").read_text(encoding="utf-8")
+    assert re.search(r"^  webGLTemplate: PROJECT:HvGame$", settings, re.M)
+    assert re.search(r"^  webGLDecompressionFallback: 1$", settings, re.M)
+    script = (ROOT / "unity" / "Assets" / "Editor" / "BuildScript.cs").read_text(encoding="utf-8")
+    assert 'Template = "PROJECT:HvGame"' in script and "PlayerSettings.WebGL.template = Template;" in script
+    assert "PlayerSettings.WebGL.decompressionFallback = true;" in script

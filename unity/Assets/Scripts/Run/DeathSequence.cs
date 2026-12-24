@@ -22,7 +22,7 @@ namespace HvGame.Game
     /// <item><c>effect</c>: after GameRunner's <c>ApplyEffect</c>, the station's targets are re-read into the rules
     /// (main.js <c>Object.assign(game.stations[i].targets, gameTargets(...))</c>) and the player steps out of a moved
     /// obstacle to the nearest free spot outside any violation (controls.js <c>pushOut</c>).</item>
-    /// <item><c>finished</c>: <see cref="RunEnded"/> with the rules' report. TODO(T-96): the report screen.</item>
+    /// <item><c>finished</c>: <see cref="RunEnded"/> with the rules' report (the <see cref="ReportPanel"/>, T-96, shows it).</item>
     /// </list>
     /// Runs before the player (execution order -50, after <see cref="PlayerGate"/>'s -100), so the freeze holds for
     /// the frame's movement even though GameRunner re-gates the player for open panels. Added by
@@ -42,7 +42,6 @@ namespace HvGame.Game
 
         /// <summary>
         /// Raised once when the run ends, with the rules' report (game over, route time-out, or the last case done).
-        /// TODO(T-96): the report screen subscribes here.
         /// </summary>
         public event Action<Report>? RunEnded;
 

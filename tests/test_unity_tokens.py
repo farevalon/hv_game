@@ -1,4 +1,6 @@
-"""Unity UI colours (T-93, T-90, T-95): Theme/tokens.uss matches palette.js; the Game scene's USS use only its tokens.
+"""Unity UI colours (T-93, T-90, T-95, T-192, T-96): Theme/tokens.uss matches palette.js.
+
+The Game scene's USS use only its tokens.
 
 Needs no Unity: the files are text. palette.js is the one source of the UI colours (docs/unity-ui.md, Palette).
 """
@@ -40,6 +42,10 @@ GAME_USS = [
     "Overlay/Overlay.uss",
     "Inventory/Inventory.uss",
     "Question/Question.uss",
+    "Scada/Scada.uss",
+    "Summary/Summary.uss",
+    "Report/Report.uss",
+    "Pause/Pause.uss",
 ]
 
 
@@ -114,3 +120,17 @@ def test_uss_meta_files_use_the_style_sheet_importer():
     for meta in sorted(UI.rglob("*.uss.meta")):
         text = meta.read_text(encoding="utf-8")
         assert "script: {fileID: 12385, guid: 0000000000000000e000000000000000, type: 0}" in text, meta.name
+
+
+def test_run_screens_mark_states_without_colour_alone():
+    """T-96: the report's verdict fills (with the ✓/✗ in C#), outlined key caps, and buttons in a row."""
+    report = uss_rules("Report/Report.uss")
+    assert "var(--fill-success)" in report[".report-verdict--passed"]
+    assert "var(--fill-danger)" in report[".report-verdict--failed"]
+    assert "var(--text)" in report[".report-verdict"], "white text on the verdict fills (contrast table)"
+    pause = uss_rules("Pause/Pause.uss")
+    assert "border-width: 1px" in pause[".pause-key"], "a key cap is an outlined box"
+    for rules, selector in ((pause, ".pause-actions"), (report, ".report-actions")):
+        assert "flex-direction: row" in rules[selector], selector
+    summary = uss_rules("Summary/Summary.uss")
+    assert "var(--fill-danger)" in summary[".summary--outage .summary-score"]

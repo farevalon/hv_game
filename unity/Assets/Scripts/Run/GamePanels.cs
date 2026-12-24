@@ -97,6 +97,10 @@ namespace HvGame.Game
             new GamePanelEntry(GamePanelSlots.Hud, () => new MessagePanel()), // after the flash: readable over the fade
             new GamePanelEntry(GamePanelSlots.Inventory, () => new InventoryPanel()),
             new GamePanelEntry(GamePanelSlots.Question, () => new QuestionPanel()),
+            new GamePanelEntry(GamePanelSlots.Scada, () => new ScadaPanel()), // after AimPanel: subscribes to ScadaRequested
+            new GamePanelEntry(GamePanelSlots.Summary, () => new SummaryPanel()),
+            new GamePanelEntry(GamePanelSlots.Report, () => new ReportPanel()),
+            new GamePanelEntry(GamePanelSlots.Pause, () => new PausePanel()), // last: sees the other panels' Open
         };
     }
 

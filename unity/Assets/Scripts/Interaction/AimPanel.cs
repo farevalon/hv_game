@@ -41,8 +41,8 @@ namespace HvGame.Game
         private MaterialPropertyBlock? _block;
 
         /// <summary>
-        /// E on the SCADA screen: the SCADA panel (T-192) subscribes and opens the full-screen view (main.js
-        /// <c>ui.scada</c>). TODO(T-192): until it exists, nothing opens.
+        /// E on the SCADA screen: the <see cref="ScadaPanel"/> (T-192) subscribes and opens the full-screen view
+        /// (main.js <c>ui.scada</c>).
         /// </summary>
         public event Action? ScadaRequested;
 
@@ -189,7 +189,7 @@ namespace HvGame.Game
             }
             if (Aimed?.Kind == AimKind.Screen)
             {
-                ScadaRequested?.Invoke(); // TODO(T-192): the SCADA panel subscribes and opens the full-screen view
+                ScadaRequested?.Invoke(); // the ScadaPanel opens the full-screen view
                 return null;
             }
             var action = game.InteractWith(AimedHit, player.FeetX, player.FeetZ);

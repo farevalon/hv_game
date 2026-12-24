@@ -1,0 +1,101 @@
+/* Final report (T-96, docs/unity-ui.md screen 18), built by ReportPanel. Colours are tokens of Theme/tokens.uss only.
+   The verdict starts with ✓ or ✗ and gets the success or danger fill with white text (contrast table). */
+
+.report-card {
+    width: 92%;
+    max-width: 1180px;
+}
+
+.report-score {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--text);
+    margin-top: var(--space-s);
+}
+
+.report-run {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+}
+
+.report-verdict {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--text);
+    white-space: normal;
+    margin-top: var(--space-m);
+    margin-bottom: var(--space-m);
+    padding: var(--space-s);
+    border-radius: 4px;
+}
+
+.report-verdict--passed {
+    background-color: var(--fill-success);
+}
+
+.report-verdict--failed {
+    background-color: var(--fill-danger);
+}
+
+.report-table {
+    border-width: 1px;
+    border-color: var(--text-muted);
+    border-radius: 4px;
+}
+
+.report-head,
+.report-row {
+    flex-direction: row;
+    padding: var(--space-s);
+}
+
+.report-row {
+    border-top-width: 1px;
+    border-color: var(--text-muted);
+}
+
+.report-cell {
+    font-size: var(--font-small);
+    color: var(--text);
+    white-space: normal;
+    flex-basis: 0;
+    padding-right: var(--space-s);
+}
+
+.report-head .report-cell {
+    -unity-font-style: bold;
+    color: var(--text-muted);
+}
+
+.report-cell--title {
+    flex-grow: 3;
+}
+
+.report-cell--points {
+    flex-grow: 1.4;
+}
+
+.report-cell--mistakes {
+    flex-grow: 0.8;
+}
+
+.report-cell--rec {
+    flex-grow: 4;
+}
+
+.report-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.report-actions .overlay-button {
+    align-self: auto;
+    margin-right: var(--space-s);
+}
+
+.report-copy-status {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+    white-space: normal;
+    margin-top: var(--space-s);
+}

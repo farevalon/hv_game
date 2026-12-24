@@ -82,7 +82,9 @@ Two halves joined by one JSON file:
   `Runtime/HvGame.Rules.asmdef` with `noEngineReferences: true`): never use `UnityEngine` in it. Sources live in
   `Runtime/`; `rules/Directory.Build.props` puts all build output in `rules/.build` (gitignored) so Unity never
   imports `bin/`/`obj/`. `Pool.cs`/`Steps.cs` model `web/data/cases.json` with schema.py's field names verbatim
-  (Newtonsoft.Json; NuGet for dotnet, `com.unity.nuget.newtonsoft-json` in Unity); `PoolLoader` is strict like
+  (Newtonsoft.Json; NuGet for dotnet, `com.unity.nuget.newtonsoft-json` in Unity); JSON-facing collections in the rules are concrete types (`Dictionary<,>`, `List<>`, never `IReadOnly*`/interfaces/arrays):
+  Newtonsoft cannot build `ReadOnlyDictionary<,>` by reflection under IL2CPP, so the WebGL player failed to load the pool while
+  the Editor tests passed (`PreserveTests.EveryJsonCollectionIsAConcreteType` guards it). `PoolLoader` is strict like
   `extra="forbid"` (an unknown field or step type fails, naming case and step), so a schema change must be mirrored
   in C#. Tests: `rules/HvGame.Rules.Tests` (net8.0, NUnit); `tests/test_rules_package.py` checks the
   package files without .NET. Game parts: `Game` is the C# twin of `web/js/game.js` (same constants, texts, event
@@ -114,6 +116,9 @@ Two halves joined by one JSON file:
   must equal palette.js (`tests/test_unity_tokens.py`).
   Run the Editor in batchmode only (`-batchmode -nographics`); details in
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
+  The WebGL build uses the project template `Assets/WebGLTemplates/HvGame` (full-window canvas); CI's `unity-build` job
+  loads the built player headless with `scripts/webgl_smoke.mjs` and fails unless Boot logs `[Boot] seed`, because green
+  Editor tests do not prove the IL2CPP player works.
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
   `SliceRoute.Route` in `Assets/Scripts/Boot/`, played when the address names no release; not a pool release, since
   a release needs 5 cases; `/v1/play/?seed=35` starts with C01 and draws E04, for comparison), simple geometry, released at `/unity/` and frozen at

@@ -6,7 +6,77 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### v2.0 slice: inventory, question card, messages ([#58](https://github.com/farevalon/hv_game/pull/58), not merged yet)
+### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas ([#60](https://github.com/farevalon/hv_game/pull/60), not merged yet)
+
+#### Fixed
+
+- The WebGL player (IL2CPP) stopped at the start screen with `Could not start the game: pool JSON is invalid at
+  voltages.hv24: Cannot deserialize readonly or fixed size dictionary` (T-256, found by the day-5 tester; the Mono
+  Editor and its play-mode tests passed). Newtonsoft builds a `ReadOnlyDictionary`/`ReadOnlyCollection` by
+  reflection for `IReadOnlyDictionary`/`IReadOnlyList` members, which IL2CPP cannot do. Every JSON-facing collection
+  of the rules' pool model is now concrete: `Pool` (`Voltages`, `Items`, `Cases`, `Emergencies`, `Releases`),
+  `VoltageLevel.RequiredPpe`, `Layout.Slots`, `Case.Steps`/`Sources`, `Release.Cases`/`Emergencies`,
+  `ThermalScene.Phases`, `Thermography.Bands`, and the steps' `Items`, `Options` and `Requires`
+  (`Dictionary<,>`/`List<>`, private setters; strictness unchanged). `PreserveTests` rejects interface, abstract or
+  array collections in `[JsonProperty]` members and checks the pool loads into concrete types.
+
+#### Added
+
+- WebGL smoke test in `unity.yml` (`unity-build`, after the size check): Node 22 and Playwright Chromium in the
+  runner's temp folder, then `scripts/webgl_smoke.mjs` serves `unity/Builds/WebGL`, loads it headless with SwiftShader
+  and waits up to 180 s for Boot's `[Boot] seed ...` line; Boot's load error, the template's load error, a page error
+  or the timeout fail the job (no artifact, so Pages never publishes a player that cannot start). It also checks the
+  canvas fills the window. Tests: `tests/js/webgl_smoke.test.mjs`, `tests/test_workflows.py`; docs:
+  `docs/unity-ci.md#webgl-smoke-test`.
+- WebGL template `unity/Assets/WebGLTemplates/HvGame` (`PROJECT:HvGame`, set in ProjectSettings and by
+  `BuildScript.ApplyWebSettings`): Minimal's loader with a canvas that fills the window and follows its size
+  (`matchWebGLToCanvasSize`), on the panel colour `#0C121C`, without margins or scroll bars; a loading percentage
+  and a visible load error. Brotli with the decompression fallback unchanged.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,168,154,679 tokens (11,382 in / 3,829,163 out / 20,396,226 cache write / 1,143,917,908 cache read), API-equivalent cost $415.42 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#59 (all work since 2026-12-22), so the lines overlap.
+
+### v2.0 slice: SCADA view, pause, case summary and report ([#59](https://github.com/farevalon/hv_game/pull/59), not merged yet)
+
+#### Added
+
+- `ScadaPanel` (T-192, `Assets/Scripts/Ui/ScadaPanel.cs`, scada container, `Assets/UI/Scada/Scada.uss`): E on the
+  kiosk's SCADA screen (`AimPanel.ScadaRequested`) opens the full-screen view of the C# `Scada.Model`; Esc (UI
+  Cancel), E or Close closes it, and the clocks pause while it is open. `ScadaView` (pure) puts the model into words:
+  the title and status line, one labelled coloured box per device of the single-line diagram (indented under its
+  parent; symbol ■/□, `TRIPPED`, live / not proven dead / dead and the flags, so the state is never colour alone)
+  and the alarm list with severity icon and word, at most 8 rows and `+ n older`; active alarms blink once a second.
+  Cut: the in-scene kiosk screen stays a plain plane (world-space twin listed in `docs/future-features.md`).
+- Edit-mode `ScadaViewTests` replay the E04 runs of `tests/parity/viewmodels.json` (with and without the outage) and
+  compare every snapshot's alarms, `more`, device states and flags with the view and the screen; play-mode
+  `ScadaSceneTests` open the view with E at the kiosk screen and close it with Esc and with E.
+- `PausePanel` (T-96, pause container, `Assets/UI/Pause/Pause.uss`): Esc (Player/Pause, gamepad Start) or losing
+  the cursor lock during play opens it and the clocks stop; it shows the run label, the current station, task, goal
+  and step with the stopped clocks (`PauseModel`, from `TaskPanel.Model`), Resume, *Restart this route* and *New
+  random route* behind a confirmation (texts of /play/; No is focused first; Yes reloads Boot with the same or a new
+  seed through `Boot.Reload` and `RunOptions.QueryFor`, so the slice stays the slice and a release stays drawn), a
+  *Reduce flashing* checkbox that sets `ElectrocutionPanel.ReduceFlash` (PlayerPrefs `hv-reduce-flashing`, now read
+  once and cached), and how to play (`HowToPlay.Controls`, /play/'s list; `tests/test_unity_controls.py` keeps it
+  equal to `web/js/help.js`). Esc closes the confirmation, else resumes.
+- `SummaryPanel` (summary container, `Assets/UI/Summary/Summary.uss`): 0.9 s after the rules' `caseDone` (a station
+  done or the emergency's outage) the case summary of version 1 (`SummaryModel`: score, penalties or *No mistakes.
+  Well done.*, recommendation, common mistake, sources); Continue (focused, Enter) calls `Game.NextCase`. Fixes: after
+  an outage the game no longer stays paused.
+- `ReportPanel` (report container, `Assets/UI/Report/Report.uss`): when the run ends (`finished`, also passed on by
+  `DeathSequence.RunEnded`) and the death sequence is over, the final report from `Game.Report` (`ReportModel`: score
+  and percent, ✓ Passed / ✗ Not passed with the pool's pass mark from `Report.PassPercent`, game over, time is up,
+  lives, one row per entry with points, `outage (0)` or `not completed (0)`); *Replay this route* (focused), *New
+  random route* and *Copy seed*: the run label, plus the replay address in a web build, through `Clipboard` and the
+  small `Assets/Plugins/WebGL/Clipboard.jslib` (Clipboard API; elsewhere `GUIUtility.systemCopyBuffer`).
+- Focus order (decision 12): each overlay focuses its first control, Tab follows the reading order, Esc closes the
+  pause screen and the SCADA view; the summary and the report need their buttons.
+- Edit-mode `RunScreenModelTests` (pause, summary and report models, restart queries, replay address, cached
+  setting); play-mode `RunScreenSceneTests`: Esc pauses and resumes with the clocks stopped and the checkbox sets
+  the setting, the summary after C01 and Enter continues into E04, an outage's summary then the report, and a
+  finished run's report with Passed and 100 %, Copy seed and New random route reloading Boot with the new seed.
+
+### v2.0 slice: inventory, question card, messages ([#58](https://github.com/farevalon/hv_game/pull/58), merged 2026-12-24)
 
 #### Added
 
