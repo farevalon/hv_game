@@ -29,6 +29,7 @@ All notable changes to this project are documented here. The format follows
 
 - Post-merge review of #60/#61: T-258 done; T-256, T-259, T-260, T-261 to testing; follow-ups T-262 (this PR).
 - v2 quality pass planned after the user's play test (T-263 mouse look, T-264 textures, T-265 third person, T-266 lighting and sound); version 3 in Godot (desktop, VR-ready) in the backlog (T-267 research, T-268 plan, one repository with godot/).
+- `docs/godot-v3-vr-mvp.md`: the VR MVP design rules for version 3 (first person in VR, input separate from the rules, teleport, >= 72 fps, gentle arc flash, world-space panels).
 
 #### Usage
 
