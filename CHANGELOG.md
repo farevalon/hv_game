@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Docs: v2.0.0 Unity slice (PR link pending, not merged yet)
+
+#### Added
+
+- T-106: the user guide has a "Version 2 (Unity slice)" section. It covers what v2.0.0 plays (C01, then emergency
+  E04), its preview status (`/unity/` says "coming soon" until the maintainer releases it after the T-195 play
+  test), `?seed=` and `?release=v2.0`, and the controls, checked against `HvGame.inputactions` and the pause help.
+  It also covers the colour-blind palette and Reduce flashing, what is not in the slice yet, and the known limits
+  (desktop browsers, WebGL 2, CI checks in headless Chromium only). The README's non-developer section has a short
+  "Version 2 (Unity, preview)" note.
+- `docs/architecture.md`: a Unity section with a diagram of Boot → Game scene, GameRunner, the panels, the rules
+  package and `StreamingAssets/cases.json`.
+- `docs/requirements.md`: a "Version 2 (Unity)" table with status and file locations.
+
+#### Changed
+
+- `CLAUDE.md`: it now lists the remaining Unity panels and `DeathSequence`, and says that `RunPlan` gives stations
+  without a template a bare approach. It also notes that the tool, climb-down and task-panel actions are bound but
+  not used yet.
+
+#### Usage
+
+**Claude Code usage:** to be filled in with `scripts/usage.py` before the PR is opened (not run here: it fetches
+ccusage with npx). **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity WebGL: Resume takes the pointer lock ([#69](https://github.com/farevalon/hv_game/pull/69), not merged yet)
 
 #### Fixed
