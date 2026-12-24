@@ -7,7 +7,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | Version | Engine | Platform | Status |
 |---|---|---|---|
 | 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
-| 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0` (vertical slice; not published online) |
+| 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; build in `builds/v2.0.0/` (double-click launcher), not published online |
 | 3 | Godot | desktop, then VR (Quest) | planned (T-268 plan; [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
 | 5 | Unreal Engine | desktop and VR | backlog (T-285) |
@@ -79,7 +79,14 @@ so they are not playable (versions 2.1 and later in [Future features](future-fea
 
 ## Playing version 2.0.0
 
-It is not published online. To play it, download the `unity-webgl` artifact of the latest green Unity workflow
-run on `main` (GitHub, Actions, Unity; artifacts are kept for 30 days) into `unity/Builds/WebGL` and run
-`uv run python main.py`, then open <http://localhost:8000/unity/>. Building it yourself needs Unity 6000.7.1f1
-(`uv run python scripts/unity.py build`, heavy). The source of the frozen version is tag `v2.0.0`.
+The built game is in the repository, in `builds/v2.0.0/` (14 MB, committed once; it does not change):
+
+1. Clone or pull the repository (Windows).
+2. Double-click `builds/v2.0.0/Play HV Safety Trainer v2.cmd`. It starts a local web server for `builds/v2.0.0/game`
+   and opens the game in your browser at <http://127.0.0.1:8800/>; close the console window to stop it. It needs
+   Python 3 (`python` or `py` on the PATH).
+3. Click once into the view, then play. Add `?seed=42` to the address to fix the run.
+
+On other systems: `cd builds/v2.0.0/game` and `python3 -m http.server 8800`, then open <http://127.0.0.1:8800/>.
+The build was made by the green unity.yml run of `14e8bba`, whose game files equal tag `v2.0.0`; rebuilding it
+needs Unity 6000.7.1f1 (`uv run python scripts/unity.py build`, heavy; CI builds it).

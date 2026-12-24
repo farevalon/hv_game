@@ -64,3 +64,11 @@ path = "web/assets/trailer/trailer.mp4"
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "gmason (music)"]
 SPDX-License-Identifier = "LicenseRef-Proprietary AND CC0-1.0"
+
+# The frozen version 2.0.0 WebGL build (builds/v2.0.0/game): the project's code built with Unity 6 (its runtime is
+# Unity Technologies' software under the Unity terms of service) and the CC0 assets credited in docs/assets.md.
+[[annotations]]
+path = "builds/v2.0.0/game/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Unity Technologies (Unity runtime)"]
+SPDX-License-Identifier = "LicenseRef-Proprietary"
