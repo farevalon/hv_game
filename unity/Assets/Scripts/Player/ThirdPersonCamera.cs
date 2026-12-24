@@ -138,6 +138,27 @@ namespace HvGame.Game
         /// <summary>Run clip name.</summary>
         public const string RunClip = "Run";
 
+        /// <summary>The electrocution's shock clip (player.js:11 <c>shock: "HitRecieve"</c>, the glb's spelling).</summary>
+        public const string ShockClip = "HitRecieve";
+
+        /// <summary>The death clip that follows the shock (player.js:11 <c>death: "Death"</c>).</summary>
+        public const string DeathClip = "Death";
+
+        /// <summary>Seconds the shock clip convulses before the death clip (player.js:504, 655: 0.6 s).</summary>
+        public const float ShockSeconds = 0.6f;
+
+        /// <summary>Playback speed of the looping shock clip (player.js:507: timeScale 3).</summary>
+        public const float ShockTimeScale = 3f;
+
+        /// <summary>Playback speed of the death clip, played once and held (player.js:659: timeScale 1.2).</summary>
+        public const float DeathTimeScale = 1.2f;
+
+        /// <summary>
+        /// The electrocution pose <paramref name="seconds"/> after the electrocution (player.js
+        /// <c>animateModelElectrocution</c>): the shock clip until <see cref="ShockSeconds"/>, then the death clip.
+        /// </summary>
+        public static string ElectrocutionClip(double seconds) => seconds < ShockSeconds ? ShockClip : DeathClip;
+
         /// <summary>Current weight of the idle clip.</summary>
         public float Idle { get; private set; } = 1f;
 

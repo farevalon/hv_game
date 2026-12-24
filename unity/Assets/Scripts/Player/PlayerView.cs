@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.InputSystem;
@@ -51,6 +52,17 @@ namespace HvGame.Game
         // legacy Animation component, one AnimationState per clip, with the same weights and speeds.
         private readonly AnimationState?[] _states = new AnimationState?[3];
         private Animation? _animation;
+        // T-275: the electrocution (player.js animateModelElectrocution): seconds since it, null when alive.
+        private double? _electrocuted;
+        private AnimationState? _shock;
+        private AnimationState? _death;
+        private string? _poseClip;
+        private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
+        private AnimationClip[] _allClips = Array.Empty<AnimationClip>();
+        // The skeleton's pose before any clip: the Death clip moves bones the idle/walk/run clips never key (the root),
+        // and legacy animation leaves unkeyed bones where the last clip put them, so the respawn restores this pose.
+        private (Transform Bone, Vector3 Position, Quaternion Rotation, Vector3 Scale)[] _restPose =
+            Array.Empty<(Transform, Vector3, Quaternion, Vector3)>();
 
         /// <summary>
         /// The names of the clips playing now with a weight above zero (legacy path); only Idle/Walk/Run may appear, never
@@ -201,6 +213,78 @@ namespace HvGame.Game
             }
             Model.SetActive(View == ViewMode.Third);
             Place();
+            if (GameRunner.Current is { } runner)
+            {
+                _subscriptions.Add(runner.Events.On(GameEventNames.Electrocuted, _ => Electrocute()));
+                _subscriptions.Add(runner.Events.On(GameEventNames.Respawn, _ => Revive()));
+            }
+        }
+
+        /// <summary>The name of the electrocution clip playing now (shock, then death), or null while alive.</summary>
+        public string? ElectrocutionPose => _poseClip;
+
+        /// <summary>Starts the electrocution: the shock clip, then the death clip, held until the respawn.</summary>
+        public void Electrocute()
+        {
+            _electrocuted = 0;
+            _poseClip = null;
+        }
+
+        /// <summary>Back to the idle/walk/run blend (the respawn at the station approach).</summary>
+        public void Revive()
+        {
+            _electrocuted = null;
+            _poseClip = null;
+            foreach (var state in new[] { _shock, _death })
+            {
+                if (state != null)
+                {
+                    state.enabled = false;
+                    state.weight = 0f;
+                }
+            }
+            foreach (var (bone, position, rotation, scale) in _restPose)
+            {
+                if (bone != null)
+                {
+                    bone.localPosition = position;
+                    bone.localRotation = rotation;
+                    bone.localScale = scale;
+                }
+            }
+            _animation?.Sample(); // the idle/walk/run blend takes the restored skeleton from here
+        }
+
+        private bool AnimateElectrocution(float dt)
+        {
+            if (_electrocuted is not double seconds)
+            {
+                return false;
+            }
+            _electrocuted = seconds + dt;
+            SetWeight(0, 0f);
+            SetWeight(1, 0f);
+            SetWeight(2, 0f);
+            var clip = WorkerBlend.ElectrocutionClip(seconds);
+            if (clip == _poseClip)
+            {
+                return true;
+            }
+            _poseClip = clip;
+            var (on, off) = clip == WorkerBlend.ShockClip ? (_shock, _death) : (_death, _shock);
+            if (off != null)
+            {
+                off.enabled = false;
+                off.weight = 0f;
+            }
+            if (on != null)
+            {
+                on.time = 0f;
+                on.speed = clip == WorkerBlend.ShockClip ? WorkerBlend.ShockTimeScale : WorkerBlend.DeathTimeScale;
+                on.weight = 1f;
+                on.enabled = true;
+            }
+            return true;
         }
 
         // main.js keydown KeyV: not while an overlay is open (InputEnabled is false then, and during the death sequence).
@@ -230,6 +314,11 @@ namespace HvGame.Game
 
         private void OnDestroy()
         {
+            foreach (var subscription in _subscriptions)
+            {
+                subscription.Dispose();
+            }
+            _subscriptions.Clear();
             if (_actions != null)
             {
                 _actions.ToggleView.performed -= OnToggleView;
@@ -249,6 +338,10 @@ namespace HvGame.Game
         private void Animate(float dt)
         {
             if (!_graph.IsValid() && _states[0] == null && _states[1] == null)
+            {
+                return;
+            }
+            if (AnimateElectrocution(dt))
             {
                 return;
             }
@@ -364,6 +457,7 @@ namespace HvGame.Game
         private void SetUpClips(GameObject model)
         {
             var clips = Resources.LoadAll<AnimationClip>(WorkerResource);
+            _allClips = clips;
             var wanted = new[] { WorkerBlend.IdleClip, WorkerBlend.WalkClip, WorkerBlend.RunClip };
             var found = new AnimationClip?[3];
             foreach (var clip in clips)
@@ -412,6 +506,27 @@ namespace HvGame.Game
             _graph.Play();
         }
 
+        /// <summary>A switched-off state for an electrocution clip of the glb (null if the clip is missing).</summary>
+        private AnimationState? OneShotState(Animation animation, string name, WrapMode wrap)
+        {
+            var clip = _allClips.FirstOrDefault(c => c.legacy && WorkerBlend.IsClip(c.name, name));
+            if (clip == null)
+            {
+                return null;
+            }
+            if (animation.GetClip(clip.name) == null)
+            {
+                animation.AddClip(clip, clip.name);
+            }
+            var state = animation[clip.name];
+            state.wrapMode = wrap;
+            state.blendMode = AnimationBlendMode.Blend;
+            state.layer = 1; // above the idle/walk/run blend
+            state.weight = 0f;
+            state.enabled = false;
+            return state;
+        }
+
         /// <summary>Legacy clips (glTFast's default import): the Animation component blends them by weight.</summary>
         private void SetUpLegacyClips(GameObject model, AnimationClip?[] found)
         {
@@ -432,6 +547,10 @@ namespace HvGame.Game
             }
             animation.cullingType = AnimationCullingType.AlwaysAnimate;
             _animation = animation;
+            _restPose = model.GetComponentsInChildren<Transform>().Where(t => t != model.transform) // the root is placed by Place()
+                .Select(t => (t, t.localPosition, t.localRotation, t.localScale)).ToArray();
+            _shock = OneShotState(animation, WorkerBlend.ShockClip, WrapMode.Loop);
+            _death = OneShotState(animation, WorkerBlend.DeathClip, WrapMode.ClampForever);
             for (var i = 0; i < found.Length; i++)
             {
                 if (found[i] is { } clip && clip.legacy)

@@ -62,6 +62,72 @@ namespace HvGame.Tests
         }
 
         [UnityTest]
+        public IEnumerator ElectrocutionShakesThenTheWorkerFallsAndStandsAfterTheRespawn()
+        {
+            yield return StartSlice();
+            var view = GameRunner.Current.View;
+            yield return null;
+            Assert.IsNull(view.ElectrocutionPose, "alive: the idle/walk/run blend");
+            var head = view.Model.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "Head");
+            Assert.IsNotNull(head, "the glb's Head bone");
+
+            // T-275 (player.js animateModelElectrocution): the shock clip for 0.6 s, then the death clip, held.
+            view.Electrocute();
+            yield return Wait(0.3f);
+            Assert.AreEqual(WorkerBlend.ShockClip, view.ElectrocutionPose, "first the shock");
+            yield return Wait(2.5f);
+            Assert.AreEqual(WorkerBlend.DeathClip, view.ElectrocutionPose, "then the death clip");
+            var lying = head.position.y - view.Model.transform.position.y;
+            Assert.Less(lying, 0.9f, $"the worker lies on the ground (head {lying:F2} m)");
+
+            view.Revive();
+            yield return Wait(1f);
+            Assert.IsNull(view.ElectrocutionPose);
+            var standing = head.position.y - view.Model.transform.position.y;
+            Assert.Greater(standing, 1.2f, $"standing again after the respawn (head {standing:F2} m)");
+        }
+
+        [UnityTest]
+        public IEnumerator ElectrocutedEventStartsTheFall()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var view = runner.View;
+            yield return null;
+            // Step into C01's live working zone (as ElectrocutionTests.LiveZonePoint): the rules electrocute, and the
+            // worker's pose follows the electrocuted event.
+            var game = runner.Game;
+            var station = game.Stations[0];
+            var part = station.Live[0];
+            var box = part.Box;
+            double cx = (box.Min.X + box.Max.X) / 2, cz = (box.Min.Z + box.Max.Z) / 2;
+            double vx = station.Approach.X - cx, vz = station.Approach.Z - cz;
+            var length = System.Math.Sqrt(vx * vx + vz * vz);
+            vx /= length;
+            vz /= length;
+            var half = System.Math.Abs(vx) * (box.Max.X - box.Min.X) / 2 + System.Math.Abs(vz) * (box.Max.Z - box.Min.Z) / 2;
+            var reach = half + FirstPersonPlayer.BodyRadius + game.Pool.Voltages[part.Voltage].DlM / 2;
+            runner.Player.Active = true;
+            runner.Player.Teleport((float)(cx + vx * reach), (float)(cz + vz * reach), runner.Player.Yaw);
+            var waited = 0f;
+            while (view.ElectrocutionPose == null && waited < 3f)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            Assert.IsNotNull(view.ElectrocutionPose, "the electrocuted event starts the shock and fall");
+        }
+
+        private static IEnumerator Wait(float seconds)
+        {
+            var end = Time.time + seconds;
+            while (Time.time < end)
+            {
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ThirdPersonByDefaultWithTheWorkerAndVSwitches()
         {
             yield return StartSlice();
