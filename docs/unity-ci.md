@@ -237,8 +237,8 @@ colour `#0C121C`, no margins or scroll bars, and `matchWebGLToCanvasSize`, so th
 Software WebGL in a local browser takes a laptop to nearly full CPU, so the slice is played on the runner instead.
 After the `unity-webgl` upload, `unity-build` runs `node scripts/webgl_playthrough.mjs unity/Builds/WebGL --out
 webgl-playthrough --timeout 180`. It reuses the smoke test's static server and Chromium flags (`serve`, `LAUNCH_ARGS`
-from `scripts/webgl_smoke.mjs`) and emulates the pointer lock with an init script (headless Chromium may refuse
-it; Unity reads `document.pointerLockElement` and the `pointerlockchange` event). Then, at 1280x720:
+from `scripts/webgl_smoke.mjs`). The pointer lock is the browser's real one: the game asks for it inside the click
+(T-263, see below), and the keys move without it. Then, at 1280x720:
 
 | Step | Input | Detected by | Screenshot |
 |---|---|---|---|
@@ -247,12 +247,24 @@ it; Unity reads `document.pointerLockElement` and the `pointerlockchange` event)
 | HUD | a click right of the centre (LockCursor) | the same line | `02-hud.png` |
 | Inventory | I, then I again | not verified (no console line) | `03-inventory.png` |
 | Pause | Esc, then Esc again | not verified | `04-pause.png` |
-| Moved | a click, then W held 3 s | GameRunner's `[Player] spawn` / `[Player] pos` lines: verified when the feet moved more than 0.5 m (T-261) | `05-moved.png` |
+| Look | a click right of the centre, then the mouse 200 px left | `[Player] pointer lock on`, then GameRunner's `[Player] spawn` / `[Player] look yaw=.. pitch=..` lines: verified when the yaw turned more than 5 degrees (T-263); **fails the run otherwise** | `05-look.png` |
+| Moved | W held 3 s | GameRunner's `[Player] spawn` / `[Player] pos` lines: verified when the feet moved more than 0.5 m (T-261) | `06-moved.png` |
+
+**Mouse look (T-263).** The user's play test in Brave found that mouse look did not work: `Cursor.lockState` was set
+from an Input System callback, which runs in Unity's Update after the browser's mousedown has returned, so the
+browser refused the lock or deferred it to a later click, and without the lock the player did nothing. Now the
+plugin `Assets/Plugins/WebGL/PointerLock.jslib` asks for the lock in a mousedown listener on the canvas while the game
+wants it (`CursorLock.Want`: in play and no panel open), the keys move without the lock as on /play/
+(`PlayActivity`), and a "Click to look around" hint shows meanwhile. The Look step tests that path without the old
+emulation: one click must lock the pointer and a mouse move must turn the view. If headless Chromium refuses the real
+lock, the script switches on an init-script stand-in (`POINTER_LOCK_SHIM`, off by default) that grants the game's
+own `requestPointerLock` and never locks by itself, clicks again and logs which way the lock was held. No lock after
+that, or no turn, fails the run.
 
 A step without a console line keeps its screenshot and is reported as *not verified*, with whether the picture
 changed since the last shot; it never fails the run. The run fails on a console error (except the browser's own
 `favicon.ico` request), an `...Exception` in any console line, Boot's `Could not start the game`, the template's
-`[Template]` load error, an uncaught page error, or a wait longer than 180 s (the step has a 20-minute limit). On a
+`[Template]` load error, an uncaught page error, a failed Look step, or a wait longer than 180 s (the step has a 20-minute limit). On a
 failure it adds `99-failure.png`.
 
 **Magenta guard (T-260).** The HUD and moved screenshots are decoded in Node (`decodePng`, no PNG package) and the
@@ -266,12 +278,13 @@ the check runs after the `unity-webgl` upload, so a failing build stays download
 
 The artifact `webgl-playthrough` (7 days, uploaded with `if: always()`) holds the screenshots, `console.log` (every
 console line with a time stamp and the script's own `[play]` lines, including which Start input worked and whether
-the pointer lock was held) and `summary.txt`. Download it from the run page (Actions -> Unity -> the run ->
+the pointer lock was held, real or granted) and `summary.txt`. Download it from the run page (Actions -> Unity -> the run ->
 Artifacts) or with `gh run download <run id> --name webgl-playthrough`. A failed play-through fails the job, so Pages
 skips that run, but the `unity-webgl` build is still uploaded for debugging.
 
 `tests/js/webgl_playthrough.test.mjs` checks the pure parts (console classification, Start click points, panel
-scale, screenshot compare, summary, arguments, the pointer-lock shim, the PNG decoder and the magenta classifier) and `tests/test_workflows.py` the step, its
+scale, screenshot compare, summary, arguments, the pointer-lock shim, the PNG decoder, the magenta classifier and
+the `[Player]` position and look lines with their checks) and `tests/test_workflows.py` the step, its
 order and the artifact. To run it on a downloaded build, as for the smoke test: `PW_NODE_MODULES=<folder>/node_modules
 node scripts/webgl_playthrough.mjs <build folder> --out <folder>` (on a machine that can afford software WebGL).
 

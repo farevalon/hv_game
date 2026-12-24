@@ -82,6 +82,30 @@ namespace HvGame.Tests
         }
 
         [UnityTest]
+        public IEnumerator LookHintShowsInPlayWithoutTheLock()
+        {
+            // T-263: batchmode has no pointer lock, so the player is in play unlocked: the hint shows.
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var player = runner.Player;
+            var aim = Aim(runner);
+            player.ClearActive();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(player.Active, "in play without the lock");
+            Assert.IsTrue(aim.LookHintShown, "the hint shows while unlocked");
+            Assert.AreEqual(AimPanel.LookHintText, aim.LookHintLabel.text);
+            Assert.AreEqual(DisplayStyle.Flex, aim.LookHintLabel.style.display.value);
+            Assert.IsTrue(aim.LookHintLabel.ClassListContains("aim-look-hint"));
+
+            player.Active = false; // paused (the lock was lost during play)
+            yield return null;
+            Assert.IsFalse(aim.LookHintShown, "no hint while not in play");
+            Assert.AreEqual(DisplayStyle.None, aim.LookHintLabel.style.display.value);
+            player.ClearActive();
+        }
+
+        [UnityTest]
         public IEnumerator AimingAtC01sBarrierAndPressingEPlacesIt()
         {
             yield return StartSlice();

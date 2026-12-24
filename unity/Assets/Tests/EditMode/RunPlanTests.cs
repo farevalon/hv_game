@@ -118,6 +118,12 @@ namespace HvGame.Tests
             Assert.AreEqual("[Player] spawn x=0.00 z=8.50 yaw=-126.9",
                 GameRunner.SpawnLine(0f, 8.5f, (float)Math.Atan2(-4, -3)));
             Assert.AreEqual("[Player] pos x=-1.25 z=7.00", GameRunner.PositionLine(-1.25f, 7f));
+            Assert.AreEqual("[Player] look yaw=-126.9 pitch=10.0",
+                GameRunner.LookLine((float)Math.Atan2(-4, -3), (float)(10 * Math.PI / 180)));
+            Assert.AreEqual("[Player] pointer lock on", GameRunner.LockLine(true));
+            Assert.AreEqual("[Player] pointer lock off", GameRunner.LockLine(false));
+            Assert.AreEqual(20f, GameRunner.HeadingDifferenceDegrees((float)(170 * Math.PI / 180),
+                (float)(-170 * Math.PI / 180)), 1e-3, "the short way round");
         }
 
         [Test]
