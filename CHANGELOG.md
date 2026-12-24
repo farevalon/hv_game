@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity WebGL: Resume takes the pointer lock (PR link pending, not merged yet)
+### Unity WebGL: Resume takes the pointer lock ([#69](https://github.com/farevalon/hv_game/pull/69), not merged yet)
 
 #### Fixed
 
@@ -26,10 +26,22 @@ All notable changes to this project are documented here. The format follows
 
 #### Usage
 
-**Claude Code usage:** to be filled in from `scripts/usage.py` before merging. **App LLM usage:** none (the game
-makes no LLM calls).
+**Claude Code usage:** 1 session, 1,337,699,556 tokens (13,482 in / 4,434,672 out / 23,166,860 cache write / 1,310,084,542 cache read), API-equivalent cost $477.43 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#68 (all work since 2026-12-22), so the lines overlap.
 
-### Docs: quality-pass review and follow-ups (PR link pending, not merged yet)
+### Unity: the worker no longer falls over ([#68](https://github.com/farevalon/hv_game/pull/68), merged 2026-12-24)
+
+#### Fixed
+
+- T-273, found in the maintainer's play test: glTFast's legacy import adds an Animation component that plays the
+  glb's first clip, `CharacterArmature|Death`, in a loop, and PlayerView blended Idle/Walk/Run on top without
+  stopping it, so the worker kept falling over. PlayerView now stops it and switches off every state but
+  Idle/Walk/Run; `PlayerViewTests` checks the playing clips and that the Head bone stays above 1.2 m.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,334,943,275 tokens (13,446 in / 4,426,998 out / 22,936,452 cache write / 1,307,566,379 cache read), API-equivalent cost $474.94 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#67 (all work since 2026-12-22), so the lines overlap.
+
+### Docs: quality-pass review and follow-ups ([#67](https://github.com/farevalon/hv_game/pull/67), merged 2026-12-24)
 
 #### Changed
 

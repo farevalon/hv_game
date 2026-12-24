@@ -83,6 +83,24 @@ namespace HvGame.Tests
             Assert.Less(eye.z, -0.3f, "the camera is behind the worker");
             Assert.Greater(eye.y, ThirdPersonCamera.PivotHeight, "and above the pivot at level pitch");
 
+            // T-273: the worker stands. Only Idle/Walk/Run play (the glb's default clip, Death, made it fall over in the
+            // player), and after 1.5 s of standing still the head is still well above the ground.
+            var started = Time.time;
+            while (Time.time - started < 1.5f)
+            {
+                yield return null;
+            }
+            foreach (var playing in view.PlayingClips)
+            {
+                Assert.Contains(playing, view.ClipNames.ToList(), $"only Idle/Walk/Run play, not {playing}");
+            }
+            var head = view.Model.GetComponentsInChildren<Transform>()
+                .FirstOrDefault(t => t.name == "Head"); // the bone, not the skinned mesh node Worker_Head
+            if (head != null)
+            {
+                Assert.Greater(head.position.y - view.Model.transform.position.y, 1.2f, $"the worker stands ({head.name})");
+            }
+
             Assert.AreEqual(ViewMode.First, view.Toggle(), "V: first person");
             Assert.IsFalse(view.ModelVisible, "the model is hidden in first person");
             Assert.AreEqual(new Vector3(0f, PlayerMotion.EyeHeight, 0f), player.Eye.transform.localPosition);
