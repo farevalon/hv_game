@@ -154,6 +154,9 @@ namespace HvGame.Game
 
         private static void AddLight(Transform parent)
         {
+            // T-260: no skybox. Game.unity's lighting names the built-in Default-Skybox, which URP does not draw;
+            // the eye camera clears to the solid sky colour instead (BuildWorld).
+            RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color32(0xE8, 0xF1, 0xFF, 0xFF);
             RenderSettings.ambientEquatorColor = new Color32(0xA9, 0xA9, 0xA7, 0xFF);

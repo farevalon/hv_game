@@ -21,6 +21,17 @@ All notable changes to this project are documented here. The format follows
   `summary.txt` as the artifact `webgl-playthrough` (7 days, `if: always()`). Tests:
   `tests/js/webgl_playthrough.test.mjs`, `tests/test_workflows.py`; docs: `docs/unity-ci.md#webgl-play-through`.
 
+#### Fixed
+
+- The WebGL player drew the whole 3D view in error magenta (found by the play-through, T-260): the greybox copied
+  the material `GameObject.CreatePrimitive` assigns, which in a player build is the built-in Default-Material that
+  URP cannot draw. New asset `unity/Assets/Resources/Greybox.mat` (URP Simple Lit, white), loaded by
+  `SiteBuilder.MaterialFor` and copied per colour for the site, stations and aim outline; an asset in `Resources` is
+  always in the build with its shader. `GameRunner` sets `RenderSettings.skybox` to null (the camera already clears
+  to the scene.js sky colour). The play-through now fails when more than 20 % of the HUD or moved screenshot is error
+  magenta. Tests: `tests/test_unity_stripping.py` (asset, meta, URP shader guid, no default-material reads),
+  `tests/js/webgl_playthrough.test.mjs` (classifier, PNG decoder), edit-mode `SiteTests`.
+
 #### Usage
 
 **Claude Code usage:** 1 session, 1,207,578,242 tokens (11,676 in / 3,896,463 out / 20,823,987 cache write / 1,182,846,116 cache read), API-equivalent cost $427.18 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#60 (all work since 2026-12-22), so the lines overlap.

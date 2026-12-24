@@ -5,7 +5,8 @@
 //   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause, Esc -> hold W: 05 moved.
 // Only the start screen and the Game scene log a line; the other steps keep their screenshot and are reported as
 // "not verified" (with whether the screen changed), never failed. The run fails on a console error, an exception,
-// Boot's "Could not start the game", the template's load error, a page error, or a time limit.
+// Boot's "Could not start the game", the template's load error, a page error, a time limit, or a 3D view that is
+// mostly error magenta (a missing or stripped shader, T-260) in the HUD or moved screenshot.
 // The pointer lock is emulated with an init script (headless Chromium may refuse it); its absence never fails.
 //
 // Usage: node scripts/webgl_playthrough.mjs [build dir] [--out <dir>] [--timeout <s>] [--hold <s>]
@@ -16,6 +17,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { inflateSync } from "node:zlib";
 
 import { FAILURES, LAUNCH_ARGS, READY, loadPlaywright, serve } from "./webgl_smoke.mjs";
 
@@ -56,6 +58,92 @@ export function startClickPoints(width, height) {
   const points = [];
   for (let y = Math.round(height * 0.35); y < height; y += step) points.push({ x, y });
   return points;
+}
+
+/** Unity's error shader colour, (255, 0, 255), with a margin for dithering and colour space. */
+export function isErrorMagenta(r, g, b) {
+  return r > 240 && g < 16 && b > 240;
+}
+
+/** The share of an RGBA byte array's pixels that are error magenta (0 for no pixels). */
+export function magentaShare(rgba) {
+  const pixels = Math.floor(rgba.length / 4);
+  let count = 0;
+  for (let i = 0; i < pixels * 4; i += 4) {
+    if (isErrorMagenta(rgba[i], rgba[i + 1], rgba[i + 2])) count += 1;
+  }
+  return pixels ? count / pixels : 0;
+}
+
+/** A screenshot fails above this share of error-magenta pixels (the HUD panels cover part of the view). */
+export const MAGENTA_MAX = 0.2;
+
+const paeth = (a, b, c) => {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+};
+
+/**
+ * Decodes a PNG as Playwright writes it (8-bit RGB or RGBA, not interlaced) to { width, height, rgba }, so the
+ * screenshot buffer can be checked without a PNG package. Other formats throw.
+ */
+export function decodePng(buffer) {
+  const data = Buffer.from(buffer);
+  if (data.readUInt32BE(0) !== 0x89504e47) throw new Error("not a PNG");
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let channels = 0;
+  const idat = [];
+  while (offset < data.length) {
+    const length = data.readUInt32BE(offset);
+    const type = data.toString("latin1", offset + 4, offset + 8);
+    const body = data.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") {
+      width = body.readUInt32BE(0);
+      height = body.readUInt32BE(4);
+      const [depth, colour, , , interlace] = body.subarray(8, 13);
+      channels = { 2: 3, 6: 4 }[colour] ?? 0;
+      if (depth !== 8 || !channels || interlace) {
+        throw new Error(`unsupported PNG (depth ${depth}, colour type ${colour}, interlace ${interlace})`);
+      }
+    } else if (type === "IDAT") {
+      idat.push(body);
+    } else if (type === "IEND") {
+      break;
+    }
+    offset += 12 + length;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const rows = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let x = 0; x < stride; x += 1) {
+      const a = x >= channels ? rows[y * stride + x - channels] : 0;
+      const b = y > 0 ? rows[(y - 1) * stride + x] : 0;
+      const c = x >= channels && y > 0 ? rows[(y - 1) * stride + x - channels] : 0;
+      const predictor = [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter];
+      if (predictor === undefined) throw new Error(`bad PNG filter ${filter}`);
+      rows[y * stride + x] = (line[x] + predictor) & 0xff;
+    }
+  }
+  if (channels === 4) return { width, height, rgba: rows };
+  const rgba = Buffer.alloc(width * height * 4, 0xff);
+  for (let i = 0, j = 0; i < rows.length; i += 3, j += 4) rows.copy(rgba, j, i, i + 3);
+  return { width, height, rgba };
+}
+
+/** A failure message when a screenshot is mostly error magenta, else null. */
+export function magentaFailure(name, buffer, max = MAGENTA_MAX) {
+  const share = magentaShare(decodePng(buffer).rgba);
+  if (share <= max) return null;
+  const percent = (share * 100).toFixed(1);
+  return `${name}: ${percent} % of the pixels are error magenta (a missing or stripped shader; limit ${max * 100} %)`;
 }
 
 /** True when two screenshots differ (byte compare of the PNGs; equal bytes mean an unchanged picture). */
@@ -154,8 +242,18 @@ async function main() {
       return seen.has(kind);
     };
     let previous = null;
-    const shot = async (name, file, verified, note = "") => {
+    const shot = async (name, file, verified, note = "", magenta = false) => {
       const buffer = await page.screenshot({ path: path.join(options.out, file) });
+      if (magenta) {
+        let failure;
+        try {
+          failure = magentaFailure(name, buffer);
+        } catch (error) {
+          failure = `${name}: magenta check could not read the screenshot (${error.message})`;
+        }
+        record(`${stamp()} [play] ${name}: ${failure ?? "magenta check passed"}`);
+        if (failure) failures.push(failure);
+      }
       const changed = shotsDiffer(previous, buffer);
       previous = buffer;
       const status = verified ? "verified" : "not verified";
@@ -231,7 +329,7 @@ async function main() {
     await sleep(3000); // panels attach and the first frames render
 
     await lock();
-    await shot("hud", "02-hud.png", true, "[Game] run: line seen");
+    await shot("hud", "02-hud.png", true, "[Game] run: line seen", true);
     await press("i", "I");
     await shot("inventory", "03-inventory.png", false, "no console line for the inventory");
     await press("i", "I (close)");
@@ -245,7 +343,7 @@ async function main() {
     await sleep(options.hold * 1000);
     await page.keyboard.up("w");
     await sleep(500);
-    await shot("moved", "05-moved.png", false, "no console line for movement");
+    await shot("moved", "05-moved.png", false, "no console line for movement", true);
     await sleep(1000); // late console errors still count
     if (failures.length) {
       await finish(null);

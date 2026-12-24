@@ -255,6 +255,15 @@ changed since the last shot; it never fails the run. The run fails on a console 
 `[Template]` load error, an uncaught page error, or a wait longer than 180 s (the step has a 20-minute limit). On a
 failure it adds `99-failure.png`.
 
+**Magenta guard (T-260).** The HUD and moved screenshots are decoded in Node (`decodePng`, no PNG package) and the
+run fails when more than 20 % of their pixels are Unity's error magenta (R > 240, G < 16, B > 240): a material whose
+shader is missing or stripped from the player. The first CI play-through showed the whole 3D view in magenta while
+the UI Toolkit HUD was fine, because the greybox copied `GameObject.CreatePrimitive`'s material, which in a player
+build is the built-in Default-Material that URP cannot draw. The site, stations and aim outline now copy the asset
+`Assets/Resources/Greybox.mat` (URP Simple Lit); an asset in `Resources` is always in the build with its shader and
+the variants of its keywords, and `tests/test_unity_stripping.py` checks it. The share is logged as a `[play]` line;
+the check runs after the `unity-webgl` upload, so a failing build stays downloadable.
+
 The artifact `webgl-playthrough` (7 days, uploaded with `if: always()`) holds the screenshots, `console.log` (every
 console line with a time stamp and the script's own `[play]` lines, including which Start input worked and whether
 the pointer lock was held) and `summary.txt`. Download it from the run page (Actions -> Unity -> the run ->
@@ -262,7 +271,7 @@ Artifacts) or with `gh run download <run id> --name webgl-playthrough`. A failed
 skips that run, but the `unity-webgl` build is still uploaded for debugging.
 
 `tests/js/webgl_playthrough.test.mjs` checks the pure parts (console classification, Start click points, panel
-scale, screenshot compare, summary, arguments, the pointer-lock shim) and `tests/test_workflows.py` the step, its
+scale, screenshot compare, summary, arguments, the pointer-lock shim, the PNG decoder and the magenta classifier) and `tests/test_workflows.py` the step, its
 order and the artifact. To run it on a downloaded build, as for the smoke test: `PW_NODE_MODULES=<folder>/node_modules
 node scripts/webgl_playthrough.mjs <build folder> --out <folder>` (on a machine that can afford software WebGL).
 

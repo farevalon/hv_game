@@ -149,6 +149,8 @@ Two halves joined by one JSON file:
   stations.js and `node scripts/traces.mjs`. `StationBuilder` makes primitives: solid parts block, targets/live
   parts/SCADA screen are triggers with `StationTarget`/`StationLive`/`StationScreen` for the aim; `ApplyEffect`
   runs stations.js' visual effects (barrier, smoke).
+  Greybox material: every primitive copies the asset `Assets/Resources/Greybox.mat` (URP Simple Lit) via
+  `SiteBuilder.MaterialFor`, never `CreatePrimitive`'s default material (built-in, magenta in the player; T-260).
   New Unity code and assets need their `.meta`
   files committed.
 

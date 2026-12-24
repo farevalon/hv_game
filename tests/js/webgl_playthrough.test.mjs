@@ -1,12 +1,18 @@
 // scripts/webgl_playthrough.mjs: console classification, Start click points, screenshot compare, summary, arguments
-// and the pointer-lock shim (no browser needed).
+// the pointer-lock shim and the error-magenta guard (no browser needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
 
 import {
   LOCK_POINT,
+  MAGENTA_MAX,
   POINTER_LOCK_SHIM,
   classifyPlay,
+  decodePng,
+  isErrorMagenta,
+  magentaFailure,
+  magentaShare,
   panelScale,
   parsePlayArgs,
   shotsDiffer,
@@ -112,4 +118,87 @@ test("the pointer-lock shim grants and releases the lock with pointerlockchange 
   } finally {
     Object.assign(globalThis, saved);
   }
+});
+
+// A minimal PNG writer (8-bit, one filter per row) for the decoder tests; the CRCs are not checked by decodePng.
+function encodePng(width, height, channels, pixel, filter = 0) {
+  const stride = width * channels;
+  const rows = [];
+  let previous = Buffer.alloc(stride);
+  for (let y = 0; y < height; y += 1) {
+    const line = Buffer.alloc(stride);
+    for (let x = 0; x < width; x += 1) line.set(pixel(x, y).slice(0, channels), x * channels);
+    const out = Buffer.alloc(stride);
+    for (let i = 0; i < stride; i += 1) {
+      const a = i >= channels ? line[i - channels] : 0;
+      const b = previous[i];
+      out[i] = (line[i] - [0, a, b, (a + b) >> 1][filter]) & 0xff;
+    }
+    rows.push(Buffer.from([filter]), out);
+    previous = line;
+  }
+  const chunk = (type, body) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length, 0);
+    head.write(type, 4, "latin1");
+    return Buffer.concat([head, body, Buffer.alloc(4)]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, channels === 4 ? 6 : 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(Buffer.concat(rows))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+const MAGENTA = [255, 0, 255, 255];
+const SKY = [0xbf, 0xd4, 0xe6, 255];
+
+test("error magenta is (255, 0, 255) with a small margin; the sky, the HUD and near-magenta tints are not", () => {
+  assert.equal(isErrorMagenta(255, 0, 255), true);
+  assert.equal(isErrorMagenta(241, 15, 241), true);
+  assert.equal(isErrorMagenta(240, 0, 255), false);
+  assert.equal(isErrorMagenta(255, 16, 255), false);
+  assert.equal(isErrorMagenta(0xbf, 0xd4, 0xe6), false);
+  assert.equal(isErrorMagenta(0xcc, 0x79, 0xa7), false); // Okabe-Ito reddish purple
+  assert.equal(isErrorMagenta(0x0c, 0x13, 0x1b), false);
+});
+
+test("the magenta share counts RGBA pixels", () => {
+  assert.equal(magentaShare(new Uint8Array(0)), 0);
+  assert.equal(magentaShare(Uint8Array.from([...MAGENTA, ...SKY, ...MAGENTA, ...SKY])), 0.5);
+  assert.equal(magentaShare(Uint8Array.from([...MAGENTA, ...MAGENTA])), 1);
+});
+
+test("decodePng reads RGB and RGBA with every row filter", () => {
+  const pixel = (x, y) => [(x * 37 + y) & 0xff, (y * 91) & 0xff, (x * y) & 0xff, 200];
+  for (const channels of [3, 4]) {
+    for (const filter of [0, 1, 2, 3]) {
+      const { width, height, rgba } = decodePng(encodePng(7, 5, channels, pixel, filter));
+      assert.equal(width, 7);
+      assert.equal(height, 5);
+      for (let y = 0; y < 5; y += 1) {
+        for (let x = 0; x < 7; x += 1) {
+          const expected = pixel(x, y).slice(0, 3).concat(channels === 4 ? 200 : 255);
+          assert.deepEqual([...rgba.subarray((y * 7 + x) * 4, (y * 7 + x + 1) * 4)], expected, `${channels} ${filter}`);
+        }
+      }
+    }
+  }
+  assert.throws(() => decodePng(Buffer.from("not a png at all")), /not a PNG/);
+});
+
+test("a screenshot fails above 20 % error magenta, as the all-magenta WebGL build did", () => {
+  assert.equal(MAGENTA_MAX, 0.2);
+  // The failing CI shot: magenta everywhere except the HUD panels (here a dark band of 10 %).
+  const broken = encodePng(40, 20, 3, (x, y) => (y < 2 ? [12, 19, 27] : MAGENTA));
+  assert.match(magentaFailure("hud", broken), /^hud: 90\.0 % of the pixels are error magenta/);
+  // A sky-and-greybox view with a magenta-free HUD passes; 20 % exactly passes too.
+  assert.equal(magentaFailure("moved", encodePng(40, 20, 3, () => SKY)), null);
+  assert.equal(magentaFailure("moved", encodePng(10, 10, 4, (x, y) => (y < 2 ? MAGENTA : SKY))), null);
+  assert.notEqual(magentaFailure("moved", encodePng(10, 10, 4, (x, y) => (y < 3 ? MAGENTA : SKY))), null);
 });
