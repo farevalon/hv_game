@@ -26,7 +26,7 @@ User decision 2026-12-23: simple geometry first; no audio, particles, art import
 - **T-94** Task panel from TaskPanelModel, T toggle, no overlap at 1366x768 and 1024x576 (v2.0.0 shows the current step in the HUD (T-93)).
 - **T-97** Accessibility: key rebinding, text size, colour-blind palette, subtitles, reduce flashes, keyboard navigation (v2.0.0 keeps the zone word next to the colour and <= 3 flashes/s (T-91, T-93)).
 - **T-98** Effects: lightning arc, smoke and flames, overheat glow, blackout; C06 thermal heat map view (v2.0.0 uses a static smoke placeholder and a screen flash).
-- **T-99** Audio: audio.js sounds as clips, positional HV hum, corona buzz, mute and volume.
+- **T-99** Audio: a volume setting, the C10/C12 station hums, E01's cooling fans and the inventory click (T-266 brought audio.js's sounds as generated clips, the hum and 24 kV buzz with distance and pan, and M to mute).
 - **T-193** Worker model (Quaternius CC0 GLB), animations, ladder pose, first-person view model of the held tool (v2.0.0 is first person with a capsule).
 - **In-scene SCADA screen** (cut from T-192): the kiosk's screen as a world-space UI Toolkit panel (or a render texture) of the same `ScadaScreen` tree, so VR can read it without the full-screen view (v2.0.0 shows the SCADA model only in the full-screen view, E on the screen; the kiosk screen is a plain coloured plane).
 - **T-194** Guide me: numbered station markers and legend strip from GuideLabels.
