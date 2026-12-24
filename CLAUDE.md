@@ -186,7 +186,8 @@ Two halves joined by one JSON file:
   rm maps; hand-written TextureImporter metas, max 1024 px, WebGL override) and one URP Simple Lit material per set
   in `Assets/Resources/Materials/`; each `SitePart`/`StationPart` names its `Surface` (`Site/Surface.cs`: scene.js's
   `MAT` entry, its material, tile size and fixed tint), and `MaterialFor(surface, colour, tiling)` copies the asset
-  once per surface, tint and tiling (part size / tile metres, `mainTextureScale`). `tests/test_unity_stripping.py`
+  once per surface, tint and tiling (`mainTextureScale`: 1 / tile metres on the metric-UV meshes every textured box
+  uses since T-279, part size / tile metres on the posts' cylinders). `tests/test_unity_stripping.py`
   checks the assets and guids, `SurfaceTests` the mapping.
   New Unity code and assets need their `.meta`
   files committed.

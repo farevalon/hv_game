@@ -208,3 +208,61 @@ def test_every_prop_is_placed_and_every_placed_prop_exists() -> None:
     for name in placed:
         assert f"unity/Assets/Resources/Props/{name}.glb" in reuse, f"REUSE.toml: credit {name}"
         assert f"unity/Assets/Resources/Props/{name}.glb" in assets_md, f"docs/assets.md: list {name}"
+
+
+# T-279: the Unity surfaces follow v1's numbers. Tile sizes (Surfaces.TileM) equal assets.js TEXTURE_SETS, and each
+# material's smoothness is 1 - v1's roughness (scene.js MAT; Simple Lit reads it from _SpecColor.a, so both agree).
+WEB_JS = ROOT / "web" / "js"
+
+
+def _switch(code: str, signature: str) -> dict[str, str]:
+    body = code.split(signature, 1)[1].split("};", 1)[0]
+    arms = {}
+    for left, right in re.findall(r"^\s+(Surface\.[\w. ]+?|_) => (.+?),?$", body, re.M):
+        for name in re.findall(r"Surface\.(\w+)", left):
+            arms[name] = right.strip()
+    return arms
+
+
+def test_tile_sizes_equal_v1_texture_sets() -> None:
+    code = SURFACE_CS.read_text(encoding="utf-8")
+    resource = {
+        k: v.strip('"').removeprefix("Materials/") for k, v in _switch(code, "Resource(Surface surface)").items()
+    }
+    tile = {k: float(v) for k, v in _switch(code, "TileM(Surface surface)").items()}
+    sets = {
+        name: float(t)
+        for name, t in re.findall(
+            r"^\s+(\w+): \{ tile: ([\d.]+)", (WEB_JS / "assets.js").read_text(encoding="utf-8"), re.M
+        )
+    }
+    textured = {k: v for k, v in resource.items() if v != "null"}
+    assert textured, "Surfaces.Resource names no material: update this test"
+    for surface, texture_set in textured.items():
+        assert surface in tile, f"Surfaces.TileM has no arm for {surface}"
+        assert tile[surface] == sets[texture_set], f"{surface}: tile {tile[surface]} m, assets.js {texture_set}"
+
+
+def _float(text: str, prop: str) -> float:
+    match = re.search(rf"^    - {prop}: ([\d.]+)$", text, re.M)
+    assert match, prop
+    return float(match.group(1))
+
+
+def test_material_smoothness_is_one_minus_v1_roughness() -> None:
+    scene = (WEB_JS / "scene.js").read_text(encoding="utf-8")
+    roughness: dict[str, set[float]] = {}
+    for name, texture_set, rough in re.findall(r'^\s+(\w+): pbr\("(\w+)", \{[^}]*roughness: ([\d.]+)', scene, re.M):
+        if name != "cabinetDark":  # its own roughness: StationPart.Smoothness overrides the asset at runtime
+            roughness.setdefault(texture_set, set()).add(float(rough))
+    chain = re.search(r"function chainLinkMaterial\(\)[\s\S]*?roughness: ([\d.]+)", scene)
+    roughness["Fence_ChainLink"] = {float(chain.group(1))}
+    assert 'cabinetDark: pbr("PaintedSteel_Cabinet", { color: 0x3a3f45, roughness: 0.7,' in scene
+    for mat in _materials():
+        rough = roughness[mat.stem]
+        assert len(rough) == 1, f"{mat.stem}: v1 uses several roughness values {rough}"
+        expected = round(1 - rough.pop(), 6)
+        text = mat.read_text(encoding="utf-8")
+        assert _float(text, "_Smoothness") == expected, f"{mat.name}: _Smoothness"
+        spec = re.search(r"- _SpecColor: \{r: [\d.]+, g: [\d.]+, b: [\d.]+, a: ([\d.]+)\}", text)
+        assert spec and float(spec.group(1)) == expected, f"{mat.name}: _SpecColor.a (Simple Lit's smoothness)"

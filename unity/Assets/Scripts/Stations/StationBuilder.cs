@@ -99,7 +99,8 @@ namespace HvGame.Game
             {
                 go = GameObject.CreatePrimitive(part.Shape == StationShape.Box ? PrimitiveType.Cube : PrimitiveType.Sphere);
                 go.name = part.Name;
-                var material = SiteBuilder.MaterialFor(part.Surface, Colours[part.Colour], part.Tiling, Materials);
+                var material = SiteBuilder.MaterialFor(part.Surface, Colours[part.Colour], part.Tiling, Materials,
+                    part.Smoothness);
                 if (material != null)
                 {
                     go.GetComponent<Renderer>().sharedMaterial = material;

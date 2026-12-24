@@ -118,12 +118,16 @@ namespace HvGame.Game
         /// </summary>
         public double Rounding => Shape == SiteShape.Box && Surface == Surface.Weathered ? RoundedRadiusM : 0;
 
-        /// <summary>The mesh the builder draws (T-276): the rounded housing where <see cref="Rounding"/> applies.</summary>
+        /// <summary>
+        /// The mesh the builder draws: v1's shapes (T-276/T-277), else the metric-UV box for a textured box (T-279), else
+        /// the primitive's own mesh (greybox colours and the textured fence posts' cylinders).
+        /// </summary>
         public PartMesh Mesh => Shape switch
         {
             SiteShape.Insulator => PartMesh.Insulator,
             SiteShape.Box when Round => PartMesh.Cylinder,
             SiteShape.Box when ShapeMeshes.IsRounded(W, H, D, Rounding) => PartMesh.Rounded,
+            SiteShape.Box when Surface != Surface.Greybox => PartMesh.Box,
             _ => PartMesh.Primitive,
         };
 

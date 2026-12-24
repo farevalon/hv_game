@@ -256,6 +256,7 @@ namespace HvGame.Game
             var data = kind switch
             {
                 PartMesh.Rounded => ShapeMeshes.RoundedBox(w, h, d, rounding),
+                PartMesh.Box => ShapeMeshes.Box(w, h, d),
                 PartMesh.Cylinder => ShapeMeshes.Cylinder(w, h, d),
                 PartMesh.Insulator => ShapeMeshes.Insulator(w / 2, h),
                 _ => throw new System.ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -269,14 +270,16 @@ namespace HvGame.Game
         /// One material per (surface, tint, tiling): a copy of the surface's asset in <c>Resources/Materials</c> (URP
         /// Simple Lit with v1's texture set) or of the greybox asset <c>Resources/Greybox.mat</c>, tinted with the
         /// surface's fixed tint (<see cref="Surfaces.LinearTint"/>) or else <paramref name="colour"/>, its texture
-        /// repeated <paramref name="tiling"/> times across the part (all maps share <c>_BaseMap</c>'s tiling).
+        /// repeated <paramref name="tiling"/> times across the part (all maps share <c>_BaseMap</c>'s tiling), with the
+        /// asset's smoothness unless <paramref name="smoothness"/> gives the part's own (T-279: v1's per-material
+        /// roughness; Simple Lit reads it from <c>_SpecColor.a</c>, so both are set).
         /// </summary>
         internal static Material? MaterialFor(Surface surface, Color32 colour, (double U, double V) tiling,
-            Dictionary<MaterialKey, Material> cache)
+            Dictionary<MaterialKey, Material> cache, double? smoothness = null)
         {
             var tint = Tint(surface, colour);
             var scale = new Vector2((float)tiling.U, (float)tiling.V);
-            var key = new MaterialKey(surface, tint, scale);
+            var key = new MaterialKey(surface, tint, scale, smoothness);
             if (cache.TryGetValue(key, out var material))
             {
                 return material;
@@ -294,6 +297,13 @@ namespace HvGame.Game
             if (surface != Surface.Greybox)
             {
                 material.mainTextureScale = scale;
+            }
+            if (smoothness is { } s)
+            {
+                material.SetFloat("_Smoothness", (float)s);
+                var spec = material.GetColor("_SpecColor");
+                spec.a = (float)s;
+                material.SetColor("_SpecColor", spec);
             }
             cache[key] = material;
             return material;
@@ -331,11 +341,12 @@ namespace HvGame.Game
         /// <summary>The cache key of <see cref="MaterialFor"/>.</summary>
         internal readonly struct MaterialKey : System.IEquatable<MaterialKey>
         {
-            public MaterialKey(Surface surface, Color tint, Vector2 tiling)
+            public MaterialKey(Surface surface, Color tint, Vector2 tiling, double? smoothness = null)
             {
                 Surface = surface;
                 Tint = tint;
                 Tiling = tiling;
+                Smoothness = smoothness;
             }
 
             public Surface Surface { get; }
@@ -344,12 +355,15 @@ namespace HvGame.Game
 
             public Vector2 Tiling { get; }
 
+            public double? Smoothness { get; }
+
             public bool Equals(MaterialKey other) =>
-                Surface == other.Surface && Tint.Equals(other.Tint) && Tiling.Equals(other.Tiling);
+                Surface == other.Surface && Tint.Equals(other.Tint) && Tiling.Equals(other.Tiling)
+                && Smoothness == other.Smoothness;
 
             public override bool Equals(object? obj) => obj is MaterialKey other && Equals(other);
 
-            public override int GetHashCode() => System.HashCode.Combine(Surface, Tint, Tiling);
+            public override int GetHashCode() => System.HashCode.Combine(Surface, Tint, Tiling, Smoothness);
         }
 
         private static readonly Dictionary<Surface, Material?> Textured = new Dictionary<Surface, Material?>();

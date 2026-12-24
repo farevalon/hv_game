@@ -15,6 +15,12 @@ namespace HvGame.Game
         /// <summary><see cref="ShapeMeshes.RoundedBox"/>: v1's rounded housing (cabinets, transformer tank; T-276).</summary>
         Rounded,
 
+        /// <summary>
+        /// <see cref="ShapeMeshes.Box"/>: a textured box with UVs in metres on every face (T-279), where the cube's
+        /// own UVs would stretch one tile across each face.
+        /// </summary>
+        Box,
+
         /// <summary><see cref="ShapeMeshes.Cylinder"/>: a round bar inside the part's box (masts, conductors; T-277).</summary>
         Cylinder,
 

@@ -322,5 +322,52 @@ namespace HvGame.Tests
             var mastBox = mast.Object.GetComponent<BoxCollider>();
             Assert.AreEqual(new Vector3(0.25f, 5f, 0.25f), mastBox.size, "the round mast keeps its box collider");
         }
+        [Test]
+        public void TexturedBoxesTileInMetresOnEveryFace()
+        {
+            // T-279: the cube's UVs stretch one tile across each face; v1 uses metric UVs everywhere (scene.js metricUv).
+            var pool = Pool;
+            var layout = pool.Layout;
+            var plan = SitePlan.For(layout, layout.Slots.Take(1));
+            foreach (var p in plan.Parts.Where(p => p.Shape == SiteShape.Box && p.Surface != Surface.Greybox))
+            {
+                Assert.AreNotEqual(PartMesh.Primitive, p.Mesh, p.Name);
+                Assert.AreEqual(Surfaces.MetricTiling(p.Surface), p.Tiling, p.Name);
+            }
+            foreach (var p in plan.Parts.Where(p => p.Surface == Surface.Greybox && !p.Round && p.Shape == SiteShape.Box))
+            {
+                Assert.AreEqual(PartMesh.Primitive, p.Mesh, $"{p.Name}: plain colours keep the cube");
+            }
+            var c01 = StationPlan.For(CaseOf(pool, "C01"), layout.Slots[0]);
+            foreach (var p in c01.Parts.Where(p => p.Kind != StationPartKind.Pick && p.Surface != Surface.Greybox))
+            {
+                Assert.AreNotEqual(PartMesh.Primitive, p.Mesh, p.Name);
+            }
+            var site = SiteBuilder.Build(plan);
+            _roots.Add(site.Root);
+            var (ground, go) = site.Objects.Single(o => o.Part.Name == "Ground");
+            Assert.AreEqual(Vector3.one, go.transform.localScale);
+            var mesh = go.GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreEqual(24, mesh.vertexCount, "the metric-UV box");
+            Assert.AreEqual((float)ground.W, mesh.uv.Max(uv => uv.x) - mesh.uv.Min(uv => uv.x), 1e-4, "u in metres");
+            Assert.AreEqual(new Vector3((float)ground.W, (float)ground.H, (float)ground.D), go.GetComponent<BoxCollider>().size);
+        }
+
+        [Test]
+        public void DarkCabinetPartsKeepV1sOwnRoughness()
+        {
+            // scene.js: MAT.cabinet roughness 0.75 (the asset's smoothness 0.25), MAT.cabinetDark 0.7 (0.3).
+            var pool = Pool;
+            var station = StationBuilder.Build(CaseOf(pool, "E04"), pool.Layout.EmergencySlot);
+            _roots.Add(station.Root);
+            Material Of(string name) =>
+                station.Objects.Single(o => o.Part.Name == name).Object.GetComponent<Renderer>().sharedMaterial;
+            var asset = Resources.Load<Material>(Surfaces.Resource(Surface.PaintedSteel));
+            Assert.AreEqual(asset.GetFloat("_Smoothness"), Of("Control panel wall").GetFloat("_Smoothness"), 1e-6);
+            var dark = Of("SCADA bezel");
+            Assert.AreEqual(0.3f, dark.GetFloat("_Smoothness"), 1e-6);
+            Assert.AreEqual(0.3f, dark.GetColor("_SpecColor").a, 1e-6, "Simple Lit reads the smoothness from _SpecColor.a");
+            Assert.AreSame(asset.mainTexture, dark.mainTexture);
+        }
     }
 }

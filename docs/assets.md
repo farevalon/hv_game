@@ -88,7 +88,12 @@ used and were left out.
 The Unity client uses the same CC0 sets (T-264), copied to `unity/Assets/Textures/<Set>/` (Git LFS) with one URP
 Simple Lit material per set in `unity/Assets/Resources/Materials/`. Only the albedo and normal maps are copied (URP
 Simple Lit has no roughness map; each material takes v1's roughness as a constant); the gravel normal map is
-imported at 512 px. The Unity copy of `Fence_ChainLink_albedo.png` keeps the source's alpha (the wire) and sets every
+imported at 1024 px like v1's (T-279; it was 512 px). Every textured box has UVs in metres on each face as v1's
+`metricUv` (`ShapeMeshes.Box`/`RoundedBox`, T-279), so the materials tile 1 / tile size and each tile shows at its
+real size; the smoothness of each material is 1 - v1's roughness, and the dark cabinet parts get `MAT.cabinetDark`'s
+own at runtime (`tests/test_unity_stripping.py` compares tile sizes and smoothness with assets.js and scene.js).
+URP Simple Lit keeps the normal-map strength at 1 and has no roughness map (docs/future-features.md). The Unity
+copy of `Fence_ChainLink_albedo.png` keeps the source's alpha (the wire) and sets every
 pixel's colour to v1's wire colour 0xc3c9ce, as v1 uses only the alpha. Authors, sources and licences are the same
 as in the table above; `REUSE.toml` annotates the image files in both folders (the `.meta` files are the project's own).
 

@@ -119,16 +119,31 @@ namespace HvGame.Game
         public Surface Surface { get; internal set; }
 
         /// <summary>
+        /// The part's own smoothness where v1 gives its colour another roughness than the material asset holds (1 -
+        /// roughness): scene.js:30 <c>MAT.cabinetDark</c> 0.7 on the painted-steel set whose asset has
+        /// <c>MAT.cabinet</c>'s 0.75; null keeps the asset's (T-279).
+        /// </summary>
+        public double? Smoothness =>
+            Surface == Surface.PaintedSteel && Colour == StationColour.CabinetDark ? 1 - CabinetDarkRoughness : (double?)null;
+
+        /// <summary>scene.js:30 <c>MAT.cabinetDark</c> roughness.</summary>
+        public const double CabinetDarkRoughness = 0.7;
+
+        /// <summary>
         /// Corner radius of a rounded housing, metres: boxes in the cabinet colour are rounded as scene.js:44
         /// (<c>MAT.cabinet.userData.rounded</c>; thin ones stay sharp, <see cref="ShapeMeshes.EffectiveRadius"/>), else 0.
         /// </summary>
         public double Rounding =>
             Shape == StationShape.Box && Colour == StationColour.Cabinet ? SiteDimensions.RoundedRadiusM : 0;
 
-        /// <summary>The mesh the builder draws (T-276): the rounded housing where <see cref="Rounding"/> applies.</summary>
-        public PartMesh Mesh => Kind != StationPartKind.Pick && Shape == StationShape.Box
-            && ShapeMeshes.IsRounded(W, H, D, Rounding)
-            ? PartMesh.Rounded
+        /// <summary>
+        /// The mesh the builder draws: the rounded housing where <see cref="Rounding"/> applies (T-276), else the
+        /// metric-UV box for a textured box (T-279), else the primitive's own mesh.
+        /// </summary>
+        public PartMesh Mesh =>
+            Kind == StationPartKind.Pick || Shape != StationShape.Box ? PartMesh.Primitive
+            : ShapeMeshes.IsRounded(W, H, D, Rounding) ? PartMesh.Rounded
+            : Surface != Surface.Greybox ? PartMesh.Box
             : PartMesh.Primitive;
 
         /// <summary>

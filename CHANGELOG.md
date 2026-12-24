@@ -22,9 +22,16 @@ holds.
 - T-277: the bushings and the portal's insulator strings are v1's shed insulators (scene.js `insulator`: a lathe
   profile with a shed every ~9 cm, `ShapeMeshes.Insulator`, `SiteShape.Insulator`); radiator banks stand on the
   tank's short sides (scene.js `buildRadiators`, `SitePartKind.Detail`, no collider); the portal masts, conductors
-  and droppers are drawn round inside their boxes (`SitePart.Round`). The live parts' boxes, `BackgroundLive` and the
+  and droppers are drawn round inside their boxes (`SitePart.Round`; v1 draws them square). The live parts' boxes, `BackgroundLive` and the
   mast colliders are unchanged; `ShapeTests` check the shed count and profile, the radiators and that a box fitted
   to a round live part's mesh (as `AimRay` adds) is its rule box.
+- T-279: every textured box (ground, walkway, slab, fence panels and rails, gate leaf, painted-steel station parts)
+  uses the metric-UV box (`ShapeMeshes.Box`), so every face shows each tile at its real size as v1's `metricUv`;
+  before, the cube's UVs stretched one tiling across the smaller faces. The gravel normal map is imported at v1's
+  1024 px (was 512 px), the dark cabinet parts get v1's own roughness (`StationPart.Smoothness`, `MaterialFor`'s
+  smoothness, written to `_SpecColor.a` as Simple Lit reads it), and `tests/test_unity_stripping.py` checks the tile
+  sizes against assets.js and each material's smoothness against scene.js. URP Simple Lit ignores `_BumpScale` and
+  has no roughness map, so stronger relief and v1's `rm` maps wait for URP Lit (docs/future-features.md).
 
 #### Added
 
@@ -36,6 +43,10 @@ holds.
   every possible route leg, are built at their heights in greybox materials without colliders;
   `tests/test_unity_stripping.py` checks the files (v1's bytes, `.meta`, LFS), that each is placed, and the credits
   in `REUSE.toml` and `docs/assets.md`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 303,386,970 tokens (3,516 in / 1,018,180 out / 4,052,476 cache write / 298,312,798 cache read), API-equivalent cost $104.07 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-24, subagents included; the window overlaps the day's other PRs (#73, #74), so regenerate with `scripts/usage.py` before merging; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
 
 ### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), not merged yet)
 
