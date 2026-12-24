@@ -6,7 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: inventory click sound (PR link pending, not merged yet)
+### Unity: test that the worker faces forward ([#71](https://github.com/farevalon/hv_game/pull/71), not merged yet)
+
+#### Added
+
+- T-272 (review of #65): `PlayerViewTests` checks that the worker's toes (the glb's Foot -> Foot_end bones, both
+  feet averaged on the ground) point along the player's heading, so a glTFast axis change cannot make the worker
+  walk backwards unnoticed (v1 turns the glb half a turn, player.js:241).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,346,643,731 tokens (13,580 in / 4,448,745 out / 23,193,591 cache write / 1,318,987,815 cache read), API-equivalent cost $479.71 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#70 (all work since 2026-12-22), so the lines overlap.
+
+### Unity: inventory click sound ([#70](https://github.com/farevalon/hv_game/pull/70), merged 2026-12-24)
 
 #### Fixed
 
