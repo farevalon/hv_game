@@ -400,6 +400,83 @@ emergencies of version 2's first release (the same route as the Unity version fo
 name shows a message on the start screen and the game does not start. The final report and the in-scene legend
 show the release next to the seed ("seed 42, release v2.0"): pass on both to replay the same route.
 
+## Version 2 (Unity slice)
+
+Version 2 rebuilds the game in Unity (WebGL). It is released step by step. Its first release, **v2.0.0**, is a
+**vertical slice** that plays one short route of two stations:
+
+1. **C01**: keep your distance from an open 24 kV cabinet (questions, then set up the barrier and warning sign);
+2. **E04**, the emergency at the control kiosk: smoke from a 460 V panel (raise the alarm, isolate the panel
+   upstream, take the CO2 extinguisher and put out the fire).
+
+The rules, texts, distances, clocks, penalties and report are the same as on `/play/`. The Unity game calls a C#
+copy of the rules, which is checked against the three.js game run for run. The geometry is simple (boxes and
+cylinders), with version 1's textures, lighting, fog and synthesised sounds, and version 1's worker seen from
+behind (third person).
+
+**Status: preview.** The slice is finished and tested, but not yet released. The maintainer decides after a play
+test. Until then <https://farevalon.github.io/hv_game/unity/> shows a "coming soon" page with links to `/play/` and
+`/v1/play/`. Once released, the slice plays there and is kept unchanged at `/v2/unity/` when later versions follow.
+
+### Starting it
+
+Open `/unity/` in a desktop browser and wait for the start screen. It lists the two stations with their briefings
+and a run label ("seed 7, v2.0.0 slice"). Click **Start**. The address takes the same options as
+`/play/`:
+
+- `?seed=42` fixes the seed. The slice's route is always C01 then E04; the seed is shown and kept for replays.
+- `?release=v2.0` (with or without `seed`) draws five stations and an emergency from the release subset instead,
+  with the same draw as `/play/?seed=42&release=v2.0`. The slice builds only C01's cabinet and the kiosk: other
+  drawn stations appear as a bare approach point, without equipment. A misspelt release name lists the known ones
+  and leaves Start disabled.
+
+### Controls (version 2)
+
+| Key / mouse | Action |
+|---|---|
+| `W` `A` `S` `D` or arrow keys | move (`Shift`: walk faster) |
+| click into the view, then mouse | look around. The keys move the worker at once; mouse look starts after one click (the browser's pointer lock). Until then a "Click to look around" hint shows |
+| `E` | act on the aimed object: interact, answer, put on; on the kiosk's SCADA screen, open it full screen (`Esc` or `E` closes it) |
+| `1`–`4` or click | answer a question |
+| `X` | use the tool in hand |
+| `I` | inventory (PPE and tools) |
+| `V` | first / third person (third person by default) |
+| `M` | sound on / off (remembered by the browser) |
+| `Esc` | pause |
+
+The pause screen shows the current task and the stopped clocks. It has **Resume** (a click on it also takes the
+mouse back, so you can look around at once), **Restart this route**, **New random route**, the **Reduce flashing**
+checkbox and the list of controls. Losing the mouse (`Esc` or switching windows) also pauses the game.
+
+The pause list also names `1`–`9` / mouse wheel (tool in hand), `Q` (next tool), `C` (climb down) and `T` (task
+panel), the keys of `/play/`. They are bound in version 2, but do nothing in the slice: its two stations need no
+tool in hand and no ladder, and the slice has no task panel yet. A gamepad is bound as well (left stick moves,
+right stick looks, A acts, X uses, Y inventory, Start pauses), but it is not part of the play tests.
+
+### Colours and flashing
+
+- **Colour-blind-safe palette**: the distance meter and all states use the same Okabe-Ito colours as `/play/`
+  (bluish green SAFE, orange VICINITY ZONE, vermillion LIVE WORKING ZONE), and each zone also has its own symbol and
+  word. Colour is never the only signal. It is always on, so there is nothing to set.
+- **Reduce flashing**: the electrocution flash strobes less than 3 times a second (WCAG 2.3.1). Tick **Reduce flashing** on the pause
+  screen to get one steady fade instead. The choice is remembered by the browser.
+
+### Not in the slice yet
+
+The other ten cases and three emergencies, the task panel, Guide me, the in-scene SCADA screen, the held-tool view
+model, the worker's PPE colours and death and ladder poses, VR and touch come in later versions. See
+[Future features](future-features.md).
+
+### Known limits
+
+- **Desktop browsers only**: a computer with keyboard and mouse. Phones and tablets are not supported.
+- **WebGL 2 is required.** Unity 6 builds only for WebGL 2. A current Chrome, Edge or Firefox has it; if the page
+  stays black, enable hardware acceleration.
+- **Tested in headless Chromium only**: CI builds the WebGL player, loads it in a headless Chromium and plays the
+  start of the slice (start screen, Start, HUD, inventory, pause, walking). Other browsers, frame rates and screen
+  sizes have not been checked yet.
+- The first load downloads the player (up to 40 MB). The browser caches it for later visits.
+
 ## Privacy and cost
 
 - The game runs entirely in your browser. **No data leaves your computer**: no accounts, no tracking, no scores

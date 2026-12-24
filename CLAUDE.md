@@ -112,7 +112,8 @@ Two halves joined by one JSON file:
   UI panels live in `Assets/Scripts/Ui/` (the HUD: `HudFormat`/`HudModel` pure mapping, `HudView` tree, `HudPanel`;
   styles `Assets/UI/Hud/Hud.uss`, loaded by Game.uxml; T-95: `InventoryPanel`, `QuestionPanel`, `MessagePanel` over the
   pure `PanelModels`, styles in `UI/Inventory`, `UI/Question`, `UI/Messages`, `UI/Overlay`; the message line is the
-  only place a rules `say` shows); USS colours only as tokens of `UI/Theme/tokens.uss`, which
+  only place a rules `say` shows; also `ElectrocutionPanel`, `ScadaPanel`, `SummaryPanel`, `ReportPanel`,
+  `PausePanel`; `Run/DeathSequence` moves the player on electrocution/respawn); USS colours only as tokens of `UI/Theme/tokens.uss`, which
   must equal palette.js (`tests/test_unity_tokens.py`).
   Run the Editor in batchmode only (`-batchmode -nographics`); details in
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
@@ -136,7 +137,8 @@ Two halves joined by one JSON file:
   lives only in `RunOptions.DefaultRelease`; an unknown release shows the known ones with Start disabled, never a
   fallback), draws with `Selection.SelectRun` and shows
   the UI Toolkit start screen (`Assets/UI/`, see docs/unity-ui.md). All input goes through the one actions asset
-  `Assets/Input/HvGame.inputactions` (project-wide; `PlayerActions` wraps its Player map; never read devices directly).
+  `Assets/Input/HvGame.inputactions` (project-wide; `PlayerActions` wraps its Player map; never read devices directly; `SelectSlot1..9`, `CycleTool`,
+  `NextTool`, `ClimbDown`, `ToggleTaskPanel` are bound but no script uses them yet in v2.0.0).
   `Assets/Scripts/Player/`: `FirstPersonPlayer` (CharacterController, eye camera) reports feet x/z, elevation 0 and
   `Bumped` for `Game.Update`; `PlayerMotion` is its pure maths (area limit area/2 - 0.3), `PlayActivity` the pure
   in-play rule (T-263: keys move without the pointer lock as on /play/, mouse look needs it, losing it in play
@@ -157,7 +159,7 @@ Two halves joined by one JSON file:
   traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
   sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up.
   `Assets/Scripts/Stations/` (T-88): `StationPlan.For(case, slot)` is a station as data (stations.js' builder for the
-  case's `station`, in `StationTemplates`: `cabinet_24kv` and `control_room` only; others throw) and its `Data()` is
+  case's `station`, in `StationTemplates`: `cabinet_24kv` and `control_room` only; others throw, so `RunPlan` gives them a bare approach, `Unbuilt`) and its `Data()` is
   the `StationData` for `Game`, equal to the traces' station input (`StationTests`); change a template together with
   stations.js and `node scripts/traces.mjs`. `StationBuilder` makes primitives: solid parts block, targets/live
   parts/SCADA screen are triggers with `StationTarget`/`StationLive`/`StationScreen` for the aim; `ApplyEffect`

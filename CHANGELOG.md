@@ -6,7 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: test that the worker faces forward ([#71](https://github.com/farevalon/hv_game/pull/71), not merged yet)
+### Docs: v2.0.0 Unity slice ([#72](https://github.com/farevalon/hv_game/pull/72), not merged yet)
+
+#### Added
+
+- T-106: the user guide has a "Version 2 (Unity slice)" section. It covers what v2.0.0 plays (C01, then emergency
+  E04), its preview status (`/unity/` says "coming soon" until the maintainer releases it after the T-195 play
+  test), `?seed=` and `?release=v2.0`, and the controls, checked against `HvGame.inputactions` and the pause help.
+  It also covers the colour-blind palette and Reduce flashing, what is not in the slice yet, and the known limits
+  (desktop browsers, WebGL 2, CI checks in headless Chromium only). The README's non-developer section has a short
+  "Version 2 (Unity, preview)" note.
+- `docs/architecture.md`: a Unity section with a diagram of Boot → Game scene, GameRunner, the panels, the rules
+  package and `StreamingAssets/cases.json`.
+- `docs/requirements.md`: a "Version 2 (Unity)" table with status and file locations.
+
+#### Changed
+
+- `CLAUDE.md`: it now lists the remaining Unity panels and `DeathSequence`, and says that `RunPlan` gives stations
+  without a template a bare approach. It also notes that the tool, climb-down and task-panel actions are bound but
+  not used yet.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,359,943,440 tokens (13,774 in / 4,478,602 out / 23,334,134 cache write / 1,332,116,930 cache read), API-equivalent cost $483.70 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#71 (all work since 2026-12-22), so the lines overlap.
+
+### Unity: test that the worker faces forward ([#71](https://github.com/farevalon/hv_game/pull/71), merged 2026-12-24)
 
 #### Added
 
