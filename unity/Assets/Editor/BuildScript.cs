@@ -18,6 +18,9 @@ namespace HvGame.Editor
         /// <summary>Output folder, relative to the project.</summary>
         public const string OutputPath = "Builds/WebGL";
 
+        /// <summary>WebGL template: Assets/WebGLTemplates/HvGame (Minimal's loader, full-window canvas).</summary>
+        public const string Template = "PROJECT:HvGame";
+
         /// <summary>
         /// Build the scenes of the Build Settings for WebGL with the release settings of <see cref="ApplyWebSettings"/>.
         /// </summary>
@@ -83,7 +86,8 @@ namespace HvGame.Editor
         /// Release settings for the web build (docs/development.md, "Build the WebGL game locally"): Brotli with the
         /// decompression fallback (GitHub Pages sends no Content-Encoding), engine code stripping, managed stripping
         /// High (the rules package marks what Newtonsoft fills by reflection with [Preserve]), explicitly thrown
-        /// exceptions only (PoolLoader and Boot catch exceptions), the Minimal template and a size-optimised Wasm.
+        /// exceptions only (PoolLoader and Boot catch exceptions), the project template Assets/WebGLTemplates/HvGame (a
+        /// full-window canvas) and a size-optimised Wasm.
         /// Saved to ProjectSettings so the Editor, local builds and CI agree.
         /// </summary>
         public static void ApplyWebSettings()
@@ -92,7 +96,7 @@ namespace HvGame.Editor
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
-            PlayerSettings.WebGL.template = "APPLICATION:Minimal";
+            PlayerSettings.WebGL.template = Template;
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Off;
             PlayerSettings.stripEngineCode = true;

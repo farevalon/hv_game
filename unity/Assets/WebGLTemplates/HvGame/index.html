@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!--
+  HV Game WebGL template (PlayerSettings.WebGL.template = PROJECT:HvGame, set by Editor/BuildScript.cs): Unity's
+  Minimal loader with a canvas that fills the window and follows its size (matchWebGLToCanvasSize), on the panel
+  colour of web/js/palette.js, without margins or scroll bars. The triple-brace and #if lines are Unity template tags.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <style>
+      html, body { margin: 0; padding: 0; border: 0; width: 100%; height: 100%; overflow: hidden; background: #0C121C; }
+      #unity-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; background: #0C121C; outline: none; }
+      #unity-status {
+        position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80vw;
+        color: #F0F0F0; font: 16px/1.4 system-ui, sans-serif; text-align: center; pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="unity-status" role="status">Loading...</div>
+    <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+    <script>
+      var statusLine = document.querySelector("#unity-status");
+      createUnityInstance(document.querySelector("#unity-canvas"), {
+        arguments: [],
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+        workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+        memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        matchWebGLToCanvasSize: true,
+      }, function (progress) {
+        statusLine.textContent = "Loading... " + Math.round(progress * 100) + " %";
+      }).then(function () {
+        statusLine.remove();
+      }).catch(function (message) {
+        statusLine.textContent = "Could not load the game: " + message;
+        console.error("[Template] " + message);
+      });
+    </script>
+  </body>
+</html>

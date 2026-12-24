@@ -204,6 +204,34 @@ Sources: [unity-builder releases](https://github.com/game-ci/unity-builder/relea
 [GitHub-hosted runners](https://docs.github.com/en/actions/using-github-hosted-runners/using-github-hosted-runners/about-github-hosted-runners)
 and [Actions billing](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions).
 
+## WebGL smoke test
+
+The edit- and play-mode tests run in the Editor on Mono. The WebGL player runs IL2CPP code with managed stripping,
+and some failures only happen there: in December 2026 the player stopped at the start screen with
+`pool JSON is invalid at voltages.hv24: Cannot deserialize readonly or fixed size dictionary`, because Newtonsoft
+builds a `ReadOnlyDictionary`/`ReadOnlyCollection` by reflection for `IReadOnlyDictionary`/`IReadOnlyList`
+members. The pool model now uses `Dictionary<,>`/`List<>` (a C# test, `PreserveTests`, rejects interface
+collections), and the `unity-build` job starts the built player once, after the size check:
+
+1. `actions/setup-node` (Node 22), then `npm install --prefix "$RUNNER_TEMP/pw" playwright@1.49.1` and
+   `playwright install --with-deps chromium`, outside the repository.
+2. `node scripts/webgl_smoke.mjs unity/Builds/WebGL --timeout 180` serves the build from a small Node static server
+   on `127.0.0.1`, opens it in headless Chromium with software WebGL (`--use-gl=swiftshader
+   --enable-unsafe-swiftshader`) and prints every console line.
+3. It passes on Boot's ready line `[Boot] seed <n>, ...` and then checks that the canvas fills the 1280x720 window.
+   It fails on Boot's warning (`[Boot] Could not start the game: ...`), the template's `[Template]` load error, an
+   uncaught page error, or no ready line within 180 s. A failed smoke test fails the job, so no `unity-webgl`
+   artifact is uploaded and Pages never publishes that build.
+
+`tests/js/webgl_smoke.test.mjs` checks the console classification and the server without a browser, and
+`tests/test_workflows.py` checks the steps. To run it on a downloaded build: install `playwright` into a folder
+outside the repo, set `PW_NODE_MODULES` to its `node_modules`, then `node scripts/webgl_smoke.mjs <build folder>`.
+
+**Full-window canvas:** the build uses the project template `unity/Assets/WebGLTemplates/HvGame/index.html`
+(`PROJECT:HvGame`, set by `BuildScript.ApplyWebSettings` and in ProjectSettings). It is Unity's Minimal loader
+(same Build files, Brotli with the decompression fallback) with a fixed canvas of `100vw` x `100vh` on the panel
+colour `#0C121C`, no margins or scroll bars, and `matchWebGLToCanvasSize`, so the render size follows the window.
+
 ## Publishing at /unity/
 
 Version 2 goes live at `/unity/` on GitHub Pages only when it is playable (user decision, 2026-12-22). The switch is a

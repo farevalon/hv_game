@@ -8,6 +8,10 @@ namespace HvGame.Rules
     // C# model of the case pool as exported to web/data/cases.json. The field names are those of
     // src/hv_game/cases/schema.py, verbatim (the contract shared with web/js). Optional fields are null when the
     // export has null. Safety values are read from here, never hard-coded.
+    // JSON-facing collections are concrete (List<>, Dictionary<,>), here and in Steps.cs, never IReadOnlyList or
+    // IReadOnlyDictionary: for an interface Newtonsoft builds ReadOnlyCollection/ReadOnlyDictionary by reflection
+    // (MakeGenericType), which the IL2CPP player (WebGL) cannot do ("Cannot deserialize readonly or fixed size
+    // dictionary"). The Mono Editor and dotnet hide it; PreserveTests guards it. Setters stay private.
 
     /// <summary>The whole case pool plus the shared tables the game needs (schema.py <c>Pool</c>).</summary>
     [Preserve]
@@ -18,10 +22,10 @@ namespace HvGame.Rules
 
         /// <summary>Voltage levels by key (e.g. <c>hv24</c>), with their approach limits.</summary>
         [Preserve, JsonProperty("voltages", Required = Required.Always)]
-        public IReadOnlyDictionary<string, VoltageLevel> Voltages { get; private set; } = null!;
+        public Dictionary<string, VoltageLevel> Voltages { get; private set; } = null!;
 
         /// <summary>PPE and tools of the inventory.</summary>
-        [Preserve, JsonProperty("items", Required = Required.Always)] public IReadOnlyList<Item> Items { get; private set; } = null!;
+        [Preserve, JsonProperty("items", Required = Required.Always)] public List<Item> Items { get; private set; } = null!;
 
         /// <summary>Floor plan.</summary>
         [Preserve, JsonProperty("layout", Required = Required.Always)] public Layout Layout { get; private set; } = null!;
@@ -33,18 +37,18 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("pass_percent", Required = Required.Always)] public int PassPercent { get; private set; }
 
         /// <summary>The cases, in pool order (the order the seeded draw indexes).</summary>
-        [Preserve, JsonProperty("cases", Required = Required.Always)] public IReadOnlyList<Case> Cases { get; private set; } = null!;
+        [Preserve, JsonProperty("cases", Required = Required.Always)] public List<Case> Cases { get; private set; } = null!;
 
         /// <summary>The emergencies, in pool order.</summary>
         [Preserve, JsonProperty("emergencies", Required = Required.Always)]
-        public IReadOnlyList<Emergency> Emergencies { get; private set; } = null!;
+        public List<Emergency> Emergencies { get; private set; } = null!;
 
         /// <summary>Severity criteria for thermal readings, or null.</summary>
         [Preserve, JsonProperty("thermography")] public Thermography? Thermography { get; private set; }
 
         /// <summary>Named subsets of cases and emergencies per game version (e.g. <c>v2.0</c>); empty if none.</summary>
         [Preserve, JsonProperty("releases", Required = Required.DisallowNull)]
-        public IReadOnlyDictionary<string, Release> Releases { get; private set; } = new Dictionary<string, Release>();
+        public Dictionary<string, Release> Releases { get; private set; } = new Dictionary<string, Release>();
     }
 
     /// <summary>A voltage level with its approach limits and the PPE needed near it.</summary>
@@ -65,7 +69,7 @@ namespace HvGame.Rules
 
         /// <summary>Item ids needed before entering the vicinity zone.</summary>
         [Preserve, JsonProperty("required_ppe", Required = Required.Always)]
-        public IReadOnlyList<string> RequiredPpe { get; private set; } = null!;
+        public List<string> RequiredPpe { get; private set; } = null!;
     }
 
     /// <summary>A piece of PPE or a tool.</summary>
@@ -129,7 +133,7 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("start", Required = Required.Always)] public Point Start { get; private set; } = null!;
 
         /// <summary>Route slots, in route order.</summary>
-        [Preserve, JsonProperty("slots", Required = Required.Always)] public IReadOnlyList<Slot> Slots { get; private set; } = null!;
+        [Preserve, JsonProperty("slots", Required = Required.Always)] public List<Slot> Slots { get; private set; } = null!;
 
         /// <summary>Where the control kiosk for emergencies stands.</summary>
         [Preserve, JsonProperty("emergency_slot", Required = Required.Always)] public Slot EmergencySlot { get; private set; } = null!;
@@ -173,7 +177,7 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("briefing", Required = Required.Always)] public string Briefing { get; private set; } = "";
 
         /// <summary>Steps, polymorphic by <c>type</c>.</summary>
-        [Preserve, JsonProperty("steps", Required = Required.Always)] public IReadOnlyList<Step> Steps { get; private set; } = null!;
+        [Preserve, JsonProperty("steps", Required = Required.Always)] public List<Step> Steps { get; private set; } = null!;
 
         /// <summary>Step id after which the station's live parts are isolated and earthed, or null.</summary>
         [Preserve, JsonProperty("deenergised_by")] public string? DeenergisedBy { get; private set; }
@@ -185,7 +189,7 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("common_mistake", Required = Required.Always)] public string CommonMistake { get; private set; } = "";
 
         /// <summary>Sources.</summary>
-        [Preserve, JsonProperty("sources", Required = Required.Always)] public IReadOnlyList<string> Sources { get; private set; } = null!;
+        [Preserve, JsonProperty("sources", Required = Required.Always)] public List<string> Sources { get; private set; } = null!;
 
         /// <summary>Thermographic readings at this station, or null.</summary>
         [Preserve, JsonProperty("thermal")] public ThermalScene? Thermal { get; private set; }
@@ -207,11 +211,11 @@ namespace HvGame.Rules
     public sealed class Release
     {
         /// <summary>Case ids, in the order the draw indexes them.</summary>
-        [Preserve, JsonProperty("cases", Required = Required.Always)] public IReadOnlyList<string> Cases { get; private set; } = null!;
+        [Preserve, JsonProperty("cases", Required = Required.Always)] public List<string> Cases { get; private set; } = null!;
 
         /// <summary>Emergency ids, in the order the draw indexes them.</summary>
         [Preserve, JsonProperty("emergencies", Required = Required.Always)]
-        public IReadOnlyList<string> Emergencies { get; private set; } = null!;
+        public List<string> Emergencies { get; private set; } = null!;
     }
 
     /// <summary>Temperature of the same point on one phase.</summary>
@@ -237,7 +241,7 @@ namespace HvGame.Rules
 
         /// <summary>The same joint on each phase.</summary>
         [Preserve, JsonProperty("phases", Required = Required.Always)]
-        public IReadOnlyList<PhaseReading> Phases { get; private set; } = null!;
+        public List<PhaseReading> Phases { get; private set; } = null!;
     }
 
     /// <summary>One severity band for a temperature rise.</summary>
@@ -268,7 +272,7 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("criteria", Required = Required.Always)] public string Criteria { get; private set; } = "";
 
         /// <summary>Bands with ascending upper limits; the last has none.</summary>
-        [Preserve, JsonProperty("bands", Required = Required.Always)] public IReadOnlyList<ThermalBand> Bands { get; private set; } = null!;
+        [Preserve, JsonProperty("bands", Required = Required.Always)] public List<ThermalBand> Bands { get; private set; } = null!;
 
         /// <summary>A joint hotter than this (degrees Celsius) is in the last band.</summary>
         [Preserve, JsonProperty("critical_above_c", Required = Required.Always)] public double CriticalAboveC { get; private set; }
