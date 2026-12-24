@@ -292,6 +292,86 @@ flowchart LR
   → `timeUp`, the run ends. The report carries `timeUp`, `outages` and `routeTimeLeft`; passing also requires no
   time-out.
 
+## Unity game (`unity/`, version 2)
+
+Version 2 is a Unity 6 (6000.7.1f1, URP, WebGL) project that keeps **no game rules** of its own. It reads the
+same `cases.json` and calls the C# rules library `rules/HvGame.Rules`, the twin of `web/js/game.js` (and of
+taskpanel.js, scada.js, thermal.js, zones.js and random.js), kept equal by the shared parity fixtures and the
+recorded traces (see [Invariants](#invariants-across-files)). Scope of v2.0.0: the vertical slice, C01 then E04
+(`SliceRoute.Route`), with simple geometry. What follows is listed in [Future features](future-features.md).
+
+```mermaid
+flowchart LR
+    pool["cases/pool.yaml"] --> export["hv-game export --unity"]
+    export --> sa["StreamingAssets/cases.json<br/>(generated)"]
+    subgraph pkg["rules/HvGame.Rules (UPM package, no UnityEngine)"]
+        loader["PoolLoader<br/>strict JSON"]
+        sel["Selection<br/>seeded draw"]
+        rgame["Game (partial)<br/>route, zones, steps, tools, report"]
+        vm["TaskPanel / Scada / Thermal<br/>view models"]
+    end
+    subgraph boot["Boot scene (Assets/Scripts/Boot)"]
+        bootc["Boot<br/>UnityWebRequest, RunOptions ?seed= &release="]
+        start["StartScreen<br/>UI Toolkit"]
+        slice["SliceRoute<br/>C01 then E04"]
+    end
+    subgraph gamescene["Game scene (Assets/Scenes/Game.unity)"]
+        runner["GameRunner<br/>RunPlan, Game.Update per frame"]
+        hub["GameEventHub<br/>rule events"]
+        site["Site: SitePlan, SiteBuilder, Surface"]
+        stations["Stations: StationPlan, StationBuilder"]
+        player["Player: FirstPersonPlayer, PlayerView,<br/>ThirdPersonCamera, CursorLock"]
+        scene["SceneLighting, AudioDirector, DeathSequence"]
+        panels["GamePanelRegistry: HUD, Aim, Electrocution,<br/>Message, Inventory, Question, SCADA,<br/>Summary, Report, Pause"]
+    end
+    sa --> bootc
+    bootc --> loader
+    bootc --> sel
+    slice --> bootc
+    bootc --> start
+    start -- "RunContext" --> runner
+    runner --> rgame
+    runner --> site
+    runner --> stations
+    runner --> player
+    rgame -- "Emitted" --> hub
+    hub --> panels
+    hub --> scene
+    panels --> rgame
+    panels --> vm
+    vm --> rgame
+```
+
+- **Boot scene** (`Assets/Scenes/Boot.unity`, `Assets/Scripts/Boot/`). `Boot` loads `StreamingAssets/cases.json`
+  with UnityWebRequest and reads `?seed=&release=` from the page address (`RunOptions`). Without `?release=` it
+  plays the slice (`SliceRoute.Route`). With `?release=v2.0` it draws with `Selection.SelectRun`, like
+  `random.js`. An unknown release lists the known ones and leaves Start disabled. `StartScreen` shows the run.
+  Start hands it over in the static `RunContext` and loads the Game scene.
+- **Game scene** (`Assets/Scenes/Game.unity`) holds only `GameRunner` (`Assets/Scripts/Run/`) and one
+  PanelRenderer with empty containers (`UI/Screens/Game.uxml`). `GameRunner` takes the run from `RunContext` and
+  builds the site and stations from the pure `RunPlan`. It spawns the player, calls `Game.Update` with the feet
+  every frame, and re-raises the rules' events on `GameEventHub`. `DeathSequence` (electrocution, respawn, step
+  effects), `SceneLighting` (v1's flat sky, linear fog and lights) and `Audio/AudioDirector` (v1's sounds
+  synthesised at start with `AudioClip.Create`, ambient hum, `M` mutes) listen on the hub.
+- **Panels** (`Assets/Scripts/Ui/`, `Assets/Scripts/Interaction/AimPanel.cs`) are `IGamePanel`s, registered in code
+  with one line each in `GamePanelRegistry` (never by editing `Game.unity`). They talk to the run only through
+  `GameRunner` (`Game`, `Events`, `Player`) and keep no rules. Pure models (`HudModel`, `PanelModels`,
+  `RunScreenModels`, `Aiming`) map rule state to text and are tested without a scene. Styles are USS, and colours
+  are only tokens of `UI/Theme/tokens.uss`, which must equal `palette.js`.
+- **Player** (`Assets/Scripts/Player/`). `FirstPersonPlayer` (CharacterController) reports feet x/z and
+  `Bumped`. `PlayerView` and `ThirdPersonCamera` give third person with v1's worker glb by default, and `V` switches
+  to first person. `CursorLock` is the one pointer-lock API. In WebGL `Plugins/WebGL/PointerLock.jslib` requests
+  the lock inside the canvas's mousedown, the browser's user gesture. All input goes through
+  `Assets/Input/HvGame.inputactions` (`PlayerActions`).
+- **Site and stations** (`Assets/Scripts/Site/`, `Assets/Scripts/Stations/`). `SitePlan` and `StationPlan` are the
+  greybox as data, from the pool's `layout` and `stations.js`' builders (`cabinet_24kv`, `control_room`).
+  `SiteBuilder` and `StationBuilder` make the primitives. `Surface` gives each part v1's textured material or the
+  greybox colour.
+- **Build and CI** (`.github/workflows/unity.yml`, [Unity CI](unity-ci.md)): edit-mode and play-mode tests, the
+  WebGL build (40 MB budget), a headless smoke load and a scripted play-through in headless Chromium. Locally only
+  edit-mode tests run (`scripts/unity.py test`). `pages.yml` puts the latest green build at `/unity/` only when the
+  repository variable `UNITY_PUBLISH` is `true`.
+
 ## Published site
 
 The Pages workflow (`.github/workflows/pages.yml`) builds one site:

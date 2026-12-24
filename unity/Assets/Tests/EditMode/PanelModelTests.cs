@@ -47,6 +47,7 @@ namespace HvGame.Tests
             var distractor = game.Pool.Items.First(i => i.Kind == "ppe" && i.Unsafe != null);
             var before = InventoryModel.Of(game).PpeCards.Single(c => c.Id == distractor.Id);
             Assert.IsFalse(before.Unsuitable, "distractors are not marked before equipping (part of the training)");
+            Assert.AreEqual("", before.Reason, "nor give their reason");
 
             game.ToggleItem("gloves_class0");
             game.ToggleItem(distractor.Id);
@@ -58,6 +59,8 @@ namespace HvGame.Tests
             var struck = model.PpeCards.Single(c => c.Id == distractor.Id);
             Assert.IsTrue(struck.On && struck.Unsuitable);
             Assert.AreEqual("✗ UNSUITABLE", struck.Warning);
+            Assert.AreEqual(distractor.Unsafe, struck.Reason, "the reason shows on the struck card (T-257)");
+            Assert.AreEqual("", gloves.Reason);
             Assert.AreEqual("PPE (2 on)", model.TabCaption(InventoryModel.Ppe));
 
             game.ToggleItem("gloves_class0");

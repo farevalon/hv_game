@@ -154,9 +154,10 @@ namespace HvGame.Game
     /// play stops (<see cref="Open"/>: the clocks pause) and the view follows <see cref="Scada.Model"/> every frame,
     /// redrawn when its text changes; active alarm rows blink twice a second. Decision (T-192): only this overlay, the
     /// in-scene kiosk screen stays a plain coloured plane (a world-space panel is v2.1, docs/future-features.md).
-    /// Registered in <see cref="GamePanelRegistry"/> (scada container), after the aim panel.
+    /// Registered in <see cref="GamePanelRegistry"/> (scada container), after the aim panel. Keeps Interact on while
+    /// open (<see cref="IKeepsPlayerActions"/>), as E closes it.
     /// </summary>
-    public sealed class ScadaPanel : IGamePanel
+    public sealed class ScadaPanel : IGamePanel, IKeepsPlayerActions
     {
         /// <summary>Seconds per blink phase (on, then off): one flash a second, well under WCAG 2.3.1's three.</summary>
         public const float BlinkSeconds = 0.5f;
@@ -173,6 +174,9 @@ namespace HvGame.Game
 
         /// <summary>True while the view is shown (play stops).</summary>
         public bool Open { get; private set; }
+
+        /// <inheritdoc />
+        public IReadOnlyCollection<string> PlayerActionsWhileOpen { get; } = new[] { "Interact" };
 
         /// <summary>The overlay root (null before <see cref="Attach"/>).</summary>
         public VisualElement? Root => _root;

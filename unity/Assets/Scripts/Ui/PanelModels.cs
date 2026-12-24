@@ -19,6 +19,7 @@ namespace HvGame.Game
             Kind = item.Kind;
             On = on;
             Unsuitable = on && item.Unsafe != null;
+            Reason = Unsuitable ? item.Unsafe! : "";
         }
 
         /// <summary>Item id.</summary>
@@ -47,6 +48,12 @@ namespace HvGame.Game
 
         /// <summary>"✗ UNSUITABLE" on an equipped distractor, else "".</summary>
         public string Warning => Unsuitable ? "✗ UNSUITABLE" : "";
+
+        /// <summary>
+        /// The pool item's <c>unsafe</c> text on an equipped distractor, else "": shown on the struck card, as the
+        /// message line sits behind the inventory's backdrop (T-257).
+        /// </summary>
+        public string Reason { get; }
     }
 
     /// <summary>
@@ -203,7 +210,10 @@ namespace HvGame.Game
         /// <summary>How long the line shows it.</summary>
         public double Seconds { get; }
 
-        /// <summary>1-based station number when it was said (0 before the route).</summary>
+        /// <summary>
+        /// 1-based station number when it was said (<c>Game.CaseIndex</c> + 1, the emergency counting as its route
+        /// position); 0 once the run is finished, so the log line names no station.
+        /// </summary>
         public int Station { get; }
 
         /// <summary>The kind's symbol (docs/unity-ui.md screen 9: ℹ ✓ ⚠ ⛔), so the kind is not colour alone.</summary>
@@ -256,7 +266,10 @@ namespace HvGame.Game
         /// <summary><paramref name="kind"/> if known, else info (hud.js falls back to the info fill).</summary>
         public static string KindOf(string? kind) => kind != null && Kinds.Contains(kind) ? kind : "info";
 
-        /// <summary>Show a message (and log it). Ignored for the line once frozen; still logged.</summary>
+        /// <summary>
+        /// Show a message (and log it). Ignored for the line once frozen; still logged. <paramref name="station"/> is
+        /// the 1-based station (<see cref="Message.Station"/>), 0 after the run.
+        /// </summary>
         public Message Add(string text, string? kind, double? seconds, int station)
         {
             var secs = seconds.HasValue && seconds.Value > 0 && !double.IsNaN(seconds.Value) ? seconds.Value : DefaultSeconds;

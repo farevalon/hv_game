@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: the worker falls when electrocuted (PR link pending, not merged yet)
+### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), not merged yet)
 
 #### Added
 
@@ -19,7 +19,70 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,376,478,812 tokens (13,966 in / 4,541,247 out / 23,531,378 cache write / 1,348,392,221 cache read), API-equivalent cost $489.29 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#73 (all work since 2026-12-22), so the lines overlap.
 
-### Unity: inventory click sound (PR link pending, not merged yet)
+### Unity: panel review follow-ups ([#73](https://github.com/farevalon/hv_game/pull/73), merged 2026-12-24)
+
+#### Fixed
+
+- T-257 (review of #58): an equipped distractor's card now shows the item's `unsafe` reason on the panel fill over
+  the red strike, so it is readable over the inventory (the message line, which says it too, is dimmed behind the
+  backdrop). `InventoryCard.Reason`, `.inv-item-reason` (tokens only).
+- The gamepad's south button opened the question (Interact) and could also pick option 1 through the UI's Submit on
+  the focused first option: `QuestionPanel` ignores option picks in the frame the card opened.
+- While a panel is open the Player map's play actions are off (`PlayerActionGate`, applied in
+  `GameRunner.GatePlayer`): SelectSlot1-9, NextTool, CycleTool, UseHeldTool, Interact, ClimbDown, ToggleView and
+  Pause. Key 2 on the question answers it without selecting tool slot 2, and the Esc that closes the inventory or the
+  answered question no longer risks opening the pause screen. Inventory, the UI map, ToggleTaskPanel and
+  ToggleSound stay on; the SCADA view keeps Interact (`IKeepsPlayerActions`), as E closes it.
+- `MessageLog`/`MessagePanel` docstrings say what the logged station number is (CaseIndex + 1, 0 after the run).
+
+#### Added
+
+- Play-mode tests: the reason on the struck card; a virtual gamepad's south button opens the question without
+  answering it; no pick in the opening frame; play actions off under the inventory and the question (two tools, key
+  2, `Held` unchanged); Esc before the answer keeps the question, Enter or Esc after it continues, Esc closes the
+  inventory, none of them opens the pause screen. Edit-mode tests for `PlayerActionGate` and `InventoryCard.Reason`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,369,001,637 tokens (13,904 in / 4,528,096 out / 23,505,918 cache write / 1,340,953,719 cache read), API-equivalent cost $487.34 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#72 (all work since 2026-12-22), so the lines overlap.
+
+### Docs: v2.0.0 Unity slice ([#72](https://github.com/farevalon/hv_game/pull/72), merged 2026-12-24)
+
+#### Added
+
+- T-106: the user guide has a "Version 2 (Unity slice)" section. It covers what v2.0.0 plays (C01, then emergency
+  E04), its preview status (`/unity/` says "coming soon" until the maintainer releases it after the T-195 play
+  test), `?seed=` and `?release=v2.0`, and the controls, checked against `HvGame.inputactions` and the pause help.
+  It also covers the colour-blind palette and Reduce flashing, what is not in the slice yet, and the known limits
+  (desktop browsers, WebGL 2, CI checks in headless Chromium only). The README's non-developer section has a short
+  "Version 2 (Unity, preview)" note.
+- `docs/architecture.md`: a Unity section with a diagram of Boot → Game scene, GameRunner, the panels, the rules
+  package and `StreamingAssets/cases.json`.
+- `docs/requirements.md`: a "Version 2 (Unity)" table with status and file locations.
+
+#### Changed
+
+- `CLAUDE.md`: it now lists the remaining Unity panels and `DeathSequence`, and says that `RunPlan` gives stations
+  without a template a bare approach. It also notes that the tool, climb-down and task-panel actions are bound but
+  not used yet.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,359,943,440 tokens (13,774 in / 4,478,602 out / 23,334,134 cache write / 1,332,116,930 cache read), API-equivalent cost $483.70 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#71 (all work since 2026-12-22), so the lines overlap.
+
+### Unity: test that the worker faces forward ([#71](https://github.com/farevalon/hv_game/pull/71), merged 2026-12-24)
+
+#### Added
+
+- T-272 (review of #65): `PlayerViewTests` checks that the worker's toes (the glb's Foot -> Foot_end bones, both
+  feet averaged on the ground) point along the player's heading, so a glTFast axis change cannot make the worker
+  walk backwards unnoticed (v1 turns the glb half a turn, player.js:241).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,346,643,731 tokens (13,580 in / 4,448,745 out / 23,193,591 cache write / 1,318,987,815 cache read), API-equivalent cost $479.71 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#70 (all work since 2026-12-22), so the lines overlap.
+
+### Unity: inventory click sound ([#70](https://github.com/farevalon/hv_game/pull/70), merged 2026-12-24)
 
 #### Fixed
 
