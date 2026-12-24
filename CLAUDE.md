@@ -143,6 +143,14 @@ Two halves joined by one JSON file:
   pauses; "Click to look around" hint in `AimPanel`). `CursorLock` is the one lock API: in WebGL
   `Assets/Plugins/WebGL/PointerLock.jslib` requests the lock in the canvas's mousedown (the browser's gesture) while
   `CursorLock.Want` is true; never set `Cursor.lockState` elsewhere.
+  `PlayerView` (T-265, attached by GameRunner) is the camera mode and the worker model: third person by default as
+  on /play/, V (ToggleView) = first person (`AllowThirdPerson = false` for VR); the camera is pulled in by the
+  nearest obstacle on a ray from the pivot; its pure maths is `ThirdPersonCamera` (controls.js's pivot 1.6 m,
+  offset 0.45/0.35/3.0, margin, ground clamp) with `WorkerBlend` (player.js's idle/walk/run weights). The worker is
+  v1's `Resources/Models/Worker.glb` (glTFast, `com.unity.cloud.gltfast` in the manifest; Git LFS), recoloured with
+  the greybox material and animated through a PlayableGraph; a primitive worker stands in if the import is missing.
+  In third person `AimPanel` casts from the camera (skipping hits before the pivot) and from the pivot, as main.js
+  `findAimed`. Camera data never reaches `Game`.
   `Assets/Scripts/Site/` (T-87): `SitePlan` is the greybox site as data from the pool's `layout` (ground, fence 2.0 m
   with the gate at `layout.start`, the route line start → approaches → start, the unfenced transformer with its
   bushings at 2.3 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the

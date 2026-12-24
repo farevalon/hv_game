@@ -12,9 +12,15 @@ precedence = "override"
 SPDX-FileCopyrightText = "2010-2024 three.js authors"
 SPDX-License-Identifier = "MIT"
 
-# Third-party CC0 assets used by the three.js game and, for the textures, the Unity client (credits: docs/assets.md)
+# Third-party CC0 assets used by the three.js game and the Unity client (textures, worker model; credits: docs/assets.md)
 [[annotations]]
-path = ["web/assets/models/Worker.glb", "web/assets/props/TrafficCone.glb", "web/assets/props/Sign_AFrame.glb"]
+path = [
+    "web/assets/models/Worker.glb",
+    "web/assets/props/TrafficCone.glb",
+    "web/assets/props/Sign_AFrame.glb",
+    # the same worker, copied for the Unity game (version 2, T-265)
+    "unity/Assets/Resources/Models/Worker.glb",
+]
 precedence = "override"
 SPDX-FileCopyrightText = "Quaternius (quaternius.com), via Poly Pizza"
 SPDX-License-Identifier = "CC0-1.0"

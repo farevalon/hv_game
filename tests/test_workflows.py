@@ -326,6 +326,8 @@ def test_playthrough_script_reuses_the_smoke_test_and_waits_for_the_game_scene()
     assert '"pageerror"' in script and "addInitScript(POINTER_LOCK_SHIM)" in script
     for shot in ("01-start.png", "02-hud.png", "03-inventory.png", "04-pause.png", "05-look.png", "06-moved.png"):
         assert shot in script, shot
+    assert '"07-first-person.png"' in script  # T-265: the optional V step (first person, then back)
+    assert '"path": "<Keyboard>/v"' in (ROOT / "unity" / "Assets" / "Input" / "HvGame.inputactions").read_text("utf-8")
     # T-263: the look step fails the run, and the lock stand-in is off unless the real lock is refused.
     assert "window.__hvLockShim = false;" in script and "await finish(`look: " in script
     runner = (ROOT / "unity" / "Assets" / "Scripts" / "Run" / "GameRunner.cs").read_text(encoding="utf-8")

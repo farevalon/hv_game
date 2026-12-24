@@ -3,7 +3,8 @@
 // It reuses the smoke test's server and launch (scripts/webgl_smoke.mjs) and, after Boot's "[Boot] seed" line:
 //   01 start screen -> Start (Enter, Tab + Enter, then clicks down the Start button's column) -> GameRunner's
 //   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause, Esc -> click + mouse move: 05 look ->
-//   hold W: 06 moved.
+//   hold W: 06 moved -> V: 07 first
+//   person, V back to third person (T-265; the game starts in third person, so 02 and 06 show the worker).
 // The start screen and the Game scene log a line, and GameRunner logs "[Player] spawn" and "[Player] pos" (at most
 // once a second while moving, every 0.05 m): "moved" is verified when the feet moved more than 0.3 m while W was held,
 // and an unverified "moved" (no "[Player] pos" line after W, or less than 0.3 m) fails the run (T-262). "look"
@@ -13,14 +14,15 @@
 // is the browser's real one; if headless Chromium refuses it, an init script grants the game's own
 // requestPointerLock (it never locks by itself, so the game's request path is still tested). A failed look fails the
 // run. Inventory and pause have no console line: they keep their screenshot and are reported as "not verified"
-// (with whether the screen changed), never failed.
+// (with whether the screen changed), never failed. The "V" step is verified by PlayerView's "[Player] view first"
+// line and never fails.
 // The run also fails on a console error, an exception, Boot's "Could not start the game", the template's load error, a
 // page error, a time limit, a failed look, or a 3D view with more than 3 % error magenta (a missing or stripped shader,
 // T-260/T-262) in the HUD or moved screenshot.
 //
 // Usage: node scripts/webgl_playthrough.mjs [build dir] [--out <dir>] [--timeout <s>] [--hold <s>]
 //        (defaults: unity/Builds/WebGL, webgl-playthrough, 180 s per wait, W held 3 s)
-// Writes <out>/01-start.png ... 06-moved.png, console.log (every console line) and summary.txt.
+// Writes <out>/01-start.png ... 06-moved.png, 07-first-person.png, console.log (every console line) and summary.txt.
 // Needs playwright like the smoke test (PW_NODE_MODULES). docs/unity-ci.md#webgl-play-through.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -60,6 +62,15 @@ export function parsePlayerLine(text) {
   const line = { kind: m[1], x, z };
   if (m[1] === "spawn" && m[4] !== undefined) line.yaw = Number(m[4]);
   return line;
+}
+
+/** PlayerView's line when V switches the camera (T-265): "[Player] view first" or "[Player] view third". */
+export const VIEW_LINE = /\[Player\] view (first|third)\b/;
+
+/** A console text -> "first" | "third" if it is PlayerView's view line, else null. */
+export function parseViewLine(text) {
+  const m = VIEW_LINE.exec(text);
+  return m ? m[1] : null;
 }
 
 /** GameRunner's heading line (T-263): "[Player] look yaw=.. pitch=.." (degrees) at most once a second after a turn. */
@@ -315,6 +326,7 @@ async function main() {
   const seen = new Set();
   const steps = [];
   let lastPlayer = null; // the latest [Player] spawn or pos line
+  let lastView = null; // the latest [Player] view line ("first" | "third")
   let lastHeading = null; // the latest [Player] spawn or look line
   const record = (line) => {
     log.push(line);
@@ -336,6 +348,7 @@ async function main() {
       record(`${stamp()} [console.${message.type()}] ${text.slice(0, 1000)}`);
       const player = parsePlayerLine(text);
       if (player) lastPlayer = player;
+      lastView = parseViewLine(text) ?? lastView;
       const heading = parseHeading(text);
       if (heading) lastHeading = heading;
       const kind = classifyPlay({ type: message.type(), text, url: where });
@@ -518,6 +531,13 @@ async function main() {
       steps[steps.length - 1].status = "failed";
       failures.push(`moved: ${moved.note}`);
     }
+    // T-265: V shows the first-person view, V again goes back to third person. Optional: never fails the run.
+    lastView = null;
+    await press("v", "V (first person)");
+    const first = lastView === "first";
+    await shot("first person", "07-first-person.png", first,
+      first ? "[Player] view first line seen" : "no [Player] view first line after V");
+    await press("v", "V (back to third person)");
     await sleep(1000); // late console errors still count
     if (failures.length) {
       await finish(null);

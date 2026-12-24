@@ -1,0 +1,154 @@
+using System.Collections;
+using System.Linq;
+using HvGame.Game;
+using HvGame.Rules;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace HvGame.Tests
+{
+    /// <summary>
+    /// T-265 (CI): the Game scene starts in third person with v1's worker model (imported from the glb by glTFast,
+    /// with its Idle and Walk clips) visible behind and above the shoulder; V (<see cref="PlayerView.Toggle"/>, the
+    /// method the ToggleView action calls) switches to first person (camera at the eye, model hidden) and back. A wall
+    /// behind the player pulls the camera in front of it. In third person the aim still finds C01's barrier spot one
+    /// metre ahead through v1's second ray from the pivot.
+    /// </summary>
+    public class PlayerViewTests
+    {
+        private FirstPersonPlayer _player;
+        private GameObject _wall;
+
+        [TearDown]
+        public void Clean()
+        {
+            Boot.QueryOverride = null;
+            Boot.CasesUrlOverride = null;
+            RunContext.Clear();
+            if (_player != null)
+            {
+                Object.Destroy(_player.gameObject);
+            }
+            if (_wall != null)
+            {
+                Object.Destroy(_wall);
+            }
+        }
+
+        private static AimPanel Aim(GameRunner runner) => runner.Panels.Panels.OfType<AimPanel>().FirstOrDefault();
+
+        private static IEnumerator StartSlice()
+        {
+            Boot.QueryOverride = "?seed=7";
+            yield return SceneManager.LoadSceneAsync(GameInfo.BootScene, LoadSceneMode.Single);
+            var waited = 0f;
+            while ((Boot.Current == null || !Boot.Current.Done) && waited < 20f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.IsTrue(Boot.Current != null && Boot.Current.Done, "Boot did not finish within 20 s");
+            yield return null;
+            Object.FindAnyObjectByType<StartScreen>().PressStart();
+            waited = 0f;
+            while ((GameRunner.Current == null || Aim(GameRunner.Current) == null) && waited < 20f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.IsNotNull(GameRunner.Current, "the Game scene has no GameRunner");
+        }
+
+        [UnityTest]
+        public IEnumerator ThirdPersonByDefaultWithTheWorkerAndVSwitches()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var view = runner.View;
+            var player = runner.Player;
+            Assert.IsNotNull(view, "GameRunner attaches the player view");
+            yield return null;
+            Assert.AreEqual(ViewMode.Third, view.View, "third person by default, as on /play/");
+            Assert.IsTrue(view.ModelVisible, "the worker is shown in third person");
+            Assert.IsTrue(view.ModelFromGlb, "v1's worker from Resources/Models/Worker.glb (glTFast import)");
+            Assert.IsNotNull(view.ClipNames[0], "the glb's Idle clip");
+            Assert.IsNotNull(view.ClipNames[1], "the glb's Walk clip");
+            var renderers = view.Model.GetComponentsInChildren<Renderer>();
+            Assert.IsNotEmpty(renderers, "the worker has meshes");
+            var height = renderers.Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; }).size.y;
+            Assert.AreEqual(PlayerView.WorkerHeight, height, 0.25, "scaled to about 1.8 m");
+            var eye = player.Eye.transform.localPosition;
+            Assert.Less(eye.z, -0.3f, "the camera is behind the worker");
+            Assert.Greater(eye.y, ThirdPersonCamera.PivotHeight, "and above the pivot at level pitch");
+
+            Assert.AreEqual(ViewMode.First, view.Toggle(), "V: first person");
+            Assert.IsFalse(view.ModelVisible, "the model is hidden in first person");
+            Assert.AreEqual(new Vector3(0f, PlayerMotion.EyeHeight, 0f), player.Eye.transform.localPosition);
+            yield return null;
+            Assert.AreEqual(PlayerMotion.EyeHeight, player.Eye.transform.localPosition.y, 1e-4f, "stays at the eye");
+
+            Assert.AreEqual(ViewMode.Third, view.Toggle(), "V again: third person");
+            Assert.IsTrue(view.ModelVisible);
+            view.AllowThirdPerson = false;
+            Assert.AreEqual(ViewMode.First, view.Toggle(), "VR forces first person");
+            Assert.AreEqual(ViewMode.First, view.Toggle(), "and V cannot switch back");
+        }
+
+        [UnityTest]
+        public IEnumerator AWallBehindPullsTheCameraIn()
+        {
+            _player = FirstPersonPlayer.Create(0, 0, 0, 20);
+            var view = PlayerView.Attach(_player);
+            yield return null;
+            view.Place();
+            Assert.AreEqual(ThirdPersonCamera.MaxDistance, view.CameraDistance, 1e-3f, "nothing behind: full distance");
+
+            _wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _wall.transform.position = new Vector3(0f, 1.5f, -1.5f);
+            _wall.transform.localScale = new Vector3(6f, 3f, 0.2f);
+            Physics.SyncTransforms();
+            view.Place();
+            Assert.Less(view.CameraDistance, 1.5f, "pulled in front of the wall");
+            Assert.Greater(_player.Eye.transform.position.z, -1.4f, "the camera stays on the player's side");
+        }
+
+        [UnityTest]
+        public IEnumerator ThirdPersonAimFindsTheBarrierSpotThroughThePivotRay()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var game = runner.Game;
+            var player = runner.Player;
+            var view = runner.View;
+            var aim = Aim(runner);
+            player.Active = true;
+            Assert.AreEqual("decide", game.InteractWith(null, game.Stations[0].Approach.X, game.Stations[0].Approach.Z).Kind);
+            game.Answer(((ChooseStep)game.Step).Answer);
+            game.CloseQuestion();
+            yield return null; // GatePlayer: no panel open, input enabled
+            Assert.AreEqual("barrier", ((InteractStep)game.Step).Target);
+            Assert.IsFalse(runner.Panels.AnyOpen, "no panel is open");
+
+            var target = game.Stations[0].Targets["barrier"];
+            var approach = game.Stations[0].Approach;
+            double dx = approach.X - target.X, dz = approach.Z - target.Z;
+            var length = System.Math.Sqrt(dx * dx + dz * dz);
+            var d = System.Math.Min(1.0, length);
+            var x = (float)(target.X + dx / length * d);
+            var z = (float)(target.Z + dz / length * d);
+            var spot = new Vector3((float)target.X, (float)target.Y, (float)target.Z);
+            player.Teleport(x, z, PlayerMotion.YawTowards(spot.x - x, spot.z - z));
+            view.SetView(ViewMode.Third);
+            var pivot = view.Pivot;
+            var horizontal = new Vector2(spot.x - pivot.x, spot.z - pivot.z).magnitude;
+            var pitch = Mathf.Atan2(pivot.y - spot.y, horizontal); // the pivot's line to the spot
+            player.Turn(new Vector2(0f, -pitch / PlayerMotion.MouseRadiansPerPixel), true, 0f);
+            view.Place();
+            aim.Refresh();
+            Assert.AreEqual(AimKind.Target, aim.Aimed?.Kind, $"aimed: {aim.Aimed}");
+            Assert.AreEqual("barrier", aim.AimedHit.Target);
+        }
+    }
+}

@@ -6,7 +6,39 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: v1 textures on the site and stations ([#64](https://github.com/farevalon/hv_game/pull/64), not merged yet)
+### Unity: third-person view with v1's worker model ([#65](https://github.com/farevalon/hv_game/pull/65), not merged yet)
+
+#### Added
+
+- `PlayerView` (T-265, v2 quality pass, user decision 2026-12-24): the Unity game starts in third person, as /play/,
+  with the camera behind and above the worker's right shoulder (controls.js's pivot 1.6 m and offset 0.45 / 0.35 /
+  3.0 m); V (the ToggleView action) switches to first person at eye height and back. The camera is pulled in front
+  of a wall or the fence between the pivot and the camera (a ray from the pivot, margin 0.2 m, never nearer than
+  0.35 m, never below 0.3 m above the ground). The pure maths is `ThirdPersonCamera`, with edit-mode tests.
+- v1's worker (`Worker.glb`, CC0, Quaternius) in the Unity game: copied to `unity/Assets/Resources/Models/`
+  (Git LFS), imported by glTFast (`com.unity.cloud.gltfast` 6.22.0, pinned in `Packages/manifest.json`), scaled to
+  1.8 m, drawn with the URP greybox material in its own colours, and animated with its `Idle` / `Walk` / `Run` clips
+  blended by speed like player.js (`WorkerBlend`, through a PlayableGraph; no Animator Controller asset and no
+  scene edit). Hidden in first person. A primitive worker (capsule, sphere head, v1's yellow hard hat) stands in if
+  the model is not imported.
+- Third-person aim as main.js `findAimed`: the ray from the camera centre skips hits between the camera and the
+  pivot, and a second ray from the pivot catches a target too close for the crosshair; the current step's target
+  wins. First person is unchanged.
+- Play-mode tests `PlayerViewTests` (third person by default, the glb's model and clips, V switches, a wall pulls the
+  camera in, third-person aim at C01's barrier spot); the WebGL play-through adds an optional V step
+  (`07-first-person.png`, PlayerView's `[Player] view first` line, never fails the run).
+
+#### Changed
+
+- `AimPanelTests` and `ScadaSceneTests` aim in first person (their camera-centre maths assumes the eye).
+- `unity/Assets/link.xml` keeps `Animator` and `SkinnedMeshRenderer`; REUSE and `docs/assets.md` cover the Unity copy
+  of the model; CLAUDE.md and `docs/unity-ci.md` describe the view and the new play-through step.
+- Board: T-265 to in_progress, then to review.
+
+**Claude Code usage:** pending (run `scripts/usage.py` before the PR; not run here, it calls ccusage). **App LLM
+usage:** none (the game makes no LLM calls).
+
+### Unity: v1 textures on the site and stations ([#64](https://github.com/farevalon/hv_game/pull/64), merged 2026-12-24)
 
 #### Added
 
