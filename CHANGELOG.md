@@ -37,7 +37,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,168,154,679 tokens (11,382 in / 3,829,163 out / 20,396,226 cache write / 1,143,917,908 cache read), API-equivalent cost $415.42 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#59 (all work since 2026-12-22), so the lines overlap.
 
-### v2.0 slice: SCADA view, pause, case summary and report (PR link pending, not merged yet)
+### v2.0 slice: SCADA view, pause, case summary and report ([#59](https://github.com/farevalon/hv_game/pull/59), not merged yet)
 
 #### Added
 
@@ -112,7 +112,7 @@ All notable changes to this project are documented here. The format follows
   danger messages (electrocution, outage, route time-out) and the run's last message now show once, on the message
   line.
 
-### v2.0 slice: electrocution, respawn, emergency effects (PR link pending, not merged yet)
+### v2.0 slice: electrocution, respawn, emergency effects ([#57](https://github.com/farevalon/hv_game/pull/57), not merged yet)
 
 #### Added
 
