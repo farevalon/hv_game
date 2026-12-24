@@ -42,8 +42,6 @@ All notable changes to this project are documented here. The format follows
   danger messages (electrocution, outage, route time-out) and the run's last message now show once, on the message
   line.
 
-### v2.0 slice: electrocution, respawn, emergency effects (PR link pending, not merged yet)
-
 ### v2.0 slice: electrocution, respawn, emergency effects ([#57](https://github.com/farevalon/hv_game/pull/57), merged 2026-12-24)
 
 #### Added
@@ -507,8 +505,6 @@ Usage line pending: generated with `scripts/usage.py` when the PR is opened.
 #### Usage
 
 **Claude Code usage:** 1 session, 527,285,860 tokens (6,748 in / 2,323,622 out / 13,233,180 cache write / 511,722,310 cache read), API-equivalent cost $219.21 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#40 (all work since 2026-12-22), so the lines overlap.
-
-### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), merged 2026-12-23)
 
 ### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), merged 2026-12-23)
 
