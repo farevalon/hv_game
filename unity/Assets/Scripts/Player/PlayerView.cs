@@ -47,6 +47,9 @@ namespace HvGame.Game
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
         private readonly AnimationClipPlayable?[] _clips = new AnimationClipPlayable?[3];
+        // glTFast imports the glb's clips as legacy clips by default, which Playables reject: those play through the
+        // legacy Animation component, one AnimationState per clip, with the same weights and speeds.
+        private readonly AnimationState?[] _states = new AnimationState?[3];
         private PlayerActions? _actions;
         private Vector3 _lastFeet;
         private float _speed;
@@ -221,17 +224,25 @@ namespace HvGame.Game
 
         private void Animate(float dt)
         {
-            if (!_graph.IsValid())
+            if (!_graph.IsValid() && _states[0] == null && _states[1] == null)
             {
                 return;
             }
             _blend.Update(_speed, dt);
-            var walk = _blend.Walk + (_clips[2] == null ? _blend.Run : 0f);
+            var walk = _blend.Walk + (_clips[2] == null && _states[2] == null ? _blend.Run : 0f);
             SetWeight(0, _blend.Idle);
             SetWeight(1, walk);
             SetWeight(2, _blend.Run);
             _clips[1]?.SetSpeed(WorkerBlend.WalkTimeScale(_speed));
             _clips[2]?.SetSpeed(WorkerBlend.RunTimeScale(_speed));
+            if (_states[1] != null)
+            {
+                _states[1]!.speed = WorkerBlend.WalkTimeScale(_speed);
+            }
+            if (_states[2] != null)
+            {
+                _states[2]!.speed = WorkerBlend.RunTimeScale(_speed);
+            }
         }
 
         private void SetWeight(int input, float weight)
@@ -239,6 +250,10 @@ namespace HvGame.Game
             if (_clips[input] != null)
             {
                 _mixer.SetInputWeight(input, weight);
+            }
+            if (_states[input] != null)
+            {
+                _states[input]!.weight = weight;
             }
         }
 
@@ -343,6 +358,11 @@ namespace HvGame.Game
                 Debug.LogWarning("[Player] worker model has no Idle or Walk clip; it stands still");
                 return;
             }
+            if ((found[0] ?? found[1])!.legacy)
+            {
+                SetUpLegacyClips(model, found);
+                return;
+            }
             var animator = model.GetComponentInChildren<Animator>();
             if (animator == null)
             {
@@ -366,6 +386,35 @@ namespace HvGame.Game
             output.SetSourcePlayable(_mixer);
             SetWeight(0, 1f);
             _graph.Play();
+        }
+
+        /// <summary>Legacy clips (glTFast's default import): the Animation component blends them by weight.</summary>
+        private void SetUpLegacyClips(GameObject model, AnimationClip?[] found)
+        {
+            var animation = model.GetComponentInChildren<Animation>();
+            if (animation == null)
+            {
+                animation = model.AddComponent<Animation>();
+            }
+            animation.playAutomatically = false;
+            animation.cullingType = AnimationCullingType.AlwaysAnimate;
+            for (var i = 0; i < found.Length; i++)
+            {
+                if (found[i] is { } clip && clip.legacy)
+                {
+                    if (animation.GetClip(clip.name) == null)
+                    {
+                        animation.AddClip(clip, clip.name);
+                    }
+                    var state = animation[clip.name];
+                    state.wrapMode = WrapMode.Loop;
+                    state.blendMode = AnimationBlendMode.Blend;
+                    state.weight = 0f;
+                    state.enabled = true;
+                    _states[i] = state;
+                }
+            }
+            SetWeight(0, 1f);
         }
 
         /// <summary>The stand-in when the glb is missing: capsule body, sphere head, hard hat; no colliders.</summary>
