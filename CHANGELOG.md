@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2.0.0 build in the repository, double-click to play ([#79](https://github.com/farevalon/hv_game/pull/79), not merged yet)
+
+#### Added
+
+- T-289: `builds/v2.0.0/`, the frozen v2.0.0 WebGL build (14 MB, from the green unity.yml run of `14e8bba`, game
+  files equal to tag `v2.0.0`) with `Play HV Safety Trainer v2.cmd` (Windows, Python 3: a local server on
+  127.0.0.1:8800 and the browser) and a README. Maintainer decision 2026-12-24: committed once in plain git instead
+  of a GitHub Release (the Release created briefly was deleted; the tag stays).
+
+#### Changed
+
+- `.gitattributes` (`builds/** binary`), `.pre-commit-config.yaml` (hygiene, JSON and large-file hooks skip
+  `builds/`) and REUSE.toml (the build, with the Unity runtime) cover the folder.
+- `docs/versions.md`, README, user guide and CLAUDE.md say how to play it.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,469,334,095 tokens (14,998 in / 4,827,917 out / 24,441,500 cache write / 1,440,049,680 cache read), API-equivalent cost $518.89 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#78 (all work since 2026-12-22), so the lines overlap.
+
 ### Freeze version 2 (Unity WebGL slice) as tag v2.0.0 ([#78](https://github.com/farevalon/hv_game/pull/78), not merged yet)
 
 #### Added

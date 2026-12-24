@@ -415,10 +415,10 @@ cylinders), with version 1's textures, lighting, fog and synthesised sounds, and
 behind (third person).
 
 **Status: frozen.** The slice is version 2.0.0 (tag `v2.0.0`, 2026-12-24). Web development stopped there, so it is
-not published online: <https://farevalon.github.io/hv_game/unity/> keeps a "coming soon" page with links to `/play/`
-and `/v1/play/`. To play it, unpack the `unity-webgl` artifact of a green Unity workflow run into
-`unity/Builds/WebGL` and open <http://localhost:8000/unity/> after `uv run python main.py`
-([Versions](versions.md) has the steps and a comparison with version 1).
+not published online: <https://farevalon.github.io/hv_game/unity/> keeps a "coming soon" page. The built game is in
+the repository: on Windows, double-click `builds/v2.0.0/Play HV Safety Trainer v2.cmd` (needs Python 3); it opens
+the game in your browser at <http://127.0.0.1:8800/>. Close the console window to stop it. [Versions](versions.md)
+has the steps for other systems and a comparison with version 1.
 
 ### Starting it
 
