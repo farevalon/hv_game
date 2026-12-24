@@ -33,8 +33,8 @@ namespace HvGame.Game
         /// <summary>Stick look at full deflection, radians per second (gamepad; no v1 equivalent).</summary>
         public const float StickRadiansPerSecond = 2.5f;
 
-        /// <summary>Largest pitch up or down, radians (controls.js clamps the pivot to ±1.4).</summary>
-        public const float MaxPitch = 1.4f;
+        /// <summary>Largest pitch up or down, radians (controls.js:107 clamps the pitch to ±1.35).</summary>
+        public const float MaxPitch = 1.35f;
 
         /// <summary>The movement limit for a square area of side <paramref name="areaM"/>: |x|, |z| ≤ area/2 − 0.3.</summary>
         public static float Limit(double areaM)
