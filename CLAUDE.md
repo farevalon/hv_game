@@ -108,7 +108,9 @@ Two halves joined by one JSON file:
   each frame, re-raises rule events on `GameEventHub`) and one PanelRenderer (`UI/Screens/Game.uxml`, empty
   containers); panels register in code in `GamePanelRegistry` with one line each, never by editing Game.unity.
   UI panels live in `Assets/Scripts/Ui/` (the HUD: `HudFormat`/`HudModel` pure mapping, `HudView` tree, `HudPanel`;
-  styles `Assets/UI/Hud/Hud.uss`, loaded by Game.uxml); USS colours only as tokens of `UI/Theme/tokens.uss`, which
+  styles `Assets/UI/Hud/Hud.uss`, loaded by Game.uxml; T-95: `InventoryPanel`, `QuestionPanel`, `MessagePanel` over the
+  pure `PanelModels`, styles in `UI/Inventory`, `UI/Question`, `UI/Messages`, `UI/Overlay`; the message line is the
+  only place a rules `say` shows); USS colours only as tokens of `UI/Theme/tokens.uss`, which
   must equal palette.js (`tests/test_unity_tokens.py`).
   Run the Editor in batchmode only (`-batchmode -nographics`); details in
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.

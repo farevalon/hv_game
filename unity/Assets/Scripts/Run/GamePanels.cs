@@ -94,6 +94,9 @@ namespace HvGame.Game
             new GamePanelEntry(GamePanelSlots.Hud, () => new HudPanel()),
             new GamePanelEntry(GamePanelSlots.Hud, () => new AimPanel()),
             new GamePanelEntry(GamePanelSlots.Hud, () => new ElectrocutionPanel()),
+            new GamePanelEntry(GamePanelSlots.Hud, () => new MessagePanel()), // after the flash: readable over the fade
+            new GamePanelEntry(GamePanelSlots.Inventory, () => new InventoryPanel()),
+            new GamePanelEntry(GamePanelSlots.Question, () => new QuestionPanel()),
         };
     }
 

@@ -6,7 +6,43 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### v2.0 slice: electrocution, respawn, emergency effects ([#57](https://github.com/farevalon/hv_game/pull/57), not merged yet)
+### v2.0 slice: inventory, question card, messages ([#58](https://github.com/farevalon/hv_game/pull/58), not merged yet)
+
+#### Added
+
+- `InventoryPanel` (T-95, `Assets/Scripts/Ui/`, inventory container, styles `Assets/UI/Inventory/Inventory.uss` and
+  the shared `Assets/UI/Overlay/Overlay.uss`): Inventory (I) toggles it, Done or Esc closes it; the pool's PPE and
+  tools in two tabs, one card per item in pool order; a click (or Submit on the focused card) calls
+  `Game.ToggleItem`, so the rules equip, put the first tool in the hand and announce a distractor. Equipped cards say
+  `✓ ON` with a green border; an equipped distractor gets a red diagonal strike and `✗ UNSUITABLE` (not before
+  equipping: spotting distractors is part of the training). It does not open while dying, after the run or over
+  another panel; while it is open play stops and the equip check waits.
+- `QuestionPanel` (question container, `Assets/UI/Question/Question.uss`): opens on the rules' `question` event (E at a
+  choose step), answers with keys 1-4 (new `UI` map actions Answer1..4, also on the keypad) or a click through
+  `Game.Answer`, once; then the right option gets the success fill and ✓, a wrong pick the danger fill and ✗, and
+  `✓ Correct.` / `✗ Not safe.` with the explanation; Continue (focused; Enter or Esc once answered) calls
+  `Game.CloseQuestion`. It closes itself if the rules move on without it.
+- `MessagePanel` (HUD container, after the electrocution flash; `Assets/UI/Messages/Messages.uss`): every rules `say`
+  on the bottom message line with the palette's fill and text colour (white on info/success/danger, dark on the
+  orange warning) and the kind's symbol, for its seconds; a log of the last 20 with the station number (for the pause
+  screen, T-96); after the run the last message stays.
+- Pure view models in `PanelModels.cs` (`InventoryModel`, `QuestionModel`, `MessageLog`) and `PanelInput` (UI-map
+  actions, no device reads). Each panel is one line in `GamePanelRegistry`; Game.uxml loads the new style sheets.
+- Tests: edit-mode `PanelModelTests` (cards in pool order, ON and UNSUITABLE only after equipping, question captions,
+  marks and feedback, answer keys, message timing, kinds, log of 20, freeze after the run, the Answer1..4 bindings,
+  registry lines); play-mode `PanelSceneTests` (C01: E opens the question, key 2 on a virtual keyboard answers it
+  right with the explanation, Continue resumes at the barrier step; I opens the inventory and stops play, the gloves
+  are equipped in the rules, a tool reaches the HUD's hand, a distractor's message shows once on the message line and
+  not on the banner; E04: the CO2 extinguisher completes the equip step). `tests/test_unity_tokens.py` covers the new
+  USS files (tokens only, message fills and text colours, marks not colour only, loaded by Game.uxml, `.meta` files).
+
+#### Changed
+
+- `ElectrocutionPanel`: the banner shows only the emergency's alarm (composed by main.js, not a `say`); the rules'
+  danger messages (electrocution, outage, route time-out) and the run's last message now show once, on the message
+  line.
+
+### v2.0 slice: electrocution, respawn, emergency effects ([#57](https://github.com/farevalon/hv_game/pull/57), merged 2026-12-24)
 
 #### Added
 
@@ -469,8 +505,6 @@ Usage line pending: generated with `scripts/usage.py` when the PR is opened.
 #### Usage
 
 **Claude Code usage:** 1 session, 527,285,860 tokens (6,748 in / 2,323,622 out / 13,233,180 cache write / 511,722,310 cache read), API-equivalent cost $219.21 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#40 (all work since 2026-12-22), so the lines overlap.
-
-### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), merged 2026-12-23)
 
 ### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), merged 2026-12-23)
 

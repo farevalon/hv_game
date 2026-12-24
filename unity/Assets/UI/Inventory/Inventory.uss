@@ -1,0 +1,113 @@
+/* Inventory (T-95, docs/unity-ui.md screen 7), built by InventoryPanel. Colours are tokens of Theme/tokens.uss only.
+   An equipped card: a filled border, the word ON and a check mark; an equipped distractor: a red diagonal strike and
+   the word UNSUITABLE (never colour alone). Cards 4 per row; tabs PPE / Tools. */
+
+.inv-card-frame {
+    width: 90%;
+    max-width: 1100px;
+    height: 85%;
+}
+
+.inv-header {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--space-m);
+}
+
+.inv-tabs {
+    flex-direction: row;
+}
+
+.inv-tab {
+    min-height: 44px;
+    min-width: 120px;
+    font-size: var(--font-body);
+    color: var(--text);
+    background-color: var(--panel);
+    border-width: 2px;
+    border-color: var(--text-muted);
+    border-radius: 6px;
+}
+
+.inv-tab--active {
+    -unity-font-style: bold;
+    border-color: var(--accent-current);
+    border-bottom-width: 5px;
+}
+
+.inv-tab:focus {
+    border-color: var(--accent-current);
+}
+
+.inv-grid {
+    flex-grow: 1;
+}
+
+.inv-grid-content {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.inv-item {
+    width: 24%;
+    min-height: 110px;
+    margin: 0 1% var(--space-s) 0;
+    padding: var(--space-s) var(--space-m);
+    align-items: flex-start;
+    justify-content: flex-start;
+    background-color: var(--panel);
+    border-width: 2px;
+    border-color: var(--zone-none);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.inv-item:focus {
+    border-color: var(--accent-current);
+    border-width: 3px;
+}
+
+.inv-item--on {
+    border-color: var(--zone-safe);
+    border-width: 4px;
+}
+
+.inv-item-state {
+    font-size: var(--font-small);
+    -unity-font-style: bold;
+    color: var(--zone-safe);
+    min-height: 18px;
+}
+
+.inv-item-label {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--text);
+    white-space: normal;
+}
+
+.inv-item-description {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+    white-space: normal;
+}
+
+.inv-item--unsuitable {
+    border-color: var(--zone-live);
+}
+
+.inv-item-warning {
+    font-size: var(--font-small);
+    -unity-font-style: bold;
+    color: var(--zone-live);
+}
+
+.inv-item-strike {
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    top: 50%;
+    height: 5px;
+    background-color: var(--zone-live);
+    rotate: -18deg;
+}

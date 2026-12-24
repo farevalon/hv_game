@@ -1,4 +1,4 @@
-"""Unity UI colours (T-93, T-90): Theme/tokens.uss matches palette.js; the HUD's and the aim's USS use only its tokens.
+"""Unity UI colours (T-93, T-90, T-95): Theme/tokens.uss matches palette.js; the Game scene's USS use only its tokens.
 
 Needs no Unity: the files are text. palette.js is the one source of the UI colours (docs/unity-ui.md, Palette).
 """
@@ -33,9 +33,25 @@ def test_tokens_match_palette_js():
         assert tokens.get(name) == value, f"--{name} in tokens.uss is {tokens.get(name)}, palette.js says {value}"
 
 
-@pytest.mark.parametrize("uss", ["Hud.uss", "Aim.uss"])
-def test_hud_uss_uses_only_tokens(uss: str):
-    text = (UI / "Hud" / uss).read_text(encoding="utf-8")
+GAME_USS = [
+    "Hud/Hud.uss",
+    "Hud/Aim.uss",
+    "Messages/Messages.uss",
+    "Overlay/Overlay.uss",
+    "Inventory/Inventory.uss",
+    "Question/Question.uss",
+]
+
+
+def uss_rules(path: str) -> dict[str, str]:
+    """Selector (whitespace normalised) -> declarations, comments removed."""
+    body = re.sub(r"/\*.*?\*/", "", (UI / path).read_text(encoding="utf-8"), flags=re.S)
+    return {" ".join(k.split()): v for k, v in re.findall(r"([^{}]+)\{([^}]*)\}", body)}
+
+
+@pytest.mark.parametrize("uss", GAME_USS)
+def test_game_uss_uses_only_tokens(uss: str):
+    text = (UI / uss).read_text(encoding="utf-8")
     body = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     assert not HEX.search(body), f"colour literal in {uss}: use a token of tokens.uss"
     assert not re.search(r"\brgba?\(", body), f"colour literal in {uss}: use a token of tokens.uss"
@@ -58,10 +74,39 @@ def test_aim_uss_styles_prompt_and_crosshair():
     assert "var(--accent-held)" in active
 
 
-def test_game_uxml_loads_the_hud_styles():
+def test_game_uxml_loads_the_game_styles():
     uxml = (UI / "Screens" / "Game.uxml").read_text(encoding="utf-8")
-    assert '<ui:Style src="/Assets/UI/Hud/Hud.uss" />' in uxml
-    assert '<ui:Style src="/Assets/UI/Hud/Aim.uss" />' in uxml
+    for uss in GAME_USS:
+        assert f'<ui:Style src="/Assets/UI/{uss}" />' in uxml, uss
+        assert (UI / f"{uss}.meta").exists(), f"{uss}.meta"
+
+
+def test_message_kinds_use_the_palette_fills_and_contrast():
+    """docs/unity-ui.md screen 9 and Palette: white on info/success/danger fills, dark text on the orange warning."""
+    rules = uss_rules("Messages/Messages.uss")
+    expected = {
+        "info": ("--fill-info", "--text"),
+        "success": ("--fill-success", "--text"),
+        "warning": ("--zone-vicinity", "--panel"),
+        "danger": ("--fill-danger", "--text"),
+    }
+    for kind, (fill, text) in expected.items():
+        rule = rules[f".message--{kind}"]
+        assert f"background-color: var({fill})" in rule, kind
+        assert re.search(rf"(?<!-)color: var\({text}\)", rule), kind
+
+
+def test_question_and_inventory_marks_are_not_colour_only():
+    """Right/wrong options and equipped/unsuitable cards: fills plus a border change (the words and marks are in C#)."""
+    question = uss_rules("Question/Question.uss")
+    assert "var(--fill-success)" in question[".question-option--right"]
+    assert "var(--fill-danger)" in question[".question-option--wrong"]
+    assert "opacity: 1" in question[".question-option:disabled"], "answered options stay readable"
+    assert "min-height: 44px" in question[".question-option"]
+    inventory = uss_rules("Inventory/Inventory.uss")
+    assert "var(--zone-safe)" in inventory[".inv-item--on"]
+    strike = inventory[".inv-item-strike"]
+    assert "var(--zone-live)" in strike and "rotate:" in strike, "a red diagonal strike over the card"
 
 
 def test_uss_meta_files_use_the_style_sheet_importer():
