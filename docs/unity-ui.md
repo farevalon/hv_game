@@ -171,7 +171,7 @@ Layer: `overlay`. Version 1 has no settings screen: the same choices sit on the 
 +------------------------------------------------------------+
 ```
 
-- **Data / storage**: `PlayerPrefs` keys mirroring version 1's localStorage keys (`hv-view`, sound, `hv-guide`,
+- **Data / storage**: `PlayerPrefs` keys mirroring version 1's localStorage keys (`hv-view`, `hv-game-sound`, `hv-guide`,
   `hv-task-panel`); the URL parameter `?view=` wins over the stored value, as in version 1.
 - **Opens**: Settings on Start or Pause. **Closes**: Done or `Cancel` (Esc), back to the caller.
 - **v1 → v2.0**: the task-panel toggle and mouse sensitivity are new here (version 1: `T` only, no sensitivity).

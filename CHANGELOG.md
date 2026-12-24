@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity: v1 lighting and sounds (PR link pending, not merged yet)
+
+#### Added
+
+- Sounds in the Unity slice, as on /play/ (T-266): new `unity/Assets/Scripts/Audio/`. `SoundSynth` and `SoundBank`
+  render web/js/audio.js's synthesis as sample arrays (beeps, the electrocution crack and arc sizzle, the thud, the
+  siren, the 100/200/300 Hz transformer hum and the 24 kV buzz with corona crackle; peaks hard-clipped to 1 as
+  WebAudio does), so the build ships no audio files. `AudioDirector`, added by `GameRunner` in one line, turns them
+  into AudioClips with `AudioClip.Create` and plays them on the rules' events: `sound` by name (warning, violation,
+  success, zap), a click for a held tool or a climb, an arc for switching steps, the siren every 2.5 s during the
+  emergency, the outage crack, and the body's thud 1.15 s into the death sequence. The transformer hum and the
+  buzz near every group of 24 kV parts follow audio.js's `humLevel` (distance from the body surface, louder in the
+  vicinity and live zones) and pan with the view; they start on the first key or click (browsers allow audio only
+  after a user gesture) and fall silent at an outage. M mutes, says so on the message line and stores the choice
+  in PlayerPrefs `hv-game-sound`, version 1's localStorage key. Edit-mode tests (`SoundSynthTests`) check lengths,
+  peaks, frequencies (zero crossings, DFT bins), the siren's timing and the pure helpers; a play-mode test
+  (`AudioSceneTests`) checks the director, the crack and thud on an electrocution and M.
+
+#### Changed
+
+- Lighting like scene.js's `createScene` (T-266): new `Run/SceneLighting` with v1's sky colour, linear fog from 14
+  to 32 m in the sky colour (also turned on in Game.unity's lighting, so automatic fog stripping keeps the shader
+  variant), the hemisphere colours as Trilight ambient (the equator is their linear mean), and the sun from
+  (7, 14, 5) with soft shadows. Intensities are mapped from three.js (diffuse / π, ACES at exposure 1.05) to URP
+  without tone mapping so a mid-grey surface shows the same brightness in sun and shade: sun 0.62 (was 1.3),
+  ambient at full colour. v1's sky is flat, so the camera keeps clearing to the sky colour (no skybox).
+- URP-Web shadows sized for WebGL and v1's view: shadow distance 28 m (was 50; the fog is full at 32 m),
+  2 cascades (was 4), medium soft-shadow quality (was high); the main-light map stays 2048 px as v1's.
+- `tests/test_unity_lighting.py` compares SceneLighting with scene.js and the sound names and storage key with
+  audio.js, and checks the fog, the shadow budget and that no audio files are in `unity/Assets`.
+
 ### Unity WebGL: mouse look after one click, keyboard without lock ([#63](https://github.com/farevalon/hv_game/pull/63), not merged yet)
 
 #### Fixed

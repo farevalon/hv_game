@@ -100,6 +100,7 @@ namespace HvGame.Game
             BuildWorld(Plan);
             gameObject.AddComponent<PlayerGate>().Runner = this;
             WireEffects();
+            AudioDirector.AddTo(this);
             Debug.Log($"[Game] run: {string.Join(" ", Plan.Game.Cases.Select(c => c.Id))}");
             _panel = GetComponent<PanelRenderer>();
             if (_panel != null)
@@ -238,26 +239,11 @@ namespace HvGame.Game
             Debug.Log(PositionLine(player.FeetX, player.FeetZ));
         }
 
-        // scene.js createScene: sky 0xbfd4e6, hemisphere light 0xe8f1ff over 0x6b6250, sun 0xfff4e0 from (7, 14, 5).
-        private static readonly Color Sky = new Color32(0xBF, 0xD4, 0xE6, 0xFF);
+        // scene.js createScene: the sky colour, fog and lights live in SceneLighting (T-266).
+        private static readonly Color Sky = SceneLighting.Sky;
 
-        private static void AddLight(Transform parent)
-        {
-            // T-260: no skybox. Game.unity's lighting names the built-in Default-Skybox, which URP does not draw;
-            // the eye camera clears to the solid sky colour instead (BuildWorld).
-            RenderSettings.skybox = null;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color32(0xE8, 0xF1, 0xFF, 0xFF);
-            RenderSettings.ambientEquatorColor = new Color32(0xA9, 0xA9, 0xA7, 0xFF);
-            RenderSettings.ambientGroundColor = new Color32(0x6B, 0x62, 0x50, 0xFF);
-            var sun = new GameObject("Sun").AddComponent<Light>();
-            sun.transform.SetParent(parent, false);
-            sun.type = LightType.Directional;
-            sun.color = new Color32(0xFF, 0xF4, 0xE0, 0xFF);
-            sun.intensity = 1.3f;
-            sun.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.LookRotation(-new Vector3(7f, 14f, 5f).normalized);
-        }
+        // T-260: no skybox (URP does not draw the built-in Default-Skybox); the eye camera clears to the sky colour.
+        private static void AddLight(Transform parent) => SceneLighting.Apply(parent);
 
         /// <summary>
         /// Scene effects of rule events (main.js <c>game.on</c>): a done step runs its station's effect (the C01
