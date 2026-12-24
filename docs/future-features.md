@@ -3,7 +3,7 @@
 Tasks taken off the [kanban board](kanban.md) on 2026-12-23, when version 2 was re-planned for a hard
 5-day limit (task T-249). Version 2.0.0 is a vertical slice: case **C01** (open 24 kV cabinet: zones,
 electrocution, question) and emergency **E04** (kiosk SCADA alarm, 2 kg CO2), end to end in Unity with simple
-geometry, at `/unity/` and frozen at `/v2/unity/`. The slice is one constant, `SliceRoute.Route` in
+geometry, frozen as tag `v2.0.0` (not published online; [Versions](versions.md)). The slice is one constant, `SliceRoute.Route` in
 `unity/Assets/Scripts/Boot/SliceRoute.cs` (T-251); for comparison, `/v1/play/?seed=35` starts with C01 and draws
 E04. Everything below waits until after that release. Nothing was
 deleted: the ids are the old task ids (their history is in git, `kanban/board.json` before this change), and an
@@ -127,3 +127,16 @@ Low-severity findings in `/play/`; `/v1/play/` is frozen and never changes.
 - **T-102** Headless WebGL smoke in CI (done as T-256's `scripts/webgl_smoke.mjs` and T-258's `scripts/webgl_playthrough.mjs` in `unity.yml`).
 - **T-81** C11 HV fuse + C12 surge arrester via GRP ladder (version 1 already ships 12 cases and climbing).
 - C01 barrier: the "DANGER KEEP OUT" sign stations.js adds to the moved barrier (Unity greybox leaves it out; no rule affected). From the review of T-88.
+
+## Versions 4 and 5, and the comparison
+
+Maintainer decisions 2026-12-24, after version 3 (Godot, T-267/T-268); see [Versions](versions.md).
+
+- **T-284** Version 4: the Unity project as a native application for Windows desktop and Meta Quest (Android,
+  OpenXR or the Meta XR SDK, XR rig and controller bindings, world-space UI Toolkit panels, mobile-GPU budget), with
+  the C# rules unchanged. Decide with v3's VR milestone which version carries Quest first.
+- **T-285** Version 5: an Unreal Engine application for desktop and VR; the rules ported (C++ or Blueprints) and
+  checked against the same parity fixtures (`tests/parity/`).
+- **T-286** Compare all versions on desktop and in VR with one method: the same cases and seeds, frame rate, load
+  time, build size, visual quality, controls and comfort in VR, and development effort (CHANGELOG usage lines).
+  Versions 1 and 2 have no VR mode: add WebXR or list them as desktop only.

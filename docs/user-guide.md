@@ -414,9 +414,11 @@ copy of the rules, which is checked against the three.js game run for run. The g
 cylinders), with version 1's textures, lighting, fog and synthesised sounds, and version 1's worker seen from
 behind (third person).
 
-**Status: preview.** The slice is finished and tested, but not yet released. The maintainer decides after a play
-test. Until then <https://farevalon.github.io/hv_game/unity/> shows a "coming soon" page with links to `/play/` and
-`/v1/play/`. Once released, the slice plays there and is kept unchanged at `/v2/unity/` when later versions follow.
+**Status: frozen.** The slice is version 2.0.0 (tag `v2.0.0`, 2026-12-24). Web development stopped there, so it is
+not published online: <https://farevalon.github.io/hv_game/unity/> keeps a "coming soon" page with links to `/play/`
+and `/v1/play/`. To play it, unpack the `unity-webgl` artifact of a green Unity workflow run into
+`unity/Builds/WebGL` and open <http://localhost:8000/unity/> after `uv run python main.py`
+([Versions](versions.md) has the steps and a comparison with version 1).
 
 ### Starting it
 

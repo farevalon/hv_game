@@ -131,8 +131,8 @@ Two halves joined by one JSON file:
   while W is held, and magenta above `MAGENTA_MAX` (3 %) of a screenshot (T-262). Look at the slice there, not in a laptop browser.
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
   `SliceRoute.Route` in `Assets/Scripts/Boot/`, played when the address names no release; not a pool release, since
-  a release needs 5 cases; `/v1/play/?seed=35` starts with C01 and draws E04, for comparison), simple geometry, released at `/unity/` and frozen at
-  `/v2/unity/`; WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
+  a release needs 5 cases; `/v1/play/?seed=35` starts with C01 and draws E04, for comparison), simple geometry; frozen as tag `v2.0.0` (2026-12-24, no GitHub
+  Release, not published: web development stopped, `docs/versions.md`); WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
   release `v2.0` stays the trace-parity subset. Everything else is in `docs/future-features.md` (v2.1 and later).
 
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
@@ -316,8 +316,10 @@ this section for the project's specifics:
   when the repository variable `UNITY_PUBLISH` is `true` does `pages.yml` download the `unity-webgl` artifact of the
   latest successful push/manual `unity.yml` run of this repo's main (`gh run download`, `actions: read`; none left:
   coming-soon page with a warning, only a `workflow_run`-triggered run fails) and
-  `scripts/assemble_unity.sh` put it at `/unity/`. pages.yml never needs Unity or LFS (`lfs: false`). The maintainer
-  turns the switch on after the slice tester pass (T-195), not an agent.
+  `scripts/assemble_unity.sh` put it at `/unity/`. pages.yml never needs Unity or LFS (`lfs: false`). Only the
+  maintainer turns the switch on, never an agent; with v2 frozen and not published (2026-12-24) it stays off.
 - Frozen versions: version 1 (three.js) is tag `v1.0.0`, published unchanged at `/v1/play/` by `pages.yml`
-  (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work,
-  such as version 2 in Unity, goes on `main` and must leave `/v1/play/` working.
+  (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work goes
+  on `main` and must leave `/v1/play/` working. Version 2 (Unity WebGL slice) is tag `v2.0.0` (on `6d1d585`), with
+  no GitHub Release and no web page (maintainer decision 2026-12-24: web development stops there); don't move it
+  either. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).
