@@ -66,6 +66,9 @@ namespace HvGame.Game
         /// <summary>The player (null without a run).</summary>
         public FirstPersonPlayer? Player { get; private set; }
 
+        /// <summary>The player's camera mode and worker model (T-265; null before the run is built).</summary>
+        public PlayerView? View { get; private set; }
+
         /// <summary>The result of the last <c>Game.Update</c> (nearest part, verdict), or null before the first.</summary>
         public UpdateResult? LastUpdate { get; private set; }
 
@@ -149,6 +152,7 @@ namespace HvGame.Game
             AddLight(world);
             var spawn = plan.Spawn;
             Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Site.Layout.AreaM);
+            View = PlayerView.Attach(Player); // third person with v1's worker by default, V toggles (T-265)
             Player.Eye.clearFlags = CameraClearFlags.SolidColor;
             Player.Eye.backgroundColor = Sky;
             Debug.Log(SpawnLine(Player.FeetX, Player.FeetZ, Player.Yaw));

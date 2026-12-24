@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: v1 lighting and sounds (PR link pending, not merged yet)
+### Unity: v1 lighting and sounds ([#66](https://github.com/farevalon/hv_game/pull/66), not merged yet)
 
 #### Added
 
@@ -37,7 +37,87 @@ All notable changes to this project are documented here. The format follows
 - `tests/test_unity_lighting.py` compares SceneLighting with scene.js and the sound names and storage key with
   audio.js, and checks the fog, the shadow budget and that no audio files are in `unity/Assets`.
 
-### Unity WebGL: mouse look after one click, keyboard without lock ([#63](https://github.com/farevalon/hv_game/pull/63), not merged yet)
+#### Usage
+
+**Claude Code usage:** 1 session, 1,316,514,312 tokens (13,158 in / 4,348,112 out / 22,612,680 cache write / 1,289,540,362 cache read), API-equivalent cost $468.00 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#65 (all work since 2026-12-22), so the lines overlap.
+
+### Unity: third-person view with v1's worker model ([#65](https://github.com/farevalon/hv_game/pull/65), merged 2026-12-24)
+
+#### Added
+
+- `PlayerView` (T-265, v2 quality pass, user decision 2026-12-24): the Unity game starts in third person, as /play/,
+  with the camera behind and above the worker's right shoulder (controls.js's pivot 1.6 m and offset 0.45 / 0.35 /
+  3.0 m); V (the ToggleView action) switches to first person at eye height and back. The camera is pulled in front
+  of a wall or the fence between the pivot and the camera (a ray from the pivot, margin 0.2 m, never nearer than
+  0.35 m, never below 0.3 m above the ground). The pure maths is `ThirdPersonCamera`, with edit-mode tests.
+- v1's worker (`Worker.glb`, CC0, Quaternius) in the Unity game: copied to `unity/Assets/Resources/Models/`
+  (Git LFS), imported by glTFast (`com.unity.cloud.gltfast` 6.22.0, pinned in `Packages/manifest.json`), scaled to
+  1.8 m, drawn with the URP greybox material in its own colours, and animated with its `Idle` / `Walk` / `Run` clips
+  blended by speed like player.js (`WorkerBlend`, through a PlayableGraph; no Animator Controller asset and no
+  scene edit). Hidden in first person. A primitive worker (capsule, sphere head, v1's yellow hard hat) stands in if
+  the model is not imported.
+- Third-person aim as main.js `findAimed`: the ray from the camera centre skips hits between the camera and the
+  pivot, and a second ray from the pivot catches a target too close for the crosshair; the current step's target
+  wins. First person is unchanged.
+- Play-mode tests `PlayerViewTests` (third person by default, the glb's model and clips, V switches, a wall pulls the
+  camera in, third-person aim at C01's barrier spot); the WebGL play-through adds an optional V step
+  (`07-first-person.png`, PlayerView's `[Player] view first` line, never fails the run).
+
+#### Changed
+
+- `AimPanelTests` and `ScadaSceneTests` aim in first person (their camera-centre maths assumes the eye).
+- `unity/Assets/link.xml` keeps `Animator` and `SkinnedMeshRenderer`; REUSE and `docs/assets.md` cover the Unity copy
+  of the model; CLAUDE.md and `docs/unity-ci.md` describe the view and the new play-through step.
+- Board: T-265 to in_progress, then to review.
+
+**Claude Code usage:** pending (run `scripts/usage.py` before the PR; not run here, it calls ccusage). **App LLM
+usage:** none (the game makes no LLM calls).
+
+### Unity: v1 textures on the site and stations ([#64](https://github.com/farevalon/hv_game/pull/64), merged 2026-12-24)
+
+#### Added
+
+- T-264 (v2 quality pass, user decision 2026-12-24): v1's CC0 texture sets on the Unity greybox. Albedo and normal
+  maps of Gravel, Concrete, GalvanisedSteel, PaintedSteel_Cabinet, PaintedSteel_Weathered and HazardStripes, and the
+  Fence_ChainLink alpha map, copied to `unity/Assets/Textures/<Set>/` (Git LFS) with hand-written TextureImporter
+  metas (max 1024 px, the gravel normal 512 px; mipmaps, repeat, a WebGL platform entry with the default compression;
+  normal maps as textureType 1; the chain link keeps its alpha coverage in the mipmaps). The packed rm maps are left
+  out: URP Simple Lit has no roughness map, so each material takes v1's roughness as a constant smoothness.
+  The chain-link PNG's colour is flattened to v1's wire colour 0xc3c9ce (v1 uses only its alpha), which also shrinks
+  it from 698 KB to 124 KB.
+- One URP Simple Lit material per set in `unity/Assets/Resources/Materials/` (`_BaseMap`, `_BumpMap` with
+  `_NORMALMAP`; the chain link alpha-clipped with `_ALPHATEST_ON`; a dim specular on painted steel and the hazard
+  stripes).
+- `Surface` (`unity/Assets/Scripts/Site/Surface.cs`): each `SitePart` and `StationPart` names its v1 look (scene.js
+  `MAT`), with its material, tile size (assets.js `TEXTURE_SETS`) and fixed tint (scene.js `greyTint` for concrete
+  and galvanised steel). Mapped as in v1: gravel ground, chain-link fence panels and gate leaf on galvanised posts and
+  rails, the weathered-paint transformer (RAL 7033 tint) on a new concrete foundation slab, galvanised portal,
+  painted-steel cabinets, mounting plate and kiosk panels (RAL 7035 / dark tints), steel canopy and ventilation post,
+  hazard stripes on the C01 barrier rail; route line, live parts, insulators, signs and controls stay flat colours as
+  in v1. New in the site: the concrete walkway under the route line (scene.js `buildRoute`), not an obstacle.
+- `SiteBuilder.MaterialFor(surface, colour, tiling, cache)` copies a material once per surface, tint and tiling; the
+  tiling is the part's size over the tile size (`mainTextureScale`). A missing material asset logs an error and
+  falls back to the greybox, never to the primitive's default material.
+
+#### Tests
+
+- `tests/test_unity_stripping.py`: every surface names a material asset in `Resources/Materials` with a unique
+  `.meta` and the Simple Lit shader, its texture guids resolve to files in `Assets/Textures`, keywords match the maps,
+  every imported texture is used, and every texture `.meta` has `maxTextureSize` <= 1024 and a WebGL entry.
+- Edit-mode `SurfaceTests`: the site and station parts get v1's surfaces, the materials load with their maps, the
+  built parts carry them tiled by size.
+
+#### Size
+
+- Estimated WebGL build increase: about 2.5 to 4 MB download (about 4 MB of DXT textures with mipmaps before
+  Brotli, about 5 MB with ASTC), from about 9 MB to about 12 to 13 MB, within the 40 MB budget; CI's size check
+  measures it.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,283,110,807 tokens (12,720 in / 4,185,221 out / 22,032,126 cache write / 1,256,880,740 cache read), API-equivalent cost $454.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#63 (all work since 2026-12-22), so the lines overlap.
+
+### Unity WebGL: mouse look after one click, keyboard without lock ([#63](https://github.com/farevalon/hv_game/pull/63), merged 2026-12-24)
 
 #### Fixed
 

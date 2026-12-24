@@ -8,7 +8,8 @@ namespace HvGame.Game
     /// <summary>
     /// The station builders of the v2.0.0 slice, ported from web/js/stations.js on main at T-88 (each names its source
     /// line). Same local frame, sizes and positions as there (<c>box(w, h, d, mat, x, y, z)</c> with y the bottom);
-    /// signs, texts, textures and the smoke's puffs are simplified (docs/future-features.md). Change a number here only
+    /// each <c>MAT</c> becomes a colour and its surface (<see cref="StationPart.DefaultSurface"/>, T-264); signs, texts
+    /// and the smoke's puffs are simplified (docs/future-features.md). Change a number here only
     /// together with its stations.js twin: the edit-mode parity test compares the resulting StationData with the
     /// traces recorded from stations.js.
     /// </summary>
@@ -31,7 +32,9 @@ namespace HvGame.Game
             s.TargetPoint("barrier", 0, 0.9, 2.0);
             // The barrier, parked behind the cabinets and solid there too; the barrier step brings it to the spot.
             s.Group("Barrier", 0, 0, -0.9);
-            s.Add("Barrier rail", Solid, Yellow, 1.2, 0.1, 0.06, 0, 0.9, 0).Group = "Barrier";
+            var rail = s.Add("Barrier rail", Solid, Yellow, 1.2, 0.1, 0.06, 0, 0.9, 0);
+            rail.Group = "Barrier";
+            rail.Surface = Surface.HazardStripes; // stations.js MAT.hazard
             s.Add("Barrier post left", Solid, Red, 0.06, 1.0, 0.06, -0.55, 0, 0).Group = "Barrier";
             s.Add("Barrier post right", Solid, Red, 0.06, 1.0, 0.06, 0.55, 0, 0).Group = "Barrier";
             s.Effect("barrier", "Barrier", moveTo: (0, 0, 2.0));

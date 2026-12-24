@@ -252,6 +252,7 @@ from `scripts/webgl_smoke.mjs`). The pointer lock is the browser's real one: the
 | Pause | Esc, then Esc again | not verified | `04-pause.png` |
 | Look | a click right of the centre, then the mouse 200 px left | `[Player] pointer lock on`, then GameRunner's `[Player] spawn` / `[Player] look yaw=.. pitch=..` lines: verified when the yaw turned more than 5 degrees (T-263); **fails the run otherwise** | `05-look.png` |
 | Moved | a click, then W held 3 s | GameRunner's `[Player] spawn` / `[Player] pos` lines: verified when the feet moved more than 0.3 m (T-261); otherwise the run fails (T-262) | `06-moved.png` |
+| First person | V, then V again (T-265) | `PlayerView`'s `[Player] view first` line: verified if seen; never fails the run. The game starts in third person, so the HUD and moved shots show the worker | `07-first-person.png` |
 
 **Mouse look (T-263).** The user's play test in Brave found that mouse look did not work: `Cursor.lockState` was set
 from an Input System callback, which runs in Unity's Update after the browser's mousedown has returned, so the

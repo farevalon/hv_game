@@ -110,6 +110,7 @@ namespace HvGame.Tests
             var feet = centre + normal * 0.9f;
             var player = runner.Player;
             player.Teleport(feet.x, feet.z, PlayerMotion.YawTowards(centre.x - feet.x, centre.z - feet.z));
+            runner.View?.SetView(ViewMode.First); // the eye at the feet, not 3 m behind them (T-265)
             var eye = player.Eye.transform.position;
             aim.RayOverride = new Ray(eye, centre - eye);
             aim.Refresh();

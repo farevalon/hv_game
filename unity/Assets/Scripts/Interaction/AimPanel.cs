@@ -6,6 +6,7 @@ using HvGame.Rules;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.Game
 {
@@ -174,17 +175,7 @@ namespace HvGame.Game
             // main.js: nothing is aimed behind an overlay, while dying or after the end.
             if (!_runner!.Panels.AnyOpen && !game.Dying && !game.Finished)
             {
-                var ray = RayOverride ?? new Ray(player.Eye.transform.position, player.Eye.transform.forward);
-                foreach (var (candidate, collider) in _ray.Cast(ray))
-                {
-                    if (candidate.Kind == AimKind.Ignore)
-                    {
-                        continue;
-                    }
-                    Aimed = Aiming.FirstInReach(game, new[] { candidate }, player.FeetX, player.FeetZ);
-                    AimedObject = Aimed != null ? collider.gameObject : null;
-                    break; // the nearest object blocks the ones behind it
-                }
+                (Aimed, AimedObject) = Pick(game, player);
             }
             AimedHit = Aiming.HitFor(game, Aimed);
             var renderer = AimedObject != null ? AimedObject.GetComponent<Renderer>() : null;
@@ -199,6 +190,50 @@ namespace HvGame.Game
             }
             var action = Aiming.PromptAction(game, AimedHit, player.FeetX, player.FeetZ);
             Show(action.Prompt, Aiming.Emphasised(action));
+        }
+
+        /// <summary>
+        /// main.js <c>findAimed</c>: the ray from the camera centre (or <see cref="RayOverride"/>). In third person
+        /// (T-265) the camera sits behind the worker, so hits nearer than the pivot are skipped, and a second ray from
+        /// the pivot along the view direction catches a target too close to put under the crosshair: the current
+        /// step's target wins, then the camera's hit, then the pivot's.
+        /// </summary>
+        private (AimCandidate?, GameObject?) Pick(RulesGame game, FirstPersonPlayer player)
+        {
+            var eye = player.Eye.transform;
+            var view = _runner?.View;
+            if (RayOverride != null || view == null || view.View == ViewMode.First)
+            {
+                return PickAlong(game, player, RayOverride ?? new Ray(eye.position, eye.forward), 0f);
+            }
+            var pivot = view.Pivot;
+            var skip = ThirdPersonCamera.AimSkip(view.View, Vector3.Distance(eye.position, pivot));
+            var fromCamera = PickAlong(game, player, new Ray(eye.position, eye.forward), skip);
+            if (fromCamera.Item1 is { } c && Aiming.IsStepTarget(game, c))
+            {
+                return fromCamera;
+            }
+            var fromPivot = PickAlong(game, player, new Ray(pivot, eye.forward), 0f);
+            if (fromPivot.Item1 is { } p && Aiming.IsStepTarget(game, p))
+            {
+                return fromPivot;
+            }
+            return fromCamera.Item1 != null ? fromCamera : fromPivot;
+        }
+
+        /// <summary>main.js <c>firstInReach(skip)</c>: the nearest candidate beyond <paramref name="skip"/> metres, if in reach.</summary>
+        private (AimCandidate?, GameObject?) PickAlong(RulesGame game, FirstPersonPlayer player, Ray ray, float skip)
+        {
+            foreach (var (candidate, collider) in _ray!.Cast(ray))
+            {
+                if (candidate.Kind == AimKind.Ignore || candidate.Distance < skip)
+                {
+                    continue;
+                }
+                var aimed = Aiming.FirstInReach(game, new[] { candidate }, player.FeetX, player.FeetZ);
+                return (aimed, aimed != null ? collider.gameObject : null); // the nearest object blocks the ones behind it
+            }
+            return (null, null);
         }
 
         /// <summary>E (main.js keydown KeyE): the SCADA screen opens its view, anything else goes to <c>InteractWith</c>.</summary>

@@ -9,7 +9,8 @@ namespace HvGame.Game
 {
     /// <summary>
     /// Builds a station (T-88) at runtime from a <see cref="StationPlan"/>: a root "Station &lt;case id&gt;" at the slot,
-    /// turned by <c>facing_deg</c>, with one primitive per part in flat URP Simple Lit colours. Solid parts get box colliders
+    /// turned by <c>facing_deg</c>, with one primitive per part in URP Simple Lit (v1's textured sets per
+    /// <see cref="StationPart.Surface"/>, else the flat colour; T-264). Solid parts get box colliders
     /// (obstacles); targets, pick volumes, live parts and the SCADA screen get trigger colliders with a
     /// <see cref="StationTarget"/>, <see cref="StationLive"/> or <see cref="StationScreen"/> for the aim raycast (T-90);
     /// details get none. No rules: GameRunner (T-252) hands <see cref="BuiltStation.Data"/> to the rules' <c>Game</c>
@@ -30,7 +31,8 @@ namespace HvGame.Game
             [StationColour.Smoke] = new Color32(0x55, 0x55, 0x55, 0xFF),
         };
 
-        private static readonly Dictionary<Color32, Material> Materials = new Dictionary<Color32, Material>();
+        private static readonly Dictionary<SiteBuilder.MaterialKey, Material> Materials =
+            new Dictionary<SiteBuilder.MaterialKey, Material>();
 
         /// <summary>Builds the station of <paramref name="kase"/> at <paramref name="slot"/>.</summary>
         public static BuiltStation Build(Case kase, Slot slot, Transform? parent = null) =>
@@ -97,7 +99,7 @@ namespace HvGame.Game
             {
                 go = GameObject.CreatePrimitive(part.Shape == StationShape.Box ? PrimitiveType.Cube : PrimitiveType.Sphere);
                 go.name = part.Name;
-                var material = SiteBuilder.MaterialFor(Colours[part.Colour], Materials);
+                var material = SiteBuilder.MaterialFor(part.Surface, Colours[part.Colour], part.Tiling, Materials);
                 if (material != null)
                 {
                     go.GetComponent<Renderer>().sharedMaterial = material;

@@ -34,6 +34,15 @@ Details (read from the glTF JSON):
 - Attachment bones: `Head` (visor), `Wrist.R` (tool, glove), `Wrist.L` (glove), `Chest` (spark and smoke origin);
   three.js drops the dots from the names (`WristR`).
 
+### Unity (version 2)
+
+- `unity/Assets/Resources/Models/Worker.glb` is a byte-identical copy of `web/assets/models/Worker.glb` (same source,
+  author and CC0 licence; Git LFS like every Unity binary). It is imported in the Editor by glTFast
+  (`com.unity.cloud.gltfast`, pinned in `unity/Packages/manifest.json`), loaded from Resources by
+  `PlayerView` (T-265), scaled to 1.8 m and drawn with the project's URP greybox material in each glTF material's
+  base colour. `Idle`, `Walk` and `Run` are blended by speed through a PlayableGraph (no Animator Controller
+  asset); the other clips are not used yet. If the import is missing, a primitive worker stands in.
+
 ## Props
 
 | File | Source | Author | Licence | Size | Use |
@@ -68,6 +77,15 @@ desaturated and flattened to a light grey so that the material colour tints them
 packed into the `rm` map; the fence colour and opacity maps were merged into one RGBA PNG. Two further CC0 sets
 from the same search (Poly Haven Metal Plate as tread plate, ambientCG PaintedMetal017 as a danger sign) are not
 used and were left out.
+
+### Unity (version 2)
+
+The Unity client uses the same CC0 sets (T-264), copied to `unity/Assets/Textures/<Set>/` (Git LFS) with one URP
+Simple Lit material per set in `unity/Assets/Resources/Materials/`. Only the albedo and normal maps are copied (URP
+Simple Lit has no roughness map; each material takes v1's roughness as a constant); the gravel normal map is
+imported at 512 px. The Unity copy of `Fence_ChainLink_albedo.png` keeps the source's alpha (the wire) and sets every
+pixel's colour to v1's wire colour 0xc3c9ce, as v1 uses only the alpha. Authors, sources and licences are the same
+as in the table above; `REUSE.toml` annotates the image files in both folders (the `.meta` files are the project's own).
 
 ## Trailer
 
