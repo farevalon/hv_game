@@ -152,8 +152,12 @@ namespace HvGame.Game
             _logged = (Player.FeetX, Player.FeetZ, Time.unscaledTime);
         }
 
-        /// <summary>Feet movement since the last <c>[Player]</c> line that logs a new position, metres.</summary>
-        public const float PositionLogMinMetres = 0.5f;
+        /// <summary>
+        /// Feet movement since the last <c>[Player]</c> line that logs a new position, metres. Small (T-262), so the
+        /// line after the feet stop (at most a second later) is within 0.05 m of where they stopped and the CI
+        /// play-through's measured distance is not under-reported by up to half a metre.
+        /// </summary>
+        public const float PositionLogMinMetres = 0.05f;
 
         /// <summary>Shortest time between two <c>[Player] pos</c> lines, seconds.</summary>
         public const float PositionLogMinSeconds = 1f;
@@ -166,18 +170,27 @@ namespace HvGame.Game
         public static string PositionLine(float x, float z) =>
             FormattableString.Invariant($"[Player] pos x={x:0.00} z={z:0.00}");
 
-        // At most once a second, and only after the feet moved: never a line per frame.
+        /// <summary>
+        /// Whether a new <c>[Player] pos</c> line is due (pure, T-262): at least <see cref="PositionLogMinSeconds"/>
+        /// after the last line and at least <see cref="PositionLogMinMetres"/> away from its position, so never a
+        /// line per frame and none while standing still.
+        /// </summary>
+        public static bool PositionLogDue(float lastX, float lastZ, float lastAt, float x, float z, float now)
+        {
+            if (now - lastAt < PositionLogMinSeconds)
+            {
+                return false;
+            }
+            var dx = x - lastX;
+            var dz = z - lastZ;
+            return dx * dx + dz * dz >= PositionLogMinMetres * PositionLogMinMetres;
+        }
+
         private void LogPosition(FirstPersonPlayer player)
         {
             var now = Time.unscaledTime;
             var (x, z, t) = _logged;
-            if (now - t < PositionLogMinSeconds)
-            {
-                return;
-            }
-            var dx = player.FeetX - x;
-            var dz = player.FeetZ - z;
-            if (dx * dx + dz * dz < PositionLogMinMetres * PositionLogMinMetres)
+            if (!PositionLogDue(x, z, t, player.FeetX, player.FeetZ, now))
             {
                 return;
             }
