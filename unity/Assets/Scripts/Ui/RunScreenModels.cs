@@ -30,8 +30,8 @@ namespace HvGame.Game
 
     /// <summary>
     /// How to play (docs/unity-ui.md screen 16): the controls list of /play/ (web/js/help.js <c>CONTROLS</c>), in its
-    /// order and words, so the pause screens of both versions say the same. tests/test_unity_controls.py keeps the two
-    /// lists equal.
+    /// order and words, so the pause screens of both versions say the same, without the task panel (T), which the slice
+    /// does not have yet (T-274). tests/test_unity_controls.py keeps the two lists equal apart from it.
     /// </summary>
     public static class HowToPlay
     {
@@ -51,7 +51,6 @@ namespace HvGame.Game
             new ControlLine("inventory (PPE and tools)", "I"),
             new ControlLine("first / third person", "V"),
             new ControlLine("sound on/off", "M"),
-            new ControlLine("task panel", "T"),
             new ControlLine("pause", "Esc"),
         };
     }
