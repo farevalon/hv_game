@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity: v1 shapes and props (visual detail) (PR link pending, not merged yet)
+
+From the maintainer's play test on 2026-12-24 ("textures and details can be improved, too squared"). Only the
+look changes: live-part boxes, colliders, `BackgroundLive` and `StationData` stay as they were, so the trace parity
+holds.
+
+#### Changed
+
+- T-276: the transformer tank, the C01 cabinets and the kiosk's cabinet housings are rounded as in v1 (scene.js
+  `boxGeometry`: rounded vertical edges, bevelled top and bottom, the same extents). `ShapeMeshes` (Site) is the
+  pure mesh generator, with UVs in metres (scene.js `metricUv`) so the materials tile 1 / tile size
+  (`Surfaces.MetricTiling`); the builders draw the mesh at scale 1 and keep the box colliders. `ShapeTests`:
+  bounds, unit normals, outward faces, metric UVs, the built colliders.
+
 ### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), not merged yet)
 
 #### Added

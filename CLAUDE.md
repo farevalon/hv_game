@@ -160,7 +160,9 @@ Two halves joined by one JSON file:
   with the gate at `layout.start`, the route line start → approaches → start, the unfenced transformer with its
   bushings at 2.3 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
   traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
-  sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up.
+  sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up. `ShapeMeshes` (pure)
+  generates v1's shapes at real size with UVs in metres (T-276: the rounded housing of tank and cabinet-coloured
+  boxes); a part's `Mesh` says which, the builders swap it into the primitive at scale 1 and keep its box collider.
   `Assets/Scripts/Stations/` (T-88): `StationPlan.For(case, slot)` is a station as data (stations.js' builder for the
   case's `station`, in `StationTemplates`: `cabinet_24kv` and `control_room` only; others throw, so `RunPlan` gives them a bare approach, `Unbuilt`) and its `Data()` is
   the `StationData` for `Game`, equal to the traces' station input (`StationTests`); change a template together with

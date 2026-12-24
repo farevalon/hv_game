@@ -133,6 +133,20 @@ namespace HvGame.Game
             return (Round(u / tile), Round(v / tile));
         }
 
+        /// <summary>
+        /// Texture repeats per metre on a mesh whose UVs are metres (<see cref="ShapeMeshes"/>, scene.js <c>metricUv</c>):
+        /// 1 / tile size, as assets.js' <c>tex.repeat</c>; (1, 1) for the greybox.
+        /// </summary>
+        public static (double U, double V) MetricTiling(Surface surface)
+        {
+            if (surface == Surface.Greybox)
+            {
+                return (1, 1);
+            }
+            var repeat = Round(1 / TileM(surface));
+            return (repeat, repeat);
+        }
+
         private static double Round(double x) => Math.Max(0.01, Math.Round(x, 2));
     }
 }

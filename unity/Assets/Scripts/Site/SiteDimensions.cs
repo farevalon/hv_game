@@ -86,6 +86,12 @@ namespace HvGame.Game
         public const double ConductorSize = 0.04, ConductorY = 4.4,
             ConductorInsulatorR = 0.04, ConductorInsulatorH = 0.35, ConductorInsulatorY = 4.45;
 
+        /// <summary>
+        /// Corner radius of the rounded housings (cabinets, transformer tank), metres (scene.js:44
+        /// <c>userData.rounded = 0.035</c>); the box's extents stay the same.
+        /// </summary>
+        public const double RoundedRadiusM = 0.035;
+
         /// <summary>Voltage level of the background live parts (scene.js:226), a pool <c>voltage_levels</c> key.</summary>
         public const string BackgroundVoltage = "hv24";
     }

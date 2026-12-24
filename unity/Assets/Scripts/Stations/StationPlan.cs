@@ -118,9 +118,26 @@ namespace HvGame.Game
         /// <summary>The look (T-264): <see cref="DefaultSurface"/> of the colour unless the template sets another.</summary>
         public Surface Surface { get; internal set; }
 
-        /// <summary>Texture repeats on the part (<see cref="Surfaces.Tiling"/>).</summary>
-        public (double U, double V) Tiling =>
-            Surfaces.Tiling(Surface, Shape == StationShape.Box, Shape == StationShape.Sphere, W, H, D);
+        /// <summary>
+        /// Corner radius of a rounded housing, metres: boxes in the cabinet colour are rounded as scene.js:44
+        /// (<c>MAT.cabinet.userData.rounded</c>; thin ones stay sharp, <see cref="ShapeMeshes.EffectiveRadius"/>), else 0.
+        /// </summary>
+        public double Rounding =>
+            Shape == StationShape.Box && Colour == StationColour.Cabinet ? SiteDimensions.RoundedRadiusM : 0;
+
+        /// <summary>The mesh the builder draws (T-276): the rounded housing where <see cref="Rounding"/> applies.</summary>
+        public PartMesh Mesh => Kind != StationPartKind.Pick && Shape == StationShape.Box
+            && ShapeMeshes.IsRounded(W, H, D, Rounding)
+            ? PartMesh.Rounded
+            : PartMesh.Primitive;
+
+        /// <summary>
+        /// Texture repeats on the part: across the primitive by size (<see cref="Surfaces.Tiling"/>), or per metre on a
+        /// <see cref="ShapeMeshes"/> mesh (<see cref="Surfaces.MetricTiling"/>).
+        /// </summary>
+        public (double U, double V) Tiling => Mesh == PartMesh.Primitive
+            ? Surfaces.Tiling(Surface, Shape == StationShape.Box, Shape == StationShape.Sphere, W, H, D)
+            : Surfaces.MetricTiling(Surface);
 
         /// <summary>Centre x, metres (local).</summary>
         public double X { get; }

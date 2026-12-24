@@ -105,8 +105,24 @@ namespace HvGame.Game
         /// <summary>The look: v1's textured material or the flat greybox colour (T-264).</summary>
         public Surface Surface { get; }
 
-        /// <summary>Texture repeats on the part (<see cref="Surfaces.Tiling"/>).</summary>
-        public (double U, double V) Tiling => Surfaces.Tiling(Surface, Shape == SiteShape.Box, false, W, H, D);
+        /// <summary>
+        /// Corner radius of a rounded housing, metres: the transformer's weathered steel is rounded as scene.js:44
+        /// (<c>MAT.transformer.userData.rounded</c>), everything else is sharp (0).
+        /// </summary>
+        public double Rounding => Shape == SiteShape.Box && Surface == Surface.Weathered ? RoundedRadiusM : 0;
+
+        /// <summary>The mesh the builder draws (T-276): the rounded housing where <see cref="Rounding"/> applies.</summary>
+        public PartMesh Mesh => Shape == SiteShape.Box && ShapeMeshes.IsRounded(W, H, D, Rounding)
+            ? PartMesh.Rounded
+            : PartMesh.Primitive;
+
+        /// <summary>
+        /// Texture repeats on the part: across the primitive by size (<see cref="Surfaces.Tiling"/>), or per metre on a
+        /// <see cref="ShapeMeshes"/> mesh, whose UVs are metres (<see cref="Surfaces.MetricTiling"/>).
+        /// </summary>
+        public (double U, double V) Tiling => Mesh == PartMesh.Primitive
+            ? Surfaces.Tiling(Surface, Shape == SiteShape.Box, false, W, H, D)
+            : Surfaces.MetricTiling(Surface);
 
         /// <summary>Top y, metres.</summary>
         public double Top => Y + H;

@@ -60,12 +60,22 @@ namespace HvGame.Game
             go.transform.SetParent(parent, false);
             go.transform.localPosition = new Vector3((float)part.X, (float)(part.Y + part.H / 2), (float)part.Z);
             go.transform.localRotation = Quaternion.Euler(0f, (float)part.YawDeg, 0f);
-            // Unity's cylinder is 2 units high: half the height on y.
-            var sy = part.Shape == SiteShape.Cylinder ? part.H / 2 : part.H;
-            go.transform.localScale = new Vector3((float)part.W, (float)sy, (float)part.D);
+            var mesh = ShapeMesh(part.Mesh, part.W, part.H, part.D, part.Rounding);
+            if (mesh != null)
+            {
+                // A generated mesh is drawn at its real size (T-276).
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                go.transform.localScale = Vector3.one;
+            }
+            else
+            {
+                // Unity's cylinder is 2 units high: half the height on y.
+                var sy = part.Shape == SiteShape.Cylinder ? part.H / 2 : part.H;
+                go.transform.localScale = new Vector3((float)part.W, (float)sy, (float)part.D);
+            }
             // Every solid part gets a box collider (the cylinder's capsule would round the post tops); others none.
             var primitiveCollider = go.GetComponent<Collider>();
-            if (part.Shape == SiteShape.Cylinder || !part.Solid)
+            if (part.Shape != SiteShape.Box || !part.Solid)
             {
                 DestroyNow(primitiveCollider);
                 if (part.Solid)
@@ -73,11 +83,44 @@ namespace HvGame.Game
                     go.AddComponent<BoxCollider>();
                 }
             }
+            if (mesh != null && go.TryGetComponent<BoxCollider>(out var box))
+            {
+                // The collider stays the part's box, whatever the mesh draws inside it.
+                box.center = Vector3.zero;
+                box.size = new Vector3((float)part.W, (float)part.H, (float)part.D);
+            }
             if (material != null)
             {
                 go.GetComponent<Renderer>().sharedMaterial = material;
             }
             return go;
+        }
+
+        private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
+
+        /// <summary>
+        /// The generated mesh of a part of size w × h × d (one per kind and size, shared), or null for
+        /// <see cref="PartMesh.Primitive"/>, which keeps the primitive's own mesh.
+        /// </summary>
+        internal static Mesh? ShapeMesh(PartMesh kind, double w, double h, double d, double rounding)
+        {
+            if (kind == PartMesh.Primitive)
+            {
+                return null;
+            }
+            var key = System.FormattableString.Invariant($"{kind} {w:R} {h:R} {d:R} {rounding:R}");
+            if (Meshes.TryGetValue(key, out var mesh) && mesh != null)
+            {
+                return mesh;
+            }
+            var data = kind switch
+            {
+                PartMesh.Rounded => ShapeMeshes.RoundedBox(w, h, d, rounding),
+                _ => throw new System.ArgumentOutOfRangeException(nameof(kind), kind, null),
+            };
+            mesh = data.ToMesh(key);
+            Meshes[key] = mesh;
+            return mesh;
         }
 
         /// <summary>
