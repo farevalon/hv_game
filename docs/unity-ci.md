@@ -232,6 +232,40 @@ outside the repo, set `PW_NODE_MODULES` to its `node_modules`, then `node script
 (same Build files, Brotli with the decompression fallback) with a fixed canvas of `100vw` x `100vh` on the panel
 colour `#0C121C`, no margins or scroll bars, and `matchWebGLToCanvasSize`, so the render size follows the window.
 
+## WebGL play-through
+
+Software WebGL in a local browser takes a laptop to nearly full CPU, so the slice is played on the runner instead.
+After the `unity-webgl` upload, `unity-build` runs `node scripts/webgl_playthrough.mjs unity/Builds/WebGL --out
+webgl-playthrough --timeout 180`. It reuses the smoke test's static server and Chromium flags (`serve`, `LAUNCH_ARGS`
+from `scripts/webgl_smoke.mjs`) and emulates the pointer lock with an init script (headless Chromium may refuse
+it; Unity reads `document.pointerLockElement` and the `pointerlockchange` event). Then, at 1280x720:
+
+| Step | Input | Detected by | Screenshot |
+|---|---|---|---|
+| Start screen | none | Boot's `[Boot] seed ...` line | `01-start.png` |
+| Start | a click on the backdrop (keyboard focus), Enter, Tab + Enter, then clicks down the Start button's column (computed from `Start.uss` and the panel scale) | GameRunner's `[Game] run: ...` line | - |
+| HUD | a click right of the centre (LockCursor) | the same line | `02-hud.png` |
+| Inventory | I, then I again | not verified (no console line) | `03-inventory.png` |
+| Pause | Esc, then Esc again | not verified | `04-pause.png` |
+| Moved | a click, then W held 3 s | not verified | `05-moved.png` |
+
+A step without a console line keeps its screenshot and is reported as *not verified*, with whether the picture
+changed since the last shot; it never fails the run. The run fails on a console error (except the browser's own
+`favicon.ico` request), an `...Exception` in any console line, Boot's `Could not start the game`, the template's
+`[Template]` load error, an uncaught page error, or a wait longer than 180 s (the step has a 20-minute limit). On a
+failure it adds `99-failure.png`.
+
+The artifact `webgl-playthrough` (7 days, uploaded with `if: always()`) holds the screenshots, `console.log` (every
+console line with a time stamp and the script's own `[play]` lines, including which Start input worked and whether
+the pointer lock was held) and `summary.txt`. Download it from the run page (Actions -> Unity -> the run ->
+Artifacts) or with `gh run download <run id> --name webgl-playthrough`. A failed play-through fails the job, so Pages
+skips that run, but the `unity-webgl` build is still uploaded for debugging.
+
+`tests/js/webgl_playthrough.test.mjs` checks the pure parts (console classification, Start click points, panel
+scale, screenshot compare, summary, arguments, the pointer-lock shim) and `tests/test_workflows.py` the step, its
+order and the artifact. To run it on a downloaded build, as for the smoke test: `PW_NODE_MODULES=<folder>/node_modules
+node scripts/webgl_playthrough.mjs <build folder> --out <folder>` (on a machine that can afford software WebGL).
+
 ## Publishing at /unity/
 
 Version 2 goes live at `/unity/` on GitHub Pages only when it is playable (user decision, 2026-12-22). The switch is a

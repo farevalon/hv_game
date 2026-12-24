@@ -118,7 +118,11 @@ Two halves joined by one JSON file:
   `docs/development.md` (Unity project). `unity/.gitignore` keeps Library/Temp/Logs/UserSettings/Builds out.
   The WebGL build uses the project template `Assets/WebGLTemplates/HvGame` (full-window canvas); CI's `unity-build` job
   loads the built player headless with `scripts/webgl_smoke.mjs` and fails unless Boot logs `[Boot] seed`, because green
-  Editor tests do not prove the IL2CPP player works.
+  Editor tests do not prove the IL2CPP player works. After the build upload, `scripts/webgl_playthrough.mjs` (same
+  server and launch, pointer lock emulated) plays the slice headless: start screen, Start (Enter, Tab + Enter, then
+  clicks down the button's column) until GameRunner logs `[Game] run:`, HUD, I, Esc, W held; screenshots and
+  console log go to the `webgl-playthrough` artifact (7 days). Steps without a console line are "not verified", only
+  console errors, exceptions, page errors and time limits fail. Look at the slice there, not in a laptop browser.
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
   `SliceRoute.Route` in `Assets/Scripts/Boot/`, played when the address names no release; not a pool release, since
   a release needs 5 cases; `/v1/play/?seed=35` starts with C01 and draws E04, for comparison), simple geometry, released at `/unity/` and frozen at

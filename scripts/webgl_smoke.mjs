@@ -61,7 +61,11 @@ export function serve(root) {
   }));
 }
 
-async function loadPlaywright() {
+/** Chromium flags for software WebGL on a runner without a GPU (SwiftShader). */
+export const LAUNCH_ARGS = ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+
+/** Playwright from PW_NODE_MODULES (CI: a runner temp folder), else a plain import. */
+export async function loadPlaywright() {
   const dir = process.env.PW_NODE_MODULES;
   if (dir) return createRequire(path.join(dir, "noop.js"))("playwright");
   return import("playwright");
@@ -87,7 +91,7 @@ async function main() {
   const { server, url } = await serve(options.dir);
   const browser = await chromium.launch({
     headless: true,
-    args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    args: LAUNCH_ARGS,
   });
   let timer;
   try {

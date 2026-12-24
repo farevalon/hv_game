@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### CI: scripted WebGL play-through with screenshots (PR link pending, not merged yet)
+
+#### Added
+
+- `scripts/webgl_playthrough.mjs` (T-258): a scripted play-through of the built WebGL player in headless Chromium on
+  the runner, so the slice can be looked at without software WebGL on the maintainer's laptop (97 % CPU). It reuses
+  the smoke test's server and launch (`webgl_smoke.mjs` now exports `LAUNCH_ARGS` and `loadPlaywright`), emulates the
+  pointer lock, and after Boot's `[Boot] seed` line takes screenshots of the start screen, the HUD once GameRunner
+  logs `[Game] run:` (Start by Enter, Tab + Enter, or clicks down the Start button's column), the inventory (I), the
+  pause screen (Esc) and the view after holding W. Steps without a console line are reported as "not verified";
+  console errors, exceptions, Boot's load error, page errors and time limits fail.
+- `unity.yml` `unity-build`: runs it after the `unity-webgl` upload and uploads the screenshots, `console.log` and
+  `summary.txt` as the artifact `webgl-playthrough` (7 days, `if: always()`). Tests:
+  `tests/js/webgl_playthrough.test.mjs`, `tests/test_workflows.py`; docs: `docs/unity-ci.md#webgl-play-through`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,207,578,242 tokens (11,676 in / 3,896,463 out / 20,823,987 cache write / 1,182,846,116 cache read), API-equivalent cost $427.18 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#60 (all work since 2026-12-22), so the lines overlap.
+
 ### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas ([#60](https://github.com/farevalon/hv_game/pull/60), not merged yet)
 
 #### Fixed
