@@ -223,7 +223,11 @@ def test_pages_other_paths_unchanged(pages):
     assert "bash scripts/assemble_unity.sh builds/v2.0.0/game unity" in runs[frozen_v2]
     publish = runs.index("bash scripts/assemble_unity.sh unity-webgl")
     assert runs.index("bash scripts/assemble_frozen.sh frozen/v1 v1") < frozen_v2 < publish
-    assert (ROOT / "builds" / "v2.0.0" / "game" / "index.html").is_file()
+    game = ROOT / "builds" / "v2.0.0" / "game"
+    assert (game / "index.html").is_file()
+    # The whole build is committed: .gitignore's build/ rule once hid Build/ (case-insensitive on Windows).
+    for name in ("WebGL.loader.js", "WebGL.framework.js.unityweb", "WebGL.wasm.unityweb", "WebGL.data.unityweb"):
+        assert (game / "Build" / name).is_file(), f"builds/v2.0.0/game/Build/{name} is missing"
 
 
 BASH = shutil.which("bash")

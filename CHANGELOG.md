@@ -14,6 +14,12 @@ All notable changes to this project are documented here. The format follows
   the coming-soon page), next to v1's `/v1/play/`; no Release, no Unity, no LFS. `scripts/assemble_unity.sh` takes an
   optional target folder. Maintainer decision 2026-12-24.
 
+#### Fixed
+
+- #79 committed `builds/v2.0.0/game` without its `Build/` folder (the 14 MB of game files): `.gitignore`'s
+  `build/` rule matched it case-insensitively on Windows. `!builds/**/Build/` un-ignores it, the four files are
+  added byte for byte, and `test_workflows.py` checks they exist.
+
 #### Changed
 
 - `docs/versions.md`, README, user guide and CLAUDE.md name the address; `test_workflows.py` covers the step, the

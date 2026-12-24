@@ -2,6 +2,8 @@
 __pycache__/
 *.py[oc]
 build/
+# ...but not the Build/ folder of the frozen game builds (git on Windows matches build/ case-insensitively)
+!builds/**/Build/
 dist/
 wheels/
 *.egg-info
