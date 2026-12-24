@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using System.Linq;
 using HvGame.Game;
@@ -107,8 +106,8 @@ namespace HvGame.Tests
             // +z); here glTFast's axis conversion has to keep its front along the player's forward. The toes (Foot ->
             // Foot_end bones) of both feet, averaged on the ground plane, must point forward, not back.
             var bones = view.Model.GetComponentsInChildren<Transform>()
-                .GroupBy(t => t.name, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+                .GroupBy(t => t.name, System.StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First(), System.StringComparer.Ordinal);
             var toes = Vector3.zero;
             foreach (var side in new[] { "L", "R" })
             {
