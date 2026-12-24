@@ -251,6 +251,7 @@ it; Unity reads `document.pointerLockElement` and the `pointerlockchange` event)
 | Inventory | I, then I again | not verified (no console line) | `03-inventory.png` |
 | Pause | Esc, then Esc again | not verified | `04-pause.png` |
 | Moved | a click, then W held 3 s | GameRunner's `[Player] spawn` / `[Player] pos` lines: verified when the feet moved more than 0.3 m (T-261); otherwise the run fails (T-262) | `05-moved.png` |
+| First person | V, then V again (T-265) | `PlayerView`'s `[Player] view first` line: verified if seen; never fails the run. The game starts in third person, so the HUD and moved shots show the worker | `07-first-person.png` |
 
 GameRunner logs `[Player] pos` at most once a second and only after the feet moved at least 0.05 m
 (`GameRunner.PositionLogDue`), so the line after the feet stop is within 0.05 m of where they stopped and the

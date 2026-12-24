@@ -71,10 +71,14 @@ namespace HvGame.Tests
             return ((float)(target.X + dx / length * d), (float)(target.Z + dz / length * d));
         }
 
-        /// <summary>Puts the feet at (x, z) and turns the camera centre onto <paramref name="point"/>.</summary>
+        /// <summary>
+        /// Puts the feet at (x, z) and turns the camera centre onto <paramref name="point"/>, in first person (the
+        /// third-person aim is <see cref="PlayerViewTests"/>'s: there the camera moves with the pitch).
+        /// </summary>
         private static void LookAt(FirstPersonPlayer player, float x, float z, Vector3 point)
         {
             player.Teleport(x, z, PlayerMotion.YawTowards(point.x - x, point.z - z));
+            GameRunner.Current?.View?.SetView(ViewMode.First);
             var eye = player.Eye.transform.position;
             var horizontal = Mathf.Sqrt((point.x - eye.x) * (point.x - eye.x) + (point.z - eye.z) * (point.z - eye.z));
             var pitch = Mathf.Atan2(eye.y - point.y, horizontal); // positive looks down

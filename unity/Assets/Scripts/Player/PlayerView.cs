@@ -1,0 +1,399 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.InputSystem;
+using UnityEngine.Playables;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// The camera mode and the worker model of the player (T-265, web/js/controls.js and web/js/player.js): third
+    /// person over the shoulder by default, as on /play/, V (the ToggleView action) switches to first person and back.
+    /// In third person the camera is pulled in when a wall or the fence is between the pivot and the camera (a ray from
+    /// the pivot; <see cref="ThirdPersonCamera.Distance"/> takes the hit distance). The worker is v1's model
+    /// (<c>Resources/Models/Worker.glb</c>, CC0, imported by glTFast) with its idle / walk / run clips blended by speed
+    /// (<see cref="WorkerBlend"/>, played through a PlayableGraph, so no Animator Controller asset is needed); if the
+    /// model is not there, a primitive worker (capsule body, sphere head, v1's yellow hard hat) stands in. The model
+    /// is hidden in first person. Display only: <c>Game</c> still gets the feet x/z and elevation from
+    /// <see cref="FirstPersonPlayer"/>, never camera data.
+    /// </summary>
+    [RequireComponent(typeof(FirstPersonPlayer))]
+    public sealed class PlayerView : MonoBehaviour
+    {
+        /// <summary>The worker model's path under <c>Assets/Resources</c> (the glb, without extension).</summary>
+        public const string WorkerResource = "Models/Worker";
+
+        /// <summary>The worker's height, metres (player.js:9 <c>WORKER_HEIGHT_M</c>).</summary>
+        public const float WorkerHeight = 1.8f;
+
+        /// <summary>The model's bind-pose height with the hard hat when its bounds are unusable, metres (player.js:239).</summary>
+        public const float WorkerBindHeight = 1.86f;
+
+        /// <summary>v1's hard hat colour (player.js:77 <c>COLOURS.helmet.hard_hat</c>), for the primitive worker.</summary>
+        public static readonly Color32 HardHat = new Color32(0xf2, 0xc2, 0x00, 0xff);
+
+        /// <summary>v1's work suit colour (player.js:76 <c>COLOURS.suit.work</c>), for the primitive worker.</summary>
+        public static readonly Color32 Suit = new Color32(0x4a, 0x6f, 0xa5, 0xff);
+
+        /// <summary>v1's skin colour (player.js:155), for the primitive worker.</summary>
+        public static readonly Color32 Skin = new Color32(0xd9, 0xa0, 0x7a, 0xff);
+
+        private readonly RaycastHit[] _hits = new RaycastHit[16];
+        private readonly WorkerBlend _blend = new WorkerBlend();
+        private readonly Dictionary<Color32, Material> _materials = new Dictionary<Color32, Material>();
+        private PlayableGraph _graph;
+        private AnimationMixerPlayable _mixer;
+        private readonly AnimationClipPlayable?[] _clips = new AnimationClipPlayable?[3];
+        private PlayerActions? _actions;
+        private Vector3 _lastFeet;
+        private float _speed;
+
+        /// <summary>The player this view belongs to.</summary>
+        public FirstPersonPlayer Player { get; private set; } = null!;
+
+        /// <summary>The current camera mode.</summary>
+        public ViewMode View { get; private set; } = ViewMode.Third;
+
+        /// <summary>False forces first person and V cannot switch back (VR, controls.js <c>allowThirdPerson</c>).</summary>
+        public bool AllowThirdPerson { get; set; } = true;
+
+        /// <summary>The worker model (the glb's instance, or the primitive stand-in).</summary>
+        public GameObject? Model { get; private set; }
+
+        /// <summary>True if <see cref="Model"/> is v1's worker from the glb, false for the primitive stand-in.</summary>
+        public bool ModelFromGlb { get; private set; }
+
+        /// <summary>The names of the clips found for idle, walk and run (null where the model has none).</summary>
+        public IReadOnlyList<string?> ClipNames => _clipNames;
+
+        private readonly string?[] _clipNames = new string?[3];
+
+        /// <summary>True while the worker model is shown (third person).</summary>
+        public bool ModelVisible => Model != null && Model.activeSelf;
+
+        /// <summary>The distance from the pivot the third-person camera was put at in the last placement, metres.</summary>
+        public float CameraDistance { get; private set; }
+
+        /// <summary>The point the camera orbits (world): <see cref="ThirdPersonCamera.PivotHeight"/> above the feet.</summary>
+        public Vector3 Pivot => transform.position + Vector3.up * (ThirdPersonCamera.PivotHeight + Player.Elevation);
+
+        /// <summary>Called with the new mode after <see cref="SetView"/> or <see cref="Toggle"/>.</summary>
+        public event Action<ViewMode>? Changed;
+
+        /// <summary>The console line when the view changes (the CI play-through reads it for its "V" step).</summary>
+        public static string ViewLine(ViewMode view) => view == ViewMode.First ? "[Player] view first" : "[Player] view third";
+
+        /// <summary>Adds the view to <paramref name="player"/>: builds the worker, starts in third person.</summary>
+        public static PlayerView Attach(FirstPersonPlayer player)
+        {
+            var view = player.gameObject.AddComponent<PlayerView>();
+            view.Init(player);
+            return view;
+        }
+
+        /// <summary>Sets the mode (third person only if allowed), shows or hides the model and places the camera.</summary>
+        public ViewMode SetView(ViewMode view)
+        {
+            var next = view == ViewMode.Third && AllowThirdPerson ? ViewMode.Third : ViewMode.First;
+            var changed = next != View;
+            View = next;
+            if (Model != null)
+            {
+                Model.SetActive(View == ViewMode.Third);
+            }
+            Place();
+            if (changed)
+            {
+                Debug.Log(ViewLine(View));
+                Changed?.Invoke(View);
+            }
+            return View;
+        }
+
+        /// <summary>V: the other mode (controls.js <c>toggleView</c>).</summary>
+        public ViewMode Toggle() => SetView(ThirdPersonCamera.Next(View, AllowThirdPerson));
+
+        /// <summary>
+        /// Puts the camera for the mode: at the eye in first person; in third person at the shoulder offset, pulled in
+        /// by the nearest obstacle on the ray from the pivot (triggers and the player's own colliders do not count).
+        /// Called every LateUpdate, after the player moved and turned; tests call it directly.
+        /// </summary>
+        public void Place()
+        {
+            var eye = Player.Eye;
+            if (eye == null)
+            {
+                return;
+            }
+            var pitch = Player.Pitch;
+            float? hit = null;
+            if (View == ViewMode.Third)
+            {
+                var (dx, dy, dz) = ThirdPersonCamera.Direction(pitch);
+                var direction = transform.TransformDirection(new Vector3(dx, dy, dz));
+                hit = NearestObstacle(Pivot, direction, ThirdPersonCamera.MaxDistance);
+            }
+            var (x, y, z) = ThirdPersonCamera.LocalPosition(View, pitch, hit);
+            eye.transform.localPosition = new Vector3(x, y + Player.Elevation, z);
+            CameraDistance = View == ViewMode.Third ? ThirdPersonCamera.Distance(pitch, hit) : 0f;
+        }
+
+        private float? NearestObstacle(Vector3 origin, Vector3 direction, float max)
+        {
+            var count = Physics.RaycastNonAlloc(origin, direction, _hits, max, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            float? nearest = null;
+            for (var i = 0; i < count; i++)
+            {
+                var h = _hits[i];
+                if (h.collider.transform.IsChildOf(transform))
+                {
+                    continue; // the player's own capsule (and any part of the model)
+                }
+                if (nearest == null || h.distance < nearest)
+                {
+                    nearest = h.distance;
+                }
+            }
+            return nearest;
+        }
+
+        private void Init(FirstPersonPlayer player)
+        {
+            Player = player;
+            _lastFeet = transform.position;
+            Model = LoadWorker() ?? BuildPrimitiveWorker();
+            Model.transform.SetParent(transform, false);
+            _actions = player.Actions;
+            if (_actions != null)
+            {
+                _actions.ToggleView.performed += OnToggleView;
+            }
+            Model.SetActive(View == ViewMode.Third);
+            Place();
+        }
+
+        // main.js keydown KeyV: not while an overlay is open (InputEnabled is false then, and during the death sequence).
+        private void OnToggleView(InputAction.CallbackContext _)
+        {
+            if (Player.InputEnabled)
+            {
+                Toggle();
+            }
+        }
+
+        private void LateUpdate()
+        {
+            var dt = Time.deltaTime;
+            var feet = transform.position;
+            if (dt > 0f)
+            {
+                var moved = new Vector2(feet.x - _lastFeet.x, feet.z - _lastFeet.z).magnitude;
+                // A respawn teleports the feet: not a run. Eased so one long frame does not jerk the blend.
+                var speed = moved / dt > PlayerMotion.RunSpeed * 2 ? 0f : moved / dt;
+                _speed += (speed - _speed) * Mathf.Min(1f, dt * 12f);
+            }
+            _lastFeet = feet;
+            Animate(dt);
+            Place();
+        }
+
+        private void OnDestroy()
+        {
+            if (_actions != null)
+            {
+                _actions.ToggleView.performed -= OnToggleView;
+                _actions = null;
+            }
+            if (_graph.IsValid())
+            {
+                _graph.Destroy();
+            }
+            foreach (var material in _materials.Values)
+            {
+                SiteBuilder.DestroyNow(material);
+            }
+            _materials.Clear();
+        }
+
+        private void Animate(float dt)
+        {
+            if (!_graph.IsValid())
+            {
+                return;
+            }
+            _blend.Update(_speed, dt);
+            var walk = _blend.Walk + (_clips[2] == null ? _blend.Run : 0f);
+            SetWeight(0, _blend.Idle);
+            SetWeight(1, walk);
+            SetWeight(2, _blend.Run);
+            _clips[1]?.SetSpeed(WorkerBlend.WalkTimeScale(_speed));
+            _clips[2]?.SetSpeed(WorkerBlend.RunTimeScale(_speed));
+        }
+
+        private void SetWeight(int input, float weight)
+        {
+            if (_clips[input] != null)
+            {
+                _mixer.SetInputWeight(input, weight);
+            }
+        }
+
+        /// <summary>v1's worker from the glb (null if it is not imported, e.g. glTFast missing).</summary>
+        private GameObject? LoadWorker()
+        {
+            var prefab = Resources.Load<GameObject>(WorkerResource);
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[Player] worker model Resources/{WorkerResource} not found; using the primitive worker");
+                return null;
+            }
+            var model = Instantiate(prefab);
+            model.name = "Worker";
+            ModelFromGlb = true;
+            // Scaled to 1.8 m, as player.js (the bind pose with the hard hat is about 1.86 m).
+            var bounds = new Bounds();
+            var first = true;
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                if (first)
+                {
+                    bounds = r.bounds;
+                    first = false;
+                }
+                else
+                {
+                    bounds.Encapsulate(r.bounds);
+                }
+            }
+            var height = !first && bounds.size.y > 1f && bounds.size.y < 3f ? bounds.size.y : WorkerBindHeight;
+            model.transform.localScale *= WorkerHeight / height;
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                if (r is SkinnedMeshRenderer skinned)
+                {
+                    skinned.updateWhenOffscreen = true; // player.js: the bind-pose bounds do not follow the clips
+                }
+                Recolour(r);
+            }
+            foreach (var c in model.GetComponentsInChildren<Collider>(true))
+            {
+                SiteBuilder.DestroyNow(c); // display only: the CharacterController is the body
+            }
+            SetUpClips(model);
+            return model;
+        }
+
+        // The glb's materials use glTFast's shader graphs; the worker is drawn with the project's URP greybox material
+        // in each material's base colour instead (one shader for the whole scene, as the greybox site; T-260).
+        private void Recolour(Renderer renderer)
+        {
+            var shared = renderer.sharedMaterials;
+            var changed = false;
+            for (var i = 0; i < shared.Length; i++)
+            {
+                var m = shared[i];
+                if (m == null)
+                {
+                    continue;
+                }
+                Color? colour = m.HasProperty("baseColorFactor") ? m.GetColor("baseColorFactor")
+                    : m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor")
+                    : m.HasProperty("_Color") ? m.GetColor("_Color")
+                    : (Color?)null;
+                if (colour is not { } c)
+                {
+                    continue;
+                }
+                var copy = SiteBuilder.MaterialFor(c, _materials);
+                if (copy != null)
+                {
+                    shared[i] = copy;
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                renderer.sharedMaterials = shared;
+            }
+        }
+
+        private void SetUpClips(GameObject model)
+        {
+            var clips = Resources.LoadAll<AnimationClip>(WorkerResource);
+            var wanted = new[] { WorkerBlend.IdleClip, WorkerBlend.WalkClip, WorkerBlend.RunClip };
+            var found = new AnimationClip?[3];
+            foreach (var clip in clips)
+            {
+                for (var i = 0; i < wanted.Length; i++)
+                {
+                    if (found[i] == null && WorkerBlend.IsClip(clip.name, wanted[i]))
+                    {
+                        found[i] = clip;
+                        _clipNames[i] = clip.name;
+                    }
+                }
+            }
+            if (found[0] == null && found[1] == null)
+            {
+                Debug.LogWarning("[Player] worker model has no Idle or Walk clip; it stands still");
+                return;
+            }
+            var animator = model.GetComponentInChildren<Animator>();
+            if (animator == null)
+            {
+                animator = model.AddComponent<Animator>();
+            }
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.applyRootMotion = false;
+            _graph = PlayableGraph.Create("Worker");
+            _graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+            _mixer = AnimationMixerPlayable.Create(_graph, found.Length);
+            for (var i = 0; i < found.Length; i++)
+            {
+                if (found[i] is { } clip)
+                {
+                    var playable = AnimationClipPlayable.Create(_graph, clip);
+                    _graph.Connect(playable, 0, _mixer, i);
+                    _clips[i] = playable;
+                }
+            }
+            var output = AnimationPlayableOutput.Create(_graph, "Worker", animator);
+            output.SetSourcePlayable(_mixer);
+            SetWeight(0, 1f);
+            _graph.Play();
+        }
+
+        /// <summary>The stand-in when the glb is missing: capsule body, sphere head, hard hat; no colliders.</summary>
+        private GameObject BuildPrimitiveWorker()
+        {
+            ModelFromGlb = false;
+            var root = new GameObject("Worker (primitive)");
+            Part(root, PrimitiveType.Capsule, "Body", new Vector3(0f, 0.8f, 0f), new Vector3(0.45f, 0.75f, 0.3f), Suit);
+            Part(root, PrimitiveType.Sphere, "Head", new Vector3(0f, 1.6f, 0f), Vector3.one * 0.24f, Skin);
+            Part(root, PrimitiveType.Sphere, "Hard hat", new Vector3(0f, 1.68f, 0f), new Vector3(0.28f, 0.16f, 0.3f),
+                HardHat);
+            return root;
+        }
+
+        private void Part(GameObject root, PrimitiveType type, string name, Vector3 position, Vector3 scale,
+            Color32 colour)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            SiteBuilder.DestroyNow(go.GetComponent<Collider>());
+            go.transform.SetParent(root.transform, false);
+            go.transform.localPosition = position;
+            go.transform.localScale = scale;
+            var material = SiteBuilder.MaterialFor(colour, _materials);
+            if (material != null)
+            {
+                go.GetComponent<Renderer>().sharedMaterial = material;
+            }
+        }
+    }
+}

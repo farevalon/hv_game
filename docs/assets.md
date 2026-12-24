@@ -34,6 +34,15 @@ Details (read from the glTF JSON):
 - Attachment bones: `Head` (visor), `Wrist.R` (tool, glove), `Wrist.L` (glove), `Chest` (spark and smoke origin);
   three.js drops the dots from the names (`WristR`).
 
+### Unity (version 2)
+
+- `unity/Assets/Resources/Models/Worker.glb` is a byte-identical copy of `web/assets/models/Worker.glb` (same source,
+  author and CC0 licence; Git LFS like every Unity binary). It is imported in the Editor by glTFast
+  (`com.unity.cloud.gltfast`, pinned in `unity/Packages/manifest.json`), loaded from Resources by
+  `PlayerView` (T-265), scaled to 1.8 m and drawn with the project's URP greybox material in each glTF material's
+  base colour. `Idle`, `Walk` and `Run` are blended by speed through a PlayableGraph (no Animator Controller
+  asset); the other clips are not used yet. If the import is missing, a primitive worker stands in.
+
 ## Props
 
 | File | Source | Author | Licence | Size | Use |

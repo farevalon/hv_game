@@ -19,6 +19,7 @@ import {
   panelScale,
   parsePlayArgs,
   parsePlayerLine,
+  parseViewLine,
   shotsDiffer,
   startClickPoints,
   summarize,
@@ -243,4 +244,18 @@ test("moved is verified only when the feet moved more than 0.3 m while W was hel
   // main() fails the run on an unverified "moved" (T-262).
   const script = readFileSync(new URL("../../scripts/webgl_playthrough.mjs", import.meta.url), "utf-8");
   assert.match(script, /if \(!moved\.verified\) \{[^}]*failures\.push\(`moved: \$\{moved\.note\}`\)/s);
+});
+
+test("PlayerView's view lines parse (T-265); the V step takes 07-first-person.png and never fails the run", () => {
+  assert.equal(parseViewLine("[Player] view first"), "first");
+  assert.equal(parseViewLine("UnityLoader: [Player] view third"), "third");
+  assert.equal(parseViewLine("[Player] view firstly"), null);
+  assert.equal(parseViewLine("[Player] pos x=1 z=1"), null);
+  assert.equal(classifyPlay({ type: "log", text: "[Player] view first" }), null);
+  const script = readFileSync(new URL("../../scripts/webgl_playthrough.mjs", import.meta.url), "utf-8");
+  assert.match(script, /press\("v", "V \(first person\)"\)/);
+  assert.match(script, /"07-first-person\.png"/);
+  assert.match(script, /press\("v", "V \(back to third person\)"\)/);
+  const step = script.slice(script.indexOf('press("v", "V (first person)")'), script.indexOf('V (back to third person)'));
+  assert.doesNotMatch(step, /failures\.push/, "the V step is optional");
 });

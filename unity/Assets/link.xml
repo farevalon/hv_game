@@ -4,6 +4,8 @@
   Capsule and Cylinder: CapsuleCollider), so engine code stripping (stripEngineCode, WebGL stripping level 3)
   removes the collider classes it cannot see used: the WebGL player then logged "Can't add component because
   class 'CapsuleCollider' doesn't exist!" for every cylinder (found by the CI play-through, T-258).
+  The worker model (T-265) is loaded from Resources and animated through a PlayableGraph: its Animator and
+  SkinnedMeshRenderer come from the imported glb, so they are kept here too.
   Only Assets/link.xml counts; a link.xml inside a package is ignored.
 -->
 <linker>
@@ -16,5 +18,9 @@
   <assembly fullname="UnityEngine.CoreModule">
     <type fullname="UnityEngine.MeshFilter" preserve="all"/>
     <type fullname="UnityEngine.MeshRenderer" preserve="all"/>
+    <type fullname="UnityEngine.SkinnedMeshRenderer" preserve="all"/>
+  </assembly>
+  <assembly fullname="UnityEngine.AnimationModule">
+    <type fullname="UnityEngine.Animator" preserve="all"/>
   </assembly>
 </linker>

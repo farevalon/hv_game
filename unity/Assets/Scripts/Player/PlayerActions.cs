@@ -50,7 +50,7 @@ namespace HvGame.Game
         /// <summary>Q: next tool (T-248).</summary>
         public InputAction NextTool => Map["NextTool"];
 
-        /// <summary>V: first / third person (not used by the v2.0 slice).</summary>
+        /// <summary>V: first / third person (<see cref="PlayerView"/>, T-265).</summary>
         public InputAction ToggleView => Map["ToggleView"];
 
         /// <summary>T: task panel / legend.</summary>
