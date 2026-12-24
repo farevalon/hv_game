@@ -8,7 +8,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 |---|---|---|---|
 | 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; build in `builds/v2.0.0/` (double-click launcher), not published online |
-| 3 | Godot | desktop, then VR (Quest) | planned (T-267 research, T-268 plan; [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
+| 3 | Godot | desktop, then VR (Quest) | planned (T-268 plan; [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
 | 5 | Unreal Engine | desktop and VR | backlog (T-285) |
 

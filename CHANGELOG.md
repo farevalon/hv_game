@@ -6,7 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2.0.0 build in the repository, double-click to play ([#79](https://github.com/farevalon/hv_game/pull/79), not merged yet)
+### Version 3 research (Godot) ([#80](https://github.com/farevalon/hv_game/pull/80), not merged yet)
+
+#### Added
+
+- `docs/godot-v3-research.md` (T-267): research for version 3 with sources checked on 2026-12-24 and a
+  recommendation: Godot 4.8 .NET (C#, .NET 10) reusing `rules/HvGame.Rules` by project reference on desktop and
+  Quest after a spike (C# on Android is experimental; fallback a GDScript rules twin for Quest, checked against
+  `tests/parity`), OpenXR with the vendors plugin and Godot XR Tools, Compatibility renderer, one project with a
+  desktop and an XR rig over one action layer, CI-only exports (Windows, Quest APK) with GdUnit4 tests, risks and
+  open decisions. In the docs nav after the VR MVP design; linked from `docs/versions.md`.
+
+#### Changed
+
+- Board: T-267 to review.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,474,712,543 tokens (15,094 in / 4,862,285 out / 24,529,416 cache write / 1,445,305,748 cache read), API-equivalent cost $521.09 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#78 (all work since 2026-12-22), so the lines overlap.
+
+### Version 2.0.0 build in the repository, double-click to play ([#79](https://github.com/farevalon/hv_game/pull/79), merged 2026-12-24)
 
 #### Added
 
@@ -25,7 +44,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,469,334,095 tokens (14,998 in / 4,827,917 out / 24,441,500 cache write / 1,440,049,680 cache read), API-equivalent cost $518.89 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#78 (all work since 2026-12-22), so the lines overlap.
 
-### Freeze version 2 (Unity WebGL slice) as tag v2.0.0 ([#78](https://github.com/farevalon/hv_game/pull/78), not merged yet)
+### Freeze version 2 (Unity WebGL slice) as tag v2.0.0 ([#78](https://github.com/farevalon/hv_game/pull/78), merged 2026-12-24)
 
 #### Added
 
