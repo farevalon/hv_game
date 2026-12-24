@@ -438,7 +438,9 @@ and a run label ("seed 7, v2.0.0 slice"). Click **Start**. The address takes the
 | click into the view, then mouse | look around. The keys move the worker at once; mouse look starts after one click (the browser's pointer lock). Until then a "Click to look around" hint shows |
 | `E` | act on the aimed object: interact, answer, put on; on the kiosk's SCADA screen, open it full screen (`Esc` or `E` closes it) |
 | `1`–`4` or click | answer a question |
+| `1`–`9` (also the numpad) or mouse wheel, `Q` | choose the tool in your hand from the tools you carry (`Q`: the next one) |
 | `X` | use the tool in hand |
+| `C` | climb down a ladder (the slice has none) |
 | `I` | inventory (PPE and tools) |
 | `V` | first / third person (third person by default) |
 | `M` | sound on / off (remembered by the browser) |
@@ -448,10 +450,10 @@ The pause screen shows the current task and the stopped clocks. It has **Resume*
 mouse back, so you can look around at once), **Restart this route**, **New random route**, the **Reduce flashing**
 checkbox and the list of controls. Losing the mouse (`Esc` or switching windows) also pauses the game.
 
-The pause list also names `1`–`9` / mouse wheel (tool in hand), `Q` (next tool), `C` (climb down) and `T` (task
-panel), the keys of `/play/`. They are bound in version 2, but do nothing in the slice: its two stations need no
-tool in hand and no ladder, and the slice has no task panel yet. A gamepad is bound as well (left stick moves,
-right stick looks, A acts, X uses, Y inventory, Start pauses), but it is not part of the play tests.
+The tool keys work as on `/play/`, although the slice's two stations need no tool in hand (E04's extinguisher is
+taken in the inventory) and no ladder. `T` (task panel) is not in the slice. A gamepad is bound as well (left stick
+moves, right stick looks, A acts, X uses, Y inventory, Start pauses, left shoulder sound), but it is not part of the
+play tests.
 
 ### Colours and flashing
 
@@ -464,7 +466,7 @@ right stick looks, A acts, X uses, Y inventory, Start pauses), but it is not par
 ### Not in the slice yet
 
 The other ten cases and three emergencies, the task panel, Guide me, the in-scene SCADA screen, the held-tool view
-model, the worker's PPE colours and death and ladder poses, VR and touch come in later versions. See
+model, the worker's PPE colours and ladder pose, VR and touch come in later versions. See
 [Future features](future-features.md).
 
 ### Known limits

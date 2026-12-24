@@ -6,7 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: slice follow-ups, tool keys and controls ([#75](https://github.com/farevalon/hv_game/pull/75), not merged yet)
+### Release review of the v2.0.0 slice; v3 assistant plan (PR not opened yet)
+
+#### Added
+
+- T-280: `docs/godot-v3-assistant.md`, the plan for version 3's agentic RAG safety assistant (desktop and Quest, only
+  between stations and in the report), in the docs nav; T-280 in backlog.
+- Board: T-281 (CLAUDE.md play-through paragraph after T-262) planned; T-282 (mouse-wheel step parity) and T-283
+  (unconditional test asserts) in backlog, deferred.
+
+#### Changed
+
+- T-105 release review: T-96, T-192, T-253, T-257, T-269, T-270, T-273, T-274 and T-275 to testing (the maintainer's
+  play test and CI's play-through); T-106, T-249, T-262, T-271, T-272 and T-105 to done. T-254 and T-255 back to
+  backlog, deferred after v2.0.0 (maintainer: essentials only, 2026-12-24), with T-282 and T-283 listed in
+  `docs/future-features.md`. T-103, T-195 and T-196 stay planned for the maintainer.
+- `docs/future-features.md`: T-99 and T-193 no longer list the inventory click and the death clip (T-270, T-275),
+  T-229 names the textures and worker (T-264, T-265), T-102 moved to superseded (T-256, T-258), and the mobile and
+  touch tasks are no longer called version 3 (now Godot, T-267).
+- README, user guide and requirements map: the slice's tool keys (1-9, numpad, wheel, Q, C) work since T-274; only T
+  is left out. The worker's fall on electrocution (T-275) is no longer listed as missing.
+
+#### Fixed
+
+- CHANGELOG: #74 and #75 merged 2026-12-24, #48 and #50 merged 2026-12-23; #55's leftover "usage line pending" and
+  #65's repeated "App LLM usage" removed.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,443,099,008 tokens (14,716 in / 4,745,460 out / 24,182,034 cache write / 1,414,156,798 cache read), API-equivalent cost $510.47 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#75 (all work since 2026-12-22), so the lines overlap.
+
+### Unity: slice follow-ups, tool keys and controls ([#75](https://github.com/farevalon/hv_game/pull/75), merged 2026-12-24)
 
 #### Added
 
@@ -27,7 +57,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,414,019,163 tokens (14,362 in / 4,634,914 out / 23,924,310 cache write / 1,385,445,577 cache read), API-equivalent cost $501.12 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#74 (all work since 2026-12-22), so the lines overlap.
 
-### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), not merged yet)
+### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), merged 2026-12-24)
 
 #### Added
 
@@ -231,8 +261,9 @@ All notable changes to this project are documented here. The format follows
   of the model; CLAUDE.md and `docs/unity-ci.md` describe the view and the new play-through step.
 - Board: T-265 to in_progress, then to review.
 
-**Claude Code usage:** 1 session, 1,325,667,452 tokens (13,316 in / 4,381,161 out / 22,783,430 cache write / 1,298,489,545 cache read), API-equivalent cost $471.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#65 (all work since 2026-12-22), so the lines overlap. **App LLM
-usage:** none (the game makes no LLM calls).
+#### Usage
+
+**Claude Code usage:** 1 session, 1,325,667,452 tokens (13,316 in / 4,381,161 out / 22,783,430 cache write / 1,298,489,545 cache read), API-equivalent cost $471.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#65 (all work since 2026-12-22), so the lines overlap.
 
 ### Unity: v1 textures on the site and stations ([#64](https://github.com/farevalon/hv_game/pull/64), merged 2026-12-24)
 
@@ -607,10 +638,6 @@ usage:** none (the game makes no LLM calls).
 
 #### Usage
 
-Usage line pending: generated with `scripts/usage.py` when the PR is opened.
-
-#### Usage
-
 **Claude Code usage:** 1 session, 991,113,765 tokens (9,834 in / 3,236,781 out / 18,101,333 cache write / 969,765,817 cache read), API-equivalent cost $356.89 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#54 (all work since 2026-12-22), so the lines overlap.
 
 ### v2.0 slice: station builders for C01 and the E04 kiosk ([#54](https://github.com/farevalon/hv_game/pull/54), merged 2026-12-23)
@@ -729,7 +756,7 @@ Usage line pending: generated with `scripts/usage.py` when the PR is opened.
 
 **Claude Code usage:** 1 session, 805,374,695 tokens (8,460 in / 2,801,412 out / 15,756,389 cache write / 786,808,434 cache read), API-equivalent cost $297.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#50 (all work since 2026-12-22), so the lines overlap.
 
-### Version 2, Unity boot and WebGL build ([#50](https://github.com/farevalon/hv_game/pull/50), not merged yet)
+### Version 2, Unity boot and WebGL build ([#50](https://github.com/farevalon/hv_game/pull/50), merged 2026-12-23)
 
 #### Added
 
@@ -789,7 +816,7 @@ Usage line pending: generated with `scripts/usage.py` when the PR is opened.
   Against the real repository the dashboard went from 62 tasks "ahead" to the 4 really in flight.
 
 
-### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), not merged yet)
+### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
 
 #### Changed
 
