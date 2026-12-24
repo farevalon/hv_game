@@ -128,16 +128,21 @@ namespace HvGame.Game
             Events.RaiseStarted(this);
         }
 
+        /// <summary>The Player-map actions that are off while a panel is open (T-257).</summary>
+        public PlayerActionGate ActionGate { get; } = new PlayerActionGate();
+
         /// <summary>
         /// Freezes the player's move and look input while a panel is open (main.js stops the controls behind an
-        /// overlay). <see cref="PlayerGate"/> calls it every frame before the player moves; the runner again after
-        /// the panels' tick.
+        /// overlay) and turns the play actions off (<see cref="ActionGate"/>: tool keys, Interact, Pause, ...).
+        /// <see cref="PlayerGate"/> calls it every frame before the player moves; the runner again after the panels' tick.
         /// </summary>
         public void GatePlayer()
         {
             if (Player != null)
             {
-                Player.InputEnabled = !Panels.AnyOpen;
+                var open = Panels.OpenPanels;
+                Player.InputEnabled = open.Count == 0;
+                ActionGate.Apply(Player.Actions, open);
             }
         }
 

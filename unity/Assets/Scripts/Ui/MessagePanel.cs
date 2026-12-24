@@ -51,6 +51,8 @@ namespace HvGame.Game
                     ? Convert.ToDouble(e.Args[2], CultureInfo.InvariantCulture)
                     : (double?)null;
                 var kind = e.Args.Count > 1 ? e.Args[1] as string : null;
+                // The 1-based station of the route (Game.CaseIndex + 1; the emergency counts at its position in the
+                // route); 0 once the run is finished, so the pause log names no station for the end messages.
                 var game = _runner?.Game;
                 var station = game != null && !game.Finished ? game.CaseIndex + 1 : 0;
                 Log.Add(e.Arg<string>(0), kind, seconds, station);

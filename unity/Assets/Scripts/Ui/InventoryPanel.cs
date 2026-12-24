@@ -9,7 +9,8 @@ namespace HvGame.Game
     /// The inventory overlay (T-95, docs/unity-ui.md screen 7; ui.js <c>inventory</c>, main.js KeyI): the pool's PPE and
     /// tools in two tabs, one card per item; a click (or Submit on the focused card) calls <c>Game.ToggleItem</c>, so
     /// the rules equip, hold the first tool and announce a distractor. An equipped distractor gets a red diagonal
-    /// strike and the word UNSUITABLE. Inventory (I) toggles it, Done or Cancel (Esc) closes it. While it is open play
+    /// strike, the word UNSUITABLE and the item's <c>unsafe</c> reason (readable here: the message line that also says
+    /// it is dimmed behind the backdrop, T-257). Inventory (I) toggles it, Done or Cancel (Esc) closes it. While it is open play
     /// stops (<see cref="Open"/>). It does not open while dying, after the run or over another panel. Styles in
     /// UI/Inventory/Inventory.uss. Registered in <see cref="GamePanelRegistry"/> (inventory container).
     /// </summary>
@@ -209,6 +210,9 @@ namespace HvGame.Game
                     var strike = new VisualElement { name = "strike", pickingMode = PickingMode.Ignore };
                     strike.AddToClassList("inv-item-strike");
                     button.Add(strike);
+                    var reason = new Label(item.Reason) { name = "reason", pickingMode = PickingMode.Ignore };
+                    reason.AddToClassList("inv-item-reason"); // after the strike: drawn over it, on its own fill
+                    button.Add(reason);
                 }
                 _grid.Add(button);
                 _cards[id] = button;

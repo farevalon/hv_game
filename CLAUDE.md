@@ -109,6 +109,9 @@ Two halves joined by one JSON file:
   run from `RunContext`, builds site and stations from the pure `RunPlan`, spawns the player, calls `Game.Update`
   each frame, re-raises rule events on `GameEventHub`) and one PanelRenderer (`UI/Screens/Game.uxml`, empty
   containers); panels register in code in `GamePanelRegistry` with one line each, never by editing Game.unity.
+  While a panel is open `PlayerActionGate` (`Run/`, applied in `GameRunner.GatePlayer`) turns the Player map's play
+  actions off (tool keys, Interact, UseHeldTool, ClimbDown, ToggleView, Pause; not Inventory or the UI map); a panel
+  that needs one implements `IKeepsPlayerActions` (ScadaPanel keeps Interact).
   UI panels live in `Assets/Scripts/Ui/` (the HUD: `HudFormat`/`HudModel` pure mapping, `HudView` tree, `HudPanel`;
   styles `Assets/UI/Hud/Hud.uss`, loaded by Game.uxml; T-95: `InventoryPanel`, `QuestionPanel`, `MessagePanel` over the
   pure `PanelModels`, styles in `UI/Inventory`, `UI/Question`, `UI/Messages`, `UI/Overlay`; the message line is the

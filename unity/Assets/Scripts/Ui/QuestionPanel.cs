@@ -13,7 +13,9 @@ namespace HvGame.Game
     /// Answer1..4 (keys 1-4) or a click through <c>Game.Answer</c> (one answer only, then the options are disabled
     /// and marked ✓/✗ with "✓ Correct." or "✗ Not safe." and the explanation), and closes with Continue (focused,
     /// Submit/Enter) or Cancel (Esc) once answered, calling <c>Game.CloseQuestion</c>. Open while shown. If the step
-    /// moves on without it (a test or trace calling the rules directly), it closes. Styles in UI/Question/Question.uss.
+    /// moves on without it (a test or trace calling the rules directly), it closes. No option is picked in the frame
+    /// the card opened (T-257): the gamepad's south button is both Interact, which opens it, and the UI's Submit on
+    /// the focused first option. Styles in UI/Question/Question.uss.
     /// Registered in <see cref="GamePanelRegistry"/> (question container).
     /// </summary>
     public sealed class QuestionPanel : IGamePanel
@@ -30,6 +32,7 @@ namespace HvGame.Game
         private int? _picked;
         private AnswerResult? _result;
         private int _answeredFrame;
+        private int _shownFrame = -1;
 
         /// <summary>The open step (null when closed).</summary>
         public ChooseStep? Step { get; private set; }
@@ -107,6 +110,7 @@ namespace HvGame.Game
                 return;
             }
             Step = step ?? throw new ArgumentNullException(nameof(step));
+            _shownFrame = UnityEngine.Time.frameCount;
             _picked = null;
             _result = null;
             _root.style.display = DisplayStyle.Flex;
@@ -132,11 +136,15 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>Answers option <paramref name="index"/> through <c>Game.Answer</c>, once. Returns the rules' result, or null if ignored.</summary>
+        /// <summary>
+        /// Answers option <paramref name="index"/> through <c>Game.Answer</c>, once. Returns the rules' result, or null
+        /// if ignored (closed, answered, out of range, or in the frame the card opened).
+        /// </summary>
         public AnswerResult? Pick(int index)
         {
             var game = _runner?.Game;
-            if (Step == null || game == null || _picked.HasValue || index < 0 || index >= Step.Options.Count)
+            if (Step == null || game == null || _picked.HasValue || index < 0 || index >= Step.Options.Count
+                || UnityEngine.Time.frameCount == _shownFrame)
             {
                 return null;
             }

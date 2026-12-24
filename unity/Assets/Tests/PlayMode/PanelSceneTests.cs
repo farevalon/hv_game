@@ -19,10 +19,14 @@ namespace HvGame.Tests
     /// the insulating gloves equips them in the rules, a tool goes into the HUD's hand, a distractor's message shows
     /// once on the message line (not on the electrocution banner). In E04, picking the CO2 extinguisher completes the
     /// equip step. Batchmode has no pointer lock: the test sets <see cref="FirstPersonPlayer.Active"/>.
+    /// T-257: the struck card shows the distractor's reason; the gamepad's south button opens the question without
+    /// answering it; the Player map's play actions are off under a panel (key 2 answers, never selects slot 2); Enter
+    /// and Esc on the question and Esc on the inventory, with no pause screen behind them.
     /// </summary>
     public class PanelSceneTests
     {
         private Keyboard _keyboard;
+        private Gamepad _gamepad;
         private InputSettings.BackgroundBehavior _background;
 #if UNITY_EDITOR
         private InputSettings.EditorInputBehaviorInPlayMode _editorInput;
@@ -49,6 +53,11 @@ namespace HvGame.Tests
             {
                 InputSystem.RemoveDevice(_keyboard);
                 _keyboard = null;
+            }
+            if (_gamepad != null)
+            {
+                InputSystem.RemoveDevice(_gamepad);
+                _gamepad = null;
             }
             InputSystem.settings.backgroundBehavior = _background;
 #if UNITY_EDITOR
@@ -100,6 +109,21 @@ namespace HvGame.Tests
             yield return null;
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
             yield return null;
+        }
+
+        /// <summary>Puts the active player at C01's approach facing the barrier, so E (Interact) decides.</summary>
+        private static IEnumerator AtC01(GameRunner runner)
+        {
+            var game = runner.Game;
+            var player = runner.Player;
+            player.Active = true;
+            var approach = game.Stations[0].Approach;
+            var spot = game.Stations[0].Targets["barrier"];
+            player.Teleport((float)approach.X, (float)approach.Z,
+                PlayerMotion.YawTowards((float)(spot.X - approach.X), (float)(spot.Z - approach.Z)));
+            yield return null;
+            yield return null;
+            Assert.IsInstanceOf<ChooseStep>(game.Step, "C01 starts with a question");
         }
 
         [UnityTest]
@@ -190,6 +214,16 @@ namespace HvGame.Tests
             inventory.Pick(distractor.Id);
             Assert.IsTrue(inventory.Cards[distractor.Id].ClassListContains("inv-item--unsuitable"));
             Assert.IsNotNull(inventory.Cards[distractor.Id].Q("strike"), "the red diagonal strike");
+            // T-257: the message line is dimmed behind the backdrop, so the struck card itself gives the reason.
+            var reason = inventory.Cards[distractor.Id].Q<Label>("reason");
+            Assert.IsNotNull(reason, "the struck card has the reason");
+            Assert.AreEqual(distractor.Unsafe, reason.text);
+            Assert.AreEqual(DisplayStyle.Flex, reason.resolvedStyle.display);
+            Assert.IsTrue(reason.ClassListContains("inv-item-reason"));
+            Assert.Greater(reason.parent.IndexOf(reason), reason.parent.IndexOf(inventory.Cards[distractor.Id].Q("strike")),
+                "drawn over the strike");
+            Assert.IsTrue(inventory.Root.Contains(reason), "inside the inventory, in front of its backdrop");
+            Assert.IsNull(inventory.Cards["gloves_class0"].Q("reason"), "a suitable item has no reason");
             Assert.AreEqual($"⛔  {said}", messages.Text);
             Assert.AreEqual(DisplayStyle.Flex, messages.Line.style.display.value);
             Assert.IsTrue(messages.Line.ClassListContains("message--danger"));
@@ -241,6 +275,176 @@ namespace HvGame.Tests
             Assert.AreEqual(equip.i + 1, game.StepIndex, "the CO2 extinguisher satisfied the equip step");
             Assert.AreEqual(1, messages.Log.Log.Count(m => m.Text == "Equipment complete."), "said once");
             Assert.AreEqual("✓  Equipment complete.", messages.Text);
+        }
+
+        [UnityTest]
+        public IEnumerator GamepadSouthOpensTheQuestionWithoutAnsweringIt()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var game = runner.Game;
+            var card = Panel<QuestionPanel>(runner);
+            _gamepad = InputSystem.AddDevice<Gamepad>();
+            yield return AtC01(runner);
+
+            // buttonSouth is Interact (opens the card) and the UI's Submit on the focused first option.
+            InputSystem.QueueStateEvent(_gamepad, new GamepadState(GamepadButton.South));
+            yield return null;
+            yield return null;
+            Assert.IsTrue(card.Open, "the south button (Interact) opened the question");
+            InputSystem.QueueStateEvent(_gamepad, new GamepadState());
+            yield return null;
+            yield return null;
+            Assert.IsTrue(card.Open, "still open");
+            Assert.IsFalse(card.Shown.Answered, "the press that opened it did not also pick option 1");
+            Assert.IsTrue(card.OptionButtons.All(b => b.enabledSelf), "every option can still be picked");
+            Assert.AreEqual(100, game.Results[0].Points, "no wrong answer recorded");
+
+            yield return Press(Key.Digit2);
+            Assert.IsTrue(card.Shown.Answered && card.Shown.Correct, "a later pick answers");
+        }
+
+        [UnityTest]
+        public IEnumerator NoOptionIsPickedInTheFrameTheCardOpens()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var card = Panel<QuestionPanel>(runner);
+            var aim = Panel<AimPanel>(runner);
+            yield return AtC01(runner);
+            Assert.AreEqual("decide", aim.PressInteract()?.Kind);
+            Assert.IsTrue(card.Open);
+            Assert.IsNull(card.Pick(1), "a pick in the opening frame (the same press's Submit) is ignored");
+            Assert.IsFalse(card.Shown.Answered);
+            yield return null;
+            Assert.IsNotNull(card.Pick(1), "the next frame answers");
+            Assert.IsTrue(card.Shown.Correct);
+        }
+
+        [UnityTest]
+        public IEnumerator PanelsTurnThePlayersPlayActionsOff()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var game = runner.Game;
+            var actions = runner.Player.Actions;
+            var card = Panel<QuestionPanel>(runner);
+            var inventory = Panel<InventoryPanel>(runner);
+            var aim = Panel<AimPanel>(runner);
+            runner.Player.Active = true;
+            yield return null;
+
+            // Two tools carried, the first in hand.
+            var tools = game.Pool.Items.Where(i => i.Kind == "tool" && i.Unsafe == null).Take(2).Select(i => i.Id).ToArray();
+            Assert.IsTrue(inventory.Show());
+            inventory.ShowTab(InventoryModel.Tool);
+            inventory.Pick(tools[0]);
+            inventory.Pick(tools[1]);
+            Assert.AreEqual(tools[0], game.Held, "the first tool taken is in hand");
+            yield return null;
+            foreach (var name in PlayerActionGate.Gated)
+            {
+                Assert.IsFalse(actions.Map[name].enabled, $"{name} is off under the inventory");
+            }
+            Assert.IsTrue(actions.Inventory.enabled, "I still toggles the inventory");
+            Assert.IsTrue(PanelInput.Ui(actions.Map.asset, "Cancel").enabled, "Esc still closes it");
+            inventory.Close();
+            yield return null;
+            foreach (var name in PlayerActionGate.Gated)
+            {
+                Assert.IsTrue(actions.Map[name].enabled, $"{name} is on again in play");
+            }
+            CollectionAssert.IsEmpty(runner.ActionGate.Off);
+
+            yield return AtC01(runner);
+            Assert.AreEqual("decide", aim.PressInteract()?.Kind);
+            Assert.IsTrue(card.Open);
+            yield return null;
+            Assert.IsFalse(actions.SelectSlot(2).enabled, "SelectSlot2 is off under the question");
+            Assert.IsFalse(actions.Interact.enabled);
+            Assert.IsFalse(actions.Pause.enabled);
+            yield return Press(Key.Digit2);
+            Assert.IsTrue(card.Shown.Answered, "key 2 answered the question (UI/Answer2)");
+            Assert.AreEqual(tools[0], game.Held, "key 2 did not also select tool slot 2");
+            card.Continue();
+            yield return null;
+            Assert.IsTrue(actions.SelectSlot(2).enabled, "back in play");
+            Assert.AreEqual(tools[0], game.Held);
+        }
+
+        [UnityTest]
+        public IEnumerator EscBeforeTheAnswerKeepsTheQuestionAndEnterAfterItContinues()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var game = runner.Game;
+            var card = Panel<QuestionPanel>(runner);
+            var pause = Panel<PausePanel>(runner);
+            yield return AtC01(runner);
+            Assert.AreEqual("decide", Panel<AimPanel>(runner).PressInteract()?.Kind);
+            yield return null;
+
+            yield return Press(Key.Escape);
+            Assert.IsTrue(card.Open, "Esc does not close an unanswered question");
+            Assert.IsFalse(card.Shown.Answered);
+            Assert.IsFalse(pause.Open, "and does not open the pause screen behind it");
+            yield return Press(Key.Digit2);
+            Assert.IsTrue(card.Shown.Answered && card.Shown.Correct);
+            yield return Press(Key.Enter);
+            Assert.IsFalse(card.Open, "Enter (UI/Submit) continues after the answer");
+            Assert.IsFalse(pause.Open);
+            yield return null;
+            Assert.IsFalse(game.Paused, "CloseQuestion resumed the rules");
+            Assert.IsTrue(runner.Running, "play goes on");
+        }
+
+        [UnityTest]
+        public IEnumerator EscAfterTheAnswerContinuesWithoutThePauseScreen()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var game = runner.Game;
+            var card = Panel<QuestionPanel>(runner);
+            var pause = Panel<PausePanel>(runner);
+            yield return AtC01(runner);
+            Assert.AreEqual("decide", Panel<AimPanel>(runner).PressInteract()?.Kind);
+            yield return null;
+            yield return Press(Key.Digit2);
+            Assert.IsTrue(card.Shown.Answered);
+
+            yield return Press(Key.Escape);
+            Assert.IsFalse(card.Open, "Esc (UI/Cancel) continues after the answer");
+            Assert.AreEqual("barrier", (game.Step as InteractStep)?.Target, "the barrier step is next");
+            yield return null;
+            yield return null;
+            Assert.IsFalse(pause.Open, "the same Esc did not open the pause screen");
+            Assert.IsTrue(runner.Running);
+        }
+
+        [UnityTest]
+        public IEnumerator EscClosesTheInventoryWithoutThePauseScreen()
+        {
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            runner.Player.Active = true;
+            var inventory = Panel<InventoryPanel>(runner);
+            var pause = Panel<PausePanel>(runner);
+            yield return null;
+
+            yield return Press(Key.I);
+            Assert.IsTrue(inventory.Open);
+            yield return Press(Key.Escape);
+            Assert.IsFalse(inventory.Open, "Esc (UI/Cancel) closes the inventory");
+            Assert.AreEqual(DisplayStyle.None, inventory.Root.style.display.value);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(pause.Open, "the same Esc did not open the pause screen");
+            Assert.IsTrue(runner.Running, "play goes on");
+
+            yield return Press(Key.I);
+            Assert.IsTrue(inventory.Open, "I opens it again");
+            yield return Press(Key.I);
+            Assert.IsFalse(inventory.Open, "and closes it");
         }
     }
 }

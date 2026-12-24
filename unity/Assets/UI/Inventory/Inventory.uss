@@ -1,6 +1,6 @@
 /* Inventory (T-95, docs/unity-ui.md screen 7), built by InventoryPanel. Colours are tokens of Theme/tokens.uss only.
    An equipped card: a filled border, the word ON and a check mark; an equipped distractor: a red diagonal strike and
-   the word UNSUITABLE (never colour alone). Cards 4 per row; tabs PPE / Tools. */
+   the word UNSUITABLE (never colour alone) and the item's unsafe reason on the panel fill, over the strike. Cards 4 per row; tabs PPE / Tools. */
 
 .inv-card-frame {
     width: 90%;
@@ -110,4 +110,14 @@
     height: 5px;
     background-color: var(--zone-live);
     rotate: -18deg;
+}
+
+.inv-item-reason {
+    font-size: var(--font-small);
+    color: var(--text);
+    white-space: normal;
+    background-color: var(--panel);
+    margin-top: var(--space-s);
+    padding: 2px 4px;
+    border-radius: 4px;
 }
