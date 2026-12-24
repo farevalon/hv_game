@@ -90,3 +90,81 @@ def test_no_script_relies_on_the_primitive_default_material() -> None:
             assert "MaterialFor(" in code and ".sharedMaterial = " in code, (
                 f"{cs.name}: every primitive must get a SiteBuilder.MaterialFor material"
             )
+
+
+# T-264: v1's CC0 texture sets on the greybox. One URP Simple Lit material per set in Resources/Materials (so the
+# materials, their textures and keyword variants are always in the player build), textures in Assets/Textures with
+# hand-written TextureImporter metas kept within the WebGL size budget.
+MATERIALS = ASSETS / "Resources" / "Materials"
+TEXTURES = ASSETS / "Textures"
+SURFACE_CS = ASSETS / "Scripts" / "Site" / "Surface.cs"
+
+
+def _materials() -> list[Path]:
+    found = sorted(MATERIALS.glob("*.mat"))
+    assert found, "no material assets in Resources/Materials"
+    return found
+
+
+def _texture_metas() -> list[Path]:
+    return sorted(m for m in TEXTURES.rglob("*.meta") if m.name.lower().endswith((".jpg.meta", ".png.meta")))
+
+
+def test_every_surface_resource_is_a_material_asset() -> None:
+    names = set(re.findall(r'"Materials/(\w+)"', SURFACE_CS.read_text(encoding="utf-8")))
+    assert names, "Surfaces.Resource names no material: update this test"
+    assert names == {m.stem for m in _materials()}, "Surface.cs and Resources/Materials must name the same sets"
+    assert (MATERIALS.parent / "Materials.meta").is_file(), "the Materials folder needs its .meta"
+
+
+def test_material_assets_have_metas_and_a_urp_shader() -> None:
+    all_guids = [_guid(m) for m in ASSETS.rglob("*.meta")]
+    for mat in _materials():
+        meta = mat.with_name(mat.name + ".meta")
+        assert meta.is_file(), meta
+        assert "mainObjectFileID: 2100000" in meta.read_text(encoding="utf-8")
+        assert all_guids.count(_guid(meta)) == 1, f"{meta.name}: guid not unique"
+        text = mat.read_text(encoding="utf-8")
+        assert f"  m_Name: {mat.stem}\n" in text
+        shader = re.search(r"^  m_Shader: \{fileID: 4800000, guid: ([0-9a-f]{32}), type: 3\}$", text, re.M)
+        assert shader and URP_SHADERS.get(shader.group(1)) == "Simple Lit", mat.name
+
+
+def test_material_textures_resolve_to_files_in_assets_textures() -> None:
+    by_guid = {_guid(m): m.with_name(m.name.removesuffix(".meta")) for m in _texture_metas()}
+    used = set()
+    for mat in _materials():
+        text = mat.read_text(encoding="utf-8")
+        refs = dict(
+            re.findall(r"- (_\w+):\n        m_Texture: \{fileID: 2800000, guid: ([0-9a-f]{32}), type: 3\}", text)
+        )
+        assert "_BaseMap" in refs, f"{mat.name}: no _BaseMap"
+        for prop, guid in refs.items():
+            assert guid in by_guid, f"{mat.name} {prop}: guid {guid} is no texture in Assets/Textures"
+            assert by_guid[guid].is_file(), by_guid[guid]
+            used.add(guid)
+        keywords = re.search(r"m_ValidKeywords:((?:\n  - \w+)*|\s*\[\])", text).group(1)
+        assert ("_BumpMap" in refs) == ("_NORMALMAP" in keywords), f"{mat.name}: _NORMALMAP keyword vs _BumpMap"
+        clip = "- _AlphaClip: 1\n" in text
+        assert clip == ("_ALPHATEST_ON" in keywords), f"{mat.name}: _ALPHATEST_ON keyword vs _AlphaClip"
+    assert used == set(by_guid), "every imported texture is used by a material (copy only the maps used)"
+
+
+def test_texture_metas_stay_within_the_webgl_budget() -> None:
+    metas = _texture_metas()
+    assert metas, "no textures in Assets/Textures"
+    all_guids = [_guid(m) for m in ASSETS.rglob("*.meta")]
+    for meta in metas:
+        text = meta.read_text(encoding="utf-8")
+        assert text.startswith("fileFormatVersion: 2\nguid: "), meta.name
+        assert "\nTextureImporter:\n" in text, meta.name
+        assert all_guids.count(_guid(meta)) == 1, f"{meta.name}: guid not unique"
+        sizes = [int(s) for s in re.findall(r"^\s+maxTextureSize: (\d+)$", text, re.M)]
+        assert sizes and max(sizes) <= 1024, f"{meta.name}: maxTextureSize {sizes}"
+        assert "buildTarget: WebGL" in text, f"{meta.name}: no WebGL platform settings"
+        normal = "_normal." in meta.name
+        assert (f"  textureType: {1 if normal else 0}\n") in text, f"{meta.name}: textureType"
+        assert (f"    sRGBTexture: {0 if normal else 1}\n") in text, f"{meta.name}: sRGB"
+        assert "    enableMipMap: 1\n" in text and "    wrapU: 0\n" in text, f"{meta.name}: mipmaps, repeat"
+    for folder in [TEXTURES, *(p for p in TEXTURES.rglob("*") if p.is_dir())]:
+        assert folder.with_name(folder.name + ".meta").is_file(), f"{folder} needs its .meta"

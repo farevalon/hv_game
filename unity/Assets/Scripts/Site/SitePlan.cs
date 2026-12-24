@@ -30,6 +30,9 @@ namespace HvGame.Game
 
         /// <summary>An always-live part of the background installation (no collider; a rule input, not an obstacle).</summary>
         Live,
+
+        /// <summary>Flat concrete flush with the ground: the walkway along the route, the transformer slab (no collider).</summary>
+        Paving,
     }
 
     /// <summary>The shape of a part: a box, or a vertical cylinder whose x/z size is its diameter.</summary>
@@ -50,7 +53,7 @@ namespace HvGame.Game
     {
         /// <summary>A part named <paramref name="name"/> with bottom-centre (x, y, z) and size (w, h, d).</summary>
         public SitePart(string name, SitePartKind kind, SiteShape shape, double x, double y, double z, double w, double h,
-            double d, double yawDeg = 0, string? label = null)
+            double d, double yawDeg = 0, string? label = null, Surface surface = Surface.Greybox)
         {
             Name = name;
             Kind = kind;
@@ -63,6 +66,7 @@ namespace HvGame.Game
             D = d;
             YawDeg = yawDeg;
             Label = label;
+            Surface = surface;
         }
 
         /// <summary>GameObject name.</summary>
@@ -98,6 +102,12 @@ namespace HvGame.Game
         /// <summary>The rule label of a live part (scene.js's labels), else null.</summary>
         public string? Label { get; }
 
+        /// <summary>The look: v1's textured material or the flat greybox colour (T-264).</summary>
+        public Surface Surface { get; }
+
+        /// <summary>Texture repeats on the part (<see cref="Surfaces.Tiling"/>).</summary>
+        public (double U, double V) Tiling => Surfaces.Tiling(Surface, Shape == SiteShape.Box, false, W, H, D);
+
         /// <summary>Top y, metres.</summary>
         public double Top => Y + H;
 
@@ -117,7 +127,7 @@ namespace HvGame.Game
     /// The greybox site as data, from the pool's <c>layout</c> (T-87): ground, the perimeter fence with its gate at
     /// <c>layout.start</c>, the route line from the start to the stations' approaches, and the unfenced central
     /// transformer with its 5 m portal. A port of scene.js's <c>buildBackground</c>, <c>buildPerimeterFence</c> and
-    /// <c>buildRoute</c> without the textures, signs and props. Pure (no GameObjects), so edit-mode tests check it;
+    /// <c>buildRoute</c> without the signs and props; each part names its v1 surface (<see cref="Surface"/>, T-264). Pure (no GameObjects), so edit-mode tests check it;
     /// <see cref="SiteBuilder"/> turns it into primitives. Holds no rules: the background live parts are handed to the
     /// rules' <c>Game</c> as its <c>background</c> (T-252).
     /// </summary>
@@ -208,17 +218,19 @@ namespace HvGame.Game
         }
 
         private void Add(string name, SitePartKind kind, double x, double y, double z, double w, double h, double d,
-            string? label = null) =>
-            _parts.Add(new SitePart(name, kind, SiteShape.Box, x, y, z, w, h, d, 0, label));
+            string? label = null, Surface surface = Surface.Greybox) =>
+            _parts.Add(new SitePart(name, kind, SiteShape.Box, x, y, z, w, h, d, 0, label, surface));
 
-        private void AddCylinder(string name, SitePartKind kind, double r, double h, double x, double y, double z) =>
-            _parts.Add(new SitePart(name, kind, SiteShape.Cylinder, x, y, z, 2 * r, h, 2 * r));
+        private void AddCylinder(string name, SitePartKind kind, double r, double h, double x, double y, double z,
+            Surface surface = Surface.Greybox) =>
+            _parts.Add(new SitePart(name, kind, SiteShape.Cylinder, x, y, z, 2 * r, h, 2 * r, 0, null, surface));
 
         private void AddGround()
         {
             Add("Surroundings", SitePartKind.Ground, 0, -GroundThicknessM - 0.01, 0, SurroundingsM, GroundThicknessM,
-                SurroundingsM);
-            Add("Ground", SitePartKind.Ground, 0, -GroundThicknessM, 0, Layout.AreaM, GroundThicknessM, Layout.AreaM);
+                SurroundingsM, surface: Surface.Gravel);
+            Add("Ground", SitePartKind.Ground, 0, -GroundThicknessM, 0, Layout.AreaM, GroundThicknessM, Layout.AreaM,
+                surface: Surface.Gravel);
         }
 
         private void AddFence()
@@ -233,10 +245,12 @@ namespace HvGame.Game
             FenceRun("Fence north east", g1, h, h, h);
             foreach (var x in new[] { g0, g1 })
             {
-                AddCylinder("Gate post", SitePartKind.Gate, GatePostRadiusM, FenceHeightM + GatePostExtraM, x, 0, gz);
+                AddCylinder("Gate post", SitePartKind.Gate, GatePostRadiusM, FenceHeightM + GatePostExtraM, x, 0, gz,
+                    Surface.Galvanised);
             }
+            // scene.js:397-403: a galvanised frame around chain-link mesh; one chain-link box here.
             Add("Gate leaf", SitePartKind.Gate, gx, 0, gz + GateLeafOffsetM, GateWidthM, FenceHeightM,
-                FenceThicknessM);
+                FenceThicknessM, surface: Surface.ChainLink);
         }
 
         /// <summary>One straight run from a to b (same x or same z), as scene.js:334 <c>fenceRun</c>.</summary>
@@ -249,18 +263,19 @@ namespace HvGame.Game
             {
                 var t = (double)i / bays;
                 AddCylinder(name + " post", SitePartKind.Fence, FencePostRadiusM, FenceHeightM, ax + (bx - ax) * t, 0,
-                    az + (bz - az) * t);
+                    az + (bz - az) * t, Surface.Galvanised);
             }
             double mx = (ax + bx) / 2, mz = (az + bz) / 2;
             Add(name + " rail", SitePartKind.Fence, mx, FenceHeightM - FenceThicknessM, mz,
-                alongX ? length : FenceThicknessM, FenceThicknessM, alongX ? FenceThicknessM : length);
+                alongX ? length : FenceThicknessM, FenceThicknessM, alongX ? FenceThicknessM : length,
+                surface: Surface.Galvanised);
             var w = length / bays;
             var ph = FenceHeightM - 2 * PanelGapM;
             for (var i = 0; i < bays; i++)
             {
                 var t = (i + 0.5) / bays;
                 Add(name + " panel", SitePartKind.Fence, ax + (bx - ax) * t, PanelGapM, az + (bz - az) * t,
-                    alongX ? w : FenceThicknessM, ph, alongX ? FenceThicknessM : w);
+                    alongX ? w : FenceThicknessM, ph, alongX ? FenceThicknessM : w, surface: Surface.ChainLink);
             }
         }
 
@@ -278,13 +293,20 @@ namespace HvGame.Game
                 var yaw = Math.Atan2(bx - ax, bz - az) * 180 / Math.PI;
                 _parts.Add(new SitePart($"Route {i}", SitePartKind.Route, SiteShape.Box, (ax + bx) / 2, 0,
                     (az + bz) / 2, RouteWidthM, RouteLiftM, len, yaw));
+                // scene.js:436-440: the concrete walkway under the line, 0.6 m longer at each end. Each leg a little
+                // higher than the one before (below the line), so overlapping legs never z-fight.
+                _parts.Add(new SitePart($"Walkway {i}", SitePartKind.Paving, SiteShape.Box, (ax + bx) / 2, 0,
+                    (az + bz) / 2, WalkwayWidthM, WalkwayLiftM + i * WalkwayStepM, len + WalkwayExtraM, yaw, null,
+                    Surface.Path));
             }
         }
 
         /// <summary>scene.js:206-246: tank, bushings with terminals and droppers, the 5 m portal and conductors.</summary>
         private void AddTransformer()
         {
-            Add("Transformer tank", SitePartKind.Structure, 0, 0, TankZ, TankW, TankH, TankD);
+            Add("Transformer tank", SitePartKind.Structure, 0, 0, TankZ, TankW, TankH, TankD,
+                surface: Surface.Weathered);
+            Add("Foundation slab", SitePartKind.Paving, 0, 0, TankZ, SlabW, SlabH, SlabD, surface: Surface.Concrete);
             foreach (var x in BushingXs)
             {
                 AddCylinder("Bushing insulator", SitePartKind.Insulator, BushingInsulatorR, BushingInsulatorH, x,
@@ -296,9 +318,11 @@ namespace HvGame.Game
             }
             foreach (var x in new[] { -MastX, MastX })
             {
-                Add("Portal mast", SitePartKind.Structure, x, 0, PortalZ, MastSize, MastH, MastSize);
+                Add("Portal mast", SitePartKind.Structure, x, 0, PortalZ, MastSize, MastH, MastSize,
+                    surface: Surface.Galvanised);
             }
-            Add("Portal beam", SitePartKind.Structure, 0, BeamY, PortalZ, BeamW, BeamSize, BeamSize);
+            Add("Portal beam", SitePartKind.Structure, 0, BeamY, PortalZ, BeamW, BeamSize, BeamSize,
+                surface: Surface.Galvanised);
             var span = BushingZ - PortalZ;
             foreach (var x in BushingXs)
             {

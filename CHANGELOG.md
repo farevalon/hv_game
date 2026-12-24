@@ -6,7 +6,51 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity WebGL: mouse look after one click, keyboard without lock ([#63](https://github.com/farevalon/hv_game/pull/63), not merged yet)
+### Unity: v1 textures on the site and stations ([#64](https://github.com/farevalon/hv_game/pull/64), not merged yet)
+
+#### Added
+
+- T-264 (v2 quality pass, user decision 2026-12-24): v1's CC0 texture sets on the Unity greybox. Albedo and normal
+  maps of Gravel, Concrete, GalvanisedSteel, PaintedSteel_Cabinet, PaintedSteel_Weathered and HazardStripes, and the
+  Fence_ChainLink alpha map, copied to `unity/Assets/Textures/<Set>/` (Git LFS) with hand-written TextureImporter
+  metas (max 1024 px, the gravel normal 512 px; mipmaps, repeat, a WebGL platform entry with the default compression;
+  normal maps as textureType 1; the chain link keeps its alpha coverage in the mipmaps). The packed rm maps are left
+  out: URP Simple Lit has no roughness map, so each material takes v1's roughness as a constant smoothness.
+  The chain-link PNG's colour is flattened to v1's wire colour 0xc3c9ce (v1 uses only its alpha), which also shrinks
+  it from 698 KB to 124 KB.
+- One URP Simple Lit material per set in `unity/Assets/Resources/Materials/` (`_BaseMap`, `_BumpMap` with
+  `_NORMALMAP`; the chain link alpha-clipped with `_ALPHATEST_ON`; a dim specular on painted steel and the hazard
+  stripes).
+- `Surface` (`unity/Assets/Scripts/Site/Surface.cs`): each `SitePart` and `StationPart` names its v1 look (scene.js
+  `MAT`), with its material, tile size (assets.js `TEXTURE_SETS`) and fixed tint (scene.js `greyTint` for concrete
+  and galvanised steel). Mapped as in v1: gravel ground, chain-link fence panels and gate leaf on galvanised posts and
+  rails, the weathered-paint transformer (RAL 7033 tint) on a new concrete foundation slab, galvanised portal,
+  painted-steel cabinets, mounting plate and kiosk panels (RAL 7035 / dark tints), steel canopy and ventilation post,
+  hazard stripes on the C01 barrier rail; route line, live parts, insulators, signs and controls stay flat colours as
+  in v1. New in the site: the concrete walkway under the route line (scene.js `buildRoute`), not an obstacle.
+- `SiteBuilder.MaterialFor(surface, colour, tiling, cache)` copies a material once per surface, tint and tiling; the
+  tiling is the part's size over the tile size (`mainTextureScale`). A missing material asset logs an error and
+  falls back to the greybox, never to the primitive's default material.
+
+#### Tests
+
+- `tests/test_unity_stripping.py`: every surface names a material asset in `Resources/Materials` with a unique
+  `.meta` and the Simple Lit shader, its texture guids resolve to files in `Assets/Textures`, keywords match the maps,
+  every imported texture is used, and every texture `.meta` has `maxTextureSize` <= 1024 and a WebGL entry.
+- Edit-mode `SurfaceTests`: the site and station parts get v1's surfaces, the materials load with their maps, the
+  built parts carry them tiled by size.
+
+#### Size
+
+- Estimated WebGL build increase: about 2.5 to 4 MB download (about 4 MB of DXT textures with mipmaps before
+  Brotli, about 5 MB with ASTC), from about 9 MB to about 12 to 13 MB, within the 40 MB budget; CI's size check
+  measures it.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,283,110,807 tokens (12,720 in / 4,185,221 out / 22,032,126 cache write / 1,256,880,740 cache read), API-equivalent cost $454.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#63 (all work since 2026-12-22), so the lines overlap.
+
+### Unity WebGL: mouse look after one click, keyboard without lock ([#63](https://github.com/farevalon/hv_game/pull/63), merged 2026-12-24)
 
 #### Fixed
 
