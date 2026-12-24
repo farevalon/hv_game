@@ -1,11 +1,12 @@
-// scripts/webgl_smoke.mjs: console classification, content types and the static server (no browser needed).
+// scripts/webgl_smoke.mjs: console classification, content types, the static server, arguments and the log file
+// (no browser needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { classify, contentType, serve } from "../../scripts/webgl_smoke.mjs";
+import { classify, contentType, parseArgs, serve, writeLog } from "../../scripts/webgl_smoke.mjs";
 
 test("Boot's ready line passes, its load error and the template's error fail", () => {
   assert.equal(classify("[Boot] seed 42, slice C01-E04: C01 E04"), "ready");
@@ -38,4 +39,26 @@ test("the server serves the build folder and nothing outside it", async () => {
   } finally {
     server.close();
   }
+});
+
+test("--log names the console log file; without it there is none", () => {
+  assert.deepEqual(parseArgs([]), { dir: "unity/Builds/WebGL", timeout: 180, log: null });
+  assert.deepEqual(parseArgs(["build", "--timeout", "60", "--log", "webgl-playthrough/smoke-console.log"]), {
+    dir: "build",
+    timeout: 60,
+    log: "webgl-playthrough/smoke-console.log",
+  });
+  assert.throws(() => parseArgs(["--log"]), /--log needs a file/);
+  assert.throws(() => parseArgs(["--timeout", "0"]), /--timeout/);
+});
+
+test("writeLog creates the folder and writes every line (T-262: a failed smoke test leaves its log)", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "webgl-smoke-log-"));
+  const file = path.join(root, "webgl-playthrough", "smoke-console.log");
+  writeLog(file, ["[console.log] Loading", "::error::WebGL smoke test failed after 3.0 s: page error: boom"]);
+  assert.equal(
+    readFileSync(file, "utf-8"),
+    "[console.log] Loading\n::error::WebGL smoke test failed after 3.0 s: page error: boom\n",
+  );
+  writeLog(null, ["ignored"]); // no file, no write, no throw
 });

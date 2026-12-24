@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### CI: stricter WebGL play-through checks (PR link pending, not merged yet)
+
+#### Changed
+
+- `scripts/webgl_playthrough.mjs` (T-262, from the post-merge review of #60/#61): an unverified "moved" now fails
+  the run (no `[Player] pos` line after holding W, or under `MOVED_MIN_M` = 0.3 m, low enough for the slow runner);
+  inventory and pause stay "not verified" without failing. The magenta guard `MAGENTA_MAX` drops from 20 % to 3 %,
+  so a single object with a missing shader fails too.
+- `GameRunner` logs `[Player] pos` every 0.05 m instead of every 0.5 m (still at most once a second, same line
+  format), so the line after the feet stop is within 0.05 m of where they stopped; the rule is the pure
+  `GameRunner.PositionLogDue`, with an edit-mode test in `RunPlanTests`.
+- `scripts/webgl_smoke.mjs --log <file>` writes its console lines and result to a file, also on a failure;
+  `unity.yml` writes it to `webgl-playthrough/smoke-console.log`, so a failed smoke test leaves its log in the
+  `webgl-playthrough` artifact (`if: always()`, 7 days).
+- Tests: `tests/js/webgl_playthrough.test.mjs`, `tests/js/webgl_smoke.test.mjs`, `tests/test_workflows.py`; docs:
+  `docs/unity-ci.md`.
+- Board: post-merge review of #60/#61 (T-256, T-259 to T-261 to testing, T-258 done, its done list now says that no
+  movement fails); follow-up T-262 planned, implemented and moved to review.
+
+#### Usage
+
+Pending: the line from `scripts/usage.py` is added when the PR is opened.
+
 ### CI: scripted WebGL play-through with screenshots; greybox material ([#61](https://github.com/farevalon/hv_game/pull/61), not merged yet)
 
 #### Added

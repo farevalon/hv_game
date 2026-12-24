@@ -4,11 +4,14 @@
 // The Editor (Mono) cannot catch IL2CPP-only failures such as Newtonsoft building generic types by reflection; this can.
 // It also checks that the canvas fills the window (the HvGame WebGL template).
 //
-// Usage: node scripts/webgl_smoke.mjs [build dir] [--timeout <seconds>]   (defaults: unity/Builds/WebGL, 180)
+// Usage: node scripts/webgl_smoke.mjs [build dir] [--timeout <seconds>] [--log <file>]
+//        (defaults: unity/Builds/WebGL, 180, no log file). --log writes every console line and the result to <file>
+//        (its folder is created), also when the test fails: CI writes it into webgl-playthrough/, which is uploaded
+//        with if: always(), so a failed smoke test leaves its console (T-262).
 // Needs playwright (npm) with Chromium: PW_NODE_MODULES names the node_modules folder that has it (CI installs it into
 // a runner temp folder, never into the repo), else a plain import is tried. docs/unity-ci.md#webgl-smoke-test.
 
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -71,20 +74,50 @@ export async function loadPlaywright() {
   return import("playwright");
 }
 
-function parseArgs(argv) {
-  const options = { dir: "unity/Builds/WebGL", timeout: 180 };
+export function parseArgs(argv) {
+  const options = { dir: "unity/Builds/WebGL", timeout: 180, log: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--timeout") options.timeout = Number(argv[++i]);
+    else if (argv[i] === "--log") options.log = argv[++i];
     else options.dir = argv[i];
   }
   if (!(options.timeout > 0)) throw new Error("--timeout must be a positive number of seconds");
+  if (options.log !== null && !options.log) throw new Error("--log needs a file");
   return options;
+}
+
+/** Writes the log lines to <file> (creating its folder); a no-op without a file. */
+export function writeLog(file, lines) {
+  if (!file) return;
+  mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
+  writeFileSync(file, `${lines.join("\n")}\n`, "utf-8");
 }
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  const lines = [];
+  // Every line goes to the console and, with --log, to the log file (written in finally, also on failure).
+  const out = (line) => {
+    lines.push(line);
+    console.log(line);
+  };
+  const fail = (line) => {
+    lines.push(line);
+    console.error(line);
+  };
+  try {
+    return await run(options, out, fail);
+  } catch (error) {
+    fail(`::error::WebGL smoke test crashed: ${error.stack ?? error}`);
+    return 1;
+  } finally {
+    writeLog(options.log, lines);
+  }
+}
+
+async function run(options, out, fail) {
   if (!existsSync(path.join(options.dir, "index.html"))) {
-    console.error(`::error::no WebGL build at ${options.dir} (index.html missing)`);
+    fail(`::error::no WebGL build at ${options.dir} (index.html missing)`);
     return 1;
   }
   const { chromium } = await loadPlaywright();
@@ -99,7 +132,7 @@ async function main() {
     const outcome = new Promise((resolve) => {
       page.on("console", (message) => {
         const text = message.text();
-        console.log(`[console.${message.type()}] ${text.slice(0, 500)}`);
+        out(`[console.${message.type()}] ${text.slice(0, 500)}`);
         const kind = classify(text);
         if (kind === "ready") resolve({ ok: true, why: text });
         else if (kind === "failed") resolve({ ok: false, why: `load error: ${text}` });
@@ -115,7 +148,7 @@ async function main() {
     const result = await outcome;
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     if (!result.ok) {
-      console.error(`::error::WebGL smoke test failed after ${seconds} s: ${result.why}`);
+      fail(`::error::WebGL smoke test failed after ${seconds} s: ${result.why}`);
       return 1;
     }
     const canvas = await page.evaluate(() => {
@@ -123,10 +156,10 @@ async function main() {
       return { left: box.left, top: box.top, width: box.width, height: box.height, w: innerWidth, h: innerHeight };
     });
     if (canvas.left !== 0 || canvas.top !== 0 || canvas.width !== canvas.w || canvas.height !== canvas.h) {
-      console.error(`::error::the canvas does not fill the window: ${JSON.stringify(canvas)}`);
+      fail(`::error::the canvas does not fill the window: ${JSON.stringify(canvas)}`);
       return 1;
     }
-    console.log(`WebGL smoke test passed in ${seconds} s: ${result.why}; canvas ${canvas.width}x${canvas.height}`);
+    out(`WebGL smoke test passed in ${seconds} s: ${result.why}; canvas ${canvas.width}x${canvas.height}`);
     return 0;
   } finally {
     clearTimeout(timer);

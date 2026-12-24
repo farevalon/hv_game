@@ -4,11 +4,13 @@
 //   01 start screen -> Start (Enter, Tab + Enter, then clicks down the Start button's column) -> GameRunner's
 //   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause, Esc -> hold W: 05 moved.
 // The start screen and the Game scene log a line, and GameRunner logs "[Player] spawn" and "[Player] pos" (at most
-// once a second while moving): "moved" is verified when the feet moved more than 0.5 m while W was held. The other
-// steps keep their screenshot and are reported as "not verified" (with whether the screen changed), never failed.
-// The run fails on a console error, an exception, Boot's "Could not start the game", the template's load error, a
-// page error, a time limit, or a 3D view that is mostly error magenta (a missing or stripped shader, T-260) in the HUD
-// or moved screenshot.
+// once a second while moving, every 0.05 m): "moved" is verified when the feet moved more than 0.3 m while W was held,
+// and an unverified "moved" (no "[Player] pos" line after W, or less than 0.3 m) fails the run (T-262). Inventory and
+// pause have no console line: they keep their screenshot and are reported as "not verified" (with whether the screen
+// changed), never failed.
+// The run also fails on a console error, an exception, Boot's "Could not start the game", the template's load error, a
+// page error, a time limit, or a 3D view with more than 3 % error magenta (a missing or stripped shader, T-260/T-262)
+// in the HUD or moved screenshot.
 // The pointer lock is emulated with an init script (headless Chromium may refuse it); its absence never fails.
 //
 // Usage: node scripts/webgl_playthrough.mjs [build dir] [--out <dir>] [--timeout <s>] [--hold <s>]
@@ -55,8 +57,11 @@ export function parsePlayerLine(text) {
   return line;
 }
 
-/** Movement that verifies the "moved" step, metres (GameRunner logs a position after 0.5 m too). */
-export const MOVED_MIN_M = 0.5;
+/**
+ * Movement that verifies the "moved" step, metres; less fails the run (T-262). Low enough for the slow software-WebGL
+ * runner (GameRunner logs a position every 0.05 m, at most once a second).
+ */
+export const MOVED_MIN_M = 0.3;
 
 /**
  * The "moved" step from the player positions before and after holding W: { verified, note }. Verified when both are
@@ -108,8 +113,11 @@ export function magentaShare(rgba) {
   return pixels ? count / pixels : 0;
 }
 
-/** A screenshot fails above this share of error-magenta pixels (the HUD panels cover part of the view). */
-export const MAGENTA_MAX = 0.2;
+/**
+ * A screenshot fails above this share of error-magenta pixels: 3 %, so a single object with a missing shader fails
+ * too, not only a view that is mostly magenta (T-262). The greybox palette has no magenta.
+ */
+export const MAGENTA_MAX = 0.03;
 
 const paeth = (a, b, c) => {
   const p = a + b - c;
@@ -382,6 +390,11 @@ async function main() {
     await sleep(1500); // the last [Player] pos line comes at most a second after the previous one
     const moved = movedCheck(before, lastPlayer);
     await shot("moved", "05-moved.png", moved.verified, moved.note, true);
+    if (!moved.verified) {
+      // T-262: walking is the one step with a console line, so no movement fails the run.
+      steps[steps.length - 1].status = "failed";
+      failures.push(`moved: ${moved.note}`);
+    }
     await sleep(1000); // late console errors still count
     if (failures.length) {
       await finish(null);
