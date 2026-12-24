@@ -29,6 +29,10 @@ All notable changes to this project are documented here. The format follows
 
 #### Fixed
 
+- The WebGL player keeps the collider classes `GameObject.CreatePrimitive` adds in native code (`unity/Assets/link.xml`):
+  engine code stripping had removed `CapsuleCollider`, so every cylinder logged "Can't add component because class
+  'CapsuleCollider' doesn't exist!" (found by the CI play-through, #61). `tests/test_unity_stripping.py` checks that every
+  primitive used in code has its collider preserved.
 - The WebGL player (IL2CPP) stopped at the start screen with `Could not start the game: pool JSON is invalid at
   voltages.hv24: Cannot deserialize readonly or fixed size dictionary` (T-256, found by the day-5 tester; the Mono
   Editor and its play-mode tests passed). Newtonsoft builds a `ReadOnlyDictionary`/`ReadOnlyCollection` by
