@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas ([#60](https://github.com/farevalon/hv_game/pull/60), not merged yet)
+
+#### Fixed
+
+- The WebGL player (IL2CPP) stopped at the start screen with `Could not start the game: pool JSON is invalid at
+  voltages.hv24: Cannot deserialize readonly or fixed size dictionary` (T-256, found by the day-5 tester; the Mono
+  Editor and its play-mode tests passed). Newtonsoft builds a `ReadOnlyDictionary`/`ReadOnlyCollection` by
+  reflection for `IReadOnlyDictionary`/`IReadOnlyList` members, which IL2CPP cannot do. Every JSON-facing collection
+  of the rules' pool model is now concrete: `Pool` (`Voltages`, `Items`, `Cases`, `Emergencies`, `Releases`),
+  `VoltageLevel.RequiredPpe`, `Layout.Slots`, `Case.Steps`/`Sources`, `Release.Cases`/`Emergencies`,
+  `ThermalScene.Phases`, `Thermography.Bands`, and the steps' `Items`, `Options` and `Requires`
+  (`Dictionary<,>`/`List<>`, private setters; strictness unchanged). `PreserveTests` rejects interface, abstract or
+  array collections in `[JsonProperty]` members and checks the pool loads into concrete types.
+
+#### Added
+
+- WebGL smoke test in `unity.yml` (`unity-build`, after the size check): Node 22 and Playwright Chromium in the
+  runner's temp folder, then `scripts/webgl_smoke.mjs` serves `unity/Builds/WebGL`, loads it headless with SwiftShader
+  and waits up to 180 s for Boot's `[Boot] seed ...` line; Boot's load error, the template's load error, a page error
+  or the timeout fail the job (no artifact, so Pages never publishes a player that cannot start). It also checks the
+  canvas fills the window. Tests: `tests/js/webgl_smoke.test.mjs`, `tests/test_workflows.py`; docs:
+  `docs/unity-ci.md#webgl-smoke-test`.
+- WebGL template `unity/Assets/WebGLTemplates/HvGame` (`PROJECT:HvGame`, set in ProjectSettings and by
+  `BuildScript.ApplyWebSettings`): Minimal's loader with a canvas that fills the window and follows its size
+  (`matchWebGLToCanvasSize`), on the panel colour `#0C121C`, without margins or scroll bars; a loading percentage
+  and a visible load error. Brotli with the decompression fallback unchanged.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,168,154,679 tokens (11,382 in / 3,829,163 out / 20,396,226 cache write / 1,143,917,908 cache read), API-equivalent cost $415.42 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#59 (all work since 2026-12-22), so the lines overlap.
+
 ### v2.0 slice: SCADA view, pause, case summary and report (PR link pending, not merged yet)
 
 #### Added
@@ -44,8 +75,6 @@ All notable changes to this project are documented here. The format follows
   setting); play-mode `RunScreenSceneTests`: Esc pauses and resumes with the clocks stopped and the checkbox sets
   the setting, the summary after C01 and Enter continues into E04, an outage's summary then the report, and a
   finished run's report with Passed and 100 %, Copy seed and New random route reloading Boot with the new seed.
-
-### v2.0 slice: inventory, question card, messages (PR link pending, not merged yet)
 
 ### v2.0 slice: inventory, question card, messages ([#58](https://github.com/farevalon/hv_game/pull/58), not merged yet)
 
@@ -158,39 +187,6 @@ All notable changes to this project are documented here. The format follows
 **Claude Code usage:** 1 session, 1,014,549,804 tokens (10,050 in / 3,340,923 out / 18,446,571 cache write / 992,752,260 cache read), API-equivalent cost $365.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#55 (all work since 2026-12-22), so the lines overlap.
 
 ### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), merged 2026-12-23)
-
-### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas ([#60](https://github.com/farevalon/hv_game/pull/60), not merged yet)
-
-#### Fixed
-
-- The WebGL player (IL2CPP) stopped at the start screen with `Could not start the game: pool JSON is invalid at
-  voltages.hv24: Cannot deserialize readonly or fixed size dictionary` (T-256, found by the day-5 tester; the Mono
-  Editor and its play-mode tests passed). Newtonsoft builds a `ReadOnlyDictionary`/`ReadOnlyCollection` by
-  reflection for `IReadOnlyDictionary`/`IReadOnlyList` members, which IL2CPP cannot do. Every JSON-facing collection
-  of the rules' pool model is now concrete: `Pool` (`Voltages`, `Items`, `Cases`, `Emergencies`, `Releases`),
-  `VoltageLevel.RequiredPpe`, `Layout.Slots`, `Case.Steps`/`Sources`, `Release.Cases`/`Emergencies`,
-  `ThermalScene.Phases`, `Thermography.Bands`, and the steps' `Items`, `Options` and `Requires`
-  (`Dictionary<,>`/`List<>`, private setters; strictness unchanged). `PreserveTests` rejects interface, abstract or
-  array collections in `[JsonProperty]` members and checks the pool loads into concrete types.
-
-#### Added
-
-- WebGL smoke test in `unity.yml` (`unity-build`, after the size check): Node 22 and Playwright Chromium in the
-  runner's temp folder, then `scripts/webgl_smoke.mjs` serves `unity/Builds/WebGL`, loads it headless with SwiftShader
-  and waits up to 180 s for Boot's `[Boot] seed ...` line; Boot's load error, the template's load error, a page error
-  or the timeout fail the job (no artifact, so Pages never publishes a player that cannot start). It also checks the
-  canvas fills the window. Tests: `tests/js/webgl_smoke.test.mjs`, `tests/test_workflows.py`; docs:
-  `docs/unity-ci.md#webgl-smoke-test`.
-- WebGL template `unity/Assets/WebGLTemplates/HvGame` (`PROJECT:HvGame`, set in ProjectSettings and by
-  `BuildScript.ApplyWebSettings`): Minimal's loader with a canvas that fills the window and follows its size
-  (`matchWebGLToCanvasSize`), on the panel colour `#0C121C`, without margins or scroll bars; a loading percentage
-  and a visible load error. Brotli with the decompression fallback unchanged.
-
-#### Usage
-
-**Claude Code usage:** 1 session, 1,168,154,679 tokens (11,382 in / 3,829,163 out / 20,396,226 cache write / 1,143,917,908 cache read), API-equivalent cost $415.42 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#59 (all work since 2026-12-22), so the lines overlap.
-
-### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), not merged yet)
 
 #### Added
 
@@ -579,8 +575,6 @@ Usage line pending: generated with `scripts/usage.py` when the PR is opened.
 #### Usage
 
 **Claude Code usage:** 1 session, 527,285,860 tokens (6,748 in / 2,323,622 out / 13,233,180 cache write / 511,722,310 cache read), API-equivalent cost $219.21 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#40 (all work since 2026-12-22), so the lines overlap.
-
-### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), merged 2026-12-23)
 
 ### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), merged 2026-12-23)
 
