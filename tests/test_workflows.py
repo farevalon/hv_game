@@ -363,6 +363,14 @@ def test_webgl_pointer_lock_is_requested_inside_the_click():
     for name in ("HvGamePointerLockWant", "HvGamePointerLocked", "HvGamePointerLockExit"):
         assert f"{name}: function" in jslib, name
     assert 'addEventListener("mousedown"' in jslib and "requestPointerLock()" in jslib
+    # T-269: a click that closes a panel (Resume) locks when Want turns on shortly after it, never after a key.
+    assert 'addEventListener("mouseup"' in jslib and "panelClick" in jslib and "RESUME_CLICK_MS" in jslib
+    assert "state.want && !wanted && state.panelClick >= 0" in jslib
+    assert 'document.addEventListener("keydown"' in jslib and "userActivation" in jslib
+    player = (ROOT / "unity" / "Assets" / "Scripts" / "Player" / "FirstPersonPlayer.cs").read_text(encoding="utf-8")
+    assert "CursorLock.Want(PlayActivity.WantsLock(InputEnabled, Active));" in player
+    pause = (ROOT / "unity" / "Assets" / "Scripts" / "Ui" / "PausePanel.cs").read_text(encoding="utf-8")
+    assert '"[Pause] open resume="' in pause and '"[Pause] resume"' in pause
     meta = (plugins / "PointerLock.jslib.meta").read_text(encoding="utf-8")
     assert re.search(r"^guid: [0-9a-f]{32}$", meta, re.M)
     assert re.search(r"WebGL: WebGL\r?\n    second:\r?\n      enabled: 1", meta)

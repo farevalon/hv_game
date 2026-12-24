@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using UnityEngine.UIElements;
 
@@ -36,6 +37,7 @@ namespace HvGame.Game
         private bool _cancelRequested;
         private bool _wasActive;
         private string? _confirmKind;
+        private bool _openLogged;
 
         /// <summary>True while the pause screen is shown (play stops).</summary>
         public bool Open { get; private set; }
@@ -154,6 +156,7 @@ namespace HvGame.Game
             }
             Open = true;
             _openedFrame = UnityEngine.Time.frameCount;
+            _openLogged = false;
             _cancelRequested = false;
             _root.style.display = DisplayStyle.Flex;
             FirstPersonPlayer.ReleaseCursor();
@@ -164,7 +167,32 @@ namespace HvGame.Game
             return true;
         }
 
-        /// <summary>Resume: closes the pause screen (the next click locks the cursor again).</summary>
+        /// <summary>The console line once the pause screen is laid out (T-269).</summary>
+        public const string OpenPrefix = "[Pause] open resume=";
+
+        /// <summary>The console line when Resume closes the pause screen (T-269).</summary>
+        public const string ResumeLine = "[Pause] resume";
+
+        /// <summary>
+        /// The open line with the Resume button's centre as fractions of the panel (x from the left, y from the top,
+        /// 0..1), so the WebGL play-through can click Resume at any canvas size (T-269); null while not laid out.
+        /// </summary>
+        public static string? OpenLine(UnityEngine.Rect button, UnityEngine.Rect panel)
+        {
+            if (!(panel.width > 0f) || !(panel.height > 0f) || !(button.width > 0f) || !(button.height > 0f))
+            {
+                return null; // NaN before the first layout, or hidden
+            }
+            var x = (button.center.x - panel.xMin) / panel.width;
+            var y = (button.center.y - panel.yMin) / panel.height;
+            return FormattableString.Invariant($"{OpenPrefix}{x:0.000},{y:0.000}");
+        }
+
+        /// <summary>
+        /// Resume: closes the pause screen. A click on Resume also takes the pointer lock in WebGL (T-269: the plugin
+        /// asks when <see cref="CursorLock.Want"/> turns true right after the click; main.js <c>resume</c> on /play/);
+        /// a key (Enter, Esc) resumes unlocked with the "Click to look around" hint.
+        /// </summary>
         public void Resume()
         {
             _cancelRequested = false;
@@ -175,6 +203,7 @@ namespace HvGame.Game
             }
             Open = false;
             _root.style.display = DisplayStyle.None;
+            UnityEngine.Debug.Log(ResumeLine);
         }
 
         /// <summary>Asks before a restart (<c>restart</c>) or a new random route (<c>new</c>); No is focused.</summary>
@@ -257,6 +286,7 @@ namespace HvGame.Game
             }
             if (Open)
             {
+                LogOpen();
                 if (game.Finished)
                 {
                     Resume(); // the report takes over
@@ -284,6 +314,21 @@ namespace HvGame.Game
                 }
             }
             _wasActive = player != null && player.Active;
+        }
+
+        // Once per opening, on the first tick with a layout: where Resume is (the play-through clicks it, T-269).
+        private void LogOpen()
+        {
+            if (_openLogged || ResumeButton?.panel == null)
+            {
+                return;
+            }
+            var line = OpenLine(ResumeButton.worldBound, ResumeButton.panel.visualTree.worldBound);
+            if (line != null)
+            {
+                _openLogged = true;
+                UnityEngine.Debug.Log(line);
+            }
         }
 
         /// <inheritdoc />

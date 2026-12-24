@@ -6,11 +6,13 @@ import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 
 import {
+  LOCK_ON_LINE,
   LOCK_POINT,
   LOOK_MIN_DEG,
   LOOK_PIXELS,
   MAGENTA_MAX,
   MOVED_MIN_M,
+  PAUSE_RESUME_LINE,
   POINTER_LOCK_SHIM,
   classifyPlay,
   decodePng,
@@ -23,9 +25,12 @@ import {
   panelScale,
   parseHeading,
   parseLookLine,
+  parsePauseOpen,
   parsePlayArgs,
   parsePlayerLine,
   parseViewLine,
+  resumeCheck,
+  resumePoint,
   shotsDiffer,
   startClickPoints,
   summarize,
@@ -333,4 +338,31 @@ test("the look check needs a new look line that turned more than the limit", () 
   assert.equal(lookCheck(null, turned).verified, false);
   assert.match(lookCheck(null, turned).note, /before the mouse move/);
   assert.equal(lookCheck(spawn, null).verified, false);
+});
+
+test("the resume step clicks Resume where PausePanel says and checks the lock (T-269)", () => {
+  assert.deepEqual(parsePauseOpen("[Pause] open resume=0.312,0.655"), { x: 0.312, y: 0.655 });
+  assert.deepEqual(parsePauseOpen("UnityLoader: [Pause] open resume=0,1"), { x: 0, y: 1 });
+  assert.equal(parsePauseOpen("[Pause] open resume=1.5,0.5"), null, "outside the panel");
+  assert.equal(parsePauseOpen("[Pause] resume"), null);
+  assert.ok(PAUSE_RESUME_LINE.test("[Pause] resume"));
+  assert.ok(!PAUSE_RESUME_LINE.test("[Pause] open resume=0.5,0.5"));
+  assert.ok(LOCK_ON_LINE.test("[Player] pointer lock on"));
+  assert.ok(!LOCK_ON_LINE.test("[Player] pointer lock off"));
+  assert.deepEqual(resumePoint({ x: 0.25, y: 0.5 }, { x: 0, y: 0, width: 1280, height: 720 }), { x: 320, y: 360 });
+  assert.deepEqual(resumePoint({ x: 0.5, y: 0.5 }, { x: 10, y: 20, width: 100, height: 50 }), { x: 60, y: 45 });
+  assert.equal(resumePoint(null, { x: 0, y: 0, width: 1280, height: 720 }), null);
+  assert.equal(resumePoint({ x: 0.5, y: 0.5 }, { x: 0, y: 0, width: 0, height: 720 }), null);
+  assert.equal(resumeCheck({ resumed: true, lockOn: true, requests: 1 }).verified, true);
+  const refused = resumeCheck({ resumed: true, lockOn: false, requests: 1 });
+  assert.equal(refused.verified, false);
+  assert.match(refused.note, /refused/);
+  assert.match(resumeCheck({ resumed: true, lockOn: false, requests: 0 }).note, /no requestPointerLock/);
+  assert.match(resumeCheck({ resumed: false, lockOn: false, requests: 0 }).note, /did not press Resume/);
+  // main(): the step takes 04b-resume.png, never fails the run, and the shim counts the game's requests.
+  const script = readFileSync(new URL("../../scripts/webgl_playthrough.mjs", import.meta.url), "utf-8");
+  assert.match(script, /shot\("resume", "04b-resume\.png", resumed\.verified, resumed\.note\)/);
+  const step = script.slice(script.indexOf("const resume = async"), script.indexOf("const press = async"));
+  assert.doesNotMatch(step, /failures\.push/, "the resume step is optional");
+  assert.match(POINTER_LOCK_SHIM, /__hvLockRequests\+\+/);
 });

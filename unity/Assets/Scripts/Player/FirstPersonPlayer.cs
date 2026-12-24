@@ -234,8 +234,9 @@ namespace HvGame.Game
             var locked = CursorLock.Locked;
             var pointerLook = _lookSettle.Allow(locked);
             _activity.Update(locked, InputEnabled);
-            // WebGL: a click on the canvas takes the lock inside the browser gesture while in play and no panel is open.
-            CursorLock.Want(InputEnabled && Active);
+            // WebGL: a click on the canvas takes the lock inside the browser gesture while in play and no panel is open,
+            // and a click that closed a panel (Resume) takes it in the frame this turns true (T-269).
+            CursorLock.Want(PlayActivity.WantsLock(InputEnabled, Active));
             if (!Active)
             {
                 Bumped = false;

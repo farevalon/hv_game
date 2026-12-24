@@ -2,7 +2,8 @@
 // slice can be looked at without a browser on the maintainer's laptop (software WebGL there runs at ~97 % CPU).
 // It reuses the smoke test's server and launch (scripts/webgl_smoke.mjs) and, after Boot's "[Boot] seed" line:
 //   01 start screen -> Start (Enter, Tab + Enter, then clicks down the Start button's column) -> GameRunner's
-//   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause, Esc -> click + mouse move: 05 look ->
+//   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause -> a click on Resume: 04b resume ->
+//   click + mouse move: 05 look ->
 //   hold W: 06 moved -> V: 07 first
 //   person, V back to third person (T-265; the game starts in third person, so 02 and 06 show the worker).
 // The start screen and the Game scene log a line, and GameRunner logs "[Player] spawn" and "[Player] pos" (at most
@@ -14,7 +15,11 @@
 // is the browser's real one; if headless Chromium refuses it, an init script grants the game's own
 // requestPointerLock (it never locks by itself, so the game's request path is still tested). A failed look fails the
 // run. Inventory and pause have no console line: they keep their screenshot and are reported as "not verified"
-// (with whether the screen changed), never failed. The "V" step is verified by PlayerView's "[Player] view first"
+// (with whether the screen changed), never failed. "resume" (T-269) clicks the pause screen's Resume button at the
+// point PausePanel's "[Pause] open resume=<x>,<y>" line gives (fractions of the canvas) and is verified when
+// "[Pause] resume" and then "[Player] pointer lock on" follow: one click resumes and locks, as on /play/. A browser
+// that refuses the real lock (headless) or a missed click (then Esc resumes) leaves it "not verified", never failed.
+// The "V" step is verified by PlayerView's "[Player] view first"
 // line and never fails.
 // The run also fails on a console error, an exception, Boot's "Could not start the game", the template's load error, a
 // page error, a time limit, a failed look, or a 3D view with more than 3 % error magenta (a missing or stripped shader,
@@ -22,7 +27,7 @@
 //
 // Usage: node scripts/webgl_playthrough.mjs [build dir] [--out <dir>] [--timeout <s>] [--hold <s>]
 //        (defaults: unity/Builds/WebGL, webgl-playthrough, 180 s per wait, W held 3 s)
-// Writes <out>/01-start.png ... 06-moved.png, 07-first-person.png, console.log (every console line) and summary.txt.
+// Writes <out>/01-start.png ... 04b-resume.png, 05-look.png, 06-moved.png, 07-first-person.png, console.log (every console line) and summary.txt.
 // Needs playwright like the smoke test (PW_NODE_MODULES). docs/unity-ci.md#webgl-play-through.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -278,12 +283,14 @@ export const POINTER_LOCK_SHIM = `(() => {
   const realExit = Document.prototype.exitPointerLock;
   let locked = null;
   window.__hvLockShim = false;
+  window.__hvLockRequests = 0; // every page call to requestPointerLock, granted or not (the resume step, T-269)
   const change = () => document.dispatchEvent(new Event("pointerlockchange"));
   Object.defineProperty(Document.prototype, "pointerLockElement", {
     configurable: true,
     get() { return window.__hvLockShim ? locked : realElement && realElement.get ? realElement.get.call(this) : null; },
   });
   Element.prototype.requestPointerLock = function (...args) {
+    window.__hvLockRequests++;
     if (!window.__hvLockShim) return realRequest ? realRequest.apply(this, args) : undefined;
     locked = this;
     setTimeout(change, 0);
@@ -312,6 +319,42 @@ export function parsePlayArgs(argv) {
 /** Where to click for the pointer lock in the Game scene. */
 export const LOCK_POINT = { x: 1200, y: 360 };
 
+/** PausePanel's line once the pause screen is laid out: Resume's centre as fractions of the panel (T-269). */
+export const PAUSE_OPEN_LINE = /\[Pause\] open resume=([\d.]+),([\d.]+)/;
+/** PausePanel's line when Resume closes the pause screen. */
+export const PAUSE_RESUME_LINE = /\[Pause\] resume\b/;
+/** GameRunner's line when the pointer lock is taken. */
+export const LOCK_ON_LINE = /\[Player\] pointer lock on\b/;
+
+/** { x, y } fractions (0..1) from a "[Pause] open resume=" line, or null. */
+export function parsePauseOpen(text) {
+  const m = PAUSE_OPEN_LINE.exec(text);
+  if (!m) return null;
+  const x = Number(m[1]);
+  const y = Number(m[2]);
+  return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
+}
+
+/** The page point to click for Resume: the fractions on the canvas's box ({ x, y, width, height }), or null. */
+export function resumePoint(fraction, box) {
+  if (!fraction || !box || !(box.width > 0) || !(box.height > 0)) return null;
+  return { x: Math.round(box.x + fraction.x * box.width), y: Math.round(box.y + fraction.y * box.height) };
+}
+
+/**
+ * The resume step's result (T-269), never a failure: verified when the click pressed Resume ("[Pause] resume") and
+ * the pointer lock followed ("[Player] pointer lock on"); otherwise "not verified" with why (missed, refused by the
+ * browser although the game asked, or no request at all).
+ */
+export function resumeCheck({ resumed, lockOn, requests }) {
+  if (!resumed) return { verified: false, note: "the click did not press Resume (no [Pause] resume line); resumed with Esc" };
+  if (lockOn) return { verified: true, note: "[Pause] resume, then [Player] pointer lock on: one click resumed and locked" };
+  if (requests > 0) {
+    return { verified: false, note: "Resume asked for the pointer lock, but the browser refused it (headless?)" };
+  }
+  return { verified: false, note: "[Pause] resume, but the game made no requestPointerLock after the click" };
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function main() {
@@ -328,6 +371,9 @@ async function main() {
   let lastPlayer = null; // the latest [Player] spawn or pos line
   let lastView = null; // the latest [Player] view line ("first" | "third")
   let lastHeading = null; // the latest [Player] spawn or look line
+  let pauseOpen = null; // Resume's position from the latest [Pause] open line
+  let resumeSeen = false; // a [Pause] resume line since the resume click
+  let lockOnSeen = false; // a [Player] pointer lock on line since the resume click
   const record = (line) => {
     log.push(line);
     console.log(line);
@@ -351,6 +397,9 @@ async function main() {
       lastView = parseViewLine(text) ?? lastView;
       const heading = parseHeading(text);
       if (heading) lastHeading = heading;
+      pauseOpen = parsePauseOpen(text) ?? pauseOpen;
+      if (PAUSE_RESUME_LINE.test(text)) resumeSeen = true;
+      if (LOCK_ON_LINE.test(text)) lockOnSeen = true;
       const kind = classifyPlay({ type: message.type(), text, url: where });
       if (kind === "error") failures.push(`console ${message.type()}: ${text.slice(0, 300)}`);
       else if (kind) seen.add(kind);
@@ -445,6 +494,31 @@ async function main() {
       }
       return { ...check, note: `${check.note}; ${how}` };
     };
+    // T-269: one click on Resume closes the pause screen and takes the pointer lock (main.js resume() on /play/).
+    const resume = async () => {
+      const box = await page.evaluate(() => {
+        const canvas = document.querySelector("canvas");
+        const r = canvas ? canvas.getBoundingClientRect() : null;
+        return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+      });
+      const point = resumePoint(pauseOpen, box ?? { x: 0, y: 0, width: 1280, height: 720 });
+      resumeSeen = false;
+      lockOnSeen = false;
+      let requests = 0;
+      if (point) {
+        const before = await page.evaluate(() => window.__hvLockRequests ?? 0);
+        await page.mouse.click(point.x, point.y);
+        record(`${stamp()} [play] clicked Resume at ${point.x},${point.y}`);
+        await sleep(1500);
+        requests = (await page.evaluate(() => window.__hvLockRequests ?? 0)) - before;
+      } else {
+        record(`${stamp()} [play] no [Pause] open line: Resume's position is unknown`);
+      }
+      const check = resumeCheck({ resumed: resumeSeen, lockOn: lockOnSeen, requests });
+      // A missed click may have opened a confirmation: Esc closes it, then Esc resumes.
+      for (let i = 0; i < 2 && !resumeSeen; i++) await press("Escape", "Esc (resume)");
+      return check;
+    };
     const press = async (key, label) => {
       await page.keyboard.press(key);
       record(`${stamp()} [play] pressed ${label}`);
@@ -509,9 +583,12 @@ async function main() {
     await shot("inventory", "03-inventory.png", false, "no console line for the inventory");
     await press("i", "I (close)");
     await lock();
+    pauseOpen = null;
     await press("Escape", "Esc");
-    await shot("pause", "04-pause.png", false, "no console line for the pause screen");
-    await press("Escape", "Esc (resume)");
+    await shot("pause", "04-pause.png", false,
+      pauseOpen ? "[Pause] open line seen" : "no [Pause] open line for the pause screen");
+    const resumed = await resume();
+    await shot("resume", "04b-resume.png", resumed.verified, resumed.note);
     const turned = await look();
     await shot("look", "05-look.png", turned.verified, turned.note);
     if (!turned.verified) {

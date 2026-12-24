@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity WebGL: Resume takes the pointer lock (PR link pending, not merged yet)
+
+#### Fixed
+
+- T-269: a click on Resume on the pause screen now also takes the pointer lock, as `resume()` does on /play/; before,
+  the click only closed the screen and mouse look needed a second click. `Plugins/WebGL/PointerLock.jslib` notes a
+  click made while the game does not want the lock (a click on a panel) and asks for the lock when
+  `CursorLock.Want` turns on within 1.5 s of it, still inside the click's user activation. Clicks on Restart, New
+  route or Reduce flashing keep the panel open and do not lock; a key press (Enter on Resume) still resumes unlocked
+  with the "Click to look around" hint. `PlayActivity.WantsLock` names the Want rule.
+
+#### Added
+
+- PausePanel logs `[Pause] open resume=<x>,<y>` (Resume's centre as fractions of the panel) and `[Pause] resume`; the
+  WebGL play-through clicks Resume there as a new step "resume" (`04b-resume.png`), verified by `[Player] pointer
+  lock on`, not verified (never failed) if headless Chromium refuses the lock. Node tests run the jslib in a vm
+  (`tests/js/pointerlock_jslib.test.mjs`); edit-mode tests for the Want sequence and the open line.
+
+#### Usage
+
+**Claude Code usage:** to be filled in from `scripts/usage.py` before merging. **App LLM usage:** none (the game
+makes no LLM calls).
+
 ### Docs: quality-pass review and follow-ups (PR link pending, not merged yet)
 
 #### Changed

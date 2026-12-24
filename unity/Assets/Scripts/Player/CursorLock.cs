@@ -15,6 +15,9 @@ namespace HvGame.Game
     /// the Unity canvas and asks for the lock inside that gesture while <see cref="Want"/> is true, and
     /// <see cref="Locked"/> reads <c>document.pointerLockElement</c>. Elsewhere (Editor, desktop) it is
     /// <c>Cursor.lockState</c>.
+    /// A click that closes a panel (Resume on the pause screen, T-269) locks too: the plugin notes clicks made while
+    /// <see cref="Want"/> is false and asks for the lock when Want turns true within 1.5 s of one, still inside that
+    /// click's user activation; a key press in between (Enter on Resume) keeps it a keyboard resume, unlocked.
     /// </summary>
     public static class CursorLock
     {
@@ -44,7 +47,8 @@ namespace HvGame.Game
 
         /// <summary>
         /// Whether a click on the game view may take the lock (in play, no panel open). WebGL: the canvas's mousedown
-        /// listener asks for it inside the gesture. Elsewhere nothing to do: <see cref="Request"/> locks on the click.
+        /// listener asks for it inside the gesture, and when it turns true shortly after a click on a panel (the click
+        /// closed it, T-269) the plugin asks right then. Elsewhere nothing to do: <see cref="Request"/> locks on the click.
         /// Called every frame by the player.
         /// </summary>
         public static void Want(bool want)
