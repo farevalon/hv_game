@@ -1,6 +1,7 @@
 # Publishes one GitHub Pages site: docs at /, the game at /play/, the kanban dashboard at /kanban/, frozen v1 at /v1/play/,
-# and version 2 (Unity) at /unity/: a 'coming soon' page, or, when the repository variable UNITY_PUBLISH is `true`,
-# the `unity-webgl` artifact of the latest successful unity.yml run on main (no Unity, no LFS here; docs/unity-ci.md).
+# frozen version 2 (Unity WebGL, builds/v2.0.0/game) at /v2/unity/ and /unity/; when the repository variable
+# UNITY_PUBLISH is `true`, /unity/ gets the `unity-webgl` artifact of the latest successful unity.yml run on main
+# instead (no Unity, no LFS here; docs/unity-ci.md).
 # Repo setting: Pages -> Source: GitHub Actions. The docs build is the same command as the CI docs job.
 name: Pages
 
@@ -18,6 +19,7 @@ on:
       - "scripts/assemble_site.sh"
       - "scripts/assemble_frozen.sh"
       - "scripts/assemble_unity.sh"
+      - "builds/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
   # A new green Unity build on main republishes /unity/ (only when UNITY_PUBLISH is on, see the build job's `if`).
@@ -70,6 +72,13 @@ jobs:
           persist-credentials: false
       - name: Add the frozen version 1 game at /v1/play/
         run: bash scripts/assemble_frozen.sh frozen/v1 v1
+      # Version 2 (Unity WebGL slice, tag v2.0.0) is frozen as the build committed in builds/v2.0.0/game (plain git,
+      # no Unity, no LFS): served at /v2/unity/ and at /unity/ (T-196). A UNITY_PUBLISH build (below) would replace
+      # /unity/ with the newest main build, never /v2/unity/.
+      - name: Add the frozen version 2 game at /v2/unity/ and /unity/
+        run: |
+          bash scripts/assemble_unity.sh builds/v2.0.0/game v2/unity
+          bash scripts/assemble_unity.sh builds/v2.0.0/game unity
       # Version 2 (Unity) goes live only when playable: the maintainer sets the repository variable UNITY_PUBLISH to
       # `true` after the slice tester pass (T-195). Off (unset): /unity/ keeps assemble_site.sh's 'coming soon' page.
       # Only artifacts of push or manual runs of this repository's main (never a fork pull request whose branch is

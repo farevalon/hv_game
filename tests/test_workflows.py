@@ -139,12 +139,18 @@ def test_pages_never_uses_lfs_or_unity(pages, pages_text):
     assert "secrets.UNITY_" not in pages_text
 
 
-def test_pages_switch_off_keeps_the_coming_soon_page(pages):
+def test_pages_switch_off_keeps_the_main_build_unpublished(pages):
     build = steps(pages, "build")
     runs = [step.get("run", "") for step in build]
     assemble = runs.index("bash scripts/assemble_site.sh")
-    # Every Unity step is behind the switch, and comes after assemble_site.sh wrote the coming-soon page.
-    unity = [i for i, step in enumerate(build) if "unity" in (step.get("name", "") + step.get("run", "")).lower()]
+    # Every Unity step that downloads a main build is behind the switch, and comes after assemble_site.sh wrote the
+    # coming-soon page; the frozen v2.0.0 build (T-196) needs no switch, as it is committed in builds/.
+    unity = [
+        i
+        for i, step in enumerate(build)
+        if "unity" in (step.get("name", "") + step.get("run", "")).lower()
+        and "builds/v2.0.0" not in step.get("run", "")
+    ]
     assert unity and all(i > assemble for i in unity)
     assert all(build[i].get("if", "").startswith(SWITCH) for i in unity)
     # A run triggered by unity.yml builds nothing while the switch is off (nor after a failed Unity run).
@@ -212,6 +218,12 @@ def test_pages_other_paths_unchanged(pages):
     assert frozen["with"]["path"] == "frozen/v1"
     paths = pages["on"]["push"]["paths"]
     assert "scripts/assemble_unity.sh" in paths and "scripts/assemble_site.sh" in paths
+    assert "builds/**" in paths  # T-196: the frozen v2.0.0 build
+    frozen_v2 = next(i for i, run in enumerate(runs) if "builds/v2.0.0/game v2/unity" in run)
+    assert "bash scripts/assemble_unity.sh builds/v2.0.0/game unity" in runs[frozen_v2]
+    publish = runs.index("bash scripts/assemble_unity.sh unity-webgl")
+    assert runs.index("bash scripts/assemble_frozen.sh frozen/v1 v1") < frozen_v2 < publish
+    assert (ROOT / "builds" / "v2.0.0" / "game" / "index.html").is_file()
 
 
 BASH = shutil.which("bash")
@@ -237,6 +249,17 @@ def test_assemble_unity_replaces_the_coming_soon_page(tmp_path):
     assert (tmp_path / "site" / "unity" / "index.html").read_text(encoding="utf-8") == "unity"
     assert (tmp_path / "site" / "unity" / "Build" / "WebGL.wasm.unityweb").exists()
     assert (tmp_path / "site" / "index.html").read_text(encoding="utf-8") == "docs"
+
+
+@pytest.mark.skipif(BASH is None, reason="needs bash")
+def test_assemble_unity_puts_a_build_at_a_target(tmp_path):
+    build = _site(tmp_path)
+    subprocess.run(
+        [BASH, "scripts/assemble_unity.sh", "unity-webgl", "v2/unity"], cwd=tmp_path, check=True, capture_output=True
+    )
+    assert (tmp_path / "site" / "v2" / "unity" / "index.html").read_text(encoding="utf-8") == "unity"
+    assert (tmp_path / "site" / "unity" / "index.html").read_text(encoding="utf-8") == "coming soon"
+    assert build.exists()
 
 
 @pytest.mark.skipif(BASH is None, reason="needs bash")

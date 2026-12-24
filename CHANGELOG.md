@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 2 playable on GitHub Pages at /v2/unity/ (PR link pending, not merged yet)
+
+#### Added
+
+- T-196: pages.yml serves the frozen build `builds/v2.0.0/game` at <https://farevalon.github.io/hv_game/v2/unity/> and at `/unity/` (replacing
+  the coming-soon page), next to v1's `/v1/play/`; no Release, no Unity, no LFS. `scripts/assemble_unity.sh` takes an
+  optional target folder. Maintainer decision 2026-12-24.
+
+#### Changed
+
+- `docs/versions.md`, README, user guide and CLAUDE.md name the address; `test_workflows.py` covers the step, the
+  `builds/**` path filter and the target argument.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,481,408,433 tokens (15,154 in / 4,878,162 out / 24,549,584 cache write / 1,451,965,533 cache read), API-equivalent cost $522.89 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#80 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 2.0.0 build in the repository, double-click to play ([#79](https://github.com/farevalon/hv_game/pull/79), not merged yet)
 
 #### Added
