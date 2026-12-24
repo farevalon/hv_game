@@ -1,5 +1,5 @@
 // scripts/webgl_playthrough.mjs: console classification, Start click points, screenshot compare, summary, arguments
-// the pointer-lock shim and the error-magenta guard (no browser needed).
+// the pointer-lock shim, the error-magenta guard and the [Player] movement check (no browser needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
@@ -7,14 +7,17 @@ import { deflateSync } from "node:zlib";
 import {
   LOCK_POINT,
   MAGENTA_MAX,
+  MOVED_MIN_M,
   POINTER_LOCK_SHIM,
   classifyPlay,
   decodePng,
   isErrorMagenta,
   magentaFailure,
   magentaShare,
+  movedCheck,
   panelScale,
   parsePlayArgs,
+  parsePlayerLine,
   shotsDiffer,
   startClickPoints,
   summarize,
@@ -201,4 +204,32 @@ test("a screenshot fails above 20 % error magenta, as the all-magenta WebGL buil
   assert.equal(magentaFailure("moved", encodePng(40, 20, 3, () => SKY)), null);
   assert.equal(magentaFailure("moved", encodePng(10, 10, 4, (x, y) => (y < 2 ? MAGENTA : SKY))), null);
   assert.notEqual(magentaFailure("moved", encodePng(10, 10, 4, (x, y) => (y < 3 ? MAGENTA : SKY))), null);
+});
+
+test("GameRunner's [Player] lines parse; anything else is null", () => {
+  assert.deepEqual(parsePlayerLine("[Player] spawn x=0.00 z=8.50 yaw=-126.9"), { kind: "spawn", x: 0, z: 8.5, yaw: -126.9 });
+  assert.deepEqual(parsePlayerLine("[Player] pos x=-1.25 z=7.00"), { kind: "pos", x: -1.25, z: 7 });
+  assert.deepEqual(parsePlayerLine("UnityLoader: [Player] pos x=3.5 z=-2"), { kind: "pos", x: 3.5, z: -2 });
+  assert.equal(parsePlayerLine("[Game] run: C01 E04"), null);
+  assert.equal(parsePlayerLine("[Player] pos x=. z=1"), null);
+  assert.equal(parsePlayerLine("[Player] teleport x=1 z=1"), null);
+  // The movement check must not see a player line as a failure.
+  assert.equal(classifyPlay({ type: "log", text: "[Player] spawn x=0.00 z=8.50 yaw=-126.9" }), null);
+});
+
+test("moved is verified only when the feet moved more than 0.5 m while W was held", () => {
+  const spawn = parsePlayerLine("[Player] spawn x=0.00 z=8.50 yaw=-126.9");
+  const far = parsePlayerLine("[Player] pos x=-3.00 z=6.00");
+  const near = parsePlayerLine("[Player] pos x=0.30 z=8.20");
+  assert.equal(MOVED_MIN_M, 0.5);
+  const ok = movedCheck(spawn, far);
+  assert.equal(ok.verified, true);
+  assert.match(ok.note, /3\.91 m/);
+  assert.equal(movedCheck(spawn, near).verified, false);
+  assert.match(movedCheck(spawn, near).note, /only/);
+  assert.equal(movedCheck(spawn, spawn).verified, false, "no new line after W");
+  assert.match(movedCheck(spawn, spawn).note, /no \[Player\] pos line after W/);
+  assert.equal(movedCheck(null, far).verified, false);
+  assert.match(movedCheck(null, far).note, /before W/);
+  assert.equal(movedCheck(spawn, null).verified, false);
 });

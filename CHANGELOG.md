@@ -31,6 +31,15 @@ All notable changes to this project are documented here. The format follows
   to the scene.js sky colour). The play-through now fails when more than 20 % of the HUD or moved screenshot is error
   magenta. Tests: `tests/test_unity_stripping.py` (asset, meta, URP shader guid, no default-material reads),
   `tests/js/webgl_playthrough.test.mjs` (classifier, PNG decoder), edit-mode `SiteTests`.
+- After spawn the player looked down at the perimeter fence behind the start, and W walked into it (found by the
+  play-through, T-261). The spawn pose was right (`layout.start` facing the first approach, as main.js); the pointer
+  move that comes with the lock click (a hand, or Playwright moving to the click point) arrived as look input on the
+  frame the lock was taken and turned the view about 150 degrees and 44 degrees down. `FirstPersonPlayer` now ignores
+  pointer look on that frame and the next (`PointerLookSettle` in `PlayerMotion.cs`). `GameRunner` logs
+  `[Player] spawn x=.. z=.. yaw=..` and, at most once a second while the feet moved 0.5 m, `[Player] pos x=.. z=..`;
+  the play-through marks "moved" verified when W moved the feet more than 0.5 m. Tests: edit-mode `PlayerMotionTests`
+  (the settle) and `RunPlanTests` (spawn yaw within 10 degrees of the first approach, the log lines),
+  `tests/js/webgl_playthrough.test.mjs` (line parser, movement check).
 
 #### Usage
 

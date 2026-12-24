@@ -97,6 +97,30 @@ namespace HvGame.Tests
         }
 
         [Test]
+        public void SpawnYawFacesTheFirstApproachAndIntoTheSite()
+        {
+            // T-261: main.js teleports to layout.start and calls controls.lookAt(approaches[0]); the gate is in the
+            // fence, so facing away from the site (a three.js yaw copied without the half turn) would face the fence.
+            var run = Slice();
+            var plan = PlanOf(run);
+            var start = run.Pool.Layout.Start;
+            var (ax, az) = SitePlan.Approach(run.Pool.Layout.Slots[0]);
+            var expected = Math.Atan2(ax - start.X, az - start.Z);
+            var diff = Math.Abs(Math.IEEERemainder(plan.Spawn.Yaw - expected, 2 * Math.PI));
+            Assert.Less(diff * 180 / Math.PI, 10.0, $"spawn yaw {plan.Spawn.Yaw} vs towards the first approach {expected}");
+            var (dx, dz) = PlayerMotion.Step(0f, 1f, plan.Spawn.Yaw, false, 1f);
+            Assert.Less(dx * start.X + dz * start.Z, 0.0, "forward points into the site (towards its centre)");
+        }
+
+        [Test]
+        public void PlayerLinesAreInvariant()
+        {
+            Assert.AreEqual("[Player] spawn x=0.00 z=8.50 yaw=-126.9",
+                GameRunner.SpawnLine(0f, 8.5f, (float)Math.Atan2(-4, -3)));
+            Assert.AreEqual("[Player] pos x=-1.25 z=7.00", GameRunner.PositionLine(-1.25f, 7f));
+        }
+
+        [Test]
         public void ReleaseDrawKeepsTheRouteOrderWithBareStations()
         {
             var run = BootResult.Create(PoolJson, new RunOptions(42, "v2.0", true));

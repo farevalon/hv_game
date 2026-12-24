@@ -27,6 +27,7 @@ namespace HvGame.Game
         private float _pitch;
         private bool _gamepad;
         private bool? _active;
+        private readonly PointerLookSettle _lookSettle = new PointerLookSettle();
 
         /// <summary>The input actions (null until <see cref="Create"/> or <see cref="Bind"/>).</summary>
         public PlayerActions? Actions { get; private set; }
@@ -221,13 +222,16 @@ namespace HvGame.Game
             {
                 _gamepad = device is Gamepad; // a stick makes the player active; mouse or keys need the pointer lock
             }
+            // Every frame, so the settle sees the frame the lock is taken even while inactive.
+            var pointerLook = _lookSettle.Allow(Cursor.lockState == CursorLockMode.Locked);
             if (!Active)
             {
                 Bumped = false;
                 return;
             }
-            // Mouse look only while the cursor is locked: an unlocked pointer moves over the page instead.
-            if (!pointer || Cursor.lockState == CursorLockMode.Locked)
+            // Mouse look only while the cursor is locked (an unlocked pointer moves over the page instead), and not on
+            // the frames the lock settles: the lock click's own pointer move is not a turn (T-261).
+            if (!pointer || pointerLook)
             {
                 Turn(look.ReadValue<Vector2>(), pointer, dt);
             }

@@ -3,10 +3,12 @@
 // It reuses the smoke test's server and launch (scripts/webgl_smoke.mjs) and, after Boot's "[Boot] seed" line:
 //   01 start screen -> Start (Enter, Tab + Enter, then clicks down the Start button's column) -> GameRunner's
 //   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause, Esc -> hold W: 05 moved.
-// Only the start screen and the Game scene log a line; the other steps keep their screenshot and are reported as
-// "not verified" (with whether the screen changed), never failed. The run fails on a console error, an exception,
-// Boot's "Could not start the game", the template's load error, a page error, a time limit, or a 3D view that is
-// mostly error magenta (a missing or stripped shader, T-260) in the HUD or moved screenshot.
+// The start screen and the Game scene log a line, and GameRunner logs "[Player] spawn" and "[Player] pos" (at most
+// once a second while moving): "moved" is verified when the feet moved more than 0.5 m while W was held. The other
+// steps keep their screenshot and are reported as "not verified" (with whether the screen changed), never failed.
+// The run fails on a console error, an exception, Boot's "Could not start the game", the template's load error, a
+// page error, a time limit, or a 3D view that is mostly error magenta (a missing or stripped shader, T-260) in the HUD
+// or moved screenshot.
 // The pointer lock is emulated with an init script (headless Chromium may refuse it); its absence never fails.
 //
 // Usage: node scripts/webgl_playthrough.mjs [build dir] [--out <dir>] [--timeout <s>] [--hold <s>]
@@ -37,6 +39,37 @@ export function classifyPlay({ type, text, url = "" }) {
   if (GAME_READY.test(text)) return "game";
   if (type === "error") return /\/favicon\.ico$/.test(url) ? null : "error";
   return EXCEPTION.test(text) || LOAD_ERRORS.some((pattern) => pattern.test(text)) ? "error" : null;
+}
+
+/** GameRunner's player lines (T-261): "[Player] spawn x=.. z=.. yaw=.." after spawn, "[Player] pos x=.. z=.." while moving. */
+export const PLAYER_LINE = /\[Player\] (spawn|pos) x=(-?[\d.]+) z=(-?[\d.]+)(?: yaw=(-?[\d.]+))?/;
+
+/** A console text -> { kind: "spawn" | "pos", x, z, yaw (degrees, spawn only) }, or null if it is no player line. */
+export function parsePlayerLine(text) {
+  const m = PLAYER_LINE.exec(text);
+  if (!m) return null;
+  const [x, z] = [Number(m[2]), Number(m[3])];
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+  const line = { kind: m[1], x, z };
+  if (m[1] === "spawn" && m[4] !== undefined) line.yaw = Number(m[4]);
+  return line;
+}
+
+/** Movement that verifies the "moved" step, metres (GameRunner logs a position after 0.5 m too). */
+export const MOVED_MIN_M = 0.5;
+
+/**
+ * The "moved" step from the player positions before and after holding W: { verified, note }. Verified when both are
+ * known and the feet moved more than <min> metres.
+ */
+export function movedCheck(before, after, min = MOVED_MIN_M) {
+  if (!before) return { verified: false, note: "no [Player] line before W" };
+  if (!after || after === before) return { verified: false, note: "no [Player] pos line after W" };
+  const distance = Math.hypot(after.x - before.x, after.z - before.z);
+  const where = `(${before.x}, ${before.z}) -> (${after.x}, ${after.z}), ${distance.toFixed(2)} m`;
+  return distance > min
+    ? { verified: true, note: `[Player] moved ${where}` }
+    : { verified: false, note: `[Player] moved only ${where} (limit ${min} m)` };
 }
 
 /** UI Toolkit's ScaleWithScreenSize factor for the panel settings (reference 1366x768, match 0.5). */
@@ -204,6 +237,7 @@ async function main() {
   const failures = [];
   const seen = new Set();
   const steps = [];
+  let lastPlayer = null; // the latest [Player] spawn or pos line
   const record = (line) => {
     log.push(line);
     console.log(line);
@@ -222,6 +256,8 @@ async function main() {
       const text = message.text();
       const where = message.location()?.url ?? "";
       record(`${stamp()} [console.${message.type()}] ${text.slice(0, 1000)}`);
+      const player = parsePlayerLine(text);
+      if (player) lastPlayer = player;
       const kind = classifyPlay({ type: message.type(), text, url: where });
       if (kind === "error") failures.push(`console ${message.type()}: ${text.slice(0, 300)}`);
       else if (kind) seen.add(kind);
@@ -338,12 +374,14 @@ async function main() {
     await shot("pause", "04-pause.png", false, "no console line for the pause screen");
     await press("Escape", "Esc (resume)");
     await lock();
+    const before = lastPlayer;
     await page.keyboard.down("w");
     record(`${stamp()} [play] holding W for ${options.hold} s`);
     await sleep(options.hold * 1000);
     await page.keyboard.up("w");
-    await sleep(500);
-    await shot("moved", "05-moved.png", false, "no console line for movement", true);
+    await sleep(1500); // the last [Player] pos line comes at most a second after the previous one
+    const moved = movedCheck(before, lastPlayer);
+    await shot("moved", "05-moved.png", moved.verified, moved.note, true);
     await sleep(1000); // late console errors still count
     if (failures.length) {
       await finish(null);
