@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 #### Fixed
 
+- The WebGL player keeps the collider classes `GameObject.CreatePrimitive` adds in native code (`unity/Assets/link.xml`):
+  engine code stripping had removed `CapsuleCollider`, so every cylinder logged "Can't add component because class
+  'CapsuleCollider' doesn't exist!" (found by the CI play-through, #61). `tests/test_unity_stripping.py` checks that every
+  primitive used in code has its collider preserved.
 - The WebGL player (IL2CPP) stopped at the start screen with `Could not start the game: pool JSON is invalid at
   voltages.hv24: Cannot deserialize readonly or fixed size dictionary` (T-256, found by the day-5 tester; the Mono
   Editor and its play-mode tests passed). Newtonsoft builds a `ReadOnlyDictionary`/`ReadOnlyCollection` by
@@ -37,7 +41,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,168,154,679 tokens (11,382 in / 3,829,163 out / 20,396,226 cache write / 1,143,917,908 cache read), API-equivalent cost $415.42 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#59 (all work since 2026-12-22), so the lines overlap.
 
-### v2.0 slice: SCADA view, pause, case summary and report ([#59](https://github.com/farevalon/hv_game/pull/59), not merged yet)
+### v2.0 slice: SCADA view, pause, case summary and report ([#59](https://github.com/farevalon/hv_game/pull/59), merged 2026-12-24)
 
 #### Added
 
