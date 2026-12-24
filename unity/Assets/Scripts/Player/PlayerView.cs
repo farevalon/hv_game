@@ -433,11 +433,7 @@ namespace HvGame.Game
                 {
                     continue;
                 }
-                Color? colour = m.HasProperty("baseColorFactor") ? m.GetColor("baseColorFactor")
-                    : m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor")
-                    : m.HasProperty("_Color") ? m.GetColor("_Color")
-                    : (Color?)null;
-                if (colour is not { } c)
+                if (SiteBuilder.BaseColourOf(m) is not { } c)
                 {
                     continue;
                 }

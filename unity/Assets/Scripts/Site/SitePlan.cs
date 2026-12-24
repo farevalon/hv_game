@@ -33,6 +33,9 @@ namespace HvGame.Game
 
         /// <summary>Flat concrete flush with the ground: the walkway along the route, the transformer slab (no collider).</summary>
         Paving,
+
+        /// <summary>Decoration on a structure: the transformer's radiator banks (no collider, never aimed at).</summary>
+        Detail,
     }
 
     /// <summary>The shape of a part: a box, or a vertical cylinder whose x/z size is its diameter.</summary>
@@ -43,6 +46,9 @@ namespace HvGame.Game
 
         /// <summary>A vertical cylinder.</summary>
         Cylinder,
+
+        /// <summary>A post insulator whose x/z size is its core diameter: v1's shed lathe (T-277).</summary>
+        Insulator,
     }
 
     /// <summary>
@@ -53,7 +59,7 @@ namespace HvGame.Game
     {
         /// <summary>A part named <paramref name="name"/> with bottom-centre (x, y, z) and size (w, h, d).</summary>
         public SitePart(string name, SitePartKind kind, SiteShape shape, double x, double y, double z, double w, double h,
-            double d, double yawDeg = 0, string? label = null, Surface surface = Surface.Greybox)
+            double d, double yawDeg = 0, string? label = null, Surface surface = Surface.Greybox, bool round = false)
         {
             Name = name;
             Kind = kind;
@@ -67,6 +73,7 @@ namespace HvGame.Game
             YawDeg = yawDeg;
             Label = label;
             Surface = surface;
+            Round = round;
         }
 
         /// <summary>GameObject name.</summary>
@@ -105,8 +112,38 @@ namespace HvGame.Game
         /// <summary>The look: v1's textured material or the flat greybox colour (T-264).</summary>
         public Surface Surface { get; }
 
-        /// <summary>Texture repeats on the part (<see cref="Surfaces.Tiling"/>).</summary>
-        public (double U, double V) Tiling => Surfaces.Tiling(Surface, Shape == SiteShape.Box, false, W, H, D);
+        /// <summary>
+        /// Corner radius of a rounded housing, metres: the transformer's weathered steel is rounded as scene.js:44
+        /// (<c>MAT.transformer.userData.rounded</c>), everything else is sharp (0).
+        /// </summary>
+        public double Rounding => Shape == SiteShape.Box && Surface == Surface.Weathered ? RoundedRadiusM : 0;
+
+        /// <summary>
+        /// The mesh the builder draws: v1's shapes (T-276/T-277), else the metric-UV box for a textured box (T-279), else
+        /// the primitive's own mesh (greybox colours and the textured fence posts' cylinders).
+        /// </summary>
+        public PartMesh Mesh => Shape switch
+        {
+            SiteShape.Insulator => PartMesh.Insulator,
+            SiteShape.Box when Round => PartMesh.Cylinder,
+            SiteShape.Box when ShapeMeshes.IsRounded(W, H, D, Rounding) => PartMesh.Rounded,
+            SiteShape.Box when Surface != Surface.Greybox => PartMesh.Box,
+            _ => PartMesh.Primitive,
+        };
+
+        /// <summary>
+        /// True if the box is drawn as a round bar along its longest side (T-277: masts, conductors, droppers). Only
+        /// the look: <see cref="Bounds"/>, the collider and the rule box stay the box.
+        /// </summary>
+        public bool Round { get; }
+
+        /// <summary>
+        /// Texture repeats on the part: across the primitive by size (<see cref="Surfaces.Tiling"/>), or per metre on a
+        /// <see cref="ShapeMeshes"/> mesh, whose UVs are metres (<see cref="Surfaces.MetricTiling"/>).
+        /// </summary>
+        public (double U, double V) Tiling => Mesh == PartMesh.Primitive
+            ? Surfaces.Tiling(Surface, Shape == SiteShape.Box, false, W, H, D)
+            : Surfaces.MetricTiling(Surface);
 
         /// <summary>Top y, metres.</summary>
         public double Top => Y + H;
@@ -124,16 +161,49 @@ namespace HvGame.Game
     }
 
     /// <summary>
+    /// A CC0 prop of v1 (scene.js <c>placeProps</c>, T-278): a glb in <c>Assets/Resources</c>, scaled uniformly to
+    /// <see cref="HeightM"/>, standing on the ground at (x, z), turned by <see cref="YawDeg"/>. Decoration only: no
+    /// collider, no rule input.
+    /// </summary>
+    public sealed class SiteProp
+    {
+        internal SiteProp(string resource, double heightM, double x, double z, double yawDeg = 0)
+        {
+            Resource = resource;
+            HeightM = heightM;
+            X = x;
+            Z = z;
+            YawDeg = yawDeg;
+        }
+
+        /// <summary>The model under <c>Assets/Resources</c>, without extension (e.g. <c>Props/TrafficCone</c>).</summary>
+        public string Resource { get; }
+
+        /// <summary>Height the model is scaled to, metres.</summary>
+        public double HeightM { get; }
+
+        /// <summary>Centre x on the ground, metres.</summary>
+        public double X { get; }
+
+        /// <summary>Centre z on the ground, metres.</summary>
+        public double Z { get; }
+
+        /// <summary>Turn about the vertical, degrees (three.js <c>rotation.y</c> in degrees: the same rotation in Unity).</summary>
+        public double YawDeg { get; }
+    }
+
+    /// <summary>
     /// The greybox site as data, from the pool's <c>layout</c> (T-87): ground, the perimeter fence with its gate at
     /// <c>layout.start</c>, the route line from the start to the stations' approaches, and the unfenced central
     /// transformer with its 5 m portal. A port of scene.js's <c>buildBackground</c>, <c>buildPerimeterFence</c> and
-    /// <c>buildRoute</c> without the signs and props; each part names its v1 surface (<see cref="Surface"/>, T-264). Pure (no GameObjects), so edit-mode tests check it;
+    /// <c>buildRoute</c> without the signs, with v1's props (<see cref="Props"/>); each part names its v1 surface (<see cref="Surface"/>, T-264). Pure (no GameObjects), so edit-mode tests check it;
     /// <see cref="SiteBuilder"/> turns it into primitives. Holds no rules: the background live parts are handed to the
     /// rules' <c>Game</c> as its <c>background</c> (T-252).
     /// </summary>
     public sealed class SitePlan
     {
         private readonly List<SitePart> _parts = new List<SitePart>();
+        private readonly List<SiteProp> _props = new List<SiteProp>();
 
         private SitePlan(Layout layout, IReadOnlyList<(double X, double Z)> route)
         {
@@ -146,6 +216,7 @@ namespace HvGame.Game
             AddFence();
             AddRoute();
             AddTransformer();
+            AddProps();
         }
 
         /// <summary>The pool layout the plan comes from.</summary>
@@ -162,6 +233,9 @@ namespace HvGame.Game
 
         /// <summary>All parts.</summary>
         public IReadOnlyList<SitePart> Parts => _parts;
+
+        /// <summary>v1's CC0 props in the corners of the section (T-278).</summary>
+        public IReadOnlyList<SiteProp> Props => _props;
 
         /// <summary>
         /// The plan for the given case slots: the route runs from <c>layout.start</c> to the approach of each slot in
@@ -218,8 +292,11 @@ namespace HvGame.Game
         }
 
         private void Add(string name, SitePartKind kind, double x, double y, double z, double w, double h, double d,
-            string? label = null, Surface surface = Surface.Greybox) =>
-            _parts.Add(new SitePart(name, kind, SiteShape.Box, x, y, z, w, h, d, 0, label, surface));
+            string? label = null, Surface surface = Surface.Greybox, bool round = false) =>
+            _parts.Add(new SitePart(name, kind, SiteShape.Box, x, y, z, w, h, d, 0, label, surface, round));
+
+        private void AddInsulator(string name, double r, double h, double x, double y, double z) =>
+            _parts.Add(new SitePart(name, SitePartKind.Insulator, SiteShape.Insulator, x, y, z, 2 * r, h, 2 * r));
 
         private void AddCylinder(string name, SitePartKind kind, double r, double h, double x, double y, double z,
             Surface surface = Surface.Greybox) =>
@@ -307,29 +384,69 @@ namespace HvGame.Game
             Add("Transformer tank", SitePartKind.Structure, 0, 0, TankZ, TankW, TankH, TankD,
                 surface: Surface.Weathered);
             Add("Foundation slab", SitePartKind.Paving, 0, 0, TankZ, SlabW, SlabH, SlabD, surface: Surface.Concrete);
+            AddRadiators();
             foreach (var x in BushingXs)
             {
-                AddCylinder("Bushing insulator", SitePartKind.Insulator, BushingInsulatorR, BushingInsulatorH, x,
-                    BushingInsulatorY, BushingZ);
+                AddInsulator("Bushing insulator", BushingInsulatorR, BushingInsulatorH, x, BushingInsulatorY, BushingZ);
                 Add("Bushing terminal", SitePartKind.Live, x, TerminalY, BushingZ, TerminalSize, TerminalH, TerminalSize,
                     "transformer bushing");
                 Add("Dropper", SitePartKind.Live, x, DropperY, BushingZ + DropperDz, DropperSize, DropperH, DropperSize,
-                    "24 kV dropper");
+                    "24 kV dropper", round: true);
             }
             foreach (var x in new[] { -MastX, MastX })
             {
                 Add("Portal mast", SitePartKind.Structure, x, 0, PortalZ, MastSize, MastH, MastSize,
-                    surface: Surface.Galvanised);
+                    surface: Surface.Galvanised, round: true);
             }
             Add("Portal beam", SitePartKind.Structure, 0, BeamY, PortalZ, BeamW, BeamSize, BeamSize,
                 surface: Surface.Galvanised);
             var span = BushingZ - PortalZ;
             foreach (var x in BushingXs)
             {
-                AddCylinder("Conductor insulator", SitePartKind.Insulator, ConductorInsulatorR, ConductorInsulatorH, x,
-                    ConductorInsulatorY, PortalZ);
+                AddInsulator("Conductor insulator", ConductorInsulatorR, ConductorInsulatorH, x, ConductorInsulatorY,
+                    PortalZ);
                 Add("Conductor", SitePartKind.Live, x, ConductorY, PortalZ + span / 2, ConductorSize, ConductorSize, span,
-                    "24 kV conductor");
+                    "24 kV conductor", round: true);
+            }
+        }
+
+        /// <summary>
+        /// scene.js:274-280 <c>placeProps</c>: traffic cones, an A-frame warning sign and a toolbox in the corners,
+        /// <see cref="PropInsetM"/> in from the fence line (off the route and its walkway, more than 3 m from every slot).
+        /// </summary>
+        private void AddProps()
+        {
+            var c = Half - PropInsetM;
+            _props.Add(new SiteProp("Props/TrafficCone", 0.5, -c, -c + 0.6));
+            _props.Add(new SiteProp("Props/TrafficCone", 0.5, -c + 0.6, -c));
+            _props.Add(new SiteProp("Props/Sign_AFrame", 0.9, c - 0.2, -c + 0.2, -45));
+            _props.Add(new SiteProp("Props/TrafficCone", 0.5, c, -c + 1.2));
+            _props.Add(new SiteProp("Props/Toolbox", 0.25, -c + 0.1, c - 0.4, 0.4 * 180 / Math.PI));
+            _props.Add(new SiteProp("Props/TrafficCone", 0.5, -c + 0.9, c - 0.1));
+        }
+
+        /// <summary>
+        /// scene.js:259 <c>buildRadiators</c>: two corrugated banks on each short side of the tank (five fins and two
+        /// headers each), in the tank's weathered steel. Decoration: no collider, the tank box stays the obstacle.
+        /// </summary>
+        private void AddRadiators()
+        {
+            foreach (var side in new[] { -1, 1 })
+            {
+                foreach (var (z0, z1) in RadiatorBanksZ)
+                {
+                    for (var i = 0; i < RadiatorFins; i++)
+                    {
+                        Add("Radiator fin", SitePartKind.Detail, side * RadiatorFinX, RadiatorFinY,
+                            z0 + (z1 - z0) * i / (RadiatorFins - 1), RadiatorFinW, RadiatorFinH, RadiatorFinD,
+                            surface: Surface.Weathered);
+                    }
+                    foreach (var y in RadiatorHeaderYs)
+                    {
+                        Add("Radiator header", SitePartKind.Detail, side * RadiatorHeaderX, y, (z0 + z1) / 2,
+                            RadiatorHeaderW, RadiatorHeaderH, z1 - z0 + RadiatorHeaderExtraD, surface: Surface.Weathered);
+                    }
+                }
             }
         }
     }

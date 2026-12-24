@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using HvGame.Game;
@@ -187,7 +188,7 @@ namespace HvGame.Tests
             _site = SiteBuilder.Build(plan);
             Assert.AreEqual("Site", _site.Root.name);
             Assert.AreEqual(plan.Parts.Count, _site.Objects.Count);
-            Assert.AreEqual(plan.Parts.Count, _site.Root.transform.childCount);
+            Assert.AreEqual(plan.Parts.Count + 1, _site.Root.transform.childCount, "the parts and the Props holder");
             foreach (var (part, go) in _site.Objects)
             {
                 var colliders = go.GetComponents<Collider>();
@@ -214,6 +215,76 @@ namespace HvGame.Tests
             var leaf = _site.Objects.Single(o => o.Part.Name == "Gate leaf").Object.GetComponent<BoxCollider>();
             Assert.IsTrue(leaf.bounds.Contains(new Vector3((float)Layout.Start.X, 1f,
                 (float)(Layout.AreaM / 2 + SiteDimensions.GateLeafOffsetM))));
+        }
+        [Test]
+        public void PropsStandInTheCornersOffTheRoute()
+        {
+            // scene.js:274-280: six props, more than 3 m from every slot and off every possible route leg.
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            Assert.AreEqual(6, plan.Props.Count);
+            Assert.AreEqual(4, plan.Props.Count(p => p.Resource == "Props/TrafficCone"));
+            var half = Layout.AreaM / 2;
+            var points = new List<(double X, double Z)> { (Layout.Start.X, Layout.Start.Z) };
+            points.AddRange(Layout.Slots.Append(Layout.EmergencySlot).Select(SitePlan.Approach));
+            var slots = Layout.Slots.Append(Layout.EmergencySlot).ToList();
+            foreach (var prop in plan.Props)
+            {
+                var where = $"{prop.Resource} at ({prop.X}, {prop.Z})";
+                Assert.Greater(prop.HeightM, 0, where);
+                Assert.LessOrEqual(System.Math.Abs(prop.X), half - 0.3, where);
+                Assert.LessOrEqual(System.Math.Abs(prop.Z), half - 0.3, where);
+                foreach (var slot in slots)
+                {
+                    Assert.Greater(System.Math.Sqrt((prop.X - slot.X) * (prop.X - slot.X)
+                        + (prop.Z - slot.Z) * (prop.Z - slot.Z)), 3.0, $"{where} vs slot ({slot.X}, {slot.Z})");
+                }
+                for (var i = 0; i < points.Count; i++)
+                {
+                    for (var j = i + 1; j < points.Count; j++)
+                    {
+                        Assert.Greater(SegmentDistance(prop.X, prop.Z, points[i], points[j]),
+                            SiteDimensions.WalkwayWidthM / 2 + 1.0, $"{where} vs leg {i}-{j}");
+                    }
+                }
+            }
+        }
+
+        private static double SegmentDistance(double px, double pz, (double X, double Z) a, (double X, double Z) b)
+        {
+            double dx = b.X - a.X, dz = b.Z - a.Z, l2 = dx * dx + dz * dz;
+            var t = l2 < 1e-12 ? 0 : System.Math.Max(0, System.Math.Min(1, ((px - a.X) * dx + (pz - a.Z) * dz) / l2));
+            double ex = px - a.X - t * dx, ez = pz - a.Z - t * dz;
+            return System.Math.Sqrt(ex * ex + ez * ez);
+        }
+
+        [Test]
+        public void BuiltPropsAreGreyboxDecorationAtTheirHeight()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots.Take(1));
+            _site = SiteBuilder.Build(plan);
+            Assert.AreEqual(plan.Props.Count, _site.Props.Count, "every prop glb is imported by glTFast");
+            var greybox = Resources.Load<Material>("Greybox");
+            foreach (var (prop, go) in _site.Props)
+            {
+                var where = $"{prop.Resource} at ({prop.X}, {prop.Z})";
+                Assert.IsEmpty(go.GetComponentsInChildren<Collider>(true), $"{where}: decoration, no collider");
+                var renderers = go.GetComponentsInChildren<Renderer>(true);
+                Assert.IsNotEmpty(renderers, where);
+                var bounds = renderers[0].bounds;
+                foreach (var r in renderers)
+                {
+                    bounds.Encapsulate(r.bounds);
+                    foreach (var m in r.sharedMaterials)
+                    {
+                        Assert.IsNotNull(m, where);
+                        Assert.AreSame(greybox.shader, m.shader, $"{where}: never the importer's shader (magenta)");
+                    }
+                }
+                Assert.AreEqual(prop.HeightM, bounds.size.y, 1e-3, $"{where}: scaled to its height");
+                Assert.AreEqual(0f, bounds.min.y, 1e-3, $"{where}: stands on the ground");
+                Assert.AreEqual(prop.X, bounds.center.x, 0.1, where);
+                Assert.AreEqual(prop.Z, bounds.center.z, 0.1, where);
+            }
         }
     }
 }
