@@ -31,9 +31,7 @@ All notable changes to this project are documented here. The format follows
 
 #### Usage
 
-**Claude Code usage:** not recomputed for this PR; it falls in the window of #69's line (all work since
-2026-12-22, source: ccusage over the local Claude Code logs, an estimate at API list prices, not a bill). **App LLM
-usage:** none (the game makes no LLM calls).
+**Claude Code usage:** 1 session, 1,369,001,637 tokens (13,904 in / 4,528,096 out / 23,505,918 cache write / 1,340,953,719 cache read), API-equivalent cost $487.34 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#72 (all work since 2026-12-22), so the lines overlap.
 
 ### Unity WebGL: Resume takes the pointer lock ([#69](https://github.com/farevalon/hv_game/pull/69), not merged yet)
 
