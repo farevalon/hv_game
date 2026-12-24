@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using UnityEngine.UIElements;
 
@@ -143,6 +144,12 @@ namespace HvGame.Game
             FocusFirst();
         }
 
+        /// <summary>
+        /// Raised after a card was picked (the item id), for the card's click sound (main.js:592 <c>sounds.click()</c>);
+        /// the rules know nothing of it. <see cref="AudioDirector"/> listens.
+        /// </summary>
+        public static event Action<string>? Picked;
+
         /// <summary>A card was picked: <c>Game.ToggleItem</c>, then redraw. Ignored while closed.</summary>
         public void Pick(string id)
         {
@@ -152,6 +159,7 @@ namespace HvGame.Game
                 return;
             }
             game.ToggleItem(id);
+            Picked?.Invoke(id);
             Render();
             if (_cards.TryGetValue(id, out var card))
             {
