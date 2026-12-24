@@ -40,6 +40,22 @@ namespace HvGame.Tests
         }
 
         [Test]
+        public void PointerLookWaitsForTheLockToSettle()
+        {
+            // T-261: the lock click's own pointer move must not turn the view.
+            var settle = new PointerLookSettle();
+            Assert.IsFalse(settle.Allow(false), "unlocked: no pointer look");
+            Assert.IsFalse(settle.Allow(true), "the frame the lock is taken");
+            Assert.IsFalse(settle.Allow(true), "the next frame");
+            Assert.IsTrue(settle.Allow(true));
+            Assert.IsTrue(settle.Allow(true));
+            Assert.IsFalse(settle.Allow(false), "Esc released the lock");
+            Assert.IsFalse(settle.Allow(true), "a new lock settles again");
+            Assert.IsFalse(settle.Allow(true));
+            Assert.IsTrue(settle.Allow(true));
+        }
+
+        [Test]
         public void LimitIsHalfTheAreaMinusTheMargin()
         {
             Assert.AreEqual(9.7f, PlayerMotion.Limit(20), Eps);

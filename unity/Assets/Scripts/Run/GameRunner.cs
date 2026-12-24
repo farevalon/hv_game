@@ -35,6 +35,7 @@ namespace HvGame.Game
         private PanelRenderer? _panel;
         private int _uiVersion;
         private bool _started;
+        private (float X, float Z, float At) _logged;
 
         /// <summary>The GameRunner of the loaded scene, if any.</summary>
         public static GameRunner? Current { get; private set; }
@@ -147,6 +148,41 @@ namespace HvGame.Game
             Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Site.Layout.AreaM);
             Player.Eye.clearFlags = CameraClearFlags.SolidColor;
             Player.Eye.backgroundColor = Sky;
+            Debug.Log(SpawnLine(Player.FeetX, Player.FeetZ, Player.Yaw));
+            _logged = (Player.FeetX, Player.FeetZ, Time.unscaledTime);
+        }
+
+        /// <summary>Feet movement since the last <c>[Player]</c> line that logs a new position, metres.</summary>
+        public const float PositionLogMinMetres = 0.5f;
+
+        /// <summary>Shortest time between two <c>[Player] pos</c> lines, seconds.</summary>
+        public const float PositionLogMinSeconds = 1f;
+
+        /// <summary>The console line after spawn (T-261; the CI play-through reads it): feet metres, yaw degrees.</summary>
+        public static string SpawnLine(float x, float z, float yaw) =>
+            FormattableString.Invariant($"[Player] spawn x={x:0.00} z={z:0.00} yaw={yaw * Mathf.Rad2Deg:0.0}");
+
+        /// <summary>The console line of a new feet position (T-261; the CI play-through checks movement with it).</summary>
+        public static string PositionLine(float x, float z) =>
+            FormattableString.Invariant($"[Player] pos x={x:0.00} z={z:0.00}");
+
+        // At most once a second, and only after the feet moved: never a line per frame.
+        private void LogPosition(FirstPersonPlayer player)
+        {
+            var now = Time.unscaledTime;
+            var (x, z, t) = _logged;
+            if (now - t < PositionLogMinSeconds)
+            {
+                return;
+            }
+            var dx = player.FeetX - x;
+            var dz = player.FeetZ - z;
+            if (dx * dx + dz * dz < PositionLogMinMetres * PositionLogMinMetres)
+            {
+                return;
+            }
+            _logged = (player.FeetX, player.FeetZ, now);
+            Debug.Log(PositionLine(player.FeetX, player.FeetZ));
         }
 
         // scene.js createScene: sky 0xbfd4e6, hemisphere light 0xe8f1ff over 0x6b6250, sun 0xfff4e0 from (7, 14, 5).
@@ -154,6 +190,9 @@ namespace HvGame.Game
 
         private static void AddLight(Transform parent)
         {
+            // T-260: no skybox. Game.unity's lighting names the built-in Default-Skybox, which URP does not draw;
+            // the eye camera clears to the solid sky colour instead (BuildWorld).
+            RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color32(0xE8, 0xF1, 0xFF, 0xFF);
             RenderSettings.ambientEquatorColor = new Color32(0xA9, 0xA9, 0xA7, 0xFF);
@@ -241,6 +280,7 @@ namespace HvGame.Game
             Events.RaiseUpdated(result, dt);
             Panels.Tick(dt);
             GatePlayer();
+            LogPosition(player);
         }
 
         private void OnDestroy()

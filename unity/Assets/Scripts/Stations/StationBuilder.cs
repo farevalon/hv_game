@@ -9,7 +9,7 @@ namespace HvGame.Game
 {
     /// <summary>
     /// Builds a station (T-88) at runtime from a <see cref="StationPlan"/>: a root "Station &lt;case id&gt;" at the slot,
-    /// turned by <c>facing_deg</c>, with one primitive per part in flat URP Lit colours. Solid parts get box colliders
+    /// turned by <c>facing_deg</c>, with one primitive per part in flat URP Simple Lit colours. Solid parts get box colliders
     /// (obstacles); targets, pick volumes, live parts and the SCADA screen get trigger colliders with a
     /// <see cref="StationTarget"/>, <see cref="StationLive"/> or <see cref="StationScreen"/> for the aim raycast (T-90);
     /// details get none. No rules: GameRunner (T-252) hands <see cref="BuiltStation.Data"/> to the rules' <c>Game</c>

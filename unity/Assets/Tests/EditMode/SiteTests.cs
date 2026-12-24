@@ -164,6 +164,23 @@ namespace HvGame.Tests
         }
 
         [Test]
+        public void EveryPartUsesACopyOfTheGreyboxMaterialAsset()
+        {
+            // T-260: never CreatePrimitive's default material (magenta in the WebGL player).
+            var greybox = Resources.Load<Material>("Greybox");
+            Assert.IsNotNull(greybox, "Assets/Resources/Greybox.mat");
+            Assert.AreEqual("Universal Render Pipeline/Simple Lit", greybox.shader.name);
+            Assert.IsTrue(greybox.shader.isSupported);
+            _site = SiteBuilder.Build(SitePlan.For(Layout, Layout.Slots.Take(1)));
+            foreach (var (part, go) in _site.Objects)
+            {
+                var material = go.GetComponent<Renderer>().sharedMaterial;
+                Assert.IsNotNull(material, part.Name);
+                Assert.AreSame(greybox.shader, material.shader, part.Name);
+            }
+        }
+
+        [Test]
         public void BuilderMakesThePartsWithCollidersOnSolidParts()
         {
             var plan = SitePlan.For(Layout, Layout.Slots.Take(1));

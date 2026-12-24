@@ -1,0 +1,408 @@
+// Scripted play-through of the built Unity WebGL player (version 2) in headless Chromium, with screenshots, so the
+// slice can be looked at without a browser on the maintainer's laptop (software WebGL there runs at ~97 % CPU).
+// It reuses the smoke test's server and launch (scripts/webgl_smoke.mjs) and, after Boot's "[Boot] seed" line:
+//   01 start screen -> Start (Enter, Tab + Enter, then clicks down the Start button's column) -> GameRunner's
+//   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause, Esc -> hold W: 05 moved.
+// The start screen and the Game scene log a line, and GameRunner logs "[Player] spawn" and "[Player] pos" (at most
+// once a second while moving): "moved" is verified when the feet moved more than 0.5 m while W was held. The other
+// steps keep their screenshot and are reported as "not verified" (with whether the screen changed), never failed.
+// The run fails on a console error, an exception, Boot's "Could not start the game", the template's load error, a
+// page error, a time limit, or a 3D view that is mostly error magenta (a missing or stripped shader, T-260) in the HUD
+// or moved screenshot.
+// The pointer lock is emulated with an init script (headless Chromium may refuse it); its absence never fails.
+//
+// Usage: node scripts/webgl_playthrough.mjs [build dir] [--out <dir>] [--timeout <s>] [--hold <s>]
+//        (defaults: unity/Builds/WebGL, webgl-playthrough, 180 s per wait, W held 3 s)
+// Writes <out>/01-start.png ... 05-moved.png, console.log (every console line) and summary.txt.
+// Needs playwright like the smoke test (PW_NODE_MODULES). docs/unity-ci.md#webgl-play-through.
+
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { inflateSync } from "node:zlib";
+
+import { FAILURES, LAUNCH_ARGS, READY, loadPlaywright, serve } from "./webgl_smoke.mjs";
+
+/** Boot's "Could not start the game: ..." warning and the template's load error (the smoke test's failures). */
+export const LOAD_ERRORS = FAILURES.filter((pattern) => pattern.source !== "\\[Boot\\] ");
+/** GameRunner.Awake's line once the Game scene has built the run. */
+export const GAME_READY = /\[Game\] run: /;
+/** Exceptions Unity prints (IL2CPP logs them as console errors, but a warning line may carry one too). */
+export const EXCEPTION = /\b\w*Exception\b/;
+
+/**
+ * One console message -> "boot" (Boot's ready line), "game" (the Game scene is up), "error" (fails the run) or null.
+ * A console error fails unless it is the browser's own favicon request (the build has no favicon).
+ */
+export function classifyPlay({ type, text, url = "" }) {
+  if (READY.test(text)) return "boot";
+  if (GAME_READY.test(text)) return "game";
+  if (type === "error") return /\/favicon\.ico$/.test(url) ? null : "error";
+  return EXCEPTION.test(text) || LOAD_ERRORS.some((pattern) => pattern.test(text)) ? "error" : null;
+}
+
+/** GameRunner's player lines (T-261): "[Player] spawn x=.. z=.. yaw=.." after spawn, "[Player] pos x=.. z=.." while moving. */
+export const PLAYER_LINE = /\[Player\] (spawn|pos) x=(-?[\d.]+) z=(-?[\d.]+)(?: yaw=(-?[\d.]+))?/;
+
+/** A console text -> { kind: "spawn" | "pos", x, z, yaw (degrees, spawn only) }, or null if it is no player line. */
+export function parsePlayerLine(text) {
+  const m = PLAYER_LINE.exec(text);
+  if (!m) return null;
+  const [x, z] = [Number(m[2]), Number(m[3])];
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+  const line = { kind: m[1], x, z };
+  if (m[1] === "spawn" && m[4] !== undefined) line.yaw = Number(m[4]);
+  return line;
+}
+
+/** Movement that verifies the "moved" step, metres (GameRunner logs a position after 0.5 m too). */
+export const MOVED_MIN_M = 0.5;
+
+/**
+ * The "moved" step from the player positions before and after holding W: { verified, note }. Verified when both are
+ * known and the feet moved more than <min> metres.
+ */
+export function movedCheck(before, after, min = MOVED_MIN_M) {
+  if (!before) return { verified: false, note: "no [Player] line before W" };
+  if (!after || after === before) return { verified: false, note: "no [Player] pos line after W" };
+  const distance = Math.hypot(after.x - before.x, after.z - before.z);
+  const where = `(${before.x}, ${before.z}) -> (${after.x}, ${after.z}), ${distance.toFixed(2)} m`;
+  return distance > min
+    ? { verified: true, note: `[Player] moved ${where}` }
+    : { verified: false, note: `[Player] moved only ${where} (limit ${min} m)` };
+}
+
+/** UI Toolkit's ScaleWithScreenSize factor for the panel settings (reference 1366x768, match 0.5). */
+export function panelScale(width, height, refWidth = 1366, refHeight = 768, match = 0.5) {
+  const log = (1 - match) * Math.log2(width / refWidth) + match * Math.log2(height / refHeight);
+  return 2 ** log;
+}
+
+/**
+ * Points to click for Start when no key starts the run: the column through the middle of the Start button (the
+ * card of Start.uss is min(80 %, 960 px) wide and centred, padding 24 px, the button 140 px wide on the left of the
+ * actions row), from 35 % of the height down to the bottom in steps smaller than the button (44 px).
+ */
+export function startClickPoints(width, height) {
+  const scale = panelScale(width, height);
+  const card = Math.min(0.8 * (width / scale), 960) * scale;
+  const x = Math.round((width - card) / 2 + (24 + 70) * scale);
+  const step = Math.max(10, Math.floor(30 * scale));
+  const points = [];
+  for (let y = Math.round(height * 0.35); y < height; y += step) points.push({ x, y });
+  return points;
+}
+
+/** Unity's error shader colour, (255, 0, 255), with a margin for dithering and colour space. */
+export function isErrorMagenta(r, g, b) {
+  return r > 240 && g < 16 && b > 240;
+}
+
+/** The share of an RGBA byte array's pixels that are error magenta (0 for no pixels). */
+export function magentaShare(rgba) {
+  const pixels = Math.floor(rgba.length / 4);
+  let count = 0;
+  for (let i = 0; i < pixels * 4; i += 4) {
+    if (isErrorMagenta(rgba[i], rgba[i + 1], rgba[i + 2])) count += 1;
+  }
+  return pixels ? count / pixels : 0;
+}
+
+/** A screenshot fails above this share of error-magenta pixels (the HUD panels cover part of the view). */
+export const MAGENTA_MAX = 0.2;
+
+const paeth = (a, b, c) => {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+};
+
+/**
+ * Decodes a PNG as Playwright writes it (8-bit RGB or RGBA, not interlaced) to { width, height, rgba }, so the
+ * screenshot buffer can be checked without a PNG package. Other formats throw.
+ */
+export function decodePng(buffer) {
+  const data = Buffer.from(buffer);
+  if (data.readUInt32BE(0) !== 0x89504e47) throw new Error("not a PNG");
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let channels = 0;
+  const idat = [];
+  while (offset < data.length) {
+    const length = data.readUInt32BE(offset);
+    const type = data.toString("latin1", offset + 4, offset + 8);
+    const body = data.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") {
+      width = body.readUInt32BE(0);
+      height = body.readUInt32BE(4);
+      const [depth, colour, , , interlace] = body.subarray(8, 13);
+      channels = { 2: 3, 6: 4 }[colour] ?? 0;
+      if (depth !== 8 || !channels || interlace) {
+        throw new Error(`unsupported PNG (depth ${depth}, colour type ${colour}, interlace ${interlace})`);
+      }
+    } else if (type === "IDAT") {
+      idat.push(body);
+    } else if (type === "IEND") {
+      break;
+    }
+    offset += 12 + length;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const rows = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let x = 0; x < stride; x += 1) {
+      const a = x >= channels ? rows[y * stride + x - channels] : 0;
+      const b = y > 0 ? rows[(y - 1) * stride + x] : 0;
+      const c = x >= channels && y > 0 ? rows[(y - 1) * stride + x - channels] : 0;
+      const predictor = [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter];
+      if (predictor === undefined) throw new Error(`bad PNG filter ${filter}`);
+      rows[y * stride + x] = (line[x] + predictor) & 0xff;
+    }
+  }
+  if (channels === 4) return { width, height, rgba: rows };
+  const rgba = Buffer.alloc(width * height * 4, 0xff);
+  for (let i = 0, j = 0; i < rows.length; i += 3, j += 4) rows.copy(rgba, j, i, i + 3);
+  return { width, height, rgba };
+}
+
+/** A failure message when a screenshot is mostly error magenta, else null. */
+export function magentaFailure(name, buffer, max = MAGENTA_MAX) {
+  const share = magentaShare(decodePng(buffer).rgba);
+  if (share <= max) return null;
+  const percent = (share * 100).toFixed(1);
+  return `${name}: ${percent} % of the pixels are error magenta (a missing or stripped shader; limit ${max * 100} %)`;
+}
+
+/** True when two screenshots differ (byte compare of the PNGs; equal bytes mean an unchanged picture). */
+export function shotsDiffer(a, b) {
+  return !(a && b && Buffer.compare(a, b) === 0);
+}
+
+/** The summary lines for the steps ({ name, file, status, note }) and the failures. */
+export function summarize(steps, failures) {
+  const lines = steps.map((s) => {
+    const note = s.note ? `  (${s.note})` : "";
+    return `${s.name.padEnd(10)} ${s.status.padEnd(13)} ${s.file ?? "-"}${note}`;
+  });
+  lines.push(failures.length ? `FAILED: ${failures.join(" | ")}` : "PASSED: no console error, exception or page error");
+  return lines;
+}
+
+/** Init script: a fake pointer lock that requestPointerLock grants and exitPointerLock releases, with the events. */
+export const POINTER_LOCK_SHIM = `(() => {
+  let locked = null;
+  const change = () => document.dispatchEvent(new Event("pointerlockchange"));
+  Object.defineProperty(Document.prototype, "pointerLockElement", { configurable: true, get: () => locked });
+  Element.prototype.requestPointerLock = function () {
+    locked = this;
+    setTimeout(change, 0);
+    return Promise.resolve();
+  };
+  Document.prototype.exitPointerLock = function () { if (locked) { locked = null; setTimeout(change, 0); } };
+})();`;
+
+export function parsePlayArgs(argv) {
+  const options = { dir: "unity/Builds/WebGL", out: "webgl-playthrough", timeout: 180, hold: 3 };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--timeout") options.timeout = Number(argv[++i]);
+    else if (argv[i] === "--hold") options.hold = Number(argv[++i]);
+    else if (argv[i] === "--out") options.out = argv[++i];
+    else options.dir = argv[i];
+  }
+  if (!(options.timeout > 0)) throw new Error("--timeout must be a positive number of seconds");
+  if (!(options.hold > 0)) throw new Error("--hold must be a positive number of seconds");
+  if (!options.out) throw new Error("--out needs a folder");
+  return options;
+}
+
+/** Where to click for the pointer lock in the Game scene. */
+export const LOCK_POINT = { x: 1200, y: 360 };
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function main() {
+  const options = parsePlayArgs(process.argv.slice(2));
+  if (!existsSync(path.join(options.dir, "index.html"))) {
+    console.error(`::error::no WebGL build at ${options.dir} (index.html missing)`);
+    return 1;
+  }
+  mkdirSync(options.out, { recursive: true });
+  const log = [];
+  const failures = [];
+  const seen = new Set();
+  const steps = [];
+  let lastPlayer = null; // the latest [Player] spawn or pos line
+  const record = (line) => {
+    log.push(line);
+    console.log(line);
+  };
+
+  const { chromium } = await loadPlaywright();
+  const { server, url } = await serve(options.dir);
+  const browser = await chromium.launch({ headless: true, args: LAUNCH_ARGS });
+  const started = Date.now();
+  const stamp = () => `${((Date.now() - started) / 1000).toFixed(1).padStart(6)} s`;
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await context.addInitScript(POINTER_LOCK_SHIM);
+    const page = await context.newPage();
+    page.on("console", (message) => {
+      const text = message.text();
+      const where = message.location()?.url ?? "";
+      record(`${stamp()} [console.${message.type()}] ${text.slice(0, 1000)}`);
+      const player = parsePlayerLine(text);
+      if (player) lastPlayer = player;
+      const kind = classifyPlay({ type: message.type(), text, url: where });
+      if (kind === "error") failures.push(`console ${message.type()}: ${text.slice(0, 300)}`);
+      else if (kind) seen.add(kind);
+    });
+    page.on("pageerror", (error) => {
+      record(`${stamp()} [pageerror] ${error.message}`);
+      failures.push(`page error: ${error.message}`);
+    });
+
+    // Waits for a console kind; false on a failure or the time limit (both end the play-through).
+    const waitFor = async (kind, seconds) => {
+      const until = Date.now() + seconds * 1000;
+      while (Date.now() < until) {
+        if (failures.length) return false;
+        if (seen.has(kind)) return true;
+        await sleep(200);
+      }
+      return seen.has(kind);
+    };
+    let previous = null;
+    const shot = async (name, file, verified, note = "", magenta = false) => {
+      const buffer = await page.screenshot({ path: path.join(options.out, file) });
+      if (magenta) {
+        let failure;
+        try {
+          failure = magentaFailure(name, buffer);
+        } catch (error) {
+          failure = `${name}: magenta check could not read the screenshot (${error.message})`;
+        }
+        record(`${stamp()} [play] ${name}: ${failure ?? "magenta check passed"}`);
+        if (failure) failures.push(failure);
+      }
+      const changed = shotsDiffer(previous, buffer);
+      previous = buffer;
+      const status = verified ? "verified" : "not verified";
+      const screen = `screen ${changed ? "changed" : "unchanged"} since the last shot`;
+      const extra = verified ? note : [note, screen].filter(Boolean).join("; ");
+      steps.push({ name, file, status, note: extra });
+      record(`${stamp()} [play] ${name}: ${file}, ${status}${extra ? ` (${extra})` : ""}`);
+    };
+    const lock = async () => {
+      // The Player map's LockCursor (left button); the shim grants the lock. Right of the centre, where no panel has a
+      // button (a click on the pause card could press Restart).
+      await page.mouse.click(LOCK_POINT.x, LOCK_POINT.y);
+      await sleep(500);
+      const held = await page.evaluate(() => document.pointerLockElement !== null);
+      record(`${stamp()} [play] pointer lock ${held ? "held" : "not held (movement may be ignored; not a failure)"}`);
+    };
+    const press = async (key, label) => {
+      await page.keyboard.press(key);
+      record(`${stamp()} [play] pressed ${label}`);
+      await sleep(1500);
+    };
+    const finish = async (why) => {
+      if (why) failures.push(why);
+      try {
+        await page.screenshot({ path: path.join(options.out, "99-failure.png") });
+        steps.push({ name: "failure", file: "99-failure.png", status: "failed", note: why ?? failures[0] });
+      } catch (error) {
+        record(`${stamp()} [play] no failure screenshot: ${error.message}`);
+      }
+    };
+
+    await page.goto(url, { waitUntil: "load" });
+    if (!(await waitFor("boot", options.timeout))) {
+      await finish(failures.length ? null : `timeout: no "[Boot] seed" line within ${options.timeout} s`);
+      return 1;
+    }
+    await sleep(1500); // the start screen draws its stations on the frame after Boot finishes
+    await shot("start", "01-start.png", true, "[Boot] seed line seen");
+
+    // Start: the start screen has no key of its own; Enter is UI Submit on a focused Start button. Click the backdrop
+    // first so the canvas has the keyboard focus, then keys, then clicks down the button's column.
+    await page.mouse.click(8, 8);
+    const attempts = [
+      { label: "Enter", run: () => page.keyboard.press("Enter"), wait: 5 },
+      {
+        label: "Tab + Enter",
+        run: async () => {
+          await page.keyboard.press("Tab");
+          await page.keyboard.press("Enter");
+        },
+        wait: 5,
+      },
+      ...startClickPoints(1280, 720).map((p) => ({
+        label: `click ${p.x},${p.y}`,
+        run: () => page.mouse.click(p.x, p.y),
+        wait: 1,
+      })),
+    ];
+    let how = null;
+    for (const attempt of attempts) {
+      await attempt.run();
+      if (await waitFor("game", attempt.wait)) {
+        how = attempt.label;
+        break;
+      }
+      if (failures.length) break;
+    }
+    if (!how && !(await waitFor("game", options.timeout))) {
+      await finish(failures.length ? null : `timeout: no "[Game] run:" line within ${options.timeout} s after Start`);
+      return 1;
+    }
+    record(`${stamp()} [play] Game scene up (started by ${how ?? "an earlier attempt, line came late"})`);
+    await sleep(3000); // panels attach and the first frames render
+
+    await lock();
+    await shot("hud", "02-hud.png", true, "[Game] run: line seen", true);
+    await press("i", "I");
+    await shot("inventory", "03-inventory.png", false, "no console line for the inventory");
+    await press("i", "I (close)");
+    await lock();
+    await press("Escape", "Esc");
+    await shot("pause", "04-pause.png", false, "no console line for the pause screen");
+    await press("Escape", "Esc (resume)");
+    await lock();
+    const before = lastPlayer;
+    await page.keyboard.down("w");
+    record(`${stamp()} [play] holding W for ${options.hold} s`);
+    await sleep(options.hold * 1000);
+    await page.keyboard.up("w");
+    await sleep(1500); // the last [Player] pos line comes at most a second after the previous one
+    const moved = movedCheck(before, lastPlayer);
+    await shot("moved", "05-moved.png", moved.verified, moved.note, true);
+    await sleep(1000); // late console errors still count
+    if (failures.length) {
+      await finish(null);
+      return 1;
+    }
+    return 0;
+  } finally {
+    const summary = summarize(steps, failures);
+    const seconds = ((Date.now() - started) / 1000).toFixed(1);
+    writeFileSync(path.join(options.out, "console.log"), `${log.join("\n")}\n`, "utf-8");
+    writeFileSync(path.join(options.out, "summary.txt"), `${summary.join("\n")}\nduration: ${seconds} s\n`, "utf-8");
+    for (const line of summary) console.log(line);
+    if (failures.length) console.error(`::error::WebGL play-through failed after ${seconds} s: ${failures[0]}`);
+    await browser.close();
+    server.close();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().then((code) => process.exit(code), (error) => {
+    console.error(`::error::WebGL play-through crashed: ${error.stack ?? error}`);
+    process.exit(1);
+  });
+}

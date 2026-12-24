@@ -7,7 +7,7 @@ namespace HvGame.Game
 {
     /// <summary>
     /// Builds the greybox site (T-87) at runtime from a <see cref="SitePlan"/>: one primitive per part under a root
-    /// "Site", flat URP Lit colours, box colliders on solid parts (ground, fence, gate, structures) and none on the
+    /// "Site", flat URP Simple Lit colours, box colliders on solid parts (ground, fence, gate, structures) and none on the
     /// route line, insulators and live parts. Positions are the pool's x/z as Unity world x/z, the same frame as
     /// <see cref="FirstPersonPlayer"/>. No rules: GameRunner (T-252) hands <see cref="SitePlan.BackgroundLive"/> to the
     /// rules' <c>Game</c>.
@@ -77,7 +77,7 @@ namespace HvGame.Game
             return go;
         }
 
-        /// <summary>One material per colour, a copy of the pipeline's default (URP Lit) material.</summary>
+        /// <summary>One material per colour, a copy of the greybox asset Resources/Greybox.mat (URP Simple Lit).</summary>
         internal static Material? MaterialFor(Color32 colour, Dictionary<Color32, Material> cache)
         {
             if (cache.TryGetValue(colour, out var material))
@@ -94,15 +94,23 @@ namespace HvGame.Game
             return material;
         }
 
+        /// <summary>The greybox material asset's path under <c>Assets/Resources</c> (URP Simple Lit, white).</summary>
+        internal const string GreyboxResource = "Greybox";
+
         private static Material? _default;
 
+        // T-260: a real asset, never the material CreatePrimitive assigns. In a player build that is the built-in
+        // Default-Material, which URP cannot draw (magenta in WebGL); an asset in Resources is always in the build,
+        // and with it its shader and the variants of its keyword set.
         private static Material? DefaultMaterial()
         {
             if (_default == null)
             {
-                var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                _default = probe.GetComponent<Renderer>().sharedMaterial;
-                DestroyNow(probe);
+                _default = Resources.Load<Material>(GreyboxResource);
+                if (_default == null)
+                {
+                    Debug.LogError($"[Site] material Resources/{GreyboxResource} is missing: parts stay unshaded");
+                }
             }
             return _default;
         }

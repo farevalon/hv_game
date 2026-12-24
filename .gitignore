@@ -38,3 +38,6 @@ rules/**/TestResults/
 
 # GameCI workflow (unity.yml): list of LFS object ids used as a cache key
 .lfs-assets-id
+
+# WebGL play-through output (scripts/webgl_playthrough.mjs, uploaded by unity.yml)
+webgl-playthrough/

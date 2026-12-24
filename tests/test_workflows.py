@@ -278,6 +278,44 @@ def test_smoke_script_waits_for_boot_and_fails_on_its_errors():
     assert '"Could not start the game: {reason}"' in result
 
 
+# WebGL play-through (docs/unity-ci.md#webgl-play-through): screenshots of the slice from the runner, not the laptop.
+
+
+def test_build_plays_through_and_uploads_the_screenshots(flow):
+    build = steps(flow, "unity-build")
+    runs = [step.get("run", "") for step in build]
+    smoke = next(i for i, run in enumerate(runs) if run.startswith("node scripts/webgl_smoke.mjs"))
+    play = next(
+        i for i, run in enumerate(runs) if run.startswith("node scripts/webgl_playthrough.mjs unity/Builds/WebGL")
+    )
+    assert "--out webgl-playthrough" in runs[play]
+    assert build[play]["env"]["PW_NODE_MODULES"] == "${{ runner.temp }}/pw/node_modules"
+    assert build[play]["env"]["PLAYWRIGHT_BROWSERS_PATH"] == "${{ runner.temp }}/pw-browsers"
+    assert build[play]["timeout-minutes"] <= 30
+    uploads = {step["with"]["name"]: i for i, step in enumerate(build) if "upload-artifact" in step.get("uses", "")}
+    assert smoke < uploads["unity-webgl"] < play < uploads["webgl-playthrough"]
+    upload = build[uploads["webgl-playthrough"]]
+    assert upload["if"] == "always()"
+    assert upload["with"]["path"] == "webgl-playthrough"
+    assert upload["with"]["retention-days"] == 7
+    for event in ("push", "pull_request"):
+        assert "scripts/webgl_playthrough.mjs" in flow["on"][event]["paths"]
+
+
+def test_playthrough_script_reuses_the_smoke_test_and_waits_for_the_game_scene():
+    script = (ROOT / "scripts" / "webgl_playthrough.mjs").read_text(encoding="utf-8")
+    assert 'from "./webgl_smoke.mjs"' in script and "LAUNCH_ARGS" in script and "serve(" in script
+    assert '"pageerror"' in script and "addInitScript(POINTER_LOCK_SHIM)" in script
+    for shot in ("01-start.png", "02-hud.png", "03-inventory.png", "04-pause.png", "05-moved.png"):
+        assert shot in script, shot
+    runner = (ROOT / "unity" / "Assets" / "Scripts" / "Run" / "GameRunner.cs").read_text(encoding="utf-8")
+    assert 'Debug.Log($"[Game] run: {' in runner  # the line the play-through waits for after Start
+    keys = (ROOT / "unity" / "Assets" / "Input" / "HvGame.inputactions").read_text(encoding="utf-8")
+    for binding in ("<Keyboard>/i", "<Keyboard>/escape", "<Keyboard>/w", "<Mouse>/leftButton"):
+        assert f'"path": "{binding}"' in keys, binding
+    assert "webgl-playthrough/" in (ROOT / ".gitignore").read_text(encoding="utf-8")
+
+
 def test_webgl_template_fills_the_window():
     template = ROOT / "unity" / "Assets" / "WebGLTemplates" / "HvGame"
     page = (template / "index.html").read_text(encoding="utf-8")

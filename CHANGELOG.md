@@ -6,7 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas ([#60](https://github.com/farevalon/hv_game/pull/60), not merged yet)
+### CI: scripted WebGL play-through with screenshots; greybox material ([#61](https://github.com/farevalon/hv_game/pull/61), not merged yet)
+
+#### Added
+
+- `scripts/webgl_playthrough.mjs` (T-258): a scripted play-through of the built WebGL player in headless Chromium on
+  the runner, so the slice can be looked at without software WebGL on the maintainer's laptop (97 % CPU). It reuses
+  the smoke test's server and launch (`webgl_smoke.mjs` now exports `LAUNCH_ARGS` and `loadPlaywright`), emulates the
+  pointer lock, and after Boot's `[Boot] seed` line takes screenshots of the start screen, the HUD once GameRunner
+  logs `[Game] run:` (Start by Enter, Tab + Enter, or clicks down the Start button's column), the inventory (I), the
+  pause screen (Esc) and the view after holding W. Steps without a console line are reported as "not verified";
+  console errors, exceptions, Boot's load error, page errors and time limits fail.
+- `unity.yml` `unity-build`: runs it after the `unity-webgl` upload and uploads the screenshots, `console.log` and
+  `summary.txt` as the artifact `webgl-playthrough` (7 days, `if: always()`). Tests:
+  `tests/js/webgl_playthrough.test.mjs`, `tests/test_workflows.py`; docs: `docs/unity-ci.md#webgl-play-through`.
+
+#### Fixed
+
+- The WebGL player drew the whole 3D view in error magenta (found by the play-through, T-260): the greybox copied
+  the material `GameObject.CreatePrimitive` assigns, which in a player build is the built-in Default-Material that
+  URP cannot draw. New asset `unity/Assets/Resources/Greybox.mat` (URP Simple Lit, white), loaded by
+  `SiteBuilder.MaterialFor` and copied per colour for the site, stations and aim outline; an asset in `Resources` is
+  always in the build with its shader. `GameRunner` sets `RenderSettings.skybox` to null (the camera already clears
+  to the scene.js sky colour). The play-through now fails when more than 20 % of the HUD or moved screenshot is error
+  magenta. Tests: `tests/test_unity_stripping.py` (asset, meta, URP shader guid, no default-material reads),
+  `tests/js/webgl_playthrough.test.mjs` (classifier, PNG decoder), edit-mode `SiteTests`.
+- After spawn the player looked down at the perimeter fence behind the start, and W walked into it (found by the
+  play-through, T-261). The spawn pose was right (`layout.start` facing the first approach, as main.js); the pointer
+  move that comes with the lock click (a hand, or Playwright moving to the click point) arrived as look input on the
+  frame the lock was taken and turned the view about 150 degrees and 44 degrees down. `FirstPersonPlayer` now ignores
+  pointer look on that frame and the next (`PointerLookSettle` in `PlayerMotion.cs`). `GameRunner` logs
+  `[Player] spawn x=.. z=.. yaw=..` and, at most once a second while the feet moved 0.5 m, `[Player] pos x=.. z=..`;
+  the play-through marks "moved" verified when W moved the feet more than 0.5 m. Tests: edit-mode `PlayerMotionTests`
+  (the settle) and `RunPlanTests` (spawn yaw within 10 degrees of the first approach, the log lines),
+  `tests/js/webgl_playthrough.test.mjs` (line parser, movement check).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,207,578,242 tokens (11,676 in / 3,896,463 out / 20,823,987 cache write / 1,182,846,116 cache read), API-equivalent cost $427.18 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#60 (all work since 2026-12-22), so the lines overlap.
+
+### Unity WebGL: the player loads the case pool; CI smoke test; full-window canvas ([#60](https://github.com/farevalon/hv_game/pull/60), merged 2026-12-24)
 
 #### Fixed
 
