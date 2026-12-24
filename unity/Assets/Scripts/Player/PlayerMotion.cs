@@ -110,4 +110,40 @@ namespace HvGame.Game
             return (yaw, pitch);
         }
     }
+
+    /// <summary>
+    /// Drops pointer look input while the cursor lock settles (T-261). The click that takes the lock comes with the
+    /// pointer's own move to the click point (a user's hand, or Playwright's move before the click), and that delta
+    /// arrived as look input on the frame the lock was taken: in the CI play-through it turned the spawn view by about
+    /// 150 degrees and 44 degrees down, into the perimeter fence behind the start. Pure (no UnityEngine): call
+    /// <see cref="Allow"/> once per frame with the current lock state.
+    /// </summary>
+    public sealed class PointerLookSettle
+    {
+        /// <summary>Frames without pointer look from the frame the lock is taken (that frame and the next).</summary>
+        public const int SettleFrames = 2;
+
+        private bool _wasLocked;
+        private int _skip;
+
+        /// <summary>True if this frame's pointer look may turn the view; false while unlocked or settling.</summary>
+        public bool Allow(bool locked)
+        {
+            if (locked && !_wasLocked)
+            {
+                _skip = SettleFrames;
+            }
+            _wasLocked = locked;
+            if (!locked)
+            {
+                return false;
+            }
+            if (_skip > 0)
+            {
+                _skip--;
+                return false;
+            }
+            return true;
+        }
+    }
 }

@@ -247,7 +247,7 @@ it; Unity reads `document.pointerLockElement` and the `pointerlockchange` event)
 | HUD | a click right of the centre (LockCursor) | the same line | `02-hud.png` |
 | Inventory | I, then I again | not verified (no console line) | `03-inventory.png` |
 | Pause | Esc, then Esc again | not verified | `04-pause.png` |
-| Moved | a click, then W held 3 s | not verified | `05-moved.png` |
+| Moved | a click, then W held 3 s | GameRunner's `[Player] spawn` / `[Player] pos` lines: verified when the feet moved more than 0.5 m (T-261) | `05-moved.png` |
 
 A step without a console line keeps its screenshot and is reported as *not verified*, with whether the picture
 changed since the last shot; it never fails the run. The run fails on a console error (except the browser's own

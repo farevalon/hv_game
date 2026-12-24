@@ -120,7 +120,8 @@ Two halves joined by one JSON file:
   loads the built player headless with `scripts/webgl_smoke.mjs` and fails unless Boot logs `[Boot] seed`, because green
   Editor tests do not prove the IL2CPP player works. After the build upload, `scripts/webgl_playthrough.mjs` (same
   server and launch, pointer lock emulated) plays the slice headless: start screen, Start (Enter, Tab + Enter, then
-  clicks down the button's column) until GameRunner logs `[Game] run:`, HUD, I, Esc, W held; screenshots and
+  clicks down the button's column) until GameRunner logs `[Game] run:`, HUD, I, Esc, W held (verified by GameRunner's
+  `[Player] spawn`/`pos` lines, > 0.5 m); screenshots and
   console log go to the `webgl-playthrough` artifact (7 days). Steps without a console line are "not verified", only
   console errors, exceptions, page errors and time limits fail. Look at the slice there, not in a laptop browser.
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
