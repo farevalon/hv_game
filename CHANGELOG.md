@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format follows
 
 - Board: T-195 done as the tag; T-196 (web page at /v2/unity/) and T-103 (formal tester pass) back to backlog, not
   needed; the v2 tasks in testing (T-90 to T-275) done, tested by the maintainer's play tests and CI's play-through.
+- Board: T-276 to T-279 and T-281 done after review; review findings T-287 (CLAUDE.md play-through paragraph:
+  the look failure and the missing steps) and T-288 (record the round portal masts) in backlog, after v2.0.0.
 - README, user guide, CLAUDE.md and future-features describe version 2 as frozen and not published;
   `pyproject.toml` version 3.0.0.dev0 on `main` (the tagged commit keeps 2.0.0.dev0, as v1 kept 0.1.0).
 
