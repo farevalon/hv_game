@@ -25,9 +25,14 @@ All notable changes to this project are documented here. The format follows
 - Board: post-merge review of #60/#61 (T-256, T-259 to T-261 to testing, T-258 done, its done list now says that no
   movement fails); follow-up T-262 planned, implemented and moved to review.
 
+#### Changed (board)
+
+- Post-merge review of #60/#61: T-258 done; T-256, T-259, T-260, T-261 to testing; follow-ups T-262 (this PR).
+- v2 quality pass planned after the user's play test (T-263 mouse look, T-264 textures, T-265 third person, T-266 lighting and sound); version 3 in Godot (desktop, VR-ready) in the backlog (T-267 research, T-268 plan, one repository with godot/).
+
 #### Usage
 
-Pending: the line from `scripts/usage.py` is added when the PR is opened.
+**Claude Code usage:** 1 session, 1,254,324,131 tokens (12,404 in / 4,074,495 out / 21,758,632 cache write / 1,228,478,600 cache read), API-equivalent cost $445.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#61 (all work since 2026-12-22), so the lines overlap.
 
 ### CI: scripted WebGL play-through with screenshots; greybox material ([#61](https://github.com/farevalon/hv_game/pull/61), not merged yet)
 
