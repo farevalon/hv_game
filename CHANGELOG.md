@@ -31,7 +31,7 @@ All notable changes to this project are documented here. The format follows
   input frozen in every frame of the death sequence, respawn at the approach with input back; a placed barrier pushes
   the player out).
 
-### v2.0 slice: aim and interact, HUD ([#56](https://github.com/farevalon/hv_game/pull/56), not merged yet)
+### v2.0 slice: aim and interact, HUD ([#56](https://github.com/farevalon/hv_game/pull/56), merged 2026-12-24)
 
 #### Added
 
