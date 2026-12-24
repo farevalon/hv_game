@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: v1 shapes and props (visual detail) (PR link pending, not merged yet)
+### Unity: v1 shapes and props (visual detail) ([#76](https://github.com/farevalon/hv_game/pull/76), not merged yet)
 
 From the maintainer's play test on 2026-12-24 ("textures and details can be improved, too squared"). Only the
 look changes: live-part boxes, colliders, `BackgroundLive` and `StationData` stay as they were, so the trace parity
