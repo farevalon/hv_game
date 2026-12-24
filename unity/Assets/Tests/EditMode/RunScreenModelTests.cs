@@ -216,5 +216,21 @@ namespace HvGame.Tests
                 ElectrocutionPanel.ForgetReduceFlash();
             }
         }
+
+        [Test]
+        public void PauseOpenLineGivesTheResumeCentreAsFractions()
+        {
+            // T-269: the WebGL play-through clicks Resume at this point of the canvas.
+            var panel = new Rect(0f, 0f, 1280f, 720f);
+            Assert.AreEqual("[Pause] open resume=0.250,0.500",
+                PausePanel.OpenLine(new Rect(220f, 340f, 200f, 40f), panel));
+            Assert.AreEqual("[Pause] open resume=0.500,0.500",
+                PausePanel.OpenLine(new Rect(30f, 30f, 40f, 40f), new Rect(0f, 0f, 100f, 100f)));
+            Assert.IsNull(PausePanel.OpenLine(new Rect(float.NaN, float.NaN, float.NaN, float.NaN), panel),
+                "not laid out yet");
+            Assert.IsNull(PausePanel.OpenLine(new Rect(220f, 340f, 0f, 0f), panel), "hidden");
+            Assert.IsNull(PausePanel.OpenLine(new Rect(220f, 340f, 200f, 40f), new Rect(0f, 0f, 0f, 0f)));
+            StringAssert.StartsWith(PausePanel.OpenPrefix, PausePanel.OpenLine(new Rect(1f, 1f, 1f, 1f), panel));
+        }
     }
 }

@@ -249,7 +249,8 @@ from `scripts/webgl_smoke.mjs`). The pointer lock is the browser's real one: the
 | Start | a click on the backdrop (keyboard focus), Enter, Tab + Enter, then clicks down the Start button's column (computed from `Start.uss` and the panel scale) | GameRunner's `[Game] run: ...` line | - |
 | HUD | a click right of the centre (LockCursor) | the same line | `02-hud.png` |
 | Inventory | I, then I again | not verified (no console line) | `03-inventory.png` |
-| Pause | Esc, then Esc again | not verified | `04-pause.png` |
+| Pause | Esc | not verified (PausePanel's `[Pause] open resume=<x>,<y>` line gives Resume's position) | `04-pause.png` |
+| Resume | a click on Resume at that position (fractions of the canvas), Esc if it missed (T-269) | `[Pause] resume`, then `[Player] pointer lock on`: verified when both follow the click; *not verified* (never failed) if the click missed or the browser refused the lock; the note says whether the game asked (`requestPointerLock` calls counted by the init script) | `04b-resume.png` |
 | Look | a click right of the centre, then the mouse 200 px left | `[Player] pointer lock on`, then GameRunner's `[Player] spawn` / `[Player] look yaw=.. pitch=..` lines: verified when the yaw turned more than 5 degrees (T-263); **fails the run otherwise** | `05-look.png` |
 | Moved | a click, then W held 3 s | GameRunner's `[Player] spawn` / `[Player] pos` lines: verified when the feet moved more than 0.3 m (T-261); otherwise the run fails (T-262) | `06-moved.png` |
 | First person | V, then V again (T-265) | `PlayerView`'s `[Player] view first` line: verified if seen; never fails the run. The game starts in third person, so the HUD and moved shots show the worker | `07-first-person.png` |
@@ -265,11 +266,23 @@ lock, the script switches on an init-script stand-in (`POINTER_LOCK_SHIM`, off b
 own `requestPointerLock` and never locks by itself, clicks again and logs which way the lock was held. No lock after
 that, or no turn, fails the run.
 
+**Resume locks in the same click (T-269).** While the pause screen is open `CursorLock.Want` is false, so the
+mousedown on Resume asks for nothing, and UI Toolkit fires the button on the pointer up, in a later Unity frame: the
+Resume click used to close the screen without the lock, and the player needed a second click (on /play/ main.js
+`resume()` locks inside the Resume click). Now the plugin notes the time of a click made while Want is false (a click
+on a panel), and when Want turns true within 1.5 s of it (`PlayActivity.WantsLock`: the panel closed) it asks for
+the lock right there. That is still inside the click's user activation, which browsers keep for a few seconds after
+the gesture (HTML transient activation; checked with `navigator.userActivation.isActive` where it exists). A click on
+Restart, New route or the Reduce-flashing checkbox keeps the panel open, so Want stays false and nothing locks; any
+panel a click closes (inventory, questions, summary) locks too, as `resume()` does on /play/. A key press after the
+click (Enter on Resume, Esc) cancels it: a keyboard resume plays on unlocked with the "Click to look around" hint, as
+on /play/. The Resume step checks the click path; headless Chromium may refuse the real lock, so it never fails the run.
+
 GameRunner logs `[Player] pos` at most once a second and only after the feet moved at least 0.05 m
 (`GameRunner.PositionLogDue`), so the line after the feet stop is within 0.05 m of where they stopped and the
 measured distance is not under-reported. Moved is the one step besides Start with a console line: no `[Player] pos`
 line after W, or less than 0.3 m (low enough for the slow software-WebGL runner), fails the run. Inventory and pause
-have no console line: they keep their screenshot and are reported as *not verified*, with whether the picture
+have no console line of their own: they keep their screenshot and are reported as *not verified*, with whether the picture
 changed since the last shot, and never fail the run. The run also fails on a console error (except the browser's own
 `favicon.ico` request), an `...Exception` in any console line, Boot's `Could not start the game`, the template's
 `[Template]` load error, an uncaught page error, a failed Look step, or a wait longer than 180 s (the step has a 20-minute limit). On a

@@ -89,6 +89,46 @@ namespace HvGame.Tests
             Assert.IsTrue(activity.Update(false, true), "and the unlocked frame after it is no new loss");
         }
 
+        [Test]
+        public void ResumeClickWantsTheLockInTheFrameThePauseCloses()
+        {
+            // T-269: the WebGL plugin asks for the lock when Want turns true right after a click on a panel. Esc
+            // during play: the lock is lost and the pause screen opens (input off): Want stays false, so a click on
+            // the pause card asks for nothing. Resume closes it: Want turns true in that very frame (the click's
+            // activation is still valid), and the lock landing a frame later is no loss and keeps the player in play.
+            var activity = new PlayActivity();
+            Assert.IsTrue(PlayActivity.WantsLock(true, activity.Update(true, true)), "in play, locked");
+            Assert.IsFalse(PlayActivity.WantsLock(true, activity.Update(false, true)), "Esc: the lock is lost");
+            Assert.IsFalse(PlayActivity.WantsLock(false, activity.Update(false, false)), "pause screen open");
+            Assert.IsFalse(PlayActivity.WantsLock(false, activity.Update(false, false)), "a click on the card");
+            Assert.IsTrue(PlayActivity.WantsLock(true, activity.Update(false, true)), "Resume closed it: Want on");
+            Assert.IsTrue(PlayActivity.WantsLock(true, activity.Update(true, true)), "the lock lands: in play");
+            Assert.IsTrue(activity.Update(true, true));
+        }
+
+        [Test]
+        public void KeyboardResumeWantsTheLockButPlaysUnlocked()
+        {
+            // Enter on Resume: Want turns true as well, but the plugin asks only after a click (a key is no click),
+            // so the run goes on unlocked with the "Click to look around" hint.
+            var activity = new PlayActivity();
+            activity.Update(true, true);
+            activity.Update(false, true);
+            activity.Update(false, false);
+            var inPlay = activity.Update(false, true);
+            Assert.IsTrue(PlayActivity.WantsLock(true, inPlay));
+            Assert.IsTrue(PlayActivity.ShowLookHint(inPlay, true, false, false));
+        }
+
+        [TestCase(true, true, true)]
+        [TestCase(false, true, false)]
+        [TestCase(true, false, false)]
+        [TestCase(false, false, false)]
+        public void WantsLockOnlyInPlayWithoutAPanel(bool inputEnabled, bool inPlay, bool expected)
+        {
+            Assert.AreEqual(expected, PlayActivity.WantsLock(inputEnabled, inPlay));
+        }
+
         [TestCase(true, true, false, false, true)]
         [TestCase(true, true, true, false, false)]
         [TestCase(true, false, false, false, false)]

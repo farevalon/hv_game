@@ -179,6 +179,13 @@ namespace HvGame.Game
             return InPlay;
         }
 
+        /// <summary>
+        /// Whether a click may take the pointer lock this frame (<see cref="CursorLock.Want"/>): in play and no panel
+        /// open. It turns true in the frame a panel closes (input enabled again puts the player back in play), which is
+        /// when the WebGL plugin asks for the lock if a click on the panel closed it (T-269: Resume locks in one click).
+        /// </summary>
+        public static bool WantsLock(bool inputEnabled, bool inPlay) => inputEnabled && inPlay;
+
         /// <summary>Back in play (a click on the game view, main.js <c>resume</c>).</summary>
         public void Resume() => InPlay = true;
 
