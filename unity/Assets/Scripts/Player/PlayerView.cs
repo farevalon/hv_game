@@ -59,6 +59,10 @@ namespace HvGame.Game
         private string? _poseClip;
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
         private AnimationClip[] _allClips = Array.Empty<AnimationClip>();
+        // The skeleton's pose before any clip: the Death clip moves bones the idle/walk/run clips never key (the root),
+        // and legacy animation leaves unkeyed bones where the last clip put them, so the respawn restores this pose.
+        private (Transform Bone, Vector3 Position, Quaternion Rotation, Vector3 Scale)[] _restPose =
+            Array.Empty<(Transform, Vector3, Quaternion, Vector3)>();
 
         /// <summary>
         /// The names of the clips playing now with a weight above zero (legacy path); only Idle/Walk/Run may appear, never
@@ -239,6 +243,16 @@ namespace HvGame.Game
                     state.weight = 0f;
                 }
             }
+            foreach (var (bone, position, rotation, scale) in _restPose)
+            {
+                if (bone != null)
+                {
+                    bone.localPosition = position;
+                    bone.localRotation = rotation;
+                    bone.localScale = scale;
+                }
+            }
+            _animation?.Sample(); // the idle/walk/run blend takes the restored skeleton from here
         }
 
         private bool AnimateElectrocution(float dt)
@@ -533,6 +547,8 @@ namespace HvGame.Game
             }
             animation.cullingType = AnimationCullingType.AlwaysAnimate;
             _animation = animation;
+            _restPose = model.GetComponentsInChildren<Transform>().Where(t => t != model.transform) // the root is placed by Place()
+                .Select(t => (t, t.localPosition, t.localRotation, t.localScale)).ToArray();
             _shock = OneShotState(animation, WorkerBlend.ShockClip, WrapMode.Loop);
             _death = OneShotState(animation, WorkerBlend.DeathClip, WrapMode.ClampForever);
             for (var i = 0; i < found.Length; i++)
