@@ -66,10 +66,11 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 **Privacy and cost:** everything runs in your browser. There are no accounts, nothing is sent anywhere, and there
 are no paid services. The full guide is in the [user guide](https://farevalon.github.io/hv_game/user-guide/).
 
-**Version 2 (Unity, preview).** A Unity rebuild of the game, released as a vertical slice: one station (C01, keep
-your distance from an open 24 kV cabinet) followed by one emergency (E04, smoke from a 460 V panel), with simple
-geometry and v1's textures, lights and sounds. Once the maintainer releases it after a play test, it plays at
-[/unity/](https://farevalon.github.io/hv_game/unity/); until then that page says "coming soon". Controls: **W A S D**
+**Version 2 (Unity, frozen at tag `v2.0.0`).** A Unity rebuild of the game as a vertical slice: one station (C01,
+keep your distance from an open 24 kV cabinet) followed by one emergency (E04, smoke from a 460 V panel), with v1's
+textures, shapes, lights and sounds. It is not published online (web development stopped there); play it locally
+from a CI build, see [Versions](https://farevalon.github.io/hv_game/versions/), which also compares it with
+version 1 and lists versions 3 to 5 (Godot, native Unity, Unreal; desktop and VR). Controls: **W A S D**
 or arrows to move, **click once** into the view and then the mouse looks around, **E** act or answer (**1–4** also
 answer), **I** inventory, **1–9**, the wheel or **Q** choose the tool in hand, **X** use it, **V** first or third
 person (third by default), **M** sound, **Esc** pause. See [Version 2 (Unity slice)](https://farevalon.github.io/hv_game/user-guide/#version-2-unity-slice)

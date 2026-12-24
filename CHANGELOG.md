@@ -6,6 +6,34 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Freeze version 2 (Unity WebGL slice) as tag v2.0.0 (PR link pending, not merged yet)
+
+#### Added
+
+- Tag `v2.0.0` on `6d1d585` (the merge of #77): the Unity WebGL vertical slice, C01 then E04, as version 2. No
+  GitHub Release and no web page (maintainer decision 2026-12-24: "no need to release", web development stops
+  here); `/unity/` keeps its coming-soon page and `UNITY_PUBLISH` stays off.
+- `docs/versions.md`: versions 1 to 5 (three.js, Unity WebGL, Godot, native Unity, Unreal), a feature table of
+  version 2.0.0 against version 1, the cases each version covers, and how to play v2.0.0 locally.
+- Board: T-284 (v4, native Unity for desktop and Quest), T-285 (v5, Unreal for desktop and VR) and T-286 (compare
+  all versions on desktop and in VR) in backlog; listed in `docs/future-features.md`.
+
+#### Changed
+
+- Board: T-195 done as the tag; T-196 (web page at /v2/unity/) and T-103 (formal tester pass) back to backlog, not
+  needed; the v2 tasks in testing (T-90 to T-275) done, tested by the maintainer's play tests and CI's play-through.
+- README, user guide, CLAUDE.md and future-features describe version 2 as frozen and not published;
+  `pyproject.toml` version 3.0.0.dev0 on `main` (the tagged commit keeps 2.0.0.dev0, as v1 kept 0.1.0).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,456,014,318 tokens (14,844 in / 4,786,136 out / 24,248,472 cache write / 1,426,964,866 cache read), API-equivalent cost $514.36 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#77 (all work since 2026-12-22), so the lines overlap.
+
+## [2.0.0] - 2026-12-24
+
+Version 2: the Unity WebGL vertical slice (C01 then E04), frozen as tag `v2.0.0`, not published online
+([Versions](https://farevalon.github.io/hv_game/versions/)).
+
 ### Release review of the v2.0.0 slice; v3 assistant plan ([#77](https://github.com/farevalon/hv_game/pull/77), not merged yet)
 
 #### Added

@@ -1,6 +1,6 @@
 [project]
 name = "hv-game"
-version = "2.0.0.dev0"
+version = "3.0.0.dev0"
 description = "First-person web game that trains staff to work safely in high-voltage premises (24 kV, 460 V, 240 V)."
 license = "LicenseRef-Proprietary"
 license-files = ["LICENSE"]

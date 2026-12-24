@@ -1,0 +1,85 @@
+# Versions
+
+The same HV safety trainer, built with different engines, so they can later be compared on desktop and in VR
+(task T-286). Content and rules are identical across versions: every case, safety value and penalty comes from
+`cases/pool.yaml`, and the rules of each version are checked against the same parity fixtures.
+
+| Version | Engine | Platform | Status |
+|---|---|---|---|
+| 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
+| 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0` (vertical slice; not published online) |
+| 3 | Godot | desktop, then VR (Quest) | planned (T-267 research, T-268 plan; [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
+| 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
+| 5 | Unreal Engine | desktop and VR | backlog (T-285) |
+
+Web development stopped with version 2.0.0 (maintainer decision 2026-12-24). `/play/` keeps serving version 1 as
+it is on `main`.
+
+## Version 2.0.0 compared with version 1
+
+Version 2.0.0 is a vertical slice: one station (C01, an open 24 kV cabinet) and one emergency (E04, smoke from a
+460 V panel, kiosk SCADA alarm), end to end. What it has, compared with version 1:
+
+| Feature | Version 1 (three.js) | Version 2.0.0 (Unity WebGL) |
+|---|---|---|
+| Cases | 12 cases and 4 emergencies; 5 cases per run, drawn by seed | C01 then E04 (fixed slice route); `?release=v2.0` draws, but only C01's cabinet and the kiosk are built |
+| Game rules | `web/js/game.js` (JavaScript) | `rules/HvGame.Rules` (C#), the same rules, checked against v1's recorded traces |
+| Safety zones, vicinity warnings, penalties | yes | yes (same pool values) |
+| Electrocution, lives, respawn at the approach | yes | yes |
+| Flash at most 3 a second, "Reduce flashing" | yes | yes |
+| Question cards (E, keys 1–4, explanations) | yes | yes |
+| Inventory of PPE and tools with "unsuitable" reasons | yes | yes |
+| Tool in hand: 1–9, numpad, wheel, Q; X to use | yes | yes (no use step in the slice's cases) |
+| Ladders and climbing (C to climb down) | yes (C02, C09) | key wired; no ladder station in the slice |
+| Kiosk SCADA screen | in the scene and full screen | full-screen view only |
+| HUD | canvas panels in the 3D scene (VR-ready) | UI Toolkit screen overlay |
+| Task panel (T) and "Guide me" markers | yes | no |
+| Pause screen with controls and current task | yes | yes |
+| Case summary and final report with pass mark | yes | yes |
+| First and third person (V), worker model | yes | yes (v1's worker) |
+| Worker animations | idle, walk, run, interact, ladder pose, electrocution | idle, walk, run, electrocution fall |
+| Held tool shown in first person | yes | no |
+| CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) |
+| Rounded housings, shed insulators, radiators, props | yes | yes |
+| Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder |
+| Synthesised sounds, HV hum, M to mute | yes | yes (no C10/C12 station hums or E01 fans) |
+| Colour-blind palette (Okabe-Ito), zone words next to colours | yes | yes (same colour tokens) |
+| Input | keyboard and mouse | keyboard and mouse, gamepad bindings |
+| Delivery | static files, no build step (`/play/`, `/v1/play/`) | WebGL build of about 14 MB, built by CI; served locally by `main.py` at `/unity/` |
+| Tests | Node tests of the pure modules, pytest | NUnit edit-mode and play-mode tests, trace parity, headless WebGL play-through in CI |
+
+Everything version 2.0.0 left out is listed in [Future features](future-features.md).
+
+## Cases in version 2.0.0
+
+Version 1 has all 12 cases and 4 emergencies of `cases/pool.yaml` (5 cases and one emergency per run). Version
+2.0.0 **plays two of them**: case C01 then emergency E04 (the fixed slice route, `SliceRoute.Route`). The pool
+release `v2.0` (C01, C02, C05, C06, C07, C11; E01, E04) is the subset whose rules the C# library already runs and
+checks against version 1's recorded traces; its stations other than C01's cabinet and the kiosk are not built yet,
+so they are not playable (versions 2.1 and later in [Future features](future-features.md)).
+
+| Id | Case | Level | Version 1 | Version 2.0.0 |
+|---|---|---|---|---|
+| C01 | Keep distance from an open 24 kV cabinet | 24 kV | yes | **played** (slice, station built) |
+| C02 | Disconnector: isolate, earth, climb and replace an insulator | 24 kV | yes | rules and traces only |
+| C03 | Current and voltage transformers: secondary circuits | 24 kV | yes | no |
+| C04 | Choose the right PPE for switching | 24 kV | yes | no |
+| C05 | Insulated tools in a 460 V panel | 460 V | yes | rules and traces only |
+| C06 | Thermographic check of a panel | 240 V | yes | rules and traces only (thermal view model too) |
+| C07 | The five safety rules on a 24 kV feeder bay | 24 kV | yes | rules and traces only |
+| C08 | Prove the voltage tester (live-dead-live) | 240 V | yes | no |
+| C09 | Closed operating area: access and changing HV fuses | 24 kV | yes | no |
+| C10 | Emergency: a colleague in contact with a live part | 460 V | yes | no |
+| C11 | Fire in a live 240 V cabinet: put it out with CO2 | 240 V | yes | rules and traces only |
+| C12 | Loud buzz at a 24 kV disconnector: thermographic scan of a loose joint | 24 kV | yes | no |
+| E01 | Emergency: transformer overtemperature | kiosk | yes | rules and traces only |
+| E02 | Emergency: feeder protection trip | kiosk | yes | no |
+| E03 | Emergency: SF6 low-pressure alarm | kiosk | yes | no |
+| E04 | Emergency: smoke from a 460 V panel | kiosk | yes | **played** (slice, kiosk SCADA alarm, CO2) |
+
+## Playing version 2.0.0
+
+It is not published online. To play it, download the `unity-webgl` artifact of the latest green Unity workflow
+run on `main` (GitHub, Actions, Unity; artifacts are kept for 30 days) into `unity/Builds/WebGL` and run
+`uv run python main.py`, then open <http://localhost:8000/unity/>. Building it yourself needs Unity 6000.7.1f1
+(`uv run python scripts/unity.py build`, heavy). The source of the frozen version is tag `v2.0.0`.

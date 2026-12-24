@@ -29,6 +29,7 @@ nav:
   - Safety basis: safety-basis.md
   - Case pool: cases.md
   - Kanban: kanban.md
+  - Versions (v1 to v5): versions.md
   - Future features: future-features.md
   - "Version 3 (Godot): VR MVP design": godot-v3-vr-mvp.md
   - "Version 3 (Godot): RAG assistant plan": godot-v3-assistant.md
