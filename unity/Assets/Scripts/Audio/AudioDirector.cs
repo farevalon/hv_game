@@ -174,11 +174,29 @@ namespace HvGame.Game
                 new Vec3 { X = list.Max(b => b.Max.X), Y = list.Max(b => b.Max.Y), Z = list.Max(b => b.Max.Z) });
         }
 
+        private void OnInventoryPicked(string id) => Play("click");
+
+        /// <summary>Runs an action when disposed (removes a static event handler with the other subscriptions).</summary>
+        private sealed class Unsubscribe : IDisposable
+        {
+            private Action? _action;
+
+            public Unsubscribe(Action action) => _action = action;
+
+            public void Dispose()
+            {
+                _action?.Invoke();
+                _action = null;
+            }
+        }
+
         private void Subscribe(GameEventHub events)
         {
             _subscriptions.Add(events.On(GameEventNames.Sound, e => Play(e.Arg<string>(0))));
             _subscriptions.Add(events.On(GameEventNames.Held, _ => Play("click")));
             _subscriptions.Add(events.On(GameEventNames.Climb, _ => Play("click")));
+            InventoryPanel.Picked += OnInventoryPicked; // T-270: v1 clicks on every card (main.js:592)
+            _subscriptions.Add(new Unsubscribe(() => InventoryPanel.Picked -= OnInventoryPicked));
             _subscriptions.Add(events.On(GameEventNames.Effect, e =>
             {
                 if (e.Args.Count > 1 && e.Args[1] is string target && SoundBank.SwitchingTargets.Contains(target))
@@ -290,7 +308,7 @@ namespace HvGame.Game
             var player = runner.Player;
             if (!AmbientStarted && player != null && player.Active)
             {
-                StartAmbient(); // the pointer lock needs a click
+                StartAmbient(); // in play from the spawn (T-263); Start on the start screen was the browser's gesture
             }
             if (_deathClock is double clock)
             {

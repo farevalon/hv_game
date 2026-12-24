@@ -179,8 +179,14 @@ namespace HvGame.Tests
             Assert.AreEqual(InventoryModel.Ppe, inventory.Tab);
             Assert.IsTrue(inventory.Cards.ContainsKey("gloves_class0"));
 
+            var director = runner.GetComponentInChildren<AudioDirector>();
+            var clicks = director != null ? director.Played.Count(s => s == "click") : 0;
             inventory.Pick("gloves_class0");
             Assert.IsTrue(game.Equipped.Contains("gloves_class0"), "the rules equipped the gloves");
+            if (director != null)
+            {
+                Assert.AreEqual(clicks + 1, director.Played.Count(s => s == "click"), "a card click sounds (T-270)");
+            }
             Assert.IsTrue(inventory.Cards["gloves_class0"].ClassListContains("inv-item--on"));
             Assert.AreEqual("✓ ON", inventory.Cards["gloves_class0"].Q<Label>("state").text);
 
