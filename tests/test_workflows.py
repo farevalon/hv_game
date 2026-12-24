@@ -267,6 +267,24 @@ def test_build_starts_the_player_after_the_size_check(flow):
         assert "scripts/webgl_smoke.mjs" in flow["on"][event]["paths"]
 
 
+def test_a_failed_smoke_test_leaves_its_console_log(flow):
+    # T-262: the smoke test writes its log into the play-through folder, which is uploaded with if: always() even
+    # when the smoke step fails (the steps between are skipped, the upload is not).
+    build = steps(flow, "unity-build")
+    runs = [step.get("run", "") for step in build]
+    smoke = next(i for i, run in enumerate(runs) if run.startswith("node scripts/webgl_smoke.mjs"))
+    log = re.search(r"--log (\S+)", runs[smoke])
+    assert log, "the smoke step writes no log file"
+    uploads = [
+        i for i, step in enumerate(build) if step.get("if") == "always()" and "upload-artifact" in step.get("uses", "")
+    ]
+    always = next(i for i in uploads if log.group(1).startswith(build[i]["with"]["path"].rstrip("/") + "/"))
+    assert smoke < always
+    assert build[always]["with"]["retention-days"] == 7
+    script = (ROOT / "scripts" / "webgl_smoke.mjs").read_text(encoding="utf-8")
+    assert '"--log"' in script and "writeLog(options.log, lines)" in script
+
+
 def test_smoke_script_waits_for_boot_and_fails_on_its_errors():
     script = (ROOT / "scripts" / "webgl_smoke.mjs").read_text(encoding="utf-8")
     for flag in ("--use-gl=swiftshader", "--enable-unsafe-swiftshader"):

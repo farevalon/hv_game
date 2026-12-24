@@ -227,7 +227,9 @@ jobs:
         env:
           PW_NODE_MODULES: ${{ runner.temp }}/pw/node_modules
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/pw-browsers
-        run: node scripts/webgl_smoke.mjs unity/Builds/WebGL --timeout 180
+        # The console log goes into the play-through folder, uploaded with if: always(), so a failed smoke test
+        # still leaves it in the webgl-playthrough artifact (T-262).
+        run: node scripts/webgl_smoke.mjs unity/Builds/WebGL --timeout 180 --log webgl-playthrough/smoke-console.log
 
       - name: Upload the WebGL build
         uses: actions/upload-artifact@v4
@@ -247,7 +249,7 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/pw-browsers
         run: node scripts/webgl_playthrough.mjs unity/Builds/WebGL --out webgl-playthrough --timeout 180
 
-      - name: Upload the play-through screenshots and console log
+      - name: Upload the play-through screenshots and console logs (also the smoke test's, on any failure)
         if: always()
         uses: actions/upload-artifact@v4
         with:

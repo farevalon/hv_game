@@ -5,17 +5,18 @@
 //   "[Game] run:" line -> 02 HUD -> I: 03 inventory, I -> Esc: 04 pause, Esc -> click + mouse move: 05 look ->
 //   hold W: 06 moved.
 // The start screen and the Game scene log a line, and GameRunner logs "[Player] spawn" and "[Player] pos" (at most
-// once a second while moving): "moved" is verified when the feet moved more than 0.5 m while W was held. "look"
+// once a second while moving, every 0.05 m): "moved" is verified when the feet moved more than 0.3 m while W was held,
+// and an unverified "moved" (no "[Player] pos" line after W, or less than 0.3 m) fails the run (T-262). "look"
 // (T-263): one click must take the pointer lock through the game's own code (the canvas mousedown listener of
 // Plugins/WebGL/PointerLock.jslib), and a mouse move must turn the view: GameRunner's "[Player] look yaw=.." line
 // (at most once a second after a turn of 2 degrees) must differ from the yaw before by more than 5 degrees. The lock
 // is the browser's real one; if headless Chromium refuses it, an init script grants the game's own
 // requestPointerLock (it never locks by itself, so the game's request path is still tested). A failed look fails the
-// run. The other steps keep their screenshot and are reported as "not verified" (with whether the screen changed),
-// never failed.
-// The run fails on a console error, an exception, Boot's "Could not start the game", the template's load error, a
-// page error, a time limit, a failed look, or a 3D view that is mostly error magenta (a missing or stripped shader,
-// T-260) in the HUD or moved screenshot.
+// run. Inventory and pause have no console line: they keep their screenshot and are reported as "not verified"
+// (with whether the screen changed), never failed.
+// The run also fails on a console error, an exception, Boot's "Could not start the game", the template's load error, a
+// page error, a time limit, a failed look, or a 3D view with more than 3 % error magenta (a missing or stripped shader,
+// T-260/T-262) in the HUD or moved screenshot.
 //
 // Usage: node scripts/webgl_playthrough.mjs [build dir] [--out <dir>] [--timeout <s>] [--hold <s>]
 //        (defaults: unity/Builds/WebGL, webgl-playthrough, 180 s per wait, W held 3 s)
@@ -110,8 +111,11 @@ export function lookCheck(before, after, min = LOOK_MIN_DEG) {
     : { verified: false, note: `[Player] turned only ${where} (limit ${min} deg)` };
 }
 
-/** Movement that verifies the "moved" step, metres (GameRunner logs a position after 0.5 m too). */
-export const MOVED_MIN_M = 0.5;
+/**
+ * Movement that verifies the "moved" step, metres; less fails the run (T-262). Low enough for the slow software-WebGL
+ * runner (GameRunner logs a position every 0.05 m, at most once a second).
+ */
+export const MOVED_MIN_M = 0.3;
 
 /**
  * The "moved" step from the player positions before and after holding W: { verified, note }. Verified when both are
@@ -163,8 +167,11 @@ export function magentaShare(rgba) {
   return pixels ? count / pixels : 0;
 }
 
-/** A screenshot fails above this share of error-magenta pixels (the HUD panels cover part of the view). */
-export const MAGENTA_MAX = 0.2;
+/**
+ * A screenshot fails above this share of error-magenta pixels: 3 %, so a single object with a missing shader fails
+ * too, not only a view that is mostly magenta (T-262). The greybox palette has no magenta.
+ */
+export const MAGENTA_MAX = 0.03;
 
 const paeth = (a, b, c) => {
   const p = a + b - c;
@@ -488,6 +495,11 @@ async function main() {
     await sleep(1500); // the last [Player] pos line comes at most a second after the previous one
     const moved = movedCheck(before, lastPlayer);
     await shot("moved", "06-moved.png", moved.verified, moved.note, true);
+    if (!moved.verified) {
+      // T-262: walking is the one step with a console line, so no movement fails the run.
+      steps[steps.length - 1].status = "failed";
+      failures.push(`moved: ${moved.note}`);
+    }
     await sleep(1000); // late console errors still count
     if (failures.length) {
       await finish(null);

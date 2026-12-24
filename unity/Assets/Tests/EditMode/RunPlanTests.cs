@@ -127,6 +127,18 @@ namespace HvGame.Tests
         }
 
         [Test]
+        public void PositionLineIsDueAfterASecondAndFiveCentimetres()
+        {
+            // T-262: a 0.05 m step, so the line after the feet stop is at most 0.05 m short of where they stopped.
+            Assert.AreEqual(0.05f, GameRunner.PositionLogMinMetres);
+            Assert.AreEqual(1f, GameRunner.PositionLogMinSeconds);
+            Assert.IsTrue(GameRunner.PositionLogDue(0f, 8.5f, 10f, 0f, 8.44f, 11f), "0.06 m after 1 s");
+            Assert.IsTrue(GameRunner.PositionLogDue(0f, 8.5f, 10f, -3f, 6f, 12.5f), "far after 2.5 s");
+            Assert.IsFalse(GameRunner.PositionLogDue(0f, 8.5f, 10f, -3f, 6f, 10.9f), "at most once a second");
+            Assert.IsFalse(GameRunner.PositionLogDue(0f, 8.5f, 10f, 0.03f, 8.47f, 20f), "under 0.05 m: standing still");
+        }
+
+        [Test]
         public void ReleaseDrawKeepsTheRouteOrderWithBareStations()
         {
             var run = BootResult.Create(PoolJson, new RunOptions(42, "v2.0", true));

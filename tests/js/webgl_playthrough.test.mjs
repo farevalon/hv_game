@@ -2,6 +2,7 @@
 // the pointer-lock shim, the error-magenta guard and the [Player] movement and look checks (no browser needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 
 import {
@@ -230,15 +231,20 @@ test("decodePng reads RGB and RGBA with every row filter", () => {
   assert.throws(() => decodePng(Buffer.from("not a png at all")), /not a PNG/);
 });
 
-test("a screenshot fails above 20 % error magenta, as the all-magenta WebGL build did", () => {
-  assert.equal(MAGENTA_MAX, 0.2);
+test("a screenshot fails above 3 % error magenta, as the all-magenta WebGL build did", () => {
+  assert.equal(MAGENTA_MAX, 0.03);
   // The failing CI shot: magenta everywhere except the HUD panels (here a dark band of 10 %).
   const broken = encodePng(40, 20, 3, (x, y) => (y < 2 ? [12, 19, 27] : MAGENTA));
   assert.match(magentaFailure("hud", broken), /^hud: 90\.0 % of the pixels are error magenta/);
-  // A sky-and-greybox view with a magenta-free HUD passes; 20 % exactly passes too.
+  // A sky-and-greybox view with a magenta-free HUD passes; 3 % exactly passes too, 4 % (one object) fails.
   assert.equal(magentaFailure("moved", encodePng(40, 20, 3, () => SKY)), null);
-  assert.equal(magentaFailure("moved", encodePng(10, 10, 4, (x, y) => (y < 2 ? MAGENTA : SKY))), null);
-  assert.notEqual(magentaFailure("moved", encodePng(10, 10, 4, (x, y) => (y < 3 ? MAGENTA : SKY))), null);
+  assert.equal(magentaFailure("moved", encodePng(100, 1, 4, (x) => (x < 3 ? MAGENTA : SKY))), null);
+  assert.match(
+    magentaFailure("moved", encodePng(100, 1, 4, (x) => (x < 4 ? MAGENTA : SKY))),
+    /^moved: 4\.0 % of the pixels are error magenta .*limit 3 %\)$/,
+  );
+  // The old 20 % limit let a fifth of the view be magenta; that fails now.
+  assert.notEqual(magentaFailure("moved", encodePng(10, 10, 4, (x, y) => (y < 2 ? MAGENTA : SKY))), null);
 });
 
 test("GameRunner's [Player] lines parse; anything else is null", () => {
@@ -252,11 +258,13 @@ test("GameRunner's [Player] lines parse; anything else is null", () => {
   assert.equal(classifyPlay({ type: "log", text: "[Player] spawn x=0.00 z=8.50 yaw=-126.9" }), null);
 });
 
-test("moved is verified only when the feet moved more than 0.5 m while W was held", () => {
+test("moved is verified only when the feet moved more than 0.3 m while W was held (else the run fails)", () => {
   const spawn = parsePlayerLine("[Player] spawn x=0.00 z=8.50 yaw=-126.9");
   const far = parsePlayerLine("[Player] pos x=-3.00 z=6.00");
-  const near = parsePlayerLine("[Player] pos x=0.30 z=8.20");
-  assert.equal(MOVED_MIN_M, 0.5);
+  const near = parsePlayerLine("[Player] pos x=0.20 z=8.30");
+  const slow = parsePlayerLine("[Player] pos x=0.25 z=8.25"); // 0.35 m: a slow runner still passes
+  assert.equal(MOVED_MIN_M, 0.3);
+  assert.equal(movedCheck(spawn, slow).verified, true);
   const ok = movedCheck(spawn, far);
   assert.equal(ok.verified, true);
   assert.match(ok.note, /3\.91 m/);
@@ -267,6 +275,9 @@ test("moved is verified only when the feet moved more than 0.5 m while W was hel
   assert.equal(movedCheck(null, far).verified, false);
   assert.match(movedCheck(null, far).note, /before W/);
   assert.equal(movedCheck(spawn, null).verified, false);
+  // main() fails the run on an unverified "moved" (T-262).
+  const script = readFileSync(new URL("../../scripts/webgl_playthrough.mjs", import.meta.url), "utf-8");
+  assert.match(script, /if \(!moved\.verified\) \{[^}]*failures\.push\(`moved: \$\{moved\.note\}`\)/s);
 });
 
 test("GameRunner's look lines parse to degrees; spawn lines carry the first heading", () => {
