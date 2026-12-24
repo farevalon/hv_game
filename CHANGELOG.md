@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: test that the worker faces forward (PR link pending, not merged yet)
+### Unity: test that the worker faces forward ([#71](https://github.com/farevalon/hv_game/pull/71), not merged yet)
 
 #### Added
 
@@ -17,6 +17,18 @@ All notable changes to this project are documented here. The format follows
 #### Usage
 
 **Claude Code usage:** 1 session, 1,346,643,731 tokens (13,580 in / 4,448,745 out / 23,193,591 cache write / 1,318,987,815 cache read), API-equivalent cost $479.71 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#70 (all work since 2026-12-22), so the lines overlap.
+
+### Unity: inventory click sound ([#70](https://github.com/farevalon/hv_game/pull/70), merged 2026-12-24)
+
+#### Fixed
+
+- T-270 (review of #66): picking an inventory card now clicks, as v1 does (main.js:592). `InventoryPanel.Picked`
+  (a static event, no rules change) is heard by `AudioDirector`; `PanelSceneTests` checks the click. AudioDirector's
+  stale comment about the pointer-lock click is corrected (in play from the spawn since T-263).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,344,508,264 tokens (13,560 in / 4,443,507 out / 23,185,638 cache write / 1,316,865,559 cache read), API-equivalent cost $479.12 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#69 (all work since 2026-12-22), so the lines overlap.
 
 ### Unity WebGL: Resume takes the pointer lock ([#69](https://github.com/farevalon/hv_game/pull/69), merged 2026-12-24)
 
