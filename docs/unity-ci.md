@@ -215,15 +215,18 @@ collections), and the `unity-build` job starts the built player once, after the 
 
 1. `actions/setup-node` (Node 22), then `npm install --prefix "$RUNNER_TEMP/pw" playwright@1.49.1` and
    `playwright install --with-deps chromium`, outside the repository.
-2. `node scripts/webgl_smoke.mjs unity/Builds/WebGL --timeout 180` serves the build from a small Node static server
-   on `127.0.0.1`, opens it in headless Chromium with software WebGL (`--use-gl=swiftshader
-   --enable-unsafe-swiftshader`) and prints every console line.
+2. `node scripts/webgl_smoke.mjs unity/Builds/WebGL --timeout 180 --log webgl-playthrough/smoke-console.log` serves
+   the build from a small Node static server on `127.0.0.1`, opens it in headless Chromium with software WebGL
+   (`--use-gl=swiftshader --enable-unsafe-swiftshader`) and prints every console line. `--log` also writes them and
+   the result to `smoke-console.log` in the play-through folder, also on a failure (T-262).
 3. It passes on Boot's ready line `[Boot] seed <n>, ...` and then checks that the canvas fills the 1280x720 window.
    It fails on Boot's warning (`[Boot] Could not start the game: ...`), the template's `[Template]` load error, an
    uncaught page error, or no ready line within 180 s. A failed smoke test fails the job, so no `unity-webgl`
-   artifact is uploaded and Pages never publishes that build.
+   artifact is uploaded and Pages never publishes that build; the `webgl-playthrough` upload (`if: always()`) still
+   runs and carries `smoke-console.log`, so the failure can be read from the artifact.
 
-`tests/js/webgl_smoke.test.mjs` checks the console classification and the server without a browser, and
+`tests/js/webgl_smoke.test.mjs` checks the console classification, the server, the arguments and the log file
+without a browser, and
 `tests/test_workflows.py` checks the steps. To run it on a downloaded build: install `playwright` into a folder
 outside the repo, set `PW_NODE_MODULES` to its `node_modules`, then `node scripts/webgl_smoke.mjs <build folder>`.
 
@@ -247,24 +250,31 @@ it; Unity reads `document.pointerLockElement` and the `pointerlockchange` event)
 | HUD | a click right of the centre (LockCursor) | the same line | `02-hud.png` |
 | Inventory | I, then I again | not verified (no console line) | `03-inventory.png` |
 | Pause | Esc, then Esc again | not verified | `04-pause.png` |
-| Moved | a click, then W held 3 s | GameRunner's `[Player] spawn` / `[Player] pos` lines: verified when the feet moved more than 0.5 m (T-261) | `05-moved.png` |
+| Moved | a click, then W held 3 s | GameRunner's `[Player] spawn` / `[Player] pos` lines: verified when the feet moved more than 0.3 m (T-261); otherwise the run fails (T-262) | `05-moved.png` |
 
-A step without a console line keeps its screenshot and is reported as *not verified*, with whether the picture
-changed since the last shot; it never fails the run. The run fails on a console error (except the browser's own
+GameRunner logs `[Player] pos` at most once a second and only after the feet moved at least 0.05 m
+(`GameRunner.PositionLogDue`), so the line after the feet stop is within 0.05 m of where they stopped and the
+measured distance is not under-reported. Moved is the one step besides Start with a console line: no `[Player] pos`
+line after W, or less than 0.3 m (low enough for the slow software-WebGL runner), fails the run. Inventory and pause
+have no console line: they keep their screenshot and are reported as *not verified*, with whether the picture
+changed since the last shot, and never fail the run. The run also fails on a console error (except the browser's own
 `favicon.ico` request), an `...Exception` in any console line, Boot's `Could not start the game`, the template's
 `[Template]` load error, an uncaught page error, or a wait longer than 180 s (the step has a 20-minute limit). On a
 failure it adds `99-failure.png`.
 
 **Magenta guard (T-260).** The HUD and moved screenshots are decoded in Node (`decodePng`, no PNG package) and the
-run fails when more than 20 % of their pixels are Unity's error magenta (R > 240, G < 16, B > 240): a material whose
+run fails when more than 3 % of their pixels are Unity's error magenta (R > 240, G < 16, B > 240): a material whose
 shader is missing or stripped from the player. The first CI play-through showed the whole 3D view in magenta while
 the UI Toolkit HUD was fine, because the greybox copied `GameObject.CreatePrimitive`'s material, which in a player
 build is the built-in Default-Material that URP cannot draw. The site, stations and aim outline now copy the asset
 `Assets/Resources/Greybox.mat` (URP Simple Lit); an asset in `Resources` is always in the build with its shader and
-the variants of its keywords, and `tests/test_unity_stripping.py` checks it. The share is logged as a `[play]` line;
+the variants of its keywords, and `tests/test_unity_stripping.py` checks it. The limit was 20 % at first and is 3 %
+since T-262, so a single object with a missing shader fails too (the greybox palette has no magenta). The share is
+logged as a `[play]` line;
 the check runs after the `unity-webgl` upload, so a failing build stays downloadable.
 
-The artifact `webgl-playthrough` (7 days, uploaded with `if: always()`) holds the screenshots, `console.log` (every
+The artifact `webgl-playthrough` (7 days, uploaded with `if: always()`) holds the smoke test's `smoke-console.log`,
+the screenshots, `console.log` (every
 console line with a time stamp and the script's own `[play]` lines, including which Start input worked and whether
 the pointer lock was held) and `summary.txt`. Download it from the run page (Actions -> Unity -> the run ->
 Artifacts) or with `gh run download <run id> --name webgl-playthrough`. A failed play-through fails the job, so Pages
