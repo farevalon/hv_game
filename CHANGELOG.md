@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: slice follow-ups, tool keys and controls (PR link pending, not merged yet)
+### Unity: slice follow-ups, tool keys and controls ([#75](https://github.com/farevalon/hv_game/pull/75), not merged yet)
 
 #### Added
 
