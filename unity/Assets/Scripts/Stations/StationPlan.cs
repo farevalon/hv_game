@@ -50,10 +50,10 @@ namespace HvGame.Game
         /// <summary>docs/unity-ui.md --zone-live 0xd55e00 (as the site's live parts).</summary>
         Live,
 
-        /// <summary>Steel grey (scene.js <c>MAT.steel</c>, untextured).</summary>
+        /// <summary>Steel grey (scene.js <c>MAT.steel</c>; textured as <see cref="Surface.Steel"/>).</summary>
         Steel,
 
-        /// <summary>scene.js <c>MAT.yellow</c> 0xf2c200 (also the hazard stripes and signs, untextured).</summary>
+        /// <summary>scene.js <c>MAT.yellow</c> 0xf2c200 (also the signs; the barrier rail is textured hazard stripes).</summary>
         Yellow,
 
         /// <summary>scene.js <c>MAT.red</c> 0xc62828.</summary>
@@ -89,7 +89,19 @@ namespace HvGame.Game
             W = w;
             H = h;
             D = d;
+            Surface = DefaultSurface(colour);
         }
+
+        /// <summary>
+        /// v1's surface for a colour (scene.js <c>MAT</c>): cabinet and cabinetDark are textured painted steel, steel is
+        /// galvanised steel at grey 0.38; the other colours are plain materials in v1 too (greybox).
+        /// </summary>
+        public static Surface DefaultSurface(StationColour colour) => colour switch
+        {
+            StationColour.Cabinet or StationColour.CabinetDark => Surface.PaintedSteel,
+            StationColour.Steel => Surface.Steel,
+            _ => Surface.Greybox,
+        };
 
         /// <summary>GameObject name; the target name for <see cref="StationPartKind.Target"/> and Pick parts.</summary>
         public string Name { get; }
@@ -100,8 +112,15 @@ namespace HvGame.Game
         /// <summary>Box or sphere.</summary>
         public StationShape Shape { get; }
 
-        /// <summary>Colour.</summary>
+        /// <summary>Colour (the tint of painted steel; the flat colour of greybox parts).</summary>
         public StationColour Colour { get; }
+
+        /// <summary>The look (T-264): <see cref="DefaultSurface"/> of the colour unless the template sets another.</summary>
+        public Surface Surface { get; internal set; }
+
+        /// <summary>Texture repeats on the part (<see cref="Surfaces.Tiling"/>).</summary>
+        public (double U, double V) Tiling =>
+            Surfaces.Tiling(Surface, Shape == StationShape.Box, Shape == StationShape.Sphere, W, H, D);
 
         /// <summary>Centre x, metres (local).</summary>
         public double X { get; }

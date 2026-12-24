@@ -137,8 +137,12 @@ Two halves joined by one JSON file:
   fallback), draws with `Selection.SelectRun` and shows
   the UI Toolkit start screen (`Assets/UI/`, see docs/unity-ui.md). All input goes through the one actions asset
   `Assets/Input/HvGame.inputactions` (project-wide; `PlayerActions` wraps its Player map; never read devices directly).
-  `Assets/Scripts/Player/`: `FirstPersonPlayer` (CharacterController, eye camera, cursor lock on click) reports feet
-  x/z, elevation 0 and `Bumped` for `Game.Update`; `PlayerMotion` is its pure maths (area limit area/2 - 0.3).
+  `Assets/Scripts/Player/`: `FirstPersonPlayer` (CharacterController, eye camera) reports feet x/z, elevation 0 and
+  `Bumped` for `Game.Update`; `PlayerMotion` is its pure maths (area limit area/2 - 0.3), `PlayActivity` the pure
+  in-play rule (T-263: keys move without the pointer lock as on /play/, mouse look needs it, losing it in play
+  pauses; "Click to look around" hint in `AimPanel`). `CursorLock` is the one lock API: in WebGL
+  `Assets/Plugins/WebGL/PointerLock.jslib` requests the lock in the canvas's mousedown (the browser's gesture) while
+  `CursorLock.Want` is true; never set `Cursor.lockState` elsewhere.
   `PlayerView` (T-265, attached by GameRunner) is the camera mode and the worker model: third person by default as
   on /play/, V (ToggleView) = first person (`AllowThirdPerson = false` for VR); the camera is pulled in by the
   nearest obstacle on a ray from the pivot; its pure maths is `ThirdPersonCamera` (controls.js's pivot 1.6 m,
@@ -160,6 +164,12 @@ Two halves joined by one JSON file:
   runs stations.js' visual effects (barrier, smoke).
   Greybox material: every primitive copies the asset `Assets/Resources/Greybox.mat` (URP Simple Lit) via
   `SiteBuilder.MaterialFor`, never `CreatePrimitive`'s default material (built-in, magenta in the player; T-260).
+  Textures (T-264): v1's CC0 sets (credits `docs/assets.md`) live in `Assets/Textures/<Set>/` (albedo + normal, no
+  rm maps; hand-written TextureImporter metas, max 1024 px, WebGL override) and one URP Simple Lit material per set
+  in `Assets/Resources/Materials/`; each `SitePart`/`StationPart` names its `Surface` (`Site/Surface.cs`: scene.js's
+  `MAT` entry, its material, tile size and fixed tint), and `MaterialFor(surface, colour, tiling)` copies the asset
+  once per surface, tint and tiling (part size / tile metres, `mainTextureScale`). `tests/test_unity_stripping.py`
+  checks the assets and guids, `SurfaceTests` the mapping.
   New Unity code and assets need their `.meta`
   files committed.
 

@@ -1,5 +1,5 @@
 // scripts/webgl_playthrough.mjs: console classification, Start click points, screenshot compare, summary, arguments
-// the pointer-lock shim, the error-magenta guard and the [Player] movement check (no browser needed).
+// the pointer-lock shim, the error-magenta guard and the [Player] movement and look checks (no browser needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,16 +7,22 @@ import { deflateSync } from "node:zlib";
 
 import {
   LOCK_POINT,
+  LOOK_MIN_DEG,
+  LOOK_PIXELS,
   MAGENTA_MAX,
   MOVED_MIN_M,
   POINTER_LOCK_SHIM,
   classifyPlay,
   decodePng,
+  headingDifference,
   isErrorMagenta,
+  lookCheck,
   magentaFailure,
   magentaShare,
   movedCheck,
   panelScale,
+  parseHeading,
+  parseLookLine,
   parsePlayArgs,
   parsePlayerLine,
   parseViewLine,
@@ -98,19 +104,45 @@ test("arguments: defaults, options and bad values", () => {
   assert.throws(() => parsePlayArgs(["--out"]), /--out/);
 });
 
-test("the pointer-lock shim grants and releases the lock with pointerlockchange events", async () => {
-  const saved = { Document: globalThis.Document, Element: globalThis.Element, document: globalThis.document };
-  class FakeElement {}
-  class FakeDocument extends EventTarget {}
+test("the pointer-lock shim is the browser's own until switched on, then grants and releases with events", async () => {
+  const saved = {
+    Document: globalThis.Document,
+    Element: globalThis.Element,
+    document: globalThis.document,
+    window: globalThis.window,
+  };
+  const calls = [];
+  class FakeElement {
+    requestPointerLock() {
+      calls.push("real request");
+      return Promise.reject(new Error("refused (headless)"));
+    }
+  }
+  class FakeDocument extends EventTarget {
+    get pointerLockElement() {
+      return "real";
+    }
+    exitPointerLock() {
+      calls.push("real exit");
+    }
+  }
   globalThis.Element = FakeElement;
   globalThis.Document = FakeDocument;
   globalThis.document = new FakeDocument();
+  globalThis.window = globalThis;
   try {
     let changes = 0;
     document.addEventListener("pointerlockchange", () => changes++);
     new Function(POINTER_LOCK_SHIM)();
     const canvas = new FakeElement();
-    assert.equal(document.pointerLockElement, null);
+    assert.equal(window.__hvLockShim, false, "off by default");
+    assert.equal(document.pointerLockElement, "real", "off: the browser's own state");
+    await assert.rejects(canvas.requestPointerLock(), /refused/, "off: the browser's own request");
+    document.exitPointerLock();
+    assert.deepEqual(calls, ["real request", "real exit"]);
+
+    window.__hvLockShim = true;
+    assert.equal(document.pointerLockElement, null, "on: nothing locked until the page asks");
     await canvas.requestPointerLock();
     assert.equal(document.pointerLockElement, canvas);
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -120,8 +152,11 @@ test("the pointer-lock shim grants and releases the lock with pointerlockchange 
     document.exitPointerLock(); // already free: no event
     await new Promise((resolve) => setTimeout(resolve, 5));
     assert.equal(changes, 2);
+    assert.deepEqual(calls, ["real request", "real exit"], "on: the browser is not asked");
   } finally {
     Object.assign(globalThis, saved);
+    if (saved.window === undefined) delete globalThis.window;
+    delete globalThis.__hvLockShim;
   }
 });
 
@@ -258,4 +293,44 @@ test("PlayerView's view lines parse (T-265); the V step takes 07-first-person.pn
   assert.match(script, /press\("v", "V \(back to third person\)"\)/);
   const step = script.slice(script.indexOf('press("v", "V (first person)")'), script.indexOf('V (back to third person)'));
   assert.doesNotMatch(step, /failures\.push/, "the V step is optional");
+});
+
+test("GameRunner's look lines parse to degrees; spawn lines carry the first heading", () => {
+  assert.deepEqual(parseLookLine("[Player] look yaw=-126.9 pitch=10.0"), { kind: "look", yaw: -126.9, pitch: 10 });
+  assert.deepEqual(parseLookLine("UnityLoader: [Player] look yaw=12"), { kind: "look", yaw: 12 });
+  assert.equal(parseLookLine("[Player] look yaw=. pitch=1"), null);
+  assert.equal(parseLookLine("[Player] pos x=1 z=2"), null);
+  assert.equal(parseLookLine("[Player] pointer lock on"), null);
+  assert.deepEqual(parseHeading("[Player] look yaw=5.5 pitch=0.0"), { kind: "look", yaw: 5.5, pitch: 0 });
+  assert.deepEqual(parseHeading("[Player] spawn x=0.00 z=8.50 yaw=-126.9"), { kind: "spawn", x: 0, z: 8.5, yaw: -126.9 });
+  assert.equal(parseHeading("[Player] pos x=-1.25 z=7.00"), null, "a position line has no heading");
+  assert.equal(parseHeading("[Game] run: C01 E04"), null);
+});
+
+test("heading differences go the short way round", () => {
+  assert.equal(headingDifference(10, 30), 20);
+  assert.equal(headingDifference(170, -170), 20);
+  assert.equal(headingDifference(-179, 179), 2);
+  assert.equal(headingDifference(0, 180), 180);
+  assert.equal(headingDifference(360, 0), 0);
+});
+
+test("the look check needs a new look line that turned more than the limit", () => {
+  assert.ok(LOOK_PIXELS * 0.0022 * (180 / Math.PI) > 4 * LOOK_MIN_DEG, "the mouse move turns well past the limit");
+  assert.ok(LOCK_POINT.x - LOOK_PIXELS > 0, "the mouse stays inside the viewport");
+  const spawn = parseHeading("[Player] spawn x=0.00 z=8.50 yaw=-126.9");
+  const turned = parseHeading("[Player] look yaw=-101.7 pitch=0.0");
+  const nudged = parseHeading("[Player] look yaw=-124.0 pitch=0.0");
+  const wrapped = parseHeading("[Player] look yaw=170.0 pitch=0.0");
+  const ok = lookCheck(spawn, turned);
+  assert.equal(ok.verified, true);
+  assert.match(ok.note, /turned yaw -126\.9 -> -101\.7, 25\.2 deg/);
+  assert.equal(lookCheck(spawn, nudged).verified, false);
+  assert.match(lookCheck(spawn, nudged).note, /only/);
+  assert.equal(lookCheck(parseHeading("[Player] look yaw=-175.0"), wrapped).verified, true, "across +-180");
+  assert.equal(lookCheck(spawn, spawn).verified, false, "no new line after the move");
+  assert.match(lookCheck(spawn, spawn).note, /no \[Player\] look line after the mouse move/);
+  assert.equal(lookCheck(null, turned).verified, false);
+  assert.match(lookCheck(null, turned).note, /before the mouse move/);
+  assert.equal(lookCheck(spawn, null).verified, false);
 });

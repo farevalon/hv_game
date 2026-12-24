@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity: third-person view with v1's worker model (PR link pending, not merged yet)
+### Unity: third-person view with v1's worker model ([#65](https://github.com/farevalon/hv_game/pull/65), not merged yet)
 
 #### Added
 
@@ -38,7 +38,81 @@ All notable changes to this project are documented here. The format follows
 **Claude Code usage:** pending (run `scripts/usage.py` before the PR; not run here, it calls ccusage). **App LLM
 usage:** none (the game makes no LLM calls).
 
-### CI: stricter WebGL play-through checks (PR link pending, not merged yet)
+### Unity: v1 textures on the site and stations ([#64](https://github.com/farevalon/hv_game/pull/64), merged 2026-12-24)
+
+#### Added
+
+- T-264 (v2 quality pass, user decision 2026-12-24): v1's CC0 texture sets on the Unity greybox. Albedo and normal
+  maps of Gravel, Concrete, GalvanisedSteel, PaintedSteel_Cabinet, PaintedSteel_Weathered and HazardStripes, and the
+  Fence_ChainLink alpha map, copied to `unity/Assets/Textures/<Set>/` (Git LFS) with hand-written TextureImporter
+  metas (max 1024 px, the gravel normal 512 px; mipmaps, repeat, a WebGL platform entry with the default compression;
+  normal maps as textureType 1; the chain link keeps its alpha coverage in the mipmaps). The packed rm maps are left
+  out: URP Simple Lit has no roughness map, so each material takes v1's roughness as a constant smoothness.
+  The chain-link PNG's colour is flattened to v1's wire colour 0xc3c9ce (v1 uses only its alpha), which also shrinks
+  it from 698 KB to 124 KB.
+- One URP Simple Lit material per set in `unity/Assets/Resources/Materials/` (`_BaseMap`, `_BumpMap` with
+  `_NORMALMAP`; the chain link alpha-clipped with `_ALPHATEST_ON`; a dim specular on painted steel and the hazard
+  stripes).
+- `Surface` (`unity/Assets/Scripts/Site/Surface.cs`): each `SitePart` and `StationPart` names its v1 look (scene.js
+  `MAT`), with its material, tile size (assets.js `TEXTURE_SETS`) and fixed tint (scene.js `greyTint` for concrete
+  and galvanised steel). Mapped as in v1: gravel ground, chain-link fence panels and gate leaf on galvanised posts and
+  rails, the weathered-paint transformer (RAL 7033 tint) on a new concrete foundation slab, galvanised portal,
+  painted-steel cabinets, mounting plate and kiosk panels (RAL 7035 / dark tints), steel canopy and ventilation post,
+  hazard stripes on the C01 barrier rail; route line, live parts, insulators, signs and controls stay flat colours as
+  in v1. New in the site: the concrete walkway under the route line (scene.js `buildRoute`), not an obstacle.
+- `SiteBuilder.MaterialFor(surface, colour, tiling, cache)` copies a material once per surface, tint and tiling; the
+  tiling is the part's size over the tile size (`mainTextureScale`). A missing material asset logs an error and
+  falls back to the greybox, never to the primitive's default material.
+
+#### Tests
+
+- `tests/test_unity_stripping.py`: every surface names a material asset in `Resources/Materials` with a unique
+  `.meta` and the Simple Lit shader, its texture guids resolve to files in `Assets/Textures`, keywords match the maps,
+  every imported texture is used, and every texture `.meta` has `maxTextureSize` <= 1024 and a WebGL entry.
+- Edit-mode `SurfaceTests`: the site and station parts get v1's surfaces, the materials load with their maps, the
+  built parts carry them tiled by size.
+
+#### Size
+
+- Estimated WebGL build increase: about 2.5 to 4 MB download (about 4 MB of DXT textures with mipmaps before
+  Brotli, about 5 MB with ASTC), from about 9 MB to about 12 to 13 MB, within the 40 MB budget; CI's size check
+  measures it.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,283,110,807 tokens (12,720 in / 4,185,221 out / 22,032,126 cache write / 1,256,880,740 cache read), API-equivalent cost $454.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#63 (all work since 2026-12-22), so the lines overlap.
+
+### Unity WebGL: mouse look after one click, keyboard without lock ([#63](https://github.com/farevalon/hv_game/pull/63), merged 2026-12-24)
+
+#### Fixed
+
+- Mouse look did not work in the WebGL build (user play test in Brave, T-263): `FirstPersonPlayer` set
+  `Cursor.lockState` from the LockCursor action's callback, which runs in Unity's Update after the browser's mousedown
+  has returned, so the browser refused `requestPointerLock` or deferred it to a later click; and while unlocked the
+  player read no input at all. New `unity/Assets/Plugins/WebGL/PointerLock.jslib`: a mousedown listener on the Unity
+  canvas asks for the lock inside the gesture while the game wants it (in play, no panel open); `CursorLock`
+  (`Assets/Scripts/Player/`) wraps it in WebGL builds and `Cursor.lockState` elsewhere. Panels and pause still
+  release the lock.
+
+#### Changed
+
+- Keys move without the pointer lock, as on /play/ (`PlayActivity`, pure, edit-mode tested): the player is in play
+  from the spawn and after every panel closes; only losing the lock during play (the browser's Esc) pauses. Mouse
+  look still needs the lock. While in play without it, a "Click to look around" hint shows below the aim prompt
+  (`AimPanel`, `Aim.uss`, tokens only). The route clock therefore runs from the spawn, as /play/'s runs from Start.
+- `GameRunner` logs `[Player] look yaw=.. pitch=..` (at most once a second after a turn of 2 degrees) and
+  `[Player] pointer lock on|off`.
+- `scripts/webgl_playthrough.mjs`: a new Look step clicks once and moves the mouse 200 px; it fails the run unless the
+  click took the pointer lock through the game's own request and the yaw turned more than 5 degrees. The pointer-lock
+  emulation is off by default; only if headless Chromium refuses the real lock does it grant the game's own request.
+  The moved screenshot is now `06-moved.png`. Node tests for the look-line parsing and the check;
+  `docs/unity-ci.md#webgl-play-through`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,262,806,038 tokens (12,504 in / 4,106,050 out / 21,810,549 cache write / 1,236,876,935 cache read), API-equivalent cost $447.95 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#62 (all work since 2026-12-22), so the lines overlap.
+
+### CI: stricter WebGL play-through checks; v2 quality pass and version 3 planned ([#62](https://github.com/farevalon/hv_game/pull/62), merged 2026-12-24)
 
 #### Changed
 
@@ -67,7 +141,7 @@ usage:** none (the game makes no LLM calls).
 
 **Claude Code usage:** 1 session, 1,254,324,131 tokens (12,404 in / 4,074,495 out / 21,758,632 cache write / 1,228,478,600 cache read), API-equivalent cost $445.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#61 (all work since 2026-12-22), so the lines overlap.
 
-### CI: scripted WebGL play-through with screenshots; greybox material ([#61](https://github.com/farevalon/hv_game/pull/61), not merged yet)
+### CI: scripted WebGL play-through with screenshots; greybox material ([#61](https://github.com/farevalon/hv_game/pull/61), merged 2026-12-24)
 
 #### Added
 

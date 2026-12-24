@@ -324,12 +324,15 @@ def test_playthrough_script_reuses_the_smoke_test_and_waits_for_the_game_scene()
     script = (ROOT / "scripts" / "webgl_playthrough.mjs").read_text(encoding="utf-8")
     assert 'from "./webgl_smoke.mjs"' in script and "LAUNCH_ARGS" in script and "serve(" in script
     assert '"pageerror"' in script and "addInitScript(POINTER_LOCK_SHIM)" in script
-    for shot in ("01-start.png", "02-hud.png", "03-inventory.png", "04-pause.png", "05-moved.png"):
+    for shot in ("01-start.png", "02-hud.png", "03-inventory.png", "04-pause.png", "05-look.png", "06-moved.png"):
         assert shot in script, shot
     assert '"07-first-person.png"' in script  # T-265: the optional V step (first person, then back)
     assert '"path": "<Keyboard>/v"' in (ROOT / "unity" / "Assets" / "Input" / "HvGame.inputactions").read_text("utf-8")
+    # T-263: the look step fails the run, and the lock stand-in is off unless the real lock is refused.
+    assert "window.__hvLockShim = false;" in script and "await finish(`look: " in script
     runner = (ROOT / "unity" / "Assets" / "Scripts" / "Run" / "GameRunner.cs").read_text(encoding="utf-8")
     assert 'Debug.Log($"[Game] run: {' in runner  # the line the play-through waits for after Start
+    assert "[Player] look yaw=" in runner and "LogLook(player);" in runner  # the look step's line (T-263)
     keys = (ROOT / "unity" / "Assets" / "Input" / "HvGame.inputactions").read_text(encoding="utf-8")
     for binding in ("<Keyboard>/i", "<Keyboard>/escape", "<Keyboard>/w", "<Mouse>/leftButton"):
         assert f'"path": "{binding}"' in keys, binding
@@ -351,3 +354,25 @@ def test_webgl_template_fills_the_window():
     script = (ROOT / "unity" / "Assets" / "Editor" / "BuildScript.cs").read_text(encoding="utf-8")
     assert 'Template = "PROJECT:HvGame"' in script and "PlayerSettings.WebGL.template = Template;" in script
     assert "PlayerSettings.WebGL.decompressionFallback = true;" in script
+
+
+def test_webgl_pointer_lock_is_requested_inside_the_click():
+    """T-263: the lock is asked for in the canvas's mousedown (the browser's gesture), not from Update."""
+    plugins = ROOT / "unity" / "Assets" / "Plugins" / "WebGL"
+    jslib = (plugins / "PointerLock.jslib").read_text(encoding="utf-8")
+    for name in ("HvGamePointerLockWant", "HvGamePointerLocked", "HvGamePointerLockExit"):
+        assert f"{name}: function" in jslib, name
+    assert 'addEventListener("mousedown"' in jslib and "requestPointerLock()" in jslib
+    meta = (plugins / "PointerLock.jslib.meta").read_text(encoding="utf-8")
+    assert re.search(r"^guid: [0-9a-f]{32}$", meta, re.M)
+    assert re.search(r"WebGL: WebGL\r?\n    second:\r?\n      enabled: 1", meta)
+    scripts = ROOT / "unity" / "Assets" / "Scripts"
+    lock = (scripts / "Player" / "CursorLock.cs").read_text(encoding="utf-8")
+    assert "#if UNITY_WEBGL && !UNITY_EDITOR" in lock
+    assert lock.count("private static extern") == 3
+    for name in ("HvGamePointerLockWant", "HvGamePointerLocked", "HvGamePointerLockExit"):
+        assert name in lock, name
+    # CursorLock is the one place that touches Cursor.lockState.
+    for path in scripts.rglob("*.cs"):
+        if path.name != "CursorLock.cs":
+            assert "Cursor.lockState" not in path.read_text(encoding="utf-8"), path

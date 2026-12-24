@@ -46,6 +46,15 @@ namespace HvGame.Game
         /// <summary>Route line width and height above the ground, metres (scene.js:431, :434).</summary>
         public const double RouteWidthM = 0.12, RouteLiftM = 0.01;
 
+        /// <summary>Walkway under the route line: width, height and extra length, metres (scene.js:436-440).</summary>
+        public const double WalkwayWidthM = 1.2, WalkwayLiftM = 0.005, WalkwayExtraM = 1.2;
+
+        /// <summary>Extra height per walkway leg against z-fighting, metres (Unity only; stays below the line).</summary>
+        public const double WalkwayStepM = 0.0005;
+
+        /// <summary>Transformer foundation slab: width, height, depth, flush with the ground, metres (scene.js:213).</summary>
+        public const double SlabW = 2.7, SlabH = 0.04, SlabD = 2.1;
+
         /// <summary>Background transformer tank: width, height, depth and centre z, metres (scene.js:210).</summary>
         public const double TankW = 2.0, TankH = 1.8, TankD = 1.4, TankZ = 0.6;
 
