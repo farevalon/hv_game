@@ -104,6 +104,7 @@ namespace HvGame.Game
             gameObject.AddComponent<PlayerGate>().Runner = this;
             WireEffects();
             AudioDirector.AddTo(this);
+            ToolInput.AddTo(this);
             Debug.Log($"[Game] run: {string.Join(" ", Plan.Game.Cases.Select(c => c.Id))}");
             _panel = GetComponent<PanelRenderer>();
             if (_panel != null)

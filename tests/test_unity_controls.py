@@ -24,7 +24,13 @@ def unity_controls() -> list[tuple[list[str], str]]:
     return [(re.findall(r'"([^"]*)"', keys), words) for words, keys in rows]
 
 
+# Lines of help.js the Unity slice leaves out because it lacks the feature (T-274): the task panel (T).
+NOT_IN_SLICE = {"task panel"}
+
+
 def test_pause_controls_match_help_js():
     web, unity = help_js_controls(), unity_controls()
     assert len(web) >= 10
-    assert unity == web, "HowToPlay.Controls (RunScreenModels.cs) must list help.js CONTROLS in order"
+    expected = [line for line in web if line[1] not in NOT_IN_SLICE]
+    assert len(expected) == len(web) - len(NOT_IN_SLICE), "every NOT_IN_SLICE line exists in help.js"
+    assert unity == expected, "HowToPlay.Controls (RunScreenModels.cs) must list help.js CONTROLS in order"

@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity: slice follow-ups, tool keys and controls (PR link pending, not merged yet)
+
+#### Added
+
+- T-274: the tool keys the HUD and pause help name now work, as on /play/: 1-9 and the numpad hold the tool in that
+  slot, the wheel steps through the carried tools (down = next, one step per 0.15 s), Q takes the next tool and C
+  climbs down (no-op on the ground). `Run/ToolInput` calls the rules (`SelectSlot`, `CycleTool`, `NextTool`,
+  `ClimbDown`); `PlayerActionGate` keeps them off under a panel. The slice has no task panel, so the help leaves out
+  T (`tests/test_unity_controls.py` names that one omission).
+- T-253: Numpad 1-9 bound to the tool slots; the gamepad's left shoulder toggles the sound.
+
+#### Changed
+
+- T-253: mouse pitch limit 1.35 rad as controls.js (was 1.4); the feet stay at y 0 after each move, so the body
+  never steps onto a plinth (heights come only from the rules).
+- CLAUDE.md: PRs group 3-5 related tasks per theme (maintainer decision 2026-12-24).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,414,019,163 tokens (14,362 in / 4,634,914 out / 23,924,310 cache write / 1,385,445,577 cache read), API-equivalent cost $501.12 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#74 (all work since 2026-12-22), so the lines overlap.
+
 ### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), not merged yet)
 
 #### Added
