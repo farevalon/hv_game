@@ -50,6 +50,30 @@ namespace HvGame.Game
         // glTFast imports the glb's clips as legacy clips by default, which Playables reject: those play through the
         // legacy Animation component, one AnimationState per clip, with the same weights and speeds.
         private readonly AnimationState?[] _states = new AnimationState?[3];
+        private Animation? _animation;
+
+        /// <summary>
+        /// The names of the clips playing now with a weight above zero (legacy path); only Idle/Walk/Run may appear, never
+        /// the glb's Death or others (the worker fell over while its default clip played, T-273).
+        /// </summary>
+        public IReadOnlyList<string> PlayingClips
+        {
+            get
+            {
+                var names = new List<string>();
+                if (_animation != null)
+                {
+                    foreach (AnimationState state in _animation)
+                    {
+                        if (state.enabled && state.weight > 0f)
+                        {
+                            names.Add(state.name);
+                        }
+                    }
+                }
+                return names;
+            }
+        }
         private PlayerActions? _actions;
         private Vector3 _lastFeet;
         private float _speed;
@@ -396,8 +420,18 @@ namespace HvGame.Game
             {
                 animation = model.AddComponent<Animation>();
             }
+            // glTFast's import already plays its default clip, the glb's first (CharacterArmature|Death), in a loop, so
+            // the worker kept falling over in the player: stop it and switch off every state but Idle/Walk/Run.
             animation.playAutomatically = false;
+            animation.Stop();
+            animation.clip = found[0] ?? found[1];
+            foreach (AnimationState other in animation)
+            {
+                other.enabled = false;
+                other.weight = 0f;
+            }
             animation.cullingType = AnimationCullingType.AlwaysAnimate;
+            _animation = animation;
             for (var i = 0; i < found.Length; i++)
             {
                 if (found[i] is { } clip && clip.legacy)
