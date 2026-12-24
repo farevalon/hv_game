@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Linq;
 using HvGame.Game;
@@ -98,8 +99,28 @@ namespace HvGame.Tests
                 .FirstOrDefault(t => t.name == "Head"); // the bone, not the skinned mesh node Worker_Head
             if (head != null)
             {
-                Assert.Greater(head.position.y - view.Model.transform.position.y, 1.2f, $"the worker stands ({head.name})");
+                var standing = head.position.y - view.Model.transform.position.y;
+                Assert.Greater(standing, 1.2f, $"the worker stands ({head.name})");
             }
+
+            // T-272: the worker faces the player's heading. v1 turns the glb half a turn (player.js:241, the model faces
+            // +z); here glTFast's axis conversion has to keep its front along the player's forward. The toes (Foot ->
+            // Foot_end bones) of both feet, averaged on the ground plane, must point forward, not back.
+            var bones = view.Model.GetComponentsInChildren<Transform>()
+                .GroupBy(t => t.name, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var toes = Vector3.zero;
+            foreach (var side in new[] { "L", "R" })
+            {
+                if (bones.TryGetValue($"Foot.{side}", out var foot) && bones.TryGetValue($"Foot.{side}_end", out var tip))
+                {
+                    toes += Vector3.ProjectOnPlane(tip.position - foot.position, Vector3.up).normalized;
+                }
+            }
+            Assert.AreNotEqual(Vector3.zero, toes, "the glb's Foot.L/R and Foot.L/R_end bones are found");
+            var forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
+            var facing = Vector3.Dot(toes.normalized, forward);
+            Assert.Greater(facing, 0.5f, $"the worker faces the heading (toes {toes.normalized}, dot {facing:F2})");
 
             Assert.AreEqual(ViewMode.First, view.Toggle(), "V: first person");
             Assert.IsFalse(view.ModelVisible, "the model is hidden in first person");
