@@ -86,6 +86,23 @@ namespace HvGame.Game
         public const double ConductorSize = 0.04, ConductorY = 4.4,
             ConductorInsulatorR = 0.04, ConductorInsulatorH = 0.35, ConductorInsulatorY = 4.45;
 
+        /// <summary>Radiator banks: z from and to of each bank on a short side, metres (scene.js:261).</summary>
+        public static readonly (double Z0, double Z1)[] RadiatorBanksZ = { (-0.02, 0.3), (0.9, 1.22) };
+
+        /// <summary>Fins per bank (scene.js:262).</summary>
+        public const int RadiatorFins = 5;
+
+        /// <summary>Radiator fin: x (± from the centre), base, width, height, depth, metres (scene.js:262).</summary>
+        public const double RadiatorFinX = 1.07, RadiatorFinY = 0.25, RadiatorFinW = 0.14, RadiatorFinH = 1.3,
+            RadiatorFinD = 0.016;
+
+        /// <summary>Radiator header: x (± from the centre), width, height, extra depth over the bank, metres (scene.js:263).</summary>
+        public const double RadiatorHeaderX = 1.03, RadiatorHeaderW = 0.06, RadiatorHeaderH = 0.05,
+            RadiatorHeaderExtraD = 0.04;
+
+        /// <summary>Base heights of the two headers of a bank, metres (scene.js:263).</summary>
+        public static readonly double[] RadiatorHeaderYs = { 0.22, 1.55 };
+
         /// <summary>
         /// Corner radius of the rounded housings (cabinets, transformer tank), metres (scene.js:44
         /// <c>userData.rounded = 0.035</c>); the box's extents stay the same.

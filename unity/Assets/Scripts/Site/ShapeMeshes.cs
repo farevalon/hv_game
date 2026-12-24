@@ -14,6 +14,12 @@ namespace HvGame.Game
 
         /// <summary><see cref="ShapeMeshes.RoundedBox"/>: v1's rounded housing (cabinets, transformer tank; T-276).</summary>
         Rounded,
+
+        /// <summary><see cref="ShapeMeshes.Cylinder"/>: a round bar inside the part's box (masts, conductors; T-277).</summary>
+        Cylinder,
+
+        /// <summary><see cref="ShapeMeshes.Insulator"/>: v1's post insulator with stacked sheds (T-277).</summary>
+        Insulator,
     }
 
     /// <summary>
@@ -72,8 +78,8 @@ namespace HvGame.Game
     }
 
     /// <summary>
-    /// Mesh generators for v1's shapes (web/js/scene.js): the rounded housing of <c>boxGeometry</c> (T-276) and the
-    /// metric-UV box. Pure maths over UnityEngine's vector types, no GameObjects. Every mesh is centred on the part's
+    /// Mesh generators for v1's shapes (web/js/scene.js): the rounded housing of <c>boxGeometry</c> (T-276), the
+    /// metric-UV box, round bars and the shed insulator of <c>insulator</c> (T-277). Pure maths over UnityEngine's vector types, no GameObjects. Every mesh is centred on the part's
     /// centre and drawn at its real size (the GameObject keeps scale 1), with UVs in metres as scene.js
     /// <c>metricUv</c>: a material tiled 1 / tile size shows one texture tile at its real size on every face.
     /// </summary>
@@ -210,6 +216,141 @@ namespace HvGame.Game
                 for (var i = 0; i < outline.Count; i++)
                 {
                     m.Triangle(centre, cap[i], cap[(i + 1) % outline.Count], n);
+                }
+            }
+            return m.Build();
+        }
+
+        /// <summary>Segments around a round bar or insulator (scene.js:88 and :112, 20; a multiple of 4, so the
+        /// bounds touch the box's faces).</summary>
+        public const int RadialSegments = 20;
+
+        /// <summary>
+        /// A round bar inside a w × h × d box: along its longest side, as wide as the smaller of the other two (a
+        /// square section gives a bar touching all four faces, so its bounds are the box). Caps at both ends, UVs in
+        /// metres. Draws v1's box conductors, droppers and masts round; the rule box stays the part's box.
+        /// </summary>
+        public static MeshData Cylinder(double w, double h, double d)
+        {
+            var size = new[] { w, h, d };
+            var axis = h >= w && h >= d ? 1 : w >= d ? 0 : 2;
+            int a1 = (axis + 1) % 3, a2 = (axis + 2) % 3;
+            var radius = Math.Min(size[a1], size[a2]) / 2;
+            var half = (float)(size[axis] / 2);
+            Vector3 At(double angle, float along, double r)
+            {
+                var p = Vector3.zero;
+                p[axis] = along;
+                p[a1] = (float)(r * Math.Cos(angle));
+                p[a2] = (float)(r * Math.Sin(angle));
+                return p;
+            }
+            var m = new Builder();
+            var ends = new int[2][];
+            for (var e = 0; e < 2; e++)
+            {
+                var along = e == 0 ? -half : half;
+                ends[e] = new int[RadialSegments];
+                for (var i = 0; i < RadialSegments; i++)
+                {
+                    var angle = 2 * Math.PI * i / RadialSegments;
+                    ends[e][i] = m.Vertex(At(angle, along, radius), At(angle, 0f, 1));
+                }
+            }
+            for (var i = 0; i < RadialSegments; i++)
+            {
+                var i1 = (i + 1) % RadialSegments;
+                var reference = m.Normal(ends[0][i]) + m.Normal(ends[0][i1]);
+                m.Quad(ends[0][i], ends[0][i1], ends[1][i1], ends[1][i], reference);
+            }
+            for (var e = 0; e < 2; e++)
+            {
+                var n = Vector3.zero;
+                n[axis] = e == 0 ? -1f : 1f;
+                var along = e == 0 ? -half : half;
+                var centre = m.Vertex(n * half, n);
+                var cap = new int[RadialSegments];
+                for (var i = 0; i < RadialSegments; i++)
+                {
+                    cap[i] = m.Vertex(At(2 * Math.PI * i / RadialSegments, along, radius), n);
+                }
+                for (var i = 0; i < RadialSegments; i++)
+                {
+                    m.Triangle(centre, cap[i], cap[(i + 1) % RadialSegments], n);
+                }
+            }
+            return m.Build();
+        }
+
+        /// <summary>Sheds of an insulator <paramref name="h"/> metres high: one every ~9 cm, at least 2 (scene.js:102).</summary>
+        public static int ShedCount(double h) => Math.Max(2, (int)Math.Floor((h - 0.08) / 0.09 + 0.5)); // JS Math.round
+
+        /// <summary>
+        /// The lathe profile of scene.js:99 <c>insulator(r, h)</c> as (radius, height) points from the bottom up: metal
+        /// caps of radius 1.15 r and 4 cm at both ends and <see cref="ShedCount"/> sheds of radius max(2.2 r, r + 4 cm)
+        /// between them, each rising from the core and falling back to it within its pitch.
+        /// </summary>
+        public static IReadOnlyList<(double R, double Y)> InsulatorProfile(double r, double h)
+        {
+            var sheds = ShedCount(h);
+            var pitch = (h - 0.08) / sheds;
+            var shed = Math.Max(r * 2.2, r + 0.04);
+            var points = new List<(double R, double Y)> { (0, 0), (r * 1.15, 0), (r * 1.15, 0.04) };
+            for (var i = 0; i < sheds; i++)
+            {
+                var y0 = 0.04 + i * pitch;
+                points.Add((r, y0 + pitch * 0.2));
+                points.Add((shed, y0 + pitch * 0.45));
+                points.Add((shed * 0.96, y0 + pitch * 0.6));
+                points.Add((r, y0 + pitch * 0.75));
+            }
+            points.Add((r * 1.15, h - 0.04));
+            points.Add((r * 1.15, h));
+            points.Add((0, h));
+            return points;
+        }
+
+        /// <summary>
+        /// scene.js:99 <c>insulator(r, h)</c>: <see cref="InsulatorProfile"/> turned about the vertical in
+        /// <see cref="RadialSegments"/> steps (three.js <c>LatheGeometry</c>), centred on its mid-height like the other
+        /// meshes. Vertex normals average the two profile segments at each point, as LatheGeometry; UVs go around and
+        /// up (the insulator is a plain glazed colour).
+        /// </summary>
+        public static MeshData Insulator(double r, double h)
+        {
+            var profile = InsulatorProfile(r, h);
+            // Outward normal (radial, up) of each profile segment, and of each point as the mean of its segments.
+            var segment = new List<Vector2>();
+            for (var j = 0; j + 1 < profile.Count; j++)
+            {
+                var dr = profile[j + 1].R - profile[j].R;
+                var dy = profile[j + 1].Y - profile[j].Y;
+                segment.Add(new Vector2((float)dy, (float)-dr).normalized);
+            }
+            var m = new Builder();
+            var rings = new int[profile.Count][];
+            for (var j = 0; j < profile.Count; j++)
+            {
+                var n2 = j == 0 ? segment[0] : j == profile.Count - 1 ? segment[j - 1] : (segment[j - 1] + segment[j]).normalized;
+                rings[j] = new int[RadialSegments + 1];
+                for (var i = 0; i <= RadialSegments; i++)
+                {
+                    var angle = 2 * Math.PI * i / RadialSegments;
+                    float c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
+                    var (pr, py) = profile[j];
+                    var p = new Vector3((float)pr * c, (float)(py - h / 2), (float)pr * s);
+                    var n = new Vector3(n2.x * c, n2.y, n2.x * s).normalized;
+                    rings[j][i] = m.Vertex(p, n, new Vector2((float)i / RadialSegments, (float)j / (profile.Count - 1)));
+                }
+            }
+            for (var j = 0; j + 1 < profile.Count; j++)
+            {
+                for (var i = 0; i < RadialSegments; i++)
+                {
+                    var mid = 2 * Math.PI * (i + 0.5) / RadialSegments;
+                    var reference = new Vector3(segment[j].x * (float)Math.Cos(mid), segment[j].y,
+                        segment[j].x * (float)Math.Sin(mid));
+                    m.Quad(rings[j][i], rings[j][i + 1], rings[j + 1][i + 1], rings[j + 1][i], reference);
                 }
             }
             return m.Build();

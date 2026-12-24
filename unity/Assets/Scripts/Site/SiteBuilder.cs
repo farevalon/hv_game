@@ -9,7 +9,8 @@ namespace HvGame.Game
     /// Builds the greybox site (T-87) at runtime from a <see cref="SitePlan"/>: one primitive per part under a root
     /// "Site", URP Simple Lit materials (v1's textured sets per <see cref="SitePart.Surface"/>, else the flat greybox
     /// colour; T-264), box colliders on solid parts (ground, fence, gate, structures) and none on the
-    /// route line, insulators and live parts. Positions are the pool's x/z as Unity world x/z, the same frame as
+    /// route line, insulators, radiators and live parts. v1's shapes (rounded housings, shed insulators, round bars;
+    /// <see cref="SitePart.Mesh"/>) replace the primitive's mesh, drawn at real size; colliders stay the part's box. Positions are the pool's x/z as Unity world x/z, the same frame as
     /// <see cref="FirstPersonPlayer"/>. No rules: GameRunner (T-252) hands <see cref="SitePlan.BackgroundLive"/> to the
     /// rules' <c>Game</c>.
     /// </summary>
@@ -28,6 +29,7 @@ namespace HvGame.Game
             [SitePartKind.Insulator] = new Color32(0x7A, 0x4A, 0x2A, 0xFF),
             [SitePartKind.Live] = new Color32(0xD5, 0x5E, 0x00, 0xFF),
             [SitePartKind.Paving] = new Color32(0xA0, 0xA0, 0xA0, 0xFF),
+            [SitePartKind.Detail] = new Color32(0x7D, 0x8C, 0x80, 0xFF), // the radiators: the tank's RAL 7033
         };
 
         /// <summary>Colour of the surroundings outside the fence (a darker ground).</summary>
@@ -56,6 +58,7 @@ namespace HvGame.Game
         private static GameObject Create(SitePart part, Transform parent, Material? material)
         {
             var go = GameObject.CreatePrimitive(part.Shape == SiteShape.Box ? PrimitiveType.Cube : PrimitiveType.Cylinder);
+            // (an insulator starts as a cylinder too; its lathe mesh replaces the primitive's below)
             go.name = part.Name;
             go.transform.SetParent(parent, false);
             go.transform.localPosition = new Vector3((float)part.X, (float)(part.Y + part.H / 2), (float)part.Z);
@@ -116,6 +119,8 @@ namespace HvGame.Game
             var data = kind switch
             {
                 PartMesh.Rounded => ShapeMeshes.RoundedBox(w, h, d, rounding),
+                PartMesh.Cylinder => ShapeMeshes.Cylinder(w, h, d),
+                PartMesh.Insulator => ShapeMeshes.Insulator(w / 2, h),
                 _ => throw new System.ArgumentOutOfRangeException(nameof(kind), kind, null),
             };
             mesh = data.ToMesh(key);

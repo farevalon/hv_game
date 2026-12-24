@@ -19,6 +19,12 @@ holds.
   pure mesh generator, with UVs in metres (scene.js `metricUv`) so the materials tile 1 / tile size
   (`Surfaces.MetricTiling`); the builders draw the mesh at scale 1 and keep the box colliders. `ShapeTests`:
   bounds, unit normals, outward faces, metric UVs, the built colliders.
+- T-277: the bushings and the portal's insulator strings are v1's shed insulators (scene.js `insulator`: a lathe
+  profile with a shed every ~9 cm, `ShapeMeshes.Insulator`, `SiteShape.Insulator`); radiator banks stand on the
+  tank's short sides (scene.js `buildRadiators`, `SitePartKind.Detail`, no collider); the portal masts, conductors
+  and droppers are drawn round inside their boxes (`SitePart.Round`). The live parts' boxes, `BackgroundLive` and the
+  mast colliders are unchanged; `ShapeTests` check the shed count and profile, the radiators and that a box fitted
+  to a round live part's mesh (as `AimRay` adds) is its rule box.
 
 ### Unity: the worker falls when electrocuted ([#74](https://github.com/farevalon/hv_game/pull/74), not merged yet)
 

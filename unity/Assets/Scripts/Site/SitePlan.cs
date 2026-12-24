@@ -33,6 +33,9 @@ namespace HvGame.Game
 
         /// <summary>Flat concrete flush with the ground: the walkway along the route, the transformer slab (no collider).</summary>
         Paving,
+
+        /// <summary>Decoration on a structure: the transformer's radiator banks (no collider, never aimed at).</summary>
+        Detail,
     }
 
     /// <summary>The shape of a part: a box, or a vertical cylinder whose x/z size is its diameter.</summary>
@@ -43,6 +46,9 @@ namespace HvGame.Game
 
         /// <summary>A vertical cylinder.</summary>
         Cylinder,
+
+        /// <summary>A post insulator whose x/z size is its core diameter: v1's shed lathe (T-277).</summary>
+        Insulator,
     }
 
     /// <summary>
@@ -53,7 +59,7 @@ namespace HvGame.Game
     {
         /// <summary>A part named <paramref name="name"/> with bottom-centre (x, y, z) and size (w, h, d).</summary>
         public SitePart(string name, SitePartKind kind, SiteShape shape, double x, double y, double z, double w, double h,
-            double d, double yawDeg = 0, string? label = null, Surface surface = Surface.Greybox)
+            double d, double yawDeg = 0, string? label = null, Surface surface = Surface.Greybox, bool round = false)
         {
             Name = name;
             Kind = kind;
@@ -67,6 +73,7 @@ namespace HvGame.Game
             YawDeg = yawDeg;
             Label = label;
             Surface = surface;
+            Round = round;
         }
 
         /// <summary>GameObject name.</summary>
@@ -112,9 +119,19 @@ namespace HvGame.Game
         public double Rounding => Shape == SiteShape.Box && Surface == Surface.Weathered ? RoundedRadiusM : 0;
 
         /// <summary>The mesh the builder draws (T-276): the rounded housing where <see cref="Rounding"/> applies.</summary>
-        public PartMesh Mesh => Shape == SiteShape.Box && ShapeMeshes.IsRounded(W, H, D, Rounding)
-            ? PartMesh.Rounded
-            : PartMesh.Primitive;
+        public PartMesh Mesh => Shape switch
+        {
+            SiteShape.Insulator => PartMesh.Insulator,
+            SiteShape.Box when Round => PartMesh.Cylinder,
+            SiteShape.Box when ShapeMeshes.IsRounded(W, H, D, Rounding) => PartMesh.Rounded,
+            _ => PartMesh.Primitive,
+        };
+
+        /// <summary>
+        /// True if the box is drawn as a round bar along its longest side (T-277: masts, conductors, droppers). Only
+        /// the look: <see cref="Bounds"/>, the collider and the rule box stay the box.
+        /// </summary>
+        public bool Round { get; }
 
         /// <summary>
         /// Texture repeats on the part: across the primitive by size (<see cref="Surfaces.Tiling"/>), or per metre on a
@@ -234,8 +251,11 @@ namespace HvGame.Game
         }
 
         private void Add(string name, SitePartKind kind, double x, double y, double z, double w, double h, double d,
-            string? label = null, Surface surface = Surface.Greybox) =>
-            _parts.Add(new SitePart(name, kind, SiteShape.Box, x, y, z, w, h, d, 0, label, surface));
+            string? label = null, Surface surface = Surface.Greybox, bool round = false) =>
+            _parts.Add(new SitePart(name, kind, SiteShape.Box, x, y, z, w, h, d, 0, label, surface, round));
+
+        private void AddInsulator(string name, double r, double h, double x, double y, double z) =>
+            _parts.Add(new SitePart(name, SitePartKind.Insulator, SiteShape.Insulator, x, y, z, 2 * r, h, 2 * r));
 
         private void AddCylinder(string name, SitePartKind kind, double r, double h, double x, double y, double z,
             Surface surface = Surface.Greybox) =>
@@ -323,29 +343,54 @@ namespace HvGame.Game
             Add("Transformer tank", SitePartKind.Structure, 0, 0, TankZ, TankW, TankH, TankD,
                 surface: Surface.Weathered);
             Add("Foundation slab", SitePartKind.Paving, 0, 0, TankZ, SlabW, SlabH, SlabD, surface: Surface.Concrete);
+            AddRadiators();
             foreach (var x in BushingXs)
             {
-                AddCylinder("Bushing insulator", SitePartKind.Insulator, BushingInsulatorR, BushingInsulatorH, x,
-                    BushingInsulatorY, BushingZ);
+                AddInsulator("Bushing insulator", BushingInsulatorR, BushingInsulatorH, x, BushingInsulatorY, BushingZ);
                 Add("Bushing terminal", SitePartKind.Live, x, TerminalY, BushingZ, TerminalSize, TerminalH, TerminalSize,
                     "transformer bushing");
                 Add("Dropper", SitePartKind.Live, x, DropperY, BushingZ + DropperDz, DropperSize, DropperH, DropperSize,
-                    "24 kV dropper");
+                    "24 kV dropper", round: true);
             }
             foreach (var x in new[] { -MastX, MastX })
             {
                 Add("Portal mast", SitePartKind.Structure, x, 0, PortalZ, MastSize, MastH, MastSize,
-                    surface: Surface.Galvanised);
+                    surface: Surface.Galvanised, round: true);
             }
             Add("Portal beam", SitePartKind.Structure, 0, BeamY, PortalZ, BeamW, BeamSize, BeamSize,
                 surface: Surface.Galvanised);
             var span = BushingZ - PortalZ;
             foreach (var x in BushingXs)
             {
-                AddCylinder("Conductor insulator", SitePartKind.Insulator, ConductorInsulatorR, ConductorInsulatorH, x,
-                    ConductorInsulatorY, PortalZ);
+                AddInsulator("Conductor insulator", ConductorInsulatorR, ConductorInsulatorH, x, ConductorInsulatorY,
+                    PortalZ);
                 Add("Conductor", SitePartKind.Live, x, ConductorY, PortalZ + span / 2, ConductorSize, ConductorSize, span,
-                    "24 kV conductor");
+                    "24 kV conductor", round: true);
+            }
+        }
+
+        /// <summary>
+        /// scene.js:259 <c>buildRadiators</c>: two corrugated banks on each short side of the tank (five fins and two
+        /// headers each), in the tank's weathered steel. Decoration: no collider, the tank box stays the obstacle.
+        /// </summary>
+        private void AddRadiators()
+        {
+            foreach (var side in new[] { -1, 1 })
+            {
+                foreach (var (z0, z1) in RadiatorBanksZ)
+                {
+                    for (var i = 0; i < RadiatorFins; i++)
+                    {
+                        Add("Radiator fin", SitePartKind.Detail, side * RadiatorFinX, RadiatorFinY,
+                            z0 + (z1 - z0) * i / (RadiatorFins - 1), RadiatorFinW, RadiatorFinH, RadiatorFinD,
+                            surface: Surface.Weathered);
+                    }
+                    foreach (var y in RadiatorHeaderYs)
+                    {
+                        Add("Radiator header", SitePartKind.Detail, side * RadiatorHeaderX, y, (z0 + z1) / 2,
+                            RadiatorHeaderW, RadiatorHeaderH, z1 - z0 + RadiatorHeaderExtraD, surface: Surface.Weathered);
+                    }
+                }
             }
         }
     }

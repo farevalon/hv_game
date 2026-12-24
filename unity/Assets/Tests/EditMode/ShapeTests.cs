@@ -9,9 +9,10 @@ using UnityEngine;
 namespace HvGame.Tests
 {
     /// <summary>
-    /// T-276: v1's shapes (scene.js). The rounded housing keeps exactly its box's bounds, has unit normals, faces
-    /// outwards and carries UVs in metres; the builders draw the transformer tank and the cabinet-coloured station
-    /// boxes with it at scale 1 and keep their box colliders.
+    /// T-276/T-277: v1's shapes (scene.js). The rounded housing keeps exactly its box's bounds, has unit normals,
+    /// faces outwards and carries UVs in metres; the builders draw the transformer tank and the cabinet-coloured
+    /// station boxes with it at scale 1 and keep their box colliders. Insulators have v1's sheds, the radiators are
+    /// decoration, and the round live parts keep exactly the rule boxes the traces hold.
     /// </summary>
     public class ShapeTests
     {
@@ -128,7 +129,7 @@ namespace HvGame.Tests
             var tank = plan.Parts.Single(p => p.Name == "Transformer tank");
             Assert.AreEqual(PartMesh.Rounded, tank.Mesh);
             Assert.AreEqual(Surfaces.MetricTiling(Surface.Weathered), tank.Tiling);
-            foreach (var p in plan.Parts.Where(p => p.Name != "Transformer tank"))
+            foreach (var p in plan.Parts.Where(p => p.Name != "Transformer tank" && p.Kind != SitePartKind.Detail))
             {
                 Assert.AreNotEqual(PartMesh.Rounded, p.Mesh, p.Name);
             }
@@ -185,6 +186,141 @@ namespace HvGame.Tests
             Assert.AreEqual((float)w, box.size.x, 1e-6, what);
             Assert.AreEqual((float)h, box.size.y, 1e-6, what);
             Assert.AreEqual((float)d, box.size.z, 1e-6, what);
+        }
+
+        [Test]
+        public void InsulatorProfileHasV1Sheds()
+        {
+            // scene.js:102: one shed every ~9 cm between the 4 cm caps, at least two (JS Math.round).
+            Assert.AreEqual(5, ShapeMeshes.ShedCount(0.5), "bushing insulator");
+            Assert.AreEqual(3, ShapeMeshes.ShedCount(0.35), "insulator string");
+            Assert.AreEqual(2, ShapeMeshes.ShedCount(0.1));
+            foreach (var (r, h) in new[] { (0.06, 0.5), (0.04, 0.35) })
+            {
+                var profile = ShapeMeshes.InsulatorProfile(r, h);
+                var sheds = ShapeMeshes.ShedCount(h);
+                Assert.AreEqual(3 + 4 * sheds + 3, profile.Count);
+                Assert.AreEqual((0.0, 0.0), profile[0]);
+                Assert.AreEqual((0.0, h), profile[profile.Count - 1]);
+                Assert.AreEqual(System.Math.Max(2.2 * r, r + 0.04), profile.Max(p => p.R), 1e-12, "shed radius");
+                Assert.AreEqual(sheds, profile.Count(p => System.Math.Abs(p.R - profile.Max(q => q.R)) < 1e-12));
+                for (var i = 1; i < profile.Count; i++)
+                {
+                    Assert.GreaterOrEqual(profile[i].Y, profile[i - 1].Y, $"profile rises at {i}");
+                }
+                var mesh = ShapeMeshes.Insulator(r, h);
+                var b = mesh.Bounds;
+                Assert.AreEqual(h, b.size.y, 1e-5);
+                Assert.AreEqual(0f, b.center.y, 1e-5, "centred on its mid-height like the other meshes");
+                Assert.AreEqual(2 * profile.Max(p => p.R), b.size.x, 1e-5);
+                Assert.AreEqual(0f, b.center.x, 1e-5);
+                Assert.AreEqual(0f, b.center.z, 1e-5);
+                for (var i = 0; i < mesh.Normals.Count; i++)
+                {
+                    Assert.AreEqual(1f, mesh.Normals[i].magnitude, 1e-4, $"normal {i}");
+                }
+                // Not convex (the sheds): every face points away from the axis, or up/down at the caps.
+                for (var t = 0; t < mesh.Triangles.Count; t += 3)
+                {
+                    Vector3 a = mesh.Vertices[mesh.Triangles[t]], c1 = mesh.Vertices[mesh.Triangles[t + 1]],
+                        c2 = mesh.Vertices[mesh.Triangles[t + 2]];
+                    var cross = Vector3.Cross(c1 - a, c2 - a);
+                    if (cross.sqrMagnitude < 1e-14f)
+                    {
+                        continue;
+                    }
+                    var centroid = (a + c1 + c2) / 3;
+                    var radial = new Vector3(centroid.x, 0f, centroid.z);
+                    var outward = Vector3.Dot(cross, radial);
+                    if (System.Math.Abs(outward) < 1e-9f)
+                    {
+                        Assert.AreEqual(System.Math.Sign(centroid.y), System.Math.Sign(cross.y), $"cap triangle {t / 3}");
+                    }
+                    else
+                    {
+                        Assert.Greater(outward, 0f, $"triangle {t / 3} faces outwards");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void RoundBarsFillTheirBoxes()
+        {
+            // Dropper (vertical), conductor (along z), portal mast.
+            foreach (var s in new[] { new[] { 0.03, 2.0, 0.03 }, new[] { 0.04, 0.04, 1.4 }, new[] { 0.25, 5.0, 0.25 } })
+            {
+                var what = $"{s[0]} x {s[1]} x {s[2]}";
+                var mesh = ShapeMeshes.Cylinder(s[0], s[1], s[2]);
+                AssertBounds(mesh, s[0], s[1], s[2], what);
+                AssertWellFormed(mesh, what);
+            }
+        }
+
+        [Test]
+        public void SiteHasInsulatorsRadiatorsAndRoundBars()
+        {
+            var plan = SitePlan.For(Pool.Layout, Pool.Layout.Slots.Take(1));
+            var insulators = plan.Parts.Where(p => p.Kind == SitePartKind.Insulator).ToList();
+            Assert.AreEqual(6, insulators.Count, "3 bushings, 3 insulator strings");
+            Assert.IsTrue(insulators.All(p => p.Shape == SiteShape.Insulator && p.Mesh == PartMesh.Insulator));
+            var radiators = plan.Parts.Where(p => p.Kind == SitePartKind.Detail).ToList();
+            Assert.AreEqual(2 * 2 * (5 + 2), radiators.Count, "two banks a side, five fins and two headers each");
+            var tank = plan.Parts.Single(p => p.Name == "Transformer tank");
+            foreach (var r in radiators)
+            {
+                Assert.IsFalse(r.Solid, r.Name);
+                Assert.AreEqual(Surface.Weathered, r.Surface, r.Name);
+                // On the short sides, at most 0.14 m out (scene.js: less than the body radius kept from the tank).
+                Assert.LessOrEqual(System.Math.Abs(r.X) + r.W / 2, tank.W / 2 + 0.14 + 1e-9, r.Name);
+                Assert.GreaterOrEqual(r.Z - r.D / 2, tank.Z - tank.D / 2, r.Name);
+                Assert.LessOrEqual(r.Z + r.D / 2, tank.Z + tank.D / 2, r.Name);
+            }
+            foreach (var name in new[] { "Dropper", "Conductor", "Portal mast" })
+            {
+                Assert.IsTrue(plan.Parts.Where(p => p.Name == name).All(p => p.Mesh == PartMesh.Cylinder), name);
+            }
+            Assert.AreEqual(PartMesh.Primitive, plan.Parts.First(p => p.Name == "Bushing terminal").Mesh);
+        }
+
+        [Test]
+        public void RoundLivePartsKeepTheirRuleBoxes()
+        {
+            var plan = SitePlan.For(Pool.Layout, Pool.Layout.Slots.Take(1));
+            var live = plan.Parts.Where(p => p.Kind == SitePartKind.Live).ToList();
+            var data = plan.BackgroundLive();
+            Assert.AreEqual(live.Count, data.Count);
+            for (var i = 0; i < live.Count; i++)
+            {
+                Assert.AreEqual(SiteShape.Box, live[i].Shape, live[i].Name);
+                Assert.AreEqual(live[i].Bounds.Min.X, data[i].Box.Min.X, 1e-12);
+                Assert.AreEqual(live[i].Bounds.Max.Y, data[i].Box.Max.Y, 1e-12);
+                Assert.AreEqual(live[i].Bounds.Max.Z, data[i].Box.Max.Z, 1e-12);
+            }
+            var site = SiteBuilder.Build(plan);
+            _roots.Add(site.Root);
+            foreach (var (part, go) in site.Objects.Where(o => o.Part.Kind == SitePartKind.Live))
+            {
+                Assert.IsEmpty(go.GetComponents<Collider>(), part.Name);
+                // AimRay gives each background live part a trigger box fitted to the mesh: it must be the rule box.
+                var box = go.AddComponent<BoxCollider>();
+                Physics.SyncTransforms();
+                var b = box.bounds;
+                var e = part.Bounds;
+                Assert.AreEqual(e.Min.X, b.min.x, 1e-4, $"{part.Name} min.x");
+                Assert.AreEqual(e.Min.Y, b.min.y, 1e-4, $"{part.Name} min.y");
+                Assert.AreEqual(e.Min.Z, b.min.z, 1e-4, $"{part.Name} min.z");
+                Assert.AreEqual(e.Max.X, b.max.x, 1e-4, $"{part.Name} max.x");
+                Assert.AreEqual(e.Max.Y, b.max.y, 1e-4, $"{part.Name} max.y");
+                Assert.AreEqual(e.Max.Z, b.max.z, 1e-4, $"{part.Name} max.z");
+            }
+            foreach (var (part, go) in site.Objects.Where(o => o.Part.Kind is SitePartKind.Detail or SitePartKind.Insulator))
+            {
+                Assert.IsEmpty(go.GetComponents<Collider>(), part.Name);
+            }
+            var mast = site.Objects.First(o => o.Part.Name == "Portal mast");
+            var mastBox = mast.Object.GetComponent<BoxCollider>();
+            Assert.AreEqual(new Vector3(0.25f, 5f, 0.25f), mastBox.size, "the round mast keeps its box collider");
         }
     }
 }

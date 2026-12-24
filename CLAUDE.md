@@ -162,7 +162,9 @@ Two halves joined by one JSON file:
   traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
   sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up. `ShapeMeshes` (pure)
   generates v1's shapes at real size with UVs in metres (T-276: the rounded housing of tank and cabinet-coloured
-  boxes); a part's `Mesh` says which, the builders swap it into the primitive at scale 1 and keep its box collider.
+  boxes; T-277: shed insulators, round masts/conductors/droppers, radiators as `Detail` parts); a part's `Mesh` says
+  which, the builders swap it into the primitive at scale 1 and keep its box collider. Live parts keep their rule
+  boxes (a round bar fills its box exactly), so `BackgroundLive`/`StationData` never change with the look.
   `Assets/Scripts/Stations/` (T-88): `StationPlan.For(case, slot)` is a station as data (stations.js' builder for the
   case's `station`, in `StationTemplates`: `cabinet_24kv` and `control_room` only; others throw, so `RunPlan` gives them a bare approach, `Unbuilt`) and its `Data()` is
   the `StationData` for `Game`, equal to the traces' station input (`StationTests`); change a template together with
