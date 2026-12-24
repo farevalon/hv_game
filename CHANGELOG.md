@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format follows
 
 - T-280: `docs/godot-v3-assistant.md`, the plan for version 3's agentic RAG safety assistant (desktop and Quest, only
   between stations and in the report), in the docs nav; T-280 in backlog.
-- Board: T-281 (CLAUDE.md play-through paragraph after T-262) planned; T-282 (mouse-wheel step parity) and T-283
+- Board: T-281 (CLAUDE.md play-through paragraph after T-262), done in this PR; T-282 (mouse-wheel step parity) and T-283
   (unconditional test asserts) in backlog, deferred.
 
 #### Changed
