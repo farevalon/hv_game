@@ -109,9 +109,33 @@ namespace HvGame.Game
             Finished?.Invoke(result);
         }
 
-        /// <summary>The query the run is read from (see <see cref="QueryOverride"/>).</summary>
+        /// <summary>
+        /// The query of the next Boot only (T-96: Restart, Replay and New random route reload Boot with it); taken once,
+        /// before <see cref="QueryOverride"/> and the page address.
+        /// </summary>
+        public static string? NextQuery { get; private set; }
+
+        /// <summary>Loads the Boot scene for <paramref name="query"/> (<see cref="RunOptions.QueryFor"/>): its start screen shows that run.</summary>
+        public static void Reload(string query)
+        {
+            NextQuery = query ?? throw new ArgumentNullException(nameof(query));
+            RunContext.Clear();
+            UnityEngine.SceneManagement.SceneManager.LoadScene(GameInfo.BootScene);
+        }
+
+        // Domain reload is off: forget a pending query of an earlier play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => NextQuery = null;
+
+        /// <summary>The query the run is read from (see <see cref="NextQuery"/> and <see cref="QueryOverride"/>).</summary>
         public static string Query()
         {
+            if (NextQuery != null)
+            {
+                var next = NextQuery;
+                NextQuery = null;
+                return next;
+            }
             if (QueryOverride != null)
             {
                 return QueryOverride;

@@ -1,0 +1,62 @@
+/* Shared overlay frame (T-95: inventory and question; later the summary, report and pause screens). Every colour is
+   a token of Theme/tokens.uss (palette.js): no colour literals here. Panels are opaque (docs/unity-ui.md, Palette). */
+
+.overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.overlay-backdrop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--backdrop);
+    opacity: 0.6;
+}
+
+.overlay-card {
+    padding: var(--space-l);
+    background-color: var(--panel);
+    border-radius: 8px;
+    border-width: 2px;
+    border-color: var(--text-muted);
+}
+
+.overlay-title {
+    font-size: var(--font-title);
+    -unity-font-style: bold;
+    color: var(--text);
+    margin-right: var(--space-m);
+}
+
+.overlay-hint {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+    flex-grow: 1;
+}
+
+.overlay-button {
+    align-self: flex-end;
+    min-width: 160px;
+    min-height: 44px;
+    margin-top: var(--space-m);
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--text);
+    background-color: var(--fill-info);
+    border-width: 2px;
+    border-color: var(--fill-info);
+    border-radius: 6px;
+}
+
+/* Keyboard/gamepad focus (decision 12): an outline, not colour alone. */
+.overlay-button:focus {
+    border-color: var(--accent-current);
+}

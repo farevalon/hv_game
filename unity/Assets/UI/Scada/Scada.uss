@@ -1,0 +1,166 @@
+/* SCADA full-screen view (T-192, docs/unity-ui.md screen 11), built by ScadaPanel/ScadaScreen. Colours are tokens of
+   Theme/tokens.uss only. A device is a coloured box in its voltage's colour (24 kV red, 460 V orange, 240 V yellow: a
+   SCADA convention, not a safety value) when live, a hollow box in that colour when off but not proven dead, and grey
+   when dead; the row's words say the same, so the state is never colour alone. */
+
+.scada-card {
+    width: 92%;
+    max-width: 1280px;
+}
+
+.scada-head {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-bottom: var(--space-m);
+}
+
+.scada-title {
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: var(--text);
+}
+
+.scada-status {
+    font-size: var(--font-body);
+    -unity-font-style: bold;
+    color: var(--text);
+    padding: 2px var(--space-s);
+    border-radius: 4px;
+}
+
+.scada-status--emergency {
+    background-color: var(--fill-danger);
+}
+
+.scada-body {
+    flex-direction: row;
+}
+
+.scada-box {
+    padding: var(--space-m);
+    border-width: 1px;
+    border-color: var(--text-muted);
+    border-radius: 4px;
+}
+
+.scada-diagram-box {
+    flex-grow: 3;
+    flex-basis: 0;
+    margin-right: var(--space-m);
+}
+
+.scada-alarm-box {
+    flex-grow: 2;
+    flex-basis: 0;
+}
+
+.scada-heading {
+    font-size: var(--font-small);
+    -unity-font-style: bold;
+    color: var(--text-muted);
+    margin-bottom: var(--space-s);
+}
+
+.scada-row {
+    flex-direction: row;
+    align-items: center;
+    min-height: 24px;
+}
+
+.scada-row-text {
+    font-size: var(--font-small);
+    color: var(--text);
+    white-space: normal;
+    flex-shrink: 1;
+}
+
+.scada-swatch {
+    width: 16px;
+    height: 16px;
+    margin-right: var(--space-s);
+    border-width: 2px;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.scada-swatch--hv24 {
+    background-color: var(--zone-live);
+    border-color: var(--zone-live);
+}
+
+.scada-swatch--lv460 {
+    background-color: var(--zone-vicinity);
+    border-color: var(--zone-vicinity);
+}
+
+.scada-swatch--lv240 {
+    background-color: var(--accent-current);
+    border-color: var(--accent-current);
+}
+
+/* Off, not proven dead: hollow, the border keeps the live colour. */
+.scada-swatch--unproven {
+    background-color: var(--panel);
+}
+
+.scada-swatch--dead {
+    background-color: var(--zone-none);
+    border-color: var(--zone-none);
+}
+
+.scada-legend {
+    margin-top: var(--space-m);
+    font-size: var(--font-small);
+    color: var(--text-muted);
+    white-space: normal;
+}
+
+.scada-alarm {
+    margin-bottom: var(--space-s);
+    padding: var(--space-s);
+    border-radius: 4px;
+    border-left-width: 6px;
+    border-color: var(--text-muted);
+    background-color: var(--panel);
+}
+
+.scada-alarm--trip,
+.scada-alarm--alarm {
+    border-color: var(--zone-live);
+}
+
+.scada-alarm--warning {
+    border-color: var(--zone-vicinity);
+}
+
+.scada-alarm--info {
+    border-color: var(--fill-info);
+}
+
+/* The off phase of an active row's blink (at most twice a second). */
+.scada-alarm--dim {
+    opacity: 0.45;
+}
+
+.scada-alarm-head {
+    font-size: var(--font-small);
+    -unity-font-style: bold;
+    color: var(--text);
+}
+
+.scada-alarm-text {
+    font-size: var(--font-small);
+    color: var(--text);
+    white-space: normal;
+}
+
+.scada-more {
+    font-size: var(--font-small);
+    color: var(--text-muted);
+}
+
+.scada-foot {
+    flex-direction: row;
+    align-items: center;
+    margin-top: var(--space-m);
+}

@@ -53,6 +53,13 @@ namespace HvGame.Game
         /// </summary>
         public bool PlaysSlice => !ReleaseFromAddress;
 
+        /// <summary>
+        /// The query that plays this run again with <paramref name="seed"/> (T-96: Restart, Replay, New random route):
+        /// <c>?seed=N</c>, plus <c>&amp;release=R</c> when the address named the release, so the slice stays the slice.
+        /// </summary>
+        public string QueryFor(long seed) =>
+            ReleaseFromAddress ? $"?seed={seed}&release={Uri.EscapeDataString(Release)}" : $"?seed={seed}";
+
         /// <summary>A random seed in [0, <see cref="SeedRange"/>).</summary>
         public static long NewSeed() => UnityEngine.Random.Range(0, SeedRange);
 

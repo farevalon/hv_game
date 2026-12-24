@@ -41,7 +41,156 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,168,154,679 tokens (11,382 in / 3,829,163 out / 20,396,226 cache write / 1,143,917,908 cache read), API-equivalent cost $415.42 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#59 (all work since 2026-12-22), so the lines overlap.
 
-### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), not merged yet)
+### v2.0 slice: SCADA view, pause, case summary and report ([#59](https://github.com/farevalon/hv_game/pull/59), not merged yet)
+
+#### Added
+
+- `ScadaPanel` (T-192, `Assets/Scripts/Ui/ScadaPanel.cs`, scada container, `Assets/UI/Scada/Scada.uss`): E on the
+  kiosk's SCADA screen (`AimPanel.ScadaRequested`) opens the full-screen view of the C# `Scada.Model`; Esc (UI
+  Cancel), E or Close closes it, and the clocks pause while it is open. `ScadaView` (pure) puts the model into words:
+  the title and status line, one labelled coloured box per device of the single-line diagram (indented under its
+  parent; symbol ■/□, `TRIPPED`, live / not proven dead / dead and the flags, so the state is never colour alone)
+  and the alarm list with severity icon and word, at most 8 rows and `+ n older`; active alarms blink once a second.
+  Cut: the in-scene kiosk screen stays a plain plane (world-space twin listed in `docs/future-features.md`).
+- Edit-mode `ScadaViewTests` replay the E04 runs of `tests/parity/viewmodels.json` (with and without the outage) and
+  compare every snapshot's alarms, `more`, device states and flags with the view and the screen; play-mode
+  `ScadaSceneTests` open the view with E at the kiosk screen and close it with Esc and with E.
+- `PausePanel` (T-96, pause container, `Assets/UI/Pause/Pause.uss`): Esc (Player/Pause, gamepad Start) or losing
+  the cursor lock during play opens it and the clocks stop; it shows the run label, the current station, task, goal
+  and step with the stopped clocks (`PauseModel`, from `TaskPanel.Model`), Resume, *Restart this route* and *New
+  random route* behind a confirmation (texts of /play/; No is focused first; Yes reloads Boot with the same or a new
+  seed through `Boot.Reload` and `RunOptions.QueryFor`, so the slice stays the slice and a release stays drawn), a
+  *Reduce flashing* checkbox that sets `ElectrocutionPanel.ReduceFlash` (PlayerPrefs `hv-reduce-flashing`, now read
+  once and cached), and how to play (`HowToPlay.Controls`, /play/'s list; `tests/test_unity_controls.py` keeps it
+  equal to `web/js/help.js`). Esc closes the confirmation, else resumes.
+- `SummaryPanel` (summary container, `Assets/UI/Summary/Summary.uss`): 0.9 s after the rules' `caseDone` (a station
+  done or the emergency's outage) the case summary of version 1 (`SummaryModel`: score, penalties or *No mistakes.
+  Well done.*, recommendation, common mistake, sources); Continue (focused, Enter) calls `Game.NextCase`. Fixes: after
+  an outage the game no longer stays paused.
+- `ReportPanel` (report container, `Assets/UI/Report/Report.uss`): when the run ends (`finished`, also passed on by
+  `DeathSequence.RunEnded`) and the death sequence is over, the final report from `Game.Report` (`ReportModel`: score
+  and percent, ✓ Passed / ✗ Not passed with the pool's pass mark from `Report.PassPercent`, game over, time is up,
+  lives, one row per entry with points, `outage (0)` or `not completed (0)`); *Replay this route* (focused), *New
+  random route* and *Copy seed*: the run label, plus the replay address in a web build, through `Clipboard` and the
+  small `Assets/Plugins/WebGL/Clipboard.jslib` (Clipboard API; elsewhere `GUIUtility.systemCopyBuffer`).
+- Focus order (decision 12): each overlay focuses its first control, Tab follows the reading order, Esc closes the
+  pause screen and the SCADA view; the summary and the report need their buttons.
+- Edit-mode `RunScreenModelTests` (pause, summary and report models, restart queries, replay address, cached
+  setting); play-mode `RunScreenSceneTests`: Esc pauses and resumes with the clocks stopped and the checkbox sets
+  the setting, the summary after C01 and Enter continues into E04, an outage's summary then the report, and a
+  finished run's report with Passed and 100 %, Copy seed and New random route reloading Boot with the new seed.
+
+### v2.0 slice: inventory, question card, messages ([#58](https://github.com/farevalon/hv_game/pull/58), merged 2026-12-24)
+
+#### Added
+
+- `InventoryPanel` (T-95, `Assets/Scripts/Ui/`, inventory container, styles `Assets/UI/Inventory/Inventory.uss` and
+  the shared `Assets/UI/Overlay/Overlay.uss`): Inventory (I) toggles it, Done or Esc closes it; the pool's PPE and
+  tools in two tabs, one card per item in pool order; a click (or Submit on the focused card) calls
+  `Game.ToggleItem`, so the rules equip, put the first tool in the hand and announce a distractor. Equipped cards say
+  `✓ ON` with a green border; an equipped distractor gets a red diagonal strike and `✗ UNSUITABLE` (not before
+  equipping: spotting distractors is part of the training). It does not open while dying, after the run or over
+  another panel; while it is open play stops and the equip check waits.
+- `QuestionPanel` (question container, `Assets/UI/Question/Question.uss`): opens on the rules' `question` event (E at a
+  choose step), answers with keys 1-4 (new `UI` map actions Answer1..4, also on the keypad) or a click through
+  `Game.Answer`, once; then the right option gets the success fill and ✓, a wrong pick the danger fill and ✗, and
+  `✓ Correct.` / `✗ Not safe.` with the explanation; Continue (focused; Enter or Esc once answered) calls
+  `Game.CloseQuestion`. It closes itself if the rules move on without it.
+- `MessagePanel` (HUD container, after the electrocution flash; `Assets/UI/Messages/Messages.uss`): every rules `say`
+  on the bottom message line with the palette's fill and text colour (white on info/success/danger, dark on the
+  orange warning) and the kind's symbol, for its seconds; a log of the last 20 with the station number (for the pause
+  screen, T-96); after the run the last message stays.
+- Pure view models in `PanelModels.cs` (`InventoryModel`, `QuestionModel`, `MessageLog`) and `PanelInput` (UI-map
+  actions, no device reads). Each panel is one line in `GamePanelRegistry`; Game.uxml loads the new style sheets.
+- Tests: edit-mode `PanelModelTests` (cards in pool order, ON and UNSUITABLE only after equipping, question captions,
+  marks and feedback, answer keys, message timing, kinds, log of 20, freeze after the run, the Answer1..4 bindings,
+  registry lines); play-mode `PanelSceneTests` (C01: E opens the question, key 2 on a virtual keyboard answers it
+  right with the explanation, Continue resumes at the barrier step; I opens the inventory and stops play, the gloves
+  are equipped in the rules, a tool reaches the HUD's hand, a distractor's message shows once on the message line and
+  not on the banner; E04: the CO2 extinguisher completes the equip step). `tests/test_unity_tokens.py` covers the new
+  USS files (tokens only, message fills and text colours, marks not colour only, loaded by Game.uxml, `.meta` files).
+
+#### Changed
+
+- `ElectrocutionPanel`: the banner shows only the emergency's alarm (composed by main.js, not a `say`); the rules'
+  danger messages (electrocution, outage, route time-out) and the run's last message now show once, on the message
+  line.
+
+### v2.0 slice: electrocution, respawn, emergency effects ([#57](https://github.com/farevalon/hv_game/pull/57), merged 2026-12-24)
+
+#### Added
+
+- `ElectrocutionPanel` (T-91, `Assets/Scripts/Ui/`), registered with one line in `GamePanelRegistry` (HUD container):
+  on `electrocuted` a full-screen flash following `FlashSchedule` (the C# port of flash.js: white-blue strobe at most
+  2.5 flashes a second, or with "Reduce flashing" one steady fill-danger fade; the setting is PlayerPrefs
+  `hv-reduce-flashing`, "on"/"off"), the fade to black at the end of the death sequence and back in after the
+  respawn (main.js `animateDeath`), timed from the rules' `Game.DeathTime`; a banner with the emergency's alarm text
+  (main.js' "... Go to the control kiosk: n s."), the rules' danger messages (electrocution, outage, route time-out)
+  and, after the run ends, its last message.
+- `DeathSequence` (`Assets/Scripts/Run/`, added by the panel): input frozen while `Game.Dying` and after the run
+  ends; on `respawn` the player is teleported to the event's point, steps out of any obstacle to a free spot outside
+  a violation and faces the station's first target or its approach; on `effect`, after `ApplyEffect`, the station's
+  target points are re-read into the rules and the player is pushed out of a placed barrier (controls.js `pushOut`,
+  ported as the pure `PushOut`); on `finished`, `RunEnded` with the report (the report screen is T-96). The emergency
+  smoke stays GameRunner's static placeholder.
+- `scripts/flash_fixture.mjs` writes `tests/parity/flash.json` (flash.js opacity samples, constants and
+  `chooseReduceFlash`); a Node test in `tests/js/flash.test.mjs` fails when it is stale.
+- Tests: edit-mode `FlashScheduleTests` (opacity equals flash.js at every fixture sample, at most 3 flashes a second
+  at 30/60/90/144 fps and over the whole sequence, the reduced mode is one fade, the death fade, `PushOut`);
+  play-mode `ElectrocutionTests` (C01's live working zone without PPE: electrocuted, one life lost, the flash shows,
+  input frozen in every frame of the death sequence, respawn at the approach with input back; a placed barrier pushes
+  the player out).
+
+### v2.0 slice: aim and interact, HUD ([#56](https://github.com/farevalon/hv_game/pull/56), merged 2026-12-24)
+
+#### Added
+
+- `AimPanel` (T-90, `Assets/Scripts/Interaction/`), registered with one line in `GamePanelRegistry`: every frame the
+  ray from the camera centre finds the object aimed at within reach (main.js `findAimed`: 2.5 m from the feet, the
+  current step's target `max_m + 0.3`, the nearest object blocks), tints it (a `MaterialPropertyBlock` half way to
+  main.js' highlight cyan; cleared when nothing is aimed), outlines an aimed pick volume without a mesh (C01's
+  barrier spot, E04's smoke panel) with one reused cyan box on its collider bounds (main.js `BoxHelper`), and shows
+  the rules' prompt (`Game.UseAction` for a `use` or `pushFree`, else `Game.ActionFor`) just below a crosshair
+  (white; sky blue and larger while a prompt shows) in the HUD container, styled by `Assets/UI/Hud/Aim.uss` (tokens
+  only; `.aim-prompt--action` has the primary fill `--fill-info`). Interact (E) calls `Game.InteractWith`, UseHeldTool (X)
+  `Game.UseHeldTool`, with the aimed hit and the feet; E on the kiosk's SCADA screen raises `ScadaRequested` for the
+  SCADA panel (T-192).
+- `Aiming` (pure): the aimed collider as the rules' `Hit` with main.js' labels and info texts (targets, live parts with
+  their index for the touch rule, station housings, the SCADA screen, fence, tank and masts), the reach rule and the
+  prompt choice. `AimRay` casts through triggers and classifies colliders by the builders' markers; the background
+  live parts get trigger colliders so they can be touched as in main.js.
+- Tests: edit-mode `AimingTests` (hit mapping, reach, prompt text, marker classification); play-mode
+  `AimPanelTests` (C01: E at the approach opens the question; aiming at the barrier spot shows `E: <step text>` on
+  the primary fill with the active crosshair and the outline box, E completes the step and the barrier moves; the
+  aimed rail is tinted and the tint and box clear; E04 walk: decision, phone, breaker_control, CO2 extinguisher and
+  the extinguish step through the aim panel, with the events, prompts and actions of game.js's trace
+  `full-marks-seed-2.json`).
+- HUD panel (T-93, `Assets/Scripts/Ui/`, styles in `Assets/UI/Hud/Hud.uss`), registered with one line in
+  `GamePanelRegistry` (no scene edit; `Game.uxml` loads `Hud.uss`). Every frame it shows the runner's `Game` and
+  `LastUpdate`: the station header (or `⚠ EMERGENCY`), score, lives as hearts (♥ left, ♡ lost) and `Lives n/3`, the
+  current case and step (`▶`, from `TaskPanel.Model`), the run label; the distance meter (nearest live part, its
+  distance with two decimals and the zone state `✓ SAFE` / `⚠ VICINITY ZONE: ...` / `⛔ LIVE WORKING ZONE!` /
+  `none in range`, each with its pattern: solid, hatched, cross-hatched or dashed bar drawn by `ZoneBar`); the
+  running clock (`⏱ mm:ss`, route clock or emergency countdown, with `LOW TIME` and a pulsing outline below
+  min(60 s, 25 %)); the hand lines of hud.js; and the tool bar with slots 1-9 of `Game.ToolSlots`, the held one
+  framed with a raised bold number, `+n` above slot 9 and `Q: next`. `HudFormat`/`HudModel` are the pure mapping;
+  display only, no rules.
+- Tests: edit-mode `HudTests` (zone state → symbol/word/class/pattern, clock format and LOW threshold, hearts, tool
+  bar slots, hand lines, run label, the model of a slice game, the view, the registry line); play-mode
+  `HudSceneTests` (C01's vicinity shows the hatched vicinity state; the HUD and the aim panel share the `hud`
+  container and both keep their elements); pytest `test_unity_tokens.py` (`tokens.uss` equals palette.js, `Hud.uss`
+  and `Aim.uss` use only tokens, the aim styles, every `.uss.meta` names the StyleSheet importer).
+- Panel slots may hold several panels (the HUD and the aim panel share `hud`); each panel type is registered once.
+
+#### Not yet
+
+- The overheat alarm text of the transformer tank (overheat emergencies, v2.1).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,014,549,804 tokens (10,050 in / 3,340,923 out / 18,446,571 cache write / 992,752,260 cache read), API-equivalent cost $365.35 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#55 (all work since 2026-12-22), so the lines overlap.
+
+### v2.0 slice: Game scene wiring ([#55](https://github.com/farevalon/hv_game/pull/55), merged 2026-12-23)
 
 #### Added
 
@@ -430,8 +579,6 @@ Usage line pending: generated with `scripts/usage.py` when the PR is opened.
 #### Usage
 
 **Claude Code usage:** 1 session, 527,285,860 tokens (6,748 in / 2,323,622 out / 13,233,180 cache write / 511,722,310 cache read), API-equivalent cost $219.21 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#40 (all work since 2026-12-22), so the lines overlap.
-
-### Version 2, Unity project ([#39](https://github.com/farevalon/hv_game/pull/39), merged 2026-12-23)
 
 ### /play/: safer flash and colour-blind-safe colours ([#40](https://github.com/farevalon/hv_game/pull/40), merged 2026-12-23)
 

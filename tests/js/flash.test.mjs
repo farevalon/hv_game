@@ -185,3 +185,10 @@ test("lightning bolts change shape at most 3 times a second, never with Reduce f
   assert.equal(boltShape(0.41), 1);
   assert.equal(boltShape(2.5, { reduced: true }), 0);
 });
+
+test("tests/parity/flash.json (Unity's FlashSchedule fixture) is up to date with flash.js", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { flashFixture, FIXTURE } = await import("../../scripts/flash_fixture.mjs");
+  const current = readFileSync(FIXTURE, "utf8").replace(/\r\n/g, "\n");
+  assert.equal(current, flashFixture(), "stale: run node scripts/flash_fixture.mjs");
+});

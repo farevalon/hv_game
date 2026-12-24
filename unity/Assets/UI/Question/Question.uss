@@ -1,0 +1,70 @@
+/* Question card (T-95, docs/unity-ui.md screen 8), built by QuestionPanel. Colours are tokens of Theme/tokens.uss
+   only. After the answer the right option has the success fill and a tick, a wrong pick the danger fill and a cross;
+   the feedback says "Correct." or "Not safe." in words. Options at least 44 px high. */
+
+.question-card {
+    width: 70%;
+    max-width: 900px;
+}
+
+.question-text {
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: var(--text);
+    white-space: normal;
+    margin-bottom: var(--space-m);
+}
+
+.question-option {
+    min-height: 44px;
+    margin: 0 0 var(--space-s) 0;
+    padding: var(--space-s) var(--space-m);
+    font-size: var(--font-body);
+    color: var(--text);
+    -unity-text-align: middle-left;
+    white-space: normal;
+    background-color: var(--panel);
+    border-width: 2px;
+    border-color: var(--text-muted);
+    border-radius: 6px;
+}
+
+.question-option:focus {
+    border-color: var(--accent-current);
+    border-width: 3px;
+}
+
+/* Answered: the options are disabled but stay fully readable. */
+.question-option:disabled {
+    opacity: 1;
+}
+
+.question-option--right {
+    background-color: var(--fill-success);
+    border-color: var(--zone-safe);
+    -unity-font-style: bold;
+}
+
+.question-option--wrong {
+    background-color: var(--fill-danger);
+    border-color: var(--zone-live);
+    -unity-font-style: bold;
+}
+
+.question-feedback {
+    display: none;
+    font-size: var(--font-body);
+    color: var(--text);
+    white-space: normal;
+    margin-top: var(--space-m);
+    padding: var(--space-s) var(--space-m);
+    border-radius: 4px;
+}
+
+.question-feedback--ok {
+    background-color: var(--fill-success);
+}
+
+.question-feedback--bad {
+    background-color: var(--fill-danger);
+}
