@@ -140,8 +140,8 @@ Two halves joined by one JSON file:
   lives only in `RunOptions.DefaultRelease`; an unknown release shows the known ones with Start disabled, never a
   fallback), draws with `Selection.SelectRun` and shows
   the UI Toolkit start screen (`Assets/UI/`, see docs/unity-ui.md). All input goes through the one actions asset
-  `Assets/Input/HvGame.inputactions` (project-wide; `PlayerActions` wraps its Player map; never read devices directly; `SelectSlot1..9`, `CycleTool`,
-  `NextTool`, `ClimbDown`, `ToggleTaskPanel` are bound but no script uses them yet in v2.0.0).
+  `Assets/Input/HvGame.inputactions` (project-wide; `PlayerActions` wraps its Player map; never read devices directly; `Run/ToolInput` (added by GameRunner) maps `SelectSlot1..9` (also the numpad), `CycleTool` (wheel), `NextTool` (Q)
+  and `ClimbDown` (C) to the rules; `ToggleTaskPanel` is bound but unused, as the slice has no task panel).
   `Assets/Scripts/Player/`: `FirstPersonPlayer` (CharacterController, eye camera) reports feet x/z, elevation 0 and
   `Bumped` for `Game.Update`; `PlayerMotion` is its pure maths (area limit area/2 - 0.3), `PlayActivity` the pure
   in-play rule (T-263: keys move without the pointer lock as on /play/, mouse look needs it, losing it in play
@@ -293,6 +293,9 @@ this section for the project's specifics:
   `docs/safety-basis.md`, which is the only source for values in `cases/pool.yaml`.
 - **Tester:** start the game with `uv run python main.py` (port 8000; `?seed=<n>` fixes the run, `&release=v2.0` limits it to a release subset;
   `uv run hv-game cases --seed <n>` lists a seed's cases). Without a browser, drive `web/js/` headless in Node.
+- **Pull requests:** group 3-5 related tasks in one PR per theme, one commit per task, one CHANGELOG section
+  listing them (maintainer decision 2026-12-24: fewer merges and conflicts, fewer Unity CI runs); only urgent bugs
+  from the maintainer's play test get their own small PR.
 - **Rules:** every change, including one the user asks for mid-run, gets a task before work starts. Reviewer and
   tester findings become new executor tasks. A task moves to `done` only after the reviewer has passed it.
 

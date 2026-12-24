@@ -452,5 +452,51 @@ namespace HvGame.Tests
             yield return Press(Key.I);
             Assert.IsFalse(inventory.Open, "and closes it");
         }
+
+        [UnityTest]
+        public IEnumerator ToolKeysPickTheToolInHandAsOnPlay()
+        {
+            // T-274: 1-9 (and the numpad), Q and the wheel pick the tool in hand through the rules, as on /play/;
+            // under the inventory the keys do nothing; C on the ground changes nothing.
+            yield return StartSlice();
+            var runner = GameRunner.Current;
+            var game = runner.Game;
+            var inventory = Panel<InventoryPanel>(runner);
+            var tools = runner.GetComponent<ToolInput>();
+            Assert.IsNotNull(tools, "GameRunner adds ToolInput");
+            runner.Player.Active = true;
+            var ids = game.Pool.Items.Where(i => i.Kind == "tool" && i.Unsafe == null).Take(2).Select(i => i.Id).ToArray();
+            Assert.IsTrue(inventory.Show());
+            inventory.ShowTab(InventoryModel.Tool);
+            inventory.Pick(ids[0]);
+            inventory.Pick(ids[1]);
+            Assert.AreEqual(ids[0], game.Held);
+
+            yield return Press(Key.Digit2);
+            Assert.AreEqual(ids[0], game.Held, "2 does nothing while the inventory is open");
+            inventory.Close();
+            yield return null;
+            yield return Press(Key.Digit2);
+            Assert.AreEqual(ids[1], game.Held, "2 holds the second tool");
+            yield return Press(Key.Q);
+            Assert.AreEqual(ids[0], game.Held, "Q wraps to the first tool");
+            yield return Press(Key.Numpad2);
+            Assert.AreEqual(ids[1], game.Held, "numpad 2 holds the second tool");
+            Assert.AreEqual(ids[0], tools.Wheel(-1f), "wheel down: the next tool, wrapping");
+            Assert.AreEqual(ids[0], tools.Wheel(-1f), "a second scroll within the cooldown is the same step");
+
+            var elevation = game.Elevation;
+            yield return Press(Key.C);
+            Assert.AreEqual(elevation, game.Elevation, "C on the ground changes nothing");
+
+            // T-253: walking into C01's cabinet for a second keeps the feet on the ground (no stepping onto it).
+            yield return AtC01(runner);
+            for (var i = 0; i < 60; i++)
+            {
+                runner.Player.Step(new Vector2(0f, 1f), false, 1f / 60f);
+                Assert.AreEqual(0f, runner.Player.transform.position.y, 1e-4f, "the feet stay at y 0");
+                yield return null;
+            }
+        }
     }
 }
