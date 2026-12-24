@@ -7,7 +7,8 @@ namespace HvGame.Game
 {
     /// <summary>
     /// Builds the greybox site (T-87) at runtime from a <see cref="SitePlan"/>: one primitive per part under a root
-    /// "Site", flat URP Simple Lit colours, box colliders on solid parts (ground, fence, gate, structures) and none on the
+    /// "Site", URP Simple Lit materials (v1's textured sets per <see cref="SitePart.Surface"/>, else the flat greybox
+    /// colour; T-264), box colliders on solid parts (ground, fence, gate, structures) and none on the
     /// route line, insulators and live parts. Positions are the pool's x/z as Unity world x/z, the same frame as
     /// <see cref="FirstPersonPlayer"/>. No rules: GameRunner (T-252) hands <see cref="SitePlan.BackgroundLive"/> to the
     /// rules' <c>Game</c>.
@@ -26,6 +27,7 @@ namespace HvGame.Game
             [SitePartKind.Structure] = new Color32(0x7D, 0x8C, 0x80, 0xFF),
             [SitePartKind.Insulator] = new Color32(0x7A, 0x4A, 0x2A, 0xFF),
             [SitePartKind.Live] = new Color32(0xD5, 0x5E, 0x00, 0xFF),
+            [SitePartKind.Paving] = new Color32(0xA0, 0xA0, 0xA0, 0xFF),
         };
 
         /// <summary>Colour of the surroundings outside the fence (a darker ground).</summary>
@@ -39,12 +41,13 @@ namespace HvGame.Game
             {
                 root.transform.SetParent(parent, false);
             }
-            var materials = new Dictionary<Color32, Material>();
+            var materials = new Dictionary<MaterialKey, Material>();
             var objects = new List<(SitePart Part, GameObject Object)>();
             foreach (var part in plan.Parts)
             {
                 var colour = part.Name == "Surroundings" ? Surroundings : Colours[part.Kind];
-                objects.Add((part, Create(part, root.transform, MaterialFor(colour, materials))));
+                objects.Add((part, Create(part, root.transform,
+                    MaterialFor(part.Surface, colour, part.Tiling, materials))));
             }
             Physics.SyncTransforms();
             return new BuiltSite(plan, root, objects);
@@ -77,21 +80,114 @@ namespace HvGame.Game
             return go;
         }
 
-        /// <summary>One material per colour, a copy of the greybox asset Resources/Greybox.mat (URP Simple Lit).</summary>
+        /// <summary>
+        /// One material per (surface, tint, tiling): a copy of the surface's asset in <c>Resources/Materials</c> (URP
+        /// Simple Lit with v1's texture set) or of the greybox asset <c>Resources/Greybox.mat</c>, tinted with the
+        /// surface's fixed tint (<see cref="Surfaces.LinearTint"/>) or else <paramref name="colour"/>, its texture
+        /// repeated <paramref name="tiling"/> times across the part (all maps share <c>_BaseMap</c>'s tiling).
+        /// </summary>
+        internal static Material? MaterialFor(Surface surface, Color32 colour, (double U, double V) tiling,
+            Dictionary<MaterialKey, Material> cache)
+        {
+            var tint = Tint(surface, colour);
+            var scale = new Vector2((float)tiling.U, (float)tiling.V);
+            var key = new MaterialKey(surface, tint, scale);
+            if (cache.TryGetValue(key, out var material))
+            {
+                return material;
+            }
+            var template = Template(surface);
+            if (template == null)
+            {
+                return null;
+            }
+            material = new Material(template)
+            {
+                name = $"Site {surface} #{ColorUtility.ToHtmlStringRGB(tint)} {scale.x}x{scale.y}",
+                color = tint,
+            };
+            if (surface != Surface.Greybox)
+            {
+                material.mainTextureScale = scale;
+            }
+            cache[key] = material;
+            return material;
+        }
+
+        /// <summary>One flat-colour greybox material per colour (the aim highlight): <see cref="Surface.Greybox"/>.</summary>
         internal static Material? MaterialFor(Color32 colour, Dictionary<Color32, Material> cache)
         {
             if (cache.TryGetValue(colour, out var material))
             {
                 return material;
             }
-            var template = DefaultMaterial();
-            if (template == null)
+            material = MaterialFor(Surface.Greybox, colour, (1, 1), new Dictionary<MaterialKey, Material>());
+            if (material != null)
             {
-                return null;
+                cache[colour] = material;
             }
-            material = new Material(template) { name = $"Site #{colour.r:X2}{colour.g:X2}{colour.b:X2}", color = colour };
-            cache[colour] = material;
             return material;
+        }
+
+        /// <summary>
+        /// The tint of a part: the surface's fixed linear tint as a colour property value (material colours are sRGB,
+        /// Unity converts them to linear in the project's linear colour space), else the part's own colour.
+        /// </summary>
+        internal static Color Tint(Surface surface, Color32 colour)
+        {
+            if (Surfaces.LinearTint(surface) is { } t)
+            {
+                return new Color(Mathf.LinearToGammaSpace((float)t.R), Mathf.LinearToGammaSpace((float)t.G),
+                    Mathf.LinearToGammaSpace((float)t.B), 1f);
+            }
+            return colour;
+        }
+
+        /// <summary>The cache key of <see cref="MaterialFor"/>.</summary>
+        internal readonly struct MaterialKey : System.IEquatable<MaterialKey>
+        {
+            public MaterialKey(Surface surface, Color tint, Vector2 tiling)
+            {
+                Surface = surface;
+                Tint = tint;
+                Tiling = tiling;
+            }
+
+            public Surface Surface { get; }
+
+            public Color Tint { get; }
+
+            public Vector2 Tiling { get; }
+
+            public bool Equals(MaterialKey other) =>
+                Surface == other.Surface && Tint.Equals(other.Tint) && Tiling.Equals(other.Tiling);
+
+            public override bool Equals(object? obj) => obj is MaterialKey other && Equals(other);
+
+            public override int GetHashCode() => System.HashCode.Combine(Surface, Tint, Tiling);
+        }
+
+        private static readonly Dictionary<Surface, Material?> Textured = new Dictionary<Surface, Material?>();
+
+        // The textured surfaces' assets in Resources (always in the player build, with their textures, shader and
+        // keyword variants); a missing one falls back to the greybox, never to CreatePrimitive's default material.
+        private static Material? Template(Surface surface)
+        {
+            var resource = Surfaces.Resource(surface);
+            if (resource == null)
+            {
+                return DefaultMaterial();
+            }
+            if (!Textured.TryGetValue(surface, out var material))
+            {
+                material = Resources.Load<Material>(resource);
+                if (material == null)
+                {
+                    Debug.LogError($"[Site] material Resources/{resource} is missing: {surface} parts stay greybox");
+                }
+                Textured[surface] = material;
+            }
+            return material != null ? material : DefaultMaterial();
         }
 
         /// <summary>The greybox material asset's path under <c>Assets/Resources</c> (URP Simple Lit, white).</summary>

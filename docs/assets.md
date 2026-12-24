@@ -69,6 +69,15 @@ packed into the `rm` map; the fence colour and opacity maps were merged into one
 from the same search (Poly Haven Metal Plate as tread plate, ambientCG PaintedMetal017 as a danger sign) are not
 used and were left out.
 
+### Unity (version 2)
+
+The Unity client uses the same CC0 sets (T-264), copied to `unity/Assets/Textures/<Set>/` (Git LFS) with one URP
+Simple Lit material per set in `unity/Assets/Resources/Materials/`. Only the albedo and normal maps are copied (URP
+Simple Lit has no roughness map; each material takes v1's roughness as a constant); the gravel normal map is
+imported at 512 px. The Unity copy of `Fence_ChainLink_albedo.png` keeps the source's alpha (the wire) and sets every
+pixel's colour to v1's wire colour 0xc3c9ce, as v1 uses only the alpha. Authors, sources and licences are the same
+as in the table above; `REUSE.toml` annotates the image files in both folders (the `.meta` files are the project's own).
+
 ## Trailer
 
 `web/assets/trailer/trailer.mp4` and `poster.jpg` are a recording of the game itself (made with

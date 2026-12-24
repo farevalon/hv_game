@@ -152,6 +152,12 @@ Two halves joined by one JSON file:
   runs stations.js' visual effects (barrier, smoke).
   Greybox material: every primitive copies the asset `Assets/Resources/Greybox.mat` (URP Simple Lit) via
   `SiteBuilder.MaterialFor`, never `CreatePrimitive`'s default material (built-in, magenta in the player; T-260).
+  Textures (T-264): v1's CC0 sets (credits `docs/assets.md`) live in `Assets/Textures/<Set>/` (albedo + normal, no
+  rm maps; hand-written TextureImporter metas, max 1024 px, WebGL override) and one URP Simple Lit material per set
+  in `Assets/Resources/Materials/`; each `SitePart`/`StationPart` names its `Surface` (`Site/Surface.cs`: scene.js's
+  `MAT` entry, its material, tile size and fixed tint), and `MaterialFor(surface, colour, tiling)` copies the asset
+  once per surface, tint and tiling (part size / tile metres, `mainTextureScale`). `tests/test_unity_stripping.py`
+  checks the assets and guids, `SurfaceTests` the mapping.
   New Unity code and assets need their `.meta`
   files committed.
 
