@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2.0.0 build in the repository, double-click to play (PR link pending, not merged yet)
+### Version 2.0.0 build in the repository, double-click to play ([#79](https://github.com/farevalon/hv_game/pull/79), not merged yet)
 
 #### Added
 
