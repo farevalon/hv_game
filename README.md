@@ -68,8 +68,8 @@ are no paid services. The full guide is in the [user guide](https://farevalon.gi
 
 **Version 2 (Unity, frozen at tag `v2.0.0`).** A Unity rebuild of the game as a vertical slice: one station (C01,
 keep your distance from an open 24 kV cabinet) followed by one emergency (E04, smoke from a 460 V panel), with v1's
-textures, shapes, lights and sounds. It is not published online (web development stopped there); play it locally
-from a CI build, see [Versions](https://farevalon.github.io/hv_game/versions/), which also compares it with
+textures, shapes, lights and sounds. It is not published online (web development stopped there); to play it, double-click
+`builds/v2.0.0/Play HV Safety Trainer v2.cmd` (Windows, Python 3), see [Versions](https://farevalon.github.io/hv_game/versions/), which also compares it with
 version 1 and lists versions 3 to 5 (Godot, native Unity, Unreal; desktop and VR). Controls: **W A S D**
 or arrows to move, **click once** into the view and then the mouse looks around, **E** act or answer (**1–4** also
 answer), **I** inventory, **1–9**, the wheel or **Q** choose the tool in hand, **X** use it, **V** first or third

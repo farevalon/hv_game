@@ -132,7 +132,8 @@ Two halves joined by one JSON file:
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
   `SliceRoute.Route` in `Assets/Scripts/Boot/`, played when the address names no release; not a pool release, since
   a release needs 5 cases; `/v1/play/?seed=35` starts with C01 and draws E04, for comparison), simple geometry; frozen as tag `v2.0.0` (2026-12-24, no GitHub
-  Release, not published: web development stopped, `docs/versions.md`); WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
+  Release, not published: web development stopped, `docs/versions.md`; its WebGL build is committed
+  once in `builds/v2.0.0/` with a double-click launcher, plain git, excluded from the hygiene hooks); WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
   release `v2.0` stays the trace-parity subset. Everything else is in `docs/future-features.md` (v2.1 and later).
 
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene

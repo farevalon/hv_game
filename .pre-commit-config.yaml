@@ -5,18 +5,20 @@ repos:
     rev: v6.0.0
     hooks:
       # Unity writes its YAML, settings and .meta files itself (trailing spaces, no final newline); fixing them
-      # would only be undone by the next Editor run.
+      # would only be undone by the next Editor run. builds/ holds frozen game builds, kept byte for byte.
       - id: trailing-whitespace
-        exclude: &unity_written ^(unity/(ProjectSettings/|Packages/packages-lock\.json$|.*\.(meta|asset|unity|prefab|mat|inputactions)$)|rules/HvGame\.Rules/.*\.meta$)
+        exclude: &unity_written ^(unity/(ProjectSettings/|Packages/packages-lock\.json$|.*\.(meta|asset|unity|prefab|mat|inputactions)$)|rules/HvGame\.Rules/.*\.meta$|builds/)
       - id: end-of-file-fixer
         exclude: *unity_written
       - id: check-yaml
         args: [--unsafe]  # mkdocs.yml uses !!python tags
       - id: check-toml
       - id: check-json
+        exclude: ^builds/
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=2000]  # vendored three.module.js is ~1.3 MB
+        exclude: ^builds/  # frozen game builds (v2.0.0 WebGL, 14 MB, committed once by maintainer decision)
       - id: detect-private-key
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8
