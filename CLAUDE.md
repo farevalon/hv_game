@@ -313,7 +313,7 @@ this section for the project's specifics:
   the game itself makes no LLM calls).
 - Docs: MkDocs `readthedocs` theme, `mkdocs build --strict`; Pages = docs at `/`, game at `/play/`, dashboard at
   `/kanban/` (assembled by `scripts/assemble_site.sh`, called from `.github/workflows/pages.yml` and from `render.yaml`,
-  the Render static-site Blueprint with the same layout except the frozen versions `/v1/play/` and `/v2/unity/`; Render is suspended, GitHub Pages is the live host).
+  the Render static-site Blueprint with the same layout except the frozen builds (`/v1/play/`, `/v2/unity/`, and `/unity/`, which keeps the coming-soon page on Render); Render is suspended, GitHub Pages is the live host).
 - `/unity/` and `/v2/unity/` (version 2): pages.yml copies the frozen `builds/v2.0.0/game` there with
   `assemble_unity.sh <dir> <target>` (before that, `assemble_site.sh` writes a 'coming soon' page at `/unity/`). Only
   when the repository variable `UNITY_PUBLISH` is `true` does `pages.yml` download the `unity-webgl` artifact of the
