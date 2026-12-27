@@ -31,9 +31,15 @@ Defaults this plan assumes (change any of them when approving):
 
 ## Scope
 
-**Version 3.0.0 (desktop, Windows):** the whole v1 game, not a slice: all 12 cases and 4 emergencies, 5 cases per
-run drawn by seed (the same draw as v1 and v2), third person with `V` for first person, the task panel, Guide me,
-SCADA, thermal camera, report, sound, "Reduce flashing". v1 (`/play/`) is the reference for looks and behaviour,
+**5 days of development** (maintainer, 2026-12-27: desktop Godot and desktop Unreal first, 5 days each; VR and
+v4 after both).
+
+**Version 3.0.0 (desktop, Windows), in 5 days:** the pool release `v2.0`, the subset that already has trace parity
+in C#: cases C01, C02, C05, C06, C07, C11 and emergencies E01, E04 (7 station types: `cabinet_24kv`, `disconnector`
+with its ladder, `lv_panel_460`, `ir_panel` with the thermal camera, `switchgear_bay`, `fire_cabinet`,
+`control_room` with SCADA), 5 cases per run drawn by seed within the subset (the same draw as v1's
+`?release=v2.0`), third person with `V` for first person, the task panel, Guide me, report, sound, "Reduce
+flashing". The other cases (C03, C04, C08, C09, C10, C12, E02, E03) follow in 3.0.x (T-297, T-298). v1 (`/play/`) is the reference for looks and behaviour,
 the C# rules (with trace parity to `game.js`) for the rules.
 
 **Version 3.1.0 (VR):** the same game on Quest standalone and PC VR, following the VR MVP design: first person,
@@ -72,9 +78,9 @@ If GdUnit4 fails on 4.8, fall back to 4.7.2 only after asking. The Quest questio
 
 | Task | What | Done when |
 |---|---|---|
-| T-296 | Stations, batch 1: `cabinet_24kv`, `control_room` (SCADA screen), `switchgear_bay`, `switchgear_ppe`, `disconnector`, `lv_panel_460`, `tester_bay` (stations.js builders; targets, live parts, ladders) | each station's `StationData` equals the trace input or a new fixture from `traces.mjs` |
-| T-297 | Stations, batch 2: `ct_vt`, `ir_panel`, `ir_disconnector` (thermal camera), `operating_area` (climb), `fire_cabinet` (flames, smoke), `victim` (casualty) and the emergency effects (`smoke`, `overheat`) | as T-296 |
-| T-298 | Rules gaps in C#: C10 casualty rules and the C12 live viewfinder (twins of game.js and thermal.js), traces for all 12 cases and 4 emergencies (`traces.mjs` beyond release v2.0) | `TraceParityTests` and `ViewModelParityTests` pass for every case |
+| T-296 | Stations of release v2.0: `cabinet_24kv`, `control_room` (SCADA screen), `switchgear_bay`, `disconnector` (ladder), `lv_panel_460`, `ir_panel` (thermal camera), `fire_cabinet` (flames, smoke) and the emergency effects (stations.js builders; targets, live parts, ladders) | each station's `StationData` equals the trace input or a new fixture from `traces.mjs` |
+| T-297 | After the 5 days (3.0.x): the other stations `switchgear_ppe`, `tester_bay`, `ct_vt`, `ir_disconnector`, `operating_area` (climb), `victim` (casualty) | as T-296 |
+| T-298 | After the 5 days (3.0.x): rules gaps in C#: C10 casualty rules and the C12 live viewfinder (twins of game.js and thermal.js), traces for all 12 cases and 4 emergencies (`traces.mjs` beyond release v2.0) | `TraceParityTests` and `ViewModelParityTests` pass for every case |
 | T-299 | UI panels: start screen with seed, inventory (PPE pictograms), questions, message line, task panel and Guide me, SCADA full view, summary, report, pause/help; colours only from palette tokens (checked against `palette.js`) | headless UI tests for each panel; a token test like `test_unity_tokens.py` |
 | T-300 | Sound and electrocution: audio.js's synthesised sounds and hum, the death sequence, the arc flash through `flash.js`'s schedule (at most 3 a second) and "Reduce flashing" | flash schedule equal to `tests/parity/flash.json`; sound mute stored |
 
@@ -101,17 +107,25 @@ If GdUnit4 fails on 4.8, fall back to 4.7.2 only after asking. The Quest questio
 ### After 3.1.0
 
 - T-280: the RAG assistant (its own plan).
-- T-284 to T-286: v4 (Unity native), v5 (Unreal) and the comparison of all versions on desktop and in VR.
+- Desktop Unreal (v5 desktop, 5 days, T-285): next after v3.0.0; its research (T-312) runs alongside v3 and its
+  plan is approved separately.
+- T-284 (v4, Unity native), VR for v3 (M4) and v5, and the comparison of all versions (T-286): after both desktops.
 
 ## Timeline
 
 | Milestone | Effort | Running total |
 |---|---|---|
-| M0 desktop spike | ~1 day | 1 day |
-| M1 foundation | ~3 days | 4 days |
-| M2 the game on desktop | ~5 days | 9 days |
-| M3 desktop release v3.0.0 | ~1 day + your play test | ~10 days |
-| M4 VR, release v3.1.0 (starts with the Quest spike) | ~5–6 days + your Quest tests | ~16 days |
+| Day | Tasks | Result |
+|---|---|---|
+| 1 | M0 T-290, M1 T-291, T-292 | Godot project with the rules, Windows build in CI, data and assets |
+| 2 | T-293, T-294, T-295 | full `godot.yml`; walk around the substation in third person |
+| 3 | T-296 | the 7 stations of release v2.0 |
+| 4 | T-299, T-300 | panels, sound, electrocution and flash: a playable game |
+| 5 | M3 T-301, T-302, T-303 | play-through test in CI, docs, tester pass; your play test, tag `v3.0.0` |
+| later | T-297, T-298 (3.0.x); M4 VR (3.1.0) after desktop Unreal | |
+
+Five days is tight for 13 tasks: agents work two at a time where tasks are independent (data and CI, site and
+player, panels and sound), and anything not done on day 5 moves to 3.0.x rather than extending the 5 days.
 
 The estimates assume the laptop's limits (at most 2 agents, builds only in CI) and CI runs of about 15–25 minutes
 per export. Your play tests and Quest checks come on top.
