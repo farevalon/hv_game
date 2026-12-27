@@ -135,3 +135,42 @@ def test_smoke_rejects_a_bad_timeout_and_no_command(monkeypatch):
 
 def test_smoke_reports_a_missing_program(tmp_path):
     assert godot_ci.main(["smoke", "--", str(tmp_path / "no-such-godot")]) == godot_ci.FAILED
+
+
+# --- scripts/godot.py size ----------------------------------------------------------------------------------------
+
+
+def _build(tmp_path, sizes):
+    folder = tmp_path / "windows"
+    for name, size in sizes.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(b"\0" * size)
+    return folder
+
+
+def test_size_within_the_budget(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("HVGAME_GODOT_MAX_MB", "0.003")
+    folder = _build(tmp_path, {"HvGame.exe": 2000, "HvGame.pck": 500, "data_HvGame_windows_x86_64/a.dll": 400})
+    assert godot_ci.main(["size", str(folder)]) == godot_ci.OK
+    out = capsys.readouterr().out
+    assert "0.0 MB" in out and "HvGame.exe" in out and "data_HvGame_windows_x86_64/a.dll" in out
+
+
+def test_size_above_the_budget_fails(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("HVGAME_GODOT_MAX_MB", "0.001")
+    folder = _build(tmp_path, {"HvGame.exe": 2000})
+    assert godot_ci.main(["size", str(folder)]) == godot_ci.TOO_BIG
+    assert "above the" in capsys.readouterr().err
+
+
+def test_size_of_a_missing_or_empty_folder_fails(tmp_path):
+    assert godot_ci.main(["size", str(tmp_path / "none")]) == godot_ci.TOO_BIG
+    (tmp_path / "empty").mkdir()
+    assert godot_ci.main(["size", str(tmp_path / "empty")]) == godot_ci.TOO_BIG
+
+
+def test_size_budget_default_and_bad_values(monkeypatch, tmp_path):
+    assert godot_ci.max_mb({}) == godot_ci.DEFAULT_MAX_MB == 250.0  # ~25 % above the first build (200.4 MB)
+    assert godot_ci.max_mb({"HVGAME_GODOT_MAX_MB": "300"}) == 300.0
+    monkeypatch.setenv("HVGAME_GODOT_MAX_MB", "0")
+    assert godot_ci.main(["size", str(tmp_path)]) == godot_ci.USAGE

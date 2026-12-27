@@ -1,9 +1,10 @@
-"""CI helpers for the Godot game (version 3, ``godot/``): the start-up smoke test of the editor or the exported player.
+"""CI helpers for the Godot game (version 3, ``godot/``): the start-up smoke test and the size check of a build.
 
 Usage::
 
     uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke
     uv run python scripts/godot.py smoke -- build/windows/HvGame.console.exe --headless -- --smoke
+    uv run python scripts/godot.py size godot/build/windows
 
 ``smoke`` runs the given command (the Godot main scene with the user argument ``--smoke``, see
 ``godot/src/Main.cs``), waits at most ``HVGAME_GODOT_TIMEOUT_S`` seconds (default 300), prints its output and checks
@@ -11,9 +12,15 @@ that it printed ``[Boot] seed <n>: <case ids> + <emergency id>`` equal to the Py
 (``select_run`` over ``cases/pool.yaml``) and exited with 0. So the shared C# rules ran inside the Godot .NET runtime
 and drew the same run as Python, JS and Unity.
 
+``size`` sums the files of an exported build folder (unpacked, as the player runs it) and fails above
+``HVGAME_GODOT_MAX_MB`` (default ``DEFAULT_MAX_MB``, in MB of 1,000,000 bytes). The budget is about 25 % above the
+first Windows build with v1's assets (T-293, 2026-12-27: 200.4 MB = HvGame.exe 104.8 MB, the .NET assemblies in
+``data_HvGame_windows_x86_64``, HvGame.pck 6.5 MB), so a doubled runtime or an unoptimised asset shows up.
+
 Godot runs only in GitHub Actions (``.github/workflows/godot.yml``), never on the maintainer's laptop.
 
-Exit codes: 0 passed; 1 the draw differs, the line is missing or the command failed; 2 bad arguments; 5 time-out.
+Exit codes: 0 passed; 1 the draw differs, the line is missing or the command failed; 2 bad arguments; 5 time-out;
+8 the build is larger than the budget (or the folder is missing or empty).
 """
 
 from __future__ import annotations
@@ -31,8 +38,10 @@ sys.path.insert(0, str(ROOT / "src"))
 from hv_game.cases.generator import select_run  # noqa: E402
 from hv_game.cases.loader import POOL_PATH, load_pool  # noqa: E402
 
-OK, FAILED, USAGE, TIMEOUT = 0, 1, 2, 5
+OK, FAILED, USAGE, TIMEOUT, TOO_BIG = 0, 1, 2, 5, 8
 DEFAULT_TIMEOUT_S = 300
+DEFAULT_MAX_MB = 250.0
+"""Size budget of the Windows build (unpacked), about 25 % above the first measured build (200.4 MB)."""
 BOOT_LINE = re.compile(r"^\[Boot\] seed (?P<seed>\d+): (?P<cases>[A-Z0-9 ]+?) \+ (?P<emergency>[A-Z0-9]+)\s*$", re.M)
 
 
@@ -92,12 +101,56 @@ def smoke(command: list[str]) -> int:
     return OK
 
 
+def max_mb(env: dict[str, str] | os._Environ[str] = os.environ) -> float:
+    """``HVGAME_GODOT_MAX_MB`` (for experiments) or the budget; a bad value raises ValueError."""
+    text = env.get("HVGAME_GODOT_MAX_MB", "")
+    if not text:
+        return DEFAULT_MAX_MB
+    value = float(text)
+    if value <= 0:
+        raise ValueError(f"HVGAME_GODOT_MAX_MB must be positive, got {text!r}")
+    return value
+
+
+def build_size(folder: Path) -> tuple[int, list[tuple[str, int]]]:
+    """Total bytes of the files under ``folder`` and the five largest files (relative path, bytes)."""
+    files = [(path.relative_to(folder).as_posix(), path.stat().st_size) for path in folder.rglob("*") if path.is_file()]
+    return sum(size for _, size in files), sorted(files, key=lambda item: -item[1])[:5]
+
+
+def size(folder: Path) -> int:
+    """Print the build's size and check it against the budget."""
+    try:
+        budget = max_mb()
+    except ValueError as error:
+        print(f"godot size: {error}", file=sys.stderr)
+        return USAGE
+    if not folder.is_dir():
+        print(f"godot size: {folder} is not a folder (export the build first)", file=sys.stderr)
+        return TOO_BIG
+    total, largest = build_size(folder)
+    if total == 0:
+        print(f"godot size: {folder} is empty", file=sys.stderr)
+        return TOO_BIG
+    for name, bytes_ in largest:
+        print(f"  {bytes_ / 1e6:8.1f} MB  {name}")
+    print(f"godot size: {total / 1e6:.1f} MB in {folder} (budget {budget:.0f} MB)")
+    if total > budget * 1e6:
+        print(f"godot size: FAILED: {total / 1e6:.1f} MB is above the {budget:.0f} MB budget", file=sys.stderr)
+        return TOO_BIG
+    return OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="godot.py", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("smoke", help="run the Godot main scene with --smoke and check its boot line")
     run.add_argument("cmd", nargs=argparse.REMAINDER, help="the command, after --")
+    check = sub.add_parser("size", help="check an exported build folder against the size budget")
+    check.add_argument("folder", type=Path, help="the exported build folder, e.g. godot/build/windows")
     args = parser.parse_args(argv)
+    if args.command == "size":
+        return size(args.folder)
     command = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
     if not command:
         parser.print_usage(sys.stderr)

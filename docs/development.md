@@ -487,6 +487,23 @@ The Unity workflow needs a Unity license in three repository secrets, `UNITY_LIC
 `UNITY_PASSWORD`; the owner adds them by following [Unity license for CI](unity-ci.md). A step checks that they are
 set without printing them. The other workflows need no secrets, and the Pages workflow checks out without LFS.
 
+`.github/workflows/godot.yml` (version 3, T-290, T-293) runs on pushes to `main`, pull requests that touch
+`godot/`, `rules/`, `cases/`, `tests/parity/`, `src/hv_game/`, `web/assets/`, the Godot scripts, `pyproject.toml`,
+`uv.lock` or the workflow, and by hand (`workflow_dispatch`). Godot comes from `chickensoft-games/setup-godot`
+(the official 4.8 .NET build, `GODOT_VERSION` equal to `Godot.NET.Sdk` in `godot/global.json`); the action caches
+the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps the NuGet packages. No secrets.
+
+| Job | What it runs |
+|---|---|
+| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, and the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python) |
+| `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
+| `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke` |
+
+The first Windows build (T-290/T-293, with v1's assets) is about 200 MB unpacked (`HvGame.exe` 105 MB, the .NET
+runtime and assemblies in `data_HvGame_windows_x86_64`, `HvGame.pck` 6.5 MB) and an 84 MB zip artifact. These jobs
+are not required checks yet; the maintainer adds them to the branch ruleset after green runs. The C# rules tests
+stay in ci.yml's `rules` job. Android/Quest jobs come with T-304 (VR, after the desktop release).
+
 `.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
 (see [Architecture](architecture.md#published-site)).
 
