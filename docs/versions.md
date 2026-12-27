@@ -7,7 +7,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | Version | Engine | Platform | Status |
 |---|---|---|---|
 | 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
-| 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; build in `builds/v2.0.0/` (double-click launcher), not published online |
+| 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
 | 3 | Godot | desktop, then VR (Quest) | planned (T-268 plan; [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
 | 5 | Unreal Engine | desktop and VR | backlog (T-285) |
@@ -79,7 +79,10 @@ so they are not playable (versions 2.1 and later in [Future features](future-fea
 
 ## Playing version 2.0.0
 
-The built game is in the repository, in `builds/v2.0.0/` (14 MB, committed once; it does not change):
+Online, in a desktop browser: <https://farevalon.github.io/hv_game/v2/unity/> (also at `/unity/`). Click once into the view, then play;
+`?seed=42` fixes the run.
+
+Offline, the built game is in the repository, in `builds/v2.0.0/` (14 MB, committed once; it does not change):
 
 1. Clone or pull the repository (Windows).
 2. Double-click `builds/v2.0.0/Play HV Safety Trainer v2.cmd`. It starts a local web server for `builds/v2.0.0/game`

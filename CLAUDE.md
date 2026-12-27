@@ -132,8 +132,9 @@ Two halves joined by one JSON file:
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
   `SliceRoute.Route` in `Assets/Scripts/Boot/`, played when the address names no release; not a pool release, since
   a release needs 5 cases; `/v1/play/?seed=35` starts with C01 and draws E04, for comparison), simple geometry; frozen as tag `v2.0.0` (2026-12-24, no GitHub
-  Release, not published: web development stopped, `docs/versions.md`; its WebGL build is committed
-  once in `builds/v2.0.0/` with a double-click launcher, plain git, excluded from the hygiene hooks); WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
+  Release; web development stopped, `docs/versions.md`); its WebGL build is committed once in `builds/v2.0.0/`
+  (double-click launcher, plain git, excluded from the hygiene hooks) and pages.yml serves it at `/v2/unity/` and
+  `/unity/` (T-196); WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
   release `v2.0` stays the trace-parity subset. Everything else is in `docs/future-features.md` (v2.1 and later).
 
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
@@ -313,14 +314,15 @@ this section for the project's specifics:
 - Docs: MkDocs `readthedocs` theme, `mkdocs build --strict`; Pages = docs at `/`, game at `/play/`, dashboard at
   `/kanban/` (assembled by `scripts/assemble_site.sh`, called from `.github/workflows/pages.yml` and from `render.yaml`,
   the Render static-site Blueprint with the same layout; Render is suspended, GitHub Pages is the live host).
-- `/unity/` (version 2): `assemble_site.sh` writes a 'coming soon' page there (links to `/play/`, `/v1/play/`). Only
+- `/unity/` and `/v2/unity/` (version 2): pages.yml copies the frozen `builds/v2.0.0/game` there with
+  `assemble_unity.sh <dir> <target>` (before that, `assemble_site.sh` writes a 'coming soon' page at `/unity/`). Only
   when the repository variable `UNITY_PUBLISH` is `true` does `pages.yml` download the `unity-webgl` artifact of the
   latest successful push/manual `unity.yml` run of this repo's main (`gh run download`, `actions: read`; none left:
   coming-soon page with a warning, only a `workflow_run`-triggered run fails) and
   `scripts/assemble_unity.sh` put it at `/unity/`. pages.yml never needs Unity or LFS (`lfs: false`). Only the
-  maintainer turns the switch on, never an agent; with v2 frozen and not published (2026-12-24) it stays off.
+  maintainer turns the switch on, never an agent; with v2 frozen (2026-12-24) it stays off.
 - Frozen versions: version 1 (three.js) is tag `v1.0.0`, published unchanged at `/v1/play/` by `pages.yml`
   (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work goes
   on `main` and must leave `/v1/play/` working. Version 2 (Unity WebGL slice) is tag `v2.0.0` (on `6d1d585`), with
-  no GitHub Release and no web page (maintainer decision 2026-12-24: web development stops there); don't move it
-  either. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).
+  no GitHub Release, its build in `builds/v2.0.0/` served at `/v2/unity/` (web development stopped there); don't
+  move it either. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).

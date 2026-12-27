@@ -414,11 +414,10 @@ copy of the rules, which is checked against the three.js game run for run. The g
 cylinders), with version 1's textures, lighting, fog and synthesised sounds, and version 1's worker seen from
 behind (third person).
 
-**Status: frozen.** The slice is version 2.0.0 (tag `v2.0.0`, 2026-12-24). Web development stopped there, so it is
-not published online: <https://farevalon.github.io/hv_game/unity/> keeps a "coming soon" page. The built game is in
-the repository: on Windows, double-click `builds/v2.0.0/Play HV Safety Trainer v2.cmd` (needs Python 3); it opens
-the game in your browser at <http://127.0.0.1:8800/>. Close the console window to stop it. [Versions](versions.md)
-has the steps for other systems and a comparison with version 1.
+**Status: frozen.** The slice is version 2.0.0 (tag `v2.0.0`, 2026-12-24); web development stopped there. Play it
+at <https://farevalon.github.io/hv_game/v2/unity/> (also at <https://farevalon.github.io/hv_game/unity/>) in a desktop browser. Offline, on
+Windows, double-click `builds/v2.0.0/Play HV Safety Trainer v2.cmd` in the repository (needs Python 3); it opens the
+game at <http://127.0.0.1:8800/>. [Versions](versions.md) compares it with version 1.
 
 ### Starting it
 
