@@ -8,7 +8,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src="${1:?usage: assemble_unity.sh <build-dir> [target]}"
-target="${2:-unity}"
+target="${2-unity}"
+# The target is replaced with rm -rf "site/$target": only a relative folder inside site/ (no "..", ".", "" or "/x").
+case "/$target/" in
+  //|//*|*/../*|*/./*)
+    echo "target '$target' must be a relative folder inside site/, e.g. unity or v2/unity" >&2
+    exit 1
+    ;;
+esac
 test -f site/index.html || { echo "site/ missing: run mkdocs build and assemble_site.sh first" >&2; exit 1; }
 test -f "$src/index.html" || { echo "$src/index.html missing: not a Unity WebGL build" >&2; exit 1; }
 test -d "$src/Build" || { echo "$src/Build missing: not a Unity WebGL build" >&2; exit 1; }

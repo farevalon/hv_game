@@ -345,7 +345,10 @@ and variables → Actions → Variables).
   Brotli with the decompression fallback (see [Development](development.md)), so its `Build/` files end in
   `.unityweb` and are served without `Content-Encoding` (as `application/vnd.unity`, checked 2026-12-27); the
   loader detects the compression and decompresses them in JavaScript. `assemble_unity.sh` refuses a build with
-  `.br`/`.gz` files (no fallback), which would not start on Pages.
+  `.br`/`.gz` files (no fallback), which would not start on Pages
+  (`tests/test_workflows.py` also checks that `builds/v2.0.0/game/Build` has none), and any target that is not a
+  relative folder inside `site/` (absolute, empty, `.` or with a `..` segment), since it replaces the target with
+  `rm -rf`.
 
 To check the assembled site locally: `uv run hv-game export`, `mkdocs build --strict`, `bash
 scripts/assemble_site.sh`, then `bash scripts/assemble_unity.sh builds/v2.0.0/game v2/unity` and `bash
