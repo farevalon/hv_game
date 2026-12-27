@@ -30,5 +30,7 @@
     <Compile Include="../src/World/Surface.cs" Link="Game/World/Surface.cs" />
     <Compile Include="../src/World/Look.cs" Link="Game/World/Look.cs" />
     <Compile Include="../src/World/SitePlan.cs" Link="Game/World/SitePlan.cs" />
+    <Compile Include="../src/Stations/StationPlan.cs" Link="Game/Stations/StationPlan.cs" />
+    <Compile Include="../src/Stations/StationTemplates.cs" Link="Game/Stations/StationTemplates.cs" />
   </ItemGroup>
 </Project>
