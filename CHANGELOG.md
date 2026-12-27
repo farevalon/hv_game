@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 3 plan (Godot) (PR link pending, not merged yet)
+### Version 3 plan (Godot) ([#82](https://github.com/farevalon/hv_game/pull/82), not merged yet)
 
 #### Added
 
