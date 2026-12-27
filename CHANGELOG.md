@@ -15,7 +15,7 @@ All notable changes to this project are documented here. The format follows
   and PC Link), scope (3.0.0 desktop with all 12 cases, 3.1.0 VR), milestones M0–M4 with tasks T-290–T-310 in the
   backlog, and the risks. Desktop first, 5 days (maintainer 2026-12-27): v3.0.0 is the release v2.0 subset (6 cases,
   2 emergencies) in a day-by-day plan; other cases follow in 3.0.x; no VR or Android work before v3.0.0, the Quest
-  spike opens M4. Desktop Unreal (5 days) comes next: T-285 reprioritised, research task T-312 added. In the docs nav; `docs/versions.md` links it.
+  spike opens M4; 3 PRs grouped by theme. Desktop Unreal (5 days) comes next: T-285 reprioritised, research task T-312 added. In the docs nav; `docs/versions.md` links it.
 - T-311: a repository layout table in `docs/versions.md` (maintainer decision 2026-12-27): one folder per engine
   (`web/`, `unity/`, `godot/`, later `unity_native/` and `unreal/`), desktop and VR built from the same project,
   each folder created when its work starts.

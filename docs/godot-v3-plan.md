@@ -53,8 +53,9 @@ hand tracking, multiplayer.
 
 ## Milestones and tasks
 
-Estimates are agent working days, with builds in CI. Each milestone is one PR of 3–5 tasks (one commit per task),
-as the PR grouping rule asks.
+Estimates are agent working days, with builds in CI. Tasks are grouped into PRs by theme, 3–5 tasks per PR with one commit per task (maintainer
+rule, repeated 2026-12-27), so the 5 days need **3 PRs**; see the timeline. Only urgent bugs from your play test get
+their own small PR.
 
 ### M0. Spike: rules in Godot on Windows (about 1 day)
 
@@ -115,14 +116,14 @@ If GdUnit4 fails on 4.8, fall back to 4.7.2 only after asking. The Quest questio
 
 | Milestone | Effort | Running total |
 |---|---|---|
-| Day | Tasks | Result |
-|---|---|---|
-| 1 | M0 T-290, M1 T-291, T-292 | Godot project with the rules, Windows build in CI, data and assets |
-| 2 | T-293, T-294, T-295 | full `godot.yml`; walk around the substation in third person |
-| 3 | T-296 | the 7 stations of release v2.0 |
-| 4 | T-299, T-300 | panels, sound, electrocution and flash: a playable game |
-| 5 | M3 T-301, T-302, T-303 | play-through test in CI, docs, tester pass; your play test, tag `v3.0.0` |
-| later | T-297, T-298 (3.0.x); M4 VR (3.1.0) after desktop Unreal | |
+| Day | Tasks | Result | PR |
+|---|---|---|---|
+| 1 | M0 T-290, M1 T-291, T-292 | Godot project with the rules, Windows build in CI, data and assets | PR 1 "Godot setup": T-290–T-293 |
+| 2 | T-293, T-294, T-295 | full `godot.yml`; walk around the substation in third person | PR 2 "the world": T-294–T-296 |
+| 3 | T-296 | the 7 stations of release v2.0 | PR 2 |
+| 4 | T-299, T-300 | panels, sound, electrocution and flash: a playable game | PR 3 "playable and released": T-299–T-303 |
+| 5 | M3 T-301, T-302, T-303 | play-through test in CI, docs, tester pass; your play test, tag `v3.0.0` | PR 3 |
+| later | T-297, T-298 (3.0.x); M4 VR (3.1.0) after desktop Unreal | | one PR each theme |
 
 Five days is tight for 13 tasks: agents work two at a time where tasks are independent (data and CI, site and
 player, panels and sound), and anything not done on day 5 moves to 3.0.x rather than extending the 5 days.
