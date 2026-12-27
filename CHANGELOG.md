@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Review follow-ups: v2 on Pages and Godot research (T-318–T-320) (PR link pending, not merged yet)
+### Review follow-ups: v2 on Pages and Godot research (T-318–T-320) ([#85](https://github.com/farevalon/hv_game/pull/85), not merged yet)
 
 #### Changed
 
