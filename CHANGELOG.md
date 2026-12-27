@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot world: site, desktop player, release v2.0 stations (PR not opened yet, based on #84)
+### Godot world: site, desktop player, release v2.0 stations ([#87](https://github.com/farevalon/hv_game/pull/87), not merged yet; based on #84)
 
 #### Added
 
