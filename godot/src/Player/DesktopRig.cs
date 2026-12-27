@@ -1,0 +1,140 @@
+#nullable enable
+
+using Godot;
+using HvGame.Rules;
+using HvGame.World;
+
+namespace HvGame.Player
+{
+    /// <summary>
+    /// The desktop player (T-295): a <see cref="CharacterBody3D"/> at the feet with the worker model, a pivot 1.6 m up
+    /// turned by the pitch and the camera on it, third person by default (pulled in by obstacles, controls.js
+    /// <c>updateCamera</c>), V = first person. Each physics frame it reads <see cref="DesktopInput"/>, casts the aim
+    /// ray and hands both to <see cref="GameActions"/>, which moves the feet among the run's footprints and calls the
+    /// rules' <c>Game.Update</c>; the rig only shows the pose. The pointer is captured only while playing (Esc pauses
+    /// and frees it, a click takes it back). Camera data never reaches the rules.
+    /// </summary>
+    public partial class DesktopRig : CharacterBody3D
+    {
+        /// <summary>Physics layer of the player's body (nothing collides with it; rays exclude it).</summary>
+        public const uint PlayerLayer = 4;
+
+        /// <summary>Longest aim ray, metres (beyond any station's reach).</summary>
+        public const float AimRange = 6f;
+
+        private GameActions _actions = null!;
+        private DesktopInput _input = null!;
+        private Node3D _pivot = null!;
+        private Camera3D _camera = null!;
+        private WorkerModel _worker = null!;
+
+        /// <summary>The action layer the rig shows (set by <see cref="Attach"/>).</summary>
+        public GameActions Actions => _actions;
+
+        /// <summary>The camera.</summary>
+        public Camera3D Camera => _camera;
+
+        /// <summary>What the aim ray hit in the last frame, or null.</summary>
+        public AimArea? Aimed { get; private set; }
+
+        /// <summary>Creates the rig's nodes for <paramref name="actions"/>; add it to the tree afterwards.</summary>
+        public static DesktopRig Attach(GameActions actions)
+        {
+            var rig = new DesktopRig
+            {
+                Name = "DesktopRig",
+                CollisionLayer = PlayerLayer,
+                CollisionMask = 0,
+                _actions = actions,
+            };
+            rig.AddChild(new CollisionShape3D
+            {
+                Shape = new CapsuleShape3D { Radius = (float)Zones.BodyRadiusM, Height = 1.8f },
+                Position = new Vector3(0, 0.9f, 0),
+            });
+            rig._input = new DesktopInput { Name = "Input" };
+            rig.AddChild(rig._input);
+            rig._worker = new WorkerModel { Name = "Worker" };
+            rig.AddChild(rig._worker);
+            rig._pivot = new Node3D { Name = "Pivot", Position = new Vector3(0, (float)ThirdPersonCamera.PivotHeight, 0) };
+            rig.AddChild(rig._pivot);
+            rig._camera = new Camera3D { Name = "Camera", Current = true, Fov = 70, Near = 0.05f, Far = 200 };
+            rig._pivot.AddChild(rig._camera);
+            actions.PauseChanged += paused =>
+                Input.MouseMode = paused ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+            return rig;
+        }
+
+        public override void _Ready()
+        {
+            Place();
+            if (!OS.HasFeature("headless") && DisplayServer.GetName() != "headless")
+            {
+                Input.MouseMode = Input.MouseModeEnum.Captured; // in play from the start, as /play/ after Start
+            }
+        }
+
+        public override void _PhysicsProcess(double delta)
+        {
+            var frame = _input.Read();
+            Aimed = Aim();
+            _actions.Step(frame, delta, Aimed?.Hit);
+            Place();
+            _worker.Animate(_actions.Speed, delta);
+        }
+
+        /// <summary>Places the body, the pivot and the camera from the action layer's pose.</summary>
+        private void Place()
+        {
+            Position = new Vector3((float)_actions.X, (float)_actions.Elevation, (float)_actions.Z);
+            Rotation = new Vector3(0, (float)_actions.Yaw, 0);
+            _pivot.Rotation = new Vector3((float)_actions.Pitch, 0, 0);
+            var view = _actions.View;
+            _worker.Visible = view == ViewMode.Third;
+            double? hit = null;
+            if (view == ViewMode.Third && IsInsideTree())
+            {
+                var (dx, dy, dz) = ThirdPersonCamera.Direction(_actions.Pitch);
+                var dir = (_pivot.GlobalBasis * new Vector3((float)dx, (float)dy, (float)dz)).Normalized();
+                var from = _pivot.GlobalPosition;
+                var to = from + dir * (float)ThirdPersonCamera.MaxDistance;
+                var query = PhysicsRayQueryParameters3D.Create(from, to, SiteBuilder.SolidLayer, new() { GetRid() });
+                var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
+                if (result.Count > 0)
+                {
+                    hit = from.DistanceTo((Vector3)result["position"]);
+                }
+            }
+            var pivotY = _actions.Elevation + ThirdPersonCamera.PivotHeight;
+            var (x, y, z) = ThirdPersonCamera.LocalOffset(view, _actions.Pitch, hit, pivotY);
+            _camera.Position = new Vector3((float)x, (float)y, (float)z);
+        }
+
+        /// <summary>
+        /// The aimed object (main.js <c>findAimed</c>): a ray from the camera centre, skipping the stretch behind the
+        /// pivot in third person, then from the pivot; solid parts block it, aim areas answer with their hit.
+        /// </summary>
+        private AimArea? Aim()
+        {
+            if (!IsInsideTree())
+            {
+                return null;
+            }
+            var space = GetWorld3D().DirectSpaceState;
+            var forward = -_camera.GlobalBasis.Z.Normalized();
+            var skip = (float)ThirdPersonCamera.AimSkip(_actions.View, _camera.GlobalPosition.DistanceTo(_pivot.GlobalPosition));
+            foreach (var from in new[] { _camera.GlobalPosition + forward * skip, _pivot.GlobalPosition })
+            {
+                var query = PhysicsRayQueryParameters3D.Create(from, from + forward * AimRange,
+                    SiteBuilder.SolidLayer | SiteBuilder.AimLayer, new() { GetRid() });
+                query.CollideWithAreas = true;
+                var result = space.IntersectRay(query);
+                if (result.Count > 0 && result["collider"].AsGodotObject() is AimArea area)
+                {
+                    return area;
+                }
+            }
+            return null;
+        }
+    }
+}

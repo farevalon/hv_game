@@ -93,6 +93,24 @@ jobs:
         run: godot --headless --path godot --import
       - name: Main scene headless (rules in the Godot runtime)
         run: uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke
+      # T-294-T-296: a rendered look at the world (Compatibility renderer on Mesa's software OpenGL under Xvfb):
+      # the start view and the first station's approach, as the godot-screenshots artifact.
+      - name: Screenshots of the world (Xvfb, software OpenGL)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
+          mkdir -p godot/build/screenshots
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+            -- --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
+          grep -E "^\[World\] seed" godot/build/screenshots/log.txt
+          ls -la godot/build/screenshots
+          test -s godot/build/screenshots/site.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: godot-screenshots
+          path: godot/build/screenshots
+          retention-days: 7
+          if-no-files-found: warn
 
   godot-export:
     name: godot-export

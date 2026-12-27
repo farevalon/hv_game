@@ -211,6 +211,32 @@ Two halves joined by one JSON file:
   only in `.github/workflows/godot.yml`; locally only `dotnet build godot/HvGame.sln` and `dotnet test` from `godot/`.
   Export preset `Windows Desktop` in `export_presets.cfg` (no signing; `export_credentials.cfg` is gitignored).
   No Android/Quest work before T-304.
+  The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
+  keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
+  three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
+  `src/World/`: `SitePlan` (Unity's twin: ground, fence 2.0 m with the gate at `layout.start`, route, the unfenced
+  transformer, props; `BackgroundLive()` equals the traces' background), `SiteDimensions` (scene.js sizes, each naming
+  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), and the builders
+  `SiteBuilder`, `Shapes`, `Materials` (StandardMaterial3D per look, v1's CC0 sets from `res://assets` with world
+  triplanar mapping at the set's tile size, plain grey if the copy is missing), `AimArea` (an Area3D on layer 2
+  carrying the rules' `Hit`). `src/Stations/`: `StationPlan` + `StationTemplates` (stations.js builders of release
+  v2.0: `cabinet_24kv`, `disconnector` with its ladder, `lv_panel_460`, `ir_panel`, `switchgear_bay`, `fire_cabinet`,
+  `control_room`; `Data()` equals the traces' station input incl. target boxes, facings and stands, checked by
+  `StationTests`; effects as data, `ApplyEffect` moves footprints), `StationBuilder`/`BuiltStation` (nodes, colliders
+  on layer 1, aim areas, ladders, effects shown) and `FireEffect` (C11 flames, smoke, firelight). Other templates
+  throw `NotSupportedException` naming T-297; `RunPlan` then gives a bare approach (`Unbuilt`). `src/Player/`:
+  `ActionFrame` (one frame of input from any device), `InputBindings` (v1's keys + gamepad as data, registered by
+  `DesktopInput`), `GameActions` (the one layer that calls the rules for the player: look, `FootprintMover` (controls.js
+  `tryMove`/`pushOut` over the plans' footprints, so `Bumped` is what game.js's contact rule expects), E/X/Q/1-9/wheel/C,
+  `Game.Update(dt, x, z, bumped)`, pause = dt 0; tests drive it headless), `PlayerMotion`/`ThirdPersonCamera`/
+  `WorkerBlend` (controls.js and player.js maths), `DesktopRig` (CharacterBody3D, third person pulled in by a ray on
+  layer 1, V first person, pointer captured only in play) and `WorkerModel` (Worker.glb at 1.8 m, idle/walk/run
+  AnimationTree; capsule stand-in without the copy). `src/Run/`: `RunPlan` (site + stations + the rules' `Game` for a
+  seed and release) and `WorldRoot` (scene.js's sky, fog, sun; event wiring: effects, ladders, emergency `smoke`/
+  `overheat`). `Main.cs` builds the world of `--seed=` (default 42) and `--release=` (default `v2.0`; empty = whole
+  pool) and prints `[World] seed ...`; `--screenshot=<file.png>` saves the start view and `-station.png` and quits
+  (godot.yml's `godot-screenshots` artifact, Xvfb + Mesa). Aiming + E/X reach `Game.InteractWith`/`UseHeldTool`;
+  the panels come in PR 3 (T-299).
 
 Invariants that span files:
 

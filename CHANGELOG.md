@@ -6,6 +6,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot world: site, desktop player, release v2.0 stations (PR not opened yet, based on #84)
+
+#### Added
+
+- T-294: the site of version 3 from the pool layout (`godot/src/World/`): `SitePlan` (a port of Unity's, scene.js
+  sizes in `SiteDimensions`) with the ground, the 2.0 m perimeter fence and its gate at `layout.start`, the route
+  line and walkway, the unfenced transformer with its bushings at 2.3 m and the 5 m portal, and v1's props;
+  `SiteBuilder` makes Godot nodes with v1's CC0 textures from `godot/assets` (world triplanar at the sets' tile size,
+  plain greys without the copy), colliders for the camera and aim, and aim areas on the live parts.
+  `SiteTests`: the background live parts equal every trace's, the fence closes the section except the gate.
+- T-295: the desktop player (`godot/src/Player/`): `ActionFrame` and `InputBindings` (v1's keys and a gamepad,
+  registered by `DesktopInput`), `GameActions` (the one layer that calls the rules: look, movement over the plans'
+  footprints with controls.js' `tryMove`/`pushOut` so `Bumped` feeds the contact rule as on /play/, E/X/Q/1-9/wheel/C,
+  `Game.Update`, pause), `DesktopRig` (CharacterBody3D, third person pulled in by obstacles, `V` first person, pointer
+  captured only in play) and `WorkerModel` (Worker.glb with an idle/walk/run blend). `RunPlan` and `WorldRoot` build a
+  run's world (sky, fog, sun) and show the rules' effects; `Main.cs` takes `--seed=`, `--release=` (default `v2.0`)
+  and `--screenshot=`. `PlayerTests`, `GameActionsTests`: walking into a live zone emits `electrocuted`, then
+  `respawn`.
+- T-296: the seven stations of release v2.0 (`godot/src/Stations/`): `cabinet_24kv`, `control_room` (SCADA screen,
+  emergency smoke), `switchgear_bay`, `disconnector` (with its ladder spot), `lv_panel_460`, `ir_panel`
+  (thermogram from the rules' `Thermal`) and `fire_cabinet` (flames, smoke plume, firelight), ported from stations.js
+  with targets, live parts, ladders and effects as data; the emergency effects `smoke` and `overheat`.
+  `StationTests`: each station's `StationData` (live parts, targets with boxes and facings, approach, stands) equals
+  the trace input at every slot in `tests/parity/traces`; the traces were not regenerated.
+- `godot.yml`'s `godot-test` renders the world under Xvfb (Mesa software OpenGL) and uploads `godot-screenshots`.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,631,876,516 tokens (16,828 in / 5,550,200 out / 26,794,128 cache write / 1,599,515,360 cache read), API-equivalent cost $578.99 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
+
 ### Godot setup: project, .NET 10, data export, CI ([#84](https://github.com/farevalon/hv_game/pull/84), not merged yet)
 
 #### Added
