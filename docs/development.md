@@ -415,6 +415,36 @@ Copy `trailer.mp4` and `poster.jpg` to `web/assets/trailer/`. The scene windows 
 after re-recording, check the frames and adjust `SCENES`. The docs and the README link to the published copy on
 GitHub Pages (`/play/assets/trailer/`), so the docs build needs no copy of the video.
 
+## Safety assistant (version 1.1)
+
+Design, protection and the Render steps: [Version 1.1: safety assistant](deploy-v11.md).
+
+- **Python side** (`src/hv_game/assistant/`): `knowledge.py` (safety-basis chunks by heading with source ids, pool
+  values, prompts; also exported to `web/data/knowledge.json` and `prompts.json`), `config.py` (one
+  pydantic-settings object: `OPENROUTER_API_KEY`, `HVGAME_ACCESS_CODE`, `HVGAME_ASSISTANT_MODEL` from an allow-list,
+  rate limits; secrets as `SecretStr`), `llm.py` (the one LLM factory: `ChatOpenAI` on OpenRouter with
+  `usage: {include: true}`), `search.py` (BM25), `tools.py` (`search_safety_basis`, `get_pool_value`,
+  `get_run_report`, bound per question), `models.py` (bounded request/response shapes, `extra="forbid"`) and
+  `agent.py` (the loop: at most 5 tool steps, then one answer without tools; unknown tools and tool errors become
+  tool messages; usage per call to `data/assistant_usage.csv`). Prompts live in `prompts/assistant_system.md` and
+  `prompts/assistant_human.md`; `agent.fill` refuses a template whose placeholders differ from what the code passes.
+- **Server** (`src/hv_game/server/`): `app.py` (`create_app(settings, llm_factory, knowledge, web_dir)`, so tests
+  pass fakes) and `security.py` (pure: `host_name`, `is_local`, `code_matches`, `RateLimiter`; `main.py` reuses
+  `host_name` for the kanban routes).
+- **Browser side** (`web/js/`): `assistantclient.js` (transport and usage totals, injected `fetch`/storage),
+  `flameoffer.js` (pure: offers, failure context, run context, flame spots), `flame.js` (the three.js flame,
+  display only) and the panel in `ui.js` (`assistantAnswerHtml`, `Ui.assistant`). `main.js` creates the flame only
+  after `GET /api/assistant/status` answers `enabled: true`.
+- **Tests, no network or key**: `tests/test_assistant_knowledge.py`, `tests/test_assistant_agent.py` (LangChain
+  `FakeMessagesListChatModel` with a `bind_tools` override), `tests/test_assistant_server.py` (FastAPI `TestClient`,
+  monkeypatched failures; the key never appears in a response), `tests/test_render_blueprint.py` and
+  `tests/js/assistant.test.mjs` (fake `fetch`, zone clearance of the flame at every slot, no current-station
+  answers in the context). `node scripts/assistant_smoke.mjs <url>` is an optional headless check of the panel with
+  a faked API (needs Playwright via `PW_NODE_MODULES`; never a visible window).
+- **Real calls** cost money: only with the maintainer's consent, through `uv run python main.py --app` with the key
+  loaded into the environment (never printed). Record calls, tokens and cost from `data/assistant_usage.csv` (or
+  `HVGAME_USAGE_LOG`) in the CHANGELOG.
+
 ## Lint and pre-commit
 
 ```bash

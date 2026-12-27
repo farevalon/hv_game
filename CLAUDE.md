@@ -14,6 +14,8 @@ uv run python main.py                     # export cases + serve game at http://
 uv run python main.py --no-serve          # only write web/data/cases.json (+ the Unity copy)
 uv run hv-game export --unity            # write unity/Assets/StreamingAssets/cases.json (--check: fail if stale)
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
+uv run python main.py --app               # v1.1: export, then the FastAPI app (game + safety assistant) on 127.0.0.1
+node scripts/assistant_smoke.mjs <url>    # optional headless check of the assistant panel with a faked API (Playwright)
 uv run hv-game validate                   # check cases/pool.yaml against the schema
 uv run hv-game cases --seed 42            # which 5 cases a seed selects
 uv run hv-game cases --seed 42 --release v2.0   # the same within a release subset (pool `releases`)
@@ -195,7 +197,37 @@ Two halves joined by one JSON file:
   New Unity code and assets need their `.meta`
   files committed.
 
+- **Safety assistant (version 1.1, T-313 to T-317; `docs/deploy-v11.md`)**: the only place the project makes LLM
+  calls, and only on the server, never in the browser and never on GitHub Pages. `src/hv_game/assistant/`:
+  `knowledge.py` (docs/safety-basis.md chunks by `##`/`###` heading with ids `S<n>` and docs anchors, pool values
+  without steps/answers, `prompts/*.md`; the web export also writes `web/data/knowledge.json` and `prompts.json`),
+  `config.py` (the one settings object, pydantic-settings, secrets as `SecretStr`, `env_ignore_empty`; model
+  allow-list, default `google/gemini-2.5-flash-lite`), `llm.py` (the one LLM factory: LangChain `ChatOpenAI` on
+  OpenRouter, `extra_body={"usage": {"include": True}}`), `search.py` (BM25), `tools.py` (`search_safety_basis`,
+  `get_pool_value`, `get_run_report`, built per question with numbered sources), `models.py` (bounded request and
+  answer shapes, `extra="forbid"`), `agent.py` (at most 5 tool steps, then one answer without tools; unknown tools
+  and tool errors become tool messages; `fill` checks prompt placeholders; per-call usage CSV without question text
+  in `data/`, gitignored). `src/hv_game/server/`: `app.py` (`create_app`: static `web/` at `/` and `/play/`,
+  `GET /api/assistant/status`, `POST /api/assistant`; LLM errors become short messages, never exception text) and
+  `security.py` (pure: `host_name` (also used by main.py), `is_local`, constant-time `code_matches`, `RateLimiter`).
+  Protection: with `HVGAME_ACCESS_CODE` set every question needs it (`X-Access-Code`); without one only localhost
+  (Host header and client address) may ask; per-visitor rate limit and size limits; the OpenRouter key's spending
+  limit is set by the maintainer. Never log questions or the key. Browser: `assistantclient.js` (transport, access
+  code in sessionStorage, usage totals), `flameoffer.js` (pure: which result events get a "Want to know why?" offer,
+  `failureContext`, `runContext`, `flameHome`/`flameSpot` outside every zone; it polls `game.results`, so game.js and
+  its C# twin stay unchanged), `flame.js` (the blue flame: additive sprites, a soft light, an invisible aim sphere;
+  display only, no collider; gentle with Reduce flashing) and the panel in `ui.js` (`assistantAnswerHtml`,
+  `Ui.assistant`, `assistantAvailable`). `main.js` creates the flame and shows the summary/report buttons only after
+  the status answers `enabled: true`, so GitHub Pages and the plain static server stay exactly version 1. Render:
+  `render.yaml`'s `hv-safety-trainer-v11` Python service (secrets `sync: false`); agents never deploy it.
+
 Invariants that span files:
+
+- **The assistant never gives away the station being played**: during play `runContext` sends finished stations,
+  the current station's mistakes so far and the failure, never its steps, options, answers, recommendation or
+  common mistake (Node test); the server's models reject other fields and the system prompt forbids the solution.
+  The panel opens during play only through the flame (E), otherwise from the case summary and the report; the clocks
+  stop while it is open (`ui.open`).
 
 - **Seed parity**: Python, JS and C# (`rules/HvGame.Rules/Runtime/Selection.cs`) selection must give the same cases and emergency for a seed (`select_indices`/
   `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds live in
@@ -310,7 +342,8 @@ this section for the project's specifics:
   stays text (Force Text). Nothing else uses LFS (v1's `web/assets/` stays plain git); CI jobs other than the Unity
   build check out without LFS files to stay within GitHub's free quota.
 - CHANGELOG: one section per PR with a usage line from `scripts/usage.py` (Claude Code tokens and API-equivalent cost via ccusage, an estimate at API list prices, not a bill;
-  the game itself makes no LLM calls).
+  the game makes LLM calls only through the version 1.1 assistant server: add an "OpenRouter usage" line from the
+  assistant's usage records when a PR made real calls).
 - Docs: MkDocs `readthedocs` theme, `mkdocs build --strict`; Pages = docs at `/`, game at `/play/`, dashboard at
   `/kanban/` (assembled by `scripts/assemble_site.sh`, called from `.github/workflows/pages.yml` and from `render.yaml`,
   the Render static-site Blueprint with the same layout; Render is suspended, GitHub Pages is the live host).

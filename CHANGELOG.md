@@ -6,6 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 1.1: RAG safety assistant (T-313–T-317) (PR link pending, not merged yet)
+
+#### Added
+
+- T-313: `hv_game.assistant.knowledge` splits `docs/safety-basis.md` by heading into chunks with source ids and
+  docs anchors and collects the pool's exact values (no case steps or answers); `prompts/assistant_system.md` and
+  `prompts/assistant_human.md` hold the prompts with named placeholders. `main.py` and `hv-game export` also write
+  `web/data/knowledge.json` and `prompts.json` (gitignored).
+- T-314: the agent in Python (`src/hv_game/assistant/`): one pydantic-settings object, one LangChain `ChatOpenAI`
+  factory on OpenRouter with `usage: {include: true}`, tools `search_safety_basis` (BM25, numbered sources),
+  `get_pool_value` and `get_run_report`, at most 5 tool steps, unknown tools and tool errors as text, bounded
+  request models, per-call usage log without question text; a provider 502 is retried once, and after tool results
+  the model gets them as plain text (Gemini sometimes returns an empty response after a tool result). Default model `google/gemini-2.5-flash-lite` (cheap,
+  tool-capable; allow-list with `openai/gpt-4.1-nano` and `mistralai/mistral-small-3.2-24b-instruct`).
+- T-315: `src/hv_game/server/`: a FastAPI app that serves the game and `GET /api/assistant/status` +
+  `POST /api/assistant`, protected by an access code (constant-time; without one only localhost), a per-visitor
+  rate limit and size limits; LLM failures become short messages that never echo the key. `uv run python main.py
+  --app` runs it; `render.yaml` gains the `hv-safety-trainer-v11` Python web service (secrets set in the
+  dashboard; not deployed).
+- T-316: the assistant as a **blue flame** in the scene (`web/js/flame.js`, display only, outside every zone):
+  `E` on it opens the chat panel (clocks paused); after a failure it floats over and offers "Want to know why?"
+  with the failure context (`web/js/flameoffer.js`, pure). The case summary and the report get an ask button. The
+  panel (`ui.js`) shows answers with linked numbered sources, the tool calls, the running cost and the access code
+  field. Without the server's status (GitHub Pages, static server) the game stays version 1.
+  `scripts/assistant_smoke.mjs`: optional headless check of the panel with a faked API.
+- T-317: `docs/deploy-v11.md` (design, why the agent runs on the server, protection, Render steps with the
+  OpenRouter spending limit, cost), user guide section and FAQ, README short guide, CLAUDE.md, development docs,
+  API reference, versions table, `.env.example`.
+
+#### Changed
+
+- Dependencies: `fastapi`, `uvicorn`, `langchain-openai`, `pydantic-settings` (dev: `httpx`).
+- `main.py` reuses `hv_game.server.security.host_name` for the kanban routes.
+
+#### Usage
+
+**OpenRouter usage:** 15 calls, 17,170 tokens (16,416 in / 754 out), $0.0017 (source: the assistant's usage records of the test calls through `main.py --app`, model google/gemini-2.5-flash-lite; misses about six attempts that OpenRouter answered with 502 "Provider returned an empty response" and four refused by the key's guardrails (404), which are not recorded).
+
+**Claude Code usage:** 1 session, 1,626,673,023 tokens (16,790 in / 5,536,499 out / 26,749,423 cache write / 1,594,370,311 cache read), API-equivalent cost $577.46 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). Same window as #28–#83 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 3 plan (Godot) ([#82](https://github.com/farevalon/hv_game/pull/82), not merged yet)
 
 #### Added
