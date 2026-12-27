@@ -1,0 +1,78 @@
+#nullable enable
+
+using Godot;
+
+namespace HvGame.World
+{
+    /// <summary>
+    /// Turns a <see cref="SitePlan"/> into Godot nodes (T-294): textured boxes and cylinders, post insulators, the
+    /// route line, v1's props, and static colliders on the solid parts and the ground (for the camera pull-in and the
+    /// aim ray; movement uses the plan's footprints). Holds no sizes of its own.
+    /// </summary>
+    public static class SiteBuilder
+    {
+        /// <summary>Physics layer of the site's and the stations' solid parts (camera pull-in, aim ray).</summary>
+        public const uint SolidLayer = 1;
+
+        /// <summary>Physics layer of the aimable things (targets, live parts, the SCADA screen): areas, not obstacles.</summary>
+        public const uint AimLayer = 2;
+
+        /// <summary>Builds the site under a new node "Site"; <paramref name="tank"/> gets the tank's mesh.</summary>
+        public static Node3D Build(SitePlan plan, out MeshInstance3D? tank)
+        {
+            tank = null;
+            var root = new Node3D { Name = "Site" };
+            var live = 0; // index in the rules' background list (BackgroundLive keeps the parts' order)
+            foreach (var part in plan.Parts)
+            {
+                var node = Make(part);
+                node.Position = new Vector3((float)part.X, (float)part.Y, (float)part.Z);
+                node.RotationDegrees = new Vector3(0, (float)part.YawDeg, 0);
+                root.AddChild(node);
+                if (part.HasCollider)
+                {
+                    node.AddChild(Shapes.Collider("Collider", part.W, part.H, part.D, SolidLayer));
+                }
+                if (part.Kind == SitePartKind.Live)
+                {
+                    var area = AimArea.Box(part.W, part.H, part.D);
+                    area.Hit = new HvGame.Rules.Hit(null, null, part.Label ?? part.Name) { Live = live++ };
+                    node.AddChild(area);
+                }
+                if (part.Name == SitePlan.TankName)
+                {
+                    tank = Shapes.MeshOf(node);
+                    tank.MaterialOverride = (Material)tank.MaterialOverride.Duplicate(); // its own: the overheat glow
+                }
+            }
+            foreach (var prop in plan.Props)
+            {
+                var model = Shapes.Model(prop.File, prop.HeightM);
+                if (model == null)
+                {
+                    continue; // no copy of web/assets: v1 shows nothing either
+                }
+                model.Position = new Vector3((float)prop.X, 0, (float)prop.Z);
+                model.RotationDegrees = new Vector3(0, (float)prop.YawDeg, 0);
+                root.AddChild(model);
+            }
+            return root;
+        }
+
+        private static Node3D Make(SitePart part)
+        {
+            if (part.Kind == SitePartKind.Route)
+            {
+                return Shapes.Box(part.Name, part.W, part.H, part.D, Materials.Unshaded(part.Colour));
+            }
+            var material = Materials.For(part.Surface, part.Colour, part.Kind == SitePartKind.Live);
+            return part.Shape switch
+            {
+                SiteShape.Insulator => Shapes.Insulator(part.Name, part.W / 2, part.H, material),
+                SiteShape.Cylinder => Shapes.Cylinder(part.Name, part.W, part.H, material),
+                _ when part.Round => Shapes.Bar(part.Name, part.W, part.H, part.D, material),
+                _ => Shapes.Box(part.Name, part.W, part.H, part.D, material),
+            };
+        }
+    }
+}

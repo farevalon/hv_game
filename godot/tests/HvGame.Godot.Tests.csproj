@@ -23,4 +23,12 @@
     <Compile Include="../../rules/HvGame.Rules.Tests/TraceJson.cs" Link="Shared/TraceJson.cs" />
     <Compile Include="../../rules/HvGame.Rules.Tests/RepoData.cs" Link="Shared/RepoData.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The game's pure plan code (no Godot types; T-294-T-296), compiled in as links: the Godot node builders stay
+         out, so these tests need no Godot runtime. Keep the list in step with CLAUDE.md (Godot architecture). -->
+    <Compile Include="../src/World/SiteDimensions.cs" Link="Game/World/SiteDimensions.cs" />
+    <Compile Include="../src/World/Surface.cs" Link="Game/World/Surface.cs" />
+    <Compile Include="../src/World/Look.cs" Link="Game/World/Look.cs" />
+    <Compile Include="../src/World/SitePlan.cs" Link="Game/World/SitePlan.cs" />
+  </ItemGroup>
 </Project>
