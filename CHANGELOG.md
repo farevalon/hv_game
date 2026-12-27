@@ -55,6 +55,8 @@ All notable changes to this project are documented here. The format follows
   `Origin` whose host differs from the Host header.
 - T-324: during play "Explain this failure" asks only why ("Why was that wrong? Explain the safety principle
   behind it."); between stations and in the report it still asks for the safe way (`ui.js explainQuestion`).
+- T-325: at most 3 tool calls run per model reply (the rest get "skipped: at most 3 tool calls per step"), and
+  the tool results the 502 fallback sends as plain text are bounded to 8,000 characters.
 
 #### Usage
 

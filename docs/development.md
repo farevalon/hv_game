@@ -425,8 +425,8 @@ Design, protection and the Render steps: [Version 1.1: safety assistant](deploy-
   rate limits; secrets as `SecretStr`), `llm.py` (the one LLM factory: `ChatOpenAI` on OpenRouter with
   `usage: {include: true}`), `search.py` (BM25), `tools.py` (`search_safety_basis`, `get_pool_value`,
   `get_run_report`, bound per question), `models.py` (bounded request/response shapes, `extra="forbid"`) and
-  `agent.py` (the loop: at most 5 tool steps, then one answer without tools; unknown tools and tool errors become
-  tool messages; usage per call to `data/assistant_usage.csv`). Prompts live in `prompts/assistant_system.md` and
+  `agent.py` (the loop: at most 5 tool steps of at most 3 calls each, then one answer without tools; unknown tools
+  and tool errors become tool messages; usage per call to `data/assistant_usage.csv`). Prompts live in `prompts/assistant_system.md` and
   `prompts/assistant_human.md`; `agent.fill` refuses a template whose placeholders differ from what the code passes.
 - **Server** (`src/hv_game/server/`): `app.py` (`create_app(settings, llm_factory, knowledge, web_dir)`, so tests
   pass fakes) and `security.py` (pure: `host_name`, `is_local`, `code_matches`, `RateLimiter`; `main.py` reuses
