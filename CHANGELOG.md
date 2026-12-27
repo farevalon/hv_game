@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Version 3 plan (Godot) ([#82](https://github.com/farevalon/hv_game/pull/82), not merged yet)
+
+#### Added
+
+- T-268: `docs/godot-v3-plan.md`, the version 3 plan for the maintainer's approval: the decisions of 2026-12-27
+  (Godot 4.8 with .NET 10, C# with the shared rules and a spike first, Compatibility renderer, VR tested on Quest
+  and PC Link), scope (3.0.0 desktop with all 12 cases, 3.1.0 VR), milestones M0–M4 with tasks T-290–T-310 in the
+  backlog, a timeline of about 15 agent days and the risks. In the docs nav; `docs/versions.md` links it.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,491,757,377 tokens (15,230 in / 4,899,132 out / 25,027,708 cache write / 1,461,815,307 cache read), API-equivalent cost $529.10 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#81 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 2 playable on GitHub Pages at /v2/unity/ ([#81](https://github.com/farevalon/hv_game/pull/81), not merged yet)
 
 #### Added
