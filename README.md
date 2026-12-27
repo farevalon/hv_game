@@ -115,12 +115,13 @@ src/hv_game/
   cli.py                hv-game command
 rules/                  version 2: C# rules library (HvGame.Rules, netstandard2.1, also a local Unity package) + NUnit tests
 global.json             pins the .NET SDK to 8.0.x for rules/
+godot/                  version 3: Godot 4.8 .NET desktop game (Compatibility renderer, C#, references rules/); built in CI only
 unity/                  version 2: Unity 6000.7.1f1 project (URP, WebGL, Input System; Boot scene + start screen, tests)
 web/                    static game (three.js, no build): index.html, js/, css/, vendor/, assets/ (CC0 models, textures), kanban/ dashboard
 kanban/board.json       agent tasks (planner, researcher, executor, reviewer, tester, generalist)
 .claude/agents/         the project's Claude Code agents
 docs/                   MkDocs site (readthedocs theme) incl. safety-basis.md
-scripts/                kanban.py, usage.py, check_tools.py, parity.py, traces.mjs, unity.py (Unity tests/build)
+scripts/                kanban.py, usage.py, check_tools.py, parity.py, traces.mjs, unity.py (Unity tests/build), godot.py (Godot CI checks)
 tests/                  pytest + tests/js (node --test) + tests/parity (shared seed/zone fixtures, traces/ of game.js runs)
 ```
 

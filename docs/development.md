@@ -380,6 +380,32 @@ and did not finish within 30 minutes on the maintainer's laptop (stopped at the 
   WebGL), never a visible window; open `/unity/?seed=42&release=v2.0` and wait for the console line
   `[Boot] seed 42, release v2.0: ...`.
 
+## Godot project (version 3)
+
+`godot/` is the desktop game of version 3 ([plan](godot-v3-plan.md)): Godot 4.8 .NET, the Compatibility renderer,
+C# with the shared rules (`HvGame.csproj`, net10.0, `ProjectReference` to `rules/HvGame.Rules`). **Godot itself runs
+only in CI** (`.github/workflows/godot.yml`): no editor, export templates or exports on the maintainer's laptop. The
+local checks need only the .NET 10 SDK (on D:, see [Tools](tools.md)):
+
+```bash
+uv run hv-game export --out godot/data/cases.json   # the pool for the game (gitignored)
+cd godot
+dotnet build HvGame.sln     # compiles the game against GodotSharp from NuGet (no Godot needed)
+dotnet test tests           # pure tests: the pool loads, one trace replays through the rules
+```
+
+- `godot/global.json` pins the .NET SDK (10.0.x) and `Godot.NET.Sdk` (4.8.x); run `dotnet` from `godot/` so it
+  applies. The workflow's `GODOT_VERSION` must equal the `Godot.NET.Sdk` version (`tests/test_godot.py`).
+- `scenes/main.tscn` with `src/Main.cs` is the M0 spike scene: it loads `res://data/cases.json` with `PoolLoader` and
+  draws seed 42. With the user argument `--smoke` it prints `[Boot] seed 42: <cases> + <emergency>` and quits (exit
+  code 0, or 1 on an error); `uv run python scripts/godot.py smoke -- <command>` runs the command and compares the
+  line with the Python draw (`select_run`).
+- `godot/tests` (NUnit, net10.0) compiles the rules tests' `Traces.cs`, `TraceJson.cs` and `RepoData.cs` as links, so
+  the trace replay is shared, not copied; it has a `.gdignore` and is excluded from the game assembly.
+- Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
+  `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
+  `export_credentials.cfg`, which is gitignored.
+
 ## Unity UI (version 2)
 
 The screens of version 2.0 are designed on [Unity UI (v2.0 wireframes)](unity-ui.md): one wireframe per screen

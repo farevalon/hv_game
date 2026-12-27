@@ -1,0 +1,16 @@
+# Godot editor cache and import data (rebuilt by `godot --headless --import`)
+.godot/
+# Exported by `uv run hv-game export --godot` (T-292) and copied by scripts/godot_assets.py
+data/
+assets/
+# Export output (CI artifact, never committed) and export secrets
+/build/
+export_credentials.cfg
+# .NET build output of the game and the tests
+bin/
+obj/
+tests/bin/
+tests/obj/
+tests/TestResults/
+*.user
+.vs/

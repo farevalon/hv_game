@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure tests of the Godot game (no Godot process): `dotnet test` from godot/ (godot/global.json: SDK 10).
+       The trace replay is shared with the rules tests: their Trace/Replay, TraceJson and RepoData sources are
+       compiled in here as links, not copied. Godot-runtime tests (gdUnit4Net [RequireGodotRuntime]) come later. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../rules/HvGame.Rules/HvGame.Rules.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../rules/HvGame.Rules.Tests/Traces.cs" Link="Shared/Traces.cs" />
+    <Compile Include="../../rules/HvGame.Rules.Tests/TraceJson.cs" Link="Shared/TraceJson.cs" />
+    <Compile Include="../../rules/HvGame.Rules.Tests/RepoData.cs" Link="Shared/RepoData.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,128 @@
+name: Godot
+
+# Version 3 (Godot 4.8 .NET, desktop first; docs/godot-v3-plan.md). Godot runs only here, never on the laptop.
+# M0 spike (T-290): the pure tests, the main scene headless in the editor, and the Windows export.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "godot/**"
+      - "rules/**"
+      - "cases/**"
+      - "tests/parity/**"
+      - "scripts/godot.py"
+      - ".github/workflows/godot.yml"
+  pull_request:
+    paths:
+      - "godot/**"
+      - "rules/**"
+      - "cases/**"
+      - "tests/parity/**"
+      - "scripts/godot.py"
+      - ".github/workflows/godot.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8.0 # equal to Godot.NET.Sdk in godot/global.json
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  godot-test:
+    name: godot-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: godot/global.json # SDK 10.0.x
+      - run: uv sync --locked
+      - run: uv run hv-game export --out godot/data/cases.json
+      - name: Pure tests (pool and one trace through the rules)
+        working-directory: godot
+        run: dotnet test tests
+      - name: Set up Godot (.NET)
+        uses: chickensoft-games/setup-godot@v2.5.0
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: true
+          include-templates: false
+          # outside godot/ (the action's default install folder is ./godot, the project here)
+          path: .godot-engine
+          downloads-path: .godot-downloads
+          bin-path: .godot-bin
+      - run: godot --version
+      - name: Build the game assembly
+        working-directory: godot
+        run: dotnet build HvGame.sln
+      - name: Import the project
+        run: godot --headless --path godot --import
+      - name: Main scene headless (rules in the Godot runtime)
+        run: uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke
+
+  godot-export:
+    name: godot-export
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: godot/global.json
+      - run: uv sync --locked
+      - run: uv run hv-game export --out godot/data/cases.json
+      - name: Set up Godot (.NET) with the export templates
+        uses: chickensoft-games/setup-godot@v2.5.0
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: true
+          include-templates: true
+          path: .godot-engine
+          downloads-path: .godot-downloads
+          bin-path: .godot-bin
+      - name: Import the project
+        run: godot --headless --path godot --import
+      - name: Export Windows Desktop (no signing)
+        run: |
+          mkdir -p godot/build/windows
+          godot --headless --path godot --export-release "Windows Desktop" "$GITHUB_WORKSPACE/godot/build/windows/HvGame.exe"
+          ls -la godot/build/windows
+          du -sh godot/build/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-windows
+          path: godot/build/windows
+          retention-days: 30
+          if-no-files-found: error
+
+  godot-smoke-windows:
+    name: godot-smoke-windows
+    needs: godot-export
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with:
+          name: godot-windows
+          path: godot-windows
+      - name: Start the exported player headless
+        run: uv run python scripts/godot.py smoke -- godot-windows/HvGame.console.exe --headless -- --smoke

@@ -195,6 +195,18 @@ Two halves joined by one JSON file:
   New Unity code and assets need their `.meta`
   files committed.
 
+- **Godot game (`godot/`, version 3, desktop first)**: Godot 4.8 .NET (`project.godot`, Compatibility renderer;
+  `HvGame.csproj` net10.0 with a `ProjectReference` to `rules/HvGame.Rules`, unchanged; `godot/global.json` pins SDK
+  10.0.x and `Godot.NET.Sdk`, equal to `GODOT_VERSION` in `godot.yml`; keep the csproj's `Sdk="Godot.NET.Sdk"` without
+  a version). Plan: `docs/godot-v3-plan.md`. M0 spike (T-290): `scenes/main.tscn` + `src/Main.cs` load
+  `res://data/cases.json` with `PoolLoader` and draw seed 42; `--smoke` (user argument) prints `[Boot] seed 42: ...`
+  and quits, and `scripts/godot.py smoke -- <cmd>` compares the line with the Python draw. `godot/tests` (net10.0
+  NUnit, `.gdignore`, excluded from the game assembly) links the rules tests' `Traces.cs`/`TraceJson.cs`/`RepoData.cs`
+  (never copy them) and replays one trace. **Godot never runs on the laptop**: the editor, templates and exports run
+  only in `.github/workflows/godot.yml`; locally only `dotnet build godot/HvGame.sln` and `dotnet test` from `godot/`.
+  Export preset `Windows Desktop` in `export_presets.cfg` (no signing; `export_credentials.cfg` is gitignored).
+  No Android/Quest work before T-304.
+
 Invariants that span files:
 
 - **Seed parity**: Python, JS and C# (`rules/HvGame.Rules/Runtime/Selection.cs`) selection must give the same cases and emergency for a seed (`select_indices`/
