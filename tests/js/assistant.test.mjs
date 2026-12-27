@@ -10,7 +10,7 @@ import {
 import {
   AssistantClient, fetchStatus, validateQuestion, addUsage, emptyTotals, totalsText, ACCESS_CODE_STORAGE_KEY, ASK_URL, STATUS_URL,
 } from "../../web/js/assistantclient.js";
-import { assistantAnswerHtml, DOCS_BASE } from "../../web/js/ui.js";
+import { assistantAnswerHtml, DOCS_BASE, explainQuestion } from "../../web/js/ui.js";
 
 const POOL = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -267,6 +267,14 @@ test("answer HTML: escaped text, linked citations, cited sources and compact too
   assert.ok(html.includes("search_safety_basis(&quot;zone &lt;x&gt;&quot;)"));
   const none = assistantAnswerHtml({ answer: "No citation.", sources: [{ n: 1, id: "S1", title: "T", url: "u", cited: false }] });
   assert.ok(none.includes('<li value="1">'), "all sources when none is cited");
+});
+
+test("'Explain this failure' asks only why during play, and for the safe way between stations and in the report", () => {
+  const play = explainQuestion("play");
+  assert.match(play, /Why was that wrong\?/);
+  assert.doesNotMatch(play, /safe way/i);
+  for (const phase of ["between_stations", "report"]) assert.match(explainQuestion(phase), /what is the safe way/);
+  assert.match(read("../../web/js/ui.js"), /send\(explainQuestion\(phase\)\)/);
 });
 
 test("inert without a server: the panel and buttons start hidden and open only after an enabled status", () => {

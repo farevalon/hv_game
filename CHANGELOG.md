@@ -53,6 +53,8 @@ All notable changes to this project are documented here. The format follows
   state what is guaranteed.
 - T-323: `POST /api/assistant` answers 415 to a Content-Type other than `application/json` and 403 to an
   `Origin` whose host differs from the Host header.
+- T-324: during play "Explain this failure" asks only why ("Why was that wrong? Explain the safety principle
+  behind it."); between stations and in the report it still asks for the safe way (`ui.js explainQuestion`).
 
 #### Usage
 

@@ -113,6 +113,16 @@ export const ASSISTANT_PHASES = Object.freeze({
 });
 
 /**
+ * The question of the "Explain this failure" button. During play it asks only why (the station is still running,
+ * and the safe way would be its solution); between stations and in the report it also asks for the safe way.
+ */
+export function explainQuestion(phase) {
+  return phase === "play"
+    ? "Why was that wrong? Explain the safety principle behind it."
+    : "Why was that wrong, and what is the safe way? Explain the failure.";
+}
+
+/**
  * HTML of one assistant answer: the text (escaped, line breaks kept) with [n] / [1, 2] citations linked to the
  * numbered sources, the sources it cites (all of them if it cites none), and the tool calls in one compact line.
  */
@@ -524,7 +534,7 @@ export class Ui {
       e.preventDefault();
       send(question.value);
     };
-    $("as-explain").onclick = () => send("Why was that wrong, and what is the safe way? Explain the failure.");
+    $("as-explain").onclick = () => send(explainQuestion(phase));
     $("as-close").onclick = onClose;
     this.assistantClose = onClose;
     error(null);
