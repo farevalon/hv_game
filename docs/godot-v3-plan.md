@@ -9,11 +9,14 @@ Inputs: the [research](godot-v3-research.md) (T-267), the [VR MVP design](godot-
 | Topic | Decision |
 |---|---|
 | Engine | Godot **4.8** (.NET build), pinned `4.8.x`; .NET 10 |
-| Language and rules | **C#**, referencing `rules/HvGame.Rules` unchanged; a spike first (M0). If the Quest APK fails, a GDScript copy of the rules for the Quest only, checked against `tests/parity` |
+| Language and rules | **C#**, referencing `rules/HvGame.Rules` unchanged; a desktop spike first (M0), the Quest spike at the start of M4 (T-304). If the Quest APK fails, a GDScript copy of the rules for the Quest only, checked against `tests/parity` |
 | Renderer | **Compatibility** on desktop and Quest |
 | VR testing | Quest standalone (APK, developer mode) and PC VR through Quest Link |
 | Repository | one repository, `godot/` next to `web/` (v1) and `unity/` (v2): one folder per engine, desktop and VR built from the same project ([layout](versions.md#repository-layout)) |
 | Builds | in CI only (`godot.yml`); the laptop runs `dotnet test` and, through `run-capped`, headless Godot tests |
+
+**Desktop first** (maintainer, 2026-12-27): M0–M3 contain no VR or Android work, not even the Quest test build;
+VR starts with M4 after the desktop release v3.0.0.
 
 Defaults this plan assumes (change any of them when approving):
 
@@ -47,14 +50,13 @@ hand tracking, multiplayer.
 Estimates are agent working days, with builds in CI. Each milestone is one PR of 3–5 tasks (one commit per task),
 as the PR grouping rule asks.
 
-### M0. Spike: rules in Godot on Windows and Quest (about 1 day, decision gate)
+### M0. Spike: rules in Godot on Windows (about 1 day)
 
 | Task | What | Done when |
 |---|---|---|
-| T-290 | `godot/` Godot 4.8 .NET project (`project.godot`, `HvGame.csproj` with a `ProjectReference` to the rules, `godot/global.json` SDK 10.0.x, `.gitignore` for `.godot/`), a C# test that loads `cases.json` with `PoolLoader` and replays one trace from `tests/parity/traces/`; a minimal `godot.yml` that runs it headless and exports a Windows build and an arm64 debug APK (UseMonoRuntime workaround for godot#109655 if needed) | CI green with both artifacts and their sizes in the PR; the maintainer starts the APK on the Quest and reports whether the test scene runs |
+| T-290 | `godot/` Godot 4.8 .NET project (`project.godot`, `HvGame.csproj` with a `ProjectReference` to the rules, `godot/global.json` SDK 10.0.x, `.gitignore` for `.godot/`), a C# test that loads `cases.json` with `PoolLoader` and replays one trace from `tests/parity/traces/`; a minimal `godot.yml` that runs it headless and exports a Windows build | CI green with the Windows artifact and its size in the PR; the maintainer starts the build and sees the test scene |
 
-Gate: if the APK fails and the workaround does not help, the Quest uses a GDScript rules copy (planned in M4 as
-T-310); the desktop plan does not change. If an add-on fails on 4.8, fall back to 4.7.2 only after asking.
+If GdUnit4 fails on 4.8, fall back to 4.7.2 only after asking. The Quest question (C# on Android) waits for T-304.
 
 ### M1. Foundation: data, CI, site, desktop player (about 3 days)
 
@@ -62,7 +64,7 @@ T-310); the desktop plan does not change. If an add-on fails on 4.8, fall back t
 |---|---|---|
 | T-291 | Rules tests and root `global.json` to .NET 10 (`check_tools.py`, CI `rules` job, CLAUDE.md) | `dotnet test rules` green on SDK 10 locally and in CI |
 | T-292 | `hv-game export --godot` (writes `godot/data/cases.json`, `--check`) and `scripts/godot_assets.py` copying `web/assets/` into `godot/assets/` (both gitignored), called by CI | pytest covers both; a stale export fails `--check` |
-| T-293 | `godot.yml` complete: `rules`, `godot-test` (gdUnit4Net, GdUnit4 headless), `godot-export` (Windows, APK, size budget check), caches for templates and the Android SDK; path filters; job names for the ruleset | a change under `godot/` runs the jobs; budgets set from M0's sizes |
+| T-293 | `godot.yml` complete: `rules`, `godot-test` (gdUnit4Net, GdUnit4 headless), `godot-export` (Windows, size budget check), caches for the export templates; path filters; job names for the ruleset | a change under `godot/` runs the jobs; budgets set from M0's sizes |
 | T-294 | Site from the pool `layout`: ground, perimeter fence with the gate, route line, the unfenced transformer with bushings, props and CC0 textures (scene.js and Unity's `SitePlan` as references); background live parts equal to the traces' | a Godot test compares the background live parts with the trace input; a CI screenshot of the site |
 | T-295 | Desktop player and input: one `GameActions` layer (InputMap: v1 keys, gamepad), `DesktopRig` (CharacterBody3D, third person by default, `V` first person, camera pulled in by obstacles), the worker model and animations from `Worker.glb`; feet x/z, elevation and `Bumped` passed to `Game.Update` | headless tests drive the actions; walking into a live zone emits `electrocuted` |
 
@@ -88,13 +90,13 @@ T-310); the desktop plan does not change. If an add-on fails on 4.8, fall back t
 
 | Task | What | Done when |
 |---|---|---|
-| T-304 | XR setup: OpenXR enabled, vendors plugin 5.2.x (Quest loader), XR Tools; start-up picks `XrRig` when OpenXR initialises, else `DesktopRig` (`--xr-mode off` forces desktop); pause while the headset is off | the APK starts in VR on the Quest and on PC through Link; desktop unchanged |
+| T-304 | Quest spike, then XR setup: first an arm64 debug APK with the rules referenced (UseMonoRuntime workaround for godot#109655 if needed) and the Android SDK cached in `godot.yml`, which the maintainer starts on the Quest (gate: if it fails, T-310); then OpenXR enabled, vendors plugin 5.2.x (Quest loader), XR Tools; start-up picks `XrRig` when OpenXR initialises, else `DesktopRig` (`--xr-mode off` forces desktop); pause while the headset is off | the APK starts in VR on the Quest and on PC through Link; desktop unchanged |
 | T-305 | VR movement: teleport arc (left), snap turn (right), comfort vignette, optional smooth movement; a teleport target in a live working zone counts as walking in; ladders | rules tests for teleport into a zone; comfort settings stored |
 | T-306 | World-space panels: the M2 panels on `viewport_2d_in_3d` quads (in the scene or on the wrist) with the laser pointer; the Touch controller action map feeding `GameActions` | every panel works with the pointer in a headless XR test or on the device |
 | T-307 | VR safety and comfort: gentle arc flash (dim fade, sound, haptics; "Reduce flashing" on by default in VR), death fade without moving the camera | flash schedule test; no camera moves in VR |
 | T-308 | Quest performance: at least 72 fps (frame-time capture on the device), texture sizes, draw calls, lighting | the maintainer's capture shows ≥ 72 fps on the test route |
 | T-309 | Docs and release: VR install (sideloading), controls, comfort; tester and maintainer play test on Quest and Link; tag `v3.1.0` | the maintainer approves the release |
-| T-310 | Only if the M0 gate failed: GDScript copy of the rules for the Quest, replaying `tests/parity` traces in GdUnit4 | parity tests pass in CI |
+| T-310 | Only if the Quest spike in T-304 failed: GDScript copy of the rules for the Quest, replaying `tests/parity` traces in GdUnit4 | parity tests pass in CI |
 
 ### After 3.1.0
 
@@ -105,19 +107,20 @@ T-310); the desktop plan does not change. If an add-on fails on 4.8, fall back t
 
 | Milestone | Effort | Running total |
 |---|---|---|
-| M0 spike | ~1 day | 1 day |
+| M0 desktop spike | ~1 day | 1 day |
 | M1 foundation | ~3 days | 4 days |
 | M2 the game on desktop | ~5 days | 9 days |
 | M3 desktop release v3.0.0 | ~1 day + your play test | ~10 days |
-| M4 VR, release v3.1.0 | ~5 days + your Quest tests | ~15 days |
+| M4 VR, release v3.1.0 (starts with the Quest spike) | ~5–6 days + your Quest tests | ~16 days |
 
 The estimates assume the laptop's limits (at most 2 agents, builds only in CI) and CI runs of about 15–25 minutes
 per export. Your play tests and Quest checks come on top.
 
 ## Risks
 
-1. **C# on the Quest** (experimental in Godot): M0 tests it first; fallback T-310.
-2. **Add-ons on Godot 4.8** (XR Tools, GdUnit4 list 4.7): pinned in M0; fallback 4.7.2 only after asking.
+1. **C# on the Quest** (experimental in Godot): tested at the start of M4 (desktop first); if it fails, T-310 (a
+   GDScript rules copy for the Quest, about 3–4 days more) delays v3.1.0, not v3.0.0.
+2. **Add-ons on Godot 4.8** (XR Tools, GdUnit4 list 4.7): GdUnit4 pinned in M0, XR Tools in T-304; fallback 4.7.2 only after asking.
 3. **Station look and size of M2:** 13 station types are most of the work; v1's builders are the reference and the
    trace fixtures keep the rule geometry equal.
 4. **Quest frame rate:** measured in T-308; the Compatibility renderer and v1's light models keep the budget low.
