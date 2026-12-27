@@ -1,0 +1,56 @@
+"""One settings object for the safety assistant and its server, read from the environment and ``.env``.
+
+Secrets (``OPENROUTER_API_KEY``, ``HVGAME_ACCESS_CODE``) are ``SecretStr``: they never show in ``repr``, logs or
+responses. On Render they are the service's secret environment variables; locally they come from ``.env``.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic import AliasChoices, Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from hv_game.cases.loader import ROOT
+
+DEFAULT_MODEL = "google/gemini-2.5-flash-lite"
+"""Cheap, tool-capable model on OpenRouter (USD 0.10 / 0.40 per million input / output tokens, checked 2026-12-27)."""
+
+ALLOWED_MODELS = (
+    DEFAULT_MODEL,
+    "openai/gpt-4.1-nano",
+    "mistralai/mistral-small-3.2-24b-instruct",
+)
+"""Models the server accepts for ``HVGAME_ASSISTANT_MODEL`` (all cheap and tool-capable, from three vendors)."""
+
+
+USAGE_LOG = ROOT / "data" / "assistant_usage.csv"
+"""Per-call usage (time, model, tokens, cost; never the question or the key), gitignored."""
+
+
+def _env(name: str) -> AliasChoices:
+    return AliasChoices(name, name.lower())
+
+
+class Settings(BaseSettings):
+    """Assistant and server settings. Environment variables win over ``.env``."""
+
+    model_config = SettingsConfigDict(
+        env_file=ROOT / ".env", env_file_encoding="utf-8", extra="ignore", populate_by_name=True
+    )
+
+    openrouter_api_key: SecretStr | None = Field(default=None, validation_alias=_env("OPENROUTER_API_KEY"))
+    model: str = Field(default=DEFAULT_MODEL, validation_alias=_env("HVGAME_ASSISTANT_MODEL"))
+    access_code: SecretStr | None = Field(default=None, validation_alias=_env("HVGAME_ACCESS_CODE"))
+    rate_per_minute: int = Field(default=6, ge=1, validation_alias=_env("HVGAME_RATE_PER_MINUTE"))
+    rate_per_day: int = Field(default=60, ge=1, validation_alias=_env("HVGAME_RATE_PER_DAY"))
+    max_tool_steps: int = Field(default=5, ge=1, le=5)
+    max_output_tokens: int = Field(default=600, ge=50, le=2000)
+    timeout_s: float = Field(default=40.0, gt=0)
+    usage_log: Path | None = Field(default=USAGE_LOG, validation_alias=_env("HVGAME_USAGE_LOG"))
+
+    @property
+    def enabled(self) -> bool:
+        """Whether the assistant can answer: a key is set and the model is on the allow-list."""
+        key = self.openrouter_api_key.get_secret_value().strip() if self.openrouter_api_key else ""
+        return bool(key) and self.model in ALLOWED_MODELS

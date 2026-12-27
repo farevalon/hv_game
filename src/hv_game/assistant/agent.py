@@ -1,0 +1,196 @@
+"""The tool-calling agent: prompts from ``prompts/*.md``, at most 5 tool steps, sources numbered per question."""
+
+from __future__ import annotations
+
+import csv
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+
+from hv_game.assistant import knowledge as kb
+from hv_game.assistant.config import Settings
+from hv_game.assistant.models import Answer, AskRequest, Context, ToolCall, Usage
+from hv_game.assistant.search import Bm25
+from hv_game.assistant.tools import SourceList, make_tools
+from hv_game.cases.loader import load_pool
+
+SITUATIONS = {
+    "play": "during play: the trainee met the blue flame on the route, usually right after a failure.",
+    "between_stations": "between stations: the trainee just finished a station and sees its summary.",
+    "report": "the run is over: the trainee reads the final report.",
+}
+SYSTEM_VARIABLES = {"situation", "current_station"}
+HUMAN_VARIABLES = {"failure", "question"}
+CAP_NOTE = "The tool limit is reached. Answer now with what the tools returned, citing sources as [n]."
+SUMMARY_CHARS = 160
+_CITATION = re.compile(r"\[(\d{1,2})\]")
+
+
+def fill(template: str, variables: dict[str, str], expected: set[str]) -> str:
+    """Fill a prompt's named ``{placeholders}``; the template and the code must name the same set."""
+    found = kb.placeholders(template)
+    if found != expected or set(variables) != expected:
+        raise ValueError(f"prompt placeholders {sorted(found)} do not match {sorted(expected)}")
+    out = template
+    for name, value in variables.items():
+        out = out.replace("{" + name + "}", value)
+    return out
+
+
+def build_messages(prompts: dict, question: str, context: Context) -> list[BaseMessage]:
+    """System and human messages for a question in its context."""
+    station = context.current_station if context.phase == "play" and context.current_station else "none"
+    system = fill(
+        prompts["system"]["text"],
+        {"situation": SITUATIONS[context.phase], "current_station": station},
+        SYSTEM_VARIABLES,
+    )
+    failure = ""
+    if context.failure:
+        f = context.failure
+        failure = "\n".join(
+            line
+            for line in (
+                f"Kind: {f.kind}",
+                f"Station: {f.case}" if f.case else "",
+                f"Voltage level: {f.voltage}" if f.voltage else "",
+                f"What happened: {f.text}",
+                f"Rule: {f.rule}" if f.rule else "",
+                f"Explanation shown in the game: {f.explanation}" if f.explanation else "",
+            )
+            if line
+        )
+    human = fill(prompts["human"]["text"], {"failure": failure, "question": question}, HUMAN_VARIABLES)
+    return [SystemMessage(system), HumanMessage(human)]
+
+
+@dataclass
+class Knowledge:
+    """The knowledge base and its BM25 index, built once per process."""
+
+    data: dict
+    index: Bm25
+    prompts: dict
+
+    @classmethod
+    def load(cls) -> Knowledge:
+        data = kb.knowledge(load_pool())
+        return cls(data=data, index=Bm25(data["chunks"]), prompts=kb.load_prompts())
+
+
+@dataclass
+class UsageMeter:
+    """Adds up tokens and cost over the LLM calls of one question; cost from OpenRouter's ``usage.cost``."""
+
+    model: str
+    usage: Usage = field(default_factory=Usage)
+    rows: list[dict] = field(default_factory=list)
+
+    def add(self, message: AIMessage) -> None:
+        meta = message.usage_metadata or {}
+        token_usage = (message.response_metadata or {}).get("token_usage") or {}
+        cost = token_usage.get("cost")
+        self.usage.calls += 1
+        self.usage.input_tokens += int(meta.get("input_tokens", 0))
+        self.usage.output_tokens += int(meta.get("output_tokens", 0))
+        if isinstance(cost, int | float):
+            self.usage.cost += float(cost)
+        else:
+            self.usage.cost_reported = False
+        self.rows.append(
+            {
+                "time": datetime.now(UTC).isoformat(timespec="seconds"),
+                "feature": "assistant",
+                "model": self.model,
+                "input_tokens": int(meta.get("input_tokens", 0)),
+                "output_tokens": int(meta.get("output_tokens", 0)),
+                "cost": cost if isinstance(cost, int | float) else "",
+                "cost_reported": isinstance(cost, int | float),
+            }
+        )
+
+    def write(self, path: Path | None) -> None:
+        """Append the calls to a CSV usage log (no question text, no key); errors never break the answer."""
+        if not path or not self.rows:
+            return
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            new = not path.exists()
+            with path.open("a", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(self.rows[0]))
+                if new:
+                    writer.writeheader()
+                writer.writerows(self.rows)
+        except OSError:
+            pass
+
+
+def _summary(text: str) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= SUMMARY_CHARS else text[: SUMMARY_CHARS - 1] + "…"
+
+
+def _text(message: AIMessage) -> str:
+    content = message.content
+    if isinstance(content, list):  # content blocks
+        content = "".join(part.get("text", "") if isinstance(part, dict) else str(part) for part in content)
+    return str(content).strip()
+
+
+def ask(request: AskRequest, llm: BaseChatModel, knowledge: Knowledge, settings: Settings) -> Answer:
+    """Answer one question with up to ``settings.max_tool_steps`` rounds of tool calls.
+
+    Unknown tools and tool exceptions become tool messages the model can react to. When the cap is reached the model
+    is asked once more, without tools, to answer from what it has.
+    """
+    sources = SourceList()
+    tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, request.context, sources)}
+    bound = llm.bind_tools(list(tools.values()))
+    messages = build_messages(knowledge.prompts, request.question, request.context)
+    meter = UsageMeter(settings.model)
+    calls: list[ToolCall] = []
+    capped = False
+    reply: AIMessage | None = None
+    for step in range(settings.max_tool_steps + 1):
+        reply = bound.invoke(messages)
+        meter.add(reply)
+        messages.append(reply)
+        if not reply.tool_calls:
+            break
+        if step == settings.max_tool_steps:
+            capped = True
+            break
+        for call in reply.tool_calls:
+            name, args = call.get("name", ""), call.get("args") or {}
+            tool_ = tools.get(name)
+            if tool_ is None:
+                result = f"Unknown tool '{name}'. Available tools: {', '.join(tools)}."
+            else:
+                try:
+                    result = str(tool_.invoke(args))
+                except Exception as error:  # boundary: a tool error becomes text the model can react to
+                    result = f"Tool '{name}' failed: {error}. Try other arguments or answer without it."
+            calls.append(ToolCall(name=name, args=json.loads(json.dumps(args, default=str)), summary=_summary(result)))
+            messages.append(ToolMessage(content=result, tool_call_id=call.get("id") or name))
+    if capped:
+        messages.append(HumanMessage(CAP_NOTE))
+        reply = llm.invoke(messages)
+        meter.add(reply)
+    text = _text(reply) if reply is not None else ""
+    cited = {int(n) for n in _CITATION.findall(text)}
+    for source in sources.items:
+        source.cited = source.n in cited
+    meter.write(settings.usage_log)
+    return Answer(
+        answer=text or "Sorry, I could not produce an answer. Please ask again.",
+        sources=sources.items,
+        tool_calls=calls,
+        usage=meter.usage,
+        model=settings.model,
+        capped=capped,
+    )

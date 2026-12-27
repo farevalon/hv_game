@@ -45,3 +45,6 @@ rules/**/TestResults/
 
 # WebGL play-through output (scripts/webgl_playthrough.mjs, uploaded by unity.yml)
 webgl-playthrough/
+
+# Safety assistant usage log (time, model, tokens, cost; src/hv_game/assistant/agent.py)
+/data/

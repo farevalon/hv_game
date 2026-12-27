@@ -1,0 +1,179 @@
+"""The safety assistant's agent (T-314): tools, loop cap, prompts, usage. LangChain fake models, no network."""
+
+from typing import ClassVar
+
+import pytest
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+from langchain_core.messages import AIMessage
+from pydantic import ValidationError
+
+from hv_game.assistant import agent
+from hv_game.assistant.config import Settings
+from hv_game.assistant.llm import make_llm
+from hv_game.assistant.models import AskRequest, Context, Failure, StationResult
+from hv_game.assistant.search import Bm25, tokenize
+from hv_game.assistant.tools import SourceList, make_tools, run_report_text
+
+
+class FakeToolModel(FakeMessagesListChatModel):
+    """Fake chat model that accepts bind_tools (the real one would send the tool schemas)."""
+
+    bound: ClassVar[list] = []
+
+    def bind_tools(self, tools, **kwargs):
+        FakeToolModel.bound = [t.name for t in tools]
+        return self
+
+
+def reply(text="", calls=(), cost=0.0001, tokens=(100, 20)):
+    return AIMessage(
+        content=text,
+        tool_calls=[{"name": n, "args": a, "id": f"c{i}", "type": "tool_call"} for i, (n, a) in enumerate(calls)],
+        usage_metadata={"input_tokens": tokens[0], "output_tokens": tokens[1], "total_tokens": sum(tokens)},
+        response_metadata={"token_usage": {"cost": cost}} if cost is not None else {},
+    )
+
+
+@pytest.fixture(scope="module")
+def knowledge():
+    return agent.Knowledge.load()
+
+
+@pytest.fixture
+def settings(tmp_path):
+    return Settings(_env_file=None, openrouter_api_key="test-key", usage_log=tmp_path / "usage.csv")
+
+
+def test_tokenize_keeps_numbers_and_drops_stop_words():
+    assert tokenize("What is the 1.5 m vicinity zone at 24 kV?") == ["1.5", "m", "vicinity", "zone", "24", "kv"]
+
+
+def test_bm25_ranks_the_matching_section_first(knowledge):
+    hits = knowledge.index.search("five safety rules order", 3)
+    assert hits and "five safety rules" in hits[0][0]["title"].lower()
+    assert Bm25([]).search("anything") == []
+
+
+def test_search_tool_numbers_sources_once(knowledge):
+    sources = SourceList()
+    tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, Context(), sources)}
+    first = tools["search_safety_basis"].invoke({"query": "live working zone 24 kV", "k": 2})
+    again = tools["search_safety_basis"].invoke({"query": "live working zone 24 kV", "k": 2})
+    assert first.startswith("[1] ") and "[2] " in first and first == again
+    assert [s.n for s in sources.items] == [1, 2]
+    assert "No excerpt" in tools["search_safety_basis"].invoke({"query": "zzqx"})
+    assert "Empty query" in tools["search_safety_basis"].invoke({"query": "   "})
+    long = tools["search_safety_basis"].invoke({"query": "zone " * 500, "k": 99})  # bounded, not an error
+    assert long.count("\n[") <= 4
+
+
+def test_pool_value_tool_gives_exact_values(knowledge):
+    tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, Context(), SourceList())}
+    value = tools["get_pool_value"]
+    assert '"dl_m": 0.22' in value.invoke({"topic": "voltage", "name": "24 kV"})
+    assert '"dv_m": 0.5' in value.invoke({"topic": "voltage", "name": "460v"})
+    assert "Known levels" in value.invoke({"topic": "voltage", "name": "110 kV"})
+    assert "Insulating gloves class 0" in value.invoke({"topic": "item", "name": "gloves"})
+    assert '"pass_percent": 80' in value.invoke({"topic": "pass_mark"})
+    assert "live_part_min_height_m" in value.invoke({"topic": "heights"})
+    with pytest.raises(ValidationError):
+        value.invoke({"topic": "answers"})
+
+
+def test_run_report_holds_only_what_the_game_sent():
+    context = Context(
+        phase="play",
+        current_station="Switch off a feeder",
+        run=[StationResult(title="Thermography", points=80, completed=True, mistakes=["Too close"])],
+        failure=Failure(kind="live_zone", text="ELECTROCUTED: bushing", rule="24 kV: live working zone 0.22 m"),
+    )
+    text = run_report_text(context)
+    assert "Thermography: 80 points" in text and "mistake: Too close" in text
+    assert "do not reveal its steps or answers" in text and "0.22 m" in text
+    assert "No station finished" in run_report_text(Context())
+
+
+def test_context_rejects_extra_fields_and_bounds_sizes():
+    with pytest.raises(ValidationError):
+        Context.model_validate({"phase": "play", "steps": ["answer B"]})
+    with pytest.raises(ValidationError):
+        Context.model_validate({"run": [{"title": "x", "points": 1, "completed": True}] * 9})
+    with pytest.raises(ValidationError):
+        Failure.model_validate({"kind": "x", "text": "y" * 801})
+
+
+@pytest.mark.parametrize(
+    ("question", "message"), [("", "type a question"), ("   ", "type a question"), ("x" * 1001, "too long")]
+)
+def test_question_validation(question, message):
+    with pytest.raises(ValidationError, match=message):
+        AskRequest(question=question)
+    assert AskRequest(question="  ok  ").question == "ok"
+
+
+def test_prompt_placeholders_match_what_the_agent_passes(knowledge):
+    from hv_game.assistant.knowledge import placeholders
+
+    assert placeholders(knowledge.prompts["system"]["text"]) == agent.SYSTEM_VARIABLES
+    assert placeholders(knowledge.prompts["human"]["text"]) == agent.HUMAN_VARIABLES
+    with pytest.raises(ValueError, match="do not match"):
+        agent.fill("{a}", {"b": "x"}, {"b"})
+
+
+def test_messages_name_the_station_only_in_play(knowledge):
+    play = Context(phase="play", current_station="C05 Fit covers")
+    system, human = agent.build_messages(knowledge.prompts, "Why?", play)
+    assert "Station still being played: C05 Fit covers" in system.content
+    assert "{" not in system.content and "<question>\nWhy?\n</question>" in human.content
+    system, _ = agent.build_messages(knowledge.prompts, "Why?", Context(phase="report", current_station="C05"))
+    assert "Station still being played: none" in system.content
+
+
+def test_answer_with_tools_sources_and_usage(knowledge, settings):
+    model = FakeToolModel(
+        responses=[
+            reply(calls=[("search_safety_basis", {"query": "vicinity zone 24 kV"}), ("get_run_report", {})]),
+            reply("Keep 1.5 m from 24 kV parts [1].", cost=0.0002, tokens=(300, 40)),
+        ]
+    )
+    answer = agent.ask(AskRequest(question="How far?"), model, knowledge, settings)
+    assert FakeToolModel.bound == ["search_safety_basis", "get_pool_value", "get_run_report"]
+    assert answer.answer == "Keep 1.5 m from 24 kV parts [1]." and not answer.capped
+    assert [c.name for c in answer.tool_calls] == ["search_safety_basis", "get_run_report"]
+    assert answer.sources[0].cited and not any(s.cited for s in answer.sources[1:])
+    assert (answer.usage.calls, answer.usage.input_tokens, answer.usage.output_tokens) == (2, 400, 60)
+    assert answer.usage.cost == pytest.approx(0.0003) and answer.usage.cost_reported
+    log = settings.usage_log.read_text(encoding="utf-8")
+    assert log.count("\n") == 3 and "How far" not in log and "test-key" not in log
+
+
+def test_loop_is_capped_at_five_tool_steps(knowledge, settings):
+    looping = [reply(calls=[("get_pool_value", {"topic": "pass_mark"})]) for _ in range(6)]
+    model = FakeToolModel(responses=[*looping, reply("Pass mark 80 %.")])
+    answer = agent.ask(AskRequest(question="Pass mark?"), model, knowledge, settings)
+    assert answer.capped and answer.answer == "Pass mark 80 %."
+    assert len(answer.tool_calls) == 5 and answer.usage.calls == 7
+
+
+def test_unknown_tools_and_tool_errors_become_text(knowledge, settings):
+    model = FakeToolModel(
+        responses=[
+            reply(calls=[("delete_everything", {}), ("get_pool_value", {"topic": "nope"})]),
+            reply("I can only look up safety values.", cost=None),
+        ]
+    )
+    answer = agent.ask(AskRequest(question="Hack?"), model, knowledge, settings)
+    assert "Unknown tool 'delete_everything'" in answer.tool_calls[0].summary
+    assert "failed" in answer.tool_calls[1].summary
+    assert answer.answer.startswith("I can only") and not answer.usage.cost_reported
+
+
+def test_make_llm_needs_a_key_and_an_allowed_model():
+    with pytest.raises(RuntimeError, match="not configured"):
+        make_llm(Settings(_env_file=None, openrouter_api_key=None))
+    with pytest.raises(RuntimeError):
+        make_llm(Settings(_env_file=None, openrouter_api_key="k", model="openai/gpt-5"))
+    llm = make_llm(Settings(_env_file=None, openrouter_api_key="k"))
+    assert llm.model_name == "google/gemini-2.5-flash-lite" and "openrouter.ai" in str(llm.openai_api_base)
+    assert llm.extra_body == {"usage": {"include": True}}
+    assert "secret-value" not in repr(Settings(_env_file=None, openrouter_api_key="secret-value"))
