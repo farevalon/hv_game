@@ -499,7 +499,7 @@ the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps
 | `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
 | `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke` |
 
-The first Windows build (T-290/T-293, with v1's assets) is about 200 MB unpacked (`HvGame.exe` 105 MB, the .NET
+The first Windows build (T-290/T-293, with v1's assets) is 199.0 MB unpacked (`HvGame.exe` 104.8 MB, the .NET
 runtime and assemblies in `data_HvGame_windows_x86_64`, `HvGame.pck` 6.5 MB) and an 84 MB zip artifact. These jobs
 are not required checks yet; the maintainer adds them to the branch ruleset after green runs. The C# rules tests
 stay in ci.yml's `rules` job. Android/Quest jobs come with T-304 (VR, after the desktop release).

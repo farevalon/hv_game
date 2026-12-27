@@ -170,7 +170,7 @@ def test_size_of_a_missing_or_empty_folder_fails(tmp_path):
 
 
 def test_size_budget_default_and_bad_values(monkeypatch, tmp_path):
-    assert godot_ci.max_mb({}) == godot_ci.DEFAULT_MAX_MB == 250.0  # ~25 % above the first build (200.4 MB)
+    assert godot_ci.max_mb({}) == godot_ci.DEFAULT_MAX_MB == 250.0  # ~25 % above the first build (199.0 MB)
     assert godot_ci.max_mb({"HVGAME_GODOT_MAX_MB": "300"}) == 300.0
     monkeypatch.setenv("HVGAME_GODOT_MAX_MB", "0")
     assert godot_ci.main(["size", str(tmp_path)]) == godot_ci.USAGE

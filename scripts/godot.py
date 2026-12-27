@@ -14,7 +14,7 @@ and drew the same run as Python, JS and Unity.
 
 ``size`` sums the files of an exported build folder (unpacked, as the player runs it) and fails above
 ``HVGAME_GODOT_MAX_MB`` (default ``DEFAULT_MAX_MB``, in MB of 1,000,000 bytes). The budget is about 25 % above the
-first Windows build with v1's assets (T-293, 2026-12-27: 200.4 MB = HvGame.exe 104.8 MB, the .NET assemblies in
+first Windows build with v1's assets (T-293, 2026-12-27: 199.0 MB = HvGame.exe 104.8 MB, the .NET assemblies in
 ``data_HvGame_windows_x86_64``, HvGame.pck 6.5 MB), so a doubled runtime or an unoptimised asset shows up.
 
 Godot runs only in GitHub Actions (``.github/workflows/godot.yml``), never on the maintainer's laptop.
@@ -41,7 +41,7 @@ from hv_game.cases.loader import POOL_PATH, load_pool  # noqa: E402
 OK, FAILED, USAGE, TIMEOUT, TOO_BIG = 0, 1, 2, 5, 8
 DEFAULT_TIMEOUT_S = 300
 DEFAULT_MAX_MB = 250.0
-"""Size budget of the Windows build (unpacked), about 25 % above the first measured build (200.4 MB)."""
+"""Size budget of the Windows build (unpacked), about 25 % above the first measured build (199.0 MB)."""
 BOOT_LINE = re.compile(r"^\[Boot\] seed (?P<seed>\d+): (?P<cases>[A-Z0-9 ]+?) \+ (?P<emergency>[A-Z0-9]+)\s*$", re.M)
 
 
