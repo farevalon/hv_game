@@ -13,7 +13,7 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
 
 - Python tests (`tests/test_*.py`) cover the schema, loader, generator, zones, CLI, kanban script and the tool
   check. They need no network and no API keys.
-- `tests/test_rules_dotnet.py` runs `dotnet test rules` when a .NET 8 SDK is found (see
+- `tests/test_rules_dotnet.py` runs `dotnet test rules` when a .NET 10 SDK is found (see
   [C# rules library](#c-rules-library-version-2)), else it is skipped.
 - `tests/test_js.py` exports the case data and runs `tests/js/game.test.mjs` with Node's built-in test runner
   (`node --test`). It is skipped when Node.js is not installed. The JS tests drive `web/js/game.js` (pure logic)
@@ -68,15 +68,15 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
 ## C# rules library (version 2)
 
 `rules/` holds the rules of version 2 in C#: `rules/HvGame.Rules` (netstandard2.1, no Unity reference) and its NUnit
-tests `rules/HvGame.Rules.Tests` (net8.0), in the solution `rules/HvGame.Rules.sln`. `global.json` pins the .NET SDK
-to 8.0.x (`rollForward: latestFeature`). It needs the .NET 8 SDK only, not Unity ([Tools](tools.md#version-2-unity)).
+tests `rules/HvGame.Rules.Tests` (net10.0), in the solution `rules/HvGame.Rules.sln`. `global.json` pins the .NET SDK
+to 10.0.x (`rollForward: latestFeature`; .NET 8 until T-291). It needs the .NET 10 SDK only, not Unity ([Tools](tools.md#version-2-unity)).
 
 ```bash
 dotnet test rules                 # restore, build and run the C# tests
 dotnet build rules -c Release     # build only
 ```
 
-If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path, e.g.
+If `dotnet` on your `PATH` is an older SDK, call the .NET 10 one by its full path, e.g.
 `D:\dev-tools\dotnet\dotnet.exe test rules` ([the PATH trap](tools.md#the-path-trap-an-old-dotnet-first)).
 
 - The library folder is also a local Unity package: `rules/HvGame.Rules/package.json` (`com.hvgame.rules`) and
@@ -131,7 +131,7 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
 - pytest runs the C# tests as well (`tests/test_rules_dotnet.py`): it exports the pool to a temporary file, sets
   `HVGAME_CASES_JSON` and calls `dotnet test rules`. It looks for `dotnet` in `HVGAME_DOTNET` (the full path, for a
   machine where an old SDK comes first on the PATH; set it in your shell profile, not in the repository) and else
-  on the PATH, and runs only if `dotnet --list-sdks` lists an SDK >= 8; otherwise the test is skipped with the
+  on the PATH, and runs only if `dotnet --list-sdks` lists an SDK >= 10; otherwise the test is skipped with the
   reason. `HVGAME_SKIP_DOTNET=1` skips it on purpose (CI's `test` job, as the `rules` job runs them).
 - The C# tests export the pool themselves (`uv run hv-game export --out rules/.build/cases.json`) so they always
   match `cases/pool.yaml`; set `HVGAME_CASES_JSON` to use a file exported beforehand (CI), and without uv they fall
@@ -464,7 +464,7 @@ the branch ruleset; renaming a job blocks merging.
 | `docs` | `pip install -r docs/requirements.txt`, `mkdocs build --strict` |
 | `test (ubuntu-latest)` | `uv sync --locked`, Node 22, `pytest --cov` with `HVGAME_SKIP_DOTNET=1` (the C# tests run in `rules`) |
 | `test (windows-latest)` | Same on Windows |
-| `rules` | `actions/setup-dotnet` with `global-json-file: global.json` (SDK 8), `uv sync --locked`, `uv run hv-game export --out rules/.build/cases.json`, then `dotnet test rules` with `HVGAME_CASES_JSON` set to that file |
+| `rules` | `actions/setup-dotnet` with `global-json-file: global.json` (SDK 10), `uv sync --locked`, `uv run hv-game export --out rules/.build/cases.json`, then `dotnet test rules` with `HVGAME_CASES_JSON` set to that file |
 
 The `rules` check must be added to the branch ruleset by hand (repository Settings, Rules) after its first green
 run; until then it runs but does not block merging.

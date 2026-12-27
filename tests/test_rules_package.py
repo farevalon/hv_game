@@ -11,10 +11,17 @@ ROOT = Path(__file__).parents[1]
 PACKAGE = ROOT / "rules" / "HvGame.Rules"
 
 
-def test_global_json_pins_sdk_8():
+def test_global_json_pins_sdk_10():
     sdk = json.loads((ROOT / "global.json").read_text(encoding="utf-8"))["sdk"]
-    assert sdk["version"].startswith("8.0.")
+    assert sdk["version"].startswith("10.0.")  # T-291
     assert sdk["rollForward"] == "latestFeature"
+
+
+def test_tests_target_net10_and_the_library_stays_netstandard21():
+    tests = (ROOT / "rules" / "HvGame.Rules.Tests" / "HvGame.Rules.Tests.csproj").read_text(encoding="utf-8")
+    assert "<TargetFramework>net10.0</TargetFramework>" in tests
+    library = (PACKAGE / "HvGame.Rules.csproj").read_text(encoding="utf-8")
+    assert "<TargetFramework>netstandard2.1</TargetFramework>" in library  # Unity compiles the same sources
 
 
 def test_package_json_is_a_valid_upm_manifest():

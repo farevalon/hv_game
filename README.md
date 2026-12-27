@@ -114,7 +114,7 @@ src/hv_game/
   kanban/live.py        live kanban board merged across local branches and worktrees (local dashboard)
   cli.py                hv-game command
 rules/                  version 2: C# rules library (HvGame.Rules, netstandard2.1, also a local Unity package) + NUnit tests
-global.json             pins the .NET SDK to 8.0.x for rules/
+global.json             pins the .NET SDK to 10.0.x for rules/ (godot/global.json for godot/)
 godot/                  version 3: Godot 4.8 .NET desktop game (Compatibility renderer, C#, references rules/); built in CI only
 unity/                  version 2: Unity 6000.7.1f1 project (URP, WebGL, Input System; Boot scene + start screen, tests)
 web/                    static game (three.js, no build): index.html, js/, css/, vendor/, assets/ (CC0 models, textures), kanban/ dashboard
