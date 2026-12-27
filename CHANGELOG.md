@@ -46,14 +46,19 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,626,673,023 tokens (16,790 in / 5,536,499 out / 26,749,423 cache write / 1,594,370,311 cache read), API-equivalent cost $577.46 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). Same window as #28–#83 (all work since 2026-12-22), so the lines overlap.
 
-### Version 3 plan (Godot) ([#82](https://github.com/farevalon/hv_game/pull/82), not merged yet)
+### Version 3 plan (Godot) ([#82](https://github.com/farevalon/hv_game/pull/82), merged 2026-12-27; follow-ups in [#83](https://github.com/farevalon/hv_game/pull/83))
 
 #### Added
 
 - T-268: `docs/godot-v3-plan.md`, the version 3 plan for the maintainer's approval: the decisions of 2026-12-27
   (Godot 4.8 with .NET 10, C# with the shared rules and a spike first, Compatibility renderer, VR tested on Quest
   and PC Link), scope (3.0.0 desktop with all 12 cases, 3.1.0 VR), milestones M0–M4 with tasks T-290–T-310 in the
-  backlog, a timeline of about 15 agent days and the risks. In the docs nav; `docs/versions.md` links it.
+  backlog, and the risks. Desktop first, 5 days (maintainer 2026-12-27): v3.0.0 is the release v2.0 subset (6 cases,
+  2 emergencies) in a day-by-day plan; other cases follow in 3.0.x; no VR or Android work before v3.0.0, the Quest
+  spike opens M4; 3 PRs grouped by theme. Desktop Unreal (5 days) comes next: T-285 reprioritised, research task T-312 added. In the docs nav; `docs/versions.md` links it.
+- T-311: a repository layout table in `docs/versions.md` (maintainer decision 2026-12-27): one folder per engine
+  (`web/`, `unity/`, `godot/`, later `unity_native/` and `unreal/`), desktop and VR built from the same project,
+  each folder created when its work starts.
 
 #### Usage
 

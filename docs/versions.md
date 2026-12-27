@@ -16,6 +16,23 @@ The same HV safety trainer, built with different engines, so they can later be c
 Web development stopped with version 2.0.0 (maintainer decision 2026-12-24). `/play/` keeps serving version 1 as
 it is on `main`; without the version 1.1 server it shows no assistant, so it plays as version 1.
 
+## Repository layout
+
+One folder per engine, each holding one project that builds every platform of its version (maintainer decision
+2026-12-27): desktop and VR are two exports of the same project, differing in camera rig, input and export settings,
+not in game code. A folder is created when its version's work starts; frozen versions keep their folders.
+
+| Version | Platform | Folder | Built by |
+|---|---|---|---|
+| 1 (three.js) | browser, desktop (VR via WebXR later) | `web/` (also the dashboard, the exported `cases.json` and the CC0 assets the other clients copy) | no build step; Pages |
+| 2 (Unity WebGL) | browser, desktop | `unity/`; frozen build in `builds/v2.0.0/` | `unity.yml` (frozen) |
+| 3 (Godot) | Windows desktop, then Quest and PC VR | `godot/` (planned, M0) | `godot.yml` (planned) |
+| 4 (Unity native) | desktop and Meta Quest | `unity_native/` (later) | its own workflow |
+| 5 (Unreal) | desktop and VR | `unreal/` (later) | its own workflow |
+
+Shared by all: `cases/pool.yaml` and the schema in `src/hv_game/` (the content), `rules/HvGame.Rules` (the C# rules,
+used by v2, v3 and v4), `tests/parity/` (the fixtures every client must match).
+
 ## Version 2.0.0 compared with version 1
 
 Version 2.0.0 is a vertical slice: one station (C01, an open 24 kV cabinet) and one emergency (E04, smoke from a
