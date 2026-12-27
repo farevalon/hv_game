@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 1.1: RAG safety assistant (T-313–T-317) (PR link pending, not merged yet)
+### Version 1.1: RAG safety assistant (T-313–T-317) ([#86](https://github.com/farevalon/hv_game/pull/86), not merged yet)
 
 #### Added
 
