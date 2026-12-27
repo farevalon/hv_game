@@ -12,7 +12,7 @@ Inputs: the [research](godot-v3-research.md) (T-267), the [VR MVP design](godot-
 | Language and rules | **C#**, referencing `rules/HvGame.Rules` unchanged; a spike first (M0). If the Quest APK fails, a GDScript copy of the rules for the Quest only, checked against `tests/parity` |
 | Renderer | **Compatibility** on desktop and Quest |
 | VR testing | Quest standalone (APK, developer mode) and PC VR through Quest Link |
-| Repository | one repository, `godot/` next to `web/` (v1) and `unity/` (v2) |
+| Repository | one repository, `godot/` next to `web/` (v1) and `unity/` (v2): one folder per engine, desktop and VR built from the same project ([layout](versions.md#repository-layout)) |
 | Builds | in CI only (`godot.yml`); the laptop runs `dotnet test` and, through `run-capped`, headless Godot tests |
 
 Defaults this plan assumes (change any of them when approving):

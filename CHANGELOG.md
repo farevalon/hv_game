@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
   (Godot 4.8 with .NET 10, C# with the shared rules and a spike first, Compatibility renderer, VR tested on Quest
   and PC Link), scope (3.0.0 desktop with all 12 cases, 3.1.0 VR), milestones M0–M4 with tasks T-290–T-310 in the
   backlog, a timeline of about 15 agent days and the risks. In the docs nav; `docs/versions.md` links it.
+- T-311: a repository layout table in `docs/versions.md` (maintainer decision 2026-12-27): one folder per engine
+  (`web/`, `unity/`, `godot/`, later `unity_native/` and `unreal/`), desktop and VR built from the same project,
+  each folder created when its work starts.
 
 #### Usage
 
