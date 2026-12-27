@@ -13,6 +13,9 @@ uv sync                                   # install (Python 3.12, dev tools in t
 uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/, Unity build: /unity/)
 uv run python main.py --no-serve          # only write web/data/cases.json (+ the Unity copy)
 uv run hv-game export --unity            # write unity/Assets/StreamingAssets/cases.json (--check: fail if stale)
+uv run hv-game export --godot            # write godot/data/cases.json for version 3 (--check: fail if stale)
+uv run python scripts/godot_assets.py     # copy web/assets/{models,props,textures} to godot/assets (--check)
+uv run python scripts/godot.py smoke -- <cmd>   # CI: run the Godot main scene with --smoke, compare its draw with Python
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
 uv run hv-game validate                   # check cases/pool.yaml against the schema
 uv run hv-game cases --seed 42            # which 5 cases a seed selects
@@ -200,7 +203,8 @@ Two halves joined by one JSON file:
   `HvGame.csproj` net10.0 with a `ProjectReference` to `rules/HvGame.Rules`, unchanged; `godot/global.json` pins SDK
   10.0.x and `Godot.NET.Sdk`, equal to `GODOT_VERSION` in `godot.yml`; keep the csproj's `Sdk="Godot.NET.Sdk"` without
   a version). Plan: `docs/godot-v3-plan.md`. M0 spike (T-290): `scenes/main.tscn` + `src/Main.cs` load
-  `res://data/cases.json` with `PoolLoader` and draw seed 42; `--smoke` (user argument) prints `[Boot] seed 42: ...`
+  `res://data/cases.json` (`hv-game export --godot`; v1's assets are copied to `godot/assets` by
+  `scripts/godot_assets.py`, both gitignored, `web/assets/` stays the one source) with `PoolLoader` and draw seed 42; `--smoke` (user argument) prints `[Boot] seed 42: ...`
   and quits, and `scripts/godot.py smoke -- <cmd>` compares the line with the Python draw. `godot/tests` (net10.0
   NUnit, `.gdignore`, excluded from the game assembly) links the rules tests' `Traces.cs`/`TraceJson.cs`/`RepoData.cs`
   (never copy them) and replays one trace. **Godot never runs on the laptop**: the editor, templates and exports run

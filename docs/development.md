@@ -388,7 +388,8 @@ only in CI** (`.github/workflows/godot.yml`): no editor, export templates or exp
 local checks need only the .NET 10 SDK (on D:, see [Tools](tools.md)):
 
 ```bash
-uv run hv-game export --out godot/data/cases.json   # the pool for the game (gitignored)
+uv run hv-game export --godot          # the pool for the game: godot/data/cases.json (gitignored; --check: stale?)
+uv run python scripts/godot_assets.py  # v1's models, props and textures to godot/assets (gitignored; --check)
 cd godot
 dotnet build HvGame.sln     # compiles the game against GodotSharp from NuGet (no Godot needed)
 dotnet test tests           # pure tests: the pool loads, one trace replays through the rules
