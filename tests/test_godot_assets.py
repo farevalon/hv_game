@@ -88,4 +88,4 @@ def test_main_reports_missing_assets(tmp_path, monkeypatch, capsys):
 
 def test_generated_folders_are_gitignored():
     lines = (ROOT / "godot" / ".gitignore").read_text(encoding="utf-8").splitlines()
-    assert "data/" in lines and "assets/" in lines
+    assert "/data/" in lines and "/assets/" in lines  # anchored: a src/Data/ folder must stay tracked

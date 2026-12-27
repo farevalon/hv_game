@@ -59,10 +59,12 @@ def test_job_names_are_fixed(flow):
     assert flow["permissions"] == {"contents": "read"}
 
 
-def test_actions_are_pinned(flow):
+def test_actions_have_version_tags_and_third_party_ones_exact_versions(flow):
     for job in flow["jobs"]:
         for ref in uses(flow, job):
             assert re.search(r"@v\d+(\.\d+)*$", ref), ref
+            if not ref.startswith("actions/"):
+                assert re.search(r"@v\d+\.\d+\.\d+$", ref), f"third-party action without an exact version: {ref}"
     assert "chickensoft-games/setup-godot@v2.5.0" in uses(flow, "godot-test")
     assert "chickensoft-games/setup-godot@v2.5.0" in uses(flow, "godot-export")
 

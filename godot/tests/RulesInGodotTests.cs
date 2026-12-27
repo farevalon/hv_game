@@ -17,13 +17,17 @@ namespace HvGame.GodotTests
         /// <summary>The trace replayed here: a full-marks run (every case played to the report).</summary>
         private const string TraceName = "full-marks-seed-42";
 
-        /// <summary>The Godot export when present (CI writes it first), else the rules tests' pool.</summary>
+        /// <summary>The Godot export when present, else the rules tests' pool; in CI (CI=true, where godot.yml
+        /// runs <c>hv-game export --godot</c> first) the Godot export is required, so a lost export step fails.</summary>
         private static string CasesJson
         {
             get
             {
                 var godot = Path.Combine(RepoData.Root, "godot", "data", "cases.json");
-                return File.Exists(godot) ? godot : RepoData.CasesJson;
+                if (File.Exists(godot)) return godot;
+                if (System.Environment.GetEnvironmentVariable("CI") == "true")
+                    Assert.Fail("godot/data/cases.json is missing: run `uv run hv-game export --godot` before the tests");
+                return RepoData.CasesJson;
             }
         }
 

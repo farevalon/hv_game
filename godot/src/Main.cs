@@ -14,7 +14,7 @@ namespace HvGame
     /// <remarks>
     /// With the user argument <c>--smoke</c> (<c>godot --headless --path godot -- --smoke</c>, or
     /// <c>HvGame.console.exe --headless -- --smoke</c>) it prints the <c>[Boot] seed</c> line and quits: exit code 0
-    /// when the pool loaded, 1 otherwise. <c>scripts/godot_smoke.py</c> compares the line with the Python draw.
+    /// when the pool loaded, 1 otherwise. <c>scripts/godot.py smoke</c> compares the line with the Python draw.
     /// </remarks>
     public partial class Main : Node3D
     {
