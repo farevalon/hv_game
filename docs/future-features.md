@@ -113,7 +113,7 @@ Low-severity findings in `/play/`; `/v1/play/` is frozen and never changes.
 ## Tooling and docs
 
 - **T-117** Kanban follow-ups: sync only changed bodies; re-planning past planned; dashboard migration.
-- **T-202** USER (optional): PATH order so `dotnet` is the .NET 8 SDK on D: (scripts call the full path meanwhile).
+- **T-202** USER (optional): PATH order so `dotnet` is the .NET 10 SDK on D: (T-291) (scripts call the full path meanwhile).
 - **T-218** Docs nits: LV tolerance wording, wrap long Markdown lines.
 - **T-234** Trim the parity fixtures (state deltas, SCADA snapshots on change) (fixture trimming).
 

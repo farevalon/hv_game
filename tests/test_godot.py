@@ -55,7 +55,7 @@ def test_test_project_shares_the_rules_tests_trace_replay():
 
 def test_generated_and_secret_files_are_ignored():
     lines = (GODOT / ".gitignore").read_text(encoding="utf-8").splitlines()
-    for entry in (".godot/", "data/", "assets/", "/build/", "export_credentials.cfg", "bin/", "obj/"):
+    for entry in (".godot/", "/data/", "/assets/", "/build/", "export_credentials.cfg", "bin/", "obj/"):
         assert entry in lines, entry
 
 
