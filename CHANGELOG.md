@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot: playable and released, part 1: panels, sound and flash (draft PR, becomes part of PR 3 with T-301–T-303)
+
+#### Added
+
+- T-299: the Godot UI. Pure view models in `godot/src/Ui/Models/` (Unity's `HudModel`, `PanelModels`,
+  `RunScreenModels` and `ScadaView` ported without the v2 slice; new `Palette`, `TaskPanelView`, `StartModel`,
+  `UserSettings`, `Pictograms` and `UiFlow`, the run's UI state from the rules' events), and Godot `Control` panels
+  built in code under `UiRoot` (`scenes/ui/ui_root.tscn`): start screen (typed seed, cases, controls, Sound, Guide me,
+  Reduce flashing, Start), HUD, message line (the only place a rules `say` shows), task panel with Guide-me numbers,
+  inventory with PPE/tool pictograms (✓ ON, ✗ UNSUITABLE strike), questions (1–4), SCADA full view, case summary,
+  final report and pause/help with confirmations. Layout is relative to the parent Control, ready for a VR quad.
+  Colours only from palette.js's tokens: `tests/test_godot_ui.py` compares `Palette.cs` with palette.js, icons.js
+  and flash.js, rejects colour literals in `godot/src/Ui` and keeps the controls list equal to help.js; a C# test
+  checks every style's contrast (≥ 4.5:1; the 24 kV SCADA swatch uses dark text). Settings (v1's on/off keys only)
+  in user://settings.cfg.
+- T-300: sound and electrocution. `SoundSynth`/`SoundBank` (audio.js's sounds as samples) ported to
+  `godot/src/Audio/Synth/` with `SoundCues` (event → sound); `AudioDirector` plays them as generated
+  `AudioStreamWav`s (no audio files), runs the siren, the transformer hum and 24 kV buzz with audio.js's `humLevel`
+  and a panner bus, and M mutes (stored). `ElectrocutionOverlay` drives the full-view flash with flash.js's schedule
+  (equal to `tests/parity/flash.json`, ≤ 3 flashes a second, "Reduce flashing" = one steady red fade), the death fade
+  and the thud from the rules' `DeathTime`. 65 pure C# tests in `godot/tests` and a headless UI smoke in
+  `godot.yml` (`scenes/ui/ui_smoke.tscn`: every panel, a flash, the report).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,672,265,084 tokens (17,148 in / 5,635,053 out / 27,503,442 cache write / 1,639,109,441 cache read), API-equivalent cost $592.65 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
+
 ### Godot setup: project, .NET 10, data export, CI ([#84](https://github.com/farevalon/hv_game/pull/84), not merged yet)
 
 #### Added
