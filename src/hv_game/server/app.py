@@ -8,6 +8,7 @@ OpenRouter. Questions and the key are never logged.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 
@@ -30,6 +31,7 @@ WEB_DIR = ROOT / "web"
 MAX_BODY_BYTES = 16_384
 """Largest accepted request body (a 1000-character question plus the run context fits easily)."""
 NO_STORE = {"Cache-Control": "no-store"}
+log = logging.getLogger("hv_game.server")
 
 
 def _error(status: int, message: str, headers: dict | None = None) -> JSONResponse:
@@ -122,6 +124,10 @@ def create_app(
             return _error(503, str(error))
         except Exception as error:  # boundary: an LLM failure becomes a message, never a traceback or request data
             status_code, message = upstream_message(error)
+            # Only the error's type and status: never the question, the context or the key.
+            log.warning(
+                "assistant call failed: %s (status %s)", type(error).__name__, getattr(error, "status_code", None)
+            )
             return _error(status_code, message)
         return JSONResponse(answer.model_dump(), headers=NO_STORE)
 
