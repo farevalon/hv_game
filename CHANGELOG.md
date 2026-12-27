@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 2 playable on GitHub Pages at /v2/unity/ (PR link pending, not merged yet)
+### Version 2 playable on GitHub Pages at /v2/unity/ ([#81](https://github.com/farevalon/hv_game/pull/81), not merged yet)
 
 #### Added
 
