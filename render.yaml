@@ -63,8 +63,7 @@ services:
       "$PWD/.render-uv/uv" sync --locked --no-dev &&
       "$PWD/.render-uv/uv" run --no-sync hv-game export
     startCommand: >-
-      .venv/bin/uvicorn --factory hv_game.server.app:create_app --host 0.0.0.0 --port $PORT
-      --proxy-headers --forwarded-allow-ips="*"
+      .venv/bin/uvicorn --factory hv_game.server.app:create_app --host 0.0.0.0 --port $PORT --no-proxy-headers
     healthCheckPath: /api/assistant/status
     envVars:
       - key: SKIP_INSTALL_DEPS
@@ -77,3 +76,7 @@ services:
         value: "6"
       - key: HVGAME_RATE_PER_DAY
         value: "60"
+      # Render's proxy appends the address it saw to X-Forwarded-For; the app takes that last entry (never the
+      # client-written leftmost one), so uvicorn's own proxy handling stays off (--no-proxy-headers).
+      - key: HVGAME_TRUSTED_PROXY_HOPS
+        value: "1"

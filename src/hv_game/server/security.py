@@ -1,4 +1,5 @@
-"""Protection of the assistant API: localhost check, access code and a per-visitor rate limit (pure, no FastAPI)."""
+"""Protection of the assistant API: client address, localhost check, access code, a per-visitor rate limit and a
+global limit on wrong access codes (pure, no FastAPI)."""
 
 from __future__ import annotations
 
@@ -20,9 +21,24 @@ def host_name(header: str | None) -> str:
     return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
 
 
-def is_local(host_header: str | None, client: str | None) -> bool:
-    """A request from this machine to a localhost name (both must hold)."""
-    return host_name(host_header) in LOCAL_HOSTS and (client or "") in LOCAL_CLIENTS
+def client_address(peer: str | None, forwarded_for: list[str], hops: int) -> str:
+    """The client's address for the rate limit and the localhost check.
+
+    ``hops`` is the number of trusted reverse proxies in front of the app (``HVGAME_TRUSTED_PROXY_HOPS``). With 0
+    (local runs) it is the socket peer and ``X-Forwarded-For`` is ignored. Behind proxies it is the ``hops``-th
+    ``X-Forwarded-For`` entry from the right: each trusted proxy appends the address it saw, so entries further left
+    were written by the client and are never trusted (taking the leftmost would let every request pick its own rate
+    limit bucket). With fewer entries than ``hops`` (a misconfigured proxy) the peer is used, which shares one bucket.
+    """
+    if hops <= 0:
+        return peer or "unknown"
+    entries = [entry.strip() for header in forwarded_for for entry in header.split(",") if entry.strip()]
+    return entries[-hops] if len(entries) >= hops else (peer or "unknown")
+
+
+def is_local(host_header: str | None, client: str | None, hops: int = 0) -> bool:
+    """A request from this machine to a localhost name (both must hold); behind a proxy (``hops`` > 0) never local."""
+    return hops <= 0 and host_name(host_header) in LOCAL_HOSTS and (client or "") in LOCAL_CLIENTS
 
 
 def code_matches(given: str | None, expected: str) -> bool:
@@ -59,3 +75,36 @@ class RateLimiter:
                 for key in [k for k, v in self.hits.items() if not v or now - v[-1] >= 86_400]:
                     del self.hits[key]
             return 0.0
+
+
+class FailureLimit:
+    """Global brake on wrong access codes: after ``max_failures`` in ``window_s`` seconds every code check waits.
+
+    It counts over all visitors, so guessing the code from many addresses stays as slow as from one. A legitimate
+    trainee may have to wait too while somebody guesses; the code is then worth changing.
+    """
+
+    def __init__(self, max_failures: int, window_s: float = 3600.0, clock=time.monotonic) -> None:
+        self.max_failures, self.window_s, self.clock = max_failures, window_s, clock
+        self.failures: deque[float] = deque()
+        self.lock = threading.Lock()
+
+    def _expire(self, now: float) -> None:
+        while self.failures and now - self.failures[0] >= self.window_s:
+            self.failures.popleft()
+
+    def wait(self) -> float:
+        """0 when a code may be checked, else the seconds until the oldest failure leaves the window."""
+        now = self.clock()
+        with self.lock:
+            self._expire(now)
+            if len(self.failures) >= self.max_failures:
+                return max(1.0, self.window_s - (now - self.failures[0]))
+            return 0.0
+
+    def record(self) -> None:
+        """Count one wrong or missing code."""
+        now = self.clock()
+        with self.lock:
+            self._expire(now)
+            self.failures.append(now)

@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     access_code: SecretStr | None = Field(default=None, validation_alias=_env("HVGAME_ACCESS_CODE"))
     rate_per_minute: int = Field(default=6, ge=1, validation_alias=_env("HVGAME_RATE_PER_MINUTE"))
     rate_per_day: int = Field(default=60, ge=1, validation_alias=_env("HVGAME_RATE_PER_DAY"))
+    failed_codes_per_hour: int = Field(default=30, ge=1, validation_alias=_env("HVGAME_FAILED_CODES_PER_HOUR"))
+    trusted_proxy_hops: int = Field(default=0, ge=0, le=5, validation_alias=_env("HVGAME_TRUSTED_PROXY_HOPS"))
+    """Reverse proxies in front of the app that append to X-Forwarded-For: 0 locally (socket peer), 1 on Render."""
     max_tool_steps: int = Field(default=5, ge=1, le=5)
     max_output_tokens: int = Field(default=600, ge=50, le=2000)
     timeout_s: float = Field(default=40.0, gt=0)

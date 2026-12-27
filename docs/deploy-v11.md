@@ -48,11 +48,31 @@ A public server spends the key's credit for anyone who finds it. Three layers:
 
 1. **Access code** (`HVGAME_ACCESS_CODE`): every question needs it in the `X-Access-Code` header, compared in
    constant time. The panel asks for it once and keeps it in the tab's `sessionStorage`. With no code configured the
-   assistant answers **only to localhost** (Host header and client address), so a server deployed without a code
-   stays closed.
+   assistant answers **only to localhost** (Host header and client address, and never behind a proxy), so a server
+   deployed without a code stays closed. Wrong codes are limited globally: after `HVGAME_FAILED_CODES_PER_HOUR`
+   (default 30) wrong or missing codes in an hour, from any addresses, every question waits until the oldest one is
+   an hour old, so guessing the code stays slow however many addresses are used.
 2. **Rate limit per visitor** (by client address, in memory): `HVGAME_RATE_PER_MINUTE` (default 6) and
    `HVGAME_RATE_PER_DAY` (default 60) questions, plus a 16 KB body and 1000-character question limit. The counts
    reset when the server restarts (Render's free plan sleeps when idle), so the limit is a brake, not a guarantee.
+
+### Which client address counts
+
+Behind a reverse proxy the socket peer is the proxy, and the client address is in `X-Forwarded-For`. Each proxy
+**appends** the address it saw; everything to the left of that was written by the client and can be anything. So the
+app takes the entry `HVGAME_TRUSTED_PROXY_HOPS` places from the **right** (`hv_game.server.security.client_address`):
+
+| `HVGAME_TRUSTED_PROXY_HOPS` | Client address | Use |
+|---|---|---|
+| `0` (default) | the socket peer; `X-Forwarded-For` is ignored | local runs (`main.py --app`) |
+| `1` | the last `X-Forwarded-For` entry, written by the proxy | Render (`render.yaml`) |
+
+uvicorn's own proxy handling is off (`--no-proxy-headers`, and `proxy_headers=False` in `main.py`): with
+`--forwarded-allow-ips="*"` it would take the **leftmost** entry, so a client could send a new
+`X-Forwarded-For: <random>` with every request, get a fresh rate-limit bucket each time, and look like localhost
+with `X-Forwarded-For: 127.0.0.1`. If a request carries fewer entries than the setting, the socket peer is used (all
+such requests share one bucket). After the first deploy, check that two different networks (e.g. Wi-Fi and a
+phone) get separate rate limits; if Render ever puts a second proxy in front, set the value to `2`.
 3. **Spending limit on the key**, set by the maintainer in OpenRouter (required, see below). This is the hard cap.
 
 Questions and the key are never logged. The server keeps a usage log `data/assistant_usage.csv` (time, model,

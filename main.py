@@ -262,7 +262,8 @@ def serve_app(port: int) -> int:
 
     url = f"http://localhost:{port}"
     print(f"HV safety trainer v1.1 with the safety assistant: {url}/  (Ctrl+C to stop)")
-    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning")  # exits with 1 if the port is busy
+    # The app reads X-Forwarded-For itself (HVGAME_TRUSTED_PROXY_HOPS), so uvicorn's handling is off; exits 1 if busy.
+    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning", proxy_headers=False)
     return 0
 
 

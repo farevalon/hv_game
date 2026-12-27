@@ -11,7 +11,7 @@ import main as entry
 from hv_game.assistant.agent import Knowledge
 from hv_game.assistant.config import Settings
 from hv_game.server import app as server
-from hv_game.server.security import RateLimiter, code_matches, host_name, is_local
+from hv_game.server.security import FailureLimit, RateLimiter, client_address, code_matches, host_name, is_local
 
 KEY = "sk-or-v1-TESTKEYTESTKEYTESTKEY"
 CODE = "trainer-2026"
@@ -55,6 +55,25 @@ def test_security_helpers():
     assert not is_local("localhost", "203.0.113.5")
     assert code_matches("abc", "abc") and not code_matches("abd", "abc") and not code_matches(None, "abc")
     assert code_matches("ünï", "ünï")
+
+
+def test_client_address_trusts_only_the_proxy_hops():
+    assert client_address("10.0.0.2", ["1.1.1.1"], 0) == "10.0.0.2"  # local: the socket peer, XFF ignored
+    assert client_address("10.0.0.2", ["127.0.0.1, 203.0.113.5"], 1) == "203.0.113.5"  # the entry the proxy wrote
+    assert client_address("10.0.0.2", ["9.9.9.9", "8.8.8.8, 203.0.113.5"], 1) == "203.0.113.5"
+    assert client_address("10.0.0.2", ["9.9.9.9, 203.0.113.5, 10.0.0.9"], 2) == "203.0.113.5"
+    assert client_address("10.0.0.2", [], 1) == "10.0.0.2" and client_address(None, [], 0) == "unknown"
+    assert not is_local("localhost", "127.0.0.1", hops=1)  # behind a proxy nobody is local
+
+
+def test_failure_limit_window():
+    now = [0.0]
+    failures = FailureLimit(max_failures=2, window_s=100, clock=lambda: now[0])
+    failures.record()
+    failures.record()
+    assert failures.wait() == 100
+    now[0] = 100
+    assert failures.wait() == 0
 
 
 def test_rate_limiter_windows():
@@ -117,6 +136,64 @@ def test_rate_limit_per_visitor(knowledge, web):
     assert client.post("/api/assistant", json=QUESTION).status_code == 200
     third = client.post("/api/assistant", json=QUESTION)
     assert third.status_code == 429 and int(third.headers["retry-after"]) > 0 and "Wait" in third.json()["error"]
+
+
+def test_spoofed_forwarded_for_does_not_reset_the_limit(knowledge, web):
+    """Behind Render (one trusted hop) a client-written leftmost X-Forwarded-For entry never picks a new bucket."""
+    llm_calls = iter([fake_llm(None) for _ in range(3)])
+    client = make_client(
+        knowledge,
+        web,
+        llm=lambda s: next(llm_calls),
+        host="trainer.example.com",
+        client=("10.0.0.2", 1),
+        access_code=CODE,
+        rate_per_minute=2,
+        trusted_proxy_hops=1,
+    )
+    headers = {"X-Access-Code": CODE}
+    statuses = [
+        client.post(
+            "/api/assistant", json=QUESTION, headers={**headers, "X-Forwarded-For": f"198.51.100.{i}, 203.0.113.5"}
+        ).status_code
+        for i in range(3)
+    ]
+    assert statuses == [200, 200, 429]
+    other = client.post("/api/assistant", json=QUESTION, headers={**headers, "X-Forwarded-For": "203.0.113.6"})
+    assert other.status_code == 200  # a different real client has its own bucket
+
+
+def test_forwarded_localhost_from_a_remote_client_is_not_local(knowledge, web):
+    direct = make_client(knowledge, web, client=("203.0.113.5", 1))  # local default: hops 0, XFF ignored
+    spoof = {"X-Forwarded-For": "127.0.0.1"}
+    assert direct.get("/api/assistant/status", headers=spoof).json()["enabled"] is False
+    assert direct.post("/api/assistant", json=QUESTION, headers=spoof).status_code == 403
+    proxied = make_client(knowledge, web, client=("10.0.0.2", 1), trusted_proxy_hops=1)
+    assert proxied.post("/api/assistant", json=QUESTION, headers=spoof).status_code == 403
+    both = {"X-Forwarded-For": "127.0.0.1, 203.0.113.5"}
+    assert proxied.post("/api/assistant", json=QUESTION, headers=both).status_code == 403
+
+
+def test_global_limit_on_wrong_access_codes(knowledge, web):
+    client = make_client(
+        knowledge,
+        web,
+        host="trainer.example.com",
+        client=("10.0.0.2", 1),
+        access_code=CODE,
+        trusted_proxy_hops=1,
+        failed_codes_per_hour=3,
+        rate_per_minute=50,
+    )
+    wrong = [
+        client.post(
+            "/api/assistant", json=QUESTION, headers={"X-Access-Code": f"guess{i}", "X-Forwarded-For": f"203.0.113.{i}"}
+        ).status_code
+        for i in range(4)
+    ]
+    assert wrong == [401, 401, 401, 429]  # from four different addresses: the brake is global
+    right = client.post("/api/assistant", json=QUESTION, headers={"X-Access-Code": CODE, "X-Forwarded-For": "9.9.9.9"})
+    assert right.status_code == 429 and "wrong access codes" in right.json()["error"]
 
 
 @pytest.mark.parametrize(
@@ -187,4 +264,4 @@ def test_main_app_mode_runs_uvicorn(monkeypatch, tmp_path):
 
     monkeypatch.setattr(uvicorn, "run", lambda app, **kw: calls.update(kw, app=app))
     assert entry.main(["--app", "--port", "8123"]) == 0
-    assert calls["host"] == "127.0.0.1" and calls["port"] == 8123
+    assert calls["host"] == "127.0.0.1" and calls["port"] == 8123 and calls["proxy_headers"] is False

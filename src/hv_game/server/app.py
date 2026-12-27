@@ -2,8 +2,9 @@
 
 Run locally with ``uv run python main.py --app`` (uvicorn on 127.0.0.1) or on Render (``render.yaml``). The
 OpenRouter key stays on the server. Protection: an access code (``HVGAME_ACCESS_CODE``; without one the assistant
-answers only to localhost), a per-visitor rate limit and size limits, plus the spending limit set on the key in
-OpenRouter. Questions and the key are never logged.
+answers only to localhost), a global limit on wrong codes, a per-visitor rate limit keyed on the address the trusted
+proxy saw (``HVGAME_TRUSTED_PROXY_HOPS``, never a client-written X-Forwarded-For entry) and size limits, plus the
+spending limit set on the key in OpenRouter. Questions and the key are never logged.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from hv_game.assistant.config import Settings
 from hv_game.assistant.llm import make_llm
 from hv_game.assistant.models import MAX_QUESTION_CHARS, AskRequest
 from hv_game.cases.loader import ROOT
-from hv_game.server.security import RateLimiter, code_matches, is_local
+from hv_game.server.security import FailureLimit, RateLimiter, client_address, code_matches, is_local
 
 WEB_DIR = ROOT / "web"
 MAX_BODY_BYTES = 16_384
@@ -63,15 +64,20 @@ def create_app(
     """Build the app; tests pass fake settings, a fake LLM factory and their own web folder."""
     settings = settings or Settings()
     limiter = RateLimiter(settings.rate_per_minute, settings.rate_per_day)
+    failures = FailureLimit(settings.failed_codes_per_hour)
     state: dict = {"knowledge": knowledge}
     app = FastAPI(title="HV Safety Trainer v1.1", docs_url=None, redoc_url=None, openapi_url=None)
 
     def code() -> str:
         return settings.access_code.get_secret_value().strip() if settings.access_code else ""
 
+    def visitor(request: Request) -> str:
+        peer = request.client.host if request.client else None
+        return client_address(peer, request.headers.getlist("x-forwarded-for"), settings.trusted_proxy_hops)
+
     def allowed(request: Request) -> bool:
         """With an access code configured everybody needs it; without one only localhost may ask."""
-        return bool(code()) or is_local(request.headers.get("host"), request.client.host if request.client else None)
+        return bool(code()) or is_local(request.headers.get("host"), visitor(request), settings.trusted_proxy_hops)
 
     @app.get("/api/assistant/status")
     def status(request: Request) -> JSONResponse:
@@ -97,14 +103,19 @@ def create_app(
             return _error(503, "The assistant is not configured on this server.")
         if not allowed(request):
             return _error(403, "The assistant answers only on localhost unless the server has an access code.")
-        visitor = request.client.host if request.client else "unknown"
-        wait = limiter.check(visitor)
+        wait = limiter.check(visitor(request))
         if wait:
             return _error(
                 429, f"Too many questions. Wait {round(wait)} s and try again.", {"Retry-After": str(round(wait))}
             )
-        if code() and not code_matches(request.headers.get("x-access-code"), code()):
-            return _error(401, "Wrong or missing access code.")
+        if code():
+            wait = failures.wait()
+            if wait:
+                message = f"Too many wrong access codes on this server. Wait {round(wait)} s and try again."
+                return _error(429, message, {"Retry-After": str(round(wait))})
+            if not code_matches(request.headers.get("x-access-code"), code()):
+                failures.record()
+                return _error(401, "Wrong or missing access code.")
         raw = await request.body()
         if len(raw) > MAX_BODY_BYTES:
             return _error(413, f"The request is too large (at most {MAX_BODY_BYTES} bytes).")

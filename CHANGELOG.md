@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 1.1: RAG safety assistant (T-313–T-317) ([#86](https://github.com/farevalon/hv_game/pull/86), not merged yet)
+### Version 1.1: RAG safety assistant (T-313–T-317, review fixes T-321–T-329) ([#86](https://github.com/farevalon/hv_game/pull/86), not merged yet)
 
 #### Added
 
@@ -39,6 +39,14 @@ All notable changes to this project are documented here. The format follows
 
 - Dependencies: `fastapi`, `uvicorn`, `langchain-openai`, `pydantic-settings` (dev: `httpx`).
 - `main.py` reuses `hv_game.server.security.host_name` for the kanban routes.
+
+#### Fixed (review of #86)
+
+- T-321: the rate limit and the localhost check no longer trust a client-written `X-Forwarded-For` entry:
+  `render.yaml` drops uvicorn's `--proxy-headers --forwarded-allow-ips="*"` (which took the leftmost entry, so every
+  request could pick a fresh bucket) and the app takes the entry `HVGAME_TRUSTED_PROXY_HOPS` places from the right
+  (1 on Render, 0 = socket peer locally); behind a proxy no request is local; a global limit on wrong access codes
+  (`HVGAME_FAILED_CODES_PER_HOUR`, default 30).
 
 #### Usage
 
