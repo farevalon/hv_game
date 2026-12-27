@@ -28,7 +28,7 @@ SYSTEM_VARIABLES = {"situation", "current_station"}
 HUMAN_VARIABLES = {"failure", "question"}
 CAP_NOTE = "The tool limit is reached. Answer now with what the tools returned, citing sources as [n]."
 SUMMARY_CHARS = 160
-_CITATION = re.compile(r"\[(\d{1,2})\]")
+_CITATION = re.compile(r"\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]")
 
 
 def fill(template: str, variables: dict[str, str], expected: set[str]) -> str:
@@ -130,6 +130,11 @@ class UsageMeter:
             pass
 
 
+def cited_numbers(text: str) -> set[int]:
+    """Source numbers cited in an answer, as [2] or [1, 4]."""
+    return {int(n) for group in _CITATION.findall(text) for n in group.split(",")}
+
+
 def _summary(text: str) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= SUMMARY_CHARS else text[: SUMMARY_CHARS - 1] + "…"
@@ -182,7 +187,7 @@ def ask(request: AskRequest, llm: BaseChatModel, knowledge: Knowledge, settings:
         reply = llm.invoke(messages)
         meter.add(reply)
     text = _text(reply) if reply is not None else ""
-    cited = {int(n) for n in _CITATION.findall(text)}
+    cited = cited_numbers(text)
     for source in sources.items:
         source.cited = source.n in cited
     meter.write(settings.usage_log)

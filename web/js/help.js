@@ -11,7 +11,7 @@ export const CONTROLS = Object.freeze([
   { keys: ["W", "A", "S", "D"], text: "move" },
   { keys: ["Shift"], text: "walk faster" },
   { keys: ["Mouse"], text: "look around" },
-  { keys: ["E"], text: "interact / answer / climb" },
+  { keys: ["E"], text: "interact / answer / climb; on the blue flame (if shown): ask the safety assistant" },
   { keys: ["1–4"], text: "answer a question (or click the answer)" },
   { keys: ["E"], text: "on the kiosk's SCADA screen: open it full screen; Esc or E closes it" },
   { keys: ["1–9", "Wheel"], text: "tool in hand" },

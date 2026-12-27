@@ -15,6 +15,9 @@ import { scadaModel } from "./scada.js";
 import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } from "./audio.js";
 import { selectRun, newSeed, UnknownReleaseError } from "./random.js";
 import { chooseReduceFlash, REDUCE_FLASH_STORAGE_KEY } from "./flash.js";
+import { Flame } from "./flame.js";
+import { flameHome, flameSpot, newPenalties, offerFor, failureContext, runContext, OFFER_SECONDS } from "./flameoffer.js";
+import { AssistantClient, fetchStatus } from "./assistantclient.js";
 
 const CASES_PER_RUN = 5;
 const APPROACH_M = 2.2; // the route passes this far in front of each station
@@ -309,6 +312,73 @@ async function main() {
 
   const hud = new Hud(camera);
   const ui = new Ui();
+
+  // ---- version 1.1 safety assistant (T-316): the blue flame and its panel, only when the server has /api/assistant.
+  // On GitHub Pages and the plain static server the status request fails: no flame, no buttons, v1 unchanged.
+  const assistant = { status: null, client: null, flame: null, offer: null, pending: null, seen: [] };
+  const openAssistant = (phase, offer = null) => {
+    const back = ui.open; // "summary" or "report"; null during play
+    if (phase === "play") controls.enabled = false;
+    ui.assistant({
+      phase, offer, client: assistant.client, status: assistant.status, failure: offer?.failure ?? null,
+      context: () => runContext(game, phase),
+      onClose: () => (back === "summary" || back === "report" ? ui.show(back) : resume()),
+    });
+  };
+  const clearOffer = () => {
+    assistant.offer = null;
+    assistant.flame.setOffer(false);
+    assistant.flame.goHome();
+  };
+  /** After a failure the flame floats beside the player (outside every zone) and offers "Want to know why?". */
+  const showOffer = (offer, t) => {
+    assistant.offer = { ...offer, until: t + OFFER_SECONDS, sayAt: t + 3.5, caseIndex: game.caseIndex };
+    const spot = flameSpot(controls.position.x, controls.position.z, controls.rig.rotation.y, [...game.liveParts()], pool, layout);
+    if (spot) assistant.flame.moveTo(spot.x, spot.z);
+    assistant.flame.setOffer(true);
+  };
+  /** Per frame while the run goes on: new failures become offers (an electrocution's after the respawn). */
+  const updateAssistant = (dt, t, running) => {
+    if (!assistant.flame) return;
+    assistant.flame.update(dt, t, { reduceFlash: hud.reduceFlash });
+    if (!running) return;
+    const { events, seen } = newPenalties(game.results, assistant.seen);
+    assistant.seen = seen;
+    const last = events.filter((e) => offerFor(e.event)).at(-1);
+    if (last) {
+      const offer = { ...offerFor(last.event), failure: failureContext(game, last.caseIndex, last.event) };
+      if (last.event.kind === "live_zone") assistant.pending = offer;
+      else showOffer(offer, t);
+    }
+    if (assistant.pending && !game.dying && !game.finished) {
+      showOffer(assistant.pending, t);
+      assistant.pending = null;
+    }
+    const o = assistant.offer;
+    if (o && o.sayAt !== null && t >= o.sayAt) {
+      hud.say(`Blue flame: ${o.line} ${o.question} Look at the flame and press E.`, "info", 6); // after the game's own message
+      o.sayAt = null;
+    }
+    if (o && (t > o.until || game.caseIndex !== o.caseIndex)) clearOffer();
+  };
+  const sessionStore = (() => {
+    try {
+      return window.sessionStorage;
+    } catch {
+      return null; // storage blocked: the access code is asked for each page
+    }
+  })();
+  fetchStatus().then((status) => {
+    if (!status.enabled) return;
+    assistant.status = status;
+    assistant.client = new AssistantClient({ fetchFn: window.fetch.bind(window), storage: sessionStore });
+    assistant.flame = new Flame(scene, flameHome(layout));
+    assistant.seen = game.results.map((r) => r.events.length);
+    register(assistant.flame.hitMesh, { station: null, target: null, label: "blue flame (safety assistant)", info: "ask me about electrical safety." });
+    objects.push(assistant.flame.hitMesh);
+    ui.assistantAvailable((phase) => openAssistant(phase));
+  });
+  const onFlame = () => Boolean(assistant.flame) && aimed?.source === assistant.flame.hitMesh;
   ui.bindView(() => controls.view, setView);
   ui.bindSound(() => !isMuted(), setSound);
   // Reduce flashing (start/pause screens): the electrocution flash becomes one steady red fade. With nothing stored
@@ -547,6 +617,10 @@ async function main() {
   });
 
   document.addEventListener("keydown", (e) => {
+    if (ui.open === "assistant") {
+      if (e.code === "Escape" && !e.repeat) ui.assistantClose?.(); // typing in the panel never reaches the game keys
+      return;
+    }
     if (ui.open === "question" && ui.questionKey) {
       ui.questionKey(e.key);
       return;
@@ -596,6 +670,10 @@ async function main() {
       game.climbDown(controls.position.x, controls.position.z); // off the ladder (no-op on the ground)
     } else if (ui.open === "scada" && (e.code === "Escape" || e.code === "KeyE")) {
       resume(); // close the full-screen SCADA view
+    } else if (e.code === "KeyE" && !ui.open && onFlame()) {
+      const offer = assistant.offer;
+      clearOffer();
+      openAssistant("play", offer); // the clocks pause while the panel is open
     } else if (e.code === "KeyE" && !ui.open && scadaScreen && aimed?.source === scadaScreen) {
       controls.enabled = false;
       ui.scada(scadaModel(game), resume);
@@ -661,6 +739,7 @@ async function main() {
     const running = started && !ui.open && (controls.enabled || game.dying);
     const { nearest } = game.update(running ? dt : 0, x, z, running && controls.bumped); // a bump can be contact
     if (started && controls.enabled) game.checkEquip();
+    updateAssistant(dt, clock.elapsedTime, running && !game.finished);
 
     const kase = game.kase;
     const step = game.step;
@@ -688,7 +767,8 @@ async function main() {
       const use = game.useAction(hit, x, z);
       const action = use.kind === "use" || use.kind === "pushFree" ? use : game.actionFor(hit, x, z); // X with the right tool (or on a live casualty) comes first
       const onScreen = Boolean(scadaScreen) && aimed?.source === scadaScreen;
-      hud.setPrompt(onScreen ? "E: open the SCADA screen (full screen)" : action.prompt, onScreen || action.kind === "step" || action.kind === "decide" || action.kind === "use" || action.kind === "pushFree");
+      const flamePrompt = onFlame() && (assistant.offer ? "E: ask the safety assistant why" : "E: ask the safety assistant");
+      hud.setPrompt(flamePrompt || (onScreen ? "E: open the SCADA screen (full screen)" : action.prompt), Boolean(flamePrompt) || onScreen || action.kind === "step" || action.kind === "decide" || action.kind === "use" || action.kind === "pushFree");
       highlight.visible = Boolean(aimed);
       if (aimed) highlight.setFromObject(aimed.source.isMesh ? aimed.source : aimed.object);
       hud.drawLegend({

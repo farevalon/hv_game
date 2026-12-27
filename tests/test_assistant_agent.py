@@ -185,3 +185,7 @@ def test_empty_values_in_env_example_mean_defaults():
     settings = Settings(_env_file=Path(__file__).resolve().parents[1] / ".env.example")
     assert settings.model == "google/gemini-2.5-flash-lite" and settings.rate_per_minute == 6
     assert settings.access_code is None
+
+
+def test_cited_numbers_reads_single_and_grouped_citations():
+    assert agent.cited_numbers("Keep 0.22 m [1, 4] and 1.5 m [2]. Not [x] or [123].") == {1, 2, 4}
