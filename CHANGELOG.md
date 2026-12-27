@@ -51,6 +51,8 @@ All notable changes to this project are documented here. The format follows
   tagged with the case ids they name or whose title heads them; the station title maps to its id via the pool) and
   says they are withheld until the station is finished; knowledge.py's docstring and the CLAUDE.md invariant now
   state what is guaranteed.
+- T-323: `POST /api/assistant` answers 415 to a Content-Type other than `application/json` and 403 to an
+  `Origin` whose host differs from the Host header.
 
 #### Usage
 

@@ -26,7 +26,15 @@ from hv_game.assistant.config import Settings
 from hv_game.assistant.llm import make_llm
 from hv_game.assistant.models import MAX_QUESTION_CHARS, AskRequest
 from hv_game.cases.loader import ROOT
-from hv_game.server.security import FailureLimit, RateLimiter, client_address, code_matches, is_local
+from hv_game.server.security import (
+    FailureLimit,
+    RateLimiter,
+    client_address,
+    code_matches,
+    is_json,
+    is_local,
+    same_origin,
+)
 
 WEB_DIR = ROOT / "web"
 MAX_BODY_BYTES = 16_384
@@ -99,6 +107,10 @@ def create_app(
         length = request.headers.get("content-length")
         if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
             return _error(413, f"The request is too large (at most {MAX_BODY_BYTES} bytes).")
+        if not is_json(request.headers.get("content-type")):
+            return _error(415, "Send the question as JSON (Content-Type: application/json).")
+        if not same_origin(request.headers.get("origin"), request.headers.get("host")):
+            return _error(403, "Questions are accepted only from this server's own pages.")
         if not settings.enabled:
             return _error(503, "The assistant is not configured on this server.")
         if not allowed(request):

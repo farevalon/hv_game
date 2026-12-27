@@ -58,6 +58,8 @@ A public server spends the key's credit for anyone who finds it. Three layers:
 2. **Rate limit per visitor** (by client address, in memory): `HVGAME_RATE_PER_MINUTE` (default 6) and
    `HVGAME_RATE_PER_DAY` (default 60) questions, plus a 16 KB body and 1000-character question limit. The counts
    reset when the server restarts (Render's free plan sleeps when idle), so the limit is a brake, not a guarantee.
+   A question must be JSON (`Content-Type: application/json`, else 415) and, when the browser sends an `Origin`,
+   come from the server's own pages (else 403), so another site cannot post questions with a visitor's browser.
 
 ### Which client address counts
 

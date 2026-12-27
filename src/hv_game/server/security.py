@@ -41,6 +41,22 @@ def is_local(host_header: str | None, client: str | None, hops: int = 0) -> bool
     return hops <= 0 and host_name(host_header) in LOCAL_HOSTS and (client or "") in LOCAL_CLIENTS
 
 
+def is_json(content_type: str | None) -> bool:
+    """Whether a Content-Type header is ``application/json`` (parameters such as ``charset`` allowed)."""
+    return (content_type or "").split(";", 1)[0].strip().lower() == "application/json"
+
+
+def same_origin(origin: str | None, host_header: str | None) -> bool:
+    """No Origin header (curl, server-side callers), or an Origin whose host and port equal the Host header.
+
+    A page on another site (or a sandboxed ``Origin: null``) cannot post questions with a visitor's browser.
+    """
+    if origin is None:
+        return True
+    scheme, _, rest = origin.strip().lower().partition("://")
+    return scheme in ("http", "https") and bool(rest) and rest.rstrip("/") == (host_header or "").strip().lower()
+
+
 def code_matches(given: str | None, expected: str) -> bool:
     """Constant-time comparison of the access code (UTF-8 bytes, so any characters work)."""
     return hmac.compare_digest((given or "").encode("utf-8"), expected.encode("utf-8"))

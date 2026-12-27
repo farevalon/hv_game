@@ -11,7 +11,16 @@ import main as entry
 from hv_game.assistant.agent import Knowledge
 from hv_game.assistant.config import Settings
 from hv_game.server import app as server
-from hv_game.server.security import FailureLimit, RateLimiter, client_address, code_matches, host_name, is_local
+from hv_game.server.security import (
+    FailureLimit,
+    RateLimiter,
+    client_address,
+    code_matches,
+    host_name,
+    is_json,
+    is_local,
+    same_origin,
+)
 
 KEY = "sk-or-v1-TESTKEYTESTKEYTESTKEY"
 CODE = "trainer-2026"
@@ -64,6 +73,31 @@ def test_client_address_trusts_only_the_proxy_hops():
     assert client_address("10.0.0.2", ["9.9.9.9, 203.0.113.5, 10.0.0.9"], 2) == "203.0.113.5"
     assert client_address("10.0.0.2", [], 1) == "10.0.0.2" and client_address(None, [], 0) == "unknown"
     assert not is_local("localhost", "127.0.0.1", hops=1)  # behind a proxy nobody is local
+
+
+def test_content_type_and_origin_helpers():
+    assert is_json("application/json") and is_json("Application/JSON; charset=utf-8")
+    assert not is_json("text/plain") and not is_json(None) and not is_json("application/json-patch+json")
+    assert same_origin(None, "localhost:8000") and same_origin("http://localhost:8000", "localhost:8000")
+    assert same_origin("https://Trainer.example.com", "trainer.example.com")
+    assert not same_origin("https://evil.example", "trainer.example.com") and not same_origin("null", "localhost")
+    assert not same_origin("http://localhost:9000", "localhost:8000")
+
+
+def test_non_json_body_is_refused_with_415(knowledge, web):
+    client = make_client(knowledge, web)
+    form = client.post("/api/assistant", content=b'{"question": "hi"}', headers={"content-type": "text/plain"})
+    assert form.status_code == 415 and "application/json" in form.json()["error"]
+    assert client.post("/api/assistant", data={"question": "hi"}).status_code == 415
+
+
+def test_cross_origin_post_is_refused_with_403(knowledge, web):
+    client = make_client(knowledge, web, host="localhost:8000")
+    evil = client.post("/api/assistant", json=QUESTION, headers={"Origin": "https://evil.example"})
+    assert evil.status_code == 403 and "own pages" in evil.json()["error"]
+    assert client.post("/api/assistant", json=QUESTION, headers={"Origin": "null"}).status_code == 403
+    own = client.post("/api/assistant", json=QUESTION, headers={"Origin": "http://localhost:8000"})
+    assert own.status_code == 200
 
 
 def test_failure_limit_window():
