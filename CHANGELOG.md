@@ -47,6 +47,10 @@ All notable changes to this project are documented here. The format follows
   request could pick a fresh bucket) and the app takes the entry `HVGAME_TRUSTED_PROXY_HOPS` places from the right
   (1 on Render, 0 = socket peer locally); behind a proxy no request is local; a global limit on wrong access codes
   (`HVGAME_FAILED_CODES_PER_HOUR`, default 30).
+- T-322: in play `search_safety_basis` withholds the safety-basis excerpts of the station being played (chunks are
+  tagged with the case ids they name or whose title heads them; the station title maps to its id via the pool) and
+  says they are withheld until the station is finished; knowledge.py's docstring and the CLAUDE.md invariant now
+  state what is guaranteed.
 
 #### Usage
 

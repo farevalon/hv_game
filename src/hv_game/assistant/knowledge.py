@@ -6,8 +6,16 @@
 - ``web/data/prompts.json``: ``prompts/assistant_system.md`` and ``prompts/assistant_human.md`` with their named
   ``{placeholders}``.
 
-Case steps and answers are deliberately not in the knowledge: the agent sees a case only through the game's report
-of a finished station (``get_run_report``), so it cannot give away a station still to be played.
+What the agent can and cannot see of a case:
+
+- The pool part holds no case steps, questions, answers or explanations; a finished station reaches the agent
+  only through the game's report (``get_run_report``).
+- ``docs/safety-basis.md`` itself has per-case sections (procedures and common wrong answers, e.g. for C11, C12 and
+  E04). Each chunk is tagged with the pool ids it names (``C12``) or whose title is its heading (``cases``), and
+  in play ``search_safety_basis`` withholds the chunks tagged with the station being played (``case_ids`` maps
+  the game's station title to its id). General text that names no case (e.g. the thermography basics) stays
+  searchable: it is the standard, not the station's solution, so the guarantee is "no excerpt that names the
+  current case", not "nothing related to it".
 """
 
 from __future__ import annotations
@@ -28,6 +36,7 @@ MAX_CHUNK_CHARS = 1600
 DOCS_PAGE = "safety-basis/"
 """The page in the docs site; the game at /play/ links to ``../safety-basis/#anchor``."""
 
+_CASE_ID = re.compile(r"\b([CE]\d{2})\b")
 _PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 _HEADING = re.compile(r"^(#{2,3})\s+(.*\S)\s*$")
 
@@ -131,12 +140,32 @@ def pool_values(pool: Pool) -> dict:
     }
 
 
+def case_ids(pool: Pool) -> dict[str, str]:
+    """``{title: id}`` of every case and emergency: the game names the station being played by its title."""
+    return {case.title: case.id for case in [*pool.cases, *pool.emergencies]}
+
+
+def tag_cases(chunks: list[dict], titles: dict[str, str]) -> list[dict]:
+    """Add ``cases`` to each chunk: the pool ids named in its heading or text, plus the id whose title is a heading
+    of its path (e.g. "Emergencies > Transformer overtemperature" -> E01). Ids not in the pool (C37.2) are ignored."""
+    known = set(titles.values())
+    by_title = {title.lower(): case_id for title, case_id in titles.items()}
+    for chunk in chunks:
+        named = {m for m in _CASE_ID.findall(f"{chunk['title']}\n{chunk['text']}") if m in known}
+        named |= {by_title[h.lower()] for h in chunk["title"].split(" > ") if h.lower() in by_title}
+        chunk["cases"] = sorted(named)
+    return chunks
+
+
 def knowledge(pool: Pool, basis: Path = SAFETY_BASIS) -> dict:
-    """The knowledge base of the browser agent: safety-basis chunks and the pool values."""
+    """The agent's knowledge base: safety-basis chunks tagged with the cases they name, the pool values and the
+    station titles' ids (to withhold the station being played)."""
+    titles = case_ids(pool)
     return {
         "source": "docs/safety-basis.md",
-        "chunks": chunk_markdown(basis.read_text(encoding="utf-8")),
+        "chunks": tag_cases(chunk_markdown(basis.read_text(encoding="utf-8")), titles),
         "pool": pool_values(pool),
+        "case_ids": titles,
     }
 
 

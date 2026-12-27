@@ -230,6 +230,10 @@ Invariants that span files:
 - **The assistant never gives away the station being played**: during play `runContext` sends finished stations,
   the current station's mistakes so far and the failure, never its steps, options, answers, recommendation or
   common mistake (Node test); the server's models reject other fields and the system prompt forbids the solution.
+  docs/safety-basis.md has per-case sections, so `knowledge.tag_cases` tags each chunk with the pool ids it names
+  (or whose title heads it) and in play `search_safety_basis` withholds the current station's chunks with a note
+  (title -> id via `case_ids`). Guaranteed: no excerpt naming the current case; general text naming no case stays
+  searchable, so name the case id in a safety-basis section that holds a station's procedure or wrong answers.
   The panel opens during play only through the flame (E), otherwise from the case summary and the report; the clocks
   stop while it is open (`ui.open`).
 

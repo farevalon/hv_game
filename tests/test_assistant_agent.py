@@ -67,6 +67,36 @@ def test_search_tool_numbers_sources_once(knowledge):
     assert long.count("\n[") <= 4
 
 
+def _search(knowledge, context, query, k=5):
+    tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, context, SourceList())}
+    return tools["search_safety_basis"].invoke({"query": query, "k": k})
+
+
+def _case_title(knowledge, case_id):
+    return next(title for title, cid in knowledge.data["case_ids"].items() if cid == case_id)
+
+
+def test_search_in_play_withholds_the_current_stations_excerpts(knowledge):
+    """docs/safety-basis.md has a C12 section (procedure, wrong answers): not while C12 is being played (T-322)."""
+    c12 = {c["id"] for c in knowledge.data["chunks"] if "C12" in c["cases"]}
+    assert c12, "the safety basis names C12"
+    query = "loose joint torque"
+    open_ = _search(knowledge, Context(phase="between_stations"), query)
+    assert "C12" in open_ and "withheld" not in open_  # between stations the excerpts are there
+    play = _search(knowledge, Context(phase="play", current_station=_case_title(knowledge, "C12")), query)
+    assert "C12" not in play and "withheld until the station is finished" in play
+    other = _search(knowledge, Context(phase="play", current_station=_case_title(knowledge, "C01")), query)
+    assert "C12" in other  # another station's play withholds only its own case
+
+
+def test_emergency_sections_are_tagged_by_title(knowledge):
+    by_title = {c["title"]: c["cases"] for c in knowledge.data["chunks"]}
+    assert "E01" in by_title["Emergencies > Transformer overtemperature"]
+    play = _search(knowledge, Context(phase="play", current_station=_case_title(knowledge, "E01")), "transformer oil")
+    assert "Transformer overtemperature" not in play
+    assert all(not any(i.startswith("C3") for i in c["cases"]) for c in knowledge.data["chunks"])  # C37.2 is no case
+
+
 def test_pool_value_tool_gives_exact_values(knowledge):
     tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, Context(), SourceList())}
     value = tools["get_pool_value"]

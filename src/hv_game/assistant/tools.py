@@ -83,8 +83,25 @@ def run_report_text(context: Context) -> str:
     return "\n".join(lines)
 
 
+def withheld_case(knowledge: dict, context: Context) -> str:
+    """The id of the station being played (phase play), whose safety-basis excerpts are withheld; else ""."""
+    if context.phase != "play" or not context.current_station:
+        return ""
+    return knowledge.get("case_ids", {}).get(context.current_station.strip(), "")
+
+
+WITHHELD_NOTE = (
+    "Excerpts about the station being played are withheld until the station is finished;"
+    " explain the general principle instead, without that station's steps or answers."
+)
+
+
 def make_tools(knowledge: dict, index: Bm25, context: Context, sources: SourceList) -> list[BaseTool]:
-    """``search_safety_basis``, ``get_pool_value`` and ``get_run_report`` bound to this question."""
+    """``search_safety_basis``, ``get_pool_value`` and ``get_run_report`` bound to this question.
+
+    In play the search skips the chunks tagged with the station being played (``knowledge.tag_cases``) and says so.
+    """
+    hidden = withheld_case(knowledge, context)
 
     @tool
     def search_safety_basis(query: str, k: int = 4) -> str:
@@ -99,10 +116,16 @@ def make_tools(knowledge: dict, index: Bm25, context: Context, sources: SourceLi
         query = query.strip()[:MAX_QUERY_CHARS]
         if not query:
             return "Empty query: give a few keywords."
-        hits = index.search(query, max(1, min(int(k), MAX_RESULTS)))
+        k = max(1, min(int(k), MAX_RESULTS))
+        hits = index.search(query, len(index.chunks) if hidden else k)
+        note = ""
+        if hidden:
+            if any(hidden in chunk.get("cases", ()) for chunk, _ in hits[:k]):  # it would have been among the top k
+                note = WITHHELD_NOTE
+            hits = [(chunk, score) for chunk, score in hits if hidden not in chunk.get("cases", ())][:k]
         if not hits:
-            return f"No excerpt matches '{query}'. Try other keywords."
-        parts = []
+            return note or f"No excerpt matches '{query}'. Try other keywords."
+        parts = [note] if note else []
         for chunk, _ in hits:
             n = sources.number(chunk)
             text = chunk["text"][:EXCERPT_CHARS]
