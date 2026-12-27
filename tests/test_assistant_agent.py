@@ -177,3 +177,11 @@ def test_make_llm_needs_a_key_and_an_allowed_model():
     assert llm.model_name == "google/gemini-2.5-flash-lite" and "openrouter.ai" in str(llm.openai_api_base)
     assert llm.extra_body == {"usage": {"include": True}}
     assert "secret-value" not in repr(Settings(_env_file=None, openrouter_api_key="secret-value"))
+
+
+def test_empty_values_in_env_example_mean_defaults():
+    from pathlib import Path
+
+    settings = Settings(_env_file=Path(__file__).resolve().parents[1] / ".env.example")
+    assert settings.model == "google/gemini-2.5-flash-lite" and settings.rate_per_minute == 6
+    assert settings.access_code is None

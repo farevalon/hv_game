@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     """Assistant and server settings. Environment variables win over ``.env``."""
 
     model_config = SettingsConfigDict(
-        env_file=ROOT / ".env", env_file_encoding="utf-8", extra="ignore", populate_by_name=True
+        env_file=ROOT / ".env", env_file_encoding="utf-8", extra="ignore", populate_by_name=True, env_ignore_empty=True
     )
 
     openrouter_api_key: SecretStr | None = Field(default=None, validation_alias=_env("OPENROUTER_API_KEY"))

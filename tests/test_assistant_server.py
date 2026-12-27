@@ -1,0 +1,190 @@
+"""The v1.1 FastAPI app (T-315): status, access code, rate limit, size limits, errors; the key never leaks."""
+
+import httpx
+import openai
+import pytest
+from fastapi.testclient import TestClient
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+from langchain_core.messages import AIMessage
+
+import main as entry
+from hv_game.assistant.agent import Knowledge
+from hv_game.assistant.config import Settings
+from hv_game.server import app as server
+from hv_game.server.security import RateLimiter, code_matches, host_name, is_local
+
+KEY = "sk-or-v1-TESTKEYTESTKEYTESTKEY"
+CODE = "trainer-2026"
+QUESTION = {"question": "How far from 24 kV parts?", "context": {"phase": "between_stations"}}
+
+
+class FakeToolModel(FakeMessagesListChatModel):
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+def fake_llm(_settings):
+    msg = AIMessage(
+        content="Keep 1.5 m [1].",
+        usage_metadata={"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+        response_metadata={"token_usage": {"cost": 0.00001}},
+    )
+    return FakeToolModel(responses=[msg])
+
+
+@pytest.fixture(scope="module")
+def knowledge():
+    return Knowledge.load()
+
+
+@pytest.fixture
+def web(tmp_path):
+    (tmp_path / "index.html").write_text("<html>game</html>", encoding="utf-8")
+    return tmp_path
+
+
+def make_client(knowledge, web, llm=fake_llm, host="localhost", client=("127.0.0.1", 50000), **kw):
+    settings = Settings(_env_file=None, openrouter_api_key=KEY, usage_log=None, **kw)
+    app = server.create_app(settings, llm_factory=llm, knowledge=knowledge, web_dir=web)
+    return TestClient(app, base_url=f"http://{host}", client=client)
+
+
+def test_security_helpers():
+    assert host_name("LOCALHOST:8000") == "localhost" and host_name("[::1]:80") == "[::1]"
+    assert is_local("localhost:8000", "127.0.0.1") and not is_local("evil.example", "127.0.0.1")
+    assert not is_local("localhost", "203.0.113.5")
+    assert code_matches("abc", "abc") and not code_matches("abd", "abc") and not code_matches(None, "abc")
+    assert code_matches("ünï", "ünï")
+
+
+def test_rate_limiter_windows():
+    now = [0.0]
+    limiter = RateLimiter(per_minute=2, per_day=3, clock=lambda: now[0])
+    assert limiter.check("a") == 0 and limiter.check("a") == 0
+    assert limiter.check("a") > 0 and limiter.check("b") == 0
+    now[0] = 61
+    assert limiter.check("a") == 0
+    now[0] = 130
+    assert limiter.check("a") > 3600  # day limit
+    now[0] = 86_401
+    assert limiter.check("a") == 0
+
+
+def test_status_local_without_code(knowledge, web):
+    body = make_client(knowledge, web).get("/api/assistant/status").json()
+    assert body["enabled"] and body["model"] == "google/gemini-2.5-flash-lite"
+    assert not body["access_code_required"] and body["max_question_chars"] == 1000
+
+
+def test_remote_without_code_is_disabled(knowledge, web):
+    client = make_client(knowledge, web, host="trainer.example.com", client=("203.0.113.5", 1))
+    body = client.get("/api/assistant/status").json()
+    assert not body["enabled"] and "localhost" in body["reason"]
+    assert client.post("/api/assistant", json=QUESTION).status_code == 403
+    rebinding = make_client(knowledge, web, host="evil.example", client=("127.0.0.1", 1))
+    assert rebinding.post("/api/assistant", json=QUESTION).status_code == 403
+
+
+def test_without_key_everything_is_disabled(knowledge, web):
+    app = server.create_app(Settings(_env_file=None, openrouter_api_key=None), knowledge=knowledge, web_dir=web)
+    client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 1))
+    assert client.get("/api/assistant/status").json()["enabled"] is False
+    assert client.post("/api/assistant", json=QUESTION).status_code == 503
+
+
+def test_answer_local(knowledge, web):
+    response = make_client(knowledge, web).post("/api/assistant", json=QUESTION)
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    body = response.json()
+    assert body["answer"] == "Keep 1.5 m [1]." and body["usage"]["calls"] == 1
+    assert KEY not in response.text
+
+
+def test_access_code_required_remotely(knowledge, web):
+    client = make_client(knowledge, web, host="trainer.example.com", client=("203.0.113.5", 1), access_code=CODE)
+    status = client.get("/api/assistant/status").json()
+    assert status["enabled"] and status["access_code_required"]
+    assert client.post("/api/assistant", json=QUESTION).status_code == 401
+    assert client.post("/api/assistant", json=QUESTION, headers={"X-Access-Code": "wrong"}).status_code == 401
+    ok = client.post("/api/assistant", json=QUESTION, headers={"X-Access-Code": CODE})
+    assert ok.status_code == 200 and CODE not in ok.text and KEY not in ok.text
+
+
+def test_rate_limit_per_visitor(knowledge, web):
+    llm_calls = iter([fake_llm(None), fake_llm(None)])
+    client = make_client(knowledge, web, llm=lambda s: next(llm_calls), rate_per_minute=2)
+    assert client.post("/api/assistant", json=QUESTION).status_code == 200
+    assert client.post("/api/assistant", json=QUESTION).status_code == 200
+    third = client.post("/api/assistant", json=QUESTION)
+    assert third.status_code == 429 and int(third.headers["retry-after"]) > 0 and "Wait" in third.json()["error"]
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "message"),
+    [
+        ({"question": ""}, 422, "type a question"),
+        ({"question": "x" * 1001}, 422, "too long"),
+        ({"question": "ok", "context": {"phase": "play", "steps": ["B"]}}, 422, "Invalid request"),
+        ({"question": "ok", "extra": 1}, 422, "Invalid request"),
+    ],
+)
+def test_bad_requests_become_messages(knowledge, web, body, status, message):
+    response = make_client(knowledge, web).post("/api/assistant", json=body)
+    assert response.status_code == status and message in response.json()["error"]
+
+
+def test_oversized_body_is_refused(knowledge, web):
+    response = make_client(knowledge, web).post(
+        "/api/assistant", content=b"{" + b" " * 20_000 + b"}", headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 413
+
+
+def _api_error(cls, status):
+    request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    response = httpx.Response(status, request=request, json={"error": {"message": f"bad key {KEY}"}})
+    return cls(f"Error code: {status} {KEY}", response=response, body=None)
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "words"),
+    [
+        (_api_error(openai.AuthenticationError, 401), 502, "key was rejected"),
+        (_api_error(openai.APIStatusError, 402), 502, "spending limit"),
+        (_api_error(openai.RateLimitError, 429), 503, "busy"),
+        (_api_error(openai.InternalServerError, 500), 502, "(500)"),
+        (openai.APITimeoutError(request=httpx.Request("POST", "https://openrouter.ai")), 504, "too long"),
+    ],
+)
+def test_upstream_errors_become_messages_without_the_key(knowledge, web, error, status, words):
+    class Failing(FakeToolModel):
+        def invoke(self, *args, **kwargs):
+            raise error
+
+    client = make_client(knowledge, web, llm=lambda s: Failing(responses=[]))
+    response = client.post("/api/assistant", json=QUESTION)
+    assert response.status_code == status and words in response.json()["error"]
+    assert KEY not in response.text and "TESTKEY" not in response.text
+
+
+def test_game_is_served(knowledge, web):
+    client = make_client(knowledge, web)
+    assert client.get("/").text == "<html>game</html>"
+    assert client.get("/play/").text == "<html>game</html>"
+    assert client.get("/play", follow_redirects=False).status_code == 307
+
+
+def test_main_rejects_combined_modes(capsys):
+    with pytest.raises(SystemExit):
+        entry.main(["--app", "--kanban"])
+    assert "cannot be combined" in capsys.readouterr().err
+
+
+def test_main_app_mode_runs_uvicorn(monkeypatch, tmp_path):
+    calls = {}
+    monkeypatch.setattr(entry, "build", lambda: [])
+    import uvicorn
+
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: calls.update(kw, app=app))
+    assert entry.main(["--app", "--port", "8123"]) == 0
+    assert calls["host"] == "127.0.0.1" and calls["port"] == 8123

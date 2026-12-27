@@ -1,5 +1,5 @@
-# Render Blueprint: the same static site as GitHub Pages (docs at /, game at /play/, dashboard at /kanban/).
-# New Blueprint in the Render dashboard -> this repo; no secrets are needed (the game makes no API calls).
+# Render Blueprint: the same static site as GitHub Pages (docs at /, game at /play/, dashboard at /kanban/), and the
+# version 1.1 FastAPI app with the safety assistant (second service; its secrets are set in the dashboard).
 services:
   - type: web
     name: hv-safety-trainer
@@ -45,3 +45,35 @@ services:
       # Render would otherwise auto-install Python dependencies (Poetry/uv wrappers) before the build command.
       - key: SKIP_INSTALL_DEPS
         value: "true"
+
+  # Version 1.1 (T-315): the FastAPI app with the safety assistant (game at /, assistant at /api/assistant). The
+  # OpenRouter key and the access code are secrets set in the Render dashboard (sync: false), never in the repo.
+  # Before the first deploy, set a spending limit on the key in OpenRouter (docs/deploy-v11.md). Agents never deploy.
+  - type: web
+    name: hv-safety-trainer-v11
+    runtime: python
+    plan: free
+    branch: main
+    autoDeployTrigger: commit
+    # uv, its Python and the .venv live inside the project folder, so the start command finds them at run time.
+    buildCommand: >-
+      curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$PWD/.render-uv" sh &&
+      unset $(env | sed -n 's/^\(UV_[A-Za-z0-9_]*\)=.*/\1/p') &&
+      export UV_MANAGED_PYTHON=1 UV_PYTHON=3.12 UV_PYTHON_INSTALL_DIR="$PWD/.render-python" &&
+      "$PWD/.render-uv/uv" sync --locked --no-dev &&
+      "$PWD/.render-uv/uv" run --no-sync hv-game export
+    startCommand: >-
+      .venv/bin/uvicorn --factory hv_game.server.app:create_app --host 0.0.0.0 --port $PORT
+      --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /api/assistant/status
+    envVars:
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: HVGAME_ACCESS_CODE
+        sync: false
+      - key: HVGAME_RATE_PER_MINUTE
+        value: "6"
+      - key: HVGAME_RATE_PER_DAY
+        value: "60"
