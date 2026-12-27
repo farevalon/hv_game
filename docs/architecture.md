@@ -369,8 +369,9 @@ flowchart LR
   greybox colour.
 - **Build and CI** (`.github/workflows/unity.yml`, [Unity CI](unity-ci.md)): edit-mode and play-mode tests, the
   WebGL build (40 MB budget), a headless smoke load and a scripted play-through in headless Chromium. Locally only
-  edit-mode tests run (`scripts/unity.py test`). `pages.yml` puts the latest green build at `/unity/` only when the
-  repository variable `UNITY_PUBLISH` is `true`.
+  edit-mode tests run (`scripts/unity.py test`). `pages.yml` serves the committed v2.0.0 build at `/v2/unity/` and
+  `/unity/`, and puts the latest green build at `/unity/` instead only when the repository variable `UNITY_PUBLISH`
+  is `true`.
 
 ## Published site
 
@@ -381,7 +382,8 @@ The Pages workflow (`.github/workflows/pages.yml`) builds one site:
 | `/` | This documentation (MkDocs, `readthedocs` theme) |
 | `/play/` | The game: a copy of `web/` with the generated `data/cases.json` |
 | `/v1/play/` | Version 1, frozen: the game of tag `v1.0.0` (`scripts/assemble_frozen.sh`) |
-| `/unity/` | Version 2 (Unity): a "coming soon" page, or the latest green WebGL build of `unity.yml` once the repository variable `UNITY_PUBLISH` is `true` (see [Unity CI](unity-ci.md#publishing-at-unity)) |
+| `/v2/unity/` | Version 2, frozen: the Unity WebGL slice committed in `builds/v2.0.0/game` (`scripts/assemble_unity.sh`) |
+| `/unity/` | Version 2 (Unity): the same frozen v2.0.0 build, or instead the latest green WebGL build of `unity.yml` while the repository variable `UNITY_PUBLISH` is `true` (see [Unity CI](unity-ci.md#publishing-at-unity)) |
 | `/kanban/` | The kanban dashboard (`web/kanban/`) with `kanban/board.json` (the local server adds `/kanban/live.json`, the board merged across local branches and worktrees) |
 
 ## Invariants across files

@@ -179,6 +179,7 @@ def test_pages_without_an_artifact_falls_back_unless_triggered_by_unity(pages):
     fail = run.split('if [ "$EVENT" = "workflow_run" ]; then', 1)[1].split("fi", 1)[0]
     assert "::error::" in fail and "exit 1" in fail
     assert "::warning::" in run and 'echo "found=false" >> "$GITHUB_OUTPUT"' in run and "exit 0" in run
+    assert "/unity/ keeps the frozen v2.0.0 build" in run and "coming-soon" not in run  # T-196: v2 is on Pages
     assert run.rstrip().endswith('echo "found=true" >> "$GITHUB_OUTPUT"')
     serve = build[build.index(download) + 1]
     assert serve["if"] == f"{SWITCH} && steps.unity.outputs.found == 'true'"

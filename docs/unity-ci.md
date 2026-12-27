@@ -314,36 +314,42 @@ node scripts/webgl_playthrough.mjs <build folder> --out <folder>` (on a machine 
 
 ## Publishing at /unity/
 
-Version 2 goes live at `/unity/` on GitHub Pages only when it is playable (user decision, 2026-12-22). The switch is a
-**repository variable**, not a secret: `UNITY_PUBLISH` (Settings → Secrets and variables → Actions → Variables).
+Version 2 is frozen (tag `v2.0.0`, 2026-12-24) and its WebGL build is committed once in `builds/v2.0.0/game` (plain
+git, no LFS; it never changes). `.github/workflows/pages.yml` serves it at `/v2/unity/` and at `/unity/` with
+`scripts/assemble_unity.sh` (T-196), so neither path needs Unity or a CI artifact. Newer builds of `main` can replace
+`/unity/` (never `/v2/unity/`) through a **repository variable**, not a secret: `UNITY_PUBLISH` (Settings → Secrets
+and variables → Actions → Variables).
 
-- **Off** (unset, or anything but `true`; the state until the release): `scripts/assemble_site.sh` writes a small
-  "coming soon" page at `/unity/` in the docs' colours, linking `/play/` (the current three.js game), `/v1/play/`
-  and the documentation. No Unity build is downloaded, and a finished `unity.yml` run does not redeploy the site.
-- **On** (`true`): after the usual site assembly, `.github/workflows/pages.yml` looks up, with `gh api`, the
-  successful `unity.yml` runs on `main`, newest first, takes the first whose `unity-webgl` artifact has not expired,
-  downloads it with `gh run download` (the job has `actions: read`) and runs `scripts/assemble_unity.sh`, which
-  replaces the "coming soon" page with the build. A green Unity run on `main` triggers the Pages workflow
-  (`workflow_run`), so a new build goes live by itself.
+- **Off** (unset, or anything but `true`; the state while version 2 is frozen): `/unity/` and `/v2/unity/` both
+  serve the frozen v2.0.0 build. `scripts/assemble_site.sh` still writes a small "coming soon" page at `/unity/` (in
+  the docs' colours, linking `/play/`, `/v1/play/` and the documentation), which the frozen build replaces; only
+  Render's suspended Blueprint, which does not copy the build, would keep it. No Unity build is downloaded, and a
+  finished `unity.yml` run does not redeploy the site.
+- **On** (`true`): after the frozen builds, `.github/workflows/pages.yml` looks up, with `gh api`, the successful
+  `unity.yml` runs on `main`, newest first, takes the first whose `unity-webgl` artifact has not expired, downloads
+  it with `gh run download` (the job has `actions: read`) and runs `scripts/assemble_unity.sh`, which replaces the
+  frozen build at `/unity/` with it. A green Unity run on `main` triggers the Pages workflow (`workflow_run`), so a
+  new build goes live by itself.
 - **Only this repository's own builds:** Pages takes artifacts only from `push` or `workflow_dispatch` runs whose
   head repository is this repository (the API query and the build job's `if` both check it), never from a fork's
   pull request whose branch happens to be named `main`.
 - **No build left:** `unity-webgl` is kept 30 days. If none is left, a push or manual Pages run still deploys,
-  with a warning, and `/unity/` keeps the "coming soon" page; only a run triggered by `unity.yml` fails, so `/`,
-  `/play/`, `/v1/play/` and `/kanban/` never fail because of Unity. A fresh build is one click: Actions → Unity →
-  Run workflow on `main` (`workflow_dispatch`).
-- **Who turns it on:** the maintainer, after the slice tester pass, as part of the release task T-195, with the
-  user's OK. Agents do not change repository variables.
-- **No Unity, no LFS in Pages:** the Pages job only downloads the finished build; it checks out with `lfs: false`
-  and needs no Unity secrets.
+  with a warning, and `/unity/` keeps the frozen v2.0.0 build; only a run triggered by `unity.yml` fails, so `/`,
+  `/play/`, `/v1/play/`, `/v2/unity/` and `/kanban/` never fail because of Unity. A fresh build is one click:
+  Actions → Unity → Run workflow on `main` (`workflow_dispatch`).
+- **Who turns it on:** only the maintainer, with the user's OK; with version 2 frozen it stays off. Agents do not
+  change repository variables.
+- **No Unity, no LFS in Pages:** the Pages job only copies the committed build or downloads a finished one; it
+  checks out with `lfs: false` and needs no Unity secrets.
 - **MIME types:** GitHub Pages sets the types from the extension and sends no `Content-Encoding`. The build uses
   Brotli with the decompression fallback (see [Development](development.md)), so its `Build/` files end in
-  `.unityweb` and are served as `application/octet-stream`; the loader detects the compression and decompresses
-  them in JavaScript. `assemble_unity.sh` refuses a build with `.br`/`.gz` files (no fallback), which would not
-  start on Pages.
+  `.unityweb` and are served without `Content-Encoding` (as `application/vnd.unity`, checked 2026-12-27); the
+  loader detects the compression and decompresses them in JavaScript. `assemble_unity.sh` refuses a build with
+  `.br`/`.gz` files (no fallback), which would not start on Pages.
 
-To check the "coming soon" page locally: `uv run hv-game export`, `mkdocs build --strict`, then
-`bash scripts/assemble_site.sh` and open `site/unity/index.html`.
+To check the assembled site locally: `uv run hv-game export`, `mkdocs build --strict`, `bash
+scripts/assemble_site.sh`, then `bash scripts/assemble_unity.sh builds/v2.0.0/game v2/unity` and `bash
+scripts/assemble_unity.sh builds/v2.0.0/game unity`, and serve `site/` (e.g. `python -m http.server -d site`).
 
 ## Sources
 
