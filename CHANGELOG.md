@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 3 plan (Godot) ([#82](https://github.com/farevalon/hv_game/pull/82), merged 2026-12-27; follow-ups in PR link pending)
+### Version 3 plan (Godot) ([#82](https://github.com/farevalon/hv_game/pull/82), merged 2026-12-27; follow-ups in [#83](https://github.com/farevalon/hv_game/pull/83))
 
 #### Added
 
