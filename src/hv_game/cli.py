@@ -6,6 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from hv_game.assistant.knowledge import export_assistant
 from hv_game.cases.generator import select_run
 from hv_game.cases.loader import EXPORT_PATH, POOL_PATH, UNITY_EXPORT_PATH, export_pool, load_pool, pool_to_json
 
@@ -18,7 +19,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("validate", help="check the case pool against the schema")
     export = sub.add_parser("export", help="write the pool as JSON for the web game (or the Unity game)")
     export.add_argument(
-        "--out", type=Path, help="output file (default: web/data/cases.json, with --unity the StreamingAssets file)"
+        "--out",
+        type=Path,
+        help="output file (default: web/data/cases.json, with --unity the StreamingAssets file); without --unity"
+        " the assistant's knowledge.json and prompts.json go next to it",
     )
     export.add_argument(
         "--unity",
@@ -57,6 +61,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{out} is up to date")
         else:
             print(f"wrote {export_pool(pool, out)}")
+            if not args.unity:  # the web game's safety assistant data goes next to its cases.json
+                for path in export_assistant(pool, out.parent):
+                    print(f"wrote {path}")
     else:
         try:
             cases, emergency = select_run(pool, args.seed, args.release)

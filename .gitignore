@@ -19,6 +19,8 @@ wheels/
 
 # Generated (rebuilt by `uv run python main.py`, CI and the docs build)
 web/data/cases.json
+web/data/knowledge.json
+web/data/prompts.json
 unity/Assets/StreamingAssets/cases.json
 unity/Assets/StreamingAssets/cases.json.meta
 docs/kanban.md
