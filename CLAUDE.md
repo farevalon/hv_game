@@ -211,6 +211,19 @@ Two halves joined by one JSON file:
   only in `.github/workflows/godot.yml`; locally only `dotnet build godot/HvGame.sln` and `dotnet test` from `godot/`.
   Export preset `Windows Desktop` in `export_presets.cfg` (no signing; `export_credentials.cfg` is gitignored).
   No Android/Quest work before T-304.
+  UI and sound (T-299, T-300): pure C# (no Godot types, compiled into `godot/tests` by glob) in `src/Ui/Models/`
+  (ports of Unity's `HudModel`/`PanelModels`/`RunScreenModels`/`ScadaView`/`FlashSchedule` without the slice, plus
+  `Palette` (the only colours: palette.js tokens, icons.js and flash.js colours, style classes → tokens;
+  `tests/test_godot_ui.py` compares them and rejects colour literals in `src/Ui`), `TaskPanelView`, `StartModel`
+  (typed seed, release `v2.0`), `UserSettings` (v1's on/off keys only, `ConfigFileStore` = user://settings.cfg),
+  `Pictograms`, `ElectrocutionOverlay` (flash.js schedule and death fade on the rules' `DeathTime`), and `UiFlow`,
+  the run's UI state from `Game.Emitted`: dialogs, message line (the only place of `say`), question, summary after
+  0.9 s, report) and in `src/Audio/Synth/` (`SoundSynth`/`SoundBank` ported, `SoundCues` = event → sound). Godot nodes:
+  `src/Ui/UiRoot.cs` (all panels built in code, layout relative to the parent Control so they can go on a VR quad;
+  scene `scenes/ui/ui_root.tscn`) and `src/Audio/AudioDirector.cs` (`AudioStreamWav` from the samples, siren, hum and
+  buzz with `humLevel` and a panner bus, M mutes). The world integrates through `UiRoot.Attach(game, seed, release,
+  settings)`, `LastUpdate`, `Listener`, `BlocksPlay` (pass dt 0 to `Game.Update`), `OpenScada()` and
+  `RunRequested`. `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
 
 Invariants that span files:
 

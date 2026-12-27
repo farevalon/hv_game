@@ -93,6 +93,10 @@ jobs:
         run: godot --headless --path godot --import
       - name: Main scene headless (rules in the Godot runtime)
         run: uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke
+      - name: UI smoke headless (every panel, flash and sound; T-299, T-300)
+        run: |
+          timeout 300 godot --headless --path godot res://scenes/ui/ui_smoke.tscn 2>&1 | tee ui-smoke.log
+          grep -q "\[UiSmoke\] all panels ok" ui-smoke.log
 
   godot-export:
     name: godot-export
