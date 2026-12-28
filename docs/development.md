@@ -420,7 +420,7 @@ GitHub Pages (`/play/assets/trailer/`), so the docs build needs no copy of the v
 Design, protection and the Render steps: [Version 1.1: safety assistant](deploy-v11.md).
 
 - **Python side** (`src/hv_game/assistant/`): `knowledge.py` (safety-basis chunks by heading with source ids, pool
-  values, prompts; also exported to `web/data/knowledge.json` and `prompts.json`), `config.py` (one
+  values, prompts; built in memory on the server and never exported to `web/`), `config.py` (one
   pydantic-settings object: `OPENROUTER_API_KEY`, `HVGAME_ACCESS_CODE`, `HVGAME_ASSISTANT_MODEL` from an allow-list,
   rate limits; secrets as `SecretStr`), `llm.py` (the one LLM factory: `ChatOpenAI` on OpenRouter with
   `usage: {include: true}`), `search.py` (BM25), `tools.py` (`search_safety_basis`, `get_pool_value`,

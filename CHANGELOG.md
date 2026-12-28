@@ -12,8 +12,8 @@ All notable changes to this project are documented here. The format follows
 
 - T-313: `hv_game.assistant.knowledge` splits `docs/safety-basis.md` by heading into chunks with source ids and
   docs anchors and collects the pool's exact values (no case steps or answers); `prompts/assistant_system.md` and
-  `prompts/assistant_human.md` hold the prompts with named placeholders. `main.py` and `hv-game export` also write
-  `web/data/knowledge.json` and `prompts.json` (gitignored).
+  `prompts/assistant_human.md` hold the prompts with named placeholders. Built in memory on the server (no export
+  to `web/` since T-328).
 - T-314: the agent in Python (`src/hv_game/assistant/`): one pydantic-settings object, one LangChain `ChatOpenAI`
   factory on OpenRouter with `usage: {include: true}`, tools `search_safety_basis` (BM25, numbered sources),
   `get_pool_value` and `get_run_report`, at most 5 tool steps, unknown tools and tool errors as text, bounded
@@ -64,6 +64,8 @@ All notable changes to this project are documented here. The format follows
 - T-327: docs: the rate-limit wording follows T-321; development.md, requirements.md and the v3 assistant plan
   no longer say the project makes no LLM calls (true for the static game, not for the v1.1 server); the Gemini 502
   paragraph moved from Cost to a Provider errors section of `docs/deploy-v11.md`.
+- T-328: `main.py` and `hv-game export` no longer write `web/data/knowledge.json` and `prompts.json`: nothing in
+  the browser reads them, and they would publish the system prompt on GitHub Pages at `/play/data/`.
 
 #### Usage
 

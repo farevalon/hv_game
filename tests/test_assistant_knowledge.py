@@ -1,4 +1,4 @@
-"""The safety assistant's export (T-313): safety-basis chunks with source ids, pool values and the prompt files."""
+"""The safety assistant's knowledge (T-313): safety-basis chunks with source ids, pool values and the prompt files."""
 
 import json
 
@@ -58,16 +58,20 @@ def test_placeholders_ignore_non_identifiers():
     assert kb.placeholders("{a} {b_2} {Not} { x } {}") == {"a", "b_2"}
 
 
-def test_export_writes_knowledge_and_prompts(tmp_path, pool, capsys):
+def test_export_writes_only_the_cases(tmp_path, pool, capsys):
+    """The browser has no agent: no knowledge.json or prompts.json (the system prompt) is published (T-328)."""
     out = tmp_path / "data" / "cases.json"
     assert cli.main(["export", "--out", str(out)]) == 0
-    assert (tmp_path / "data" / "knowledge.json").is_file() and (tmp_path / "data" / "prompts.json").is_file()
-    prompts = json.loads((tmp_path / "data" / "prompts.json").read_text(encoding="utf-8"))
-    assert set(prompts) == {"system", "human"}
-    assert "knowledge.json" in capsys.readouterr().out
+    assert sorted(p.name for p in out.parent.iterdir()) == ["cases.json"]
+    assert "knowledge.json" not in capsys.readouterr().out
+    assert cli.main(["export", "--unity", "--out", str(tmp_path / "StreamingAssets" / "cases.json")]) == 0
+    assert sorted(p.name for p in (tmp_path / "StreamingAssets").iterdir()) == ["cases.json"]
 
 
-def test_unity_export_writes_no_assistant_files(tmp_path, pool):
-    out = tmp_path / "StreamingAssets" / "cases.json"
-    assert cli.main(["export", "--unity", "--out", str(out)]) == 0
-    assert not (tmp_path / "StreamingAssets" / "knowledge.json").exists()
+def test_main_build_writes_only_the_two_pool_files(monkeypatch, tmp_path):
+    import main as entry
+
+    monkeypatch.setattr(entry, "EXPORT_PATH", tmp_path / "web" / "cases.json")
+    monkeypatch.setattr(entry, "UNITY_EXPORT_PATH", tmp_path / "unity" / "cases.json")
+    assert [p.name for p in entry.build()] == ["cases.json", "cases.json"]
+    assert sorted(p.name for p in (tmp_path / "web").iterdir()) == ["cases.json"]

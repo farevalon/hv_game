@@ -1,10 +1,11 @@
-"""Export the assistant's knowledge and prompts for the browser agent (``web/js/assistant.js``).
+"""The server-side agent's knowledge (``hv_game.assistant.agent.Knowledge.load``), built in memory per process.
 
-- ``web/data/knowledge.json``: ``docs/safety-basis.md`` split into chunks by heading (each with a source id ``S<n>``
-  for numbered citations, its heading path and the anchor of the docs page) plus the pool's exact values (voltage
-  levels, items, heights, clocks, pass mark, thermography bands).
-- ``web/data/prompts.json``: ``prompts/assistant_system.md`` and ``prompts/assistant_human.md`` with their named
-  ``{placeholders}``.
+- Chunks of ``docs/safety-basis.md`` by heading, each with a source id ``S<n>`` for numbered citations, its heading
+  path, the anchor of the docs page and the case ids it names.
+- The pool's exact values (voltage levels, items, heights, clocks, pass mark, thermography bands).
+- ``prompts/assistant_system.md`` and ``prompts/assistant_human.md`` with their named ``{placeholders}``.
+
+Nothing of it is exported to ``web/``: the browser has no agent, and the system prompt is not published.
 
 What the agent can and cannot see of a case:
 
@@ -20,7 +21,6 @@ What the agent can and cannot see of a case:
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
@@ -30,7 +30,6 @@ from hv_game.cases.schema import Pool
 SAFETY_BASIS = ROOT / "docs" / "safety-basis.md"
 PROMPTS_DIR = ROOT / "prompts"
 PROMPT_FILES = {"system": "assistant_system.md", "human": "assistant_human.md"}
-DATA_DIR = ROOT / "web" / "data"
 MAX_CHUNK_CHARS = 1600
 """Chunks longer than this are split at paragraph boundaries (tables and lists stay whole when they fit)."""
 DOCS_PAGE = "safety-basis/"
@@ -181,14 +180,3 @@ def load_prompts(directory: Path = PROMPTS_DIR) -> dict:
         text = (directory / file).read_text(encoding="utf-8").strip() + "\n"
         prompts[name] = {"text": text, "variables": sorted(placeholders(text))}
     return prompts
-
-
-def _write(path: Path, data: dict) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return path
-
-
-def export_assistant(pool: Pool, directory: Path = DATA_DIR) -> list[Path]:
-    """Write ``knowledge.json`` and ``prompts.json`` for the browser agent into ``directory``; returns the paths."""
-    return [_write(directory / "knowledge.json", knowledge(pool)), _write(directory / "prompts.json", load_prompts())]

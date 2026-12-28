@@ -24,7 +24,6 @@ import socket
 import sys
 from pathlib import Path
 
-from hv_game.assistant.knowledge import export_assistant
 from hv_game.cases.loader import EXPORT_PATH, ROOT, UNITY_EXPORT_PATH, export_pool, load_pool
 from hv_game.kanban.health import health_from_env
 from hv_game.kanban.live import live_board
@@ -48,14 +47,12 @@ CONTENT_ENCODINGS = {".br": "br", ".gz": "gzip"}
 
 
 def build() -> list[Path]:
-    """Validate the case pool and write it for both games: ``web/data/cases.json`` and the Unity StreamingAssets copy,
-    plus the safety assistant's ``web/data/knowledge.json`` and ``prompts.json`` (version 1.1, web game only).
+    """Validate the case pool and write it for both games: ``web/data/cases.json`` and the Unity StreamingAssets copy.
 
     Both pool files have the same content (the whole pool; each game picks the release at run time).
     """
     pool = load_pool()
-    pools = [export_pool(pool, EXPORT_PATH), export_pool(pool, UNITY_EXPORT_PATH)]
-    return [*pools, *export_assistant(pool, EXPORT_PATH.parent)]
+    return [export_pool(pool, EXPORT_PATH), export_pool(pool, UNITY_EXPORT_PATH)]
 
 
 BOARD = ROOT / "kanban" / "board.json"

@@ -1,1 +1,1 @@
-"""Safety assistant (version 1.1): knowledge and prompt export for the browser agent, and the local OpenRouter proxy."""
+"""Safety assistant (version 1.1): the server-side agent, its knowledge, tools, prompts and LLM factory."""

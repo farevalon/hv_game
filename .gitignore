@@ -19,10 +19,11 @@ wheels/
 
 # Generated (rebuilt by `uv run python main.py`, CI and the docs build)
 web/data/cases.json
-web/data/knowledge.json
-web/data/prompts.json
 unity/Assets/StreamingAssets/cases.json
 unity/Assets/StreamingAssets/cases.json.meta
+# No longer written (T-328); ignored so old local copies are never committed or published.
+web/data/knowledge.json
+web/data/prompts.json
 docs/kanban.md
 # the docs build at the root only (not unity/Assets/Scripts/Site/: git on Windows ignores case)
 /site/

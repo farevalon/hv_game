@@ -200,7 +200,8 @@ Two halves joined by one JSON file:
 - **Safety assistant (version 1.1, T-313 to T-317; `docs/deploy-v11.md`)**: the only place the project makes LLM
   calls, and only on the server, never in the browser and never on GitHub Pages. `src/hv_game/assistant/`:
   `knowledge.py` (docs/safety-basis.md chunks by `##`/`###` heading with ids `S<n>` and docs anchors, pool values
-  without steps/answers, `prompts/*.md`; the web export also writes `web/data/knowledge.json` and `prompts.json`),
+  without steps/answers, `prompts/*.md`; built in memory on the server, never exported to `web/`, so the system prompt is not
+  published),
   `config.py` (the one settings object, pydantic-settings, secrets as `SecretStr`, `env_ignore_empty`; model
   allow-list, default `google/gemini-2.5-flash-lite`), `llm.py` (the one LLM factory: LangChain `ChatOpenAI` on
   OpenRouter, `extra_body={"usage": {"include": True}}`), `search.py` (BM25), `tools.py` (`search_safety_basis`,
