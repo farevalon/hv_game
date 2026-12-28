@@ -34,6 +34,13 @@
     <Compile Include="../../unity/Assets/Scripts/Stations/StationTemplates.cs" Link="Game/StationTemplates.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Version 3's pure classes and its reader of Worker.glb: the ports are compared with them. -->
+    <Compile Include="../../godot/src/Player/WorkerMesh.cs" Link="Godot/WorkerMesh.cs" />
+    <Compile Include="../../godot/src/Stations/CasualtyFigure.cs" Link="Godot/CasualtyFigure.cs" />
+    <Compile Include="../../godot/src/Stations/CasualtyRig.cs" Link="Godot/CasualtyRig.cs" />
+    <Compile Include="../../godot/tests/WorkerGlb.cs" Link="Godot/WorkerGlb.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="../HvGame.Rules.Tests/Traces.cs" Link="Shared/Traces.cs" />
     <Compile Include="../HvGame.Rules.Tests/TraceJson.cs" Link="Shared/TraceJson.cs" />
     <Compile Include="../HvGame.Rules.Tests/RepoData.cs" Link="Shared/RepoData.cs" />

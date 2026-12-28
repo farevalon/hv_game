@@ -15,8 +15,7 @@ namespace HvGame.Game
     /// moves together), what the aim and the camera meet (<see cref="SceneBody"/>), the texts of the signs and the props. After the
     /// rules' events <see cref="Refresh"/> puts everything of a station where <see cref="SceneRun"/> has it now. Everything passes
     /// <see cref="SceneAxes"/> here and nowhere else. Nothing stops the player here: the footprints do (<see cref="FootprintMover"/>).
-    /// <para>Not here yet (T-417): the casualty of C10, flames and moving smoke, the blinking lamp, the glow of an overheat; not at
-    /// all: plants, houses and lines outside the fence.</para>
+    /// <para>What moves or glows by itself is in <see cref="SceneEffects"/> (T-417).</para>
     /// </summary>
     public sealed class SceneView : MonoBehaviour
     {
@@ -31,11 +30,14 @@ namespace HvGame.Game
         private readonly List<(SceneSign Sign, Mesh Mesh)> _signs = new List<(SceneSign, Mesh)>();
         private readonly List<GameObject> _props = new List<GameObject>();
         private SceneLooks _looks = null!;
-        private Texture2D? _spot;
+        private SceneCards _cards = null!;
         private Font? _font;
 
         /// <summary>The run it shows.</summary>
         public SceneRun Run { get; private set; } = null!;
+
+        /// <summary>What moves or glows by itself.</summary>
+        public SceneEffects Effects { get; private set; } = null!;
 
         /// <summary>The props of the site that were found, in the file's order.</summary>
         public IReadOnlyList<GameObject> Props => _props;
@@ -78,6 +80,7 @@ namespace HvGame.Game
             {
                 Place(body);
             }
+            Effects.Refresh(station);
             Physics.SyncTransforms();
         }
 
@@ -85,6 +88,7 @@ namespace HvGame.Game
         {
             Run = run;
             _looks = new SceneLooks(run.File);
+            _cards = new SceneCards(_looks);
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Font.textureRebuilt += OnFontRebuilt;
             var shapes = new ShapeBook(run.File);
@@ -98,6 +102,7 @@ namespace HvGame.Game
                 Place(Add(body, SceneAiming.Of(body, null), site));
             }
             BuildProps(site);
+            Effects = SceneEffects.Build(run, _looks, _cards, transform);
             for (var i = 0; i < run.Stations.Count; i++)
             {
                 var station = run.Stations[i];
@@ -109,7 +114,7 @@ namespace HvGame.Game
             WriteSigns();
         }
 
-        private static Transform Holder(string name, Transform parent)
+        internal static Transform Holder(string name, Transform parent)
         {
             var holder = new GameObject(name).transform;
             holder.SetParent(parent, false);
@@ -123,7 +128,7 @@ namespace HvGame.Game
             foreach (var (shape, look, at) in drawing.Puffs(shapes))
             {
                 var puff = Draw(new Dictionary<string, ShapeMesh> { [look] = shapes.Mesh(shape) }, root)[0].Renderer;
-                puff.sharedMaterial = _looks.Smoke(look, Spot());
+                puff.sharedMaterial = _looks.Smoke(look, _cards.Spot);
                 puff.transform.localPosition = ToUnity(SceneAxes.Point(at));
                 _puffs.Add(puff.transform);
             }
@@ -152,7 +157,7 @@ namespace HvGame.Game
             return (m.Key, renderer);
         }).ToList();
 
-        private static MeshRenderer Renderer(string name, Transform parent, Mesh mesh)
+        internal static MeshRenderer Renderer(string name, Transform parent, Mesh mesh)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -222,14 +227,14 @@ namespace HvGame.Game
             }
         }
 
-        private static void Put(Transform what, ScenePose pose)
+        internal static void Put(Transform what, ScenePose pose)
         {
             var there = SceneAxes.Pose(pose);
             what.localPosition = ToUnity(there.At);
             what.localRotation = new Quaternion((float)there.Turn.X, (float)there.Turn.Y, (float)there.Turn.Z, (float)there.Turn.W);
         }
 
-        private static Vector3 ToUnity(Point3 p) => new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+        internal static Vector3 ToUnity(Point3 p) => new Vector3((float)p.X, (float)p.Y, (float)p.Z);
 
         private void BuildProps(Transform site)
         {
@@ -244,27 +249,6 @@ namespace HvGame.Game
                     _props.Add(place);
                 }
             }
-        }
-
-        // A soft round spot: smoke has no edge.
-        private Texture2D Spot()
-        {
-            if (_spot != null)
-            {
-                return _spot;
-            }
-            const int size = 64;
-            _spot = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "Smoke", wrapMode = TextureWrapMode.Clamp };
-            var pixels = new Color32[size * size];
-            for (var i = 0; i < pixels.Length; i++)
-            {
-                float x = (i % size + 0.5f) / size * 2 - 1, y = (i / size + 0.5f) / size * 2 - 1;
-                var dense = Mathf.Clamp01(1 - Mathf.Sqrt(x * x + y * y));
-                pixels[i] = new Color32(255, 255, 255, (byte)(255 * dense * dense * (3 - 2 * dense)));
-            }
-            _spot.SetPixels32(pixels);
-            _spot.Apply();
-            return _spot;
         }
 
         private void WriteSigns()
@@ -335,7 +319,7 @@ namespace HvGame.Game
             {
                 SiteBuilder.DestroyNow(material);
             }
-            SiteBuilder.DestroyNow(_spot);
+            _cards.Dispose();
         }
 
         private sealed class Shown

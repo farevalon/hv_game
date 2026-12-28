@@ -30,6 +30,7 @@ namespace HvGame.Game
 
         private readonly SceneFile _scene;
         private readonly Dictionary<string, Material?> _materials = new Dictionary<string, Material?>();
+        private readonly List<Material> _own = new List<Material>();
 
         /// <summary>The looks of a scene.</summary>
         public SceneLooks(SceneFile scene) => _scene = scene;
@@ -39,6 +40,10 @@ namespace HvGame.Game
         {
             get
             {
+                foreach (var material in _own)
+                {
+                    yield return material;
+                }
                 foreach (var material in _materials.Values)
                 {
                     if (material != null)
@@ -73,6 +78,28 @@ namespace HvGame.Game
             m.color = Base(_scene.Looks[look]);
             m.mainTexture = spot;
         });
+
+        /// <summary>A material of its own for something that changes while it is seen (T-417): <paramref name="resource"/> is one of the assets above.</summary>
+        public Material? Own(string name, string resource)
+        {
+            var material = Copy(name, resource, _ => { });
+            if (material != null)
+            {
+                _own.Add(material);
+            }
+            return material;
+        }
+
+        /// <summary>Lets a material glow in <paramref name="colour"/>, whatever light falls on it; <paramref name="opacity"/> counts for a transparent one.</summary>
+        public static void Shine(Material? material, Color colour, float opacity = 1)
+        {
+            if (material == null)
+            {
+                return;
+            }
+            material.color = new Color(0, 0, 0, opacity);
+            material.SetColor(EmissionId, colour);
+        }
 
         /// <summary>A light that throws no shadow is not blocked: signs drawn without light, and what one can see through.</summary>
         public bool CastsShadow(string look) => !_scene.Looks[look].Unlit && _scene.Looks[look].Alpha == null;
