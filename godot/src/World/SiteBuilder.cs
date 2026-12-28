@@ -6,7 +6,7 @@ namespace HvGame.World
 {
     /// <summary>
     /// Turns a <see cref="SitePlan"/> into Godot nodes (T-294): textured boxes and cylinders, post insulators, the
-    /// route line, v1's props, and static colliders on the solid parts and the ground (for the camera pull-in and the
+    /// route line, v1's signs and props, and static colliders on the solid parts and the ground (for the camera pull-in and the
     /// aim ray; movement uses the plan's footprints). Holds no sizes of its own.
     /// </summary>
     public static class SiteBuilder
@@ -46,6 +46,23 @@ namespace HvGame.World
                     tank = Shapes.MeshOf(node);
                     tank.MaterialOverride = (Material)tank.MaterialOverride.Duplicate(); // its own: the overheat glow
                 }
+            }
+            foreach (var sign in plan.Signs) // no colliders: the aim and the player meet what carries the sign
+            {
+                var node = Shapes.Sign(sign.Text, sign.W, sign.H, sign.Warning);
+                node.Position = new Vector3((float)sign.X, (float)sign.Y, (float)sign.Z);
+                node.RotationDegrees = new Vector3(0, (float)sign.YawDeg, 0);
+                if (sign.Mount == SignMount.GateLeaf)
+                {
+                    node.AddChild(new MeshInstance3D // seen from inside: bare metal, not a blank white board
+                    {
+                        Name = "Back",
+                        Mesh = new BoxMesh { Size = new Vector3((float)sign.W, (float)sign.H, 0.004f) },
+                        MaterialOverride = Materials.For(Surface.Galvanised, SitePlan.White),
+                        Position = new Vector3(0, 0, -0.007f),
+                    });
+                }
+                root.AddChild(node);
             }
             foreach (var prop in plan.Props)
             {

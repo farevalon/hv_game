@@ -56,6 +56,8 @@ public class SignArtTests
     {
         Assert.That(SignArt.TextHeight("DANGER\n24 kV", 0.32, 0.42, true), Is.EqualTo(0.0325).Within(1e-9));
         Assert.That(SignArt.TextHeight("PPE", 0.6, 0.4, false), Is.EqualTo(0.0609375).Within(1e-9));
+        // The entrance's board is wider than high like v1's own, so its height does not count (T-374).
+        Assert.That(SignArt.TextHeight("Authorised\n(skilled)\npersons only", 0.6, 0.45, false), Is.EqualTo(0.0609375).Within(1e-9));
         // C12's phase labels: v1's infoBoard scaled by 0.35 × 0.5 (stations.js:1065), so half its text height.
         Assert.That(SignArt.TextHeight("L1", 0.21, 0.2, false), Is.EqualTo(0.0609375 / 2).Within(1e-9));
         // A word too long for its board gets a smaller font.

@@ -32,6 +32,27 @@ namespace HvGame.World
         /// <summary>Panels start this high above the ground and end this far below the top, metres (scene.js:349).</summary>
         public const double PanelGapM = 0.05;
 
+        /// <summary>Height of the signs' centres on the fence and the gate, metres (scene.js:374, 407).</summary>
+        public const double FenceSignY = 1.35;
+
+        /// <summary>Signs in front of the fence line and, side by side, from centre to centre, metres (scene.js:370-374).</summary>
+        public const double FenceSignOffsetM = 0.03, FenceSignSpacingM = 0.75;
+
+        /// <summary>
+        /// A sign with a fence post behind it stands this far in front of the fence line, metres. scene.js keeps
+        /// <see cref="FenceSignOffsetM"/>, less than the post's radius, so the post shows through the middle of its text.
+        /// </summary>
+        public const double FenceSignOverPostM = 0.05;
+
+        /// <summary>The entrance signs' centre on the fence, metres beside the gate opening (scene.js:418).</summary>
+        public const double EntranceSignsBesideGateM = 1.0;
+
+        /// <summary>Signs on the gate leaf: x (± from its centre) and in front of it, metres (scene.js:407-411).</summary>
+        public const double GateSignX = 0.4, GateSignOffsetM = 0.04;
+
+        /// <summary>Height of the signs' centres on the transformer tank and their gap to its faces, metres (scene.js:215).</summary>
+        public const double TankSignY = 1.1, TankSignGapM = 0.005;
+
         /// <summary>The gate leaf stands this far outside the fence line, metres (scene.js:412).</summary>
         public const double GateLeafOffsetM = 0.05;
 

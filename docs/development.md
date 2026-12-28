@@ -72,6 +72,10 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   every slot and of the kiosk for every emergency, at the start and after each step's effect, and the mesh that hums
   (`s.hum`). Godot's `StationFootprintTests` compare the station plans with it within 1e-6 m. One known difference: the
   sign on C01's placed barrier makes v1's box 1 cm deeper. `--check` covers this file too.
+- Site signs (T-374): the same script writes `tests/parity/signs.json`, the text, size, place and facing of every sign
+  scene.js puts on the transformer tank, the perimeter fence and the gate; Godot's `SiteTests` compare `SitePlan.Signs`
+  with it. One deliberate difference: the signs in the middle of the three plain fence sides stand 5 cm instead of 3 cm in
+  front of the fence line, because v1's fence post shows through their text.
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
 - Icon preview (developer page, not linked from the game): `web/icons-preview.html` draws every icon of
   `web/js/icons.js` on light and dark backgrounds, to check them by eye. Open it at
@@ -429,7 +433,8 @@ screenshots.
   Godot: the background live parts and every traced station's `StationData` equal `tests/parity/traces`, and walking
   into a live zone through `GameActions` emits `electrocuted`. `Main.cs` takes the user arguments `--seed=<n>`
   (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
-  `--screenshot=<file.png>` (saves the start view and `<file>-station.png`, then quits). CI runs the last one under
+  `--screenshot=<file.png>` (saves the start view, `<file>-station.png` and `<file>-pause.png`, then quits; with
+  `--sign-views` also the site's signs from close up, `<file>-sign-*.png`). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
 - Light (T-361): `src/World/SceneLight.cs` holds scene.js's light and tone mapping values and converts them for the
   Compatibility renderer: intensity / π, the exposure for the same ACES input, a white point that divides by 1, and
@@ -439,8 +444,8 @@ screenshots.
   after the lights are summed; otherwise sunlit textures get twice the contrast and the walkway burns out. The price: the
   frame holds at most 1 before the tone mapping, shown as 228, so white signs and the yellow route line are softer.
   `SceneLightTests` compute both renderers' colours, `tests/test_godot_lighting.py` compares the values with scene.js.
-  Change the values there and not by eye from a screenshot. v1 draws sky, fog, signs, route line and flames outside the
-  tone mapping; `SceneLight.Displayed` gives the input that Godot's tone mapping shows as that colour (T-348).
+  Change the values there and not by eye from a screenshot. v1 draws sky, fog, signs, route line, flames, C06's thermogram and
+  C10's sparks outside the tone mapping; `SceneLight.Displayed` gives the input that Godot's tone mapping shows as that colour (T-348).
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
   its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
   own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.

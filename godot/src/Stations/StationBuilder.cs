@@ -356,7 +356,8 @@ namespace HvGame.Stations
 
         /// <summary>
         /// The C06 thermogram (stations.js:252 <c>drawThermogram</c>, simplified): the rules' heat map
-        /// (<see cref="Thermal.TemperatureAt"/>) in the iron palette (<see cref="Thermal.IronColour"/>), unshaded.
+        /// (<see cref="Thermal.TemperatureAt"/>) in the iron palette (<see cref="Thermal.IronColour"/>), unshaded and, as a display,
+        /// in exactly these colours (v1: <c>toneMapped: false</c>).
         /// </summary>
         internal static StandardMaterial3D ThermogramMaterial()
         {
@@ -369,7 +370,7 @@ namespace HvGame.Stations
                 {
                     var c = Thermal.TemperatureAt((x + 0.5) / w, (y + 0.5) / h);
                     var rgb = Thermal.IronColour(t.Norm(c));
-                    image.SetPixel(x, y, new Color(rgb[0] / 255f, rgb[1] / 255f, rgb[2] / 255f));
+                    image.SetPixel(x, y, Materials.Displayed((uint)(rgb[0] << 16 | rgb[1] << 8 | rgb[2])));
                 }
             }
             return new StandardMaterial3D

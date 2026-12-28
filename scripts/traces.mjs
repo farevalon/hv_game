@@ -21,6 +21,7 @@
 // It also writes tests/parity/viewmodels.json (T-191): thermal.js's C06 grid, palette, joint readings and deltaClass
 // at the pool's band edges, the C12 viewfinder (T-352: temperatures, label layout and texts), runLabel, and SCADA/task-panel snapshots of plain runs over every emergency of the pool.
 // And tests/parity/stations.json (T-297): the obstacle boxes and the humming mesh of every station at every slot.
+// And tests/parity/signs.json (T-374): the warning signs of scene.js's site (tank, fence, gate) as they stand in the world.
 // Every trace carries snapshots of taskPanelModel, guideLabels/guideProgress and scadaModel at its checkpoints.
 //
 // The generator is deterministic: no clock, no Math.random; the same pool and code give byte-identical files.
@@ -1057,6 +1058,47 @@ export function stationFootprints(pool) {
   });
 }
 
+/**
+ * The signs scene.js puts on the site itself (transformer tank, perimeter fence, gate), read from the built scene:
+ * text, board size, warning sign or information board, the world position of its centre and the turn about the vertical.
+ */
+export function siteSigns(pool) {
+  const before = globalThis.document;
+  // A canvas that remembers what `sign` draws: the board's colour (its first fillRect) and the lines of text.
+  const createElement = () => {
+    const canvas = { board: null, lines: [], style: {} };
+    const own = {
+      fillRect: () => { canvas.board ??= own.fillStyle; },
+      fillText: (line) => canvas.lines.push(line),
+      measureText: () => ({ width: 10 }),
+    };
+    canvas.getContext = () => new Proxy(own, { get: (t, k) => t[k] ?? (() => {}) });
+    return canvas;
+  };
+  const scene = new THREE.Scene();
+  try {
+    globalThis.document = { createElement, addEventListener: () => {} };
+    buildBackground(scene, pool.layout);
+  } finally {
+    globalThis.document = before;
+  }
+  scene.updateMatrixWorld(true);
+  const round = (v) => Math.round(v * 1e9) / 1e9 + 0;
+  const signs = [];
+  scene.traverse((o) => {
+    const canvas = o.material?.map?.image;
+    if (!canvas?.lines?.length) return;
+    const at = o.getWorldPosition(new THREE.Vector3());
+    const front = o.getWorldDirection(new THREE.Vector3()); // the face of a plane: its +z
+    const { width: w, height: h } = o.geometry.parameters;
+    signs.push({
+      text: canvas.lines.join("\n"), w, h, warning: canvas.board === "#ffffff",
+      x: round(at.x), y: round(at.y), z: round(at.z), front: [round(front.x), round(front.y), round(front.z)],
+    });
+  });
+  return signs;
+}
+
 // ---- files -------------------------------------------------------------------------------------------------------
 /** The trace file text: one input per line, so a diff shows which input changed. */
 export function render(trace) {
@@ -1086,11 +1128,12 @@ function renderViewModels(data) {
   return `{\n${lines.join(",\n")}\n}\n`;
 }
 
-/** Expected files under the parity folder `dir`: path -> text (traces/<scenario>.json, viewmodels.json, stations.json). */
+/** Expected files under the parity folder `dir`: path -> text (traces/<scenario>.json, viewmodels.json, stations.json, signs.json). */
 export function expected(pool, dir = PARITY_DIR) {
   const files = Object.fromEntries(Object.entries(scenarios(pool)).map(([name, trace]) => [path.join(dir, "traces", `${name}.json`), render(trace)]));
   files[path.join(dir, "viewmodels.json")] = renderViewModels(viewModels(pool));
   files[path.join(dir, "stations.json")] = `[\n${stationFootprints(pool).map((s) => JSON.stringify(s)).join(",\n")}\n]\n`;
+  files[path.join(dir, "signs.json")] = `[\n${siteSigns(pool).map((s) => JSON.stringify(s)).join(",\n")}\n]\n`;
   return files;
 }
 
@@ -1109,7 +1152,7 @@ function main(argv) {
   const check = argv.includes("--check");
   const at = argv.indexOf("--pool");
   const dirAt = argv.indexOf("--dir");
-  const dir = dirAt >= 0 ? path.resolve(argv[dirAt + 1]) : PARITY_DIR; // holds traces/, viewmodels.json and stations.json
+  const dir = dirAt >= 0 ? path.resolve(argv[dirAt + 1]) : PARITY_DIR; // holds traces/, viewmodels.json, stations.json and signs.json
   const pool = loadPool(at >= 0 ? argv[at + 1] : undefined);
   if (check) {
     const outdated = stale(pool, dir);

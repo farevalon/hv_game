@@ -1,0 +1,17 @@
+[
+{"text":"DANGER\n24 kV","w":0.45,"h":0.6,"warning":true,"x":0,"y":1.1,"z":1.305,"front":[0,0,1]},
+{"text":"DANGER\n24 kV","w":0.45,"h":0.6,"warning":true,"x":1.005,"y":1.1,"z":0.6,"front":[1,0,0]},
+{"text":"DANGER\n24 kV","w":0.45,"h":0.6,"warning":true,"x":-1.005,"y":1.1,"z":0.6,"front":[-1,0,0]},
+{"text":"DANGER\nHIGH VOLTAGE","w":0.45,"h":0.5,"warning":true,"x":-0.4,"y":1.35,"z":10.09,"front":[0,0,1]},
+{"text":"Authorised\n(skilled)\npersons only","w":0.6,"h":0.45,"warning":false,"x":0.4,"y":1.35,"z":10.09,"front":[0,0,1]},
+{"text":"DANGER\nHIGH VOLTAGE","w":0.45,"h":0.5,"warning":true,"x":-3.375,"y":1.35,"z":10.03,"front":[0,0,1]},
+{"text":"DANGER\nHIGH VOLTAGE","w":0.45,"h":0.5,"warning":true,"x":-3.375,"y":1.35,"z":9.97,"front":[0,0,-1]},
+{"text":"Authorised\n(skilled)\npersons only","w":0.6,"h":0.45,"warning":false,"x":-2.625,"y":1.35,"z":10.03,"front":[0,0,1]},
+{"text":"Authorised\n(skilled)\npersons only","w":0.6,"h":0.45,"warning":false,"x":-2.625,"y":1.35,"z":9.97,"front":[0,0,-1]},
+{"text":"DANGER\nHIGH VOLTAGE","w":0.45,"h":0.5,"warning":true,"x":0,"y":1.35,"z":-10.03,"front":[0,0,-1]},
+{"text":"DANGER\nHIGH VOLTAGE","w":0.45,"h":0.5,"warning":true,"x":0,"y":1.35,"z":-9.97,"front":[0,0,1]},
+{"text":"DANGER\nHIGH VOLTAGE","w":0.45,"h":0.5,"warning":true,"x":-10.03,"y":1.35,"z":0,"front":[-1,0,0]},
+{"text":"DANGER\nHIGH VOLTAGE","w":0.45,"h":0.5,"warning":true,"x":-9.97,"y":1.35,"z":0,"front":[1,0,0]},
+{"text":"DANGER\nHIGH VOLTAGE","w":0.45,"h":0.5,"warning":true,"x":10.03,"y":1.35,"z":0,"front":[1,0,0]},
+{"text":"DANGER\nHIGH VOLTAGE","w":0.45,"h":0.5,"warning":true,"x":9.97,"y":1.35,"z":0,"front":[-1,0,0]}
+]

@@ -14,6 +14,8 @@ namespace HvGame.Stations
     /// </summary>
     public partial class CasualtyEffect : Node3D
     {
+        // v1 draws the sparks outside its tone mapping (stations.js: toneMapped: false).
+        private static readonly Color Warm = Materials.Displayed(0xfff3a0), Hot = Materials.Displayed(0xff8a1a);
         private const float SparkRadius = 0.0125f; // stations.js: point size 0.025 m
         private readonly List<(CasualtyJoint Joint, Node3D Pivot)> _joints = new();
         private readonly List<(MeshInstance3D Mesh, StandardMaterial3D Material)> _sparks = new();
@@ -116,7 +118,7 @@ namespace HvGame.Stations
                 {
                     var p = sparks.Positions[i];
                     mesh.Position = new Vector3(p.X, p.Y, p.Z);
-                    var colour = Materials.Srgb(0xfff3a0).Lerp(Materials.Srgb(0xff8a1a), sparks.Warmth[i]);
+                    var colour = Warm.Lerp(Hot, sparks.Warmth[i]);
                     material.AlbedoColor = colour with { A = (float)sparks.Opacity };
                 }
             }
@@ -125,7 +127,7 @@ namespace HvGame.Stations
         private static StandardMaterial3D Glow(uint colour) => new()
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoColor = Materials.Srgb(colour),
+            AlbedoColor = Materials.Displayed(colour),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,

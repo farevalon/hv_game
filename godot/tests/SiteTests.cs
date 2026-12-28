@@ -41,6 +41,60 @@ namespace HvGame.GodotTests
             }
         }
 
+        /// <summary>T-374: scene.js's signs, recorded from its built scene (<c>node scripts/traces.mjs</c>).</summary>
+        [Test]
+        public void SignsEqualVersion1s()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            var expected = JArray.Parse(File.ReadAllText(Path.Combine(RepoData.Root, "tests", "parity", "signs.json")));
+            Assert.That(expected, Has.Count.EqualTo(15), "tank 3, gate leaf 2, entrance 2 x 2, the other sides 3 x 2");
+            Assert.That(plan.Signs, Has.Count.EqualTo(expected.Count));
+            var moved = 0;
+            for (var i = 0; i < expected.Count; i++)
+            {
+                var (e, sign) = (expected[i], plan.Signs[i]);
+                var what = $"sign {i} {sign.Mount} ({sign.X:F2}, {sign.Z:F2})";
+                Assert.That(sign.Text, Is.EqualTo((string?)e["text"]), what);
+                Assert.That(sign.Warning, Is.EqualTo((bool)e["warning"]!), what);
+                Assert.That(sign.W, Is.EqualTo((double)e["w"]!), what);
+                Assert.That(sign.H, Is.EqualTo((double)e["h"]!), what);
+                Assert.That(sign.Y, Is.EqualTo((double)e["y"]!).Within(1e-9), what);
+                double fx = (double)e["front"]![0]!, fz = (double)e["front"]![2]!;
+                Assert.That(sign.Front.X, Is.EqualTo(fx).Within(1e-9), what);
+                Assert.That(sign.Front.Z, Is.EqualTo(fz).Within(1e-9), what);
+                // The one difference: 2 cm further out where v1's fence post shows through the text.
+                double dx = sign.X - (double)e["x"]!, dz = sign.Z - (double)e["z"]!;
+                var out2 = Math.Abs(dx) > 1e-6 || Math.Abs(dz) > 1e-6 ? 0.02 : 0;
+                moved += out2 > 0 ? 1 : 0;
+                Assert.That(dx, Is.EqualTo(out2 * fx).Within(1e-9), what);
+                Assert.That(dz, Is.EqualTo(out2 * fz).Within(1e-9), what);
+                // v1's text size: 26 of 256 canvas pixels of the board's width.
+                Assert.That(SignArt.TextHeight(sign.Text, sign.W, sign.H, sign.Warning), Is.EqualTo(26.0 / 256 * sign.W).Within(1e-9), what);
+            }
+            Assert.That(moved, Is.EqualTo(6), "only the signs in the middle of the three plain sides have a post behind them");
+        }
+
+        [Test]
+        public void NothingSolidCoversASign()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            foreach (var sign in plan.Signs)
+            {
+                var (fx, fz) = sign.Front;
+                // From the face (the board is 1 cm thick) 1 m outwards, over the board's width.
+                double w = Math.Abs(fz) * sign.W / 2, d = Math.Abs(fx) * sign.W / 2;
+                double x0 = sign.X + 0.005 * fx, z0 = sign.Z + 0.005 * fz, x1 = x0 + fx, z1 = z0 + fz;
+                foreach (var part in plan.Parts.Where(p => p.YawDeg == 0 && p.Kind is not (SitePartKind.Ground or SitePartKind.Paving)))
+                {
+                    var b = part.Bounds;
+                    var covers = b.Min.X < Math.Max(x0, x1) + w - 1e-9 && b.Max.X > Math.Min(x0, x1) - w + 1e-9
+                        && b.Min.Z < Math.Max(z0, z1) + d - 1e-9 && b.Max.Z > Math.Min(z0, z1) - d + 1e-9
+                        && b.Min.Y < sign.Y + sign.H / 2 && b.Max.Y > sign.Y - sign.H / 2;
+                    Assert.That(covers, Is.False, $"{part.Name} covers {sign.Text} at ({sign.X:F2}, {sign.Z:F2})");
+                }
+            }
+        }
+
         /// <summary>three.js keeps geometry in float32: boxes agree to 1e-6 m.</summary>
         internal static void AssertBox(JToken expected, Box actual, string what)
         {
