@@ -46,7 +46,7 @@ namespace HvGame.Run
         public Func<bool> Reduced { get; set; } = () => false;
 
         /// <summary>True while the emergency's alarm runs.</summary>
-        public bool Alarm { get; private set; }
+        public bool Alarm { get; set; }
 
         /// <summary>True while the lamp is lit.</summary>
         public bool LampLit { get; private set; }
