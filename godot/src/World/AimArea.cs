@@ -9,6 +9,8 @@ namespace HvGame.World
     /// Something E or X can act on (main.js <c>register</c>): a step target, a live part or the SCADA screen, as an
     /// <see cref="Area3D"/> on <see cref="SiteBuilder.AimLayer"/> that carries the rules' <see cref="Hit"/>. The aim
     /// ray of the rig finds it; the rules decide what happens (<c>Game.ActionFor</c>/<c>InteractWith</c>).
+    /// Non-monitorable on purpose: ray queries with <c>CollideWithAreas</c> find it anyway under Godot 4.8's default
+    /// physics engine (T-347, proved by the Godot-runtime <c>SiteRuntimeTests</c> and <c>StationRuntimeTests</c>).
     /// </summary>
     public partial class AimArea : Area3D
     {
