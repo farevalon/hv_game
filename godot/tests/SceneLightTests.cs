@@ -78,7 +78,7 @@ public class SceneLightTests
     [TestCase("gravel", 0xb8b2a4u, false, 83, 91, 93)]
     public void TheModelPredictsTheMeasuredPicture(string name, uint colour, bool sunlit, int r, int g, int b)
     {
-        var s = Surfaces.Cast<object[]>().Single(x => (string)x[0] == name);
+        var s = Surfaces.Concat(Land).Cast<object[]>().Single(x => (string)x[0] == name);
         var first = new Lighting(1.2, 0.5, (0.54, 0.55, 0.56), 0.5);
         var (shade, sun) = Light(((uint[])s[1])[1], Colour(colour), (double)s[3], (double)s[4], ((double, double, double))s[5],
             ((double, double, double))s[6], first);
@@ -159,9 +159,29 @@ public class SceneLightTests
         Assert.That(shown[2], Is.EqualTo(expected[2]).Within(blueWithin));
     }
 
+    // The grass's own colour: its texture's mean is divided out. Not in Surfaces, whose fit is about the grey equipment.
+    private static readonly object[] Land =
+    {
+        new object[] { "grass", new uint[] { 0xffffff, 0xffffff, 0xffffff }, Colour(Surroundings.Grass), 1.0, 1.0, Top, Low },
+        new object[] { "dry grass", new uint[] { 0xffffff, 0xffffff, 0xffffff }, Colour(Surroundings.DryGrass), 1.0, 1.0, Top, Low },
+    };
+
+    /// <summary>T-385: the grass was almost black beside the gravel; in daylight it is a mid green, not much darker.</summary>
+    [Test]
+    public void TheGrassIsAMidGreenBesideTheGravel()
+    {
+        static double Bright(double[] c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        var (grass, dry, gravel) = (Shown("grass", true), Shown("dry grass", true), Shown("gravel", true));
+        TestContext.Out.WriteLine($"grass {string.Join(" ", grass)}, dry {string.Join(" ", dry)}, gravel {string.Join(" ", gravel)}");
+        Assert.That(Bright(grass) / Bright(gravel), Is.InRange(0.7, 0.9));
+        Assert.That(Bright(dry) / Bright(gravel), Is.InRange(0.75, 0.95));
+        Assert.That(grass[1] - grass[0], Is.GreaterThan(8), "green");
+        Assert.That(grass[1] - grass[2], Is.InRange(25, 80), "but not garish");
+    }
+
     private static double[] Shown(string name, bool sunlit)
     {
-        var s = Surfaces.Cast<object[]>().Single(x => (string)x[0] == name);
+        var s = Surfaces.Concat(Land).Cast<object[]>().Single(x => (string)x[0] == name);
         var (shade, sun) = Light(((uint[])s[1])[1], (double[])s[2], (double)s[3], (double)s[4], ((double, double, double))s[5],
             ((double, double, double))s[6], Now);
         return Godot(shade, sunlit ? Scaled(sun, SceneLight.SunShare) : null);

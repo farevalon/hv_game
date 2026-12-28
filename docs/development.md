@@ -499,8 +499,12 @@ screenshots.
       high, below the walkway; nothing bare leads to a station, so no isolated part looks fed. `CableView` adds them to
       the site before `StaticMeshes` joins it.
     - `src/World/Surroundings.cs`: grass, road, trees, bushes and the auxiliary building with T2 and the 240 V busbar.
-      `SurroundingsView` draws them and the lines as three meshes with a colour per corner (`SceneryMesh`), without
-      shadows; low quality hides `Extras` (bushes, 110 kV line), `--off=surroundings` everything outside.
+      `SurroundingsView` draws them and the lines as five meshes with a colour per corner (`SceneryMesh`), without
+      shadows; low quality hides `Extras` (bushes, tall grass, 110 kV line), `--off=surroundings` everything outside.
+      Plants are cards with a picture that `PlantPictures` paints leaf by leaf (T-385); their normals bulge, so the sun
+      lights one side. The colours of the grass are divided by the mean of its two textures (`GrassMean`, `PatchMean`),
+      and `SceneLightTests` compares the shown green with the gravel. No image files are involved.
+    - `src/World/WireMesh.cs`: the mesh of the fence. v1's photo has a torn place that repeated every 0.5 m (T-385).
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
   its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
   own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.

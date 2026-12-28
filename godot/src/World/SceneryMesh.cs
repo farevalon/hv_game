@@ -21,6 +21,9 @@ namespace HvGame.World
         /// <summary>A linear RGB colour per corner.</summary>
         public List<Vector3> Colours { get; } = new();
 
+        /// <summary>A place in the texture per corner (0, 0 where the material has none).</summary>
+        public List<Vector2> Uvs { get; } = new();
+
         /// <summary>Three corners per triangle, clockwise seen from outside (Godot's front).</summary>
         public List<int> Triangles { get; } = new();
 
@@ -32,11 +35,12 @@ namespace HvGame.World
         }
 
         /// <summary>Adds a corner and returns its number.</summary>
-        public int Corner(Vector3 at, Vector3 normal, Vector3 colour)
+        public int Corner(Vector3 at, Vector3 normal, Vector3 colour, Vector2 uv = default)
         {
             Vertices.Add(at);
             Normals.Add(normal);
             Colours.Add(colour);
+            Uvs.Add(uv);
             return Vertices.Count - 1;
         }
 
@@ -57,6 +61,33 @@ namespace HvGame.World
             Corner(d, normal, colour);
             Triangle(i, i + 1, i + 2);
             Triangle(i, i + 2, i + 3);
+        }
+
+        /// <summary>
+        /// An upright picture of a plant on <paramref name="foot"/>, seen from <paramref name="front"/> (flat, unit length).
+        /// Its normals bulge like a round crown, so the sun lights one side of it, or turn mostly upwards for crossed cards
+        /// (<paramref name="up"/>), which must not show their edges; <paramref name="tone"/> is at most 1.
+        /// </summary>
+        public void Card(Vector3 foot, Vector3 front, float width, float height, PlantPictures.Region picture, Vector3 tone, float up = 0.35f)
+        {
+            var side = Vector3.Cross(Vector3.UnitY, front);
+            var first = Vertices.Count;
+            for (var column = 0; column < 3; column++)
+            {
+                for (var row = 0; row < 2; row++)
+                {
+                    var across = column - 1;
+                    Corner(foot + side * (across * width / 2) + Vector3.UnitY * (row * height),
+                        Vector3.Normalize(front * 0.75f + side * (0.9f * across) + Vector3.UnitY * (up + 0.55f * row)), tone,
+                        new Vector2(picture.U0 + (picture.U1 - picture.U0) * column / 2, row == 0 ? picture.V1 : picture.V0));
+                }
+            }
+            for (var column = 0; column < 2; column++)
+            {
+                var a = first + 2 * column;
+                Triangle(a, a + 1, a + 3);
+                Triangle(a, a + 3, a + 2);
+            }
         }
 
         /// <summary>

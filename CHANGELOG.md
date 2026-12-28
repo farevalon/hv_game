@@ -36,6 +36,19 @@ All notable changes to this project are documented here. The format follows
 - T-383: the auxiliary transformer of C09 is now called T3. It was called T2, like the energised 460 V / 240 V transformer on
   the SCADA diagram, while you isolate and earth it.
 
+### Godot: a better background (T-385)
+
+#### Changed
+
+- T-385: the grass is a mid green in daylight, slightly dry in places, instead of nearly black.
+- T-385: trees and bushes have leaves, irregular crowns and a sunlit side, and tall grass grows along the gravel. A hedge
+  in front of the trees hides the hard white band where the land ended in the haze. Low quality leaves out the bushes and the tall grass.
+
+#### Fixed
+
+- T-385: the fence's wire mesh had a hole that repeated every half metre and showed as a grid of dark dots before the
+  grass. The mesh is now whole.
+
 ### Godot: lines, cables and the land outside the fence (T-380)
 
 #### Added

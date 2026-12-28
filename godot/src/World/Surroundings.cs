@@ -20,17 +20,25 @@ namespace HvGame.World
         /// <summary>Width of the gravel road from the gate, metres.</summary>
         public const double RoadW = 4.6;
 
-        /// <summary>Side of a square of the grass, and of a tile of its texture, metres.</summary>
-        public const double CellM = 12, GrassTileM = 1.6;
+        /// <summary>Side of a square of the grass with its own colour, of a tile of its texture, and of a tile of its patches, metres.</summary>
+        public const double CellM = 5, GrassTileM = 3.2, PatchTileM = 37;
 
-        /// <summary>Side of the grass texture, px.</summary>
-        public const int GrassSize = 128;
+        /// <summary>Side of the grass texture and of the patches' picture, px.</summary>
+        public const int GrassSize = 512, PatchSize = 128;
+
+        /// <summary>Mean linear brightness of the two textures: the colours below are divided by them.</summary>
+        public const double GrassMean = 0.55, PatchMean = 0.85;
+
+        /// <summary>The grass's own colour, sRGB: green, and dry in places (`SceneLightTests` compares it with the gravel).</summary>
+        public const uint Grass = 0x647343, DryGrass = 0x7c7650;
 
         /// <summary>Trees stay this far from the middle of the 24 kV line, the 110 kV line and the road, metres.</summary>
         public const double Clear24M = 7, Clear110M = 14, ClearRoadM = 6;
 
-        private const uint Grass = 0x6c7647, DryGrass = 0x857f52, Leaves = 0x46582f, Needles = 0x36492f, Bark = 0x5a4c3e,
-            Wall = 0xb9b4a6, Plinth = 0x77756f, Roof = 0x5b5f61;
+        /// <summary>The hedge stands this far from the middle of the site, metres: before the trees, so that they do not end in the haze.</summary>
+        public const double HedgeM = 57;
+
+        private const uint Wall = 0xb9b4a6, Plinth = 0x77756f, Roof = 0x5b5f61;
 
         /// <summary>A tree or bush: where it stands, its height and the radius of its crown, metres.</summary>
         public readonly record struct Plant(double X, double Z, double HeightM, double RadiusM, bool Conifer);
@@ -47,6 +55,8 @@ namespace HvGame.World
             (_half, _gateX) = (half, gateX);
             Trees = PlantTrees().ToList();
             Bushes = PlantBushes().ToList();
+            Hedge = PlantHedge().ToList();
+            Tufts = PlantTufts().ToList();
         }
 
         /// <summary>The treeline.</summary>
@@ -54,6 +64,12 @@ namespace HvGame.World
 
         /// <summary>The bushes between the fence and the trees.</summary>
         public IReadOnlyList<Plant> Bushes { get; }
+
+        /// <summary>The undergrowth in front of the trees, almost all around: it hides where the land ends in the haze.</summary>
+        public IReadOnlyList<Plant> Hedge { get; }
+
+        /// <summary>Tall grass along the edges of the gravel.</summary>
+        public IReadOnlyList<Plant> Tufts { get; }
 
         /// <summary>The auxiliary building (T2 and the low-voltage distribution of the diagram), where the main trench ends.</summary>
         public Box Building
@@ -94,9 +110,11 @@ namespace HvGame.World
                     for (var k = 0; k <= nz; k++)
                     {
                         var (x, z) = (f.X0 + (f.X1 - f.X0) * i / nx, f.Z0 + (f.Z1 - f.Z0) * k / nz);
-                        var dry = 0.5 + 0.28 * Math.Sin(0.13 * x + 1.7 * Math.Sin(0.07 * z)) + 0.22 * Math.Sin(0.19 * z + 0.4 + 0.11 * x);
+                        var dry = Math.Clamp(1.5 * Noise(x / 19, z / 19, 51) + 0.5 * Noise(x / 7, z / 7, 52) - 0.55, 0, 1);
+                        var tone = (0.88 + 0.24 * Noise(x / 31, z / 31, 53)) / (GrassMean * PatchMean);
                         mesh.Corner(new Vector3((float)x, (float)GrassY, (float)z), Vector3.UnitY,
-                            Vector3.Lerp(SceneryMesh.Colour(Grass, 1.25), SceneryMesh.Colour(DryGrass, 1.25), (float)dry)); // the texture darkens it
+                            Vector3.Lerp(SceneryMesh.Colour(Grass, tone), SceneryMesh.Colour(DryGrass, tone), (float)dry),
+                            new Vector2((float)(x / GrassTileM), (float)(z / GrassTileM)));
                     }
                 }
                 for (var i = 0; i < nx; i++)
@@ -111,62 +129,132 @@ namespace HvGame.World
             }
         }
 
-        /// <summary>The grass texture: grey blades, RGB bytes, seamless.</summary>
+        /// <summary>
+        /// The grass texture: many short blades, green and dry ones, linear RGB with a mean of <see cref="GrassMean"/> in every
+        /// channel, seamless. No blade stands out: a single dark or light spot would show as a pattern of dots.
+        /// </summary>
         public static byte[] PaintGrass()
         {
             const int n = GrassSize;
-            var grey = new double[n * n];
-            Array.Fill(grey, 0.62);
-            for (var blade = 0; blade < 2600; blade++)
+            var texels = new Vector3[n * n];
+            Array.Fill(texels, new Vector3(0.5f));
+            for (var blade = 0; blade < 60000; blade++)
             {
-                var (x, y, angle) = (Random(blade, 1) * n, Random(blade, 2) * n, (Random(blade, 3) - 0.5) * 2.4);
-                var light = 0.5 + 0.5 * Random(blade, 4);
-                for (var t = 0; t < 9; t++)
+                var (x, y, angle) = (Random(blade, 1) * n, Random(blade, 2) * n, 2 * Math.PI * Random(blade, 3));
+                var length = 6 + 12 * Random(blade, 6);
+                var clump = Noise(x / 32, y / 32, 7, n / 32);
+                var light = (float)(0.3 + 0.35 * Random(blade, 4) + 0.2 * clump);
+                var colour = Random(blade, 5) < 0.2 ? new Vector3(1.22f, 1.08f, 1) : new Vector3(0.95f, 1.02f, 0.98f);
+                for (var t = 0.0; t < length; t++)
                 {
-                    var at = Wrap(y + t * Math.Cos(angle)) * n + Wrap(x + t * Math.Sin(angle));
-                    grey[at] += (light - grey[at]) * 0.7;
+                    var bend = angle + 0.05 * t * (Random(blade, 8) - 0.5);
+                    var at = Wrap(y + t * Math.Cos(bend)) * n + Wrap(x + t * Math.Sin(bend));
+                    texels[at] = Vector3.Lerp(texels[at], colour * light * (float)(0.75 + 0.5 * t / length), 0.6f);
                 }
             }
-            return grey.SelectMany(g => Enumerable.Repeat((byte)Math.Round(255 * Math.Clamp(g, 0, 1)), 3)).ToArray();
+            return Scaled(texels, GrassMean);
             static int Wrap(double v) => ((int)Math.Floor(v) % n + n) % n;
         }
 
-        /// <summary>Adds the trees and the building to <paramref name="mesh"/>.</summary>
-        public void Draw(SceneryMesh mesh)
+        /// <summary>Soft lighter and darker patches over the grass, as <see cref="PaintGrass"/>, with a mean of <see cref="PatchMean"/>.</summary>
+        public static byte[] PaintPatches()
+        {
+            const int n = PatchSize;
+            var texels = new Vector3[n * n];
+            for (var i = 0; i < texels.Length; i++)
+            {
+                var (x, y) = ((double)(i % n) / n, (double)(i / n) / n);
+                var v = 0.45 * Noise(x * 6, y * 6, 61, 6) + 0.33 * Noise(x * 14, y * 14, 62, 14) + 0.22 * Noise(x * 40, y * 40, 63, 40);
+                var warm = Noise(x * 9, y * 9, 64, 9) - 0.5;
+                texels[i] = new Vector3((float)(1 + 0.14 * warm), 1, (float)(1 - 0.1 * warm)) * (float)(0.62 + 0.76 * v);
+            }
+            return Scaled(texels, PatchMean);
+        }
+
+        /// <summary>sRGB bytes of linear colours whose mean becomes <paramref name="mean"/> in every channel.</summary>
+        private static byte[] Scaled(Vector3[] texels, double mean)
+        {
+            var sum = texels.Aggregate(Vector3.Zero, (a, b) => a + b) / texels.Length;
+            byte Byte(float value, float middle)
+            {
+                var c = Math.Clamp(value / middle * mean, 0, 1);
+                return (byte)Math.Round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055));
+            }
+            return texels.SelectMany(t => new[] { Byte(t.X, sum.X), Byte(t.Y, sum.Y), Byte(t.Z, sum.Z) }).ToArray();
+        }
+
+        /// <summary>Adds the trees and the hedge: cards that face the site, which the trainee never leaves.</summary>
+        public void DrawTrees(SceneryMesh mesh)
         {
             for (var i = 0; i < Trees.Count; i++)
             {
-                var (t, tone) = (Trees[i], 0.8 + 0.4 * Random(i, 11));
-                var foot = new Vector3((float)t.X, 0, (float)t.Z);
-                var up = Vector3.UnitY * (float)t.HeightM;
-                mesh.Rod(new[] { foot, foot + up * 0.4f }, _ => (float)(0.045 * t.HeightM), SceneryMesh.Colour(Bark));
+                var t = Trees[i];
+                var tone = Tone(i, 11, 0.78);
                 if (t.Conifer)
                 {
-                    Cone(mesh, foot + up * 0.12f, foot + up * 0.65f, t.RadiusM, SceneryMesh.Colour(Needles, tone));
-                    Cone(mesh, foot + up * 0.42f, foot + up, 0.68 * t.RadiusM, SceneryMesh.Colour(Needles, 1.15 * tone));
+                    mesh.Card(Foot(t), ToSite(t), (float)(2.3 * t.RadiusM), (float)t.HeightM, Pick(PlantPictures.Conifers, i), tone);
                 }
                 else
                 {
-                    Blob(mesh, foot + up * 0.6f, new Vector3((float)t.RadiusM, (float)(0.4 * t.HeightM), (float)t.RadiusM), SceneryMesh.Colour(Leaves, tone), i);
+                    mesh.Card(Foot(t), ToSite(t), (float)(2.5 * t.RadiusM), (float)(1.06 * t.HeightM), Pick(PlantPictures.Trees, i), tone);
                 }
             }
+            for (var i = 0; i < Hedge.Count; i++)
+            {
+                mesh.Card(Foot(Hedge[i]), ToSite(Hedge[i]), (float)(2 * Hedge[i].RadiusM), (float)Hedge[i].HeightM, Pick(PlantPictures.Hedges, i), Tone(i, 12, 0.74));
+            }
+        }
+
+        /// <summary>
+        /// Adds the bushes and the tall grass. The trainee sees these from many sides: each is two or three crossed cards with a
+        /// picture on both faces.
+        /// </summary>
+        public void DrawBushes(SceneryMesh mesh)
+        {
+            void Crossed(Plant p, int i, IReadOnlyList<PlantPictures.Region> pictures, int cards, double wide, double high, Vector3 tone)
+            {
+                for (var k = 0; k < 2 * cards; k++)
+                {
+                    var (sin, cos) = Math.SinCos(Math.PI * k / cards + Math.PI * Random(i, 13));
+                    mesh.Card(Foot(p), new Vector3((float)sin, 0, (float)cos), (float)(wide * p.RadiusM), (float)(high * p.HeightM), Pick(pictures, i + k % cards), tone, 2.2f);
+                }
+            }
+            for (var i = 0; i < Bushes.Count; i++)
+            {
+                Crossed(Bushes[i], i, PlantPictures.Bushes, 3, 2.6, 1.15, Tone(i, 21, 0.84));
+            }
+            for (var i = 0; i < Tufts.Count; i++)
+            {
+                Crossed(Tufts[i], i, PlantPictures.Tufts, 2, 2.2, 1, Tone(i, 22, 0.8));
+            }
+        }
+
+        private static Vector3 Foot(Plant p) => new((float)p.X, -0.02f, (float)p.Z);
+
+        private static Vector3 ToSite(Plant p) => Vector3.Normalize(new Vector3((float)-p.X, 0, (float)-p.Z));
+
+        private static PlantPictures.Region Pick(IReadOnlyList<PlantPictures.Region> pictures, int i)
+        {
+            var picture = pictures[(int)(Random(i, 14) * pictures.Count) % pictures.Count];
+            return Random(i, 15) < 0.5 ? picture : picture with { U0 = picture.U1, U1 = picture.U0 }; // mirrored
+        }
+
+        /// <summary>From <paramref name="least"/> to 1, some plants yellower than others.</summary>
+        private static Vector3 Tone(int i, int salt, double least)
+        {
+            var (bright, dry) = (least + (0.98 - least) * Random(i, salt), Random(i, salt + 100));
+            return new Vector3((float)(bright * (0.86 + 0.14 * dry)), (float)bright, (float)(bright * (0.95 - 0.15 * dry)));
+        }
+
+        /// <summary>Adds the building to <paramref name="mesh"/>.</summary>
+        public void Draw(SceneryMesh mesh)
+        {
             var (min, max) = (Building.Min, Building.Max);
             mesh.Box(min, max with { Y = 0.35f }, SceneryMesh.Colour(Plinth));
             mesh.Box(min with { Y = 0.35f } + new Vector3(0.05f, 0, 0.05f), max - new Vector3(0.05f, 0, 0.05f), SceneryMesh.Colour(Wall));
             var (low, high) = (min with { Y = max.Y } - new Vector3(0.35f, 0, 0.35f), max + new Vector3(0.35f, 0.22f, 0.35f));
             mesh.Box(low, high, SceneryMesh.Colour(Roof));
             mesh.Quad(low, low with { X = high.X }, high with { Y = low.Y }, low with { Z = high.Z }, -Vector3.UnitY, SceneryMesh.Colour(Roof, 0.6));
-        }
-
-        /// <summary>Adds the bushes to <paramref name="mesh"/>.</summary>
-        public void DrawBushes(SceneryMesh mesh)
-        {
-            for (var i = 0; i < Bushes.Count; i++)
-            {
-                var b = Bushes[i];
-                Blob(mesh, new Vector3((float)b.X, (float)(0.35 * b.HeightM), (float)b.Z),
-                    new Vector3((float)b.RadiusM, (float)(0.65 * b.HeightM), (float)b.RadiusM), SceneryMesh.Colour(i % 3 == 0 ? Grass : Leaves, 0.8 + 0.4 * Random(i, 21)), i + 500);
-            }
         }
 
         private IEnumerable<Plant> PlantTrees()
@@ -204,6 +292,49 @@ namespace HvGame.World
             }
         }
 
+        private IEnumerable<Plant> PlantHedge()
+        {
+            const int count = 74;
+            var towers = PowerLines.Feeder().Towers.Concat(PowerLines.Background().Towers).ToList();
+            for (var i = 0; i < 2 * count; i++)
+            {
+                var angle = 2 * Math.PI * (i % count + (i < count ? 0 : 0.5)) / count;
+                var far = HedgeM + (i < count ? 3.5 : 0) + 2 * Random(i, 71);
+                var piece = new Plant(far * Math.Sin(angle), far * Math.Cos(angle), 2.5 + 1.5 * Random(i, 72), 3.2 + 0.6 * Random(i, 73), false);
+                var atRoad = piece.Z > 0 && Math.Abs(piece.X - _gateX) < RoadW / 2 + 1 + piece.RadiusM;
+                if (!atRoad && towers.All(t => Math.Sqrt((t.X - piece.X) * (t.X - piece.X) + (t.Z - piece.Z) * (t.Z - piece.Z)) > t.FootM + piece.RadiusM + 0.5))
+                {
+                    yield return piece;
+                }
+            }
+        }
+
+        private IEnumerable<Plant> PlantTufts()
+        {
+            var rim = _half + GravelRimM;
+            for (var i = 0; i < 420; i++)
+            {
+                // Along the four sides of the gravel, then both sides of the road.
+                var (along, out_) = (2 * Random(i, 81) - 1, 0.1 + 1.3 * Random(i, 82) * Random(i, 82));
+                var (x, z) = (i % 6) switch
+                {
+                    0 => (along * rim, -rim - out_),
+                    1 => (along * rim, rim + out_),
+                    2 => (-rim - out_, along * rim),
+                    3 => (rim + out_, along * rim),
+                    var side => (_gateX + (side == 4 ? -1 : 1) * (RoadW / 2 + out_), rim + 0.3 + 14 * (along + 1)),
+                };
+                var tuft = new Plant(x, z, 0.16 + 0.26 * Random(i, 83), 0.16 + 0.2 * Random(i, 84), false);
+                var onRoad = z > _half && Math.Abs(x - _gateX) < RoadW / 2 + 0.05;
+                var (min, max) = (Building.Min, Building.Max);
+                var atBuilding = x > rim && z > min.Z - 0.4 && z < max.Z + 0.4; // and the trench to it
+                if (!onRoad && !atBuilding && Noise(x / 3, z / 3, 85) > 0.35) // in groups
+                {
+                    yield return tuft;
+                }
+            }
+        }
+
         /// <summary>True if the plant leaves the road and the ground below the lines free.</summary>
         private bool IsClear(Plant p)
         {
@@ -224,53 +355,15 @@ namespace HvGame.World
             return ahead < 0 && line.Towers.Count == 4 ? Math.Sqrt(dx * dx + dz * dz) : across; // the 24 kV line begins at its first tower
         }
 
-        private static void Cone(SceneryMesh mesh, Vector3 foot, Vector3 tip, double radius, Vector3 colour)
+        /// <summary>Smooth noise, 0-1; it repeats after <paramref name="period"/> steps if that is given.</summary>
+        private static double Noise(double x, double y, int salt, int period = 0)
         {
-            const int sides = 6;
-            var first = mesh.Vertices.Count;
-            for (var k = 0; k < sides; k++)
-            {
-                var (sin, cos) = MathF.SinCos(2 * MathF.PI * k / sides);
-                var normal = Vector3.Normalize(new Vector3(cos, 0.4f, sin));
-                mesh.Corner(foot + new Vector3(cos, 0, sin) * (float)radius, normal, colour * 0.7f);
-                mesh.Corner(tip, normal, colour);
-            }
-            for (var k = 0; k < sides; k++)
-            {
-                mesh.Triangle(first + 2 * k, first + 2 * ((k + 1) % sides), first + 2 * k + 1);
-            }
-        }
-
-        // An icosahedron: twelve corners, twenty faces.
-        private static readonly Vector3[] Corners = MakeCorners();
-
-        private static readonly int[] Faces =
-        {
-            0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 1, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 8, 3, 8, 4, 4, 8, 9, 4, 9, 5, 5, 9, 10, 5, 10, 1,
-            1, 10, 6, 11, 7, 6, 11, 8, 7, 11, 9, 8, 11, 10, 9, 11, 6, 10,
-        };
-
-        private static Vector3[] MakeCorners()
-        {
-            var (y, r) = (1 / MathF.Sqrt(5), 2 / MathF.Sqrt(5));
-            Vector3 Ring(int k, float height, float turn) => new(r * MathF.Cos(2 * MathF.PI * (k + turn) / 5), height, r * MathF.Sin(2 * MathF.PI * (k + turn) / 5));
-            return new[] { Vector3.UnitY }.Concat(Enumerable.Range(0, 5).Select(k => Ring(k, y, 0)))
-                .Concat(Enumerable.Range(0, 5).Select(k => Ring(k, -y, 0.5f))).Append(-Vector3.UnitY).ToArray();
-        }
-
-        /// <summary>An uneven round crown, darker below.</summary>
-        private static void Blob(SceneryMesh mesh, Vector3 centre, Vector3 size, Vector3 colour, int seed)
-        {
-            var first = mesh.Vertices.Count;
-            for (var k = 0; k < Corners.Length; k++)
-            {
-                var c = Corners[k];
-                mesh.Corner(centre + c * size * (float)(0.85 + 0.35 * Random(seed * 16 + k, 41)), Vector3.Normalize(c / size), colour * (0.8f + 0.3f * c.Y));
-            }
-            for (var f = 0; f < Faces.Length; f += 3)
-            {
-                mesh.Triangle(first + Faces[f], first + Faces[f + 1], first + Faces[f + 2]);
-            }
+            var (ix, iy) = ((int)Math.Floor(x), (int)Math.Floor(y));
+            var (fx, fy) = (x - ix, y - iy);
+            (fx, fy) = (fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy));
+            double At(int i, int k) => Random(period > 0 ? i % period + 1000 * (k % period) : i + 100003 * k, salt);
+            var top = At(ix, iy) + (At(ix + 1, iy) - At(ix, iy)) * fx;
+            return top + (At(ix, iy + 1) + (At(ix + 1, iy + 1) - At(ix, iy + 1)) * fx - top) * fy;
         }
 
         /// <summary>A fixed number of 0-1 for item <paramref name="i"/>.</summary>

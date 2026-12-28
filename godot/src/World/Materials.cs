@@ -251,17 +251,18 @@ namespace HvGame.World
         /// alpha. Mipmapping averages the thin wires away (8 % of the texels), so the alpha grows with the mip level
         /// (× (1 + 0.6 × level)): crisp wires up close, a faint grey veil further away. An alpha test would leave
         /// speckle or nothing. Only the face towards the viewer of the 4 cm panel is drawn, and it casts no shadow, as
-        /// v1's plane. Plain grey if the copy of web/assets is missing.
+        /// v1's plane. The mesh is painted (<see cref="WireMesh"/>): v1's photo has a hole that repeats.
         /// </summary>
         public static Material ChainLink()
         {
-            var file = Surfaces.AlbedoFile(Surfaces.TextureSet(Surface.ChainLink)!);
-            if (_chainLink != null || Texture(file) is not { } wire)
+            if (_chainLink != null)
             {
-                return _chainLink ?? For(new Look(Surface.ChainLink, 0xffffff));
+                return _chainLink;
             }
+            var picture = Image.CreateFromData(WireMesh.Size, WireMesh.Size, false, Image.Format.R8, WireMesh.Paint());
+            picture.GenerateMipmaps();
             var m = new ShaderMaterial { Shader = new Shader { Code = ChainLinkShader } };
-            m.SetShaderParameter("wire", wire);
+            m.SetShaderParameter("wire", ImageTexture.CreateFromImage(picture));
             m.SetShaderParameter("wire_colour", Srgb(Surfaces.ChainLinkColour));
             m.SetShaderParameter("mip_boost", (float)Surfaces.ChainLinkMipBoost);
             m.SetShaderParameter("tile_m", (float)Surfaces.TileM(Surface.ChainLink));
@@ -273,7 +274,7 @@ namespace HvGame.World
             shader_type spatial;
             render_mode cull_back;
 
-            uniform sampler2D wire : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+            uniform sampler2D wire : repeat_enable, filter_linear_mipmap_anisotropic;
             uniform vec3 wire_colour : source_color;
             uniform float mip_boost;
             uniform float tile_m;
@@ -296,7 +297,7 @@ namespace HvGame.World
                 ALBEDO = wire_colour;
                 ROUGHNESS = 0.7;
                 METALLIC = 0.12;
-                ALPHA = clamp(texture(wire, uv).a * (1.0 + mip_boost * level), 0.0, 1.0) * edge;
+                ALPHA = clamp(texture(wire, uv).r * (1.0 + mip_boost * level), 0.0, 1.0) * edge;
             }
             """;
 
