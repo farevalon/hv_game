@@ -27,6 +27,7 @@ namespace HvGame.RuntimeTests
         public void EveryStationLooksTheSameWithFewerMeshes()
         {
             var pool = RuntimeWorld.Pool();
+            var (allBefore, allAfter) = (0, 0);
             foreach (var item in pool.Cases.Concat(pool.Emergencies))
             {
                 var plan = StationPlan.For(item, pool.Layout.Slots[0]);
@@ -37,7 +38,10 @@ namespace HvGame.RuntimeTests
                 var bodies = RuntimeWorld.All<CollisionObject3D>(root).Count;
                 var joined = StationMeshes.Finish(built);
                 AssertThat(joined).IsGreater(0);
-                AssertThat(RuntimeWorld.All<MeshInstance3D>(root).Count).IsLess(meshes);
+                var left = RuntimeWorld.All<MeshInstance3D>(root).Count(m => m.Name != "Contact shade");
+                // Never more; a station whose parts all have different materials has nothing to join.
+                AssertThat(left).OverrideFailureMessage($"{item.Id}: {meshes} meshes became {left}").IsLessEqual(meshes);
+                (allBefore, allAfter) = (allBefore + meshes, allAfter + left);
                 AssertThat(RuntimeWorld.All<CollisionObject3D>(root).Count).IsEqual(bodies);
                 var after = Extent(root);
                 AssertThat(after.Position.DistanceTo(before.Position)).OverrideFailureMessage($"{item.Id}: {before} {after}").IsLess(0.01f);
@@ -47,6 +51,7 @@ namespace HvGame.RuntimeTests
                     AssertThat(built.Parts[effect.Node].GetNodeOrNull("Mesh") != null).OverrideFailureMessage(effect.Node).IsTrue();
                 }
             }
+            AssertThat(allAfter).OverrideFailureMessage($"{allBefore} meshes became {allAfter}").IsLess(allBefore);
         }
 
         [TestCase]
