@@ -95,9 +95,9 @@ namespace HvGame.World
         /// A static collider box (w, h, d) with its bottom centre at the node origin, on <paramref name="layer"/>.
         /// Colliders only serve the camera pull-in and the aim ray: movement uses the rules' footprints.
         /// </summary>
-        public static StaticBody3D Collider(string name, double w, double h, double d, uint layer)
+        public static SolidBody Collider(string name, double w, double h, double d, uint layer)
         {
-            var body = new StaticBody3D { Name = name, CollisionLayer = layer, CollisionMask = 0 };
+            var body = new SolidBody { Name = name, CollisionLayer = layer, CollisionMask = 0 };
             var shape = new CollisionShape3D
             {
                 Shape = new BoxShape3D { Size = new Vector3((float)w, (float)h, (float)d) },

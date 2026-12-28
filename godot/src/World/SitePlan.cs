@@ -129,6 +129,17 @@ namespace HvGame.World
         /// <summary>True if the part blocks the player (collider and movement obstacle).</summary>
         public bool Solid => Kind is SitePartKind.Fence or SitePartKind.Gate or SitePartKind.Structure;
 
+        /// <summary>
+        /// What E calls the solid part (main.js <c>register</c>), or null for the rest. main.js leaves out the portal's
+        /// beam and the posts and rails of the fence; here they answer like the mast and the fence.
+        /// </summary>
+        public string? AimLabel => Kind switch
+        {
+            SitePartKind.Fence or SitePartKind.Gate => SitePlan.FenceLabel,
+            SitePartKind.Structure => Name == SitePlan.TankName ? SitePlan.TankLabel : SitePlan.MastLabel,
+            _ => null,
+        };
+
         /// <summary>True if the part has a collider (the solid parts and the ground the player stands on).</summary>
         public bool HasCollider => Solid || Kind == SitePartKind.Ground;
 
@@ -301,6 +312,15 @@ namespace HvGame.World
 
         /// <summary>Node name of the transformer tank.</summary>
         public const string TankName = "Transformer tank";
+
+        /// <summary>main.js's label of the tank when aimed at.</summary>
+        public const string TankLabel = "24 kV transformer T1";
+
+        /// <summary>main.js's label of the fence when aimed at.</summary>
+        public const string FenceLabel = "perimeter fence";
+
+        /// <summary>main.js's label of the portal when aimed at.</summary>
+        public const string MastLabel = "5 m portal mast";
 
         private void Add(string name, SitePartKind kind, double x, double y, double z, double w, double h, double d,
             uint colour, string? label = null, Surface surface = Surface.Plain, bool round = false) =>

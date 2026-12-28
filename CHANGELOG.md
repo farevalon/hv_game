@@ -34,6 +34,9 @@ All notable changes to this project are documented here. The format follows
 - T-369: version 3 shows a crosshair, what `E` or `X` would do now (the rules' own texts) and an outline of the aimed
   object, all hidden behind a dialog; the blue beacon at the next station, the cone above the current target, and the
   Guide-me markers above the stations (also as a strip in the status panel while the task panel is hidden).
+- T-369: `E` on a housing, the transformer, the fence or the portal tells what it is, as in the browser game. Solid
+  parts now answer the aim: near a hidden target `X` works on the housing (C11), a housing in view shields the live
+  part behind it, and `E` on a housing no longer counts as a step out of order.
 - T-369: the transformer hum and the 24 kV buzz play in every run from Start on; they were built but never started.
 - T-369: the game pauses when its window loses the focus.
 - T-370: the options (view, sound, Guide me, Reduce flashing) and the zone legend are also on the pause screen. Reduce

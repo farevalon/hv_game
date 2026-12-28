@@ -36,18 +36,17 @@ namespace HvGame.GodotTests
         {
             var badge = GuideBadge.Of(state);
             Assert.That(Palette.Contrast(Palette.Token(badge.Fill), Palette.Token(badge.Text)), Is.GreaterThanOrEqualTo(4.5));
-            var data = GuideBadge.Rgba(state);
-            Assert.That(data, Has.Length.EqualTo(GuideBadge.Size * GuideBadge.Size * 4));
-            byte[] At(int x, int y) => data.Skip(4 * (y * GuideBadge.Size + x)).Take(4).ToArray();
-            byte[] Colour(string token)
-            {
-                var (r, g, b) = Palette.Rgb(Palette.Token(token));
-                return new[] { r, g, b, badge.Opacity }.Select(v => (byte)Math.Round(255 * v)).ToArray();
-            }
-            Assert.That(At(0, 0)[3], Is.Zero, "round: the corner is clear");
-            Assert.That(At(64, 7), Is.EqualTo(Colour(badge.Ring)));
-            Assert.That(At(64, 20), Is.EqualTo(Colour(badge.Fill)));
-            Assert.That(At(64, state == "done" ? 75 : 64), Is.EqualTo(Colour(GuideBadge.Drawn(state) ? badge.Text : badge.Fill)));
+            var layers = GuideBadge.Layers(state);
+            Assert.That(layers.Select(l => l.Token), Is.EqualTo(GuideBadge.Drawn(state)
+                ? new[] { badge.Fill, badge.Ring, badge.Text } : new[] { badge.Fill, badge.Ring }));
+            Assert.That(layers.Select(l => l.Mask.Length), Is.All.EqualTo(GuideBadge.Size * GuideBadge.Size * 4));
+            Assert.That(layers.All(l => l.Mask.Where((_, i) => i % 4 != 3).All(v => v == 255)), Is.True, "white: the tint is the colour");
+            string? TopAt(int x, int y) => layers.LastOrDefault(l => l.Mask[4 * (y * GuideBadge.Size + x) + 3] > 0).Token;
+            Assert.That(TopAt(0, 0), Is.Null, "round: the corner is clear");
+            Assert.That(TopAt(64, 7), Is.EqualTo(badge.Ring));
+            Assert.That(TopAt(64, 20), Is.EqualTo(badge.Fill));
+            Assert.That(TopAt(64, state == "done" ? 75 : 64), Is.EqualTo(GuideBadge.Drawn(state) ? badge.Text : badge.Fill));
+            Assert.That(layers[0].Mask[4 * (20 * GuideBadge.Size + 64) + 3], Is.EqualTo((byte)Math.Round(255 * badge.Opacity)));
         }
 
         [Test]

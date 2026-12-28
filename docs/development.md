@@ -448,7 +448,8 @@ screenshots.
   `src/Ui/Models/AimModel.cs` (crosshair and prompt), `src/Run/RouteCues.cs` (beacon, target cone, places of the
   Guide-me markers) and `src/Ui/Models/GuideBadge.cs` are pure; `AimHelp`, `WorldCues`, `AimMark` and `GuideMarkers`
   draw them. `WorldRoot.Connect` starts them and the run's hum and buzz. Scripted runs (`--playthrough`, `--screenshot`)
-  keep their options in memory and do not pause when the window loses the focus.
+  keep their options in memory and do not pause when the window loses the focus. The aim ray stops at the nearest `IAimTarget`:
+  an `AimArea` (target, live part, screen) or a `SolidBody` (visible solid part, equipment without a target).
 - Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
   `export_credentials.cfg`, which is gitignored.

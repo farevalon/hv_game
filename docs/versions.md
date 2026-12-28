@@ -52,7 +52,7 @@ build from `main`, checked in the code, and changes with it.
 | Ladders and climbing (C to climb down) | yes (C02, C09) | key wired; no ladder station in the slice | yes (C02) |
 | Kiosk SCADA screen | in the scene and full screen | full-screen view only | full-screen view as a text list only |
 | HUD | canvas panels in the 3D scene (VR-ready) | UI Toolkit screen overlay | Godot panels over the 3D view |
-| Crosshair, prompt for E and X, outline of the aimed object | yes | yes | yes, but not on housings |
+| Crosshair, prompt for E and X, outline of the aimed object | yes | yes | yes |
 | Beacon at the next station, marker above the current target | yes | no | yes |
 | Task panel (T) and "Guide me" markers | yes | no | yes |
 | Pause screen with controls and current task | yes | yes | yes |

@@ -169,7 +169,9 @@ namespace HvGame.Stations
                 if (part.IsObstacle)
                 {
                     // A hidden solid (C05's full-size panel body) pulls the camera in but lets the aim through.
-                    node.AddChild(Shapes.Collider("Collider", part.W, part.H, part.D, part.ColliderLayer));
+                    var body = Shapes.Collider("Collider", part.W, part.H, part.D, part.ColliderLayer);
+                    body.Hit = part.ColliderLayer == PhysicsLayers.Solid ? new Hit(station, null, part.Name) : null;
+                    node.AddChild(body);
                 }
                 switch (part.Kind)
                 {
