@@ -163,7 +163,9 @@ Two halves joined by one JSON file:
   `rules/HvGame.UnityUi.Tests`; `Palette` and `Pictograms` equal Godot's (`tests/test_unity_desktop_ui.py`). Styles are `dt-*` classes in `UI/Desktop/Desktop.uss`,
   colours as token classes. World places come only from `IDesktopWorld` in Unity's axes (`SceneWorld` over the pure `SceneLinks`; it draws the kiosk screen, the lit lamp
   lens and C06's picture). Settings: `DesktopSettings.Current` (PlayerPrefs), graphics through `GraphicsChoice.Target`, `CursorLock.Free` = remote desktop mouse,
-  `Player/HeldMove`: a direction held through a dialog or a respawn must be let go once. No Asset Store files, licence files or credentials in the repository.
+  `Player/HeldMove`: a direction held through a dialog or a respawn must be let go once. `Scripts/Scene/SceneEffects` (T-417) runs what moves or
+  glows by itself: `CasualtyView`, `FireView`, `FallView`, `EmergencyView`; `LandView` draws the land. For the eye only: no rules, no colliders. The pure maths is in
+  `Scripts/SceneData` and `Scripts/Run` (`FallPlan`, `ElectrocutionLook`, `BurnLook`); `rules/HvGame.SceneData.Tests` compares it with Godot's originals, change both. No Asset Store files, licence files or credentials in the repository.
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
   (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
   page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`
@@ -532,4 +534,5 @@ this section for the project's specifics:
   (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work goes
   on `main` and must leave `/v1/play/` working. Version 2 (Unity WebGL slice) is tag `v2.0.0` (on `6d1d585`), with
   no GitHub Release, its build in `builds/v2.0.0/` served at `/v2/unity/` (web development stopped there); don't
-  move it either. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).
+  move it either. Version 3.0.0 (Godot desktop) is tag `v3.0.0`, frozen 2026-12-28, no GitHub Release, its Windows build in `builds/v3.0.0/` (never change it): no new desktop features or changed looks in `godot/`; VR
+  (3.1.0, one app for Quest 2 and newer) goes on there and must leave the desktop game as it is. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).
