@@ -92,6 +92,7 @@ namespace HvGame.World
             {
                 Roughness = 0.8f,
                 Metallic = 0f,
+                MetallicSpecular = (float)SceneLight.Specular,
                 AlbedoColor = Srgb(look.Colour, (float)look.Alpha),
             };
             if (look.Alpha < 1)
@@ -115,6 +116,12 @@ namespace HvGame.World
                 {
                     // Components above 1 are allowed: the colour only multiplies the texture (scene.js greyTint).
                     m.AlbedoColor = FromLinear(tint);
+                }
+                else
+                {
+                    var c = SceneLight.Linear(look.Colour);
+                    var gain = Surfaces.Gain(surface);
+                    m.AlbedoColor = new Color(FromLinear((c.R * gain, c.G * gain, c.B * gain)), (float)look.Alpha);
                 }
                 var repeat = (float)(1 / Surfaces.TileM(surface));
                 m.Uv1Scale = new Vector3(repeat, repeat, 1);
@@ -142,6 +149,7 @@ namespace HvGame.World
             if (look == Look.Insulator)
             {
                 m.Roughness = 0.15f; // glazed porcelain
+                m.MetallicSpecular = 0.5f;
             }
             if (look.Emission != 0)
             {

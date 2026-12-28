@@ -17,16 +17,16 @@ namespace HvGame.World
         /// <summary>scene.js <c>MAT.ground</c>: Gravel, tinted by the part colour (0xb8b2a4).</summary>
         Gravel,
 
-        /// <summary>scene.js <c>MAT.path</c>: Concrete tinted to a neutral grey of mean albedo 0.32 (the walkway; 0.36 in scene.js, too bright under T-376's sun).</summary>
+        /// <summary>scene.js <c>MAT.path</c>: Concrete tinted to a neutral grey of mean albedo 0.22 (the walkway; 0.36 in scene.js, too bright under T-376's light).</summary>
         Path,
 
-        /// <summary>scene.js <c>MAT.concrete</c>: Concrete tinted to grey 0.3 (slabs, plinths).</summary>
+        /// <summary>scene.js <c>MAT.concrete</c>: Concrete tinted to grey 0.2 (slabs, plinths).</summary>
         Concrete,
 
-        /// <summary>scene.js <c>MAT.galvanised</c>: GalvanisedSteel tinted to grey 0.5 (fence, portal, masts).</summary>
+        /// <summary>scene.js <c>MAT.galvanised</c>: GalvanisedSteel tinted to grey 0.33 (fence, portal, masts).</summary>
         Galvanised,
 
-        /// <summary>scene.js <c>MAT.steel</c>: GalvanisedSteel tinted to grey 0.38 (rods, posts, canopy).</summary>
+        /// <summary>scene.js <c>MAT.steel</c>: GalvanisedSteel tinted to grey 0.25 (rods, posts, canopy).</summary>
         Steel,
 
         /// <summary>scene.js <c>MAT.cabinet</c>/<c>cabinetDark</c>: PaintedSteel_Cabinet, tinted by the part colour.</summary>
@@ -91,12 +91,24 @@ namespace HvGame.World
         /// </summary>
         public static (double R, double G, double B)? LinearTint(Surface surface) => surface switch
         {
-            Surface.Path => GreyTint(ConcreteMean, 0.32),
-            Surface.Concrete => GreyTint(ConcreteMean, 0.3),
-            Surface.Galvanised => GreyTint(GalvanisedMean, 0.5),
-            Surface.Steel => GreyTint(GalvanisedMean, 0.38),
+            Surface.Path => GreyTint(ConcreteMean, 0.22),
+            Surface.Concrete => GreyTint(ConcreteMean, 0.2),
+            Surface.Galvanised => GreyTint(GalvanisedMean, 0.33),
+            Surface.Steel => GreyTint(GalvanisedMean, 0.25),
             Surface.HazardStripes or Surface.ChainLink => (1.0, 1.0, 1.0),
             _ => null,
+        };
+
+        /// <summary>
+        /// How much of the part's colour a surface shows (linear). scene.js' colours are near-white because its light is
+        /// dimmer; under version 3's, housings must stay grey beside a white sign and the transformer dark green (T-376).
+        /// </summary>
+        public static double Gain(Surface surface) => surface switch
+        {
+            Surface.PaintedSteel => 0.57,
+            Surface.Weathered => 0.55,
+            Surface.Gravel => 1.08,
+            _ => 1,
         };
 
         /// <summary>scene.js <c>CHAIN_LINK_COLOR</c>: the fence's wire.</summary>
@@ -108,10 +120,10 @@ namespace HvGame.World
         /// <summary>The same grey without the texture (when the set is missing), linear RGB.</summary>
         public static (double R, double G, double B)? PlainLinear(Surface surface) => surface switch
         {
-            Surface.Path => (0.32, 0.32, 0.32),
-            Surface.Concrete => (0.3, 0.3, 0.3),
-            Surface.Galvanised => (0.5, 0.5, 0.5),
-            Surface.Steel => (0.38, 0.38, 0.38),
+            Surface.Path => (0.22, 0.22, 0.22),
+            Surface.Concrete => (0.2, 0.2, 0.2),
+            Surface.Galvanised => (0.33, 0.33, 0.33),
+            Surface.Steel => (0.25, 0.25, 0.25),
             Surface.HazardStripes => (0.9, 0.75, 0.05),
             Surface.ChainLink => (0.45, 0.47, 0.48),
             _ => null,

@@ -21,19 +21,19 @@ namespace HvGame.World
     public static class SceneLight
     {
         /// <summary>The haze at the horizon and the fog's colour, as shown (sRGB).</summary>
-        public const uint Haze = 0xcddbe5;
+        public const uint Haze = 0xb7c7d3;
 
         /// <summary>The fog begins here, metres: the whole section stays clear.</summary>
-        public const double FogStart = 18;
+        public const double FogStart = 30;
 
         /// <summary>From here on everything has the horizon's colour, metres.</summary>
-        public const double FogEnd = 95;
+        public const double FogEnd = 105;
 
         /// <summary>The sun's colour (sRGB).</summary>
         public const uint Sun = 0xfff1da;
 
         /// <summary>The sun's strength: the light on a white face that looks at it.</summary>
-        public const double SunStrength = 1.2;
+        public const double SunStrength = 0.95;
 
         /// <summary>
         /// Where the sun stands: 48 degrees high and more to the side than scene.js's (7, 14, 5), so that shadows are
@@ -56,10 +56,10 @@ namespace HvGame.World
         /// The part of the ambient light that comes from the painted sky; the rest is <see cref="Fill"/>, the light that
         /// clouds and the bright ground scatter everywhere: the sky alone would leave the shade dark and very blue.
         /// </summary>
-        public const double SkyShare = 0.5;
+        public const double SkyShare = 0.4;
 
         /// <summary>The even part of the ambient light, linear RGB.</summary>
-        public static readonly (double R, double G, double B) Fill = (0.54, 0.55, 0.56);
+        public static readonly (double R, double G, double B) Fill = (0.3, 0.3, 0.3);
 
         /// <summary>The ambient light on a face with normal <paramref name="n"/>, linear RGB.</summary>
         public static (double R, double G, double B) Ambient((double X, double Y, double Z) n)
@@ -68,6 +68,12 @@ namespace HvGame.World
             static double Mix(double fill, double sky) => fill + (sky - fill) * SkyShare;
             return (Mix(Fill.R, sky.R), Mix(Fill.G, sky.G), Mix(Fill.B, sky.B));
         }
+
+        /// <summary>
+        /// Reflectance of rough surfaces for the renderer (its default is 0.5): the pictures show about three times the sky
+        /// reflection that scene.glsl's formula gives (measured in T-376), which bleached gravel and paint.
+        /// </summary>
+        public const double Specular = 0.3;
 
         /// <summary>The input scale built into Godot's ACES curve (tonemap_inc.glsl <c>exposure_bias</c>).</summary>
         public const double GodotCurveScale = 1.8;

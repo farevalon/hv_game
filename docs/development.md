@@ -447,13 +447,15 @@ screenshots.
   `CasualtyRigTests` checks against the skinned mesh of the real file.
 - Light and sky (T-361, T-376): `src/World/SceneLight.cs` holds version 3's own sun, haze and tone mapping, and
   `src/World/SkyImage.cs` paints the sky once as a panorama (about half a second at the start; no picture file). The
-  renderer takes the reflections and half of the ambient light from it; the other half is an even fill. The horizon has
+  renderer takes the reflections and part of the ambient light from it; the rest is an even fill. The horizon has
   exactly the fog's colour and the fog does not touch the sky, so the ground fades into it. The renderer adds a
   shadow-casting light after the sRGB encoding of the rest, so only `SunShare` (0.22) of the sun's strength goes in: a
   fit against a correct linear sum, within 17 of 255 on dark, middle and light texels of the sunlit surfaces.
   `WorldRoot` turns the environment's adjustments on at neutral values: only then does the renderer tone-map after the
   lights are summed; otherwise the walkway burns out. The frame holds at most 1, shown as white. `SceneLightTests`
-  compute all this; change the values there and not by eye from a screenshot. Signs, route line, flames, C06's
+  compute all this, with the sky's reflection at three times the formula in scene.glsl, as measured in pictures from a
+  real GPU (the cause is unknown), and hold the picture to grey housings, a dark green transformer and gravel that is
+  not bleached; `Surfaces.Gain` darkens the near-white colours of scene.js for this light. Change the values there and not by eye from a screenshot. Signs, route line, flames, C06's
   thermogram and C10's sparks must keep their colour: `SceneLight.Displayed` gives the input that the tone mapping
   shows as that colour (T-348).
 - Drawing speed (T-376): `StaticMeshes` joins the meshes that never change into one per material, for the site and each
