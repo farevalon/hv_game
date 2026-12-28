@@ -191,6 +191,40 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void AGuideMarkerIsGoneAtItsStationAndGuidesFromAfar()
+        {
+            Assert.That(RouteCues.GuideShare(true, 5, 3), Is.EqualTo(0), "arrived");
+            Assert.That(RouteCues.GuideShare(true, 5.2, 1), Is.GreaterThan(0), "still there before the player arrives, also from behind the station");
+            Assert.That(RouteCues.GuideShare(true, 7, 7), Is.EqualTo(1));
+            Assert.That(RouteCues.GuideShare(false, 12, 4.9), Is.EqualTo(0), "the eye is near another station");
+            Assert.That(RouteCues.GuideShare(false, 12, 12), Is.EqualTo(1));
+            for (var d = 0.0; d < 9; d += 0.1)
+            {
+                Assert.That(RouteCues.GuideShare(true, d + 0.1, 9), Is.InRange(RouteCues.GuideShare(true, d, 9), RouteCues.GuideShare(true, d, 9) + 0.1), "no jump");
+            }
+            var run = Run();
+            var spots = RouteCues.GuideSpots(run);
+            var game = run.Game;
+            for (var i = 0; i < spots.Count; i++)
+            {
+                var a = game.Stations[i]!.Approach;
+                Assert.That(RouteCues.GuideShare(true, 0, 0), Is.EqualTo(0));
+                Assert.That(RouteCues.GuideShare(true, Math.Sqrt(Math.Pow(a.X - game.Start.X, 2) + Math.Pow(a.Z - game.Start.Z, 2)), 9),
+                    i == game.EmergencyIndex ? Is.InRange(0, 1) : Is.EqualTo(1), $"station {i} from the gate");
+            }
+        }
+
+        [Test]
+        public void AnotherMarkerOverTheStationIsFaint()
+        {
+            var (eye, station) = ((0.0, 1.6, 0.0), (0.0, 4.7, -4.0)); // a station 4 m high, 4 m ahead
+            Assert.That(RouteCues.GuideBeside(eye, (0.5, 4, -12), station), Is.EqualTo(RouteCues.GuideCovering), "behind it");
+            Assert.That(RouteCues.GuideBeside(eye, (12, 4, -4), station), Is.EqualTo(1), "to the side");
+            Assert.That(RouteCues.GuideBeside(eye, (0, 4, 12), station), Is.EqualTo(1), "behind the player");
+            Assert.That(RouteCues.GuideBeside(eye, (0, 4.5, -5), (0, 2.7, -4)), Is.EqualTo(1), "above a low one");
+        }
+
+        [Test]
         public void TheOutlineHasTwelveBarsOnTheEdges()
         {
             var bars = BoxEdges.Of(1, 2, 3, 0.1);

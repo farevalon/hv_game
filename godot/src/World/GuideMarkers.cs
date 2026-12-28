@@ -52,26 +52,31 @@ namespace HvGame.World
             return all;
         }
 
-        /// <summary>Shows <paramref name="labels"/> (empty: none) at <paramref name="time"/> seconds (the current one bobs).</summary>
-        public void Show(IReadOnlyList<GuideLabel> labels, double time)
+        /// <summary>
+        /// Shows <paramref name="labels"/> (empty: none) at <paramref name="time"/> seconds (the current one bobs);
+        /// <paramref name="share"/> gives the opacity 0..1 of a marker from its index and whether it is the current one.
+        /// </summary>
+        public void Show(IReadOnlyList<GuideLabel> labels, double time, Func<int, bool, double> share)
         {
             for (var i = 0; i < _markers.Count; i++)
             {
                 var marker = _markers[i];
                 var label = i < labels.Count && labels[i].State != "hidden" ? labels[i] : null;
-                marker.Root.Visible = label != null;
-                if (label == null)
+                var current = label?.State == "current";
+                var shown = label == null ? 0 : (float)share(i, current);
+                marker.Root.Visible = shown > 0;
+                if (label == null || shown <= 0)
                 {
                     continue;
                 }
-                var current = label.State == "current";
                 marker.Root.Position = marker.Root.Position with { Y = marker.Y + (current ? (float)RouteCues.GuideBob(time) : 0) };
                 var key = $"{label.State}|{label.Text}";
                 if (key == marker.Key)
                 {
+                    Fade(marker, shown);
                     continue;
                 }
-                marker.Key = key;
+                (marker.Key, marker.Share) = (key, 1);
                 var size = (float)(RouteCues.GuideSizeM * (current ? GuideBadge.CurrentScale : 1));
                 var quad = new QuadMesh { Size = new Vector2(size, size) };
                 var materials = MaterialsOf(label.State);
@@ -79,13 +84,32 @@ namespace HvGame.World
                 {
                     marker.Layers[k].Visible = k < materials.Count;
                     marker.Layers[k].Mesh = quad;
-                    marker.Layers[k].MaterialOverride = k < materials.Count ? materials[k] : null;
+                    marker.Layers[k].MaterialOverride = k < materials.Count ? (Material)materials[k].Duplicate() : null; // it fades alone
                 }
                 var badge = GuideBadge.Of(label.State);
                 marker.Number.Text = GuideBadge.Drawn(label.State) ? "" : label.Text;
                 marker.Number.PixelSize = (float)(size * GuideBadge.FontShare / marker.Number.FontSize);
                 marker.Number.Modulate = Shown(badge.Text, badge.Opacity);
+                marker.NumberOpacity = marker.Number.Modulate.A;
+                Fade(marker, shown);
             }
+        }
+
+        private static void Fade(Marker marker, float share)
+        {
+            if (Mathf.Abs(share - marker.Share) < 0.004f)
+            {
+                return;
+            }
+            marker.Share = share;
+            foreach (var layer in marker.Layers)
+            {
+                if (layer.MaterialOverride is StandardMaterial3D material)
+                {
+                    material.AlbedoColor = material.AlbedoColor with { A = share }; // the picture holds the badge's own opacity
+                }
+            }
+            marker.Number.Modulate = marker.Number.Modulate with { A = marker.NumberOpacity * share };
         }
 
         /// <summary>A token's colour as the scene's tone mapping shows it unchanged (T-348; guide.js <c>toneMapped: false</c>).</summary>
@@ -132,6 +156,8 @@ namespace HvGame.World
             public Label3D Number { get; }
             public float Y { get; }
             public string Key { get; set; } = "";
+            public float Share { get; set; } = 1;
+            public float NumberOpacity { get; set; } = 1;
         }
     }
 }

@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using Godot;
 using HvGame.Ui;
 using HvGame.World;
@@ -17,6 +18,8 @@ namespace HvGame.Run
         private WorldRoot _world = null!;
         private UiRoot _ui = null!;
         private double _time;
+        private IReadOnlyList<(double X, double Y, double Z)> _spots = Array.Empty<(double, double, double)>();
+        private Func<int, bool, double> _share = null!; // made once, not in every frame
 
         /// <summary>The outline of the aimed object.</summary>
         public AimMark Mark { get; private set; } = null!;
@@ -39,7 +42,9 @@ namespace HvGame.Run
             cues.Mark = AimMark.Create(Materials.Unshaded(colour));
             cues.Beacon = Cylinder("Beacon", RouteCues.BeaconRadiusM, RouteCues.BeaconRadiusM, RouteCues.BeaconHeightM, see);
             cues.Cone = Cylinder("Cone", RouteCues.ConeRadiusM, 0, RouteCues.ConeHeightM, see); // the tip points down
-            cues.Guide = GuideMarkers.At(RouteCues.GuideSpots(world.Run));
+            cues._spots = RouteCues.GuideSpots(world.Run);
+            cues.Guide = GuideMarkers.At(cues._spots);
+            cues._share = cues.Share;
             foreach (var node in new Node3D[] { cues.Mark, cues.Beacon, cues.Cone, cues.Guide })
             {
                 cues.AddChild(node);
@@ -55,7 +60,20 @@ namespace HvGame.Run
             Mark.Show(AimModel.Aims(game, _ui.BlocksPlay) ? _world.Rig.Aimed : null);
             Place(Beacon, RouteCues.Beacon(game, x, z));
             Place(Cone, RouteCues.Cone(game, x, z, _time));
-            Guide.Show(_ui.Flow?.GuideMarks ?? Array.Empty<HvGame.Rules.GuideLabel>(), _time);
+            Guide.Show(_ui.Flow?.GuideMarks ?? Array.Empty<HvGame.Rules.GuideLabel>(), _time, _share);
+        }
+
+        /// <summary>How much of marker <paramref name="i"/> shows from where the player and the camera are.</summary>
+        private double Share(int i, bool current)
+        {
+            var game = _world.Run.Game;
+            var (x, z) = (_world.Actions.X, _world.Actions.Z);
+            var (spot, approach) = (_spots[i], game.Stations[i].Approach);
+            var at = GetViewport().GetCamera3D()?.GlobalPosition ?? new Vector3((float)x, 1.6f, (float)z);
+            static double Far(double dx, double dz) => Math.Sqrt(dx * dx + dz * dz);
+            var share = RouteCues.GuideShare(current, Far(x - approach.X, z - approach.Z), Far(at.X - spot.X, at.Z - spot.Z));
+            return current || game.Finished || !game.AtStation(x, z) ? share
+                : share * RouteCues.GuideBeside((at.X, at.Y, at.Z), spot, _spots[game.CaseIndex]);
         }
 
         private static void Place(Node3D node, (double X, double Y, double Z)? at)

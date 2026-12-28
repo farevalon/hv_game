@@ -241,6 +241,44 @@ namespace HvGame.GodotTests
             Assert.That(arm[0].Points.OrderByDescending(p => p.Z).First().Y, Is.LessThan(-0.02), "from below");
         }
 
+        [TestCaseSource(typeof(HandTools), nameof(HandTools.Known))]
+        public void TheWorkingEndIsInTheFirstPersonViewAndTheCrosshairFree(string id)
+        {
+            var mesh = ToolMesh.Of(HandTools.Of(id));
+            var (up, turn) = HandTools.ViewPose(id);
+            var rotation = Matrix4x4.CreateRotationX((float)turn);
+            var rest = new Vector3((float)HandTools.ViewRest.X, (float)HandTools.ViewRest.Y, (float)HandTools.ViewRest.Z);
+            var scale = (float)HandTools.ViewScale;
+            var seen = mesh.Points.Select(p => rest + scale * (Vector3.Transform(p, rotation) + new Vector3(0, (float)up, 0))).ToList();
+            var half = MathF.Tan(35 * MathF.PI / 180); // the camera's 70 degrees upright; half the height of the picture = 1
+            Vector2 Screen(Vector3 p) => new Vector2(p.X, p.Y) / (-p.Z * half);
+            // The working end: the top of what is held upright, the front of what is carried.
+            float Along(Vector3 p) => HandTools.Carried(id) ? -p.Z : p.Y;
+            var most = mesh.Points.Max(Along);
+            var end = Enumerable.Range(0, seen.Count).Where(i => Along(mesh.Points[i]) > most - 0.03f).Select(i => seen[i]).ToList();
+            foreach (var p in end)
+            {
+                Assert.That(-p.Z, Is.GreaterThan(0.05), "before the near plane");
+                Assert.That(MathF.Abs(Screen(p).X), Is.LessThan(16 / 9f), $"{id} at {Screen(p)}");
+                Assert.That(MathF.Abs(Screen(p).Y), Is.LessThan(1), $"{id} at {Screen(p)}");
+            }
+            for (var t = 0; t < mesh.Triangles.Count; t += 3)
+            {
+                var (a, b, c) = (seen[mesh.Triangles[t]], seen[mesh.Triangles[t + 1]], seen[mesh.Triangles[t + 2]]);
+                if (Math.Max(a.Z, Math.Max(b.Z, c.Z)) > -0.05f)
+                {
+                    continue; // beside or behind the eye
+                }
+                for (var i = 0; i <= 20; i++)
+                {
+                    for (var j = 0; j <= 20 - i; j++)
+                    {
+                        Assert.That(Screen(a + (b - a) * (i / 20f) + (c - a) * (j / 20f)).Length(), Is.GreaterThan(0.08), $"{id} covers the crosshair");
+                    }
+                }
+            }
+        }
+
         [Test]
         public void TheVisorCoversTheFaceWithoutTouchingIt()
         {

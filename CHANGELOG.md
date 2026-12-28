@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
   supports for the handles, boards and cabinets that floated. Live parts, targets and colliders are unchanged.
 - T-386: a test fails if a conductor, cable, rod, handle or board of a station ends in the air; CI saves pictures of C02
   (closed and open), C07, C10 and C12.
+- T-386: C12's cable supports stand 5 cm further back, outside the live working zone of the 24 kV line. The test now takes
+  that distance from the pool for every 24 kV station.
 
 ### Godot: better looking people (T-384)
 
@@ -36,6 +38,10 @@ All notable changes to this project are documented here. The format follows
 #### Fixed
 
 - T-384: the feet no longer slide when walking and running, and the legs turn when you walk sideways or backwards.
+- T-384: a Guide-me marker fades out as you reach its station, so it no longer covers the blade or the lines there; markers
+  of other stations turn faint where they lie over the station you work at.
+- T-384: the sleeve and glove in first person follow a change of the graphics quality at once. A test keeps the working end
+  of every tool in view and the crosshair free.
 
 ### Browser game: dialogs, messages and flicker (T-387 to T-389)
 
