@@ -74,7 +74,7 @@ All notable changes to this project are documented here. The format follows
   (thermal.js) and ordinally (`Thermal.cs`), so the viewfinder's readout row cannot drift between the twins.
 - T-356: docs/development.md names every constant the `GameReportTests` drift guard checks (`CONTACT_M` was
   missing).
-- T-357 (WIP): main.js's viewfinder composition moved into pure thermal.js (`viewfinderViewFor`,
+- T-357: main.js's viewfinder composition moved into pure thermal.js (`viewfinderViewFor`,
   `viewfinderSpotRadius`, `VIEWFINDER_CROP`/`VIEWFINDER_ASPECT`); `scripts/traces.mjs` records it as
   `viewfinderComposition` in `viewmodels.json`, which `ViewModelParityTests` compares with the C# twins.
 
