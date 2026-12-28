@@ -6,38 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot panels a person can use (T-371)
+### Godot game complete enough to play: all 12 cases, aiming help, panels, display (T-297, T-348, T-350, T-355, T-360–T-362, T-367–T-371, T-374, T-375)
 
 #### Added
 
-- T-371: a Quit button on the start screen, the report and (with a confirmation) the pause screen.
-- T-371: the CI play-through also saves the question, inventory, emergency, SCADA and seven-step task panel screens;
-  runtime tests check the layout of the panels.
-
-#### Fixed
-
-- T-371: the controls list shows one line per control instead of one letter per line. The buttons of every dialog
-  stand outside the scrolling part (the pause screen's above it), so they are always visible; the start screen shows
-  the stations and the options beside the controls, and fits a 640 x 480 window.
-- T-371: the task panel follows the current step; "Needs" and the hint are always visible below the steps.
-- T-371: the emergency's alarm, the opening message and the tool taken in hand appear on the message line, with
-  version 1's texts, and no message shows below the report.
-- T-371: the SCADA view keeps its Close button while it updates, so a click is not lost; its device texts use the
-  full width.
-- T-371: the card of an unsuitable item says why; Esc in a confirmation of the pause screen cancels it instead of
-  resuming play; Space or Enter no longer answers a question that has just opened (1-4, or Tab and Enter, do).
-- T-371: a double-click or double Enter on "See the final report" no longer restarts the route, nor does one on a
-  button of the pause screen confirm at once: these buttons wait 0.6 s, and the report's title has the focus.
-- T-371: the inventory opens at its title with the keyboard focus there, and keeps focus and scroll position after a
-  pick. T and M do nothing during a question and once the run is finished, as in version 1.
-- T-371: the status panel wraps long part names instead of growing out of the window; the message line is as high as
-  its text; the SCADA view names voltages ("24 kV") instead of internal keys; an open dialog is opaque and dims the
-  view behind it; the task panel no longer says "Press I and equip: ." once everything is on.
-
-### Godot: aiming help, route cues and ambient sound, options while paused (T-369, T-370)
-
-#### Added
-
+- T-297: the station templates outside release v2.0 (`godot/src/Stations/PoolStationTemplates.cs`), so the Godot game
+  plays all 12 cases with `--release=` (the default stays `v2.0`): `switchgear_ppe` (C04, the PPE locker blocks the
+  player), `tester_bay` (C08), `ct_vt` (C03, the shorting links replace the meter), `operating_area` (C09, with its
+  ladder, earthing leads and HV fuses), `ir_disconnector` (C12) and `victim` (C10). Their `StationData` equals the
+  full-pool traces.
+- C12: the live viewfinder while the thermographic camera is in hand (`ViewfinderModel`, `ViewfinderPanel`), composed
+  with the rules' `Thermal` twins; the scan stores the reading. The aim ray is 7 m long (was 6 m), as the scan works to
+  6.5 m.
+- C10: the casualty as v1's box figure (`CasualtyFigure`, `CasualtyEffect`): stuck with a fine tremor and short sparks
+  while the current flows, then the collapse, the airway check and the recovery position. The hit box, the footprint and
+  the rules' target follow the casualty. v1's rigged worker model for the casualty is not ported yet.
+- The play-through bot is tested on seeds 1, 3, 28 and 30 of the whole pool (every case and emergency); CI also plays
+  seeds 1 and 28 headless and takes a screenshot of each new station.
+- T-374: version 1's danger signs on the transformer tank, on both faces of the perimeter fence and on the outside of the
+  gate, with the same texts, sizes, places and facing (`tests/parity/signs.json`, recorded from scene.js). Three pairs
+  stand 2 cm further from the fence line than in v1, where a fence post shows through their text. CI's
+  `godot-screenshots` artifact shows them from close up (`site-sign-*.png`).
 - T-369: version 3 shows a crosshair, what `E` or `X` would do now (the rules' own texts) and an outline of the aimed
   object, all hidden behind a dialog; the blue beacon at the next station, the cone above the current target, and the
   Guide-me markers above the stations (also as a strip in the status panel while the task panel is hidden).
@@ -48,57 +37,26 @@ All notable changes to this project are documented here. The format follows
 - T-369: the game pauses when its window loses the focus.
 - T-370: the options (view, sound, Guide me, Reduce flashing) and the zone legend are also on the pause screen. Reduce
   flashing acts at once, even in the middle of an electrocution, and is stored. The view is a stored option too.
-
-#### Fixed
-
-- T-369: the aim follows version 1: other objects count within 2.5 m only (6 m before), the current step's target as far
-  as its step works, and it wins over other hits. `E` on a part tells what it is instead of an empty text.
-
-### Docs for the Godot desktop version (T-302, T-366)
-
-#### Added
-
-- T-302: the user guide and the README explain how to get CI's Windows build of version 3 (artifact `godot-windows`),
-  start it and play it, with its controls and known limits; docs/versions.md compares version 3 with versions 1 and 2
-  (features and cases); docs/development.md lists every step of `godot.yml` and the local checks. Version 3 is not
-  released yet, and the pages say so.
+- T-371: a Quit button on the start screen, the report and (with a confirmation) the pause screen.
+- T-371: the CI play-through also saves the question, inventory, emergency, SCADA and seven-step task panel screens;
+  runtime tests check the layout of the panels.
+- T-375: CI also exports a Linux player (artifact `godot-linux`) and starts it with the seed check. The maintainer's PC
+  runs it; the Godot editor still runs only in CI.
 
 #### Changed
 
-- T-366: docs/unity-ui.md no longer calls mobile "version 3"; docs/godot-v3-vr-mvp.md gives the current status of
-  version 3; docs/unity-ci.md names the play-through steps with and without a console line.
-
-### PC setup guide, status docs and health check fixes (T-287, T-288, T-363–T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
-
-### Trustworthy Godot CI checks (T-350, T-367, T-368)
-
-#### Fixed
-
-- T-367: the play-through no longer fails at random after `[Play] passed`. The leak lines probably came from a crash: .NET's
-  finalizer thread released a Godot object while the engine was shutting down with the whole world loaded. The CI
-  modes (`--smoke`, `--screenshot`, `--playthrough`, the UI smoke) now free the scene and finalize the garbage while
-  the engine still runs, then quit (`Shutdown.cs`). The play-through tolerates no error line, and
-  every CI mode fails on a crash line or without the `[Shutdown] scene freed` line.
-- T-367: a lost run no longer passes: `scripts/godot.py playthrough` needs a report that is passed, with every station
-  done, no game over and no time-out, and the `[Play] passed` line; the player itself exits with 1 otherwise.
-- T-350: `SiteRuntimeTests` no longer claims to record the physics engine: its line never reached the CI log, and the
-  project setting it printed does not name the engine when `project.godot` leaves it at the default.
-- T-368: docs/versions.md and the entry of #79 name the run that made `builds/v2.0.0/`: 51670782570 (`31a47da`, all
-  seven files identical by SHA-256), not the main run of `14e8bba` (same sources, another `WebGL.data`);
-  docs/development.md lists `viewfinderComposition`; the fixture records `VIEWFINDER_CROP`, checked against
-  `Thermal.ViewfinderCrop`.
-
-### Godot display fixes (T-360, T-361, T-362, T-374, first part of T-348)
-
-#### Added
-
-- T-374: version 1's danger signs on the transformer tank, on both faces of the perimeter fence and on the outside of the
-  gate, with the same texts, sizes, places and facing (`tests/parity/signs.json`, recorded from scene.js). Three pairs
-  stand 2 cm further from the fence line than in v1, where a fence post shows through their text. CI's
-  `godot-screenshots` artifact shows them from close up (`site-sign-*.png`).
+- An effect that moves an object onto the player (C01's barrier, C10's casualty) pushes the player aside, as main.js.
+- T-355: the Godot station tests compare every trace station whose template Godot builds, at every slot, instead of
+  only those of the v2.0 traces, and the target points that effects move.
+- T-297 (review): `scripts/traces.mjs` also writes `tests/parity/stations.json`: what blocks the player at each station,
+  for every case and emergency at every slot, before and after each step's effect, and what hums there. The Godot tests
+  compare the station plans with it. Tests also cover the safe spot after a push, the player who stays on C09's ladder,
+  and C09's earthing leads.
 
 #### Fixed
 
+- C10's 460 V panel hums until the supply is switched off, C12's loose joint buzzes, and E01's cooling fans run during
+  the overtemperature alarm. The strained hum is 1.8 times louder near the tank too; it was capped at the normal maximum.
 - T-361: station housings no longer render plain white. The textures were in the export all along; the light was too
   strong: v1's intensities were not converted to Godot's units (three.js divides by π), Godot's default tone mapping
   white point brightened everything by 28 %, and the Compatibility renderer adds the shadow-casting sun after the sRGB
@@ -118,48 +76,59 @@ All notable changes to this project are documented here. The format follows
   the yellow triangle and flash, information boards dark blue with white text (they were plain yellow, and white with
   blue text), in v1's text size and lines, so no word is broken ("DANG / ER"). The fence's wire mesh is alpha-blended as in v1 instead of black speckle.
 - T-374: C06's thermogram and C10's sparks are shown in v1's colours too, outside the tone mapping's effect.
+- T-369: the aim follows version 1: other objects count within 2.5 m only (6 m before), the current step's target as far
+  as its step works, and it wins over other hits. `E` on a part tells what it is instead of an empty text.
+- T-371: the controls list shows one line per control instead of one letter per line. The buttons of every dialog
+  stand outside the scrolling part (the pause screen's above it), so they are always visible; the start screen shows
+  the stations and the options beside the controls, and fits a 640 x 480 window.
+- T-371: the task panel follows the current step; "Needs" and the hint are always visible below the steps.
+- T-371: the emergency's alarm, the opening message and the tool taken in hand appear on the message line, with
+  version 1's texts, and no message shows below the report.
+- T-371: the SCADA view keeps its Close button while it updates, so a click is not lost; its device texts use the
+  full width.
+- T-371: the card of an unsuitable item says why; Esc in a confirmation of the pause screen cancels it instead of
+  resuming play; Space or Enter no longer answers a question that has just opened (1-4, or Tab and Enter, do).
+- T-371: a double-click or double Enter on "See the final report" no longer restarts the route, nor does one on a
+  button of the pause screen confirm at once: these buttons wait 0.6 s, and the report's title has the focus.
+- T-371: the inventory opens at its title with the keyboard focus there, and keeps focus and scroll position after a
+  pick. T and M do nothing during a question and once the run is finished, as in version 1.
+- T-371: the status panel wraps long part names instead of growing out of the window; the message line is as high as
+  its text; the SCADA view names voltages ("24 kV") instead of internal keys; an open dialog is opaque and dims the
+  view behind it; the task panel no longer says "Press I and equip: ." once everything is on.
+- T-367: the play-through no longer fails at random after `[Play] passed`. The leak lines probably came from a crash: .NET's
+  finalizer thread released a Godot object while the engine was shutting down with the whole world loaded. The CI
+  modes (`--smoke`, `--screenshot`, `--playthrough`, the UI smoke) now free the scene and finalize the garbage while
+  the engine still runs, then quit (`Shutdown.cs`). The play-through tolerates no error line, and
+  every CI mode fails on a crash line or without the `[Shutdown] scene freed` line.
+- T-367: a lost run no longer passes: `scripts/godot.py playthrough` needs a report that is passed, with every station
+  done, no game over and no time-out, and the `[Play] passed` line; the player itself exits with 1 otherwise.
+- T-350: `SiteRuntimeTests` no longer claims to record the physics engine: its line never reached the CI log, and the
+  project setting it printed does not name the engine when `project.godot` leaves it at the default.
+- T-368: docs/versions.md and the entry of #79 name the run that made `builds/v2.0.0/`: 51670782570 (`31a47da`, all
+  seven files identical by SHA-256), not the main run of `14e8bba` (same sources, another `WebGL.data`);
+  docs/development.md lists `viewfinderComposition`; the fixture records `VIEWFINDER_CROP`, checked against
+  `Thermal.ViewfinderCrop`.
+- T-371: options that are off have a light outline, so they can be seen on the dark cards.
+- Quit and closing the window free the scene before the engine stops, as the CI modes do (`Shutdown.cs`).
 
-### Godot stations for all 12 cases (T-297, T-355)
+### Health check corrections, route line, Godot docs and Unreal research (T-302, T-312, T-363, T-366, T-373) ([#92](https://github.com/farevalon/hv_game/pull/92), not merged yet)
 
 #### Added
 
-- T-297: the station templates outside release v2.0 (`godot/src/Stations/PoolStationTemplates.cs`), so the Godot game
-  plays all 12 cases with `--release=` (the default stays `v2.0`): `switchgear_ppe` (C04, the PPE locker blocks the
-  player), `tester_bay` (C08), `ct_vt` (C03, the shorting links replace the meter), `operating_area` (C09, with its
-  ladder, earthing leads and HV fuses), `ir_disconnector` (C12) and `victim` (C10). Their `StationData` equals the
-  full-pool traces.
-- C12: the live viewfinder while the thermographic camera is in hand (`ViewfinderModel`, `ViewfinderPanel`), composed
-  with the rules' `Thermal` twins; the scan stores the reading. The aim ray is 7 m long (was 6 m), as the scan works to
-  6.5 m.
-- C10: the casualty as v1's box figure (`CasualtyFigure`, `CasualtyEffect`): stuck with a fine tremor and short sparks
-  while the current flows, then the collapse, the airway check and the recovery position. The hit box, the footprint and
-  the rules' target follow the casualty. v1's rigged worker model for the casualty is not ported yet.
-- The play-through bot is tested on seeds 1, 3, 28 and 30 of the whole pool (every case and emergency); CI also plays
-  seeds 1 and 28 headless and takes a screenshot of each new station.
-
-#### Changed
-
-- An effect that moves an object onto the player (C01's barrier, C10's casualty) pushes the player aside, as main.js.
-- T-355: the Godot station tests compare every trace station whose template Godot builds, at every slot, instead of
-  only those of the v2.0 traces, and the target points that effects move.
-- T-297 (review): `scripts/traces.mjs` also writes `tests/parity/stations.json`: what blocks the player at each station,
-  for every case and emergency at every slot, before and after each step's effect, and what hums there. The Godot tests
-  compare the station plans with it. Tests also cover the safe spot after a push, the player who stays on C09's ladder,
-  and C09's earthing leads.
-
-#### Fixed (review of T-297)
-
-- C10's 460 V panel hums until the supply is switched off, C12's loose joint buzzes, and E01's cooling fans run during
-  the overtemperature alarm. The strained hum is 1.8 times louder near the tank too; it was capped at the normal maximum.
-
-### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
-
-### Health check corrections and docs review fixes (T-363, T-287, T-288, T-364)
+- T-302: the user guide and the README explain how to get CI's Windows build of version 3 (artifact `godot-windows`),
+  start it and play it, with its controls and known limits; docs/versions.md compares version 3 with versions 1 and 2
+  (features and cases); docs/development.md lists every step of `godot.yml` and the local checks. Version 3 is not
+  released yet, and the pages say so.
+- T-312: docs/unreal-v5-research.md, the research for a desktop Unreal version: Unreal Engine 5.9 and its licence, the
+  rules as a C++ twin or from the C# library, where Windows builds can run, what the maintainer's Linux PC can do, a
+  5-day scope (C01 then E04) and the open decisions. Linked from docs/versions.md and the navigation.
 
 #### Changed
 
 - T-363: the PC starts with eight, six or three agents by load (was six, four or two), after up to six agents kept the
   CPU average below 39 % and the cores below 62 °C on average; a finished agent may be replaced at once.
+- T-366: docs/unity-ui.md no longer calls mobile "version 3"; docs/godot-v3-vr-mvp.md gives the current status of
+  version 3; docs/unity-ci.md names the play-through steps with and without a console line.
 
 #### Fixed (reviews of #90 and #91)
 
@@ -167,10 +136,16 @@ All notable changes to this project are documented here. The format follows
   sensor that fails never counts as cool (the state cannot improve, YELLOW after a minute, the badge says so). One
   unreadable core no longer hides the others; old samples say UNKNOWN; durations ignore clock changes, and samples from
   before a sleep are dropped.
+- T-373: the browser game draws diagonal legs of the yellow route line and the walkway from station to station; they were
+  mirrored, so with seed 42 the first leg did not lead to station 1. `/v1/play/` (tag `v1.0.0`) stays frozen as it is.
 - T-287: CLAUDE.md no longer calls the play-through's pointer lock emulated.
 - T-288: docs/future-features.md limits the decision on round portal masts to version 2, which version 3 follows.
 - T-364: docs/tools.md names Git 2.28 in both places and links how to install micromamba.
 - Board: T-301, T-311, T-354, T-356 and T-357 done after review, T-289 to testing; follow-ups T-367 and T-368.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 115,287,442 tokens (1,264 in / 997,114 out / 7,838,105 cache write / 106,450,959 cache read), API-equivalent cost $82.45 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
 
 ### PC setup guide and status docs (T-287, T-288, T-364, T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), merged 2026-12-28)
 
@@ -569,7 +544,7 @@ All notable changes to this project are documented here. The format follows
 
 #### Added
 
-- T-289: `builds/v2.0.0/`, the frozen v2.0.0 WebGL build (14 MB, from the green unity.yml run 51670782570 of `31a47da`, game
+- T-289: `builds/v2.0.0/`, the frozen v2.0.0 WebGL build (14 MB, from the green unity.yml run of `14e8bba`, game
   files equal to tag `v2.0.0`) with `Play HV Safety Trainer v2.cmd` (Windows, Python 3: a local server on
   127.0.0.1:8800 and the browser) and a README. Maintainer decision 2026-12-24: committed once in plain git instead
   of a GitHub Release (the Release created briefly was deleted; the tag stays).
