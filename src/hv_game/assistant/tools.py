@@ -7,7 +7,7 @@ from typing import Literal
 
 from langchain_core.tools import BaseTool, tool
 
-from hv_game.assistant.knowledge import withheld_with
+from hv_game.assistant.knowledge import ITEM_CASES, THERMOGRAPHY_CASES, withheld_with
 from hv_game.assistant.models import Context, Source
 from hv_game.assistant.search import Bm25
 
@@ -32,7 +32,7 @@ class SourceList:
 
 
 def _pool_value(pool: dict, topic: str, name: str, hidden: frozenset[str] = frozenset()) -> str:
-    """The pool values of a topic as JSON; `hidden` are the withheld case ids (their fire values stay hidden)."""
+    """The pool values of a topic as JSON; `hidden` are the withheld case ids (their answers stay hidden)."""
     name = name.strip().lower()[:MAX_NAME_CHARS]
     if topic == "voltage":
         levels = pool["voltages"].values()
@@ -46,7 +46,10 @@ def _pool_value(pool: dict, topic: str, name: str, hidden: frozenset[str] = froz
         hits = [i for i in pool["items"] if not name or name in i["id"].lower() or name in i["label"].lower()]
         if not hits:
             return f"No item matches '{name}'. Ask with part of a label, e.g. 'gloves' or 'detector'."
-        data = hits[:8]
+        data = [
+            {**i, "description": ITEM_WITHHELD_NOTE} if hidden & ITEM_CASES.get(i["id"], frozenset()) else i
+            for i in hits[:8]
+        ]
     elif topic == "heights":
         data = pool["heights"]
     elif topic == "timing":
@@ -54,6 +57,8 @@ def _pool_value(pool: dict, topic: str, name: str, hidden: frozenset[str] = froz
     elif topic == "pass_mark":
         data = {"pass_percent": pool["pass_percent"]}
     elif topic == "thermography":
+        if hidden & THERMOGRAPHY_CASES:
+            return WITHHELD_NOTE
         data = pool["thermography"] or "No thermography criteria in the pool."
     elif topic == "fire":
         data = pool["fire"] or "No fire distances in the pool."
@@ -116,6 +121,8 @@ WITHHELD_NOTE = (
     "Excerpts about the station being played are withheld until the station is finished;"
     " explain the general principle instead, without that station's steps or answers."
 )
+
+ITEM_WITHHELD_NOTE = "Withheld while this station is played; the trainee's inventory shows the item's description."
 
 
 def make_tools(knowledge: dict, index: Bm25, context: Context, sources: SourceList) -> list[BaseTool]:

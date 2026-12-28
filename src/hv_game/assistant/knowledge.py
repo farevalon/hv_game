@@ -41,6 +41,11 @@ SHARED_ANSWERS = (frozenset({"C11", "E04"}), frozenset({"C06", "C12"}))
 """Groups of stations whose sections give away each other's answers: C11 and E04 (alarm, isolate upstream, CO2 and its
 distance), C06 and C12 (IR window with the door closed, report, repair with the power off)."""
 
+THERMOGRAPHY_CASES = frozenset({"C06", "C12"})
+"""While one of these is played, the pool's thermography bands (the answer to "how severe?") are withheld."""
+ITEM_CASES = {"co2_extinguisher": frozenset({"C11", "E04"}), "water_extinguisher": frozenset({"C11", "E04"})}
+"""Items whose description answers a station (which extinguisher, from where): withheld while it is played."""
+
 _CASE_ID = re.compile(r"\b([CE]\d{2})\b")
 _PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 _HEADING = re.compile(r"^(#{2,3})\s+(.*\S)\s*$")

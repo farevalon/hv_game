@@ -204,11 +204,41 @@ def test_the_two_thermography_cases_withhold_each_other(knowledge, case_id, quer
     assert "withheld until the station is finished" in play and "C12" not in play and "C06" not in play
 
 
+def _pool_value(knowledge, context, **args):
+    tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, context, SourceList())}
+    return tools["get_pool_value"].invoke(args)
+
+
+@pytest.mark.parametrize("case_id", ["C06", "C12"])
+def test_thermography_bands_are_withheld_in_the_thermography_cases(knowledge, case_id):
+    """The bands answer C12's "how severe is it?", as the table the search withholds (T-382)."""
+    play = _pool_value(knowledge, Context(phase="play", current_case=case_id), topic="thermography")
+    assert "withheld until the station is finished" in play and "bands" not in play
+    for context in (Context(phase="play", current_case="C01"), Context(phase="report", current_case=case_id)):
+        assert '"bands"' in _pool_value(knowledge, context, topic="thermography")
+
+
+@pytest.mark.parametrize("case_id", ["C11", "E04"])
+@pytest.mark.parametrize("name", ["extinguisher", "CO2", "water", ""])
+def test_extinguisher_descriptions_are_withheld_in_the_fire_cases(knowledge, case_id, name):
+    """Which extinguisher, and from where, is the answer of C11 and E04 (T-382)."""
+    play = _pool_value(knowledge, Context(phase="play", current_case=case_id), topic="item", name=name)
+    assert "electrical equipment" not in play and "1 to 2 m" not in play and "paper and wood" not in play
+    if name:
+        assert "inventory shows the item's description" in play
+    gloves = _pool_value(knowledge, Context(phase="play", current_case=case_id), topic="item", name="gloves")
+    assert "Withheld" not in gloves
+    other = _pool_value(knowledge, Context(phase="play", current_case="C01"), topic="item", name="CO2")
+    assert "1 to 2 m (5 kg)" in other
+
+
 def test_shared_answers_name_real_cases_and_leave_the_others_alone(knowledge):
-    from hv_game.assistant.knowledge import SHARED_ANSWERS, withheld_with
+    from hv_game.assistant.knowledge import ITEM_CASES, SHARED_ANSWERS, THERMOGRAPHY_CASES, withheld_with
 
     ids = set(knowledge.data["case_ids"].values())
     assert all(group <= ids and len(group) > 1 for group in SHARED_ANSWERS)
+    assert {THERMOGRAPHY_CASES, *ITEM_CASES.values()} <= set(SHARED_ANSWERS)
+    assert set(ITEM_CASES) <= {item["id"] for item in knowledge.data["pool"]["items"]}
     assert withheld_with("C11") == withheld_with("E04") == {"C11", "E04"}
     assert withheld_with("C01") == {"C01"} and withheld_with("") == frozenset()
 
