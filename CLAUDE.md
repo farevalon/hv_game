@@ -259,7 +259,9 @@ Two halves joined by one JSON file:
   only be listed (`--list-tests`). **Godot never runs on the laptop**: the editor, templates and exports run
   only in `.github/workflows/godot.yml`; locally only `dotnet build godot/HvGame.sln` and `dotnet test` from `godot/`.
   Export preset `Windows Desktop` in `export_presets.cfg` (no signing; `export_credentials.cfg` is gitignored).
-  No Android/Quest work before T-304.
+  Quest (3.1.0, T-304, `docs/godot-v3-vr.md`): `godot-quest.yml` builds the APK; `scripts/godot_quest.py prepare` adds the vendors plugin, `godot/quest/settings.cfg`
+  and `preset.cfg` in the CI checkout only (the desktop's `project.godot` and `export_presets.cfg` stay), `check-apk` tests the package. `src/Xr/XrRig` runs if OpenXR
+  started, else `DesktopRig`; both are `IPlayerRig`, so shared code uses `WorldRoot.Player`. `src/Xr/Models` is pure (`PureCode.props`).
   UI and sound (T-299, T-300): pure C# (no Godot types, compiled into `godot/tests` by glob) in `src/Ui/Models/`
   (ports of Unity's `HudModel`/`PanelModels`/`RunScreenModels`/`ScadaView`/`FlashSchedule` without the slice, plus
   `Palette` (the only colours: palette.js tokens, icons.js and flash.js colours, style classes → tokens;

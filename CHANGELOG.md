@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot on Meta Quest (version 3.1.0), first part (T-304, T-305) ([#98](https://github.com/farevalon/hv_game/pull/98))
+
+- T-304: the workflow `godot-quest.yml` builds the app for Quest 2, 3, 3S and Pro (artifact `godot-quest-apk`, 7 days, no secrets). View from the headset on the
+  same rules as the desktop, with a pause when the headset comes off. **Not yet tried on a headset.** How to install it: `docs/godot-v3-vr.md`.
+- T-305: teleport (left stick), snap turn (right stick), vignette, ladders, stored comfort settings. Until T-306 the desktop panels are shown on one board.
+- The desktop version 3.0.0 does not change.
+
+**Claude Code usage:** part of the work of 2026-12-28, not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity for the desktop (version 4) and the scene as data (T-284, T-409) ([#96](https://github.com/farevalon/hv_game/pull/96), merged 2026-12-28)
 
 #### Added
