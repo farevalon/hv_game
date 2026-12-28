@@ -47,7 +47,7 @@ namespace HvGame.Stations
                 return box;
             }
             var node = link.Shape == Connections.LinkShape.Rod
-                ? Shapes.Cylinder(link.Name, link.Width, size.Length(), material, 8)
+                ? Shapes.Cylinder(link.Name, link.Width, size.Length(), material, DrawnParts.LinkSides)
                 : Shapes.Insulator(link.Name, link.Width / 2, size.Length(), material);
             node.Position = from;
             var direction = size.Normalized();

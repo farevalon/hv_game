@@ -237,11 +237,12 @@ namespace HvGame.World
                 return cached;
             }
             var surface = look.Surface;
+            var gloss = look.Gloss;
             var m = new StandardMaterial3D
             {
-                Roughness = 0.8f,
-                Metallic = 0f,
-                MetallicSpecular = (float)SceneLight.Specular,
+                Roughness = (float)gloss.Roughness,
+                Metallic = (float)gloss.Metallic,
+                MetallicSpecular = (float)gloss.Specular,
                 AlbedoColor = Srgb(look.Colour, (float)look.Alpha),
             };
             if (look.Alpha < 1)
@@ -260,17 +261,7 @@ namespace HvGame.World
                     m.NormalEnabled = _normalMaps;
                     m.NormalTexture = normal;
                 }
-                if (Surfaces.LinearTint(surface) is { } tint)
-                {
-                    // Components above 1 are allowed: the colour only multiplies the texture (scene.js greyTint).
-                    m.AlbedoColor = FromLinear(tint);
-                }
-                else
-                {
-                    var c = SceneLight.Linear(look.Colour);
-                    var gain = Surfaces.Gain(surface);
-                    m.AlbedoColor = new Color(FromLinear((c.R * gain, c.G * gain, c.B * gain)), (float)look.Alpha);
-                }
+                m.AlbedoColor = new Color(FromLinear(look.Tint), Surfaces.LinearTint(surface) == null ? (float)look.Alpha : 1);
                 var repeat = (float)(1 / Surfaces.TileM(surface));
                 m.Uv1Scale = new Vector3(repeat, repeat, 1);
                 m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
@@ -290,28 +281,10 @@ namespace HvGame.World
                 }
                 ShowRoughness(m);
             }
-            switch (surface)
-            {
-                case Surface.Galvanised or Surface.Steel:
-                    m.Metallic = (float)Surfaces.ZincMetallic; // dull, a little of the sky
-                    break;
-            }
-            if (look == Look.Insulator)
-            {
-                m.Roughness = 0.15f; // glazed porcelain
-                m.MetallicSpecular = 0.5f;
-            }
-            if (look == Look.Aluminium)
-            {
-                m.Roughness = 0.42f;
-                m.Metallic = 0.45f;
-            }
             if (look.Emission != 0)
             {
                 m.EmissionEnabled = true;
                 m.Emission = Srgb(look.Emission);
-                m.Roughness = 0.35f;
-                m.Metallic = look.Emission == 0x3a1400 ? 0.6f : 0f; // bare copper
             }
             Cache[look] = m;
             return m;

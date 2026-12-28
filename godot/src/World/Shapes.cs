@@ -31,7 +31,7 @@ namespace HvGame.World
         }
 
         /// <summary>A vertical cylinder of diameter <paramref name="diameter"/> and height h in a bottom-centred holder.</summary>
-        public static Node3D Cylinder(string name, double diameter, double h, Material material, int segments = 12)
+        public static Node3D Cylinder(string name, double diameter, double h, Material material, int segments = DrawnParts.CylinderSides)
         {
             var r = (float)diameter / 2;
             var mesh = new MeshInstance3D
@@ -67,7 +67,7 @@ namespace HvGame.World
             var mesh = new MeshInstance3D
             {
                 Name = name,
-                Mesh = new CylinderMesh { TopRadius = r, BottomRadius = r, Height = length, RadialSegments = 10, Rings = 1 },
+                Mesh = new CylinderMesh { TopRadius = r, BottomRadius = r, Height = length, RadialSegments = DrawnParts.BarSides, Rings = 1 },
                 MaterialOverride = material,
             };
             mesh.Position = new Vector3(0, (float)h / 2, 0);
@@ -83,9 +83,9 @@ namespace HvGame.World
         {
             var root = new Node3D { Name = name };
             root.AddChild(Smooth("Porcelain", SmoothShapes.Turned(SmoothShapes.InsulatorOutline(r, h)), material));
-            root.AddChild(Cylinder("Foot", 2.5 * r, 0.035, Materials.For(Look.Steel), 14));
-            var cap = Cylinder("Cap", 2.4 * r, 0.03, Materials.For(Look.Aluminium), 14);
-            cap.Position = new Vector3(0, (float)h - 0.03f, 0);
+            root.AddChild(Cylinder("Foot", DrawnParts.FootWide * r, DrawnParts.FootM, Materials.For(Look.Steel), DrawnParts.FittingSides));
+            var cap = Cylinder("Cap", DrawnParts.CapWide * r, DrawnParts.CapM, Materials.For(Look.Aluminium), DrawnParts.FittingSides);
+            cap.Position = new Vector3(0, (float)h - (float)DrawnParts.CapM, 0);
             root.AddChild(cap);
             return root;
         }
@@ -168,17 +168,17 @@ namespace HvGame.World
             root.AddChild(new MeshInstance3D
             {
                 Name = "Board",
-                Mesh = new BoxMesh { Size = new Vector3((float)w, (float)h, 0.01f) },
+                Mesh = new BoxMesh { Size = new Vector3((float)w, (float)h, DrawnParts.BoardM) },
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 MaterialOverride = Materials.SharedUnshaded(warning ? SignArt.WarningBoard : SignArt.InfoBoard),
             });
-            var z = 0.006f; // each layer 1 mm in front of the last
+            var z = DrawnParts.SignFrontM; // each layer 1 mm in front of the last
             if (warning)
             {
                 foreach (var (name, colour, points) in SignArt.Symbol(w, h))
                 {
                     root.AddChild(Flat(name, points, colour, z));
-                    z += 0.001f;
+                    z += DrawnParts.SignLayerM;
                 }
             }
             var ink = Materials.Displayed(warning ? SignArt.WarningText : SignArt.InfoText);
@@ -192,7 +192,7 @@ namespace HvGame.World
                 Modulate = ink,
                 OutlineModulate = ink, // v1's bold: a thin outline in the text's colour
                 OutlineSize = 4,
-                Position = new Vector3(0, (float)SignArt.TextCentreY(w, h, text.Split('\n').Length, warning), 0.006f),
+                Position = new Vector3(0, (float)SignArt.TextCentreY(w, h, text.Split('\n').Length, warning), DrawnParts.SignFrontM),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 LineSpacing = -7, // v1's 32 canvas pixels from line to line

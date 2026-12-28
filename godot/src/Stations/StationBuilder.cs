@@ -293,7 +293,7 @@ namespace HvGame.Stations
                             TopRadius = (float)part.W / 2,
                             BottomRadius = (float)part.W / 2,
                             Height = (float)Math.Max(part.D, 0.002),
-                            RadialSegments = 24,
+                            RadialSegments = DrawnParts.DiscSides,
                             Rings = 1,
                         },
                         MaterialOverride = Materials.For(part.Look),
@@ -330,7 +330,7 @@ namespace HvGame.Stations
                             TopRadius = (float)part.W / 2,
                             BottomRadius = (float)part.W / 2,
                             Height = length,
-                            RadialSegments = 6,
+                            RadialSegments = DrawnParts.RodSides,
                             Rings = 1,
                         },
                         MaterialOverride = Materials.For(part.Look),
@@ -367,26 +367,20 @@ namespace HvGame.Stations
         /// </summary>
         private static Node3D Ladder(LadderSpot spot)
         {
-            var length = Math.Sqrt(spot.Height * spot.Height + spot.Run * spot.Run);
+            var length = DrawnParts.LadderLength(spot.Height, spot.Run);
             var holder = new Node3D
             {
                 Name = "Ladder " + spot.Name,
-                Position = new Vector3((float)spot.Stored.X, 0.04f, (float)spot.Stored.Z),
+                Position = new Vector3((float)spot.Stored.X, DrawnParts.LadderStoredY, (float)spot.Stored.Z),
                 Rotation = new Vector3(0, Mathf.Pi / 2, 0),
             };
             var frame = new Node3D { Name = "Frame", Rotation = new Vector3(-Mathf.Pi / 2, 0, 0) }; // lying flat
             holder.AddChild(frame);
-            foreach (var x in new[] { -0.22, 0.22 })
+            foreach (var piece in DrawnParts.Ladder(length))
             {
-                var rail = Shapes.Box("Rail", 0.05, length, 0.07, Materials.For(Look.LadderRail));
-                rail.Position = new Vector3((float)x, 0, 0);
-                frame.AddChild(rail);
-            }
-            for (var y = 0.28; y < length - 0.1; y += 0.28)
-            {
-                var rung = Shapes.Box("Rung", 0.44, 0.035, 0.035, Materials.For(Look.LadderRung));
-                rung.Position = new Vector3(0, (float)y, 0);
-                frame.AddChild(rung);
+                var node = Shapes.Box(piece.Name, piece.W, piece.H, piece.D, Materials.For(piece.Look));
+                node.Position = new Vector3((float)piece.X, (float)piece.Y, 0);
+                frame.AddChild(node);
             }
             return holder;
         }

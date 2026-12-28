@@ -37,6 +37,7 @@ nav:
   - "Version 3 (Godot): plan": godot-v3-plan.md
   - "Version 3 (Godot): RAG assistant plan": godot-v3-assistant.md
   - "Versions 4 and 5: desktop target": desktop-target.md
+  - "Versions 4 and 5: scene data": scene-data.md
   - "Version 5 (Unreal): research": unreal-v5-research.md
   - Development: development.md
   - Unity license for CI: unity-ci.md

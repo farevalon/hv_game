@@ -193,7 +193,17 @@ namespace HvGame.World
 
         private static void DrawTower(SceneryMesh mesh, Tower tower, Vector3 steel)
         {
-            void Member(Vector3 a, Vector3 b, double thick) => mesh.Rod(new[] { a, b }, p => Thickness(p, thick), steel);
+            foreach (var (from, to, real) in Members(tower))
+            {
+                mesh.Rod(new[] { from, to }, p => Thickness(p, real), steel);
+            }
+        }
+
+        /// <summary>The steel members of a lattice tower: from, to and thickness, metres.</summary>
+        public static List<(Vector3 From, Vector3 To, double ThickM)> Members(Tower tower)
+        {
+            var members = new List<(Vector3, Vector3, double)>();
+            void Member(Vector3 a, Vector3 b, double thick) => members.Add((a, b, thick));
             Vector3 Leg(int k, double y)
             {
                 var half = tower.HalfAt(y);
@@ -233,6 +243,7 @@ namespace HvGame.World
                     Member(tower.At(side * middle, arm.Y), tower.At(side * half, Math.Min(tower.HeightM, arm.Y + rise)), thick * 0.6);
                 }
             }
+            return members;
         }
     }
 }

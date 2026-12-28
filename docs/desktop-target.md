@@ -30,7 +30,7 @@ now, on desktop first** (maintainer, 2026-12-28). Reference: version 3 with the 
 | Effects | arc and fall, fire, smoke, burning clothes, CO2 cloud, alarm light, overheat glow; at most 3 flashes a second |
 | Pictures and texts | one drawing per tool and PPE item, sharp at every size; current step first, key caps, contrast at least 4.5:1 |
 
-Positions, distances, colliders and target boxes come from the same data as in version 3, so a seed plays the same everywhere. The engines may light
+Positions, distances, colliders and target boxes come from the same [data](scene-data.md) as in version 3, so a seed plays the same everywhere. The engines may light
 the scene differently. Unreal's Lumen and Nanite stay off in the basic settings, because many training PCs cannot run them.
 
 ## Resolution and speed
