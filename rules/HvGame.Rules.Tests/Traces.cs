@@ -37,8 +37,8 @@ namespace HvGame.Rules.Tests
         /// <summary>The run's seed.</summary>
         public long Seed => Json.Value<long>("seed");
 
-        /// <summary>The release the run plays.</summary>
-        public string Release => Json.Value<string>("release")!;
+        /// <summary>The release the run plays, or null for the full pool (version 3, T-298).</summary>
+        public string? Release => Json.Value<string?>("release");
 
         /// <summary>Route index of the emergency.</summary>
         public int EmergencyIndex => Json.Value<int>("emergencyIndex");

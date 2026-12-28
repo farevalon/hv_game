@@ -31,14 +31,20 @@ namespace HvGame.GodotTests
         private static Slot SlotOf(Layout layout, JToken slot) =>
             slot.Type == JTokenType.String ? layout.EmergencySlot : layout.Slots[(int)slot];
 
-        /// <summary>Each distinct station recorded in the traces.</summary>
+        /// <summary>Each distinct station recorded in the traces of release v2.0 (the full-pool traces of T-298 hold the
+        /// other templates too; T-297 builds them and drops this filter).</summary>
         private static List<JObject> TraceStations()
         {
             var seen = new HashSet<string>();
             var stations = new List<JObject>();
             foreach (var file in Directory.GetFiles(Path.Combine(RepoData.Root, "tests", "parity", "traces"), "*.json"))
             {
-                foreach (var s in ((JArray)JObject.Parse(File.ReadAllText(file))["stations"]!).Cast<JObject>())
+                var trace = JObject.Parse(File.ReadAllText(file));
+                if ((string?)trace["release"] != "v2.0")
+                {
+                    continue;
+                }
+                foreach (var s in ((JArray)trace["stations"]!).Cast<JObject>())
                 {
                     if (seen.Add(s.ToString()))
                     {
