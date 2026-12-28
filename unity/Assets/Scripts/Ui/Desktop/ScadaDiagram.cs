@@ -132,7 +132,6 @@ namespace HvGame.Game
                 painter.fillColor = ink;
                 painter.strokeColor = ink;
                 painter.lineWidth = width;
-                painter.SetDashPattern(m.Dashed ? new[] { 2 * width, 2 * width } : Array.Empty<float>());
                 painter.BeginPath();
                 switch (m.Kind)
                 {
@@ -164,7 +163,7 @@ namespace HvGame.Game
                 }
                 else
                 {
-                    painter.Stroke();
+                    PictogramView.Stroke(painter, m.Dashed ? new[] { 2 * width, 2 * width } : null);
                 }
             }
         }

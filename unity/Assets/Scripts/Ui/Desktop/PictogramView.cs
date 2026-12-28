@@ -83,10 +83,22 @@ namespace HvGame.Game
                     painter.strokeColor = InkOf(shape.Stroke, shape.StrokeOpacity);
                     painter.lineWidth = (float)shape.StrokeWidth * scale;
                     painter.lineCap = shape.RoundCaps ? LineCap.Round : LineCap.Butt;
-                    painter.SetDashPattern(shape.Dash == null ? System.Array.Empty<float>() : System.Array.ConvertAll(shape.Dash, d => d * scale));
-                    painter.Stroke();
+                    Stroke(painter, shape.Dash == null ? null : System.Array.ConvertAll(shape.Dash, d => d * scale));
                 }
             }
+        }
+
+        /// <summary>Draws the line, dashed with <paramref name="dash"/>; the pattern is set only for a dashed line.</summary>
+        internal static void Stroke(Painter2D painter, float[]? dash)
+        {
+            if (dash == null)
+            {
+                painter.Stroke();
+                return;
+            }
+            painter.SetDashPattern(dash);
+            painter.Stroke();
+            painter.SetDashPattern(System.Array.Empty<float>());
         }
 
         /// <summary>"#RRGGBB" of <see cref="Palette"/> as a colour.</summary>

@@ -79,12 +79,36 @@ namespace HvGame.UnityUi.Tests
                 var (x, y) = (n % columns * wide + 10, n / columns * high + 10);
                 foreach (var (pixels, dx, dy, strike) in new[] { (128, 0, 0, false), (84, 134, 0, false), (56, 134, 90, false), (40, 194, 90, false), (28, 194, 134, true) })
                 {
-                    sheet.Append(Pictograms.Svg(items[n].Id, pixels, strike).Replace("<svg ", $"<svg x=\"{x + dx}\" y=\"{y + dy}\" "));
+                    var svg = pixels == 84 ? FromShapes(items[n].Id, pixels) : Pictograms.Svg(items[n].Id, pixels, strike); // the second one as Unity draws it
+                    sheet.Append(svg.Replace("<svg ", $"<svg x=\"{x + dx}\" y=\"{y + dy}\" "));
                 }
                 sheet.Append($"<text x=\"{x}\" y=\"{y + 160}\" font-family=\"sans-serif\" font-size=\"13\" fill=\"{Palette.Token("text")}\">{items[n].Label}</text>");
             }
             var (w, h) = (columns * wide + 10, (items.Count + columns - 1) / columns * high);
             File.WriteAllText(file, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\"><rect width=\"{w}\" height=\"{h}\" fill=\"{Palette.Token("panel")}\"/>{sheet}</svg>");
+        }
+
+        /// <summary>The outlines that Unity's painter gets, written back as an SVG.</summary>
+        private static string FromShapes(string? id, int pixels)
+        {
+            static string P((double X, double Y) p) => FormattableString.Invariant($"{p.X} {p.Y}");
+            var svg = new StringBuilder($"<svg width=\"{pixels}\" height=\"{pixels}\" viewBox=\"0 0 {Pictograms.Grid} {Pictograms.Grid}\">");
+            foreach (var shape in PictureShapes.Of(id))
+            {
+                var d = string.Concat(shape.Steps.Select(s => s.Kind switch
+                {
+                    PictureStepKind.Move => "M" + P(s.End),
+                    PictureStepKind.Line => "L" + P(s.End),
+                    PictureStepKind.Quadratic => $"Q{P(s.First)} {P(s.End)}",
+                    PictureStepKind.Cubic => $"C{P(s.First)} {P(s.Second)} {P(s.End)}",
+                    _ => "Z",
+                }));
+                svg.Append(FormattableString.Invariant($"<path d=\"{d}\" fill=\"{shape.Fill ?? "none"}\" fill-opacity=\"{shape.FillOpacity}\" stroke=\"{shape.Stroke ?? "none"}\" "))
+                    .Append(FormattableString.Invariant($"stroke-opacity=\"{shape.StrokeOpacity}\" stroke-width=\"{shape.StrokeWidth}\" stroke-linejoin=\"round\" "))
+                    .Append(shape.Dash == null ? "" : $"stroke-dasharray=\"{string.Join(" ", shape.Dash.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture)))}\" ")
+                    .Append($"stroke-linecap=\"{(shape.RoundCaps ? "round" : "butt")}\"/>");
+            }
+            return svg.Append("</svg>").ToString();
         }
     }
 }
