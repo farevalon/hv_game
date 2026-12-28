@@ -32,11 +32,13 @@ namespace HvGame
 
         private Pool? _pool;
         private string? _release;
-        private UserSettings? _settings;
         private bool _uiWired;
 
         /// <summary>The world of the current run, or null before the pool loaded.</summary>
         public Run.WorldRoot? World { get; private set; }
+
+        /// <summary>The player's options; set before the scene enters the tree to keep them elsewhere (runtime tests).</summary>
+        public UserSettings? Settings { get; set; }
 
         /// <summary>The UI over the world.</summary>
         public UiRoot Ui => GetNode<UiRoot>("UiLayer/UiRoot");
@@ -109,14 +111,13 @@ namespace HvGame
             var seed = long.TryParse(Arg("seed"), out var s) ? s : Seed;
             _pool = pool;
             _release = Arg("release") is { } r ? (r.Length == 0 ? null : r) : DefaultRelease;
-            // Scripted runs (CI) neither read nor write the player's options, and their window may never have the focus.
             var screenshot = Arg("screenshot") is { Length: > 0 };
-            var scripted = screenshot || args.Contains("--playthrough") || Arg("playthrough") != null;
-            _settings ??= new UserSettings(scripted ? new MemorySettingsStore() : new ConfigFileStore());
+            var scripted = ScriptedRun.Is(args);
+            Settings ??= new UserSettings(ScriptedRun.Store(args, () => new ConfigFileStore()));
             Ui.PauseOnFocusLoss = !scripted;
             if (screenshot)
             {
-                _settings.Guide = true; // the markers above the stations are in the pictures
+                Settings.Guide = true; // the markers above the stations are in the pictures
             }
             foreach (var placeholder in new[] { "Ground", "Sun", "Camera" })
             {
@@ -157,7 +158,7 @@ namespace HvGame
             var world = Run.WorldRoot.Build(run);
             World = world;
             // The UI first, then the world into the tree: the rig's _Ready already sees the start screen blocking play.
-            Ui.Attach(run.Game, seed, release, _settings!);
+            Ui.Attach(run.Game, seed, release, Settings!);
             world.Connect(Ui);
             AddChild(world);
             var line = $"[World] seed {seed} release {release ?? "(all)"}: " +

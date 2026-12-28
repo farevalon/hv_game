@@ -31,7 +31,9 @@ namespace HvGame.World
                 root.AddChild(node);
                 if (part.HasCollider)
                 {
-                    node.AddChild(Shapes.Collider("Collider", part.W, part.H, part.D, SolidLayer));
+                    var body = Shapes.Collider("Collider", part.W, part.H, part.D, SolidLayer);
+                    body.Hit = part.AimLabel is { } label ? new HvGame.Rules.Hit(null, null, label) : null; // not the ground
+                    node.AddChild(body);
                 }
                 if (part.Kind == SitePartKind.Live)
                 {

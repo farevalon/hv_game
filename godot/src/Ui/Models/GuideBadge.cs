@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace HvGame.Ui
 {
@@ -59,47 +60,47 @@ namespace HvGame.Ui
         /// <summary>True if the state's sign (tick, cross) is part of the picture, so no text goes on top.</summary>
         public static bool Drawn(string state) => state is "done" or "missed";
 
-        /// <summary>The picture of <paramref name="state"/>, RGBA with 8 bits each, row by row from the top.</summary>
-        public static byte[] Rgba(string state)
+        /// <summary>
+        /// The picture of <paramref name="state"/> as white masks to tint, bottom first: the disc, its ring and the tick
+        /// or cross, each with its token. RGBA with 8 bits each, row by row from the top; alpha holds the shape and
+        /// the opacity. One colour per layer, because the tone mapping needs a tint above 1 for the light tokens,
+        /// which a picture cannot hold (<c>Materials.Displayed</c>).
+        /// </summary>
+        public static IReadOnlyList<(string Token, byte[] Mask)> Layers(string state)
         {
             var badge = Of(state);
-            var (fill, ring, text) = (Palette.Rgb(Palette.Token(badge.Fill)), Palette.Rgb(Palette.Token(badge.Ring)),
-                Palette.Rgb(Palette.Token(badge.Text)));
-            var ringWidth = Radius * 0.12;
+            const double inner = Radius * 0.88; // the ring is 12 % of the radius wide
+            static double FromCentre(double x, double y) => Math.Sqrt(Math.Pow(x - Size / 2.0, 2) + Math.Pow(y - Size / 2.0, 2));
+            var layers = new List<(string, byte[])>
+            {
+                (badge.Fill, Mask(badge.Opacity, (x, y) => Cover(inner - FromCentre(x, y)))),
+                (badge.Ring, Mask(badge.Opacity, (x, y) => Math.Min(Cover(FromCentre(x, y) - inner), Cover(Radius - FromCentre(x, y))))),
+            };
             var strokes = state switch
             {
                 "done" => new[] { (38.0, 66.0, 56.0, 84.0), (56.0, 84.0, 90.0, 46.0) },
                 "missed" => new[] { (44.0, 44.0, 84.0, 84.0), (84.0, 44.0, 44.0, 84.0) },
                 _ => Array.Empty<(double, double, double, double)>(),
             };
-            var data = new byte[Size * Size * 4];
-            for (var y = 0; y < Size; y++)
+            if (strokes.Length > 0)
             {
-                for (var x = 0; x < Size; x++)
-                {
-                    var (px, py) = (x + 0.5, y + 0.5);
-                    var d = Math.Sqrt(Math.Pow(px - Size / 2.0, 2) + Math.Pow(py - Size / 2.0, 2));
-                    var colour = Mix(fill, ring, Cover(d - (Radius - ringWidth)));
-                    foreach (var stroke in strokes)
-                    {
-                        colour = Mix(colour, text, Cover(6 - ToSegment(px, py, stroke)));
-                    }
-                    var i = 4 * (y * Size + x);
-                    data[i] = Byte(colour.R);
-                    data[i + 1] = Byte(colour.G);
-                    data[i + 2] = Byte(colour.B);
-                    data[i + 3] = Byte(Cover(Radius - d) * badge.Opacity);
-                }
+                layers.Add((badge.Text, Mask(1, (x, y) => strokes.Max(s => Cover(6 - ToSegment(x, y, s))))));
+            }
+            return layers;
+        }
+
+        private static byte[] Mask(double opacity, Func<double, double, double> shape)
+        {
+            var data = new byte[Size * Size * 4];
+            for (var i = 0; i < Size * Size; i++)
+            {
+                data[4 * i] = data[4 * i + 1] = data[4 * i + 2] = 255;
+                data[4 * i + 3] = (byte)Math.Round(255 * opacity * shape(i % Size + 0.5, i / Size + 0.5));
             }
             return data;
         }
 
         private static double Cover(double inside) => Math.Clamp(inside + 0.5, 0, 1); // one pixel of smooth edge
-
-        private static byte Byte(double v) => (byte)Math.Round(255 * Math.Clamp(v, 0, 1));
-
-        private static (double R, double G, double B) Mix((double R, double G, double B) a, (double R, double G, double B) b, double t) =>
-            (a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
 
         private static double ToSegment(double x, double y, (double X0, double Y0, double X1, double Y1) s)
         {

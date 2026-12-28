@@ -7,7 +7,7 @@ using Godot;
 namespace HvGame.World
 {
     /// <summary>
-    /// The outline of the aimed object (T-369; main.js's <c>BoxHelper</c>): twelve bars on the box of its aim area.
+    /// The outline of the aimed object (T-369; main.js's <c>BoxHelper</c>): twelve bars on the box of its aim area or collider.
     /// Display only: no collider, never aimed at.
     /// </summary>
     public partial class AimMark : Node3D
@@ -33,10 +33,10 @@ namespace HvGame.World
             return mark;
         }
 
-        /// <summary>Outlines <paramref name="area"/>, or hides the mark for null.</summary>
-        public void Show(AimArea? area)
+        /// <summary>Outlines <paramref name="aimed"/>, or hides the mark for null.</summary>
+        public void Show(CollisionObject3D? aimed)
         {
-            var node = area?.GetChildren().OfType<CollisionShape3D>().FirstOrDefault();
+            var node = aimed?.GetChildren().OfType<CollisionShape3D>().FirstOrDefault();
             Vector3? size = node?.Shape switch
             {
                 BoxShape3D box => box.Size,

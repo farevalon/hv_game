@@ -1,8 +1,10 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HvGame.Rules;
+using HvGame.World;
 using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.Player
@@ -45,7 +47,8 @@ namespace HvGame.Player
 
         /// <summary>
         /// The hit with main.js's label and info: a live part's name with its voltage and zones, a step target's
-        /// readable name, the SCADA screen (no station, as in main.js). Station, target and live index stay.
+        /// readable name, the SCADA screen (no station, as in main.js), a station's housing, and the site's tank, fence and
+        /// portal. Station, target and live index stay.
         /// </summary>
         public static Hit? Describe(RulesGame game, Hit? hit, bool screen = false)
         {
@@ -69,8 +72,50 @@ namespace HvGame.Player
                 var info = $"part of the station \"{kase.Title}\".{(step != null ? $" Step: {step.Text}." : "")}";
                 return new Hit(i, hit.Target, hit.Target.Replace('_', ' '), info);
             }
-            return hit;
+            if (hit.Station is { } s)
+            {
+                return s >= 0 && s < game.Cases.Count
+                    ? new Hit(s, null, EquipmentName(game.Pool, game.Cases[s]), game.Cases[s].Briefing) : hit;
+            }
+            return hit.Label switch
+            {
+                SitePlan.TankLabel => new Hit(null, null, hit.Label, TankInfo(game)),
+                SitePlan.FenceLabel => new Hit(null, null, hit.Label, "2.0 m chain-link fence; its gate is kept locked when "
+                    + "nobody passes. Everything inside is a closed electrical operating area, for skilled or instructed persons only."),
+                SitePlan.MastLabel => new Hit(null, null, hit.Label,
+                    "galvanised steel portal carrying the 24 kV conductors at 4.4 m."),
+                _ => hit,
+            };
         }
+
+        // main.js EQUIPMENT: readable names of the station templates in the inspect prompt.
+        private static readonly Dictionary<string, string> Equipment = new Dictionary<string, string>
+        {
+            ["cabinet_24kv"] = "switchgear cabinet",
+            ["disconnector"] = "disconnector",
+            ["ct_vt"] = "instrument transformer bay",
+            ["switchgear_ppe"] = "switchgear panel",
+            ["lv_panel_460"] = "distribution panel",
+            ["ir_panel"] = "distribution panel",
+            ["switchgear_bay"] = "feeder bay",
+            ["tester_bay"] = "distribution panel",
+            ["operating_area"] = "auxiliary transformer bay",
+            ["victim"] = "distribution panel",
+            ["fire_cabinet"] = "auxiliary cabinet",
+            ["ir_disconnector"] = "disconnector",
+        };
+
+        /// <summary>main.js <c>equipmentName</c>: what a station's housing is called, with its voltage.</summary>
+        public static string EquipmentName(Pool pool, Case kase) =>
+            kase.Station == "control_room" ? "control kiosk"
+            : $"{pool.Voltages[kase.Voltage].Label} "
+                + (Equipment.TryGetValue(kase.Station, out var name) ? name : kase.Station.Replace('_', ' '));
+
+        // main.js: the alarm shows from the emergency's start until it is solved, times out or the run ends.
+        private static string TankInfo(RulesGame game) =>
+            game.InEmergency && !game.Finished && game.Kase is Emergency { Effect: "overheat" }
+                ? "ALARM: top-oil temperature at the alarm level. Check it from the control kiosk, never at the transformer."
+                : $"oil-immersed, energised. The bushings on the cover are {LiveInfo(game.Pool.Voltages["hv24"])}";
 
         /// <summary>main.js <c>liveInfo</c>: the zones of a voltage level (values from the pool).</summary>
         public static string LiveInfo(VoltageLevel level) =>

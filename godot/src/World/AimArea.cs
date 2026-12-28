@@ -12,7 +12,7 @@ namespace HvGame.World
     /// Non-monitorable on purpose: ray queries with <c>CollideWithAreas</c> find it anyway under Godot 4.8's default
     /// physics engine (T-347, proved by the Godot-runtime <c>SiteRuntimeTests</c> and <c>StationRuntimeTests</c>).
     /// </summary>
-    public partial class AimArea : Area3D
+    public partial class AimArea : Area3D, IAimTarget
     {
         /// <summary>What the rules get when the player aims here.</summary>
         public Hit? Hit { get; set; }

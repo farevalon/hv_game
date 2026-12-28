@@ -576,7 +576,6 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 
 - **No play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's play
   test and the release v3.0.0 are still open.
-- **No equipment information.** `E` on a cabinet or another housing does not tell you what it is.
 - **Worker:** the worker does not show the PPE you wear or the tool in your hand, and has no ladder pose or fall. An
   electrocution shows the flash and a fade to black, without the lightning arc.
 - **Kiosk:** the SCADA screen is blank in the scene. Press `E` on it to read it as a list.
