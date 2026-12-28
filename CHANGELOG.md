@@ -66,7 +66,8 @@ All notable changes to this project are documented here. The format follows
 - The kiosk's screen shows the single-line diagram with switch states and alarms, also in the full view; its alarm lamp
   blinks once a second, or glows steadily with "Reduce flashing".
 - A zone violation flashes red at most once a second; an outage darkens the section; the CO2 extinguisher shows its cloud.
-- C10's casualty is the rigged worker in version 1's poses and colours. Rules, station data and colliders are unchanged.
+- C10's casualty is the rigged worker in version 1's poses and colours. With "Reduce flashing" its sparks are steady and
+  faint, without a flash. Rules, station data and colliders are unchanged.
 
 ### Better graphics for the Godot version (T-376, first part)
 

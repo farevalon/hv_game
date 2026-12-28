@@ -57,7 +57,9 @@ namespace HvGame.World
                 if (part.Name == SitePlan.TankName)
                 {
                     tank = Shapes.MeshOf(node);
-                    tank.MaterialOverride = Materials.Copy((StandardMaterial3D)tank.MaterialOverride); // its own: the overheat glow
+                    var own = Materials.Copy((StandardMaterial3D)tank.MaterialOverride); // the overheat glow
+                    tank.MaterialOverride = own;
+                    tank.TreeExiting += () => Materials.Forget(own);
                 }
             }
             var steel = plan.Tank;

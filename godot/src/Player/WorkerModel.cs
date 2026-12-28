@@ -118,6 +118,16 @@ namespace HvGame.Player
             }
         }
 
+        // The tree's parameters: made once, not from a string in every physics frame. The .NET runtime frees them at its end.
+        private static readonly StringName MoveBlend = "parameters/move/blend_amount";
+        private static readonly StringName GaitBlend = "parameters/gait/blend_amount";
+        private static readonly StringName WalkScale = "parameters/walk_speed/scale";
+        private static readonly StringName RunScale = "parameters/run_speed/scale";
+        private static readonly StringName OverBlend = "parameters/over/blend_amount";
+        private static readonly StringName ShotSeek = "parameters/shot_at/seek_request";
+        private static readonly StringName CollapseBlend = "parameters/collapse/blend_amount";
+        private static readonly StringName CollapseSeek = "parameters/collapse_at/seek_request";
+
         /// <summary>One frame at <paramref name="speed"/> m/s (player.js <c>updateModel</c>); <paramref name="moveDt"/> is 0 while a dialog holds the run.</summary>
         public void Animate(double speed, double dt, double moveDt)
         {
@@ -149,17 +159,17 @@ namespace HvGame.Player
             {
                 return;
             }
-            _tree.Set("parameters/move/blend_amount", _blend.Moving);
-            _tree.Set("parameters/gait/blend_amount", _blend.Running);
-            _tree.Set("parameters/walk_speed/scale", WorkerBlend.WalkTimeScale(speed));
-            _tree.Set("parameters/run_speed/scale", WorkerBlend.RunTimeScale(speed));
+            _tree.Set(MoveBlend, _blend.Moving);
+            _tree.Set(GaitBlend, _blend.Running);
+            _tree.Set(WalkScale, WorkerBlend.WalkTimeScale(speed));
+            _tree.Set(RunScale, WorkerBlend.RunTimeScale(speed));
             Shot(struck != null ? WorkerMoves.ClipOf(WorkerMove.Recoil) : Moves.Clip);
-            _tree.Set("parameters/over/blend_amount", struck != null ? 1 : _shotClip != null ? Moves.Weight : 0);
-            _tree.Set("parameters/shot_at/seek_request", struck is { } b && _shotLength > 0
+            _tree.Set(OverBlend, struck != null ? 1 : _shotClip != null ? Moves.Weight : 0);
+            _tree.Set(ShotSeek, struck is { } b && _shotLength > 0
                 ? b.ShockSeconds % _shotLength
                 : Moves.Progress * _shotLength);
-            _tree.Set("parameters/collapse/blend_amount", struck?.Collapse ?? 0);
-            _tree.Set("parameters/collapse_at/seek_request", System.Math.Min(struck?.CollapseSeconds ?? 0, _collapseLength));
+            _tree.Set(CollapseBlend, struck?.Collapse ?? 0);
+            _tree.Set(CollapseSeek, System.Math.Min(struck?.CollapseSeconds ?? 0, _collapseLength));
         }
 
         /// <summary>Puts <paramref name="clip"/> into the tree's slot for short animations.</summary>

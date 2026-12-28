@@ -136,9 +136,14 @@ public class CableRouteTests
                 Assert.That(housings.Any(h => Overlap(box, h, 1e-4)), Is.False, what);
                 Assert.That(parts.Min(h => Gap(box, h)), Is.LessThan(0.02), what);
                 Assert.That(Math.Min(piece.W, piece.D), Is.LessThan(Zones.BodyRadiusM / 2), what);
-                foreach (var live in stations.SelectMany(s => s.Parts.Where(p => p.Kind == StationPartKind.Live && p.Visible).Select(s.WorldBox)))
+                foreach (var station in stations)
                 {
-                    Assert.That(Gap(box, live), Is.GreaterThan(0.2), what);
+                    // Outside the live working zone of the station's voltage; low voltage has none (contact), so 0.2 m to look at.
+                    var least = Math.Max(0.2, Pool.Voltages[station.Case.Voltage].DlM);
+                    foreach (var live in station.Parts.Where(p => p.Kind == StationPartKind.Live && p.Visible).Select(station.WorldBox))
+                    {
+                        Assert.That(Gap(box, live), Is.GreaterThan(least), what);
+                    }
                 }
             }
         }

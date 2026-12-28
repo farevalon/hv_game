@@ -65,6 +65,16 @@ namespace HvGame.World
             return copy;
         }
 
+        /// <summary>Lets go of a <see cref="Copy"/> whose mesh leaves with its world; else each new run would keep one more.</summary>
+        public static void Forget(StandardMaterial3D copy)
+        {
+            Copies.Remove(copy);
+            RoughnessMaps.Remove(copy);
+        }
+
+        /// <summary>Copies held now.</summary>
+        public static int CopyCount => Copies.Count;
+
         private static void ShowRoughness(StandardMaterial3D m)
         {
             var map = _roughnessMaps && RoughnessMaps.TryGetValue(m, out var texture) ? texture : null;

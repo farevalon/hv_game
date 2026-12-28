@@ -103,6 +103,10 @@ namespace HvGame.Run
             {
                 fire.Reduced = () => ui.Settings.ReduceFlash;
             }
+            foreach (var casualty in _stations.Select(s => s?.Casualty).OfType<CasualtyEffect>())
+            {
+                casualty.Reduced = () => ui.Settings.ReduceFlash;
+            }
             ui.Listener = () =>
             {
                 if (!IsInstanceValid(this) || !Rig.IsInsideTree())

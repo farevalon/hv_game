@@ -69,6 +69,15 @@ namespace HvGame.RuntimeTests
             AssertThat((double)fist.DistanceTo(new Vector3(0.17f, 1.55f, -0.665f))).OverrideFailureMessage($"fist at {fist}").IsLess(0.05);
             AssertThat((double)Bone("Head").Y).IsBetween(1.4, 1.75);
 
+            casualty.Reduced = () => true;
+            var origin = casualty.GetNode("Sparks");
+            for (var i = 0; i < 60; i++)
+            {
+                casualty.Show(0.1);
+                AssertThat(origin.GetNode<Node3D>("Flash").Visible).IsFalse();
+                AssertThat(origin.GetChild<Node3D>(0).Visible).IsTrue();
+            }
+
             built.Show(plan.ApplyEffect("isolator"));
             await RuntimeWorld.PhysicsFrames(2);
             AssertThat(built.Casualty!.Motion.State).IsEqual(CasualtyState.Down);

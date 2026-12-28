@@ -94,6 +94,17 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public void AFreedWorldLeavesNoMaterialBehind()
+        {
+            var before = Materials.CopyCount;
+            var site = AutoFree(SiteBuilder.Build(RunPlan.ForSeed(RuntimeWorld.Pool(), 42, Main.DefaultRelease).Site, out _))!;
+            RuntimeWorld.Tree.Root.AddChild(site);
+            AssertThat(Materials.CopyCount).IsEqual(before + 1);
+            RuntimeWorld.Tree.Root.RemoveChild(site);
+            AssertThat(Materials.CopyCount).IsEqual(before);
+        }
+
+        [TestCase]
         public void AMeshInTheMovingGroupStaysWhereItIs()
         {
             var root = AutoFree(new Node3D())!;
