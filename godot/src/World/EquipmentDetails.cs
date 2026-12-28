@@ -22,6 +22,9 @@ namespace HvGame.World
         /// <summary>Dark glass of a display or a window.</summary>
         public static readonly Look Glass = new(Surface.Plain, 0x15211f);
 
+        /// <summary>The unlit red lens of an alarm beacon, and the grooves between its steps.</summary>
+        public static readonly Look Lens = new(Surface.Plain, 0x7a1420), LensGroove = new(Surface.Plain, 0x4d0d15);
+
         /// <summary>Black plastic: handle, cable glands.</summary>
         public static readonly Look Black = new(Surface.Plain, 0x1b1d1f);
 

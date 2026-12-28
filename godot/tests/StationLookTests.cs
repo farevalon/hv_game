@@ -62,8 +62,39 @@ public class StationLookTests
                 Assert.That(pieces.Select(p => PaintBox.Fits(p.Look) ? (object)"painted" : p.Look).Distinct().Count(), Is.EqualTo(1), $"{name}: one draw call");
             }
         }
-        Assert.That(seen, Is.SupersetOf(new[] { "isolator", "lock", "relay", "phone", "locker", "ir_window", "alarm_point", "Post left", "Meter" }));
+        Assert.That(seen, Is.SupersetOf(new[] { "isolator", "lock", StationTemplates.Padlock, "Alarm lamp", "relay", "phone", "locker", "ir_window", "alarm_point", "Post left", "Meter" }));
     }
+
+    /// <summary>T-395 review: nothing looks secured before the step "lock and tag" is done.</summary>
+    [TestCase("C02")]
+    [TestCase("C07")]
+    public void ThePadlockHangsOnTheHaspOnlyAfterItsStep(string id)
+    {
+        var plan = StationPlan.For(TestRuns.Pool.Cases.Single(c => c.Id == id), TestRuns.Pool.Layout.Slots[0]);
+        var (hasp, padlock) = (plan.Parts.Single(p => p.Name == "lock"), plan.Parts.Single(p => p.Name == StationTemplates.Padlock));
+        Assert.That(padlock.Visible, Is.False);
+        Assert.That((padlock.Kind, plan.Targets.Any(t => t.Name == padlock.Name)), Is.EqualTo((StationPartKind.Detail, false)), "only a picture");
+        var steps = plan.Effects.Where(e => e.Node == padlock.Name).ToList();
+        Assert.That(steps.Select(e => (e.Target, e.Visible)), Is.EqualTo(new[] { ("lock", (bool?)true) }));
+        // The shackle's bow is inside the staple (between its lower and upper bar), and the lock clears the plate.
+        var bow = padlock.Y + padlock.H - 0.0035 - hasp.Y;
+        Assert.That(bow, Is.InRange(0.58 * hasp.H + 0.007, 0.92 * hasp.H - 0.007));
+        Assert.That(padlock.Z - padlock.D / 2, Is.GreaterThan(hasp.Z - 0.38 * hasp.D));
+    }
+
+    [Test]
+    public void OnlyTheLensOfTheAlarmBeaconLightsUp()
+    {
+        var plan = Plans().Single(p => p.Case.Station == "control_room");
+        var pieces = PartShapes.For(plan.Parts.Single(p => p.Name == KioskLamp))!;
+        double Area(params Look[] looks) => pieces.Where(p => looks.Contains(p.Look))
+            .Select(p => Extent(p.Shape.Vertices.Select(v => Vector3.Transform(v.Point, p.Turn)))).Max(e => (double)(e.Max.X - e.Min.X) * (e.Max.Y - e.Min.Y));
+        Assert.That(Area(EquipmentDetails.Lens), Is.InRange(0.03, 0.5 * 0.5 * 0.3));
+        Assert.That(plan.Parts.Where(p => p.Name != KioskLamp).SelectMany(p => PartShapes.For(p) ?? Array.Empty<PartShapes.Piece>())
+            .Any(p => p.Look == EquipmentDetails.Lens || p.Look == EquipmentDetails.LensGroove), Is.False);
+    }
+
+    private const string KioskLamp = "Alarm lamp";
 
     [Test]
     public void LivePartsFillTheirRuleBoxAndNeverLeaveIt()

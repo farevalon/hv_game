@@ -73,6 +73,35 @@ namespace HvGame.World
         /// <summary>The colours of <see cref="Painted"/> as they are sent to the renderer; null before the first one.</summary>
         public static Image? PaintedColours => _paintColours;
 
+        /// <summary>
+        /// The material of <see cref="Painted"/> in which only some colours shine: each of <paramref name="lit"/> with its share
+        /// (0-1) of <paramref name="colour"/>. A mesh with a lamp in its housing stays one draw call. A copy of its own.
+        /// </summary>
+        public static StandardMaterial3D? Shining(uint colour, params (Look Look, float Share)[] lit)
+        {
+            StandardMaterial3D? shared = null;
+            var picture = Image.CreateEmpty(PaintBox.Side, PaintBox.Side, false, Image.Format.Rgb8); // black: no light
+            foreach (var (look, share) in lit)
+            {
+                if (Painted(look) is not { } painted)
+                {
+                    return null;
+                }
+                shared = painted.Material;
+                picture.SetPixel((int)(painted.Uv.X * PaintBox.Side), (int)(painted.Uv.Y * PaintBox.Side), new Color(share, share, share));
+            }
+            if (shared == null)
+            {
+                return null;
+            }
+            var m = (StandardMaterial3D)shared.Duplicate(); // shares the pictures, so later colours reach it too
+            m.EmissionEnabled = true;
+            m.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
+            m.Emission = Displayed(colour);
+            m.EmissionTexture = ImageTexture.CreateFromImage(picture);
+            return m;
+        }
+
         /// <summary>The same for a material of <see cref="For(Look)"/>; null for the picture's own material and all others.</summary>
         public static (StandardMaterial3D Material, Vector2 Uv)? PaintedAs(Material? material)
         {

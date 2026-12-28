@@ -30,7 +30,7 @@ namespace HvGame.World
         public static (double Roughness, double Metallic) Gloss(Look look) =>
             look == Zinc ? (0.36, 0.55)
             : look == Look.Aluminium ? (0.42, 0.45)
-            : look == EquipmentDetails.Glass ? (0.1, 0)
+            : look == EquipmentDetails.Glass || look == EquipmentDetails.Lens || look == EquipmentDetails.LensGroove ? (0.1, 0)
             : look == EquipmentDetails.Black ? (0.5, 0)
             : look == Look.Red || look == Look.Yellow || look == Look.Workwear ? (0.42, 0) // enamel and plastic
             : (0.8, 0);

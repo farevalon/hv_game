@@ -7,6 +7,7 @@ using Godot;
 using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Run;
+using HvGame.World;
 using static GdUnit4.Assertions;
 
 namespace HvGame.RuntimeTests
@@ -347,6 +348,7 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.PhysicsFrames(30);
             AssertThat(kiosk.Drawn).IsEqual(1); // the start screen holds the clocks
             AssertThat(kiosk.LampLit).IsFalse();
+            AssertThat(((StandardMaterial3D)kiosk.LampOn).EmissionTexture != null && Materials.IsPainted(kiosk.LampOff)).IsTrue(); // only the lens lights up
             var game = main.World!.Run.Game;
             game.CaseIndex = game.EmergencyIndex - 1;
             game.NextCase();

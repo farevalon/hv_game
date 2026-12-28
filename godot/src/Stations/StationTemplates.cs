@@ -45,6 +45,17 @@ namespace HvGame.Stations
             s.Effect("barrier", "Barrier sign").Visible = true;
         }
 
+        /// <summary>The player's padlock and tag on the hasp of a target "lock".</summary>
+        internal const string Padlock = "Padlock and tag";
+
+        /// <summary>Hangs <see cref="Padlock"/> on the hasp (bottom y, height h) once the step "lock" is done: a picture, not aimable.</summary>
+        private static void LockAndTag(this StationPlan s, double x, double y, double h, double z)
+        {
+            const double height = 0.16;
+            s.Add(Padlock, Detail, Look.Red, 0.068, height, 0.034, x, y + 0.8 * h - height, z + 0.002).Visible = false;
+            s.Effect("lock", Padlock).Visible = true;
+        }
+
         /// <summary>C02, a 24 kV disconnector with a cracked insulator and a ladder: stations.js:168 <c>disconnector</c>.</summary>
         internal static void Disconnector(StationPlan s)
         {
@@ -69,6 +80,7 @@ namespace HvGame.Stations
             s.Effect("handle", "handle").RotateZ = 1.2;
             // C02: lock, test, earth, then the GRP ladder against the crossbar to replace the cracked insulator (x 0.6).
             s.TargetBox("lock", Look.Yellow, 0.08, 0.1, 0.05, 0.92, 0.7, 0.17).Label = "mechanism lock";
+            s.LockAndTag(0.92, 0.7, 0.1, 0.17);
             s.TargetPoint("test_point", -0.3, 2.9, 0.12); // under the blade: detector on its stick
             s.TargetBox("earth_point", Look.EarthLead, 0.1, 0.1, 0.05, -0.8, 0.35, 0.13).Label = "earth point";
             // stations.js:124 earthLeads: green-yellow leads from the earth point to both line connections, shown
@@ -165,6 +177,7 @@ namespace HvGame.Stations
             s.Add("Drive cabinet", Solid, Look.Cabinet, 1.1, 1.0, 0.3, -0.6, 0.6, -0.05);
             s.TargetBox("isolator", Look.Red, 0.08, 0.3, 0.08, -1.0, 1.1, 0.14);
             s.TargetBox("lock", Look.Yellow, 0.08, 0.08, 0.05, -0.6, 1.2, 0.14);
+            s.LockAndTag(-0.6, 1.2, 0.08, 0.14);
             s.TargetBox("earth_switch", Look.Earthed, 0.08, 0.25, 0.08, -0.2, 0.9, 0.14);
             s.Add("Test point post", Detail, Look.Steel, 0.06, 1.3, 0.06, -1.6, 0, 0.3);
             s.TargetBox("test_point", Look.Yellow, 0.12, 0.12, 0.12, -1.6, 1.3, 0.3);

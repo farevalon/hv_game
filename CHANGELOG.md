@@ -32,6 +32,9 @@ All notable changes to this project are documented here. The format follows
   and aim areas are unchanged, and no station needs more draw calls: plain small parts share one material.
   The grass has patches and a simpler material that takes the same light from all sides, the gravel's tiles do not line up, shade is a
   little deeper and zinc mirrors more of the sky.
+  The lock of the switch drives is an empty hasp until "lock and tag" is done; then your padlock and tag hang on it.
+- T-401: the alarm light of the control kiosk is a sounder beacon: a dark housing with a round, stepped red lens. Only the lens lights
+  up, with the same blinking and the same steady light with "Reduce flashing" as before.
 - T-398: clearer texts. The task panel shows the current step and its key first, then the briefing and the steps; the route is a
   strip of numbers, and the pause screen has the whole list. Messages say INFO, DONE, WARNING or DANGER, stay long enough to read
   and, like the prompt, leave the aimed object free. Questions and summaries have key caps, headings and cards as high as their
