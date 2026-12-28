@@ -53,12 +53,12 @@ namespace HvGame.World
         /// <summary>Gives the primitive meshes below <paramref name="node"/> that show a texture coordinates in metres.</summary>
         public static void UseMetres(Node node)
         {
-            if (node is MeshInstance3D { Mesh: PrimitiveMesh primitive } mesh
-                && mesh.MaterialOverride is StandardMaterial3D { AlbedoTexture: not null })
+            if (node is MeshInstance3D { MaterialOverride: StandardMaterial3D m } mesh && (m.AlbedoTexture != null || m.NormalTexture != null)
+                && (mesh.Mesh is PrimitiveMesh || mesh.Mesh is ArrayMesh shape && shape.GetSurfaceCount() > 0 && (shape.SurfaceGetFormat(0) & Mesh.ArrayFormat.FormatColor) == 0))
             {
                 var tool = new Builder(Materials.SurfaceOf(mesh.MaterialOverride));
-                tool.Add(primitive, Transform3D.Identity);
-                mesh.Mesh = tool.Build();
+                tool.Add(mesh.Mesh, Transform3D.Identity);
+                mesh.Mesh = tool.Build(); // with colours: not built twice
             }
             foreach (var child in node.GetChildren())
             {
@@ -112,6 +112,7 @@ namespace HvGame.World
                 var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                 var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
                 var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                var tangents = mesh is ArrayMesh ? arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array() : System.Array.Empty<float>();
                 var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
                 var basis = at.Basis;
                 var corners = new List<Weathering.Corner>(vertices.Length);
@@ -120,7 +121,11 @@ namespace HvGame.World
                     var local = i < normals.Length ? normals[i] : Vector3.Back; // flat sign shapes have none: they face +z
                     var normal = Pure((basis * local).Normalized());
                     var point = Pure(at * vertices[i]);
-                    var (right, uv) = mesh is CylinderMesh bar && Mathf.Abs(local.Y) < 0.5f
+                    var (right, uv) = tangents.Length > 0
+                        // Its own coordinates (SmoothShapes), moved so that equal parts do not show the same patch.
+                        ? (Pure((basis * new Vector3(tangents[4 * i], tangents[4 * i + 1], tangents[4 * i + 2])).Normalized()),
+                            new System.Numerics.Vector2(uvs[i].X + at.Origin.X + at.Origin.Z, uvs[i].Y - at.Origin.Y))
+                        : mesh is CylinderMesh bar && Mathf.Abs(local.Y) < 0.5f
                         ? (Pure((basis * Vector3.Up.Cross(local)).Normalized()),
                             MetricUv.Round(uvs[i].X, vertices[i].Y + at.Origin.Dot(basis.Y.Normalized()), bar.BottomRadius))
                         : (MetricUv.Right(normal), MetricUv.Flat(point, normal));

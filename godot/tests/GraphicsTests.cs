@@ -198,6 +198,51 @@ public class GraphicsTests
         }
     }
 
+    private static IEnumerable<TestCaseData> Smooth()
+    {
+        yield return new TestCaseData(SmoothShapes.RoundedBox(0.8, 2.2, 0.8, 0.018), new Vector3(0.4f, 1.1f, 0.4f), true).SetName("a housing");
+        yield return new TestCaseData(SmoothShapes.Turned(SmoothShapes.InsulatorOutline(0.07, 0.4)), new Vector3(0.154f, 0.4f, 0.154f), false).SetName("an insulator");
+    }
+
+    [TestCaseSource(nameof(Smooth))]
+    public void SmoothShapesFillTheirPrimitiveAndFaceOutwards(SmoothShapes shape, Vector3 extent, bool closed)
+    {
+        var points = shape.Vertices.Select(v => v.Point).ToList();
+        var max = points.Aggregate(Vector3.Max);
+        Assert.That(Vector3.Distance(max, extent), Is.LessThan(1e-4));
+        Assert.That(points.Aggregate(Vector3.Min).X, Is.EqualTo(-extent.X).Within(1e-4));
+        for (var i = 0; i < shape.Triangles.Count; i += 3)
+        {
+            var (a, b, c) = (shape.Vertices[shape.Triangles[i]], shape.Vertices[shape.Triangles[i + 1]], shape.Vertices[shape.Triangles[i + 2]]);
+            var cross = Vector3.Cross(b.Point - a.Point, c.Point - a.Point);
+            Assert.That(Vector3.Dot(cross, a.Normal + b.Normal + c.Normal), Is.LessThan(1e-9), "clockwise from outside, Godot's front");
+        }
+        Assert.That(shape.Vertices.All(v => Math.Abs(v.Normal.Length() - 1) < 1e-4 && (!closed || Vector3.Dot(v.Normal, v.Point) > 0)), Is.True);
+    }
+
+    [Test]
+    public void TheReliefOfConductorsIsFlatOnAverage()
+    {
+        foreach (var stranded in new[] { true, false })
+        {
+            var pixels = MetalRelief.Paint(stranded);
+            foreach (var channel in new[] { 0, 1 })
+            {
+                Assert.That(pixels.Where((_, i) => i % 3 == channel).Average(b => b), Is.EqualTo(127.5).Within(2.5));
+            }
+        }
+    }
+
+    [Test]
+    public void OnlyThinLineConductorsAreDrawnRound()
+    {
+        var pool = TestRuns.Pool;
+        var wires = pool.Cases.SelectMany(c => StationPlan.For(c, pool.Layout.Slots[0]).Parts).Where(p => p.IsWire).Select(p => p.Name).Distinct().ToList();
+        TestContext.Out.WriteLine(string.Join(", ", wires));
+        Assert.That(wires, Is.Not.Empty);
+        Assert.That(wires, Has.None.Contains("busbar").And.None.Contains("blade"));
+    }
+
     [Test]
     public void TheBenchmarkNamesTheAverageAndTheWorstFrame()
     {

@@ -33,8 +33,13 @@ namespace HvGame.RuntimeTests
                 var plan = StationPlan.For(item, pool.Layout.Slots[0]);
                 var built = StationBuilder.Build(plan, 0);
                 var root = AutoFree(built.Root)!;
-                var before = Extent(root);
-                var meshes = RuntimeWorld.All<MeshInstance3D>(root).Count;
+                var before = Extent(root); // and the details that Finish adds
+                var details = StationDetails.For(plan);
+                foreach (var d in details)
+                {
+                    before = before.Merge(new Aabb(new Vector3((float)(d.X - d.W / 2), (float)d.Y, (float)(d.Z - d.D / 2)), new Vector3((float)d.W, (float)d.H, (float)d.D)));
+                }
+                var meshes = RuntimeWorld.All<MeshInstance3D>(root).Count + details.Count;
                 var bodies = RuntimeWorld.All<CollisionObject3D>(root).Count;
                 var joined = StationMeshes.Finish(built);
                 AssertThat(joined).IsGreater(0);
@@ -70,6 +75,22 @@ namespace HvGame.RuntimeTests
             AssertThat(Materials.For(Look.Cabinet).RoughnessTexture == null && !Materials.For(Look.Cabinet).NormalEnabled).IsTrue();
             Materials.UseMaps(true, true);
             AssertThat(Materials.For(Look.Cabinet).RoughnessTexture != null && Materials.For(Look.Cabinet).NormalEnabled).IsTrue();
+        }
+
+        [TestCase]
+        public void ConductorsKeepTheWarningColourAndTheirRuleBox()
+        {
+            foreach (var stranded in new[] { true, false })
+            {
+                var metal = Materials.Conductor(Look.Live, stranded);
+                var plain = Materials.For(Look.Live);
+                AssertThat(metal.AlbedoColor == plain.AlbedoColor && metal.Emission == plain.Emission && metal.NormalTexture != null).IsTrue();
+                AssertThat(Materials.IsShared(metal)).IsTrue();
+            }
+            var insulator = AutoFree(Shapes.Insulator("Insulator", 0.07, 0.4, Materials.For(Look.Insulator)))!;
+            var extent = Extent(insulator);
+            AssertThat(Mathf.Abs(extent.Size.Y - 0.4f)).IsLess(0.001f);
+            AssertThat(Mathf.Abs(extent.Size.X - 0.308f)).IsLess(0.01f);
         }
 
         [TestCase]

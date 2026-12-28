@@ -105,7 +105,8 @@ namespace HvGame.World
             }
             Material material = part.Surface == Surface.ChainLink
                 ? Materials.ChainLink()
-                : Materials.For(part.Surface, part.Colour, part.Kind == SitePartKind.Live);
+                : part.Kind == SitePartKind.Live ? Materials.Conductor(new Look(part.Surface, part.Colour, 1, Look.Live.Emission), part.Round)
+                : Materials.For(part.Surface, part.Colour);
             return part.Shape switch
             {
                 SiteShape.Insulator => Shapes.Insulator(part.Name, part.W / 2, part.H, material),

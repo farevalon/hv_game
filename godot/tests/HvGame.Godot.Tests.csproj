@@ -33,6 +33,8 @@
     <Compile Include="../src/World/SiteDimensions.cs" Link="Game/World/SiteDimensions.cs" />
     <Compile Include="../src/World/Surface.cs" Link="Game/World/Surface.cs" />
     <Compile Include="../src/World/SceneLight.cs" Link="Game/World/SceneLight.cs" />
+    <Compile Include="../src/World/SmoothShapes.cs" Link="Game/World/SmoothShapes.cs" />
+    <Compile Include="../src/World/MetalRelief.cs" Link="Game/World/MetalRelief.cs" />
     <Compile Include="../src/World/Weathering.cs" Link="Game/World/Weathering.cs" />
     <Compile Include="../src/World/EquipmentDetails.cs" Link="Game/World/EquipmentDetails.cs" />
     <Compile Include="../src/Stations/StationDetails.cs" Link="Game/Stations/StationDetails.cs" />

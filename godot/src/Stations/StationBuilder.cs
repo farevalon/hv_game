@@ -314,6 +314,11 @@ namespace HvGame.Stations
                     rod.Quaternion = new Quaternion(Vector3.Up, dir);
                     rod.Position = (end - from) / 2;
                     break;
+                case StationShape.Box when part.Kind == StationPartKind.Live && part.Look == Look.Live:
+                    node = part.IsWire
+                        ? Shapes.Bar(part.Name, part.W, part.H, part.D, Materials.Conductor(part.Look, stranded: true))
+                        : Shapes.Box(part.Name, part.W, part.H, part.D, Materials.Conductor(part.Look, stranded: false));
+                    break;
                 default:
                     node = Shapes.Box(part.Name, part.W, part.H, part.D, Materials.For(part.Look));
                     break;
