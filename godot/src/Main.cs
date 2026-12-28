@@ -18,7 +18,9 @@ namespace HvGame
     /// when the pool loaded, 1 otherwise. <c>scripts/godot.py smoke</c> compares the line with the Python draw.
     /// Otherwise it builds the run's world and runs the UI (<c>UiLayer/UiRoot</c>, scenes/ui/ui_root.tscn) over it
     /// (T-338): start screen, HUD, panels, electrocution overlay and sound; a restart, a new route or a typed seed
-    /// rebuilds the world.
+    /// rebuilds the world. With <c>--playthrough=&lt;folder&gt;</c> (T-301) a scripted player
+    /// (<see cref="Run.PlaythroughNode"/>) plays the run from the start screen to the report with the player's input,
+    /// saves screenshots into the folder and quits with 0, or 1 on a failure.
     /// </remarks>
     public partial class Main : Node3D
     {
@@ -106,7 +108,12 @@ namespace HvGame
                 Ui.RunRequested += next => Callable.From(() => StartRun(next ?? StartModel.NewSeed(new Random()))).CallDeferred();
             }
             var line = StartRun(seed);
-            if (Arg("screenshot") is { Length: > 0 } file)
+            if (args.Contains("--playthrough") || Arg("playthrough") != null)
+            {
+                // T-301: CI's scripted play-through of the exported player, from the start screen to the report.
+                AddChild(Run.PlaythroughNode.For(this, Arg("playthrough") ?? ""));
+            }
+            else if (Arg("screenshot") is { Length: > 0 } file)
             {
                 Ui.Flow?.Start(); // the HUD over the world, as after Start
                 _ = Screenshot(file, World!);

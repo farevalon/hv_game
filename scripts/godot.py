@@ -5,6 +5,7 @@ Usage::
     uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke
     uv run python scripts/godot.py smoke -- build/windows/HvGame.console.exe --headless -- --smoke
     uv run python scripts/godot.py size godot/build/windows
+    uv run python scripts/godot.py playthrough --shots out -- HvGame.console.exe -- --playthrough=out
 
 ``smoke`` runs the given command (the Godot main scene with the user argument ``--smoke``, see
 ``godot/src/Main.cs``), waits at most ``HVGAME_GODOT_TIMEOUT_S`` seconds (default 300), prints its output and checks
@@ -16,6 +17,12 @@ and drew the same run as Python, JS and Unity.
 ``HVGAME_GODOT_MAX_MB`` (default ``DEFAULT_MAX_MB``, in MB of 1,000,000 bytes). The budget is about 25 % above the
 first Windows build with v1's assets (T-293, 2026-12-27: 199.0 MB = HvGame.exe 104.8 MB, the .NET assemblies in
 ``data_HvGame_windows_x86_64``, HvGame.pck 6.5 MB), so a doubled runtime or an unoptimised asset shows up.
+
+``playthrough`` (T-301) runs the exported player with ``--playthrough=<folder>`` (``godot/src/Run/PlaythroughNode.cs``:
+a scripted player goes from the start screen through every case to the report with the player's input), waits at
+most ``HVGAME_GODOT_TIMEOUT_S`` seconds (default ``DEFAULT_PLAYTHROUGH_TIMEOUT_S``), writes its output to
+``<shots>/log.txt`` and fails on an error or exception in the log, a ``[Play] FAILED`` line, less than ``MIN_WALK_M``
+walked with W held, no ``[Play] report`` line, a missing screenshot (``REQUIRED_SHOTS``) or a non-zero exit code.
 
 Godot runs only in GitHub Actions (``.github/workflows/godot.yml``), never on the maintainer's laptop.
 
@@ -40,6 +47,14 @@ from hv_game.cases.loader import POOL_PATH, load_pool  # noqa: E402
 
 OK, FAILED, USAGE, TIMEOUT, TOO_BIG = 0, 1, 2, 5, 8
 DEFAULT_TIMEOUT_S = 300
+DEFAULT_PLAYTHROUGH_TIMEOUT_S = 600
+MIN_WALK_M = 0.3
+"""Metres the play-through must walk with W held (1.5 s at 2.2 m/s is 3.3 m unblocked), as webgl_playthrough.mjs."""
+REQUIRED_SHOTS = ("01-start.png", "02-walk.png", "03-station.png", "99-report.png")
+WALK_LINE = re.compile(r"^\[Play\] walked (?P<m>\d+(?:\.\d+)?) m", re.M)
+REPORT_LINE = re.compile(r"^\[Play\] report: .*$", re.M)
+ERROR_LINE = re.compile(r"^(?:(?:ERROR|SCRIPT ERROR|USER ERROR):.*|.*(?:Unhandled exception|\[Play\] FAILED).*)$", re.M)
+"""Godot's error lines (push_error, engine errors, C# exceptions) and the play-through's own failure."""
 DEFAULT_MAX_MB = 250.0
 """Size budget of the Windows build (unpacked), about 25 % above the first measured build (199.0 MB)."""
 BOOT_LINE = re.compile(r"^\[Boot\] seed (?P<seed>\d+): (?P<cases>[A-Z0-9 ]+?) \+ (?P<emergency>[A-Z0-9]+)\s*$", re.M)
@@ -63,11 +78,11 @@ def check_output(output: str, pool_path: Path = POOL_PATH) -> str | None:
     return None
 
 
-def timeout_s(env: dict[str, str] | os._Environ[str] = os.environ) -> float:
-    """``HVGAME_GODOT_TIMEOUT_S`` or the default; a bad value raises ValueError."""
+def timeout_s(env: dict[str, str] | os._Environ[str] = os.environ, default: float = DEFAULT_TIMEOUT_S) -> float:
+    """``HVGAME_GODOT_TIMEOUT_S`` or ``default``; a bad value raises ValueError."""
     text = env.get("HVGAME_GODOT_TIMEOUT_S", "")
     if not text:
-        return DEFAULT_TIMEOUT_S
+        return default
     value = float(text)
     if value <= 0:
         raise ValueError(f"HVGAME_GODOT_TIMEOUT_S must be positive, got {text!r}")
@@ -99,6 +114,66 @@ def smoke(command: list[str]) -> int:
         return FAILED
     print("godot smoke: passed (the rules ran in Godot and drew the same run as Python)")
     return OK
+
+
+def check_playthrough(output: str, shots: Path | None = None) -> list[str]:
+    """What is wrong with a play-through's output (and its screenshots in ``shots``); empty when it passed."""
+    problems = [f"error in the log: {line.strip()}" for line in ERROR_LINE.findall(output)]
+    walked = WALK_LINE.search(output)
+    if walked is None:
+        problems.append("no '[Play] walked' line (the run did not get to the walk)")
+    elif float(walked["m"]) < MIN_WALK_M:
+        problems.append(f"walked {walked['m']} m with W held, less than {MIN_WALK_M} m")
+    if REPORT_LINE.search(output) is None:
+        problems.append("no '[Play] report' line (the run did not reach the report)")
+    if shots is not None:
+        for name in REQUIRED_SHOTS:
+            file = shots / name
+            if not file.is_file() or file.stat().st_size == 0:
+                problems.append(f"screenshot {name} is missing or empty in {shots}")
+    return problems
+
+
+def playthrough(command: list[str], shots: Path | None) -> int:
+    """Run the play-through ``command``, keep its log in ``shots``, and check log, screenshots and exit code."""
+    try:
+        limit = timeout_s(default=DEFAULT_PLAYTHROUGH_TIMEOUT_S)
+    except ValueError as error:
+        print(f"godot playthrough: {error}", file=sys.stderr)
+        return USAGE
+    if shots is not None:
+        shots.mkdir(parents=True, exist_ok=True)
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=limit, check=False)
+        output = (done.stdout or "") + (done.stderr or "")
+        code: int | None = done.returncode
+    except subprocess.TimeoutExpired as expired:
+        output = _text(expired.stdout) + _text(expired.stderr)
+        code = None
+    except OSError as error:
+        print(f"godot playthrough: cannot start {command[0]}: {error}", file=sys.stderr)
+        return FAILED
+    print(output)
+    if shots is not None:
+        (shots / "log.txt").write_text(output, encoding="utf-8")
+    if code is None:
+        print(f"godot playthrough: {command[0]} did not finish within {limit:.0f} s", file=sys.stderr)
+        return TIMEOUT
+    problems = check_playthrough(output, shots)
+    if code != 0:
+        problems.append(f"{command[0]} exited with {code}")
+    if problems:
+        for problem in problems:
+            print(f"godot playthrough: FAILED: {problem}", file=sys.stderr)
+        return FAILED
+    print("godot playthrough: passed (start, walk, every station and the report with the player's input)")
+    return OK
+
+
+def _text(data: bytes | str | None) -> str:
+    if isinstance(data, bytes):
+        return data.decode("utf-8", errors="replace")
+    return data or ""
 
 
 def max_mb(env: dict[str, str] | os._Environ[str] = os.environ) -> float:
@@ -148,6 +223,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("cmd", nargs=argparse.REMAINDER, help="the command, after --")
     check = sub.add_parser("size", help="check an exported build folder against the size budget")
     check.add_argument("folder", type=Path, help="the exported build folder, e.g. godot/build/windows")
+    play = sub.add_parser("playthrough", help="run the scripted play-through of a build and check its log")
+    play.add_argument("--shots", type=Path, help="the folder of the screenshots (also gets log.txt); then required")
+    play.add_argument("cmd", nargs=argparse.REMAINDER, help="the command, after --")
     args = parser.parse_args(argv)
     if args.command == "size":
         return size(args.folder)
@@ -155,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
     if not command:
         parser.print_usage(sys.stderr)
         return USAGE
+    if args.command == "playthrough":
+        return playthrough(command, args.shots)
     return smoke(command)
 
 

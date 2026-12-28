@@ -29,6 +29,15 @@ All notable changes to this project are documented here. The format follows
   and the thud from the rules' `DeathTime`. 70 pure C# tests in `godot/tests` and a headless UI smoke in
   `godot.yml` (`scenes/ui/ui_smoke.tscn`: every panel, a flash, the report, a game over).
 
+- T-301: a headless play-through of the Godot build in CI, like `webgl_playthrough.mjs` for Unity. `--playthrough=<dir>`
+  runs `PlaythroughBot` (`godot/src/Run/Playthrough.cs`, pure; Godot driver `PlaythroughNode.cs`): start screen,
+  Start clicked, V, W held toward the first station (distance logged), then every step of every case and the
+  emergency with the player's input (InputMap actions, clicks on the panels' buttons, the aim ray on each target),
+  the summaries and the report; screenshots of start, walk, station, summary and report. `scripts/godot.py
+  playthrough` fails on errors or exceptions in the log, less than 0.3 m walked, no report or a missing screenshot.
+  `godot.yml` runs it headless on Linux (`godot-test`) and rendered on Windows after the export
+  (`godot-smoke-windows`, artifact `godot-playthrough`). Pure tests play seeds 42, 1 and 7 to a passed report.
+
 #### Fixed (review)
 
 - T-300: the electrocution overlay is now the backmost UI layer (`UiLayers`, as hud.js's fader under the message and

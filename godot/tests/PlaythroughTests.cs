@@ -1,0 +1,156 @@
+#nullable enable
+
+using HvGame.Player;
+using HvGame.Rules;
+using HvGame.Rules.Tests;
+using HvGame.Run;
+using HvGame.Ui;
+using NUnit.Framework;
+
+namespace HvGame.GodotTests
+{
+    /// <summary>
+    /// T-301: the play-through bot of CI's Windows run, played here on the pure layers (<c>GameActions.Step</c> with
+    /// <see cref="ActionFrame"/>s, <c>UiFlow</c>, the rules) without Godot: it must reach the report of the v2.0 runs
+    /// with every step done right and no aim fallback (the pure aim always finds the target), so a failure in CI points
+    /// at the Godot player, its input or its aim, not at the script.
+    /// </summary>
+    public class PlaythroughTests
+    {
+        /// <summary>A driver without Godot: frames are <c>GameActions.Step</c> calls, clicks are the panels' calls.</summary>
+        private sealed class PureDriver : IPlayDriver
+        {
+            private readonly HashSet<string> _held = new();
+            private readonly HashSet<string> _pressed = new();
+            private Hit? _aimed;
+
+            public PureDriver(RunPlan run)
+            {
+                Actions = new GameActions(run);
+                Flow = new UiFlow(run.Game, run.Game.Seed, Release, new UserSettings(new MemorySettingsStore()));
+                Actions.Blocks = () => Flow.BlocksPlay;
+                Actions.UiKeyPressed += (key, number) => Flow.Command(key, number);
+            }
+
+            public const string Release = "v2.0";
+
+            public GameActions Actions { get; }
+
+            public UiFlow Flow { get; }
+
+            public double FrameSeconds => 1.0 / 60;
+
+            public List<string> Lines { get; } = new();
+
+            public Task Frames(int n)
+            {
+                for (var i = 0; i < n; i++)
+                {
+                    Actions.Step(Frame(), FrameSeconds, _aimed);
+                    Flow.Tick(FrameSeconds);
+                    _pressed.Clear();
+                }
+                return Task.CompletedTask;
+            }
+
+            public async Task Press(string action)
+            {
+                _pressed.Add(action);
+                await Frames(2);
+            }
+
+            public void Hold(string action, bool down)
+            {
+                if (down)
+                {
+                    _held.Add(action);
+                }
+                else
+                {
+                    _held.Remove(action);
+                }
+            }
+
+            public async Task Click(PlayButton button, string? item = null)
+            {
+                switch (button)
+                {
+                    case PlayButton.Start:
+                        Flow.Start();
+                        break;
+                    case PlayButton.ContinueQuestion:
+                        Flow.ContinueQuestion();
+                        break;
+                    case PlayButton.ContinueSummary:
+                        Flow.ContinueSummary();
+                        break;
+                    case PlayButton.Card:
+                        Flow.PickItem(item!);
+                        break;
+                }
+                await Frames(2);
+            }
+
+            public async Task<bool> Aim(string target)
+            {
+                var game = Flow.Game;
+                _aimed = new Hit(game.CaseIndex, target, target);
+                await Frames(1);
+                return game.ActionFor(_aimed, Actions.X, Actions.Z).Kind == "step";
+            }
+
+            public Task Shot(string name) => Task.CompletedTask;
+
+            public void Log(string line) => Lines.Add(line);
+
+            private ActionFrame Frame()
+            {
+                int? slot = null;
+                for (var n = 1; n <= 9; n++)
+                {
+                    if (_pressed.Contains(InputBindings.Slot(n)))
+                    {
+                        slot = n;
+                    }
+                }
+                return new ActionFrame
+                {
+                    Forward = _held.Contains(InputBindings.Forward) ? 1 : 0,
+                    Interact = _pressed.Contains(InputBindings.Interact),
+                    UseTool = _pressed.Contains(InputBindings.UseTool),
+                    Inventory = _pressed.Contains(InputBindings.Inventory),
+                    ToggleView = _pressed.Contains(InputBindings.ToggleView),
+                    Pause = _pressed.Contains(InputBindings.Pause),
+                    Slot = slot,
+                };
+            }
+        }
+
+        private static (PlaythroughBot Bot, PureDriver Driver, Report Report) PlaySeed(long seed)
+        {
+            var pool = PoolLoader.LoadFile(RepoData.CasesJson);
+            var run = RunPlan.ForSeed(pool, seed, PureDriver.Release);
+            var driver = new PureDriver(run);
+            var bot = new PlaythroughBot();
+            var report = bot.Play(driver).GetAwaiter().GetResult();
+            return (bot, driver, report);
+        }
+
+        [TestCase(42)]
+        [TestCase(1)]
+        [TestCase(7)]
+        public void TheBotPlaysAV20RunToAPassedReport(long seed)
+        {
+            var (bot, driver, report) = PlaySeed(seed);
+            var lines = string.Join("\n", driver.Lines);
+            Assert.That(driver.Flow.Dialog, Is.EqualTo(Dialog.Report), lines);
+            Assert.That(report.GameOver || report.TimeUp, Is.False, lines);
+            Assert.That(report.Completed, Is.EqualTo(driver.Flow.Game.Cases.Count), lines);
+            Assert.That(report.Passed, Is.True, lines);
+            Assert.That(bot.AimFallbacks, Is.Zero, lines);
+            Assert.That(bot.Walked, Is.GreaterThan(1.0), "W held 1.5 s walks about 3.3 m unless blocked");
+            Assert.That(driver.Lines, Has.Some.StartsWith("[Play] report: "));
+            Assert.That(driver.Lines, Has.Some.StartsWith("[Play] walked "));
+        }
+    }
+}

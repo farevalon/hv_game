@@ -16,6 +16,7 @@ uv run hv-game export --unity            # write unity/Assets/StreamingAssets/ca
 uv run hv-game export --godot            # write godot/data/cases.json for version 3 (--check: fail if stale)
 uv run python scripts/godot_assets.py     # copy web/assets/{models,props,textures} to godot/assets (--check)
 uv run python scripts/godot.py smoke -- <cmd>   # CI: run the Godot main scene with --smoke, compare its draw with Python
+uv run python scripts/godot.py playthrough --shots <dir> -- <cmd>   # CI: scripted play-through to the report (T-301)
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
 uv run hv-game validate                   # check cases/pool.yaml against the schema
 uv run hv-game cases --seed 42            # which 5 cases a seed selects
@@ -235,6 +236,18 @@ Two halves joined by one JSON file:
   in the same frame; readers of `Game.Dying` also check `Finished`, except the overlay, which runs on the frame dt
   after a game over. The rig frees the pointer while a dialog is open; only a click with nothing blocking play
   captures it again. `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
+  Play-through (T-301): `--playthrough=<folder>` (user argument) adds `src/Run/PlaythroughNode.cs`, the Godot driver
+  of the pure `PlaythroughBot` (`src/Run/Playthrough.cs`, linked into `godot/tests`; `PlaythroughTests` plays seeds
+  42, 1 and 7 to a passed report without Godot): start screen, Start clicked, V, W held 1.5 s toward station 1
+  (`[Play] walked <m> m`), then every step with the player's input (InputMap actions through
+  `Input.ParseInputEvent`, mouse clicks at the buttons' centres, the view turned onto each target and accepted only
+  when the rig's aim ray makes `Game.ActionFor` the step), summaries and the report (`[Play] report: ...`); later
+  stations and working spots (`Spots`, traces.mjs `spot`) are reached by placing the feet (`[Play] teleport`). An
+  aim or click that does not work is done directly and logged (`[Play] aim fallback`, `[Play] click fallback`).
+  Screenshots `01-start`, `02-walk`, `03-station`, `04-summary`, `99-report` (`zz-failed` on a failure); exit 0, or 1
+  with `[Play] FAILED`. `scripts/godot.py playthrough [--shots <dir>] -- <cmd>` fails on `ERROR:`/exception lines,
+  less than 0.3 m walked, no report line, missing screenshots or a non-zero exit. CI: headless on Linux in
+  `godot-test`, rendered on Windows in `godot-smoke-windows` (artifact `godot-playthrough`, 7 days).
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
