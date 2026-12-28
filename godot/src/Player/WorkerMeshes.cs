@@ -21,10 +21,40 @@ namespace HvGame.Player
         private static readonly Dictionary<string, Rounded> Cache = new();
         private static readonly Dictionary<bool, ImageTexture> Faces = new();
         private static ImageTexture? _cloth, _band;
-        private static ArrayMesh? _arm;
+        private static ArrayMesh? _arm, _cuff;
+        private static readonly Dictionary<(uint, WorkerFinish), StandardMaterial3D> ArmMaterials = new();
+        private static bool _relief;
 
         /// <summary>The first-person arm, or null as long as nobody made it (<see cref="MakeArm"/>).</summary>
         public static ArrayMesh? Arm => _arm;
+
+        /// <summary>The rolled cuff of a glove on <see cref="Arm"/>.</summary>
+        public static ArrayMesh? Cuff => _cuff;
+
+        /// <summary>The first-person arm's sleeve or glove, made once per colour and finish.</summary>
+        public static StandardMaterial3D ArmMaterial(uint colour, WorkerFinish finish)
+        {
+            if (!ArmMaterials.TryGetValue((colour, finish), out var material))
+            {
+                ArmMaterials[(colour, finish)] = material = new StandardMaterial3D { AlbedoColor = Materials.Srgb(colour) };
+                Finish(material, finish, true, _relief = Materials.HasNormalMaps);
+            }
+            return material;
+        }
+
+        /// <summary>Shows or hides the relief of the first-person arm, as <see cref="WorkerRig.FollowQuality"/>.</summary>
+        public static void FollowQuality()
+        {
+            if (_relief == Materials.HasNormalMaps)
+            {
+                return;
+            }
+            _relief = Materials.HasNormalMaps;
+            foreach (var material in ArmMaterials.Values)
+            {
+                material.NormalEnabled = _relief && material.NormalTexture != null;
+            }
+        }
 
         /// <summary>The relief of cloth.</summary>
         public static ImageTexture Cloth => _cloth ??= Texture(WorkerPaint.Size, WorkerPaint.Size, Image.Format.Rgb8, WorkerPaint.Cloth(), true);
@@ -47,7 +77,9 @@ namespace HvGame.Player
         {
             Cache.Clear();
             Faces.Clear();
-            (_cloth, _band, _arm) = (null, null, null);
+            ArmMaterials.Clear();
+            (_cloth, _band, _arm, _cuff) = (null, null, null, null);
+            ToolNodes.Clear();
         }
 
         private static ImageTexture Texture(int width, int height, Image.Format format, byte[] pixels, bool normals)
@@ -98,11 +130,11 @@ namespace HvGame.Player
             {
                 return null;
             }
-            var refined = WorkerShape.Refine(parts, onHead, isHand, unit);
+            var refined = WorkerKit.Add(node.Name, WorkerShape.Refine(parts, onHead, isHand, unit), unit);
             var mesh = new ArrayMesh();
             foreach (var part in refined)
             {
-                var arrays = Arrays(part.Points, part.Normals, part.Right, part.Uv, part.Shade, part.Index);
+                var arrays = Arrays(part.Points, part.Normals, part.Right, part.Uv, part.Shade, part.Index, part.Colours);
                 arrays[(int)Mesh.ArrayType.Bones] = part.Joints;
                 arrays[(int)Mesh.ArrayType.Weights] = part.Weights;
                 var lods = new global::Godot.Collections.Dictionary();
@@ -112,7 +144,8 @@ namespace HvGame.Player
                 }
                 mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, lods, eight);
                 var from = part.Name == WorkerHands.GloveMaterial ? WorkerShape.Skin : part.Name;
-                mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, materials.GetValueOrDefault(from));
+                mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, from == WorkerKit.Name ? new StandardMaterial3D { ResourceName = from, VertexColorIsSrgb = true }
+                    : materials.GetValueOrDefault(from));
             }
             return Cache[node.Name] = new Rounded(mesh, refined.Select(p => p.Name).ToList(), refined);
         }
@@ -126,15 +159,19 @@ namespace HvGame.Player
             }
             var (x, y, z, o) = (toModel.Basis.X, toModel.Basis.Y, toModel.Basis.Z, toModel.Origin);
             var arm = new ArrayMesh();
-            foreach (var part in hold.ViewArm(parts, new System.Numerics.Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, o.X, o.Y, o.Z, 1), bind, boneOf))
+            var pieces = hold.ViewArm(parts, new System.Numerics.Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, o.X, o.Y, o.Z, 1), bind, boneOf);
+            foreach (var part in pieces)
             {
                 arm.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(part.Points, part.Normals, part.Right, part.Uv, part.Shade, part.Index));
             }
             _arm = arm;
+            var roll = WorkerKit.Cuff(pieces, hold.ViewWrist, hold.ViewBack);
+            _cuff = new ArrayMesh();
+            _cuff.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(roll.Points, roll.Normals, roll.Right, roll.Uv, roll.Shade, roll.Index));
         }
 
         private static global::Godot.Collections.Array Arrays(System.Numerics.Vector3[] points, System.Numerics.Vector3[] normals, System.Numerics.Vector3[] right,
-            System.Numerics.Vector2[] uv, float[] shade, int[] index)
+            System.Numerics.Vector2[] uv, float[] shade, int[] index, uint[]? colours = null)
         {
             var arrays = new global::Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
@@ -142,7 +179,8 @@ namespace HvGame.Player
             arrays[(int)Mesh.ArrayType.Normal] = normals.Select(ToolNodes.Godot).ToArray();
             arrays[(int)Mesh.ArrayType.Tangent] = right.SelectMany(r => new[] { r.X, r.Y, r.Z, 1f }).ToArray();
             arrays[(int)Mesh.ArrayType.TexUV] = uv.Select(u => new Vector2(u.X, u.Y)).ToArray();
-            arrays[(int)Mesh.ArrayType.Color] = shade.Select(s => new Color(s, s, s)).ToArray();
+            arrays[(int)Mesh.ArrayType.Color] = colours == null ? shade.Select(s => new Color(s, s, s)).ToArray()
+                : colours.Zip(shade, (c, s) => Materials.Srgb(c) * new Color(Mathf.Sqrt(s), Mathf.Sqrt(s), Mathf.Sqrt(s))).ToArray(); // sRGB
             arrays[(int)Mesh.ArrayType.Index] = index;
             return arrays;
         }
@@ -158,6 +196,7 @@ namespace HvGame.Player
             var cloth = rounded && finish is WorkerFinish.Cloth or WorkerFinish.Leather;
             m.VertexColorUseAsAlbedo = rounded;
             m.Metallic = 0;
+            m.EmissionEnabled = true; // black: switching it on for the electrocution would build new programs
             (m.Roughness, m.MetallicSpecular) = finish switch
             {
                 WorkerFinish.Plastic => (0.3f, 0.5f),
@@ -166,7 +205,8 @@ namespace HvGame.Player
                 WorkerFinish.Leather => (0.6f, 0.35f),
                 WorkerFinish.Skin or WorkerFinish.Face => (0.6f, 0.3f),
                 WorkerFinish.Hair => (0.7f, 0.3f),
-                _ => (0.92f, (float)SceneLight.Specular),
+                WorkerFinish.Kit => (0.5f, 0.45f),
+                _ => (0.8f, 0.4f), // a soft sheen: the folds of dark cloth stay visible
             };
             // Light goes a little around the edge of skin.
             m.DiffuseMode = finish is WorkerFinish.Skin or WorkerFinish.Face ? BaseMaterial3D.DiffuseModeEnum.LambertWrap : BaseMaterial3D.DiffuseModeEnum.Burley;

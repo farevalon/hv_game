@@ -132,6 +132,7 @@ jobs:
           ls -la godot/build/screenshots
           test -s godot/build/screenshots/site.png
           test -s godot/build/screenshots/site-kiosk.png # T-372: the SCADA screen and the alarm lamp
+          test -s godot/build/screenshots/site-tool-change-third.png # T-393: the tools in first person and a change of the tool
           test -s godot/build/screenshots/site-surroundings-station.png # T-380: the last view of the lines and the land outside
           test -s godot/build/screenshots/site-connect-C07.png # T-386: cables and drives of the switches
           test -s godot/build/screenshots/site-outage.png

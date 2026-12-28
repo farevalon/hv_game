@@ -35,6 +35,7 @@ namespace HvGame.Player
         private Camera3D _camera = null!;
         private WorkerModel _worker = null!;
         private ViewModel _view = null!;
+        private readonly ToolSwap _swap = new();
 
         /// <summary>The action layer the rig shows (set by <see cref="Attach"/>).</summary>
         public GameActions Actions => _actions;
@@ -44,6 +45,9 @@ namespace HvGame.Player
 
         /// <summary>The player's body.</summary>
         public WorkerModel Worker => _worker;
+
+        /// <summary>The change of the tool in the hand.</summary>
+        public ToolSwap Swap => _swap;
 
         /// <summary>The arm and tool shown in first person.</summary>
         public ViewModel ViewModel => _view;
@@ -172,6 +176,11 @@ namespace HvGame.Player
             Place();
             var game = _actions.Game;
             var look = WorkerLook.Of(game.Equipped.Contains, game.Held);
+            var shown = _swap.Update(look.Tool, delta); // also behind a dialog: the rules have the new tool already
+            if (shown != look.Tool)
+            {
+                look = look with { Tool = shown };
+            }
             _worker.Dress(look);
             _view.Dress(look);
             // The short animations stop behind a dialog, but the last ones still end once the run is finished.
@@ -181,8 +190,8 @@ namespace HvGame.Player
             _worker.Struck = struck >= 0 && _fall is { } fall ? Burning ? BurnLook.Body(struck, fall) : ElectrocutionLook.Body(struck, fall, reduced) : null;
             var (cos, sin) = (Math.Cos(_actions.Yaw), Math.Sin(_actions.Yaw));
             var walks = _actions.Speed > 0.1;
-            _worker.Animate(_actions.Speed, delta, moveDt, walks ? dx * cos - dz * sin : 0, walks ? -dx * sin - dz * cos : 0);
-            _view.Animate(_actions.View == ViewMode.First && !game.Dying, _actions.Speed, moveDt);
+            _worker.Animate(_actions.Speed, delta, moveDt, walks ? dx * cos - dz * sin : 0, walks ? -dx * sin - dz * cos : 0, _swap.Low);
+            _view.Animate(_actions.View == ViewMode.First && !game.Dying, _actions.Speed, moveDt, _swap.Low);
         }
 
         /// <summary>Plays the worker's animations on the rules' events (main.js <c>player.play</c>).</summary>

@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
   turning. The free pointer alone turns nothing any more.
 - T-394: version 3 starts in full screen at the screen's resolution (F11: window), with sharp texts and panels. The 3D picture's
   resolution adapts to keep about 45 frames a second, or stays at a fixed choice. The log names resolution and frame times of each run.
+- T-393: a tool change no longer builds meshes or materials: they are made once and drawn once behind the start screen. The hand
+  lowers the old tool and raises the new one in 0.25 s, in both views; the rules have the new tool at once. The worker has a belt
+  with pouch, pockets with badge and radio, a chin strap and laced boots; the tools show displays, leads, labels, hoses and joints,
+  larger in first person, and gloves have a rolled cuff.
 
 ### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), not merged yet)
 

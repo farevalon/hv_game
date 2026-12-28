@@ -80,9 +80,14 @@ namespace HvGame.Player
                 Normals.Add(Vector3.TransformNormal(n, turn));
                 Colours.Add(part.Colour);
             }
+            if (part.Shape == ToolShape.Tube)
+            {
+                AddTube(part);
+                return;
+            }
             if (part.Shape == ToolShape.Ring)
             {
-                const int around = 18, tube = 7;
+                const int around = 26, tube = 8;
                 for (var i = 0; i <= around; i++)
                 {
                     var (s, c) = MathF.SinCos(2 * MathF.PI * i / around);
@@ -102,12 +107,51 @@ namespace HvGame.Player
             }
             var shape = part.Shape == ToolShape.Box
                 ? SmoothShapes.RoundedBox(part.A, part.B, part.C, Math.Min(0.008, 0.25 * Math.Min(part.A, Math.Min(part.B, part.C))))
-                : SmoothShapes.Turned(Outline(part.A, part.B, part.C), part.A + part.B > 0.05 ? 20 : 10);
+                : SmoothShapes.Turned(Outline(part.A, part.B, part.C), part.A + part.B > 0.05 ? 28 : part.A + part.B > 0.02 ? 16 : 10);
             foreach (var v in shape.Vertices)
             {
                 Point(v.Point - (part.Shape == ToolShape.Box ? Vector3.Zero : new Vector3(0, (float)part.C / 2, 0)), v.Normal);
             }
             Triangles.AddRange(shape.Triangles.Select(t => first + t));
+        }
+
+        /// <summary>A round hose along a Catmull-Rom curve through the points; its ends are open, inside other parts.</summary>
+        private void AddTube(ToolPart part)
+        {
+            const int around = 8, steps = 6;
+            var path = part.Path!.Select(p => new Vector3((float)(part.X + p.X), (float)(part.Y + p.Y), (float)(part.Z + p.Z))).ToList();
+            var line = new List<Vector3>();
+            for (var i = 0; i + 1 < path.Count; i++)
+            {
+                var (a, b, c, d) = (path[Math.Max(i - 1, 0)], path[i], path[i + 1], path[Math.Min(i + 2, path.Count - 1)]);
+                for (var k = 0; k < steps + (i + 2 == path.Count ? 1 : 0); k++)
+                {
+                    var t = (float)k / steps;
+                    line.Add(0.5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t));
+                }
+            }
+            var first = Points.Count;
+            var side = Vector3.Zero;
+            for (var i = 0; i < line.Count; i++)
+            {
+                var way = Vector3.Normalize(line[Math.Min(i + 1, line.Count - 1)] - line[Math.Max(i - 1, 0)]);
+                side = i == 0 ? Vector3.Cross(way, MathF.Abs(way.X) > 0.9f ? Vector3.UnitY : Vector3.UnitX) : side - way * Vector3.Dot(side, way); // carried along: no twist
+                side = Vector3.Normalize(side);
+                var up = Vector3.Cross(way, side);
+                for (var k = 0; k <= around; k++)
+                {
+                    var (sin, cos) = MathF.SinCos(2 * MathF.PI * k / around);
+                    var n = side * cos + up * sin;
+                    Points.Add(line[i] + n * (float)part.A);
+                    Normals.Add(n);
+                    Colours.Add(part.Colour);
+                    if (i + 1 < line.Count && k < around)
+                    {
+                        var a = first + i * (around + 1) + k;
+                        Triangles.AddRange(new[] { a, a + around + 1, a + 1, a + 1, a + around + 1, a + around + 2 });
+                    }
+                }
+            }
         }
 
         /// <summary>A closed bar with bevelled ends, bottom to top; a point given twice is a hard edge.</summary>
