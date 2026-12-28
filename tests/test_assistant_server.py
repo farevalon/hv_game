@@ -12,6 +12,7 @@ from hv_game.assistant.agent import Knowledge
 from hv_game.assistant.config import Settings
 from hv_game.server import app as server
 from hv_game.server.security import (
+    AddressFailureLimit,
     FailureLimit,
     RateLimiter,
     client_address,
@@ -20,6 +21,7 @@ from hv_game.server.security import (
     is_json,
     is_local,
     same_origin,
+    visitor_key,
 )
 
 KEY = "sk-or-v1-TESTKEYTESTKEYTESTKEY"
@@ -239,6 +241,76 @@ def test_global_limit_on_wrong_access_codes(knowledge, web):
     assert wrong == [401, 401, 401, 429]  # from four different addresses: the brake is global
     right = client.post("/api/assistant", json=QUESTION, headers={"X-Access-Code": CODE, "X-Forwarded-For": "9.9.9.9"})
     assert right.status_code == 429 and "wrong access codes" in right.json()["error"]
+
+
+def test_visitor_key_groups_ipv6_by_its_64():
+    assert visitor_key("2001:db8:1:2:aaaa::1") == visitor_key("2001:DB8:1:2:ffff::9") == "2001:db8:1:2::/64"
+    assert visitor_key("2001:db8:1:3::1") != visitor_key("2001:db8:1:2::1")
+    assert visitor_key("::ffff:203.0.113.5") == visitor_key("203.0.113.5") == "203.0.113.5"
+    assert visitor_key("unknown") == "unknown"
+
+
+def test_address_failure_limit_window():
+    now = [0.0]
+    failures = AddressFailureLimit(max_failures=2, window_s=100, clock=lambda: now[0], max_visitors=2)
+    failures.record("a")
+    failures.record("a")
+    assert failures.wait("a") == 100 and failures.wait("b") == 0
+    now[0] = 100
+    assert failures.wait("a") == 0
+    for visitor in ("b", "c", "d"):  # memory stays bounded: visitors without recent failures are dropped
+        failures.record(visitor)
+    assert len(failures.failures) <= 3
+
+
+def _remote(knowledge, web, **kw):
+    settings = {"access_code": CODE, "trusted_proxy_hops": 1, "rate_per_minute": 50, **kw}
+    return make_client(knowledge, web, host="trainer.example.com", client=("10.0.0.2", 1), **settings)
+
+
+def _post(client, address, code):
+    headers = {"X-Access-Code": code, "X-Forwarded-For": address}
+    return client.post("/api/assistant", json=QUESTION, headers=headers)
+
+
+def test_one_address_cannot_lock_out_everybody(knowledge, web):
+    """The per-address cap runs before the global one: one guesser is stopped before it fills the window (T-331)."""
+    client = _remote(knowledge, web, failed_codes_per_hour=5, failed_codes_per_address=3)
+    statuses = [_post(client, "203.0.113.7", f"guess{i}").status_code for i in range(6)]
+    assert statuses == [401, 401, 401, 429, 429, 429]
+    assert "from your address" in _post(client, "203.0.113.7", CODE).json()["error"]  # even the right code waits
+    assert _post(client, "198.51.100.1", CODE).status_code == 200  # the others are not locked out
+
+
+def test_ipv6_guessers_share_their_64(knowledge, web):
+    client = _remote(knowledge, web, failed_codes_per_hour=10, failed_codes_per_address=2)
+    statuses = [_post(client, f"2001:db8:1:2::{i + 1:x}", "guess").status_code for i in range(3)]
+    assert statuses == [401, 401, 429]  # new addresses inside one /64 are one visitor
+    assert _post(client, "2001:db8:1:3::1", CODE).status_code == 200
+
+
+def test_per_address_cap_stays_below_the_global_cap(knowledge, web):
+    client = _remote(knowledge, web, failed_codes_per_hour=3, failed_codes_per_address=10)
+    statuses = [_post(client, "203.0.113.7", "guess").status_code for _ in range(3)]
+    assert statuses == [401, 401, 429]  # capped at 2 (global - 1), so the global window is never full
+    assert _post(client, "198.51.100.1", CODE).status_code == 200
+
+
+def test_locked_out_requests_use_no_question_quota(knowledge, web, monkeypatch):
+    counted = []
+    original = RateLimiter.check
+
+    def spy(self, visitor):
+        counted.append(visitor)
+        return original(self, visitor)
+
+    monkeypatch.setattr(RateLimiter, "check", spy)
+    client = _remote(knowledge, web, rate_per_minute=3, failed_codes_per_hour=50, failed_codes_per_address=2)
+    assert [_post(client, "203.0.113.7", "guess").status_code for _ in range(2)] == [401, 401]
+    assert counted == ["203.0.113.7"] * 2  # wrong codes still count as questions
+    locked = [_post(client, "203.0.113.7", CODE) for _ in range(5)]
+    assert {r.status_code for r in locked} == {429} and all("wrong access codes" in r.json()["error"] for r in locked)
+    assert len(counted) == 2  # refused by the lock-out before the rate limiter: no quota used
 
 
 @pytest.mark.parametrize(

@@ -1,9 +1,10 @@
-"""Protection of the assistant API: client address, localhost check, access code, a per-visitor rate limit and a
-global limit on wrong access codes (pure, no FastAPI)."""
+"""Protection of the assistant API: client address, localhost check, access code, a per-visitor rate limit and
+limits on wrong access codes per address and over all addresses (pure, no FastAPI)."""
 
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import threading
 import time
 from collections import deque
@@ -34,6 +35,21 @@ def client_address(peer: str | None, forwarded_for: list[str], hops: int) -> str
         return peer or "unknown"
     entries = [entry.strip() for header in forwarded_for for entry in header.split(",") if entry.strip()]
     return entries[-hops] if len(entries) >= hops else (peer or "unknown")
+
+
+def visitor_key(address: str) -> str:
+    """The bucket of a client address for the limits: an IPv6 address counts by its /64 network (one subscriber
+    usually gets a whole /64, so per-address buckets would be free to multiply), an IPv4-mapped IPv6 address as its
+    IPv4 address; anything else (IPv4, "unknown") as given."""
+    try:
+        ip = ipaddress.ip_address(address.strip())
+    except ValueError:
+        return address
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.IPv6Network((int(ip), 64), strict=False))
+    return str(ip)
 
 
 def is_local(host_header: str | None, client: str | None, hops: int = 0) -> bool:
@@ -91,6 +107,47 @@ class RateLimiter:
                 for key in [k for k, v in self.hits.items() if not v or now - v[-1] >= 86_400]:
                     del self.hits[key]
             return 0.0
+
+
+class AddressFailureLimit:
+    """Wrong access codes per visitor (``visitor_key``): after ``max_failures`` in ``window_s`` seconds that visitor's
+    code checks wait. It runs before ``FailureLimit``, so one address cannot fill the global window alone.
+
+    Memory is bounded like ``RateLimiter``: visitors with no failure in the window are dropped past ``max_visitors``.
+    """
+
+    def __init__(
+        self, max_failures: int, window_s: float = 3600.0, clock=time.monotonic, max_visitors: int = 10_000
+    ) -> None:
+        self.max_failures, self.window_s, self.clock, self.max_visitors = max_failures, window_s, clock, max_visitors
+        self.failures: dict[str, deque[float]] = {}
+        self.lock = threading.Lock()
+
+    def _recent(self, visitor: str, now: float) -> deque[float]:
+        failures = self.failures.setdefault(visitor, deque())
+        while failures and now - failures[0] >= self.window_s:
+            failures.popleft()
+        return failures
+
+    def wait(self, visitor: str) -> float:
+        """0 when this visitor's code may be checked, else the seconds until its oldest failure leaves the window."""
+        now = self.clock()
+        with self.lock:
+            failures = self._recent(visitor, now)
+            if len(failures) >= self.max_failures:
+                return max(1.0, self.window_s - (now - failures[0]))
+            if not failures:
+                del self.failures[visitor]
+            return 0.0
+
+    def record(self, visitor: str) -> None:
+        """Count one wrong or missing code of this visitor."""
+        now = self.clock()
+        with self.lock:
+            self._recent(visitor, now).append(now)
+            if len(self.failures) > self.max_visitors:
+                for key in [k for k, v in self.failures.items() if not v or now - v[-1] >= self.window_s]:
+                    del self.failures[key]
 
 
 class FailureLimit:

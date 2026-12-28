@@ -28,6 +28,7 @@ from hv_game.assistant.llm import make_llm
 from hv_game.assistant.models import MAX_QUESTION_CHARS, AskRequest
 from hv_game.cases.loader import ROOT
 from hv_game.server.security import (
+    AddressFailureLimit,
     FailureLimit,
     RateLimiter,
     client_address,
@@ -35,6 +36,7 @@ from hv_game.server.security import (
     is_json,
     is_local,
     same_origin,
+    visitor_key,
 )
 
 WEB_DIR = ROOT / "web"
@@ -74,6 +76,10 @@ def create_app(
     settings = settings or Settings()
     limiter = RateLimiter(settings.rate_per_minute, settings.rate_per_day)
     failures = FailureLimit(settings.failed_codes_per_hour)
+    # Below the global cap, so one visitor alone can never fill the global window (and lock everybody out).
+    address_failures = AddressFailureLimit(
+        min(settings.failed_codes_per_address, max(1, settings.failed_codes_per_hour - 1))
+    )
     state: dict = {"knowledge": knowledge}
     app = FastAPI(title="HV Safety Trainer v1.1", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -83,6 +89,9 @@ def create_app(
     def visitor(request: Request) -> str:
         peer = request.client.host if request.client else None
         return client_address(peer, request.headers.getlist("x-forwarded-for"), settings.trusted_proxy_hops)
+
+    def lockout(wait: float, message: str) -> JSONResponse:
+        return _error(429, f"{message} Wait {round(wait)} s and try again.", {"Retry-After": str(round(wait))})
 
     def allowed(request: Request) -> bool:
         """With an access code configured everybody needs it; without one only localhost may ask."""
@@ -116,19 +125,21 @@ def create_app(
             return _error(503, "The assistant is not configured on this server.")
         if not allowed(request):
             return _error(403, "The assistant answers only on localhost unless the server has an access code.")
-        wait = limiter.check(visitor(request))
-        if wait:
-            return _error(
-                429, f"Too many questions. Wait {round(wait)} s and try again.", {"Retry-After": str(round(wait))}
-            )
-        if code():
+        key = visitor_key(visitor(request))
+        if code():  # the lock-outs come first: a refused request uses none of the visitor's question quota
+            wait = address_failures.wait(key)
+            if wait:
+                return lockout(wait, "Too many wrong access codes from your address.")
             wait = failures.wait()
             if wait:
-                message = f"Too many wrong access codes on this server. Wait {round(wait)} s and try again."
-                return _error(429, message, {"Retry-After": str(round(wait))})
-            if not code_matches(request.headers.get("x-access-code"), code()):
-                failures.record()
-                return _error(401, "Wrong or missing access code.")
+                return lockout(wait, "Too many wrong access codes on this server.")
+        wait = limiter.check(key)
+        if wait:
+            return lockout(wait, "Too many questions.")
+        if code() and not code_matches(request.headers.get("x-access-code"), code()):
+            address_failures.record(key)
+            failures.record()
+            return _error(401, "Wrong or missing access code.")
         raw = bytearray()
         async for part in request.stream():  # stop reading past the limit, also without a Content-Length
             raw += part

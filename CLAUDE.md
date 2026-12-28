@@ -212,10 +212,12 @@ Two halves joined by one JSON file:
   in `data/`, gitignored). `src/hv_game/server/`: `app.py` (`create_app`: static `web/` at `/` and `/play/`,
   `GET /api/assistant/status`, `POST /api/assistant`; LLM errors become short messages, never exception text) and
   `security.py` (pure: `host_name` (also used by main.py), `client_address`, `is_local`, `is_json`,
-  `same_origin`, constant-time `code_matches`, `RateLimiter`, `FailureLimit`; the POST answers 415 to a non-JSON
+  `same_origin`, constant-time `code_matches`, `visitor_key` (IPv6 by /64), `RateLimiter`, `AddressFailureLimit`,
+  `FailureLimit`; the POST answers 415 to a non-JSON
   Content-Type and 403 to a cross-origin Origin).
-  Protection: with `HVGAME_ACCESS_CODE` set every question needs it (`X-Access-Code`), and wrong codes have a global
-  hourly limit; without one only localhost (Host header and client address, never behind a proxy) may ask;
+  Protection: with `HVGAME_ACCESS_CODE` set every question needs it (`X-Access-Code`), and wrong codes have a
+  per-visitor hourly cap checked before the global one (kept below it), both before the rate limit (a locked-out
+  request uses no quota); without one only localhost (Host header and client address, never behind a proxy) may ask;
   per-visitor rate limit and size limits; the client address is the socket peer, or behind a proxy the
   `HVGAME_TRUSTED_PROXY_HOPS`-th X-Forwarded-For entry from the right (1 on Render; never uvicorn's
   `--proxy-headers`/`--forwarded-allow-ips`, which trust the client-written leftmost entry); the OpenRouter key's spending
