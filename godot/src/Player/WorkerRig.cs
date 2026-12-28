@@ -163,7 +163,6 @@ namespace HvGame.Player
         private static void Shining(Painted part, Color glow)
         {
             var colour = part.Finish == WorkerFinish.Reflective ? glow + Shine : glow;
-            part.Material.EmissionEnabled = colour.R + colour.G + colour.B > 0;
             part.Material.Emission = colour;
         }
 

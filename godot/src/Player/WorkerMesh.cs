@@ -44,7 +44,11 @@ namespace HvGame.Player
 
         /// <summary>A rounded surface; <c>Shade</c> is 1 in the open and less in folds and corners.</summary>
         public sealed record Refined(string Name, Vector3[] Points, Vector3[] Normals, Vector3[] Right, Vector2[] Uv, float[] Shade,
-            int[] Joints, float[] Weights, int[] Index, IReadOnlyList<Coarse> Coarser);
+            int[] Joints, float[] Weights, int[] Index, IReadOnlyList<Coarse> Coarser)
+        {
+            /// <summary>A colour of its own for each point (sRGB 0xRRGGBB), or null: the material's.</summary>
+            public uint[]? Colours { get; init; }
+        }
 
         private readonly record struct Face(int A, int B, int C, int Part)
         {

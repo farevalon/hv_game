@@ -58,6 +58,9 @@ namespace HvGame.Player
 
         /// <summary>Hair and moustache.</summary>
         Hair,
+
+        /// <summary>Belt, radio, badge, chin strap (<see cref="WorkerKit"/>).</summary>
+        Kit,
     }
 
     /// <summary>
@@ -99,6 +102,7 @@ namespace HvGame.Player
         /// <summary>What the material <paramref name="name"/> of Worker.glb is made of without protective equipment.</summary>
         public static WorkerFinish FinishOf(string name, bool onHead) => (name, onHead) switch
         {
+            (WorkerKit.Name, _) => WorkerFinish.Kit,
             (WorkerShape.Helmet, true) => WorkerFinish.Plastic,
             (WorkerShape.Skin, true) => WorkerFinish.Face,
             (_, true) => WorkerFinish.Hair,

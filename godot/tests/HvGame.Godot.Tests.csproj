@@ -58,6 +58,8 @@
     <Compile Include="../src/Player/WorkerLook.cs" Link="Game/Player/WorkerLook.cs" />
     <Compile Include="../src/Player/WorkerMesh.cs" Link="Game/Player/WorkerMesh.cs" />
     <Compile Include="../src/Player/WorkerShape.cs" Link="Game/Player/WorkerShape.cs" />
+    <Compile Include="../src/Player/WorkerKit.cs" Link="Game/Player/WorkerKit.cs" />
+    <Compile Include="../src/Player/ToolSwap.cs" Link="Game/Player/ToolSwap.cs" />
     <Compile Include="../src/Player/WorkerHold.cs" Link="Game/Player/WorkerHold.cs" />
     <Compile Include="../src/Player/WorkerMotion.cs" Link="Game/Player/WorkerMotion.cs" />
     <Compile Include="../src/Player/ShadeSpots.cs" Link="Game/Player/ShadeSpots.cs" />

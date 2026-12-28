@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot: smooth tool changes, better people and tools (T-393)
+
+- T-393: a tool change no longer builds meshes or materials: they are made once and drawn once behind the start screen. The hand
+  lowers the old tool and raises the new one in 0.25 s, in both views; the rules have the new tool at once. The worker has a belt
+  with pouch, pockets with badge and radio, a chin strap and laced boots; the tools show displays, leads, labels, hoses and joints,
+  larger in first person, and gloves have a rolled cuff.
+
 ### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), not merged yet)
 
 #### Added

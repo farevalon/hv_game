@@ -45,7 +45,7 @@ namespace HvGame.RuntimeTests
                 actions.Game.Equipped.Add(id);
             }
             actions.Game.Held = "lv_tester";
-            await RuntimeWorld.PhysicsFrames(5);
+            await RuntimeWorld.PhysicsFrames(20); // the hand has come up
             AssertThat(worker.Visor!.Visible).IsTrue();
             if (worker.Rig!.HandsSplit) // not headless: meshes cannot be read back
             {
@@ -77,6 +77,40 @@ namespace HvGame.RuntimeTests
             actions.View = ViewMode.Third;
             await RuntimeWorld.PhysicsFrames(2);
             AssertThat(rig.ViewModel.Visible).IsFalse();
+        }
+
+        /// <summary>T-393: after the first frames a change of the tool makes no mesh, no material and no node.</summary>
+        [TestCase]
+        public async Task AChangeOfTheToolMakesNothingNew()
+        {
+            var (rig, actions) = await Worker();
+            var tools = new[] { "hv_detector", "lv_tester", "wooden_broom" };
+            foreach (var id in tools)
+            {
+                actions.Game.Equipped.Add(id);
+            }
+            await RuntimeWorld.PhysicsFrames(30);
+            AssertThat(rig.Camera.GetChildren().OfType<ToolWarmUp>().Any()).IsFalse(); // it has drawn everything and is gone
+            async Task Round()
+            {
+                foreach (var id in tools)
+                {
+                    actions.Game.Held = id;
+                    await RuntimeWorld.PhysicsFrames(1);
+                    AssertThat(actions.Game.Held).IsEqual(id); // the rules do not wait
+                    await RuntimeWorld.PhysicsFrames(20);
+                    AssertThat(rig.Swap.Shown).IsEqual(id);
+                    AssertThat(rig.Swap.Low).IsEqual(0.0);
+                    AssertThat(ReferenceEquals(rig.Worker.Tool!.Mesh, ToolNodes.Tool(id).Mesh) && ReferenceEquals(rig.ViewModel.ToolShown, rig.Worker.Tool.Mesh)).IsTrue();
+                    AssertThat(ReferenceEquals(rig.Worker.Tool.MaterialOverride, ToolNodes.Material)).IsTrue();
+                }
+            }
+            await Round();
+            double Count(Performance.Monitor what) => Performance.GetMonitor(what);
+            var (resources, nodes) = (Count(Performance.Monitor.ObjectResourceCount), Count(Performance.Monitor.ObjectNodeCount));
+            await Round();
+            AssertThat(Count(Performance.Monitor.ObjectResourceCount)).IsLessEqual(resources);
+            AssertThat(Count(Performance.Monitor.ObjectNodeCount)).IsLessEqual(nodes);
         }
 
         private static void Strike(WorldRoot world)
