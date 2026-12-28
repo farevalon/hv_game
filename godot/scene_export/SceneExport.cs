@@ -539,7 +539,7 @@ namespace HvGame.SceneData
         /// <summary>The aim areas of <c>StationBuilder.Build</c>, relative to the part.</summary>
         private static Json? Aim(StationPart p, List<StationPart> live, Dictionary<string, StationTarget> targets, bool centred)
         {
-            const double least = 0.06;
+            const double least = DrawnParts.AimLeastM;
             switch (p.Kind)
             {
                 case StationPartKind.Live:
@@ -548,7 +548,7 @@ namespace HvGame.SceneData
                         ["kind"] = "live", ["label"] = p.Label, ["index"] = live.IndexOf(p), ["target"] = p.LiveTarget, ["at"] = Middle(p.H), ["size"] = new[] { p.W, p.H, p.D },
                     };
                 case StationPartKind.Screen:
-                    return new Json { ["kind"] = "screen", ["label"] = "SCADA screen", ["at"] = Vector3.Zero, ["size"] = new[] { p.W, p.H, 0.05 } };
+                    return new Json { ["kind"] = "screen", ["label"] = "SCADA screen", ["at"] = Vector3.Zero, ["size"] = new[] { p.W, p.H, DrawnParts.ScreenAimM } };
                 case StationPartKind.Target:
                     var (w, h, d) = (Math.Max(p.W, least), Math.Max(p.H, least), Math.Max(p.D, least));
                     return new Json
@@ -572,12 +572,13 @@ namespace HvGame.SceneData
             switch (p.Shape)
             {
                 case StationShape.Sphere when p.Look == Look.Smoke:
-                    var puff = book.Shape($"puff {SceneJson.Number(1.5 * p.W)}", new Json { ["type"] = "puff", ["size"] = 1.5 * p.W });
-                    return new[] { new Drawn(puff, book.Look(p.Look with { Alpha = 0.6 }), Middle(p.W), Quaternion.Identity) };
+                    var wide = DrawnParts.PuffWide * p.W;
+                    var puff = book.Shape($"puff {SceneJson.Number(wide)}", new Json { ["type"] = "puff", ["size"] = wide });
+                    return new[] { new Drawn(puff, book.Look(p.Look with { Alpha = DrawnParts.PuffAlpha }), Middle(p.W), Quaternion.Identity) };
                 case StationShape.Insulator:
                     return Insulator(book, p.W / 2, p.H, p.Look);
                 case StationShape.Disc:
-                    return new[] { Cylinder(book, p.W, Math.Max(p.D, 0.002), DrawnParts.DiscSides, book.Look(p.Look), Vector3.Zero, About(Vector3.UnitX, Math.PI / 2)) };
+                    return new[] { Cylinder(book, p.W, Math.Max(p.D, DrawnParts.DiscLeastM), DrawnParts.DiscSides, book.Look(p.Look), Vector3.Zero, About(Vector3.UnitX, Math.PI / 2)) };
                 case StationShape.Plane:
                     var plane = book.Shape($"plane {SceneJson.Number(p.W)} x {SceneJson.Number(p.H)}", new Json { ["type"] = "plane", ["size"] = new[] { p.W, p.H } });
                     return new[] { new Drawn(plane, book.Look(p.Look, Finish.Unlit), Vector3.Zero, Quaternion.Identity) }; // a display

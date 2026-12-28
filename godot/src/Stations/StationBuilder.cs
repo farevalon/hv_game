@@ -198,7 +198,7 @@ namespace HvGame.Stations
                         node.AddChild(liveArea);
                         break;
                     case StationPartKind.Screen:
-                        var screen = AimArea.Box(part.W, part.H, 0.05);
+                        var screen = AimArea.Box(part.W, part.H, DrawnParts.ScreenAimM);
                         screen.Position = new Vector3(0, -(float)part.H / 2, 0);
                         screen.Screen = true;
                         screen.Hit = new Hit(station, null, "SCADA screen", "The SCADA overview of the installation.");
@@ -220,10 +220,10 @@ namespace HvGame.Stations
                 }
                 var node = built.Parts[t.Name];
                 var part = plan.Parts.First(p => p.Name == t.Name && p.Kind == StationPartKind.Target);
-                var area = AimArea.Box(Math.Max(part.W, 0.06), Math.Max(part.H, 0.06), Math.Max(part.D, 0.06));
+                var area = AimArea.Box(Math.Max(part.W, DrawnParts.AimLeastM), Math.Max(part.H, DrawnParts.AimLeastM), Math.Max(part.D, DrawnParts.AimLeastM));
                 if (part.Shape is StationShape.Disc or StationShape.Plane or StationShape.Sign)
                 {
-                    area.Position = new Vector3(0, -(float)Math.Max(part.H, 0.06) / 2, 0); // centred parts
+                    area.Position = new Vector3(0, -(float)Math.Max(part.H, DrawnParts.AimLeastM) / 2, 0); // centred parts
                 }
                 area.Hit = hit;
                 node.AddChild(area);
@@ -263,8 +263,8 @@ namespace HvGame.Stations
                     node.AddChild(new MeshInstance3D
                     {
                         Name = "Mesh",
-                        Mesh = new QuadMesh { Size = new Vector2(1.5f * (float)part.W, 1.5f * (float)part.W) },
-                        MaterialOverride = Flames.Smoke(part.Look.Colour, 0.6f),
+                        Mesh = new QuadMesh { Size = Vector2.One * (float)(DrawnParts.PuffWide * part.W) },
+                        MaterialOverride = Flames.Smoke(part.Look.Colour, (float)DrawnParts.PuffAlpha),
                         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                         Position = new Vector3(0, (float)part.W / 2, 0),
                     });
@@ -292,7 +292,7 @@ namespace HvGame.Stations
                         {
                             TopRadius = (float)part.W / 2,
                             BottomRadius = (float)part.W / 2,
-                            Height = (float)Math.Max(part.D, 0.002),
+                            Height = (float)Math.Max(part.D, DrawnParts.DiscLeastM),
                             RadialSegments = DrawnParts.DiscSides,
                             Rings = 1,
                         },

@@ -5,6 +5,7 @@ import importlib.util
 import json
 import math
 import re
+import struct
 import sys
 from pathlib import Path
 from typing import get_args
@@ -13,7 +14,7 @@ import pytest
 from pydantic import ValidationError
 
 from hv_game.cases.schema import Station
-from hv_game.scene_data import SCENE_PATH, Scene, difference
+from hv_game.scene_data import SCENE_PATH, Scene, difference, load_scene
 from tests.scene_shapes import (
     around,
     box_corners,
@@ -48,12 +49,20 @@ def close(a, b, within=NEAR):
 
 
 def test_the_file_fits_the_schema_and_stays_small():
-    Scene.model_validate(SCENE)
+    load_scene()
     assert SCENE_PATH.stat().st_size < 1_000_000
 
 
 def _cabinet(scene):
     return scene["stations"]["cabinet_24kv"]
+
+
+def _live(scene):
+    return next(p for p in _cabinet(scene)["parts"] if p["kind"] == "live")
+
+
+def _site_live(scene):
+    return next(i for i, p in enumerate(scene["site"]["parts"]) if p["kind"] == "live")
 
 
 @pytest.mark.parametrize(
@@ -72,6 +81,29 @@ def _cabinet(scene):
         (lambda s: s["cases"]["C01"].update(station="nothing"), "no station 'nothing'"),
         (lambda s: s["looks"]["concrete"].pop("tint"), "tint"),
         (lambda s: s["samples"][0]["triangles"].append(0), "triangles"),
+        (lambda s: s["layout"].update(area_m="20"), "area_m"),
+        (lambda s: s["layout"].update(area_m=True), "area_m"),
+        (lambda s: s["cables"]["example"].update(seed=42.5), "seed"),
+        (lambda s: _cabinet(s)["parts"][0].update(obstacle=1), "obstacle"),
+        (lambda s: _cabinet(s)["parts"][0].update(group=None), "null is not allowed: group"),
+        (lambda s: _cabinet(s)["parts"][0].update(kind=None), "kind"),
+        (lambda s: _cabinet(s)["obstacles"]["Cabinet left"].reverse(), "lowest corner comes first"),
+        (lambda s: _live(s).pop("aim"), "needs an aim of the kind live"),
+        (lambda s: _live(s)["aim"].update(index=1), "aim index 1"),
+        (lambda s: _live(s)["aim"].pop("index"), "has its index"),
+        (lambda s: s["site"]["parts"][_site_live(s)]["aim"].update(index=7), "aim index 7"),
+        (lambda s: _live(s)["aim"].pop("size"), "a place and a size"),
+        (lambda s: _live(s).update(at=[0, 0.4, 1.35]), "its live box is not where the part is"),
+        (lambda s: s["stations"]["disconnector"]["groups"][0].update(at=[5, 5, 5]), "its live box is not where"),
+        (lambda s: s["cases"]["C01"]["steps"][0]["obstacles"].update(nothing=[0] * 6), "no obstacle 'nothing'"),
+        (
+            lambda s: s["cases"]["C01"]["steps"][0].update(targets={"nothing": {"label": "x", "point": [0, 0, 0]}}),
+            "no target 'nothing'",
+        ),
+        (lambda s: s["casualty"]["boxes"][0].update(joint="tail"), "joint"),
+        (lambda s: s["casualty"]["poses"]["down"]["joints"].pop("head"), "no joint head"),
+        (lambda s: s["casualty"]["poses"]["down"]["joints"].update(tail={"at": [0, 0, 0]}), "tail"),
+        (lambda s: s["casualty"]["poses"].pop("airway"), "no pose airway"),
         (lambda s: SHAPES and s["shapes"].update(spare={"type": "box", "size": [1, 1, 1]}), "'spare' is not used"),
     ],
 )
@@ -79,7 +111,7 @@ def test_the_schema_finds_what_is_wrong(break_it, message):
     scene = copy.deepcopy(SCENE)
     break_it(scene)
     with pytest.raises(ValidationError, match=re.escape(message)):
-        Scene.model_validate(scene)
+        Scene.model_validate_json(json.dumps(scene))
 
 
 def test_it_covers_the_pool(pool):
@@ -145,6 +177,57 @@ def test_the_axes_formulas_for_a_turn_about_every_axis():
     x, y, z = turned(p, q)
     assert close((-z, x, y), turned((-p[2], p[0], p[1]), (q[2], -q[0], -q[1], q[3])))
     assert close((x, y, -z), turned((p[0], p[1], -p[2]), (-q[0], -q[1], q[2], q[3])))
+
+
+def _glb(path):
+    """The corners and the area-weighted normals of a static .glb in its own scene, by the glTF specification."""
+    data = path.read_bytes()
+    length = struct.unpack_from("<I", data, 12)[0]
+    gltf, binary = json.loads(data[20 : 20 + length]), data[28 + length :]
+
+    def read(index, form, width):
+        accessor = gltf["accessors"][index]
+        start = gltf["bufferViews"][accessor["bufferView"]].get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        values = struct.unpack_from(f"<{accessor['count'] * width}{form}", binary, start)
+        return [values[i : i + width] for i in range(0, len(values), width)]
+
+    node = next(n for n in gltf["nodes"] if "mesh" in n)
+    points, normals = [], []
+    for primitive in gltf["meshes"][node["mesh"]]["primitives"]:
+        scaled = [
+            [a * b for a, b in zip(p, node["scale"], strict=True)]
+            for p in read(primitive["attributes"]["POSITION"], "f", 3)
+        ]
+        own = [turned(p, node["rotation"]) for p in scaled]
+        form = {5123: "H", 5125: "I"}[gltf["accessors"][primitive["indices"]]["componentType"]]
+        index = [i[0] for i in read(primitive["indices"], form, 1)]
+        for a, b, c in ([own[i] for i in index[t : t + 3]] for t in range(0, len(index), 3)):
+            normals.append(
+                cross([q - p for p, q in zip(a, b, strict=True)], [q - p for p, q in zip(a, c, strict=True)])
+            )
+        points += own
+    return points, normals
+
+
+def test_the_props_lie_as_the_page_says():
+    """docs/scene-data.md, Models: sizes after scaling, and which way the A-frame sign and the toolbox lie."""
+    props = {Path(p["file"]).stem: p for p in SCENE["site"]["props"]}
+    want = {"Sign_AFrame": (0.50, 0.90, 0.46), "Toolbox": (0.24, 0.25, 0.61), "TrafficCone": (0.53, 0.50, 0.53)}
+    assert want.keys() == props.keys()
+    page = (ROOT / "docs" / "scene-data.md").read_text(encoding="utf-8")
+    for name, prop in props.items():
+        points, normals = _glb(ROOT / prop["file"])
+        box = around(points)
+        size = [b - a for a, b in zip(box[:3], box[3:], strict=True)]
+        size = [v * prop["height_m"] / size[1] for v in size]
+        assert close(size, want[name], 0.006), (name, size)
+        assert " x ".join(f"{v:.2f}" for v in want[name]) in page
+        if name == "Sign_AFrame":  # its boards are the largest faces: they look along +z and -z
+            assert sum(abs(n[2]) for n in normals) > 5 * sum(abs(n[0]) for n in normals)
+            board = turned((0, 0, 1), prop["turn"])
+            assert close(board, (-math.sqrt(0.5), 0, math.sqrt(0.5)), 1e-4)
+            middle = [-v for v in prop["at"]]  # from the corner towards the middle of the site
+            assert sum(a * b for a, b in zip(board, middle, strict=True)) > 0.999 * math.hypot(*middle)
 
 
 # ---- shapes -----------------------------------------------------------------------------------------------

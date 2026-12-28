@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unreal preparation: C++ rules and the scene as data (T-405-T-409)
+
+#### Added
+
+- T-409: `tests/parity/scene.json`, the scene of version 3 as data for the Unreal and native Unity versions: site, the 13 station types with
+  colliders, aim boxes, texts and effects, shapes, looks and the land outside. `scripts/scene_data.py` writes it from the game's
+  code, `--check` finds a stale file and `--schema` a wrong one. `docs/scene-data.md` has the conversion to both engines, also for models,
+  normal maps and roughness, and what is still untested in Unreal. The game looks and plays as before.
+
 ### Smooth movement, clear texts, tool pictures, full screen, better looks (T-392–T-401, T-403)
 
 #### Changed

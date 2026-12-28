@@ -21,6 +21,15 @@ namespace HvGame.World
         /// <summary>Thickness of a sign's board, how far in front of its middle the first flat layer and the text are, and from layer to layer, metres.</summary>
         public const float BoardM = 0.01f, SignFrontM = 0.006f, SignLayerM = 0.001f;
 
+        /// <summary>A puff of smoke: its card in widths of v1's ball, because the outer third is nearly clear, and its opacity.</summary>
+        public const double PuffWide = 1.5, PuffAlpha = 0.6;
+
+        /// <summary>The least thickness of a disc, metres.</summary>
+        public const double DiscLeastM = 0.002;
+
+        /// <summary>The least side of a target's aim area, and the depth of the one of the SCADA screen, metres.</summary>
+        public const double AimLeastM = 0.06, ScreenAimM = 0.05;
+
         /// <summary>The bare metal back of a sign on the gate leaf: its thickness and its place behind the board, metres.</summary>
         public const float SignBackM = 0.004f, SignBackZ = -0.007f;
 

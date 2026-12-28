@@ -10,9 +10,9 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 SCENE_PATH = Path(__file__).resolve().parents[2] / "tests" / "parity" / "scene.json"
 TOLERANCE = 2e-5
@@ -20,7 +20,27 @@ TOLERANCE = 2e-5
 
 Point = tuple[float, float, float]
 Flat = tuple[float, float]
-Box = tuple[float, float, float, float, float, float]
+Joint = Literal["torso", "head", "upper_r", "fore_r", "upper_l", "fore_l", "thigh_r", "shin_r", "thigh_l", "shin_l"]
+
+PoseName = Literal["stuck", "down", "airway", "recovery"]
+
+
+def _only_true(value: bool) -> bool:
+    if not value:
+        raise ValueError("left out instead of false")
+    return value
+
+
+Yes = Annotated[bool, AfterValidator(_only_true)]
+
+
+def _low_to_high(box: tuple[float, ...]) -> tuple[float, ...]:
+    if any(low > high for low, high in zip(box[:3], box[3:], strict=True)):
+        raise ValueError(f"box {box}: the lowest corner comes first")
+    return box
+
+
+Box = Annotated[tuple[float, float, float, float, float, float], AfterValidator(_low_to_high)]
 """Lowest corner, then highest corner."""
 Colour = Annotated[str, Field(pattern=r"^#[0-9a-f]{6}$")]
 Length = Annotated[float, Field(gt=0)]
@@ -28,9 +48,15 @@ Share = Annotated[float, Field(ge=0, le=1)]
 
 
 class Strict(BaseModel):
-    """No unknown fields."""
+    """No unknown fields, no number as text or true, and no null: what does not apply is left out."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def _no_null(self):
+        if empty := sorted(name for name in self.model_fields_set if getattr(self, name) is None):
+            raise ValueError(f"null is not allowed: {', '.join(empty)}")
+        return self
 
 
 class Placed(Strict):
@@ -133,7 +159,7 @@ class Look(Strict):
         "chain_link",
     ]
     colour: Colour
-    unlit: Literal[True] | None = None
+    unlit: Yes | None = None
     tint: Point | None = None
     alpha: Share | None = None
     emission: Colour | None = None
@@ -173,6 +199,16 @@ class Aim(Strict):
     at: Point | None = None
     size: tuple[Length, Length, Length] | None = None
 
+    @model_validator(mode="after")
+    def _complete(self):
+        if (self.kind == "live") != (self.index is not None):
+            raise ValueError("the aim of a live part has its index, and only that")
+        if self.kind == "target" and self.target is None:
+            raise ValueError("the aim of a target names it")
+        if (self.at is None) != (self.size is None):
+            raise ValueError("an aim box has a place and a size")
+        return self
+
 
 class Sign(Strict):
     text: str = Field(min_length=1)
@@ -189,7 +225,7 @@ class Part(Placed):
     kind: str
     size: tuple[Length, Length, Length] | None = None
     draw: list[Drawn] | None = None
-    obstacle: Literal[True] | None = None
+    obstacle: Yes | None = None
     collider: Literal["solid", "camera_only"] | None = None
     aim: Aim | None = None
 
@@ -201,8 +237,8 @@ class SitePart(Part):
 class StationPart(Part):
     kind: Literal["solid", "detail", "live", "target", "screen"]
     group: str | None = None
-    hidden: Literal[True] | None = None
-    centred: Literal[True] | None = None
+    hidden: Yes | None = None
+    centred: Yes | None = None
     sign: Sign | None = None
 
 
@@ -212,7 +248,7 @@ class Live(Strict):
     box: Box
     deenergisable: bool | None = None
     covered_by: str | None = None
-    victim: Literal[True] | None = None
+    victim: Yes | None = None
     target: str | None = None
 
 
@@ -286,7 +322,7 @@ class Cables(Strict):
 class Group(Strict):
     id: str
     at: Point
-    hidden: Literal[True] | None = None
+    hidden: Yes | None = None
 
 
 class Connection(NamedPiece):
@@ -334,7 +370,7 @@ class Change(Strict):
     shown: bool | None = None
     look: str | None = None
     aim: bool | None = None
-    pose: Literal["stuck", "down", "airway", "recovery"] | None = None
+    pose: PoseName | None = None
     special: Literal["fire_out", "thermogram", "save_reading"] | None = None
 
     @model_validator(mode="after")
@@ -402,7 +438,7 @@ class Station(Strict):
     ladders: list[Ladder]
     effects: list[Effect]
     fire: Fire | None = None
-    casualty: Literal[True] | None = None
+    casualty: Yes | None = None
     emergency_smoke: str | None = None
     alarm_lamp: AlarmLamp | None = None
     hum: Hum | None = None
@@ -429,7 +465,7 @@ class CaseStep(Strict):
 
 class SceneCase(Strict):
     station: str
-    emergency: Literal[True] | None = None
+    emergency: Yes | None = None
     voltage: str
     effect: Literal["smoke", "overheat"] | None = None
     thermal: Thermal | None = None
@@ -440,7 +476,7 @@ class SceneCase(Strict):
 
 
 class JointBox(Strict):
-    joint: str
+    joint: Joint
     size: tuple[Length, Length, Length]
     from_: float = Field(alias="from")
     look: str
@@ -458,7 +494,13 @@ class Head(Strict):
 class Pose(Strict):
     seconds: Length | None = None
     lift_m: float
-    joints: dict[str, Placed]
+    joints: dict[Joint, Placed]
+
+    @model_validator(mode="after")
+    def _all_joints(self):
+        if missing := set(get_args(Joint)) - self.joints.keys():
+            raise ValueError(f"no joint {', '.join(sorted(missing))}")
+        return self
 
 
 class Casualty(Strict):
@@ -467,7 +509,13 @@ class Casualty(Strict):
     model: str
     boxes: list[JointBox]
     head: Head
-    poses: dict[Literal["stuck", "down", "airway", "recovery"], Pose]
+    poses: dict[PoseName, Pose]
+
+    @model_validator(mode="after")
+    def _all_poses(self):
+        if missing := set(get_args(PoseName)) - self.poses.keys():
+            raise ValueError(f"no pose {', '.join(sorted(missing))}")
+        return self
 
 
 Plant = tuple[float, float, Length, Length]
@@ -684,6 +732,7 @@ class Scene(Strict):
             for n in [self.site.overheat.part, *(x.part for x in self.site.live)]
             if n not in site_ids
         )
+        yield from _live_problems("site", self.site.parts, self.site.live, {})
         for name, station in self.stations.items():
             yield from _station_problems(name, station)
         for name, case in self.cases.items():
@@ -691,7 +740,12 @@ class Scene(Strict):
             if station is None:
                 yield f"{name}: no station {case.station!r}"
                 continue
-            yield from (f"{name}: no target {s.target!r}" for s in case.steps if s.target not in station.targets)
+            for step in case.steps:
+                named = [step.target, *(step.targets or {})]
+                yield from (f"{name} {step.step}: no target {t!r}" for t in named if t not in station.targets)
+                yield from (
+                    f"{name} {step.step}: no obstacle {o!r}" for o in step.obstacles or {} if o not in station.obstacles
+                )
         yield from (
             f"no case has the station {s!r}" for s in self.stations.keys() - {c.station for c in self.cases.values()}
         )
@@ -729,8 +783,28 @@ def _station_problems(name: str, station: Station) -> Iterator[str]:
     yield from (f"{name}: no target {t!r}" for t in targets if t not in station.targets)
     if sorted(station.obstacles) != sorted(p.id for p in station.parts if p.obstacle):
         yield f"{name}: obstacles and the parts that are one differ"
-    if [x.part for x in station.live] != [p.id for p in station.parts if p.kind == "live"]:
+    yield from _live_problems(name, station.parts, station.live, {g.id: g.at for g in station.groups})
+
+
+def _live_problems(name: str, parts: list, live: list[Live], groups: dict[str, Point]) -> Iterator[str]:
+    """The rules count live parts by their place in the list, so the parts, their aim and the list must agree."""
+    own = [p for p in parts if p.kind == "live"]
+    if [x.part for x in live] != [p.id for p in own]:
         yield f"{name}: live parts and the parts that are one differ"
+        return
+    for index, (part, entry) in enumerate(zip(own, live, strict=True)):
+        if part.aim is None or part.aim.kind != "live":
+            yield f"{name} {part.id}: a live part needs an aim of the kind live"
+        elif part.aim.index != index:
+            yield f"{name} {part.id}: aim index {part.aim.index}, but it is number {index} of the live parts"
+        if part.size is None or part.turn is not None:
+            yield f"{name} {part.id}: a live part has a size and no turn"
+            continue
+        (w, h, d), group = part.size, groups.get(getattr(part, "group", None), (0, 0, 0))
+        x, y, z = (a + g for a, g in zip(part.at, group, strict=True))
+        want = (x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2)
+        if any(abs(a - b) > 10 * TOLERANCE for a, b in zip(entry.box, want, strict=True)):
+            yield f"{name} {part.id}: its live box is not where the part is"
 
 
 def load_scene(path: Path = SCENE_PATH) -> Scene:
