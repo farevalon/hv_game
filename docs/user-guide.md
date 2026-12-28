@@ -549,8 +549,8 @@ To remove the game, delete the folder. Only a small file with your options stays
 
 ### Starting a run (version 3)
 
-The start screen lists the five stations, the controls and three options: **Sound**, **Guide me** and **Reduce
-flashing**. The game remembers them. The view always starts in third person.
+The start screen lists the five stations, the controls and the options: the view, **Sound**, **Guide me** and **Reduce
+flashing**. They are on the pause screen too, and the game remembers them.
 
 - The game always opens with seed 42. For another route, type a number into **Seed** and click **Use this seed**.
 - Click **Start**, then click into the view to look around with the mouse.
@@ -566,7 +566,7 @@ The keys are the same as in the [table for `/play/`](#controls), with these diff
 
 - After you close a panel, click into the view again to look around with the mouse.
 - `T` hides or shows the task panel. No legend replaces it.
-- Switching to another window does not pause the game: press `Esc` first.
+- Switching to another window pauses the game.
 
 A gamepad is bound too, but it is not part of the tests: left stick moves (press it to walk faster), right stick looks, `A`
 acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons change the tool, `Back` changes the view,
@@ -576,11 +576,7 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 
 - **No play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's play
   test and the release v3.0.0 are still open.
-- **Aiming:** there is no crosshair, no outline and no prompt. `E` and `X` act on what is in the middle of the view. The
-  task panel says what to do.
-- **Guide me** shows the numbers in the task panel's route list only, not above the stations.
-- **Sound:** alarms, warnings and the siren work. The transformer hum and the buzz of 24 kV parts are missing, so do not
-  rely on your ears near live parts. Watch the distance meter.
+- **No equipment information.** `E` on a cabinet or another housing does not tell you what it is.
 - **Worker:** the worker does not show the PPE you wear or the tool in your hand, and has no ladder pose or fall. An
   electrocution shows the flash and a fade to black, without the lightning arc.
 - **Kiosk:** the SCADA screen is blank in the scene. Press `E` on it to read it as a list.
