@@ -111,6 +111,19 @@ namespace HvGame.RuntimeTests
             AssertThat(panel.Start.GetGlobalRect().Position.Y).IsGreaterEqual(panel.Scroll.GetGlobalRect().End.Y); // below the scrolling part
             AssertThat(panel.Scroll.ScrollVertical).IsEqual(0);
             AssertControlsReadable(panel);
+            var remote = RuntimeWorld.All<CheckBox>(panel).Single(o => o.Text == StartModel.RemoteMouseLabel); // the last option
+            foreach (var option in RuntimeWorld.All<CheckBox>(panel))
+            {
+                var (row, card) = (option.GetGlobalRect(), panel.Scroll.GetGlobalRect());
+                AssertThat(row.Position.X >= card.Position.X - 1 && row.End.X <= card.End.X + 1)
+                    .OverrideFailureMessage($"{option.Text}: {row} is wider than {card}").IsTrue();
+                AssertThat(row.Size.Y).OverrideFailureMessage($"{option.Text}: {row.Size.Y} px high").IsGreaterEqual(24);
+            }
+            panel.Scroll.EnsureControlVisible(remote);
+            await Layout();
+            AssertInside(remote, panel.Scroll.GetGlobalRect(), "the last option, scrolled to");
+            panel.Scroll.ScrollVertical = 0;
+            await Layout();
             if (width == 1280)
             {
                 var last = RuntimeWorld.All<Label>(panel).First(l => l.Text == HowToPlay.Controls[^1].Text);

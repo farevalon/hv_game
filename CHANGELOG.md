@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows
 #### Changed
 
 - T-377: the mouse looks around right after Start and after a panel closes, without another click.
+- T-377: all options of the start screen fit at 1280 x 720 without scrolling.
 - T-377: the view follows the mouse on every drawn frame instead of 60 times a second.
 
 ### Missing looks of the Godot version (T-372)

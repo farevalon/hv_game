@@ -9,7 +9,7 @@ namespace HvGame.Ui
 {
     /// <summary>
     /// The options of the start and the pause screen (T-370; web/index.html "View, sound, guide and flashing"): the view,
-    /// the graphics quality (T-376), sound, Guide me and Reduce flashing, with the stored choices. A change is reported at once.
+    /// the graphics quality (T-376), sound, Guide me, Reduce flashing and the remote mouse, with the stored choices. A change is reported at once.
     /// </summary>
     public partial class OptionsBox : VBoxContainer
     {
@@ -21,6 +21,11 @@ namespace HvGame.Ui
 
         /// <summary>Icon size in px.</summary>
         private const int IconSize = 20;
+
+        /// <summary>Space above and below a row, px: all options fit at 1280 x 720, and a row stays at least 24 px high to hit.</summary>
+        private const int RowMargin = 2;
+
+        private static readonly string[] RowStyles = { "normal", "pressed", "hover", "hover_pressed", "disabled" };
 
         /// <summary>The theme icons of a check box, whether it is a radio button's, and whether it is ticked.</summary>
         private static readonly (string Name, bool Radio, bool Ticked)[] Icons =
@@ -37,6 +42,7 @@ namespace HvGame.Ui
         public OptionsBox(UserSettings settings, Action<string, bool> changed)
         {
             Name = "Options";
+            AddThemeConstantOverride("separation", 2);
             AddChild(UiTheme.Label(StartModel.OptionsHeading, UiTheme.FontBody, "accent-held"));
             var view = new ButtonGroup();
             var first = settings.View == ViewMode.First;
@@ -108,6 +114,13 @@ namespace HvGame.Ui
                 box.AutowrapMode = TextServer.AutowrapMode.WordSmart; // else its text sets the width of a narrow card
             }
             box.AddThemeColorOverride("font_color", UiTheme.Token("text"));
+            foreach (var style in RowStyles)
+            {
+                box.AddThemeStyleboxOverride(style, new StyleBoxEmpty
+                {
+                    ContentMarginLeft = 4, ContentMarginRight = 4, ContentMarginTop = RowMargin, ContentMarginBottom = RowMargin,
+                });
+            }
             foreach (var (name, radio, ticked) in Icons)
             {
                 box.AddThemeIconOverride(name, Icon(radio, ticked));

@@ -32,7 +32,7 @@ namespace HvGame.Ui
         public const string CasesHeading = "Your 5 stations";
 
         /// <summary>The heading of the options (web/index.html), on the start and the pause screen.</summary>
-        public const string OptionsHeading = "View, graphics, sound, guide and flashing";
+        public const string OptionsHeading = "View, graphics, sound, guide, flashing and mouse";
 
         /// <summary>The two choices of the view (web/index.html).</summary>
         public const string ThirdPersonLabel = "Third person (see your worker)", FirstPersonLabel = "First person";
@@ -50,7 +50,7 @@ namespace HvGame.Ui
         public const string ReduceFlashLabel = "Reduce flashing: a steady red fade instead of the strobe when electrocuted";
 
         /// <summary>The option for a mouse that comes over remote desktop (T-377; version 3 only).</summary>
-        public const string RemoteMouseLabel = "Remote desktop mouse: the pointer stays free; near the window's edge the view keeps turning";
+        public const string RemoteMouseLabel = "Remote desktop mouse: the pointer stays free, the edges turn the view";
 
         /// <summary>The disclaimer at the bottom (web/index.html).</summary>
         public const string Disclaimer =
