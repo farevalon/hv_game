@@ -119,6 +119,7 @@ namespace HvGame
             var scripted = ScriptedRun.Is(args);
             Settings ??= new UserSettings(ScriptedRun.Store(args, () => new ConfigFileStore()));
             Ui.PauseOnFocusLoss = !scripted;
+            Player.DesktopInput.MouseLook = !scripted;
             const string devices = "/proc/bus/input/devices";
             Settings.RemoteLikely = !scripted && Player.RemoteMouse.Likely(
                 System.IO.File.Exists(devices) ? System.IO.File.ReadAllText(devices) : null, OS.GetEnvironment("SESSIONNAME"));

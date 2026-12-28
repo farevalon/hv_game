@@ -27,6 +27,12 @@ namespace HvGame.Player
         /// <summary>True while a dialog blocks play (set by the rig from <c>GameActions.Paused</c>).</summary>
         public Func<bool> IsPaused { get; set; } = () => false;
 
+        /// <summary>
+        /// False in scripted runs (benchmark, pictures, play-through): they never take the pointer from the person at the
+        /// computer, and their view ignores it.
+        /// </summary>
+        public static bool MouseLook { get; set; } = true;
+
         /// <summary>Remote desktop: the pointer is never captured (<see cref="RemoteMouse"/>).</summary>
         public bool Remote { get; set; }
 
@@ -93,7 +99,7 @@ namespace HvGame.Player
                     (_at, _inside) = (motion.Position, true);
                     break;
                 case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
-                    when !Remote && InputBindings.ClickCaptures(Captured, IsPaused()):
+                    when MouseLook && !Remote && InputBindings.ClickCaptures(Captured, IsPaused()):
                     Input.MouseMode = Input.MouseModeEnum.Captured; // a click on the game in play takes the pointer
                     break;
             }

@@ -123,7 +123,7 @@ namespace HvGame.Player
 
         private static void Capture()
         {
-            if (!OS.HasFeature("headless") && DisplayServer.GetName() != "headless")
+            if (DesktopInput.MouseLook && !OS.HasFeature("headless") && DisplayServer.GetName() != "headless")
             {
                 Input.MouseMode = Input.MouseModeEnum.Captured;
             }
