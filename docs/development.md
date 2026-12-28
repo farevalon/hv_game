@@ -741,13 +741,14 @@ branches to clear that.
 core temperatures itself every 5 s (`hv_game.kanban.monitor`, in memory, nothing to set up) and the badge says "PC". The
 temperature limits and tolerance times are the laptop's, described below. The PC has twice the laptop's cores and RAM,
 so its load limits are higher: GREEN below 90 % CPU and RAM, YELLOW from 90 %, RED above 97 % CPU or 93 % RAM for more
-than 3 minutes, or above 99 % CPU / 95 % RAM at once; back to YELLOW below 90 %, to GREEN below 85 %. While GREEN: six
-agents below 65 % CPU, 75 % RAM and 75 °C, four below 80 % CPU and RAM, else two (RAM 85-90 %: light work only).
+than 3 minutes, or above 99 % CPU / 95 % RAM at once; back to YELLOW below 90 %, to GREEN below 85 %. While GREEN: eight
+agents below 65 % CPU, 75 % RAM and 75 °C, six below 80 % CPU and RAM, else three (RAM 85-90 %: light work only).
 Every temperature limit is left only 5 °C lower. If a temperature sensor stops answering, the state never improves, and it
 is at least YELLOW after a minute; the badge shows how many are lost (restart the server if a driver was reloaded). Any Linux computer gets these PC limits.
 `main.py --app` has no monitor. A log named by `HVGAME_HWMON_LOG` wins over the built-in monitor.
 These numbers are the start: while GREEN, add one agent, watch for 3 minutes, and add the next one only if it stayed
-GREEN (YELLOW adds none, RED pauses). The tooltip shows how long the PC has been GREEN; it cannot see when an agent started.
+GREEN (YELLOW adds none, RED pauses). A finished agent may be replaced at once. Measured on 2026-12-28 with up to six
+agents: CPU average below 39 %, cores on average below 62 °C, RAM 15 %. The tooltip shows how long the PC has been GREEN; it cannot see when an agent started.
 
 On the Windows laptop a load monitor outside the repository samples
 CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before

@@ -422,9 +422,9 @@ this section for the project's specifics:
   branch still has it; the badge is dimmed when its source's last commit is over 2 days old.
   `... sync` mirrors tasks to GitHub Issues with `KANBAN_GITHUB_TOKEN` from `.env`. That is outward-facing, so
   run it only when the user asks, and the token must never reach `web/` or `site/`.
-- **Parallel agents (Linux PC):** check the dashboard's health badge (`/kanban/health.json`) first: start with six, four
-  or two agents by load (`PC_LIMITS` in `src/hv_game/kanban/monitor.py`); while GREEN add one, watch for 3 minutes,
-  and add the next only if it stayed GREEN. YELLOW adds none, RED pauses agents. The laptop keeps its own limits.
+- **Parallel agents (Linux PC):** check the dashboard's health badge (`/kanban/health.json`) first: start with eight, six
+  or three agents by load (`PC_LIMITS` in `src/hv_game/kanban/monitor.py`); while GREEN add one, watch for 3 minutes,
+  and add the next only if it stayed GREEN. A finished agent may be replaced at once. YELLOW adds none, RED pauses agents. The laptop keeps its own limits.
 - **Library docs (Context7):** `.mcp.json` registers the Context7 MCP server (remote, `https://mcp.context7.com/mcp`,
   approve it once when Claude Code asks). Before writing or changing code against a library API, look it up there
   instead of relying on memory: `resolve-library-id`, then `query-docs` with the version used here (three.js 0.170,

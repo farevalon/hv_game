@@ -30,11 +30,11 @@ RAMP_SECONDS = 180
 """Watch a GREEN computer this long after adding an agent before adding the next one (user rule)."""
 
 PC_LIMITS = LIMITS | {
-    "green": "CPU (rolling average) below 90 % and RAM below 90 %: work may start (six agents below 65 % CPU, 75 % "
-    "RAM and 75 \u00b0C; four below 80 % CPU and 80 % RAM; else two, and with RAM 85-90 % only light work, "
+    "green": "CPU (rolling average) below 90 % and RAM below 90 %: work may start (eight agents below 65 % CPU, 75 % "
+    "RAM and 75 \u00b0C; six below 80 % CPU and 80 % RAM; else three, and with RAM 85-90 % only light work, "
     "no browser tests or Unity builds)",
     "more agents": "these numbers are the start: while GREEN, add one agent, watch for 3 minutes, and add the next one "
-    "only if it stayed GREEN; YELLOW adds none, RED pauses agents",
+    "only if it stayed GREEN; a finished agent may be replaced at once; YELLOW adds none, RED pauses agents",
     "yellow": "CPU 90-97 % or RAM 90-93 %: start nothing new, let running steps finish",
     "red": "CPU above 97 % or RAM above 93 % for more than 3 minutes, or CPU above 99 % / RAM above 95 % at once: "
     "pause agents after their current command; back to YELLOW below 90 % CPU and 90 % RAM, to GREEN below 85 % "

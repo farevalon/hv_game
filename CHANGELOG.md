@@ -19,6 +19,8 @@ All notable changes to this project are documented here. The format follows
   no longer calls the pointer lock emulated.
 - T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of version 2 as a
   maintainer decision (2026-12-24), which version 3 follows; the collider stays v1's 0.25 m square box.
+- T-363: the PC starts with eight, six or three agents by load (was six, four or two), after up to six agents kept the
+  CPU average below 39 % and the cores below 62 °C on average; a finished agent may be replaced at once.
 
 #### Fixed (review)
 
