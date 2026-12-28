@@ -50,5 +50,53 @@ namespace HvGame.GodotTests
         [TestCase(true, false, true, false)] // remote desktop: never
         public void PlayTakesThePointerWithoutAClick(bool wasPaused, bool paused, bool remote, bool expected) =>
             Assert.That(InputBindings.TakesPointer(wasPaused, paused, remote), Is.EqualTo(expected));
+
+        [Test]
+        public void TheFreePointersMovementTurnsTheView()
+        {
+            var pointer = new FreePointer();
+            Assert.That(pointer.Move(600, 300, 0, false), Is.EqualTo((0.0, 0.0)), "the first position is no movement");
+            Assert.That(pointer.Move(610, 295, 0.02, false), Is.EqualTo((10.0, -5.0)));
+        }
+
+        [Test]
+        public void AfterADialogTheViewNeitherTurnsNorJumps()
+        {
+            var pointer = new FreePointer();
+            pointer.Move(1270, 300, 0, false);
+            Assert.That(pointer.Edge(1280, 720, 0.1).X, Is.GreaterThan(0.9));
+            pointer.Forget(); // a dialog opened; its panel keeps the events
+            Assert.That(pointer.Edge(1280, 720, 0.5), Is.EqualTo((0.0, 0.0)));
+            Assert.That(pointer.Move(640, 500, 0.6, false), Is.EqualTo((0.0, 0.0)));
+            Assert.That(pointer.Move(641, 500, 0.62, false), Is.EqualTo((1.0, 0.0)));
+        }
+
+        [Test]
+        public void MovementInADialogIsForgotten()
+        {
+            var pointer = new FreePointer();
+            Assert.That(pointer.Move(1270, 300, 0, true), Is.EqualTo((0.0, 0.0)));
+            Assert.That(pointer.Edge(1280, 720, 0.1), Is.EqualTo((0.0, 0.0)));
+        }
+
+        [Test]
+        public void APointerThatRestsAtAnEdgeStopsTurning()
+        {
+            var pointer = new FreePointer();
+            pointer.Move(1279, 360, 0, false);
+            Assert.That(pointer.Edge(1280, 720, FreePointer.EdgeSeconds).X, Is.GreaterThan(0.9));
+            Assert.That(pointer.Edge(1280, 720, FreePointer.EdgeSeconds + 0.1), Is.EqualTo((0.0, 0.0)));
+            pointer.Move(1278, 360, 3, false);
+            Assert.That(pointer.Edge(1280, 720, 3.1).X, Is.GreaterThan(0.9), "a small movement goes on");
+        }
+
+        [Test]
+        public void APointerThatComesBackElsewhereDoesNotJump()
+        {
+            var pointer = new FreePointer();
+            pointer.Move(1270, 360, 0, false);
+            Assert.That(pointer.Move(200, 360, 1, false), Is.EqualTo((0.0, 0.0)));
+            Assert.That(pointer.Move(500, 360, 1.05, false), Is.EqualTo((300.0, 0.0)), "a fast movement still counts");
+        }
     }
 }

@@ -54,6 +54,11 @@ All notable changes to this project are documented here. The format follows
 - T-377: all options of the start screen fit at 1280 x 720 without scrolling.
 - T-377: the view follows the mouse on every drawn frame instead of 60 times a second.
 
+#### Fixed
+
+- T-377: over remote desktop the view no longer turns by itself or jumps after a panel closes, nor when the pointer comes
+  back into the window at another place. A pointer resting at an edge stops turning the view after 2 seconds.
+
 ### Missing looks of the Godot version (T-372)
 
 - An electrocuted worker jerks, falls and lies on the ground until the respawn, then stands again at the station. The body

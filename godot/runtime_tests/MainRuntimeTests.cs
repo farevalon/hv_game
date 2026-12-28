@@ -64,6 +64,36 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public async Task AfterADialogTheRemoteMouseNeitherTurnsNorJumps() // T-377
+        {
+            var main = AutoFree(await LoadMain())!;
+            var actions = main.World!.Actions;
+            main.Ui.Flow!.Start();
+            main.World.Rig.SetRemoteMouse(true);
+            await RuntimeWorld.PhysicsFrames(2);
+            var size = main.GetViewport().GetVisibleRect().Size;
+            void MoveTo(float x, float y) => main.GetViewport().PushInput(
+                new InputEventMouseMotion { Position = new Vector2(x, y) * size, GlobalPosition = new Vector2(x, y) * size }, true);
+
+            var yaw = actions.Yaw;
+            MoveTo(0.999f, 0.5f);
+            await RuntimeWorld.PhysicsFrames(5);
+            AssertThat(actions.Yaw).IsNotEqual(yaw); // near the edge the view turns
+
+            await RuntimeWorld.Press(InputBindings.Inventory);
+            AssertThat(actions.Paused).IsTrue();
+            MoveTo(0.5f, 0.5f); // over the panel, which keeps the event
+            await RuntimeWorld.Press(InputBindings.Pause);
+            AssertThat(actions.Paused).IsFalse();
+            var (closedYaw, closedPitch) = (actions.Yaw, actions.Pitch);
+            await RuntimeWorld.PhysicsFrames(5);
+            MoveTo(0.3f, 0.6f);
+            await RuntimeWorld.PhysicsFrames(5);
+            AssertThat(actions.Yaw).IsEqual(closedYaw);
+            AssertThat(actions.Pitch).IsEqual(closedPitch);
+        }
+
+        [TestCase]
         public async Task AGameOverShowsTheReportAfterTheDeathSequence()
         {
             var main = AutoFree(await LoadMain())!;

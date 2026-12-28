@@ -131,7 +131,7 @@ namespace HvGame.Player
         /// <summary>
         /// True if a left click takes the pointer (v1's pointer lock on a click): only in play, i.e. not captured yet
         /// and nothing blocks play (<c>GameActions.Paused</c>: a dialog of the UI is open; a click on a panel must not
-        /// leave the game paused with the pointer captured). Closing a dialog never captures by itself (T-338).
+        /// leave the game paused with the pointer captured). Play itself takes the pointer with <see cref="TakesPointer"/> (T-377).
         /// </summary>
         public static bool ClickCaptures(bool captured, bool paused) => !captured && !paused;
 

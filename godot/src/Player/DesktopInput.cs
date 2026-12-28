@@ -20,8 +20,7 @@ namespace HvGame.Player
         private const float StickDeadzone = 0.2f;
         private Vector2 _pointer;
         private int _cycle;
-        private Vector2 _at;    // the free pointer in the window (RemoteMouse)
-        private bool _inside;   // false until it moves in the window, and after it left
+        private readonly FreePointer _free = new(); // remote desktop
         private readonly HashSet<string> _pressed = new();
 
         /// <summary>True while a dialog blocks play (set by the rig from <c>GameActions.Paused</c>).</summary>
@@ -92,11 +91,8 @@ namespace HvGame.Player
                     _pointer += motion.Relative;
                     break;
                 case InputEventMouseMotion motion when Remote:
-                    if (_inside && !IsPaused())
-                    {
-                        _pointer += motion.Position - _at;
-                    }
-                    (_at, _inside) = (motion.Position, true);
+                    var (x, y) = _free.Move(motion.Position.X, motion.Position.Y, Now, IsPaused());
+                    _pointer += new Vector2((float)x, (float)y);
                     break;
                 case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
                     when MouseLook && !Remote && InputBindings.ClickCaptures(Captured, IsPaused()):
@@ -115,7 +111,7 @@ namespace HvGame.Player
         {
             if (what == NotificationWMMouseExit)
             {
-                _inside = false; // the view stops turning, and coming back elsewhere is no movement
+                _free.Forget(); // the view stops turning, and coming back elsewhere is no movement
             }
         }
 
@@ -130,13 +126,16 @@ namespace HvGame.Player
         /// <summary>The free pointer near an edge of the window, as a stick.</summary>
         private Vector2 Edge()
         {
-            if (!Remote || !_inside || Captured)
+            if (!Remote || Captured)
             {
                 return Vector2.Zero;
             }
             var size = GetViewport().GetVisibleRect().Size;
-            return new Vector2((float)RemoteMouse.Edge(_at.X, size.X), 0.5f * (float)RemoteMouse.Edge(_at.Y, size.Y));
+            var (x, y) = _free.Edge(size.X, size.Y, Now);
+            return new Vector2((float)x, (float)y);
         }
+
+        private static double Now => Time.GetTicksMsec() / 1000.0;
 
         /// <summary>Notes the button actions <paramref name="e"/> presses (no echo) until the next <see cref="Read"/>.</summary>
         public void Latch(InputEvent e)
@@ -153,6 +152,10 @@ namespace HvGame.Player
         /// <summary>This physics frame's actions; the pointer and wheel accumulated since the last call.</summary>
         public ActionFrame Read()
         {
+            if (IsPaused())
+            {
+                _free.Forget(); // the dialog's panels keep the mouse events, so the position would be an old one
+            }
             int? slot = null;
             for (var n = 1; n <= 9; n++)
             {
