@@ -102,6 +102,9 @@ namespace HvGame.SceneData
         public List<AimBall> AimBalls() => _targets.Where(t => t.Value.AimRadiusM != null)
             .Select(t => new AimBall(t.Key, t.Value.Label, Pose.Point(t.Value.Point), t.Value.AimRadiusM!.Value)).ToList();
 
+        /// <summary>Where a step target is now, in the world.</summary>
+        public Point3 TargetPoint(string target) => Pose.Point(_targets[target].Point);
+
         /// <summary>The cables and wires that are seen now.</summary>
         public IEnumerable<SceneConnection> ShownConnections() => Station.Connections.Where(c =>
             (c.Until == null || !_done.ContainsKey(c.Until)) && (c.After == null || _done.ContainsKey(c.After)));
@@ -148,6 +151,15 @@ namespace HvGame.SceneData
             }
             _groups[Station.EmergencySmoke].Shown = on;
             return true;
+        }
+
+        /// <summary>The rules' event <c>climb</c>: the ladder at <paramref name="target"/> stands from now on.</summary>
+        public void RaiseLadder(string target)
+        {
+            foreach (var ladder in Ladders.Where(l => l.Source.Target == target))
+            {
+                ladder.IsRaised = true;
+            }
         }
 
         /// <summary>The step targets as the rules see them now, in the world.</summary>

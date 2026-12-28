@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using HvGame.Rules;
 using Newtonsoft.Json;
@@ -17,8 +18,9 @@ namespace HvGame.SceneData
     }
 
     /// <summary>
-    /// Reads scene.json as strictly as <c>src/hv_game/scene_data.py</c>: an unknown, missing, doubled or empty (null) field, a
-    /// value of another kind, or a name that points to nothing is an error that names its place.
+    /// Reads scene.json. An unknown, missing, doubled or empty (null) field, a value of another kind or out of its range, or a name that
+    /// points to nothing is an error that names its place. The export has checked the file with <c>src/hv_game/scene_data.py</c> before, which
+    /// also checks what only that file's reader needs (looks, casualty, building).
     /// </summary>
     public static class SceneLoader
     {
@@ -43,13 +45,17 @@ namespace HvGame.SceneData
             {
                 throw new SceneFormatException($"scene.json is not a JSON object: {error.Message}", error);
             }
-            if (root["format"] is JValue { Type: JTokenType.Integer } format && (long)format != Format)
+            if (root["format"] is JValue { Type: JTokenType.Integer } format && format.ToString(CultureInfo.InvariantCulture) != Format.ToString(CultureInfo.InvariantCulture))
             {
                 throw new SceneFormatException($"scene.json has the format {format}, this program reads {Format}");
             }
             if (root.Descendants().FirstOrDefault(t => t.Type == JTokenType.Null) is { } empty)
             {
                 throw new SceneFormatException($"scene.json at {Place(root, empty.Path)}: null is not allowed");
+            }
+            if (SceneCheck.Value(root) is { } value)
+            {
+                throw new SceneFormatException($"scene.json at {Place(root, value.Path)}: {value.Problem}");
             }
             SceneFile scene;
             try

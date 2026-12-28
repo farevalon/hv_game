@@ -140,6 +140,12 @@ namespace HvGame.SceneData
 
         /// <summary>Its foot when it stands.</summary>
         public ScenePose Raised { get; }
+
+        /// <summary>It stands: somebody has climbed it.</summary>
+        public bool IsRaised { get; internal set; }
+
+        /// <summary>Its foot now.</summary>
+        public ScenePose World => IsRaised ? Raised : Stored;
     }
 
     /// <summary>A ball around a step target that has no part of its own to aim at.</summary>

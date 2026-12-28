@@ -72,38 +72,57 @@ namespace HvGame.Game
             var built = new List<(SiteProp, GameObject)>();
             foreach (var prop in plan.Props)
             {
-                var prefab = Resources.Load<GameObject>(prop.Resource);
-                if (prefab == null)
+                var place = PlaceProp(prop.Resource, holder.transform, prop.HeightM);
+                if (place == null)
                 {
-                    Debug.LogWarning($"[Site] prop Resources/{prop.Resource} not found (glTFast import missing?); skipped");
                     continue;
                 }
-                var place = new GameObject(prefab.name);
-                place.transform.SetParent(holder.transform, false);
-                var model = Object.Instantiate(prefab, place.transform, false);
-                model.name = prefab.name;
-                foreach (var c in model.GetComponentsInChildren<Collider>(true))
-                {
-                    DestroyNow(c);
-                }
-                var renderers = model.GetComponentsInChildren<Renderer>(true);
-                foreach (var r in renderers)
-                {
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-                    RecolourWithGreybox(r, PropMaterials);
-                }
-                var size = LocalBounds(place.transform, renderers).size;
-                if (size.y > 1e-6f)
-                {
-                    model.transform.localScale *= (float)prop.HeightM / size.y;
-                }
-                var bounds = LocalBounds(place.transform, renderers);
-                model.transform.localPosition -= new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
                 place.transform.localPosition = new Vector3((float)prop.X, 0f, (float)prop.Z);
                 place.transform.localRotation = Quaternion.Euler(0f, (float)prop.YawDeg, 0f);
                 built.Add((prop, place));
             }
             return built;
+        }
+
+        /// <summary>
+        /// One prop under <paramref name="parent"/>, standing at its origin: scaled, centred and recoloured as
+        /// <see cref="BuildProps"/> says; null with a warning if the model is missing. <paramref name="halfTurn"/> turns the model
+        /// by 180 degrees inside, as docs/scene-data.md (Models) wants it for what glTFast has read.
+        /// </summary>
+        internal static GameObject? PlaceProp(string resource, Transform parent, double heightM, bool halfTurn = false)
+        {
+            var prefab = Resources.Load<GameObject>(resource);
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[Site] prop Resources/{resource} not found (glTFast import missing?); skipped");
+                return null;
+            }
+            var place = new GameObject(prefab.name);
+            place.transform.SetParent(parent, false);
+            var model = Object.Instantiate(prefab, place.transform, false);
+            model.name = prefab.name;
+            if (halfTurn)
+            {
+                model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.transform.localRotation;
+            }
+            foreach (var c in model.GetComponentsInChildren<Collider>(true))
+            {
+                DestroyNow(c);
+            }
+            var renderers = model.GetComponentsInChildren<Renderer>(true);
+            foreach (var r in renderers)
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                RecolourWithGreybox(r, PropMaterials);
+            }
+            var size = LocalBounds(place.transform, renderers).size;
+            if (size.y > 1e-6f)
+            {
+                model.transform.localScale *= (float)heightM / size.y;
+            }
+            var bounds = LocalBounds(place.transform, renderers);
+            model.transform.localPosition -= new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            return place;
         }
 
         /// <summary>The renderers' bounds in <paramref name="frame"/>'s space (the eight corners of each world box).</summary>

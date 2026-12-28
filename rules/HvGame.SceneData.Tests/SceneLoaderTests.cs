@@ -95,6 +95,22 @@ namespace HvGame.SceneData.Tests
             yield return Case("obstacles differ", s => ((JObject)Cabinet(s)["obstacles"]!).Properties().First().Remove(), "obstacles");
             yield return Case("live index", s => s["site"]!["parts"]!.First(p => (string?)p["kind"] == "live")["aim"]!["index"] = 7, "place in the list of live parts");
             yield return Case("newer format", s => s["format"] = 2, "format 2");
+            yield return Case("a format of 23 digits", s => s["format"] = JToken.Parse("12345678901234567890123"), "format");
+            yield return Case("a seed too large", s => s["cables"]!["example"]!["seed"] = 5000000000, "cables.example.seed");
+            yield return Case("23 digits", s => s["layout"]!["area_m"] = JToken.Parse("-12345678901234567890123"), "layout.area_m");
+            yield return Case("23 digits in a point", s => Cabinet(s)["parts"]![0]!["at"]![0] = JToken.Parse("1e999"), "parts[0].at");
+            yield return Case("no turn", s => Cabinet(s)["parts"]![0]!["turn"] = new JArray(0, 0, 0, 0), "parts[0].turn", "length 1");
+            yield return Case("a long turn", s => Cabinet(s)["parts"]![0]!["turn"] = new JArray(0, 1, 0, 1), "parts[0].turn", "length 1");
+            yield return Case("corners swapped", s => s["site"]!["live"]![0]!["box"]![0] = 99, "site.live[0].box", "lowest corner");
+            yield return Case("live box elsewhere", s => s["site"]!["live"]![0]!["box"]![5] = 99, "live box is not where the part is");
+            yield return Case("negative size", s => Cabinet(s)["parts"]![0]!["size"]![0] = -1, "parts[0].size", "above 0");
+            yield return Case("no colour", s => s["light"]!["sun"] = "banana", "light.sun", "#rrggbb");
+            yield return Case("nth 0", s => Cabinet(s)["effects"]![0]!["nth"] = 0, "effects[0].nth");
+            yield return Case("unknown emergency effect", s => s["cases"]!["E01"]!["effect"] = "rain", "cases.E01.effect", "smoke or overheat");
+            yield return Case("left-handed", s => s["axes"]!["handedness"] = "left", "axes.handedness");
+            yield return Case("no such corner", s => s["samples"]![0]!["triangles"]![0] = 9999, "sample");
+            yield return Case("target without a name", s => ((JObject)s["stations"]!.SelectMany(t => t.First()["parts"]!).First(p => (string?)p["aim"]?["kind"] == "target")["aim"]!).Remove("target"), "names it");
+            yield return Case("obstacle without a size", s => ((JObject)s["site"]!["parts"]!.First(p => p["obstacle"] != null)).Remove("size"), "need a size");
         }
 
         [TestCaseSource(nameof(Mistakes))]

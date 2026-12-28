@@ -266,3 +266,32 @@ def test_material_smoothness_is_one_minus_v1_roughness() -> None:
         assert _float(text, "_Smoothness") == expected, f"{mat.name}: _Smoothness"
         spec = re.search(r"- _SpecColor: \{r: [\d.]+, g: [\d.]+, b: [\d.]+, a: ([\d.]+)\}", text)
         assert spec and float(spec.group(1)) == expected, f"{mat.name}: _SpecColor.a (Simple Lit's smoothness)"
+
+
+# T-416: glow, transparency and letters of the desktop's scene data, each with its keywords in an asset (else the
+# variant is stripped from the player build).
+SCENE_MATERIALS = {
+    "Glow": {"_EMISSION"},
+    "Translucent": {"_SURFACE_TYPE_TRANSPARENT"},
+    "Letters": {"_EMISSION", "_SURFACE_TYPE_TRANSPARENT"},
+}
+
+
+def test_scene_materials_have_their_keywords() -> None:
+    folder = ASSETS / "Resources" / "Scene"
+    code = (ASSETS / "Scripts" / "Scene" / "SceneLooks.cs").read_text(encoding="utf-8")
+    assert set(re.findall(r'"Scene/(\w+)"', code)) == set(SCENE_MATERIALS) == {m.stem for m in folder.glob("*.mat")}
+    assert set(re.findall(r'"Materials/(\w+)"', code)) == {m.stem for m in _materials()}
+    all_guids = [_guid(m) for m in ASSETS.rglob("*.meta")]
+    for name, keywords in SCENE_MATERIALS.items():
+        mat = folder / f"{name}.mat"
+        text = mat.read_text(encoding="utf-8")
+        assert all_guids.count(_guid(mat.with_name(mat.name + ".meta"))) == 1
+        assert f"  m_Name: {name}\n" in text
+        shader = re.search(r"^  m_Shader: \{fileID: 4800000, guid: ([0-9a-f]{32}), type: 3\}$", text, re.M)
+        assert shader and URP_SHADERS.get(shader.group(1)) == "Simple Lit", name
+        found = re.search(r"m_ValidKeywords:((?:\n  - \w+)*)", text)
+        assert found and set(re.findall(r"\w+", found.group(1))) == keywords, name
+        clear = "_SURFACE_TYPE_TRANSPARENT" in keywords
+        for line in ("- _Surface: 1\n", "- _ZWrite: 0\n", "m_CustomRenderQueue: 3000\n"):
+            assert (line in text) == clear, f"{name}: {line}"
