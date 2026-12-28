@@ -120,7 +120,7 @@ jobs:
         run: |
           sudo chown -R "$(id -u):$(id -g)" unity/Builds
           chmod +x unity/Builds/Linux/HvSafetyTrainer.x86_64
-          tar -czf hv-safety-trainer-linux.tar.gz -C unity/Builds --transform 's,^Linux,hv-safety-trainer,' Linux
+          tar -czf hv-safety-trainer-linux.tar.gz --exclude='*_BackUpThisFolder_*' --exclude='*_BurstDebugInformation_*' -C unity/Builds --transform 's,^Linux,hv-safety-trainer,' Linux
 
       # Before the smoke test, so that a build that fails it can be downloaded and looked at.
       - name: Upload the Linux game
@@ -150,7 +150,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unity-windows
-          path: unity/Builds/Windows
+          path: | # without Unity's folders of debug data, which are not meant to be passed on
+            unity/Builds/Windows
+            !unity/Builds/Windows/*_BackUpThisFolder_*/**
+            !unity/Builds/Windows/*_BurstDebugInformation_*/**
           retention-days: 7
           if-no-files-found: error
 
