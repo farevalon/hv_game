@@ -1,6 +1,6 @@
 // Game rules: route through the selected cases, steps, safety zones, PPE/tools, penalties and the final report.
 // Pure logic (no three.js, no DOM): stations are plain data, results are reported through events.
-import { distanceToBox, judge, classify, REACH_HEIGHT_M } from "./zones.js";
+import { BODY_RADIUS_M, distanceToBox, judge, classify, REACH_HEIGHT_M } from "./zones.js";
 
 export const PENALTY = { live_zone: 40, no_ppe: 20, wrong_answer: 15, missing_items: 10, unsafe_item: 10, order: 5, too_close: 5, heat: 5, burned: 40, outage: 100 };
 export const EMERGENCY_AFTER = 2; // the emergency interrupts the route after this many completed stations
@@ -402,9 +402,10 @@ export class Game {
       this.emit("heat", near.fire.label);
       const charged = this.heatWarned.has(near.index) && !this.heatCharged.has(near.index);
       this.heatWarned.add(near.index);
+      const back = this.stepBackFrom(near);
       this.emit("say", charged
-        ? `Too close to the ${near.fire.label} again: the heat can burn you. Step back. This costs ${PENALTY.heat} points.`
-        : `Too close to the ${near.fire.label}: the heat can burn you. Step back.`, "warning", 4);
+        ? `Too close to the ${near.fire.label} again: the heat can burn you. ${back} This costs ${PENALTY.heat} points.`
+        : `Too close to the ${near.fire.label}: the heat can burn you. ${back}`, "warning", 4);
       if (charged) {
         this.heatCharged.add(near.index);
         this.penalise("heat", `Went closer than ${limits.heat_m} m to the ${near.fire.label} again: its heat can burn you.`, near.index);
@@ -414,6 +415,14 @@ export class Game {
       this.emit("sound", "warning");
       this.warningTimer = WARNING_INTERVAL;
     }
+  }
+
+  /** "Step back." from a fire; while the current step puts it out, with that step's working distance from the body
+   * surface (min_m and max_m are from the body centre). */
+  stepBackFrom({ index, fire }) {
+    const step = this.step;
+    if (index !== this.caseIndex || step?.type !== "use" || step.target !== fire.out) return "Step back.";
+    return `Step back: work from ${step.min_m - BODY_RADIUS_M} to ${step.max_m - BODY_RADIUS_M} m.`;
   }
 
   /**
@@ -581,7 +590,9 @@ export class Game {
       if (other) {
         this.outOfOrder(other);
       } else {
-        this.emit("say", "Move closer to the highlighted part.", "info", 2);
+        const away = Math.ceil(d * 10 - 1e-6) / 10; // never "1 m away" for more than 1 m
+        this.emit("say", goal ? `Too far: the part for this step is ${away} m away, come within ${step.max_m} m. ${step.text}.`
+          : "Move closer to the highlighted part.", "info", goal ? 4 : 2);
       }
       return;
     }
@@ -766,9 +777,19 @@ export class Game {
     } else if (action.kind === "noTool") {
       this.emit("say", "Nothing in hand: select a tool with 1-9 or the mouse wheel (press I to take tools).", "info", 3);
     } else if (action.kind === "idle") {
-      this.emit("say", `Nothing to use the ${label} on here.`, "info", 2);
+      const now = this.idleAdvice(x, z);
+      this.emit("say", now || `Nothing to use the ${label} on here.`, "info", now ? 4 : 2);
     }
     return action;
+  }
+
+  /** What to do instead of X with the tool in hand at the current station, or "" elsewhere. The same words for every
+   * tool, so that they never tell whether it is the right one for a later step. */
+  idleAdvice(x, z) {
+    const step = this.step;
+    if (!step || !this.atStation(x, z)) return "";
+    if (step.type === "choose") return "First decide: press E to answer the question.";
+    return `${step.type === "use" ? "Not here" : "Not yet"}. Now: ${step.text}.`;
   }
 
   /** The player tried a later step's target. Parts can sit 0.4 m apart, so a first press may be a near-miss:

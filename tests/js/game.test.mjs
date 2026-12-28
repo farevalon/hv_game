@@ -490,9 +490,9 @@ function makeSpreadGame() {
 test("a near-miss is out of order only next to a later step's part that is in reach and closer", () => {
   const { game, said } = makeSpreadGame();
   game.interact(-2.8, 0); // next to a part C07 never uses
-  assert.equal(said.at(-1), "Move closer to the highlighted part.");
+  assert.equal(said.at(-1), `Too far: the part for this step is 2.8 m away, come within ${game.step.max_m} m. ${game.step.text}.`);
   game.interact(0, 1.0); // 1.0 m from the isolator (max 0.6), lock 2.0 m away: just a near-miss
-  assert.equal(said.at(-1), "Move closer to the highlighted part.");
+  assert.equal(said.at(-1), `Too far: the part for this step is 1 m away, come within ${game.step.max_m} m. ${game.step.text}.`);
   assert.equal(game.results[0].events.length, 0);
   game.interact(0, 2.6); // 0.4 m from the lock (a later step, max 0.6) and closer to it than to the isolator
   assert.match(said.at(-1), /that is a later step/); // first time: a warning only (could be a near-miss)
@@ -503,7 +503,7 @@ test("a near-miss is out of order only next to a later step's part that is in re
   game.interact(0, 0.2);
   assert.equal(game.step.id, "c07-lock");
   game.interact(0.2, 0.3); // back at the isolator (an earlier step): not out of order
-  assert.equal(said.at(-1), "Move closer to the highlighted part.");
+  assert.equal(said.at(-1), `Too far: the part for this step is 2.8 m away, come within ${game.step.max_m} m. ${game.step.text}.`);
   assert.equal(game.results[0].points, 100 - PENALTY.order);
 });
 
@@ -1088,7 +1088,9 @@ test("X uses the held tool: an interact step that needs it works as with E; no t
   // No tool step here: the isolator is worked with E; X gives feedback and changes nothing.
   assert.equal(game.useAction(hitAt("isolator"), isolator.x, isolator.z).kind, "idle");
   game.useHeldTool(hitAt("isolator"), isolator.x, isolator.z);
-  assert.match(says().at(-1), /Nothing to use the HV voltage detector on here/);
+  assert.equal(says().at(-1), `Not yet. Now: ${game.step.text}.`);
+  game.useHeldTool(null, 0, 8); // away from the station
+  assert.match(says().at(-1), /^Nothing to use the HV voltage detector on here/);
   assert.equal(game.step.id, "c07-disconnect");
   game.interactWith(hitAt("isolator"), isolator.x, isolator.z); // E still does the step
   const lock = game.station.targets.lock;
@@ -2281,4 +2283,41 @@ test("fire: the firelight never counts as a flash and stands still with Reduce f
   const still = [light.intensity, shape()];
   s.animate(0.1, 0.47, true);
   assert.deepEqual([light.intensity, shape()], still);
+});
+
+test("X before its step says what to do now, in the same words for every tool, and costs nothing (T-400)", () => {
+  const pool = POOL;
+  const kase = pool.cases.find((c) => c.id === "C11");
+  const targets = Object.fromEntries(kase.steps.filter((s) => s.target).map((s) => [s.target, { x: 0, y: 1, z: 0 }]));
+  const box = { min: { x: -0.4, y: 0.2, z: -0.1 }, max: { x: 0.4, y: 1, z: 0.1 } };
+  const station = { live: [], targets, approach: { x: 0, z: 0 }, fire: { label: "burning cabinet", box, out: "fire_base" } };
+  const game = new Game({ pool, cases: [kase], stations: [station], seed: 1, start: { x: 0, z: 0 } });
+  const said = [];
+  game.on("say", (text) => said.push(text));
+  const tools = ["co2_extinguisher", "hv_detector", "padlock_tag"];
+  for (const id of tools) game.toggleItem(id);
+  const expected = {
+    "c11-first": "First decide: press E to answer the question.",
+    "c11-alarm": `Not yet. Now: ${kase.steps[1].text}.`,
+    "c11-isolate": `Not yet. Now: ${kase.steps[2].text}.`,
+    "c11-how": "First decide: press E to answer the question.",
+    "c11-extinguish": `Not here. Now: ${kase.steps[4].text}.`,
+  };
+  for (const [id, text] of Object.entries(expected)) {
+    game.stepIndex = kase.steps.findIndex((s) => s.id === id);
+    for (const tool of tools) {
+      game.hold(tool);
+      game.useHeldTool(id === "c11-extinguish" ? null : { station: 0, target: "fire_base", label: "fire", info: "" }, 0, 1.5);
+      assert.equal(said.at(-1), text, `${id} with ${tool}`);
+    }
+  }
+  assert.deepEqual(game.results[0].events, []);
+  assert.equal(game.results[0].points, 100);
+  // In the heat: the working distance only at the step that puts the fire out.
+  game.update(0.1, 0, 0.8);
+  assert.equal(said.at(-1), "Too close to the burning cabinet: the heat can burn you. Step back: work from 1 to 2 m.");
+  game.update(0.1, 0, 3);
+  game.stepIndex = 1;
+  game.update(0.1, 0, 0.8);
+  assert.match(said.at(-1), /again: the heat can burn you\. Step back\. This costs/);
 });

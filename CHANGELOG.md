@@ -29,6 +29,9 @@ All notable changes to this project are documented here. The format follows
   strip of numbers, and the pause screen has the whole list. Messages say INFO, DONE, WARNING or DANGER, stay long enough to read
   and, like the prompt, leave the aimed object free. Questions and summaries have key caps, headings and cards as high as their
   texts, and the status panel shows a picture of the tool in hand.
+- T-400: hints say what to do. `X` with a tool that is not needed yet names the current step instead of "Nothing to use ... here",
+  `E` too far from the part gives its distance and the step, and the heat warning at the extinguishing step gives the working
+  distance of 1 to 2 m. No penalty or value changed.
 
 ### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), merged 2026-12-28)
 
