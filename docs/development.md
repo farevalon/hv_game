@@ -29,7 +29,8 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `tests/test_zones.py`, `tests/js/game.test.mjs` and the C# rules tests (version 2) read them.
   `uv run python scripts/parity.py` regenerates them from the Python implementation and `--check` (also
   `tests/test_parity.py`) fails when they are out of date; review the diff before committing a regenerated file.
-- Trace fixtures (version 2): `tests/parity/traces/*.json`, one scripted run each of release v2.0, recorded from
+- Trace fixtures (version 2): `tests/parity/traces/*.json`, one scripted run each of release v2.0 (or of the full pool,
+  see below), recorded from
   `web/js/game.js` by `node scripts/traces.mjs`. The generator draws the run with `random.js`, builds the stations
   with `stations.js` at the layout slots `main.js` uses (its `APPROACH_M` is read from `main.js`), and plays the
   calls `main.js` makes: frames (`update` + `checkEquip`, with `actionFor`/`useAction`/`hint` when aiming), E, X, I,
@@ -39,7 +40,11 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   effect moves is recorded with the effect). Scenarios: the whole route at full marks and with typical mistakes for
   two seeds that between them play every v2.0 case and both emergencies, plus seed 42 (C11 at slot 2); a death and
   respawn; game over on the third death; a route time-out; an emergency time-out (outage) per emergency; tool
-  switching (1-9, Q, the wheel); an out-of-order near-miss. Positions keep at least 1e-6 m from every boundary
+  switching (1-9, Q, the wheel); an out-of-order near-miss. Version 3 (T-298, T-353): full-pool runs (`release: null`) at
+  full marks and with mistakes for the seeds a greedy search picks so that between them they play all 12 cases and 4
+  emergencies (`full-pool-*-seed-1`, `-3`, `-28`, `-30`), and `casualty` (C10: E on the casualty, `pushFree` with an
+  insulating, a plain and a conductive item, then the case after the isolation). The v2.0 traces stay as they were; the
+  Godot and Unity station tests compare only the stations of the v2.0 traces. Positions keep at least 1e-6 m from every boundary
   (zones, reach windows, station radius, a target's front), as `Math.hypot` and C#'s `Math.Sqrt` can differ by one
   ulp. Case arguments are compared by id (game.js passes a copy of the emergency). The C# `TraceParityTests` replay
   every trace through one serializer (`TraceJson`, game.js's JSON names) and compare events, results, state and
@@ -51,7 +56,9 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   of the two full-marks runs with seeds 1 and 2, the tool switch, the route time-out and game over; every case, life
   and outage of mistakes seed 1, the death and respawn run and the two emergency time-out runs. It also writes `tests/parity/viewmodels.json`: the C06 thermogram and `hotSpot`, a 17 × 17
   grid of `temperatureAt` with its `ironColour`, palette points, `jointReading` of every case with a `thermal` block,
-  `deltaClass` at and 0.01 K around each band edge of the pool's `thermography` (and around `critical_above_c`),
+  `deltaClass` at and 0.01 K around each band edge of the pool's `thermography` (and around `critical_above_c`), nine
+  C12 viewfinder views (T-352: `viewfinderTemperature` over a grid, `viewfinderLabels`, and every text `drawViewfinder`
+  writes with its anchor, measured with thermal.js's fixed-width estimate; one view from the pool's C12 readings),
   `runLabel`, and SCADA snapshots of plain runs (targets at the origin) over every emergency of the pool, played
   right (a snapshot after every move) and timed out (snapshots from the emergency on; the earlier ones repeat the
   played-right run), which cover the relay and gas-gauge branches that v2.0 lacks, plus a run whose alarm list
@@ -119,7 +126,7 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 10 one by its full pat
   distractor charge once per step), plus the emergency's `Effect` passed through from the pool; `Game.Report.cs` the
   report (every field of game.js's `report()`, `RouteTimeLeft` and `Percent` rounded as `Math.round`) and the hint for every step
   type and state. `GameReportTests` reads `web/js/game.js` and fails if `PENALTY`, `EMERGENCY_AFTER`, `MAX_LIVES`,
-  `STATION_RADIUS`, `DEATH_SECONDS`, `WARNING_INTERVAL` or `VERDICT_RANK` changes without its C# twin. The casualty rules of C10 (`touch`, `pushFree`) come with T-199.
+  `STATION_RADIUS`, `DEATH_SECONDS`, `WARNING_INTERVAL`, `VERDICT_RANK`, `TOUCH_REACH_M` or `PUSH_REACH_M` changes without its C# twin. The casualty rules of C10 (`LiveVictim`: E on a casualty still in contact within arm's reach is `touch`, before the station's question; X within `PushReachM` is `pushFree`) are in `Game.Zones.cs`/`Game.Steps.cs`/`Game.Tools.cs` since T-351 (`GameCasualtyTests`).
   `Equipped` is an insertion-ordered set like JavaScript's `Set`, so texts list items in game.js's order.
   `StationData.cs` has the plain station data the scene passes in (approach, live parts with box and voltage, targets
   with optional footprint `box` and `facing`, ladder `stands`) and the aimed `Hit`, with game.js's JSON names;
