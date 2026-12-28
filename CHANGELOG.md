@@ -6,7 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
+### PC setup guide and status docs (T-287, T-288, T-364, T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
+
+#### Changed
+
+- T-364: docs/tools.md explains the Linux setup without sudo: the Python environment in the home folder when the
+  repository is on a FAT drive, Git hooks on a `noexec` drive, and a newer Git (one test needs 2.28).
+- T-365: docs/versions.md lists version 3 (Godot) as in development instead of planned; the headings of #77, #89 and
+  #90 have their merge dates.
+- T-287: CLAUDE.md names every step and every failing check of `scripts/webgl_playthrough.mjs` (Resume, look and V;
+  a failed look, Boot's warning and the template's load error; magenta on the HUD and moved screenshots).
+- T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of versions 2 and 3 as a
+  maintainer decision (2026-12-24); the collider stays v1's 0.25 m square box.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 6,757,032 tokens (136 in / 49,925 out / 177,959 cache write / 6,529,012 cache read), API-equivalent cost $3.73 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #90.
+
+### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), merged 2026-12-28)
 
 #### Added
 
@@ -19,7 +36,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 3,444,530 tokens (82 in / 34,955 out / 132,135 cache write / 3,277,358 cache read), API-equivalent cost $2.41 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
 
-### C# rules gaps and traces for all cases (T-298, T-351–T-354, T-356, T-357) ([#89](https://github.com/farevalon/hv_game/pull/89), not merged yet)
+### C# rules gaps and traces for all cases (T-298, T-351–T-354, T-356, T-357) ([#89](https://github.com/farevalon/hv_game/pull/89), merged 2026-12-28)
 
 #### Added
 
@@ -431,7 +448,7 @@ All notable changes to this project are documented here. The format follows
 Version 2: the Unity WebGL vertical slice (C01 then E04), frozen as tag `v2.0.0`, not published online
 ([Versions](https://farevalon.github.io/hv_game/versions/)).
 
-### Release review of the v2.0.0 slice; v3 assistant plan ([#77](https://github.com/farevalon/hv_game/pull/77), not merged yet)
+### Release review of the v2.0.0 slice; v3 assistant plan ([#77](https://github.com/farevalon/hv_game/pull/77), merged 2026-12-24)
 
 #### Added
 

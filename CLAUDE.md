@@ -132,11 +132,12 @@ Two halves joined by one JSON file:
   loads the built player headless with `scripts/webgl_smoke.mjs` and fails unless Boot logs `[Boot] seed`, because green
   Editor tests do not prove the IL2CPP player works. After the build upload, `scripts/webgl_playthrough.mjs` (same
   server and launch, pointer lock emulated) plays the slice headless: start screen, Start (Enter, Tab + Enter, then
-  clicks down the button's column) until GameRunner logs `[Game] run:`, HUD, I, Esc, W held (verified by GameRunner's
-  `[Player] spawn`/`pos` lines); screenshots and
+  clicks down the button's column) until GameRunner logs `[Game] run:`, HUD, I, Esc, a click on Resume (T-269), look (a
+  click and a mouse move, T-263), W held (verified by GameRunner's `[Player] spawn`/`pos` lines), V (T-265); screenshots and
   console log go to the `webgl-playthrough` artifact (7 days). Steps without a console line are "not verified"; the
-  run fails on console errors, exceptions, page errors, time limits, less than `MOVED_MIN_M` (0.3 m) of movement
-  while W is held, and magenta above `MAGENTA_MAX` (3 %) of a screenshot (T-262). Look at the slice there, not in a laptop browser.
+  run fails on console errors, exceptions, page errors, Boot's "Could not start the game", the template's load error,
+  time limits, a failed look (no pointer lock, or a yaw change of 5 degrees or less), less than `MOVED_MIN_M` (0.3 m) of movement
+  while W is held, and magenta above `MAGENTA_MAX` (3 %) of the HUD or moved screenshot (T-262). Look at the slice there, not in a laptop browser.
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
   `SliceRoute.Route` in `Assets/Scripts/Boot/`, played when the address names no release; not a pool release, since
   a release needs 5 cases; `/v1/play/?seed=35` starts with C01 and draws E04, for comparison), simple geometry; frozen as tag `v2.0.0` (2026-12-24, no GitHub

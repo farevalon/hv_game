@@ -61,6 +61,34 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 uv also installs on macOS with the same `curl` command.
 
+### Without sudo, or with the repository on a FAT drive
+
+The maintainer's Linux PC (Ubuntu 20.04) keeps all tools in the home folder: uv, gh, Node.js, Git LFS and .NET unpacked
+from their official downloads, with the programs linked in `~/.local/bin` (which must be on the `PATH`). Check the
+result with `scripts/check_tools.py`.
+
+**FAT or exFAT drive.** Such a drive has no symbolic links, so `uv sync` stops with *failed to symlink file ...
+Operation not permitted*. `findmnt -T .` shows the type (`vfat`, `exfat`). Keep the Python environment in the home
+folder; set this in every terminal you use for this project (not in `~/.bashrc`: it would apply to all uv projects):
+
+```bash
+export UV_PROJECT_ENVIRONMENT=$HOME/.local/venvs/hv-game UV_LINK_MODE=copy
+uv sync
+```
+
+If the drive is also mounted `noexec`, Git hooks do not run from it: run `uv run pre-commit run --all-files` before
+each commit. Two files under `.agents/skills` and `.claude/skills` are symbolic links that such a drive holds as plain
+text; if the end-of-file hook changes them, restore them with `git checkout -- <file>`. A clone on a Linux file system
+(ext4) needs none of this.
+
+**Old Git.** Ubuntu 20.04 has Git 2.25; `tests/test_kanban_live.py` needs 2.28 or newer (`init.defaultBranch`). Without
+sudo, [micromamba](https://mamba.readthedocs.io/) installs a current Git next to the system's:
+
+```bash
+micromamba create -p ~/.local/opt/git -c conda-forge git
+export PATH=$HOME/.local/opt/git/bin:$PATH      # for this terminal
+```
+
 ## Then
 
 ```bash
