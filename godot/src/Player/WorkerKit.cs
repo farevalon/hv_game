@@ -9,7 +9,7 @@ namespace HvGame.Player
 {
     /// <summary>
     /// The small things that make Worker.glb a worker (T-393): belt with pouch and radio, chest pockets, zip, badge, the helmet's
-    /// chin strap and vents, the boots' toe caps and laces. Each is a thin sheet laid over the rounded surface by rays, with the
+    /// chin strap and sticker, the boots' toe caps and laces. Each is a thin sheet laid over the rounded surface by rays, with the
     /// weights of the triangles below it, so that it follows every pose. What has the colour of the clothes joins that surface;
     /// the rest is one surface <see cref="Name"/> per mesh. Pure (no Godot types); places are in metres as (right, up, front).
     /// </summary>
@@ -125,13 +125,7 @@ namespace HvGame.Player
             kit.Sheet(Name, Strap, from, to, 0.0035f, false);
             kit.Patch(Name, Card, new(0, 1.728f, FarM), Front, 0.036f, 0.026f, 0.002f, 4, 4);
             kit.Patch(Name, Blue, new(0, 1.728f, FarM), Front, 0.03f, 0.009f, 0.0032f, 4, 2);
-            foreach (var side in new[] { -1, 1 })
-            {
-                for (var i = 0; i < 3; i++) // the vents
-                {
-                    kit.Patch(Name, Dark, new(side * FarM, 1.735f, 0.035f + i * 0.02f), new(-side, 0, 0), 0.007f, 0.026f, 0.0012f, 2, 3);
-                }
-            }
+            // No ventilation openings: the same mesh is the insulating helmet (EN 50365), which has none.
         }
 
         private static void Feet(Layer kit)

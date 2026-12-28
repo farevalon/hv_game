@@ -131,12 +131,20 @@ namespace HvGame.Player
             {
                 Add(ToolNodes.Tool(id).Mesh, ToolNodes.Material);
             }
-            if (WorkerMeshes.Arm is { } arm)
+            var materials = new HashSet<Material>();
+            foreach (var look in WorkerLook.Arms)
             {
-                foreach (var finish in new[] { WorkerFinish.Cloth, WorkerFinish.Skin, WorkerFinish.Rubber, WorkerFinish.Leather })
+                if (WorkerMeshes.Arm == null)
                 {
-                    Add(arm, WorkerMeshes.ArmMaterial(WorkerLook.Skin, finish));
+                    Add(ToolNodes.PlainArm(look), ToolNodes.Material);
+                    continue;
                 }
+                materials.Add(WorkerMeshes.SleeveOf(look));
+                materials.Add(WorkerMeshes.GloveOf(look));
+            }
+            foreach (var material in materials)
+            {
+                Add(WorkerMeshes.Arm!, material);
             }
             AddChild(ToolNodes.Visor(System.Numerics.Vector3.Zero));
         }
@@ -212,9 +220,9 @@ namespace HvGame.Player
                 return;
             }
             // The worker's own arm in the suit and glove worn; the cuff belongs to a glove.
-            var glove = WorkerMeshes.ArmMaterial(look.GloveColour, look.Finish(WorkerHands.GloveMaterial, false));
+            var glove = WorkerMeshes.GloveOf(look);
             _arm.Mesh = mesh;
-            _arm.SetSurfaceOverrideMaterial(0, WorkerMeshes.ArmMaterial(look.SuitColour, WorkerFinish.Cloth));
+            _arm.SetSurfaceOverrideMaterial(0, WorkerMeshes.SleeveOf(look));
             _arm.SetSurfaceOverrideMaterial(1, glove);
             _cuff.Mesh = WorkerMeshes.Cuff;
             _cuff.MaterialOverride = glove;

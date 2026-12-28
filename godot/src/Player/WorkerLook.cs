@@ -87,6 +87,12 @@ namespace HvGame.Player
         /// <summary>The gloves' colour (player.js <c>COLOURS.gloves</c>), or the skin's.</summary>
         public uint GloveColour => Gloves switch { WorkerGloves.Insulating => 0xc62828, WorkerGloves.Leather => 0x8d5a2b, _ => Skin };
 
+        /// <summary>Every suit with every glove: all that the first-person arm can show.</summary>
+        public static IEnumerable<WorkerLook> Arms =>
+            from suit in Enum.GetValues<WorkerSuit>()
+            from gloves in Enum.GetValues<WorkerGloves>()
+            select new WorkerLook(suit, false, false, gloves, false, null);
+
         /// <summary>The arc-rated suit and the fleece cover the arms; the workwear has short sleeves.</summary>
         public bool LongSleeves => Suit != WorkerSuit.Work;
 

@@ -31,8 +31,14 @@ namespace HvGame.Player
         /// <summary>The rolled cuff of a glove on <see cref="Arm"/>.</summary>
         public static ArrayMesh? Cuff => _cuff;
 
-        /// <summary>The first-person arm's sleeve or glove, made once per colour and finish.</summary>
-        public static StandardMaterial3D ArmMaterial(uint colour, WorkerFinish finish)
+        /// <summary>The sleeve of the first-person arm.</summary>
+        public static StandardMaterial3D SleeveOf(WorkerLook look) => ArmMaterial(look.SuitColour, WorkerFinish.Cloth);
+
+        /// <summary>The glove, or the bare hand, of the first-person arm.</summary>
+        public static StandardMaterial3D GloveOf(WorkerLook look) => ArmMaterial(look.GloveColour, look.Finish(WorkerHands.GloveMaterial, false));
+
+        /// <summary>A material of the first-person arm, made once per colour and finish.</summary>
+        private static StandardMaterial3D ArmMaterial(uint colour, WorkerFinish finish)
         {
             if (!ArmMaterials.TryGetValue((colour, finish), out var material))
             {

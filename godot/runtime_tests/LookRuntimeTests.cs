@@ -79,7 +79,7 @@ namespace HvGame.RuntimeTests
             AssertThat(rig.ViewModel.Visible).IsFalse();
         }
 
-        /// <summary>T-393: after the first frames a change of the tool makes no mesh, no material and no node.</summary>
+        /// <summary>T-393: after the first frames even the first change of the tool makes no mesh, no material and no node.</summary>
         [TestCase]
         public async Task AChangeOfTheToolMakesNothingNew()
         {
@@ -105,12 +105,18 @@ namespace HvGame.RuntimeTests
                     AssertThat(ReferenceEquals(rig.Worker.Tool.MaterialOverride, ToolNodes.Material)).IsTrue();
                 }
             }
-            await Round();
             double Count(Performance.Monitor what) => Performance.GetMonitor(what);
             var (resources, nodes) = (Count(Performance.Monitor.ObjectResourceCount), Count(Performance.Monitor.ObjectNodeCount));
             await Round();
             AssertThat(Count(Performance.Monitor.ObjectResourceCount)).IsLessEqual(resources);
             AssertThat(Count(Performance.Monitor.ObjectNodeCount)).IsLessEqual(nodes);
+            // Nor do other clothes: every sleeve and glove was made before.
+            foreach (var id in new[] { "arc_suit", "gloves_class0" })
+            {
+                actions.Game.Equipped.Add(id);
+                await RuntimeWorld.PhysicsFrames(3);
+            }
+            AssertThat(Count(Performance.Monitor.ObjectResourceCount)).IsLessEqual(resources);
         }
 
         private static void Strike(WorldRoot world)

@@ -335,6 +335,33 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void TheEquipmentTeachesNothingWrong()
+        {
+            // The insulating helmet (EN 50365) has no openings: only the sticker in front lies on the shell.
+            var head = WorkerKit.Add("Worker_Head", Meshes["Worker_Head"].After, Glb.Unit).Single(p => p.Name == WorkerKit.Name);
+            var shell = head.Points.Select(p => p * Glb.Unit).Where(p => p.Z > 1.68f).ToList();
+            Assert.That(shell, Is.Not.Empty);
+            Assert.That(shell.All(p => MathF.Abs(p.X) < 0.02f && p.Y < -0.1f), Is.True);
+            // The GRP ladder is non-conductive in every part.
+            Assert.That(HandTools.Of("grp_ladder").Select(p => HandTools.Finish(p.Colour)), Has.None.EqualTo(ToolFinish.Metal));
+            Assert.That(HandTools.Of("aluminium_ladder").Select(p => HandTools.Finish(p.Colour)), Has.Some.EqualTo(ToolFinish.Metal));
+            // Bare metal only at the very end: the screwdriver's tip and both probes of the tester.
+            static double Bare(string id, Func<ToolPart, bool> probe)
+            {
+                double Top(bool metal) => HandTools.Of(id).Where(p => p.Shape != ToolShape.Tube && probe(p) && HandTools.Finish(p.Colour) == ToolFinish.Metal == metal)
+                    .Max(p => p.Y + (p.Shape == ToolShape.Box ? p.B : p.C) / 2);
+                return Top(true) - Top(false);
+            }
+            Assert.That(Bare("insulated_tools", _ => true), Is.InRange(0.005, 0.015));
+            Assert.That(Bare("lv_tester", p => p.X > -0.03), Is.InRange(0.001, 0.0041));
+            Assert.That(Bare("lv_tester", p => p.X < -0.03), Is.InRange(0.001, 0.0041));
+            // The earthing lead stays away from the hand on the pole.
+            var set = ToolMesh.Of(HandTools.Of("earthing_set"));
+            var lead = HandTools.Of("earthing_set").First(p => p.Shape == ToolShape.Tube).Colour;
+            Assert.That(set.Points.Where((_, i) => set.Colours[i] == lead).Where(p => p.Y < 0.3f).Min(p => new Vector2(p.X, p.Z).Length()), Is.GreaterThan(0.15));
+        }
+
+        [Test]
         public void TheKitLiesOnTheWorkerInEveryPose()
         {
             foreach (var (mesh, (_, after)) in Meshes)
