@@ -219,9 +219,9 @@ namespace HvGame.Ui
             Outgoing(Device("f3"), 0.3, 0.39, 0.47);
             Transformer("t1", "bus460", 0.52, Bus24, 0.44, Bus460, true);
             Bus("bus460");
-            Outgoing(Device("f5"), 0.1, 0.67, 0.75);
-            Outgoing(Device("panel"), 0.3, 0.67, 0.75);
-            Transformer("t2", "bus240", 0.54, Bus460, 0.71, Bus240, false);
+            Outgoing(Device("f5"), 0.08, 0.67, 0.75);
+            Outgoing(Device("panel"), 0.26, 0.67, 0.75); // further left than v1: its label ran into T2
+            Transformer("t2", "bus240", 0.56, Bus460, 0.71, Bus240, false);
             Bus("bus240");
             if (_model.Bay is { Parent: { } parent } bay && Bays.TryGetValue(parent, out var at))
             {

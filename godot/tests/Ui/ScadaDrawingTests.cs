@@ -63,6 +63,22 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void NoLabelRunsIntoATransformer()
+        {
+            foreach (var (w, h) in new[] { (W, H), (968, 470), (1400, 600) })
+            {
+                var marks = ScadaDrawing.Of(Scada.Model(TestRuns.Pair()), w, h, true, Measure);
+                foreach (var ring in marks.Where(m => m.Kind == ScadaMarkKind.Ring))
+                {
+                    foreach (var label in marks.Where(m => m.Kind == ScadaMarkKind.Text && Math.Abs(m.Y1 - ring.Y1) < ring.X2 + m.Width / 2 && m.X1 < ring.X1))
+                    {
+                        Assert.That(label.X1 + Measure(label.Text, label.Width, label.Bold), Is.LessThan(ring.X1 - 1.5 * ring.X2), $"{label.Text}, {w} x {h}");
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void TheLegendEndsBeforeTheAlarmListAndBelowTheDiagram()
         {
             // In both shapes the drawing gets: the kiosk's screen and the full view.
