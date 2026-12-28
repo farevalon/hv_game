@@ -36,6 +36,8 @@ pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 10 via global.json; see below)
 uv run python scripts/unity.py test       # Unity edit-mode tests, batchmode (--platform playmode|all; play mode runs in CI)
 uv run python scripts/unity.py size       # size check (40 MB budget) of unity/Builds/WebGL, e.g. the CI artifact
+uv run python scripts/unity.py build --target windows|linux   # version 4: desktop player (heavy, CI builds it)
+uv run python scripts/unity.py smoke <player> --seed 42      # headless start of a desktop player, its draw compared with Python
 uv run python scripts/unity.py build      # local WebGL build: heavy, optional, never on the laptop (CI builds it)
 ```
 
@@ -147,6 +149,10 @@ Two halves joined by one JSON file:
   `/unity/` (T-196); WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
   release `v2.0` stays the trace-parity subset. Everything else is in `docs/future-features.md` (v2.1 and later).
 
+- **Unity desktop (`unity/`, version 4, `docs/unity-desktop.md`)**: the same project as version 2. `unity-desktop.yml` builds the Windows and Linux players (Mono)
+  and starts the Linux one headless; `unity.yml` keeps the tests and the WebGL build. `Assets/Scripts/Desktop/`: `DesktopApp` (F11, Quit), `DesktopWindow`,
+  `DesktopSmoke`. A desktop player draws from release v2.0 (`--release=` empty: whole pool, `--seed=`), WebGL plays the slice. A new Unity package needs
+  a row in `THIRD_PARTY_NOTICES.md` (pytest). No Asset Store files, licence files or credentials in the repository.
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
   (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
   page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`
