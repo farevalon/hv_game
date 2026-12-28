@@ -43,19 +43,22 @@ namespace HvGame.Ui
 
         public override void _Draw()
         {
-            if (_model == null)
+            if (_model == null || Size.X < 1 || Size.Y < 1) // drawn once before the layout; a resize redraws it
             {
                 return;
             }
             var font = GetThemeDefaultFont();
             _bold.BaseFont = font;
             double Measure(string text, double size, bool bold) =>
-                (bold ? _bold : font).GetStringSize(text, HorizontalAlignment.Left, -1, (int)size).X;
+                (bold ? _bold : font).GetStringSize(text, HorizontalAlignment.Left, -1, FontSize(size)).X;
             foreach (var m in ScadaDrawing.Of(_model, Size.X, Size.Y, _bright, Measure))
             {
                 Paint(m, m.Bold ? _bold : font);
             }
         }
+
+        /// <summary>Whole pixels, at least 1: the engine reports an error for text of size 0 in a very small view.</summary>
+        private static int FontSize(double size) => Mathf.Max(1, (int)size);
 
         private void Paint(ScadaMark m, Font font)
         {
@@ -91,7 +94,7 @@ namespace HvGame.Ui
                     DrawColoredPolygon(new[] { a, a + new Vector2(-b.X, -b.Y), a + new Vector2(b.X, -b.Y) }, ink);
                     break;
                 case ScadaMarkKind.Text:
-                    var size = (int)m.Width;
+                    var size = FontSize(m.Width);
                     var left = m.Align == ScadaAlign.Right ? font.GetStringSize(m.Text, HorizontalAlignment.Left, -1, size).X : 0;
                     var baseline = (font.GetAscent(size) - font.GetDescent(size)) / 2; // centred on the point's height
                     DrawString(font, a + new Vector2(-left, baseline), m.Text, HorizontalAlignment.Left, -1, size, ink);
