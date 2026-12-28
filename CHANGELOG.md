@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format follows
 
 #### Added
 
+- T-414: `hv-game export --unity` also writes `scene.json` for the player (`--check` covers it), read strictly by the engine-free assembly `HvGame.SceneData`.
+- T-415: all 13 station types and the site as input for the rules, taken from the scene data and equal to every recorded run. The game still draws the old
+  two station types until T-416.
 - T-409: `tests/parity/scene.json`, the scene of version 3 as data for the Unreal and native Unity versions: site, the 13 station types with
   colliders, aim boxes, texts and effects, shapes, looks and the land outside. `scripts/scene_data.py` writes it from the game's
   code, `--check` finds a stale file and `--schema` a wrong one. `docs/scene-data.md` has the conversion to both engines, also for models,

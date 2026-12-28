@@ -12,7 +12,7 @@ section of a substation. English UI only. Status: WIP prototype for a 6–10 h a
 uv sync                                   # install (Python 3.12, dev tools in the dev group)
 uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/, Unity build: /unity/)
 uv run python main.py --no-serve          # only write web/data/cases.json (+ the Unity copy)
-uv run hv-game export --unity            # write unity/Assets/StreamingAssets/cases.json (--check: fail if stale)
+uv run hv-game export --unity            # write cases.json and scene.json to unity/Assets/StreamingAssets (--check: fail if stale)
 uv run hv-game export --godot            # write godot/data/cases.json for version 3 (--check: fail if stale)
 uv run python scripts/scene_data.py       # rewrite tests/parity/scene.json, the scene as data for Unreal/Unity (--check: stale?; --schema: no .NET)
 uv run python scripts/godot_assets.py     # copy web/assets/{models,props,textures} to godot/assets (--check)
@@ -152,7 +152,10 @@ Two halves joined by one JSON file:
 - **Unity desktop (`unity/`, version 4, `docs/unity-desktop.md`)**: the same project as version 2. `unity-desktop.yml` builds the Windows and Linux players (Mono)
   and starts the Linux one headless; `unity.yml` keeps the tests and the WebGL build. `Assets/Scripts/Desktop/`: `DesktopApp` (F11, Quit), `DesktopWindow`,
   `DesktopSmoke`. A desktop player draws from release v2.0 (`--release=` empty: whole pool, `--seed=`), WebGL plays the slice. A new Unity package needs
-  a row in `THIRD_PARTY_NOTICES.md` (pytest). No Asset Store files, licence files or credentials in the repository.
+  a row in `THIRD_PARTY_NOTICES.md` (pytest). `Assets/Scripts/SceneData/`
+  (`HvGame.SceneData`, no UnityEngine, C# 9): `SceneLoader` (strict; a field added to `scene_data.py` is added here too), `StationScene` (any case at any slot;
+  `Data()` equals the traces, `ApplyEffect`), `SiteScene`, and `SceneAxes`, the only conversion to Unity's axes. Never mix it with `StationTemplates`/`SitePlan`, which
+  show the mirror image. `rules/HvGame.SceneData` compiles the same files, `rules/HvGame.SceneData.Tests` tests them in `dotnet test rules`. No Asset Store files, licence files or credentials in the repository.
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
   (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
   page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`
