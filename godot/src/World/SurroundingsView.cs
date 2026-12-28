@@ -47,6 +47,9 @@ namespace HvGame.World
         // Painted once: a new route builds the land again, but not its pictures.
         private static StandardMaterial3D? _grass, _plants;
 
+        /// <summary>Drops the pictures (<see cref="Materials.Clear"/>).</summary>
+        public static void Clear() => (_grass, _plants) = (null, null);
+
         private static StandardMaterial3D GrassMaterial()
         {
             static ImageTexture Picture(int side, byte[] pixels)
