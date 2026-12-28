@@ -158,16 +158,6 @@ RETRY_STATUSES = (502, 503)
 """Upstream statuses retried once: OpenRouter answers 502 "Provider returned an empty response" now and then."""
 
 
-def invoke_with_retry(model, messages: list[BaseMessage]) -> AIMessage:
-    """``model.invoke(messages)``, retried once after a 502/503 from the provider (other errors pass through)."""
-    try:
-        return model.invoke(messages)
-    except Exception as error:  # boundary: only a transient upstream status is retried, the rest is re-raised
-        if getattr(error, "status_code", None) not in RETRY_STATUSES:
-            raise
-        return model.invoke(messages)
-
-
 class TimeBudget:
     """The time left for one question (``settings.time_budget_s``); checked before every model call."""
 
@@ -180,14 +170,30 @@ class TimeBudget:
             raise TimeoutError("the assistant's time budget for this question is used up")
 
 
+def invoke_with_retry(model, messages: list[BaseMessage], budget: TimeBudget | None = None) -> AIMessage:
+    """``model.invoke(messages)``, retried once after a 502/503 from the provider (other errors pass through).
+
+    The retry is a new model call, so it starts only while ``budget`` has time left (else ``TimeoutError``).
+    """
+    try:
+        return model.invoke(messages)
+    except Exception as error:  # boundary: only a transient upstream status is retried, the rest is re-raised
+        if getattr(error, "status_code", None) not in RETRY_STATUSES:
+            raise
+        if budget is not None:
+            budget.check()
+        return model.invoke(messages)
+
+
 def ask(
     request: AskRequest, llm: BaseChatModel, knowledge: Knowledge, settings: Settings, clock=time.monotonic
 ) -> Answer:
     """Answer one question with up to ``settings.max_tool_steps`` rounds of at most ``MAX_CALLS_PER_STEP`` tool calls.
 
     Unknown tools and tool exceptions become tool messages the model can react to. When the cap is reached the model
-    is asked once more, without tools, to answer from what it has. No model call starts after
-    ``settings.time_budget_s`` (``TimeoutError``).
+    is asked once more, without tools, to answer from what it has. No model call (nor a 502/503 retry) starts after
+    ``settings.time_budget_s`` (``TimeoutError``). The calls made are written to the usage log in any case, also
+    when the question times out or fails.
     """
     budget = TimeBudget(settings.time_budget_s, clock)
     sources = SourceList()
@@ -199,52 +205,55 @@ def ask(
     capped = False
     reply: AIMessage | None = None
     results: list[str] = []
-    for step in range(settings.max_tool_steps + 1):
-        budget.check()
-        try:
-            reply = invoke_with_retry(bound, messages)
-        except Exception as error:  # boundary: a provider that fails after tool results gets them as plain text
-            if not results or getattr(error, "status_code", None) not in RETRY_STATUSES:
-                raise
-            joined = "\n\n".join(results)[:MAX_FALLBACK_CHARS]
-            fallback = [*messages[:2], HumanMessage(FALLBACK_NOTE + joined)]
+    try:
+        for step in range(settings.max_tool_steps + 1):
             budget.check()
-            reply = invoke_with_retry(llm, fallback)
+            try:
+                reply = invoke_with_retry(bound, messages, budget)
+            except Exception as error:  # boundary: a provider that fails after tool results gets them as plain text
+                if not results or getattr(error, "status_code", None) not in RETRY_STATUSES:
+                    raise
+                joined = "\n\n".join(results)[:MAX_FALLBACK_CHARS]
+                fallback = [*messages[:2], HumanMessage(FALLBACK_NOTE + joined)]
+                budget.check()
+                reply = invoke_with_retry(llm, fallback, budget)
+                meter.add(reply)
+                break
             meter.add(reply)
-            break
-        meter.add(reply)
-        messages.append(reply)
-        if not reply.tool_calls:
-            break
-        if step == settings.max_tool_steps:
-            capped = True
-            break
-        for index, call in enumerate(reply.tool_calls):
-            name, args = call.get("name", ""), call.get("args") or {}
-            if index >= MAX_CALLS_PER_STEP:  # every call still needs its tool message, but it does not run
-                messages.append(ToolMessage(content=SKIPPED_NOTE, tool_call_id=call.get("id") or name))
-                continue
-            tool_ = tools.get(name)
-            if tool_ is None:
-                result = f"Unknown tool '{name}'. Available tools: {', '.join(tools)}."
-            else:
-                try:
-                    result = str(tool_.invoke(args))
-                except Exception as error:  # boundary: a tool error becomes text the model can react to
-                    result = f"Tool '{name}' failed: {error}. Try other arguments or answer without it."
-            results.append(f"{name}: {result}")
-            calls.append(ToolCall(name=name, args=json.loads(json.dumps(args, default=str)), summary=_summary(result)))
-            messages.append(ToolMessage(content=result, tool_call_id=call.get("id") or name))
-    if capped:
-        messages.append(HumanMessage(CAP_NOTE))
-        budget.check()
-        reply = invoke_with_retry(llm, messages)
-        meter.add(reply)
+            messages.append(reply)
+            if not reply.tool_calls:
+                break
+            if step == settings.max_tool_steps:
+                capped = True
+                break
+            for index, call in enumerate(reply.tool_calls):
+                name, args = call.get("name", ""), call.get("args") or {}
+                if index >= MAX_CALLS_PER_STEP:  # every call still needs its tool message, but it does not run
+                    messages.append(ToolMessage(content=SKIPPED_NOTE, tool_call_id=call.get("id") or name))
+                    continue
+                tool_ = tools.get(name)
+                if tool_ is None:
+                    result = f"Unknown tool '{name}'. Available tools: {', '.join(tools)}."
+                else:
+                    try:
+                        result = str(tool_.invoke(args))
+                    except Exception as error:  # boundary: a tool error becomes text the model can react to
+                        result = f"Tool '{name}' failed: {error}. Try other arguments or answer without it."
+                results.append(f"{name}: {result}")
+                plain_args = json.loads(json.dumps(args, default=str))
+                calls.append(ToolCall(name=name, args=plain_args, summary=_summary(result)))
+                messages.append(ToolMessage(content=result, tool_call_id=call.get("id") or name))
+        if capped:
+            messages.append(HumanMessage(CAP_NOTE))
+            budget.check()
+            reply = invoke_with_retry(llm, messages, budget)
+            meter.add(reply)
+    finally:  # timed-out and failed questions are recorded too (the calls made so far)
+        meter.write(settings.usage_log)
     text = _text(reply) if reply is not None else ""
     cited = cited_numbers(text)
     for source in sources.items:
         source.cited = source.n in cited
-    meter.write(settings.usage_log)
     return Answer(
         answer=text or "Sorry, I could not produce an answer. Please ask again.",
         sources=sources.items,

@@ -320,6 +320,63 @@ def test_a_transient_502_is_retried_once():
         agent.invoke_with_retry(Flaky([Upstream(401)]), [])
 
 
+def test_the_502_retry_starts_only_within_the_time_budget():
+    class Upstream(Exception):
+        status_code = 502
+
+    now = [0.0]
+    calls = []
+
+    class SlowFailure:
+        def invoke(self, messages):
+            calls.append(now[0])
+            now[0] += 61  # the first call fails after the 60 s budget
+            raise Upstream("Provider returned an empty response")
+
+    budget = agent.TimeBudget(60, clock=lambda: now[0])
+    with pytest.raises(TimeoutError, match="time budget"):
+        agent.invoke_with_retry(SlowFailure(), [], budget)
+    assert calls == [0]  # no retry after the budget
+
+
+def _usage_rows(settings):
+    import csv
+
+    with settings.usage_log.open(encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def test_usage_is_written_when_the_question_times_out(knowledge, settings):
+    now = [0.0]
+
+    class Slow(FakeToolModel):
+        def invoke(self, messages, *args, **kwargs):
+            now[0] += 25
+            return super().invoke(messages, *args, **kwargs)
+
+    looping = [reply(calls=[("get_pool_value", {"topic": "pass_mark"})], cost=0.001) for _ in range(6)]
+    with pytest.raises(TimeoutError):
+        agent.ask(AskRequest(question="Pass?"), Slow(responses=looping), knowledge, settings, clock=lambda: now[0])
+    rows = _usage_rows(settings)
+    assert len(rows) == 3 and all(r["cost"] == "0.001" for r in rows)  # the three calls made before the 504
+
+
+def test_usage_is_written_when_the_provider_fails(knowledge, settings):
+    class Upstream(Exception):
+        status_code = 401
+
+    class FailsSecond(FakeToolModel):
+        def invoke(self, messages, *args, **kwargs):
+            if any(m.type == "tool" for m in messages):
+                raise Upstream("unauthorised")
+            return super().invoke(messages, *args, **kwargs)
+
+    model = FailsSecond(responses=[reply(calls=[("get_run_report", {})])])
+    with pytest.raises(Upstream):
+        agent.ask(AskRequest(question="Improve?"), model, knowledge, settings)
+    assert len(_usage_rows(settings)) == 1  # the first, successful call is recorded
+
+
 def test_provider_failure_after_tool_results_falls_back_to_plain_text(knowledge, settings):
     class Upstream(Exception):
         status_code = 502

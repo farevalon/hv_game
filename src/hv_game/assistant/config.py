@@ -51,7 +51,9 @@ class Settings(BaseSettings):
     max_output_tokens: int = Field(default=600, ge=50, le=2000)
     timeout_s: float = Field(default=40.0, gt=0)
     time_budget_s: float = Field(default=60.0, gt=0)
-    """Overall time for one question: no new model call starts after it, and the server answers 504 at the latest."""
+    """Overall time for one question: no new model call (nor retry) starts after it, and the server answers 504 then.
+    A model call already running when the budget ends still finishes in the background, so spending can continue for
+    that one call (its usage is still logged)."""
     usage_log: Path | None = Field(default=USAGE_LOG, validation_alias=_env("HVGAME_USAGE_LOG"))
 
     @property
