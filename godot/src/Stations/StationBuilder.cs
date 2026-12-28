@@ -241,6 +241,17 @@ namespace HvGame.Stations
             Node3D node;
             switch (part.Shape)
             {
+                case StationShape.Sphere when part.Look == Look.Smoke: // a soft puff instead of v1's ball
+                    node = new Node3D();
+                    node.AddChild(new MeshInstance3D
+                    {
+                        Name = "Mesh",
+                        Mesh = new QuadMesh { Size = new Vector2(1.5f * (float)part.W, 1.5f * (float)part.W) },
+                        MaterialOverride = Flames.Smoke(part.Look.Colour, 0.6f),
+                        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                        Position = new Vector3(0, (float)part.W / 2, 0),
+                    });
+                    break;
                 case StationShape.Sphere:
                     var r = (float)part.W / 2;
                     var sphere = new MeshInstance3D

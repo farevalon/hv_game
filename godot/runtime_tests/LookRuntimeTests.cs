@@ -172,7 +172,12 @@ namespace HvGame.RuntimeTests
             main.Ui.Settings.ReduceFlash = true;
             await RuntimeWorld.PhysicsFrames(5);
             var box = game.Stations[index]!.Fire!.Box;
-            var seen = RuntimeWorld.All<MeshInstance3D>(built.Fire!.Flames).Select(m => m.GlobalTransform * m.GetAabb()).Aggregate((a, b) => a.Merge(b));
+            // A flame is a card that turns towards the camera: it reaches as far to every side as it is wide.
+            var seen = RuntimeWorld.All<MeshInstance3D>(built.Fire!.Flames).Select(m =>
+            {
+                var card = m.GetAabb() with { Size = m.GetAabb().Size with { Z = m.GetAabb().Size.X } };
+                return m.GlobalTransform * (card with { Position = card.Position with { Z = card.Position.X } });
+            }).Aggregate((a, b) => a.Merge(b));
             AssertThat((seen.Position - new Vector3((float)box.Min.X, (float)box.Min.Y, (float)box.Min.Z)).Length()).IsLess(0.03f);
             AssertThat((seen.End - new Vector3((float)box.Max.X, (float)box.Max.Y, (float)box.Max.Z)).Length()).IsLess(0.03f);
 
@@ -183,6 +188,11 @@ namespace HvGame.RuntimeTests
             await Until(world, 0.5);
             var burn = world.Effects.Burn;
             AssertThat(burn.Flames.Visible && burn.Light.Visible).IsTrue();
+            foreach (var p in burn.Points) // on the body, not beside it
+            {
+                var line = world.Rig.ToLocal(p);
+                AssertThat(new Vector2(line.X, line.Z).Length() < 1.2f && p.Y > -0.05f && p.Y < 1.5f).OverrideFailureMessage($"flame at {line}").IsTrue();
+            }
             AssertThat(world.Effects.Electrocution.Arc.Visible || world.Effects.Electrocution.Light.Visible).IsFalse();
             AssertThat(main.Ui.Flash.Last.Flash).IsEqual(0.0);
             AssertThat(main.Ui.Flash.Edge).IsGreater(0.2);

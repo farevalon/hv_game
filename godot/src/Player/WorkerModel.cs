@@ -22,7 +22,7 @@ namespace HvGame.Player
         private AnimationNodeAnimation? _shot;
         private WorkerTurns? _turns;
         private WorkerArms? _arms;
-        private int[] _points = System.Array.Empty<int>();
+        private readonly System.Collections.Generic.Dictionary<string, int> _boneIndex = new();
         private WorkerLook? _look;
         private Node3D? _hand;
         private Node3D? _tool;
@@ -80,13 +80,16 @@ namespace HvGame.Player
             }
         }
 
-        /// <summary>Where <paramref name="bones"/> are now in the world (the stand-in: up its middle).</summary>
-        public Vector3[] Points(System.Collections.Generic.IReadOnlyList<string> bones)
+        /// <summary>Where <paramref name="bone"/> is now in the world (the stand-in: <paramref name="height"/> up its middle).</summary>
+        public Vector3 BoneAt(string bone, float height)
         {
-            _points = bones.Count == _points.Length ? _points : bones.Select(b => _rig?.Bone(b) ?? -1).ToArray();
-            return _points.Select((bone, i) => _rig != null && bone >= 0
-                ? _rig.Skeleton.GlobalTransform * _rig.Skeleton.GetBoneGlobalPose(bone).Origin
-                : _body.ToGlobal(new Vector3(0, 0.3f + 0.2f * i, 0))).ToArray();
+            if (!_boneIndex.TryGetValue(bone, out var index))
+            {
+                _boneIndex[bone] = index = _rig?.Bone(bone) ?? -1;
+            }
+            return _rig != null && index >= 0
+                ? _rig.Skeleton.GlobalTransform * _rig.Skeleton.GetBoneGlobalPose(index).Origin
+                : _body.ToGlobal(new Vector3(0, height, 0));
         }
 
         /// <summary>Dresses the worker (player.js <c>setEquipment</c>).</summary>

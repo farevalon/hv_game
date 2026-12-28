@@ -64,7 +64,7 @@ namespace HvGame.GodotTests
                 var red = violation.Tick(dt, reduced, dying);
                 var frame = overlay.Tick(dt, dying, dying ? Death - elapsed : 0, false, true);
                 var edge = glow.Tick(dt, !dying && i % 3 != 0, dying ? elapsed : -1, reduced);
-                var flames = dying ? BurnLook.Level(elapsed) * Enumerable.Range(0, BurnLook.Flames).Average(k => BurnLook.Sway(elapsed, k, reduced)) : 0;
+                var flames = dying ? BurnLook.Level(elapsed) * Enumerable.Range(0, 8).Average(k => FlameLook.Sway(elapsed, k, reduced)) : 0;
                 var lamp = AlarmBlink.On(t, reduced, dying) ? 0.15 : 0;
                 var v = red + frame.Flash + edge + 0.5 * flames + lamp + 0.5 * FireLight.At(t, reduced) / 2.2;
                 while (values.Count <= (i + 1) * 1000.0 / fps)
@@ -91,7 +91,7 @@ namespace HvGame.GodotTests
         {
             foreach (var t in Times)
             {
-                Assert.That((BurnLook.Sway(t, 3, true), FireLight.At(t, true)), Is.EqualTo((1.0, 2.2)));
+                Assert.That((FlameLook.Sway(t, 3, true), FireLight.At(t, true)), Is.EqualTo((1.0, 2.2)));
             }
             var light = Times.Select(t => FireLight.At(t, false)).ToList();
             Assert.That((light.Max() - light.Min()) / 2.2, Is.LessThan(Threshold), "C11's fire alone is no flash");
@@ -142,6 +142,32 @@ namespace HvGame.GodotTests
                 }
             }
             Assert.That(BurnLook.Camera(1.8, plan, false, true).Fall, Is.EqualTo(1).Within(1e-9));
+        }
+
+        [Test]
+        public void TheFlamesFillTheBoxOfTheHeatRule()
+        {
+            var plan = RunPlan.ForSeed(PoolLoader.LoadFile(RepoData.CasesJson), 9).RouteStations.First(p => p?.Fire ?? false)!;
+            var box = plan.Flames!.Value.Box;
+            const double r = FlameLook.CabinetRadius;
+            var (at, y) = ((X: 0.0, Z: 0.25), 0.22); // stations.js flames(0.8, 0, 0.22, 0.25), as FireEffect
+            Assert.That(box.X - box.W / 2, Is.EqualTo(at.X + FlameLook.Cabinet.Min(f => f.X) - r).Within(0.005));
+            Assert.That(box.X + box.W / 2, Is.EqualTo(at.X + FlameLook.Cabinet.Max(f => f.X) + r).Within(0.005));
+            Assert.That(box.Z - box.D / 2, Is.EqualTo(at.Z + FlameLook.Cabinet.Min(f => f.Z) - r).Within(0.005), "a card turned any way");
+            Assert.That(box.Z + box.D / 2, Is.EqualTo(at.Z + FlameLook.Cabinet.Max(f => f.Z) + r).Within(0.005));
+            Assert.That((box.Y, box.H), Is.EqualTo((y, FlameLook.Cabinet.Max(f => f.Height))).Within(0.005));
+        }
+
+        [Test]
+        public void TheEdgeOfAFlameMovesSlowerThanAFlashAndTheSmokeHasNoRim()
+        {
+            Assert.That(FlameLook.CellsPerSecond * FlameLook.Fine / 2, Is.LessThanOrEqualTo(2.4), "bright and dark once in two cells");
+            Assert.That(FlameLook.Shader, Does.Contain("clock * 2.4 +").And.Contain("noise(p * 2.0)").And.Not.Contain("TIME"), "only the clock moves it");
+            for (var a = 0.0; a < 6.3; a += 0.1)
+            {
+                Assert.That(FlameLook.Puff(Math.Cos(a), Math.Sin(a)), Is.EqualTo(0).Within(1e-9));
+            }
+            Assert.That(FlameLook.Puff(0, 0), Is.InRange(0.5, 1));
         }
 
         /// <summary>The rules' burn in C11, from walking into the flames to the respawn; the HUD never says ELECTROCUTED.</summary>
