@@ -33,6 +33,9 @@ All notable changes to this project are documented here. The format follows
 
 - T-378: in the Godot game the flames of the cabinet and of burning clothes are soft and ragged instead of cones, and stay on the
   clothes; the smoke no longer looks like a stack of balls.
+- T-372: in the Godot game the casualty of C10 lies on the ground instead of hovering above it, tilts the head back when you check
+  the breathing, and no longer lies under your foot.
+- T-372: in the Godot game the arc of an electrocution has thin, branching bolts with a soft glow.
 - T-381: in the browser game the light of the cabinet fire flickered faster than three times a second. It now sways gently,
   and with "Reduce flashing" the flames and their light stand still.
 - T-382: the safety assistant no longer gives away a station's answers through a similar one. While C11 or E04 (fires), or

@@ -68,8 +68,45 @@ namespace HvGame.Run
         /// <summary>Bolts of the arc; the first is the thick one.</summary>
         public const int Bolts = 3;
 
-        /// <summary>Straight pieces of a bolt.</summary>
-        public const int Segments = 14;
+        /// <summary>Straight pieces of a bolt (a power of two: it is halved again and again).</summary>
+        public const int Segments = 16;
+
+        /// <summary>Side branches of a bolt, and the pieces of each.</summary>
+        public const int Branches = 2, BranchSegments = 5;
+
+        /// <summary>Pieces of the whole arc.</summary>
+        public const int Pieces = Bolts * (Segments + Branches * BranchSegments);
+
+        /// <summary>
+        /// The shader of a piece: a card along the instance's y axis that turns its face to the camera, white in the middle with a
+        /// blue-violet glow that fades out softly to both sides. <c>level</c> is <see cref="BoltLevel"/>.
+        /// </summary>
+        public const string Shader = @"
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
+
+uniform float level = 1.0;
+uniform vec3 edge : source_color;
+
+void vertex() {
+	vec3 along = MODEL_MATRIX[1].xyz;
+	vec3 eye = CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz;
+	vec3 side = normalize(cross(along, eye) + vec3(0.000001, 0.0, 0.0));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
+		vec4(side * length(MODEL_MATRIX[0].xyz), 0.0),
+		vec4(along, 0.0),
+		vec4(normalize(cross(side, along)), 0.0),
+		MODEL_MATRIX[3]);
+}
+
+void fragment() {
+	float off = abs(UV.x * 2.0 - 1.0);
+	float core = 1.0 - smoothstep(0.1, 0.24, off);
+	float glow = (1.0 - off) * (1.0 - off);
+	ALBEDO = mix(edge, vec3(1.0), core);
+	ALPHA = level * max(core, 0.6 * glow);
+}
+";
 
         /// <summary>How far the body is thrown back, metres.</summary>
         public const double ThrownBackM = 1.1;
@@ -84,9 +121,6 @@ namespace HvGame.Run
         public static double BoltLevel(double t, bool reduced) => t < 0 || t >= ArcSeconds ? 0
             : reduced ? ArcLevel(t, true) / FlashSchedule.ReducedPeak : Math.Min(1, (ArcSeconds - t) / 0.15);
 
-        /// <summary>Radius of the bright core and of the blue-violet edge of bolt <paramref name="bolt"/>.</summary>
-        public static (float Core, float Edge) Radius(int bolt) => bolt == 0 ? (0.02f, 0.05f) : (0.011f, 0.03f);
-
         /// <summary>
         /// The corners of bolt <paramref name="bolt"/> in its jagged shape number <paramref name="shape"/>
         /// (<see cref="FlashSchedule.BoltShape"/>). It starts exactly at the live part; the first ends at the chest, the
@@ -97,18 +131,60 @@ namespace HvGame.Run
             var random = new Random(shape * Bolts + bolt + 1);
             var away = Vector3.Cross(to - from, Vector3.UnitY);
             var side = (away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : Vector3.UnitX) * (bolt switch { 0 => 0, 1 => 1, _ => -1 });
-            var end = to + side * 0.24f;
-            var jag = Math.Max(0.12f, Vector3.Distance(from, to) * 0.14f);
             var points = new Vector3[Segments + 1];
-            for (var i = 0; i <= Segments; i++)
+            (points[0], points[Segments]) = (from, to + side * 0.24f);
+            // Large bends first, then ever smaller ones between them, as a real discharge.
+            var jag = Math.Max(0.1f, Vector3.Distance(from, to) * 0.16f);
+            for (var step = Segments; step > 1; step /= 2, jag *= 0.55f)
             {
-                var s = (float)i / Segments;
-                points[i] = i == 0 ? from : i == Segments ? end
-                    : Vector3.Lerp(from, end, s) + side * (0.25f * MathF.Sin(MathF.PI * s))
-                        + jag * new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f);
+                for (var i = step / 2; i < Segments; i += step)
+                {
+                    points[i] = (points[i - step / 2] + points[i + step / 2]) / 2 + jag * Any(random);
+                }
+            }
+            for (var i = 1; i < Segments; i++)
+            {
+                points[i] += side * (0.25f * MathF.Sin(MathF.PI * i / Segments));
             }
             return points;
         }
+
+        /// <summary>
+        /// Every piece of the arc in shape <paramref name="shape"/>: the bolts, thinner towards the worker, and their side
+        /// branches, which thin out to nothing. <c>Width</c> is that of the glow, metres; the bright core is a sixth of it.
+        /// </summary>
+        public static IReadOnlyList<(Vector3 From, Vector3 To, float Width)> Arc(Vector3 from, Vector3 to, int shape)
+        {
+            var pieces = new List<(Vector3, Vector3, float)>(Pieces);
+            for (var bolt = 0; bolt < Bolts; bolt++)
+            {
+                var points = Bolt(from, to, bolt, shape);
+                var random = new Random(shape * Bolts + bolt + 101);
+                float Width(float share) => (bolt == 0 ? 0.11f : 0.07f) * (1 - 0.5f * share);
+                for (var i = 0; i < Segments; i++)
+                {
+                    pieces.Add((points[i], points[i + 1], Width((float)i / Segments)));
+                }
+                for (var branch = 0; branch < Branches; branch++)
+                {
+                    var at = Segments / 4 + branch * Segments / 3 + random.Next(3);
+                    var along = points[at + 1] - points[at - 1];
+                    var length = MathF.Max(0.05f, Vector3.Distance(from, to) / Segments);
+                    var way = Vector3.Normalize(along + 1.4f * along.Length() * Any(random) * 2 + new Vector3(0, 1e-4f, 0)) * length;
+                    var tip = points[at];
+                    for (var i = 0; i < BranchSegments; i++)
+                    {
+                        var next = tip + way + length * 0.7f * Any(random);
+                        pieces.Add((tip, next, Width((float)at / Segments) * 0.6f * (1 - (float)i / BranchSegments)));
+                        tip = next;
+                    }
+                }
+            }
+            return pieces;
+        }
+
+        /// <summary>A random offset, ±0.5 on each axis.</summary>
+        private static Vector3 Any(Random random) => new(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f);
 
         /// <summary>From here on the worker lies still on the ground, seconds; well before the fade to black (2.5 s).</summary>
         public const double DownSeconds = ArcSeconds + 0.9;

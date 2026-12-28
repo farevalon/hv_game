@@ -22,15 +22,47 @@ namespace HvGame.GodotTests
             return rig;
         }
 
-        [TestCase(CasualtyState.Stuck)]
+        /// <summary>Lowest point of the mesh that follows the bones whose names start with one of <paramref name="bones"/>.</summary>
+        private static float Lowest(CasualtyState state, params string[] bones) => Glb.Posed(In(state))
+            .Where(v => bones.Any(b => Glb.Bones[v.Joints[Array.IndexOf(v.Weights, v.Weights.Max())]].Name.StartsWith(b, StringComparison.Ordinal)))
+            .Min(v => v.At.Y);
+
+        [Test]
+        public void StandingTheShoesAreOnTheFloor() => Assert.That(Lowest(CasualtyState.Stuck, ""), Is.EqualTo(0).Within(0.005));
+
+        /// <summary>The body itself carries the weight; measured over the whole mesh, a finger would do and the body hover.</summary>
         [TestCase(CasualtyState.Down)]
         [TestCase(CasualtyState.Airway)]
         [TestCase(CasualtyState.Recovery)]
-        public void EveryPoseLiesOnTheFloor(CasualtyState state)
+        public void TheLyingBodyRestsOnTheFloor(CasualtyState state)
         {
-            var lowest = Glb.Posed(In(state)).Min(v => v.At.Y);
-            Assert.That(lowest, Is.EqualTo(0).Within(0.005), $"{state}: change its lift by {-lowest:0.0000}");
+            Assert.That(Lowest(state, ""), Is.GreaterThan(-0.03), "nothing in the ground");
+            foreach (var part in new[] { "Head", "Foot.R", "Foot.L", "UpperArm.L", "LowerArm.L", "Index", "Middle", "Pinky" })
+            {
+                Assert.That(Lowest(state, part), Is.LessThan(0.07), part);
+            }
+            var side = state == CasualtyState.Recovery; // on the left shoulder and hip, else on the back
+            Assert.That(side ? Lowest(state, "Shoulder.L") : Lowest(state, "Chest", "Torso", "Body"), Is.EqualTo(0).Within(0.02));
+            Assert.That(Lowest(state, "UpperLeg.L"), Is.EqualTo(0).Within(0.03));
         }
+
+        [Test]
+        public void TheAirwayCheckTiltsTheHeadBackAndLiftsTheChin()
+        {
+            // The model's face looks along the head bone's +z, its crown along +y.
+            Vector3 Face(CasualtyState s) => Vector3.Transform(Vector3.UnitZ, In(s).Global("Head").Turn);
+            var (down, airway) = (Face(CasualtyState.Down), Face(CasualtyState.Airway));
+            Assert.That(Math.Abs(down.X), Is.GreaterThan(0.4), "limp, the face to one side");
+            Assert.That(Math.Abs(airway.X), Is.LessThan(0.05), "straight");
+            Assert.That(airway.Z, Is.GreaterThan(0.1), "past upright: the chin is higher than the forehead");
+            Assert.That(airway.Z - down.Z, Is.GreaterThan(0.15));
+        }
+
+        /// <summary>The player's front shoe reaches 0.46 m ahead in the idle clip; the approach is 2.2 m from the panel.</summary>
+        [Test]
+        public void TheHeadIsClearOfAPlayerAtTheApproach([Values(CasualtyState.Down, CasualtyState.Airway, CasualtyState.Recovery)] CasualtyState state) =>
+            Assert.That(Glb.Posed(In(state)).Where(v => v.Mesh.Contains("Head")).Max(v => v.At.Z) + CasualtyFigure.StandZ,
+                Is.LessThan(World.SiteDimensions.ApproachM - 0.46 + 0.08));
 
         [Test]
         public void TheFistIsOnTheBusbarWithTheArmStraight()
@@ -53,7 +85,7 @@ namespace HvGame.GodotTests
         {
             var rig = In(CasualtyState.Down, CasualtyState.Airway, CasualtyState.Recovery);
             var head = rig.Global("Head").At;
-            Assert.That(Vector3.Distance(rig.Global("Middle2.R").At, head + new Vector3(-0.02f, -0.2f, 0.2f)), Is.LessThan(0.05));
+            Assert.That(Vector3.Distance(rig.Global("Middle2.R").At, new Vector3(head.X - 0.08f, CasualtyRig.CheekHandM, head.Z + 0.14f)), Is.LessThan(0.05));
             Assert.That(head.Y, Is.LessThan(0.5), "on the ground");
         }
 
