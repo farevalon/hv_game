@@ -10,8 +10,18 @@ import { PALETTE, FILL_ALPHA, panelFill, rgba, textOn, zoneStyle, clockStyle } f
 
 const DIST = 0.5; // panels sit 0.5 m in front of the eye
 
+/**
+ * Draw order of the HUD layers, one each. They all sit at the same distance with the depth test off, so two layers
+ * with the same order would swap from frame to frame while the camera shakes (T-387: a flicker over the flash limit).
+ * The full-view flash and the black fade lie under every panel, so the panels and the message stay readable; the
+ * guide markers (guide.js, 900) lie under all of them.
+ */
+export const HUD_ORDER = Object.freeze({
+  flash: 1000, fader: 1001, cross: 1002, legend: 1003, status: 1004, viewfinder: 1005, prompt: 1006, message: 1007,
+});
+
 class Panel {
-  constructor(camera, width, height) {
+  constructor(camera, width, height, order) {
     this.canvas = document.createElement("canvas");
     this.canvas.width = width;
     this.canvas.height = height;
@@ -20,7 +30,7 @@ class Panel {
     this.texture.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
-    this.mesh.renderOrder = 1000;
+    this.mesh.renderOrder = order;
     this.mesh.frustumCulled = false;
     camera.add(this.mesh);
   }
@@ -121,18 +131,17 @@ export function drawZoneBar(g, zone, x, y, w, h) {
 export class Hud {
   constructor(camera) {
     this.camera = camera;
-    this.legend = new Panel(camera, 620, 760);
-    this.status = new Panel(camera, 560, 330);
-    this.message = new Panel(camera, 1400, 170);
-    this.cross = new Panel(camera, 64, 64);
-    this.prompt = new Panel(camera, 900, 64);
+    this.legend = new Panel(camera, 620, 760, HUD_ORDER.legend);
+    this.status = new Panel(camera, 560, 330, HUD_ORDER.status);
+    this.message = new Panel(camera, 1400, 170, HUD_ORDER.message);
+    this.cross = new Panel(camera, 64, 64, HUD_ORDER.cross);
+    this.prompt = new Panel(camera, 900, 64, HUD_ORDER.prompt);
     this.prompt.mesh.visible = false;
     this.promptText = "";
-    this.flash = new Panel(camera, 16, 16);
-    this.fader = new Panel(camera, 16, 16);
-    this.fader.mesh.renderOrder = 999; // under the message and legend, over the scene
+    this.flash = new Panel(camera, 16, 16, HUD_ORDER.flash);
+    this.fader = new Panel(camera, 16, 16, HUD_ORDER.fader);
     this.fader.mesh.visible = false;
-    this.viewfinder = new Panel(camera, 480, 360); // thermographic camera in hand (C12): live heat map
+    this.viewfinder = new Panel(camera, 480, 360, HUD_ORDER.viewfinder); // thermographic camera in hand (C12): live heat map
     this.viewfinder.mesh.visible = false;
     this.flicker = false;
     this.reduceFlash = false; // "Reduce flashing": a steady fade instead of the strobe (set by main.js)

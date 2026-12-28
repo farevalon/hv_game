@@ -11,7 +11,7 @@ import {
 const three = new URL("../../web/vendor/three/three.module.js", import.meta.url).href;
 register(`data:text/javascript,${encodeURIComponent(`export async function resolve(s, c, n) { return s === "three" ? { url: ${JSON.stringify(three)}, shortCircuit: true } : n(s, c); }`)}`);
 const THREE = await import("three");
-const { Hud } = await import("../../web/js/hud.js");
+const { Hud, HUD_ORDER } = await import("../../web/js/hud.js");
 const { Lightning } = await import("../../web/js/scene.js");
 
 const STEP = 0.001; // 1 ms samples
@@ -154,6 +154,22 @@ test("Hud: the alarm emitted with an electrocution leaves its flash schedule alo
   // Same as the pure schedule, sample by sample (the HUD adds dt before it reads the opacity).
   for (const [i, v] of strobe.entries()) if (i > 0 && i < 790) assert.ok(Math.abs(v - flashOpacity(i * 0.001)) < 1e-6, `strobe at ${i} ms`);
   assert.notDeepEqual(strobe.slice(0, 800), reduced.slice(0, 800));
+});
+
+test("Hud: every layer has its own draw order, the flash and the fade under the panels, the message on top (T-387)", () => {
+  // All layers are at the same distance: a shared order would be decided by rounding, anew in each frame of the shake.
+  stubDocument();
+  const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 80);
+  const hud = new Hud(camera);
+  delete globalThis.document;
+  const orders = camera.children.map((mesh) => mesh.renderOrder);
+  assert.equal(orders.length, Object.keys(HUD_ORDER).length);
+  assert.equal(new Set(orders).size, orders.length, `orders ${orders}`);
+  const panels = [hud.cross, hud.legend, hud.status, hud.viewfinder, hud.prompt, hud.message].map((p) => p.mesh.renderOrder);
+  assert.ok(hud.flash.mesh.renderOrder < Math.min(...panels));
+  assert.ok(hud.fader.mesh.renderOrder < Math.min(...panels));
+  assert.equal(hud.message.mesh.renderOrder, Math.max(...orders));
+  assert.ok(Math.min(...orders) > 900, "the guide markers (guide.js, 900) lie under the HUD");
 });
 
 test("Hud: an alarm on its own (vicinity zone without PPE) is still one vermillion fade", () => {

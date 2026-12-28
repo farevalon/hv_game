@@ -16,6 +16,13 @@ All notable changes to this project are documented here. The format follows
 - T-386: a test fails if a conductor, cable, rod, handle or board of a station ends in the air; CI saves pictures of C02
   (closed and open), C07, C10 and C12.
 
+### Browser game: dialogs, messages and flicker (T-387 to T-389)
+
+#### Fixed
+
+- T-387: the panels no longer flicker behind the flash of a burn or an electrocution, also with "Reduce flashing". The flash
+  now always lies behind the panels, so the advice stays readable.
+
 ### Fire: heat and burning clothes (T-378, T-379, T-381 to T-383)
 
 #### Added
