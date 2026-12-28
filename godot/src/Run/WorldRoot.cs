@@ -31,6 +31,9 @@ namespace HvGame.Run
         /// <summary>The desktop rig.</summary>
         public DesktopRig Rig { get; private set; } = null!;
 
+        /// <summary>The cues in the scene, or null before <see cref="Connect"/>.</summary>
+        public WorldCues? Cues { get; private set; }
+
         /// <summary>The built stations in route order (null = unbuilt template).</summary>
         public IReadOnlyList<BuiltStation?> Stations => _stations;
 
@@ -62,7 +65,8 @@ namespace HvGame.Run
         /// UI's <c>BlocksPlay</c> becomes the one pause state of <see cref="Actions"/> (dt = 0 and no play keys while a
         /// dialog is open), the UI keys of the InputMap layer go to <see cref="UiRoot.Command"/>, E on the kiosk screen
         /// opens the SCADA view, the HUD and sound read the last rule result and the listener (feet x/z and the
-        /// camera's right vector), and the thermographic camera's viewfinder follows the camera (C12).
+        /// camera's right vector), and the thermographic camera's viewfinder follows the camera (C12). The aiming help, the cues in the
+        /// scene and the run's hum and buzz start here (T-369).
         /// </summary>
         public void Connect(UiRoot ui)
         {
@@ -91,6 +95,14 @@ namespace HvGame.Run
                 return ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(camera.GlobalPosition),
                     V(camera.GlobalBasis.X), V(camera.GlobalBasis.Y), V(-camera.GlobalBasis.Z), camera.Fov, size.X / Math.Max(1, size.Y)));
             };
+            void SetView(ViewMode view) => Actions.View = Actions.AllowThirdPerson ? view : ViewMode.First;
+            SetView(ui.Settings.View); // the stored choice; V and the options change it (T-370)
+            Actions.ViewToggled += view => ui.Settings.View = view;
+            ui.ViewChosen = SetView;
+            ui.Aim = () => IsInstanceValid(this) ? (Rig.AimedHit, Rig.AimedScreen, Actions.X, Actions.Z) : null;
+            ui.Audio.AddRunAmbient(Run.Game, Run.Site.Tank.Bounds);
+            Cues = WorldCues.For(this, ui);
+            AddChild(Cues);
         }
 
         private void Wire()

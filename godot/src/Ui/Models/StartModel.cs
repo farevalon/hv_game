@@ -31,6 +31,12 @@ namespace HvGame.Ui
         /// <summary>The heading of the case list (web/index.html).</summary>
         public const string CasesHeading = "Your 5 stations";
 
+        /// <summary>The heading of the options (web/index.html), on the start and the pause screen.</summary>
+        public const string OptionsHeading = "View, sound, guide and flashing";
+
+        /// <summary>The two choices of the view (web/index.html).</summary>
+        public const string ThirdPersonLabel = "Third person (see your worker)", FirstPersonLabel = "First person";
+
         /// <summary>The "Sound" check box (web/index.html).</summary>
         public const string SoundLabel = "Sound (alarms, electrocution, transformer hum and HV buzz)";
 

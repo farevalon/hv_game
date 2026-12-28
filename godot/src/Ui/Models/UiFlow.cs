@@ -137,6 +137,12 @@ namespace HvGame.Ui
         /// <summary>The Guide-me labels of the stations (for the world's markers); empty when Guide me is off.</summary>
         public IReadOnlyList<GuideLabel> GuideLabels => Guide ? TaskPanel.GuideLabels(_game) : new List<GuideLabel>();
 
+        /// <summary>
+        /// The labels of the markers in the scene: <see cref="GuideLabels"/> from Start until the run ends (main.js).
+        /// </summary>
+        public IReadOnlyList<GuideLabel> GuideMarks =>
+            Guide && Dialog != Dialog.Start && !_game.Finished ? GuideLabels : Array.Empty<GuideLabel>();
+
         /// <summary>The SCADA view now.</summary>
         public ScadaView ScadaNow => ScadaView.Of(Scada.Model(_game));
 
@@ -277,6 +283,18 @@ namespace HvGame.Ui
                 case Dialog.None when !_game.Finished:
                     Open(Dialog.Pause);
                     break;
+            }
+        }
+
+        /// <summary>
+        /// The window lost the focus: play pauses (T-369), as main.js pauses when the browser takes the pointer lock. An
+        /// open dialog stays, and coming back does not resume by itself.
+        /// </summary>
+        public void FocusLost()
+        {
+            if (Dialog == Dialog.None && !_game.Finished)
+            {
+                Open(Dialog.Pause);
             }
         }
 

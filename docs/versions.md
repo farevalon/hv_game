@@ -9,7 +9,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
 | 1.1.0 | three.js + FastAPI server | browser, desktop | in development (T-313 to T-317): version 1 with the safety assistant (blue flame); served by its own FastAPI app (`main.py --app`, Render), not on GitHub Pages ([design and deployment](deploy-v11.md)) |
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
-| 3 | Godot | desktop, then VR (Quest) | in development: playable from CI builds with the 7 station types of release v2.0 (`godot/`), not released yet; the other stations follow in 3.0.x and VR in 3.1.0 ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
+| 3 | Godot | desktop, then VR (Quest) | in development: playable from [CI builds](user-guide.md#version-3-godot-windows) with the 7 station types of release v2.0 (`godot/`), not released yet; the other stations follow in 3.0.x and VR in 3.1.0 ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
 | 5 | Unreal Engine | desktop and VR | backlog (T-285) |
 
@@ -33,68 +33,78 @@ not in game code. A folder is created when its version's work starts; frozen ver
 Shared by all: `cases/pool.yaml` and the schema in `src/hv_game/` (the content), `rules/HvGame.Rules` (the C# rules,
 used by v2, v3 and v4), `tests/parity/` (the fixtures every client must match).
 
-## Version 2.0.0 compared with version 1
+## Features of versions 1 to 3
 
 Version 2.0.0 is a vertical slice: one station (C01, an open 24 kV cabinet) and one emergency (E04, smoke from a
-460 V panel, kiosk SCADA alarm), end to end. What it has, compared with version 1:
+460 V panel, kiosk SCADA alarm), end to end. Version 3 is in development and not released: its column describes the
+build from `main`, checked in the code, and changes with it.
 
-| Feature | Version 1 (three.js) | Version 2.0.0 (Unity WebGL) |
-|---|---|---|
-| Cases | 12 cases and 4 emergencies; 5 cases per run, drawn by seed | C01 then E04 (fixed slice route); `?release=v2.0` draws, but only C01's cabinet and the kiosk are built |
-| Game rules | `web/js/game.js` (JavaScript) | `rules/HvGame.Rules` (C#), the same rules, checked against v1's recorded traces |
-| Safety zones, vicinity warnings, penalties | yes | yes (same pool values) |
-| Electrocution, lives, respawn at the approach | yes | yes |
-| Flash at most 3 a second, "Reduce flashing" | yes | yes |
-| Question cards (E, keys 1–4, explanations) | yes | yes |
-| Inventory of PPE and tools with "unsuitable" reasons | yes | yes |
-| Tool in hand: 1–9, numpad, wheel, Q; X to use | yes | yes (no use step in the slice's cases) |
-| Ladders and climbing (C to climb down) | yes (C02, C09) | key wired; no ladder station in the slice |
-| Kiosk SCADA screen | in the scene and full screen | full-screen view only |
-| HUD | canvas panels in the 3D scene (VR-ready) | UI Toolkit screen overlay |
-| Task panel (T) and "Guide me" markers | yes | no |
-| Pause screen with controls and current task | yes | yes |
-| Case summary and final report with pass mark | yes | yes |
-| First and third person (V), worker model | yes | yes (v1's worker) |
-| Worker animations | idle, walk, run, interact, ladder pose, electrocution | idle, walk, run, electrocution fall |
-| Held tool shown in first person | yes | no |
-| CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) |
-| Rounded housings, shed insulators, radiators, props | yes | yes |
-| Portal masts | square, 0.25 m | round, by decision of the maintainer (2026-12-24); the collider stays the 0.25 m square box, so the player stops up to about 5 cm from the round surface at its corners |
-| Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder |
-| Synthesised sounds, HV hum, M to mute | yes | yes (no C10/C12 station hums or E01 fans) |
-| Colour-blind palette (Okabe-Ito), zone words next to colours | yes | yes (same colour tokens) |
-| Input | keyboard and mouse | keyboard and mouse, gamepad bindings |
-| Delivery | static files, no build step (`/play/`, `/v1/play/`) | WebGL build of about 14 MB, built by CI; served locally by `main.py` at `/unity/` |
-| Tests | Node tests of the pure modules, pytest | NUnit edit-mode and play-mode tests, trace parity, headless WebGL play-through in CI |
+| Feature | Version 1 (three.js) | Version 2.0.0 (Unity WebGL) | Version 3 on `main` (Godot) |
+|---|---|---|---|
+| Cases | 12 cases and 4 emergencies; 5 cases per run, drawn by seed | C01 then E04 (fixed slice route); `?release=v2.0` draws, but only C01's cabinet and the kiosk are built | 5 cases and one emergency per run, drawn by seed from release v2.0 (6 cases, 2 emergencies; 7 station types); the other stations are not built yet |
+| Game rules | `web/js/game.js` (JavaScript) | `rules/HvGame.Rules` (C#), the same rules, checked against v1's recorded traces | the same C# library as version 2, also checked against recorded runs of all 12 cases |
+| Safety zones, vicinity warnings, penalties | yes | yes (same pool values) | yes (same pool values) |
+| Electrocution, lives, respawn at the approach | yes | yes | yes |
+| Flash at most 3 a second, "Reduce flashing" | yes | yes | yes |
+| Question cards (E, keys 1–4, explanations) | yes | yes | yes |
+| Inventory of PPE and tools with "unsuitable" reasons | yes | yes | yes |
+| Tool in hand: 1–9, numpad, wheel, Q; X to use | yes | yes (no use step in the slice's cases) | yes |
+| Ladders and climbing (C to climb down) | yes (C02, C09) | key wired; no ladder station in the slice | yes (C02) |
+| Kiosk SCADA screen | in the scene and full screen | full-screen view only | full-screen view as a text list only |
+| HUD | canvas panels in the 3D scene (VR-ready) | UI Toolkit screen overlay | Godot panels over the 3D view |
+| Crosshair, prompt for E and X, outline of the aimed object | yes | yes | yes, but not on housings |
+| Beacon at the next station, marker above the current target | yes | no | yes |
+| Task panel (T) and "Guide me" markers | yes | no | yes |
+| Pause screen with controls and current task | yes | yes | yes |
+| Case summary and final report with pass mark | yes | yes | yes |
+| First and third person (V), worker model | yes | yes (v1's worker) | yes (v1's worker) |
+| Worker animations | idle, walk, run, interact, ladder pose, electrocution | idle, walk, run, electrocution fall | idle, walk, run |
+| Held tool shown in first person | yes | no | no |
+| CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) | yes (no roughness maps) |
+| Rounded housings, shed insulators, radiators, props | yes | yes | insulators, radiators and props yes; housings are plain boxes |
+| Portal masts | square, 0.25 m | round, by decision of the maintainer (2026-12-24); the collider stays the 0.25 m square box, so the player stops up to about 5 cm from the round surface at its corners | round, as version 2; same collider |
+| Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder | screen flash, C11 flames and smoke, overheat glow, C06 heat map (without scale and labels), static smoke at the kiosk; no lightning arc |
+| Synthesised sounds, HV hum, M to mute | yes | yes (no C10/C12 station hums or E01 fans) | yes |
+| Colour-blind palette (Okabe-Ito), zone words next to colours | yes | yes (same colour tokens) | yes (same colour tokens) |
+| Input | keyboard and mouse | keyboard and mouse, gamepad bindings | keyboard and mouse, gamepad bindings |
+| Delivery | static files, no build step (`/play/`, `/v1/play/`) | WebGL build of about 14 MB, built by CI; served locally by `main.py` at `/unity/` | Windows program (about 200 MB unpacked), built by CI; no release yet |
+| Tests | Node tests of the pure modules, pytest | NUnit edit-mode and play-mode tests, trace parity, headless WebGL play-through in CI | NUnit tests with trace parity, tests in the Godot runtime, play-through of the Windows build in CI |
 
-Everything version 2.0.0 left out is listed in [Future features](future-features.md).
+Everything version 2.0.0 left out is listed in [Future features](future-features.md). What a player of version 3 will
+miss is in the [user guide](user-guide.md#known-limits-version-3).
 
-## Cases in version 2.0.0
+## Cases in versions 1 to 3
 
 Version 1 has all 12 cases and 4 emergencies of `cases/pool.yaml` (5 cases and one emergency per run). Version
 2.0.0 **plays two of them**: case C01 then emergency E04 (the fixed slice route, `SliceRoute.Route`). The pool
 release `v2.0` (C01, C02, C05, C06, C07, C11; E01, E04) is the subset whose rules the C# library already runs and
 checks against version 1's recorded traces; its stations other than C01's cabinet and the kiosk are not built yet,
-so they are not playable (versions 2.1 and later in [Future features](future-features.md)).
+so they are not playable (versions 2.1 and later in [Future features](future-features.md)). Version 3 has the
+stations of that release and draws from it by default; the other stations follow (T-297).
 
-| Id | Case | Level | Version 1 | Version 2.0.0 |
-|---|---|---|---|---|
-| C01 | Keep distance from an open 24 kV cabinet | 24 kV | yes | **played** (slice, station built) |
-| C02 | Disconnector: isolate, earth, climb and replace an insulator | 24 kV | yes | rules and traces only |
-| C03 | Current and voltage transformers: secondary circuits | 24 kV | yes | no |
-| C04 | Choose the right PPE for switching | 24 kV | yes | no |
-| C05 | Insulated tools in a 460 V panel | 460 V | yes | rules and traces only |
-| C06 | Thermographic check of a panel | 240 V | yes | rules and traces only (thermal view model too) |
-| C07 | The five safety rules on a 24 kV feeder bay | 24 kV | yes | rules and traces only |
-| C08 | Prove the voltage tester (live-dead-live) | 240 V | yes | no |
-| C09 | Closed operating area: access and changing HV fuses | 24 kV | yes | no |
-| C10 | Emergency: a colleague in contact with a live part | 460 V | yes | no |
-| C11 | Fire in a live 240 V cabinet: put it out with CO2 | 240 V | yes | rules and traces only |
-| C12 | Loud buzz at a 24 kV disconnector: thermographic scan of a loose joint | 24 kV | yes | no |
-| E01 | Emergency: transformer overtemperature | kiosk | yes | rules and traces only |
-| E02 | Emergency: feeder protection trip | kiosk | yes | no |
-| E03 | Emergency: SF6 low-pressure alarm | kiosk | yes | no |
-| E04 | Emergency: smoke from a 460 V panel | kiosk | yes | **played** (slice, kiosk SCADA alarm, CO2) |
+| Id | Case | Level | Version 1 | Version 2.0.0 | Version 3 on `main` |
+|---|---|---|---|---|---|
+| C01 | Keep distance from an open 24 kV cabinet | 24 kV | yes | **played** (slice, station built) | **played** |
+| C02 | Disconnector: isolate, earth, climb and replace an insulator | 24 kV | yes | rules and traces only | **played** |
+| C03 | Current and voltage transformers: secondary circuits | 24 kV | yes | no | rules and traces only |
+| C04 | Choose the right PPE for switching | 24 kV | yes | no | rules and traces only |
+| C05 | Insulated tools in a 460 V panel | 460 V | yes | rules and traces only | **played** |
+| C06 | Thermographic check of a panel | 240 V | yes | rules and traces only (thermal view model too) | **played** |
+| C07 | The five safety rules on a 24 kV feeder bay | 24 kV | yes | rules and traces only | **played** |
+| C08 | Prove the voltage tester (live-dead-live) | 240 V | yes | no | rules and traces only |
+| C09 | Closed operating area: access and changing HV fuses | 24 kV | yes | no | rules and traces only |
+| C10 | Emergency: a colleague in contact with a live part | 460 V | yes | no | rules and traces only |
+| C11 | Fire in a live 240 V cabinet: put it out with CO2 | 240 V | yes | rules and traces only | **played** |
+| C12 | Loud buzz at a 24 kV disconnector: thermographic scan of a loose joint | 24 kV | yes | no | rules and traces only |
+| E01 | Emergency: transformer overtemperature | kiosk | yes | rules and traces only | **played** |
+| E02 | Emergency: feeder protection trip | kiosk | yes | no | rules and traces; kiosk built, not in release v2.0 |
+| E03 | Emergency: SF6 low-pressure alarm | kiosk | yes | no | rules and traces; kiosk built, not in release v2.0 |
+| E04 | Emergency: smoke from a 460 V panel | kiosk | yes | **played** (slice, kiosk SCADA alarm, CO2) | **played** |
+
+## Playing version 3
+
+There is no release yet. The current Windows build is the artifact `godot-windows` of the Godot workflow on GitHub (30
+days, GitHub sign-in needed): see [Getting the Windows build](user-guide.md#getting-the-windows-build).
 
 ## Playing version 2.0.0
 

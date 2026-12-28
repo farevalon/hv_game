@@ -109,6 +109,8 @@ namespace HvGame.Ui
             ["message--success"] = new Style("fill-success", "text"),
             ["message--warning"] = new Style("zone-vicinity", "panel"),
             ["message--danger"] = new Style("fill-danger", "text"),
+            ["aim-prompt"] = new Style("panel", "text"),
+            ["aim-prompt--action"] = new Style("fill-info", "text"),
             ["zone-safe"] = new Style(null, "zone-safe"),
             ["zone-vicinity"] = new Style(null, "zone-vicinity"),
             ["zone-live"] = new Style(null, "zone-live"),

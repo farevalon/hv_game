@@ -227,9 +227,13 @@ namespace HvGame.GodotTests
             Assert.That(settings.ToggleSound(), Is.False);
             Assert.That(store.Get("hv-game-sound"), Is.EqualTo("off"));
             Assert.That(new UserSettings(store).Sound, Is.False, "the mute is read back");
+            Assert.That(settings.View, Is.EqualTo(HvGame.Player.ViewMode.Third), "third person by default");
+            settings.View = HvGame.Player.ViewMode.First;
+            Assert.That(store.Get("hv-game-view"), Is.EqualTo("first"));
+            Assert.That(new UserSettings(store).View, Is.EqualTo(HvGame.Player.ViewMode.First), "the view is read back");
             settings.ReduceFlash = true;
             Assert.That(store.Get("hv-reduce-flashing"), Is.EqualTo("on"));
-            Assert.That(UserSettings.Keys, Is.EquivalentTo(new[] { "hv-game-sound", "hv-reduce-flashing", "hv-task-panel", "hv-guide" }));
+            Assert.That(UserSettings.Keys, Is.EquivalentTo(new[] { "hv-game-sound", "hv-reduce-flashing", "hv-task-panel", "hv-guide", "hv-game-view" }));
         }
     }
 }

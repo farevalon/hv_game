@@ -33,8 +33,12 @@ namespace HvGame.Ui
             {
                 column.AddChild(label);
             }
+            column.AddChild(Guide);
             AddChild(column);
         }
+
+        /// <summary>The Guide-me numbers while the task panel is hidden.</summary>
+        public GuideStrip Guide { get; } = new GuideStrip();
 
         /// <summary>Show <paramref name="m"/>.</summary>
         public void Show(HudModel m)

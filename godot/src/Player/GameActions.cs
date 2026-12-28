@@ -105,6 +105,9 @@ namespace HvGame.Player
         /// <summary>Pitch, radians, positive looking up.</summary>
         public double Pitch { get; set; }
 
+        /// <summary>V changed the camera mode (the UI stores it).</summary>
+        public event Action<ViewMode>? ViewToggled;
+
         /// <summary>The camera mode.</summary>
         public ViewMode View { get; set; } = ViewMode.Third;
 
@@ -173,6 +176,7 @@ namespace HvGame.Player
             if (input.ToggleView && running)
             {
                 View = ThirdPersonCamera.Next(View, AllowThirdPerson);
+                ViewToggled?.Invoke(View);
             }
             if (running && !frozen)
             {

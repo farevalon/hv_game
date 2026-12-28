@@ -280,10 +280,11 @@ on /play/. The Resume step checks the click path; headless Chromium may refuse t
 
 GameRunner logs `[Player] pos` at most once a second and only after the feet moved at least 0.05 m
 (`GameRunner.PositionLogDue`), so the line after the feet stop is within 0.05 m of where they stopped and the
-measured distance is not under-reported. Moved is the one step besides Start with a console line: no `[Player] pos`
-line after W, or less than 0.3 m (low enough for the slow software-WebGL runner), fails the run. Inventory and pause
-have no console line of their own: they keep their screenshot and are reported as *not verified*, with whether the picture
-changed since the last shot, and never fail the run. The run also fails on a console error (except the browser's own
+measured distance is not under-reported. Start, Look and Moved must be seen in the console, or the run fails: for
+Moved, no `[Player] pos` line after W, or less than 0.3 m (low enough for the slow software-WebGL runner). Resume and
+First person have console lines too, but are only reported as *not verified* without them. Inventory and Pause are
+always reported as *not verified*, with whether the picture changed since the last shot, and never fail the run
+(Pause's `[Pause] open` line only gives the position of Resume). The run also fails on a console error (except the browser's own
 `favicon.ico` request), an `...Exception` in any console line, Boot's `Could not start the game`, the template's
 `[Template]` load error, an uncaught page error, a failed Look step, or a wait longer than 180 s (the step has a 20-minute limit). On a
 failure it adds `99-failure.png`.

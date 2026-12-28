@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using HvGame.Player;
 
 namespace HvGame.Ui
 {
@@ -30,15 +31,19 @@ namespace HvGame.Ui
     /// <summary>
     /// The player's choices, stored as v1 stores them in localStorage ("on"/"off" under the same keys): sound
     /// (audio.js <c>hv-game-sound</c>, M toggles), "Reduce flashing" (flash.js <c>hv-reduce-flashing</c>), the task
-    /// panel (taskpanel.js <c>hv-task-panel</c>, T toggles) and Guide me (<c>hv-guide</c>). Only these keys are saved
-    /// (an allow-list; no run data). Pure: the Godot side passes a <see cref="ISettingsStore"/>.
+    /// panel (taskpanel.js <c>hv-task-panel</c>, T toggles), Guide me (<c>hv-guide</c>) and the view (controls.js
+    /// <c>hv-game-view</c>, "third" or "first"; V switches). Only these keys are saved (an allow-list; no run data). Pure: the Godot side passes a <see cref="ISettingsStore"/>.
     /// </summary>
     public sealed class UserSettings
     {
+        /// <summary>controls.js <c>VIEW_STORAGE_KEY</c>.</summary>
+        public const string ViewKey = "hv-game-view";
+
         /// <summary>The keys written, nothing else.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
             HvGame.Audio.SoundBank.StorageKey, FlashSchedule.ReduceFlashKey, TaskPanelView.PanelKey, TaskPanelView.GuideKey,
+            ViewKey,
         };
 
         private readonly ISettingsStore _store;
@@ -75,6 +80,13 @@ namespace HvGame.Ui
         {
             get => TaskPanelView.ChooseGuide(_store.Get(TaskPanelView.GuideKey));
             set => _store.Set(TaskPanelView.GuideKey, value ? "on" : "off");
+        }
+
+        /// <summary>The view a run starts with (controls.js <c>chooseView</c>: third person unless stored "first").</summary>
+        public ViewMode View
+        {
+            get => _store.Get(ViewKey) == "first" ? ViewMode.First : ViewMode.Third;
+            set => _store.Set(ViewKey, value == ViewMode.First ? "first" : "third");
         }
 
         /// <summary>M: flip the sound and store it; returns the new state.</summary>

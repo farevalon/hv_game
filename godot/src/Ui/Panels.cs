@@ -83,7 +83,7 @@ namespace HvGame.Ui
         /// <summary>A valid seed was entered (the run is drawn again).</summary>
         public event Action<long>? SeedEntered;
 
-        /// <summary>An option changed: sound, guide, reduce flashing.</summary>
+        /// <summary>An option changed (<see cref="OptionsBox"/>).</summary>
         public event Action<string, bool>? OptionChanged;
 
         /// <summary>The Start button (focused first).</summary>
@@ -127,10 +127,8 @@ namespace HvGame.Ui
             use.Pressed += Apply;
             Seed.TextSubmitted += _ => Apply();
             Controls();
-            Line("View, sound, guide and flashing", UiTheme.FontBody, "accent-held");
-            Option(StartModel.SoundLabel, settings.Sound, "sound");
-            Option(StartModel.GuideLabel, settings.Guide, "guide");
-            Option(StartModel.ReduceFlashLabel, settings.ReduceFlash, "reduce-flash");
+            Body.AddChild(new ZoneLegend());
+            Body.AddChild(new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on)));
             Line($"Clock: you have {model.Time} for the route (more steps, more time).", UiTheme.FontSmall);
             Start = UiTheme.Button("Start", primary: true);
             Start.Pressed += () => StartPressed?.Invoke();
@@ -138,14 +136,6 @@ namespace HvGame.Ui
             Line(StartModel.Disclaimer, UiTheme.FontSmall, "text-muted");
             Visible = true;
             Start.CallDeferred(Control.MethodName.GrabFocus);
-        }
-
-        private void Option(string text, bool on, string key)
-        {
-            var box = new CheckBox { Text = text, ButtonPressed = on };
-            box.AddThemeColorOverride("font_color", UiTheme.Token("text"));
-            box.Toggled += value => OptionChanged?.Invoke(key, value);
-            Body.AddChild(box);
         }
     }
 
@@ -419,8 +409,14 @@ namespace HvGame.Ui
         /// <summary>New random route (confirmed).</summary>
         public event Action? NewRoute;
 
-        /// <summary>Show <paramref name="model"/>.</summary>
-        public void Show(PauseModel model)
+        /// <summary>An option changed (<see cref="OptionsBox"/>).</summary>
+        public event Action<string, bool>? OptionChanged;
+
+        /// <summary>The options, or null before the first <see cref="Show"/>.</summary>
+        public OptionsBox? Options { get; private set; }
+
+        /// <summary>Show <paramref name="model"/> with the stored <paramref name="settings"/>.</summary>
+        public void Show(PauseModel model, UserSettings settings)
         {
             UiTheme.Clear(Body);
             Line($"Paused {model.Run}", UiTheme.FontTitle);
@@ -468,6 +464,9 @@ namespace HvGame.Ui
                 }
             }
             Controls();
+            Body.AddChild(new ZoneLegend());
+            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));
+            Body.AddChild(Options);
             Visible = true;
             resume.CallDeferred(Control.MethodName.GrabFocus);
         }

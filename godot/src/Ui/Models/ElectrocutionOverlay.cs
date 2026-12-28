@@ -59,8 +59,14 @@ namespace HvGame.Ui
         private double _fadeIn;
         private double _clock;
 
-        /// <summary>"Reduce flashing" (read from the settings at the start of each sequence by the caller).</summary>
+        /// <summary>"Reduce flashing", as the running or next sequence uses it (<see cref="Choose"/>).</summary>
         public bool Reduced { get; set; }
+
+        /// <summary>
+        /// Takes over the stored choice each frame. Switching it on works at once, also in the middle of a sequence (the
+        /// player paused because of the flashes: no more strobe, as in hud.js); switching it off waits for the next one.
+        /// </summary>
+        public void Choose(bool reduce, bool dying) => Reduced = reduce || (dying && Reduced);
 
         /// <summary>Forget any sequence (a new run).</summary>
         public void Reset()

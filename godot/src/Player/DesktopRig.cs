@@ -38,8 +38,14 @@ namespace HvGame.Player
         /// <summary>The camera.</summary>
         public Camera3D Camera => _camera;
 
-        /// <summary>What the aim ray hit in the last frame, or null.</summary>
+        /// <summary>What the player aims at within reach (last frame), or null.</summary>
         public AimArea? Aimed { get; private set; }
+
+        /// <summary>The rules' hit for <see cref="Aimed"/>, with main.js's label and info (<see cref="Aiming.Describe"/>).</summary>
+        public Hit? AimedHit { get; private set; }
+
+        /// <summary>True if <see cref="Aimed"/> is the kiosk's SCADA screen.</summary>
+        public bool AimedScreen => Aimed?.Screen ?? false;
 
         /// <summary>Creates the rig's nodes for <paramref name="actions"/>; add it to the tree afterwards.</summary>
         public static DesktopRig Attach(GameActions actions)
@@ -80,7 +86,8 @@ namespace HvGame.Player
         {
             var frame = _input.Read();
             Aimed = Aim();
-            _actions.Step(frame, delta, Aimed?.Hit, Aimed?.Screen ?? false);
+            AimedHit = Aiming.Describe(_actions.Game, Aimed?.Hit, AimedScreen);
+            _actions.Step(frame, delta, AimedHit, AimedScreen);
             if (InputBindings.ReleasesPointer(DesktopInput.Captured, _actions.Paused))
             {
                 Input.MouseMode = Input.MouseModeEnum.Visible; // a dialog is open: the panels need the mouse
@@ -120,7 +127,7 @@ namespace HvGame.Player
 
         /// <summary>
         /// The aimed object (main.js <c>findAimed</c>): a ray from the camera centre, skipping the stretch behind the
-        /// pivot in third person, then from the pivot; solid parts block it, aim areas answer with their hit.
+        /// pivot in third person, and there a second ray from the pivot; <see cref="Aiming.PivotWins"/> chooses.
         /// </summary>
         private AimArea? Aim()
         {
@@ -128,21 +135,33 @@ namespace HvGame.Player
             {
                 return null;
             }
-            var space = GetWorld3D().DirectSpaceState;
             var forward = -_camera.GlobalBasis.Z.Normalized();
             var skip = (float)ThirdPersonCamera.AimSkip(_actions.View, _camera.GlobalPosition.DistanceTo(_pivot.GlobalPosition));
-            foreach (var from in new[] { _camera.GlobalPosition + forward * skip, _pivot.GlobalPosition })
+            var fromCamera = Cast(_camera.GlobalPosition + forward * skip, forward);
+            if (_actions.View == ViewMode.First)
             {
-                var query = PhysicsRayQueryParameters3D.Create(from, from + forward * AimRange,
-                    PhysicsLayers.AimRay, new() { GetRid() });
-                query.CollideWithAreas = true;
-                var result = space.IntersectRay(query);
-                if (result.Count > 0 && result["collider"].AsGodotObject() is AimArea area)
-                {
-                    return area;
-                }
+                return fromCamera;
             }
-            return null;
+            var fromPivot = Cast(_pivot.GlobalPosition, forward);
+            return Aiming.PivotWins(_actions.Game, fromCamera?.Hit, fromPivot?.Hit) ? fromPivot : fromCamera;
+        }
+
+        /// <summary>
+        /// The first thing on a ray (main.js <c>firstInReach</c>): an aim area within reach of the body, else null; solid
+        /// parts block it, aim areas answer with their hit.
+        /// </summary>
+        private AimArea? Cast(Vector3 from, Vector3 forward)
+        {
+            var query = PhysicsRayQueryParameters3D.Create(from, from + forward * AimRange,
+                PhysicsLayers.AimRay, new() { GetRid() });
+            query.CollideWithAreas = true;
+            var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            if (result.Count == 0 || result["collider"].AsGodotObject() is not AimArea area)
+            {
+                return null;
+            }
+            var at = (Vector3)result["position"];
+            return Aiming.InReach(_actions.Game, area.Hit, at.X, at.Z, _actions.X, _actions.Z) ? area : null;
         }
     }
 }

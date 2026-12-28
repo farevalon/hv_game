@@ -184,6 +184,24 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void ReduceFlashingWorksAtOnceWhenSwitchedOnAndLaterWhenSwitchedOff()
+        {
+            // T-370: a player who pauses because of the strobe and switches it off must not see another flash of it.
+            var overlay = new ElectrocutionOverlay();
+            var total = HvGame.Rules.Game.DeathSeconds;
+            overlay.Choose(false, true);
+            Assert.That(overlay.Tick(0, true, total - 0.1, false).Reduced, Is.False);
+            overlay.Choose(true, true);
+            var after = overlay.Tick(0, true, total - 0.1, false);
+            Assert.That(after.Reduced, Is.True);
+            Assert.That(after.Flash, Is.EqualTo(FlashSchedule.Opacity(after.Elapsed, true)).Within(1e-9));
+            overlay.Choose(false, true);
+            Assert.That(overlay.Reduced, Is.True, "never back to the strobe in the middle of a sequence");
+            overlay.Choose(false, false);
+            Assert.That(overlay.Reduced, Is.False, "from the next sequence");
+        }
+
+        [Test]
         public void ResetForgetsAGameOver()
         {
             var overlay = new ElectrocutionOverlay();

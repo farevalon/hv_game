@@ -6,6 +6,39 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot: aiming help, route cues and ambient sound, options while paused (T-369, T-370)
+
+#### Added
+
+- T-369: version 3 shows a crosshair, what `E` or `X` would do now (the rules' own texts) and an outline of the aimed
+  object, all hidden behind a dialog; the blue beacon at the next station, the cone above the current target, and the
+  Guide-me markers above the stations (also as a strip in the status panel while the task panel is hidden).
+- T-369: the transformer hum and the 24 kV buzz play in every run from Start on; they were built but never started.
+- T-369: the game pauses when its window loses the focus.
+- T-370: the options (view, sound, Guide me, Reduce flashing) and the zone legend are also on the pause screen. Reduce
+  flashing acts at once, even in the middle of an electrocution, and is stored. The view is a stored option too.
+
+#### Fixed
+
+- T-369: the aim follows version 1: other objects count within 2.5 m only (6 m before), the current step's target as far
+  as its step works, and it wins over other hits. `E` on a part tells what it is instead of an empty text.
+
+### Docs for the Godot desktop version (T-302, T-366)
+
+#### Added
+
+- T-302: the user guide and the README explain how to get CI's Windows build of version 3 (artifact `godot-windows`),
+  start it and play it, with its controls and known limits; docs/versions.md compares version 3 with versions 1 and 2
+  (features and cases); docs/development.md lists every step of `godot.yml` and the local checks. Version 3 is not
+  released yet, and the pages say so.
+
+#### Changed
+
+- T-366: docs/unity-ui.md no longer calls mobile "version 3"; docs/godot-v3-vr-mvp.md gives the current status of
+  version 3; docs/unity-ci.md names the play-through steps with and without a console line.
+
+### PC setup guide, status docs and health check fixes (T-287, T-288, T-363–T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
+
 ### Trustworthy Godot CI checks (T-350, T-367, T-368)
 
 #### Fixed
