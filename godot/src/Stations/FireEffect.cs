@@ -68,8 +68,9 @@ namespace HvGame.Stations
                 Name = "Firelight",
                 Position = LightAt,
                 LightColor = Materials.Srgb(0xff7a1a),
-                LightEnergy = 2.5f,
+                LightEnergy = (float)SceneLight.Energy(2.5), // stations.js:992 PointLight(0xff7a1a, 2.5, 4, 2)
                 OmniRange = 4,
+                OmniAttenuation = 2,
             };
             AddChild(_light);
         }
@@ -86,7 +87,7 @@ namespace HvGame.Stations
                     tongue.Scale = new Vector3(1, s, 1);
                     tongue.Rotation = new Vector3(0, 0, 0.12f * Mathf.Sin(t * 5 + phase));
                 }
-                _light.LightEnergy = 2.2f + 0.6f * Mathf.Sin(t * 17) + 0.3f * Mathf.Sin(t * 29);
+                _light.LightEnergy = (float)SceneLight.Energy(2.2 + 0.6 * Math.Sin(t * 17) + 0.3 * Math.Sin(t * 29));
             }
             foreach (var (puff, offset) in _puffs)
             {
@@ -111,7 +112,7 @@ namespace HvGame.Stations
         private static StandardMaterial3D Additive(uint colour, float alpha) => new()
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoColor = Materials.Srgb(colour, alpha),
+            AlbedoColor = Materials.Displayed(colour, alpha),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,

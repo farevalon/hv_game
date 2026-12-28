@@ -125,7 +125,7 @@ namespace HvGame.Run
             var env = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = Materials.Srgb(0xbfd4e6),
+                BackgroundColor = Materials.Displayed(SceneLight.Sky),
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightColor = Materials.FromLinear(SceneLight.Ambient),
                 AmbientLightEnergy = 1,
@@ -135,9 +135,9 @@ namespace HvGame.Run
                 TonemapWhite = (float)SceneLight.White,
                 FogEnabled = true,
                 FogMode = Godot.Environment.FogModeEnum.Depth,
-                FogLightColor = Materials.Srgb(0xbfd4e6),
-                FogDepthBegin = 14,
-                FogDepthEnd = 32,
+                FogLightColor = Materials.Displayed(SceneLight.Sky),
+                FogDepthBegin = (float)SceneLight.FogStart,
+                FogDepthEnd = (float)SceneLight.FogEnd,
             };
             AddChild(new WorldEnvironment { Name = "Environment", Environment = env });
             var sun = new DirectionalLight3D

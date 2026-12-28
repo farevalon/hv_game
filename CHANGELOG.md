@@ -20,6 +20,10 @@ All notable changes to this project are documented here. The format follows
 - T-362: the Windows play-through renders at 1280x720. Windows limits a window with a title bar to the desktop's
   width plus its frame, 1028 pixels on the runner's 1024x768 desktop; the play-through now uses a borderless window when
   the size differs, logs `[Play] window: ...`, and `scripts/godot.py playthrough` fails on a screenshot of another size.
+- T-348 (analysis from the settings and the CI screenshots; the comparison on a real GPU is still open): the washed-out
+  look is real, not the software renderer. Besides T-361's light: sky, fog, signs, route line and flames are now shown in
+  v1's colours although Godot tone-maps them, textures are imported with mipmaps (none had them, hence the
+  speckled gravel), and C11's firelight uses v1's strength and falloff.
 
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
 

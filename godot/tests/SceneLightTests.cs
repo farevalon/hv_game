@@ -51,6 +51,22 @@ public class SceneLightTests
         Assert.That(Godot(new[] { sky.R, sky.G, sky.B }, null, 1.05, 1), Is.EqualTo(new[] { 232.0, 241.0, 248.0 }).Within(1.0));
     }
 
+    /// <summary>T-348: v1's sky, fog and signs bypass the tone mapping; here they go through it and come out the same.</summary>
+    [TestCase(0xbfd4e6u, 1.0)] // sky and fog
+    [TestCase(0xf4f4f0u, 1.0)] // information board
+    [TestCase(0x1d3557u, 1.0)] // its text, the SCADA screen
+    [TestCase(0x111111u, 1.0)] // the warning sign's text
+    [TestCase(0xf2c200u, 65.0)] // warning sign and route line: saturated yellow is outside the curve's range,
+    [TestCase(0xffd400u, 97.0)] // so their blue is not 0 (slightly paler); red and green are exact
+    public void UnlitColoursAreShownExactly(uint rgb, double blueWithin)
+    {
+        var c = SceneLight.Displayed(rgb);
+        var shown = Godot(new[] { c.R, c.G, c.B }, null);
+        Assert.That(shown[0], Is.EqualTo((double)(rgb >> 16)).Within(1.0));
+        Assert.That(shown[1], Is.EqualTo((double)((rgb >> 8) & 0xff)).Within(1.0));
+        Assert.That(shown[2], Is.EqualTo((double)(rgb & 0xff)).Within(blueWithin));
+    }
+
     /// <summary>What WorldRoot's ambient light and its two shadowless lights add up to.</summary>
     private static (double R, double G, double B) GodotHemisphere(double normalY)
     {

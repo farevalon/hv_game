@@ -109,7 +109,7 @@ namespace HvGame.World
 
         /// <summary>
         /// A sign: a coloured board w × h with text on its front (+z), centre at the origin (stations.js
-        /// <c>hvSign</c>: yellow warning sign; <c>infoBoard</c>: white board).
+        /// <c>hvSign</c>: yellow warning sign; <c>infoBoard</c>: white board), unlit like scene.js <c>sign</c>.
         /// </summary>
         public static Node3D Sign(string text, double w, double h, bool warning)
         {
@@ -118,7 +118,7 @@ namespace HvGame.World
             {
                 Name = "Board",
                 Mesh = new BoxMesh { Size = new Vector3((float)w, (float)h, 0.01f) },
-                MaterialOverride = Materials.For(Surface.Plain, warning ? 0xf2c200u : 0xf4f4f0u),
+                MaterialOverride = Materials.Unshaded(warning ? 0xf2c200u : 0xf4f4f0u),
             };
             root.AddChild(board);
             var label = new Label3D
@@ -127,14 +127,14 @@ namespace HvGame.World
                 Text = text,
                 FontSize = 48,
                 PixelSize = (float)(h / 240),
-                Modulate = Materials.Srgb(warning ? 0x111111u : 0x1d3557u),
+                Modulate = Materials.Displayed(warning ? 0x111111u : 0x1d3557u),
                 OutlineSize = 0,
                 Position = new Vector3(0, 0, 0.006f),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 Width = (float)(w / (h / 240)) * 0.9f,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Shaded = true,
+                Shaded = false,
             };
             root.AddChild(label);
             return root;

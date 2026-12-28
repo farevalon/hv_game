@@ -422,7 +422,11 @@ dotnet test tests           # pure tests: pool, one trace, site/station plans vs
   0.475 of the sun's energy, because the renderer adds a shadow-casting light after the sRGB encoding (its only
   approximation: sunlit surfaces are within 21 of 255 of v1's, the walkway being the brightest; shade is exact).
   `SceneLightTests` compute both renderers' colours, `tests/test_godot_lighting.py` compares the values with scene.js.
-  Change the values there and not by eye from a screenshot.
+  Change the values there and not by eye from a screenshot. v1 draws sky, fog, signs, route line and flames outside the
+  tone mapping; `SceneLight.Displayed` gives the input that Godot's tone mapping shows as that colour (T-348).
+- Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
+  its editor sees a texture in a 3D view, and CI imports without the editor. The chain link samples without them, as its
+  thin wires would fail the alpha test.
 - Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
   `export_credentials.cfg`, which is gitignored.

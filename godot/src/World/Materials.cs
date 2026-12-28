@@ -27,6 +27,12 @@ namespace HvGame.World
         public static Color FromLinear((double R, double G, double B) rgb) =>
             new Color((float)rgb.R, (float)rgb.G, (float)rgb.B).LinearToSrgb();
 
+        /// <summary>
+        /// The colour the tone mapping shows as sRGB 0xRRGGBB, for what v1 draws outside it: sky, fog, unlit displays
+        /// (<see cref="SceneLight.Displayed"/>).
+        /// </summary>
+        public static Color Displayed(uint rgb, float alpha = 1f) => new(FromLinear(SceneLight.Displayed(rgb)), alpha);
+
         /// <summary>True if <paramref name="file"/> (relative to <see cref="AssetsRoot"/>) can be loaded.</summary>
         public static bool AssetExists(string file) => ResourceLoader.Exists(AssetsRoot + file);
 
@@ -77,7 +83,11 @@ namespace HvGame.World
                 m.Uv1Triplanar = true;
                 m.Uv1WorldTriplanar = true;
                 m.Uv1Scale = new Vector3(repeat, repeat, repeat);
-                m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+                // The wires cover 8 % of the chain link: its mipmaps fall below the alpha test and the mesh would vanish
+                // a metre away (scene.js chainLinkMaterial, which raises the alpha instead), so it samples level 0.
+                m.TextureFilter = surface == Surface.ChainLink
+                    ? BaseMaterial3D.TextureFilterEnum.Linear
+                    : BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
             }
             else if (Surfaces.PlainLinear(surface) is { } grey)
             {
@@ -113,13 +123,16 @@ namespace HvGame.World
             return m;
         }
 
-        /// <summary>An unshaded colour (the route line, scene.js:26 <c>MAT.route</c>; markers).</summary>
+        /// <summary>
+        /// An unshaded colour shown exactly (the route line, scene.js:26 <c>MAT.route</c>; signs; screens): v1's
+        /// <c>toneMapped: false</c>.
+        /// </summary>
         public static StandardMaterial3D Unshaded(uint colour, float alpha = 1f)
         {
             var m = new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                AlbedoColor = Srgb(colour, alpha),
+                AlbedoColor = Displayed(colour, alpha),
             };
             if (alpha < 1f)
             {

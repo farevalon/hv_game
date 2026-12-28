@@ -34,6 +34,26 @@ def test_light_values_match_scene_js() -> None:
     assert f"V1Exposure = {exposure};" in LIGHT
 
 
+def test_sky_and_fog_match_scene_js() -> None:
+    (sky,) = _js(r"scene\.background = new THREE\.Color\(0x(\w{6})\)")
+    fog, start, end = _js(r"new THREE\.Fog\(0x(\w{6}), (\d+), (\d+)\)")
+    assert fog == sky
+    assert f"uint Sky = 0x{sky};" in LIGHT
+    assert f"FogStart = {start};" in LIGHT
+    assert f"FogEnd = {end};" in LIGHT
+    world = (GODOT / "src" / "Run" / "WorldRoot.cs").read_text(encoding="utf-8")
+    assert "BackgroundColor = Materials.Displayed(SceneLight.Sky)" in world
+    assert "FogLightColor = Materials.Displayed(SceneLight.Sky)" in world
+
+
+def test_textures_are_imported_with_mipmaps() -> None:
+    # Without them the gravel and the walkway turn into speckle a few metres away (CI imports without the editor).
+    project = (GODOT / "project.godot").read_text(encoding="utf-8")
+    assert re.search(r'^\[importer_defaults\]$.*?^texture=\{\n"mipmaps/generate": true\n\}$', project, re.M | re.S)
+    materials = (GODOT / "src" / "World" / "Materials.cs").read_text(encoding="utf-8")
+    assert "surface == Surface.ChainLink" in materials, "its mipmaps would fail the alpha test"
+
+
 def test_the_world_uses_the_converted_light() -> None:
     world = (GODOT / "src" / "Run" / "WorldRoot.cs").read_text(encoding="utf-8")
     assert "LightEnergy = (float)SceneLight.SunEnergy" in world
