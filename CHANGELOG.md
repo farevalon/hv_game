@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot on Meta Quest: panels in the room (T-306)
+
+- T-306: the panels stand on boards in the room, the task panel and the tools are on the left hand, texts name the controller's buttons, a seed is entered with digit
+  buttons, a failed load is shown in the headset, and the hands wear the worker's gloves. **Not yet tried on a headset.** The desktop version 3.0.0 does not change.
+
+**Claude Code usage:** part of the work of 2026-12-28, not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot on Meta Quest (version 3.1.0), first part (T-304, T-305) ([#98](https://github.com/farevalon/hv_game/pull/98))
 
 - T-304: the workflow `godot-quest.yml` builds the app for Quest 2, 3, 3S and Pro (artifact `godot-quest-apk`, 7 days, no secrets). View from the headset on the
