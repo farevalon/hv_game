@@ -5,6 +5,7 @@ using Godot;
 using HvGame.Audio;
 using HvGame.Player;
 using HvGame.Rules;
+using HvGame.Run;
 using HvGame.World;
 
 namespace HvGame.Ui
@@ -113,6 +114,9 @@ namespace HvGame.Ui
 
         /// <summary>The graphics quality was chosen in the options (the world shows it at once).</summary>
         public Action<QualityLevel>? QualityChosen { get; set; }
+
+        /// <summary>Full screen, the 3D resolution or the quality was chosen in the options and is stored (<c>GameDisplay</c>, T-394).</summary>
+        public Action? DisplayChosen { get; set; }
 
         /// <summary>The option for the remote desktop mouse changed (T-377).</summary>
         public Action<bool>? RemoteMouseChosen { get; set; }
@@ -339,6 +343,13 @@ namespace HvGame.Ui
             return flow.Command(key, number);
         }
 
+        /// <summary>Shows in the open options that F11 switched full screen.</summary>
+        public void ShowFullScreen(bool on)
+        {
+            _start.Options?.ShowFullScreen(on);
+            _pause.Options?.ShowFullScreen(on);
+        }
+
         private void OnOption(string key, bool on)
         {
             switch (key)
@@ -352,7 +363,16 @@ namespace HvGame.Ui
                     break;
                 case var quality when quality.StartsWith(OptionsBox.Quality, StringComparison.Ordinal):
                     Settings.Quality = GraphicsQuality.Parse(quality[OptionsBox.Quality.Length..]);
+                    DisplayChosen?.Invoke();
                     QualityChosen?.Invoke(Settings.Quality);
+                    break;
+                case OptionsBox.FullScreen:
+                    Settings.FullScreen = on;
+                    DisplayChosen?.Invoke();
+                    break;
+                case var resolution when resolution.StartsWith(OptionsBox.Resolution, StringComparison.Ordinal):
+                    Settings.Resolution = Enum.Parse<PictureResolution>(resolution[OptionsBox.Resolution.Length..]);
+                    DisplayChosen?.Invoke();
                     break;
                 case "guide":
                     Flow?.SetGuide(on);

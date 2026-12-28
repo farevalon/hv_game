@@ -40,6 +40,15 @@ namespace HvGame.Ui
         /// <summary>The choices of the graphics quality, from <c>QualityLevel.Low</c> on (T-376; version 1 has none).</summary>
         public static readonly string[] QualityLabels = { "Graphics: low (fastest)", "Medium", "High" };
 
+        /// <summary>Full screen or a window (T-394; version 3 only).</summary>
+        public const string FullScreenLabel = "Full screen (F11)";
+
+        /// <summary>The choices of the 3D picture's resolution, from <c>PictureResolution.Automatic</c> on (T-394).</summary>
+        public static readonly string[] ResolutionLabels = { "3D: automatic", "3D: 100 %", "3D: 80 %", "3D: 67 %" };
+
+        /// <summary>What they mean, as the control's tooltip.</summary>
+        public const string ResolutionHint = "Resolution of the 3D picture. Automatic keeps it smooth. Texts are always sharp.";
+
         /// <summary>The "Sound" check box (web/index.html).</summary>
         public const string SoundLabel = "Sound (alarms, electrocution, transformer hum and HV buzz)";
 

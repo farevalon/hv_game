@@ -272,7 +272,8 @@ namespace HvGame.GodotTests
             Assert.That(settings.Quality, Is.EqualTo(QualityLevel.Medium), "an unknown name is the default");
             settings.ReduceFlash = true;
             Assert.That(store.Get("hv-reduce-flashing"), Is.EqualTo("on"));
-            Assert.That(UserSettings.Keys, Is.EquivalentTo(new[] { "hv-game-sound", "hv-reduce-flashing", "hv-task-panel", "hv-guide", "hv-game-view", "hv-game-quality", "hv-game-remote-mouse" }));
+            Assert.That(UserSettings.Keys, Is.EquivalentTo(new[] { "hv-game-sound", "hv-reduce-flashing", "hv-task-panel", "hv-guide", "hv-game-view", "hv-game-quality", "hv-game-remote-mouse",
+                "hv-game-full-screen", "hv-game-3d-resolution", "hv-game-3d-lines" }));
         }
     }
 }

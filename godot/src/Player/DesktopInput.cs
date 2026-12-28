@@ -88,7 +88,7 @@ namespace HvGame.Player
             switch (e)
             {
                 case InputEventMouseMotion motion when Captured:
-                    _pointer += motion.Relative;
+                    _pointer += motion.ScreenRelative; // pixels, not the layout units of the content scale (T-394)
                     break;
                 case InputEventMouseMotion motion when Remote:
                     var (x, y) = _free.Move(motion.Position.X, motion.Position.Y, Now, IsPaused(),
