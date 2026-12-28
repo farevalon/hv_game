@@ -11,7 +11,7 @@ What you need depends on what you want to do:
 
 | Software | Version | Needed | What it is for |
 |---|---|---|---|
-| [Git](https://git-scm.com/) | 2.40 or newer | Required (develop) | Get the code, branches, commits, pre-commit hooks |
+| [Git](https://git-scm.com/) | 2.28 or newer | Required (develop) | Get the code, branches, commits, pre-commit hooks |
 | [uv](https://docs.astral.sh/uv/) | 0.13 or newer | Required | Installs Python 3.12 and all dependencies from `uv.lock`; runs the game, the content tools and the dev tools (ruff, pytest, pre-commit, reuse) |
 | Python | 3.12 | Required (installed by uv) | Runs `main.py`, the `hv-game` CLI, the tests and the scripts. uv downloads it automatically (`.python-version`); a separate install is not needed |
 | [GitHub CLI](https://cli.github.com/) (`gh`) | 2.x | Optional | Opening pull requests, checking CI runs; the kanban sync to GitHub Issues |
@@ -64,8 +64,7 @@ uv also installs on macOS with the same `curl` command.
 ### Without sudo, or with the repository on a FAT drive
 
 The maintainer's Linux PC (Ubuntu 20.04) keeps all tools in the home folder: uv, gh, Node.js, Git LFS and .NET unpacked
-from their official downloads, with the programs linked in `~/.local/bin` (which must be on the `PATH`). Check the
-result with `scripts/check_tools.py`.
+from their official downloads, with the programs linked in `~/.local/bin` (which must be on the `PATH`).
 
 **FAT or exFAT drive.** Such a drive has no symbolic links, so `uv sync` stops with *failed to symlink file ...
 Operation not permitted*. `findmnt -T .` shows the type (`vfat`, `exfat`). Keep the Python environment in the home
@@ -74,15 +73,17 @@ folder; set this in every terminal you use for this project (not in `~/.bashrc`:
 ```bash
 export UV_PROJECT_ENVIRONMENT=$HOME/.local/venvs/hv-game UV_LINK_MODE=copy
 uv sync
+uv run python scripts/check_tools.py      # does not check the version of Git, see below
 ```
 
 If the drive is also mounted `noexec`, Git hooks do not run from it: run `uv run pre-commit run --all-files` before
-each commit. Two files under `.agents/skills` and `.claude/skills` are symbolic links that such a drive holds as plain
+each commit and keep to Conventional Commits yourself (the commit-msg hook is skipped too). Two files under `.agents/skills` and `.claude/skills` are symbolic links that such a drive holds as plain
 text; if the end-of-file hook changes them, restore them with `git checkout -- <file>`. A clone on a Linux file system
 (ext4) needs none of this.
 
 **Old Git.** Ubuntu 20.04 has Git 2.25; `tests/test_kanban_live.py` needs 2.28 or newer (`init.defaultBranch`). Without
-sudo, [micromamba](https://mamba.readthedocs.io/) installs a current Git next to the system's:
+sudo, micromamba ([install it first](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html))
+puts a current Git next to the system's:
 
 ```bash
 micromamba create -p ~/.local/opt/git -c conda-forge git

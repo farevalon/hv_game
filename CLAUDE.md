@@ -131,7 +131,7 @@ Two halves joined by one JSON file:
   The WebGL build uses the project template `Assets/WebGLTemplates/HvGame` (full-window canvas); CI's `unity-build` job
   loads the built player headless with `scripts/webgl_smoke.mjs` and fails unless Boot logs `[Boot] seed`, because green
   Editor tests do not prove the IL2CPP player works. After the build upload, `scripts/webgl_playthrough.mjs` (same
-  server and launch, pointer lock emulated) plays the slice headless: start screen, Start (Enter, Tab + Enter, then
+  server and launch; the browser's real pointer lock, a stand-in only if headless Chromium refuses it) plays the slice headless: start screen, Start (Enter, Tab + Enter, then
   clicks down the button's column) until GameRunner logs `[Game] run:`, HUD, I, Esc, a click on Resume (T-269), look (a
   click and a mouse move, T-263), W held (verified by GameRunner's `[Player] spawn`/`pos` lines), V (T-265); screenshots and
   console log go to the `webgl-playthrough` artifact (7 days). Steps without a console line are "not verified"; the

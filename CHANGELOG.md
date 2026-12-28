@@ -15,9 +15,10 @@ All notable changes to this project are documented here. The format follows
 - T-365: docs/versions.md lists version 3 (Godot) as in development instead of planned; the headings of #77, #89 and
   #90 have their merge dates.
 - T-287: CLAUDE.md names every step and every failing check of `scripts/webgl_playthrough.mjs` (Resume, look and V;
-  a failed look, Boot's warning and the template's load error; magenta on the HUD and moved screenshots).
-- T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of versions 2 and 3 as a
-  maintainer decision (2026-12-24); the collider stays v1's 0.25 m square box.
+  a failed look, Boot's warning and the template's load error; magenta on the HUD and moved screenshots) and
+  no longer calls the pointer lock emulated.
+- T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of version 2 as a
+  maintainer decision (2026-12-24), which version 3 follows; the collider stays v1's 0.25 m square box.
 
 #### Usage
 
