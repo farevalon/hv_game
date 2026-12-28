@@ -47,6 +47,8 @@ All notable changes to this project are documented here. The format follows
   summary, even into the flames. A key held since before the dialog does nothing until you press it again.
 - T-388: in the browser game and the Godot version, a movement key held through an electrocution or a burn no longer walks
   you back into the danger after the restart, and nobody walks between a station's last step and its summary.
+- T-388: in the Godot version too, a direction key or stick held while a dialog closes does nothing until you let it go
+  and press it again.
 - T-389: messages are no longer cut off in narrow windows: they wrap to the width of the view, also at 360 x 640.
 - T-389: when you go back into the heat of the fire and lose 5 points, the message says so.
 - T-389: the label of the work bay on the SCADA diagram is complete, in the browser game and in the Godot version.
