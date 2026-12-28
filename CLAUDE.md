@@ -99,7 +99,7 @@ Two halves joined by one JSON file:
   route, emergency at `EmergencyIndex`, clocks, events as `GameEvent`s on `Emitted`), `Game.Zones.cs` (`Update`, vicinity/no-PPE, electrocution, respawn; distances
   only through `Zones`), `Game.Steps.cs` (inventory, equip/choose/interact steps, order rule, `ActionFor`/`InteractWith`),
   `Game.Climb.cs` (`Climb`/`ClimbEarly`/`ClimbDown`, `Elevation`, `Ladder`), `Game.Tools.cs` (tool in hand, use steps,
-  `UseAction`/`UseHeldTool`, emergency `Effect`), `Game.Report.cs` (report, hint; `GameReportTests` is a drift guard that
+  `UseAction`/`UseHeldTool`, emergency `Effect`), `Game.Fire.cs` (heat and burning clothes, T-378), `Game.Report.cs` (report, hint; `GameReportTests` is a drift guard that
   reads game.js's constants); C10's casualty rules (`LiveVictim`, touch before the question, `pushFree`) since T-351;
   `StationData.cs` is the station input (game.js's JSON names, read strictly: an unknown field fails) and `GameData.cs` what the game reports.
   View models (T-191), derived from `Game` only: `TaskPanel.cs` (taskpanel.js: `Model`, `GuideLabels`, `Progress`,
@@ -271,8 +271,11 @@ Two halves joined by one JSON file:
   `UiFlow.BlocksPlay` (one pause state; a local Esc toggle only without a UI), `Running` = not paused and not
   `Finished` (dt 0 and play keys ignored while the report waits); a key that closes a dialog never acts in the world
   in the same frame; readers of `Game.Dying` also check `Finished`, except the overlay, which runs on the frame dt
-  after a game over. The rig frees the pointer while a dialog is open; only a click with nothing blocking play
-  captures it again. `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
+  after a game over. The rig frees the pointer while a dialog is open and takes it again when play goes on
+  (T-377; a click also does). Remote desktop (`RemoteMouse`, guessed by `Likely`, an option on the start screen): the pointer
+  stays free, `FreePointer` turns its positions into movements and is forgotten while a dialog is open; scripted runs never take
+  the pointer (`DesktopInput.MouseLook`). A direction held through a dialog or a respawn must be let go once, and nobody walks
+  while `Game.Paused` (T-388). `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
   Play-through (T-301): `--playthrough=<folder>` (user argument) adds `src/Run/PlaythroughNode.cs`, the Godot driver
   of the pure `PlaythroughBot` (`src/Run/Playthrough.cs`, linked into `godot/tests`; `PlaythroughTests` plays seeds
   42, 1 and 7 of v2.0 and 1, 3, 28 and 30 of the whole pool, every case and emergency, to a passed report without Godot): start screen, Start clicked, V, W held 1.5 s toward station 1
@@ -301,8 +304,8 @@ Two halves joined by one JSON file:
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
   `src/World/`: `SitePlan` (Unity's twin: ground, fence 2.0 m with the gate at `layout.start`, route, the unfenced
   transformer, props; `BackgroundLive()` equals the traces' background), `SiteDimensions` (scene.js sizes, each naming
-  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), `SceneLight` (scene.js's light and
-  tone mapping values with their conversion to Godot's units, T-361; change with scene.js, never tune by eye;
+  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), `SceneLight` (version 3's own
+  light since T-376, checked by tests as displayed colours; no longer scene.js's values;
   `Displayed` for what v1 draws outside the tone mapping: sky, fog, signs, route line; keep `AdjustmentEnabled` on in
   `WorldRoot`, it makes the renderer tone-map after the sun is added), `SignArt` (scene.js `sign`'s shapes), and the builders
   `SiteBuilder`, `Shapes`, `Materials` (StandardMaterial3D per look, v1's CC0 sets from `res://assets` with world
@@ -315,8 +318,12 @@ Two halves joined by one JSON file:
   `ir_disconnector`, `victim`; so all 12 cases play with `--release=`); `Data()` equals the traces' station input incl. target boxes, facings and stands, checked by
   `StationTests` for every trace station (effects as data, `ApplyEffect` moves footprints and reshapes C10's hit box, and `RunPlan` re-reads
   `GameTargets()` into the rules after each effect, as main.js), `StationBuilder`/`BuiltStation` (nodes, colliders
-  on `StationPart.ColliderLayer`, aim areas, ladders, effects shown), `FireEffect` (C11 flames, smoke, firelight) and `CasualtyEffect` (C10: v1's box
-  figure, not its rigged Worker.glb; poses, tremor and sparks from the pure `CasualtyFigure.cs`). A template Godot does not build
+  on `StationPart.ColliderLayer`, aim areas, ladders, effects shown), `FireEffect` (C11 flames, smoke, firelight) and `CasualtyEffect` (C10: the rigged
+  Worker.glb posed by `CasualtyRig`, box figure only without the copy; tremor and sparks from the pure `CasualtyFigure.cs`).
+  Looks only (T-372 to T-386, never rules, colliders or live parts): `GraphicsQuality` (low/medium/high; `--quality=`,
+  `--benchmark --off=all` measures each feature), `PowerLines`/`Surroundings`/`PlantPictures` (outside the fence), `CableRoutes` and
+  `Connections` (a new station needs entries in both; only insulated pieces may touch a live part, and no bare conductor the
+  rules do not know), `FallPlan`/`BurnLook` (body after an electrocution or burn), `Flames`, `WorkerMesh` (Worker.glb rounded at load). A template Godot does not build
   throws `NotSupportedException`; `RunPlan` then gives a bare approach (`Unbuilt`; none today). C12's viewfinder: `StationPlan.Thermal`, the pure
   `Ui/Models/ViewfinderModel.cs` (projection, then the rules' `Thermal` twins) and `Ui/ViewfinderPanel.cs`, fed by `UiRoot.Viewfinder`. `src/Player/`:
   `ActionFrame` (one frame of input from any device), `InputBindings` (v1's keys + gamepad as data, registered by
@@ -342,7 +349,8 @@ Invariants that span files:
   the current station's mistakes so far and the failure, never its steps, options, answers, recommendation or
   common mistake (Node test); the server's models reject other fields and the system prompt forbids the solution.
   docs/safety-basis.md has per-case sections, so `knowledge.tag_cases` tags each chunk with the pool ids it names
-  (or whose title heads it) and in play `search_safety_basis` withholds the current station's chunks with a note
+  (or whose title heads it) and in play `search_safety_basis` withholds the chunks of the current station and of stations
+  that share its answers (`SHARED_ANSWERS`: C11/E04, C06/C12; `get_pool_value` follows, `ITEM_CASES`) with a note
   (by the context's `current_case` id, which `runContext` sends because an emergency's title reads "Emergency: ...";
   fallback title -> id via `case_ids`, prefix removed). Guaranteed: no excerpt naming the current case; general text
   naming no case stays searchable, so name the case id in a safety-basis section that holds a station's procedure or
@@ -402,6 +410,13 @@ Invariants that span files:
   list), unless E there means the current step. Dead parts (`deenergisable` after `deenergised_by`) and parts whose
   `coveredBy` step is done (C05's insulating covers) cannot be touched. Mirrored in `Game.Zones.cs`/`Game.Steps.cs`. E acts on the aimed object via `game.actionFor`/`interactWith`; `interact(x, z)`
   remains for tests.
+- **Open fire** (T-378): station data `fire {label, box, out}` (stations.js `gameFire`, Godot `StationPlan.Flames`; equal boxes)
+  and the pool's `fire` distances: within `heat_m` a warning (first entry free, then once per station 5 points; keep it below
+  0.78 m, the closest correct extinguishing position), within `burn_m` the clothes burn: a life, `burned`, then the respawn.
+  Electrocution wins in the same frame. The first-aid section of docs/safety-basis.md names no case id, so that the assistant
+  can always use it.
+- **Browser HUD and dialogs**: every HUD layer has its own `HUD_ORDER` (hud.js), flash and fade below all panels; every overlay
+  opens through `Ui.show`, whose `onShow` stops the controls.
 - **Emergencies**: one of `emergencies` in the pool is drawn per run and inserted into the route after
   `EMERGENCY_AFTER` (game.js); `Game.emergencyIndex` gives the position. `main.js` splices the kiosk station into
   `routeStations` at `game.emergencyIndex` so effect indices line up with `game.cases`. Scene effects come from the
