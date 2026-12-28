@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Game } from "../../web/js/game.js";
 import {
-  newPenalties, offerFor, failureContext, runContext, flameHome, flameSpot, clearOfZones, ruleText, voltageFor, OFFER_LINES,
+  newPenalties, offerFor, failureContext, runContext, flameHome, flameSpot, clearOfZones, glidePathClear, ruleText, voltageFor, OFFER_LINES,
 } from "../../web/js/flameoffer.js";
 import {
   AssistantClient, fetchStatus, validateQuestion, addUsage, emptyTotals, totalsText, ACCESS_CODE_STORAGE_KEY, ASK_URL, STATUS_URL,
@@ -34,7 +34,7 @@ async function importWeb(name) {
     const three = new URL("../../web/vendor/three/three.module.js", import.meta.url).href;
     const hook = `export async function resolve(s, c, n) { return s === "three" ? { url: ${JSON.stringify(three)}, shortCircuit: true } : n(s, c); }`;
     register(`data:text/javascript,${encodeURIComponent(hook)}`);
-    const ctx = new Proxy({}, { get: (t, k) => (k === "measureText" ? () => ({ width: 10 }) : () => {}), set: () => true });
+    const ctx = new Proxy({}, { get: (t, k) => (k === "measureText" ? () => ({ width: 10 }) : String(k).startsWith("create") ? () => ({ addColorStop: () => {} }) : () => {}), set: () => true });
     globalThis.document ??= { createElement: () => ({ getContext: () => ctx, width: 0, height: 0, style: {} }), addEventListener: () => {} };
     globalThis.window ??= { addEventListener: () => {} };
     webHooked = true;
@@ -161,6 +161,32 @@ test("the flame's home and offer spots stay outside every zone at every slot", a
     }
   }
   assert.ok(found > 50);
+  // The glide from home to each offer spot and back (T-329): when glidePathClear allows a glide, every point of the
+  // path, sampled every 2 cm, is outside every zone; when it refuses, main.js jumps with a fade instead.
+  let glides = 0;
+  let jumps = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    for (let t = 0; t <= 1; t += 0.1) {
+      const x = points[i].x + (points[i + 1].x - points[i].x) * t;
+      const z = points[i].z + (points[i + 1].z - points[i].z) * t;
+      for (let yaw = 0; yaw < 6.28; yaw += 0.8) {
+        const spot = flameSpot(x, z, yaw, parts, POOL, POOL.layout);
+        if (!spot) continue;
+        if (!glidePathClear(home, spot, parts, POOL)) {
+          jumps++;
+          continue;
+        }
+        glides++;
+        const n = Math.ceil(Math.hypot(spot.x - home.x, spot.z - home.z) / 0.02);
+        for (let k = 0; k <= n; k++) {
+          const px = home.x + ((spot.x - home.x) * k) / n;
+          const pz = home.z + ((spot.z - home.z) * k) / n;
+          assert.ok(clearOfZones(px, pz, parts, POOL, 0), `glide through a zone at ${px.toFixed(2)}, ${pz.toFixed(2)}`);
+        }
+      }
+    }
+  }
+  assert.ok(glides > 0 && jumps > 0, `both cases occur (glides ${glides}, jumps ${jumps})`);
   const level = POOL.voltages.hv24;
   const near = [{ voltage: "hv24", box: { min: { x: -0.1, y: 0, z: -0.1 }, max: { x: 0.1, y: 3, z: 0.1 } } }];
   assert.equal(flameSpot(0, 0, 0, near, POOL, POOL.layout), null, `no spot within ${level.dv_m} m of a live part`);
@@ -193,6 +219,34 @@ test("status: anything but an enabled JSON answer keeps the game v1 (GitHub Page
   const status = await fetchStatus(fetchFn);
   assert.deepEqual(status, { enabled: true, accessCodeRequired: true, model: "m", maxChars: 1000, reason: "" });
   assert.equal(fetchFn.calls[0].url, STATUS_URL);
+});
+
+test("glide path: a zone or an obstacle on the straight line means a jump", () => {
+  const zone = [{ voltage: "hv24", box: { min: { x: -0.1, y: 0, z: -0.1 }, max: { x: 0.1, y: 3, z: 0.1 } } }];
+  assert.equal(glidePathClear({ x: -5, z: 0 }, { x: 5, z: 0 }, zone, POOL), false, "straight through the zone");
+  assert.equal(glidePathClear({ x: -5, z: 4 }, { x: 5, z: 4 }, zone, POOL), true, "well past it");
+  const cabinet = { min: { x: -0.3, y: 0, z: 1.7 }, max: { x: 0.3, y: 2, z: 2.3 } };
+  assert.equal(glidePathClear({ x: -5, z: 2 }, { x: 5, z: 2 }, [], POOL, [cabinet]), false, "through a cabinet");
+  assert.equal(glidePathClear({ x: -5, z: 3 }, { x: 5, z: 3 }, [], POOL, [cabinet]), true);
+});
+
+test("a jump fades the flame out, moves it and fades it in; a glide moves it gradually", async () => {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { Flame, FADE_S } = await importWeb("flame.js");
+  const flame = new Flame(new THREE.Scene(), { x: 0, z: 0 });
+  flame.moveTo(4, 0, { jump: true });
+  flame.update(FADE_S / 2, 0);
+  assert.deepEqual(flame.position, { x: 0, z: 0 });
+  assert.ok(flame.opacity < 1 && flame.body.material.opacity < 1, "fading out where it was");
+  flame.update(FADE_S / 2 + 0.01, 0.2);
+  assert.deepEqual(flame.position, { x: 4, z: 0 });
+  assert.ok(flame.opacity < 0.1, "appears at the target invisible");
+  flame.update(FADE_S, 0.6);
+  assert.equal(flame.opacity, 1);
+  assert.equal(flame.body.material.opacity, 1);
+  flame.moveTo(0, 0);
+  flame.update(0.5, 1);
+  assert.ok(flame.position.x > 2 && flame.position.x < 4 && flame.opacity === 1, "glides, always visible");
 });
 
 test("question validation", () => {

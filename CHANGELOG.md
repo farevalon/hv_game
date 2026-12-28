@@ -66,6 +66,8 @@ All notable changes to this project are documented here. The format follows
   paragraph moved from Cost to a Provider errors section of `docs/deploy-v11.md`.
 - T-328: `main.py` and `hv-game export` no longer write `web/data/knowledge.json` and `prompts.json`: nothing in
   the browser reads them, and they would publish the system prompt on GitHub Pages at `/play/data/`.
+- T-329: when the straight glide to an offer spot (or home) would cross a zone or an obstacle
+  (`flameoffer.js glidePathClear`, sampled every 0.25 m), the flame fades out, moves and fades in instead of gliding.
 
 #### Usage
 

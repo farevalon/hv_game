@@ -16,7 +16,7 @@ import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } fr
 import { selectRun, newSeed, UnknownReleaseError } from "./random.js";
 import { chooseReduceFlash, REDUCE_FLASH_STORAGE_KEY } from "./flash.js";
 import { Flame } from "./flame.js";
-import { flameHome, flameSpot, newPenalties, offerFor, failureContext, runContext, OFFER_SECONDS } from "./flameoffer.js";
+import { flameHome, flameSpot, glidePathClear, newPenalties, offerFor, failureContext, runContext, OFFER_SECONDS } from "./flameoffer.js";
 import { AssistantClient, fetchStatus } from "./assistantclient.js";
 
 const CASES_PER_RUN = 5;
@@ -325,16 +325,21 @@ async function main() {
       onClose: () => (back === "summary" || back === "report" ? ui.show(back) : resume()),
     });
   };
+  /** Glide there, or jump with a fade when the straight path would cross a zone or an obstacle. */
+  const moveFlame = (to) => {
+    const clear = glidePathClear(assistant.flame.position, to, [...game.liveParts()], pool, controls.obstacles);
+    assistant.flame.moveTo(to.x, to.z, { jump: !clear });
+  };
   const clearOffer = () => {
     assistant.offer = null;
     assistant.flame.setOffer(false);
-    assistant.flame.goHome();
+    moveFlame(assistant.flame.home);
   };
   /** After a failure the flame floats beside the player (outside every zone) and offers "Want to know why?". */
   const showOffer = (offer, t) => {
     assistant.offer = { ...offer, until: t + OFFER_SECONDS, sayAt: t + 3.5, caseIndex: game.caseIndex };
     const spot = flameSpot(controls.position.x, controls.position.z, controls.rig.rotation.y, [...game.liveParts()], pool, layout);
-    if (spot) assistant.flame.moveTo(spot.x, spot.z);
+    if (spot) moveFlame(spot);
     assistant.flame.setOffer(true);
   };
   /** Per frame while the run goes on: new failures become offers (an electrocution's after the respawn). */

@@ -221,7 +221,8 @@ Two halves joined by one JSON file:
   `--proxy-headers`/`--forwarded-allow-ips`, which trust the client-written leftmost entry); the OpenRouter key's spending
   limit is set by the maintainer. Never log questions or the key. Browser: `assistantclient.js` (transport, access
   code in sessionStorage, usage totals), `flameoffer.js` (pure: which result events get a "Want to know why?" offer,
-  `failureContext`, `runContext`, `flameHome`/`flameSpot` outside every zone; it polls `game.results`, so game.js and
+  `failureContext`, `runContext`, `flameHome`/`flameSpot` outside every zone, `glidePathClear`: the flame jumps
+  with a fade instead of gliding through a zone or obstacle; it polls `game.results`, so game.js and
   its C# twin stay unchanged), `flame.js` (the blue flame: additive sprites, a soft light, an invisible aim sphere;
   display only, no collider; gentle with Reduce flashing) and the panel in `ui.js` (`assistantAnswerHtml`,
   `Ui.assistant`, `assistantAvailable`). `main.js` creates the flame and shows the summary/report buttons only after

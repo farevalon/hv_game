@@ -6,6 +6,7 @@ import { FLAME_HEIGHT_M } from "./flameoffer.js";
 
 const BLUE = 0x3d8bff;
 const SPEED_M_S = 2.2; // how fast it glides to a new spot
+export const FADE_S = 0.35; // a jump fades out, moves, fades in (one slow change: far below 3 flashes a second)
 
 /** A canvas texture (null outside a browser, e.g. in Node tests). */
 function canvasTexture(size, draw) {
@@ -94,13 +95,24 @@ export class Flame {
     scene.add(this.group);
   }
 
-  /** Glide to (x, z); goHome() goes back beside the gate. */
-  moveTo(x, z) {
+  /**
+   * Glide to (x, z), or with `jump` fade out, move and fade in (main.js jumps when the glide path would cross a zone
+   * or an obstacle, flameoffer.js glidePathClear). goHome() goes back beside the gate.
+   */
+  moveTo(x, z, { jump = false } = {}) {
     this.target = { x, z };
+    this.jump = jump ? { t: 0, moved: false } : null;
   }
 
-  goHome() {
-    this.moveTo(this.home.x, this.home.z);
+  goHome(options) {
+    this.moveTo(this.home.x, this.home.z, options);
+  }
+
+  /** 0 (invisible) to 1: the fade of a jump. */
+  get opacity() {
+    if (!this.jump) return 1;
+    const t = this.jump.t;
+    return t < FADE_S ? 1 - t / FADE_S : Math.min(1, (t - FADE_S) / FADE_S);
   }
 
   /** Show the "?" above the flame while an offer is open. */
@@ -119,20 +131,32 @@ export class Flame {
   /** Per frame: glide, bob and flicker; `reduceFlash` keeps only a slow breathing (no brightness changes). */
   update(dt, t, { reduceFlash = false } = {}) {
     const p = this.group.position;
-    const dx = this.target.x - p.x;
-    const dz = this.target.z - p.z;
-    const d = Math.hypot(dx, dz);
-    if (d > 1e-3) {
-      const step = Math.min(d, SPEED_M_S * dt);
-      p.x += (dx / d) * step;
-      p.z += (dz / d) * step;
+    if (this.jump) {
+      this.jump.t += dt;
+      if (!this.jump.moved && this.jump.t >= FADE_S) {
+        p.x = this.target.x;
+        p.z = this.target.z;
+        this.jump.moved = true;
+      }
+      if (this.jump.t >= 2 * FADE_S) this.jump = null;
+    } else {
+      const dx = this.target.x - p.x;
+      const dz = this.target.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 1e-3) {
+        const step = Math.min(d, SPEED_M_S * dt);
+        p.x += (dx / d) * step;
+        p.z += (dz / d) * step;
+      }
     }
+    const fade = this.opacity;
+    for (const s of [this.glow, this.body, this.eyes, this.mark]) s.material.opacity = fade;
     p.y = FLAME_HEIGHT_M + Math.sin(t * 1.6) * 0.06;
     const breathe = 1 + Math.sin(t * 1.2) * 0.04;
     const flicker = reduceFlash ? 1 : 1 + Math.sin(t * 7.3) * 0.05 + Math.sin(t * 11.1) * 0.03; // smooth, small: no strobe
     this.body.scale.set(0.45 * breathe, 0.6 * breathe * flicker, 1);
     this.glow.scale.set(0.9 * breathe, 1.1 * breathe * (reduceFlash ? 1 : 1 + (flicker - 1) * 0.5), 1);
-    this.light.intensity = reduceFlash ? 1.2 : 1.2 * (1 + (flicker - 1) * 0.6);
+    this.light.intensity = fade * (reduceFlash ? 1.2 : 1.2 * (1 + (flicker - 1) * 0.6));
     this.mark.position.y = 0.55 + (reduceFlash ? 0 : Math.sin(t * 3) * 0.03);
   }
 }
