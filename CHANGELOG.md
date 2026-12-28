@@ -14,6 +14,8 @@ Version 3: the Godot desktop game with all 12 cases and 4 emergencies, frozen as
 ### Freeze version 3 (Godot desktop) as tag v3.0.0 (T-303) ([#97](https://github.com/farevalon/hv_game/pull/97))
 
 - Version numbers, documents and rules say that the desktop game is frozen; VR for Meta Quest 2 and newer starts (T-304 to T-309).
+- `builds/v3.0.0/`: the finished Windows game with a double-click starter, as for version 2, and the licences of Godot, .NET and Newtonsoft.Json. It is the
+  build that CI made and played from `main` at #95.
 - Known at the freeze: no full play test by a person, score and clock are shown twice (T-402), no pose of their own for the worker on a ladder.
 
 **Claude Code usage:** not measured separately; part of the work of 2026-12-28 in the section below. **App LLM usage:** none (the game makes no LLM calls).

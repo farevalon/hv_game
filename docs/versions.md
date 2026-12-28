@@ -9,7 +9,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
 | 1.1.0 | three.js + FastAPI server | browser, desktop | in development (T-313 to T-317): version 1 with the safety assistant (blue flame); served by its own FastAPI app (`main.py --app`, Render), not on GitHub Pages ([design and deployment](deploy-v11.md)) |
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
-| 3.0.0 | Godot | desktop | frozen, tag `v3.0.0`; playable from [CI builds](user-guide.md#version-3-godot-desktop) with all 12 cases (`godot/`; release v2.0 is the default draw) |
+| 3.0.0 | Godot | desktop | frozen, tag `v3.0.0`; playable on Windows from `builds/v3.0.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) with all 12 cases (`godot/`; release v2.0 is the default draw) |
 | 3.1.0 | Godot | VR: Meta Quest 2, 3, 3S and Pro | in development since 2026-12-28 (T-304 to T-309), one app that runs on the headset; no version for the first Quest (2019) ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
 | 5 | Unreal Engine | desktop and VR | backlog (T-285); no plan yet ([research](unreal-v5-research.md)) |
@@ -110,7 +110,10 @@ stations of all cases (T-297). It draws from that release by default, and from t
 
 ## Playing version 3
 
-Version 3.0.0, the desktop game, is frozen as tag `v3.0.0` (2026-12-28); it gets no new features. VR follows as version 3.1.0. There is no GitHub Release. The builds are the artifacts `godot-windows` and `godot-linux` of the Godot workflow on
+Version 3.0.0, the desktop game, is frozen as tag `v3.0.0` (2026-12-28); it gets no new features. VR follows as version 3.1.0. There is no GitHub Release.
+
+**Windows:** the finished game is in the repository, in `builds/v3.0.0/` (204 MB, committed once; it does not change). Clone or pull the repository and double-click
+`Play HV Safety Trainer v3.cmd`. **Linux, or a newer build:** the artifacts `godot-windows` and `godot-linux` of the Godot workflow on
 GitHub (30 days, GitHub sign-in needed): see [Getting the Windows build](user-guide.md#getting-the-windows-build) and
 [Getting the Linux build](user-guide.md#getting-the-linux-build).
 
