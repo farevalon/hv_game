@@ -6,7 +6,7 @@ using Godot;
 
 namespace HvGame
 {
-    /// <summary>CI's extra pictures of the looks of T-372 (<c>--screenshot</c> with <c>--look-views</c> or <c>--fall-views</c>).</summary>
+    /// <summary>CI's extra pictures of the looks of T-372 (<c>--screenshot</c> with <c>--look-views</c> or <c>--fall-views</c>) and T-378 (<c>--burn-views</c>).</summary>
     public partial class Main
     {
         /// <summary>
@@ -154,6 +154,73 @@ namespace HvGame
             await Strike(station, station.Approach.X, station.Approach.Z, 0);
             Engine.TimeScale = 0.5;
             await At(1.8, "fallen-first-person");
+            await Respawn();
+            actions.View = Player.ViewMode.Third;
+        }
+
+        /// <summary>
+        /// With <c>--burn-views</c>, in a run with C11 (T-378): in the heat (<c>-heat.png</c>), the clothes on fire
+        /// (<c>-burning.png</c>), the roll (<c>-rolling.png</c>), on the ground with the flames out (<c>-burn-out.png</c>) and
+        /// burning in first person (<c>-burning-first-person.png</c>).
+        /// </summary>
+        private async System.Threading.Tasks.Task BurnViews(string file, Run.WorldRoot world,
+            Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var (game, actions) = (world.Run.Game, world.Actions);
+            var plan = world.Run.RouteStations.First(p => p?.Fire ?? false)!;
+            var box = plan.Data().Fire!.Box;
+            var fire = new Vector2((float)(box.Min.X + box.Max.X) / 2, (float)(box.Min.Z + box.Max.Z) / 2);
+            var towards = (new Vector2((float)plan.Approach.X, (float)plan.Approach.Z) - fire).Normalized();
+            var limits = game.Pool.Fire!;
+            void Stand(double distance)
+            {
+                // The nearest place in front of the flames whose body surface is at least this far from them.
+                var at = fire;
+                while (HvGame.Rules.Zones.DistanceToBox(at.X, at.Y, (box.Min.X, box.Min.Y, box.Min.Z), (box.Max.X, box.Max.Y, box.Max.Z)) < distance)
+                {
+                    at += towards * 0.02f;
+                }
+                (actions.Mover.X, actions.Mover.Z) = (at.X, at.Y);
+                actions.Yaw = Player.PlayerMotion.YawTowards(at.X, at.Y, fire.X, fire.Y);
+                actions.Pitch = -0.25;
+            }
+            async System.Threading.Tasks.Task At(double seconds, string name)
+            {
+                while (world.Rig.Struck.Elapsed is var t && t < seconds && (t >= 0 || game.Dying))
+                {
+                    await frames(1);
+                }
+                await frames(1);
+                Save(file.Replace(".png", $"-{name}.png"));
+            }
+            async System.Threading.Tasks.Task Burn()
+            {
+                Engine.TimeScale = 0.2; // the slow software renderer must not skip the start
+                Stand(limits.BurnM / 2);
+                for (var i = 0; i < 60 && !game.Dying; i++)
+                {
+                    await frames(1);
+                }
+            }
+            async System.Threading.Tasks.Task Respawn()
+            {
+                Engine.TimeScale = 1;
+                while (game.Dying)
+                {
+                    await frames(1);
+                }
+            }
+            Stand((limits.BurnM + limits.HeatM) / 2);
+            await Seconds(0.6);
+            Save(file.Replace(".png", "-heat.png"));
+            await Burn();
+            await At(0.35, "burning");
+            await At(1.5, "rolling");
+            await At(Run.BurnLook.RolledAt + 0.05, "burn-out");
+            await Respawn();
+            actions.View = Player.ViewMode.First;
+            await Burn();
+            await At(1.0, "burning-first-person");
             await Respawn();
             actions.View = Player.ViewMode.Third;
         }

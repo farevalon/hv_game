@@ -33,7 +33,7 @@ namespace HvGame.Audio
 
     /// <summary>
     /// The sounds of web/js/main.js for the rules' events (T-300), as Unity's AudioDirector wires them: <c>sound</c>
-    /// plays its name (warning, violation, success, zap), <c>held</c> and <c>climb</c> click, <c>effect</c> on a
+    /// plays its name (warning, violation, success, zap), <c>burned</c> flares up, <c>held</c> and <c>climb</c> click, <c>effect</c> on a
     /// switching target arcs, <c>emergency</c> starts the siren (every <see cref="SoundBank.SirenPeriodSeconds"/>) and
     /// the overheat strain, <c>outage</c> stops it, silences the installation and plays the outage, <c>caseDone</c> of the
     /// emergency and <c>finished</c> stop the siren. The thud comes from <c>ElectrocutionOverlay</c>. Pure.
@@ -53,6 +53,8 @@ namespace HvGame.Audio
             {
                 case "sound":
                     return e.Args.Count > 0 && e.Args[0] is string name ? new SoundCue(new[] { name }) : None;
+                case "burned":
+                    return new SoundCue(new[] { "whoosh" });
                 case "held":
                 case "climb":
                     return new SoundCue(new[] { "click" });

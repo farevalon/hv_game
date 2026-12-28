@@ -46,6 +46,7 @@ namespace HvGame.Ui
         };
         private readonly ElectrocutionOverlay _overlay = new ElectrocutionOverlay();
         private ViolationFlash _violation = new ViolationFlash();
+        private HeatGlow _heat = new HeatGlow();
         private Dialog? _shown;
         private string _questionKey = "";
 
@@ -188,6 +189,7 @@ namespace HvGame.Ui
             Flow.QuitRequested += () => QuitRequested?.Invoke();
             Audio.Attach(game, settings);
             _overlay.Reset();
+            _heat = new HeatGlow();
             var violation = _violation = new ViolationFlash();
             game.On("alarm", _ => violation.Trigger(Settings.ReduceFlash, game.Dying));
             _overlay.Reduced = settings.ReduceFlash;
@@ -222,8 +224,10 @@ namespace HvGame.Ui
             _overlay.Choose(Settings.ReduceFlash, game.Dying); // on: at once; off: from the next sequence
             // main.js animateDeath: the death sequence does not run behind an overlay, except after a game over, where
             // the overlay runs on its own clock (the world passes dt = 0 to Game.Update once the run is finished).
-            var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver);
-            _flash.Show(frame, _violation.Tick(flow.BlocksPlay ? 0 : delta, Settings.ReduceFlash, game.Dying));
+            var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver, game.Burning);
+            _flash.Show(frame, _violation.Tick(flow.BlocksPlay ? 0 : delta, Settings.ReduceFlash, game.Dying),
+                _heat.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.HeatAt != null && !game.Finished,
+                    game.Burning ? frame.Elapsed : -1, Settings.ReduceFlash));
             if (frame.Thud)
             {
                 Audio.Play("thud");

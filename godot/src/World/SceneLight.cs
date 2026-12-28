@@ -164,4 +164,14 @@ namespace HvGame.World
 
         private static double Decode(double v) => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
     }
+
+    /// <summary>
+    /// The light of C11's fire (stations.js:992): it sways 2.4 times a second by less than a tenth in all, so that it never counts as a
+    /// flash (WCAG 2.3.1; v1's second, faster sway is left out), and stands still with "Reduce flashing".
+    /// </summary>
+    public static class FireLight
+    {
+        /// <summary>The light in three.js units at <paramref name="t"/> seconds.</summary>
+        public static double At(double t, bool steady) => steady ? 2.2 : 2.2 * (1 + 0.045 * Math.Sin(t * 15));
+    }
 }

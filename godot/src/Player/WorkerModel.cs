@@ -21,6 +21,8 @@ namespace HvGame.Player
         private AnimationTree? _tree;
         private AnimationNodeAnimation? _shot;
         private WorkerTurns? _turns;
+        private WorkerArms? _arms;
+        private int[] _points = System.Array.Empty<int>();
         private WorkerLook? _look;
         private Node3D? _hand;
         private Node3D? _tool;
@@ -78,6 +80,15 @@ namespace HvGame.Player
             }
         }
 
+        /// <summary>Where <paramref name="bones"/> are now in the world (the stand-in: up its middle).</summary>
+        public Vector3[] Points(System.Collections.Generic.IReadOnlyList<string> bones)
+        {
+            _points = bones.Count == _points.Length ? _points : bones.Select(b => _rig?.Bone(b) ?? -1).ToArray();
+            return _points.Select((bone, i) => _rig != null && bone >= 0
+                ? _rig.Skeleton.GlobalTransform * _rig.Skeleton.GetBoneGlobalPose(bone).Origin
+                : _body.ToGlobal(new Vector3(0, 0.3f + 0.2f * i, 0))).ToArray();
+        }
+
         /// <summary>Dresses the worker (player.js <c>setEquipment</c>).</summary>
         public void Dress(WorkerLook look)
         {
@@ -113,10 +124,17 @@ namespace HvGame.Player
             _blend.Update(speed, dt);
             Moves.Tick(moveDt);
             var struck = Struck;
+            _body.Basis = new Basis(Vector3.Up, (float)(struck?.Yaw ?? 0)) * new Basis(Vector3.Back, (float)(struck?.Roll ?? 0));
+            var axis = new Vector3(0, (float)BurnLook.AxisM, 0); // the lying body rolls around it
             _body.Position = struck is { } s
-                ? new Vector3((float)s.Offset.X, (float)s.Offset.Y, (float)s.Offset.Z)
+                ? new Vector3((float)s.Offset.X, (float)s.Offset.Y, (float)s.Offset.Z) + axis - _body.Basis * axis
                 : new Vector3(0, 0, (float)Moves.Back);
-            _body.Rotation = new Vector3(0, (float)(struck?.Yaw ?? 0), 0);
+            _rig?.Soot(struck?.Soot ?? 0);
+            if (_arms != null)
+            {
+                _arms.Fold = struck?.Fold ?? 0;
+                _arms.Active = _arms.Fold > 0;
+            }
             var glow = struck?.Glow ?? 0;
             if (_rig != null && (glow > 0 || _glows))
             {
@@ -219,6 +237,8 @@ namespace HvGame.Player
         {
             _turns = new WorkerTurns { Name = "Turns", Torso = rig.Bone("Torso"), Head = rig.Bone("Head"), Moves = Moves, Active = false };
             rig.Skeleton.AddChild(_turns);
+            _arms = WorkerArms.For(rig);
+            rig.Skeleton.AddChild(_arms);
             if (rig.Holder("Head", this) is { } head)
             {
                 var visor = HandTools.Visor;

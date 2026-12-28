@@ -105,7 +105,7 @@ namespace HvGame
         /// the <c>--</c> of the command line; the spike's placeholder ground, sun and camera give way to it. With
         /// <c>--screenshot=&lt;file.png&gt;</c> it starts the run, saves the view after a few frames and quits (CI's look
         /// at the site, in the graphics quality <c>--quality=&lt;low|medium|high&gt;</c>, default medium; with <c>--sign-views</c> also its signs from close up,
-        /// with <c>--fall-views</c> also an electrocution, with <c>--look-views</c> also worker, kiosk and casualty). Returns the <c>[World]</c> line it prints.
+        /// with <c>--fall-views</c> also an electrocution, with <c>--burn-views</c> burning clothes at C11, with <c>--look-views</c> also worker, kiosk and casualty). Returns the <c>[World]</c> line it prints.
         /// </summary>
         private string BuildWorld(Pool pool)
         {
@@ -241,6 +241,10 @@ namespace HvGame
             if (OS.GetCmdlineUserArgs().Contains("--fall-views"))
             {
                 await FallViews(file, world, Frames);
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--burn-views"))
+            {
+                await BurnViews(file, world, Frames);
             }
             if (looks)
             {

@@ -206,7 +206,9 @@ def test_ci_shows_the_looks_of_t372(flow):
     for flag, case in (("--fall-views", "C09"), ("--look-views", "C10")):
         seed = int(re.search(rf'"\$seed" = (\d+) \]; then views="{flag}"', stations).group(1))
         assert select_run(pool, seed, None)[0][0].id == case
+    seed = int(re.search(r'"\$seed" = (\d+) \]; then views="--burn-views"', stations).group(1))  # T-378
+    assert "C11" in [case.id for case in select_run(pool, seed, None)[0]]
     code = (ROOT / "godot" / "src" / "MainViews.cs").read_text(encoding="utf-8")
     code += (ROOT / "godot" / "src" / "Main.cs").read_text(encoding="utf-8")
-    for name in ("kiosk", "fallen-first-person", "fall-ladder", "outage"):
+    for name in ("kiosk", "fallen-first-person", "fall-ladder", "outage", "burning-first-person"):
         assert f'"{name}"' in code or f'"-{name}.png"' in code, name

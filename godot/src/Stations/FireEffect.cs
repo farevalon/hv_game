@@ -31,6 +31,12 @@ namespace HvGame.Stations
         private float _time;
         private float _density = 1;
 
+        /// <summary>"Reduce flashing": the flames and their light stand still.</summary>
+        public Func<bool> Reduced { get; set; } = () => false;
+
+        /// <summary>The flames; at rest they fill the box of the heat rule.</summary>
+        public Node3D Flames => _flames;
+
         /// <summary>True once the fire is out.</summary>
         public bool IsOut { get; private set; }
 
@@ -81,13 +87,19 @@ namespace HvGame.Stations
             var t = _time;
             if (!IsOut)
             {
+                var steady = Reduced();
                 foreach (var (tongue, phase) in _tongues)
                 {
+                    if (steady)
+                    {
+                        (tongue.Scale, tongue.Rotation) = (Vector3.One, Vector3.Zero);
+                        continue;
+                    }
                     var s = 0.8f + 0.25f * Mathf.Sin(t * 11 + phase) + 0.1f * Mathf.Sin(t * 23 + phase * 2);
                     tongue.Scale = new Vector3(1, s, 1);
                     tongue.Rotation = new Vector3(0, 0, 0.12f * Mathf.Sin(t * 5 + phase));
                 }
-                _light.LightEnergy = (float)SceneLight.Energy(2.2 + 0.6 * Math.Sin(t * 17) + 0.3 * Math.Sin(t * 29));
+                _light.LightEnergy = (float)SceneLight.Energy(FireLight.At(t, steady));
             }
             foreach (var (puff, offset) in _puffs)
             {
@@ -109,7 +121,7 @@ namespace HvGame.Stations
             _smoke.AlbedoColor = Materials.Srgb(0x9e9e9e, 0.12f + 0.3f * _density);
         }
 
-        private static StandardMaterial3D Additive(uint colour, float alpha) => new()
+        internal static StandardMaterial3D Additive(uint colour, float alpha) => new()
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             AlbedoColor = Materials.Displayed(colour, alpha),

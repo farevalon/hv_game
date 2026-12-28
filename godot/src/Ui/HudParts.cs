@@ -291,12 +291,24 @@ namespace HvGame.Ui
         private readonly ColorRect _flash = new ColorRect { Name = "Flash", MouseFilter = MouseFilterEnum.Ignore };
         private readonly ColorRect _black = new ColorRect { Name = "Black", MouseFilter = MouseFilterEnum.Ignore };
 
+        private readonly TextureRect _edge = new TextureRect
+        {
+            Name = "Edge glow",
+            MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            Visible = false,
+            Texture = EdgeTexture(),
+        };
+
         /// <summary>The overlay, filling its parent.</summary>
         public FlashOverlay()
         {
             Name = "FlashOverlay";
             MouseFilter = MouseFilterEnum.Ignore;
             SetAnchorsPreset(LayoutPreset.FullRect);
+            _edge.SetAnchorsPreset(LayoutPreset.FullRect);
+            AddChild(_edge);
             foreach (var rect in new[] { _flash, _black })
             {
                 rect.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -311,15 +323,39 @@ namespace HvGame.Ui
         /// <summary>The last opacity of the red flash on a violation.</summary>
         public double Violation { get; private set; }
 
-        /// <summary>Show <paramref name="frame"/>, or outside the sequence the red flash of a violation.</summary>
-        public void Show(OverlayFrame frame, double violation = 0)
+        /// <summary>The last opacity of the glow at the edge (<see cref="HeatGlow"/>).</summary>
+        public double Edge { get; private set; }
+
+        /// <summary>Show <paramref name="frame"/>, or outside the sequence the red flash of a violation, and the glow at the edge.</summary>
+        public void Show(OverlayFrame frame, double violation = 0, double edge = 0)
         {
+            Edge = edge;
+            _edge.Visible = edge > 0;
+            _edge.Modulate = _edge.Modulate with { A = (float)edge };
             Last = frame;
             Violation = frame.Elapsed >= 0 ? 0 : violation;
             _flash.Color = Violation > 0
                 ? UiTheme.Token(ViolationFlash.Token, Violation)
                 : UiTheme.Hex(frame.FlashColour, frame.Flash * frame.FlashAlpha);
             _black.Color = UiTheme.Hex(Palette.DeathFade, frame.Black);
+        }
+
+        /// <summary>Clear in the middle, the glow's colour at the edge.</summary>
+        private static GradientTexture2D EdgeTexture()
+        {
+            var gradient = new Gradient();
+            gradient.SetColor(0, UiTheme.Token(HeatGlow.Token, 0));
+            gradient.SetColor(1, UiTheme.Token(HeatGlow.Token, 1));
+            gradient.SetOffset(0, 0.6f);
+            return new GradientTexture2D
+            {
+                Width = 128,
+                Height = 128,
+                Gradient = gradient,
+                Fill = GradientTexture2D.FillEnum.Radial,
+                FillFrom = new Vector2(0.5f, 0.5f),
+                FillTo = new Vector2(1.1f, 0.5f),
+            };
         }
     }
 }

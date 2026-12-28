@@ -15,7 +15,17 @@ namespace HvGame.Run
     /// <param name="Yaw">The body's direction in the rig's frame, radians.</param>
     /// <param name="Glow">Brightness of the blue glow over the body, 0..1.</param>
     public readonly record struct ElectrocutionBody(double ShockSeconds, double CollapseSeconds, double Collapse,
-        (double X, double Y, double Z) Offset, double Yaw, double Glow);
+        (double X, double Y, double Z) Offset, double Yaw, double Glow)
+    {
+        /// <summary>Turn around the lying body's long axis, radians (<see cref="BurnLook"/>).</summary>
+        public double Roll { get; init; }
+
+        /// <summary>How far the hands are over the face, 0..1.</summary>
+        public double Fold { get; init; }
+
+        /// <summary>Soot on the clothes, 0..1.</summary>
+        public double Soot { get; init; }
+    }
 
     /// <summary>What the electrocution does to the camera (main.js <c>animateDeath</c>, controls.js <c>effect</c>).</summary>
     /// <param name="Fall">Share of the way from the player's view to the view of the end of the fall, 0..1.</param>
@@ -133,9 +143,15 @@ namespace HvGame.Run
             var shake = reduced || t < 0 || t >= 0.9 ? 0 : 0.02 + 0.07 * (1 - t / 0.9);
             var fall = FlashSchedule.Smooth((t - ArcSeconds) / (reduced ? 1.6 : 1.0));
             var (x, y) = (shake * Tremor(t, 89), shake * Tremor(t, 107));
+            return Follow(plan, firstPerson, fall, (reduced ? 0.5 : 1.2) * fall, x, y);
+        }
+
+        /// <summary>The camera <paramref name="fall"/> of the way to the lying body of <paramref name="plan"/>.</summary>
+        internal static ElectrocutionCamera Follow(FallPlan plan, bool firstPerson, double fall, double roll, double x, double y)
+        {
             var (mx, mz) = plan.Middle;
             return firstPerson
-                ? new ElectrocutionCamera(x, y, fall, (mx, 0.3 - plan.Elevation, mz), -0.3, 0, (reduced ? 0.5 : 1.2) * fall, 0)
+                ? new ElectrocutionCamera(x, y, fall, (mx, 0.3 - plan.Elevation, mz), -0.3, 0, roll, 0)
                 : new ElectrocutionCamera(x, y, fall, (mx, 0.6 - plan.Elevation, mz), -0.6, plan.CameraTurn, 0, 1.2 * fall);
         }
 

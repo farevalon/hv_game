@@ -33,7 +33,7 @@ namespace HvGame.Audio
         /// <summary>Every named sound of audio.js's <c>sounds</c>.</summary>
         public static readonly IReadOnlyList<string> Names = new[]
         {
-            "warning", "violation", "success", "click", "siren", "zap", "switching", "thud", "outage",
+            "warning", "violation", "success", "click", "siren", "zap", "switching", "thud", "outage", "whoosh",
         };
 
         /// <summary>audio.js <c>chooseSound</c>: sound on unless the stored choice is "off".</summary>
@@ -66,6 +66,7 @@ namespace HvGame.Audio
                 "outage" => SoundSynth.Mix(0, sampleRate,
                     (SoundSynth.Crack(0.6, 0.4, random, sampleRate), 0),
                     (SoundSynth.Thud(0.5, random, sampleRate), 0.12)),
+                "whoosh" => SoundSynth.Whoosh(0.9, 0.5, random, sampleRate), // clothes catch fire (T-378; not in audio.js)
                 _ => throw new ArgumentException($"unknown sound '{name}'", nameof(name)),
             };
         }

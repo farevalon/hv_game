@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using HvGame.Player;
 using HvGame.Rules;
@@ -91,6 +92,10 @@ namespace HvGame.Run
             if (Effects.Kiosk is { } kiosk)
             {
                 kiosk.Reduced = () => ui.Settings.ReduceFlash;
+            }
+            foreach (var fire in _stations.Select(s => s?.Fire).OfType<FireEffect>())
+            {
+                fire.Reduced = () => ui.Settings.ReduceFlash;
             }
             ui.Listener = () =>
             {

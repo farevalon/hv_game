@@ -108,6 +108,22 @@ namespace HvGame.Audio
         }
 
         /// <summary>
+        /// Flames that flare up (T-378): low noise that swells for a fifth of <paramref name="seconds"/> and dies away.
+        /// </summary>
+        public static float[] Whoosh(double seconds, double volume, Random random, int sampleRate = SampleRate)
+        {
+            var data = new float[Samples(seconds, sampleRate)];
+            var low = Biquad.LowPass(700, Math.Sqrt(0.5), sampleRate);
+            for (var i = 0; i < data.Length; i++)
+            {
+                var f = (double)i / data.Length;
+                var swell = f < 0.2 ? f / 0.2 : (1 - f) / 0.8;
+                data[i] = (float)(low.Process(random.NextDouble() * 2 - 1) * swell * swell * volume);
+            }
+            return data;
+        }
+
+        /// <summary>
         /// audio.js <c>thud</c>: a sine falling exponentially from 90 to 35 Hz in 0.3 s with its gain ramping from
         /// <paramref name="volume"/> to <see cref="Silence"/> in 0.4 s, plus 0.25 s of noise decaying with e^(-10 t),
         /// low-passed at 400 Hz.

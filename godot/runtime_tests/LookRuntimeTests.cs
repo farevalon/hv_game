@@ -11,7 +11,7 @@ using static GdUnit4.Assertions;
 
 namespace HvGame.RuntimeTests
 {
-    /// <summary>T-372, in the Godot runtime: the looks that need the engine's nodes (rigged worker, effects, kiosk screen).</summary>
+    /// <summary>T-372 and T-378, in the Godot runtime: the looks that need the engine's nodes (rigged worker, effects, kiosk screen).</summary>
     [TestSuite]
     [RequireGodotRuntime]
     public class LookRuntimeTests
@@ -103,6 +103,13 @@ namespace HvGame.RuntimeTests
             return (rig.InFrame(world) * rig.Skeleton.GetBoneGlobalPose(rig.Bone("Head"))).Origin.Y;
         }
 
+        /// <summary>True if the tool's hand, which follows the final pose, is within 0.35 m of the face shield's holder.</summary>
+        private static bool HandsAtTheFace(WorldRoot world)
+        {
+            var hand = (Node3D)world.Rig.Worker.FindChild("Hand", true, false);
+            return hand.GlobalPosition.DistanceTo(world.Rig.Worker.Visor!.GetParent<Node3D>().GlobalPosition) < 0.35f;
+        }
+
         /// <summary>Waits until <paramref name="seconds"/> into the electrocution (at most 10 s).</summary>
         private static async Task Until(WorldRoot world, double seconds)
         {
@@ -151,6 +158,56 @@ namespace HvGame.RuntimeTests
             AssertThat(game.Dying).IsFalse();
             AssertThat((double)HeadHeight(world)).IsGreater(1.4);
             AssertThat((double)world.Rig.Worker.Body.Position.Length()).IsLess(0.01);
+        }
+
+        [TestCase]
+        public async Task BurningClothesFlameWhileTheWorkerRollsAndGoOut()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            var world = await Playing(main); // seed 42 of v2.0 has C11
+            var (game, actions) = (world.Run.Game, world.Actions);
+            var index = world.Stations.ToList().FindIndex(s => s?.Fire != null);
+            var built = world.Stations[index]!;
+            // At rest the visible flames fill the box of the heat rule.
+            main.Ui.Settings.ReduceFlash = true;
+            await RuntimeWorld.PhysicsFrames(5);
+            var box = game.Stations[index]!.Fire!.Box;
+            var seen = RuntimeWorld.All<MeshInstance3D>(built.Fire!.Flames).Select(m => m.GlobalTransform * m.GetAabb()).Aggregate((a, b) => a.Merge(b));
+            AssertThat((seen.Position - new Vector3((float)box.Min.X, (float)box.Min.Y, (float)box.Min.Z)).Length()).IsLess(0.03f);
+            AssertThat((seen.End - new Vector3((float)box.Max.X, (float)box.Max.Y, (float)box.Max.Z)).Length()).IsLess(0.03f);
+
+            var from = built.Root.ToGlobal(new Vector3(0, 0, 0.72f)); // about 5 cm from the flames
+            (actions.Mover.X, actions.Mover.Z) = (from.X, from.Z);
+            await RuntimeWorld.PhysicsFrames(3);
+            AssertThat(game.Burning && game.Dying).IsTrue();
+            await Until(world, 0.5);
+            var burn = world.Effects.Burn;
+            AssertThat(burn.Flames.Visible && burn.Light.Visible).IsTrue();
+            AssertThat(world.Effects.Electrocution.Arc.Visible || world.Effects.Electrocution.Light.Visible).IsFalse();
+            AssertThat(main.Ui.Flash.Last.Flash).IsEqual(0.0);
+            AssertThat(main.Ui.Flash.Edge).IsGreater(0.2);
+            var (low, high, turned, covered) = (9f, -9f, false, false);
+            await Until(world, BurnLook.GroundAt);
+            while (world.Rig.Struck.Elapsed is >= 0 and < BurnLook.RolledAt)
+            {
+                await RuntimeWorld.PhysicsFrames(1);
+                (low, high) = (Mathf.Min(low, HeadHeight(world)), Mathf.Max(high, HeadHeight(world)));
+                covered |= HandsAtTheFace(world);
+                turned |= world.Rig.Worker.Body.GlobalBasis.Y.Y < -0.8f;
+            }
+            AssertThat(turned).IsTrue(); // all the way around
+            AssertThat(covered).IsTrue();
+            AssertThat(low > -0.05f && high < 0.6f).OverrideFailureMessage($"head {low} to {high} m").IsTrue();
+            await RuntimeWorld.PhysicsFrames(2);
+            AssertThat(burn.Flames.Visible || burn.Light.Visible).IsFalse(); // out
+            for (var i = 0; i < 180 && game.Dying; i++)
+            {
+                await RuntimeWorld.PhysicsFrames(1);
+            }
+            await RuntimeWorld.PhysicsFrames(3);
+            AssertThat(game.Dying).IsFalse();
+            AssertThat((double)HeadHeight(world)).IsGreater(1.4);
+            AssertThat(world.Rig.Worker.Body.Basis.IsEqualApprox(Basis.Identity)).IsTrue();
         }
 
         [TestCase]

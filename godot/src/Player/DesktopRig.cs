@@ -71,6 +71,9 @@ namespace HvGame.Player
             }
         }
 
+        /// <summary>The last fall is that of burning clothes (T-378), not of an electrocution.</summary>
+        public bool Burning { get; private set; }
+
         /// <summary>The last fall (where the body lies), or null before one.</summary>
         public FallPlan? Fall => _fall;
 
@@ -174,7 +177,7 @@ namespace HvGame.Player
             var moveDt = _actions.Paused && !game.Finished ? 0 : delta;
             var (struck, reduced) = Struck;
             _struck = struck;
-            _worker.Struck = struck >= 0 && _fall is { } fall ? ElectrocutionLook.Body(struck, fall, reduced) : null;
+            _worker.Struck = struck >= 0 && _fall is { } fall ? Burning ? BurnLook.Body(struck, fall) : ElectrocutionLook.Body(struck, fall, reduced) : null;
             _worker.Animate(_actions.Speed, delta, moveDt);
             _view.Animate(_actions.View == ViewMode.First && !game.Dying, _actions.Speed, moveDt);
         }
@@ -187,14 +190,19 @@ namespace HvGame.Player
             game.On("respawn", _ => _worker.Moves.Reset());
             game.On("electrocuted", e =>
             {
-                _worker.Moves.Reset(); // nothing runs over the collapse
-                _struck = 0;
                 if (e.Args[0] is ElectrocutionInfo info)
                 {
-                    var facing = WorkerMoves.AngleTo(_actions.X, _actions.Z, _actions.Yaw, info.Point.X, info.Point.Z);
-                    _fall = FallPlan.For(_actions.Mover, _actions.Yaw, facing, _actions.Elevation);
+                    Fell(info.Point, false);
                 }
             });
+            game.On("burned", e =>
+            {
+                if (e.Args[0] is BurnInfo info)
+                {
+                    Fell(info.Point, true);
+                }
+            });
+            game.On("heat", _ => _worker.Moves.Play(WorkerMove.Recoil));
             game.On("sound", e =>
             {
                 if (e.Args[0] as string == "success")
@@ -221,6 +229,15 @@ namespace HvGame.Player
             });
         }
 
+        /// <summary>The worker falls away from <paramref name="point"/> (the live part or the flames).</summary>
+        private void Fell(Vec3 point, bool burning)
+        {
+            _worker.Moves.Reset(); // nothing runs over the collapse
+            (_struck, Burning) = (0, burning);
+            var facing = WorkerMoves.AngleTo(_actions.X, _actions.Z, _actions.Yaw, point.X, point.Z);
+            _fall = FallPlan.For(_actions.Mover, _actions.Yaw, facing, _actions.Elevation);
+        }
+
         /// <summary>Places the body, the pivot and the camera from the action layer's pose.</summary>
         private void Place()
         {
@@ -228,7 +245,9 @@ namespace HvGame.Player
             Rotation = new Vector3(0, (float)_actions.Yaw, 0);
             var view = _actions.View;
             var (struck, reduced) = Struck;
-            var shock = struck >= 0 && _fall is { } fall ? ElectrocutionLook.Camera(struck, fall, view == ViewMode.First, reduced) : default;
+            var shock = struck < 0 || _fall is not { } fall ? default
+                : Burning ? BurnLook.Camera(struck, fall, view == ViewMode.First, reduced)
+                : ElectrocutionLook.Camera(struck, fall, view == ViewMode.First, reduced);
             var pitch = shock.Towards(_actions.Pitch, shock.Pitch);
             var turn = (float)shock.Towards(0, shock.Yaw);
             _pivot.Rotation = new Vector3((float)pitch, turn, 0);

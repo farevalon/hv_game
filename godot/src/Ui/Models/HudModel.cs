@@ -217,7 +217,7 @@ namespace HvGame.Ui
             var zone = HudFormat.ZoneOf(nearest?.Zone);
             if (game.Dying || game.GameOver)
             {
-                (nearest, zone) = (null, HudFormat.Electrocuted); // the zone of the lying body says nothing, least of all SAFE
+                (nearest, zone) = (null, game.Burning ? HudFormat.Burning : HudFormat.Electrocuted); // the zone of the lying body says nothing, least of all SAFE
             }
             var clock = game.Clock;
             string Label(string id) => game.Items.TryGetValue(id, out var item) ? item.Label : id;
@@ -278,6 +278,9 @@ namespace HvGame.Ui
 
         /// <summary>From the electrocution to the respawn, and after the last life.</summary>
         public static readonly ZoneView Electrocuted = new ZoneView("live", "crosshatch", "⛔", "ELECTROCUTED");
+
+        /// <summary>The same when the clothes caught fire (T-378).</summary>
+        public static readonly ZoneView Burning = new ZoneView("live", "crosshatch", "⛔", "BURNING");
 
         private static readonly ZoneView None = new ZoneView("none", "dotted", "", "none in range");
 

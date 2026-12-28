@@ -18,6 +18,9 @@ namespace HvGame.Player
     {
         private readonly List<(string Name, bool OnHead, StandardMaterial3D Material, Color Own)> _paint = new();
 
+        private Func<string, bool, uint?>? _colour;
+        private float _soot;
+
         private WorkerRig(Node3D root, Skeleton3D skeleton, AnimationPlayer? player)
         {
             Root = root;
@@ -73,10 +76,25 @@ namespace HvGame.Player
         /// <summary>Colours the materials: <paramref name="colour"/> gets the glb's material name and whether it is on the head; null = the model's own.</summary>
         public void Paint(Func<string, bool, uint?> colour)
         {
+            _colour = colour;
             foreach (var (name, onHead, material, own) in _paint)
             {
-                material.AlbedoColor = colour(name, onHead) is { } rgb ? Materials.Srgb(rgb) : own;
+                var clean = colour(name, onHead) is { } rgb ? Materials.Srgb(rgb) : own;
+                var clothes = !onHead && name != "Skin" && name != WorkerHands.GloveMaterial;
+                material.AlbedoColor = clothes ? clean.Lerp(Materials.Srgb(0x1c1a18), _soot) : clean;
             }
+        }
+
+        /// <summary>Soot on the clothes, 0 (clean) to 1; never on the skin. It stays when the equipment changes.</summary>
+        public void Soot(double amount)
+        {
+            var soot = (float)(0.7 * Math.Clamp(amount, 0, 1));
+            if (soot == _soot)
+            {
+                return;
+            }
+            _soot = soot;
+            Paint(_colour ?? ((_, _) => null));
         }
 
         /// <summary>A glow over the whole body (black = none).</summary>
@@ -286,6 +304,52 @@ namespace HvGame.Player
                     yield return deeper;
                 }
             }
+        }
+    }
+
+    /// <summary>Puts the hands over the face on top of the clips, the elbows close to the body, so that it can roll (T-378).</summary>
+    public partial class WorkerArms : SkeletonModifier3D
+    {
+        private int _torso;
+        private (int Upper, int Lower, float Side)[] _arms = Array.Empty<(int, int, float)>();
+
+        /// <summary>How far they are folded, 0..1.</summary>
+        public double Fold { get; set; }
+
+        /// <summary>The modifier for <paramref name="rig"/>; add it to the skeleton.</summary>
+        public static WorkerArms For(WorkerRig rig) => new()
+        {
+            Name = "Arms",
+            Active = false,
+            _torso = rig.Bone("Torso"),
+            _arms = new[] { (rig.Bone("UpperArm.L"), rig.Bone("LowerArm.L"), 1f), (rig.Bone("UpperArm.R"), rig.Bone("LowerArm.R"), -1f) },
+        };
+
+        public override void _ProcessModificationWithDelta(double delta)
+        {
+            if (GetSkeleton() is not { } skeleton || _torso < 0 || Fold <= 0)
+            {
+                return;
+            }
+            var torso = skeleton.GetBoneGlobalPose(_torso).Basis.Orthonormalized();
+            var (left, up, front) = (torso.X, torso.Y, torso.Z);
+            foreach (var (upper, lower, side) in _arms)
+            {
+                Point(skeleton, upper, -0.2f * up + 0.8f * front + 0.2f * side * left);
+                Point(skeleton, lower, up + 0.1f * front - 0.6f * side * left); // the hands lie over the face
+            }
+        }
+
+        private void Point(Skeleton3D skeleton, int bone, Vector3 along)
+        {
+            if (bone < 0)
+            {
+                return;
+            }
+            var pose = skeleton.GetBoneGlobalPose(bone);
+            var turn = new Quaternion(pose.Basis.Y.Normalized(), along.Normalized());
+            pose.Basis = new Basis(Quaternion.Identity.Slerp(turn, (float)Math.Min(1, Fold))) * pose.Basis;
+            skeleton.SetBoneGlobalPose(bone, pose);
         }
     }
 

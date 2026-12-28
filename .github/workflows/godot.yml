@@ -145,12 +145,14 @@ jobs:
           for seed in 1 2 4 9 12 20; do
             views=""
             if [ "$seed" = 2 ]; then views="--fall-views"; fi # T-372: C09's ladder
+            if [ "$seed" = 9 ]; then views="--burn-views"; fi # T-378: C11's fire
             if [ "$seed" = 20 ]; then views="--look-views"; fi # T-372: C10's casualty
             timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
               -- --release= --seed=$seed $views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
             test -s "godot/build/screenshots/pool-$seed-station.png"
           done
           test -s godot/build/screenshots/pool-2-fall-ladder.png
+          test -s godot/build/screenshots/pool-9-burning-first-person.png
           test -s godot/build/screenshots/pool-20-casualty-recovery.png
           uv run python scripts/godot.py exit-log --runs 6 godot/build/screenshots/log-pool.txt
       - uses: actions/upload-artifact@v4

@@ -2,6 +2,7 @@
 
 using System;
 using HvGame.Audio;
+using HvGame.Run;
 
 namespace HvGame.Ui
 {
@@ -81,8 +82,9 @@ namespace HvGame.Ui
         /// The frame after <paramref name="dt"/> seconds, from the rules' <paramref name="dying"/>,
         /// <paramref name="deathTime"/> (seconds left) and <paramref name="gameOver"/>. While a game-over sequence
         /// runs, <paramref name="dt"/> advances the overlay's own clock even when the rules' clock stands still.
+        /// With <paramref name="burning"/> clothes nothing flashes (T-378): only the thud, earlier, and the fade.
         /// </summary>
-        public OverlayFrame Tick(double dt, bool dying, double deathTime, bool gameOver)
+        public OverlayFrame Tick(double dt, bool dying, double deathTime, bool gameOver, bool burning = false)
         {
             dt = Math.Max(0, double.IsNaN(dt) ? 0 : dt);
             var total = HvGame.Rules.Game.DeathSeconds;
@@ -102,9 +104,9 @@ namespace HvGame.Ui
                 _wasDying = true;
                 _fadeIn = 0;
                 var elapsed = _clock;
-                var thud = !_thudDone && elapsed >= SoundBank.ThudAtSeconds;
+                var thud = !_thudDone && elapsed >= (burning ? BurnLook.GroundAt : SoundBank.ThudAtSeconds);
                 _thudDone |= thud;
-                return new OverlayFrame(FlashSchedule.Opacity(elapsed, Reduced), Reduced,
+                return new OverlayFrame(burning ? 0 : FlashSchedule.Opacity(elapsed, Reduced), Reduced,
                     FlashSchedule.DeathFade(elapsed, total), thud, elapsed);
             }
             if (_wasDying)
