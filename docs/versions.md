@@ -7,13 +7,14 @@ The same HV safety trainer, built with different engines, so they can later be c
 | Version | Engine | Platform | Status |
 |---|---|---|---|
 | 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
+| 1.1.0 | three.js + FastAPI server | browser, desktop | in development (T-313 to T-317): version 1 with the safety assistant (blue flame); served by its own FastAPI app (`main.py --app`, Render), not on GitHub Pages ([design and deployment](deploy-v11.md)) |
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
 | 3 | Godot | desktop, then VR (Quest) | planned ([plan](godot-v3-plan.md), waiting for approval; [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
 | 5 | Unreal Engine | desktop and VR | backlog (T-285) |
 
 Web development stopped with version 2.0.0 (maintainer decision 2026-12-24). `/play/` keeps serving version 1 as
-it is on `main`.
+it is on `main`; without the version 1.1 server it shows no assistant, so it plays as version 1.
 
 ## Repository layout
 
