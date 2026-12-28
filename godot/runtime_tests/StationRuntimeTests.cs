@@ -49,15 +49,21 @@ namespace HvGame.RuntimeTests
                 AssertThat(camera.Count > 0).IsTrue();
                 AssertThat(camera["collider"].AsGodotObject() is StaticBody3D).IsTrue();
             }
-            // The busbars themselves, not only some target in front: one ray straight at the top bar from the front.
-            var top = bars.OrderBy(b => b.Y).Last();
-            var (tx, ty, tz) = plan.ToWorld(top.X, top.Y + top.H / 2, top.Z);
-            var (fx, fy, fz) = plan.ToWorld(top.X, top.Y + top.H / 2, 1.0);
-            var straight = RuntimeWorld.Ray(root, new Vector3((float)fx, (float)fy, (float)fz),
-                new Vector3((float)tx, (float)ty, (float)tz), PhysicsLayers.AimRay);
-            AssertThat(straight.Count > 0).IsTrue();
-            var hit = (straight["collider"].AsGodotObject() as AimArea)?.Hit;
-            AssertThat(hit?.Live != null).IsTrue();
+            // The busbars themselves, not only some target in front: one ray straight at each bar from the front, beside
+            // the "terminals" proxy (a 0.18 m sphere at x 0 in front of the bars, as main.js's point targets).
+            foreach (var bar in bars)
+            {
+                var x = bar.X + bar.W / 2 - 0.1;
+                AssertThat(x - StationPlan.ProxyRadiusM > 0).IsTrue();
+                var (tx, ty, tz) = plan.ToWorld(x, bar.Y + bar.H / 2, bar.Z);
+                var (fx, fy, fz) = plan.ToWorld(x, bar.Y + bar.H / 2, 1.0);
+                var straight = RuntimeWorld.Ray(root, new Vector3((float)fx, (float)fy, (float)fz),
+                    new Vector3((float)tx, (float)ty, (float)tz), PhysicsLayers.AimRay);
+                AssertThat(straight.Count > 0).IsTrue();
+                var hit = (straight["collider"].AsGodotObject() as AimArea)?.Hit;
+                AssertThat(hit?.Live != null).IsTrue();
+                AssertThat(hit!.Label).IsEqual(bar.Label ?? bar.Name);
+            }
         }
     }
 }
