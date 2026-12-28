@@ -35,6 +35,11 @@ namespace HvGame.World
     public sealed record GraphicsQuality(double Scale, int Msaa, bool Shadows, int ShadowMap, int ShadowSamples, int ShadowSplits,
         double ShadowDistanceM, bool NormalMaps, bool RoughnessMaps, bool Ssao)
     {
+        /// <summary>
+        /// Medium shows <c>GroundShadow</c>, drawn once, instead of the sun's live shadows. Prepared for the case that medium is too slow.
+        /// </summary>
+        public static readonly bool GroundShadowOnMedium = false;
+
         /// <summary>The level of a player who has not chosen.</summary>
         public const QualityLevel Default = QualityLevel.Medium;
 

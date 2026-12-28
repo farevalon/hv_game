@@ -102,6 +102,14 @@ public class SceneLightTests
     }
 
     [Test]
+    public void AGroundShadowFallsAwayFromTheSun()
+    {
+        var ((sx, sy, sz), (x, z)) = (SceneLight.ToSun, SceneLight.ShadowShift);
+        Assert.That((x + sx / sy, z + sz / sy), Is.EqualTo((0.0, 0.0)), "from the shadow back along the ray to one metre up");
+        Assert.That(GraphicsQuality.GroundShadowOnMedium, Is.False, "prepared only");
+    }
+
+    [Test]
     public void TheSunShareIsTheBestFit()
     {
         double Error(double share) => Surfaces.Cast<object[]>().Sum(s => ((uint[])s[1]).Sum(texel =>

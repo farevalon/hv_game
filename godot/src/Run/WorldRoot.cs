@@ -103,6 +103,10 @@ namespace HvGame.Run
             {
                 fire.Reduced = () => ui.Settings.ReduceFlash;
             }
+            foreach (var casualty in _stations.Select(s => s?.Casualty).OfType<CasualtyEffect>())
+            {
+                casualty.Reduced = () => ui.Settings.ReduceFlash;
+            }
             ui.Listener = () =>
             {
                 if (!IsInstanceValid(this) || !Rig.IsInsideTree())
@@ -233,6 +237,28 @@ namespace HvGame.Run
             {
                 Graphics.Apply(level, GetViewport(), _environment, _sun);
                 Surroundings.Show(level);
+                UseGroundShadow(level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);
+            }
+        }
+
+        private GroundShadow? _groundShadow;
+
+        /// <summary>Shows the ground's shadows as a picture drawn once and turns the sun's live ones off, or removes the picture.</summary>
+        public void UseGroundShadow(bool on)
+        {
+            if (on)
+            {
+                Graphics.UseShadows(_sun, false);
+                if (_groundShadow == null)
+                {
+                    _groundShadow = GroundShadow.Of(this, Rig);
+                    AddChild(_groundShadow);
+                }
+            }
+            else if (_groundShadow != null)
+            {
+                _groundShadow.QueueFree(); // the quality's own shadows are set by Graphics.Apply
+                _groundShadow = null;
             }
         }
     }

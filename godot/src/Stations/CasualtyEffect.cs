@@ -29,6 +29,9 @@ namespace HvGame.Stations
         /// <summary>The casualty's motion (state, pose, tremor, sparks).</summary>
         public CasualtyMotion Motion { get; } = new(new Random());
 
+        /// <summary>"Reduce flashing": steady, faint sparks without a flash.</summary>
+        public Func<bool> Reduced { get; set; } = () => false;
+
         /// <summary>The rigged worker, or null (box figure).</summary>
         public WorkerRig? Rig { get; private set; }
 
@@ -144,7 +147,7 @@ namespace HvGame.Stations
         public void Show(double delta)
         {
             _time += delta;
-            Motion.Update(delta, _time);
+            Motion.Update(delta, _time, Reduced());
             var figure = Motion.Figure;
             _figure.Position = new Vector3((float)Motion.ShakeX, _pose == null ? figure.Lift : 0, CasualtyFigure.StandZ);
             _figure.Rotation = new Vector3(0, 0, (float)Motion.ShakeRoll);
