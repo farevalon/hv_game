@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using Godot;
 using HvGame.Player;
@@ -60,8 +61,8 @@ namespace HvGame.Run
         /// Runs <paramref name="ui"/> over this world (T-338; attach the UI to <see cref="RunPlan.Game"/> first): the
         /// UI's <c>BlocksPlay</c> becomes the one pause state of <see cref="Actions"/> (dt = 0 and no play keys while a
         /// dialog is open), the UI keys of the InputMap layer go to <see cref="UiRoot.Command"/>, E on the kiosk screen
-        /// opens the SCADA view, and the HUD and sound read the last rule result and the listener (feet x/z and the
-        /// camera's right vector).
+        /// opens the SCADA view, the HUD and sound read the last rule result and the listener (feet x/z and the
+        /// camera's right vector), and the thermographic camera's viewfinder follows the camera (C12).
         /// </summary>
         public void Connect(UiRoot ui)
         {
@@ -77,6 +78,18 @@ namespace HvGame.Run
                 }
                 var right = Rig.Camera.GlobalBasis.X;
                 return (Actions.X, Actions.Z, right.X, right.Z);
+            };
+            ui.Viewfinder = () =>
+            {
+                if (!IsInstanceValid(this) || !Rig.IsInsideTree())
+                {
+                    return null;
+                }
+                var camera = Rig.Camera;
+                var size = camera.GetViewport().GetVisibleRect().Size;
+                (double, double, double) V(Vector3 v) => (v.X, v.Y, v.Z);
+                return ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(camera.GlobalPosition),
+                    V(camera.GlobalBasis.X), V(camera.GlobalBasis.Y), V(-camera.GlobalBasis.Z), camera.Fov, size.X / Math.Max(1, size.Y)));
             };
         }
 

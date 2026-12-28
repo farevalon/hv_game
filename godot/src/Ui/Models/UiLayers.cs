@@ -17,6 +17,9 @@ namespace HvGame.Ui
         /// <summary>The HUD (legend, status, distance meter).</summary>
         Hud,
 
+        /// <summary>The live viewfinder of the thermographic camera in hand (C12).</summary>
+        Viewfinder,
+
         /// <summary>The message line.</summary>
         MessageLine,
 
@@ -53,7 +56,7 @@ namespace HvGame.Ui
         /// <summary>The layers back to front.</summary>
         public static IReadOnlyList<UiLayer> Order { get; } = new[]
         {
-            UiLayer.ElectrocutionOverlay, UiLayer.TaskPanel, UiLayer.Hud, UiLayer.MessageLine,
+            UiLayer.ElectrocutionOverlay, UiLayer.TaskPanel, UiLayer.Hud, UiLayer.Viewfinder, UiLayer.MessageLine,
             UiLayer.Start, UiLayer.Inventory, UiLayer.Question, UiLayer.Scada, UiLayer.Summary, UiLayer.Report, UiLayer.Pause,
         };
 

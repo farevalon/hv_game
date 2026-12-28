@@ -20,8 +20,11 @@ namespace HvGame.Player
         /// <summary>Physics layer of the player's body (nothing collides with it; rays exclude it).</summary>
         public const uint PlayerLayer = PhysicsLayers.Player;
 
-        /// <summary>Longest aim ray, metres (beyond any station's reach).</summary>
-        public const float AimRange = 6f;
+        /// <summary>
+        /// Longest aim ray, metres: C12's scan works to 6.5 m (main.js lets a step target's ray reach max_m + 0.3 m on
+        /// the floor), and the joint is about 1.6 m above the eye.
+        /// </summary>
+        public const float AimRange = 7f;
 
         private GameActions _actions = null!;
         private DesktopInput _input = null!;

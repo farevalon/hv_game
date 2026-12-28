@@ -1,5 +1,7 @@
 #nullable enable
 
+using System.Collections.Generic;
+using System.Linq;
 using HvGame.World;
 using static HvGame.Stations.StationPartKind;
 
@@ -107,6 +109,62 @@ namespace HvGame.Stations
             // Feet 1.5 m up at z -0.2: 0.06 m from the middle fuse's surface, inside its live working zone if still live.
             s.Ladder("ladder", foot: (0, 0.35), stand: (0, -0.2), height: 2.3, run: 0.95, stored: (1.2, 0.6));
         }
+
+        /// <summary>
+        /// C12, a three-pole 24 kV disconnector in service with a loose, overheated joint on L2's front terminal pad:
+        /// stations.js:1045 <c>ir_disconnector</c>. Live parts from 3.15 m; <see cref="StationPlan.Thermal"/> gives the
+        /// camera the readings of the pool.
+        /// </summary>
+        internal static void IrDisconnector(StationPlan s)
+        {
+            foreach (var x in new[] { -1.3, 1.3 })
+            {
+                s.Add(x < 0 ? "Post left" : "Post right", Solid, Look.Galvanised, 0.18, 2.6, 0.18, x, 0, 0);
+            }
+            s.Add("Crossbeam", Detail, Look.Galvanised, 2.8, 0.15, 0.25, 0, 2.6, 0);
+            var phases = new[] { ("L1", -0.7), ("L2", 0.0), ("L3", 0.7) };
+            var ends = new[] { -0.4, 0.4 };
+            var fronts = new Dictionary<string, StationPart>();
+            foreach (var (label, x) in phases)
+            {
+                s.Add("Pole base", Detail, Look.Galvanised, 0.16, 0.1, 1.0, x, 2.75, 0);
+                foreach (var z in ends)
+                {
+                    s.Add("Insulator", Detail, Look.Insulator, 0.12, 0.3, 0.12, x, 2.85, z, StationShape.Insulator);
+                }
+                s.LiveBox($"24 kV disconnector blade {label}", 0.06, 0.06, 0.7, x, 3.17, 0);
+                foreach (var z in ends)
+                {
+                    var pad = s.LiveBox($"24 kV terminal {label}", 0.12, 0.12, 0.1, x, 3.15, z);
+                    if (z > 0)
+                    {
+                        fronts[label] = pad;
+                    }
+                }
+                s.LiveBox($"24 kV line drop {label}", 0.04, 0.68, 0.04, x, 3.27, 0.4); // rises from the front pad
+                s.LiveBox($"24 kV line {label}", 0.04, 0.04, 1.4, x, 3.91, -0.28); // overhead, back to the rear
+                s.LiveBox($"24 kV line {label}", 0.04, 0.04, 0.55, x, 3.19, -0.72); // from the rear pad to the busbars
+            }
+            // Operating mechanism on the left post (visual only: opening it under load is a wrong answer).
+            s.Add("Operating rod", Detail, Look.Steel, 0.04, 1.5, 0.04, -1.15, 1.0, 0.12);
+            s.Add("Operating handle", Detail, Look.Red, 0.3, 0.08, 0.08, -1.15, 1.0, 0.18);
+            s.HvSign("DANGER\n24 kV", 1.3, 1.6, 0.1);
+            foreach (var (label, x) in phases)
+            {
+                s.InfoBoard(label, x, 2.57, 0.13, w: 0.6 * 0.35, h: 0.4 * 0.5);
+            }
+            fronts["L2"].Look = PoolLooks.Oxide; // the loose joint, darkened by overheating
+            s.TargetPoint("hot_joint", 0, 3.21, 0.4).Label = "L2 front terminal joint";
+            if (s.Case.Thermal is { } thermal)
+            {
+                s.Thermal = new StationThermal(thermal.AmbientC, thermal.Phases.Select(p =>
+                {
+                    var pad = fronts[p.Label];
+                    return new ThermalSpot(p.Label, p.C, s.ToWorld(pad.X, pad.CentreY, pad.Z));
+                }).ToList());
+            }
+            s.Effect("hot_joint", "Crossbeam").Special = StationPlan.SaveReading; // changes nothing on the structure
+        }
     }
 
     /// <summary>The materials only the stations of <see cref="PoolStationTemplates"/> use.</summary>
@@ -114,5 +172,8 @@ namespace HvGame.Stations
     {
         /// <summary>scene.js:34 <c>MAT.transformer</c>: weathered paint, RAL 7033.</summary>
         internal static readonly Look Transformer = new(Surface.Weathered, 0x7d8c80);
+
+        /// <summary>stations.js:1036 <c>OXIDE</c>: discoloured, overheated terminal pad.</summary>
+        internal static readonly Look Oxide = new(Surface.Plain, 0x6d4c41);
     }
 }

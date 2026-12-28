@@ -26,7 +26,7 @@ namespace HvGame.GodotTests
         /// <summary>The station templates outside release v2.0 (T-297).</summary>
         private static readonly string[] PoolTemplates =
         {
-            "switchgear_ppe", "tester_bay", "ct_vt", "operating_area",
+            "switchgear_ppe", "tester_bay", "ct_vt", "operating_area", "ir_disconnector",
         };
 
         private static Pool Pool => PoolLoader.LoadFile(RepoData.CasesJson);
@@ -296,9 +296,9 @@ namespace HvGame.GodotTests
         public void UnbuiltTemplatesSayWhichTaskBuildsThem()
         {
             var pool = Pool;
-            var c12 = CaseOf(pool, "C12");
-            var error = Assert.Throws<NotSupportedException>(() => StationPlan.For(c12, pool.Layout.Slots[0]));
-            Assert.That(error!.Message, Does.Contain("ir_disconnector").And.Contain("T-297"));
+            var c10 = CaseOf(pool, "C10");
+            var error = Assert.Throws<NotSupportedException>(() => StationPlan.For(c10, pool.Layout.Slots[0]));
+            Assert.That(error!.Message, Does.Contain("victim").And.Contain("T-297"));
         }
     }
 }

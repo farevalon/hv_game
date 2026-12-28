@@ -204,7 +204,8 @@ namespace HvGame.Stations
         /// <summary>New material, or null (C07's feeder turns earthed green, C11's embers go dark).</summary>
         public Look? Look { get; internal set; }
 
-        /// <summary>A named special effect the builder runs (<see cref="StationPlan.FireOut"/>, <see cref="StationPlan.ShowThermogram"/>).</summary>
+        /// <summary>A named special effect the builder runs (<see cref="StationPlan.FireOut"/>, <see cref="StationPlan.ShowThermogram"/>)
+        /// or the plan does (<see cref="StationPlan.SaveReading"/>).</summary>
         public string? Special { get; internal set; }
     }
 
@@ -272,6 +273,28 @@ namespace HvGame.Stations
         public bool Point3D { get; internal set; }
     }
 
+    /// <summary>A measured joint: its phase label, temperature (°C) and world position (stations.js <c>s.thermal.spots</c>).</summary>
+    public readonly record struct ThermalSpot(string Label, double C, (double X, double Y, double Z) At);
+
+    /// <summary>What the thermographic camera sees at a station (C12, stations.js <c>s.thermal</c>).</summary>
+    public sealed class StationThermal
+    {
+        internal StationThermal(double ambientC, IReadOnlyList<ThermalSpot> spots)
+        {
+            AmbientC = ambientC;
+            Spots = spots;
+        }
+
+        /// <summary>Ambient temperature, °C (the pool's <c>thermal.ambient_c</c>).</summary>
+        public double AmbientC { get; }
+
+        /// <summary>The same joint on each phase, readings from the pool.</summary>
+        public IReadOnlyList<ThermalSpot> Spots { get; }
+
+        /// <summary>True once the scan stored the reading.</summary>
+        public bool Saved { get; internal set; }
+    }
+
     /// <summary>
     /// A station of the route as data (T-296, from Unity's <c>StationPlan</c>, T-88): the primitives of one
     /// stations.js builder for a case's <c>station</c> value, placed at a layout slot as stations.js
@@ -288,6 +311,9 @@ namespace HvGame.Stations
 
         /// <summary>Special effect: C06's thermogram appears over the panel front.</summary>
         public const string ShowThermogram = "thermogram";
+
+        /// <summary>Special effect: C12's scan stores the camera's reading (<see cref="StationThermal.Saved"/>).</summary>
+        public const string SaveReading = "save_reading";
 
         /// <summary>Radius of the aim proxy of an empty target, metres (main.js <c>register</c>: a 0.18 m sphere).</summary>
         public const double ProxyRadiusM = 0.18;
@@ -315,6 +341,7 @@ namespace HvGame.Stations
                 ["tester_bay"] = PoolStationTemplates.TesterBay,
                 ["ct_vt"] = PoolStationTemplates.CtVt,
                 ["operating_area"] = PoolStationTemplates.OperatingArea,
+                ["ir_disconnector"] = PoolStationTemplates.IrDisconnector,
             };
 
         private StationPlan(Case kase, Slot slot)
@@ -353,6 +380,9 @@ namespace HvGame.Stations
 
         /// <summary>The kiosk's smoke group shown while an emergency with <c>effect: smoke</c> runs, or null.</summary>
         public string? EmergencySmoke { get; internal set; }
+
+        /// <summary>What the thermographic camera sees here (C12, stations.js <c>s.thermal</c>), or null.</summary>
+        public StationThermal? Thermal { get; internal set; }
 
         /// <summary>Where the route reaches the station (main.js:95), pool x/z.</summary>
         public (double X, double Z) Approach => SitePlan.Approach(Slot);
@@ -442,6 +472,10 @@ namespace HvGame.Stations
                 if (e.MoveTo is { } to && _groups.Any(g => g.Name == e.Node))
                 {
                     _groupAt[e.Node] = to;
+                }
+                if (e.Special == SaveReading && Thermal != null)
+                {
+                    Thermal.Saved = true;
                 }
             }
             return effects;

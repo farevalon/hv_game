@@ -27,6 +27,7 @@ namespace HvGame.Ui
         };
 
         private readonly HudPanel _hud = new HudPanel();
+        private readonly ViewfinderPanel _viewfinder = new ViewfinderPanel();
         private readonly MessageLine _message = new MessageLine();
         private readonly TaskSidebar _tasks = new TaskSidebar();
         private readonly StartScreen _start = new StartScreen();
@@ -89,6 +90,9 @@ namespace HvGame.Ui
         /// <summary>The listener: feet x/z and the view's right vector x/z (ambient volume and pan, the task hint), or null.</summary>
         public Func<(double X, double Z, double RightX, double RightZ)?>? Listener { get; set; }
 
+        /// <summary>What the thermographic camera in hand shows (<see cref="ViewfinderModel.Of"/>), or null without it.</summary>
+        public Func<ViewfinderView?>? Viewfinder { get; set; }
+
         /// <summary>A dialog is open: the world passes dt = 0 to <c>Game.Update</c> and ignores movement and play keys.</summary>
         public bool BlocksPlay => Flow?.BlocksPlay ?? true;
 
@@ -114,6 +118,7 @@ namespace HvGame.Ui
             UiLayer.ElectrocutionOverlay => _flash,
             UiLayer.TaskPanel => _tasks,
             UiLayer.Hud => _hud,
+            UiLayer.Viewfinder => _viewfinder,
             UiLayer.MessageLine => _message,
             _ => PanelOfLayer(layer),
         };
@@ -190,6 +195,7 @@ namespace HvGame.Ui
                 Audio.UpdateListener(l.X, l.Z, l.RightX, l.RightZ, delta);
             }
             _message.Show(flow.Messages.Current);
+            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null); // main.js:789
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
             _tasks.Visible = inPlay && flow.TaskPanelOn && !game.Finished; // and the task panel on finished
