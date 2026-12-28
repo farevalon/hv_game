@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using HvGame.Rules;
 
 namespace HvGame.Ui
 {
@@ -416,10 +417,31 @@ namespace HvGame.Ui
             Close = UiTheme.Button("Close (E or Esc)");
             Close.Pressed += () => Closed?.Invoke();
             Actions(Close);
+            var column = Body.GetParent();
+            Body.Name = "Words";
+            column.RemoveChild(Body);
+            var all = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            all.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+            all.AddChild(Diagram);
+            all.AddChild(Body);
+            column.AddChild(all);
         }
 
         /// <summary>The Close button.</summary>
         public Button Close { get; }
+
+        /// <summary>The single-line diagram, as on the kiosk's screen; the same follows in words below it.</summary>
+        public ScadaDiagram Diagram { get; } = new ScadaDiagram
+        {
+            CustomMinimumSize = new Vector2(0, 470), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+
+        /// <summary>Show <paramref name="model"/> as diagram and in words; <paramref name="blinkOn"/> is the blink's bright half.</summary>
+        public void Show(ScadaModel model, bool blinkOn)
+        {
+            Diagram.Show(model, blinkOn);
+            Show(ScadaView.Of(model), blinkOn);
+        }
 
         /// <summary>Show <paramref name="view"/>; <paramref name="blinkOn"/> is the active alarms' blink phase.</summary>
         public void Show(ScadaView view, bool blinkOn)

@@ -47,11 +47,16 @@
     <Compile Include="../src/Stations/CasualtyFigure.cs" Link="Game/Stations/CasualtyFigure.cs" />
     <Compile Include="../src/Player/PlayerMotion.cs" Link="Game/Player/PlayerMotion.cs" />
     <Compile Include="../src/Player/ThirdPersonCamera.cs" Link="Game/Player/ThirdPersonCamera.cs" />
+    <Compile Include="../src/Player/WorkerLook.cs" Link="Game/Player/WorkerLook.cs" />
+    <Compile Include="../src/Player/WorkerMoves.cs" Link="Game/Player/WorkerMoves.cs" />
+    <Compile Include="../src/Player/HandTools.cs" Link="Game/Player/HandTools.cs" />
     <Compile Include="../src/Player/FootprintMover.cs" Link="Game/Player/FootprintMover.cs" />
     <Compile Include="../src/Player/ActionFrame.cs" Link="Game/Player/ActionFrame.cs" />
     <Compile Include="../src/Player/GameActions.cs" Link="Game/Player/GameActions.cs" />
     <Compile Include="../src/Run/RunPlan.cs" Link="Game/Run/RunPlan.cs" />
     <Compile Include="../src/Run/Playthrough.cs" Link="Game/Run/Playthrough.cs" />
+    <Compile Include="../src/Run/FallPlan.cs" Link="Game/Run/FallPlan.cs" />
+    <Compile Include="../src/Run/ElectrocutionLook.cs" Link="Game/Run/ElectrocutionLook.cs" />
     <Compile Include="../src/Run/RouteCues.cs" Link="Game/Run/RouteCues.cs" />
     <Compile Include="../src/Player/Aiming.cs" Link="Game/Player/Aiming.cs" />
     <Compile Include="../src/World/BoxEdges.cs" Link="Game/World/BoxEdges.cs" />

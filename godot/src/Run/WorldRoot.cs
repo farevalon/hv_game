@@ -37,6 +37,9 @@ namespace HvGame.Run
         /// <summary>The cues in the scene, or null before <see cref="Connect"/>.</summary>
         public WorldCues? Cues { get; private set; }
 
+        /// <summary>The effects of the rules' events in the scene (T-372).</summary>
+        public WorldEffects Effects { get; private set; } = null!;
+
         /// <summary>The built stations in route order (null = unbuilt template).</summary>
         public IReadOnlyList<BuiltStation?> Stations => _stations;
 
@@ -65,6 +68,8 @@ namespace HvGame.Run
             world.Rig = DesktopRig.Attach(world.Actions);
             world.AddChild(world.Rig);
             world.Wire();
+            world.Effects = WorldEffects.For(world);
+            world.AddChild(world.Effects);
             return world;
         }
 
@@ -82,6 +87,11 @@ namespace HvGame.Run
             Actions.UiKeyPressed += (key, number) => ui.Command(key, number);
             Actions.ScadaRequested += ui.OpenScada;
             ui.LastUpdate = () => Actions.Last;
+            Rig.Electrocution = () => (ui.Flash.Last.Elapsed, ui.Flash.Last.Reduced); // one clock for all that flashes
+            if (Effects.Kiosk is { } kiosk)
+            {
+                kiosk.Reduced = () => ui.Settings.ReduceFlash;
+            }
             ui.Listener = () =>
             {
                 if (!IsInstanceValid(this) || !Rig.IsInsideTree())

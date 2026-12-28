@@ -9,6 +9,7 @@ using HvGame.Ui;
 using NUnit.Framework.Legacy;
 using NUnit.Framework;
 using Newtonsoft.Json.Linq;
+using static HvGame.GodotTests.FlashCount;
 
 namespace HvGame.GodotTests
 {
@@ -24,9 +25,6 @@ namespace HvGame.GodotTests
 
         private static JObject Fixture() =>
             JObject.Parse(File.ReadAllText(Path.Combine(RepoRoot, "tests", "parity", "flash.json")));
-
-        private const double Step = 0.001; // 1 ms samples
-        private const double Threshold = 0.1; // a change of 10 % of full opacity counts
 
         [Test]
         public void ConstantsMatchFlashJs()
@@ -68,43 +66,6 @@ namespace HvGame.GodotTests
                 ClassicAssert.AreEqual((bool)row["reduced"], FlashSchedule.ChooseReduceFlash(stored, (bool)row["prefers"]),
                     $"stored {stored ?? "null"}, prefers {(bool)row["prefers"]}");
             }
-        }
-
-        /// <summary>
-        /// Times of the changes of at least <see cref="Threshold"/>, each opposite to the one before (hysteresis on the
-        /// last extreme), as tests/js/flash.test.mjs <c>transitions</c>. A flash is a pair of opposing changes.
-        /// </summary>
-        private static List<double> Transitions(IReadOnlyList<double> values)
-        {
-            var times = new List<double>();
-            var extreme = values[0];
-            var direction = 0;
-            for (var i = 0; i < values.Count; i++)
-            {
-                var v = values[i];
-                if (direction == 0 ? Math.Abs(v - extreme) >= Threshold : direction * (extreme - v) >= Threshold)
-                {
-                    direction = Math.Sign(v - extreme);
-                    times.Add(i * Step);
-                    extreme = v;
-                }
-                else if (direction * (v - extreme) > 0)
-                {
-                    extreme = v;
-                }
-            }
-            return times;
-        }
-
-        private static int MaxFlashesPerSecond(List<double> times)
-        {
-            var most = 0;
-            foreach (var start in times)
-            {
-                var inWindow = times.Count(t => t >= start && t < start + 1);
-                most = Math.Max(most, (inWindow + 1) / 2);
-            }
-            return most;
         }
 
         [Test]

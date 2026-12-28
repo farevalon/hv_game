@@ -165,6 +165,10 @@ namespace HvGame.Stations
                 var node = Make(part);
                 (part.Group != null ? built.Groups[part.Group] : root).AddChild(node);
                 built.Parts.TryAdd(part.Name, node);
+                if (part.Name == Run.KioskDisplay.LampPart)
+                {
+                    node.AddToGroup(StaticMeshes.Moving); // it blinks
+                }
                 node.Visible = part.Visible;
                 if (part.IsObstacle)
                 {

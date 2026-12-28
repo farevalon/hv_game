@@ -127,10 +127,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
           mkdir -p godot/build/screenshots
           timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
-            -- --sign-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
+            -- --sign-views --fall-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
           grep -E "^\[World\] seed" godot/build/screenshots/log.txt
           ls -la godot/build/screenshots
           test -s godot/build/screenshots/site.png
+          test -s godot/build/screenshots/site-fallen-first-person.png # T-372: the last view of the electrocuted worker
           test -s godot/build/screenshots/site-sign-fence-east.png # T-374: the last of the views of the site's signs
           uv run python scripts/godot.py exit-log godot/build/screenshots/log.txt
       # T-297: the same look at each station outside release v2.0, the first case of these seeds of the whole pool:
@@ -140,10 +141,12 @@ jobs:
         shell: bash
         run: |
           for seed in 1 2 4 9 12 20; do
+            falls=""; if [ "$seed" = 2 ]; then falls="--fall-views"; fi # T-372: C09's ladder
             timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
-              -- --release= --seed=$seed --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
+              -- --release= --seed=$seed $falls --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
             test -s "godot/build/screenshots/pool-$seed-station.png"
           done
+          test -s godot/build/screenshots/pool-2-fall-ladder.png
           uv run python scripts/godot.py exit-log --runs 6 godot/build/screenshots/log-pool.txt
       - uses: actions/upload-artifact@v4
         if: always()

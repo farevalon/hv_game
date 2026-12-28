@@ -68,6 +68,21 @@ def test_flash_colours_equal_flash_js():
     assert 'PALETTE["fill-danger"]' in js and cs_const("FlashReducedToken") == "fill-danger"
 
 
+def test_scada_colours_equal_scadadraw_js():
+    js = (ROOT / "web" / "js" / "scadadraw.js").read_text(encoding="utf-8")
+    names = {"BG": "background", "PANEL": "panel", "GRID": "grid", "TEXT": "text", "MUTED": "muted", "DEAD": "dead"}
+    names |= {"ALERT": "alert", "AMBER": "amber"}
+    expected = {key: re.search(rf'const {name} = "(#[0-9a-f]{{6}})";', js).group(1) for name, key in names.items()}
+    live = re.search(r"const LIVE = \{(.*?)\};", js).group(1)
+    expected |= dict(re.findall(r'(\w+): "(#[0-9a-f]{6})"', live))
+    expected["info"] = re.search(r'info: "(#[0-9a-f]{6})"', js).group(1)
+    expected["ok"] = re.search(r'EARTHED\|LOCKED/\.test\(f\) \? "(#[0-9a-f]{6})"', js).group(1)
+    expected["logged"] = re.search(r'"logged" \? "(#[0-9a-f]{6})"', js).group(1)
+    block = re.search(r"ScadaInk = new Dictionary<string, string>\s*\{(.*?)\};", PALETTE_CS.read_text(encoding="utf-8"), re.S)
+    godot = dict(re.findall(r'\["(\w+)"\] = "(#[0-9A-F]{6})"', block.group(1)))
+    assert godot == {key: value.upper() for key, value in expected.items()}
+
+
 GODOT_UI = sorted(p for p in UI.rglob("*.cs") if p != PALETTE_CS)
 
 

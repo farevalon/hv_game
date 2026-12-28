@@ -2,85 +2,131 @@
 
 using System.Linq;
 using Godot;
+using HvGame.Run;
 using HvGame.World;
 
 namespace HvGame.Player
 {
     /// <summary>
-    /// The worker of v1 (web/assets/models/Worker.glb, copied to <c>res://assets/models</c>), scaled to 1.8 m and turned
-    /// to face −z like the rig (player.js:240-241), its idle / walk / run clips blended by speed with
-    /// <see cref="WorkerBlend"/> in an <see cref="AnimationTree"/>. Without the copy a capsule in workwear blue stands in.
+    /// The worker of v1 (<see cref="WorkerRig"/>) as the player's body: turned to face −z like the rig, its idle / walk /
+    /// run clips blended by speed with <see cref="WorkerBlend"/> in an <see cref="AnimationTree"/>, a short animation
+    /// (<see cref="WorkerMoves"/>) over them, dressed for the equipped items with the face shield on the head and the
+    /// tool in the right hand (<see cref="WorkerLook"/>). Without the copy of web/assets a capsule stands in.
     /// </summary>
     public partial class WorkerModel : Node3D
     {
         private readonly WorkerBlend _blend = new();
+        private readonly Node3D _body = new() { Name = "Body" }; // visual offsets only; the rig is the player's position
+        private WorkerRig? _rig;
         private AnimationTree? _tree;
+        private AnimationNodeAnimation? _shot;
+        private WorkerTurns? _turns;
+        private WorkerLook? _look;
+        private Node3D? _hand;
+        private Node3D? _tool;
+        private MeshInstance3D? _visor;
+        private double _shotLength;
+        private double _collapseLength;
+        private bool _glows;
+        private string? _shotClip;
 
         /// <summary>True if the glb loaded (false: the capsule stand-in).</summary>
-        public bool Loaded { get; private set; }
+        public bool Loaded => _rig != null;
+
+        /// <summary>The rigged model, or null (stand-in).</summary>
+        public WorkerRig? Rig => _rig;
+
+        /// <summary>The short animation running.</summary>
+        public WorkerMoves Moves { get; } = new();
+
+        /// <summary>The body in the electrocution sequence, or null outside it.</summary>
+        public ElectrocutionBody? Struck { get; set; }
+
+        /// <summary>The body with its visual offsets (thrown back by an electrocution).</summary>
+        public Node3D Body => _body;
+
+        /// <summary>The tool shown in the hand, or null.</summary>
+        public Node3D? Tool => _tool;
+
+        /// <summary>The face shield, or null (stand-in).</summary>
+        public MeshInstance3D? Visor => _visor;
 
         public override void _Ready()
         {
-            var model = Shapes.Model(WorkerBlend.File, WorkerBlend.HeightM);
-            if (model == null)
+            AddChild(_body);
+            _rig = WorkerRig.Load();
+            if (_rig == null)
             {
-                var capsule = new MeshInstance3D
+                _body.AddChild(new MeshInstance3D
                 {
                     Name = "Stand-in",
                     Mesh = new CapsuleMesh { Radius = 0.25f, Height = (float)WorkerBlend.HeightM },
                     MaterialOverride = Materials.For(Look.Workwear),
                     Position = new Vector3(0, (float)WorkerBlend.HeightM / 2, 0),
-                };
-                AddChild(capsule);
+                });
                 return;
             }
+            var model = _rig.Root;
             model.RotationDegrees = new Vector3(0, 180, 0); // the model faces +z, the rig looks along -z
-            AddChild(model);
-            Loaded = true;
-            var player = FindPlayer(model);
-            if (player == null)
+            _body.AddChild(model);
+            Animations(_rig);
+            Holders(_rig);
+            if (_look is { } look)
             {
-                return;
+                _look = null;
+                Dress(look);
             }
-            string? Find(string clip) => player.GetAnimationList().FirstOrDefault(n => WorkerBlend.IsClip(n, clip));
-            var idle = Find(WorkerBlend.IdleClip);
-            var walk = Find(WorkerBlend.WalkClip);
-            var run = Find(WorkerBlend.RunClip);
-            if (idle == null || walk == null || run == null)
-            {
-                GD.PrintErr($"[Worker] clips missing: idle={idle} walk={walk} run={run}");
-                return;
-            }
-            foreach (var name in new[] { idle, walk, run })
-            {
-                player.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
-            }
-            // idle <-> (walk <-> run): weights 1 - moving, moving (1 - running), moving running = WorkerBlend's.
-            var tree = new AnimationNodeBlendTree();
-            tree.AddNode("idle", new AnimationNodeAnimation { Animation = idle });
-            tree.AddNode("walk", new AnimationNodeAnimation { Animation = walk });
-            tree.AddNode("run", new AnimationNodeAnimation { Animation = run });
-            tree.AddNode("walk_speed", new AnimationNodeTimeScale());
-            tree.AddNode("run_speed", new AnimationNodeTimeScale());
-            tree.AddNode("gait", new AnimationNodeBlend2());
-            tree.AddNode("move", new AnimationNodeBlend2());
-            tree.ConnectNode("walk_speed", 0, "walk");
-            tree.ConnectNode("run_speed", 0, "run");
-            tree.ConnectNode("gait", 0, "walk_speed");
-            tree.ConnectNode("gait", 1, "run_speed");
-            tree.ConnectNode("move", 0, "idle");
-            tree.ConnectNode("move", 1, "gait");
-            tree.ConnectNode("output", 0, "move");
-            _tree = new AnimationTree { Name = "Blend", TreeRoot = tree };
-            player.AddSibling(_tree);
-            _tree.AnimPlayer = _tree.GetPathTo(player);
-            _tree.Active = true;
         }
 
-        /// <summary>One frame at <paramref name="speed"/> m/s (player.js <c>updateModel</c>).</summary>
-        public void Animate(double speed, double dt)
+        /// <summary>Dresses the worker (player.js <c>setEquipment</c>).</summary>
+        public void Dress(WorkerLook look)
+        {
+            if (look == _look)
+            {
+                return;
+            }
+            var tool = _look?.Tool;
+            _look = look;
+            if (_rig == null)
+            {
+                return; // the stand-in, or not in the tree yet
+            }
+            _rig.Paint(look.Paint);
+            if (_visor != null)
+            {
+                _visor.Visible = look.Visor;
+            }
+            if (_hand != null && (look.Tool != tool || (_tool == null && look.Tool != null)))
+            {
+                _tool?.QueueFree();
+                _tool = look.Tool is { } id ? ToolNodes.Build(id, HandTools.Of(id), true) : null;
+                if (_tool != null)
+                {
+                    _hand.AddChild(_tool);
+                }
+            }
+        }
+
+        /// <summary>One frame at <paramref name="speed"/> m/s (player.js <c>updateModel</c>); <paramref name="moveDt"/> is 0 while a dialog holds the run.</summary>
+        public void Animate(double speed, double dt, double moveDt)
         {
             _blend.Update(speed, dt);
+            Moves.Tick(moveDt);
+            var struck = Struck;
+            _body.Position = struck is { } s
+                ? new Vector3((float)s.Offset.X, (float)s.Offset.Y, (float)s.Offset.Z)
+                : new Vector3(0, 0, (float)Moves.Back);
+            _body.Rotation = new Vector3(0, (float)(struck?.Yaw ?? 0), 0);
+            var glow = struck?.Glow ?? 0;
+            if (_rig != null && (glow > 0 || _glows))
+            {
+                _glows = glow > 0;
+                _rig.Glow(Colors.Black.Lerp(Materials.Srgb(0x9fd0ff), (float)glow)); // player.js: the convulsing body
+            }
+            if (_turns != null)
+            {
+                _turns.Active = Moves.TorsoYaw != 0 || Moves.HeadYaw != 0 || Moves.HeadPitch != 0;
+            }
             if (_tree == null)
             {
                 return;
@@ -89,22 +135,109 @@ namespace HvGame.Player
             _tree.Set("parameters/gait/blend_amount", _blend.Running);
             _tree.Set("parameters/walk_speed/scale", WorkerBlend.WalkTimeScale(speed));
             _tree.Set("parameters/run_speed/scale", WorkerBlend.RunTimeScale(speed));
+            Shot(struck != null ? WorkerMoves.ClipOf(WorkerMove.Recoil) : Moves.Clip);
+            _tree.Set("parameters/over/blend_amount", struck != null ? 1 : _shotClip != null ? Moves.Weight : 0);
+            _tree.Set("parameters/shot_at/seek_request", struck is { } b && _shotLength > 0
+                ? b.ShockSeconds % _shotLength
+                : Moves.Progress * _shotLength);
+            _tree.Set("parameters/collapse/blend_amount", struck?.Collapse ?? 0);
+            _tree.Set("parameters/collapse_at/seek_request", System.Math.Min(struck?.CollapseSeconds ?? 0, _collapseLength));
         }
 
-        private static AnimationPlayer? FindPlayer(Node node)
+        /// <summary>Puts <paramref name="clip"/> into the tree's slot for short animations.</summary>
+        private void Shot(string? clip)
         {
-            if (node is AnimationPlayer p)
+            if (clip == _shotClip || _shot == null || _rig?.Player == null)
             {
-                return p;
+                return;
             }
-            foreach (var child in node.GetChildren())
+            _shotClip = clip;
+            if (clip != null && _rig.Clip(clip) is { } name)
             {
-                if (FindPlayer(child) is { } found)
-                {
-                    return found;
-                }
+                _shot.Animation = name;
+                _shotLength = _rig.Player.GetAnimation(name).Length;
             }
-            return null;
+        }
+
+        private void Animations(WorkerRig rig)
+        {
+            var player = rig.Player;
+            var idle = rig.Clip(WorkerBlend.IdleClip);
+            var walk = rig.Clip(WorkerBlend.WalkClip);
+            var run = rig.Clip(WorkerBlend.RunClip);
+            if (player == null || idle == null || walk == null || run == null)
+            {
+                GD.PrintErr($"[Worker] clips missing: idle={idle} walk={walk} run={run}");
+                return;
+            }
+            foreach (var name in new[] { idle, walk, run })
+            {
+                player.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
+            }
+            // The idle pose, for the holders of the visor and the tool.
+            player.Play(idle);
+            player.Advance(0);
+            player.Stop(true);
+            // idle <-> (walk <-> run): weights 1 - moving, moving (1 - running), moving running = WorkerBlend's.
+            var tree = new AnimationNodeBlendTree();
+            _shot = new AnimationNodeAnimation { Animation = idle };
+            tree.AddNode("idle", new AnimationNodeAnimation { Animation = idle });
+            tree.AddNode("walk", new AnimationNodeAnimation { Animation = walk });
+            tree.AddNode("run", new AnimationNodeAnimation { Animation = run });
+            tree.AddNode("walk_speed", new AnimationNodeTimeScale());
+            tree.AddNode("run_speed", new AnimationNodeTimeScale());
+            tree.AddNode("gait", new AnimationNodeBlend2());
+            tree.AddNode("move", new AnimationNodeBlend2());
+            tree.AddNode("shot", _shot); // over them one short animation, at a time set each frame
+            tree.AddNode("shot_at", new AnimationNodeTimeSeek());
+            tree.AddNode("over", new AnimationNodeBlend2());
+            var collapse = rig.Clip("Death") ?? idle; // the electrocuted worker falls on the back
+            _collapseLength = player.GetAnimation(collapse).Length;
+            tree.AddNode("fall", new AnimationNodeAnimation { Animation = collapse });
+            tree.AddNode("collapse_at", new AnimationNodeTimeSeek());
+            tree.AddNode("collapse", new AnimationNodeBlend2());
+            tree.ConnectNode("walk_speed", 0, "walk");
+            tree.ConnectNode("run_speed", 0, "run");
+            tree.ConnectNode("gait", 0, "walk_speed");
+            tree.ConnectNode("gait", 1, "run_speed");
+            tree.ConnectNode("move", 0, "idle");
+            tree.ConnectNode("move", 1, "gait");
+            tree.ConnectNode("shot_at", 0, "shot");
+            tree.ConnectNode("over", 0, "move");
+            tree.ConnectNode("over", 1, "shot_at");
+            tree.ConnectNode("collapse_at", 0, "fall");
+            tree.ConnectNode("collapse", 0, "over");
+            tree.ConnectNode("collapse", 1, "collapse_at");
+            tree.ConnectNode("output", 0, "collapse");
+            _tree = new AnimationTree { Name = "Blend", TreeRoot = tree };
+            player.AddSibling(_tree);
+            _tree.AnimPlayer = _tree.GetPathTo(player);
+            _tree.Active = true;
+        }
+
+        private void Holders(WorkerRig rig)
+        {
+            _turns = new WorkerTurns { Name = "Turns", Torso = rig.Bone("Torso"), Head = rig.Bone("Head"), Moves = Moves, Active = false };
+            rig.Skeleton.AddChild(_turns);
+            if (rig.Holder("Head", this) is { } head)
+            {
+                var visor = HandTools.Visor;
+                _visor = ToolNodes.Build(visor, Materials.Translucent(visor.Colour, (float)HandTools.VisorOpacity), false);
+                _visor.Name = "Visor";
+                _visor.Visible = false;
+                head.AddChild(_visor);
+            }
+            _hand = new Node3D
+            {
+                Name = "Hand",
+                Position = new Vector3((float)HandTools.Grip.X, (float)HandTools.Grip.Y, (float)HandTools.Grip.Z),
+            };
+            rig.Holder("Wrist.R", this)?.AddChild(_hand);
+            if (_hand.GetParent() == null)
+            {
+                _hand.Free();
+                _hand = null;
+            }
         }
     }
 }
