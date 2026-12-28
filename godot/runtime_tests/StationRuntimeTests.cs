@@ -29,7 +29,7 @@ namespace HvGame.RuntimeTests
             foreach (var line in new[]
                      {
                          "DANGER", "24 kV", "KEEP OUT", "CONTROL KIOSK", "Remote switching", "Protection relay", "FIRE ALARM",
-                         "LOCKED OUT", "Test terminal", "block (CT/VT)", "PPE", "L1", "SF6", "T2 HV / LV", "Access board",
+                         "LOCKED OUT", "Test terminal", "block (CT/VT)", "PPE", "L1", "SF6", "T3 HV / LV", "Access board",
                      })
             {
                 var width = font.GetStringSize(line, HorizontalAlignment.Left, -1, 52).X / 52;

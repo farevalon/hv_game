@@ -431,3 +431,27 @@ test("the pool's emergency texts name the devices the diagram draws (F3, F5, Q2,
   }
   assert.ok(checked >= 4, "the pool still has the emergencies the diagram models");
 });
+
+test("a station's own transformer never has the name of one on the diagram (T-383)", () => {
+  // The diagram draws its transformers in service, so a route case that isolates "T2" would contradict the kiosk screen.
+  // Only an emergency works on the diagram's transformers, and then on the one of its voltage.
+  const drawn = new Map(Object.values(scadaModel(makeGame()).devices)
+    .filter((d) => d.kind === "transformer").map((d) => [d.label.split(" ")[0], d.label]));
+  assert.deepEqual([...drawn.keys()], ["T1", "T2"]);
+  const strings = (v) => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(strings) : []);
+  const named = (v) => [...new Set(strings(v).flatMap((s) => s.match(/\bT\d+\b/g) ?? []))];
+  for (const kase of pool.cases) {
+    for (const name of named(kase)) assert.ok(!drawn.has(name), `${kase.id} names ${name}, the diagram's ${drawn.get(name)}`);
+  }
+  for (const e of pool.emergencies) {
+    for (const name of named(e)) {
+      assert.ok(drawn.get(name)?.startsWith(`${name} ${pool.voltages[e.voltage].label} /`), `${e.id} names ${name}, the diagram has ${drawn.get(name)}`);
+    }
+  }
+  assert.deepEqual(named(byId("C09")), ["T3"]);
+  // The signs and target labels of the stations, in the browser game and in version 3.
+  for (const file of ["web/js/stations.js", "godot/src/Stations/StationTemplates.cs", "godot/src/Stations/PoolStationTemplates.cs"]) {
+    const source = readFileSync(new URL(`../../${file}`, import.meta.url), "utf8").replaceAll("\\n", " ");
+    for (const name of named(source)) assert.ok(!drawn.has(name), `${file} names ${name}, the diagram's ${drawn.get(name)}`);
+  }
+});
