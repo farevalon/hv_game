@@ -48,6 +48,9 @@ namespace HvGame.World
         /// <summary>scene.js:28 <c>MAT.galvanised</c>: galvanised steel at grey 0.5.</summary>
         public static readonly Look Galvanised = new(Surface.Galvanised, 0xffffff);
 
+        /// <summary>Bare aluminium: the caps of insulators, where the conductor is clamped (version 3 only).</summary>
+        public static readonly Look Aluminium = new(Surface.Plain, 0xc3c7ca);
+
         /// <summary>scene.js:25 <c>MAT.concrete</c>.</summary>
         public static readonly Look Concrete = new(Surface.Concrete, 0xffffff);
 

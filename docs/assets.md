@@ -101,7 +101,7 @@ as in the table above; `REUSE.toml` annotates the image files in both folders (t
 
 The Godot version has its own sets (T-376) in `godot/textures/<Set>/`, apart from `web/assets/`, so the browser game does
 not change. Each has `<Set>_albedo.jpg` (sRGB), `<Set>_normal.jpg` (OpenGL convention) and `<Set>_rough.jpg` (grey, 512 px).
-The licence was read on each asset's own page on 2026-12-28. All sets together are 2.9 MB.
+The licence was read on each asset's own page on 2026-12-28. All sets together are 2.8 MB.
 
 | Folder in `godot/textures/` | Source | Author | Licence | Use in the game | Tile |
 |---|---|---|---|---|---|
@@ -110,7 +110,7 @@ The licence was read on each asset's own page on 2026-12-28. All sets together a
 | `Concrete/` | [Poly Haven: concrete_floor_worn_001](https://polyhaven.com/a/concrete_floor_worn_001) | Dimitrios Savva, Rico Cilliers | CC0 1.0 | Slabs, plinths | 3 m |
 | `PaintedSteel/` | [ambientCG: SurfaceImperfections003](https://ambientcg.com/view?id=SurfaceImperfections003), [013](https://ambientcg.com/view?id=SurfaceImperfections013), [015](https://ambientcg.com/view?id=SurfaceImperfections015), [Metal062B](https://ambientcg.com/view?id=Metal062B); normal map from v1's `PaintedSteel_Cabinet` | Lennart Demes (ambientCG), Rob Tuytel | CC0 1.0 | Cabinets | 2.5 m |
 | `PaintedSteelOutdoor/` | the same ambientCG files; normal map from v1's `PaintedSteel_Weathered` | Lennart Demes (ambientCG), Rob Tuytel | CC0 1.0 | Transformer tanks, radiators | 2 m |
-| `GalvanisedSteel/` | [ambientCG: Metal062B](https://ambientcg.com/view?id=Metal062B), [SurfaceImperfections015](https://ambientcg.com/view?id=SurfaceImperfections015) | Lennart Demes (ambientCG) | CC0 1.0 | Portal, masts, supports, fence posts | 1.5 m |
+| `GalvanisedSteel/` | [ambientCG: Metal062B](https://ambientcg.com/view?id=Metal062B) for the fine streaks; the zinc crystals are computed | Lennart Demes (ambientCG) | CC0 1.0 | Portal, masts, supports, fence posts | 1 m |
 
 Changes made to the sources (allowed by CC0): resized to at most 1024 px and re-encoded; every albedo scaled to the mean
 colour of v1's set for the same surface, so that the light needs no new tuning; large patches flattened in the gravel and

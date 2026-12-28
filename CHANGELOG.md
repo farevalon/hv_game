@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows
 #### Changed
 
 - T-377: the mouse looks around right after Start and after a panel closes, without another click.
+- T-377: all options of the start screen fit at 1280 x 720 without scrolling.
 - T-377: the view follows the mouse on every drawn frame instead of 60 times a second.
 
 ### Missing looks of the Godot version (T-372)
@@ -40,17 +41,23 @@ All notable changes to this project are documented here. The format follows
 - T-376: a sky with sun, clouds and a hazy horizon, painted by the game itself, gives the ambient light and the reflections on metal,
   paint and glazed insulators. A dark rim grounds equipment and posts.
 - T-376: a graphics quality setting (low, medium, high) on the start and pause screens. It is stored and applies at once;
-  medium is the default. Smooth edges (MSAA 4x) on medium and high.
-- T-376: new CC0 textures for gravel, walkway, concrete, painted and galvanised steel (2.9 MB, only in version 3), with
-  roughness maps on medium and high, patches and dirt that hide the repeating tile, and splashed dirt at the foot of steel.
+  medium is the default. Smooth edges (MSAA) on medium and high.
+- T-376: new CC0 textures for gravel, walkway, concrete, painted and galvanised steel (2.8 MB, only in version 3), with
+  roughness maps on high, patches and dirt that hide the repeating tile, and splashed dirt at the foot of steel.
 - T-376: door seams, hinges, handles, vents and cable glands on the cabinets, flange, ribs and bolts on the transformer,
   joints across the walkway. They are only for show and cannot be aimed at.
+- T-376: rounded edges on cabinets and tanks, and roofs that stand out over the cabinet doors and cast a shadow.
+- T-376: insulators with sloped, glazed sheds, a steel foot and an aluminium cap; stranded lines and brushed busbars. Live parts keep
+  their orange.
+- T-376: posts and masts show zinc crystals instead of blotches that looked like concrete.
 - T-376: `--benchmark` prints the frame times at the start view and at three stations.
 
 #### Changed
 
 - T-376: version 3 has its own light instead of version 1's (maintainer request, 2026-12-28): a lower, warmer sun with
   softer shadows, haze from 30 m instead of 14 m, and white signs that are fully white.
+- T-376: faster: the status and task panels are laid out again only when they change; low has no cast shadows and 70 % resolution,
+  medium has MSAA 2x and even gloss, high has everything. `--benchmark --off=all` shows what each feature costs.
 - T-376: less work per frame: still parts are joined into one mesh per material, textures need one sample instead of
   three, and the sun uses one shadow map over the near 26 m instead of four over 100 m. Rules, distances and colliders
   are unchanged.

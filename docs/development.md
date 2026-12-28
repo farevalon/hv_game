@@ -435,7 +435,7 @@ screenshots.
   (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
   `--screenshot=<file.png>` (saves the start view, `<file>-station.png` and `<file>-pause.png`, then quits; with
   `--sign-views` also the site's signs from close up, `<file>-sign-*.png`; with `--fall-views` also an electrocuted
-  worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person` and, with a ladder in the run,
+  worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person`, or in a run with a ladder only
   `-fall-ladder`; with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
   the darkness after an outage). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
@@ -467,8 +467,11 @@ screenshots.
 - Graphics quality (T-376): `GraphicsQuality` is the table of low, medium (default) and high: 3D resolution, MSAA, shadow
   map, samples and distance, normal and roughness maps, SSAO. `Graphics.Apply` sets the renderer at once. For pictures or
   measurements add `--quality=<low|medium|high>` to `--screenshot`,
-  `--playthrough` or `--benchmark`, which prints frames a second, average and worst frame time at the start view and at
-  three stations (`[Benchmark]` lines, about 6 s each, without vertical sync). Anisotropic filtering stays at the
+  `--playthrough` or `--benchmark`, which prints frames a second, average and worst frame time, render times, hitches and
+  garbage collections at the start view and at three stations (`[Benchmark]` lines, 4 s each, without vertical sync).
+  `--off=all` then measures one view (`--view=C01`, else the start) with each feature turned off in turn, `--off=msaa,shadows` only
+  those, `--off=msaa+shadows` both together (names: `BenchmarkPlan.Features`). A sun with shadows makes the Compatibility
+  renderer draw everything twice, so low has none. Anisotropic filtering stays at the
   engine's 4x: the Compatibility renderer reads it only at the start.
 - Textures (T-376): version 3 has its own CC0 sets in `godot/textures/` (credits and processing:
   [Third-party assets](assets.md#godot-version-3)); only the wire mesh and the hazard stripes still come from v1's copy in
@@ -477,7 +480,11 @@ screenshots.
   dirt at the foot of steel as vertex colours: `StaticMeshes` divides large faces for it, and the material's colour
   compensates its mean. The mean of a texture is part of the light's tuning: keep it when a file changes, or update
   `Surface.cs` and the texels in `SceneLightTests`.
-- Equipment details (T-376): `EquipmentDetails` and `StationDetails` are door seams, hinges, handles, vents, cable glands, the
+- Panels shown every frame set a label's text and style only when they change (`UiTheme.Show`): a style override lays out the
+  panel and shapes its text again even if nothing changed.
+- Smooth shapes (T-376): `SmoothShapes` turns the insulators' sheds and rounds the edges of painted housings, and `MetalRelief` computes the normal maps of live
+  conductors (strands on round ones, brushed bars). Both only change the look: the orange of live parts and every rule box stay.
+- Equipment details (T-376): `EquipmentDetails` and `StationDetails` are roofs, door seams, hinges, handles, vents, cable glands, the
   tank's flange and bolts and the walkway's joints. They are display only: not in the plans' parts, no collider, no aim
   area, no text. They keep clear of signs, targets and live parts (`GraphicsTests`).
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when

@@ -19,13 +19,21 @@ namespace HvGame.World
 
         private static readonly Dictionary<Look, StandardMaterial3D> Cache = new();
         private static readonly Dictionary<(uint, bool), StandardMaterial3D> Unlit = new();
+        private static readonly Dictionary<(Look, bool Stranded), StandardMaterial3D> Conductors = new();
         private static readonly Dictionary<StandardMaterial3D, Texture2D> RoughnessMaps = new();
+        private static readonly List<StandardMaterial3D> Copies = new();
         private static bool _normalMaps = true, _roughnessMaps = true;
         private static Sky? _sky;
 
         /// <summary>True for a material that this class hands out to many meshes, which may be joined.</summary>
         public static bool IsShared(Material? material) => material is ShaderMaterial shader && shader == _chainLink
-            || material is StandardMaterial3D m && (Cache.ContainsValue(m) || Unlit.ContainsValue(m));
+            || material is StandardMaterial3D m && (Cache.ContainsValue(m) || Unlit.ContainsValue(m) || Conductors.ContainsValue(m));
+
+        /// <summary>True while the textures' relief is shown.</summary>
+        public static bool HasNormalMaps => _normalMaps;
+
+        /// <summary>True while the textures' gloss is shown.</summary>
+        public static bool HasRoughnessMaps => _roughnessMaps;
 
         /// <summary>The surface a material shows (also of its copy), or plain.</summary>
         public static Surface SurfaceOf(Material? material) =>
@@ -35,7 +43,7 @@ namespace HvGame.World
         public static void UseMaps(bool normal, bool roughness)
         {
             (_normalMaps, _roughnessMaps) = (normal, roughness);
-            foreach (var m in Cache.Values)
+            foreach (var m in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Cache.Values, Conductors.Values), Copies))
             {
                 m.NormalEnabled = normal && m.NormalTexture != null;
             }
@@ -43,6 +51,18 @@ namespace HvGame.World
             {
                 ShowRoughness(m);
             }
+        }
+
+        /// <summary>A copy of a shared material for one mesh that changes its look alone; the graphics quality reaches it too.</summary>
+        public static StandardMaterial3D Copy(StandardMaterial3D shared)
+        {
+            var copy = (StandardMaterial3D)shared.Duplicate();
+            Copies.Add(copy);
+            if (RoughnessMaps.TryGetValue(shared, out var map))
+            {
+                RoughnessMaps[copy] = map;
+            }
+            return copy;
         }
 
         private static void ShowRoughness(StandardMaterial3D m)
@@ -69,6 +89,8 @@ namespace HvGame.World
         {
             Cache.Clear();
             Unlit.Clear();
+            Conductors.Clear();
+            Copies.Clear();
             RoughnessMaps.Clear();
             _chainLink = null;
             _sky = null;
@@ -174,6 +196,11 @@ namespace HvGame.World
                 m.Roughness = 0.15f; // glazed porcelain
                 m.MetallicSpecular = 0.5f;
             }
+            if (look == Look.Aluminium)
+            {
+                m.Roughness = 0.42f;
+                m.Metallic = 0.45f;
+            }
             if (look.Emission != 0)
             {
                 m.EmissionEnabled = true;
@@ -183,6 +210,28 @@ namespace HvGame.World
             }
             Cache[look] = m;
             return m;
+        }
+
+        /// <summary>
+        /// The bare metal of a live part: the colour and glow of <see cref="For(Look)"/>, with the relief of twisted strands (a round
+        /// conductor) or of a brushed bar (<see cref="MetalRelief"/>).
+        /// </summary>
+        public static StandardMaterial3D Conductor(Look look, bool stranded)
+        {
+            if (Conductors.TryGetValue((look, stranded), out var cached))
+            {
+                return cached;
+            }
+            var m = (StandardMaterial3D)For(look).Duplicate();
+            var relief = Image.CreateFromData(MetalRelief.Size, MetalRelief.Size, false, Image.Format.Rgb8, MetalRelief.Paint(stranded));
+            relief.GenerateMipmaps(true);
+            m.NormalTexture = ImageTexture.CreateFromImage(relief);
+            m.NormalEnabled = _normalMaps;
+            m.Uv1Scale = stranded
+                ? new Vector3((float)(1 / MetalRelief.StrandsAroundM), (float)(1 / MetalRelief.StrandsAlongM), 1)
+                : new Vector3((float)(1 / MetalRelief.BrushedM), (float)(1 / MetalRelief.BrushedM), 1);
+            m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+            return Conductors[(look, stranded)] = m;
         }
 
         private static Material? _chainLink;

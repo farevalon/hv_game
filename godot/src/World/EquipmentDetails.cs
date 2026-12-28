@@ -7,12 +7,15 @@ using System.Linq;
 namespace HvGame.World
 {
     /// <summary>
-    /// Small parts that make a housing or a tank look built (T-376): door seams, hinges, handle, vents, plinth, cable glands,
+    /// Small parts that make a housing or a tank look built (T-376): roof, door seams, hinges, handle, vents, plinth, cable glands,
     /// flange and bolts. Display only: no colliders, no aim, no text, no colour with a meaning, and nothing over a sign, a target or another part, so
     /// they never look like something to work on. Pure (no Godot types).
     /// </summary>
     public static class EquipmentDetails
     {
+        /// <summary>False only while the benchmark measures what the details cost.</summary>
+        public static bool Shown { get; set; } = true;
+
         /// <summary>The dark gap of a seam or a vent.</summary>
         public static readonly Look Gap = new(Surface.Plain, 0x23272b);
 
@@ -22,8 +25,30 @@ namespace HvGame.World
         /// <summary>How far a seam stands out, metres: less than any sign on the same face.</summary>
         public const double FlatM = 0.002;
 
+        /// <summary>A housing's edges are rounded with this radius, metres.</summary>
+        public const double EdgeRadiusM = 0.018;
+
+        /// <summary>How far a roof stands out at the sides (cabinets in a row are 4 cm apart) and at the front, and its height, metres.</summary>
+        public const double RoofSideM = 0.018, RoofFrontM = 0.05, RoofM = 0.035;
+
         /// <summary>A box in the frame of the housing: centre x and z, bottom y, size, metres.</summary>
-        public readonly record struct Box(Look Look, double X, double Y, double Z, double W, double H, double D);
+        public readonly record struct Box(Look Look, double X, double Y, double Z, double W, double H, double D)
+        {
+            /// <summary>True for a roof or flange: large enough for a shadow and rounded edges.</summary>
+            public bool Large => W > 0.3 && D > 0.3;
+        }
+
+        /// <summary>True for a painted body whose edges are rounded; thin panels and frames stay sharp, as they join flush.</summary>
+        public static bool IsRounded(Surface surface, double w, double h, double d) =>
+            surface is Surface.PaintedSteel or Surface.Weathered && Math.Min(w, Math.Min(h, d)) >= 0.15;
+
+        /// <summary>The roof of a cabinet, with a dark joint below it; nothing if it would touch something that is there.</summary>
+        public static IEnumerable<Box> Roof(Look paint, double x, double y, double z, double w, double h, double d, IReadOnlyCollection<Extent> taken)
+        {
+            var roof = new Box(paint, x, y + h + 0.006, z + (RoofFrontM - 0.01) / 2, w + 2 * RoofSideM, RoofM, d + RoofFrontM + 0.01);
+            var joint = new Box(Gap, x, y + h - 0.002, z, w - 2 * EdgeRadiusM, 0.01, d - 2 * EdgeRadiusM);
+            return taken.Any(t => Touches(roof, t, 0)) ? Enumerable.Empty<Box>() : new[] { joint, roof };
+        }
 
         /// <summary>What is on or close to a front already: its extent, metres.</summary>
         public readonly record struct Extent(double X0, double X1, double Y0, double Y1, double Z0, double Z1);
@@ -137,9 +162,8 @@ namespace HvGame.World
             }
         }
 
-        private static bool Touches(Box b, Extent t)
+        private static bool Touches(Box b, Extent t, double margin = 0.02)
         {
-            const double margin = 0.02;
             return b.X + b.W / 2 > t.X0 - margin && b.X - b.W / 2 < t.X1 + margin
                 && b.Y + b.H > t.Y0 - margin && b.Y < t.Y1 + margin
                 && b.Z + b.D / 2 > t.Z0 - 0.06 && b.Z - b.D / 2 < t.Z1;

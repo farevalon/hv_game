@@ -83,6 +83,9 @@ namespace HvGame.Run
             return display;
         }
 
+        /// <summary>Lets go of the shared material: a managed object may outlive its node.</summary>
+        public override void _ExitTree() => (_lamp, _lampOff) = (null, null);
+
         public override void _Process(double delta)
         {
             var bright = AlarmBlink.On(Time.GetTicksMsec() / 1000.0, Reduced(), _game.Dying); // the full view's clock too

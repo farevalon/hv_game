@@ -32,7 +32,7 @@ namespace HvGame.Stations
             {
                 keep.Add(built.Parts[screen.Name]);
             }
-            foreach (var d in StationDetails.For(plan))
+            foreach (var d in EquipmentDetails.Shown ? StationDetails.For(plan) : new List<EquipmentDetails.Box>())
             {
                 built.Root.AddChild(Shapes.Detail(d));
             }

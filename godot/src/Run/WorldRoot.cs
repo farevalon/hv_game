@@ -209,6 +209,12 @@ namespace HvGame.Run
             AddChild(_sun);
         }
 
+        /// <summary>The sky, light and tone mapping.</summary>
+        public Godot.Environment Environment => _environment;
+
+        /// <summary>The sun.</summary>
+        public DirectionalLight3D Sun => _sun;
+
         /// <summary>Shows the world in the graphics quality <paramref name="level"/>, at once.</summary>
         public void SetQuality(QualityLevel level)
         {

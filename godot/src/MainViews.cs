@@ -88,7 +88,7 @@ namespace HvGame
         /// <summary>
         /// With <c>--fall-views</c>: the electrocuted worker in slow motion (T-372): the arc without the full-view flash over
         /// it (<c>-shock.png</c>), the fall, the body on the ground, after the respawn, and the ground in first person; in a
-        /// run with a ladder also the body fallen from it (<c>-fall-ladder.png</c>).
+        /// run with a ladder only the body fallen from it (<c>-fall-ladder.png</c>).
         /// </summary>
         private async System.Threading.Tasks.Task FallViews(string file, Run.WorldRoot world,
             Func<int, System.Threading.Tasks.Task> frames)
@@ -114,9 +114,12 @@ namespace HvGame
                 var part = station.Live.OrderBy(Off).First();
                 actions.Yaw = Player.PlayerMotion.YawTowards(x, z, (part.Box.Min.X + part.Box.Max.X) / 2, (part.Box.Min.Z + part.Box.Max.Z) / 2);
                 actions.Pitch = -0.1;
-                await frames(5);
                 Engine.TimeScale = 0.1; // the slow software renderer must not skip a flash
-                game.Electrocute(part, game.Pool.Voltages[part.Voltage], x, z);
+                await frames(3);
+                if (!game.Dying) // on a ladder the rules may have struck already
+                {
+                    game.Electrocute(part, game.Pool.Voltages[part.Voltage], x, z);
+                }
                 await frames(2);
             }
             async System.Threading.Tasks.Task Respawn()
@@ -126,11 +129,22 @@ namespace HvGame
                 {
                     await frames(1);
                 }
-                await frames(60);
+                await Seconds(0.8); // the black fades out
+            }
+            if (game.Stations.FirstOrDefault(s => s is { Live.Count: > 0, Stands.Count: > 0 }) is { } high)
+            {
+                // Only this one: the rest looks the same in every run, and CI's renderer needs a minute and a half for it.
+                var stand = high.Stands!.Values.First();
+                await Strike(high, stand.X, stand.Z, 1.5);
+                Engine.TimeScale = 0.5;
+                await At(1.8, "fall-ladder");
+                await Respawn();
+                return;
             }
             var station = game.Stations.First(s => s is { Live.Count: > 0 })!;
             await Strike(station, station.Approach.X, station.Approach.Z, 0);
             await At(0.02, "shock", ui: false);
+            Engine.TimeScale = 0.3;
             await At(0.85, "falling");
             Engine.TimeScale = 0.5;
             await At(1.8, "fallen");
@@ -142,14 +156,14 @@ namespace HvGame
             await At(1.8, "fallen-first-person");
             await Respawn();
             actions.View = Player.ViewMode.Third;
-            if (game.Stations.FirstOrDefault(s => s is { Live.Count: > 0, Stands.Count: > 0 }) is { } high)
-            {
-                var stand = high.Stands!.Values.First();
-                await Strike(high, stand.X, stand.Z, 1.5);
-                Engine.TimeScale = 0.5;
-                await At(1.8, "fall-ladder");
-                await Respawn();
-            }
+        }
+
+        /// <summary>Waits <paramref name="seconds"/> of game time and two frames, however slow the renderer is.</summary>
+        private async System.Threading.Tasks.Task Seconds(double seconds)
+        {
+            await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
     }
 }
