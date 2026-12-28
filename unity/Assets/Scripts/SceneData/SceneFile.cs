@@ -216,7 +216,7 @@ namespace HvGame.SceneData
         /// <summary>Look of a joint.</summary>
         [Preserve, JsonProperty("joint_look", Required = Required.Always)] public string JointLook { get; private set; } = "";
 
-        /// <summary>Length of a cover.</summary>
+        /// <summary>How far a cover stands out of the ground.</summary>
         [Preserve, JsonProperty("cover_m", Required = Required.Always)] public double CoverM { get; private set; }
 
         /// <summary>Width of the trunk.</summary>
