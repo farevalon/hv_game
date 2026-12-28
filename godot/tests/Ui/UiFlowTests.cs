@@ -124,6 +124,8 @@ namespace HvGame.GodotTests
             Assert.That(flow.Report, Is.Not.Null);
             Assert.That(flow.Report!.Run, Is.EqualTo("seed 7, release v2.0"));
             Assert.That(flow.Messages.Frozen, Is.True);
+            Assert.That(flow.Messages.Current, Is.Not.Null);
+            Assert.That(flow.MessageShown, Is.Null, "no message below the report (main.js hud.setVisible(false))");
             flow.Escape();
             Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report), "Esc does not close the report");
             long? asked = -1;
@@ -255,6 +257,71 @@ namespace HvGame.GodotTests
             Assert.That(flow.Report!.Verdict, Does.StartWith("✓ Passed"));
             Assert.That(flow.Messages.Log, Is.Not.Empty);
         }
+
+        [Test]
+        public void MessagesMainJsWritesItselfAppear()
+        {
+            // T-371: main.js ui.start, on("held") and on("emergency"); the rules emit no text for them.
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Assert.That(flow.MessageShown, Is.Null);
+            flow.Start();
+            Assert.That(flow.MessageShown!.Text, Is.EqualTo("Follow the yellow line to station 1. Watch the distance meter (top right)."));
+            Assert.That(flow.MessageShown.Seconds, Is.EqualTo(6));
+
+            var tools = game.Pool.Items.Where(i => i.Kind == "tool" && i.Unsafe == null).Take(2).ToList();
+            foreach (var tool in tools)
+            {
+                game.ToggleItem(tool.Id);
+            }
+            game.SelectSlot(2);
+            Assert.That(flow.MessageShown!.Text, Is.EqualTo($"In hand (2): {tools[1].Label}. X uses it, Q: next tool."));
+
+            game.NextCase(); // into the emergency
+            var emergency = (Emergency)game.Kase!;
+            Assert.That(flow.MessageShown!.Text,
+                Is.EqualTo($"{emergency.Alarm} Go to the control kiosk: {Math.Floor(game.EmergencyTime + 0.5)} s."));
+            Assert.That(flow.MessageShown.Kind, Is.EqualTo("danger"));
+            Assert.That(flow.MessageShown.Seconds, Is.EqualTo(7));
+        }
+
+        [Test]
+        public void EscInAConfirmationCancelsItAndDoesNotResume()
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            var asked = 0;
+            var quit = 0;
+            flow.RunRequested += _ => asked++;
+            flow.QuitRequested += () => quit++;
+            flow.Start();
+            flow.AskPause(PauseConfirm.Restart);
+            Assert.That(flow.PauseConfirm, Is.EqualTo(PauseConfirm.None), "only on the pause screen");
+            foreach (var confirm in new[] { PauseConfirm.Restart, PauseConfirm.NewRoute, PauseConfirm.Quit })
+            {
+                flow.Command(UiKey.Pause);
+                flow.AskPause(confirm);
+                Assert.That(PauseModel.QuestionOf(confirm), Does.Contain("Your progress in this run is lost."));
+                Assert.That(PauseModel.YesOf(confirm), Does.StartWith("Yes, "));
+                flow.Command(UiKey.Pause);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Pause), "Esc cancels the confirmation only");
+                Assert.That(flow.PauseConfirm, Is.EqualTo(PauseConfirm.None));
+                flow.ConfirmPause();
+                flow.Command(UiKey.Pause);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the next Esc resumes");
+            }
+            Assert.That(asked + quit, Is.Zero, "nothing was confirmed");
+            flow.Command(UiKey.Pause);
+            flow.AskPause(PauseConfirm.Restart);
+            flow.ConfirmPause();
+            flow.AskPause(PauseConfirm.NewRoute);
+            flow.ConfirmPause();
+            Assert.That(asked, Is.EqualTo(2));
+            flow.AskPause(PauseConfirm.Quit);
+            flow.ConfirmPause();
+            Assert.That(quit, Is.EqualTo(1));
+        }
+
         [Test]
         public void UiKeysFromTheInputLayerRouteToTheDialogs()
         {

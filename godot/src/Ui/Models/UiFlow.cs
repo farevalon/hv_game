@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using HvGame.Player;
 using HvGame.Rules;
@@ -100,6 +101,12 @@ namespace HvGame.Ui
         /// <summary>The message line (the only place a rules <c>say</c> shows).</summary>
         public MessageLog Messages { get; } = new MessageLog();
 
+        /// <summary>The message on screen, or null: main.js hides the message line with the HUD when the report opens.</summary>
+        public Message? MessageShown => Dialog == Dialog.Report ? null : Messages.Current;
+
+        /// <summary>The confirmation open on the pause screen.</summary>
+        public PauseConfirm PauseConfirm { get; private set; }
+
         /// <summary>The task panel is shown (T toggles; stored).</summary>
         public bool TaskPanelOn { get; private set; }
 
@@ -121,6 +128,9 @@ namespace HvGame.Ui
 
         /// <summary>Raised when the player asks for a new run: same seed (restart) or a new one (null).</summary>
         public event Action<long?>? RunRequested;
+
+        /// <summary>Raised when the player quits the game.</summary>
+        public event Action? QuitRequested;
 
         /// <summary>Raised when Start is pressed on the start screen.</summary>
         public event Action? Started;
@@ -188,6 +198,7 @@ namespace HvGame.Ui
                 return;
             }
             Open(Dialog.None);
+            Say("Follow the yellow line to station 1. Watch the distance meter (top right).", "info", 6); // main.js ui.start
             Started?.Invoke();
         }
 
@@ -268,7 +279,7 @@ namespace HvGame.Ui
             _game.NextCase();
         }
 
-        /// <summary>Esc: closes inventory and SCADA, opens or closes the pause screen.</summary>
+        /// <summary>Esc: closes inventory and SCADA, cancels an open confirmation, opens or closes the pause screen.</summary>
         public void Escape()
         {
             switch (Dialog)
@@ -277,11 +288,43 @@ namespace HvGame.Ui
                 case Dialog.Scada:
                     Open(Dialog.None);
                     break;
+                case Dialog.Pause when PauseConfirm != PauseConfirm.None:
+                    CancelPause(); // ui.js pauseEscape: the confirmation first, then the screen
+                    break;
                 case Dialog.Pause:
                     Open(Dialog.None);
                     break;
                 case Dialog.None when !_game.Finished:
                     Open(Dialog.Pause);
+                    break;
+            }
+        }
+
+        /// <summary>A button of the pause screen that would lose the run: ask first.</summary>
+        public void AskPause(PauseConfirm confirm)
+        {
+            if (Dialog == Dialog.Pause)
+            {
+                PauseConfirm = confirm;
+            }
+        }
+
+        /// <summary>Cancel: back to the pause screen's buttons.</summary>
+        public void CancelPause() => PauseConfirm = PauseConfirm.None;
+
+        /// <summary>Yes: do what the open confirmation asks.</summary>
+        public void ConfirmPause()
+        {
+            switch (PauseConfirm)
+            {
+                case PauseConfirm.Restart:
+                    Restart();
+                    break;
+                case PauseConfirm.NewRoute:
+                    NewRoute();
+                    break;
+                case PauseConfirm.Quit:
+                    Quit();
                     break;
             }
         }
@@ -346,6 +389,9 @@ namespace HvGame.Ui
         /// <summary>A new random route.</summary>
         public void NewRoute() => RunRequested?.Invoke(null);
 
+        /// <summary>Quit the game (start screen and report at once, the pause screen after its confirmation).</summary>
+        public void Quit() => QuitRequested?.Invoke();
+
         /// <summary>Say something on the message line from the UI (e.g. "Sound off (M).").</summary>
         public void Say(string text, string kind = "info", double seconds = 2) =>
             Messages.Add(text, kind, seconds, StationNumber());
@@ -360,6 +406,17 @@ namespace HvGame.Ui
                 case "say":
                     Messages.Add(e.Args[0] as string ?? "", e.Args.Count > 1 ? e.Args[1] as string : null,
                         e.Args.Count > 2 && e.Args[2] is double s ? s : (double?)null, StationNumber());
+                    break;
+                case "emergency": // the rules give no text here: main.js writes the alarm
+                    var seconds = Math.Floor(e.Arg<double>(1) + 0.5).ToString(CultureInfo.InvariantCulture); // Math.round
+                    Say($"{e.Arg<Emergency>(0).Alarm} Go to the control kiosk: {seconds} s.", "danger", 7);
+                    break;
+                case "held":
+                    if (e.Args[0] is string held)
+                    {
+                        var slot = _game.ToolSlots.ToList().IndexOf(held) + 1;
+                        Say($"In hand ({slot}): {_game.Items[held].Label}. X uses it, Q: next tool.");
+                    }
                     break;
                 case "question":
                     if (e.Args.Count > 0 && e.Args[0] is ChooseStep step)
@@ -417,7 +474,11 @@ namespace HvGame.Ui
             }
         }
 
-        private void Open(Dialog dialog) => Dialog = dialog;
+        private void Open(Dialog dialog)
+        {
+            Dialog = dialog;
+            PauseConfirm = PauseConfirm.None;
+        }
 
         private int StationNumber() => _game.Finished ? 0 : Math.Min(_game.CaseIndex, _game.Cases.Count - 1) + 1;
     }

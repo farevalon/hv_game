@@ -99,6 +99,7 @@ namespace HvGame.Run
         /// <summary>Steps at most (a run has about 30): a loop that never ends fails instead of hanging CI.</summary>
         public const int MaxSteps = 200;
 
+        private readonly HashSet<string> _shots = new();
         private IPlayDriver _d = null!;
 
         /// <summary>Metres walked with W held (the movement check).</summary>
@@ -184,6 +185,15 @@ namespace HvGame.Run
             return report;
         }
 
+        /// <summary>A screenshot of a panel the first time the run shows it (T-371).</summary>
+        private async Task ShotOnce(string name)
+        {
+            if (_shots.Add(name))
+            {
+                await _d.Shot(name);
+            }
+        }
+
         private async Task PlayStep()
         {
             var game = _d.Flow.Game;
@@ -193,6 +203,10 @@ namespace HvGame.Run
             var before = (game.CaseIndex, game.StepIndex);
             var label = $"{game.Kase!.Id} step {game.StepIndex + 1}/{game.Kase.Steps.Count} {step.Type} {step.Id}";
             var how = "";
+            if (game.StepIndex == 6)
+            {
+                await ShotOnce("07-task-panel"); // the seventh step (C07): the task panel must follow it
+            }
             switch (step)
             {
                 case ChooseStep choose:
@@ -205,6 +219,8 @@ namespace HvGame.Run
                     actions.Pitch = -1.2; // the floor under the crosshair: E means the decision, never a target
                     await _d.Press(InputBindings.Interact);
                     await Until(() => flow.Dialog == Dialog.Question, 1, $"{label}: E did not open the question");
+                    await _d.Frames(3);
+                    await ShotOnce("03a-question");
                     await _d.Press(InputBindings.Slot(choose.Answer + 1));
                     await Until(() => flow.Question?.Answered == true, 1, $"{label}: key {choose.Answer + 1} did not answer");
                     await _d.Click(PlayButton.ContinueQuestion);
@@ -248,6 +264,15 @@ namespace HvGame.Run
                 Teleport(next.Approach.X, next.Approach.Z, $"to {game.Kase!.Id}");
                 Face(next);
                 await _d.Frames(2);
+                if (game.InEmergency)
+                {
+                    await ShotOnce("05-emergency"); // the alarm on the message line
+                    flow.ToggleScada(); // as E on the kiosk's screen (WorldRoot: ScadaRequested)
+                    await _d.Frames(5);
+                    await ShotOnce("06-scada");
+                    await _d.Press(InputBindings.Interact);
+                    await Until(() => flow.Dialog == Dialog.None, 1, "E did not close the SCADA view");
+                }
             }
         }
 
@@ -342,6 +367,7 @@ namespace HvGame.Run
                 await _d.Click(PlayButton.Card, id);
                 Require(game.Equipped.Contains(id), $"a click on the card {id} did not take it");
             }
+            await ShotOnce("03b-inventory");
             await _d.Press(InputBindings.Inventory);
             await Until(() => flow.Dialog == Dialog.None, 1, "I did not close the inventory");
             await _d.Frames(2); // CheckEquip runs in play

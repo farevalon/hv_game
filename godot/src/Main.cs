@@ -41,8 +41,21 @@ namespace HvGame
         /// <summary>The UI over the world.</summary>
         public UiRoot Ui => GetNode<UiRoot>("UiLayer/UiRoot");
 
+        /// <summary>The window's close button ends the game like Quit does: through <see cref="Run.Shutdown"/> (T-367).</summary>
+        public override void _Notification(int what)
+        {
+            if (what == NotificationWMCloseRequest)
+            {
+                _ = Run.Shutdown.Quit(this, 0);
+            }
+        }
+
+        /// <summary>From here on, also while <see cref="Run.Shutdown"/> waits, closing the window quits at once.</summary>
+        public override void _ExitTree() => GetTree().AutoAcceptQuit = true;
+
         public override void _Ready()
         {
+            GetTree().AutoAcceptQuit = false; // _Notification closes the window
             var smoke = OS.GetCmdlineUserArgs().Contains("--smoke");
             var status = GetNode<Label>("Hud/Status");
             try
@@ -112,7 +125,8 @@ namespace HvGame
             if (!_uiWired)
             {
                 _uiWired = true;
-                // A restart (same seed), a new route (null) or a typed seed: rebuild after the button's input is done.
+                // Quit; a restart (same seed), a new route (null) or a typed seed: rebuild after the button's input is done.
+                Ui.QuitRequested += () => _ = Run.Shutdown.Quit(this, 0);
                 Ui.RunRequested += next => Callable.From(() => StartRun(next ?? StartModel.NewSeed(new Random()))).CallDeferred();
             }
             var line = StartRun(seed);

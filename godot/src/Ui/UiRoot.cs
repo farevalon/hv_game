@@ -72,9 +72,12 @@ namespace HvGame.Ui
             _summary.Continued += () => Flow?.ContinueSummary();
             _report.Restart += () => Flow?.Restart();
             _report.NewRoute += () => Flow?.NewRoute();
+            _report.Quit += () => Flow?.Quit();
+            _start.Quit += () => Flow?.Quit();
             _pause.Resume += () => Flow?.Escape();
-            _pause.Restart += () => Flow?.Restart();
-            _pause.NewRoute += () => Flow?.NewRoute();
+            _pause.Asked += confirm => Flow?.AskPause(confirm);
+            _pause.Confirmed += () => Flow?.ConfirmPause();
+            _pause.Cancelled += () => Flow?.CancelPause();
         }
 
         /// <summary>The run's UI state (null before <see cref="Attach"/>).</summary>
@@ -109,6 +112,9 @@ namespace HvGame.Ui
 
         /// <summary>A new run: the same seed (restart, or a typed seed) or null for a new random one.</summary>
         public event Action<long?>? RunRequested;
+
+        /// <summary>The player quits the game (<c>Main</c> ends the process).</summary>
+        public event Action? QuitRequested;
 
         /// <summary>The panel of <paramref name="dialog"/> (for the UI smoke): visible only while that dialog is open.</summary>
         public Control PanelOf(Dialog dialog) => dialog switch
@@ -166,6 +172,7 @@ namespace HvGame.Ui
             Settings = settings;
             Flow = new UiFlow(game, seed, release, settings);
             Flow.RunRequested += s => RunRequested?.Invoke(s);
+            Flow.QuitRequested += () => QuitRequested?.Invoke();
             Audio.Attach(game, settings);
             _overlay.Reset();
             _overlay.Reduced = settings.ReduceFlash;
@@ -213,7 +220,7 @@ namespace HvGame.Ui
                 Audio.UpdateListener(l.X, l.Z, l.RightX, l.RightZ, delta);
             }
             _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
-            _message.Show(flow.Messages.Current);
+            _message.Show(flow.MessageShown);
             _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null); // main.js:789
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
@@ -237,6 +244,10 @@ namespace HvGame.Ui
             if (dialog == Dialog.Scada && _shown == Dialog.Scada)
             {
                 _scada.Show(flow.ScadaNow, Math.Floor(_time * 4) % 2 == 0); // active alarms blink at most twice a second
+            }
+            if (dialog == Dialog.Pause && _shown == Dialog.Pause)
+            {
+                _pause.ShowConfirm(flow.PauseConfirm);
             }
             if (dialog == Dialog.Question && flow.Question is { } q)
             {

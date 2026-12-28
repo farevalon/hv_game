@@ -582,7 +582,7 @@ there the clicks miss and every button is pressed by the fallback; the Windows r
 the bot itself is tested without Godot in `godot/tests/PlaythroughTests.cs`. `scripts/godot.py playthrough` fails
 the job on an `ERROR:`, exception or .NET crash line anywhere in the log (also after the report), a `[Play] FAILED`
 line, less than 0.3 m walked with W held, no `[Play] report` line of a passed run with every station done (a game over
-or a time-out fails), no `[Play] passed` line, a screenshot (`01-start`, `02-walk`, `03-station`, `99-report`) that is missing or not 1280 × 720, or a non-zero exit;
+or a time-out fails), no `[Play] passed` line, a screenshot (`01-start`, `02-walk`, `03-station`, `03a-question`, `03b-inventory`, `05-emergency`, `06-scada`, `07-task-panel`, `99-report`) that is missing or not 1280 × 720, or a non-zero exit;
 `HVGAME_GODOT_TIMEOUT_S` (default 600 s) bounds it, and the player quits on its own after 480 s. Windows cuts a window with a title bar to the desktop's width plus its
 frame (1028 pixels on the runner's 1024 × 768 desktop), so the play-through makes the window borderless when it is not
 1280 × 720 and logs both sizes and the desktop's (`[Play] window: ...`, T-362).

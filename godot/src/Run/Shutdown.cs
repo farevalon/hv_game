@@ -8,8 +8,8 @@ using HvGame.World;
 namespace HvGame.Run
 {
     /// <summary>
-    /// Ends the application for the CI modes (T-367): <c>--smoke</c>, <c>--screenshot</c>, <c>--playthrough</c> and the
-    /// UI smoke. <c>GetTree().Quit()</c> alone tears the engine down with the whole world still loaded, while .NET's
+    /// Ends the application (T-367): the Quit buttons, the window's close button and the CI modes <c>--smoke</c>,
+    /// <c>--screenshot</c>, <c>--playthrough</c> and the UI smoke. <c>GetTree().Quit()</c> alone tears the engine down with the whole world still loaded, while .NET's
     /// finalizer thread may be releasing unreferenced Godot objects: godot.yml run 52266822277 crashed there (access
     /// violation in <c>GodotObject.Finalize</c>), which skipped the engine's own cleanup and reported everything as
     /// leaked. So the scene is freed and the garbage collected while the engine still runs its frames, then it quits.
@@ -25,6 +25,10 @@ namespace HvGame.Run
         /// </summary>
         public static async Task Quit(Node scene, int exitCode)
         {
+            if (scene.IsQueuedForDeletion())
+            {
+                return; // already quitting (Quit and the close button in one frame)
+            }
             var tree = scene.GetTree();
             try
             {

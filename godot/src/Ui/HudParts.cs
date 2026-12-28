@@ -101,11 +101,19 @@ namespace HvGame.Ui
         }
     }
 
-    /// <summary>The task panel (left sidebar, ui.js <c>taskPanelHtml</c>), with the Guide-me numbers when on.</summary>
+    /// <summary>
+    /// The task panel (left sidebar, ui.js <c>taskPanelHtml</c>), with the Guide-me numbers when on. It ignores the
+    /// mouse, so the route and the steps follow the current step by themselves (<see cref="TaskScroll"/>), while
+    /// "Needs", the hint and the foot line stay below them, always visible (T-371).
+    /// </summary>
     public partial class TaskSidebar : PanelContainer
     {
-        private readonly VBoxContainer _body = new VBoxContainer();
+        private readonly VBoxContainer _body = Column();
+        private readonly VBoxContainer _pinned = Column();
         private string _key = "";
+        private int _used;
+        private Label? _taskTop;
+        private Label? _taskBottom;
 
         /// <summary>The sidebar, left of its parent.</summary>
         public TaskSidebar()
@@ -118,22 +126,41 @@ namespace HvGame.Ui
             OffsetBottom = -150;
             MouseFilter = MouseFilterEnum.Ignore;
             AddThemeStyleboxOverride("panel", UiTheme.Box("panel"));
-            var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Ignore };
-            _body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            _body.AddThemeConstantOverride("separation", 4);
-            scroll.AddChild(_body);
-            AddChild(scroll);
+            var column = Column();
+            Scroll.AddChild(_body);
+            column.AddChild(Scroll);
+            column.AddChild(_pinned);
+            AddChild(column);
         }
 
-        /// <summary>Show <paramref name="view"/> (redrawn only when it changed).</summary>
+        /// <summary>The scrolling part: the route and the steps.</summary>
+        public ScrollContainer Scroll { get; } = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+
+        /// <summary>The current step's line, or null when no step is current.</summary>
+        public Label? CurrentStep { get; private set; }
+
+        /// <summary>The part below the steps: needs, hint and foot line.</summary>
+        public Control Pinned => _pinned;
+
+        /// <summary>Show <paramref name="view"/> (redrawn only when it changed) and keep the current step in view.</summary>
         public void Show(TaskPanelView view)
         {
-            if (view.Key == _key)
+            if (view.Key != _key)
             {
-                return;
+                _key = view.Key;
+                Redraw(view);
             }
-            _key = view.Key;
-            UiTheme.Clear(_body);
+            Follow(); // every frame: the lines get their places only after the containers' layout
+        }
+
+        private void Redraw(TaskPanelView view)
+        {
+            _used = 0;
+            _taskTop = _taskBottom = CurrentStep = null;
             Add(view.Head, UiTheme.FontBody);
             if (view.Clock != null)
             {
@@ -150,34 +177,91 @@ namespace HvGame.Ui
             }
             if (view.TaskHeading.Length > 0)
             {
-                Add(view.TaskHeading, UiTheme.FontBody, null, view.Emergency ? "zone-live" : "accent-held");
+                _taskTop = Add(view.TaskHeading, UiTheme.FontBody, null, view.Emergency ? "zone-live" : "accent-held");
                 Add(view.TaskTitle, UiTheme.FontSmall);
-                Add(view.Briefing, UiTheme.FontSmall, null, "text-muted");
+                _taskBottom = Add(view.Briefing, UiTheme.FontSmall, null, "text-muted");
                 foreach (var step in view.Steps)
                 {
-                    Add(step.ToString(), UiTheme.FontSmall, step.ClassName);
-                }
-                if (view.Needs.Length > 0)
-                {
-                    Add(view.Needs, UiTheme.FontSmall, null, "zone-vicinity");
-                }
-                if (view.Hint.Length > 0)
-                {
-                    Add(view.Hint, UiTheme.FontSmall, null, "text-muted");
+                    _taskBottom = Add(step.ToString(), UiTheme.FontSmall, step.ClassName);
+                    if (step.Status == "current")
+                    {
+                        CurrentStep = _taskBottom;
+                    }
                 }
             }
-            Add(TaskPanelView.Foot, UiTheme.FontSmall, null, "text-muted");
+            Trim(_body);
+            _used = 0;
+            if (view.Needs.Length > 0)
+            {
+                Add(view.Needs, UiTheme.FontSmall, null, "zone-vicinity", _pinned);
+            }
+            if (view.Hint.Length > 0)
+            {
+                Add(view.Hint, UiTheme.FontSmall, null, "text-muted", _pinned);
+            }
+            Add(TaskPanelView.Foot, UiTheme.FontSmall, null, "text-muted", _pinned);
+            Trim(_pinned);
         }
 
-        private void Add(string text, int size, string? classes = null, string token = "text")
+        private void Follow()
         {
-            var label = UiTheme.Label(text, size, token);
-            label.MouseFilter = MouseFilterEnum.Ignore;
-            if (classes != null)
+            if (_taskTop == null || _taskBottom == null)
             {
-                UiTheme.Style(label, classes);
+                Scroll.ScrollVertical = 0;
+                return;
             }
-            _body.AddChild(label);
+            var step = CurrentStep ?? _taskTop;
+            Scroll.ScrollVertical = (int)TaskScroll.Offset(Scroll.Size.Y, _body.Size.Y, _taskTop.Position.Y,
+                Bottom(_taskBottom), step.Position.Y, Bottom(step));
+        }
+
+        private static float Bottom(Control line) => line.Position.Y + line.Size.Y;
+
+        private static VBoxContainer Column()
+        {
+            var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+            column.AddThemeConstantOverride("separation", 4);
+            return column;
+        }
+
+        /// <summary>
+        /// The next line of <paramref name="into"/> (the body by default). Lines are used again, not made anew: the clock
+        /// changes the panel every second, and new labels would lose the layout the scrolling needs.
+        /// </summary>
+        private Label Add(string text, int size, string? classes = null, string token = "text", VBoxContainer? into = null)
+        {
+            into ??= _body;
+            Label label;
+            if (_used < into.GetChildCount())
+            {
+                label = into.GetChild<Label>(_used);
+            }
+            else
+            {
+                label = UiTheme.Label("", size);
+                label.MouseFilter = MouseFilterEnum.Ignore;
+                into.AddChild(label);
+            }
+            _used++;
+            label.Text = text;
+            label.AddThemeFontSizeOverride("font_size", size);
+            UiTheme.Style(label, classes);
+            if (classes == null)
+            {
+                label.AddThemeColorOverride("font_color", UiTheme.Token(token));
+            }
+            return label;
+        }
+
+        /// <summary>Remove the lines the last drawing did not use.</summary>
+        private void Trim(VBoxContainer from)
+        {
+            while (from.GetChildCount() > _used)
+            {
+                var extra = from.GetChild(from.GetChildCount() - 1);
+                from.RemoveChild(extra);
+                extra.QueueFree();
+            }
         }
     }
 

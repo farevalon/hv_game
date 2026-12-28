@@ -245,7 +245,7 @@ def test_the_play_through_writes_the_report_line_the_check_reads():
 
 def test_the_ci_modes_quit_only_after_freeing_the_scene():
     # T-367: SceneTree.Quit with the world still loaded races .NET's finalizers against the engine's teardown.
-    quit_call = re.compile(r"(?<!Shutdown)\.Quit\(")
+    quit_call = re.compile(r"(?<!Shutdown)(?<!Flow\?)\.Quit\(")
     sources = (GODOT / "src").rglob("*.cs")
     assert [p.name for p in sources if quit_call.search(p.read_text(encoding="utf-8"))] == ["Shutdown.cs"]
 
