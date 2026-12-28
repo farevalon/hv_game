@@ -104,6 +104,7 @@ namespace HvGame.World
             RoughnessMaps.Clear();
             _chainLink = null;
             _sky = null;
+            SurroundingsView.Clear();
         }
 
         /// <summary>An sRGB 0xRRGGBB colour.</summary>
