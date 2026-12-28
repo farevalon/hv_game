@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot playable: panels, sound, flash, UI wiring, CI play-through (T-299, T-300, T-337, T-338, T-301) (PR_GODOT, not merged yet)
+### Godot playable: panels, sound, flash, UI wiring, CI play-through (T-299, T-300, T-337, T-338, T-301) ([#88](https://github.com/farevalon/hv_game/pull/88), not merged yet)
 
 #### Added
 
