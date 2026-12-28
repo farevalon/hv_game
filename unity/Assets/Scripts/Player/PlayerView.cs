@@ -177,6 +177,10 @@ namespace HvGame.Game
             }
             var (x, y, z) = ThirdPersonCamera.LocalPosition(View, pitch, hit);
             eye.transform.localPosition = new Vector3(x, y + Player.Elevation, z);
+            if (Model != null && Player.Mover != null)
+            {
+                Model.transform.localPosition = Vector3.up * Player.Elevation; // on a ladder
+            }
             CameraDistance = View == ViewMode.Third ? ThirdPersonCamera.Distance(pitch, hit) : 0f;
         }
 

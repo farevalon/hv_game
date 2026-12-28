@@ -132,10 +132,9 @@ namespace HvGame.Game
             {
                 return;
             }
-            var tank = plan.Site.Parts.FirstOrDefault(p => p.Name == "Transformer tank");
-            if (tank != null)
+            if (plan.TransformerTank is { } tank)
             {
-                AddAmbient("transformer", tank.Bounds, hv, () => true);
+                AddAmbient("transformer", tank, hv, () => true);
             }
             if (game.Background.Count > 0)
             {
@@ -323,11 +322,13 @@ namespace HvGame.Game
             }
             if (AmbientStarted && player != null)
             {
-                UpdateAmbient(player.FeetX, player.FeetZ, player.Eye.transform.right);
+                var right = player.Eye.transform.right;
+                UpdateAmbient(player.FeetX, player.FeetZ, player.Axes.Ground(right.x, right.z));
             }
         }
 
-        private void UpdateAmbient(float x, float z, Vector3 right)
+        // Everything in the pool's axes, also the direction to the right of the view.
+        private void UpdateAmbient(float x, float z, (double X, double Z) right)
         {
             var k = 1f - Mathf.Exp(-Time.unscaledDeltaTime / AmbientSmoothingSeconds);
             foreach (var a in _ambient)
@@ -344,7 +345,7 @@ namespace HvGame.Game
                 a.Source.volume += (Mathf.Min((float)level, 1f) - a.Source.volume) * k;
                 var cx = (a.Box.Min.X + a.Box.Max.X) / 2 - x;
                 var cz = (a.Box.Min.Z + a.Box.Max.Z) / 2 - z;
-                var pan = (float)SoundBank.Pan(cx, cz, right.x, right.z);
+                var pan = (float)SoundBank.Pan(cx, cz, right.X, right.Z);
                 a.Source.panStereo += (pan - a.Source.panStereo) * k;
             }
         }

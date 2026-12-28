@@ -1,5 +1,6 @@
 #nullable enable
 
+using HvGame.SceneData;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -81,6 +82,22 @@ namespace HvGame.Game
             sun.shadowStrength = 1f;
             sun.transform.rotation = Quaternion.LookRotation(-SunPosition.normalized);
             RenderSettings.sun = sun;
+            return sun;
+        }
+
+        /// <summary>
+        /// As <see cref="Apply(Transform)"/>, with the direction and colour of the sun and the haze of the scene data; their strengths stay
+        /// version 1's until the pictures are compared (T-421).
+        /// </summary>
+        public static Light Apply(Transform parent, SceneLight light)
+        {
+            var sun = Apply(parent);
+            RenderSettings.fogColor = SceneLooks.Colour(light.Haze);
+            RenderSettings.fogStartDistance = (float)light.HazeFromM;
+            RenderSettings.fogEndDistance = (float)light.HazeFullM;
+            sun.color = SceneLooks.Colour(light.Sun);
+            var to = SceneAxes.Point(light.ToSun);
+            sun.transform.rotation = Quaternion.LookRotation(-new Vector3((float)to.X, (float)to.Y, (float)to.Z));
             return sun;
         }
 

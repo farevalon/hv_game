@@ -79,6 +79,14 @@ namespace HvGame.Game
             _subscriptions.Add(events.On(GameEventNames.Electrocuted, _ => Freeze()));
             _subscriptions.Add(events.On(GameEventNames.Respawn, e => OnRespawn(ToDouble(e.Args[0]), ToDouble(e.Args[1]))));
             _subscriptions.Add(events.On(GameEventNames.Effect, e => OnEffect(Convert.ToInt32(e.Args[0], CultureInfo.InvariantCulture))));
+            _subscriptions.Add(events.On(GameEventNames.Climb, e =>
+            {
+                // Down from a ladder: its stand may be over a footprint.
+                if (runner.Plan?.Scene != null && e.Arg<ClimbInfo>(0).Elevation <= 0)
+                {
+                    StepOutOfObstacles();
+                }
+            }));
             _subscriptions.Add(events.On(GameEventNames.Finished, e => OnFinished(e.Arg<Report>(0))));
         }
 
@@ -141,6 +149,16 @@ namespace HvGame.Game
             {
                 return;
             }
+            if (runner!.Plan!.Scene != null)
+            {
+                // SceneRun.ApplyEffect gave the rules their targets again. On a ladder nobody steps aside: its stand may
+                // be over a footprint (version 3's GameActions).
+                if (!runner.Player!.Climbing)
+                {
+                    StepOutOfObstacles();
+                }
+                return;
+            }
             // Effects can move a later step's target: re-read the station's target points into the rules.
             var built = index >= 0 && index < runner!.Stations.Count ? runner.Stations[index] : null;
             if (built != null && index < game.Stations.Count)
@@ -177,9 +195,18 @@ namespace HvGame.Game
             {
                 return false;
             }
+            if (player.Mover is { } mover)
+            {
+                if (!mover.StepOut((x, z) => IsSafe(game, x, z)))
+                {
+                    return false;
+                }
+                player.Teleport((float)mover.X, (float)mover.Z, player.Yaw);
+                return true;
+            }
             Physics.SyncTransforms();
             var spot = PushOut.Find(player.FeetX, player.FeetZ, (x, z) => IsFree(player, x, z),
-                (x, z) => game.VerdictAt(x, z) is not (Verdict.ViolationNoPpe or Verdict.ViolationLiveZone));
+                (x, z) => IsSafe(game, x, z));
             if (spot is not { } p)
             {
                 return false;
@@ -188,9 +215,16 @@ namespace HvGame.Game
             return true;
         }
 
+        private static bool IsSafe(HvGame.Rules.Game game, double x, double z) =>
+            game.VerdictAt(x, z) is not (Verdict.ViolationNoPpe or Verdict.ViolationLiveZone);
+
         /// <summary>True if the player's capsule at feet (x, z) is inside the movement limit and overlaps no solid collider.</summary>
         public bool IsFree(FirstPersonPlayer player, double x, double z)
         {
+            if (player.Mover != null)
+            {
+                return player.Mover.IsFree(x, z);
+            }
             if (Math.Abs(x) > player.Limit || Math.Abs(z) > player.Limit)
             {
                 return false;
