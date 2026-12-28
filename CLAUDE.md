@@ -282,7 +282,7 @@ Two halves joined by one JSON file:
   aim or click that does not work is done directly and logged (`[Play] aim fallback`, `[Play] click fallback`).
   Screenshots `01-start`, `02-walk`, `03-station`, `04-summary`, `99-report` (`zz-failed` on a failure); exit 0, or 1
   with `[Play] FAILED`. `scripts/godot.py playthrough [--shots <dir>] -- <cmd>` fails on `ERROR:`/exception lines,
-  less than 0.3 m walked, no report line, missing screenshots or a non-zero exit. CI: headless on Linux in
+  less than 0.3 m walked, no report line, screenshots missing or not 1280 × 720 (T-362: borderless window on the small CI desktop) or a non-zero exit. CI: headless on Linux in
   `godot-test` (a 64 × 64 view: clicks fall back there), rendered on Windows (ANGLE on the runner's software adapter) in `godot-smoke-windows` (artifact `godot-playthrough`, 7 days).
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as

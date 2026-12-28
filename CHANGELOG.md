@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   reproduces the old white housings and the measured sky.
 - T-360: the report's Station and Recommendation columns share the width of the card, so case titles take one or two
   lines instead of a few letters per line; cells are aligned to the top, as in v1.
+- T-362: the Windows play-through renders at 1280x720. Windows limits a window with a title bar to the desktop's
+  width plus its frame, 1028 pixels on the runner's 1024x768 desktop; the play-through now uses a borderless window when
+  the size differs, logs `[Play] window: ...`, and `scripts/godot.py playthrough` fails on a screenshot of another size.
 
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
 

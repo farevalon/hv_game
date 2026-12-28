@@ -562,8 +562,10 @@ not verified through the input path. The same run is played headless on Linux in
 there the clicks miss and every button is pressed by the fallback; the Windows run clicks them for real), and
 the bot itself is tested without Godot in `godot/tests/PlaythroughTests.cs`. `scripts/godot.py playthrough` fails
 the job on an `ERROR:` or exception line, a `[Play] FAILED` line, less than 0.3 m walked with W held, no
-`[Play] report` line, a missing screenshot (`01-start`, `02-walk`, `03-station`, `99-report`) or a non-zero exit;
-`HVGAME_GODOT_TIMEOUT_S` (default 600 s) bounds it, and the player quits on its own after 480 s.
+`[Play] report` line, a screenshot (`01-start`, `02-walk`, `03-station`, `99-report`) that is missing or not 1280 × 720, or a non-zero exit;
+`HVGAME_GODOT_TIMEOUT_S` (default 600 s) bounds it, and the player quits on its own after 480 s. Windows cuts a window with a title bar to the desktop's width plus its
+frame (1028 pixels on the runner's 1024 × 768 desktop), so the play-through makes the window borderless when it is not
+1280 × 720 and logs both sizes and the desktop's (`[Play] window: ...`, T-362).
 
 The first Windows build (T-290/T-293, with v1's assets) is 199.0 MB unpacked (`HvGame.exe` 104.8 MB, the .NET
 runtime and assemblies in `data_HvGame_windows_x86_64`, `HvGame.pck` 6.5 MB) and an 84 MB zip artifact. These jobs
