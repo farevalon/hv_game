@@ -95,6 +95,26 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public void EveryPictureLoadsAtItsSize() // T-396
+        {
+            foreach (var item in Run().Pool.Items)
+            {
+                foreach (var pixels in new[] { 40, 84 })
+                {
+                    var image = PictogramView.Texture(item.Id, false, pixels).GetImage();
+                    AssertThat(image.GetSize()).IsEqual(new Vector2I(pixels, pixels));
+                    var (tile, drawn) = (image.GetPixel(pixels / 2, 1), 0);
+                    for (var i = 0; i < pixels * pixels; i++)
+                    {
+                        drawn += image.GetPixel(i % pixels, i / pixels).IsEqualApprox(tile) ? 0 : 1;
+                    }
+                    AssertThat(drawn > pixels * pixels / 5).OverrideFailureMessage($"{item.Id}: {drawn} pixels drawn").IsTrue();
+                }
+            }
+            PictogramView.Clear();
+        }
+
+        [TestCase]
         public async Task SwitchingTheWindowDoesNotPause() // T-394
         {
             var (_, ui, _) = await Ui();
