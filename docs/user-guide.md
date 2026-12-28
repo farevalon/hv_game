@@ -539,13 +539,25 @@ You need a 64-bit Windows PC and a GitHub account. GitHub gives build files only
 4. Double-click **HvGame.exe**. Nothing is installed, and you do not need .NET. (`HvGame.console.exe` starts the same
    game with a text window for error messages.)
 
-The build is not signed, so Windows may warn about an unknown publisher. Continue only if you downloaded the file
-yourself from the project's page.
+The build is not signed, so Windows may show a blue window, "Windows protected your PC". If you downloaded the file
+yourself from the project's page above, click **More info**, then **Run anyway**. If you got the file from anywhere else,
+click **Don't run** and delete it.
 
 GitHub deletes a build after **30 days**. If the newest run has no artifact left, ask the maintainer for a new one
 (Actions → Godot → *Run workflow*).
 
-To remove the game, delete the folder. Only a small file with your options stays in your Windows user folder.
+To remove the game, delete the folder. A second folder stays in your Windows user folder; you can delete it too, which
+resets your options. To open it, press `Windows` + `R` and enter `%APPDATA%\Godot\app_userdata\HV Safety Trainer`. It
+holds:
+
+- `settings.cfg`: your options.
+- `logs`: `godot.log` and a few older logs, with technical messages, the seeds and cases you played and the messages the
+  game showed you. The game itself writes no name there.
+- Technical files the engine may add.
+
+The place of this folder and the log files (at most five) are Godot's documented defaults
+([data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html),
+[logging](https://docs.godotengine.org/en/stable/tutorials/scripting/logging.html)); the game does not change them.
 
 ### Starting a run (version 3)
 
@@ -576,22 +588,35 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 
 - **No play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's play
   test and the release v3.0.0 are still open.
-- **Aiming:** there is no crosshair, no outline and no prompt. `E` and `X` act on what is in the middle of the view. The
-  task panel says what to do.
-- **Guide me** shows the numbers in the task panel's route list only, not above the stations.
-- **Sound:** alarms, warnings and the siren work. The transformer hum and the buzz of 24 kV parts are missing, so do not
-  rely on your ears near live parts. Watch the distance meter.
-- **Worker:** the worker does not show the PPE you wear or the tool in your hand, and has no ladder pose or fall. An
-  electrocution shows the flash and a fade to black, without the lightning arc.
-- **Kiosk:** the SCADA screen is blank in the scene. Press `E` on it to read it as a list.
-- **C06:** the heat map has no temperature scale.
+- **No crosshair, outline or prompt.** `E` and `X` act on what is in the middle of the view. If nothing is there, `E`
+  still does the current step when you stand close enough to its part. The task panel says what to do.
+- **No equipment information.** `E` on a cabinet or another housing does not tell you what it is.
+- **No beacon at the next station.** Follow the yellow line. In an emergency the game says "blue beacon", but there is
+  none: go to the control kiosk near the entrance.
+- **No marker above the part** you need for the current step. Read the step in the task panel.
+- **No Guide me markers** above the stations. The numbers are only in the task panel's route list.
+- **Options only on the start screen.** Sound, Guide me and **Reduce flashing** are not on the pause screen (`M` still
+  switches the sound). If flashing light bothers you, tick **Reduce flashing** before you start.
+- **No icons in the status panel** for the PPE you wear, the view and the sound. Press `I` to see what you wear.
+- **No zone patterns.** The distance meter shows the zone's colour, symbol and word, but no hatched bar.
+- **No hum or buzz.** The transformer and the 24 kV parts are silent, so do not rely on your ears near live parts. Watch
+  the distance meter. Alarms, warnings and the siren work.
+- **The worker does not show your PPE** or the tool in your hand.
+- **No ladder pose or fall** of the worker.
+- **No lightning arc.** An electrocution shows the flash and a fade to black.
+- **The alarm lamp does not blink** at the kiosk.
+- **The lights stay on in an outage.**
+- **The SCADA screen is blank in the scene.** Press `E` on it to read it as a list.
+- **The C06 heat map has no temperature scale.**
 - **Other stations** (C03, C04, C08, C09, C10, C12), VR and the safety assistant are not in the build.
 
 ## Privacy and cost
 
 - The game runs entirely in your browser. **No data leaves your computer**: no accounts, no tracking, no scores
   sent anywhere. On GitHub Pages it makes **no AI (LLM) calls** and costs nothing to play.
-- Version 3 (Windows) also sends nothing. It stores only your options, in your Windows user folder.
+- Version 3 (Windows) also sends nothing. It keeps your options and a few log files (seeds, cases, game messages; no
+  name) in your Windows user folder, which you can delete: see
+  [Getting the Windows build](#getting-the-windows-build).
 - **Exception: the safety assistant (version 1.1)**, only on a trainer's server. When you ask the blue flame, your
   question and your run's results (no name) go to that server and to OpenRouter; the trainer pays a fraction of a
   cent per question. See [Safety assistant](#safety-assistant-the-blue-flame-version-11).

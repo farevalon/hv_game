@@ -51,9 +51,9 @@ build from `main`, checked in the code, and changes with it.
 | Tool in hand: 1–9, numpad, wheel, Q; X to use | yes | yes (no use step in the slice's cases) | yes |
 | Ladders and climbing (C to climb down) | yes (C02, C09) | key wired; no ladder station in the slice | yes (C02) |
 | Kiosk SCADA screen | in the scene and full screen | full-screen view only | full-screen view as a text list only |
-| HUD | canvas panels in the 3D scene (VR-ready) | UI Toolkit screen overlay | Godot panels over the 3D view |
-| Task panel (T) and "Guide me" markers | yes | no | task panel yes; Guide me numbers the route list, no markers above the stations |
-| Pause screen with controls and current task | yes | yes | yes |
+| HUD | canvas panels in the 3D scene (VR-ready) | UI Toolkit screen overlay | Godot panels over the 3D view; no icons for worn PPE, view and sound |
+| Task panel (T) and "Guide me" markers | yes | no | task panel yes; Guide me numbers the route list, no markers above the stations; no beacon at the next station, no marker above the current part |
+| Pause screen with controls and current task | yes | yes | yes; options such as "Reduce flashing" only on the start screen |
 | Case summary and final report with pass mark | yes | yes | yes |
 | First and third person (V), worker model | yes | yes (v1's worker) | yes (v1's worker) |
 | Worker animations | idle, walk, run, interact, ladder pose, electrocution | idle, walk, run, electrocution fall | idle, walk, run |
@@ -61,9 +61,9 @@ build from `main`, checked in the code, and changes with it.
 | CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) | yes (no roughness maps) |
 | Rounded housings, shed insulators, radiators, props | yes | yes | insulators, radiators and props yes; housings are plain boxes |
 | Portal masts | square, 0.25 m | round, by decision of the maintainer (2026-12-24); the collider stays the 0.25 m square box, so the player stops up to about 5 cm from the round surface at its corners | round, as version 2; same collider |
-| Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder | screen flash, C11 flames and smoke, overheat glow, C06 heat map (without scale and labels), static smoke at the kiosk; no lightning arc |
+| Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder | screen flash, C11 flames and smoke, overheat glow, C06 heat map (without scale and labels), static smoke at the kiosk; no lightning arc, blinking alarm lamp or blackout |
 | Synthesised sounds, HV hum, M to mute | yes | yes (no C10/C12 station hums or E01 fans) | event sounds, siren and M to mute; no HV hum or buzz yet |
-| Colour-blind palette (Okabe-Ito), zone words next to colours | yes | yes (same colour tokens) | yes (same colour tokens) |
+| Colour-blind palette (Okabe-Ito), zone words next to colours | yes | yes (same colour tokens) | yes (same colour tokens); no zone patterns |
 | Input | keyboard and mouse | keyboard and mouse, gamepad bindings | keyboard and mouse, gamepad bindings |
 | Delivery | static files, no build step (`/play/`, `/v1/play/`) | WebGL build of about 14 MB, built by CI; served locally by `main.py` at `/unity/` | Windows program (about 200 MB unpacked), built by CI; no release yet |
 | Tests | Node tests of the pure modules, pytest | NUnit edit-mode and play-mode tests, trace parity, headless WebGL play-through in CI | NUnit tests with trace parity, tests in the Godot runtime, play-through of the Windows build in CI |
