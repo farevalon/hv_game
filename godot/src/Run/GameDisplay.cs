@@ -31,6 +31,7 @@ namespace HvGame.Run
         private readonly Func<WorldRoot?> _world = null!;
         private readonly PictureScale _picture = new();
         private readonly PlayStats _run = new(), _session = new();
+        private readonly PlayMoments _moments = new();
         private Rules.Game? _measured;
         private Window _window = null!;
         private Rid _viewport;
@@ -155,7 +156,8 @@ namespace HvGame.Run
             _size = _window.Size;
             var (width, height) = PanelLayout.Base(_size.X, _size.Y);
             _window.ContentScaleSize = new Vector2I(width, height);
-            _picture.Start(_size.Y, GraphicsQuality.Of(_quality).Scale, _settings.AutomaticLines);
+            _picture.Start(_size.Y, GraphicsQuality.Of(_quality).Scale, _settings.AutomaticLines,
+                DisplayServer.ScreenGetRefreshRate(_window.CurrentScreen));
             RenderingServer.ViewportSetMeasureRenderTime(_viewport, Automatic);
             ApplyScale();
         }
@@ -208,8 +210,9 @@ namespace HvGame.Run
                 return;
             }
             var playing = !_ui.BlocksPlay && !game.Finished;
-            _run.Add(ms, playing, game.Held, Lines);
-            _session.Add(ms, playing, game.Held, Lines);
+            var moments = _moments.Of(ms, playing, game.Dying, Lines, (int)_quality, GC.CollectionCount(2));
+            _run.Add(ms, playing, game.Held, Lines, _picture.FrameMs, moments);
+            _session.Add(ms, playing, game.Held, Lines, _picture.FrameMs, moments);
             if (game.Finished)
             {
                 EndRun();
@@ -228,6 +231,7 @@ namespace HvGame.Run
                 GD.Print(Line(_run, "run"));
             }
             _run.Reset();
+            _moments.Reset();
         }
 
         private string Line(PlayStats stats, string name) =>

@@ -238,6 +238,40 @@ namespace HvGame.Run
                 Graphics.Apply(level, GetViewport(), _environment, _sun);
                 Surroundings.Show(level);
                 UseGroundShadow(level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);
+                if (_warmUp != null && IsInstanceValid(_warmUp))
+                {
+                    _warmUp.QueueFree();
+                }
+                _warmUp = WarmUp.For(this); // each quality has its own programs
+                Rig.Camera.AddChild(_warmUp);
+            }
+        }
+
+        private WarmUp? _warmUp;
+
+        /// <summary>Materials that nothing in the world shows yet: of the stations' effects, the alarm lamp and the overheated tank.</summary>
+        public IEnumerable<Material> LaterMaterials()
+        {
+            foreach (var plan in Run.RouteStations)
+            {
+                foreach (var effect in plan?.Effects ?? System.Array.Empty<StationEffect>())
+                {
+                    if (effect.Look is { } look)
+                    {
+                        yield return Materials.For(look);
+                    }
+                }
+            }
+            if (Effects.Kiosk is { } kiosk)
+            {
+                yield return kiosk.LampOn;
+            }
+            yield return Materials.Unshaded(0xffffff);
+            if (_tank?.MaterialOverride is StandardMaterial3D tank)
+            {
+                var glowing = (StandardMaterial3D)tank.Duplicate();
+                glowing.EmissionEnabled = true;
+                yield return glowing;
             }
         }
 

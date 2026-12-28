@@ -51,6 +51,9 @@ namespace HvGame.Run
         /// <summary>True while the lamp is lit.</summary>
         public bool LampLit { get; private set; }
 
+        /// <summary>The lit lamp's material.</summary>
+        public Material LampOn => _lampOn;
+
         /// <summary>How often the screen was drawn.</summary>
         public int Drawn { get; private set; }
 

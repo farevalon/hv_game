@@ -13,7 +13,10 @@ All notable changes to this project are documented here. The format follows
 - T-392: With the option "Remote desktop mouse" the view turns only while the left button is held; at the window's edge it keeps
   turning. The free pointer alone turns nothing any more.
 - T-394: version 3 starts in full screen at the screen's resolution (F11: window), with sharp texts and panels. The 3D picture's
-  resolution adapts to keep about 45 frames a second, or stays at a fixed choice. The log names resolution and frame times of each run.
+  resolution adapts to the computer, or stays at a fixed choice. The log names resolution and frame times of each run.
+- T-399: the automatic 3D resolution aims at the screen's refresh rate and counts late frames, so the picture moves evenly instead of
+  being as sharp as possible. The programs for arcs, flames and lamps are built behind the start screen, not at the first accident. The
+  log names the share of late frames and when and in which situation the slowest one was.
 - T-393: a tool change no longer builds meshes or materials: they are made once and drawn once behind the start screen. The hand
   lowers the old tool and raises the new one in 0.25 s, in both views; the rules have the new tool at once. The worker has a belt
   with pouch, pockets with badge and radio, a chin strap and laced boots; the tools show displays, leads, labels, hoses and joints,

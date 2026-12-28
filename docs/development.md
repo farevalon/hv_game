@@ -485,9 +485,11 @@ screenshots.
   resolution. Only the option and F11 set the window's mode; if the desktop changes it, the option follows. **Positions of controls and mouse events, and
   `InputEventMouse.Relative`, are then in layout units, not pixels** (1.5 pixels each at 1920 x 1080). The 3D picture has its own
   resolution, `Viewport.Scaling3DScale`: a fixed choice, or chosen by the pure `PictureScale` in steps down to 720 lines (504 on low) so that play
-  stays near 45 frames a second. The Compatibility renderer scales only bilinearly (or nearest): FSR, its sharpness and `texture_mipmap_bias` have no
+  holds the screen's refresh rate (T-399): it goes down when more than 5 % of the frames are late (over 1.5 refreshes), and up only with
+  clear room. `src/Run/WarmUp.cs` draws every material once with and once without a lamp behind the start screen, as the renderer builds a
+  program in the frame that first needs it. The Compatibility renderer scales only bilinearly (or nearest): FSR, its sharpness and `texture_mipmap_bias` have no
   effect there; MSAA works at the 3D resolution. At the end of a run and at quit the log gets one `[Display]` line each
-  (`PlayStats`): window, 3D resolution, quality, mean frame rate, slowest 1 %, worst frame, and the worst one within 0.5 s of a tool change,
+  (`PlayStats`): window, 3D resolution, quality, mean frame rate, late frames, slowest 1 %, worst frame with its time and situation, and the worst one within 0.5 s of a tool change,
   without dialogs and the first 2 s of play.
 - Textures (T-376): version 3 has its own CC0 sets in `godot/textures/` (credits and processing:
   [Third-party assets](assets.md#godot-version-3)); only the wire mesh and the hazard stripes still come from v1's copy in
