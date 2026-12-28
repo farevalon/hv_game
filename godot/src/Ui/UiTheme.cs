@@ -84,6 +84,26 @@ namespace HvGame.Ui
             }
         }
 
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Label, string> Styled = new();
+
+        /// <summary>
+        /// Text and style of a label that is shown every frame. Setting a style lays out the panel and shapes its text again even
+        /// if it is the same one, so only changes reach Godot (T-376). Use it for all styles of the label, or not at all.
+        /// </summary>
+        public static void Show(Label label, string text, string? classes, double fillAlpha = Palette.FillAlpha)
+        {
+            if (label.Text != text)
+            {
+                label.Text = text;
+            }
+            var style = classes ?? "";
+            if (!Styled.TryGetValue(label, out var last) || last != style)
+            {
+                Styled.AddOrUpdate(label, style);
+                Style(label, classes, fillAlpha);
+            }
+        }
+
         /// <summary>A button with the panel's colours (primary: the info fill), at least 44 px high (touch and pointer).</summary>
         public static Button Button(string text, bool primary = false)
         {

@@ -244,8 +244,9 @@ namespace HvGame.Player
                 var dir = (GlobalBasis * new Basis(Vector3.Up, turn) * new Vector3((float)dx, (float)dy, (float)dz)).Normalized();
                 var from = _pivot.GlobalPosition;
                 var to = from + dir * (float)ThirdPersonCamera.FullDistance(shock.PullOut);
-                var query = PhysicsRayQueryParameters3D.Create(from, to, PhysicsLayers.CameraRay, new() { GetRid() });
-                var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
+                _cameraRay ??= PhysicsRayQueryParameters3D.Create(from, to, PhysicsLayers.CameraRay, new() { GetRid() });
+                (_cameraRay.From, _cameraRay.To) = (from, to);
+                using var result = GetWorld3D().DirectSpaceState.IntersectRay(_cameraRay);
                 if (result.Count > 0)
                 {
                     hit = from.DistanceTo((Vector3)result["position"]);
@@ -256,6 +257,8 @@ namespace HvGame.Player
             _camera.Position = new Vector3((float)(x + shock.ShakeX), (float)(y + shock.ShakeY), (float)z);
             _camera.Rotation = new Vector3(0, 0, (float)shock.Roll);
         }
+
+        private PhysicsRayQueryParameters3D? _cameraRay, _aimRay; // used again: each frame's own would only make garbage
 
         private static Hit? HitOf(CollisionObject3D? aimed) => (aimed as IAimTarget)?.Hit;
 
@@ -286,10 +289,13 @@ namespace HvGame.Player
         /// </summary>
         private CollisionObject3D? Cast(Vector3 from, Vector3 forward)
         {
-            var query = PhysicsRayQueryParameters3D.Create(from, from + forward * AimRange,
-                PhysicsLayers.AimRay, new() { GetRid() });
-            query.CollideWithAreas = true;
-            var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            if (_aimRay == null)
+            {
+                _aimRay = PhysicsRayQueryParameters3D.Create(from, from, PhysicsLayers.AimRay, new() { GetRid() });
+                _aimRay.CollideWithAreas = true;
+            }
+            (_aimRay.From, _aimRay.To) = (from, from + forward * AimRange);
+            using var result = GetWorld3D().DirectSpaceState.IntersectRay(_aimRay);
             if (result.Count == 0 || result["collider"].AsGodotObject() is not CollisionObject3D first
                 || HitOf(first) is not { } hit)
             {

@@ -7,6 +7,7 @@ namespace HvGame.Ui
     /// <summary>The status panel (hud.js): station, score and lives, the distance meter, the clock, the hand and the run.</summary>
     public partial class HudPanel : PanelContainer
     {
+        private bool _emergency;
         private readonly Label _header = UiTheme.Label("", UiTheme.FontBody, "text");
         private readonly Label _score = UiTheme.Label("", UiTheme.FontBody, "text", false);
         private readonly Label _zone = UiTheme.Label("", UiTheme.FontSmall);
@@ -43,27 +44,33 @@ namespace HvGame.Ui
         /// <summary>Show <paramref name="m"/>.</summary>
         public void Show(HudModel m)
         {
-            _header.Text = m.Header;
-            _header.AddThemeColorOverride("font_color", UiTheme.Token(m.Emergency ? "zone-live" : "text"));
-            _score.Text = $"{m.Score}   {m.Hearts}";
-            _zone.Text = m.Zone.Text;
-            UiTheme.Style(_zone, m.Zone.ClassName);
-            _distance.Text = m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "";
-            UiTheme.Style(_distance, m.Zone.ClassName);
-            _clock.Text = m.Clock?.Text ?? "";
-            _caption.Text = m.Clock?.Caption ?? "";
-            if (m.Clock != null)
+            Text(_header, m.Header);
+            if (m.Emergency != _emergency)
             {
-                UiTheme.Style(_clock, m.Clock.ClassName);
+                _emergency = m.Emergency;
+                _header.AddThemeColorOverride("font_color", UiTheme.Token(m.Emergency ? "zone-live" : "text"));
             }
-            _hand.Text = m.HandTop.Length > 0 ? $"{m.HandTop}\n{m.HandBottom}" : m.HandBottom;
+            Text(_score, $"{m.Score}   {m.Hearts}");
+            UiTheme.Show(_zone, m.Zone.Text, m.Zone.ClassName);
+            UiTheme.Show(_distance, m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "", m.Zone.ClassName);
+            UiTheme.Show(_clock, m.Clock?.Text ?? "", m.Clock?.ClassName);
+            Text(_caption, m.Clock?.Caption ?? "");
+            Text(_hand, m.HandTop.Length > 0 ? $"{m.HandTop}\n{m.HandBottom}" : m.HandBottom);
             var slots = new System.Text.StringBuilder();
             foreach (var slot in m.Tools.Slots)
             {
                 slots.Append(slot.Held ? $"[{slot.Number}] " : $"{slot.Number} ");
             }
-            _tools.Text = $"{slots}{m.Tools.OverflowText}  {m.Tools.Hint}";
-            _run.Text = m.RunLabel;
+            Text(_tools, $"{slots}{m.Tools.OverflowText}  {m.Tools.Hint}");
+            Text(_run, m.RunLabel);
+        }
+
+        private static void Text(Label label, string text)
+        {
+            if (label.Text != text)
+            {
+                label.Text = text;
+            }
         }
     }
 
@@ -96,8 +103,7 @@ namespace HvGame.Ui
             {
                 return;
             }
-            Text = $"{MessageLog.SymbolOf(message.Kind)} {message.Text}";
-            UiTheme.Style(this, message.ClassName);
+            UiTheme.Show(this, $"{MessageLog.SymbolOf(message.Kind)} {message.Text}", message.ClassName);
         }
     }
 
@@ -110,6 +116,7 @@ namespace HvGame.Ui
     {
         private readonly VBoxContainer _body = Column();
         private readonly VBoxContainer _pinned = Column();
+        private readonly System.Collections.Generic.Dictionary<Node, string> _styles = new();
         private string _key = "";
         private int _used;
         private Label? _taskTop;
@@ -243,7 +250,16 @@ namespace HvGame.Ui
                 into.AddChild(label);
             }
             _used++;
-            label.Text = text;
+            if (label.Text != text)
+            {
+                label.Text = text;
+            }
+            var style = $"{size}|{classes}|{(classes == null ? token : "")}";
+            if (_styles.TryGetValue(label, out var last) && last == style)
+            {
+                return label; // the clock changes once a second: only its own line is laid out again
+            }
+            _styles[label] = style;
             label.AddThemeFontSizeOverride("font_size", size);
             UiTheme.Style(label, classes);
             if (classes == null)
@@ -260,6 +276,7 @@ namespace HvGame.Ui
             {
                 var extra = from.GetChild(from.GetChildCount() - 1);
                 from.RemoveChild(extra);
+                _styles.Remove(extra);
                 extra.QueueFree();
             }
         }
