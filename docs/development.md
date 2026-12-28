@@ -472,7 +472,8 @@ screenshots.
   garbage collections at the start view and at three stations (`[Benchmark]` lines, 4 s each, without vertical sync).
   `--off=all` then measures one view (`--view=C01`, else the start) with each feature turned off in turn, `--off=msaa,shadows` only
   those, `--off=msaa+shadows` both together (names: `BenchmarkPlan.Features`). A sun with shadows makes the Compatibility
-  renderer draw everything twice, so low has none. Anisotropic filtering stays at the
+  renderer draw everything twice, so low has none. `--off=live-shadows` shows
+  `GroundShadow` instead: the shadows on the ground, drawn once (prepared for medium, `GraphicsQuality.GroundShadowOnMedium`). Anisotropic filtering stays at the
   engine's 4x: the Compatibility renderer reads it only at the start.
 - Textures (T-376): version 3 has its own CC0 sets in `godot/textures/` (credits and processing:
   [Third-party assets](assets.md#godot-version-3)); only the wire mesh and the hazard stripes still come from v1's copy in

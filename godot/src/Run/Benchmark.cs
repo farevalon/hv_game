@@ -125,6 +125,9 @@ namespace HvGame.Run
                 case "shadows":
                     Graphics.UseShadows(sun, false);
                     break;
+                case "live-shadows": // the ground's shadows drawn once instead
+                    _world.UseGroundShadow(true);
+                    break;
                 case "normal":
                     Materials.UseMaps(false, q.RoughnessMaps && Materials.HasRoughnessMaps);
                     break;

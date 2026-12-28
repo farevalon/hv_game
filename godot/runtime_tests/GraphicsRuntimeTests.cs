@@ -94,6 +94,22 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public async System.Threading.Tasks.Task TheGroundShadowReplacesTheLiveOnesAndGivesThemBack()
+        {
+            var world = AutoFree(WorldRoot.Build(RunPlan.ForSeed(RuntimeWorld.Pool(), 42, Main.DefaultRelease)))!;
+            await RuntimeWorld.Add(world);
+            var energy = world.Sun.LightEnergy;
+            world.UseGroundShadow(true);
+            await RuntimeWorld.PhysicsFrames(2);
+            AssertThat(world.Sun.ShadowEnabled).IsFalse();
+            AssertThat(world.GetNode("Ground shadow/Picture").GetChild(1).GetChildCount()).IsGreater(10);
+            world.SetQuality(QualityLevel.Medium);
+            await RuntimeWorld.PhysicsFrames(2);
+            AssertThat(world.Sun.ShadowEnabled && Mathf.IsEqualApprox(world.Sun.LightEnergy, energy)).IsTrue();
+            AssertThat(world.GetNodeOrNull("Ground shadow") == null).IsTrue();
+        }
+
+        [TestCase]
         public void AFreedWorldLeavesNoMaterialBehind()
         {
             var before = Materials.CopyCount;

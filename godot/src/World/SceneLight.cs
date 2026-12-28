@@ -41,6 +41,9 @@ namespace HvGame.World
         /// </summary>
         public static readonly (double X, double Y, double Z) SunPosition = (8, 10, 4);
 
+        /// <summary>How far the shadow of a point one metre up falls from its foot, metres along x and z.</summary>
+        public static (double X, double Z) ShadowShift => (-SunPosition.X / SunPosition.Y, -SunPosition.Z / SunPosition.Y);
+
         /// <summary>The unit vector towards the sun.</summary>
         public static (double X, double Y, double Z) ToSun
         {

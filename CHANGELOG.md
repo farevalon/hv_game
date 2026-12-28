@@ -92,7 +92,8 @@ All notable changes to this project are documented here. The format follows
 - T-376: version 3 has its own light instead of version 1's (maintainer request, 2026-12-28): a lower, warmer sun with
   softer shadows, haze from 30 m instead of 14 m, and white signs that are fully white.
 - T-376: faster: the status and task panels are laid out again only when they change; low has no cast shadows and 70 % resolution,
-  medium has MSAA 2x and even gloss, high has everything. `--benchmark --off=all` shows what each feature costs.
+  medium has MSAA 2x and even gloss, high has everything. `--benchmark --off=all` shows what each feature costs, and
+  `--off=live-shadows` what ground shadows drawn only once would save (not used in the game yet).
 - T-376: less work per frame: still parts are joined into one mesh per material, textures need one sample instead of
   three, and the sun uses one shadow map over the near 26 m instead of four over 100 m. Rules, distances and colliders
   are unchanged.
