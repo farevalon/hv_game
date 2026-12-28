@@ -131,8 +131,9 @@ namespace HvGame.Game
         internal HudModel(
             string header, bool emergency, string score, string hearts, string livesText, string caseTitle, string step,
             string runLabel, ZoneView zone, string distance, string partLabel, ClockView? clock, string handTop,
-            string handBottom, ToolBarView tools)
+            string handBottom, ToolBarView tools, string? heldId)
         {
+            HeldId = heldId;
             Header = header;
             Emergency = emergency;
             Score = score;
@@ -195,13 +196,16 @@ namespace HvGame.Game
         /// <summary>The tool bar.</summary>
         public ToolBarView Tools { get; }
 
+        /// <summary>The held tool's item id for its picture (also above slot 9), or null.</summary>
+        public string? HeldId { get; }
+
         /// <summary>
         /// The HUD of <paramref name="game"/> now: header, score, lives and the current step from
         /// <see cref="TaskPanel.Model"/>, the distance meter from <paramref name="update"/> (the runner's
         /// <c>LastUpdate</c>), the clock from <c>Game.Clock</c>, the tool bar from <c>Game.ToolSlots</c> and
         /// <c>Game.Held</c>. Display only: nothing here decides a rule.
         /// </summary>
-        public static HudModel Of(RulesGame game, UpdateResult? update, string runLabel)
+        public static HudModel Of(RulesGame game, UpdateResult? update, string runLabel, bool accidents = false)
         {
             if (game == null)
             {
@@ -215,6 +219,10 @@ namespace HvGame.Game
                 : "";
             var nearest = update?.Nearest;
             var zone = HudFormat.ZoneOf(nearest?.Zone);
+            if (accidents && (game.Dying || game.GameOver))
+            {
+                (nearest, zone) = (null, game.Burning ? HudFormat.Burning : HudFormat.Electrocuted); // the zone of the lying body says nothing, least of all SAFE
+            }
             var clock = game.Clock;
             string Label(string id) => game.Items.TryGetValue(id, out var item) ? item.Label : id;
             var slots = game.ToolSlots;
@@ -236,7 +244,8 @@ namespace HvGame.Game
                 HudFormat.ClockOf(clock.Seconds, clock.Total, clock.Emergency),
                 handTop,
                 handBottom,
-                HudFormat.ToolBar(slots, held, Label));
+                HudFormat.ToolBar(slots, held, Label),
+                held);
         }
     }
 
@@ -266,6 +275,12 @@ namespace HvGame.Game
 
         /// <summary>... or this share of the clock's total, whichever is smaller.</summary>
         public const double LowShare = 0.25;
+
+        /// <summary>From the electrocution to the respawn, and after the last life (desktop).</summary>
+        public static readonly ZoneView Electrocuted = new ZoneView("live", "crosshatch", "⛔", "ELECTROCUTED");
+
+        /// <summary>The same when the clothes caught fire.</summary>
+        public static readonly ZoneView Burning = new ZoneView("live", "crosshatch", "⛔", "BURNING");
 
         private static readonly ZoneView Safe = new ZoneView("safe", "solid", "✓", "SAFE");
         private static readonly ZoneView Vicinity = new ZoneView(

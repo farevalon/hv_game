@@ -348,7 +348,7 @@ namespace HvGame.Game
             _uiVersion = version;
             Panels.Detach();
             UiRoot = root;
-            Panels.Attach(this, root, GamePanelRegistry.Panels);
+            Panels.Attach(this, root, GamePanelRegistry.Current);
             RaiseStartedOnce();
         }
 

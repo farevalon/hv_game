@@ -3,9 +3,9 @@
 The native desktop version is built from the same project as version 2, `unity/`. What it has to reach is in [Desktop target](desktop-target.md).
 Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
-**State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). Only two of the 13 station types are built in Unity: the 24 kV cabinet
-(C01) and the control kiosk (all emergencies). The game names the others on its start screen; a run with them starts, but cannot be finished
-before tasks T-414 to T-417 (below).
+**State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
+(T-416). Special effects are missing: the casualty of C10 and the flames of C11 (T-417). The kiosk's alarm lamp
+blinks (T-418).
 
 ## Start the game
 
@@ -27,6 +27,29 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 | **Quit** | on the start, pause and report screens |
 
 The browser build of the same project still plays C01 and E04 only, when its address names no release.
+
+## Screens and help
+
+The desktop has the panels of the Godot version. Version 2 in the browser keeps its own.
+
+| Key | Panel |
+|---|---|
+| `T` | task panel: the current step first, then the station, its steps, the route and the clock |
+| `I` | inventory with a picture of every tool and piece of PPE |
+| `E` on the kiosk | the SCADA diagram in full; `E` or `Esc` closes it |
+| `Esc` | pause: the task, the route, options, all keys and the zones |
+
+- **Start screen:** type a seed, choose a release or all cases, and set the options. They are stored and are also on the pause screen.
+- **Options:** view, full screen, graphics quality, 3D resolution, sound, Guide me, Reduce flashing, remote desktop mouse. Quality and resolution
+  are stored, but change nothing before task T-420.
+- **Guide me** numbers the stations. A disc marks the next one and a cone the target of the current step.
+- **After a dialog or a respawn,** let go of a direction key once before it moves you again.
+- **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it recognises a remote desktop.
+
+The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Models/UiFlow` decides. Everything in `Models/` is free of Unity, so
+`dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes. In a run on the
+scene data that is `SceneWorld`. It puts its own pictures just before the kiosk's screen, the lens of its alarm lamp and C06's window. They use a copy
+of `Resources/Scene/Glow`, so they shine without light.
 
 ## Builds and checks
 
@@ -59,7 +82,7 @@ A new package also needs a line with its licence in
 
 ## Design: site and stations from the scene data
 
-T-414 and T-415 are built: the reader and the rules input. The game does not use them yet (T-416 to T-419). Today `StationTemplates.cs` and `SitePlan.cs` hold sizes copied by hand. Version 4 reads them from
+T-414 to T-416 are built. `StationTemplates.cs` and `SitePlan.cs` with sizes copied by hand serve only the browser build of version 2. The desktop reads
 `tests/parity/scene.json` instead, the [scene data](scene-data.md) of version 3: site, all 13 station types, colliders, aim boxes, effects.
 
 ### Data flow
@@ -70,7 +93,7 @@ StreamingAssets/scene.json --> SceneData --> StationScene, SiteScene --> rules i
                                                      \--> SceneBuilder --> SceneAxes --> GameObjects (Unity's axes)
 ```
 
-- From T-416 on, Boot reads `scene.json` next to `cases.json`. A missing or wrong file is a load error on the start screen, never a run with gaps.
+- Boot reads `scene.json` next to `cases.json`. A missing or wrong file is a load error on the start screen, never a run with gaps.
 - The rules get the pool's x and z, as today. Zones and distances stay in `rules/HvGame.Rules`; nothing is computed from GameObjects.
 - The browser build keeps its templates and its picture. Only the desktop takes the new path, until the WebGL jobs are retired.
 

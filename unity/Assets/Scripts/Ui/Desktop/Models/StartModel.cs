@@ -1,0 +1,165 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using HvGame.Rules;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// The start screen's view model (ui.js <c>start</c>, docs/unity-ui.md screen 1): the run label, the route time
+    /// ("9 min 50 s"), the drawn cases with their voltage, and the seed field. Version 3 has no page address, so the seed
+    /// is typed in (<see cref="ParseSeed"/>); the release defaults to <see cref="DefaultRelease"/> (the 5-day scope of
+    /// docs/godot-v3-plan.md). The draw is the rules' <see cref="Selection.SelectRun"/>, as everywhere.
+    /// </summary>
+    public sealed class StartModel
+    {
+        /// <summary>The release v3.0 plays (pool <c>releases</c>): C01, C02, C05, C06, C07, C11 and E01, E04.</summary>
+        public const string DefaultRelease = "v2.0";
+
+        /// <summary>The title line.</summary>
+        public const string Title = "HV Safety Trainer";
+
+        /// <summary>The intro under the title (web/index.html start screen).</summary>
+        public const string Intro =
+            "Walk the route through a 20 m × 20 m section of a substation (24 kV, 460 V, 240 V). The perimeter fence makes " +
+            "the whole section a closed electrical operating area, for skilled persons only. At each station, follow the " +
+            "steps in the task panel on the left and work safely.";
+
+        /// <summary>The heading of the case list (web/index.html).</summary>
+        public const string CasesHeading = "Your 5 stations";
+
+        /// <summary>The heading of the options (web/index.html), on the start and the pause screen.</summary>
+        public const string OptionsHeading = "View, graphics, sound, guide and flashing";
+
+        /// <summary>The two choices of the view (web/index.html).</summary>
+        public const string ThirdPersonLabel = "Third person (see your worker)", FirstPersonLabel = "First person";
+
+        /// <summary>The choices of the graphics quality, from <c>QualityLevel.Low</c> on (T-376; version 1 has none).</summary>
+        public static readonly string[] QualityLabels = { "Graphics: low (fastest)", "Medium", "High" };
+
+        /// <summary>Full screen or a window (T-394; desktop only).</summary>
+        public const string FullScreenLabel = "Full screen (F11)";
+
+        /// <summary>The choices of the 3D picture's resolution, from <c>PictureResolution.Automatic</c> on (T-394).</summary>
+        public static readonly string[] ResolutionLabels = { "3D: automatic", "3D: 100 %", "3D: 80 %", "3D: 67 %" };
+
+        /// <summary>What they mean, as the control's tooltip.</summary>
+        public const string ResolutionHint = "Resolution of the 3D picture. Automatic keeps it smooth. Texts are always sharp.";
+
+        /// <summary>The "Sound" check box (web/index.html).</summary>
+        public const string SoundLabel = "Sound (alarms, electrocution, transformer hum and HV buzz)";
+
+        /// <summary>The "Guide me" check box (web/index.html).</summary>
+        public const string GuideLabel = "Guide me: numbered markers above the stations, in route order";
+
+        /// <summary>The "Reduce flashing" check box (web/index.html; flash.js, WCAG 2.3.1).</summary>
+        public const string ReduceFlashLabel = "Reduce flashing: a steady red fade instead of the strobe when electrocuted";
+
+        /// <summary>The option for a mouse that comes over remote desktop (T-377; desktop only).</summary>
+        public const string RemoteMouseLabel = "Remote desktop mouse: hold the left button and move to look around";
+
+        /// <summary>The disclaimer at the bottom (web/index.html).</summary>
+        public const string Disclaimer =
+            "Training aid only: it does not replace site rules, the standards or instruction by a qualified person.";
+
+        private StartModel(long seed, string? release, string run, string time, IReadOnlyList<string> cases, string emergency)
+        {
+            Seed = seed;
+            Release = release;
+            Run = run;
+            Time = time;
+            Cases = cases;
+            Emergency = emergency;
+        }
+
+        /// <summary>The seed.</summary>
+        public long Seed { get; }
+
+        /// <summary>The release, or null for the whole pool.</summary>
+        public string? Release { get; }
+
+        /// <summary>"seed 42, release v2.0".</summary>
+        public string Run { get; }
+
+        /// <summary>"9 min 50 s": the route clock (web/index.html "Clock: you have ... for the route").</summary>
+        public string Time { get; }
+
+        /// <summary>The runs to choose from: each release of the pool, then the whole pool as "" (<c>--release=</c>).</summary>
+        public static IReadOnlyList<(string Name, string Text)> Releases(Pool pool) =>
+            pool.Releases.Keys.OrderBy(k => k, StringComparer.Ordinal).Select(k => (k, $"Release {k}"))
+                .Append(("", $"All {pool.Cases.Count} cases")).ToList();
+
+        /// <summary>The query that plays <paramref name="seed"/> in release <paramref name="name"/> of <see cref="Releases"/>.</summary>
+        public static string QueryFor(long seed, string name) => $"?seed={seed}&release={Uri.EscapeDataString(name)}";
+
+        /// <summary>One line per drawn case: "24 kV  Title".</summary>
+        public IReadOnlyList<string> Cases { get; }
+
+        /// <summary>"One emergency comes during the route." (its title stays hidden until it starts).</summary>
+        public string Emergency { get; }
+
+        /// <summary>The start screen of <paramref name="seed"/> in <paramref name="release"/> of <paramref name="pool"/>.</summary>
+        public static StartModel Of(Pool pool, long seed, string? release = DefaultRelease)
+        {
+            if (pool == null)
+            {
+                throw new ArgumentNullException(nameof(pool));
+            }
+            var (cases, emergency) = Selection.SelectRun(pool, seed, release);
+            var timing = pool.Timing;
+            var seconds = timing == null ? double.PositiveInfinity
+                : Math.Round(HvGame.Rules.Game.AllowedSeconds(cases, timing.RouteBaseS, timing.RoutePerStepS));
+            string Voltage(string key) => pool.Voltages.TryGetValue(key, out var level) ? level.Label : key;
+            return new StartModel(
+                seed,
+                release,
+                TaskPanel.RunLabel(seed, release),
+                FormatMinutes(seconds),
+                cases.Select(c => $"{Voltage(c.Voltage)}  {c.Title}").ToList(),
+                emergency != null ? "One emergency comes during the route." : "");
+        }
+
+        /// <summary>ui.js: "9 min 50 s" (whole seconds), or "no time limit" when not finite.</summary>
+        public static string FormatMinutes(double seconds)
+        {
+            if (double.IsNaN(seconds) || double.IsInfinity(seconds))
+            {
+                return "no time limit";
+            }
+            var t = (long)Math.Round(Math.Max(0, seconds));
+            return $"{t / 60} min {t % 60} s";
+        }
+
+        /// <summary>
+        /// The seed typed into the field: a whole number from 0 to 4294967295 (the rules take it modulo 2^32, so
+        /// larger numbers would repeat runs), surrounding spaces allowed; null for anything else (main.js falls back to a
+        /// new seed; the start screen keeps the old one and says so).
+        /// </summary>
+        public static long? ParseSeed(string? text)
+        {
+            var t = (text ?? "").Trim();
+            if (t.Length == 0 || t.Length > 10 || !t.All(ch => ch >= '0' && ch <= '9'))
+            {
+                return null;
+            }
+            var value = long.Parse(t, CultureInfo.InvariantCulture);
+            return value <= uint.MaxValue ? value : (long?)null;
+        }
+
+        /// <summary>The message under an invalid seed field.</summary>
+        public const string SeedError = "The seed is a whole number from 0 to 4294967295.";
+
+        /// <summary>
+        /// The line naming the stations <paramref name="ids"/> that are not built, or "" if there are none. Version 2 in the
+        /// browser keeps the start screen it was released with, so only the desktop version says it.
+        /// </summary>
+        public static string UnbuiltLine(IReadOnlyList<string> ids, bool desktop) => !desktop || ids.Count == 0 ? ""
+            : $"Not built in this version yet: {string.Join(", ", ids)}. Only their place is there, so the run cannot be finished.";
+
+        /// <summary>A new seed from <paramref name="random"/> (main.js <c>newSeed</c>: 0 to 999999).</summary>
+        public static long NewSeed(Random random) => (random ?? throw new ArgumentNullException(nameof(random))).Next(0, 1_000_000);
+    }
+}

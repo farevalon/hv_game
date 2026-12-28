@@ -54,18 +54,11 @@ namespace HvGame.Tests
             Assert.IsTrue(screen.QuitShown);
             Assert.AreEqual("", screen.UnbuiltText);
 
-            screen.PressStart();
-            var waited = 0f;
-            PausePanel pause = null;
-            while (pause == null && waited < 20f)
-            {
-                waited += Time.unscaledDeltaTime;
-                yield return null;
-                pause = GameRunner.Current != null
-                    ? GameRunner.Current.Panels.Panels.OfType<PausePanel>().FirstOrDefault()
-                    : null;
-            }
-            Assert.IsNotNull(pause, "the Game scene did not start");
+            Assert.AreEqual(DisplayStyle.None, screen.Root.Q("start-screen").resolvedStyle.display, "version 2's screen is covered");
+            Assert.IsTrue(screen.Root.Q<Button>("desktop-start-button").enabledSelf);
+            Assert.IsNull(screen.Root.Q("start-unbuilt"), "every station is built");
+
+            yield return StartRun(screen);
             var runner = GameRunner.Current;
             Assert.IsNotNull(runner.Scene);
             Assert.IsNull(runner.Site, "nothing of version 2's greybox");
@@ -99,17 +92,140 @@ namespace HvGame.Tests
             player.Climb(stand.X, stand.Z, 0f);
             Assert.IsFalse(player.Climbing);
 
-            Assert.IsTrue(pause.Show());
-            Assert.AreEqual(HowToPlay.Controls.Count + DesktopApp.Controls.Count, pause.ControlTexts.Count);
-            Assert.IsNotNull(pause.QuitButton);
-            pause.Ask("quit");
-            Assert.AreEqual(PauseModel.QuitQuestion, pause.Root.Q<Label>("pause-confirm-text").text);
-            pause.CancelConfirm();
-            Assert.IsTrue(pause.Open, "No keeps the pause screen");
-            pause.Ask("quit");
+            var ui = Ui(runner);
+            ui.Key(UiKey.Pause);
+            Assert.AreEqual(Dialog.Pause, ui.Flow.Dialog);
+            yield return null;
+            var pause = ui.PanelOf(Dialog.Pause);
+            Assert.AreEqual(HowToPlay.DesktopControls.Count, pause.Q("controls").Query<VisualElement>(className: "dt-control").ToList().Count);
+            Assert.IsNotNull(pause.Q("zone-legend"));
+            Assert.IsNotNull(pause.Q("pause-route"));
+            ui.Flow.AskPause(PauseConfirm.Quit);
+            yield return null;
+            Assert.IsNotNull(pause.Q<Button>("pause-confirm-yes"));
+            ui.Key(UiKey.Pause);
+            Assert.AreEqual(Dialog.Pause, ui.Flow.Dialog, "Esc answers the question first");
+            Assert.AreEqual(PauseConfirm.None, ui.Flow.PauseConfirm);
             LogAssert.Expect(LogType.Log, DesktopApp.QuitLine);
-            pause.ConfirmYes(); // the Editor ignores Application.Quit
-            Assert.IsNull(pause.ReloadQuery, "Quit loads no scene");
+            ui.Flow.Quit(); // the Editor ignores Application.Quit
+            Assert.IsNull(ui.ReloadQuery, "Quit loads no scene");
+        }
+
+        [UnityTest]
+        public IEnumerator AKeyThatClosesADialogNeverActsInTheWorld()
+        {
+            yield return LoadBoot("?seed=42");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var ui = Ui(runner);
+            Assert.IsFalse(runner.Panels.AnyOpen);
+            ui.Flow.ToggleScada();
+            yield return null;
+            Assert.IsTrue(ui.Open);
+            Assert.IsNotNull(ui.PanelOf(Dialog.Scada).Q("scada-diagram"));
+            CollectionAssert.AreEqual(new[] { "Interact" }, ui.PlayerActionsWhileOpen);
+            yield return null;
+            ui.Key(UiKey.Interact);
+            Assert.AreEqual(Dialog.None, ui.Flow.Dialog);
+            Assert.IsTrue(ui.Open, "play goes on in the next frame only");
+            ui.Key(UiKey.Pause);
+            Assert.AreEqual(Dialog.None, ui.Flow.Dialog, "one key press does one thing");
+            yield return null;
+            yield return null;
+            Assert.IsFalse(ui.Open);
+        }
+
+        [UnityTest]
+        public IEnumerator TheTaskPanelTheStatusAndTheGuideFollowTheRun()
+        {
+            yield return LoadBoot("?seed=42");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var ui = Ui(GameRunner.Current);
+            ui.Flow.SetGuide(true);
+            var on = ui.Flow.TaskPanelOn;
+            ui.Key(UiKey.TaskPanel);
+            yield return null;
+            Assert.AreEqual(!on, ui.Flow.TaskPanelOn);
+            Assert.AreEqual(on ? DisplayStyle.None : DisplayStyle.Flex, ui.Tasks.resolvedStyle.display);
+            ui.Key(UiKey.TaskPanel);
+            yield return null;
+            Assert.IsNotEmpty(ui.Message.Text);
+            Assert.AreEqual(6, ui.Signs.Spots.Count);
+            Assert.IsTrue(ui.Signs.Beacon.activeSelf, "the disc at station 1");
+            Assert.IsFalse(ui.Signs.Cone.activeSelf, "the target only at the station");
+            Assert.IsNull(ui.Signs.Beacon.GetComponent<Collider>());
+        }
+
+        /// <summary>C06's picture appears with its step, the kiosk shows the diagram, and nothing of it is in the way.</summary>
+        [UnityTest]
+        public IEnumerator ThePanelsPicturesAreInTheScene()
+        {
+            var seed = SeedWith("C06");
+            yield return LoadBoot($"?seed={seed}&release=");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var ui = Ui(runner);
+            var world = (SceneWorld)ui.World;
+            Assert.IsNotNull(world.ScadaScreen);
+            Assert.AreSame(ui.Kiosk.Texture, world.ScadaScreen.sharedMaterial.GetTexture("_EmissionMap"));
+            Assert.Greater(ui.Kiosk.Diagram.Drawn, 0);
+            Assert.IsEmpty(world.ScadaScreen.transform.root.GetComponentsInChildren<Collider>().Where(c => c.name.EndsWith("picture")));
+            Assert.IsFalse(world.LampLight.activeSelf, "no alarm yet");
+            Assert.IsFalse(world.Thermogram.activeSelf, "the window is closed");
+            var index = runner.Game.Cases.ToList().FindIndex(c => c.Id == "C06");
+            runner.Plan.Scene.ApplyEffect(index, "ir_window");
+            yield return null;
+            yield return null;
+            Assert.IsTrue(world.Thermogram.activeSelf);
+            // The numbers stand over the stations in Unity's axes: z is turned round.
+            var approach = runner.Game.Stations[0].Approach;
+            Assert.Less(Vector2.Distance(new Vector2(ui.Signs.Spots[0].x, ui.Signs.Spots[0].z), new Vector2((float)approach.X, -(float)approach.Z)), 4f);
+        }
+
+        private static int SeedWith(string id)
+        {
+            var pool = HvGame.Rules.PoolLoader.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(Application.streamingAssetsPath, Boot.CasesFile)));
+            return Enumerable.Range(1, 200).First(s => HvGame.Rules.Selection.SelectRun(pool, s, null).Item1.Any(c => c.Id == id));
+        }
+
+        [UnityTest]
+        public IEnumerator ATypedSeedAndAReleaseStartBootAgain()
+        {
+            yield return LoadBoot("?seed=42");
+            var start = Object.FindAnyObjectByType<StartScreen>().Root.Q<DesktopStart>();
+            start.Seed.value = "forty-two";
+            Submit(start.Q<Button>("start-seed-play"));
+            Assert.AreEqual(StartModel.SeedError, start.Problem);
+            Assert.IsNull(start.ReloadQuery);
+            start.Seed.value = "35";
+            Submit(start.Q<Button>("start-seed-play"));
+            Assert.AreEqual("?seed=35", start.ReloadQuery);
+        }
+
+        private static void Submit(VisualElement button)
+        {
+            using (var press = NavigationSubmitEvent.GetPooled())
+            {
+                press.target = button;
+                button.SendEvent(press);
+            }
+        }
+
+        private static DesktopUi Ui(GameRunner runner) => runner.Panels.Panels.OfType<DesktopUi>().FirstOrDefault();
+
+        private static IEnumerator StartRun(StartScreen screen)
+        {
+            screen.PressStart();
+            var waited = 0f;
+            while ((GameRunner.Current == null || Ui(GameRunner.Current)?.Flow == null) && waited < 20f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Assert.IsNotNull(GameRunner.Current, "the Game scene did not start");
+            Assert.IsNotNull(Ui(GameRunner.Current), "the desktop panels are registered");
+            yield return null;
+            yield return null;
         }
 
         private static float EyeInFirstPerson(GameRunner runner)

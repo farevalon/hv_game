@@ -27,6 +27,7 @@ namespace HvGame.Game
         /// <summary>The steady fade's colour: the palette's <c>fill-danger</c> #B34700 (flash.js <c>flashColour(true)</c>).</summary>
         public static readonly Color ReducedColour = new Color32(0xB3, 0x47, 0x00, 0xFF);
 
+        private readonly bool _desktop;
         private GameRunner? _runner;
         private VisualElement? _root;
         private VisualElement? _flash;
@@ -60,6 +61,12 @@ namespace HvGame.Game
         // Domain reload is off: read PlayerPrefs again in a new play session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => _reduceFlash = null;
+
+        /// <summary>
+        /// The overlay; with <paramref name="desktop"/> (T-418) without the banner, as the message line shows the alarm, and
+        /// without the strobe while clothes burn: that is no electric arc.
+        /// </summary>
+        public ElectrocutionPanel(bool desktop = false) => _desktop = desktop;
 
         /// <summary>The scene side of the death sequence (null before <see cref="Attach"/>).</summary>
         public DeathSequence? Sequence { get; private set; }
@@ -109,7 +116,7 @@ namespace HvGame.Game
             _subscriptions.Add(events.On(GameEventNames.Emergency, e =>
             {
                 // main.js: `${kase.alarm} Go to the control kiosk: ${Math.round(seconds)} s.` for 7 s.
-                if (e.Arg<Case>(0) is Emergency emergency)
+                if (!_desktop && e.Arg<Case>(0) is Emergency emergency)
                 {
                     var seconds = Math.Floor(Convert.ToDouble(e.Args[1], CultureInfo.InvariantCulture) + 0.5);
                     Show($"{emergency.Alarm} Go to the control kiosk: {seconds.ToString(CultureInfo.InvariantCulture)} s.", 7);
@@ -150,7 +157,7 @@ namespace HvGame.Game
             var reduced = ReduceFlash;
             // Seconds into the death sequence, from the rules' countdown (0 when not dying).
             var elapsed = game.Dying ? HvGame.Rules.Game.DeathSeconds - game.DeathTime : -1;
-            FlashOpacity = (float)FlashSchedule.Opacity(elapsed, reduced);
+            FlashOpacity = (float)FlashSchedule.Opacity(_desktop && game.Burning ? -1 : elapsed, reduced);
             var colour = reduced ? ReducedColour : StrobeColour;
             colour.a *= FlashOpacity;
             _flash.style.backgroundColor = colour;

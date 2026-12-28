@@ -32,6 +32,7 @@ namespace HvGame.Game
         private Button? _reload;
         private Button? _quit;
         private Label? _unbuilt;
+        private DesktopStart? _desktop;
 
         /// <summary>The screen's root, for tests (null until the panel is ready).</summary>
         public VisualElement? Root { get; private set; }
@@ -104,6 +105,7 @@ namespace HvGame.Game
             _quit = root.Q<Button>("quit");
             _unbuilt = root.Q<Label>("unbuilt");
             _quit.clicked += OnQuit;
+            _desktop = DesktopApp.IsDesktop ? DesktopStart.Over(this, _panel, root) : null;
             Refresh();
         }
 
@@ -114,6 +116,7 @@ namespace HvGame.Game
             {
                 return;
             }
+            _desktop?.Show(boot.Result, !Started);
             var result = boot.Result;
             var status = result?.Status ?? BootStatus.Loading;
             var options = result?.Options;
@@ -161,11 +164,8 @@ namespace HvGame.Game
                     ? $"+ one emergency ({result.Emergency.Id}) after station {game.EmergencyIndex}"
                     : "";
             }
-            if (result.Unbuilt.Count > 0)
-            {
-                _unbuilt.text = UnbuiltLine(result.Unbuilt);
-                Show(_unbuilt, true);
-            }
+            _unbuilt.text = StartModel.UnbuiltLine(result.Unbuilt, DesktopApp.IsDesktop);
+            Show(_unbuilt, _unbuilt.text.Length > 0);
             var seconds = (int)System.Math.Round(game.RouteTimeTotal);
             _clock.text = $"Route clock: {seconds / 60} min {seconds % 60} s";
         }
@@ -208,7 +208,7 @@ namespace HvGame.Game
 
         /// <summary>The line for stations without a builder (T-412).</summary>
         public static string UnbuiltLine(System.Collections.Generic.IReadOnlyList<string> ids) =>
-            $"Not built in this version yet: {string.Join(", ", ids)}. Only their place is there, so the run cannot be finished.";
+            StartModel.UnbuiltLine(ids, desktop: true);
 
         private static void OnQuit() => DesktopApp.Quit();
 

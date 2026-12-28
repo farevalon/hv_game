@@ -6,13 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity for the desktop: all 13 station types and the panels (T-414 to T-416, T-418)
+
+- T-418: the desktop game has the panels of the Godot version: task panel, Guide me, pause with route, zones and keys, start screen with options,
+  typed seed and release, item pictures, SCADA on the kiosk, thermal viewfinder and heat picture. Version 2 in the browser keeps its own.
+- T-416: the desktop game draws the site and every station from the scene data, no longer mirrored; ladders can be climbed, parts move with the steps. A
+  missing or wrong `scene.json` is an error on the start screen. Still without the special effects (casualty, flames, lamps: T-417).
+- T-415: all 13 station types and the site as input for the rules, equal to every recorded run. Values out of range are refused.
+- T-414: `hv-game export --unity` also writes `scene.json` for the player (`--check` covers it), read strictly by the engine-free assembly `HvGame.SceneData`.
+- T-410: a change to the scene data starts the Unity workflows; Unity's debug folders stay out of the builds.
+
+**Claude Code usage:** part of the work of 2026-12-28, not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity for the desktop (version 4) and the scene as data (T-284, T-409)
 
 #### Added
 
-- T-414: `hv-game export --unity` also writes `scene.json` for the player (`--check` covers it), read strictly by the engine-free assembly `HvGame.SceneData`.
-- T-415: all 13 station types and the site as input for the rules, taken from the scene data and equal to every recorded run. The game still draws the old
-  two station types until T-416.
 - T-409: `tests/parity/scene.json`, the scene of version 3 as data for the Unreal and native Unity versions: site, the 13 station types with
   colliders, aim boxes, texts and effects, shapes, looks and the land outside. `scripts/scene_data.py` writes it from the game's
   code, `--check` finds a stale file and `--schema` a wrong one. `docs/scene-data.md` has the conversion to both engines, also for models,
