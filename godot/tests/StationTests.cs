@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace HvGame.GodotTests
 {
     /// <summary>
-    /// T-296: the station plans of release v2.0. The StationData each gives equals what /play/ hands to game.js (every
+    /// T-296, T-355: the station plans. The StationData each gives equals what /play/ hands to game.js (every
     /// station recorded in tests/parity/traces, at every slot used there: live parts with their boxes and flags,
     /// targets with their boxes and facings, approach, ladder stands); every target a case's steps name exists; the
     /// geometry keeps v1's safety layout rules; effects move the barrier's footprint.
@@ -31,22 +31,19 @@ namespace HvGame.GodotTests
         private static Slot SlotOf(Layout layout, JToken slot) =>
             slot.Type == JTokenType.String ? layout.EmergencySlot : layout.Slots[(int)slot];
 
-        /// <summary>Each distinct station recorded in the traces of release v2.0 (the full-pool traces of T-298 hold the
-        /// other templates too; T-297 builds them and drops this filter).</summary>
-        private static List<JObject> TraceStations()
+        /// <summary>
+        /// Each distinct station of the traces (all of them: release v2.0 and the full pool, so a template is compared at
+        /// every slot it stands at) whose template Godot builds (T-355).
+        /// </summary>
+        private static List<JObject> TraceStations(Pool pool)
         {
             var seen = new HashSet<string>();
             var stations = new List<JObject>();
             foreach (var file in Directory.GetFiles(Path.Combine(RepoData.Root, "tests", "parity", "traces"), "*.json"))
             {
-                var trace = JObject.Parse(File.ReadAllText(file));
-                if ((string?)trace["release"] != "v2.0")
+                foreach (var s in ((JArray)JObject.Parse(File.ReadAllText(file))["stations"]!).Cast<JObject>())
                 {
-                    continue;
-                }
-                foreach (var s in ((JArray)trace["stations"]!).Cast<JObject>())
-                {
-                    if (seen.Add(s.ToString()))
+                    if (StationPlan.Templates.Contains(CaseOf(pool, (string)s["case"]!).Station) && seen.Add(s.ToString()))
                     {
                         stations.Add(s);
                     }
@@ -74,9 +71,9 @@ namespace HvGame.GodotTests
         public void StationDataEqualsTheTraces()
         {
             var pool = Pool;
-            var stations = TraceStations();
+            var stations = TraceStations(pool);
             Assert.That(stations.Select(s => CaseOf(pool, (string)s["case"]!).Station).Distinct(),
-                Is.EquivalentTo(ReleaseTemplates), "the traces record every release station");
+                Is.EquivalentTo(StationPlan.Templates), "the traces record every built station");
             foreach (var expected in stations)
             {
                 var id = $"{expected["case"]} at slot {expected["slot"]}";
