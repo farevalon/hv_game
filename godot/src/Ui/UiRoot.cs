@@ -115,14 +115,22 @@ namespace HvGame.Ui
         /// <summary>The graphics quality was chosen in the options (the world shows it at once).</summary>
         public Action<QualityLevel>? QualityChosen { get; set; }
 
-        /// <summary>Full screen, the 3D resolution or the quality was chosen in the options and is stored (<c>GameDisplay</c>, T-394).</summary>
+        /// <summary>The 3D resolution or the quality was chosen in the options and is stored (<c>GameDisplay</c>, T-394).</summary>
         public Action? DisplayChosen { get; set; }
+
+        /// <summary>Full screen or a window was chosen and is stored (T-394).</summary>
+        public Action<bool>? FullScreenChosen { get; set; }
 
         /// <summary>The option for the remote desktop mouse changed (T-377).</summary>
         public Action<bool>? RemoteMouseChosen { get; set; }
 
         /// <summary>Play pauses when the window loses the focus (off for scripted runs, whose window may never have it).</summary>
         public bool PauseOnFocusLoss { get; set; } = true;
+
+        private ulong _focusFrom;
+
+        /// <summary>A focus loss in the next <paramref name="seconds"/> does not pause: the game itself switches its window.</summary>
+        public void IgnoreFocusLoss(double seconds) => _focusFrom = Time.GetTicksMsec() + (ulong)(1000 * seconds);
 
         /// <summary>A dialog is open: the world passes dt = 0 to <c>Game.Update</c> and ignores movement and play keys.</summary>
         public bool BlocksPlay => Flow?.BlocksPlay ?? true;
@@ -209,7 +217,7 @@ namespace HvGame.Ui
 
         public override void _Notification(int what)
         {
-            if (what == NotificationApplicationFocusOut && PauseOnFocusLoss)
+            if (what == NotificationApplicationFocusOut && PauseOnFocusLoss && Time.GetTicksMsec() >= _focusFrom)
             {
                 Flow?.FocusLost();
             }
@@ -343,7 +351,7 @@ namespace HvGame.Ui
             return flow.Command(key, number);
         }
 
-        /// <summary>Shows in the open options that F11 switched full screen.</summary>
+        /// <summary>Shows in the open options that F11 or the desktop switched full screen.</summary>
         public void ShowFullScreen(bool on)
         {
             _start.Options?.ShowFullScreen(on);
@@ -368,7 +376,7 @@ namespace HvGame.Ui
                     break;
                 case OptionsBox.FullScreen:
                     Settings.FullScreen = on;
-                    DisplayChosen?.Invoke();
+                    FullScreenChosen?.Invoke(on);
                     break;
                 case var resolution when resolution.StartsWith(OptionsBox.Resolution, StringComparison.Ordinal):
                     Settings.Resolution = Enum.Parse<PictureResolution>(resolution[OptionsBox.Resolution.Length..]);

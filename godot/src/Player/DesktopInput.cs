@@ -131,6 +131,16 @@ namespace HvGame.Player
             }
         }
 
+        /// <summary>
+        /// The window's size or mode changed (T-394): positions before and after do not compare, so a held button must be pressed
+        /// again and the movement so far is dropped. A captured pointer stays captured.
+        /// </summary>
+        public void ReleasePointer()
+        {
+            _free.Release();
+            _pointer = Vector2.Zero;
+        }
+
         /// <summary>The pointer movement since the last call, in pixels (each drawn frame, so the view follows at once).</summary>
         public Vector2 TakePointer()
         {

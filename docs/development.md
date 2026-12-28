@@ -477,7 +477,8 @@ screenshots.
   Compatibility renderer reads it only at the start.
 - Window and resolution (T-394): `src/Run/GameDisplay.cs` exists only in normal play, never in scripted or headless runs, which keep
   the 1280 x 720 window. It starts in full screen (F11 or Alt + Enter: window) and sets the window's content scale:
-  panels are laid out for at least 1280 x 720 and drawn at the screen's resolution. **Positions of controls and mouse events, and
+  panels are laid out for 1280 x 720 (less in a smaller window, `PanelLayout`: texts never shrink) and drawn at the screen's
+  resolution. Only the option and F11 set the window's mode; if the desktop changes it, the option follows. **Positions of controls and mouse events, and
   `InputEventMouse.Relative`, are then in layout units, not pixels** (1.5 pixels each at 1920 x 1080). The 3D picture has its own
   resolution, `Viewport.Scaling3DScale`: a fixed choice, or chosen by the pure `PictureScale` in steps down to 720 lines (504 on low) so that play
   stays near 45 frames a second. The Compatibility renderer scales only bilinearly (or nearest): FSR, its sharpness and `texture_mipmap_bias` have no

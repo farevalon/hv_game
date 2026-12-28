@@ -104,8 +104,38 @@ public class DisplayTests
             Play(picture, pc, 120);
             var later = Play(picture, pc, 600);
             Assert.That(pc.Frame(picture.Scale).Ms, Is.LessThanOrEqualTo(1.03 * 1000 / PictureScale.TargetFps));
-            Assert.That(later, Has.Count.LessThanOrEqualTo(measures ? 0 : 12), "it does not swing"); // unmeasured: a try now and then
+            Assert.That(later, Has.Count.LessThanOrEqualTo(measures ? 0 : 2), "it does not swing"); // unmeasured: one more try
+            Assert.That(Play(picture, pc, 1200), Is.Empty, "a step that failed twice is not tried again");
         }
+    }
+
+    [Test]
+    public void AStepThatFailedTwiceIsLeftAlone()
+    {
+        var pc = new Computer(24, 2, 6, Measures: false);
+        var picture = At(1080);
+        Play(picture, pc, 600);
+        var settled = picture.Scale;
+        picture.Start(720, 1, 720); // F11: a window, and back
+        picture.Start(1080, 1, (int)(1080 * settled));
+        Assert.That(Play(picture, pc, 600), Is.Empty, "the same session");
+        picture.ForgetFailures(); // another quality
+        Assert.That(Play(picture, pc, 600), Is.Not.Empty);
+    }
+
+    [TestCase(1920, 1080, 1280, 720, 1.5)]
+    [TestCase(1280, 720, 1280, 720, 1)]
+    [TestCase(800, 600, 800, 600, 1)]
+    [TestCase(640, 480, 640, 480, 1)]
+    [TestCase(1000, 1000, 1000, 720, 1)]
+    [TestCase(1920, 600, 1280, 600, 1)]
+    [TestCase(1080, 1920, 1080, 720, 1)]
+    [TestCase(3840, 2160, 1280, 720, 3)]
+    public void TextsAreNeverDrawnSmallerThanTheirSize(int width, int height, int baseWidth, int baseHeight, double scale)
+    {
+        var (w, h) = PanelLayout.Base(width, height);
+        Assert.That((w, h), Is.EqualTo((baseWidth, baseHeight)));
+        Assert.That(Math.Min((double)width / w, (double)height / h), Is.EqualTo(scale)); // aspect "expand"
     }
 
     [Test]
