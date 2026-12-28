@@ -37,6 +37,18 @@ All notable changes to this project are documented here. The format follows
 
 - T-384: the feet no longer slide when walking and running, and the legs turn when you walk sideways or backwards.
 
+### Browser game: dialogs, messages and flicker (T-387 to T-389)
+
+#### Fixed
+
+- T-387: the panels no longer flicker behind the flash of a burn or an electrocution, also with "Reduce flashing". The flash
+  now always lies behind the panels, so the advice stays readable.
+- T-388: the worker stands still while any dialog is open. Before, a held key walked on behind a question or a station's
+  summary, even into the flames. A key held since before the dialog does nothing until you press it again.
+- T-389: messages are no longer cut off in narrow windows: they wrap to the width of the view, also at 360 x 640.
+- T-389: when you go back into the heat of the fire and lose 5 points, the message says so.
+- T-389: the label of the work bay on the SCADA diagram is complete, in the browser game and in the Godot version.
+
 ### Fire: heat and burning clothes (T-378, T-379, T-381 to T-383)
 
 #### Added

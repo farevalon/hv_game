@@ -10,8 +10,18 @@ import { PALETTE, FILL_ALPHA, panelFill, rgba, textOn, zoneStyle, clockStyle } f
 
 const DIST = 0.5; // panels sit 0.5 m in front of the eye
 
+/**
+ * Draw order of the HUD layers, one each. They all sit at the same distance with the depth test off, so two layers
+ * with the same order would swap from frame to frame while the camera shakes (T-387: a flicker over the flash limit).
+ * The full-view flash and the black fade lie under every panel, so the panels and the message stay readable; the
+ * guide markers (guide.js, 900) lie under all of them.
+ */
+export const HUD_ORDER = Object.freeze({
+  flash: 1000, fader: 1001, cross: 1002, legend: 1003, status: 1004, viewfinder: 1005, prompt: 1006, message: 1007,
+});
+
 class Panel {
-  constructor(camera, width, height) {
+  constructor(camera, width, height, order) {
     this.canvas = document.createElement("canvas");
     this.canvas.width = width;
     this.canvas.height = height;
@@ -20,7 +30,7 @@ class Panel {
     this.texture.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
-    this.mesh.renderOrder = 1000;
+    this.mesh.renderOrder = order;
     this.mesh.frustumCulled = false;
     camera.add(this.mesh);
   }
@@ -36,6 +46,14 @@ class Panel {
     const x = ax < 0 ? -halfW + margin + width / 2 : ax > 0 ? halfW - margin - width / 2 : 0;
     const y = ay > 0 ? halfH - margin - height / 2 : ay < 0 ? -halfH + margin + height / 2 : 0;
     this.mesh.position.set(x, y, -DIST);
+  }
+
+  /** Change the canvas size; the old GPU texture has a fixed size, so it is dropped. */
+  resize(width, height) {
+    if (this.canvas.width === width && this.canvas.height === height) return;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.texture.dispose();
   }
 
   clear() {
@@ -66,18 +84,32 @@ export function handLines(held) {
   return [`IN HAND ${held.slot} · Q: next tool`, label];
 }
 
-/** Draw `text` wrapped to `maxWidth`; returns the y below the last line. */
-function wrap(g, text, x, y, maxWidth, lineHeight) {
+/** Canvas pixels per view height of the message panel and of the prompt: their text sizes on screen. */
+const MESSAGE_PX = 1214;
+const PROMPT_PX = 1422;
+
+/**
+ * Size of the message panel for a view of `aspect` (width / height): {width, font, line, pad} in canvas pixels. A wide
+ * view keeps the full 1400 px; a narrower one gets a narrower panel with smaller type and more lines, so that no line
+ * is cut off (T-389).
+ */
+export function messageLayout(aspect) {
+  const width = Math.min(1400, Math.floor(MESSAGE_PX * aspect * 0.97));
+  return width < 1000 ? { width, font: 30, line: 37, pad: 22 } : { width, font: 36, line: 44, pad: 32 };
+}
+
+/** Draw `text` wrapped to `maxWidth`; returns the y below the last line. With `draw` false it only measures. */
+function wrap(g, text, x, y, maxWidth, lineHeight, draw = true) {
   let line = "";
   for (const word of text.split(" ")) {
     const test = line ? `${line} ${word}` : word;
     if (g.measureText(test).width > maxWidth && line) {
-      g.fillText(line, x, y);
+      if (draw) g.fillText(line, x, y);
       line = word;
       y += lineHeight;
     } else line = test;
   }
-  if (line) g.fillText(line, x, y);
+  if (line && draw) g.fillText(line, x, y);
   return y + lineHeight;
 }
 
@@ -121,18 +153,17 @@ export function drawZoneBar(g, zone, x, y, w, h) {
 export class Hud {
   constructor(camera) {
     this.camera = camera;
-    this.legend = new Panel(camera, 620, 760);
-    this.status = new Panel(camera, 560, 330);
-    this.message = new Panel(camera, 1400, 170);
-    this.cross = new Panel(camera, 64, 64);
-    this.prompt = new Panel(camera, 900, 64);
+    this.legend = new Panel(camera, 620, 760, HUD_ORDER.legend);
+    this.status = new Panel(camera, 560, 330, HUD_ORDER.status);
+    this.message = new Panel(camera, 1400, 170, HUD_ORDER.message);
+    this.cross = new Panel(camera, 64, 64, HUD_ORDER.cross);
+    this.prompt = new Panel(camera, 900, 64, HUD_ORDER.prompt);
     this.prompt.mesh.visible = false;
     this.promptText = "";
-    this.flash = new Panel(camera, 16, 16);
-    this.fader = new Panel(camera, 16, 16);
-    this.fader.mesh.renderOrder = 999; // under the message and legend, over the scene
+    this.flash = new Panel(camera, 16, 16, HUD_ORDER.flash);
+    this.fader = new Panel(camera, 16, 16, HUD_ORDER.fader);
     this.fader.mesh.visible = false;
-    this.viewfinder = new Panel(camera, 480, 360); // thermographic camera in hand (C12): live heat map
+    this.viewfinder = new Panel(camera, 480, 360, HUD_ORDER.viewfinder); // thermographic camera in hand (C12): live heat map
     this.viewfinder.mesh.visible = false;
     this.flicker = false;
     this.reduceFlash = false; // "Reduce flashing": a steady fade instead of the strobe (set by main.js)
@@ -148,7 +179,8 @@ export class Hud {
     const c = this.camera;
     this.legend.place(c, 0.62, -1, 1);
     this.status.place(c, 0.27, 1, 1);
-    this.message.place(c, 0.14, 0, -1);
+    if (this.said && this.message.mesh.visible) this.drawMessage(); // wrapped again for the new width
+    else this.message.place(c, this.message.canvas.height / MESSAGE_PX, 0, -1);
     this.viewfinder.place(c, 0.34, 1, 0); // right edge, between the status panel and the message line
     this.cross.place(c, 0.035, 0, 0);
     this.prompt.place(c, 0.045, 0, 0);
@@ -334,14 +366,15 @@ export class Hud {
     if (!text) return;
     p.clear();
     p.g.font = "bold 34px sans-serif";
-    const width = Math.min(p.g.measureText(text).width + 40, p.canvas.width);
+    const room = Math.min(p.canvas.width, PROMPT_PX * this.camera.aspect * 0.97); // the view's width in canvas pixels
+    const width = Math.min(p.g.measureText(text).width + 40, room);
     p.g.fillStyle = primary ? rgba(PALETTE["fill-info"], FILL_ALPHA) : panelFill();
     p.g.beginPath();
     p.g.roundRect((p.canvas.width - width) / 2, 0, width, 64, 14);
     p.g.fill();
     p.g.fillStyle = PALETTE.text;
     p.g.textAlign = "center";
-    p.g.fillText(text, p.canvas.width / 2, 44, p.canvas.width - 40);
+    p.g.fillText(text, p.canvas.width / 2, 44, room - 40); // a longer text is condensed
     p.g.textAlign = "left";
     p.commit();
   }
@@ -352,15 +385,29 @@ export class Hud {
     // orange warning), nearly opaque so the ratio holds over the scene.
     const fills = { info: PALETTE["fill-info"], success: PALETTE["fill-success"], warning: PALETTE["zone-vicinity"], danger: PALETTE["fill-danger"] };
     const fill = fills[kind] ?? fills.info;
+    this.said = { text, fill };
+    this.drawMessage();
+    this.message.mesh.visible = true;
+    this.messageTime = seconds;
+  }
+
+  /** Draw the last message for the width of the view; the panel grows with the number of lines. */
+  drawMessage() {
+    const { text, fill } = this.said;
     const p = this.message;
+    const { width, font, line, pad } = messageLayout(this.camera.aspect);
+    const top = pad + 30;
+    const setFont = () => (p.g.font = `bold ${font}px sans-serif`);
+    setFont();
+    const below = wrap(p.g, text, pad, top, width - 2 * pad, line, false);
+    p.resize(width, Math.max(170, below - line + pad));
+    p.place(this.camera, p.canvas.height / MESSAGE_PX, 0, -1);
     p.clear();
     p.box(rgba(fill, FILL_ALPHA));
     p.g.fillStyle = textOn(fill);
-    p.g.font = "bold 36px sans-serif";
-    wrap(p.g, text, 32, 62, 1336, 44);
+    setFont(); // resizing a canvas resets its context
+    wrap(p.g, text, pad, top, width - 2 * pad, line);
     p.commit();
-    p.mesh.visible = true;
-    this.messageTime = seconds;
   }
 
   /** Vermillion full-view flash for a violation (one fade, no strobe). */

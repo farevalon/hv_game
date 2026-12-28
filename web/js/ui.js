@@ -194,6 +194,7 @@ function tabStops(root) {
 export class Ui {
   constructor() {
     this.open = null;
+    this.onShow = null; // called when any overlay opens: main.js stops the controls there, for every dialog at once
     // The pause card is a modal dialog (aria-modal): Tab and Shift+Tab cycle inside it (T-246).
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Tab" || this.open !== "pause") return;
@@ -212,6 +213,7 @@ export class Ui {
   show(id) {
     for (const el of document.querySelectorAll(".overlay")) el.hidden = el.id !== id;
     this.open = id;
+    this.onShow?.();
     this.syncView();
     if (document.pointerLockElement) document.exitPointerLock();
   }

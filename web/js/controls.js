@@ -116,7 +116,10 @@ export class FirstPersonControls {
     // settles (or `requestPointerLock` returns no promise at all).
     document.addEventListener("pointerlockchange", () => (this.lockPending = false));
     document.addEventListener("pointerlockerror", () => (this.lockPending = false));
-    document.addEventListener("keydown", (e) => this.keys.add(e.code));
+    // Only a fresh press counts: a key held since before a dialog opened (auto-repeat) or pressed in it never walks.
+    document.addEventListener("keydown", (e) => {
+      if (this.enabled && !e.repeat) this.keys.add(e.code);
+    });
     document.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => this.keys.clear());
     this.updateCamera();
@@ -159,6 +162,13 @@ export class FirstPersonControls {
       settled();
       this.onLockError?.(); // older browsers throw synchronously
     }
+  }
+
+  /** Stop at once and take no input until `enabled` is set again: held keys are forgotten (ui.onShow, every dialog). */
+  stop() {
+    this.enabled = false;
+    this.keys.clear();
+    this.speed = 0;
   }
 
   get position() {

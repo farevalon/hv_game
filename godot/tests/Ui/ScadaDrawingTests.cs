@@ -46,7 +46,13 @@ namespace HvGame.GodotTests
                     }
                     if (model.Bay != null)
                     {
-                        Assert.That(texts, Does.Contain($"WORK BAY {model.Bay.CaseId}"));
+                        Assert.That(string.Join(" ", texts), Does.Contain($"WORK BAY {model.Bay.CaseId}"));
+                        var labels = marks.Where(m => m.Kind == ScadaMarkKind.Text && m.X1 < W * 0.6
+                            && (m.Text.Contains("WORK BAY") || m.Text == model.Bay.CaseId || model.Bay.Flags.Contains(m.Text)));
+                        foreach (var m in labels)
+                        {
+                            Assert.That(m.X1 + Measure(m.Text, m.Width, true), Is.LessThan(W * 0.6), $"{m.Text} runs into the alarm list");
+                        }
                     }
                     foreach (var m in marks)
                     {
@@ -59,6 +65,23 @@ namespace HvGame.GodotTests
                         }
                     }
                 }
+            }
+        }
+
+        [TestCase(W, H)]
+        [TestCase(968, 470)]
+        [TestCase(1400, 600)]
+        public void TheWorkBayEndsBeforeTheAlarmList(int w, int h)
+        {
+            foreach (var kase in TestRuns.Pool.Cases)
+            {
+                var model = Scada.Model(TestRuns.Pair(kase.Id));
+                var marks = ScadaDrawing.Of(model, w, h, true, Measure).Where(m => m.Kind == ScadaMarkKind.Text && m.X1 < w * 0.6).ToList();
+                Assert.That(string.Join(" ", marks.Select(m => m.Text)), Does.Contain($"WORK BAY {kase.Id}"));
+                var label = marks.Single(m => m.Text.StartsWith("WORK BAY"));
+                Assert.That(label.X1 + Measure(label.Text, label.Width, true), Is.LessThan(w * 0.6), kase.Id);
+                // The longest flag the bay can show, drawn from the same x.
+                Assert.That(label.X1 + Measure("not proven dead", h * 0.026, true), Is.LessThan(w * 0.6), kase.Id);
             }
         }
 

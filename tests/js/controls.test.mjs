@@ -119,3 +119,67 @@ test("Q is the next-tool key and no other binding uses it (T-203, T-248)", () =>
   assert.equal(sources["controls.js"].match(/"KeyQ"/g).length, 1);
   assert.match(sources["main.js"], /e\.code === NEXT_TOOL_KEY && !ui\.open\) \{\s*game\.nextTool\(\)/);
 });
+
+// ---- dialogs stop the worker (T-388) -------------------------------------------------------------------------------
+/** A page whose elements accept everything ui.js does with them. */
+function fakePage() {
+  const make = () => {
+    const el = { hidden: false, onclick: null, disabled: false, dataset: {}, classList: { add() {} }, focus() {}, querySelectorAll: () => [], querySelector: () => null };
+    return el;
+  };
+  const elements = new Map();
+  document.documentElement = { style: { setProperty() {} } };
+  document.querySelectorAll = () => [];
+  document.getElementById = (id) => elements.get(id) ?? elements.set(id, make()).get(id);
+  return (id) => document.getElementById(id);
+}
+
+test("no dialog lets the worker walk on, and a held key does not act when it closes", async () => {
+  const $ = fakePage();
+  const { Ui } = await import("../../web/js/ui.js");
+  const { controls } = setup();
+  const ui = new Ui();
+  ui.onShow = () => controls.stop(); // as main.js, checked below
+  const resume = () => {
+    ui.hide();
+    controls.enabled = true;
+  };
+  const key = (type, code, repeat = false) => (handlers[type] ?? []).forEach((fn) => fn({ code, key: code, repeat }));
+  const walked = () => {
+    const { x, z } = controls.position;
+    for (let i = 0; i < 30; i++) controls.update(1 / 60);
+    return Math.hypot(controls.position.x - x, controls.position.z - z);
+  };
+  const step = { question: "?", options: ["a", "b"], answer: 0 };
+  const result = { points: 100, events: [] };
+  const kase = { title: "t", recommendation: "r", common_mistake: "m", sources: [] };
+  const dialogs = {
+    question: { open: () => ui.question(step, () => ({ correct: true, explanation: "" }), resume), close: () => $("q-continue").onclick() },
+    summary: { open: () => ui.caseSummary(kase, result, false, resume), close: () => $("sum-continue").onclick() },
+    inventory: { open: () => ui.inventory([], new Set(), () => {}, resume), close: () => $("inv-close").onclick() },
+    pause: { open: () => ui.pause({ summary: { lives: 3, maxLives: 3, steps: [], needs: [] }, run: "", onResume: resume }), close: () => $("pause-button").onclick() },
+  };
+  resume();
+  for (const [name, dialog] of Object.entries(dialogs)) {
+    controls.teleport(0, 0);
+    key("keydown", "KeyW");
+    assert.ok(walked() > 0.5, `${name}: W walks before it opens`);
+    dialog.open();
+    assert.equal(ui.open, name);
+    assert.equal(walked(), 0, `${name}: W held behind it`);
+    key("keydown", "KeyW", true); // the keyboard's auto-repeat
+    key("keydown", "KeyD"); // a key pressed in the dialog
+    assert.equal(walked(), 0, `${name}: keys pressed in it`);
+    dialog.close();
+    key("keydown", "KeyW", true);
+    assert.equal(walked(), 0, `${name}: still held after it closed`);
+    key("keyup", "KeyW");
+    key("keyup", "KeyD");
+    key("keydown", "KeyW");
+    assert.ok(walked() > 0.5, `${name}: a new press walks again`);
+    key("keyup", "KeyW");
+  }
+  const main = readFileSync(new URL("../../web/js/main.js", import.meta.url), "utf8");
+  assert.match(main, /ui\.onShow = \(\) => controls\.stop\(\);/);
+  assert.match(main, /if \(e\.repeat\) return;/);
+});

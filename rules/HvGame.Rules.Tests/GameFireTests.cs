@@ -36,10 +36,12 @@ namespace HvGame.Rules.Tests
             game.Update(0.1, 0, At(Heat + 0.2));
             game.Update(0.1, 0, hot);
             Assert.That(events.Named("heat").Count(), Is.EqualTo(2));
+            Assert.That(events.LastSay, Does.EndWith($"This costs {Game.Penalty["heat"]} points."));
             Assert.That(game.Results[0].Points, Is.EqualTo(100 - Game.Penalty["heat"]));
             game.Update(0.1, 0, At(Heat + 0.2));
             game.Update(0.1, 0, hot);
             Assert.That(events.Named("heat").Count(), Is.EqualTo(3));
+            Assert.That(events.LastSay, Does.Not.Contain("points"));
             Assert.That(game.Results[0].Points, Is.EqualTo(100 - Game.Penalty["heat"]));
             Assert.That(game.Lives, Is.EqualTo(3));
         }

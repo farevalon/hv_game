@@ -307,13 +307,13 @@ async function main() {
 
   const hud = new Hud(camera);
   const ui = new Ui();
+  ui.onShow = () => controls.stop(); // no walking behind a dialog, whatever opened it; resume() starts again (T-388)
 
   // ---- version 1.1 safety assistant (T-316): the blue flame and its panel, only when the server has /api/assistant.
   // On GitHub Pages and the plain static server the status request fails: no flame, no buttons, v1 unchanged.
   const assistant = { status: null, client: null, flame: null, offer: null, pending: null, seen: [] };
   const openAssistant = (phase, offer = null) => {
     const back = ui.open; // "summary" or "report"; null during play
-    if (phase === "play") controls.enabled = false;
     ui.assistant({
       phase, offer, client: assistant.client, status: assistant.status, failure: offer?.failure ?? null,
       context: () => runContext(game, phase),
@@ -575,7 +575,6 @@ async function main() {
   // Pause screen (T-241): help, the current task and goal from taskPanelModel, and restart / new route. Both reuse
   // reload(), as the report's buttons do: the same seed (and ?release=), or a new seed keeping ?release=.
   const pause = () => {
-    controls.enabled = false;
     keyResume = false;
     ui.pause({
       summary: pauseSummary(taskPanelModel(game, controls.position, { guide: guideOn })),
@@ -629,6 +628,7 @@ async function main() {
       if (e.code === "Escape" && !e.repeat) ui.assistantClose?.(); // typing in the panel never reaches the game keys
       return;
     }
+    if (e.repeat) return; // a held key acts once: not again when a dialog closes under it
     if (ui.open === "question" && ui.questionKey) {
       ui.questionKey(e.key);
       return;
@@ -667,7 +667,6 @@ async function main() {
     if (e.code === "KeyI") {
       if (ui.open === "inventory") resume();
       else if (!ui.open) {
-        controls.enabled = false;
         ui.inventory(pool.items, game.equipped, (id) => {
           game.toggleItem(id);
           player.setEquipment(game.equipped, game.held);
@@ -684,7 +683,6 @@ async function main() {
       clearOffer();
       openAssistant("play", offer); // the clocks pause while the panel is open
     } else if (e.code === "KeyE" && !ui.open && scadaScreen && aimed?.source === scadaScreen) {
-      controls.enabled = false;
       ui.scada(scadaModel(game), resume);
     } else if (e.code === "KeyE" && !ui.open) {
       game.interactWith(resolveHit(aimed), controls.position.x, controls.position.z);
