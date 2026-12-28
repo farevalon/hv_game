@@ -30,7 +30,10 @@ namespace HvGame.Stations
                     build.Lever();
                     break;
                 case "lock":
-                    build.Padlock();
+                    build.Hasp();
+                    break;
+                case StationTemplates.Padlock:
+                    build.PadlockAndTag();
                     break;
                 case "test_point":
                     build.Sockets(Math.Min(0.4 * part.H, 0.03));
@@ -70,7 +73,7 @@ namespace HvGame.Stations
                     build.Button(0.03, 0, 0.3 * part.H, Grey);
                     break;
                 case "Alarm lamp":
-                    build.Body(Dark); // one colour: the lens changes it when it blinks
+                    build.Beacon();
                     break;
                 case "locker":
                     build.Locker();
@@ -151,16 +154,66 @@ namespace HvGame.Stations
                 }
             }
 
-            public void Padlock()
+            /// <summary>An empty hasp: a plate with a slot and a staple standing out of it, for a padlock's shackle.</summary>
+            public void Hasp()
             {
-                var body = 0.62 * _h;
-                Block(_w, body, 0.8 * _d, 0, body / 2, 0.1 * _d, _part.Look, 0.007);
+                Block(_w, _h, 0.12 * _d, 0, _h / 2, -0.44 * _d, _part.Look, 0.002);
+                Add(SmoothShapes.Panel(0.3 * _w, 0.5 * _h, 0.02 * _d, 0.001), 0, 0.75 * _h, -0.37 * _d, Black);
+                foreach (var y in new[] { 0.58, 0.92 })
+                {
+                    Add(SmoothShapes.Round(0.008, 0.78 * _d, 0.001, 8), 0, y * _h, 0, Zinc, SmoothShapes.Along(x: false));
+                }
+                Add(SmoothShapes.Round(0.008, 0.34 * _h + 0.008, 0.001, 8), 0, 0.75 * _h, 0.39 * _d, Zinc);
+            }
+
+            /// <summary>A closed padlock and, behind its body, a hanging tag with a red band. The shackle goes through the staple of the hasp.</summary>
+            public void PadlockAndTag()
+            {
+                Block(0.06, 0.055, 0.026, 0, 0.0975, 0, _part.Look, 0.006);
+                Add(SmoothShapes.Round(0.012, 0.002, 0.0005, 10), 0, 0.09, 0.014, Black, SmoothShapes.Along(x: false));
                 foreach (var side in new[] { -1, 1 })
                 {
-                    Add(SmoothShapes.Round(0.12 * _w, 0.42 * _h, 0.001, 8), side * 0.27 * _w, 0.75 * _h, 0.1 * _d, Zinc);
+                    Add(SmoothShapes.Round(0.007, 0.036, 0.001, 8), side * 0.018, 0.139, 0, Zinc);
                 }
-                Add(SmoothShapes.Round(0.12 * _w, 0.66 * _w, 0.004, 8), 0, _h - 0.06 * _w, 0.1 * _d, Zinc, SmoothShapes.Along(x: true));
-                Add(SmoothShapes.Round(0.2 * _w, 0.06 * _d, 0.001, 10), 0, 0.4 * body, 0.47 * _d, Black, SmoothShapes.Along(x: false));
+                Add(SmoothShapes.Round(0.007, 0.043, 0.003, 8), 0, _h - 0.0035, 0, Zinc, SmoothShapes.Along(x: true));
+                Block(_w, 0.1, 0.002, 0, 0.05, -0.0155, White, 0.0005);
+                Block(0.88 * _w, 0.018, 0.002, 0, 0.054, -0.0145, Look.Red, 0.0005);
+                foreach (var y in new[] { 0.012, 0.022, 0.032 }) // lines of writing, too small to read
+                {
+                    Block(0.7 * _w, 0.003, 0.002, 0, y, -0.0145, Dark, 0.0005);
+                }
+            }
+
+            /// <summary>
+            /// A sounder beacon: a housing with slots at both sides and a round, stepped lens in a rim. Only the two colours of the lens
+            /// light up (<see cref="EquipmentDetails.Lens"/>).
+            /// </summary>
+            public void Beacon()
+            {
+                Body(Dark, room: 0.5);
+                var middle = 0.5 * _h;
+                void Ring(double diameter, double front, Look look) => // from the housing to this part of the depth
+                    Add(SmoothShapes.Round(diameter, front * _d, 0.002, 28), 0, middle, front * _d / 2, look, SmoothShapes.Along(x: false));
+                Ring(0.9 * _h, 0.2, Zinc);
+                foreach (var (diameter, front) in new[] { (0.8, 0.28), (0.61, 0.36), (0.42, 0.43), (0.23, 0.5) })
+                {
+                    Ring(diameter * _h, front, EquipmentDetails.Lens);
+                    if (front < 0.5)
+                    {
+                        Ring((diameter - 0.16) * _h, front + 0.01, EquipmentDetails.LensGroove);
+                    }
+                }
+                foreach (var side in new[] { -1, 1 })
+                {
+                    for (var i = -2; i <= 2; i++)
+                    {
+                        Add(SmoothShapes.Panel(0.13 * _w, 0.035 * _h, 0.04 * _d, 0.001), side * 0.385 * _w, middle + 0.1 * i * _h, 0.02 * _d, Black);
+                    }
+                    foreach (var y in new[] { 0.1, 0.9 })
+                    {
+                        Add(SmoothShapes.Round(0.014, 0.1 * _d, 0.001, 10), side * 0.45 * _w, y * _h, 0.05 * _d, Zinc, SmoothShapes.Along(x: false));
+                    }
+                }
             }
 
             /// <summary>A body with three sockets in a row.</summary>

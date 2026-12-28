@@ -54,6 +54,9 @@ namespace HvGame.Run
         /// <summary>The lit lamp's material.</summary>
         public Material LampOn => _lampOn;
 
+        /// <summary>The unlit lamp's material, shared with all plain small parts.</summary>
+        public Material? LampOff => _lampOff;
+
         /// <summary>How often the screen was drawn.</summary>
         public int Drawn { get; private set; }
 
@@ -65,7 +68,7 @@ namespace HvGame.Run
             {
                 return null;
             }
-            var display = new KioskDisplay { Name = "Kiosk display", _game = game, _lampOn = Materials.Unshaded(LampRed) };
+            var display = new KioskDisplay { Name = "Kiosk display", _game = game, _lampOn = LitLamp() };
             display.Diagram.Size = display._viewport.Size;
             display._viewport.AddChild(display.Diagram);
             display.AddChild(display._viewport);
@@ -85,6 +88,10 @@ namespace HvGame.Run
             game.On("caseDone", e => display.Alarm &= e.Args[0] is not Emergency);
             return display;
         }
+
+        /// <summary>Only the lens lights up; its housing stays as it is.</summary>
+        private static StandardMaterial3D LitLamp() =>
+            Materials.Shining(LampRed, (EquipmentDetails.Lens, 1), (EquipmentDetails.LensGroove, 0.7f)) ?? Materials.Unshaded(LampRed);
 
         /// <summary>Lets go of the shared material: a managed object may outlive its node.</summary>
         public override void _ExitTree() => (_lamp, _lampOff) = (null, null);

@@ -103,7 +103,10 @@ namespace HvGame.RuntimeTests
                     continue;
                 }
                 AssertThat(built.Links.All(l => l.Node.Visible == (l.Link.After == null))).IsTrue();
+                var padlock = built.Parts[StationTemplates.Padlock];
+                AssertThat(padlock.Visible).IsFalse();
                 built.Show(plan.ApplyEffect("lock"));
+                AssertThat(padlock.Visible && padlock.GetNodeOrNull("Mesh") != null).IsTrue();
                 AssertThat(built.Links.All(l => l.Node.Visible == (l.Link.After == null))).IsTrue();
                 built.Show(plan.ApplyEffect("handle"));
                 AssertThat(built.Links.Count == 4 && built.Links.All(l => l.Node.Visible == (l.Link.After != null))).IsTrue();
