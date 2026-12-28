@@ -39,8 +39,17 @@ def test_triggers_and_permissions(flow):
     assert flow["on"]["push"]["branches"] == ["main"]
     paths = flow["on"]["push"]["paths"]
     assert paths == flow["on"]["pull_request"]["paths"]
-    for path in ("unity/**", "rules/**", "cases/**", "scripts/unity.py", ".github/workflows/unity-desktop.yml"):
+    for path in (
+        "unity/**",
+        "rules/**",
+        "cases/**",
+        "tests/parity/scene.json",
+        "scripts/unity.py",
+        ".github/workflows/unity-desktop.yml",
+    ):
         assert path in paths
+    webgl = load("unity.yml")["on"]
+    assert all("tests/parity/scene.json" in webgl[event]["paths"] for event in ("push", "pull_request"))
     assert flow["permissions"] == {"contents": "read"}
     assert "head.repo.full_name == github.repository" in flow["jobs"]["unity-desktop"]["if"]
 

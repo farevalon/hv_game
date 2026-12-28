@@ -20,7 +20,7 @@ All notable changes to this project are documented here. The format follows
 - T-424: `THIRD_PARTY_NOTICES.md` lists the parts made by others with their licences; a test fails when a Unity package is missing in it.
   `docs/unity-desktop.md` says what may be committed.
 - T-410: the workflow `unity-desktop.yml` builds the native Unity game for Windows and Linux and starts the Linux one headless.
-  `scripts/unity.py` has `build --target windows|linux` and `smoke`. Not proven by a run yet.
+  `scripts/unity.py` has `build --target windows|linux` and `smoke`. The first run built both.
 - T-411: the native Unity game fills the screen, `F11` gives a window, Quit is on the start, pause and report screens, `--seed=` and
   `--release=` choose the run. The WebGL build stays as it was.
 - T-412: it draws from release v2.0 (`--release=` alone: the whole pool) and names the stations that are not built yet: all but C01's
