@@ -377,6 +377,7 @@ test("the panel opens during play only through the flame (E), and from the summa
   assert.deepEqual(opens, ["play"], "the only direct opening in play is the flame");
   const flameBranch = main.slice(main.indexOf('e.code === "KeyE" && !ui.open && onFlame()'), main.indexOf('openAssistant("play", offer)'));
   assert.ok(flameBranch.length > 0 && flameBranch.length < 200);
+  assert.match(flameBranch, /e\.preventDefault\(\)/, "the E must not type into the question box the panel focuses (T-336)");
   assert.match(read("../../web/js/ui.js"), /onAsk\(id === "rep-ask" \? "report" : "between_stations"\)/);
   assert.match(main, /if \(ui\.open === "assistant"\) \{/, "typing in the panel never reaches the game keys");
 });

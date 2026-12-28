@@ -89,6 +89,7 @@ All notable changes to this project are documented here. The format follows
   `TimeoutError`/provider error (`UsageMeter.write` also logs an unwritable path instead of ignoring it).
 - T-334: `HVGAME_FAILED_CODES_PER_HOUR` must be at least 2, so the per-visitor cap is always below the global one;
 - T-335: the access-code field shows only while the server needs a code (CSS `display: block` overrode `hidden`; found by the tester).
+- T-336: the E that opens the assistant panel no longer types an "e" into the question box (found by the tester).
   `docs/deploy-v11.md` says the rate limit counts by visitor key (an IPv6 address by its /64).
 
 #### Usage

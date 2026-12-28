@@ -676,6 +676,7 @@ async function main() {
     } else if (ui.open === "scada" && (e.code === "Escape" || e.code === "KeyE")) {
       resume(); // close the full-screen SCADA view
     } else if (e.code === "KeyE" && !ui.open && onFlame()) {
+      e.preventDefault(); // no "e" in the focused question box (T-336)
       const offer = assistant.offer;
       clearOffer();
       openAssistant("play", offer); // the clocks pause while the panel is open
