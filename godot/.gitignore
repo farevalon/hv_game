@@ -12,5 +12,6 @@ obj/
 tests/bin/
 tests/obj/
 tests/TestResults/
+runtime_tests/TestResults/
 *.user
 .vs/

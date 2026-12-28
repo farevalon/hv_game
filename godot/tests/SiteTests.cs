@@ -1,0 +1,173 @@
+#nullable enable
+
+using HvGame.Rules;
+using HvGame.Rules.Tests;
+using HvGame.World;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+
+namespace HvGame.GodotTests
+{
+    /// <summary>
+    /// T-294: the site plan from the pool layout. Its background live parts equal what /play/ hands to game.js (the
+    /// traces' <c>background</c>), the fence closes the section except the gate at the start, the route runs from
+    /// the start to each approach and back, and the documented exception (bushings at 2.3 m) is the only low live part.
+    /// </summary>
+    public class SiteTests
+    {
+        private static Pool Pool => PoolLoader.LoadFile(RepoData.CasesJson);
+
+        private static Layout Layout => Pool.Layout;
+
+        [Test]
+        public void BackgroundLivePartsEqualTheTraces()
+        {
+            var live = SitePlan.For(Layout, Layout.Slots.Take(5)).BackgroundLive();
+            foreach (var file in Directory.GetFiles(Path.Combine(RepoData.Root, "tests", "parity", "traces"), "*.json"))
+            {
+                var trace = JObject.Parse(File.ReadAllText(file));
+                var expected = (JArray)trace["background"]!;
+                var name = Path.GetFileName(file);
+                Assert.That(live, Has.Count.EqualTo(expected.Count), name);
+                for (var i = 0; i < live.Count; i++)
+                {
+                    var e = expected[i];
+                    Assert.That(live[i].Label, Is.EqualTo((string?)e["label"]), $"{name} part {i}");
+                    Assert.That(live[i].Voltage, Is.EqualTo((string?)e["voltage"]), $"{name} part {i}");
+                    AssertBox(e["box"]!, live[i].Box, $"{name} part {i}");
+                }
+                Assert.That((double)trace["start"]!["x"]!, Is.EqualTo(Layout.Start.X).Within(1e-9));
+                Assert.That((double)trace["start"]!["z"]!, Is.EqualTo(Layout.Start.Z).Within(1e-9));
+            }
+        }
+
+        /// <summary>three.js keeps geometry in float32: boxes agree to 1e-6 m.</summary>
+        internal static void AssertBox(JToken expected, Box actual, string what)
+        {
+            foreach (var corner in new[] { "min", "max" })
+            {
+                var v = corner == "min" ? actual.Min : actual.Max;
+                Assert.That(v.X, Is.EqualTo((double)expected[corner]!["x"]!).Within(1e-6), $"{what} {corner}.x");
+                Assert.That(v.Y, Is.EqualTo((double)expected[corner]!["y"]!).Within(1e-6), $"{what} {corner}.y");
+                Assert.That(v.Z, Is.EqualTo((double)expected[corner]!["z"]!).Within(1e-6), $"{what} {corner}.z");
+            }
+        }
+
+        [Test]
+        public void OnlyTheDocumentedBushingsAndDroppersAreLow()
+        {
+            var live = SitePlan.For(Layout, Layout.Slots.Take(1)).BackgroundLive();
+            Assert.That(live, Has.Count.EqualTo(9), "3 terminals, 3 droppers, 3 conductors");
+            foreach (var part in live.Where(p => p.Label is not ("transformer bushing" or "24 kV dropper")))
+            {
+                Assert.That(part.Box.Min.Y, Is.GreaterThanOrEqualTo(Layout.LivePartMinHeightM), part.Label);
+            }
+            foreach (var t in live.Where(p => p.Label == "transformer bushing"))
+            {
+                Assert.That(t.Box.Min.Y, Is.EqualTo(2.3).Within(1e-9), "documented exception: terminals at 2.3 m");
+            }
+        }
+
+        [Test]
+        public void FenceIsTwoMetresAndOpenOnlyAtTheGate()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            var half = Layout.AreaM / 2;
+            Assert.That(plan.Half, Is.EqualTo(half));
+            var fence = plan.Parts.Where(p => p.Kind == SitePartKind.Fence).ToList();
+            Assert.That(fence.Max(p => p.Top), Is.EqualTo(SiteDimensions.FenceHeightM).Within(1e-9));
+            Assert.That(SiteDimensions.FenceHeightM, Is.EqualTo(2.0), "scene.js:283 FENCE_HEIGHT_M");
+            // The gate is on the entrance side at the start's x, and its leaf closes the opening.
+            Assert.That(plan.Gate.X, Is.EqualTo(Layout.Start.X).Within(1e-9));
+            Assert.That(plan.Gate.Z, Is.EqualTo(half));
+            var leaf = plan.Parts.Single(p => p.Name == "Gate leaf");
+            Assert.That(leaf.W, Is.EqualTo(SiteDimensions.GateWidthM));
+            // Every point of the fence line is covered by a panel, the gate leaf, or is a post.
+            var closing = plan.Parts.Where(p => p.Name.EndsWith(" panel") || p.Name == "Gate leaf").ToList();
+            for (var t = -half + 0.05; t < half - 0.05; t += 0.1)
+            {
+                foreach (var (x, z) in new[] { (t, -half), (t, half), (-half, t), (half, t) })
+                {
+                    Assert.That(closing.Any(p => Math.Abs(p.X - x) <= p.W / 2 + 0.06 && Math.Abs(p.Z - z) <= p.D / 2 + 0.06),
+                        Is.True, $"fence closed at ({x:F2}, {z:F2})");
+                }
+            }
+            Assert.That(fence.All(p => p.Solid), Is.True, "fence parts are obstacles");
+        }
+
+        [Test]
+        public void RouteRunsFromTheStartToEachApproachAndBack()
+        {
+            var slots = Layout.Slots.Take(3).ToList();
+            var plan = SitePlan.For(Layout, slots);
+            Assert.That(plan.Route.First(), Is.EqualTo((Layout.Start.X, Layout.Start.Z)));
+            Assert.That(plan.Route.Last(), Is.EqualTo((Layout.Start.X, Layout.Start.Z)));
+            for (var i = 0; i < slots.Count; i++)
+            {
+                var a = slots[i].FacingDeg * Math.PI / 180;
+                var expected = (slots[i].X + Math.Sin(a) * 2.2, slots[i].Z + Math.Cos(a) * 2.2);
+                Assert.That(plan.Route[i + 1].X, Is.EqualTo(expected.Item1).Within(1e-9));
+                Assert.That(plan.Route[i + 1].Z, Is.EqualTo(expected.Item2).Within(1e-9));
+            }
+            var legs = plan.Parts.Count(p => p.Kind == SitePartKind.Route);
+            Assert.That(legs, Is.EqualTo(slots.Count + 1), "one line per leg");
+            Assert.That(plan.Parts.Count(p => p.Kind == SitePartKind.Paving && p.Name.StartsWith("Walkway")),
+                Is.EqualTo(legs), "a walkway under every leg");
+        }
+
+        [Test]
+        public void TransformerStandsUnfencedWithItsPortalBelowTheStructureLimit()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            Assert.That(plan.Tank.Solid, Is.True);
+            Assert.That(plan.Parts.Max(p => p.Top), Is.LessThanOrEqualTo(Layout.MaxStructureHeightM + 1e-9));
+            Assert.That(plan.Parts.Count(p => p.Kind == SitePartKind.Insulator), Is.EqualTo(6));
+            // No fence part stands near the transformer: it is unfenced (expert-only site).
+            Assert.That(plan.Parts.Where(p => p.Kind == SitePartKind.Fence).All(p => Math.Abs(p.X) > 5 || Math.Abs(p.Z) > 5),
+                Is.True);
+            var obstacles = plan.Obstacles().ToList();
+            Assert.That(obstacles, Has.Some.Matches<Box>(b => b.Min.X < 0 && b.Max.X > 0 && b.Max.Y <= 1.8 + 1e-9),
+                "the tank is an obstacle");
+        }
+
+        [Test]
+        public void PropsStandInsideTheFenceAwayFromTheSlots()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            Assert.That(plan.Props, Has.Count.EqualTo(6));
+            foreach (var prop in plan.Props)
+            {
+                Assert.That(Math.Abs(prop.X), Is.LessThan(plan.Half), prop.File);
+                Assert.That(Math.Abs(prop.Z), Is.LessThan(plan.Half), prop.File);
+                foreach (var slot in Layout.Slots)
+                {
+                    Assert.That(Math.Sqrt(Math.Pow(prop.X - slot.X, 2) + Math.Pow(prop.Z - slot.Z, 2)),
+                        Is.GreaterThan(3.0), $"{prop.File} near slot ({slot.X}, {slot.Z})");
+                }
+                Assert.That(prop.File, Does.StartWith("props/").And.EndWith(".glb"));
+                Assert.That(File.Exists(Path.Combine(RepoData.Root, "web", "assets", prop.File)), Is.True,
+                    $"{prop.File} is one of v1's assets");
+            }
+        }
+
+        [Test]
+        public void TextureSetsAreV1Assets()
+        {
+            foreach (var surface in Enum.GetValues<Surface>())
+            {
+                var set = Surfaces.TextureSet(surface);
+                if (set == null)
+                {
+                    continue;
+                }
+                Assert.That(File.Exists(Path.Combine(RepoData.Root, "web", "assets", Surfaces.AlbedoFile(set))), Is.True,
+                    $"{surface} albedo");
+                if (Surfaces.NormalFile(set) is { } normal)
+                {
+                    Assert.That(File.Exists(Path.Combine(RepoData.Root, "web", "assets", normal)), Is.True,
+                        $"{surface} normal");
+                }
+            }
+        }
+    }
+}

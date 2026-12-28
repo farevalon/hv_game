@@ -108,6 +108,9 @@ def test_tests_and_smoke(flow):
     assert "uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke" in runs(
         flow, "godot-test"
     )
+    runtime = next(step for step in test if "runtime_tests/ci.runsettings" in step.get("run", ""))
+    assert runtime["working-directory"] == "godot"
+    assert "GODOT_BIN=" in runtime["run"] and "dotnet test HvGame.csproj" in runtime["run"]
     smoke = flow["jobs"]["godot-smoke-windows"]
     assert smoke["needs"] == "godot-export" and smoke["runs-on"] == "windows-latest"
     assert any("HvGame.console.exe --headless -- --smoke" in run for run in runs(flow, "godot-smoke-windows"))

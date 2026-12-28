@@ -392,7 +392,7 @@ uv run hv-game export --godot          # the pool for the game: godot/data/cases
 uv run python scripts/godot_assets.py  # v1's models, props and textures to godot/assets (gitignored; --check)
 cd godot
 dotnet build HvGame.sln     # compiles the game against GodotSharp from NuGet (no Godot needed)
-dotnet test tests           # pure tests: the pool loads, one trace replays through the rules
+dotnet test tests           # pure tests: pool, one trace, site/station plans vs the traces, the player headless
 ```
 
 - `godot/global.json` pins the .NET SDK (10.0.x) and `Godot.NET.Sdk` (4.8.x); run `dotnet` from `godot/` so it
@@ -403,6 +403,13 @@ dotnet test tests           # pure tests: the pool loads, one trace replays thro
   line with the Python draw (`select_run`).
 - `godot/tests` (NUnit, net10.0) compiles the rules tests' `Traces.cs`, `TraceJson.cs` and `RepoData.cs` as links, so
   the trace replay is shared, not copied; it has a `.gdignore` and is excluded from the game assembly.
+- The world (T-294-T-296) is built from pure plans (`src/World/SitePlan.cs`, `src/Stations/StationPlan.cs`,
+  `src/Run/RunPlan.cs`, `src/Player/GameActions.cs`), which `godot/tests` compiles in as links and checks without
+  Godot: the background live parts and every traced station's `StationData` equal `tests/parity/traces`, and walking
+  into a live zone through `GameActions` emits `electrocuted`. `Main.cs` takes the user arguments `--seed=<n>`
+  (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
+  `--screenshot=<file.png>` (saves the start view and `<file>-station.png`, then quits). CI runs the last one under
+  Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
 - Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
   `export_credentials.cfg`, which is gitignored.
@@ -495,7 +502,7 @@ the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps
 
 | Job | What it runs |
 |---|---|
-| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, and the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python) |
+| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, and the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), then the world rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`) |
 | `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
 | `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke` |
 
