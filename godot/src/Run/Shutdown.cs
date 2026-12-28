@@ -19,28 +19,45 @@ namespace HvGame.Run
         /// <summary>Physics frames (real time, 60 a second) for freed nodes, server commands and stopped sounds.</summary>
         private const int Frames = 10;
 
+        private const int MaxPasses = 8;
+
         /// <summary>
         /// Frees <paramref name="scene"/> and quits with <paramref name="exitCode"/> a few frames later (1 if the
         /// clean-up fails). Returns at the first wait: callers do nothing with the scene afterwards.
         /// </summary>
-        public static async Task Quit(Node scene, int exitCode)
+        public static Task Quit(Node scene, int exitCode)
         {
             if (scene.IsQueuedForDeletion())
             {
-                return; // already quitting (Quit and the close button in one frame)
+                return Task.CompletedTask; // already quitting (Quit and the close button in one frame)
             }
             var tree = scene.GetTree();
+            scene.QueueFree();
+            return Finish(tree, exitCode);
+        }
+
+        /// <summary>
+        /// The clean-up without a reference to the scene: an async method keeps its parameters until it ends, and so the
+        /// scene's managed objects with every material in their fields (T-372: the kiosk lamp's, with its three textures).
+        /// </summary>
+        private static async Task Finish(SceneTree tree, int exitCode)
+        {
             try
             {
-                scene.QueueFree();
                 await Wait(tree);
-                Materials.Clear(); // the one static cache of Godot resources
-                // Twice: the first pass releases objects that only other garbage referenced.
-                for (var i = 0; i < 2; i++)
+                Materials.Clear(); // the static caches of Godot resources
+                Player.WorkerMeshes.Clear();
+                // Each pass releases the resources that only garbage referenced, and only then can the next pass release what
+                // those referenced (scene, mesh, material, texture): go on until the count stops falling.
+                var (left, same) = (double.MaxValue, 0);
+                for (var i = 0; i < MaxPasses && same < 2 && left > 0; i++)
                 {
                     GC.Collect();
                     GC.WaitForPendingFinalizers();
                     await Wait(tree); // the servers free what the finalizers released
+                    var now = Performance.GetMonitor(Performance.Monitor.ObjectResourceCount);
+                    same = now < left ? 0 : same + 1;
+                    left = now;
                 }
                 GD.Print($"[Shutdown] scene freed, {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0} nodes and " +
                     $"{Performance.GetMonitor(Performance.Monitor.ObjectResourceCount):0} resources left");

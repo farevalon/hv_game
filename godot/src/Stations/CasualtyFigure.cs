@@ -64,8 +64,8 @@ namespace HvGame.Stations
     /// <summary>
     /// The C10 casualty as pure data (stations.js:496-640 <c>CASUALTY_POSES</c>, <c>casualty()</c>): poses by joint
     /// directions in the figure's frame (feet at the origin, facing −z towards the panel, right hand at +x), blended by
-    /// quaternions, and the boxes that hang on the joints. This is v1's box figure; the rigged Worker.glb that v1 poses
-    /// over it in the browser is not ported. Each pose is lifted so that no box is below the floor, as v1 does
+    /// quaternions, and the boxes that hang on the joints. This is v1's box figure, shown only without
+    /// Worker.glb; else <see cref="CasualtyRig"/> puts the rigged worker into the same poses. Each pose is lifted so that no box is below the floor, as v1 does
     /// with the model.
     /// </summary>
     public sealed class CasualtyFigure
@@ -257,6 +257,9 @@ namespace HvGame.Stations
         /// <summary>What the casualty does now.</summary>
         public CasualtyState State { get; private set; } = CasualtyState.Stuck;
 
+        /// <summary>Share of the way into <see cref="State"/>, 0..1, eased.</summary>
+        public float Share { get; private set; } = 1;
+
         /// <summary>Sideways shake, metres (about 2 mm at 9.3 Hz while stuck).</summary>
         public double ShakeX { get; private set; }
 
@@ -271,21 +274,23 @@ namespace HvGame.Stations
             _progress = 0;
             _seconds = next switch { CasualtyState.Down => 0.9, CasualtyState.Airway => 0.5, _ => 0.8 };
             State = next;
+            Share = 0;
         }
 
-        /// <summary>One frame of <paramref name="dt"/> seconds at time <paramref name="t"/>.</summary>
-        public void Update(double dt, double t)
+        /// <summary>One frame of <paramref name="dt"/> seconds at time <paramref name="t"/>; <paramref name="reduced"/>: "Reduce flashing".</summary>
+        public void Update(double dt, double t, bool reduced = false)
         {
             if (_progress < 1)
             {
                 _progress = Math.Min(1, _progress + dt / _seconds);
                 var p = _progress;
-                Figure.Blend(_from, _to, (float)(State == CasualtyState.Down ? p * p : p * p * (3 - 2 * p))); // a fall accelerates
+                Share = (float)(State == CasualtyState.Down ? p * p : p * p * (3 - 2 * p)); // a fall accelerates
+                Figure.Blend(_from, _to, Share);
             }
             var stuck = State == CasualtyState.Stuck;
             ShakeX = stuck ? 0.002 * Math.Sin(t * 2 * Math.PI * 9.3) : 0;
             ShakeRoll = stuck ? 0.005 * Math.Sin(t * 2 * Math.PI * 12.7 + 1.1) : 0;
-            Sparks.Update(dt, stuck);
+            Sparks.Update(dt, stuck, reduced);
         }
     }
 
@@ -329,9 +334,25 @@ namespace HvGame.Stations
         /// <summary>Opacity of the sparks.</summary>
         public double Opacity { get; private set; }
 
-        /// <summary>One frame; not <paramref name="on"/> ends a burst at once.</summary>
-        public void Update(double dt, bool on)
+        /// <summary>Opacity of the steady sparks.</summary>
+        public const double SteadyOpacity = 0.35;
+
+        private static readonly Vector3[] Steady = { new(-0.03f, 0.01f, 0.01f), new(0.025f, 0.02f, 0.015f), new(-0.012f, 0.03f, 0.01f), new(0.035f, -0.005f, 0.01f) };
+
+        /// <summary>
+        /// One frame; not <paramref name="on"/> ends a burst at once. With <paramref name="reduced"/> a few faint sparks stand still
+        /// at the fist, without a flash: they still show that the current flows.
+        /// </summary>
+        public void Update(double dt, bool on, bool reduced = false)
         {
+            if (on && reduced)
+            {
+                _life = 0;
+                (Visible, Flash, Opacity, Count) = (true, false, SteadyOpacity, Steady.Length);
+                Steady.CopyTo(Positions, 0);
+                Array.Clear(Warmth);
+                return;
+            }
             if (!on)
             {
                 _life = 0;

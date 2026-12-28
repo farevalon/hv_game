@@ -7,6 +7,7 @@ namespace HvGame.Ui
     /// <summary>The status panel (hud.js): station, score and lives, the distance meter, the clock, the hand and the run.</summary>
     public partial class HudPanel : PanelContainer
     {
+        private bool _emergency;
         private readonly Label _header = UiTheme.Label("", UiTheme.FontBody, "text");
         private readonly Label _score = UiTheme.Label("", UiTheme.FontBody, "text", false);
         private readonly Label _zone = UiTheme.Label("", UiTheme.FontSmall);
@@ -43,27 +44,33 @@ namespace HvGame.Ui
         /// <summary>Show <paramref name="m"/>.</summary>
         public void Show(HudModel m)
         {
-            _header.Text = m.Header;
-            _header.AddThemeColorOverride("font_color", UiTheme.Token(m.Emergency ? "zone-live" : "text"));
-            _score.Text = $"{m.Score}   {m.Hearts}";
-            _zone.Text = m.Zone.Text;
-            UiTheme.Style(_zone, m.Zone.ClassName);
-            _distance.Text = m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "";
-            UiTheme.Style(_distance, m.Zone.ClassName);
-            _clock.Text = m.Clock?.Text ?? "";
-            _caption.Text = m.Clock?.Caption ?? "";
-            if (m.Clock != null)
+            Text(_header, m.Header);
+            if (m.Emergency != _emergency)
             {
-                UiTheme.Style(_clock, m.Clock.ClassName);
+                _emergency = m.Emergency;
+                _header.AddThemeColorOverride("font_color", UiTheme.Token(m.Emergency ? "zone-live" : "text"));
             }
-            _hand.Text = m.HandTop.Length > 0 ? $"{m.HandTop}\n{m.HandBottom}" : m.HandBottom;
+            Text(_score, $"{m.Score}   {m.Hearts}");
+            UiTheme.Show(_zone, m.Zone.Text, m.Zone.ClassName);
+            UiTheme.Show(_distance, m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "", m.Zone.ClassName);
+            UiTheme.Show(_clock, m.Clock?.Text ?? "", m.Clock?.ClassName);
+            Text(_caption, m.Clock?.Caption ?? "");
+            Text(_hand, m.HandTop.Length > 0 ? $"{m.HandTop}\n{m.HandBottom}" : m.HandBottom);
             var slots = new System.Text.StringBuilder();
             foreach (var slot in m.Tools.Slots)
             {
                 slots.Append(slot.Held ? $"[{slot.Number}] " : $"{slot.Number} ");
             }
-            _tools.Text = $"{slots}{m.Tools.OverflowText}  {m.Tools.Hint}";
-            _run.Text = m.RunLabel;
+            Text(_tools, $"{slots}{m.Tools.OverflowText}  {m.Tools.Hint}");
+            Text(_run, m.RunLabel);
+        }
+
+        private static void Text(Label label, string text)
+        {
+            if (label.Text != text)
+            {
+                label.Text = text;
+            }
         }
     }
 
@@ -96,8 +103,7 @@ namespace HvGame.Ui
             {
                 return;
             }
-            Text = $"{MessageLog.SymbolOf(message.Kind)} {message.Text}";
-            UiTheme.Style(this, message.ClassName);
+            UiTheme.Show(this, $"{MessageLog.SymbolOf(message.Kind)} {message.Text}", message.ClassName);
         }
     }
 
@@ -110,6 +116,7 @@ namespace HvGame.Ui
     {
         private readonly VBoxContainer _body = Column();
         private readonly VBoxContainer _pinned = Column();
+        private readonly System.Collections.Generic.Dictionary<Node, string> _styles = new();
         private string _key = "";
         private int _used;
         private Label? _taskTop;
@@ -243,7 +250,16 @@ namespace HvGame.Ui
                 into.AddChild(label);
             }
             _used++;
-            label.Text = text;
+            if (label.Text != text)
+            {
+                label.Text = text;
+            }
+            var style = $"{size}|{classes}|{(classes == null ? token : "")}";
+            if (_styles.TryGetValue(label, out var last) && last == style)
+            {
+                return label; // the clock changes once a second: only its own line is laid out again
+            }
+            _styles[label] = style;
             label.AddThemeFontSizeOverride("font_size", size);
             UiTheme.Style(label, classes);
             if (classes == null)
@@ -260,6 +276,7 @@ namespace HvGame.Ui
             {
                 var extra = from.GetChild(from.GetChildCount() - 1);
                 from.RemoveChild(extra);
+                _styles.Remove(extra);
                 extra.QueueFree();
             }
         }
@@ -274,12 +291,24 @@ namespace HvGame.Ui
         private readonly ColorRect _flash = new ColorRect { Name = "Flash", MouseFilter = MouseFilterEnum.Ignore };
         private readonly ColorRect _black = new ColorRect { Name = "Black", MouseFilter = MouseFilterEnum.Ignore };
 
+        private readonly TextureRect _edge = new TextureRect
+        {
+            Name = "Edge glow",
+            MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            Visible = false,
+            Texture = EdgeTexture(),
+        };
+
         /// <summary>The overlay, filling its parent.</summary>
         public FlashOverlay()
         {
             Name = "FlashOverlay";
             MouseFilter = MouseFilterEnum.Ignore;
             SetAnchorsPreset(LayoutPreset.FullRect);
+            _edge.SetAnchorsPreset(LayoutPreset.FullRect);
+            AddChild(_edge);
             foreach (var rect in new[] { _flash, _black })
             {
                 rect.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -291,12 +320,42 @@ namespace HvGame.Ui
         /// <summary>The last frame shown (for tests and the play-through).</summary>
         public OverlayFrame Last { get; private set; }
 
-        /// <summary>Show <paramref name="frame"/>.</summary>
-        public void Show(OverlayFrame frame)
+        /// <summary>The last opacity of the red flash on a violation.</summary>
+        public double Violation { get; private set; }
+
+        /// <summary>The last opacity of the glow at the edge (<see cref="HeatGlow"/>).</summary>
+        public double Edge { get; private set; }
+
+        /// <summary>Show <paramref name="frame"/>, or outside the sequence the red flash of a violation, and the glow at the edge.</summary>
+        public void Show(OverlayFrame frame, double violation = 0, double edge = 0)
         {
+            Edge = edge;
+            _edge.Visible = edge > 0;
+            _edge.Modulate = _edge.Modulate with { A = (float)edge };
             Last = frame;
-            _flash.Color = UiTheme.Hex(frame.FlashColour, frame.Flash * frame.FlashAlpha);
+            Violation = frame.Elapsed >= 0 ? 0 : violation;
+            _flash.Color = Violation > 0
+                ? UiTheme.Token(ViolationFlash.Token, Violation)
+                : UiTheme.Hex(frame.FlashColour, frame.Flash * frame.FlashAlpha);
             _black.Color = UiTheme.Hex(Palette.DeathFade, frame.Black);
+        }
+
+        /// <summary>Clear in the middle, the glow's colour at the edge.</summary>
+        private static GradientTexture2D EdgeTexture()
+        {
+            var gradient = new Gradient();
+            gradient.SetColor(0, UiTheme.Token(HeatGlow.Token, 0));
+            gradient.SetColor(1, UiTheme.Token(HeatGlow.Token, 1));
+            gradient.SetOffset(0, 0.6f);
+            return new GradientTexture2D
+            {
+                Width = 128,
+                Height = 128,
+                Gradient = gradient,
+                Fill = GradientTexture2D.FillEnum.Radial,
+                FillFrom = new Vector2(0.5f, 0.5f),
+                FillTo = new Vector2(1.1f, 0.5f),
+            };
         }
     }
 }

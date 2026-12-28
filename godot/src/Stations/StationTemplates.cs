@@ -197,6 +197,8 @@ namespace HvGame.Stations
             seat.Extent = "Cabinet";
             seat.Facing = (0, 1);
             s.Fire = true;
+            // The visible flames at rest (stations.js flames(0.8, 0, 0.22, 0.25): five cones of radius 0.11) for the heat rule.
+            s.Flames = ("burning cabinet", "fire_base", new PartBox(0, 0.22, 0.28, 0.86, 0.45 + 0.25 * Math.Pow(Math.Sin(2 * 2.3), 2), 0.28));
 
             // Fire alarm call point on a post beside the walkway.
             s.Add("Call point post", Detail, Look.Steel, 0.06, 1.3, 0.06, 1.6, 0, 1.2);

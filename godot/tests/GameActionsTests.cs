@@ -4,6 +4,7 @@ using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Rules.Tests;
 using HvGame.Run;
+using HvGame.Ui;
 using NUnit.Framework;
 using RulesGame = HvGame.Rules.Game;
 
@@ -161,6 +162,7 @@ namespace HvGame.GodotTests
             Assert.That(actions.LastAction, Is.Null, "E does not reach the rules behind a dialog");
             Assert.That(actions.View, Is.EqualTo(ViewMode.Third), "V is a play key");
             blocks = false; // Start
+            actions.Step(new ActionFrame(), 0, null); // W let go
             actions.Step(new ActionFrame { Forward = 1 }, 0.1, null);
             Assert.That(actions.Paused, Is.False);
             Assert.That(run.Game.RouteTime, Is.LessThan(time));
@@ -178,6 +180,141 @@ namespace HvGame.GodotTests
             actions.Step(new ActionFrame { Pause = true, TaskPanel = true, Mute = true }, 0.05, null);
             Assert.That(actions.Paused, Is.False, "the UI owns the pause: no local toggle when one is attached");
             Assert.That(keys, Is.EqualTo(new[] { (UiKey.Pause, 0), (UiKey.TaskPanel, 0), (UiKey.Mute, 0) }));
+        }
+
+        [Test]
+        public void AKeyHeldThroughTheSequenceDoesNotWalkAfterTheRespawn() // T-388
+        {
+            var run = Run();
+            var actions = new GameActions(run);
+            var respawned = false;
+            run.Game.On("respawn", _ => respawned = true);
+            var c01 = run.RouteStations[1]!;
+            var approach = run.Game.Stations[1].Approach;
+            (actions.Mover.X, actions.Mover.Z) = (approach.X, approach.Z);
+            Face(actions, c01.Slot.X, c01.Slot.Z);
+            var walk = new ActionFrame { Forward = 1 };
+            for (var i = 0; i < 400 && !respawned; i++)
+            {
+                actions.Step(walk, 0.05, null);
+            }
+            Assert.That(respawned, Is.True);
+            var (x, z) = (actions.X, actions.Z);
+            for (var i = 0; i < 40; i++)
+            {
+                actions.Step(walk, 0.05, null);
+            }
+            Assert.That((actions.X, actions.Z), Is.EqualTo((x, z)), "W is still held");
+            Assert.That(run.Game.Dying, Is.False);
+            actions.Step(new ActionFrame { Forward = 1, Strafe = 1 }, 0.05, null);
+            Assert.That((actions.X, actions.Z), Is.Not.EqualTo((x, z)), "another key, pressed after the respawn, walks");
+            (x, z) = (actions.X, actions.Z);
+            actions.Step(new ActionFrame(), 0.05, null);
+            actions.Step(walk, 0.05, null);
+            Assert.That((actions.X, actions.Z), Is.Not.EqualTo((x, z)), "W pressed again walks");
+        }
+
+        [TestCase(Dialog.Start)]
+        [TestCase(Dialog.Question)]
+        [TestCase(Dialog.Summary)]
+        [TestCase(Dialog.Inventory)]
+        [TestCase(Dialog.Scada)]
+        [TestCase(Dialog.Pause)]
+        public void ADirectionHeldWhileADialogClosesMustBeLetGoFirst(Dialog dialog) // T-388
+        {
+            var pool = PoolLoader.LoadFile(RepoData.CasesJson);
+            foreach (var strength in new[] { 1.0, 0.4 }) // a key, a stick
+            {
+                var run = RunPlan.For(pool, new[] { pool.Cases.Single(c => c.Id == "C10"), pool.Cases.Single(c => c.Id == "C01") }, null, 1);
+                var game = run.Game;
+                var actions = new GameActions(run);
+                using var flow = new UiFlow(game, game.Seed, null, new UserSettings(new MemorySettingsStore()));
+                actions.Blocks = () => flow.BlocksPlay;
+                actions.UiKeyPressed += (key, number) => flow.Command(key, number);
+                var walk = new ActionFrame { Forward = strength, Strafe = strength, Run = true };
+                double Walked(ActionFrame input)
+                {
+                    (actions.Mover.X, actions.Mover.Z) = (run.Spawn.X, run.Spawn.Z);
+                    for (var i = 0; i < 5; i++)
+                    {
+                        actions.Step(input, 0.05, null);
+                    }
+                    return Math.Abs(actions.X - run.Spawn.X) + Math.Abs(actions.Z - run.Spawn.Z);
+                }
+                if (dialog != Dialog.Start)
+                {
+                    flow.Start();
+                    Assert.That(Walked(walk), Is.GreaterThan(0), "walking when the dialog opens");
+                }
+                switch (dialog)
+                {
+                    case Dialog.Question:
+                        var (ax, az) = run.RouteStations[0]!.Approach;
+                        (actions.Mover.X, actions.Mover.Z) = (ax, az);
+                        actions.Step(new ActionFrame { Interact = true }, 0.016, null);
+                        break;
+                    case Dialog.Summary:
+                        game.Outage();
+                        flow.Tick(UiFlow.SummaryDelaySeconds + 0.1);
+                        break;
+                    case Dialog.Inventory:
+                        actions.Step(walk with { Inventory = true }, 0.016, null);
+                        break;
+                    case Dialog.Scada:
+                        flow.ToggleScada();
+                        break;
+                    case Dialog.Pause:
+                        actions.Step(walk with { Pause = true }, 0.016, null);
+                        break;
+                }
+                Assert.That(flow.Dialog, Is.EqualTo(dialog));
+                Assert.That(Walked(walk), Is.Zero, "behind the dialog");
+                switch (dialog)
+                {
+                    case Dialog.Start:
+                        flow.Start();
+                        break;
+                    case Dialog.Question:
+                        flow.AnswerQuestion(0);
+                        flow.ContinueQuestion();
+                        break;
+                    case Dialog.Summary:
+                        flow.ContinueSummary();
+                        break;
+                    default:
+                        actions.Step(walk with { Pause = true }, 0.016, null); // Esc closes it
+                        break;
+                }
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
+                Assert.That(Walked(walk), Is.Zero, "still held");
+                Assert.That(Walked(new ActionFrame { Run = true }), Is.Zero, "let go, Shift still held");
+                Assert.That(Walked(walk), Is.GreaterThan(0), "pressed again");
+                Assert.That(actions.Speed, Is.GreaterThan(PlayerMotion.WalkSpeed * Math.Min(1, strength * Math.Sqrt(2)) * 1.2), "Shift needs no new press");
+            }
+        }
+
+        [Test]
+        public void NobodyWalksBetweenTheLastStepAndTheNextStation() // T-388
+        {
+            var run = Run();
+            var actions = new GameActions(run) { Blocks = () => false }; // the summary is not open yet
+            var game = run.Game;
+            var walk = new ActionFrame { Forward = 1 };
+            while (true)
+            {
+                (actions.Mover.X, actions.Mover.Z) = (run.Spawn.X, run.Spawn.Z);
+                actions.Yaw = run.Spawn.Yaw;
+                actions.Step(walk, 0.05, null);
+                Assert.That(actions.Speed, Is.GreaterThan(0), $"station {game.CaseIndex}: the controls are back");
+                game.Outage(); // ends the entry: caseDone
+                actions.Step(walk, 0.05, null);
+                Assert.That(actions.Speed, Is.Zero, $"station {game.CaseIndex}: waiting for the summary");
+                game.NextCase(); // the summary's button; also into the emergency
+                if (game.Finished)
+                {
+                    break; // the report follows
+                }
+            }
         }
 
         [Test]

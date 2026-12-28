@@ -17,6 +17,8 @@ namespace HvGame.World
         /// <summary>Physics layer of the aimable things (targets, live parts, the SCADA screen): areas, not obstacles.</summary>
         public const uint AimLayer = PhysicsLayers.Aim;
 
+        private static readonly Look JointLook = new(Surface.Plain, 0x55524b);
+
         /// <summary>Builds the site under a new node "Site"; <paramref name="tank"/> gets the tank's mesh.</summary>
         public static Node3D Build(SitePlan plan, out MeshInstance3D? tank)
         {
@@ -29,6 +31,17 @@ namespace HvGame.World
                 node.Position = new Vector3((float)part.X, (float)part.Y, (float)part.Z);
                 node.RotationDegrees = new Vector3(0, (float)part.YawDeg, 0);
                 root.AddChild(node);
+                if (part.Kind is SitePartKind.Ground or SitePartKind.Paving or SitePartKind.Route)
+                {
+                    Shapes.MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // flat on the ground
+                }
+                if (part.Surface == Surface.Path && EquipmentDetails.Shown)
+                {
+                    foreach (var along in EquipmentDetails.Joints(part.D))
+                    {
+                        node.AddChild(Shapes.Detail(new EquipmentDetails.Box(JointLook, 0, part.H, along, part.W, 0.0004, 0.012)));
+                    }
+                }
                 if (part.HasCollider)
                 {
                     var body = Shapes.Collider("Collider", part.W, part.H, part.D, SolidLayer);
@@ -44,9 +57,17 @@ namespace HvGame.World
                 if (part.Name == SitePlan.TankName)
                 {
                     tank = Shapes.MeshOf(node);
-                    tank.MaterialOverride = (Material)tank.MaterialOverride.Duplicate(); // its own: the overheat glow
+                    var own = Materials.Copy((StandardMaterial3D)tank.MaterialOverride); // the overheat glow
+                    tank.MaterialOverride = own;
+                    tank.TreeExiting += () => Materials.Forget(own);
                 }
             }
+            var steel = plan.Tank;
+            foreach (var d in !EquipmentDetails.Shown ? System.Array.Empty<EquipmentDetails.Box>() : EquipmentDetails.Tank(new Look(steel.Surface, steel.Colour), steel.X, steel.Y, steel.Z, steel.W, steel.H, steel.D, plan.OnTank()))
+            {
+                root.AddChild(Shapes.Detail(d));
+            }
+            root.AddChild(Shapes.Contact(plan.Feet()));
             foreach (var sign in plan.Signs) // no colliders: the aim and the player meet what carries the sign
             {
                 var node = Shapes.Sign(sign.Text, sign.W, sign.H, sign.Warning);
@@ -82,11 +103,12 @@ namespace HvGame.World
         {
             if (part.Kind == SitePartKind.Route)
             {
-                return Shapes.Box(part.Name, part.W, part.H, part.D, Materials.Unshaded(part.Colour));
+                return Shapes.Box(part.Name, part.W, part.H, part.D, Materials.SharedUnshaded(part.Colour));
             }
             Material material = part.Surface == Surface.ChainLink
                 ? Materials.ChainLink()
-                : Materials.For(part.Surface, part.Colour, part.Kind == SitePartKind.Live);
+                : part.Kind == SitePartKind.Live ? Materials.Conductor(new Look(part.Surface, part.Colour, 1, Look.Live.Emission), part.Round)
+                : Materials.For(part.Surface, part.Colour);
             return part.Shape switch
             {
                 SiteShape.Insulator => Shapes.Insulator(part.Name, part.W / 2, part.H, material),

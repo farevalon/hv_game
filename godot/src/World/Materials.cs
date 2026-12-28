@@ -7,10 +7,10 @@ namespace HvGame.World
 {
     /// <summary>
     /// The materials of the site and the stations: one light <see cref="StandardMaterial3D"/> per surface and colour,
-    /// cached. Textured surfaces use v1's CC0 sets from <c>res://assets/textures</c> (copied from web/assets, never
-    /// committed) with world triplanar mapping at the set's real tile size (v1's metric UVs, assets.js
-    /// <c>tex.repeat = 1 / tile</c>), albedo and normal maps only (no roughness maps, as Unity's materials). When a
-    /// set is missing (no copy) the surface falls back to its plain grey, as v1 does in Node.
+    /// cached. Textured surfaces use the sets of <see cref="Surfaces"/> at their real tile size, on meshes with coordinates in
+    /// metres and a colour per vertex (<see cref="StaticMeshes"/>, <see cref="Weathering"/>): albedo, normal and roughness
+    /// maps. When a set is missing the surface falls back to its plain grey, as v1 does in
+    /// Node. The sky (<see cref="SkyImage"/>) is reflected in metal, glazing and paint.
     /// </summary>
     public static class Materials
     {
@@ -18,12 +18,93 @@ namespace HvGame.World
         public const string AssetsRoot = "res://assets/";
 
         private static readonly Dictionary<Look, StandardMaterial3D> Cache = new();
+        private static readonly Dictionary<(uint, bool), StandardMaterial3D> Unlit = new();
+        private static readonly Dictionary<(Look, bool Stranded), StandardMaterial3D> Conductors = new();
+        private static readonly Dictionary<StandardMaterial3D, Texture2D> RoughnessMaps = new();
+        private static readonly List<StandardMaterial3D> Copies = new();
+        private static bool _normalMaps = true, _roughnessMaps = true;
+        private static Sky? _sky;
+
+        /// <summary>True for a material that this class hands out to many meshes, which may be joined.</summary>
+        public static bool IsShared(Material? material) => material is ShaderMaterial shader && shader == _chainLink
+            || material is StandardMaterial3D m && (Cache.ContainsValue(m) || Unlit.ContainsValue(m) || Conductors.ContainsValue(m));
+
+        /// <summary>True while the textures' relief is shown.</summary>
+        public static bool HasNormalMaps => _normalMaps;
+
+        /// <summary>True while the textures' gloss is shown.</summary>
+        public static bool HasRoughnessMaps => _roughnessMaps;
+
+        /// <summary>The surface a material shows (also of its copy), or plain.</summary>
+        public static Surface SurfaceOf(Material? material) =>
+            material != null && System.Enum.TryParse<Surface>(material.ResourceName, out var surface) ? surface : Surface.Plain;
+
+        /// <summary>Turns the relief and the gloss of the textures on or off (the graphics quality).</summary>
+        public static void UseMaps(bool normal, bool roughness)
+        {
+            (_normalMaps, _roughnessMaps) = (normal, roughness);
+            foreach (var m in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Cache.Values, Conductors.Values), Copies))
+            {
+                m.NormalEnabled = normal && m.NormalTexture != null;
+            }
+            foreach (var m in RoughnessMaps.Keys)
+            {
+                ShowRoughness(m);
+            }
+        }
+
+        /// <summary>A copy of a shared material for one mesh that changes its look alone; the graphics quality reaches it too.</summary>
+        public static StandardMaterial3D Copy(StandardMaterial3D shared)
+        {
+            var copy = (StandardMaterial3D)shared.Duplicate();
+            Copies.Add(copy);
+            if (RoughnessMaps.TryGetValue(shared, out var map))
+            {
+                RoughnessMaps[copy] = map;
+            }
+            return copy;
+        }
+
+        /// <summary>Lets go of a <see cref="Copy"/> whose mesh leaves with its world; else each new run would keep one more.</summary>
+        public static void Forget(StandardMaterial3D copy)
+        {
+            Copies.Remove(copy);
+            RoughnessMaps.Remove(copy);
+        }
+
+        /// <summary>Copies held now.</summary>
+        public static int CopyCount => Copies.Count;
+
+        private static void ShowRoughness(StandardMaterial3D m)
+        {
+            var map = _roughnessMaps && RoughnessMaps.TryGetValue(m, out var texture) ? texture : null;
+            m.RoughnessTexture = map;
+            m.RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Red;
+            m.Roughness = map != null ? 1 : (float)Surfaces.Roughness(SurfaceOf(m)); // it multiplies the map
+        }
+
+        /// <summary>The painted sky; made once (half a second), all worlds share it.</summary>
+        public static Sky PaintedSky() => _sky ??= new Sky
+        {
+            SkyMaterial = new PanoramaSkyMaterial
+            {
+                Panorama = ImageTexture.CreateFromImage(Image.CreateFromData(SkyImage.Width, SkyImage.Height, false,
+                    Image.Format.Rgb8, SkyImage.Paint())),
+            },
+            ProcessMode = Sky.ProcessModeEnum.Quality, // the sky never changes: its reflections are made once
+        };
 
         /// <summary>Drops the cached materials (<see cref="Run.Shutdown"/>, after the nodes that show them are freed).</summary>
         public static void Clear()
         {
             Cache.Clear();
+            Unlit.Clear();
+            Conductors.Clear();
+            Copies.Clear();
+            RoughnessMaps.Clear();
             _chainLink = null;
+            _sky = null;
+            SurroundingsView.Clear();
         }
 
         /// <summary>An sRGB 0xRRGGBB colour.</summary>
@@ -42,6 +123,10 @@ namespace HvGame.World
 
         /// <summary>True if <paramref name="file"/> (relative to <see cref="AssetsRoot"/>) can be loaded.</summary>
         public static bool AssetExists(string file) => ResourceLoader.Exists(AssetsRoot + file);
+
+        /// <summary>A texture of <see cref="Surfaces"/>, or null if it is missing.</summary>
+        private static Texture2D? Texture(string? file) =>
+            file != null && ResourceLoader.Exists("res://" + file) ? GD.Load<Texture2D>("res://" + file) : null;
 
         /// <summary>
         /// The material of a surface tinted by <paramref name="colour"/> (ignored where the surface has a fixed tint).
@@ -62,6 +147,7 @@ namespace HvGame.World
             {
                 Roughness = 0.8f,
                 Metallic = 0f,
+                MetallicSpecular = (float)SceneLight.Specular,
                 AlbedoColor = Srgb(look.Colour, (float)look.Alpha),
             };
             if (look.Alpha < 1)
@@ -69,56 +155,94 @@ namespace HvGame.World
                 m.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
             }
             var set = Surfaces.TextureSet(surface);
-            var albedo = set != null && AssetExists(Surfaces.AlbedoFile(set))
-                ? GD.Load<Texture2D>(AssetsRoot + Surfaces.AlbedoFile(set))
-                : null;
+            var albedo = set != null ? Texture(Surfaces.AlbedoFile(set)) : null;
+            m.ResourceName = surface.ToString();
+            m.VertexColorUseAsAlbedo = Weathering.Has(surface);
             if (albedo != null)
             {
                 m.AlbedoTexture = albedo;
-                var normal = Surfaces.NormalFile(set!);
-                if (normal != null && AssetExists(normal))
+                if (Texture(Surfaces.NormalFile(set!)) is { } normal)
                 {
-                    m.NormalEnabled = true;
-                    m.NormalTexture = GD.Load<Texture2D>(AssetsRoot + normal);
+                    m.NormalEnabled = _normalMaps;
+                    m.NormalTexture = normal;
                 }
                 if (Surfaces.LinearTint(surface) is { } tint)
                 {
                     // Components above 1 are allowed: the colour only multiplies the texture (scene.js greyTint).
                     m.AlbedoColor = FromLinear(tint);
                 }
+                else
+                {
+                    var c = SceneLight.Linear(look.Colour);
+                    var gain = Surfaces.Gain(surface);
+                    m.AlbedoColor = new Color(FromLinear((c.R * gain, c.G * gain, c.B * gain)), (float)look.Alpha);
+                }
                 var repeat = (float)(1 / Surfaces.TileM(surface));
-                m.Uv1Triplanar = true;
-                m.Uv1WorldTriplanar = true;
-                m.Uv1Scale = new Vector3(repeat, repeat, repeat);
+                m.Uv1Scale = new Vector3(repeat, repeat, 1);
                 m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
             }
             else if (Surfaces.PlainLinear(surface) is { } grey)
             {
                 m.AlbedoColor = FromLinear(grey);
             }
+            if (Weathering.Has(surface))
+            {
+                var mean = (float)Weathering.Mean(surface);
+                var c = m.AlbedoColor.SrgbToLinear();
+                m.AlbedoColor = new Color(new Color(c.R / mean, c.G / mean, c.B / mean).LinearToSrgb(), m.AlbedoColor.A);
+                if (albedo != null && Texture(Surfaces.RoughnessFile(set!)) is { } roughness)
+                {
+                    RoughnessMaps[m] = roughness;
+                }
+                ShowRoughness(m);
+            }
             switch (surface)
             {
                 case Surface.Galvanised or Surface.Steel:
-                    m.Metallic = 0.12f; // scene.js:27-28: metalness 0.12 (no environment map)
-                    m.Roughness = 1f;
+                    m.Metallic = 0.3f; // zinc: dull, a little of the sky
                     break;
-                case Surface.PaintedSteel:
-                    m.Metallic = 0.2f; // scene.js:29-30
-                    m.Roughness = 0.75f;
-                    break;
-                case Surface.Weathered:
-                    m.Metallic = 0.3f; // scene.js:34
-                    break;
+            }
+            if (look == Look.Insulator)
+            {
+                m.Roughness = 0.15f; // glazed porcelain
+                m.MetallicSpecular = 0.5f;
+            }
+            if (look == Look.Aluminium)
+            {
+                m.Roughness = 0.42f;
+                m.Metallic = 0.45f;
             }
             if (look.Emission != 0)
             {
                 m.EmissionEnabled = true;
                 m.Emission = Srgb(look.Emission);
-                m.Roughness = 0.4f;
-                m.Metallic = look.Emission == 0x3a1400 ? 0.4f : 0f; // scene.js:31 MAT.live metalness 0.4
+                m.Roughness = 0.35f;
+                m.Metallic = look.Emission == 0x3a1400 ? 0.6f : 0f; // bare copper
             }
             Cache[look] = m;
             return m;
+        }
+
+        /// <summary>
+        /// The bare metal of a live part: the colour and glow of <see cref="For(Look)"/>, with the relief of twisted strands (a round
+        /// conductor) or of a brushed bar (<see cref="MetalRelief"/>).
+        /// </summary>
+        public static StandardMaterial3D Conductor(Look look, bool stranded)
+        {
+            if (Conductors.TryGetValue((look, stranded), out var cached))
+            {
+                return cached;
+            }
+            var m = (StandardMaterial3D)For(look).Duplicate();
+            var relief = Image.CreateFromData(MetalRelief.Size, MetalRelief.Size, false, Image.Format.Rgb8, MetalRelief.Paint(stranded));
+            relief.GenerateMipmaps(true);
+            m.NormalTexture = ImageTexture.CreateFromImage(relief);
+            m.NormalEnabled = _normalMaps;
+            m.Uv1Scale = stranded
+                ? new Vector3((float)(1 / MetalRelief.StrandsAroundM), (float)(1 / MetalRelief.StrandsAlongM), 1)
+                : new Vector3((float)(1 / MetalRelief.BrushedM), (float)(1 / MetalRelief.BrushedM), 1);
+            m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+            return Conductors[(look, stranded)] = m;
         }
 
         private static Material? _chainLink;
@@ -128,20 +252,22 @@ namespace HvGame.World
         /// alpha. Mipmapping averages the thin wires away (8 % of the texels), so the alpha grows with the mip level
         /// (× (1 + 0.6 × level)): crisp wires up close, a faint grey veil further away. An alpha test would leave
         /// speckle or nothing. Only the face towards the viewer of the 4 cm panel is drawn, and it casts no shadow, as
-        /// v1's plane. Plain grey if the copy of web/assets is missing.
+        /// v1's plane. The mesh is painted (<see cref="WireMesh"/>): v1's photo has a hole that repeats.
         /// </summary>
         public static Material ChainLink()
         {
-            var file = Surfaces.AlbedoFile(Surfaces.TextureSet(Surface.ChainLink)!);
-            if (_chainLink != null || !AssetExists(file))
+            if (_chainLink != null)
             {
-                return _chainLink ?? For(new Look(Surface.ChainLink, 0xffffff));
+                return _chainLink;
             }
+            var picture = Image.CreateFromData(WireMesh.Size, WireMesh.Size, false, Image.Format.R8, WireMesh.Paint());
+            picture.GenerateMipmaps();
             var m = new ShaderMaterial { Shader = new Shader { Code = ChainLinkShader } };
-            m.SetShaderParameter("wire", GD.Load<Texture2D>(AssetsRoot + file));
+            m.SetShaderParameter("wire", ImageTexture.CreateFromImage(picture));
             m.SetShaderParameter("wire_colour", Srgb(Surfaces.ChainLinkColour));
             m.SetShaderParameter("mip_boost", (float)Surfaces.ChainLinkMipBoost);
             m.SetShaderParameter("tile_m", (float)Surfaces.TileM(Surface.ChainLink));
+            m.RenderPriority = -1; // one mesh around the whole site: before the covers and smoke inside it
             return _chainLink = m;
         }
 
@@ -149,7 +275,7 @@ namespace HvGame.World
             shader_type spatial;
             render_mode cull_back;
 
-            uniform sampler2D wire : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+            uniform sampler2D wire : repeat_enable, filter_linear_mipmap_anisotropic;
             uniform vec3 wire_colour : source_color;
             uniform float mip_boost;
             uniform float tile_m;
@@ -172,7 +298,7 @@ namespace HvGame.World
                 ALBEDO = wire_colour;
                 ROUGHNESS = 0.7;
                 METALLIC = 0.12;
-                ALPHA = clamp(texture(wire, uv).a * (1.0 + mip_boost * level), 0.0, 1.0) * edge;
+                ALPHA = clamp(texture(wire, uv).r * (1.0 + mip_boost * level), 0.0, 1.0) * edge;
             }
             """;
 
@@ -190,6 +316,20 @@ namespace HvGame.World
             if (alpha < 1f)
             {
                 m.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+            }
+            return m;
+        }
+
+        /// <summary>
+        /// <see cref="Unshaded(uint, float)"/> as one material for all parts of this colour, which must not change it;
+        /// <paramref name="doubleSided"/> for flat shapes whose triangles may turn either way.
+        /// </summary>
+        public static StandardMaterial3D SharedUnshaded(uint colour, bool doubleSided = false)
+        {
+            if (!Unlit.TryGetValue((colour, doubleSided), out var m))
+            {
+                Unlit[(colour, doubleSided)] = m = Unshaded(colour);
+                m.CullMode = doubleSided ? BaseMaterial3D.CullModeEnum.Disabled : BaseMaterial3D.CullModeEnum.Back;
             }
             return m;
         }

@@ -310,7 +310,7 @@ const BUILDERS = {
       liveBox(s, "24 kV transformer terminal", 0.1, 0.15, 0.1, x, 3.1, -1.1);
     }
     hvSign(s, "DANGER\n24 kV", 0, 1.5, -0.59);
-    infoBoard(s, "Auxiliary\ntransformer T2", 0, 0.5, -0.39);
+    infoBoard(s, "Auxiliary\ntransformer T3", 0, 0.5, -0.39);
     add(s, box(0.06, 1.0, 0.06, MAT.steel, 1.9, 0, 1.0));
     target(s, "permit_board", infoBoard(s, "Access board\nsign in here", 1.9, 1.3, 1.04));
     // C09: open HV fuse bases on a bracket in front of the bushings (fuse-links at 3.02-3.32 m, >= 3.0 m), the HV/LV
@@ -325,8 +325,8 @@ const BUILDERS = {
     s.effects.fuses = () => (striker.visible = false);
     add(s, box(0.5, 1.2, 0.3, MAT.cabinet, -1.6, 0, -0.2), { obstacle: true }); // HV switch / LV breaker drive
     const isolator = target(s, "isolator", box(0.08, 0.25, 0.08, MAT.red, -1.6, 0.95, -0.01));
-    isolator.userData.label = "HV switch and LV breaker of T2";
-    infoBoard(s, "T2 HV / LV", -1.6, 1.45, -0.04);
+    isolator.userData.label = "HV switch and LV breaker of T3";
+    infoBoard(s, "T3 HV / LV", -1.6, 1.45, -0.04);
     target(s, "test_point", new THREE.Object3D()).position.set(0, 2.8, -0.35);
     const earth = target(s, "earth_point", box(0.1, 0.1, 0.05, EARTH_LEAD, 0.7, 0.35, -0.38));
     earth.userData.label = "earth point";
@@ -905,7 +905,7 @@ const WINDSOCK = new THREE.MeshLambertMaterial({ color: 0xff5722, side: THREE.Do
 /**
  * Flickering flames: a cluster of cones (outer orange, inner yellow) along `width` at local (x, y, z). Visual only:
  * not a target, an obstacle or a live part, so the aim ray passes through to the seat of the fire. Returns
- * {group, update(t)}.
+ * {group, update(t, steady)}; `steady` (Reduce flashing) lets them stand still.
  */
 function flames(width, x, y, z) {
   const group = new THREE.Group();
@@ -924,8 +924,13 @@ function flames(width, x, y, z) {
     group.add(tongue);
     tongues.push({ tongue, phase: i * 1.7 });
   }
-  const update = (t) => {
+  const update = (t, steady = false) => {
     for (const { tongue, phase } of tongues) {
+      if (steady) {
+        tongue.scale.setScalar(1);
+        tongue.rotation.z = 0;
+        continue;
+      }
       const s = 0.8 + 0.25 * Math.sin(t * 11 + phase) + 0.1 * Math.sin(t * 23 + phase * 2);
       tongue.scale.set(1, s, 1);
       tongue.rotation.z = 0.12 * Math.sin(t * 5 + phase);
@@ -965,6 +970,14 @@ function smokePlume(x, y, z, { puffs = 12, rise = 2.2, drift = 0.9 } = {}) {
   return { group, update, setDensity };
 }
 
+/**
+ * Intensity of C11's firelight at `t` seconds: it sways 2.4 times a second by less than a tenth in all, so it never
+ * counts as a flash (WCAG 2.3.1), and stands still with "Reduce flashing" (T-381; as FireLight in version 3).
+ */
+export function fireLight(t, steady = false) {
+  return steady ? 2.2 : 2.2 * (1 + 0.045 * Math.sin(t * 15));
+}
+
 /** C11: an outdoor 240 V auxiliary cabinet burning at its base, with a fire alarm call point, the upstream feeder
  * pillar a few metres away (a safe place to isolate from) and a windsock showing the wind blowing from the walkway
  * (+z) towards the cabinet, so a trainee in front has the wind at their back. The cabinet stays closed: no bare live
@@ -987,9 +1000,10 @@ BUILDERS.fire_cabinet = (s) => {
   seat.userData.facing = new THREE.Vector3(0, 0, 1);
   const fire = flames(0.8, 0, 0.22, 0.25);
   s.group.add(fire.group);
+  s.fire = { label: "burning cabinet", object: fire.group, out: "fire_base" }; // the heat rule (gameFire)
   const smoke = smokePlume(0, 0.9, 0.1);
   s.group.add(smoke.group);
-  const light = new THREE.PointLight(0xff7a1a, 2.5, 4, 2); // firelight on the ground and the cabinet
+  const light = new THREE.PointLight(0xff7a1a, fireLight(0), 4, 2); // firelight on the ground and the cabinet
   light.position.set(0, 0.6, 0.6);
   s.group.add(light);
 
@@ -1018,10 +1032,10 @@ BUILDERS.fire_cabinet = (s) => {
   add(s, sock);
 
   let out = false;
-  s.animate = (dt, t) => {
-    if (!out) fire.update(t);
+  s.animate = (dt, t, reduced = false) => {
+    if (!out) fire.update(t, reduced);
     smoke.update(t);
-    light.intensity = out ? 0 : 2.2 + 0.6 * Math.sin(t * 17) + 0.3 * Math.sin(t * 29);
+    light.intensity = out ? 0 : fireLight(t, reduced);
   };
   s.effects.fire_base = () => {
     out = true;
@@ -1105,6 +1119,14 @@ export function gameTarget(obj) {
  * again after each effect, so a target that moves (the C10 casualty collapsing) carries its marker and distances. */
 export function gameTargets(s) {
   return Object.fromEntries(Object.entries(s.targets).map(([name, obj]) => [name, gameTarget(obj)]));
+}
+
+/** The fire of a station as the rules see it (game.js checkFires), or undefined: the world box of its visible flames at
+ * rest and the step target that puts them out. */
+export function gameFire(s) {
+  if (!s.fire) return undefined;
+  const { min, max } = new THREE.Box3().setFromObject(s.fire.object);
+  return { label: s.fire.label, box: { min: { x: min.x, y: min.y, z: min.z }, max: { x: max.x, y: max.y, z: max.z } }, out: s.fire.out };
 }
 
 /** Build the station for `kase` at a layout slot; live parts carry the case's voltage key. */

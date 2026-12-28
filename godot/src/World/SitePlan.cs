@@ -380,6 +380,42 @@ namespace HvGame.World
             }
         }
 
+        /// <summary>What is fixed to the tank already: signs, radiators and bushings (<see cref="EquipmentDetails.Tank"/>).</summary>
+        public List<EquipmentDetails.Extent> OnTank()
+        {
+            var taken = new List<EquipmentDetails.Extent>();
+            void Add(double x, double y, double z, double w, double h, double d) =>
+                taken.Add(new EquipmentDetails.Extent(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2));
+            foreach (var sign in _signs)
+            {
+                if (sign.Mount == SignMount.Tank)
+                {
+                    var across = Math.Abs(sign.Front.X) > 0.5;
+                    Add(sign.X, sign.Y - sign.H / 2, sign.Z, across ? 0.02 : sign.W, sign.H, across ? sign.W : 0.02);
+                }
+            }
+            foreach (var p in _parts)
+            {
+                if (p.Surface == Surface.Weathered && p.Name != TankName || p.Kind is SitePartKind.Live or SitePartKind.Insulator)
+                {
+                    Add(p.X, p.Y, p.Z, p.W, p.H, p.D);
+                }
+            }
+            return taken;
+        }
+
+        /// <summary>What stands on the ground, for the soft shade at its foot (<see cref="ContactShade"/>).</summary>
+        public IEnumerable<ContactShade.Foot> Feet()
+        {
+            foreach (var p in _parts)
+            {
+                if (p.Kind == SitePartKind.Structure && p.Y == 0 || p.Solid && p.Shape == SiteShape.Cylinder)
+                {
+                    yield return new ContactShade.Foot(p.X, p.Z, p.W / 2, p.D / 2, p.Name == TankName ? SlabH : 0);
+                }
+            }
+        }
+
         /// <summary>The transformer tank (the part the <c>overheat</c> emergency effect makes glow).</summary>
         public SitePart Tank => _parts.Find(p => p.Name == TankName)!;
 

@@ -28,8 +28,8 @@ Each requirement of the assignment, its status and where it is implemented. Stat
 
 | Rule | Where |
 |---|---|
-| 3 lives; electrocution = live working zone (24 kV ≤ 0.22 m, LV contact, touching a casualty in contact) | `MAX_LIVES`, `electrocute` and `respawn` in `web/js/game.js`; sequence in `main.js`, `player.js`, `scene.js` `Lightning`; hearts in `hud.js` |
-| Penalties: live zone 40, no PPE 20, wrong answer 15, missing items 10, unsuitable item 10, out of order 5, too close 5, outage 100 (row = 0) | `PENALTY` in `web/js/game.js`; [User guide](user-guide.md#penalties-and-score) |
+| 3 lives; electrocution = live working zone (24 kV ≤ 0.22 m, LV contact, touching a casualty in contact) or clothes on fire (C11: ≤ 0.15 m from the flames, game value) | `MAX_LIVES`, `electrocute`, `burn` and `respawn` in `web/js/game.js`; sequence in `main.js`, `player.js`, `scene.js` `Lightning`; hearts in `hud.js` |
+| Penalties: live zone 40, clothes on fire 40, no PPE 20, wrong answer 15, missing items 10, unsuitable item 10, out of order 5, too close 5, heat of a fire 5, outage 100 (row = 0) | `PENALTY` in `web/js/game.js`; [User guide](user-guide.md#penalties-and-score) |
 | Clocks: route = base + per step × steps of the 5 cases; emergency = base + per step × its steps; route clock pauses during the emergency and while overlays are open | `allowedSeconds`, `tick` in `game.js`; values in `timing` ([Case pool](cases.md#timing)) |
 | Emergency time-out = outage (row scores 0, no life lost, blackout); route time-out ends the run (*Time is up*) | `outage`, `tick` in `game.js`; `main.js` |
 | Only completed stations score; pass = no game over, no time-out, all stations and the emergency completed, ≥ 80 % | `score` and `report` in `game.js` (`passed`; the pass mark is `pass_percent` in `cases/pool.yaml`), `report` in `web/js/ui.js` |

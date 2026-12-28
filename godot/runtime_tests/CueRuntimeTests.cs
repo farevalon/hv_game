@@ -207,6 +207,17 @@ namespace HvGame.RuntimeTests
             AssertThat(main.World!.Actions.View == ViewMode.First && ui.Settings.View == ViewMode.First).IsTrue();
             Box(StartModel.ThirdPersonLabel).ButtonPressed = true;
             AssertThat(main.World.Actions.View == ViewMode.Third && ui.Settings.View == ViewMode.Third).IsTrue();
+            var view = main.GetViewport();
+            foreach (var level in new[] { QualityLevel.High, QualityLevel.Low, QualityLevel.Medium }) // T-376: at once
+            {
+                Box(StartModel.QualityLabels[(int)level]).ButtonPressed = true;
+                AssertThat(ui.Settings.Quality == level).IsTrue();
+                AssertThat(view.Msaa3D).IsEqual(level switch
+                {
+                    QualityLevel.Low => Viewport.Msaa.Disabled, QualityLevel.Medium => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X,
+                });
+                AssertThat(view.Scaling3DScale).IsEqual((float)GraphicsQuality.Of(level).Scale);
+            }
             ui.Command(UiKey.Mute);
             AssertThat(Box(StartModel.SoundLabel).ButtonPressed).IsFalse(); // M shows in the open screen
             AssertThat(RuntimeWorld.All<ZoneLegend>(ui.PanelOf(Dialog.Pause)).Count).IsEqual(1);

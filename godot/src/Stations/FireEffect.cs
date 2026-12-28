@@ -8,28 +8,35 @@ using HvGame.World;
 namespace HvGame.Stations
 {
     /// <summary>
-    /// C11's fire (stations.js:910 <c>flames</c>, :941 <c>smokePlume</c> and the firelight, :979-996): five flickering
-    /// tongues of cones (outer orange, inner yellow, additive) along 0.8 m at the cabinet's base, a rising smoke plume
+    /// C11's fire (stations.js:910 <c>flames</c>, :941 <c>smokePlume</c> and the firelight, :979-996): five soft
+    /// flames (<see cref="FlameLook"/>) along 0.8 m at the cabinet's base, a rising smoke plume
     /// drifting with the wind towards −z, and a flickering orange light. Visual only: not a target, an obstacle or a
     /// live part. <see cref="Out"/> puts it out (flames and light off, thin grey wisps).
     /// </summary>
     public partial class FireEffect : Node3D
     {
         // stations.js:977-996 positions (station frame) and sizes.
-        private const float FlameWidth = 0.8f;
         private static readonly Vector3 FlamesAt = new(0, 0.22f, 0.25f);
         private static readonly Vector3 SmokeAt = new(0, 0.9f, 0.1f);
         private static readonly Vector3 LightAt = new(0, 0.6f, 0.6f);
-        private const int Puffs = 12;
+        private const int Puffs = 18;
+        private const float PuffM = 0.54f; // v1's balls of 0.36 m; the outer third of a card is nearly clear
         private const float Rise = 2.2f, Drift = 0.9f;
 
-        private readonly List<(Node3D Tongue, float Phase)> _tongues = new();
-        private readonly List<(MeshInstance3D Puff, float Offset)> _puffs = new();
+        private readonly List<(MeshInstance3D Tongue, float Height)> _tongues = new();
+        private MultiMesh _puffs = null!;
+        private ShaderMaterial _flame = null!;
         private Node3D _flames = null!;
         private OmniLight3D _light = null!;
         private StandardMaterial3D _smoke = null!;
         private float _time;
         private float _density = 1;
+
+        /// <summary>"Reduce flashing": the flames and their light stand still.</summary>
+        public Func<bool> Reduced { get; set; } = () => false;
+
+        /// <summary>The flames; at rest they fill the box of the heat rule.</summary>
+        public Node3D Flames => _flames;
 
         /// <summary>True once the fire is out.</summary>
         public bool IsOut { get; private set; }
@@ -38,31 +45,39 @@ namespace HvGame.Stations
         {
             _flames = new Node3D { Name = "Flames", Position = FlamesAt };
             AddChild(_flames);
-            var outer = Additive(0xff6d00, 0.8f);
-            var inner = Additive(0xffd54f, 0.9f);
-            const int count = 5;
-            for (var i = 0; i < count; i++)
+            _flame = World.Flames.Material(byPlace: true);
+            var card = World.Flames.Card();
+            foreach (var (x, z, height) in FlameLook.Cabinet)
             {
-                var height = 0.45f + 0.25f * (float)Math.Pow(Math.Sin(i * 2.3), 2);
-                var tongue = new Node3D
+                var tongue = new MeshInstance3D
                 {
-                    Position = new Vector3(-FlameWidth / 2 + FlameWidth * (i + 0.5f) / count, 0, i % 2 * 0.06f),
+                    Mesh = card,
+                    MaterialOverride = _flame,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    Position = new Vector3(x, 0, z),
+                    Scale = new Vector3(2 * FlameLook.CabinetRadius, height, 2 * FlameLook.CabinetRadius),
+                    ExtraCullMargin = FlameLook.CabinetRadius, // the card turns towards the camera
                 };
-                tongue.AddChild(Cone(0.11f, height, outer, height / 2));
-                tongue.AddChild(Cone(0.06f, height * 0.6f, inner, height * 0.3f));
                 _flames.AddChild(tongue);
-                _tongues.Add((tongue, i * 1.7f));
+                _tongues.Add((tongue, height));
             }
-            var plume = new Node3D { Name = "Smoke", Position = SmokeAt };
-            AddChild(plume);
-            _smoke = Materials.Translucent(0x3d3d3d, 0.5f, depthWrite: false);
-            var puffMesh = new SphereMesh { Radius = 0.18f, Height = 0.36f, RadialSegments = 10, Rings = 8 };
-            for (var i = 0; i < Puffs; i++)
+            _smoke = World.Flames.Smoke(0x3d3d3d, 0.75f);
+            _puffs = new MultiMesh
             {
-                var puff = new MeshInstance3D { Mesh = puffMesh, MaterialOverride = _smoke };
-                plume.AddChild(puff);
-                _puffs.Add((puff, (float)i / Puffs));
-            }
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                Mesh = new QuadMesh { Size = new Vector2(PuffM, PuffM) },
+                InstanceCount = Puffs,
+            };
+            AddChild(new MultiMeshInstance3D
+            {
+                Name = "Smoke",
+                Position = SmokeAt,
+                Multimesh = _puffs,
+                MaterialOverride = _smoke,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                CustomAabb = new Aabb(new Vector3(-1, -0.6f, -Drift - 1), new Vector3(2, Rise + 1.6f, Drift + 2)),
+            });
             _light = new OmniLight3D
             {
                 Name = "Firelight",
@@ -81,21 +96,25 @@ namespace HvGame.Stations
             var t = _time;
             if (!IsOut)
             {
-                foreach (var (tongue, phase) in _tongues)
+                var steady = Reduced();
+                World.Flames.SetClock(_flame, steady ? 0 : t);
+                for (var i = 0; i < _tongues.Count; i++)
                 {
-                    var s = 0.8f + 0.25f * Mathf.Sin(t * 11 + phase) + 0.1f * Mathf.Sin(t * 23 + phase * 2);
-                    tongue.Scale = new Vector3(1, s, 1);
-                    tongue.Rotation = new Vector3(0, 0, 0.12f * Mathf.Sin(t * 5 + phase));
+                    var (tongue, height) = _tongues[i];
+                    tongue.Scale = tongue.Scale with { Y = height * (float)FlameLook.Sway(t, i, steady) };
                 }
-                _light.LightEnergy = (float)SceneLight.Energy(2.2 + 0.6 * Math.Sin(t * 17) + 0.3 * Math.Sin(t * 29));
+                _light.LightEnergy = (float)SceneLight.Energy(FireLight.At(t, steady));
             }
-            foreach (var (puff, offset) in _puffs)
+            for (var i = 0; i < Puffs; i++)
             {
+                var offset = (float)i / Puffs;
                 var k = (t * 0.35f + offset) % 1f; // 0 at the seat of the fire, 1 at the top of the plume
-                puff.Position = new Vector3(0.15f * Mathf.Sin((offset + k) * 6), k * Rise, -k * Drift);
                 var scale = 0.6f + 2.2f * k;
-                puff.Scale = new Vector3(scale, scale, scale);
-                puff.Visible = offset < _density;
+                _puffs.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new Vector3(scale, scale, scale)),
+                    new Vector3(0.15f * Mathf.Sin((offset + k) * 6), k * Rise, -k * Drift)));
+                // Each puff comes and goes softly, thinner towards the top.
+                var alpha = offset < _density ? Mathf.Min(1, k / 0.12f) * Mathf.Min(1, (1 - k) / 0.6f) : 0;
+                _puffs.SetInstanceColor(i, new Color(1, 1, 1, alpha));
             }
         }
 
@@ -108,21 +127,5 @@ namespace HvGame.Stations
             _density = 0.4f;
             _smoke.AlbedoColor = Materials.Srgb(0x9e9e9e, 0.12f + 0.3f * _density);
         }
-
-        private static StandardMaterial3D Additive(uint colour, float alpha) => new()
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoColor = Materials.Displayed(colour, alpha),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
-        };
-
-        private static MeshInstance3D Cone(float radius, float height, Material material, float y) => new()
-        {
-            Mesh = new CylinderMesh { TopRadius = 0, BottomRadius = radius, Height = height, RadialSegments = 8, Rings = 1 },
-            MaterialOverride = material,
-            Position = new Vector3(0, y, 0),
-        };
     }
 }

@@ -3,11 +3,14 @@
 // Safety rule: what is sent during play holds what already happened (finished stations, the current station's
 // mistakes so far, the failure) and never the steps, answers or recommendation of the station still being played.
 import { distanceToBox } from "./zones.js";
+import { BURN_ADVICE } from "./game.js";
 
 /** Penalty kinds (game.js PENALTY / result events) that get an offer, with the flame's short line. */
 export const OFFER_LINES = Object.freeze({
   wrong_answer: "That answer was not safe.",
   live_zone: "You were electrocuted.",
+  burned: "Your clothes caught fire.",
+  heat: "That was too close to the fire.",
   no_ppe: "You entered a vicinity zone without the PPE.",
   order: "That was out of order.",
   unsafe_item: "That equipment is not suitable.",
@@ -16,6 +19,8 @@ export const OFFER_LINES = Object.freeze({
   outage: "The substation tripped (time out).",
 });
 export const OFFER_SECONDS = 30; // an offer stays open this long (or until the next station)
+const SAY_AFTER_S = 3.5; // the flame's line comes after the game's own message
+const SAY_AFTER_BURN_S = 9.5; // after the restart message, which repeats what to do when clothes burn (9 s, game.js respawn)
 export const FLAME_RADIUS_M = 1.2; // the flame floats this far from the player when it offers
 export const FLAME_HEIGHT_M = 1.5; // height of the flame's centre above the ground
 const MARGIN_M = 0.3; // the flame keeps this much more than the vicinity distance from every live part
@@ -38,6 +43,11 @@ export function offerFor(event) {
   return line ? { kind: event.kind, line, question: "Want to know why?" } : null;
 }
 
+/** Seconds between showing an offer and the flame's line in the message panel, so that it never replaces first aid. */
+export function offerSayDelay(kind) {
+  return kind === "burned" ? SAY_AFTER_BURN_S : SAY_AFTER_S;
+}
+
 /** The pool's voltage level named in `text` ("24 kV", "460 V"), else the case's level. */
 export function voltageFor(text, pool, kase) {
   const levels = Object.values(pool.voltages);
@@ -50,6 +60,12 @@ export function ruleText(level, pool) {
   const labels = Object.fromEntries(pool.items.map((i) => [i.id, i.label]));
   const dl = level.dl_m > 0 ? `${level.dl_m} m` : "contact with bare live parts";
   return `${level.label}: live working zone ${dl} (never enter it); vicinity zone ${level.dv_m} m, only with: ${level.required_ppe.map((id) => labels[id] ?? id).join(", ")}.`;
+}
+
+/** The pool's rule for open flames, in words; after a burn with what to do when clothes burn. */
+export function fireRuleText(pool, kind) {
+  const advice = kind === "burned" ? ` If your clothes burn: ${BURN_ADVICE}` : "";
+  return pool.fire ? `Open flames: closer than ${pool.fire.heat_m} m is too hot; within ${pool.fire.burn_m} m of the flames clothes catch fire (game values, not safe distances).${advice}` : advice.trim();
 }
 
 /**
@@ -69,7 +85,7 @@ export function failureContext(game, caseIndex, event) {
     text: clip(event.text, 800),
     case: clip(game.results[caseIndex]?.title ?? kase.title, 160),
     voltage: level?.label ?? "",
-    rule: clip(ruleText(level, game.pool), 800),
+    rule: clip(event.kind === "burned" || event.kind === "heat" ? fireRuleText(game.pool, event.kind) : ruleText(level, game.pool), 800),
     explanation: clip(explanation, 800),
   };
 }

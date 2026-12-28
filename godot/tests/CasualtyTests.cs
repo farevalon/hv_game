@@ -104,6 +104,24 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void WithReduceFlashingTheSparksAreSteadyAndFaint()
+        {
+            var motion = new CasualtyMotion(new Random(7));
+            var sparks = motion.Sparks;
+            for (var i = 0; i < 600; i++)
+            {
+                motion.Update(Dt, i * Dt, reduced: true);
+                Assert.That((sparks.Visible, sparks.Flash, sparks.Opacity, sparks.Count), Is.EqualTo((true, false, SparkBursts.SteadyOpacity, 4)));
+            }
+            var before = sparks.Positions.ToArray();
+            motion.Update(Dt, 10, reduced: true);
+            Assert.That(sparks.Positions, Is.EqualTo(before), "they stand still");
+            motion.Go(CasualtyState.Down);
+            motion.Update(Dt, 11, reduced: true);
+            Assert.That(sparks.Visible, Is.False, "no sparks once the supply is off");
+        }
+
+        [Test]
         public void TheSparksAreShortSmallAndIntermittentAndStopForGood()
         {
             var motion = new CasualtyMotion(new Random(7));

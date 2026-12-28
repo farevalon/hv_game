@@ -17,6 +17,8 @@ What the agent can and cannot see of a case:
   ``current_case`` id; ``case_ids`` maps a bare station title to its id as a fallback). General text that names
   no case (e.g. the thermography basics) stays searchable: it is the standard, not the station's solution, so the
   guarantee is "no excerpt that names the current case", not "nothing related to it".
+- Some stations share their answers (``SHARED_ANSWERS``: the cabinet fires C11 and E04, the thermography cases C06
+  and C12). Playing one of them withholds the chunks and pool values of the whole group (``withheld_with``).
 """
 
 from __future__ import annotations
@@ -34,6 +36,15 @@ MAX_CHUNK_CHARS = 1600
 """Chunks longer than this are split at paragraph boundaries (tables and lists stay whole when they fit)."""
 DOCS_PAGE = "safety-basis/"
 """The page in the docs site; the game at /play/ links to ``../safety-basis/#anchor``."""
+
+SHARED_ANSWERS = (frozenset({"C11", "E04"}), frozenset({"C06", "C12"}))
+"""Groups of stations whose sections give away each other's answers: C11 and E04 (alarm, isolate upstream, CO2 and its
+distance), C06 and C12 (IR window with the door closed, report, repair with the power off)."""
+
+THERMOGRAPHY_CASES = frozenset({"C06", "C12"})
+"""While one of these is played, the pool's thermography bands (the answer to "how severe?") are withheld."""
+ITEM_CASES = {"co2_extinguisher": frozenset({"C11", "E04"}), "water_extinguisher": frozenset({"C11", "E04"})}
+"""Items whose description answers a station (which extinguisher, from where): withheld while it is played."""
 
 _CASE_ID = re.compile(r"\b([CE]\d{2})\b")
 _PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
@@ -135,6 +146,13 @@ def pool_values(pool: Pool) -> dict:
         },
         "timing": pool.timing.model_dump(mode="json"),
         "pass_percent": pool.pass_percent,
+        "fire": {
+            **pool.fire.model_dump(mode="json"),
+            "note": "game values, from the body surface to the visible flames; not safe distances",
+            "cases": [case.id for case in pool.cases if case.station == "fire_cabinet"],
+        }
+        if pool.fire
+        else None,
         "thermography": pool.thermography.model_dump(mode="json") if pool.thermography else None,
     }
 
@@ -142,6 +160,12 @@ def pool_values(pool: Pool) -> dict:
 def case_ids(pool: Pool) -> dict[str, str]:
     """``{title: id}`` of every case and emergency: the game names the station being played by its title."""
     return {case.title: case.id for case in [*pool.cases, *pool.emergencies]}
+
+
+def withheld_with(case_id: str) -> frozenset[str]:
+    """The ids withheld while ``case_id`` is played: itself and the stations that share its answers; "" gives none."""
+    group = {case_id} if case_id else set()
+    return frozenset(group.union(*(shared for shared in SHARED_ANSWERS if case_id in shared)))
 
 
 def tag_cases(chunks: list[dict], titles: dict[str, str]) -> list[dict]:

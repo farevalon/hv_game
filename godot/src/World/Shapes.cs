@@ -16,6 +16,10 @@ namespace HvGame.World
         /// </summary>
         public static Node3D Box(string name, double w, double h, double d, Material material)
         {
+            if (EquipmentDetails.IsRounded(Materials.SurfaceOf(material), w, h, d))
+            {
+                return Rounded(name, w, h, d, material); // the same extent, softer edges
+            }
             var mesh = new MeshInstance3D
             {
                 Name = name,
@@ -73,22 +77,43 @@ namespace HvGame.World
 
         /// <summary>
         /// A post insulator of core radius r and height h, bottom at the origin: scene.js:99 <c>insulator</c>'s sheds
-        /// (one every 9 cm, 2.2 × the core radius) as flat discs on the core.
+        /// (one every 9 cm, 2.2 × the core radius), turned as glazed porcelain, with a steel foot and an aluminium cap.
         /// </summary>
         public static Node3D Insulator(string name, double r, double h, Material material)
         {
             var root = new Node3D { Name = name };
-            root.AddChild(Cylinder("Core", 2 * r, h, material, 10));
-            var sheds = System.Math.Max(2, (int)System.Math.Round((h - 0.08) / 0.09));
-            var pitch = (h - 0.08) / sheds;
-            var shed = System.Math.Max(r * 2.2, r + 0.04);
-            for (var i = 0; i < sheds; i++)
-            {
-                var holder = Cylinder("Shed", 2 * shed, pitch * 0.25, material, 14);
-                holder.Position = new Vector3(0, (float)(0.04 + i * pitch + pitch * 0.4), 0);
-                root.AddChild(holder);
-            }
+            root.AddChild(Smooth("Porcelain", SmoothShapes.Turned(SmoothShapes.InsulatorOutline(r, h)), material));
+            root.AddChild(Cylinder("Foot", 2.5 * r, 0.035, Materials.For(Look.Steel), 14));
+            var cap = Cylinder("Cap", 2.4 * r, 0.03, Materials.For(Look.Aluminium), 14);
+            cap.Position = new Vector3(0, (float)h - 0.03f, 0);
+            root.AddChild(cap);
             return root;
+        }
+
+        private static Node3D Rounded(string name, double w, double h, double d, Material material)
+        {
+            var shape = SmoothShapes.RoundedBox(w, h, d, System.Math.Min(EquipmentDetails.EdgeRadiusM, 0.35 * System.Math.Min(w, System.Math.Min(h, d))));
+            var mesh = Smooth(name, shape, material);
+            mesh.Position = new Vector3(0, (float)h / 2, 0);
+            return Wrap(mesh);
+        }
+
+        /// <summary>A node showing <paramref name="shape"/> about its own origin.</summary>
+        private static MeshInstance3D Smooth(string name, SmoothShapes shape, Material material)
+        {
+            var v = shape.Vertices;
+            static Vector3 Of(System.Numerics.Vector3 p) => new(p.X, p.Y, p.Z);
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = v.ConvertAll(p => Of(p.Point)).ToArray();
+            arrays[(int)Mesh.ArrayType.Normal] = v.ConvertAll(p => Of(p.Normal)).ToArray();
+            arrays[(int)Mesh.ArrayType.Tangent] = System.Linq.Enumerable.ToArray(
+                System.Linq.Enumerable.SelectMany(v, p => new[] { p.Right.X, p.Right.Y, p.Right.Z, 1f }));
+            arrays[(int)Mesh.ArrayType.TexUV] = v.ConvertAll(p => new Vector2(p.Uv.X, p.Uv.Y)).ToArray();
+            arrays[(int)Mesh.ArrayType.Index] = shape.Triangles.ToArray();
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            return new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material };
         }
 
         /// <summary>
@@ -119,7 +144,8 @@ namespace HvGame.World
             {
                 Name = "Board",
                 Mesh = new BoxMesh { Size = new Vector3((float)w, (float)h, 0.01f) },
-                MaterialOverride = Materials.Unshaded(warning ? SignArt.WarningBoard : SignArt.InfoBoard),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = Materials.SharedUnshaded(warning ? SignArt.WarningBoard : SignArt.InfoBoard),
             });
             var z = 0.006f; // each layer 1 mm in front of the last
             if (warning)
@@ -161,9 +187,55 @@ namespace HvGame.World
             arrays[(int)Mesh.ArrayType.Index] = Geometry2D.TriangulatePolygon(outline);
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            var material = Materials.Unshaded(colour);
-            material.CullMode = BaseMaterial3D.CullModeEnum.Disabled; // whatever the triangulation's winding
-            return new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, Position = new Vector3(0, 0, z) };
+            return new MeshInstance3D
+            {
+                Name = name,
+                Mesh = mesh,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = Materials.SharedUnshaded(colour, doubleSided: true), // whatever the triangulation's winding
+                Position = new Vector3(0, 0, z),
+            };
+        }
+
+        /// <summary>A display-only part of the equipment (<see cref="EquipmentDetails"/>), without a collider.</summary>
+        public static Node3D Detail(EquipmentDetails.Box d)
+        {
+            var material = Materials.For(d.Look);
+            var node = d.Large && d.Look.Surface != Surface.Plain ? Rounded("Detail", d.W, d.H, d.D, material) : Box("Detail", d.W, d.H, d.D, material);
+            node.Position = new Vector3((float)d.X, (float)d.Y, (float)d.Z);
+            if (!d.Large)
+            {
+                MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // too small to matter
+            }
+            return node;
+        }
+
+        /// <summary>The soft dark rims on the ground around <paramref name="feet"/> (<see cref="ContactShade"/>), in one mesh.</summary>
+        public static MeshInstance3D Contact(System.Collections.Generic.IEnumerable<ContactShade.Foot> feet)
+        {
+            var mesh = new ArrayMesh();
+            var points = ContactShade.Triangles(feet);
+            if (points.Count > 0)
+            {
+                var arrays = new Godot.Collections.Array();
+                arrays.Resize((int)Mesh.ArrayType.Max);
+                arrays[(int)Mesh.ArrayType.Vertex] = points.ConvertAll(p => new Vector3((float)p.X, (float)p.Y, (float)p.Z)).ToArray();
+                arrays[(int)Mesh.ArrayType.Color] = points.ConvertAll(p => new Color(0, 0, 0, (float)p.Alpha)).ToArray();
+                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            }
+            return new MeshInstance3D
+            {
+                Name = "Contact shade",
+                Mesh = mesh,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    VertexColorUseAsAlbedo = true,
+                    RenderPriority = -2, // on the ground, below everything else that is see-through
+                },
+            };
         }
 
         /// <summary>

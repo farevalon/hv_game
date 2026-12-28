@@ -197,14 +197,15 @@ test("violations and a route time-out are listed; the list is capped", () => {
 /** A 2D context that records the text, strokes and filled rectangles drawn; measureText approximates widths. */
 function fakeContext() {
   const texts = [];
+  const placed = []; // {text, x, y, align, size} per fillText()
   const strokes = []; // {style, dashed, points} per stroke()
   const fills = []; // fillStyle per fillRect()
   let dash = [];
   let points = [];
-  const ctx = new Proxy({ texts, strokes, fills, font: "10px x" }, {
+  const ctx = new Proxy({ texts, placed, strokes, fills, font: "10px x" }, {
     get(target, key) {
       if (key in target) return target[key];
-      if (key === "fillText") return (t) => texts.push(String(t));
+      if (key === "fillText") return (t, x, y) => { texts.push(String(t)); placed.push({ text: String(t), x, y, align: target.textAlign, size: Number.parseInt(target.font.match(/(\d+)px/)?.[1] ?? "10", 10) }); };
       if (key === "setLineDash") return (d) => { dash = d; };
       if (key === "beginPath") return () => { points = []; };
       if (key === "moveTo" || key === "lineTo") return (x, y) => points.push({ x, y });
@@ -228,7 +229,7 @@ test("drawScada writes the labels, the bay and the alarms without a browser", ()
   const all = ctx.texts.join("\n");
   assert.match(all, /T1 24 kV \/ 460 V/);
   assert.match(all, /Q2 breaker/);
-  assert.match(all, /WORK BAY C07/);
+  assert.match(all, /WORK BAY\nC07/);
   assert.match(all, /No alarms/);
   finishCase(game);
   finishCase(game);
@@ -430,4 +431,52 @@ test("the pool's emergency texts name the devices the diagram draws (F3, F5, Q2,
     if (e.effect === "smoke") { assert.match(texts(e), /LV panel/, `${e.id} names the LV panel`); checked += 1; }
   }
   assert.ok(checked >= 4, "the pool still has the emergencies the diagram models");
+});
+
+test("a station's own transformer never has the name of one on the diagram (T-383)", () => {
+  // The diagram draws its transformers in service, so a route case that isolates "T2" would contradict the kiosk screen.
+  // Only an emergency works on the diagram's transformers, and then on the one of its voltage.
+  const drawn = new Map(Object.values(scadaModel(makeGame()).devices)
+    .filter((d) => d.kind === "transformer").map((d) => [d.label.split(" ")[0], d.label]));
+  assert.deepEqual([...drawn.keys()], ["T1", "T2"]);
+  const strings = (v) => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(strings) : []);
+  const named = (v) => [...new Set(strings(v).flatMap((s) => s.match(/\bT\d+\b/g) ?? []))];
+  for (const kase of pool.cases) {
+    for (const name of named(kase)) assert.ok(!drawn.has(name), `${kase.id} names ${name}, the diagram's ${drawn.get(name)}`);
+  }
+  for (const e of pool.emergencies) {
+    for (const name of named(e)) {
+      assert.ok(drawn.get(name)?.startsWith(`${name} ${pool.voltages[e.voltage].label} /`), `${e.id} names ${name}, the diagram has ${drawn.get(name)}`);
+    }
+  }
+  assert.deepEqual(named(byId("C09")), ["T3"]);
+  // The signs and target labels of the stations, in the browser game and in version 3.
+  for (const file of ["web/js/stations.js", "godot/src/Stations/StationTemplates.cs", "godot/src/Stations/PoolStationTemplates.cs"]) {
+    const source = readFileSync(new URL(`../../${file}`, import.meta.url), "utf8").replaceAll("\\n", " ");
+    for (const name of named(source)) assert.ok(!drawn.has(name), `${file} names ${name}, the diagram's ${drawn.get(name)}`);
+  }
+});
+
+test("the work bay's label and flags end before the alarm list for every case (T-389)", () => {
+  for (const kase of pool.cases) {
+    const game = makeGame([kase.id, "C01", "C07"].filter((id, i, all) => all.indexOf(id) === i));
+    for (const isolated of [false, true]) {
+      if (isolated) game.deenergised.add(0);
+      // The kiosk's canvas and the full-screen view, which style.css keeps at 2.2 : 1 at every size.
+      for (const [w, h] of [[1024, 440], [1246, 566], [1914, 870]]) {
+        const ctx = fakeContext();
+        const model = scadaModel(game);
+        model.bay.flags = isolated ? ["ISOLATED", "EARTHED"] : ["LOCKED", "not proven dead"]; // the longest pair
+        drawScada(ctx, model, w, h);
+        const at = `${kase.id} ${w}x${h}`;
+        assert.match(ctx.texts.join(" "), new RegExp(`WORK BAY ${kase.id}`), at);
+        const bay = ctx.placed.filter((t) => t.text.includes("WORK BAY") || t.text === kase.id || model.bay.flags.includes(t.text));
+        for (const t of bay) assert.ok(t.x + t.text.length * t.size * 0.62 < w * 0.6, `${at}: "${t.text}" runs into the alarm list`);
+        // Nothing of it lies on a busbar.
+        for (const s of ctx.strokes.filter((l) => l.points.length === 2 && l.points[0].y === l.points[1].y && l.points[1].x - l.points[0].x > w * 0.2)) {
+          for (const t of bay) assert.ok(Math.abs(t.y - s.points[0].y) > t.size * 0.5, `${at}: "${t.text}" on a busbar`);
+        }
+      }
+    }
+  }
 });

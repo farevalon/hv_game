@@ -23,7 +23,12 @@ const POS = {
   f5: { u: 0.1, v: 0.67, end: 0.75 }, panel: { u: 0.3, v: 0.67, end: 0.75 }, t2: { u: 0.54, v: 0.71, end: 0.84 },
   bus240: { v: 0.84, from: 0.44, to: 0.96 },
 };
-const BAY = { bus24: { u: 0.8, v: 0.39, end: 0.47 }, bus460: { u: 0.8, v: 0.67, end: 0.75 }, bus240: { u: 0.8, v: 0.9, end: 0.97 } };
+/** The work bay per busbar. `stacked`: its label in two lines, as one line would run into the alarm list; on the 240 V
+ * busbar there is no room above it, but more to the left. */
+const BAY = {
+  bus24: { u: 0.78, v: 0.39, end: 0.47, stacked: true }, bus460: { u: 0.78, v: 0.67, end: 0.75, stacked: true },
+  bus240: { u: 0.7, v: 0.9, end: 0.97, stacked: false },
+};
 
 /** m:ss for a clock in seconds. */
 function clockText(seconds) {
@@ -192,8 +197,9 @@ function drawDiagram(ctx, model, area, unit, font) {
     line(X(p.from), Y(p.v), X(p.to), Y(p.v), style.stroke, style.dashed, lw * 2.2);
     label(device.label, X(p.to), Y(p.v) - unit * 0.025, { align: "right", colour: MUTED, scale: 0.026 });
   };
-  /** Outgoing feeder or bay: from the busbar down through the switch to an arrow, label on the right. */
-  const outgoing = (device, p, name = device.label) => {
+  /** Outgoing feeder or bay: from the busbar down through the switch to an arrow, label on the right (`above`: a line
+   * over it). */
+  const outgoing = (device, p, name = device.label, above = null) => {
     const x = X(p.u);
     const feed = look(model.devices[device.parent]); // the stub above the switch belongs to the busbar
     line(x, Y(POS[device.parent].v), x, Y(p.v) - size * 1.6, feed.stroke, feed.dashed);
@@ -203,6 +209,7 @@ function drawDiagram(ctx, model, area, unit, font) {
     line(x, out.y, x, Y(p.end), out.stroke, out.dashed);
     arrow(x, Y(p.end), out.stroke);
     if (device.earthed) earth(x, (out.y + Y(p.end)) / 2, "#81c784");
+    if (above) label(above, x + size, Y(p.v) - unit * 0.034, { bold: true });
     label(name, x + size, Y(p.v), { bold: device.kind === "bay" });
     flags(device, x + size, Y(p.v));
   };
@@ -244,7 +251,11 @@ function drawDiagram(ctx, model, area, unit, font) {
   bus(d.bus240, POS.bus240);
 
   // Work bay of the current case on the busbar of its voltage (the case title is in the task panel).
-  if (model.bay) outgoing(model.bay, BAY[model.bay.parent], `WORK BAY ${model.bay.caseId}`);
+  if (model.bay) {
+    const at = BAY[model.bay.parent];
+    if (at.stacked) outgoing(model.bay, at, model.bay.caseId, "WORK BAY");
+    else outgoing(model.bay, at, `WORK BAY ${model.bay.caseId}`);
+  }
 }
 
 function drawLegend(ctx, at, unit, font) {

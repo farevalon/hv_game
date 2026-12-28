@@ -5,6 +5,7 @@ using Godot;
 using HvGame.Audio;
 using HvGame.Player;
 using HvGame.Rules;
+using HvGame.World;
 
 namespace HvGame.Ui
 {
@@ -44,9 +45,10 @@ namespace HvGame.Ui
             Name = "Backdrop", Color = UiTheme.Token("panel", Palette.BackdropAlpha), MouseFilter = MouseFilterEnum.Ignore,
         };
         private readonly ElectrocutionOverlay _overlay = new ElectrocutionOverlay();
+        private ViolationFlash _violation = new ViolationFlash();
+        private HeatGlow _heat = new HeatGlow();
         private Dialog? _shown;
         private string _questionKey = "";
-        private double _time;
 
         /// <summary>The UI, filling its parent.</summary>
         public UiRoot()
@@ -108,6 +110,12 @@ namespace HvGame.Ui
 
         /// <summary>The view was chosen in the options: the world's camera follows.</summary>
         public Action<ViewMode>? ViewChosen { get; set; }
+
+        /// <summary>The graphics quality was chosen in the options (the world shows it at once).</summary>
+        public Action<QualityLevel>? QualityChosen { get; set; }
+
+        /// <summary>The option for the remote desktop mouse changed (T-377).</summary>
+        public Action<bool>? RemoteMouseChosen { get; set; }
 
         /// <summary>Play pauses when the window loses the focus (off for scripted runs, whose window may never have it).</summary>
         public bool PauseOnFocusLoss { get; set; } = true;
@@ -181,6 +189,9 @@ namespace HvGame.Ui
             Flow.QuitRequested += () => QuitRequested?.Invoke();
             Audio.Attach(game, settings);
             _overlay.Reset();
+            _heat = new HeatGlow();
+            var violation = _violation = new ViolationFlash();
+            game.On("alarm", _ => violation.Trigger(Settings.ReduceFlash, game.Dying));
             _overlay.Reduced = settings.ReduceFlash;
             _shown = null;
             _scada.Reset();
@@ -208,14 +219,15 @@ namespace HvGame.Ui
             {
                 return;
             }
-            _time += delta;
             flow.Tick(delta);
             var game = flow.Game;
             _overlay.Choose(Settings.ReduceFlash, game.Dying); // on: at once; off: from the next sequence
             // main.js animateDeath: the death sequence does not run behind an overlay, except after a game over, where
             // the overlay runs on its own clock (the world passes dt = 0 to Game.Update once the run is finished).
-            var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver);
-            _flash.Show(frame);
+            var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver, game.Burning);
+            _flash.Show(frame, _violation.Tick(flow.BlocksPlay ? 0 : delta, Settings.ReduceFlash, game.Dying),
+                _heat.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.HeatAt != null && !game.Finished,
+                    game.Burning ? frame.Elapsed : -1, Settings.ReduceFlash));
             if (frame.Thud)
             {
                 Audio.Play("thud");
@@ -250,7 +262,7 @@ namespace HvGame.Ui
             _backdrop.Visible = dialog != Dialog.None;
             if (dialog == Dialog.Scada && _shown == Dialog.Scada)
             {
-                _scada.Show(flow.ScadaNow, Math.Floor(_time * 4) % 2 == 0); // active alarms blink at most twice a second
+                _scada.Show(Scada.Model(flow.Game), AlarmBlink.On(Time.GetTicksMsec() / 1000.0, Settings.ReduceFlash, flow.Game.Dying));
             }
             if (dialog == Dialog.Pause && _shown == Dialog.Pause)
             {
@@ -300,7 +312,7 @@ namespace HvGame.Ui
                     break;
                 case Dialog.Scada:
                     _scada.Reset();
-                    _scada.Show(flow.ScadaNow, true);
+                    _scada.Show(Scada.Model(flow.Game), true);
                     break;
             }
         }
@@ -338,8 +350,16 @@ namespace HvGame.Ui
                     Settings.View = on ? ViewMode.First : ViewMode.Third;
                     ViewChosen?.Invoke(Settings.View);
                     break;
+                case var quality when quality.StartsWith(OptionsBox.Quality, StringComparison.Ordinal):
+                    Settings.Quality = GraphicsQuality.Parse(quality[OptionsBox.Quality.Length..]);
+                    QualityChosen?.Invoke(Settings.Quality);
+                    break;
                 case "guide":
                     Flow?.SetGuide(on);
+                    break;
+                case OptionsBox.RemoteMouse:
+                    Settings.RemoteMouse = on;
+                    RemoteMouseChosen?.Invoke(on);
                     break;
                 case "reduce-flash":
                     Settings.ReduceFlash = on;

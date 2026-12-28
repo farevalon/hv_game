@@ -33,6 +33,17 @@
     <Compile Include="../src/World/SiteDimensions.cs" Link="Game/World/SiteDimensions.cs" />
     <Compile Include="../src/World/Surface.cs" Link="Game/World/Surface.cs" />
     <Compile Include="../src/World/SceneLight.cs" Link="Game/World/SceneLight.cs" />
+    <Compile Include="../src/Run/BenchmarkPlan.cs" Link="Game/Run/BenchmarkPlan.cs" />
+    <Compile Include="../src/World/SmoothShapes.cs" Link="Game/World/SmoothShapes.cs" />
+    <Compile Include="../src/World/MetalRelief.cs" Link="Game/World/MetalRelief.cs" />
+    <Compile Include="../src/World/Weathering.cs" Link="Game/World/Weathering.cs" />
+    <Compile Include="../src/World/EquipmentDetails.cs" Link="Game/World/EquipmentDetails.cs" />
+    <Compile Include="../src/Stations/StationDetails.cs" Link="Game/Stations/StationDetails.cs" />
+    <Compile Include="../src/World/SkyImage.cs" Link="Game/World/SkyImage.cs" />
+    <Compile Include="../src/World/MetricUv.cs" Link="Game/World/MetricUv.cs" />
+    <Compile Include="../src/World/ContactShade.cs" Link="Game/World/ContactShade.cs" />
+    <Compile Include="../src/World/GraphicsQuality.cs" Link="Game/World/GraphicsQuality.cs" />
+    <Compile Include="../src/World/FlameLook.cs" Link="Game/World/FlameLook.cs" />
     <Compile Include="../src/World/SignArt.cs" Link="Game/World/SignArt.cs" />
     <Compile Include="../src/World/Look.cs" Link="Game/World/Look.cs" />
     <Compile Include="../src/World/PhysicsLayers.cs" Link="Game/World/PhysicsLayers.cs" />
@@ -41,15 +52,38 @@
     <Compile Include="../src/Stations/StationTemplates.cs" Link="Game/Stations/StationTemplates.cs" />
     <Compile Include="../src/Stations/PoolStationTemplates.cs" Link="Game/Stations/PoolStationTemplates.cs" />
     <Compile Include="../src/Stations/CasualtyFigure.cs" Link="Game/Stations/CasualtyFigure.cs" />
+    <Compile Include="../src/Stations/CasualtyRig.cs" Link="Game/Stations/CasualtyRig.cs" />
     <Compile Include="../src/Player/PlayerMotion.cs" Link="Game/Player/PlayerMotion.cs" />
     <Compile Include="../src/Player/ThirdPersonCamera.cs" Link="Game/Player/ThirdPersonCamera.cs" />
+    <Compile Include="../src/Player/WorkerLook.cs" Link="Game/Player/WorkerLook.cs" />
+    <Compile Include="../src/Player/WorkerMesh.cs" Link="Game/Player/WorkerMesh.cs" />
+    <Compile Include="../src/Player/WorkerShape.cs" Link="Game/Player/WorkerShape.cs" />
+    <Compile Include="../src/Player/WorkerHold.cs" Link="Game/Player/WorkerHold.cs" />
+    <Compile Include="../src/Player/WorkerMotion.cs" Link="Game/Player/WorkerMotion.cs" />
+    <Compile Include="../src/Player/ShadeSpots.cs" Link="Game/Player/ShadeSpots.cs" />
+    <Compile Include="../src/Player/ToolMesh.cs" Link="Game/Player/ToolMesh.cs" />
+    <Compile Include="../src/Player/WorkerPaint.cs" Link="Game/Player/WorkerPaint.cs" />
+    <Compile Include="../src/Player/WorkerMoves.cs" Link="Game/Player/WorkerMoves.cs" />
+    <Compile Include="../src/Player/HandTools.cs" Link="Game/Player/HandTools.cs" />
     <Compile Include="../src/Player/FootprintMover.cs" Link="Game/Player/FootprintMover.cs" />
     <Compile Include="../src/Player/ActionFrame.cs" Link="Game/Player/ActionFrame.cs" />
     <Compile Include="../src/Player/GameActions.cs" Link="Game/Player/GameActions.cs" />
     <Compile Include="../src/Run/RunPlan.cs" Link="Game/Run/RunPlan.cs" />
     <Compile Include="../src/Run/Playthrough.cs" Link="Game/Run/Playthrough.cs" />
+    <Compile Include="../src/Run/FallPlan.cs" Link="Game/Run/FallPlan.cs" />
+    <Compile Include="../src/Run/ElectrocutionLook.cs" Link="Game/Run/ElectrocutionLook.cs" />
+    <Compile Include="../src/Run/BurnLook.cs" Link="Game/Run/BurnLook.cs" />
+    <Compile Include="../src/Run/FrameTimes.cs" Link="Game/Run/FrameTimes.cs" />
     <Compile Include="../src/Run/RouteCues.cs" Link="Game/Run/RouteCues.cs" />
+    <Compile Include="../src/Player/RemoteMouse.cs" Link="Game/Player/RemoteMouse.cs" />
     <Compile Include="../src/Player/Aiming.cs" Link="Game/Player/Aiming.cs" />
+    <Compile Include="../src/World/SceneryMesh.cs" Link="Game/World/SceneryMesh.cs" />
+    <Compile Include="../src/World/PowerLines.cs" Link="Game/World/PowerLines.cs" />
+    <Compile Include="../src/World/PlantPictures.cs" Link="Game/World/PlantPictures.cs" />
+    <Compile Include="../src/World/Surroundings.cs" Link="Game/World/Surroundings.cs" />
+    <Compile Include="../src/Stations/Connections.cs" Link="Game/Stations/Connections.cs" />
+    <Compile Include="../src/World/WireMesh.cs" Link="Game/World/WireMesh.cs" />
+    <Compile Include="../src/Stations/CableRoutes.cs" Link="Game/Stations/CableRoutes.cs" />
     <Compile Include="../src/World/BoxEdges.cs" Link="Game/World/BoxEdges.cs" />
   </ItemGroup>
 </Project>

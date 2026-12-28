@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Game } from "../../web/js/game.js";
-import {
+import { BURN_ADVICE, Game } from "../../web/js/game.js";
+import { fireRuleText, offerSayDelay,
   newPenalties, offerFor, failureContext, runContext, flameHome, flameSpot, clearOfZones, glidePathClear, ruleText, voltageFor, OFFER_LINES, PATH_STEP_M,
 } from "../../web/js/flameoffer.js";
 import {
@@ -59,12 +59,12 @@ test("new penalties are found once, per station", () => {
 });
 
 test("which failures get an offer", () => {
-  for (const kind of ["wrong_answer", "live_zone", "no_ppe", "order", "unsafe_item", "missing_items", "too_close", "outage"]) {
+  for (const kind of ["wrong_answer", "live_zone", "no_ppe", "order", "unsafe_item", "missing_items", "too_close", "outage", "burned", "heat"]) {
     assert.equal(offerFor({ kind, text: "x" }).question, "Want to know why?", kind);
   }
   assert.equal(offerFor({ kind: "something_else" }), null);
   assert.equal(offerFor(null), null);
-  assert.equal(Object.keys(OFFER_LINES).length, 8);
+  assert.equal(Object.keys(OFFER_LINES).length, 10);
 });
 
 test("the failure context of a wrong answer carries the shown explanation and the pool's rule", () => {
@@ -79,6 +79,25 @@ test("the failure context of a wrong answer carries the shown explanation and th
   assert.equal(failure.explanation, step.explanation);
   assert.match(failure.rule, /^24 kV: live working zone 0\.22 m \(never enter it\); vicinity zone 1\.5 m, only with: /);
   assert.equal(failure.case, game.results[0].title);
+});
+
+test("the failure context of a burn carries the fire distances, not a voltage zone", () => {
+  const game = makeGame();
+  game.penalise("burned", "CLOTHES ON FIRE: x", 0);
+  const { events } = newPenalties(game.results);
+  const failure = failureContext(game, 0, events[0].event);
+  assert.equal(failure.kind, "burned");
+  assert.match(failure.rule, new RegExp(`^Open flames: closer than ${POOL.fire.heat_m} m .* within ${POOL.fire.burn_m} m`));
+  assert.ok(failure.rule.includes(BURN_ADVICE)); // the assistant gets the first aid too
+  assert.ok(!fireRuleText(POOL, "heat").includes(BURN_ADVICE));
+  // The flame speaks only after the restart message, which repeats the advice.
+  const says = [];
+  game.on("say", (text, kind, seconds) => says.push([text, seconds]));
+  game.burning = true;
+  game.respawn();
+  const [text, seconds] = says.at(-1);
+  assert.ok(text.includes(BURN_ADVICE) && offerSayDelay("burned") > seconds);
+  assert.ok(offerSayDelay("live_zone") < offerSayDelay("burned"));
 });
 
 test("rules and voltage levels come from the pool", () => {

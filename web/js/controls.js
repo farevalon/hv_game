@@ -89,6 +89,7 @@ export class FirstPersonControls {
     this.bumped = false; // an obstacle stopped the body this frame
     this.enabled = false;
     this.frozen = false; // input ignored (electrocution sequence)
+    this.halted = false; // no walking, looking around allowed: main.js sets it each frame while the rules are paused
     this.climbing = false; // on a ladder: movement locked to the ladder (look around only), feet at rig.position.y
     this.pitch = 0;
     this.speed = 0; // horizontal speed of the last update (m/s), for the walk animation
@@ -116,7 +117,10 @@ export class FirstPersonControls {
     // settles (or `requestPointerLock` returns no promise at all).
     document.addEventListener("pointerlockchange", () => (this.lockPending = false));
     document.addEventListener("pointerlockerror", () => (this.lockPending = false));
-    document.addEventListener("keydown", (e) => this.keys.add(e.code));
+    // Only a fresh press counts: a key held since before a dialog opened (auto-repeat) or pressed in it never walks.
+    document.addEventListener("keydown", (e) => {
+      if (this.enabled && !e.repeat) this.keys.add(e.code);
+    });
     document.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => this.keys.clear());
     this.updateCamera();
@@ -161,6 +165,19 @@ export class FirstPersonControls {
     }
   }
 
+  /** Stop at once and take no input until `enabled` is set again: held keys are forgotten (ui.onShow, every dialog). */
+  stop() {
+    this.enabled = false;
+    this.keys.clear();
+    this.speed = 0;
+  }
+
+  /** End of the electrocution or burn sequence: play goes on, but a key held through it must be pressed again. */
+  unfreeze() {
+    this.frozen = false;
+    this.keys.clear();
+  }
+
   get position() {
     return this.rig.position;
   }
@@ -185,7 +202,7 @@ export class FirstPersonControls {
   update(dt) {
     this.speed = 0;
     this.bumped = false; // set by tryMove when an obstacle stops the body this frame (game.js contact rule)
-    if (this.enabled && !this.frozen && !this.climbing) this.move(dt);
+    if (this.enabled && !this.frozen && !this.halted && !this.climbing) this.move(dt);
     this.updateCamera();
   }
 

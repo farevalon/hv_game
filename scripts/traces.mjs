@@ -48,7 +48,7 @@ globalThis.document ??= { createElement: () => ({ getContext: () => ctx, width: 
 globalThis.window ??= { addEventListener: () => {} };
 const web = (name) => import(pathToFileURL(path.join(ROOT, "web", "js", name)).href);
 const THREE = await import(THREE_URL);
-const { buildStation, gameTargets } = await web("stations.js");
+const { buildStation, gameFire, gameTargets } = await web("stations.js");
 const { buildBackground } = await web("scene.js");
 const { Game, DEATH_SECONDS, STATION_RADIUS, TOUCH_REACH_M, PUSH_REACH_M, CONTACT_M } = await web("game.js");
 const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
@@ -90,6 +90,7 @@ export function setUp(pool, seed, release = RELEASE) {
       const v = c.stand.getWorldPosition(new THREE.Vector3());
       return [name, { x: v.x, z: v.z }];
     })),
+    fire: gameFire(s),
   });
   const game = new Game({
     pool,
@@ -308,6 +309,8 @@ class Recorder {
   marginProblem(x, z) {
     const game = this.game;
     const near = (a, b) => Math.abs(a - b) <= EPS;
+    const fire = game.nearestFire(x, z);
+    if (fire && (near(fire.distance, this.pool.fire.heat_m) || near(fire.distance, this.pool.fire.burn_m))) return `a fire distance of station ${fire.index}`;
     const parts = [...game.background, ...game.stations.flatMap((s) => s.live)];
     for (const part of parts) {
       const level = this.pool.voltages[part.voltage];
@@ -584,6 +587,15 @@ class Recorder {
     throw new Error(`${this.scenario}: no position at ${lo}..${hi} m from live part ${live}`);
   }
 
+  /** The point `d` m (body surface) in front of the middle of the current station's flames. */
+  beforeFire(d) {
+    const { box } = this.game.station.fire;
+    const { front } = this.routeStations[this.game.caseIndex];
+    const half = (Math.abs(front.x) * (box.max.x - box.min.x) + Math.abs(front.z) * (box.max.z - box.min.z)) / 2;
+    const r = half + BODY_RADIUS_M + d;
+    return { x: Math.round(((box.min.x + box.max.x) / 2 + front.x * r) * 1e4) / 1e4, z: Math.round(((box.min.z + box.max.z) / 2 + front.z * r) * 1e4) / 1e4 };
+  }
+
   /** Walk into a live working zone, then wait out the electrocution sequence (frames until the respawn). */
   die() {
     const p = this.deadlySpot();
@@ -773,6 +785,41 @@ export function scenarios(pool) {
     rec.e(hit, p.x, p.z);
     rec.e(hit, p.x, p.z);
     rec.playCase(false);
+  });
+  // T-378: the open fire of C11, drawn first so the run starts there.
+  const fireSeed = Array.from({ length: 999 }, (_, i) => i + 1).find((seed) => selectRun(pool, seed, RELEASE).cases[0].station === "fire_cabinet");
+  add("fire-burn", fireSeed, "C11's flames: the heat warns at each entry and is charged once, from the second entry, nothing happens behind the question, in the flames the clothes catch fire (a life, respawn at the approach); once the fire is out the player walks through safely.", (rec) => {
+    const game = rec.game;
+    const { heat_m: heat, burn_m: burn } = pool.fire;
+    rec.frame(...xz(rec.approach()));
+    const hot = rec.beforeFire((heat + burn) / 2);
+    const flames = rec.beforeFire(burn / 2);
+    const clear = rec.beforeFire(heat + 0.05);
+    rec.frame(hot.x, hot.z); // the first entry: a warning only
+    rec.frame(hot.x, hot.z); // still there: nothing new
+    rec.frame(clear.x, clear.z);
+    rec.frame(hot.x, hot.z); // again: a warning and the penalty
+    rec.frame(clear.x, clear.z);
+    rec.frame(hot.x, hot.z); // once more: a warning, no second penalty
+    rec.e(null); // the question pauses the run
+    rec.frame(flames.x, flames.z); // no effect while paused
+    rec.answer(game.step.answer);
+    rec.close();
+    rec.frame(flames.x, flames.z); // the clothes catch fire
+    while (game.dying) rec.frame(flames.x, flames.z, 0.5);
+    while (game.step.type !== "use") rec.playStep(false);
+    rec.playStep(false); // the fire is out
+    rec.frame(flames.x, flames.z); // no heat any more
+    rec.playCase(false);
+  });
+  add("fire-game-over", fireSeed, "The clothes catch fire three times at C11: the third ends the run with its report, which counts burns apart from electrocutions.", (rec) => {
+    const flames = rec.beforeFire(pool.fire.burn_m / 2);
+    rec.frame(...xz(rec.approach()));
+    while (!rec.game.finished) {
+      rec.frame(flames.x, flames.z);
+      while (rec.game.dying && !rec.game.finished) rec.frame(flames.x, flames.z, 0.5);
+    }
+    rec.frame(flames.x, flames.z, 0.5); // finished: no effect
   });
   // Version 3 (T-298): the full pool (no release), so every case and emergency is replayed in C#.
   for (const seed of fullPoolSeeds(pool)) {

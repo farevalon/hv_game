@@ -363,14 +363,18 @@ namespace HvGame.Ui
             }
             var title = report.GameOver ? "Game over" : report.TimeUp ? "Time is up" : "Final report";
             var verdict = report.GameOver
-                ? "✗ Game over: electrocuted three times. In a real installation each one could have been fatal. Review the recommendations and try again."
+                ? (report.Burns > 0 ? "✗ Game over: no lives left. In a real installation each accident" : "✗ Game over: electrocuted three times. In a real installation each one")
+                    + " could have been fatal. Review the recommendations and try again."
                 : report.TimeUp
                     ? "✗ Time is up before the route was finished. Plan your moves, but never skip a safety step to save time."
                     : report.Passed
                         ? "✓ Passed: you worked safely."
                         : $"✗ Not passed (pass mark {report.PassPercent} %): review the recommendations and try again.";
+            var accidents = report.Electrocutions + report.Burns > 0
+                ? $" (electrocuted: {report.Electrocutions}, clothes on fire: {report.Burns})"
+                : ""; // as ui.js
             return new ReportModel(report, title, $"{report.Score} / {report.Max} ({RulesGame.Num(report.Percent)} %)",
-                $"{report.Lives} of {report.MaxLives}", $"{report.Completed} of {report.Cases.Count}", verdict, run,
+                $"{report.Lives} of {report.MaxLives}{accidents}", $"{report.Completed} of {report.Cases.Count}", verdict, run,
                 report.Cases.Select(c => new ReportRow(c)).ToList());
         }
     }

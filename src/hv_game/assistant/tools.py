@@ -7,6 +7,7 @@ from typing import Literal
 
 from langchain_core.tools import BaseTool, tool
 
+from hv_game.assistant.knowledge import ITEM_CASES, THERMOGRAPHY_CASES, withheld_with
 from hv_game.assistant.models import Context, Source
 from hv_game.assistant.search import Bm25
 
@@ -30,7 +31,8 @@ class SourceList:
         return len(self.items)
 
 
-def _pool_value(pool: dict, topic: str, name: str) -> str:
+def _pool_value(pool: dict, topic: str, name: str, hidden: frozenset[str] = frozenset()) -> str:
+    """The pool values of a topic as JSON; `hidden` are the withheld case ids (their answers stay hidden)."""
     name = name.strip().lower()[:MAX_NAME_CHARS]
     if topic == "voltage":
         levels = pool["voltages"].values()
@@ -44,7 +46,10 @@ def _pool_value(pool: dict, topic: str, name: str) -> str:
         hits = [i for i in pool["items"] if not name or name in i["id"].lower() or name in i["label"].lower()]
         if not hits:
             return f"No item matches '{name}'. Ask with part of a label, e.g. 'gloves' or 'detector'."
-        data = hits[:8]
+        data = [
+            {**i, "description": ITEM_WITHHELD_NOTE} if hidden & ITEM_CASES.get(i["id"], frozenset()) else i
+            for i in hits[:8]
+        ]
     elif topic == "heights":
         data = pool["heights"]
     elif topic == "timing":
@@ -52,7 +57,13 @@ def _pool_value(pool: dict, topic: str, name: str) -> str:
     elif topic == "pass_mark":
         data = {"pass_percent": pool["pass_percent"]}
     elif topic == "thermography":
+        if hidden & THERMOGRAPHY_CASES:
+            return WITHHELD_NOTE
         data = pool["thermography"] or "No thermography criteria in the pool."
+    elif topic == "fire":
+        data = pool["fire"] or "No fire distances in the pool."
+        if hidden.intersection((pool["fire"] or {}).get("cases", ())):
+            return WITHHELD_NOTE
     else:
         return f"Unknown topic '{topic}'."
     return json.dumps(data, ensure_ascii=False)
@@ -90,6 +101,8 @@ EMERGENCY_PREFIX = "Emergency: "
 def withheld_case(knowledge: dict, context: Context) -> str:
     """The id of the station being played (phase play), whose safety-basis excerpts are withheld; else "".
 
+    ``knowledge.withheld_with`` adds the stations that share its answers.
+
     The context's ``current_case`` (the pool id) wins; without it the exact title is looked up first (C10's pool
     title itself starts with "Emergency: "), then the title with the game's ``Emergency: `` prefix removed, so an
     older client still gets its station withheld.
@@ -109,13 +122,16 @@ WITHHELD_NOTE = (
     " explain the general principle instead, without that station's steps or answers."
 )
 
+ITEM_WITHHELD_NOTE = "Withheld while this station is played; the trainee's inventory shows the item's description."
+
 
 def make_tools(knowledge: dict, index: Bm25, context: Context, sources: SourceList) -> list[BaseTool]:
     """``search_safety_basis``, ``get_pool_value`` and ``get_run_report`` bound to this question.
 
-    In play the search skips the chunks tagged with the station being played (``knowledge.tag_cases``) and says so.
+    In play the search skips the chunks tagged with the station being played (``knowledge.tag_cases``) or with one that
+    shares its answers (``knowledge.withheld_with``) and says so.
     """
-    hidden = withheld_case(knowledge, context)
+    hidden = withheld_with(withheld_case(knowledge, context))
 
     @tool
     def search_safety_basis(query: str, k: int = 4) -> str:
@@ -134,9 +150,11 @@ def make_tools(knowledge: dict, index: Bm25, context: Context, sources: SourceLi
         hits = index.search(query, len(index.chunks) if hidden else k)
         note = ""
         if hidden:
-            if any(hidden in chunk.get("cases", ()) for chunk, _ in hits[:k]):  # it would have been among the top k
+            if any(
+                hidden.intersection(chunk.get("cases", ())) for chunk, _ in hits[:k]
+            ):  # it would have been among the top k
                 note = WITHHELD_NOTE
-            hits = [(chunk, score) for chunk, score in hits if hidden not in chunk.get("cases", ())][:k]
+            hits = [(chunk, score) for chunk, score in hits if not hidden.intersection(chunk.get("cases", ()))][:k]
         if not hits:
             return note or f"No excerpt matches '{query}'. Try other keywords."
         parts = [note] if note else []
@@ -148,17 +166,17 @@ def make_tools(knowledge: dict, index: Bm25, context: Context, sources: SourceLi
 
     @tool
     def get_pool_value(
-        topic: Literal["voltage", "item", "heights", "timing", "pass_mark", "thermography"], name: str = ""
+        topic: Literal["voltage", "item", "heights", "timing", "pass_mark", "thermography", "fire"], name: str = ""
     ) -> str:
         """Exact values the game uses, so answers never contradict it.
 
         Args:
             topic: "voltage" (live working zone dl_m, vicinity/warning distance dv_m and required PPE per level),
                 "item" (PPE and tools), "heights" (minimum height of live parts), "timing" (clocks), "pass_mark",
-                or "thermography" (temperature-difference bands).
+                "thermography" (temperature-difference bands) or "fire" (distances to open flames).
             name: for voltage a level such as "24 kV", "460 V" or "240 V"; for item part of its name; else empty.
         """
-        return _pool_value(knowledge["pool"], topic, name)
+        return _pool_value(knowledge["pool"], topic, name, hidden)
 
     @tool
     def get_run_report() -> str:

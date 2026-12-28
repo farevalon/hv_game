@@ -434,18 +434,84 @@ screenshots.
   into a live zone through `GameActions` emits `electrocuted`. `Main.cs` takes the user arguments `--seed=<n>`
   (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
   `--screenshot=<file.png>` (saves the start view, `<file>-station.png` and `<file>-pause.png`, then quits; with
-  `--sign-views` also the site's signs from close up, `<file>-sign-*.png`). CI runs the last one under
+  `--sign-views` also the site's signs from close up, `<file>-sign-*.png`; with `--fall-views` also an electrocuted
+  worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person`, or in a run with a ladder only
+  `-fall-ladder`; with `--burn-views`, in a run with C11, the worker whose clothes catch fire: `-heat`, `-burning`,
+  `-rolling`, `-burn-out` and `-burning-first-person`; with `--connection-views` how the switches and cables of C02 (closed and open), C07, C10 and C12 hang together (`-connect-*`); with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
+  the darkness after an outage). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
-- Light (T-361): `src/World/SceneLight.cs` holds scene.js's light and tone mapping values and converts them for the
-  Compatibility renderer: intensity / π, the exposure for the same ACES input, a white point that divides by 1, and
-  0.22 of the sun's energy, because the renderer adds a shadow-casting light after the sRGB encoding (its only
-  approximation: in the model, dark, middle and light texels of the sunlit surfaces are within 13 of 255 of v1's; shade
-  within 2). `WorldRoot` turns the environment's adjustments on at neutral values: only then does the renderer tone-map
-  after the lights are summed; otherwise sunlit textures get twice the contrast and the walkway burns out. The price: the
-  frame holds at most 1 before the tone mapping, shown as 228, so white signs and the yellow route line are softer.
-  `SceneLightTests` compute both renderers' colours, `tests/test_godot_lighting.py` compares the values with scene.js.
-  Change the values there and not by eye from a screenshot. v1 draws sky, fog, signs, route line, flames, C06's thermogram and
-  C10's sparks outside the tone mapping; `SceneLight.Displayed` gives the input that Godot's tone mapping shows as that colour (T-348).
+- Electrocution (T-372): `src/Run/ElectrocutionLook.cs` gives the arc, the body and the camera as functions of the
+  seconds since the strike, `src/Run/FallPlan.cs` the free place where the body lies and the side the camera looks
+  from (both pure). The worker is on the ground after 1.5 s of the rules' 3.2 s; the fade to black starts at 2.5 s.
+- C10's casualty (T-372): `src/Stations/CasualtyRig.cs` (pure) turns v1's poses into bone rotations of Worker.glb;
+  `WorkerRig.BindBones`/`Pose` connect it to the skeleton. The height of each pose above the floor is a constant that
+  `CasualtyRigTests` checks against the skinned mesh of the real file.
+- Light and sky (T-361, T-376): `src/World/SceneLight.cs` holds version 3's own sun, haze and tone mapping, and
+  `src/World/SkyImage.cs` paints the sky once as a panorama (about half a second at the start; no picture file). The
+  renderer takes the reflections and part of the ambient light from it; the rest is an even fill. The horizon has
+  exactly the fog's colour and the fog does not touch the sky, so the ground fades into it. The renderer adds a
+  shadow-casting light after the sRGB encoding of the rest, so only `SunShare` (0.22) of the sun's strength goes in: a
+  fit against a correct linear sum, within 17 of 255 on dark, middle and light texels of the sunlit surfaces.
+  `WorldRoot` turns the environment's adjustments on at neutral values: only then does the renderer tone-map after the
+  lights are summed; otherwise the walkway burns out. The frame holds at most 1, shown as white. `SceneLightTests`
+  compute all this, with the sky's reflection at three times the formula in scene.glsl, as measured in pictures from a
+  real GPU (the cause is unknown), and hold the picture to grey housings, a dark green transformer and gravel that is
+  not bleached; `Surfaces.Gain` darkens the near-white colours of scene.js for this light. Change the values there and not by eye from a screenshot. Signs, route line, flames, C06's
+  thermogram and C10's sparks must keep their colour: `SceneLight.Displayed` gives the input that the tone mapping
+  shows as that colour (T-348).
+- Drawing speed (T-376): `StaticMeshes` joins the meshes that never change into one per material, for the site and each
+  station (`StationMeshes`), and gives textured ones coordinates in metres (`MetricUv`), so a texture needs one sample
+  instead of the three of triplanar mapping. Colliders, aim areas and named nodes stay. Parts named by a station's
+  effects, ladders, the screen, the fire and the casualty are left alone; **any other part that code moves, hides or
+  recolours later must be in the Godot group `moving`** (`StaticMeshes.Moving`), or it is joined and no longer reacts.
+  The dark rim at the foot of equipment is a few triangles (`ContactShade`), not a screen-space effect.
+- Graphics quality (T-376): `GraphicsQuality` is the table of low, medium (default) and high: 3D resolution, MSAA, shadow
+  map, samples and distance, normal and roughness maps, SSAO. `Graphics.Apply` sets the renderer at once. For pictures or
+  measurements add `--quality=<low|medium|high>` to `--screenshot`,
+  `--playthrough` or `--benchmark`, which prints frames a second, average and worst frame time, render times, hitches and
+  garbage collections at the start view and at three stations (`[Benchmark]` lines, 4 s each, without vertical sync).
+  `--off=all` then measures one view (`--view=C01`, else the start) with each feature turned off in turn, `--off=msaa,shadows` only
+  those, `--off=msaa+shadows` both together (names: `BenchmarkPlan.Features`). A sun with shadows makes the Compatibility
+  renderer draw everything twice, so low has none. `--off=live-shadows` shows
+  `GroundShadow` instead: the shadows on the ground, drawn once (prepared for medium, `GraphicsQuality.GroundShadowOnMedium`). Anisotropic filtering stays at the
+  engine's 4x: the Compatibility renderer reads it only at the start.
+- Textures (T-376): version 3 has its own CC0 sets in `godot/textures/` (credits and processing:
+  [Third-party assets](assets.md#godot-version-3)); only the wire mesh and the hazard stripes still come from v1's copy in
+  `godot/assets`. Each file has a small committed `.import` with its settings (compressed in video memory, mipmaps). A
+  missing file gives a plain colour, never an error. `Weathering` adds patches, dirt along the walkway's edges and splashed
+  dirt at the foot of steel as vertex colours: `StaticMeshes` divides large faces for it, and the material's colour
+  compensates its mean. The mean of a texture is part of the light's tuning: keep it when a file changes, or update
+  `Surface.cs` and the texels in `SceneLightTests`.
+- Panels shown every frame set a label's text and style only when they change (`UiTheme.Show`): a style override lays out the
+  panel and shapes its text again even if nothing changed.
+- Smooth shapes (T-376): `SmoothShapes` turns the insulators' sheds and rounds the edges of painted housings, and `MetalRelief` computes the normal maps of live
+  conductors (strands on round ones, brushed bars). Both only change the look: the orange of live parts and every rule box stay.
+- Equipment details (T-376): `EquipmentDetails` and `StationDetails` are roofs, door seams, hinges, handles, vents, cable glands, the
+  tank's flange and bolts and the walkway's joints. They are display only: not in the plans' parts, no collider, no aim
+  area, no text. They keep clear of signs, targets and live parts (`GraphicsTests`).
+- Lines, cables and the land outside the fence (T-380), display only: no collider, no aim area, no live part, so the rules
+  and traces do not know them. All plans are pure:
+    - `src/World/PowerLines.cs`: the 24 kV line over four towers to the portal and the 110 kV line in the haze.
+      `PowerLineTests` keep every bare wire inside the fence further from a raised hand than the pool's 24 kV warning
+      distance, for every case at every slot and on every ladder, and the numbered markers free as seen from the start.
+    - `src/Stations/CableRoutes.cs`: where each station's cable comes from (the busbar of its voltage in `scada.js`) and the
+      covers and ducts that show it. **A new station needs an entry there**, else it gets no cable. Covers lie 3 mm
+      high, below the walkway; nothing bare leads to a station, so no isolated part looks fed. `CableView` adds them to
+      the site before `StaticMeshes` joins it.
+    - `src/Stations/Connections.cs` (T-386): what joins the parts of a station, so that nothing ends in the air: cables with
+      sealing ends below the live parts, brackets, conduits, the drives of switches and the strips that hold boards. Only
+      insulated pieces touch a live part. A piece can be shown until or after a step (C02's lever and link turn over with
+      the blade). `ConnectionView` adds them before the meshes are joined. **A new station with a conductor or a handle
+      needs an entry**: `ConnectionTests` fail for every end of a conductor, cable or rod that meets nothing.
+    - `src/World/Surroundings.cs`: grass, road, trees, bushes and the auxiliary building with T2 and the 240 V busbar.
+      `SurroundingsView` draws them and the lines as six meshes with a colour per corner (`SceneryMesh`), without
+      shadows; low quality hides `Extras` (bushes, tall grass, 110 kV line), `--off=surroundings` everything outside.
+      The building's walls use the slabs' concrete texture, lighter; its door has no handle, lock or sign, because nothing outside
+      the fence is for the trainee. Hills and fields are painted in `SkyImage`, down to the horizon.
+      Plants are cards with a picture that `PlantPictures` paints leaf by leaf (T-385); their normals bulge, so the sun
+      lights one side. The colours of the grass are divided by the mean of its two textures (`GrassMean`, `PatchMean`),
+      and `SceneLightTests` compares the shown green with the gravel. No image files are involved.
+    - `src/World/WireMesh.cs`: the mesh of the fence. v1's photo has a torn place that repeated every 0.5 m (T-385).
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
   its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
   own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.

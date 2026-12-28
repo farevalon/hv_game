@@ -68,6 +68,23 @@ def test_flash_colours_equal_flash_js():
     assert 'PALETTE["fill-danger"]' in js and cs_const("FlashReducedToken") == "fill-danger"
 
 
+def test_scada_colours_equal_scadadraw_js():
+    js = (ROOT / "web" / "js" / "scadadraw.js").read_text(encoding="utf-8")
+    names = {"BG": "background", "PANEL": "panel", "GRID": "grid", "TEXT": "text", "MUTED": "muted", "DEAD": "dead"}
+    names |= {"ALERT": "alert", "AMBER": "amber"}
+    expected = {key: re.search(rf'const {name} = "(#[0-9a-f]{{6}})";', js).group(1) for name, key in names.items()}
+    live = re.search(r"const LIVE = \{(.*?)\};", js).group(1)
+    expected |= dict(re.findall(r'(\w+): "(#[0-9a-f]{6})"', live))
+    expected["info"] = re.search(r'info: "(#[0-9a-f]{6})"', js).group(1)
+    expected["ok"] = re.search(r'EARTHED\|LOCKED/\.test\(f\) \? "(#[0-9a-f]{6})"', js).group(1)
+    expected["logged"] = re.search(r'"logged" \? "(#[0-9a-f]{6})"', js).group(1)
+    block = re.search(
+        r"ScadaInk = new Dictionary<string, string>\s*\{(.*?)\};", PALETTE_CS.read_text(encoding="utf-8"), re.S
+    )
+    godot = dict(re.findall(r'\["(\w+)"\] = "(#[0-9A-F]{6})"', block.group(1)))
+    assert godot == {key: value.upper() for key, value in expected.items()}
+
+
 GODOT_UI = sorted(p for p in UI.rglob("*.cs") if p != PALETTE_CS)
 
 
@@ -115,6 +132,8 @@ def test_option_labels_equal_index_html():
     names = ("OptionsHeading", "ThirdPersonLabel", "FirstPersonLabel", "SoundLabel", "GuideLabel", "ReduceFlashLabel")
     for name in names:
         text = re.search(rf'\b{name} = "([^"]+)"', cs).group(1)
+        if name == "OptionsHeading":
+            text = text.replace(", graphics", "")  # only version 3 has the graphics quality (T-376)
         assert page.count(text) >= 2, f"{name}: not on the start and the pause screen of version 1"
 
 
@@ -136,3 +155,9 @@ def test_scenes_reference_existing_scripts():
     for scene in (ROOT / "godot" / "scenes" / "ui").glob("*.tscn"):
         for script in re.findall(r'path="res://([^"]+\.cs)"', scene.read_text(encoding="utf-8")):
             assert (ROOT / "godot" / script).exists(), f"{scene.name}: {script}"
+
+
+def test_deferred_focus_checks_the_tree():
+    # A card drawn twice in one frame frees its first button before the deferred call: only FocusSoon checks that.
+    for file in (ROOT / "godot" / "src").rglob("*.cs"):
+        assert "MethodName.GrabFocus" not in file.read_text(encoding="utf-8"), f"{file.name}: use UiTheme.FocusSoon"

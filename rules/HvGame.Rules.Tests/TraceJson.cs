@@ -64,7 +64,8 @@ namespace HvGame.Rules.Tests
                         ["seed"] = report.Seed, ["score"] = report.Score, ["max"] = report.Max, ["percent"] = report.Percent,
                         ["passPercent"] = report.PassPercent, ["passed"] = report.Passed, ["lives"] = report.Lives,
                         ["maxLives"] = report.MaxLives, ["gameOver"] = report.GameOver, ["timeUp"] = report.TimeUp,
-                        ["outages"] = report.Outages, ["routeTimeLeft"] = report.RouteTimeLeft, ["completed"] = report.Completed,
+                        ["outages"] = report.Outages, ["electrocutions"] = report.Electrocutions, ["burns"] = report.Burns,
+                        ["routeTimeLeft"] = report.RouteTimeLeft, ["completed"] = report.Completed,
                         ["cases"] = new JArray(report.Cases.Select(Ser)),
                     };
                 case ElectrocutionInfo info:
@@ -72,6 +73,12 @@ namespace HvGame.Rules.Tests
                     {
                         ["name"] = info.Name, ["voltage"] = info.Voltage, ["text"] = info.Text, ["point"] = Ser(info.Point),
                         ["player"] = Ser(info.Player), ["lives"] = info.Lives, ["gameOver"] = info.GameOver,
+                    };
+                case BurnInfo burn:
+                    return new JObject
+                    {
+                        ["name"] = burn.Name, ["text"] = burn.Text, ["advice"] = burn.Advice, ["point"] = Ser(burn.Point),
+                        ["player"] = Ser(burn.Player), ["lives"] = burn.Lives, ["gameOver"] = burn.GameOver,
                     };
                 case ClimbInfo climb:
                     return new JObject

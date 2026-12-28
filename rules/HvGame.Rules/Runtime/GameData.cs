@@ -216,6 +216,42 @@ namespace HvGame.Rules
         public bool GameOver { get; }
     }
 
+    /// <summary>The argument of the <c>burned</c> event: the clothes caught fire (C11).</summary>
+    public sealed class BurnInfo
+    {
+        internal BurnInfo(string name, string text, string advice, Vec3 point, FloorPoint player, int lives, bool gameOver)
+        {
+            Name = name;
+            Text = text;
+            Advice = advice;
+            Point = point;
+            Player = player;
+            Lives = lives;
+            GameOver = gameOver;
+        }
+
+        /// <summary>What burns (<see cref="StationFire.Label"/>).</summary>
+        public string Name { get; }
+
+        /// <summary>What happened.</summary>
+        public string Text { get; }
+
+        /// <summary>What to do when clothes burn (<see cref="Game.BurnAdvice"/>).</summary>
+        public string Advice { get; }
+
+        /// <summary>The nearest point of the flames.</summary>
+        public Vec3 Point { get; }
+
+        /// <summary>Where the player stood.</summary>
+        public FloorPoint Player { get; }
+
+        /// <summary>Lives left.</summary>
+        public int Lives { get; }
+
+        /// <summary>That was the last life.</summary>
+        public bool GameOver { get; }
+    }
+
     /// <summary>
     /// What E (<see cref="Game.ActionFor"/>) or X (<see cref="Game.UseAction"/>) does on an aimed object: game.js's
     /// <c>{kind, prompt}</c>, with the later step for <c>later</c>/<c>climb</c> and the part for the casualty kinds.

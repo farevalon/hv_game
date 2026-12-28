@@ -64,6 +64,40 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public async Task AfterADialogTheRemoteMouseNeitherTurnsNorJumps() // T-377
+        {
+            // A view of the game's size: the headless window has 64 x 64 pixels, all of them under the panels.
+            var view = AutoFree(new SubViewport { Size = new Vector2I(1280, 720) })!;
+            var paused = false;
+            var input = new DesktopInput { Remote = true, IsPaused = () => paused };
+            view.AddChild(input);
+            var dialog = new PanelContainer { Position = new Vector2(320, 60), Size = new Vector2(640, 600), Visible = false };
+            view.AddChild(dialog); // keeps the mouse events over it, as every dialog does
+            await RuntimeWorld.Add(view);
+            view.NotifyMouseEntered(); // no window moves a pointer over a SubViewport
+            void MoveTo(float x, float y) => view.PushInput(
+                new InputEventMouseMotion { Position = new Vector2(x, y), GlobalPosition = new Vector2(x, y) }, true);
+
+            MoveTo(600, 300);
+            MoveTo(610, 295);
+            AssertThat(input.Read().Pointer).IsEqual((10.0, -5.0)); // the free pointer turns the view
+            MoveTo(1279, 360);
+            AssertThat(input.Read().Stick.X).IsGreater(0.9); // and near the edge the view keeps turning
+
+            (paused, dialog.Visible) = (true, true);
+            input.Read(); // the frame in which the dialog opens
+            MoveTo(640, 400);
+            (paused, dialog.Visible) = (false, false);
+            var closed = input.Read();
+            AssertThat(closed.Stick).IsEqual((0.0, 0.0));
+            AssertThat(closed.Pointer).IsEqual((0.0, 0.0));
+            MoveTo(700, 450);
+            AssertThat(input.Read().Pointer).IsEqual((0.0, 0.0)); // the first position after the dialog is no movement
+            MoveTo(703, 450);
+            AssertThat(input.Read().Pointer).IsEqual((3.0, 0.0));
+        }
+
+        [TestCase]
         public async Task AGameOverShowsTheReportAfterTheDeathSequence()
         {
             var main = AutoFree(await LoadMain())!;

@@ -89,6 +89,13 @@ thermography:
     - {id: critical, label: "Critical (> 15 K)", action: "Major discrepancy: repair immediately, in a planned outage."}
   critical_above_c: 90   # bolted bare-copper joint in air: 90 °C maximum (IEC 62271-1 Table 14, ex IEC 60694 Table 3)
 
+# Heat of an open fire (C11), from the body surface to the visible flames. Game values, not limits from a standard
+# (docs/safety-basis.md, Heat near the fire and burning clothes). heat_m must stay below 0.78 m, the distance to the
+# flames at the extinguish step's min_m: the flames reach 0.22 m in front of the cabinet, which min_m is measured to.
+fire:
+  heat_m: 0.7    # too close: a warning; from the second entry one penalty per station
+  burn_m: 0.15   # in the flames: the clothes catch fire, one life lost
+
 # Release subsets: a game version can play part of the pool. The seeded draw then runs on the listed ids in their
 # listed order (src/hv_game/cases/generator.py release_subset; web/js/random.js). v2.0 = first Unity release.
 releases:
@@ -480,7 +487,7 @@ cases:
     title: "Closed operating area: access and changing HV fuses"
     voltage: hv24
     station: operating_area
-    briefing: "The whole fenced substation is a closed electrical operating area: the perimeter fence and its locked gate keep unauthorised people out. Inside, this 24 kV auxiliary transformer bay has no fence of its own. A fuse of transformer T2 has blown (the fault is cleared): once signed in, make T2 safe and replace its HV fuse-links."
+    briefing: "The whole fenced substation is a closed electrical operating area: the perimeter fence and its locked gate keep unauthorised people out. Inside, this 24 kV auxiliary transformer bay has no fence of its own. A fuse of transformer T3 has blown (the fault is cleared): once signed in, make T3 safe and replace its HV fuse-links."
     deenergised_by: c09-earth
     steps:
       - type: choose
@@ -527,12 +534,12 @@ cases:
         items: [arc_suit, face_shield, helmet, boots]
       - type: interact
         id: c09-isolate
-        text: "Isolate T2 on the HV and the LV side and lock both switches"
+        text: "Isolate T3 on the HV and the LV side and lock both switches"
         target: isolator
         min_m: 0
         max_m: 1.2
         requires: [padlock_tag]
-        done_text: "HV switch-disconnector and LV circuit breaker of T2 open, locked and tagged: no feed and no back-feed from the LV side."
+        done_text: "HV switch-disconnector and LV circuit breaker of T3 open, locked and tagged: no feed and no back-feed from the LV side."
       - type: interact
         id: c09-verify
         text: "Verify absence of voltage at the HV fuses with the HV detector"
@@ -543,7 +550,7 @@ cases:
         done_text: "Detector proven on a known live source, no voltage at the fuses, proven again."
       - type: interact
         id: c09-earth
-        text: "Earth and short-circuit T2 on the HV and the LV side"
+        text: "Earth and short-circuit T3 on the HV and the LV side"
         target: earth_point
         min_m: 0
         max_m: 1.2
@@ -552,7 +559,7 @@ cases:
       - type: choose
         id: c09-access
         text: "Decide how to reach the fuses"
-        question: "T2 is isolated, locked, proven dead and earthed on both sides, and no neighbouring part of the bay stays live, so there is nothing to cover. Its HV fuses sit at 3 m in front of the bushings. How do you reach them?"
+        question: "T3 is isolated, locked, proven dead and earthed on both sides, and no neighbouring part of the bay stays live, so there is nothing to cover. Its HV fuses sit at 3 m in front of the bushings. How do you reach them?"
         options:
           - "Climb onto the tank and stand on the cover"
           - "From a secured GRP ladder against the plinth, three points of contact, never stepping onto the tank, radiators or bushings"
@@ -583,7 +590,7 @@ cases:
         min_m: 0
         max_m: 1.5
         climb_to_m: 0
-        done_text: "Back on the ground. The earths come off once everybody is clear, earth end last; then T2 is switched back on."
+        done_text: "Back on the ground. The earths come off once everybody is clear, earth end last; then T3 is switched back on."
     recommendation: "Enter a closed electrical operating area only when authorised (others only under supervision), sign in, keep its gate locked, and keep your distance from the unguarded live parts inside. Work on a transformer only after isolating, locking, testing and earthing it on the HV and the LV side; reach it from a secured GRP ladder, never by climbing the tank."
     common_mistake: "Treating everything inside the perimeter fence as safe, earthing a transformer only on the HV side (back-feed from LV), or climbing towards the fuses before they are earthed."
     sources: ["EN 50110-1 3.2.5–3.2.7, 6.2 (five safety rules)", "ISO 7010 W012", "DGUV-I 203-016", "DGUV V3 § 7 DA Table 3", "EN 61936-1 7.2.4", "IEC 60282-1 (replace all three fuse-links)", "DGUV-I 208-016 5.2 (ladders)", "docs/safety-basis.md § Working at height and replacing parts"]

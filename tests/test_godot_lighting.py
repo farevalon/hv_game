@@ -1,7 +1,7 @@
-"""The Godot game's light, tone mapping, sky and textures follow version 1 (T-361, T-348), checked without Godot.
+"""The Godot game's light, sky, textures and signs, checked without Godot (T-361, T-348, T-376).
 
-`godot/src/World/SceneLight.cs` must carry scene.js's light values; the C# `SceneLightTests` check the conversion to
-Godot's units.
+Signs and the chain-link fence follow scene.js; light and sky are version 3's own. The C# `SceneLightTests` check the
+light in the renderer's units.
 """
 
 import re
@@ -19,31 +19,21 @@ def _js(pattern: str) -> tuple[str, ...]:
     return match.groups()
 
 
-def test_light_values_match_scene_js() -> None:
-    sky, ground, hemisphere = _js(r"new THREE\.HemisphereLight\(0x(\w{6}), 0x(\w{6}), ([\d.]+)\)")
-    sun, intensity = _js(r"new THREE\.DirectionalLight\(0x(\w{6}), ([\d.]+)\)")
-    position = _js(r"sun\.position\.set\((\d+), (\d+), (\d+)\)")
-    (exposure,) = _js(r"toneMappingExposure = ([\d.]+)")
-    assert "renderer.toneMapping = THREE.ACESFilmicToneMapping" in SCENE_JS
-    assert f"HemisphereSky = 0x{sky};" in LIGHT
-    assert f"HemisphereGround = 0x{ground};" in LIGHT
-    assert f"HemisphereIntensity = {hemisphere};" in LIGHT
-    assert f"uint Sun = 0x{sun};" in LIGHT
-    assert f"SunIntensity = {intensity};" in LIGHT
-    assert f"SunPosition = ({', '.join(position)});" in LIGHT
-    assert f"V1Exposure = {exposure};" in LIGHT
-
-
-def test_sky_and_fog_match_scene_js() -> None:
-    (sky,) = _js(r"scene\.background = new THREE\.Color\(0x(\w{6})\)")
-    fog, start, end = _js(r"new THREE\.Fog\(0x(\w{6}), (\d+), (\d+)\)")
-    assert fog == sky
-    assert f"uint Sky = 0x{sky};" in LIGHT
-    assert f"FogStart = {start};" in LIGHT
-    assert f"FogEnd = {end};" in LIGHT
-    world = (GODOT / "src" / "Run" / "WorldRoot.cs").read_text(encoding="utf-8")
-    assert "BackgroundColor = Materials.Displayed(SceneLight.Sky)" in world
-    assert "FogLightColor = Materials.Displayed(SceneLight.Sky)" in world
+def test_version_3_has_its_own_light_and_sky() -> None:
+    """Different from scene.js on purpose (maintainer request 2026-12-28, T-376, docs/versions.md)."""
+    sun = _js(r"sun\.position\.set\((\d+), (\d+), (\d+)\)")
+    _, _, fog_end = _js(r"new THREE\.Fog\(0x(\w{6}), (\d+), (\d+)\)")
+    ours = re.search(r"SunPosition = \((\d+), (\d+), (\d+)\);", LIGHT)
+    assert ours
+    # Lower and more to the side, but from the same quarter of the sky as in scene.js.
+    assert float(ours[1]) > 0 and float(ours[3]) > 0 and ours.groups() != sun
+    end = re.search(r"FogEnd = (\d+);", LIGHT)
+    assert end and int(end[1]) > int(fog_end), "version 3 sees further than version 1"
+    dimensions = (GODOT / "src" / "World" / "SiteDimensions.cs").read_text(encoding="utf-8")
+    side = re.search(r"SurroundingsM = (\d+)", dimensions)
+    assert side and int(side[1]) / 2 - 10 > int(end[1]), "the ground ends in full haze from anywhere in the section"
+    versions = (ROOT / "docs" / "versions.md").read_text(encoding="utf-8")
+    assert "maintainer request, 2026-12-28" in versions
 
 
 def test_textures_are_imported_with_mipmaps() -> None:
@@ -90,5 +80,13 @@ def test_the_world_uses_the_converted_light() -> None:
     assert "TonemapExposure = (float)SceneLight.Exposure" in world
     assert "AdjustmentEnabled = true" in world, "else each light is tone-mapped before the sum (burnt-out walkway)"
     assert "TonemapWhite = (float)SceneLight.White" in world
-    assert "AmbientLightColor = Materials.FromLinear(SceneLight.Ambient)" in world
-    assert "ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled" in world
+    assert "AmbientLightColor = Materials.FromLinear(SceneLight.Fill)" in world
+    assert "AmbientLightSkyContribution = (float)SceneLight.SkyShare" in world
+    assert "ReflectedLightSource = Godot.Environment.ReflectionSource.Sky" in world
+    assert "FogLightColor = Materials.Displayed(SceneLight.Haze)" in world
+    assert "FogSkyAffect = 0" in world, "the haze is painted into the sky"
+
+
+def test_textures_need_one_sample() -> None:
+    materials = (GODOT / "src" / "World" / "Materials.cs").read_text(encoding="utf-8")
+    assert "Triplanar" not in materials, "three samples per texture; StaticMeshes gives coordinates in metres"

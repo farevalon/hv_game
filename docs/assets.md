@@ -23,8 +23,10 @@ Rules:
 
 Details (read from the glTF JSON):
 
-- Rigged, 62 joints, 4 skinned meshes (`Worker_Feet`, `Worker_Legs`, `Worker_Body`, `Worker_Head`), 3,350 triangles,
+- Rigged, 62 joints, 4 skinned meshes (`Worker_Feet`, `Worker_Legs`, `Worker_Body`, `Worker_Head`), 5,240 triangles,
   plain colour materials (no textures), self-contained GLB (no external buffers or images).
+- The Godot version rounds this model once at load (`godot/src/Player/WorkerMesh.cs`, about 30,000 triangles near by, the
+  model's own number from afar) and paints cloth, face and reflective tape itself (`WorkerPaint.cs`). No further files.
 - Wears a yellow hard hat (material `Worker_Yellow` in `Worker_Head`) and an orange vest (`Worker_Vest`,
   `Worker_Yellow` in `Worker_Body`). `player.js` recolours these for the PPE states (insulating helmet white, arc
   suit navy with reflective stripes, unsuitable fleece magenta) and adds the visor, gloves and tool on bone holders.
@@ -96,6 +98,26 @@ URP Simple Lit keeps the normal-map strength at 1 and has no roughness map (docs
 copy of `Fence_ChainLink_albedo.png` keeps the source's alpha (the wire) and sets every
 pixel's colour to v1's wire colour 0xc3c9ce, as v1 uses only the alpha. Authors, sources and licences are the same
 as in the table above; `REUSE.toml` annotates the image files in both folders (the `.meta` files are the project's own).
+
+### Godot (version 3)
+
+The Godot version has its own sets (T-376) in `godot/textures/<Set>/`, apart from `web/assets/`, so the browser game does
+not change. Each has `<Set>_albedo.jpg` (sRGB), `<Set>_normal.jpg` (OpenGL convention) and `<Set>_rough.jpg` (grey, 512 px).
+The licence was read on each asset's own page on 2026-12-28. All sets together are 2.8 MB.
+
+| Folder in `godot/textures/` | Source | Author | Licence | Use in the game | Tile |
+|---|---|---|---|---|---|
+| `Gravel/` | [Poly Haven: gravel_stones](https://polyhaven.com/a/gravel_stones) | Amal Kumar | CC0 1.0 | Ground | 2 m |
+| `Walkway/` | [Poly Haven: dirty_concrete](https://polyhaven.com/a/dirty_concrete) | Rob Tuytel | CC0 1.0 | Walkway | 3 m |
+| `Concrete/` | [Poly Haven: concrete_floor_worn_001](https://polyhaven.com/a/concrete_floor_worn_001) | Dimitrios Savva, Rico Cilliers | CC0 1.0 | Slabs, plinths | 3 m |
+| `PaintedSteel/` | [ambientCG: SurfaceImperfections003](https://ambientcg.com/view?id=SurfaceImperfections003), [013](https://ambientcg.com/view?id=SurfaceImperfections013), [015](https://ambientcg.com/view?id=SurfaceImperfections015), [Metal062B](https://ambientcg.com/view?id=Metal062B); normal map from v1's `PaintedSteel_Cabinet` | Lennart Demes (ambientCG), Rob Tuytel | CC0 1.0 | Cabinets | 2.5 m |
+| `PaintedSteelOutdoor/` | the same ambientCG files; normal map from v1's `PaintedSteel_Weathered` | Lennart Demes (ambientCG), Rob Tuytel | CC0 1.0 | Transformer tanks, radiators | 2 m |
+| `GalvanisedSteel/` | [ambientCG: Metal062B](https://ambientcg.com/view?id=Metal062B) for the fine streaks; the zinc crystals are computed | Lennart Demes (ambientCG) | CC0 1.0 | Portal, masts, supports, fence posts | 1 m |
+
+Changes made to the sources (allowed by CC0): resized to at most 1024 px and re-encoded; every albedo scaled to the mean
+colour of v1's set for the same surface, so that the light needs no new tuning; large patches flattened in the gravel and
+softened in the walkway, because they would show the tile
+(T-385: its dark dirt spots too, in all three maps); the steel sets composed from the smear, scratch and blotch maps.
 
 ## Trailer
 

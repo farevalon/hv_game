@@ -184,6 +184,12 @@ namespace HvGame.GodotTests
                         Near(t.Value["facing"]!["z"], a.Facing.Z, $"{id} {t.Name} facing.z");
                     }
                 }
+                Assert.That(data.Fire == null, Is.EqualTo(expected["fire"] == null), $"{id} fire");
+                if (data.Fire != null)
+                {
+                    Assert.That((data.Fire.Label, data.Fire.Out), Is.EqualTo(((string?)expected["fire"]!["label"], (string?)expected["fire"]!["out"])), $"{id} fire");
+                    SiteTests.AssertBox(expected["fire"]!["box"]!, data.Fire.Box, $"{id} fire");
+                }
                 var stands = (JObject)expected["stands"]!;
                 Assert.That(data.Stands!.Keys, Is.EquivalentTo(stands.Properties().Select(p => p.Name)), $"{id} stands");
                 foreach (var s in stands.Properties())

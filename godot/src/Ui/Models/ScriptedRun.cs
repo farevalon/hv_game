@@ -7,7 +7,7 @@ using System.Linq;
 namespace HvGame.Ui
 {
     /// <summary>
-    /// The runs CI scripts (<c>--screenshot=</c>, <c>--playthrough</c>, <c>--playthrough=</c> after the <c>--</c>): they
+    /// The scripted runs (<c>--screenshot=</c>, <c>--playthrough</c>, <c>--playthrough=</c>, <c>--benchmark</c> after the <c>--</c>): they
     /// neither read nor write the player's options, and do not pause when the window loses the focus, which it may
     /// never have there (T-369).
     /// </summary>
@@ -15,7 +15,7 @@ namespace HvGame.Ui
     {
         /// <summary>True if the user arguments <paramref name="args"/> name a scripted run.</summary>
         public static bool Is(IEnumerable<string> args) => args.Any(a =>
-            a == "--playthrough" || a.StartsWith("--playthrough=", StringComparison.Ordinal)
+            a is "--playthrough" or "--benchmark" || a.StartsWith("--playthrough=", StringComparison.Ordinal)
             || (a.StartsWith("--screenshot=", StringComparison.Ordinal) && a != "--screenshot="));
 
         /// <summary>The options' store: in memory for a scripted run, else the player's (<paramref name="player"/>).</summary>

@@ -6,7 +6,139 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot game complete enough to play: all 12 cases, aiming help, panels, display (T-297, T-348, T-350, T-355, T-360–T-362, T-367–T-371, T-374, T-375) ([#93](https://github.com/farevalon/hv_game/pull/93), not merged yet)
+### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), not merged yet)
+
+#### Added
+
+- T-372: An electrocuted worker jerks, falls and lies on the ground until the respawn, then stands again at the station. The body
+  falls away from the live part to a free place beside housings and the fence, and from a ladder to the ground; after the
+  last life it stays down. The camera follows the body and looks down at it; in first person the view sinks and tilts,
+  more gently with "Reduce flashing". Three jagged bolts show from the live part to the worker, and the status panel says ELECTROCUTED
+  instead of a zone. The arc's light and the body's glow follow the flash limit (at most 3 a second).
+- T-372: The worker wears version 1's clothes, shows the equipped PPE (helmet, face shield, gloves, arc clothing, boots) and
+  holds the tool, in third and in first person, with short animations for the player's actions.
+- T-372: The kiosk's screen shows the single-line diagram with switch states and alarms, also in the full view; its alarm lamp
+  blinks once a second, or glows steadily with "Reduce flashing".
+- T-372: A zone violation flashes red at most once a second; an outage darkens the section; the CO2 extinguisher shows its cloud.
+- T-372: C10's casualty is the rigged worker in version 1's poses and colours. With "Reduce flashing" its sparks are steady and
+  faint, without a flash. Rules, station data and colliders are unchanged.
+- T-376: a sky with sun, clouds and a hazy horizon, painted by the game itself, gives the ambient light and the reflections on metal,
+  paint and glazed insulators. A dark rim grounds equipment and posts.
+- T-376: a graphics quality setting (low, medium, high) on the start and pause screens. It is stored and applies at once;
+  medium is the default. Smooth edges (MSAA) on medium and high.
+- T-376: new CC0 textures for gravel, walkway, concrete, painted and galvanised steel (2.8 MB, only in version 3), with
+  roughness maps on high, patches and dirt that hide the repeating tile, and splashed dirt at the foot of steel.
+- T-376: door seams, hinges, handles, vents and cable glands on the cabinets, flange, ribs and bolts on the transformer,
+  joints across the walkway. They are only for show and cannot be aimed at.
+- T-376: rounded edges on cabinets and tanks, and roofs that stand out over the cabinet doors and cast a shadow.
+- T-376: insulators with sloped, glazed sheds, a steel foot and an aluminium cap; stranded lines and brushed busbars. Live parts keep
+  their orange.
+- T-376: posts and masts show zinc crystals instead of blotches that looked like concrete.
+- T-376: `--benchmark` prints the frame times at the start view and at three stations.
+- T-377: a "Remote desktop mouse" option. Over VNC and similar tools the captured pointer jumped or did not react, because
+  they send positions instead of movements. The pointer now stays free there and the view turns with it. The game turns
+  the option on by itself when Linux lists no mouse or Windows runs in a Remote Desktop session.
+- T-378: in the cabinet-fire case (C11) the flames are dangerous. Within 0.7 m you get a warning; if you go
+  back in, you lose 5 points once per station. Within 0.15 m your clothes catch fire: a life and 40 points lost, then the restart at the station. The
+  message says what to do: do not run; stop, drop, cover your face and roll, then call 112 and get the burns treated. Nothing happens once the fire is out.
+- T-378: the report counts burns separately from electrocutions.
+- T-378: the browser game shows an orange glow that never flashes; "Reduce flashing" makes it weaker and steady.
+- T-378: the safety assistant can look up the two distances, except while the cabinet-fire case is played.
+- T-379: `docs/safety-basis.md` explains the two distances (game values) and the first aid for burning clothes and burns, including
+  where the sources disagree (fire blankets, cooling).
+- T-380: a 24 kV line comes over four lattice towers and the south fence to the portal and joins the conductors of the
+  transformer. A 110 kV line passes far away in the haze. Both are only to look at: the wires inside the fence hang higher
+  above a raised hand, also on a ladder, than the 24 kV warning distance.
+- T-380: every station has a supply on the level of the kiosk's single-line diagram: cables in trenches under flush concrete
+  covers, from the portal (24 kV), the transformer (460 V) and the auxiliary building outside the fence (240 V), with a duct and gland behind each housing. The cables vanish
+  in the ground, so nothing shows an isolated part as fed.
+- T-380: grass, a gravel road to the gate, bushes and a treeline around the section. Low quality leaves out the bushes and
+  the 110 kV line. Rules, station data and colliders are unchanged.
+- T-380: `--benchmark --off=surroundings` measures what the lines and the land outside the fence cost.
+- T-384: the worker and the casualty are smooth instead of faceted: rounded head, helmet, arms and hands, with hard edges
+  only at the brim, soles and seams. A painted face with eyes, brows and a shaved beard replaces the blocks; the casualty's eyes are
+  closed. Every pose (fall, roll, ladder, casualty) moves as before.
+- T-384: materials you can tell apart: woven cloth with folds, a glossy helmet, rubber or leather gloves, leather shoes, and
+  silver reflective tape with a yellow border. The colours of the protective equipment keep their meaning.
+- T-384: the hand closes around the tool. Testers, poles and the camera are held up with the forearm forwards; extinguishers,
+  broom and ladders hang from the arm. The tools have more detail. In first person you see the worker's own hand and sleeve.
+- T-384: a standing worker breathes calmly and shifts the weight; soft shade lies under the feet, or under a lying body.
+- T-386: the disconnector of C02 hangs together: its cables end in sealing ends below the line connections, and the
+  operating rod turns a shaft on the crossbar that moves the blade through an insulated link. Open, the gap stays free.
+- T-386: the same at every other station: cables with sealing ends at C03, C07, C09 and C12, cables inside the open cabinets
+  of C01 and C05, a conduit from C10's main switch to its panel, a metal duct from C11's feeder pillar to its cabinet, and
+  supports for the handles, boards and cabinets that floated. Live parts, targets and colliders are unchanged.
+- T-386: a test fails if a conductor, cable, rod, handle or board of a station ends in the air; CI saves pictures of C02
+  (closed and open), C07, C10 and C12.
+- T-386: C12's cable supports stand 5 cm further back, outside the live working zone of the 24 kV line. The test now takes
+  that distance from the pool for every 24 kV station.
+
+#### Changed
+
+- T-376: the SCADA full view no longer repeats its title below the diagram.
+- T-376: version 3 has its own light instead of version 1's (maintainer request, 2026-12-28): a lower, warmer sun with
+  softer shadows, haze from 30 m instead of 14 m, and white signs that are fully white.
+- T-376: faster: the status and task panels are laid out again only when they change; low has no cast shadows and 70 % resolution,
+  medium has MSAA 2x and even gloss, high has everything. `--benchmark --off=all` shows what each feature costs, and
+  `--off=live-shadows` what ground shadows drawn only once would save (not used in the game yet).
+- T-376: less work per frame: still parts are joined into one mesh per material, textures need one sample instead of
+  three, and the sun uses one shadow map over the near 26 m instead of four over 100 m. Rules, distances and colliders
+  are unchanged.
+- T-377: the mouse looks around right after Start and after a panel closes, without another click.
+- T-377: all options of the start screen fit at 1280 x 720 without scrolling.
+- T-377: the view follows the mouse on every drawn frame instead of 60 times a second.
+- T-384: the arc-rated suit and the fleece jacket now cover the arms. The face shield is a bent clear sheet down to the chin.
+- T-385: the grass is a mid green in daylight, slightly dry in places, instead of nearly black.
+- T-385: trees and bushes have leaves, irregular crowns and a sunlit side, and tall grass grows along the gravel. A hedge
+  in front of the trees hides the hard white band where the land ended in the haze. Low quality leaves out the bushes and the tall grass.
+- T-385: three layers of hills with fields on the horizon and a few far roofs; the clouds have a clearer sunlit side.
+- T-385: the grass ends in a ragged edge along the gravel and the road, with a thin strip between the wheel tracks.
+- T-385: the auxiliary building has plastered walls, a plinth, a roof edge, a ventilation grille and a plain steel door.
+- T-385: the walkway slabs are calmer, without the hard dark dirt spots.
+
+#### Fixed
+
+- T-372: in the Godot game the casualty of C10 lies on the ground instead of hovering above it, tilts the head back when you check
+  the breathing, and no longer lies under your foot.
+- T-372: in the Godot game the arc of an electrocution has thin, branching bolts with a soft glow.
+- T-376: on the SCADA diagram the label "LV panel (kiosk)" no longer touches the symbol of T2.
+- T-377: over remote desktop the view no longer turns by itself or jumps after a panel closes, nor when the pointer comes
+  back into the window at another place. A pointer resting at an edge stops turning the view after 2 seconds.
+- T-378: in the Godot game the flames of the cabinet and of burning clothes are soft and ragged instead of cones, and stay on the
+  clothes; the smoke no longer looks like a stack of balls.
+- T-381: in the browser game the light of the cabinet fire flickered faster than three times a second. It now sways gently,
+  and with "Reduce flashing" the flames and their light stand still.
+- T-382: the safety assistant no longer gives away a station's answers through a similar one. While C11 or E04 (fires), or
+  C06 or C12 (thermography), is played, it withholds the sections of both. It also withholds the descriptions of the
+  extinguishers in the fire cases and the temperature bands in the thermography cases.
+- T-383: the auxiliary transformer of C09 is now called T3. It was called T2, like the energised 460 V / 240 V transformer on
+  the SCADA diagram, while you isolate and earth it.
+- T-384: the feet no longer slide when walking and running, and the legs turn when you walk sideways or backwards.
+- T-384: a Guide-me marker fades out as you reach its station, so it no longer covers the blade or the lines there; markers
+  of other stations turn faint where they lie over the station you work at.
+- T-384: the sleeve and glove in first person follow a change of the graphics quality at once. A test keeps the working end
+  of every tool in view and the crosshair free.
+- T-385: the fence's wire mesh had a hole that repeated every half metre and showed as a grid of dark dots before the
+  grass. The mesh is now whole.
+- T-387: the panels no longer flicker behind the flash of a burn or an electrocution, also with "Reduce flashing". The flash
+  now always lies behind the panels, so the advice stays readable.
+- T-388: the worker stands still while any dialog is open. Before, a held key walked on behind a question or a station's
+  summary, even into the flames. A key held since before the dialog does nothing until you press it again.
+- T-388: in the browser game and the Godot version, a movement key held through an electrocution or a burn no longer walks
+  you back into the danger after the restart, and nobody walks between a station's last step and its summary.
+- T-388: in the Godot version too, a direction key or stick held while a dialog closes does nothing until you let it go
+  and press it again.
+- T-389: messages are no longer cut off in narrow windows: they wrap to the width of the view, also at 360 x 640.
+- T-389: when you go back into the heat of the fire and lose 5 points, the message says so.
+- T-389: the label of the work bay on the SCADA diagram is complete, in the browser game and in the Godot version.
+- T-378: The Unity version's list of event names knows `heat` and `burned`; a Python test now compares the list with the rules
+  without a Unity Editor.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 268,796,721 tokens (2,752 in / 2,394,360 out / 17,605,978 cache write / 248,793,631 cache read), API-equivalent cost $189.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). The figure is for the whole day and also contains the work of #92 and #93 on that day.
+
+### Godot game complete enough to play: all 12 cases, aiming help, panels, display (T-297, T-348, T-350, T-355, T-360–T-362, T-367–T-371, T-374, T-375) ([#93](https://github.com/farevalon/hv_game/pull/93), merged 2026-12-28)
 
 #### Added
 
@@ -114,9 +246,9 @@ All notable changes to this project are documented here. The format follows
 
 #### Usage
 
-**Claude Code usage:** 0 sessions, 0 tokens (0 in / 0 out / 0 cache write / 0 cache read), API-equivalent cost $0.00 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: none; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). The figure covers the whole project log since that date, so it includes #92.
+**Claude Code usage:** not measured separately (the script ran in a git worktree and found no logs); contained in the figure for 2026-12-28 in the section above. **App LLM usage:** none (the game makes no LLM calls).
 
-### Health check corrections, route line, Godot docs and Unreal research (T-302, T-312, T-363, T-366, T-373) ([#92](https://github.com/farevalon/hv_game/pull/92), not merged yet)
+### Health check corrections, route line, Godot docs and Unreal research (T-302, T-312, T-363, T-366, T-373) ([#92](https://github.com/farevalon/hv_game/pull/92), merged 2026-12-28)
 
 #### Added
 

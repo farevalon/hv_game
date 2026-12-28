@@ -258,7 +258,7 @@ the German edition of IEC/TS 60479-1:2005.
 | **HV (24 kV):** keep at least **5 m** away (outdoors **up to 20 m**) because of step voltage around the accident site. Call 112 and the installation operator (say "high-voltage accident" and the exact location). Skilled staff switch off and release the area (and earth it; see § 4); only then first aid starts. Rescue from the danger area is done by skilled staff. | DGUV-I 203-001, 1.3 | **High** |
 | After the casualty is free of the current: check consciousness and breathing. Shout for help and have an **AED** fetched. Unconscious and not breathing normally: call **112** and start CPR at once, **30 compressions : 2 breaths**, using the AED as soon as it arrives (CPR in 2-minute cycles between analyses, compressions resumed straight after a shock). Breathing normally: recovery position, call 112, keep warm (rescue blanket). | DGUV-I 203-001, 1.3 (algorithm graphic) and 1.4; it follows the ERC basic life support guidelines | **High** |
 | **Every** electrical accident needs a **prompt medical check, even after a brief "Wischer"** (contact < 0.3 s) and even if the person soon feels better: about 20 % of reported accidents showed current-related ECG changes and about 3 % atrial fibrillation; the person often does not feel the arrhythmia, and only an ECG finds it. The doctor takes a 12-lead ECG (with monitoring if needed). A **long current flow from "sticking" (*Klebenbleiben*)** is listed as an indication for **inpatient** monitoring, as are unconsciousness, ECG changes, chest pain or shortness of breath, contact burns and heart disease. So a C10 casualty goes to hospital even if they say they are fine. | DGUV-I 203-001, 1.2, 1.3 and 1.5 (decision scheme after Searle et al., *Dtsch Arztebl* 2013;110(50):847–53) | **High** |
-| Burns: cover with a sterile dressing. Leave clothing that is burnt into or stuck to the skin. Cool only single, small, very painful burns, with water that is not ice-cold; never cool large areas or the whole body (hypothermia). Life-saving measures come first. Burning clothing: smother the flames (general first-aid practice; not in DGUV-I 203-001). | DGUV-I 203-001, 1.3 | **High** (smothering: **Medium**) |
+| Burns: cover with a sterile dressing. Leave clothing that is burnt into or stuck to the skin. Cool only single, small, very painful burns, with water that is not ice-cold; never cool large areas or the whole body (hypothermia). Life-saving measures come first. British sources cool for longer, and burning clothing has its own rules: see *Burning clothes and burns: first aid*. | DGUV-I 203-001, 1.3 | **High** (cooling: **Medium**, sources disagree) |
 
 **Why the casualty cannot let go.** With 50 Hz AC through the hand, the flexor muscles contract and keep the
 grip closed (*Klebenbleiben*). This lengthens the contact and can tear muscles and tendons (DGUV-I 203-001, 1.2).
@@ -451,6 +451,76 @@ bursts, then watch for re-ignition and keep the cabinet treated as live. Suggest
 **240 V** (an auxiliary/lighting cabinet) for C11, so that it differs from E04 in station, voltage and the
 decision taught. The 1 m minimum is the same at both voltages; the upper limit depends on the extinguisher
 size (E04: 2 kg in the kiosk, 1–1.5 m; C11: 5 kg in the open yard, 1–2 m).
+
+**Heat near the fire and burning clothes (C11, T-379).** How close may a worker in normal or arc-rated workwear get
+to a small cabinet fire, and can the clothes catch fire? First aid is in the next section. We found **no** standard or DGUV text that gives a
+distance in metres for this. Sources give heat flux (kW/m²); the distances below are estimates and game values.
+
+| Value / rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Bare skin tolerates up to about **2.5 kW/m²** for 30 min or longer; above that the time to a burn falls quickly. A 2024 revision text for NFPA 502 lowers the limit to **1.7 kW/m²** | Radiant heat on skin during escape | Gann & Bryner, NFPA *Fire Protection Handbook* chapter (NIST copy); NFPA 502 second-revision report, SR-10. ISO 13571 is paywalled, not read | **Medium** |
+| Severe pain after 45 s at 2, 27 s at 3, 18 s at 4 and 13 s at 5 kW/m²; second-degree burn after 187, 92, 57 and 40 s. So **2.5 kW/m² hurts after roughly 30–45 s** (interpolated), which does not fit the "30 min" above: use the shorter time | Bare skin | NOAA *Thermal Radiation Levels of Concern* (table from FEMA/DOT/EPA 1988) | **High** (table) / **Medium** (interpolation) |
+| EN ISO 11612 workwear: 5 min at **1.5 kW/m²**, 3 min at 2.0 kW/m²; avoid **2.5 kW/m²** and more unless the clothing keeps an air gap | Loose fit; tests with 12 firefighters | Heus et al., *Biology* 2022, 11(8), 1222 | **High** (for this clothing; not tested for arc-rated clothing as such) |
+| Peak heat release of a closed 0.34–1.42 m³ enclosure: **25–50 kW** (75th percentile), **200 kW** (98th). Up to 0.34 m³: 15 and 45 kW | Nuclear-plant cabinets, default fuel load. The C11 cabinet is about 1.1 m³ | NUREG-2178 Vol. 1 (2016), Table 4-2 | **High** (table) / **Medium** (applied to a yard cabinet) |
+| **Estimate:** 2.5 kW/m² is reached at about **0.7–0.8 m** for 50 kW, 1.0–1.1 m for 100 kW and **1.4–1.6 m** for 200 kW | Point source q = χQ/(4πr²), χ = 0.3–0.4, r from the source; no wind. Rough this close to the flames | Own calculation; model as in NUREG-2178 Vol. 1, Eq. 5-18, which puts the source at the edge of the enclosure | **Low–Medium** (estimate) |
+| Clothing can be ignited by **nearby flames**; clothing that could melt, or ignite and keep burning, is not allowed where there is a flame or arc hazard | Electrical work (US rule, comparison) | OSHA 1910.269 Appendix E | **High** |
+| Flame-resistant clothing is meant for **occasional, brief contact with small igniting flames**, not for standing in a fire | EN ISO 14116 | Scope of the withdrawn 2008 edition (BSI page). Current edition, EN ISO 11612 and ISO 15025 are paywalled, not read | **Medium** |
+| Arc-rated material **can ignite**: the box test allows it to go on burning for at most **5 s**; the open-arc test sets no limit | IEC 61482-1-2 / IEC 61482-1-1 | DGUV-I 203-077 (2020), annex A 2 | **High** (as reported by DGUV) |
+| **CO2 on a person is allowed** and better than a fire blanket. Do not hold the jet on one spot (frostbite, about −70 °C); in a room, leave and ventilate afterwards | CO2 extinguisher at hand | DGUV FBFHB-006, section 3 | **High** |
+
+**Game values for C11** (body surface to the **visible flames**, while the fire burns):
+
+- **How the distances fit together:** the flames reach **0.22 m** in front of the cabinet, and the extinguishing
+  distance (1.0 m) is measured from the cabinet. At the closest allowed position the trainee is therefore
+  **0.78 m** from the flames, so the heat warning must stay below 0.78 m.
+- **Heat warning: 0.7 m** (0.92 m from the cabinet). **Game value**, supported by the estimate: at 50 kW about
+  1.4–1.9 kW/m² arrive there if the source is at the cabinet front, and 2.4–3.2 kW/m² if it is at the front of the
+  flames, so roughly where bare skin starts to hurt within about 30 s. It is not a safe limit for a larger fire.
+- **Clothes catch fire: 0.15 m.** **Game value**, no source gives a distance. It stands for flame contact, because
+  flames flicker and lean. It must not be taught as a safe distance: radiant heat burns skin well before.
+- **1 m is an electrical distance** (DIN VDE 0132 Table 8), not a heat limit. From roughly 80–105 kW upwards, 2.5 kW/m²
+  reaches beyond 1 m; at 200 kW a person 1 m from the source gets about 5–6 kW/m², which hurts within about 15 s. The
+  case is still acceptable because it is a small, incipient fire, fought for seconds with the wind at the back and
+  the way out clear. If the heat hurts or the fire grows, step back and leave it to the fire brigade.
+- **What the game may say:** "Too close: the heat can burn you. Step back." and, once the clothes burn, the advice
+  in *Burning clothes and burns: first aid*. About the clothing: "Arc-rated clothing limits burning after a
+  short flame or arc. It is not fireproof and does not let you stand in a fire." Do not say that it cannot burn,
+  that it always goes out by itself, or that a fire blanket is the right choice.
+
+Sources for this part: [NFPA handbook chapter](https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=900093),
+[NFPA 502 report](https://docinfofiles.nfpa.org/files/AboutTheCodes/502/502_A2025_ROA_AAA_SD_RevisionReport.pdf),
+[NOAA](https://response.restoration.noaa.gov/node/370), [Heus et al.](https://mdpi.com/2079-7737/11/8/1222),
+[NUREG-2178](https://www.nrc.gov/docs/ML1611/ML16110A140.pdf),
+[OSHA Appendix E](https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.269AppE),
+[EN ISO 14116 scope](https://knowledge.bsigroup.com/products/protective-clothing-protection-against-heat-and-flame-limited-flame-spread-materials-material-assemblies-and-clothing),
+[DGUV-I 203-077](https://publikationen.dguv.de/widgets/pdf/download/article/786),
+[FBFHB-006](https://publikationen.dguv.de/widgets/pdf/download/article/3703).
+
+### Burning clothes and burns: first aid
+
+What to do when clothes burn, and how to treat the burns afterwards. This holds at any workplace.
+
+| Value / rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Own clothes on fire: **stop, drop, cover the face with the hands, roll over and over** until the flames are out. Do not run | Alone, or until help arrives | Cheshire Fire & Rescue; no DGUV text found for the burning person | **Medium** |
+| Someone else on fire: **use an extinguisher**. Stay **2–3 m** away, start at chest and shoulders, then work down; avoid the face | Workplace | DGUV FBFHB-006 (09/2026), section 3 | **High** |
+| No extinguisher at hand for the other person: put the flames out with **water**, for example from an emergency shower. Stay away from live parts | Another person on fire | DRK Oldenburg ("Löschen Sie den Brand mit Wasser"); DGUV FBFHB-006, section 4, names a fixed emergency shower as a possible measure where the risk is higher | **Medium** |
+| **Fire blankets are not suitable** for a burning person: they endanger the helper and press burning fabric onto the skin | Workplace | DGUV FBFHB-006, sections 3 and 5. The German Red Cross (DRK, Oldenburg) still advises a non-synthetic blanket or water | **High** (sources disagree; we follow DGUV, which is written for workplaces) |
+| Afterwards: call **112** and get the burns treated. Take off burnt clothing that is **not** stuck to the skin; cover, keep warm | Burns | DGUV-I 203-001, 1.3 (section 8, "Burns"); NHS and British Red Cross agree on clothing that sticks | **High** |
+| **Cooling, short:** only small burns (about palm size), briefly, against the pain; **never large areas** (hypothermia) | Burns | DRK Oldenburg (press release, 17 May 2017); DGUV-I 203-001, 1.3 | **Medium** (sources disagree) |
+| **Cooling, long:** under cool running water for **20 minutes**, started as soon as possible. Do not put the whole body under a cold shower or in a cold bath (hypothermia) | Burns | NHS (20 minutes, within 3 hours); British Red Cross (at least 20 minutes, and the warning) | **Medium** (sources disagree) |
+
+- **The sources disagree on cooling.** German workplace first aid cools only small burns; British advice cools for
+  20 minutes. Both warn against cooling the whole body. The game therefore gives **no cooling advice**: it says to call
+  112 and to get the burns treated.
+- **What the game says:** "Do not run: stop, drop, cover your face and roll until the flames are out. Then call 112 and
+  get the burns treated."
+
+Sources for this part: [FBFHB-006](https://publikationen.dguv.de/widgets/pdf/download/article/3703),
+[Cheshire Fire](https://www.cheshirefire.gov.uk/your-safety/in-the-event-of-a-fire/stop-drop-and-roll),
+[DRK Oldenburg](https://www.lv-oldenburg.drk.de/mediathek/pressemeldungen/aktuelle-meldungen/meldung/drk-gesundheitstipp.html),
+[NHS](https://www.nhs.uk/conditions/burns-and-scalds/treatment/),
+[British Red Cross](https://www.redcross.org.uk/first-aid/learn-first-aid/burns).
 
 ### CO2 extinguisher reach and LV distance (E04)
 
@@ -730,6 +800,10 @@ gloves for handling; safety footwear.
   above allows BC powder at 1 m with the operator's consent (DIN VDE 0132 Table 7). Too close (< 1 m) fails. Aiming at the
   flames or from out of range does not put the fire out. Leave if the fire grows or the extinguisher is empty.
   Treat the cabinet as live until the five safety rules are done.
+- **Heat and burning clothes (C11):** `fire` in the pool, body surface to the visible flames, while the fire burns.
+  C11 warns from `heat_m` **0.7 m** (the first entry is free, a later one costs points once per station), and clothes
+  catch fire from `burn_m` **0.15 m**. Both are **game values**, not safe distances. In C11 `heat_m` must stay below
+  0.78 m, the distance at the closest allowed extinguishing position.
 - **Panel smoke (E04):** extinguish from **1.0–1.5 m** of the panel (body surface): DIN VDE 0132 Table 8
   minimum, 2 kg CO2 effective range (DGUV-I 205-034 Table 3; the kiosk is a small room, and 5 kg needs ≥ 27.5 m² of
   free floor, ch. 6). Pool window `min_m` **1.25** / `max_m` **1.75** (§ CO2 extinguisher reach and LV distance

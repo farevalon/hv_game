@@ -29,7 +29,7 @@ namespace HvGame.RuntimeTests
             foreach (var line in new[]
                      {
                          "DANGER", "24 kV", "KEEP OUT", "CONTROL KIOSK", "Remote switching", "Protection relay", "FIRE ALARM",
-                         "LOCKED OUT", "Test terminal", "block (CT/VT)", "PPE", "L1", "SF6", "T2 HV / LV", "Access board",
+                         "LOCKED OUT", "Test terminal", "block (CT/VT)", "PPE", "L1", "SF6", "T3 HV / LV", "Access board",
                      })
             {
                 var width = font.GetStringSize(line, HorizontalAlignment.Left, -1, 52).X / 52;
@@ -79,6 +79,34 @@ namespace HvGame.RuntimeTests
                 var hit = (straight["collider"].AsGodotObject() as AimArea)?.Hit;
                 AssertThat(hit?.Live != null).IsTrue();
                 AssertThat(hit!.Label).IsEqual(bar.Label ?? bar.Name);
+            }
+        }
+
+        /// <summary>T-386: the connections add nothing to meet or aim at, are joined, and C02's drive turns over with the blade.</summary>
+        [TestCase]
+        public void TheConnectionsAreOnlyAPictureAndFollowTheSwitch()
+        {
+            var pool = RuntimeWorld.Pool();
+            foreach (var item in pool.Cases.Concat(pool.Emergencies))
+            {
+                var plan = StationPlan.For(item, pool.Layout.Slots[0]);
+                var built = StationBuilder.Build(plan, 0);
+                var root = AutoFree(built.Root)!;
+                var names = Connections.For(plan).Select(l => l.Name).ToHashSet();
+                var pieces = root.GetChildren().Where(n => names.Any(name => n.Name.ToString().StartsWith(name, System.StringComparison.Ordinal))
+                    && !built.Parts.ContainsValue((Node3D)n)).ToList();
+                AssertThat(pieces.Any(n => RuntimeWorld.All<CollisionObject3D>(n).Count > 0)).OverrideFailureMessage(item.Id).IsFalse();
+                AssertThat(built.Links.Count).IsEqual(Connections.For(plan).Count(l => l.Changes));
+                StationMeshes.Finish(built);
+                if (item.Id != "C02")
+                {
+                    continue;
+                }
+                AssertThat(built.Links.All(l => l.Node.Visible == (l.Link.After == null))).IsTrue();
+                built.Show(plan.ApplyEffect("lock"));
+                AssertThat(built.Links.All(l => l.Node.Visible == (l.Link.After == null))).IsTrue();
+                built.Show(plan.ApplyEffect("handle"));
+                AssertThat(built.Links.Count == 4 && built.Links.All(l => l.Node.Visible == (l.Link.After != null))).IsTrue();
             }
         }
     }

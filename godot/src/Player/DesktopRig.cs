@@ -1,7 +1,10 @@
 #nullable enable
 
+using System;
+using System.Collections.Generic;
 using Godot;
 using HvGame.Rules;
+using HvGame.Run;
 using HvGame.World;
 
 namespace HvGame.Player
@@ -12,8 +15,8 @@ namespace HvGame.Player
     /// <c>updateCamera</c>), V = first person. Each physics frame it reads <see cref="DesktopInput"/>, casts the aim
     /// ray and hands both to <see cref="GameActions"/>, which moves the feet among the run's footprints and calls the
     /// rules' <c>Game.Update</c>; the rig only shows the pose. The pointer is captured only while playing: any open
-    /// dialog (<c>GameActions.Paused</c>) frees it, and only a click with nothing blocking play takes it back (T-346,
-    /// T-338). Camera data never reaches the rules.
+    /// dialog (<c>GameActions.Paused</c>) frees it, and closing the dialog, or a click with nothing blocking play, takes it
+    /// back (T-346, T-338, T-377); over remote desktop it stays free (<see cref="RemoteMouse"/>). Camera data never reaches the rules.
     /// </summary>
     public partial class DesktopRig : CharacterBody3D
     {
@@ -31,12 +34,48 @@ namespace HvGame.Player
         private Node3D _pivot = null!;
         private Camera3D _camera = null!;
         private WorkerModel _worker = null!;
+        private ViewModel _view = null!;
 
         /// <summary>The action layer the rig shows (set by <see cref="Attach"/>).</summary>
         public GameActions Actions => _actions;
 
         /// <summary>The camera.</summary>
         public Camera3D Camera => _camera;
+
+        /// <summary>The player's body.</summary>
+        public WorkerModel Worker => _worker;
+
+        /// <summary>The arm and tool shown in first person.</summary>
+        public ViewModel ViewModel => _view;
+
+        /// <summary>
+        /// The electrocution sequence: seconds since its start (below 0 = none) and "Reduce flashing". The UI's clock once
+        /// it runs (<see cref="Ui.OverlayFrame"/>), so that everything flashes together; the rules' clock without a UI.
+        /// </summary>
+        public Func<(double Elapsed, bool Reduced)>? Electrocution { get; set; }
+
+        /// <summary>The direction of the part that struck, in the rig's frame (radians).</summary>
+        private FallPlan? _fall;
+        private bool _wasPaused;
+        private double _struck; // seconds into the last electrocution
+
+        /// <summary>The sequence now (<see cref="Electrocution"/>).</summary>
+        public (double Elapsed, bool Reduced) Struck
+        {
+            get
+            {
+                var (elapsed, reduced) = Electrocution?.Invoke()
+                    ?? (_actions.Game.Dying ? Game.DeathSeconds - _actions.Game.DeathTime : -1, false);
+                // After the last life the worker stays down, also when the sequence is over and the report is open.
+                return (elapsed < 0 && _actions.Game.GameOver && _struck > 0 ? Game.DeathSeconds : elapsed, reduced);
+            }
+        }
+
+        /// <summary>The last fall is that of burning clothes (T-378), not of an electrocution.</summary>
+        public bool Burning { get; private set; }
+
+        /// <summary>The last fall (where the body lies), or null before one.</summary>
+        public FallPlan? Fall => _fall;
 
         /// <summary>What the player aims at within reach (last frame; an <see cref="IAimTarget"/>), or null.</summary>
         public CollisionObject3D? Aimed { get; private set; }
@@ -70,15 +109,47 @@ namespace HvGame.Player
             rig.AddChild(rig._pivot);
             rig._camera = new Camera3D { Name = "Camera", Current = true, Fov = 70, Near = 0.05f, Far = 200 };
             rig._pivot.AddChild(rig._camera);
+            rig._view = new ViewModel();
+            rig._camera.AddChild(rig._view);
+            rig.Wire(actions.Game);
             return rig;
         }
 
         public override void _Ready()
         {
             Place();
-            if (!_actions.Paused && !OS.HasFeature("headless") && DisplayServer.GetName() != "headless")
+            if (!_actions.Paused && !_input.Remote)
             {
-                Input.MouseMode = Input.MouseModeEnum.Captured; // in play from the start (no UI: tools and tests)
+                Capture(); // in play from the start (no UI: tools and tests)
+            }
+        }
+
+        private static void Capture()
+        {
+            if (DesktopInput.MouseLook && !OS.HasFeature("headless") && DisplayServer.GetName() != "headless")
+            {
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+            }
+        }
+
+        /// <summary>Remote desktop: mouse look without capturing the pointer (T-377). Acts at once.</summary>
+        public void SetRemoteMouse(bool on)
+        {
+            _input.Remote = on;
+            if (on && DesktopInput.Captured)
+            {
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+            }
+        }
+
+        /// <summary>The view follows the mouse on every drawn frame; the physics frames alone made it jerky.</summary>
+        public override void _Process(double delta)
+        {
+            var moved = _input.TakePointer();
+            if (moved != Vector2.Zero)
+            {
+                _actions.Turn(moved.X, moved.Y);
+                Place();
             }
         }
 
@@ -92,8 +163,82 @@ namespace HvGame.Player
             {
                 Input.MouseMode = Input.MouseModeEnum.Visible; // a dialog is open: the panels need the mouse
             }
+            if (InputBindings.TakesPointer(_wasPaused, _actions.Paused, _input.Remote))
+            {
+                Capture();
+            }
+            _wasPaused = _actions.Paused;
+            var (dx, dz) = (_actions.X - Position.X, _actions.Z - Position.Z);
             Place();
-            _worker.Animate(_actions.Speed, delta);
+            var game = _actions.Game;
+            var look = WorkerLook.Of(game.Equipped.Contains, game.Held);
+            _worker.Dress(look);
+            _view.Dress(look);
+            // The short animations stop behind a dialog, but the last ones still end once the run is finished.
+            var moveDt = _actions.Paused && !game.Finished ? 0 : delta;
+            var (struck, reduced) = Struck;
+            _struck = struck;
+            _worker.Struck = struck >= 0 && _fall is { } fall ? Burning ? BurnLook.Body(struck, fall) : ElectrocutionLook.Body(struck, fall, reduced) : null;
+            var (cos, sin) = (Math.Cos(_actions.Yaw), Math.Sin(_actions.Yaw));
+            var walks = _actions.Speed > 0.1;
+            _worker.Animate(_actions.Speed, delta, moveDt, walks ? dx * cos - dz * sin : 0, walks ? -dx * sin - dz * cos : 0);
+            _view.Animate(_actions.View == ViewMode.First && !game.Dying, _actions.Speed, moveDt);
+        }
+
+        /// <summary>Plays the worker's animations on the rules' events (main.js <c>player.play</c>).</summary>
+        private void Wire(Game game)
+        {
+            game.On("vicinity", _ => _worker.Moves.Play(WorkerMove.Recoil));
+            game.On("outage", _ => _worker.Moves.Play(WorkerMove.LookAround));
+            game.On("respawn", _ => _worker.Moves.Reset());
+            game.On("electrocuted", e =>
+            {
+                if (e.Args[0] is ElectrocutionInfo info)
+                {
+                    Fell(info.Point, false);
+                }
+            });
+            game.On("burned", e =>
+            {
+                if (e.Args[0] is BurnInfo info)
+                {
+                    Fell(info.Point, true);
+                }
+            });
+            game.On("heat", _ => _worker.Moves.Play(WorkerMove.Recoil));
+            game.On("sound", e =>
+            {
+                if (e.Args[0] as string == "success")
+                {
+                    _worker.Moves.Play(WorkerMove.Nod);
+                }
+            });
+            game.On("caseDone", e =>
+            {
+                if (e.Args[1] is CaseResult { Completed: true })
+                {
+                    _worker.Moves.Play(WorkerMove.ThumbsUp);
+                }
+            });
+            game.On("effect", e =>
+            {
+                var (index, target) = ((int)e.Args[0]!, e.Args[1] as string);
+                var move = WorkerMoves.For(game, index, target);
+                var at = target != null && index < game.Stations.Count && game.Stations[index]?.Targets.GetValueOrDefault(target) is { } p
+                    ? WorkerMoves.AngleTo(_actions.X, _actions.Z, _actions.Yaw, p.X, p.Z)
+                    : 0;
+                _worker.Moves.Play(move, at);
+                _view.Kick(move);
+            });
+        }
+
+        /// <summary>The worker falls away from <paramref name="point"/> (the live part or the flames).</summary>
+        private void Fell(Vec3 point, bool burning)
+        {
+            _worker.Moves.Reset(); // nothing runs over the collapse
+            (_struck, Burning) = (0, burning);
+            var facing = WorkerMoves.AngleTo(_actions.X, _actions.Z, _actions.Yaw, point.X, point.Z);
+            _fall = FallPlan.For(_actions.Mover, _actions.Yaw, facing, _actions.Elevation);
         }
 
         /// <summary>Places the body, the pivot and the camera from the action layer's pose.</summary>
@@ -101,29 +246,41 @@ namespace HvGame.Player
         {
             Position = new Vector3((float)_actions.X, (float)_actions.Elevation, (float)_actions.Z);
             Rotation = new Vector3(0, (float)_actions.Yaw, 0);
-            _pivot.Rotation = new Vector3((float)_actions.Pitch, 0, 0);
             var view = _actions.View;
+            var (struck, reduced) = Struck;
+            var shock = struck < 0 || _fall is not { } fall ? default
+                : Burning ? BurnLook.Camera(struck, fall, view == ViewMode.First, reduced)
+                : ElectrocutionLook.Camera(struck, fall, view == ViewMode.First, reduced);
+            var pitch = shock.Towards(_actions.Pitch, shock.Pitch);
+            var turn = (float)shock.Towards(0, shock.Yaw);
+            _pivot.Rotation = new Vector3((float)pitch, turn, 0);
+            _pivot.Position = new Vector3((float)shock.Towards(0, shock.Pivot.X),
+                (float)shock.Towards(ThirdPersonCamera.PivotHeight, shock.Pivot.Y), (float)shock.Towards(0, shock.Pivot.Z));
             _worker.Visible = view == ViewMode.Third;
             double? hit = null;
             if (view == ViewMode.Third && IsInsideTree())
             {
                 // Direction(pitch) is in the rig's frame and already pitched: turn it by the body's yaw-only basis
                 // (the pivot's basis would pitch it twice).
-                var (dx, dy, dz) = ThirdPersonCamera.Direction(_actions.Pitch);
-                var dir = (GlobalBasis * new Vector3((float)dx, (float)dy, (float)dz)).Normalized();
+                var (dx, dy, dz) = ThirdPersonCamera.Direction(pitch, shock.PullOut);
+                var dir = (GlobalBasis * new Basis(Vector3.Up, turn) * new Vector3((float)dx, (float)dy, (float)dz)).Normalized();
                 var from = _pivot.GlobalPosition;
-                var to = from + dir * (float)ThirdPersonCamera.MaxDistance;
-                var query = PhysicsRayQueryParameters3D.Create(from, to, PhysicsLayers.CameraRay, new() { GetRid() });
-                var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
+                var to = from + dir * (float)ThirdPersonCamera.FullDistance(shock.PullOut);
+                _cameraRay ??= PhysicsRayQueryParameters3D.Create(from, to, PhysicsLayers.CameraRay, new() { GetRid() });
+                (_cameraRay.From, _cameraRay.To) = (from, to);
+                using var result = GetWorld3D().DirectSpaceState.IntersectRay(_cameraRay);
                 if (result.Count > 0)
                 {
                     hit = from.DistanceTo((Vector3)result["position"]);
                 }
             }
-            var pivotY = _actions.Elevation + ThirdPersonCamera.PivotHeight;
-            var (x, y, z) = ThirdPersonCamera.LocalOffset(view, _actions.Pitch, hit, pivotY);
-            _camera.Position = new Vector3((float)x, (float)y, (float)z);
+            var pivotY = _actions.Elevation + _pivot.Position.Y;
+            var (x, y, z) = ThirdPersonCamera.LocalOffset(view, pitch, hit, pivotY, shock.PullOut);
+            _camera.Position = new Vector3((float)(x + shock.ShakeX), (float)(y + shock.ShakeY), (float)z);
+            _camera.Rotation = new Vector3(0, 0, (float)shock.Roll);
         }
+
+        private PhysicsRayQueryParameters3D? _cameraRay, _aimRay; // used again: each frame's own would only make garbage
 
         private static Hit? HitOf(CollisionObject3D? aimed) => (aimed as IAimTarget)?.Hit;
 
@@ -154,10 +311,13 @@ namespace HvGame.Player
         /// </summary>
         private CollisionObject3D? Cast(Vector3 from, Vector3 forward)
         {
-            var query = PhysicsRayQueryParameters3D.Create(from, from + forward * AimRange,
-                PhysicsLayers.AimRay, new() { GetRid() });
-            query.CollideWithAreas = true;
-            var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            if (_aimRay == null)
+            {
+                _aimRay = PhysicsRayQueryParameters3D.Create(from, from, PhysicsLayers.AimRay, new() { GetRid() });
+                _aimRay.CollideWithAreas = true;
+            }
+            (_aimRay.From, _aimRay.To) = (from, from + forward * AimRange);
+            using var result = GetWorld3D().DirectSpaceState.IntersectRay(_aimRay);
             if (result.Count == 0 || result["collider"].AsGodotObject() is not CollisionObject3D first
                 || HitOf(first) is not { } hit)
             {

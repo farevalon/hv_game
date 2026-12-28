@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using HvGame.Rules;
 
 namespace HvGame.Ui
 {
@@ -78,7 +79,7 @@ namespace HvGame.Ui
             label.FocusMode = FocusModeEnum.All;
             label.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
             InHeader(label);
-            label.CallDeferred(Control.MethodName.GrabFocus);
+            UiTheme.FocusSoon(label);
             return label;
         }
 
@@ -189,13 +190,18 @@ namespace HvGame.Ui
             {
                 left.AddChild(UiTheme.Label($"{i + 1}. {model.Cases[i]}"));
             }
-            left.AddChild(UiTheme.Label(model.Emergency, UiTheme.FontSmall, "text-muted"));
-            var seedRow = new HBoxContainer();
+            var seedRow = new HFlowContainer();
             seedRow.AddChild(UiTheme.Label("Seed", UiTheme.FontBody, "text", false));
             Seed = new LineEdit { Text = model.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture), CustomMinimumSize = new Vector2(180, 44), MaxLength = 10 };
             seedRow.AddChild(Seed);
             var use = UiTheme.Button("Use this seed");
             seedRow.AddChild(use);
+            // Beside the seed: the options must fit above the fold (T-376).
+            var emergency = UiTheme.Label(model.Emergency, UiTheme.FontSmall, "text-muted");
+            emergency.CustomMinimumSize = new Vector2(180, 0);
+            emergency.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            emergency.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            seedRow.AddChild(emergency);
             left.AddChild(seedRow);
             var error = UiTheme.Label("", UiTheme.FontSmall, "zone-vicinity");
             error.Visible = false;
@@ -226,7 +232,7 @@ namespace HvGame.Ui
             Actions(Start, quit);
             Line(StartModel.Disclaimer, UiTheme.FontSmall, "text-muted");
             Visible = true;
-            Start.CallDeferred(Control.MethodName.GrabFocus);
+            UiTheme.FocusSoon(Start);
         }
 
         private static VBoxContainer Column(Container columns, float stretch)
@@ -386,7 +392,7 @@ namespace HvGame.Ui
                 var go = UiTheme.Button("Continue", primary: true);
                 go.Pressed += () => Continued?.Invoke();
                 Actions(go);
-                go.CallDeferred(Control.MethodName.GrabFocus);
+                UiTheme.FocusSoon(go);
             }
             else
             {
@@ -411,10 +417,31 @@ namespace HvGame.Ui
             Close = UiTheme.Button("Close (E or Esc)");
             Close.Pressed += () => Closed?.Invoke();
             Actions(Close);
+            var column = Body.GetParent();
+            Body.Name = "Words";
+            column.RemoveChild(Body);
+            var all = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            all.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+            all.AddChild(Diagram);
+            all.AddChild(Body);
+            column.AddChild(all);
         }
 
         /// <summary>The Close button.</summary>
         public Button Close { get; }
+
+        /// <summary>The single-line diagram, as on the kiosk's screen; the same follows in words below it, without the title.</summary>
+        public ScadaDiagram Diagram { get; } = new ScadaDiagram
+        {
+            CustomMinimumSize = new Vector2(0, 470), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+
+        /// <summary>Show <paramref name="model"/> as diagram and in words; <paramref name="blinkOn"/> is the blink's bright half.</summary>
+        public void Show(ScadaModel model, bool blinkOn)
+        {
+            Diagram.Show(model, blinkOn);
+            Show(ScadaView.Of(model), blinkOn);
+        }
 
         /// <summary>Show <paramref name="view"/>; <paramref name="blinkOn"/> is the active alarms' blink phase.</summary>
         public void Show(ScadaView view, bool blinkOn)
@@ -435,7 +462,6 @@ namespace HvGame.Ui
         {
             UiTheme.Clear(Body);
             _blinking.Clear();
-            Line(view.Title, UiTheme.FontTitle - 6);
             Line(view.Status, UiTheme.FontBody, "accent-current");
             Line(ScadaView.Legend, UiTheme.FontSmall, "text-muted");
             foreach (var row in view.Rows)
@@ -506,7 +532,7 @@ namespace HvGame.Ui
             go.Pressed += () => Continued?.Invoke();
             Actions(go);
             Visible = true;
-            go.CallDeferred(Control.MethodName.GrabFocus);
+            UiTheme.FocusSoon(go);
         }
     }
 
@@ -649,7 +675,7 @@ namespace HvGame.Ui
             Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));
             Body.AddChild(Options);
             Visible = true;
-            resume.CallDeferred(Control.MethodName.GrabFocus);
+            UiTheme.FocusSoon(resume);
         }
     }
 }

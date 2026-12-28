@@ -26,6 +26,10 @@ namespace HvGame.Player
         private bool _paused;
         private bool _lastPaused;
 
+        // After a respawn or a dialog: ignore an axis until it was let go once (a stick: back in the middle), so what was
+        // held through it does not walk on. Run (Shift) is not a direction and counts at once.
+        private bool _heldForward, _heldStrafe;
+
         /// <summary>The action layer of a run, the player at the run's spawn.</summary>
         public GameActions(RunPlan run)
         {
@@ -65,6 +69,7 @@ namespace HvGame.Player
                 // main.js:402: back at the approach, out of any obstacle onto a safe spot, facing the station.
                 (Mover.X, Mover.Z) = (e.Arg<double>(0), e.Arg<double>(1));
                 Climbing = false;
+                _heldForward = _heldStrafe = true;
                 Mover.PushOut(Safe);
                 var station = game.Station;
                 if (station != null)
@@ -104,6 +109,14 @@ namespace HvGame.Player
 
         /// <summary>Pitch, radians, positive looking up.</summary>
         public double Pitch { get; set; }
+
+        /// <summary>Puts the player at the approach of <paramref name="station"/>, looking at it (pictures and measurements).</summary>
+        public void PlaceAt(HvGame.Stations.StationPlan station)
+        {
+            (Mover.X, Mover.Z) = station.Approach;
+            Yaw = PlayerMotion.YawTowards(station.Approach.X, station.Approach.Z, station.Slot.X, station.Slot.Z);
+            Pitch = -0.15;
+        }
 
         /// <summary>V changed the camera mode (the UI stores it).</summary>
         public event Action<ViewMode>? ViewToggled;
@@ -181,11 +194,7 @@ namespace HvGame.Player
             if (running && !frozen)
             {
                 Buttons(input, aimed, aimedScreen);
-                var pointer = input.Pointer;
-                if (pointer.X != 0 || pointer.Y != 0)
-                {
-                    (Yaw, Pitch) = PlayerMotion.Look(Yaw, Pitch, pointer.X, pointer.Y, true, dt);
-                }
+                Turn(input.Pointer.X, input.Pointer.Y);
                 var stick = input.Stick;
                 if (stick.X != 0 || stick.Y != 0)
                 {
@@ -193,9 +202,19 @@ namespace HvGame.Player
                 }
             }
             Speed = 0;
-            if (running && !frozen && !Climbing)
+            if (!running)
             {
-                var (dx, dz) = PlayerMotion.Step(input.Forward, input.Strafe, Yaw, input.Run, dt);
+                _heldForward = _heldStrafe = true; // a dialog is open, whichever it is
+            }
+            else if (!frozen)
+            {
+                _heldForward &= input.Forward != 0;
+                _heldStrafe &= input.Strafe != 0;
+            }
+            // Game.Paused: from a station's last step to the next one (the summary opens 0.9 s after it) nobody walks.
+            if (running && !frozen && !Climbing && !Game.Paused)
+            {
+                var (dx, dz) = PlayerMotion.Step(_heldForward ? 0 : input.Forward, _heldStrafe ? 0 : input.Strafe, Yaw, input.Run, dt);
                 var moved = Mover.Move(dx, dz);
                 Speed = dt > 0 ? moved / dt : 0;
             }
@@ -215,6 +234,18 @@ namespace HvGame.Player
                 PauseChanged?.Invoke(paused);
             }
             return Last;
+        }
+
+        /// <summary>
+        /// Turns the view by a pointer movement in pixels, unless play is paused or the worker lies on the ground. The rig
+        /// calls it for each drawn frame, between the physics frames.
+        /// </summary>
+        public void Turn(double x, double y)
+        {
+            if ((x != 0 || y != 0) && Running && !(Game.Dying && !Game.Finished))
+            {
+                (Yaw, Pitch) = PlayerMotion.Look(Yaw, Pitch, x, y, true, 0);
+            }
         }
 
         /// <summary>

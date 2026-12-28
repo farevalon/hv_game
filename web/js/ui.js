@@ -194,6 +194,7 @@ function tabStops(root) {
 export class Ui {
   constructor() {
     this.open = null;
+    this.onShow = null; // called when any overlay opens: main.js stops the controls there, for every dialog at once
     // The pause card is a modal dialog (aria-modal): Tab and Shift+Tab cycle inside it (T-246).
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Tab" || this.open !== "pause") return;
@@ -212,6 +213,7 @@ export class Ui {
   show(id) {
     for (const el of document.querySelectorAll(".overlay")) el.hidden = el.id !== id;
     this.open = id;
+    this.onShow?.();
     this.syncView();
     if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -544,12 +546,13 @@ export class Ui {
   }
 
   report(report, onReplay, onNew) {
+    const { electrocutions, burns } = report; // counted apart: both cost lives
     $("rep-title").textContent = report.gameOver ? "Game over" : report.timeUp ? "Time is up" : "Final report";
     $("rep-score").textContent = `${report.score} / ${report.max} (${report.percent} %)`;
-    $("rep-lives").textContent = `${report.lives} of ${report.maxLives}`;
+    $("rep-lives").textContent = `${report.lives} of ${report.maxLives}${electrocutions || burns ? ` (electrocuted: ${electrocutions}, clothes on fire: ${burns})` : ""}`;
     $("rep-completed").textContent = `${report.completed} of ${report.cases.length}`;
     $("rep-verdict").textContent = report.gameOver
-      ? "Game over: electrocuted three times. In a real installation each one could have been fatal. Review the recommendations and try again."
+      ? `Game over: ${burns ? "no lives left" : "electrocuted three times"}. In a real installation each ${burns ? "accident" : "one"} could have been fatal. Review the recommendations and try again.`
       : report.timeUp
         ? "Time is up before the route was finished. Plan your moves, but never skip a safety step to save time."
         : report.passed

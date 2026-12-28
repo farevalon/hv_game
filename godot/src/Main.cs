@@ -104,7 +104,8 @@ namespace HvGame
         /// <c>--release=&lt;name&gt;</c> (default <see cref="DefaultRelease"/>, <c>--release=</c> for the whole pool) after
         /// the <c>--</c> of the command line; the spike's placeholder ground, sun and camera give way to it. With
         /// <c>--screenshot=&lt;file.png&gt;</c> it starts the run, saves the view after a few frames and quits (CI's look
-        /// at the site; with <c>--sign-views</c> also its signs from close up). Returns the <c>[World]</c> line it prints.
+        /// at the site, in the graphics quality <c>--quality=&lt;low|medium|high&gt;</c>, default medium; with <c>--sign-views</c> also its signs from close up,
+        /// with <c>--fall-views</c> also an electrocution, with <c>--burn-views</c> burning clothes at C11, with <c>--look-views</c> also worker, kiosk and casualty). Returns the <c>[World]</c> line it prints.
         /// </summary>
         private string BuildWorld(Pool pool)
         {
@@ -118,6 +119,14 @@ namespace HvGame
             var scripted = ScriptedRun.Is(args);
             Settings ??= new UserSettings(ScriptedRun.Store(args, () => new ConfigFileStore()));
             Ui.PauseOnFocusLoss = !scripted;
+            Player.DesktopInput.MouseLook = !scripted;
+            const string devices = "/proc/bus/input/devices";
+            Settings.RemoteLikely = !scripted && Player.RemoteMouse.Likely(
+                System.IO.File.Exists(devices) ? System.IO.File.ReadAllText(devices) : null, OS.GetEnvironment("SESSIONNAME"));
+            if (scripted && Arg("quality") is { } quality)
+            {
+                Settings.Quality = HvGame.World.GraphicsQuality.Parse(quality); // pictures and measurements of another quality
+            }
             if (screenshot)
             {
                 Settings.Guide = true; // the markers above the stations are in the pictures
@@ -138,6 +147,11 @@ namespace HvGame
             {
                 // T-301: CI's scripted play-through of the exported player, from the start screen to the report.
                 AddChild(Run.PlaythroughNode.For(this, Arg("playthrough") ?? ""));
+            }
+            else if (args.Contains("--benchmark"))
+            {
+                Ui.Flow?.Start();
+                _ = Measure(World!);
             }
             else if (Arg("screenshot") is { Length: > 0 } file)
             {
@@ -172,6 +186,28 @@ namespace HvGame
             return line;
         }
 
+        private async System.Threading.Tasks.Task Measure(Run.WorldRoot world)
+        {
+            string? Arg(string name) =>
+                OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith($"--{name}=", StringComparison.Ordinal))?[(name.Length + 3)..];
+            var seed = world.Run.Game.Seed;
+            try
+            {
+                await HvGame.Run.Benchmark.Measure(this, Ui, world, Settings!.Quality, Arg("off"), Arg("view"), () =>
+                {
+                    StartRun(seed);
+                    Ui.Flow?.Start();
+                    return World!;
+                });
+                _ = QuitWith(this, 0);
+            }
+            catch (ArgumentException error)
+            {
+                GD.PrintErr($"[Benchmark] failed: {error.Message}");
+                _ = QuitWith(this, 1);
+            }
+        }
+
         /// <summary>Saves the view of the start, of the first station's approach, then of the pause screen over it, and quits.</summary>
         private async System.Threading.Tasks.Task Screenshot(string file, Run.WorldRoot world)
         {
@@ -189,15 +225,36 @@ namespace HvGame
             var first = world.Run.RouteStations.FirstOrDefault(p => p != null);
             if (first != null)
             {
-                (actions.Mover.X, actions.Mover.Z) = first.Approach;
-                actions.Yaw = Player.PlayerMotion.YawTowards(first.Approach.X, first.Approach.Z, first.Slot.X, first.Slot.Z);
-                actions.Pitch = -0.15;
+                actions.PlaceAt(first);
             }
             await Frames(30);
             Save(file.Replace(".png", "-station.png"));
             if (OS.GetCmdlineUserArgs().Contains("--sign-views"))
             {
                 await SignViews(file, world, Frames);
+            }
+            var looks = OS.GetCmdlineUserArgs().Contains("--look-views");
+            if (looks)
+            {
+                await LookViews(file, world, Frames);
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--fall-views"))
+            {
+                await FallViews(file, world, Frames);
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--burn-views"))
+            {
+                await BurnViews(file, world, Frames);
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--connection-views"))
+            {
+                await ConnectionViews(file, world, Frames);
+            }
+            if (looks)
+            {
+                world.Effects.Outage.Start(world); // last: it stays dark
+                await Seconds(1.5);
+                Save(file.Replace(".png", "-outage.png"));
             }
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);

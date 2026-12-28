@@ -20,10 +20,20 @@ namespace HvGame.Player
         private const float StickDeadzone = 0.2f;
         private Vector2 _pointer;
         private int _cycle;
+        private readonly FreePointer _free = new(); // remote desktop
         private readonly HashSet<string> _pressed = new();
 
         /// <summary>True while a dialog blocks play (set by the rig from <c>GameActions.Paused</c>).</summary>
         public Func<bool> IsPaused { get; set; } = () => false;
+
+        /// <summary>
+        /// False in scripted runs (benchmark, pictures, play-through): they never take the pointer from the person at the
+        /// computer, and their view ignores it.
+        /// </summary>
+        public static bool MouseLook { get; set; } = true;
+
+        /// <summary>Remote desktop: the pointer is never captured (<see cref="RemoteMouse"/>).</summary>
+        public bool Remote { get; set; }
 
         /// <summary>Adds every action of <see cref="InputBindings.All"/> to the InputMap once.</summary>
         public static void Register()
@@ -80,8 +90,12 @@ namespace HvGame.Player
                 case InputEventMouseMotion motion when Captured:
                     _pointer += motion.Relative;
                     break;
+                case InputEventMouseMotion motion when Remote:
+                    var (x, y) = _free.Move(motion.Position.X, motion.Position.Y, Now, IsPaused());
+                    _pointer += new Vector2((float)x, (float)y);
+                    break;
                 case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
-                    when InputBindings.ClickCaptures(Captured, IsPaused()):
+                    when MouseLook && !Remote && InputBindings.ClickCaptures(Captured, IsPaused()):
                     Input.MouseMode = Input.MouseModeEnum.Captured; // a click on the game in play takes the pointer
                     break;
             }
@@ -92,6 +106,36 @@ namespace HvGame.Player
             }
             Latch(e);
         }
+
+        public override void _Notification(int what)
+        {
+            if (what == NotificationWMMouseExit)
+            {
+                _free.Forget(); // the view stops turning, and coming back elsewhere is no movement
+            }
+        }
+
+        /// <summary>The pointer movement since the last call, in pixels (each drawn frame, so the view follows at once).</summary>
+        public Vector2 TakePointer()
+        {
+            var moved = _pointer;
+            _pointer = Vector2.Zero;
+            return moved;
+        }
+
+        /// <summary>The free pointer near an edge of the window, as a stick.</summary>
+        private Vector2 Edge()
+        {
+            if (!Remote || Captured)
+            {
+                return Vector2.Zero;
+            }
+            var size = GetViewport().GetVisibleRect().Size;
+            var (x, y) = _free.Edge(size.X, size.Y, Now);
+            return new Vector2((float)x, (float)y);
+        }
+
+        private static double Now => Time.GetTicksMsec() / 1000.0;
 
         /// <summary>Notes the button actions <paramref name="e"/> presses (no echo) until the next <see cref="Read"/>.</summary>
         public void Latch(InputEvent e)
@@ -108,6 +152,10 @@ namespace HvGame.Player
         /// <summary>This physics frame's actions; the pointer and wheel accumulated since the last call.</summary>
         public ActionFrame Read()
         {
+            if (IsPaused())
+            {
+                _free.Forget(); // the dialog's panels keep the mouse events, so the position would be an old one
+            }
             int? slot = null;
             for (var n = 1; n <= 9; n++)
             {
@@ -118,14 +166,16 @@ namespace HvGame.Player
             }
             bool Pressed(string action) => _pressed.Contains(action);
             var cycle = _cycle;
+            var edge = Edge();
+            var pointer = TakePointer();
             var frame = new ActionFrame
             {
                 Forward = Input.GetActionStrength(InputBindings.Forward) - Input.GetActionStrength(InputBindings.Back),
                 Strafe = Input.GetActionStrength(InputBindings.Right) - Input.GetActionStrength(InputBindings.Left),
                 Run = Input.IsActionPressed(InputBindings.Run),
-                Pointer = (_pointer.X, _pointer.Y),
-                Stick = (Input.GetAxis(InputBindings.LookLeft, InputBindings.LookRight),
-                    Input.GetAxis(InputBindings.LookUp, InputBindings.LookDown)),
+                Pointer = (pointer.X, pointer.Y),
+                Stick = (Input.GetAxis(InputBindings.LookLeft, InputBindings.LookRight) + edge.X,
+                    Input.GetAxis(InputBindings.LookUp, InputBindings.LookDown) + edge.Y),
                 Interact = Pressed(InputBindings.Interact),
                 UseTool = Pressed(InputBindings.UseTool),
                 NextTool = Pressed(InputBindings.NextTool),
@@ -138,7 +188,6 @@ namespace HvGame.Player
                 Mute = Pressed(InputBindings.Mute),
                 TaskPanel = Pressed(InputBindings.TaskPanel),
             };
-            _pointer = Vector2.Zero;
             _cycle = 0;
             _pressed.Clear();
             return frame;

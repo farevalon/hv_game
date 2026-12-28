@@ -5,14 +5,13 @@ using System;
 namespace HvGame.World
 {
     /// <summary>
-    /// v1's light and tone mapping (scene.js <c>createRenderer</c>/<c>createScene</c>) converted to the units of
-    /// Godot's Compatibility renderer (T-361, T-348). Pure (no Godot types); <c>WorldRoot</c> applies it.
+    /// The light and tone mapping of version 3 for Godot's Compatibility renderer (T-361, T-376). Pure (no Godot
+    /// types); <c>WorldRoot</c> applies it. Until T-376 it reproduced scene.js; since then version 3 has its own sun and
+    /// sky (maintainer request, 2026-12-28; docs/versions.md), while signs and displays keep exactly their colours.
     /// <list type="bullet">
-    /// <item>three.js divides a light's diffuse reflection by π, Godot does not (it multiplies the energy by π
-    /// first), so an intensity of v1 is an energy of intensity / π here (<see cref="Energy"/>).</item>
-    /// <item>Both use the same ACES curve, but three.js scales its input by exposure / 0.6 and Godot by
-    /// exposure × 1.8, and Godot divides by the curve's value at the white point (<see cref="Exposure"/>,
-    /// <see cref="White"/>; its default white of 1 brightens everything by 28 %).</item>
+    /// <item>The frame buffer holds at most 1. The tone mapping shows 1 as white (<see cref="White"/>), so nothing is
+    /// lost at the bright end.</item>
+    /// <item>Ambient light and reflections come from the painted sky (<see cref="SkyImage"/>).</item>
     /// <item>The Compatibility renderer adds a shadow-casting light in a second step, after the sRGB encoding of the
     /// rest, which makes the sum too bright: <see cref="SunShare"/>. With the environment's adjustments on (at their
     /// neutral values) it tone-maps that sum once (post.glsl); otherwise it tone-maps both parts first, which doubles the
@@ -21,104 +20,105 @@ namespace HvGame.World
     /// </summary>
     public static class SceneLight
     {
-        /// <summary>scene.js <c>scene.background</c> and the fog's colour.</summary>
-        public const uint Sky = 0xbfd4e6;
+        /// <summary>The haze at the horizon and the fog's colour, as shown (sRGB).</summary>
+        public const uint Haze = 0xb7c7d3;
 
-        /// <summary>scene.js <c>Fog</c> near distance, metres.</summary>
-        public const double FogStart = 14;
+        /// <summary>The fog begins here, metres: the whole section stays clear.</summary>
+        public const double FogStart = 30;
 
-        /// <summary>scene.js <c>Fog</c> far distance, metres.</summary>
-        public const double FogEnd = 32;
+        /// <summary>From here on everything has the horizon's colour, metres.</summary>
+        public const double FogEnd = 105;
 
-        /// <summary>scene.js <c>HemisphereLight</c> sky colour.</summary>
-        public const uint HemisphereSky = 0xe8f1ff;
+        /// <summary>The sun's colour (sRGB).</summary>
+        public const uint Sun = 0xfff1da;
 
-        /// <summary>scene.js <c>HemisphereLight</c> ground colour.</summary>
-        public const uint HemisphereGround = 0x6b6250;
+        /// <summary>The sun's strength: the light on a white face that looks at it.</summary>
+        public const double SunStrength = 0.95;
 
-        /// <summary>scene.js <c>HemisphereLight</c> intensity (three.js units).</summary>
-        public const double HemisphereIntensity = 1.25;
+        /// <summary>
+        /// Where the sun stands: 48 degrees high and more to the side than scene.js's (7, 14, 5), so that shadows are
+        /// longer and the faces of a housing differ.
+        /// </summary>
+        public static readonly (double X, double Y, double Z) SunPosition = (8, 10, 4);
 
-        /// <summary>scene.js <c>DirectionalLight</c> colour.</summary>
-        public const uint Sun = 0xfff4e0;
+        /// <summary>How far the shadow of a point one metre up falls from its foot, metres along x and z.</summary>
+        public static (double X, double Z) ShadowShift => (-SunPosition.X / SunPosition.Y, -SunPosition.Z / SunPosition.Y);
 
-        /// <summary>scene.js <c>DirectionalLight</c> intensity (three.js units).</summary>
-        public const double SunIntensity = 2.6;
+        /// <summary>The unit vector towards the sun.</summary>
+        public static (double X, double Y, double Z) ToSun
+        {
+            get
+            {
+                var (x, y, z) = SunPosition;
+                var length = Math.Sqrt(x * x + y * y + z * z);
+                return (x / length, y / length, z / length);
+            }
+        }
 
-        /// <summary>scene.js <c>sun.position</c>.</summary>
-        public static readonly (double X, double Y, double Z) SunPosition = (7, 14, 5);
+        /// <summary>
+        /// The part of the ambient light that comes from the painted sky; the rest is <see cref="Fill"/>, the light that
+        /// clouds and the bright ground scatter everywhere: the sky alone would leave the shade dark and very blue.
+        /// </summary>
+        public const double SkyShare = 0.4;
 
-        /// <summary>scene.js <c>toneMappingExposure</c>.</summary>
-        public const double V1Exposure = 1.05;
+        /// <summary>The even part of the ambient light, linear RGB.</summary>
+        public static readonly (double R, double G, double B) Fill = (0.3, 0.3, 0.3);
 
-        /// <summary>The input scale of three.js's ACES curve at <see cref="V1Exposure"/>.</summary>
-        public const double V1CurveScale = V1Exposure / 0.6;
+        /// <summary>The ambient light on a face with normal <paramref name="n"/>, linear RGB.</summary>
+        public static (double R, double G, double B) Ambient((double X, double Y, double Z) n)
+        {
+            var sky = SkyImage.Ambient(n);
+            static double Mix(double fill, double sky) => fill + (sky - fill) * SkyShare;
+            return (Mix(Fill.R, sky.R), Mix(Fill.G, sky.G), Mix(Fill.B, sky.B));
+        }
+
+        /// <summary>
+        /// Reflectance of rough surfaces for the renderer (its default is 0.5): the pictures show about three times the sky
+        /// reflection that scene.glsl's formula gives (measured in T-376), which bleached gravel and paint.
+        /// </summary>
+        public const double Specular = 0.3;
 
         /// <summary>The input scale built into Godot's ACES curve (tonemap_inc.glsl <c>exposure_bias</c>).</summary>
         public const double GodotCurveScale = 1.8;
 
-        /// <summary>Godot's <c>tonemap_exposure</c>: the same curve input as v1.</summary>
-        public const double Exposure = V1CurveScale / GodotCurveScale;
+        /// <summary>Godot's <c>tonemap_exposure</c>.</summary>
+        public const double Exposure = 1;
 
-        /// <summary>Godot's <c>tonemap_white</c>: high enough that the division by the curve's white does nothing (0.2 %).</summary>
-        public const double White = 16;
+        /// <summary>Godot's <c>tonemap_white</c>: the brightest value the frame holds is shown as white.</summary>
+        public const double White = 1;
 
         /// <summary>
-        /// The part of the sun's energy that gives v1's sunlit colours although the renderer adds the sun after the
-        /// sRGB encoding: the least-squares fit over the dark, middle and light texels (5th, 50th and 95th percentile) of
-        /// the walkway, slabs, gravel, housings, galvanised steel and transformer, each within 13 of 255
-        /// (SceneLightTests). Shade does not depend on it.
+        /// The part of <see cref="SunStrength"/> that gives the colours of a correct sum although the renderer adds the
+        /// sun after the sRGB encoding: the least-squares fit over the dark, middle and light texels of the site's
+        /// surfaces (SceneLightTests). Shade does not depend on it.
         /// </summary>
         public const double SunShare = 0.22;
 
-        /// <summary>Godot's energy of a v1 light of <paramref name="intensity"/>.</summary>
+        /// <summary>Godot's energy of a three.js light of <paramref name="intensity"/> (which divides by π).</summary>
         public static double Energy(double intensity) => intensity / Math.PI;
 
         /// <summary>Godot's energy of the shadow-casting sun.</summary>
-        public static double SunEnergy => Energy(SunIntensity) * SunShare;
+        public static double SunEnergy => SunStrength * SunShare;
 
         /// <summary>
-        /// The hemisphere light on a vertical face, linear RGB: the mean of sky and ground (Godot's ambient light).
+        /// The linear RGB that this tone mapping shows as sRGB 0xRRGGBB, for what must be seen in exactly its colour (signs,
+        /// route line, flames, displays; v1's <c>toneMapped: false</c>), as Godot tone-maps every pixel.
         /// </summary>
-        public static (double R, double G, double B) Ambient => Hemisphere(0);
+        public static (double R, double G, double B) Displayed(uint rgb) =>
+            Displayed(((rgb >> 16) & 0xff) / 255.0, ((rgb >> 8) & 0xff) / 255.0, (rgb & 0xff) / 255.0);
 
-        /// <summary>
-        /// What the hemisphere light adds on a face looking straight up, and takes away from one looking down, linear
-        /// RGB: a shadowless light from above and a negative one from below add exactly v1's linear gradient.
-        /// </summary>
-        public static (double R, double G, double B) HemisphereGradient
+        /// <summary>The same for sRGB components of 0-1.</summary>
+        public static (double R, double G, double B) Displayed(double r, double g, double b)
         {
-            get
-            {
-                var (up, side) = (Hemisphere(1), Hemisphere(0));
-                return (up.R - side.R, up.G - side.G, up.B - side.B);
-            }
-        }
-
-        /// <summary>v1's hemisphere light on a face whose normal has the vertical part <paramref name="normalY"/>, linear RGB.</summary>
-        public static (double R, double G, double B) Hemisphere(double normalY)
-        {
-            var (sky, ground) = (Linear(HemisphereSky), Linear(HemisphereGround));
-            var up = 0.5 * normalY + 0.5;
-            double Mix(double s, double g) => Energy(HemisphereIntensity) * (g + (s - g) * up);
-            return (Mix(sky.R, ground.R), Mix(sky.G, ground.G), Mix(sky.B, ground.B));
-        }
-
-        /// <summary>
-        /// The linear RGB that this tone mapping shows as sRGB 0xRRGGBB: v1 draws its sky, fog and unlit displays
-        /// (signs, route line, flames) with exactly their colour, outside the tone mapping (scene.background, the fog
-        /// after it, <c>toneMapped: false</c>), while Godot tone-maps every pixel. Components may exceed 1. The
-        /// frame holds at most 1 before the tone mapping, which shows as 228: white and saturated colours (signs, route
-        /// line) come out that much softer.
-        /// </summary>
-        public static (double R, double G, double B) Displayed(uint rgb)
-        {
-            var c = Linear(rgb);
-            var v = Multiply(OdtInverse, (c.R, c.G, c.B));
+            var white = Curve(White * GodotCurveScale);
+            var v = Multiply(OdtInverse, (Decode(r) * white, Decode(g) * white, Decode(b) * white));
             v = Multiply(RrtInverse, (CurveInverse(v.R), CurveInverse(v.G), CurveInverse(v.B)));
-            static double Scale(double x) => Math.Max(x, 0) / V1CurveScale;
+            static double Scale(double x) => Math.Max(x, 0) / (GodotCurveScale * Exposure);
             return (Scale(v.R), Scale(v.G), Scale(v.B));
         }
+
+        private static double Curve(double x) =>
+            (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.432951) + 0.238081);
 
         // The inverses of the ACES fit's input and output matrices (tonemap_inc.glsl rgb_to_rrt, odt_to_rgb; three.js
         // has the same) and of its curve y = (x (x + a) - b) / (x (c x + d) + e).
@@ -162,14 +162,19 @@ namespace HvGame.World
         }
 
         /// <summary>sRGB 0xRRGGBB as linear RGB.</summary>
-        public static (double R, double G, double B) Linear(uint rgb)
-        {
-            static double One(uint c)
-            {
-                var v = (c & 0xff) / 255.0;
-                return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-            }
-            return (One(rgb >> 16), One(rgb >> 8), One(rgb));
-        }
+        public static (double R, double G, double B) Linear(uint rgb) =>
+            (Decode(((rgb >> 16) & 0xff) / 255.0), Decode(((rgb >> 8) & 0xff) / 255.0), Decode((rgb & 0xff) / 255.0));
+
+        private static double Decode(double v) => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+    }
+
+    /// <summary>
+    /// The light of C11's fire (stations.js:992): it sways 2.4 times a second by less than a tenth in all, so that it never counts as a
+    /// flash (WCAG 2.3.1; v1's second, faster sway is left out), and stands still with "Reduce flashing".
+    /// </summary>
+    public static class FireLight
+    {
+        /// <summary>The light in three.js units at <paramref name="t"/> seconds.</summary>
+        public static double At(double t, bool steady) => steady ? 2.2 : 2.2 * (1 + 0.045 * Math.Sin(t * 15));
     }
 }

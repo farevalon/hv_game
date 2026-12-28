@@ -119,28 +119,47 @@ jobs:
           timeout 900 dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
       # T-294-T-296: a rendered look at the world (Compatibility renderer on Mesa's software OpenGL under Xvfb):
       # the start view, the first station's approach and the site's signs from close up, as the godot-screenshots artifact.
+      # Also after a failed test: the pictures help to find the cause, and the job stays red.
       - name: Screenshots of the world (Xvfb, software OpenGL)
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
           mkdir -p godot/build/screenshots
-          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
-            -- --sign-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
+          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+            -- --sign-views --look-views --fall-views --connection-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
           grep -E "^\[World\] seed" godot/build/screenshots/log.txt
           ls -la godot/build/screenshots
           test -s godot/build/screenshots/site.png
+          test -s godot/build/screenshots/site-kiosk.png # T-372: the SCADA screen and the alarm lamp
+          test -s godot/build/screenshots/site-surroundings-station.png # T-380: the last view of the lines and the land outside
+          test -s godot/build/screenshots/site-connect-C07.png # T-386: cables and drives of the switches
+          test -s godot/build/screenshots/site-outage.png
+          test -s godot/build/screenshots/site-fallen-first-person.png # T-372: the last view of the electrocuted worker
           test -s godot/build/screenshots/site-sign-fence-east.png # T-374: the last of the views of the site's signs
           uv run python scripts/godot.py exit-log godot/build/screenshots/log.txt
       # T-297: the same look at each station outside release v2.0, the first case of these seeds of the whole pool:
       # C08, C09, C12, C03, C04 and C10.
       - name: Screenshots of the stations outside release v2.0
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           for seed in 1 2 4 9 12 20; do
+            views=""
+            if [ "$seed" = 2 ]; then views="--fall-views"; fi # T-372: C09's ladder
+            if [ "$seed" = 9 ]; then views="--burn-views"; fi # T-378: C11's fire
+            if [ "$seed" = 20 ]; then views="--look-views --connection-views"; fi # T-372: C10's casualty; T-386: C10, C02
+            if [ "$seed" = 4 ]; then views="--connection-views"; fi # T-386: C12
             timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
-              -- --release= --seed=$seed --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
+              -- --release= --seed=$seed $views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
             test -s "godot/build/screenshots/pool-$seed-station.png"
           done
+          test -s godot/build/screenshots/pool-2-fall-ladder.png
+          test -s godot/build/screenshots/pool-9-burning-first-person.png
+          test -s godot/build/screenshots/pool-20-casualty-recovery.png
+          test -s godot/build/screenshots/pool-20-connect-C02-open.png
+          test -s godot/build/screenshots/pool-20-connect-C10.png
+          test -s godot/build/screenshots/pool-4-connect-C12-back.png
           uv run python scripts/godot.py exit-log --runs 6 godot/build/screenshots/log-pool.txt
       - uses: actions/upload-artifact@v4
         if: always()

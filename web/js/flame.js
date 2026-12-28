@@ -82,6 +82,7 @@ export class Flame {
     this.body = sprite(flameTexture("rgba(225, 245, 255, 1)", "rgba(70, 150, 255, 0.85)"), [0.45, 0.6]);
     this.eyes = sprite(eyesTexture(), [0.2, 0.2], false);
     this.eyes.position.set(0, -0.02, 0.01);
+    this.eyes.renderOrder = 1; // always over the glow (1 cm apart: their order would change with the view, T-387)
     this.mark = sprite(questionTexture(), [0.28, 0.28], false);
     this.mark.position.set(0, 0.55, 0);
     this.mark.visible = false;

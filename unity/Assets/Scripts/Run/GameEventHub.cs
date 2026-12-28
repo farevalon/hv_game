@@ -58,11 +58,17 @@ namespace HvGame.Game
         /// <summary>A climb: a ClimbInfo.</summary>
         public const string Climb = "climb";
 
+        /// <summary>Entered the heat of an open fire: the fire's label. The slice has no station with a fire.</summary>
+        public const string Heat = "heat";
+
+        /// <summary>A life lost to burning clothes: a BurnInfo. The slice has no station with a fire.</summary>
+        public const string Burned = "burned";
+
         /// <summary>Every name above.</summary>
         public static readonly IReadOnlyList<string> All = new[]
         {
             Say, Sound, Alarm, Vicinity, Electrocuted, Respawn, Lives, CaseDone, Finished, Question, Emergency, Outage,
-            Held, Effect, Climb,
+            Held, Effect, Climb, Heat, Burned,
         };
     }
 

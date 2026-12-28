@@ -33,6 +33,8 @@ namespace HvGame.Stations
 
         internal Dictionary<string, Node3D> Ladders { get; } = new();
 
+        internal List<(Connections.Link Link, Node3D Node)> Links { get; } = new();
+
         internal FireEffect? Fire { get; set; }
 
         /// <summary>C10's casualty figure, or null.</summary>
@@ -46,6 +48,13 @@ namespace HvGame.Stations
         {
             foreach (var effect in effects)
             {
+                foreach (var (link, piece) in Links)
+                {
+                    if ((link.Until ?? link.After) == effect.Target)
+                    {
+                        piece.Visible = link.After != null; // the drive of a switch follows its blade
+                    }
+                }
                 var node = Groups.TryGetValue(effect.Node, out var g) ? g : Parts.GetValueOrDefault(effect.Node);
                 if (node == null)
                 {
@@ -165,6 +174,10 @@ namespace HvGame.Stations
                 var node = Make(part);
                 (part.Group != null ? built.Groups[part.Group] : root).AddChild(node);
                 built.Parts.TryAdd(part.Name, node);
+                if (part.Name == Run.KioskDisplay.LampPart)
+                {
+                    node.AddToGroup(StaticMeshes.Moving); // it blinks
+                }
                 node.Visible = part.Visible;
                 if (part.IsObstacle)
                 {
@@ -217,6 +230,7 @@ namespace HvGame.Stations
                 root.AddChild(holder);
                 built.Ladders[ladder.Name] = holder;
             }
+            ConnectionView.Add(built);
             if (plan.Fire)
             {
                 var fire = new FireEffect { Name = "Fire" };
@@ -237,6 +251,17 @@ namespace HvGame.Stations
             Node3D node;
             switch (part.Shape)
             {
+                case StationShape.Sphere when part.Look == Look.Smoke: // a soft puff instead of v1's ball
+                    node = new Node3D();
+                    node.AddChild(new MeshInstance3D
+                    {
+                        Name = "Mesh",
+                        Mesh = new QuadMesh { Size = new Vector2(1.5f * (float)part.W, 1.5f * (float)part.W) },
+                        MaterialOverride = Flames.Smoke(part.Look.Colour, 0.6f),
+                        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                        Position = new Vector3(0, (float)part.W / 2, 0),
+                    });
+                    break;
                 case StationShape.Sphere:
                     var r = (float)part.W / 2;
                     var sphere = new MeshInstance3D
@@ -309,6 +334,11 @@ namespace HvGame.Stations
                     var dir = (end - from).Normalized();
                     rod.Quaternion = new Quaternion(Vector3.Up, dir);
                     rod.Position = (end - from) / 2;
+                    break;
+                case StationShape.Box when part.Kind == StationPartKind.Live && part.Look == Look.Live:
+                    node = part.IsWire
+                        ? Shapes.Bar(part.Name, part.W, part.H, part.D, Materials.Conductor(part.Look, stranded: true))
+                        : Shapes.Box(part.Name, part.W, part.H, part.D, Materials.Conductor(part.Look, stranded: false));
                     break;
                 default:
                     node = Shapes.Box(part.Name, part.W, part.H, part.D, Materials.For(part.Look));

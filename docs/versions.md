@@ -50,7 +50,7 @@ build from `main`, checked in the code, and changes with it.
 | Inventory of PPE and tools with "unsuitable" reasons | yes | yes | yes |
 | Tool in hand: 1–9, numpad, wheel, Q; X to use | yes | yes (no use step in the slice's cases) | yes |
 | Ladders and climbing (C to climb down) | yes (C02, C09) | key wired; no ladder station in the slice | yes (C02, C09) |
-| Kiosk SCADA screen | in the scene and full screen | full-screen view only | full-screen view as a text list only |
+| Kiosk SCADA screen | in the scene and full screen | full-screen view only | in the scene and full screen, with a text list below the diagram |
 | HUD | canvas panels in the 3D scene (VR-ready) | UI Toolkit screen overlay | Godot panels over the 3D view |
 | Crosshair, prompt for E and X, outline of the aimed object | yes | yes | yes |
 | Beacon at the next station, marker above the current target | yes | no | yes |
@@ -58,17 +58,23 @@ build from `main`, checked in the code, and changes with it.
 | Pause screen with controls and current task | yes | yes | yes |
 | Case summary and final report with pass mark | yes | yes | yes |
 | First and third person (V), worker model | yes | yes (v1's worker) | yes (v1's worker) |
-| Worker animations | idle, walk, run, interact, ladder pose, electrocution | idle, walk, run, electrocution fall | idle, walk, run |
-| Held tool shown in first person | yes | no | no |
-| CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) | yes (no roughness maps) |
+| Worker animations | idle, walk, run, interact, ladder pose, electrocution | idle, walk, run, electrocution fall | idle, walk, run, interact, electrocution fall; no ladder pose |
+| Held tool and worn PPE shown on the worker, held tool in first person | yes | no | yes |
+| CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) | yes, with its own sky, sun, reflections and haze, own CC0 textures with roughness maps, weathering and equipment details |
+| Graphics quality setting | no | no | low, medium, high |
 | Rounded housings, shed insulators, radiators, props | yes | yes | insulators, radiators and props yes; housings are plain boxes |
 | Portal masts | square, 0.25 m | round, by decision of the maintainer (2026-12-24); the collider stays the 0.25 m square box, so the player stops up to about 5 cm from the round surface at its corners | round, as version 2; same collider |
-| Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder | screen flash, C11 flames and smoke, overheat glow, C06 heat map (without scale and labels), static smoke at the kiosk; no lightning arc |
+| Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder | lightning arc, screen flash, C11 flames and smoke, CO2 cloud, overheat glow, C06 heat map (without scale and labels), static smoke at the kiosk |
 | Synthesised sounds, HV hum, M to mute | yes | yes (no C10/C12 station hums or E01 fans) | yes |
 | Colour-blind palette (Okabe-Ito), zone words next to colours | yes | yes (same colour tokens) | yes (same colour tokens) |
 | Input | keyboard and mouse | keyboard and mouse, gamepad bindings | keyboard and mouse, gamepad bindings |
 | Delivery | static files, no build step (`/play/`, `/v1/play/`) | WebGL build of about 14 MB, built by CI; served locally by `main.py` at `/unity/` | Windows program (about 200 MB unpacked), built by CI; no release yet |
 | Tests | Node tests of the pure modules, pytest | NUnit edit-mode and play-mode tests, trace parity, headless WebGL play-through in CI | NUnit tests with trace parity, tests in the Godot runtime, play-through of the Windows build in CI |
+
+**Version 3 looks different on purpose** (maintainer request, 2026-12-28, T-376). The desktop game shall look better than the
+browser game, so version 1 is no longer its model for sky, light and surfaces: version 3 has a sky with clouds and sun,
+a lower sun with longer shadows, reflections, and haze that starts further away. Not changed: the rules, all distances
+and positions, colliders, and the colours that carry a meaning (signs, zones, live parts, earthed parts).
 
 Everything version 2.0.0 left out is listed in [Future features](future-features.md). What a player of version 3 will
 miss is in the [user guide](user-guide.md#known-limits-version-3).

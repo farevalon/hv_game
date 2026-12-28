@@ -151,6 +151,20 @@ namespace HvGame.Rules
         [Preserve, JsonProperty("facing")] public FloorPoint? Facing { get; set; }
     }
 
+    /// <summary>An open fire at a station: the box of its visible flames and the step target that puts it out.</summary>
+    [Preserve, JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+    public sealed class StationFire
+    {
+        /// <summary>What burns, e.g. "burning cabinet".</summary>
+        [Preserve, JsonProperty("label", Required = Required.Always)] public string Label { get; set; } = "";
+
+        /// <summary>Bounds of the visible flames.</summary>
+        [Preserve, JsonProperty("box", Required = Required.Always)] public Box Box { get; set; } = new Box();
+
+        /// <summary>The step target whose step puts the fire out.</summary>
+        [Preserve, JsonProperty("out", Required = Required.Always)] public string Out { get; set; } = "";
+    }
+
     /// <summary>One station of the route as the rules see it.</summary>
     [Preserve, JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
     public sealed class StationData
@@ -167,6 +181,9 @@ namespace HvGame.Rules
 
         /// <summary>Ladder spots: where the player stands while on the ladder of a target (by target name).</summary>
         [Preserve, JsonProperty("stands")] public Dictionary<string, FloorPoint>? Stands { get; set; }
+
+        /// <summary>The station's open fire (C11), or null (left out of the JSON, as game.js does).</summary>
+        [Preserve, JsonProperty("fire", NullValueHandling = NullValueHandling.Ignore)] public StationFire? Fire { get; set; }
     }
 
     /// <summary>

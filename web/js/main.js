@@ -1,7 +1,7 @@
 // Entry point: load the case pool, draw 5 cases for the seed, build the scene and run the game loop.
 import * as THREE from "three";
 import { createRenderer, createScene, buildBackground, buildRoute, MAT, Lightning } from "./scene.js";
-import { buildStation, gameTargets } from "./stations.js";
+import { buildStation, gameFire, gameTargets } from "./stations.js";
 import { FirstPersonControls, chooseView, nextView, slotForKey, NEXT_TOOL_KEY, VIEW_STORAGE_KEY } from "./controls.js";
 import { Player } from "./player.js";
 import { Game, MAX_LIVES, DEATH_SECONDS, partName } from "./game.js";
@@ -17,7 +17,7 @@ import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } fr
 import { selectRun, newSeed, UnknownReleaseError } from "./random.js";
 import { chooseReduceFlash, REDUCE_FLASH_STORAGE_KEY } from "./flash.js";
 import { Flame } from "./flame.js";
-import { flameHome, flameSpot, glidePathClear, newPenalties, offerFor, failureContext, runContext, OFFER_SECONDS } from "./flameoffer.js";
+import { flameHome, flameSpot, glidePathClear, newPenalties, offerFor, offerSayDelay, failureContext, runContext, OFFER_SECONDS } from "./flameoffer.js";
 import { AssistantClient, fetchStatus } from "./assistantclient.js";
 
 const CASES_PER_RUN = 5;
@@ -115,6 +115,7 @@ async function main() {
       const v = c.stand.getWorldPosition(new THREE.Vector3());
       return [name, { x: v.x, z: v.z }];
     })),
+    fire: gameFire(s),
   });
 
   const game = new Game({
@@ -306,13 +307,13 @@ async function main() {
 
   const hud = new Hud(camera);
   const ui = new Ui();
+  ui.onShow = () => controls.stop(); // no walking behind a dialog, whatever opened it; resume() starts again (T-388)
 
   // ---- version 1.1 safety assistant (T-316): the blue flame and its panel, only when the server has /api/assistant.
   // On GitHub Pages and the plain static server the status request fails: no flame, no buttons, v1 unchanged.
   const assistant = { status: null, client: null, flame: null, offer: null, pending: null, seen: [] };
   const openAssistant = (phase, offer = null) => {
     const back = ui.open; // "summary" or "report"; null during play
-    if (phase === "play") controls.enabled = false;
     ui.assistant({
       phase, offer, client: assistant.client, status: assistant.status, failure: offer?.failure ?? null,
       context: () => runContext(game, phase),
@@ -331,7 +332,7 @@ async function main() {
   };
   /** After a failure the flame floats beside the player (outside every zone) and offers "Want to know why?". */
   const showOffer = (offer, t) => {
-    assistant.offer = { ...offer, until: t + OFFER_SECONDS, sayAt: t + 3.5, caseIndex: game.caseIndex };
+    assistant.offer = { ...offer, until: t + OFFER_SECONDS, sayAt: t + offerSayDelay(offer.kind), caseIndex: game.caseIndex };
     const spot = flameSpot(controls.position.x, controls.position.z, controls.rig.rotation.y, [...game.liveParts()], pool, layout);
     if (spot) moveFlame(spot);
     assistant.flame.setOffer(true);
@@ -346,7 +347,7 @@ async function main() {
     const last = events.filter((e) => offerFor(e.event)).at(-1);
     if (last) {
       const offer = { ...offerFor(last.event), failure: failureContext(game, last.caseIndex, last.event) };
-      if (last.event.kind === "live_zone") assistant.pending = offer;
+      if (last.event.kind === "live_zone" || last.event.kind === "burned") assistant.pending = offer;
       else showOffer(offer, t);
     }
     if (assistant.pending && !game.dying && !game.finished) {
@@ -439,7 +440,7 @@ async function main() {
     refreshPanel();
   };
   hud.showLegend(!panelOn);
-  for (const name of ["say", "effect", "caseDone", "emergency", "outage", "electrocuted", "respawn", "lives", "held"]) game.on(name, () => refreshPanel());
+  for (const name of ["say", "effect", "caseDone", "emergency", "outage", "electrocuted", "burned", "respawn", "lives", "held"]) game.on(name, () => refreshPanel());
   const voltageLabel = (kase) => pool.voltages[kase.voltage].label;
 
   // Marker above the current target and a beacon at the next station.
@@ -468,6 +469,13 @@ async function main() {
       controls.frozen = true;
       death = { t: 0, gameOver: info.gameOver };
     })
+    .on("burned", (info) => {
+      // Clothes on fire: the same sequence with an orange glow instead of the arc; no strobe (hud.burned).
+      hud.burned();
+      player.play("electrocute", { point: info.point, burn: true, reduced: hud.reduceFlash });
+      controls.frozen = true;
+      death = { t: 0, gameOver: info.gameOver };
+    })
     .on("respawn", (x, z) => {
       controls.teleport(x, z);
       // The approach point may since be covered by an effect (barrier, casualty): step out to a free, safe spot.
@@ -477,7 +485,7 @@ async function main() {
       controls.pitch = 0;
       player.reset();
       Object.assign(controls.effect, { shake: 0, roll: 0, drop: 0, pullOut: 0, pitch: 0 });
-      controls.frozen = false;
+      controls.unfreeze(); // a key held through it must not walk back into the danger
       death = null;
       fadeIn = FADE_S;
     })
@@ -489,6 +497,7 @@ async function main() {
       sounds.click();
     })
     .on("vicinity", () => player.play("recoil"))
+    .on("heat", () => player.play("recoil"))
     .on("held", (id) => {
       // Tool in hand (1-9, mouse wheel, Q = next tool, or the first tool taken): shown in the hand, the view model and the HUD.
       player.setEquipment(game.equipped, id);
@@ -566,7 +575,6 @@ async function main() {
   // Pause screen (T-241): help, the current task and goal from taskPanelModel, and restart / new route. Both reuse
   // reload(), as the report's buttons do: the same seed (and ?release=), or a new seed keeping ?release=.
   const pause = () => {
-    controls.enabled = false;
     keyResume = false;
     ui.pause({
       summary: pauseSummary(taskPanelModel(game, controls.position, { guide: guideOn })),
@@ -620,6 +628,7 @@ async function main() {
       if (e.code === "Escape" && !e.repeat) ui.assistantClose?.(); // typing in the panel never reaches the game keys
       return;
     }
+    if (e.repeat) return; // a held key acts once: not again when a dialog closes under it
     if (ui.open === "question" && ui.questionKey) {
       ui.questionKey(e.key);
       return;
@@ -658,7 +667,6 @@ async function main() {
     if (e.code === "KeyI") {
       if (ui.open === "inventory") resume();
       else if (!ui.open) {
-        controls.enabled = false;
         ui.inventory(pool.items, game.equipped, (id) => {
           game.toggleItem(id);
           player.setEquipment(game.equipped, game.held);
@@ -675,7 +683,6 @@ async function main() {
       clearOffer();
       openAssistant("play", offer); // the clocks pause while the panel is open
     } else if (e.code === "KeyE" && !ui.open && scadaScreen && aimed?.source === scadaScreen) {
-      controls.enabled = false;
       ui.scada(scadaModel(game), resume);
     } else if (e.code === "KeyE" && !ui.open) {
       game.interactWith(resolveHit(aimed), controls.position.x, controls.position.z);
@@ -729,10 +736,11 @@ async function main() {
     const dt = Math.min(clock.getDelta(), 0.1);
     if (death) animateDeath(dt);
     else if (fadeIn > 0) hud.fade((fadeIn = Math.max(0, fadeIn - dt)) / FADE_S);
+    controls.halted = game.paused; // from a station's last step to the next one: the summary opens 0.9 s later
     controls.update(dt);
     player.update(dt, controls.speed);
     lightning.update(dt);
-    for (const s of routeStations) s.animate?.(dt, clock.elapsedTime); // station effects (C11 flames and smoke)
+    for (const s of routeStations) s.animate?.(dt, clock.elapsedTime, hud.reduceFlash); // station effects (C11 flames and smoke)
     ambient.update(controls.position.x, controls.position.z, controls.rig.rotation.y);
     const { x, z } = controls.position;
     // The electrocution sequence keeps running while the pointer is locked or released, but not behind an overlay.
