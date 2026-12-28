@@ -335,6 +335,26 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public async Task AnOptionThatIsOffShowsALightOutline()
+        {
+            var options = new OptionsBox();
+            await View(options);
+            foreach (var box in RuntimeWorld.All<CheckBox>(options))
+            {
+                foreach (var name in new[] { "unchecked", "radio_unchecked", "checked", "radio_checked" })
+                {
+                    var image = box.GetThemeIcon(name).GetImage();
+                    var (w, h) = (image.GetWidth(), image.GetHeight());
+                    var edge = Enumerable.Range(0, 4).Select(x => image.GetPixel(x, h / 2)).OrderByDescending(c => c.A).First();
+                    AssertThat(edge.A).IsGreater(0.9f);
+                    AssertThat(edge.Luminance).IsGreater(0.7f);
+                    var ink = Enumerable.Range(4, w - 8).SelectMany(x => Enumerable.Range(4, h - 8).Select(y => image.GetPixel(x, y).A)).Sum();
+                    AssertThat(ink > 5).IsEqual(!name.EndsWith("unchecked")); // the tick or dot is the only difference
+                }
+            }
+        }
+
+        [TestCase]
         public async Task TheMessageLineFitsItsText()
         {
             var (_, ui, _) = await Ui();
