@@ -59,7 +59,7 @@ vertical slice (C01 then E04, simple geometry). Paths below are under `unity/Ass
 | Tool in hand keys (1–9, numpad, wheel, Q), climb down (C), task panel (T) | <span class="status-partly">partly</span> | `Scripts/Run/ToolInput.cs` maps 1–9, the wheel, Q and C to the rules (`SelectSlot`, `CycleTool`, `NextTool`, `ClimbDown`), off under a panel (`Scripts/Run/PlayerActionGate.cs`); tests `Tests/EditMode/ToolInputTests.cs`, `Tests/PlayMode/PanelSceneTests.cs`. No task panel, so no T (T-94) |
 | The other cases and emergencies (full pool) | <span class="status-not">not</span> | [Future features](future-features.md) (T-197, T-198, T-199) |
 | CI: tests, WebGL build, headless smoke and play-through | <span class="status-done">done</span> | `.github/workflows/unity.yml`, `scripts/unity.py`, `scripts/webgl_smoke.mjs`, `scripts/webgl_playthrough.mjs`; [Unity CI](unity-ci.md) |
-| Published at `/unity/` | <span class="status-partly">partly</span> | `scripts/assemble_unity.sh` and `.github/workflows/pages.yml`; "coming soon" until the maintainer sets `UNITY_PUBLISH` after the play test (T-195) |
+| Published at `/v2/unity/` and `/unity/` | <span class="status-done">done</span> | `scripts/assemble_unity.sh` and `.github/workflows/pages.yml` serve the frozen build `builds/v2.0.0/game` at both (T-196); `/unity/` takes the newest green `unity.yml` build instead only while the maintainer sets `UNITY_PUBLISH` to `true` |
 | VR | <span class="status-not">not</span> | [Future features](future-features.md) |
 
 ## Known limitations

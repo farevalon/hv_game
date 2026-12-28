@@ -5,9 +5,9 @@ Usage::
     uv run python scripts/check_tools.py
 
 Prints a table of each tool (found / missing / too old, and its version) and exits with 1 if a required tool is
-missing or too old. Version 2 (Unity) adds the .NET 8 SDK and Git LFS (required) and the Unity CLI and the Unity
-Editor 6000.7 with the WebGL module (optional: reported, never failing). The full list with install commands is in
-``docs/tools.md``.
+missing or too old. Version 2 (Unity) adds the .NET SDK (10 since T-291, also for the Godot game of version 3) and
+Git LFS (required) and the Unity CLI and the Unity Editor 6000.7 with the WebGL module (optional: reported, never
+failing). The full list with install commands is in ``docs/tools.md``.
 
 The .NET check reads ``dotnet --list-sdks`` and keeps the newest SDK, so it reports what the ``dotnet`` found on the
 PATH can really build with (an old 2.1 install first on the PATH is reported as too old, with a hint).
@@ -80,7 +80,8 @@ class Result:
 
 
 DOTNET_HINT = (
-    "the .NET 8 SDK is needed for the rules library (rules/). If it is installed but an older `dotnet` comes first "
+    "the .NET 10 SDK is needed for the rules library tests (rules/) and the Godot game (godot/). "
+    "If it is installed but an older `dotnet` comes first "
     "on the PATH (e.g. C:\\Program Files\\dotnet with SDK 2.1), call it by its full path, e.g. "
     "D:\\dev-tools\\dotnet\\dotnet.exe, or move its folder before the old one in the PATH (task T-202). "
     "See docs/tools.md."
@@ -98,8 +99,8 @@ TOOLS: tuple[Tool, ...] = (
         "dotnet",
         ("dotnet",),
         True,
-        "version 2: .NET SDK for the C# rules library (newest SDK listed)",
-        (8, 0),
+        "versions 2-3: .NET SDK for the C# rules tests and Godot (newest SDK listed)",
+        (10, 0),
         ("--list-sdks",),
         newest=True,
         hint=DOTNET_HINT,

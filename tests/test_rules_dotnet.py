@@ -1,6 +1,6 @@
-"""Run the C# rules tests (`dotnet test rules`) when the .NET 8 SDK is available, else skip.
+"""Run the C# rules tests (`dotnet test rules`) when the .NET 10 SDK is available, else skip.
 
-The SDK is found as ``HVGAME_DOTNET`` (a path to ``dotnet``) or ``dotnet`` on the PATH, and must list an SDK >= 8 in
+The SDK is found as ``HVGAME_DOTNET`` (a path to ``dotnet``) or ``dotnet`` on the PATH, and must list an SDK >= 10 in
 ``dotnet --list-sdks`` (an old SDK first on the PATH skips, as ``scripts/check_tools.py`` reports it as too old).
 ``HVGAME_SKIP_DOTNET=1`` skips on purpose: CI runs the C# tests once, in its own ``rules`` job.
 """
@@ -17,7 +17,7 @@ import pytest
 from hv_game.cases.loader import export_pool
 
 ROOT = Path(__file__).resolve().parents[1]
-MIN_SDK = (8, 0)
+MIN_SDK = (10, 0)  # the tests target net10.0 (T-291)
 TIMEOUT_S = 900  # restore + build + tests; the first restore downloads the NuGet packages
 
 if "check_tools" in sys.modules:  # already loaded by tests/test_check_tools.py
@@ -39,7 +39,7 @@ def find_dotnet(env: dict[str, str] | None = None, which=shutil.which) -> str | 
 
 
 def newest_sdk(list_sdks_output: str) -> tuple[int, ...] | None:
-    """The highest SDK version in ``dotnet --list-sdks`` output (one ``8.0.416 [path]`` per line)."""
+    """The highest SDK version in ``dotnet --list-sdks`` output (one ``10.0.405 [path]`` per line)."""
     versions = [check_tools.parse_version(line.split("[")[0]) for line in list_sdks_output.splitlines()]
     versions = [v for v in versions if v]
     return max(versions) if versions else None
@@ -52,27 +52,33 @@ def skip_reason(env: dict[str, str] | None = None, which=shutil.which, run=check
         return "HVGAME_SKIP_DOTNET is set (CI runs the C# tests in the rules job)"
     given = env.get("HVGAME_DOTNET", "").strip()
     if given and not Path(given).is_file():
-        return f"HVGAME_DOTNET is set to {given}, which is not a file (point it at the .NET 8 dotnet executable)"
+        return f"HVGAME_DOTNET is set to {given}, which is not a file (point it at the .NET 10 dotnet executable)"
     dotnet = find_dotnet(env, which)
     if dotnet is None:
-        return "dotnet not found (install the .NET 8 SDK or set HVGAME_DOTNET to its dotnet)"
+        return "dotnet not found (install the .NET 10 SDK or set HVGAME_DOTNET to its dotnet)"
     sdk = newest_sdk(run([dotnet, "--list-sdks"]))
     if sdk is None or sdk < MIN_SDK:
-        return f"{dotnet} has no .NET SDK >= 8 (newest: {check_tools.format_version(sdk)}); set HVGAME_DOTNET"
+        return f"{dotnet} has no .NET SDK >= 10 (newest: {check_tools.format_version(sdk)}); set HVGAME_DOTNET"
     return None
 
 
 @pytest.mark.parametrize(
     ("env", "on_path", "sdks", "runs"),
     [
-        ({}, "/usr/bin/dotnet", "8.0.416 [/usr/share/dotnet/sdk]\n", True),
-        ({}, "/usr/bin/dotnet", "2.1.818 [C:\\Program Files\\dotnet\\sdk]\n8.0.100 [D:\\sdk]\n", True),
+        ({}, "/usr/bin/dotnet", "10.0.405 [/usr/share/dotnet/sdk]\n", True),
+        ({}, "/usr/bin/dotnet", "8.0.416 [/usr/share/dotnet/sdk]\n", False),
+        (
+            {},
+            "/usr/bin/dotnet",
+            "2.1.818 [C:\\Program Files\\dotnet\\sdk]\n8.0.428 [D:\\sdk]\n10.0.100 [D:\\sdk]\n",
+            True,
+        ),
         ({}, "/usr/bin/dotnet", "2.1.818 [C:\\Program Files\\dotnet\\sdk]\n", False),
         ({}, "/usr/bin/dotnet", "", False),
         ({}, None, "", False),
-        ({"HVGAME_SKIP_DOTNET": "1"}, "/usr/bin/dotnet", "8.0.416 [/usr/share/dotnet/sdk]\n", False),
-        ({"HVGAME_SKIP_DOTNET": "0"}, "/usr/bin/dotnet", "8.0.416 [/usr/share/dotnet/sdk]\n", True),
-        ({"HVGAME_DOTNET": "/no/such/dotnet"}, "/usr/bin/dotnet", "8.0.416 [/usr/share/dotnet/sdk]\n", False),
+        ({"HVGAME_SKIP_DOTNET": "1"}, "/usr/bin/dotnet", "10.0.405 [/usr/share/dotnet/sdk]\n", False),
+        ({"HVGAME_SKIP_DOTNET": "0"}, "/usr/bin/dotnet", "10.0.405 [/usr/share/dotnet/sdk]\n", True),
+        ({"HVGAME_DOTNET": "/no/such/dotnet"}, "/usr/bin/dotnet", "10.0.405 [/usr/share/dotnet/sdk]\n", False),
     ],
 )
 def test_skip_reason(env, on_path, sdks, runs):
@@ -81,7 +87,7 @@ def test_skip_reason(env, on_path, sdks, runs):
 
 def test_a_bad_hvgame_dotnet_is_named_in_the_skip_reason(tmp_path):
     missing = str(tmp_path / "no" / "dotnet.exe")
-    reason = skip_reason({"HVGAME_DOTNET": missing}, which=lambda _: "/usr/bin/dotnet", run=lambda _: "8.0.416 [x]")
+    reason = skip_reason({"HVGAME_DOTNET": missing}, which=lambda _: "/usr/bin/dotnet", run=lambda _: "10.0.405 [x]")
     assert reason is not None and missing in reason and "HVGAME_DOTNET" in reason
 
 

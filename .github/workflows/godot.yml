@@ -1,0 +1,160 @@
+name: Godot
+
+# Version 3 (Godot 4.8 .NET, desktop first; docs/godot-v3-plan.md). Godot runs only here, never on the laptop.
+# godot-test: the pure tests and the main scene headless in the editor; godot-export: the Windows build with the
+# size budget (artifact godot-windows, 30 days); godot-smoke-windows: the exported player started headless on
+# Windows. The C# rules tests run in ci.yml's `rules` job. No Android/Quest jobs before T-304 (desktop first).
+# The jobs are not required checks yet: the maintainer adds them to the branch ruleset after green runs.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "godot/**"
+      - "rules/**"
+      - "cases/**"
+      - "tests/parity/**"
+      - "src/hv_game/**"
+      - "web/assets/**"
+      - "scripts/godot.py"
+      - "scripts/godot_assets.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/godot.yml"
+  pull_request:
+    paths:
+      - "godot/**"
+      - "rules/**"
+      - "cases/**"
+      - "tests/parity/**"
+      - "src/hv_game/**"
+      - "web/assets/**"
+      - "scripts/godot.py"
+      - "scripts/godot_assets.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/godot.yml"
+  workflow_dispatch: # a fresh Windows build in one click
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8.0 # equal to Godot.NET.Sdk in godot/global.json (tests/test_godot_workflow.py)
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  godot-test:
+    name: godot-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: godot/global.json # SDK 10.0.x
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: .nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('godot/**/*.csproj', 'godot/global.json', 'rules/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: uv sync --locked
+      - run: uv run hv-game export --godot # godot/data/cases.json (res://data/cases.json)
+      - run: uv run python scripts/godot_assets.py # web/assets -> godot/assets
+      - name: Pure tests (pool and one trace through the rules)
+        working-directory: godot
+        run: dotnet test tests
+      - name: Set up Godot (.NET)
+        uses: chickensoft-games/setup-godot@v2.5.0
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: true
+          include-templates: false
+          cache: true # the editor download, keyed by version
+          # outside godot/ (the action's default install folder is ./godot, the project here)
+          path: .godot-engine
+          downloads-path: .godot-downloads
+          bin-path: .godot-bin
+      - run: godot --version
+      - name: Build the game assembly
+        working-directory: godot
+        run: dotnet build HvGame.sln
+      - name: Import the project
+        run: godot --headless --path godot --import
+      - name: Main scene headless (rules in the Godot runtime)
+        run: uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke
+
+  godot-export:
+    name: godot-export
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: godot/global.json
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: .nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('godot/**/*.csproj', 'godot/global.json', 'rules/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: uv sync --locked
+      - run: uv run hv-game export --godot # godot/data/cases.json (res://data/cases.json)
+      - run: uv run python scripts/godot_assets.py # web/assets -> godot/assets
+      - name: Set up Godot (.NET) with the export templates
+        uses: chickensoft-games/setup-godot@v2.5.0
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: true
+          include-templates: true # about 440 MB, cached with the editor
+          cache: true
+          path: .godot-engine
+          downloads-path: .godot-downloads
+          bin-path: .godot-bin
+      - name: Import the project
+        run: godot --headless --path godot --import
+      - name: Export Windows Desktop (no signing)
+        run: |
+          mkdir -p godot/build/windows
+          godot --headless --path godot --export-release "Windows Desktop" "$GITHUB_WORKSPACE/godot/build/windows/HvGame.exe"
+          test -f godot/build/windows/HvGame.exe
+      - name: Size check (budget in scripts/godot.py)
+        run: uv run python scripts/godot.py size godot/build/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-windows
+          path: godot/build/windows
+          retention-days: 30
+          if-no-files-found: error
+
+  godot-smoke-windows:
+    name: godot-smoke-windows
+    needs: godot-export
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with:
+          name: godot-windows
+          path: godot-windows
+      - name: Start the exported player headless
+        run: uv run python scripts/godot.py smoke -- godot-windows/HvGame.console.exe --headless -- --smoke

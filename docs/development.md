@@ -13,7 +13,7 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
 
 - Python tests (`tests/test_*.py`) cover the schema, loader, generator, zones, CLI, kanban script and the tool
   check. They need no network and no API keys.
-- `tests/test_rules_dotnet.py` runs `dotnet test rules` when a .NET 8 SDK is found (see
+- `tests/test_rules_dotnet.py` runs `dotnet test rules` when a .NET 10 SDK is found (see
   [C# rules library](#c-rules-library-version-2)), else it is skipped.
 - `tests/test_js.py` exports the case data and runs `tests/js/game.test.mjs` with Node's built-in test runner
   (`node --test`). It is skipped when Node.js is not installed. The JS tests drive `web/js/game.js` (pure logic)
@@ -68,15 +68,15 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
 ## C# rules library (version 2)
 
 `rules/` holds the rules of version 2 in C#: `rules/HvGame.Rules` (netstandard2.1, no Unity reference) and its NUnit
-tests `rules/HvGame.Rules.Tests` (net8.0), in the solution `rules/HvGame.Rules.sln`. `global.json` pins the .NET SDK
-to 8.0.x (`rollForward: latestFeature`). It needs the .NET 8 SDK only, not Unity ([Tools](tools.md#version-2-unity)).
+tests `rules/HvGame.Rules.Tests` (net10.0), in the solution `rules/HvGame.Rules.sln`. `global.json` pins the .NET SDK
+to 10.0.x (`rollForward: latestFeature`; .NET 8 until T-291). It needs the .NET 10 SDK only, not Unity ([Tools](tools.md#version-2-unity)).
 
 ```bash
 dotnet test rules                 # restore, build and run the C# tests
 dotnet build rules -c Release     # build only
 ```
 
-If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path, e.g.
+If `dotnet` on your `PATH` is an older SDK, call the .NET 10 one by its full path, e.g.
 `D:\dev-tools\dotnet\dotnet.exe test rules` ([the PATH trap](tools.md#the-path-trap-an-old-dotnet-first)).
 
 - The library folder is also a local Unity package: `rules/HvGame.Rules/package.json` (`com.hvgame.rules`) and
@@ -131,7 +131,7 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 8 one by its full path
 - pytest runs the C# tests as well (`tests/test_rules_dotnet.py`): it exports the pool to a temporary file, sets
   `HVGAME_CASES_JSON` and calls `dotnet test rules`. It looks for `dotnet` in `HVGAME_DOTNET` (the full path, for a
   machine where an old SDK comes first on the PATH; set it in your shell profile, not in the repository) and else
-  on the PATH, and runs only if `dotnet --list-sdks` lists an SDK >= 8; otherwise the test is skipped with the
+  on the PATH, and runs only if `dotnet --list-sdks` lists an SDK >= 10; otherwise the test is skipped with the
   reason. `HVGAME_SKIP_DOTNET=1` skips it on purpose (CI's `test` job, as the `rules` job runs them).
 - The C# tests export the pool themselves (`uv run hv-game export --out rules/.build/cases.json`) so they always
   match `cases/pool.yaml`; set `HVGAME_CASES_JSON` to use a file exported beforehand (CI), and without uv they fall
@@ -380,6 +380,33 @@ and did not finish within 30 minutes on the maintainer's laptop (stopped at the 
   WebGL), never a visible window; open `/unity/?seed=42&release=v2.0` and wait for the console line
   `[Boot] seed 42, release v2.0: ...`.
 
+## Godot project (version 3)
+
+`godot/` is the desktop game of version 3 ([plan](godot-v3-plan.md)): Godot 4.8 .NET, the Compatibility renderer,
+C# with the shared rules (`HvGame.csproj`, net10.0, `ProjectReference` to `rules/HvGame.Rules`). **Godot itself runs
+only in CI** (`.github/workflows/godot.yml`): no editor, export templates or exports on the maintainer's laptop. The
+local checks need only the .NET 10 SDK (on D:, see [Tools](tools.md)):
+
+```bash
+uv run hv-game export --godot          # the pool for the game: godot/data/cases.json (gitignored; --check: stale?)
+uv run python scripts/godot_assets.py  # v1's models, props and textures to godot/assets (gitignored; --check)
+cd godot
+dotnet build HvGame.sln     # compiles the game against GodotSharp from NuGet (no Godot needed)
+dotnet test tests           # pure tests: the pool loads, one trace replays through the rules
+```
+
+- `godot/global.json` pins the .NET SDK (10.0.x) and `Godot.NET.Sdk` (4.8.x); run `dotnet` from `godot/` so it
+  applies. The workflow's `GODOT_VERSION` must equal the `Godot.NET.Sdk` version (`tests/test_godot.py`).
+- `scenes/main.tscn` with `src/Main.cs` is the M0 spike scene: it loads `res://data/cases.json` with `PoolLoader` and
+  draws seed 42. With the user argument `--smoke` it prints `[Boot] seed 42: <cases> + <emergency>` and quits (exit
+  code 0, or 1 on an error); `uv run python scripts/godot.py smoke -- <command>` runs the command and compares the
+  line with the Python draw (`select_run`).
+- `godot/tests` (NUnit, net10.0) compiles the rules tests' `Traces.cs`, `TraceJson.cs` and `RepoData.cs` as links, so
+  the trace replay is shared, not copied; it has a `.gdignore` and is excluded from the game assembly.
+- Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
+  `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
+  `export_credentials.cfg`, which is gitignored.
+
 ## Unity UI (version 2)
 
 The screens of version 2.0 are designed on [Unity UI (v2.0 wireframes)](unity-ui.md): one wireframe per screen
@@ -468,7 +495,7 @@ the branch ruleset; renaming a job blocks merging.
 | `docs` | `pip install -r docs/requirements.txt`, `mkdocs build --strict` |
 | `test (ubuntu-latest)` | `uv sync --locked`, Node 22, `pytest --cov` with `HVGAME_SKIP_DOTNET=1` (the C# tests run in `rules`) |
 | `test (windows-latest)` | Same on Windows |
-| `rules` | `actions/setup-dotnet` with `global-json-file: global.json` (SDK 8), `uv sync --locked`, `uv run hv-game export --out rules/.build/cases.json`, then `dotnet test rules` with `HVGAME_CASES_JSON` set to that file |
+| `rules` | `actions/setup-dotnet` with `global-json-file: global.json` (SDK 10), `uv sync --locked`, `uv run hv-game export --out rules/.build/cases.json`, then `dotnet test rules` with `HVGAME_CASES_JSON` set to that file |
 
 The `rules` check must be added to the branch ruleset by hand (repository Settings, Rules) after its first green
 run; until then it runs but does not block merging.
@@ -490,6 +517,23 @@ The Unity workflow needs a Unity license in three repository secrets, `UNITY_LIC
 `UNITY_PASSWORD`; the owner adds them by following [Unity license for CI](unity-ci.md). A step checks that they are
 set without printing them. The other workflows need no secrets, and the Pages workflow checks out without LFS.
 
+`.github/workflows/godot.yml` (version 3, T-290, T-293) runs on pushes to `main`, pull requests that touch
+`godot/`, `rules/`, `cases/`, `tests/parity/`, `src/hv_game/`, `web/assets/`, the Godot scripts, `pyproject.toml`,
+`uv.lock` or the workflow, and by hand (`workflow_dispatch`). Godot comes from `chickensoft-games/setup-godot`
+(the official 4.8 .NET build, `GODOT_VERSION` equal to `Godot.NET.Sdk` in `godot/global.json`); the action caches
+the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps the NuGet packages. No secrets.
+
+| Job | What it runs |
+|---|---|
+| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, and the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python) |
+| `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
+| `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke` |
+
+The first Windows build (T-290/T-293, with v1's assets) is 199.0 MB unpacked (`HvGame.exe` 104.8 MB, the .NET
+runtime and assemblies in `data_HvGame_windows_x86_64`, `HvGame.pck` 6.5 MB) and an 84 MB zip artifact. These jobs
+are not required checks yet; the maintainer adds them to the branch ruleset after green runs. The C# rules tests
+stay in ci.yml's `rules` job. Android/Quest jobs come with T-304 (VR, after the desktop release).
+
 `.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
 (see [Architecture](architecture.md#published-site)).
 
@@ -508,14 +552,18 @@ merging: the checkout fails, and with it every Pages run, while the tag is missi
 `/kanban/board.json` is served with `Cache-Control: no-cache`. Render deploys on pushes to `main` that touch the
 paths in its `buildFilter`.
 
-Version 2 (Unity) goes live at `/unity/` only when it is playable. Until then `scripts/assemble_site.sh` writes a
-small "coming soon" page there that links `/play/` and `/v1/play/`; Render gets the same page. The switch is the
-repository variable `UNITY_PUBLISH` (GitHub → Settings → Secrets and variables → Actions → Variables): with it set
-to `true`, the Pages workflow downloads the `unity-webgl` artifact of the latest successful `unity.yml` run on
-`main` (push or manual runs of this repository only) and `scripts/assemble_unity.sh` serves it at `/unity/`; a green
-Unity run on `main` then also republishes the site. Without an unexpired build (kept 30 days) a push run keeps the
-coming-soon page with a warning; Actions → Unity → Run workflow makes a fresh one. The Pages job never builds Unity and checks out without LFS. The maintainer turns the switch on after the
-slice tester pass, in the release task T-195. Details: [Unity CI](unity-ci.md#publishing-at-unity).
+Version 2 (Unity WebGL slice, tag `v2.0.0`) is frozen as the build committed in `builds/v2.0.0/game` (plain git, no
+LFS). `scripts/assemble_site.sh` first writes a small "coming soon" page at `/unity/` (linking `/play/` and
+`/v1/play/`); the Pages workflow then runs `scripts/assemble_unity.sh` twice to serve the frozen build at
+`/v2/unity/` and at `/unity/`, which replaces that page (T-196). Render, suspended, keeps the coming-soon page: its
+`render.yaml` does not copy the frozen build. The switch for newer builds is the repository variable
+`UNITY_PUBLISH` (GitHub → Settings → Secrets and variables → Actions → Variables): with it set to `true`, the Pages
+workflow downloads the `unity-webgl` artifact of the latest successful `unity.yml` run on `main` (push or manual
+runs of this repository only) and `scripts/assemble_unity.sh` serves it at `/unity/` instead, never at `/v2/unity/`;
+a green Unity run on `main` then also republishes the site. Without an unexpired build (kept 30 days) a push run
+keeps the frozen v2.0.0 build at `/unity/` with a warning; Actions → Unity → Run workflow makes a fresh one. The
+Pages job never builds Unity and checks out without LFS. Only the maintainer turns the switch on; with version 2
+frozen it stays off. Details: [Unity CI](unity-ci.md#publishing-at-unity).
 
 ## Git LFS
 

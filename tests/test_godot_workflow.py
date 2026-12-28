@@ -1,0 +1,139 @@
+"""The Godot workflow (godot.yml, version 3): triggers, path filters, pins, the export, size check and artifact."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).parents[1]
+WORKFLOW = ROOT / ".github" / "workflows" / "godot.yml"
+
+
+@pytest.fixture(scope="module")
+def flow() -> dict:
+    data = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    data["on"] = data.pop(True, data.get("on"))  # YAML 1.1 reads the key `on` as True
+    return data
+
+
+def steps(flow, job):
+    return flow["jobs"][job]["steps"]
+
+
+def uses(flow, job):
+    return [step["uses"] for step in steps(flow, job) if "uses" in step]
+
+
+def runs(flow, job):
+    return [step.get("run", "") for step in steps(flow, job)]
+
+
+def test_triggers_and_path_filters(flow):
+    on = flow["on"]
+    assert set(on) == {"push", "pull_request", "workflow_dispatch"}  # never pull_request_target
+    assert on["push"]["branches"] == ["main"]
+    assert on["push"]["paths"] == on["pull_request"]["paths"]
+    for path in (
+        "godot/**",
+        "rules/**",
+        "cases/**",
+        "tests/parity/**",
+        "src/hv_game/**",  # hv-game export --godot
+        "web/assets/**",  # scripts/godot_assets.py
+        "scripts/godot.py",
+        "scripts/godot_assets.py",
+        ".github/workflows/godot.yml",
+    ):
+        assert path in on["push"]["paths"], path
+
+
+def test_job_names_are_fixed(flow):
+    # The names go into the branch ruleset later; renaming a required job blocks merging.
+    assert {job: spec["name"] for job, spec in flow["jobs"].items()} == {
+        "godot-test": "godot-test",
+        "godot-export": "godot-export",
+        "godot-smoke-windows": "godot-smoke-windows",
+    }
+    assert flow["permissions"] == {"contents": "read"}
+
+
+def test_actions_have_version_tags_and_the_godot_setup_an_exact_version(flow):
+    # Major tags (actions/*, astral-sh/setup-uv@v5) follow the repo's other workflows; the Godot installer, which
+    # decides the editor and templates, is pinned to an exact version.
+    for job in flow["jobs"]:
+        for ref in uses(flow, job):
+            assert re.search(r"@v\d+(\.\d+)*$", ref), ref
+            if ref.startswith("chickensoft-games/"):
+                assert re.search(r"@v\d+\.\d+\.\d+$", ref), f"Godot setup without an exact version: {ref}"
+    assert "chickensoft-games/setup-godot@v2.5.0" in uses(flow, "godot-test")
+    assert "chickensoft-games/setup-godot@v2.5.0" in uses(flow, "godot-export")
+
+
+def test_godot_version_matches_the_project(flow):
+    sdk = json.loads((ROOT / "godot" / "global.json").read_text(encoding="utf-8"))["msbuild-sdks"]["Godot.NET.Sdk"]
+    assert flow["env"]["GODOT_VERSION"] == sdk
+    for job in ("godot-test", "godot-export"):
+        setup = next(step for step in steps(flow, job) if "setup-godot" in step.get("uses", ""))
+        assert setup["with"]["version"] == "${{ env.GODOT_VERSION }}"
+        assert setup["with"]["use-dotnet"] is True
+        assert setup["with"]["cache"] is True
+        assert not setup["with"]["path"].startswith("godot")  # the action's default ./godot is the project
+        dotnet = next(step for step in steps(flow, job) if "setup-dotnet" in step.get("uses", ""))
+        assert dotnet["with"]["global-json-file"] == "godot/global.json"
+
+
+def test_templates_only_where_the_build_is_exported(flow):
+    def templates(job):
+        return next(s for s in steps(flow, job) if "setup-godot" in s.get("uses", ""))["with"]["include-templates"]
+
+    assert templates("godot-export") is True
+    assert templates("godot-test") is False
+
+
+def test_data_and_assets_come_first(flow):
+    for job in ("godot-test", "godot-export"):
+        commands = runs(flow, job)
+        export = commands.index("uv run hv-game export --godot")
+        assets = commands.index("uv run python scripts/godot_assets.py")
+        godot = next(i for i, step in enumerate(steps(flow, job)) if "setup-godot" in step.get("uses", ""))
+        assert export < godot and assets < godot
+
+
+def test_tests_and_smoke(flow):
+    test = steps(flow, "godot-test")
+    pure = next(step for step in test if step.get("run") == "dotnet test tests")
+    assert pure["working-directory"] == "godot"
+    assert "uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke" in runs(
+        flow, "godot-test"
+    )
+    smoke = flow["jobs"]["godot-smoke-windows"]
+    assert smoke["needs"] == "godot-export" and smoke["runs-on"] == "windows-latest"
+    assert any("HvGame.console.exe --headless -- --smoke" in run for run in runs(flow, "godot-smoke-windows"))
+
+
+def test_export_size_check_and_artifact(flow):
+    commands = runs(flow, "godot-export")
+    export = next(i for i, run in enumerate(commands) if '--export-release "Windows Desktop"' in run)
+    size = commands.index("uv run python scripts/godot.py size godot/build/windows")
+    upload = next(i for i, step in enumerate(steps(flow, "godot-export")) if "upload-artifact" in step.get("uses", ""))
+    assert export < size < upload
+    artifact = steps(flow, "godot-export")[upload]["with"]
+    assert artifact["name"] == "godot-windows"
+    assert artifact["path"] == "godot/build/windows"
+    assert artifact["retention-days"] == 30
+    assert artifact["if-no-files-found"] == "error"
+
+
+def test_caches(flow):
+    for job in ("godot-test", "godot-export"):
+        caches = [step["with"]["path"] for step in steps(flow, job) if "actions/cache" in step.get("uses", "")]
+        assert caches == [".nuget/packages"]
+    assert flow["env"]["NUGET_PACKAGES"] == "${{ github.workspace }}/.nuget/packages"
+
+
+def test_no_android_or_secrets_before_t304():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "secrets." not in text
+    assert "android" not in text.lower().replace("no android/quest jobs before t-304", "")

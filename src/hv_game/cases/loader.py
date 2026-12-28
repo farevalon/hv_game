@@ -21,6 +21,9 @@ EXPORT_PATH = ROOT / "web" / "data" / "cases.json"
 UNITY_EXPORT_PATH = ROOT / "unity" / "Assets" / "StreamingAssets" / "cases.json"
 """Where the Unity game (version 2) reads the pool from: the same JSON, all releases (picked at run time)."""
 
+GODOT_EXPORT_PATH = ROOT / "godot" / "data" / "cases.json"
+"""Where the Godot game (version 3) reads the pool from (``res://data/cases.json``): the same JSON, gitignored."""
+
 
 def load_pool(path: Path = POOL_PATH) -> Pool:
     """Read and validate the case pool; raises ``ValueError`` with a readable message if it is invalid."""
