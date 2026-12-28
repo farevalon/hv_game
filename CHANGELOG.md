@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### PC setup guide and status docs (T-287, T-288, T-364, T-365)
+### PC setup guide and status docs (T-287, T-288, T-364, T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
 
 #### Changed
 
@@ -18,6 +18,10 @@ All notable changes to this project are documented here. The format follows
   a failed look, Boot's warning and the template's load error; magenta on the HUD and moved screenshots).
 - T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of versions 2 and 3 as a
   maintainer decision (2026-12-24); the collider stays v1's 0.25 m square box.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 6,757,032 tokens (136 in / 49,925 out / 177,959 cache write / 6,529,012 cache read), API-equivalent cost $3.73 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #90.
 
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), merged 2026-12-28)
 
