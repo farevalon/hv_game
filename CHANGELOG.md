@@ -29,6 +29,11 @@ All notable changes to this project are documented here. The format follows
 - The Godot and Unity station tests compare only the stations of the v2.0 traces (the full-pool traces hold stations
   that Godot builds with T-297 and Unity not at all).
 
+#### Fixed (review)
+
+- T-354: `tests/js/thermal.test.mjs` fails if a pool `thermal.phases[].label` sorts differently with `localeCompare`
+  (thermal.js) and ordinally (`Thermal.cs`), so the viewfinder's readout row cannot drift between the twins.
+
 #### Usage
 
 **Claude Code usage:** 1 session, 169,894,563 tokens (2,298 in / 646,229 out / 3,720,689 cache write / 165,525,347 cache read), API-equivalent cost $66.15 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #85–#87 (all work since 2026-12-28), so the lines overlap.

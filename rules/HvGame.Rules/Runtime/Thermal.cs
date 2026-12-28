@@ -166,7 +166,8 @@ namespace HvGame.Rules
         /// <c>Readouts</c>, one fixed slot per spot in the bottom row ordered by label ("L2 95.0 °C", or "L2 --" while
         /// out of the image). <paramref name="measure"/>(text, px) gives a text width (default
         /// <see cref="EstimateTextWidth"/>). Labels are ordered ordinally (thermal.js uses localeCompare; the pool's
-        /// labels are phase names such as L1-L3, where both agree).
+        /// labels are phase names such as L1-L3, where both agree; tests/js/thermal.test.mjs fails if a pool
+        /// <c>thermal.phases[].label</c> would sort differently).
         /// </summary>
         public static ViewfinderLabelLayout ViewfinderLabels(IReadOnlyList<ViewfinderSpot> spots, double imgW, double h, Func<string, double, double>? measure = null)
         {
