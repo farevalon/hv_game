@@ -244,7 +244,7 @@ poles/phases, then test the detector again **after** use. Otherwise a failed det
 the detector standards and EN 50110-1 6.2.4 practice. DGUV-I 203-001 explains the same. **High** (principle);
 exact clause wording not checked.
 
-## 8. Rescuing a person in contact with a live part
+## 8. Rescuing a person in contact with a live part (C10)
 
 Main source: **DGUV Information 203-001** *Sicherheit bei Arbeiten an elektrischen Anlagen* (October 2015),
 chapter 1 (1.1–1.6), full text read. Its AC table reproduces DIN IEC/TS 60479-1 (VDE V 0140-479-1):2007-05,
@@ -356,7 +356,7 @@ Real thresholds come from the nameplate, the protection settings and the operato
 - Do not enter the transformer cell while it is energised (live bushings, hot tank). A Buchholz, pressure-relief
   or DGPT2 gas/pressure trip means an internal fault: no re-energising until the operator has tested it. **Medium**
 
-### Feeder protection trip (earth fault)
+### Feeder protection trip (earth fault, E02)
 
 - 50N/51N are IEEE C37.2 device numbers (DE: *IE>>*, *IE>*). Most German 20 kV networks are **resonant
   earthed** (*gelöschte Netze*): a single earth fault normally gives an alarm and the network keeps running while
@@ -369,7 +369,7 @@ Real thresholds come from the nameplate, the protection settings and the operato
 - A tripped feeder is **not** safe: it can be back-fed (ring open point, PV/generation). Before inspection or
   work apply the five safety rules (section 4). **High** (EN 50110-1 6.2)
 
-### SF6 low-pressure alarm (24 kV gas-insulated switchgear)
+### SF6 low-pressure alarm (24 kV gas-insulated switchgear, E03)
 
 | Value / rule | Condition | Source | Confidence |
 |---|---|---|---|
@@ -388,7 +388,7 @@ Real thresholds come from the nameplate, the protection settings and the operato
   517/2014). New MV switchgear ≤ 24 kV with SF6 is banned from 1 Jan 2026 (Art. 13); existing gear may be
   operated and serviced. **Medium** (secondary: UBA, Commission act)
 
-### Fire or smoke in a 460 V LV panel
+### Fire or smoke in a 460 V LV panel (E04)
 
 | Extinguishing agent | LV ≤ 1 kV live | HV ≤ 30 kV live | Source / confidence |
 |---|---|---|---|
@@ -567,7 +567,7 @@ preview, text not read).
 - **Game:** C02 opens the outdoor disconnector from the ground operating mechanism, off-load, in arc PPE; never
   climb towards the blades. C04 switches with the door closed, standing to the hinge side, in arc PPE.
 
-## Working at height and replacing parts
+## Working at height and replacing parts (C02, C09)
 
 Basis for letting the player climb the transformer and the switch/portal structures (bushings at about 2.3 m,
 structures up to 5 m) to change parts. Two hazards add up here: the zone rules of section 1 (now in three

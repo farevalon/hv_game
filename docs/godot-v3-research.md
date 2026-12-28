@@ -5,6 +5,11 @@ Status: research for T-267 (2026-12-24), input for the version 3 plan (T-268). I
 All sources were checked on **2026-12-24**. Confidence: high = stated in an official page or release; medium =
 inferred from official sources or a maintained project's README; low = estimate, to be measured.
 
+> **Status (2026-12-27):** the [version 3 plan](godot-v3-plan.md) was decided after this research and takes
+> precedence where they differ: version 3.0.0 is **desktop first**; the Quest spike, the Android APK export and the
+> XR stack moved to milestone M4 (T-304). Rows below that put the APK export into the first spike or into CI from
+> the start describe the research state, not the plan.
+
 ## Summary and recommendation
 
 | Topic | Recommendation |
@@ -48,10 +53,27 @@ ordinary MSBuild projects that take NuGet packages, so on **desktop** a `Project
 On **Android/Quest**:
 
 - Open Godot issue [#109655](https://github.com/godotengine/godot/issues/109655) (since 2025-08-16): the Android
-  export failed with a referenced class library (`NU1101 ... linux-bionic-x86`) while Linux worked. A Godot
-  maintainer's comment: `UseMonoRuntime` is not passed to the library; the workaround is
-  `<UseMonoRuntime>true</UseMonoRuntime>` in the library's csproj (or a `Directory.Build.props` used only by the Godot
-  build), and exporting arm64 only. Confidence medium; the spike must confirm it.
+  export failed with a referenced class library (`NU1101: Unable to find package
+  Microsoft.NETCore.App.Runtime.linux-bionic-x86`) while the Linux export worked. The only reply, by a Godot
+  maintainer (2025-08-16), says the `UseMonoRuntime` property is not propagated to the class library, so MSBuild
+  builds it for `linux-bionic`, and suggests adding `<UseMonoRuntime>true</UseMonoRuntime>` to the class library's
+  `.csproj` (checked again on 2026-12-27). Nothing more is stated there; the rest of this bullet is our inference
+  (confidence low until T-304 confirms it):
+    - Editing `rules/HvGame.Rules/HvGame.Rules.csproj` would touch the library Unity and `dotnet test` also build. A
+      `Directory.Build.props` under `godot/` would not help: MSBuild uses the nearest one above the *library's*
+      folder, which is `rules/Directory.Build.props`.
+    - Options to try in T-304, in this order: (a) set the property on the reference only, in `godot/HvGame.csproj`:
+      `<ProjectReference Include="../rules/HvGame.Rules/HvGame.Rules.csproj" AdditionalProperties="UseMonoRuntime=true" />`;
+      (b) a condition in `rules/Directory.Build.props` on a property only the Godot build sets (e.g.
+      `<UseMonoRuntime Condition="'$(HvGameGodot)' == 'true'">true</UseMonoRuntime>`), so Unity and `dotnet test`
+      see no change; (c) only if neither works, the property in the library's csproj, after checking that Unity and
+      `dotnet test rules` still pass.
+    - Exporting only arm64 (the Quest's architecture) may avoid the missing `linux-bionic-x86` runtime package; that
+      is our guess from the error, not the maintainer's advice.
+    - Risk: `rules/Directory.Build.props` puts every build's `obj/` in one folder per project
+      (`rules/.build/obj/HvGame.Rules/`). A Godot Android restore (runtime `linux-bionic-arm64`) and a plain
+      `dotnet test rules` would then share and overwrite one `project.assets.json`; run them in separate jobs or
+      checkouts, or give the Godot build its own intermediate folder, and check it in T-304.
 - Newtonsoft.Json reflects over types at run time. Godot's Android C# uses the Mono runtime, not NativeAOT, so
   reflection should work (medium). The v2 IL2CPP lesson (concrete collection types) is already in the library.
 - Other open Android .NET issues (22 open on 2026-12-24, e.g. [#99021](https://github.com/godotengine/godot/issues/99021)
@@ -112,6 +134,15 @@ How desktop and VR live in one project:
 - **Seated mode and ladders:** XR Tools' `PlayerBody` tracks the real head height; the raised-hand height of the
   zone rule (feet + 2.25 m) should stay a rules value from the feet, not the controller height, so seated players are
   judged the same (open decision below).
+- **Snap turn** (an open point of the [VR MVP design](godot-v3-vr-mvp.md)): recommended 30° by default, a setting
+  of 30° or 45° (XR Tools' `movement_turn` has the step angle as a property; smooth turn off by default, offered
+  as an option for players who want it). Comfort guidance commonly uses steps of this size; confirm on the Quest in
+  T-304 (confidence low, a design choice, not a measured value).
+- **Ladders in VR:** no physical climbing (XR Tools' `movement_climb` would let the hands move the body, which the
+  rules cannot judge). A ladder is an aimed interact (pointer on the ladder, trigger), which runs the rules' climb
+  step exactly as E does on desktop: the rig moves the feet to the ladder's stand and `Elevation` to `climb_to_m`,
+  movement is locked, and climbing down is the same interact (or C's action). The zone rule then sees the same
+  feet and elevation on both rigs. Both points are recommendations; the final choice is an open decision for T-305.
 
 ## Q4. Exports and CI
 
@@ -147,6 +178,10 @@ Expected sizes (low confidence; measure in the first CI build and set budgets th
   (the 4.8 .NET editor zip for Windows is 96 MB, the plain one 66 MB).
 - Quest APK, arm64 only, .NET: roughly 50–100 MB (the 4.8 .NET Android release library for all ABIs is 96 MB).
 - Game data: the v1 assets are 5.2 MB (`web/assets/`), `Worker.glb` 1.3 MB.
+
+Linux desktop (named in T-267): the same .NET export templates include Linux, so a Linux export would be one more
+preset and CI step (C# on Linux is supported, Q1); it is out of scope per the [plan](godot-v3-plan.md), which ships
+Windows desktop and, in M4, the Quest.
 
 ## Q5. Laptop limits
 
@@ -213,6 +248,8 @@ a few preset question buttons in VR; voice dictation and the Meta system keyboar
    `godot/global.json` only.
 5. Quest target device(s) for testing (Quest 2, 3, 3S) and whether PC VR through Link is tested too.
 6. Seated mode: zone rule from the feet with a fixed standing hand height (recommended) or from the tracked height.
+   Also for T-305: the snap-turn step (30° default, 30°/45° setting recommended) and ladders as an aimed interact
+   running the rules' climb step (recommended) rather than physical climbing (see Q3).
 7. Release tag name: `v3.0.0` or `godot-v3.0.0`, and whether builds are published (GitHub Release asset) or only CI
    artifacts.
 8. Local Godot editor on the laptop (on D:) or none.

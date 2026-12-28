@@ -80,10 +80,10 @@ jobs:
           bash scripts/assemble_unity.sh builds/v2.0.0/game v2/unity
           bash scripts/assemble_unity.sh builds/v2.0.0/game unity
       # Version 2 (Unity) goes live only when playable: the maintainer sets the repository variable UNITY_PUBLISH to
-      # `true` after the slice tester pass (T-195). Off (unset): /unity/ keeps assemble_site.sh's 'coming soon' page.
+      # `true` after the slice tester pass (T-195). Off (unset): /unity/ keeps the frozen v2.0.0 build (above).
       # Only artifacts of push or manual runs of this repository's main (never a fork pull request whose branch is
-      # named main). Without one, a push or manual Pages run keeps the coming-soon page with a warning and still
-      # deploys; only a run triggered by unity.yml fails, so the other paths never fail because of Unity.
+      # named main). Without one, a push or manual Pages run keeps the frozen v2.0.0 build at /unity/ with a warning
+      # and still deploys; only a run triggered by unity.yml fails, so the other paths never fail because of Unity.
       - name: Download the latest green Unity WebGL build (UNITY_PUBLISH)
         id: unity
         if: vars.UNITY_PUBLISH == 'true'
@@ -107,7 +107,7 @@ jobs:
               echo "::error::$msg"
               exit 1
             fi
-            echo "::warning::$msg /unity/ keeps the coming-soon page."
+            echo "::warning::$msg /unity/ keeps the frozen v2.0.0 build."
             echo "found=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi

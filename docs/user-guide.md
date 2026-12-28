@@ -400,6 +400,43 @@ emergencies of version 2's first release (the same route as the Unity version fo
 name shows a message on the start screen and the game does not start. The final report and the in-scene legend
 show the release next to the seed ("seed 42, release v2.0"): pass on both to replay the same route.
 
+## Safety assistant: the blue flame (version 1.1)
+
+Version 1.1 adds a **safety assistant** that answers questions about electrical safety in plain English, with
+numbered sources from the trainer's [safety basis](safety-basis.md). It appears as a small **blue flame**.
+
+**Where it is available.** Only where a trainer runs the version 1.1 server (on their computer with
+`uv run python main.py --app`, or a hosted copy they give you the address of). On GitHub Pages
+(<https://farevalon.github.io/hv_game/play/>) there is no assistant: no flame, no buttons, and the game is
+unchanged.
+
+**How to ask.**
+
+- **During play:** the flame floats beside the gate. Aim at it and press `E` (*"E: ask the safety assistant"*). A
+  panel opens and the clocks stop while it is open.
+- **After a mistake** (a wrong answer, an electrocution, entering a vicinity zone without PPE, a step out of order,
+  unsuitable equipment, a step without what it needs, too close, or an emergency time-out) the flame floats over to
+  you, outside every zone, shows a **?** and offers *"Want to know why?"*. Aim at it and press `E`, then click
+  **Explain this failure**, or type your own question. The offer lasts 30 seconds or until the next station.
+- **Between stations and in the final report:** click **Ask the safety assistant (blue flame)** under the summary.
+
+**The panel.** Type a question (up to 1000 characters; the counter shows how many are left) and click **Ask**. The
+answer cites its sources as **[1]**, **[2]**; they are listed under the answer and link to the safety basis. A
+small line shows which tools the assistant used (searching the safety basis, looking up the game's values, reading
+your run's results). **Back** or `Esc` closes the panel. If the trainer's server needs an **access code**, the panel
+asks for it once; it is kept until you close the browser tab.
+
+**What it will not do.** It does not give the answers or the next steps of a station you are still playing: it
+explains what already went wrong and the general rules. It declines questions outside electrical safety, it can be
+wrong (check its sources), and it does not replace the site rules, the standards or a qualified electrical person.
+For legal or medical questions, and in an emergency (call 112), ask a professional.
+
+**Privacy and cost.** Your question and your run's results (stations, points, mistakes; no name or account) go to
+the trainer's server and from there to OpenRouter, whose language model writes the answer. Do not type personal
+data. Each question costs the trainer a fraction of a cent (about USD 0.0005 with the default model); the panel
+shows the running total for your page. The server limits how many questions each visitor may ask per minute and
+per day.
+
 ## Version 2 (Unity slice)
 
 Version 2 rebuilds the game in Unity (WebGL). It is released step by step. Its first release, **v2.0.0**, is a
@@ -483,10 +520,28 @@ model, the worker's PPE colours and ladder pose, VR and touch come in later vers
 ## Privacy and cost
 
 - The game runs entirely in your browser. **No data leaves your computer**: no accounts, no tracking, no scores
-  sent anywhere.
-- It makes **no AI (LLM) calls** and costs nothing to play.
+  sent anywhere. On GitHub Pages it makes **no AI (LLM) calls** and costs nothing to play.
+- **Exception: the safety assistant (version 1.1)**, only on a trainer's server. When you ask the blue flame, your
+  question and your run's results (no name) go to that server and to OpenRouter; the trainer pays a fraction of a
+  cent per question. See [Safety assistant](#safety-assistant-the-blue-flame-version-11).
 
 ## FAQ
+
+**I do not see the blue flame.**
+The assistant exists only on a version 1.1 server (`uv run python main.py --app`, or a hosted copy). On GitHub
+Pages and with `uv run python main.py` (without `--app`) the game is version 1 and has no assistant. A server
+without an OpenRouter key, or one reached from another computer without an access code configured, also shows no
+flame.
+
+**The assistant says "Wrong or missing access code."**
+Type the code your trainer gave you; the panel asks again after a wrong one.
+
+**"Too many questions. Wait … s and try again."**
+The server allows a few questions per minute and per day for each visitor, to protect the trainer's credit. Wait
+the time shown.
+
+**"The assistant's OpenRouter credit or spending limit is used up."**
+The trainer's key has reached the limit they set. Tell the trainer; the game itself still works.
 
 **The page is blank or says "Could not start the game" when I open `index.html` directly.**
 Browsers block loading the game's modules and case data from a file on disk (`file://`). Serve it over HTTP:

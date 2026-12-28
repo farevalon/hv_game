@@ -6,6 +6,7 @@ Usage::
     uv run python main.py --port 9000
     uv run python main.py --no-serve # export only (web/data and unity/Assets/StreamingAssets)
     uv run python main.py --kanban   # serve only the kanban dashboard (no export), live across local branches
+    uv run python main.py --app      # version 1.1: the FastAPI app (game + safety assistant, key from .env)
 
 The Unity WebGL build (version 2) is served at ``/unity/`` when ``unity/Builds/WebGL`` exists (built by CI,
 or locally with the heavy, optional ``uv run python scripts/unity.py build``).
@@ -26,6 +27,7 @@ from pathlib import Path
 from hv_game.cases.loader import EXPORT_PATH, ROOT, UNITY_EXPORT_PATH, export_pool, load_pool
 from hv_game.kanban.health import health_from_env
 from hv_game.kanban.live import live_board
+from hv_game.server.security import host_name
 
 WEB_DIR = ROOT / "web"
 UNITY_BUILD = ROOT / "unity" / "Builds" / "WebGL"
@@ -47,7 +49,7 @@ CONTENT_ENCODINGS = {".br": "br", ".gz": "gzip"}
 def build() -> list[Path]:
     """Validate the case pool and write it for both games: ``web/data/cases.json`` and the Unity StreamingAssets copy.
 
-    Both files have the same content (the whole pool; each game picks the release at run time).
+    Both pool files have the same content (the whole pool; each game picks the release at run time).
     """
     pool = load_pool()
     return [export_pool(pool, EXPORT_PATH), export_pool(pool, UNITY_EXPORT_PATH)]
@@ -60,14 +62,6 @@ HEALTH_ROUTE = "/kanban/health.json"
 """Laptop load (CPU, RAM) from the local monitor log, see ``hv_game.kanban.health``; local server only."""
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 """Host names the live board answers to; any other Host header (DNS rebinding) gets 403."""
-
-
-def host_name(header: str | None) -> str:
-    """The host part of a Host header, lower case, without the port (``[::1]:80`` -> ``[::1]``)."""
-    host = (header or "").strip().lower()
-    if host.startswith("["):
-        return host.split("]", 1)[0] + "]"
-    return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
 
 
 def _route(path: str) -> str:
@@ -257,15 +251,29 @@ def serve(port: int, directory: Path = WEB_DIR, kanban_only: bool = False) -> in
     return 0
 
 
+def serve_app(port: int) -> int:
+    """Run the version 1.1 FastAPI app (game and safety assistant) with uvicorn on localhost until interrupted."""
+    import uvicorn
+
+    from hv_game.server.app import create_app
+
+    url = f"http://localhost:{port}"
+    print(f"HV safety trainer v1.1 with the safety assistant: {url}/  (Ctrl+C to stop)")
+    # The app reads X-Forwarded-For itself (HVGAME_TRUSTED_PROXY_HOPS), so uvicorn's handling is off; exits 1 if busy.
+    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning", proxy_headers=False)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point: export the cases, then serve the game unless ``--no-serve``; ``--kanban`` serves only the board."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=port_number, default=8000)
     parser.add_argument("--no-serve", action="store_true", help="only export the case data")
     parser.add_argument("--kanban", action="store_true", help="serve only the kanban dashboard (no case export)")
+    parser.add_argument("--app", action="store_true", help="run the v1.1 FastAPI app with the safety assistant")
     args = parser.parse_args(argv)
-    if args.kanban and args.no_serve:
-        parser.error("--kanban and --no-serve cannot be combined")
+    if sum((args.kanban, args.no_serve, args.app)) > 1:
+        parser.error("--kanban, --no-serve and --app cannot be combined")
     if args.kanban:
         return serve(args.port, kanban_only=True) or 0
     try:
@@ -274,6 +282,8 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
+    if args.app:
+        return serve_app(args.port)
     if not args.no_serve:
         return serve(args.port) or 0
     return 0
