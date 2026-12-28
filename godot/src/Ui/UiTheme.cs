@@ -99,6 +99,18 @@ namespace HvGame.Ui
             return button;
         }
 
+        /// <summary>
+        /// Gives <paramref name="control"/> the focus at the end of the frame, unless its card was drawn again or freed
+        /// by then: a control outside the tree cannot take it (Godot logs an error).
+        /// </summary>
+        public static void FocusSoon(Control control) => Callable.From(() =>
+        {
+            if (GodotObject.IsInstanceValid(control) && control.IsInsideTree())
+            {
+                control.GrabFocus();
+            }
+        }).CallDeferred();
+
         /// <summary>Remove and free every child of <paramref name="node"/>.</summary>
         public static void Clear(Node node)
         {

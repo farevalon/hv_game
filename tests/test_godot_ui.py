@@ -155,3 +155,9 @@ def test_scenes_reference_existing_scripts():
     for scene in (ROOT / "godot" / "scenes" / "ui").glob("*.tscn"):
         for script in re.findall(r'path="res://([^"]+\.cs)"', scene.read_text(encoding="utf-8")):
             assert (ROOT / "godot" / script).exists(), f"{scene.name}: {script}"
+
+
+def test_deferred_focus_checks_the_tree():
+    # A card drawn twice in one frame frees its first button before the deferred call: only FocusSoon checks that.
+    for file in (ROOT / "godot" / "src").rglob("*.cs"):
+        assert "MethodName.GrabFocus" not in file.read_text(encoding="utf-8"), f"{file.name}: use UiTheme.FocusSoon"
