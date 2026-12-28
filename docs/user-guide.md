@@ -517,15 +517,15 @@ model, the worker's PPE colours and ladder pose, VR and touch come in later vers
   sizes have not been checked yet.
 - The first load downloads the player (up to 40 MB). The browser caches it for later visits.
 
-## Version 3 (Godot, Windows)
+## Version 3 (Godot, desktop)
 
-Version 3 is a Windows program made with the Godot engine. It runs without a browser. It is **in development and not
+Version 3 is a program for Windows and Linux, made with the Godot engine. It runs without a browser. It is **in development and not
 released**: you can try the current build, but parts are missing and it can change at any time.
 
 A run works as on `/play/`: five stations and one emergency, drawn by a seed. The rules, texts, distances, clocks and
 penalties are the same. The build has all 12 cases and four emergencies. It starts with the smaller release v2.0: cases
 C01, C02, C05, C06, C07 and C11, and emergencies E01 and E04. To draw from all cases, start it from a terminal in its
-folder with `HvGame.exe -- --release=` (nothing after the equals sign). [Versions](versions.md) compares it with versions 1 and 2.
+folder with `HvGame.exe -- --release=` (nothing after the equals sign; on Linux see [below](#getting-the-linux-build)). [Versions](versions.md) compares it with versions 1 and 2.
 
 ### Getting the Windows build
 
@@ -562,8 +562,8 @@ The place of this folder and the log files (at most five) are Godot's documented
 
 ### Getting the Linux build
 
-The same workflow run has the artifact **godot-linux** (64-bit, Ubuntu 22.04 or newer; older systems lack a system
-library the game needs). Unzip it into a new folder, then in a terminal in that folder:
+The same workflow run has the artifact **godot-linux** (64-bit, Ubuntu 22.04 or newer: `ldd --version`
+must show 2.34 or higher). Unzip it into a new folder, then in a terminal in that folder:
 
 ```bash
 chmod +x HvGame.x86_64      # the zip loses this permission
@@ -612,9 +612,9 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 
 - The game runs entirely in your browser. **No data leaves your computer**: no accounts, no tracking, no scores
   sent anywhere. On GitHub Pages it makes **no AI (LLM) calls** and costs nothing to play.
-- Version 3 (Windows) also sends nothing. It keeps your options and a few log files (seeds, cases, game messages; no
-  name) in your Windows user folder, which you can delete: see
-  [Getting the Windows build](#getting-the-windows-build).
+- Version 3 also sends nothing. It keeps your options and a few log files (seeds, cases, game messages; no
+  name) in your user folder, which you can delete: see [Windows](#getting-the-windows-build) and
+  [Linux](#getting-the-linux-build).
 - **Exception: the safety assistant (version 1.1)**, only on a trainer's server. When you ask the blue flame, your
   question and your run's results (no name) go to that server and to OpenRouter; the trainer pays a fraction of a
   cent per question. See [Safety assistant](#safety-assistant-the-blue-flame-version-11).

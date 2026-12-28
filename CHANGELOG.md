@@ -40,8 +40,9 @@ All notable changes to this project are documented here. The format follows
 - T-371: a Quit button on the start screen, the report and (with a confirmation) the pause screen.
 - T-371: the CI play-through also saves the question, inventory, emergency, SCADA and seven-step task panel screens;
   runtime tests check the layout of the panels.
-- T-375: CI also exports a Linux player (artifact `godot-linux`) and starts it with the seed check. The maintainer's PC
-  runs it; the Godot editor still runs only in CI.
+- T-375: CI also exports a Linux player (artifact `godot-linux`) and starts it with the seed check. It needs
+  Ubuntu 22.04 or newer (glibc 2.34). The maintainer's PC has Ubuntu 20.04 and runs it with a newer C library placed
+  next to the game, which is not part of the build. The Godot editor still runs only in CI.
 
 #### Changed
 

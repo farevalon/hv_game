@@ -88,9 +88,9 @@ in the user guide.
 emergencies; five stations and one emergency are drawn per run, by default from the six cases of release v2.0. To try the current build, sign in to GitHub and
 open the newest green run of the
 [Godot workflow on `main`](https://github.com/farevalon/hv_game/actions/workflows/godot.yml?query=branch%3Amain).
-Download the artifact **godot-windows** or **godot-linux** (kept 30 days), unzip it and start `HvGame.exe` or
-`HvGame.x86_64`. Steps, controls and what is still missing:
-[Version 3 (Godot, Windows)](https://farevalon.github.io/hv_game/user-guide/#version-3-godot-windows).
+Download the artifact **godot-windows** or **godot-linux** (kept 30 days), unzip it and start `HvGame.exe` or, on
+Ubuntu 22.04 or newer after `chmod +x`, `HvGame.x86_64`. Steps, controls and what is still missing:
+[Version 3 (Godot, desktop)](https://farevalon.github.io/hv_game/user-guide/#version-3-godot-desktop).
 
 ## Quick start (developers)
 
