@@ -184,6 +184,22 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void AShortPressBetweenTwoDrawnFramesStillClicks()
+        {
+            var latch = new XrLatch();
+            latch.Add(new XrCommands { Press = true, Scroll = 1 });
+            latch.Add(new XrCommands { Scroll = 1 });
+            latch.Add(default);
+            Assert.That(latch.Take(), Is.EqualTo((true, 2)));
+            Assert.That(latch.Take(), Is.EqualTo((false, 0)), "let go, once");
+            latch.Add(new XrCommands { Press = true });
+            Assert.That(latch.Take().Press, Is.True);
+            Assert.That(latch.Take().Press, Is.True, "still held, no physics frame since");
+            latch.Add(default);
+            Assert.That(latch.Take().Press, Is.False);
+        }
+
+        [Test]
         public void ALostLeftControllerCancelsTheTeleport()
         {
             var controls = new XrControls();

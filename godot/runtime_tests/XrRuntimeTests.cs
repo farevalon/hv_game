@@ -169,9 +169,9 @@ namespace HvGame.RuntimeTests
             ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))));
             world.Connect(ui);
             rig.Screen = screen;
-            await RuntimeWorld.PhysicsFrames(5);
+            AssertThat(await RuntimeWorld.Until(() => screen.Dialogs.Visible)).IsTrue();
+            await RuntimeWorld.Frames(5); // the layout
             AssertThat(ui.Flow!.Dialog).IsEqual(Dialog.Start);
-            AssertThat(screen.Dialogs.Visible).IsTrue();
             AssertThat(screen.Hand.Visible || screen.View.Visible).IsFalse();
             Button? start = null;
             foreach (var button in RuntimeWorld.All<Button>(ui.PanelOf(Dialog.Start)))
@@ -181,16 +181,12 @@ namespace HvGame.RuntimeTests
             AssertThat(start != null).IsTrue();
             var at = screen.Dialogs.At(start!.GetGlobalRect().GetCenter());
             rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, rig.Camera.GlobalPosition).LookingAt(at, Vector3.Up);
-            await RuntimeWorld.PhysicsFrames(3);
-            rig.Input = () => new XrInput { Trigger = 1 };
-            await RuntimeWorld.PhysicsFrames(3);
-            rig.Input = () => default;
-            await RuntimeWorld.PhysicsFrames(3);
-            AssertThat(ui.Flow.Dialog).IsEqual(Dialog.None);
+            await RuntimeWorld.Frames(3);
+            var pulls = 0;
+            rig.Input = () => new XrInput { Trigger = pulls++ == 0 ? 1 : 0 }; // the shortest press: one physics frame
+            AssertThat(await RuntimeWorld.Until(() => ui.Flow.Dialog == Dialog.None)).IsTrue();
             AssertThat(world.Actions.Running).IsTrue();
-            await RuntimeWorld.PhysicsFrames(3);
-            AssertThat(screen.Dialogs.Visible).IsFalse();
-            AssertThat(screen.View.Visible).IsTrue(); // the opening message
+            AssertThat(await RuntimeWorld.Until(() => !screen.Dialogs.Visible && screen.View.Visible)).IsTrue(); // the opening message
             var to = screen.View.GlobalPosition - rig.Camera.GlobalPosition;
             AssertThat((double)to.Normalized().Dot(-rig.Camera.GlobalBasis.Z)).IsGreater(0.7);
         }
@@ -204,15 +200,15 @@ namespace HvGame.RuntimeTests
             foreach (var dialog in new[] { Dialog.Start, Dialog.Inventory, Dialog.Pause })
             {
                 Open(ui, dialog);
-                await RuntimeWorld.PhysicsFrames(3);
+                AssertThat(await RuntimeWorld.Until(() => ui.PanelOf(dialog).IsVisibleInTree())).IsTrue();
+                await RuntimeWorld.Frames(3); // the layout
                 screen.Place(0.01, head, hand, null, true);
-                AssertThat(ui.PanelOf(dialog).IsVisibleInTree()).IsTrue();
                 var card = ui.PanelOf(dialog).GetGlobalRect();
                 AssertThat(new Rect2(0, 0, XrBoards.Dialog.UnitsX, XrBoards.Dialog.UnitsY).Encloses(card)).IsTrue();
                 NoKeys(screen);
             }
             ui.Command(UiKey.Pause);
-            await RuntimeWorld.PhysicsFrames(3);
+            await RuntimeWorld.Frames(3);
             screen.Place(0.01, head, hand, null, false);
             AssertThat(screen.Hand.Visible).IsTrue();
             AssertThat(ui.Tasks.IsVisibleInTree()).IsTrue();
@@ -233,7 +229,7 @@ namespace HvGame.RuntimeTests
             var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
             var hand = new Transform3D(Basis.Identity, new Vector3(-0.2f, 1.1f, -0.4f));
             screen.Place(0.01, head, hand, null, false);
-            await RuntimeWorld.PhysicsFrames(4);
+            await RuntimeWorld.Frames(4);
             AssertThat(game.ToolSlots.Count).IsEqual(3);
             AssertThat(screen.Belt.GetGlobalRect().Intersects(ui.LayerOf(UiLayer.Hud).GetGlobalRect())).IsFalse();
             for (var slot = 1; slot <= 3; slot++)
@@ -274,11 +270,48 @@ namespace HvGame.RuntimeTests
         {
             var failure = AutoFree(XrFailure.Of("Could not load the case pool: test"))!;
             await RuntimeWorld.Add(failure);
-            await RuntimeWorld.PhysicsFrames(3);
+            await RuntimeWorld.Frames(3);
             var board = RuntimeWorld.All<XrBoard>(failure)[0];
             AssertThat(board.Visible).IsTrue();
             AssertThat((double)board.GlobalPosition.Z).IsLess(-1.0);
             AssertThat(RuntimeWorld.All<Label>(failure).Exists(l => l.Text == failure.Text && l.IsVisibleInTree())).IsTrue();
+        }
+
+        [TestCase]
+        public async Task TheHandReachesNothingWithTheHeadAwayFromTheBody()
+        {
+            var (world, rig) = await Load();
+            world.Actions.PlaceAt(world.Run.RouteStations[1]!);
+            rig.Recentre();
+            await RuntimeWorld.PhysicsFrames(HeadTrack.SettleFrames + 4);
+            var found = false;
+            foreach (var area in RuntimeWorld.All<AimArea>(world))
+            {
+                var (from, to) = (rig.Camera.GlobalPosition, area.GlobalPosition);
+                if (from.DistanceTo(to) is < 0.3f or > 3 || Mathf.Abs((to - from).Normalized().Y) > 0.95f)
+                {
+                    continue;
+                }
+                rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, from).LookingAt(to, Vector3.Up);
+                await RuntimeWorld.PhysicsFrames(2);
+                if (rig.Aimed != null)
+                {
+                    found = true;
+                    break;
+                }
+            }
+            AssertThat(found).IsTrue();
+            world.Actions.Blocks = () => true; // the body stays; the head goes on, no faster than a person
+            await RuntimeWorld.PhysicsFrames(2);
+            AssertThat(rig.Aimed != null).IsTrue();
+            for (var i = 0; i < 20; i++)
+            {
+                rig.Camera.Position += new Vector3(0, 0, 0.02f);
+                await RuntimeWorld.PhysicsFrames(1);
+            }
+            await RuntimeWorld.PhysicsFrames(1);
+            AssertThat(Off(rig, world.Actions)).IsGreater(XrComfort.AwayFromM);
+            AssertThat(rig.Aimed == null).IsTrue();
         }
 
         [TestCase]
@@ -290,7 +323,7 @@ namespace HvGame.RuntimeTests
             AssertThat(rig.Hands.Right.Look!.Gloves == WorkerGloves.Bare).IsTrue();
             game.ToggleItem("hv_detector");
             game.ToggleItem("gloves_class0");
-            await RuntimeWorld.PhysicsFrames(3);
+            await RuntimeWorld.Frames(3);
             var (left, right, tool) = rig.Hands;
             AssertThat(tool == ToolNodes.Tool("hv_detector").Mesh).IsTrue();
             AssertThat(left.Look!.Gloves == WorkerGloves.Insulating && right.Look!.Gloves == WorkerGloves.Insulating).IsTrue();
@@ -310,7 +343,7 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.Add(screen);
             ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))));
             world.Connect(ui);
-            await RuntimeWorld.PhysicsFrames(3);
+            await RuntimeWorld.Frames(3);
             return (world, ui, screen);
         }
 

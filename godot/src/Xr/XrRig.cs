@@ -222,10 +222,10 @@ namespace HvGame.Xr
                 _tool.Mesh = ToolNodes.Tool(tool).Mesh;
             }
             _held = look.Tool;
-            _commands = commands;
+            _latch.Add(commands);
         }
 
-        private XrCommands _commands;
+        private readonly XrLatch _latch = new();
         private (float Distance, int? Slot)? _onHand;
 
         /// <summary>The board, the laser and the shade follow the head and the hands on every drawn frame.</summary>
@@ -234,7 +234,8 @@ namespace HvGame.Xr
             var open = _actions.Paused;
             Screen?.Place(delta, _camera.GlobalTransform, Tracked(_left) ? _left.GlobalTransform : null,
                 Tracked(_right) ? _right.GlobalTransform : null, open);
-            var board = Screen?.Point(_rightAim.GlobalTransform, _commands.Press, TakeScroll());
+            var (press, scroll) = _latch.Take();
+            var board = Screen?.Point(_rightAim.GlobalTransform, press, scroll);
             var length = board ?? _onHand?.Distance ?? (open ? 2 : Aimed != null ? _aimedM : 0.6f);
             (_left.Visible, _right.Visible) = (Tracked(_left), Tracked(_right));
             // It points where the ray does, leaning forwards as in the desktop's first person.
@@ -251,14 +252,6 @@ namespace HvGame.Xr
         }
 
         private float _aimedM;
-
-        /// <summary>A scroll step counts once, however many frames are drawn in a physics frame.</summary>
-        private int TakeScroll()
-        {
-            var scroll = _commands.Scroll;
-            _commands = _commands with { Scroll = 0 };
-            return scroll;
-        }
 
         private static double Length((double X, double Z) v) => Math.Sqrt(v.X * v.X + v.Z * v.Z);
 

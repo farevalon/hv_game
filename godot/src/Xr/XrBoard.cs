@@ -141,8 +141,11 @@ namespace HvGame.Xr
                 if (scroll != 0)
                 {
                     var wheel = scroll > 0 ? MouseButton.WheelDown : MouseButton.WheelUp;
-                    Button(wheel, true);
-                    Button(wheel, false);
+                    for (var i = 0; i < Mathf.Abs(scroll); i++)
+                    {
+                        Button(wheel, true);
+                        Button(wheel, false);
+                    }
                 }
             }
             if (press != _pressed && (hit != null || !press)) // a press beside the board is none; a release always counts
