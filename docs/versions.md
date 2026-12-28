@@ -121,5 +121,6 @@ execution alias for the Store, not a real Python: install Python 3 from <https:/
 run" means the seed, as above (the slice's route is fixed), and the launcher keeps preferring `python` over `py`.
 
 On other systems: `cd builds/v2.0.0/game` and `python3 -m http.server 8800`, then open <http://127.0.0.1:8800/>.
-The build was made by the green unity.yml run of `14e8bba`, whose game files equal tag `v2.0.0`; rebuilding it
-needs Unity 6000.7.1f1 (`uv run python scripts/unity.py build`, heavy; CI builds it).
+The build is the `unity-webgl` artifact of the green unity.yml run 51670782570 of `31a47da` (the last commit of pull
+request #76), whose game files equal tag `v2.0.0`; rebuilding it needs Unity 6000.7.1f1
+(`uv run python scripts/unity.py build`, heavy; CI builds it).

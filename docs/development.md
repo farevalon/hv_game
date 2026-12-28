@@ -59,6 +59,8 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `deltaClass` at and 0.01 K around each band edge of the pool's `thermography` (and around `critical_above_c`), nine
   C12 viewfinder views (T-352: `viewfinderTemperature` over a grid, `viewfinderLabels`, and every text `drawViewfinder`
   writes with its anchor, measured with thermal.js's fixed-width estimate; one view from the pool's C12 readings),
+  `viewfinderComposition` (T-357: `viewfinderViewFor`'s colour scale and hint for eleven sets of visible spots,
+  `viewfinderSpotRadius` around its clamp edges, and `VIEWFINDER_CROP`),
   `runLabel`, and SCADA snapshots of plain runs (targets at the origin) over every emergency of the pool, played
   right (a snapshot after every move) and timed out (snapshots from the emergency on; the earlier ones repeat the
   played-right run), which cover the relay and gas-gauge branches that v2.0 lacks, plus a run whose alarm list

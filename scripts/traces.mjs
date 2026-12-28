@@ -53,7 +53,7 @@ const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
 const { selectRun } = await web("random.js");
 const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
 const { scadaModel } = await web("scada.js");
-const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder, viewfinderViewFor, viewfinderSpotRadius, VIEWFINDER_ASPECT } =
+const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder, viewfinderViewFor, viewfinderSpotRadius, VIEWFINDER_ASPECT, VIEWFINDER_CROP } =
   await web("thermal.js");
 
 /** main.js's APPROACH_M (not exported: main.js runs the game on import), read from its source so both stay in step. */
@@ -959,7 +959,8 @@ function viewfinderViews(pool) {
 
 /**
  * main.js's viewfinder composition (T-357): thermal.js viewfinderViewFor (colour scale and hint from the visible spots,
- * the station's ambient and its saved flag) and viewfinderSpotRadius over distances around its clamp edges.
+ * the station's ambient and its saved flag), viewfinderSpotRadius over distances around its clamp edges, and
+ * VIEWFINDER_CROP, by which main.js scales the projected spots (T-368).
  */
 function viewfinderComposition(pool) {
   const spot = (label, c, u = 0.5) => ({ label, c, u, v: 0.5, r: 0.05 });
@@ -978,6 +979,7 @@ function viewfinderComposition(pool) {
   ];
   if (c12) inputs.push([c12.thermal.phases.map((p, i) => spot(p.label, p.c, 0.4 + 0.1 * i)), c12.thermal.ambient_c, false]);
   return {
+    crop: VIEWFINDER_CROP,
     views: inputs.map(([spots, ambientC, saved]) => ({ spots, ambientC, saved, view: viewfinderViewFor(spots, ambientC, saved) })),
     spotRadius: [0.1, 1, 1.79, 1.8, 1.81, 2, 6, 11.99, 12, 12.01, 100].map((distance) => ({ distance, r: viewfinderSpotRadius(distance) })),
   };
