@@ -59,6 +59,7 @@ Version 2.0.0 is a vertical slice: one station (C01, an open 24 kV cabinet) and 
 | Held tool shown in first person | yes | no |
 | CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) |
 | Rounded housings, shed insulators, radiators, props | yes | yes |
+| Portal masts | square, 0.25 m | round, by decision of the maintainer (2026-12-24); the collider stays the 0.25 m square box, so the player stops up to about 5 cm from the round surface at its corners |
 | Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder |
 | Synthesised sounds, HV hum, M to mute | yes | yes (no C10/C12 station hums or E01 fans) |
 | Colour-blind palette (Okabe-Ito), zone words next to colours | yes | yes (same colour tokens) |

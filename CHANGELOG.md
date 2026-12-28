@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format follows
   #90 have their merge dates.
 - T-287: CLAUDE.md names every step and every failing check of `scripts/webgl_playthrough.mjs` (Resume, look and V;
   a failed look, Boot's warning and the template's load error; magenta on the HUD and moved screenshots).
+- T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of versions 2 and 3 as a
+  maintainer decision (2026-12-24); the collider stays v1's 0.25 m square box.
 
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), merged 2026-12-28)
 
