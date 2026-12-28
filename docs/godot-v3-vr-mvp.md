@@ -1,8 +1,10 @@
 # Version 3 (Godot): VR MVP design
 
 Status: design input from the maintainer (2026-12-24), for the version 3 research (T-267) and plan (T-268).
-Version 3 starts after version 2 is finished. It is a Godot desktop game that can be moved to a VR headset,
-in this repository as `godot/` next to `web/` (v1) and `unity/` (v2).
+Version 3 is a Godot desktop game that can be moved to a VR headset, in this repository as `godot/` next to `web/`
+(v1) and `unity/` (v2). The desktop game is in development ([status](versions.md)); the VR work described here has not
+started and follows the desktop release ([plan](godot-v3-plan.md), M4). The open points at the end were the questions
+for the [research](godot-v3-research.md).
 
 ## Design rules
 

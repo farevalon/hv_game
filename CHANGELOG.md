@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Docs for the Godot desktop version (T-302, T-366)
+
+#### Added
+
+- T-302: the user guide and the README explain how to get CI's Windows build of version 3 (artifact `godot-windows`),
+  start it and play it, with its controls and known limits; docs/versions.md compares version 3 with versions 1 and 2
+  (features and cases); docs/development.md lists every step of `godot.yml` and the local checks. Version 3 is not
+  released yet, and the pages say so.
+
+#### Changed
+
+- T-366: docs/unity-ui.md no longer calls mobile "version 3"; docs/godot-v3-vr-mvp.md gives the current status of
+  version 3; docs/unity-ci.md names the play-through steps with and without a console line.
+
+### PC setup guide, status docs and health check fixes (T-287, T-288, T-363–T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
+
 ### Health check corrections, route line and docs review fixes (T-363, T-373, T-287, T-288, T-364)
 
 #### Changed
