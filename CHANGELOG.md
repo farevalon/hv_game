@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Smooth movement, clear texts, tool pictures, full screen, better looks (T-392–T-401, T-403)
+### Smooth movement, clear texts, tool pictures, full screen, better looks (T-392–T-401, T-403) ([#95](https://github.com/farevalon/hv_game/pull/95))
 
 #### Changed
 
@@ -47,6 +47,8 @@ All notable changes to this project are documented here. The format follows
 - T-400: hints say what to do. `X` with a tool that is not needed yet names the current step instead of "Nothing to use ... here",
   `E` too far from the part gives its distance and the step, and the heat warning at the extinguishing step gives the working
   distance of 1 to 2 m. No penalty or value changed.
+
+**Claude Code usage:** 1 session, 354,489,428 tokens (3,630 in / 3,038,710 out / 23,737,216 cache write / 327,709,872 cache read), API-equivalent cost $250.93 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). The figure covers the whole day, so it contains the sections below dated 2026-12-28. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), merged 2026-12-28)
 
