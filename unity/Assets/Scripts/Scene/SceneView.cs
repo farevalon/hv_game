@@ -38,6 +38,9 @@ namespace HvGame.Game
         /// <summary>What moves or glows by itself.</summary>
         public SceneEffects Effects { get; private set; } = null!;
 
+        /// <summary>The land outside the fence.</summary>
+        public LandView Land { get; private set; } = null!;
+
         /// <summary>The props of the site that were found, in the file's order.</summary>
         public IReadOnlyList<GameObject> Props => _props;
 
@@ -101,6 +104,7 @@ namespace HvGame.Game
                 Place(Add(body, SceneAiming.Of(body, null), site));
             }
             BuildProps(site);
+            Land = LandView.Build(run.File, _looks, transform);
             Effects = SceneEffects.Build(run, _looks, _cards, transform);
             for (var i = 0; i < run.Stations.Count; i++)
             {

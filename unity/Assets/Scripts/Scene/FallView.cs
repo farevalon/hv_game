@@ -39,8 +39,7 @@ namespace HvGame.Game
         private readonly Light _light;
         private readonly List<SceneCards.Card> _sparks, _smoke;
         private readonly List<SceneCards.Flame> _flames;
-        private IReadOnlyList<(System.Numerics.Vector3 From, System.Numerics.Vector3 To, float Width)> _pieces =
-            Array.Empty<(System.Numerics.Vector3, System.Numerics.Vector3, float)>();
+        private IReadOnlyList<(System.Numerics.Vector3 From, System.Numerics.Vector3 To, float Width)> _pieces;
         private System.Numerics.Vector3 _from, _to;
         private int _shape = -1;
 
@@ -62,6 +61,8 @@ namespace HvGame.Game
             _boltLook = looks.Own("Arc", SceneLooks.LettersResource);
             SceneLooks.ShinePicture(_boltLook, _boltPicture);
             _bolts.sharedMaterial = _boltLook;
+            _pieces = ElectrocutionLook.Arc(System.Numerics.Vector3.Zero, System.Numerics.Vector3.UnitY, 0); // never an empty mesh
+            Draw(Vector3.back);
             _light = SceneEffects.PointLight("Light", _root, Color.white, (float)ElectrocutionLook.LightRangeM);
             _sparks = Enumerable.Range(0, SparksAtChest + SparksAtPart)
                 .Select(i => cards.Make($"Spark {i + 1}", _root, SceneLooks.LettersResource, cards.Spot)).ToList();

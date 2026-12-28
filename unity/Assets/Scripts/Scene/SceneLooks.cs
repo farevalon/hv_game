@@ -76,6 +76,24 @@ namespace HvGame.Game
         /// <summary>The colour of a look, with its opacity.</summary>
         public Color ColourOf(string look) => Base(_scene.Looks[look]);
 
+        /// <summary>
+        /// A material that shows <paramref name="picture"/> in <paramref name="colour"/> (linear, may be above 1) without any shine, for what lies outside the
+        /// fence (T-417). The fence's asset cuts out what is clear in the picture, so plants need no asset and no shader variant of their own.
+        /// </summary>
+        public Material? Land(string name, bool cutOut, Texture? picture, System.Numerics.Vector3 colour)
+        {
+            var material = Own(name, cutOut ? "Materials/Fence_ChainLink" : SiteBuilder.GreyboxResource);
+            if (material != null)
+            {
+                material.mainTexture = picture;
+                material.mainTextureScale = Vector2.one;
+                material.color = new Color(Mathf.LinearToGammaSpace(colour.X), Mathf.LinearToGammaSpace(colour.Y), Mathf.LinearToGammaSpace(colour.Z));
+                material.SetFloat(SmoothnessId, 0);
+                material.SetColor(SpecularId, Color.clear);
+            }
+            return material;
+        }
+
         /// <summary>A material of its own for something that changes while it is seen (T-417): <paramref name="resource"/> is one of the assets above.</summary>
         public Material? Own(string name, string resource)
         {

@@ -164,5 +164,29 @@ namespace HvGame.Tests
             Play(view, EmergencyView.GlowSeconds + 0.1f);
             Assert.IsFalse(shell.enabled);
         }
+
+        [Test]
+        public void TheLandLiesAroundTheSiteWithItsPictures()
+        {
+            var (_, view) = Build("C01");
+            var land = view.Land;
+            land.Finish(); // the game waits for the painter's thread
+            Assert.IsTrue(land.Painted);
+            var renderers = land.GetComponentsInChildren<MeshRenderer>();
+            Assert.AreEqual(3 + Land.Tones, renderers.Length, "one draw call each, and one for the patches");
+            foreach (var renderer in renderers)
+            {
+                Assert.IsTrue(renderer.enabled, renderer.name);
+                foreach (var material in renderer.sharedMaterials)
+                {
+                    Assert.AreEqual("Universal Render Pipeline/Simple Lit", material.shader.name, renderer.name);
+                    Assert.IsNotNull(material.mainTexture, renderer.name);
+                }
+            }
+            Assert.IsEmpty(land.GetComponentsInChildren<Collider>());
+            var bounds = renderers.Single(r => r.name == "Grass").bounds;
+            Assert.AreEqual(240f, bounds.size.x, 0.1f);
+            Assert.AreEqual(0.02f, bounds.max.y, 0.01f);
+        }
     }
 }

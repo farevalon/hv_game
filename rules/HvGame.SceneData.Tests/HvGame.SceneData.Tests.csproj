@@ -45,6 +45,8 @@
     <Compile Include="../../godot/src/Run/FallPlan.cs" Link="Godot/FallPlan.cs" />
     <Compile Include="../../godot/src/Ui/Models/FlashSchedule.cs" Link="Godot/FlashSchedule.cs" />
     <Compile Include="../../godot/src/World/FlameLook.cs" Link="Godot/FlameLook.cs" />
+    <Compile Include="../../godot/src/World/PlantPictures.cs" Link="Godot/PlantPictures.cs" />
+    <Compile Include="../../godot/src/World/SceneryMesh.cs" Link="Godot/SceneryMesh.cs" />
     <Compile Include="../../godot/src/Player/WorkerMesh.cs" Link="Godot/WorkerMesh.cs" />
     <Compile Include="../../godot/src/Stations/CasualtyFigure.cs" Link="Godot/CasualtyFigure.cs" />
     <Compile Include="../../godot/src/Stations/CasualtyRig.cs" Link="Godot/CasualtyRig.cs" />
