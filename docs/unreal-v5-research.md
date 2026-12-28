@@ -1,7 +1,7 @@
 # Version 5 (Unreal): research
 
 Status: research for T-312 (2026-12-28), input for the version 5 plan (T-285). It is not a plan: nothing is decided,
-installed or built. All sources were checked on **2026-12-28**.
+installed or built. All sources were checked on **2026-12-28**. The scope was decided afterwards: see the [desktop target](desktop-target.md).
 
 Confidence: **high** = read in the official page, licence text or checked on the PC itself; **medium** = official but
 only seen as a search excerpt, or a maintained project's README; **low** = a single third-party report or an estimate. Sections
