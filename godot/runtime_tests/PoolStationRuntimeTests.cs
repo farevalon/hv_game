@@ -60,11 +60,22 @@ namespace HvGame.RuntimeTests
             var side = At(1.2, 1.0, 0.2, 0.1, 1.0, 0.2); // beside the hit box: the zone box, a live part of the casualty
             AssertThat(side?.Hit?.Live != null && side.Hit.Target == "victim").IsTrue();
 
+            // T-372: the rigged worker, its fist on the busbar; on the floor after the fall.
+            var casualty = built.Casualty!;
+            Vector3 Bone(string name) => (casualty.Rig!.InFrame(casualty.Figure)
+                * casualty.Rig.Skeleton.GetBoneGlobalPose(casualty.Rig.Bone(name))).Origin;
+            AssertThat(casualty.Rig != null).IsTrue();
+            var fist = Bone("Middle2.R");
+            AssertThat((double)fist.DistanceTo(new Vector3(0.17f, 1.55f, -0.665f))).OverrideFailureMessage($"fist at {fist}").IsLess(0.05);
+            AssertThat((double)Bone("Head").Y).IsBetween(1.4, 1.75);
+
             built.Show(plan.ApplyEffect("isolator"));
             await RuntimeWorld.PhysicsFrames(2);
             AssertThat(built.Casualty!.Motion.State).IsEqual(CasualtyState.Down);
             AssertThat(At(1.2, 1.0, 0.2, 0.1, 1.0, 0.2) == null).IsTrue();
             AssertThat(At(0, 1.65, 2.2, 0, 0.15, 1.2)?.Hit?.Target).IsEqual("victim"); // looking down at the floor
+            casualty.Show(1); // the fall is over
+            AssertThat((double)Bone("Head").Y).OverrideFailureMessage($"head at {Bone("Head")}").IsLess(0.4);
         }
 
         [TestCase]

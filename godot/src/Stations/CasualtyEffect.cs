@@ -3,13 +3,14 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using HvGame.Player;
 using HvGame.World;
 
 namespace HvGame.Stations
 {
     /// <summary>
-    /// The C10 casualty in the scene (stations.js:340 <c>victim</c>): v1's box figure moved by
-    /// <see cref="CasualtyMotion"/> each frame, with the sparks at the fist while the current flows. Visual only: the hit
+    /// The C10 casualty in the scene (stations.js:340 <c>victim</c>): v1's rigged worker posed by
+    /// <see cref="CasualtyRig"/> (without the copy of web/assets the box figure) as <see cref="CasualtyMotion"/> says, with the sparks at the fist while the current flows. Visual only: the hit
     /// box and the zone box are the station's parts.
     /// </summary>
     public partial class CasualtyEffect : Node3D
@@ -20,15 +21,58 @@ namespace HvGame.Stations
         private readonly List<(CasualtyJoint Joint, Node3D Pivot)> _joints = new();
         private readonly List<(MeshInstance3D Mesh, StandardMaterial3D Material)> _sparks = new();
         private readonly Node3D _figure = new() { Name = "Figure" };
+        private CasualtyRig? _pose;
+        private (CasualtyState State, float Share) _posed;
         private MeshInstance3D _flash = null!;
         private double _time;
 
         /// <summary>The casualty's motion (state, pose, tremor, sparks).</summary>
         public CasualtyMotion Motion { get; } = new(new Random());
 
+        /// <summary>The rigged worker, or null (box figure).</summary>
+        public WorkerRig? Rig { get; private set; }
+
+        /// <summary>The node whose frame the figure's poses are in.</summary>
+        public Node3D Figure => _figure;
+
         public override void _Ready()
         {
             AddChild(_figure);
+            if (!Worker())
+            {
+                Boxes();
+            }
+            Sparks();
+            Show(0);
+        }
+
+        private bool Worker()
+        {
+            if (WorkerRig.Load() is not { } rig)
+            {
+                return false;
+            }
+            rig.Root.RotationDegrees = new Vector3(0, 180, 0); // the model faces +z, the figure -z
+            _figure.AddChild(rig.Root);
+            try
+            {
+                _pose = new CasualtyRig(rig.BindBones(_figure));
+            }
+            catch (ArgumentException error)
+            {
+                GD.PrintErr($"[Casualty] {error.Message}");
+                rig.Root.QueueFree();
+                return false;
+            }
+            rig.Paint(CasualtyRig.Paint);
+            rig.Pose(_pose, _figure);
+            _posed = (CasualtyState.Stuck, 1);
+            Rig = rig;
+            return true;
+        }
+
+        private void Boxes()
+        {
             foreach (var joint in Enum.GetValues<CasualtyJoint>())
             {
                 var pivot = new Node3D { Name = joint.ToString() };
@@ -65,6 +109,10 @@ namespace HvGame.Stations
                     });
                 }
             }
+        }
+
+        private void Sparks()
+        {
             var contact = CasualtyFigure.Contact;
             var origin = new Node3D
             {
@@ -88,7 +136,6 @@ namespace HvGame.Stations
                 Visible = false,
             };
             origin.AddChild(_flash);
-            Show(0);
         }
 
         public override void _Process(double delta) => Show(delta);
@@ -99,8 +146,14 @@ namespace HvGame.Stations
             _time += delta;
             Motion.Update(delta, _time);
             var figure = Motion.Figure;
-            _figure.Position = new Vector3((float)Motion.ShakeX, figure.Lift, CasualtyFigure.StandZ);
+            _figure.Position = new Vector3((float)Motion.ShakeX, _pose == null ? figure.Lift : 0, CasualtyFigure.StandZ);
             _figure.Rotation = new Vector3(0, 0, (float)Motion.ShakeRoll);
+            if (_pose != null && _posed != (Motion.State, Motion.Share)) // a still casualty costs nothing
+            {
+                _posed = (Motion.State, Motion.Share);
+                _pose.Show(Motion.State, Motion.Share);
+                Rig!.Pose(_pose, _figure);
+            }
             foreach (var (joint, pivot) in _joints)
             {
                 var at = figure.At(joint);
