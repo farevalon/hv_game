@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the Unity game's view models without Unity (T-418). The traces and the pool are read with the
+       sources of the rules tests, linked and not copied (as godot/tests does). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HvGame.UnityUi/HvGame.UnityUi.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../HvGame.Rules.Tests/Traces.cs" Link="Shared/Traces.cs" />
+    <Compile Include="../HvGame.Rules.Tests/TraceJson.cs" Link="Shared/TraceJson.cs" />
+    <Compile Include="../HvGame.Rules.Tests/RepoData.cs" Link="Shared/RepoData.cs" />
+  </ItemGroup>
+</Project>
