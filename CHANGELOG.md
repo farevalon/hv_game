@@ -13,7 +13,7 @@ All notable changes to this project are documented here. The format follows
 - T-305: teleport (left stick), snap turn (right stick), vignette, ladders, stored comfort settings. A jump of the headset's tracking
   moves the view, never the feet, and at most three pulses of darkness or light a second cover the view.
 - T-306: the panels stand on boards in the room, the task panel and the tools are on the left hand, texts name the controller's buttons, a seed is entered with digit
-  buttons, a failed load is shown in the headset, and the hands wear the worker's gloves.
+  buttons, a failed load is shown in the headset, and the hands wear the worker's gloves. The report after a game over and a pause in the death fade stand in front of the black.
 - The desktop version 3.0.0 does not change.
 
 **Claude Code usage:** part of the work of 2026-12-28, not measured separately. **App LLM usage:** none (the game makes no LLM calls).
