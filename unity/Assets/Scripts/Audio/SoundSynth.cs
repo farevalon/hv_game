@@ -108,6 +108,22 @@ namespace HvGame.Game
         }
 
         /// <summary>
+        /// Flames that flare up (T-378): low noise that swells for a fifth of <paramref name="seconds"/> and dies away.
+        /// </summary>
+        public static float[] Whoosh(double seconds, double volume, Random random, int sampleRate = SampleRate)
+        {
+            var data = new float[Samples(seconds, sampleRate)];
+            var low = Biquad.LowPass(700, Math.Sqrt(0.5), sampleRate);
+            for (var i = 0; i < data.Length; i++)
+            {
+                var f = (double)i / data.Length;
+                var swell = f < 0.2 ? f / 0.2 : (1 - f) / 0.8;
+                data[i] = (float)(low.Process(random.NextDouble() * 2 - 1) * swell * swell * volume);
+            }
+            return data;
+        }
+
+        /// <summary>
         /// audio.js <c>thud</c>: a sine falling exponentially from 90 to 35 Hz in 0.3 s with its gain ramping from
         /// <paramref name="volume"/> to <see cref="Silence"/> in 0.4 s, plus 0.25 s of noise decaying with e^(-10 t),
         /// low-passed at 400 Hz.
@@ -143,6 +159,29 @@ namespace HvGame.Game
                 var t = (double)i / sampleRate;
                 data[i] = (float)(0.12 * Math.Sin(2 * Math.PI * 100 * t) + 0.06 * Math.Sin(2 * Math.PI * 200 * t)
                                   + 0.03 * Math.Sin(2 * Math.PI * 300 * t));
+            }
+            return data;
+        }
+
+        /// <summary>
+        /// The cooling fans of audio.js's <c>Ambient</c>, heard only under strain (E01): two seconds of noise low-passed
+        /// at 600 Hz, at gain 0.05. The filter runs over the loop twice, so the loop starts in its steady state.
+        /// </summary>
+        public static float[] Fans(Random random, int sampleRate = SampleRate)
+        {
+            var noise = new double[2 * sampleRate];
+            for (var i = 0; i < noise.Length; i++)
+            {
+                noise[i] = random.NextDouble() * 2 - 1;
+            }
+            var low = Biquad.LowPass(600, Math.Sqrt(0.5), sampleRate);
+            var data = new float[noise.Length];
+            for (var pass = 0; pass < 2; pass++)
+            {
+                for (var i = 0; i < noise.Length; i++)
+                {
+                    data[i] = (float)(low.Process(noise[i]) * 0.05);
+                }
             }
             return data;
         }
