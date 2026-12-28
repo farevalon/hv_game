@@ -6,8 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity for the desktop: all 13 station types (T-414 to T-416)
+### Unity for the desktop: all 13 station types and the panels (T-414 to T-416, T-418)
 
+- T-418: the desktop game has the panels of the Godot version: task panel, Guide me, pause with route, zones and keys, start screen with options,
+  typed seed and release, item pictures, SCADA on the kiosk, thermal viewfinder and heat picture. Version 2 in the browser keeps its own.
 - T-416: the desktop game draws the site and every station from the scene data, no longer mirrored; ladders can be climbed, parts move with the steps. A
   missing or wrong `scene.json` is an error on the start screen. Still without the special effects (casualty, flames, lamps: T-417).
 - T-415: all 13 station types and the site as input for the rules, equal to every recorded run. Values out of range are refused.

@@ -156,6 +156,38 @@ namespace HvGame.Tests
             Assert.IsNull(ui.Signs.Beacon.GetComponent<Collider>());
         }
 
+        /// <summary>C06's picture appears with its step, the kiosk shows the diagram, and nothing of it is in the way.</summary>
+        [UnityTest]
+        public IEnumerator ThePanelsPicturesAreInTheScene()
+        {
+            var seed = SeedWith("C06");
+            yield return LoadBoot($"?seed={seed}&release=");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var ui = Ui(runner);
+            var world = (SceneWorld)ui.World;
+            Assert.IsNotNull(world.ScadaScreen);
+            Assert.AreSame(ui.Kiosk.Texture, world.ScadaScreen.sharedMaterial.GetTexture("_EmissionMap"));
+            Assert.Greater(ui.Kiosk.Diagram.Drawn, 0);
+            Assert.IsEmpty(world.ScadaScreen.transform.root.GetComponentsInChildren<Collider>().Where(c => c.name.EndsWith("picture")));
+            Assert.IsFalse(world.LampLight.activeSelf, "no alarm yet");
+            Assert.IsFalse(world.Thermogram.activeSelf, "the window is closed");
+            var index = runner.Game.Cases.ToList().FindIndex(c => c.Id == "C06");
+            runner.Plan.Scene.ApplyEffect(index, "ir_window");
+            yield return null;
+            yield return null;
+            Assert.IsTrue(world.Thermogram.activeSelf);
+            // The numbers stand over the stations in Unity's axes: z is turned round.
+            var approach = runner.Game.Stations[0].Approach;
+            Assert.Less(Vector2.Distance(new Vector2(ui.Signs.Spots[0].x, ui.Signs.Spots[0].z), new Vector2((float)approach.X, -(float)approach.Z)), 4f);
+        }
+
+        private static int SeedWith(string id)
+        {
+            var pool = HvGame.Rules.PoolLoader.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(Application.streamingAssetsPath, Boot.CasesFile)));
+            return Enumerable.Range(1, 200).First(s => HvGame.Rules.Selection.SelectRun(pool, s, null).Item1.Any(c => c.Id == id));
+        }
+
         [UnityTest]
         public IEnumerator ATypedSeedAndAReleaseStartBootAgain()
         {

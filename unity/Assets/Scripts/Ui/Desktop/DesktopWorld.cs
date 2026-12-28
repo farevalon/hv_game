@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace HvGame.Game
@@ -11,7 +10,7 @@ namespace HvGame.Game
     /// What the desktop version's panels and signs need from the scene (T-418). Every place here is one of the Unity scene; the
     /// panels never turn a place of the rules into one themselves.
     /// </summary>
-    internal interface IDesktopWorld
+    internal interface IDesktopWorld : IDisposable
     {
         /// <summary>A place of the rules (the pool's axes, metres) in the Unity scene.</summary>
         Vector3 At(double x, double y, double z);
@@ -22,18 +21,22 @@ namespace HvGame.Game
         /// <summary>The kiosk's SCADA screen, 1.4 x 0.6 m, or null.</summary>
         Renderer? ScadaScreen { get; }
 
-        /// <summary>The lamp of the kiosk's alarm, or null.</summary>
-        Renderer? AlarmLamp { get; }
+        /// <summary>What is shown while the kiosk's alarm lamp is lit, or null.</summary>
+        GameObject? LampLight { get; }
 
         /// <summary>What the thermographic camera can measure now (C12), with places in the Unity scene.</summary>
         IReadOnlyList<ThermalSource> Thermal { get; }
+
+        /// <summary>Shows what the steps have changed; called each frame.</summary>
+        void Refresh();
     }
 
-    /// <summary>Makes the <see cref="IDesktopWorld"/> of a run. The scene's builder sets <see cref="Create"/> to its own.</summary>
+    /// <summary>Makes the <see cref="IDesktopWorld"/> of a run.</summary>
     internal static class DesktopWorlds
     {
-        /// <summary>The world of a run.</summary>
-        public static Func<GameRunner, IDesktopWorld> Create { get; set; } = runner => new PrimitiveWorld(runner);
+        /// <summary>The world of a run: the scene data's, or version 2's builders in a run without them (tests).</summary>
+        public static IDesktopWorld Create(GameRunner runner) =>
+            runner.Scene != null ? new SceneWorld(runner, runner.Scene) : (IDesktopWorld)new PrimitiveWorld(runner);
     }
 
     /// <summary>The world of version 2's builders: <see cref="GameRunner.Stations"/>, with the pool's axes as they are.</summary>
@@ -56,8 +59,6 @@ namespace HvGame.Game
                 {
                     ScadaScreen = screen.GetComponent<Renderer>();
                 }
-                AlarmLamp = station.Objects.Where(o => o.Part.Name == "Alarm lamp").Select(o => o.Object.GetComponent<Renderer>())
-                    .FirstOrDefault() ?? AlarmLamp;
             }
         }
 
@@ -65,10 +66,20 @@ namespace HvGame.Game
         public Renderer? ScadaScreen { get; }
 
         /// <inheritdoc/>
-        public Renderer? AlarmLamp { get; }
+        public GameObject? LampLight => null;
 
         /// <inheritdoc/>
         public IReadOnlyList<ThermalSource> Thermal => Array.Empty<ThermalSource>(); // these builders have no C12
+
+        /// <inheritdoc/>
+        public void Refresh()
+        {
+        }
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+        }
 
         /// <inheritdoc/>
         public Vector3 At(double x, double y, double z) => new Vector3((float)x, (float)y, (float)z);

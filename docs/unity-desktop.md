@@ -4,7 +4,8 @@ The native desktop version is built from the same project as version 2, `unity/`
 Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
-(T-416). Special effects are missing: the casualty of C10, the flames of C11 and the blinking lamps (T-417).
+(T-416). Special effects are missing: the casualty of C10 and the flames of C11 (T-417). The kiosk's alarm lamp
+blinks (T-418).
 
 ## Start the game
 
@@ -42,10 +43,13 @@ The desktop has the panels of the Godot version. Version 2 in the browser keeps 
 - **Options:** view, full screen, graphics quality, 3D resolution, sound, Guide me, Reduce flashing, remote desktop mouse. Quality and resolution
   are stored, but change nothing before task T-420.
 - **Guide me** numbers the stations. A disc marks the next one and a cone the target of the current step.
+- **After a dialog or a respawn,** let go of a direction key once before it moves you again.
 - **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it recognises a remote desktop.
 
 The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Models/UiFlow` decides. Everything in `Models/` is free of Unity, so
-`dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes.
+`dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes. In a run on the
+scene data that is `SceneWorld`. It puts its own pictures just before the kiosk's screen, the lens of its alarm lamp and C06's window. They use a copy
+of `Resources/Scene/Glow`, so they shine without light.
 
 ## Builds and checks
 

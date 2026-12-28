@@ -18,9 +18,9 @@ namespace HvGame.Game
 
         private readonly GameObject? _host;
         private readonly PanelSettings? _settings;
-        private readonly Renderer? _screen, _lamp;
-        private readonly Material? _screenBefore, _lampBefore;
-        private readonly Material? _picture, _lampOn;
+        private readonly Renderer? _screen;
+        private readonly GameObject? _lamp;
+        private readonly Material? _screenBefore, _picture;
         private float _next;
         private bool _bright;
 
@@ -28,12 +28,7 @@ namespace HvGame.Game
         public KioskScreen(IDesktopWorld world, PanelSettings? settings)
         {
             _screen = world.ScadaScreen;
-            _lamp = world.AlarmLamp;
-            if (_lamp != null)
-            {
-                _lampBefore = _lamp.sharedMaterial;
-                _lampOn = Copy(PictogramView.InkOf(Palette.ScadaInk["alert"]));
-            }
+            _lamp = world.LampLight;
             if (_screen == null || settings == null)
             {
                 return;
@@ -55,12 +50,11 @@ namespace HvGame.Game
             Diagram.style.flexGrow = 1;
             root.Add(Diagram);
             _screenBefore = _screen.sharedMaterial;
-            _picture = Copy(Color.white);
+            _picture = GlowMaterial.Of(Texture, Color.white);
             if (_picture != null)
             {
-                _picture.mainTexture = Texture;
-                _picture.mainTextureScale = Vector2.one;
                 _screen.sharedMaterial = _picture;
+                _screen.enabled = true;
             }
         }
 
@@ -77,9 +71,9 @@ namespace HvGame.Game
         public void Tick(HvGame.Rules.Game game, float dt, bool bright, bool alarm)
         {
             var lit = alarm && bright;
-            if (lit != LampLit && _lamp != null && _lampOn != null)
+            if (lit != LampLit && _lamp != null)
             {
-                _lamp.sharedMaterial = lit ? _lampOn : _lampBefore;
+                _lamp.SetActive(lit);
             }
             LampLit = lit;
             _next -= dt;
@@ -91,10 +85,6 @@ namespace HvGame.Game
             Diagram.Show(Scada.Model(game), bright);
         }
 
-        // The greybox material is in every build; a shader of its own could be stripped (CLAUDE.md, T-260).
-        private static Material? Copy(Color colour) =>
-            SiteBuilder.MaterialFor(colour, new System.Collections.Generic.Dictionary<Color32, Material>());
-
         /// <inheritdoc/>
         public void Dispose()
         {
@@ -102,11 +92,7 @@ namespace HvGame.Game
             {
                 _screen.sharedMaterial = _screenBefore;
             }
-            if (_lamp != null && _lampBefore != null)
-            {
-                _lamp.sharedMaterial = _lampBefore;
-            }
-            foreach (var made in new UnityEngine.Object?[] { _host, _settings, _picture, _lampOn, Texture })
+            foreach (var made in new UnityEngine.Object?[] { _host, _settings, _picture, Texture })
             {
                 if (made != null)
                 {

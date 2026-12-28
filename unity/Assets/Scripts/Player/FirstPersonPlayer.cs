@@ -248,6 +248,8 @@ namespace HvGame.Game
         /// <summary>Releases the mouse (panels, pause). The next click locks it again.</summary>
         public static void ReleaseCursor() => CursorLock.Release();
 
+        private readonly HeldMove _held = new HeldMove();
+
         private void Awake() => _controller = GetComponent<CharacterController>();
 
         private void OnEnable()
@@ -288,6 +290,11 @@ namespace HvGame.Game
             // WebGL: a click on the canvas takes the lock inside the browser gesture while in play and no panel is open,
             // and a click that closed a panel (Resume) takes it in the frame this turns true (T-269).
             CursorLock.Want(PlayActivity.WantsLock(InputEnabled, Active));
+            var move = Actions.Move.ReadValue<Vector2>();
+            if (Mover != null)
+            {
+                (move.x, move.y) = _held.Allow(Active, move.x, move.y);
+            }
             if (!Active)
             {
                 Bumped = false;
@@ -300,7 +307,7 @@ namespace HvGame.Game
             {
                 Turn(look.ReadValue<Vector2>(), pointer, dt);
             }
-            Step(Actions.Move.ReadValue<Vector2>(), Actions.Sprint.IsPressed(), dt);
+            Step(move, Actions.Sprint.IsPressed(), dt);
         }
 
         private void Subscribe(PlayerActions actions)

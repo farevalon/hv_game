@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using HvGame.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
 
 namespace HvGame.Game
 {
@@ -21,6 +22,7 @@ namespace HvGame.Game
         private readonly List<(VisualElement Disc, Label Text)> _markers = new List<(VisualElement, Label)>();
         private readonly List<Vector3> _spots = new List<Vector3>();
         private readonly GameObject _root = new GameObject("Route signs");
+        private readonly List<Object> _made = new List<Object>(); // kept: at the end of the scene the objects may be gone first
         private double _time;
 
         /// <summary>The signs of <paramref name="game"/> in <paramref name="world"/>; the numbers go into <paramref name="panel"/>.</summary>
@@ -120,7 +122,13 @@ namespace HvGame.Game
             part.transform.SetParent(_root.transform, false);
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = part.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = SiteBuilder.MaterialFor(PictogramView.InkOf(Palette.Token("accent-held")), new Dictionary<Color32, Material>());
+            var material = SiteBuilder.MaterialFor(PictogramView.InkOf(Palette.Token("accent-held")), new Dictionary<Color32, Material>());
+            renderer.sharedMaterial = material;
+            _made.Add(mesh);
+            if (material != null)
+            {
+                _made.Add(material);
+            }
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             part.SetActive(false);
             return part; // no collider: never in the way of the player or the aim
@@ -167,12 +175,11 @@ namespace HvGame.Game
         public void Dispose()
         {
             _layer.RemoveFromHierarchy();
-            foreach (var sign in new[] { Beacon, Cone })
-            {
-                SiteBuilder.DestroyNow(sign.GetComponent<MeshFilter>().sharedMesh);
-                SiteBuilder.DestroyNow(sign.GetComponent<MeshRenderer>().sharedMaterial);
-            }
             SiteBuilder.DestroyNow(_root);
+            foreach (var made in _made)
+            {
+                SiteBuilder.DestroyNow(made);
+            }
         }
     }
 }

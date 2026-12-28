@@ -71,6 +71,9 @@ namespace HvGame.Game
         /// <summary>The Guide-me numbers, the beacon and the cone.</summary>
         public WorldSigns? Signs => _signs;
 
+        /// <summary>What the panels show in the scene.</summary>
+        public IDesktopWorld? World => _world;
+
         /// <summary>The kiosk's screen and lamp.</summary>
         public KioskScreen? Kiosk => _kiosk;
 
@@ -333,6 +336,7 @@ namespace HvGame.Game
             _viewfinder!.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null);
 
             var bright = AlarmBlink.On(Time.unscaledTimeAsDouble, settings.ReduceFlash, game.Dying);
+            _world!.Refresh();
             _kiosk!.Tick(game, dt, bright, _alarm);
             if (flow.Dialog == Dialog.Scada)
             {
@@ -476,6 +480,8 @@ namespace HvGame.Game
             _signs = null;
             _kiosk?.Dispose();
             _kiosk = null;
+            _world?.Dispose();
+            _world = null;
             _viewfinder?.Free();
             _wash?.Free();
             Root?.RemoveFromHierarchy();
