@@ -22,6 +22,47 @@ namespace HvGame.Rules.Tests
         private static double At(double distance) => Zones.BodyRadiusM + distance;
 
         [Test]
+        public void XBeforeItsStepSaysWhatToDoInTheSameWordsForEveryToolAndCostsNothing()
+        {
+            var (game, events) = FireGame();
+            var steps = game.Kase!.Steps;
+            var tools = new[] { "co2_extinguisher", "hv_detector", "padlock_tag" };
+            foreach (var tool in tools)
+            {
+                game.ToggleItem(tool);
+            }
+            for (game.StepIndex = 0; steps[game.StepIndex].Id != "c11-after"; game.StepIndex++)
+            {
+                var step = game.Step!;
+                var hit = step is UseStep ? null : new Hit { Station = 0, Target = "fire_base", Label = "fire", Info = "" };
+                var text = step is ChooseStep ? "First decide: press E to answer the question."
+                    : $"{(step is UseStep ? "Not here" : "Not yet")}. Now: {step.Text}.";
+                foreach (var tool in tools)
+                {
+                    game.Hold(tool);
+                    game.UseHeldTool(hit, 0, 1.5);
+                    Assert.That(events.LastSay, Is.EqualTo(text), $"{step.Id} with {tool}");
+                }
+            }
+            Assert.That(game.Results[0].Events, Is.Empty);
+            Assert.That(game.Results[0].Points, Is.EqualTo(100));
+        }
+
+        [Test]
+        public void TheHeatWarningGivesTheWorkingDistanceOnlyAtTheExtinguishingStep()
+        {
+            var (game, events) = FireGame();
+            var hot = At((Heat + Burn) / 2);
+            game.StepIndex = game.Kase!.Steps.FindIndex(s => s.Id == "c11-extinguish");
+            game.Update(0.1, 0, hot);
+            Assert.That(events.LastSay, Is.EqualTo("Too close to the burning cabinet: the heat can burn you. Step back: work from 1 to 2 m."));
+            game.Update(0.1, 0, At(Heat + 0.2));
+            game.StepIndex = 1;
+            game.Update(0.1, 0, hot);
+            Assert.That(events.LastSay, Does.Contain("Step back. This costs"));
+        }
+
+        [Test]
         public void TheHeatWarnsAtEachEntryAndCostsPointsOnceFromTheSecond()
         {
             var (game, events) = FireGame();

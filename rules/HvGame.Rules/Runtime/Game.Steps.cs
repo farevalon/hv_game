@@ -153,7 +153,9 @@ namespace HvGame.Rules
                 }
                 else
                 {
-                    Say("Move closer to the highlighted part.", "info", 2);
+                    var away = Math.Ceiling(d * 10 - 1e-6) / 10; // never "1 m away" for more than 1 m
+                    Say(goal != null ? $"Too far: the part for this step is {Num(away)} m away, come within {Num(interact.MaxM)} m. {interact.Text}."
+                        : "Move closer to the highlighted part.", "info", goal != null ? 4 : 2);
                 }
                 return;
             }

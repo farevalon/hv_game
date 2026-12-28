@@ -129,9 +129,9 @@ namespace HvGame.Rules.Tests
             Assert.That(disconnect.MaxM, Is.LessThan(1.0));
             Assert.That(lockStep.MaxM, Is.GreaterThanOrEqualTo(0.4).And.LessThan(2.0));
             game.Interact(-2.8, 0); // next to a part C07 never uses
-            Assert.That(events.LastSay, Is.EqualTo("Move closer to the highlighted part."));
+            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 2.8 m away, come within {Game.Num(((InteractStep)game.Step!).MaxM)} m. {game.Step!.Text}."));
             game.Interact(0, 1.0); // 1.0 m from the isolator, lock 2.0 m away: just a near-miss
-            Assert.That(events.LastSay, Is.EqualTo("Move closer to the highlighted part."));
+            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 1 m away, come within {Game.Num(((InteractStep)game.Step!).MaxM)} m. {game.Step!.Text}."));
             Assert.That(game.Results[0].Events, Is.Empty);
             game.Interact(0, 2.6); // 0.4 m from the lock (a later step) and closer to it than to the isolator
             Assert.That(events.LastSay, Does.Contain("that is a later step")); // first time: a warning only
@@ -143,7 +143,7 @@ namespace HvGame.Rules.Tests
             game.Interact(0, 0.2);
             Assert.That(game.Step!.Id, Is.EqualTo("c07-lock"));
             game.Interact(0.2, 0.3); // back at the isolator (an earlier step): not out of order
-            Assert.That(events.LastSay, Is.EqualTo("Move closer to the highlighted part."));
+            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 2.8 m away, come within {Game.Num(((InteractStep)game.Step!).MaxM)} m. {game.Step!.Text}."));
             Assert.That(game.Results[0].Points, Is.EqualTo(100 - Game.Penalty["order"]));
         }
 

@@ -153,7 +153,8 @@ person, in your own gloved (or bare) hand at the bottom right of the view.
 padlock on the lock, or the HV detector at the test point), `X` does the step with the same rules as `E`. Some
 steps can only be done with `X` and one particular tool, from a distance window: the prompt then says which tool to
 select. The wrong tool does not work and says why; using an unsuitable tool (such as the water extinguisher) on the
-part costs points. With an empty hand, or nothing to use the tool on, `X` only gives a hint.
+part costs points. With an empty hand, or nothing to use the tool on, `X` only
+gives a hint: at a station it names the current step, with the same words for every tool.
 
 Example: the burning 240 V cabinet. Raise the alarm at the red call point and switch off the supply at the feeder
 pillar first. Then take the **CO2 fire extinguisher** (I), select it (1-9 or the wheel), stand 1 to 2 m in front of
@@ -389,7 +390,7 @@ Missing items, out-of-order and too-close penalties count at most once per step.
 once per item **at each station** (picking it again at a later station costs again), and while you hold one,
 actions are blocked (no extra penalty) until you put the item away (`I`). Pressing `E` counts as
 out of order only when you stand within reach of a part used by a **later** step of the same task and closer to it
-than to the highlighted part; otherwise you are just told to move closer.
+than to the highlighted part; otherwise the message gives the distance to the part and the current step.
 Each electrocution counts. A vicinity zone without PPE counts once for each part at each station. Both are charged
 to the station the live part belongs to: walking into a zone of a station you have **already completed** still lowers that station's
 points.

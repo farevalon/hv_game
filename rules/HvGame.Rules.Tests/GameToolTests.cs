@@ -131,8 +131,9 @@ namespace HvGame.Rules.Tests
             // No tool step here: the isolator is worked with E; X gives feedback and changes nothing.
             Assert.That(game.UseAction(HitAt("isolator"), isolator.X, isolator.Z).Kind, Is.EqualTo("idle"));
             game.UseHeldTool(HitAt("isolator"), isolator.X, isolator.Z);
-            Assert.That(events.LastSay, Is.EqualTo($"Nothing to use the {game.ItemName("hv_detector")} on here."));
-            Assert.That(events.LastSay, Does.Contain("Nothing to use the HV voltage detector on here"));
+            Assert.That(events.LastSay, Is.EqualTo($"Not yet. Now: {game.Step!.Text}."));
+            game.UseHeldTool(null, 0, 8); // away from the station
+            Assert.That(events.LastSay, Does.StartWith("Nothing to use the HV voltage detector on here"));
             Assert.That(game.Step.Id, Is.EqualTo("c07-disconnect"));
             game.InteractWith(HitAt("isolator"), isolator.X, isolator.Z); // E still does the step
             var lockTarget = game.Station.Targets["lock"];
