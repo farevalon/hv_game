@@ -121,7 +121,7 @@ namespace HvGame.Player
             if (_rig != null && (glow > 0 || _glows))
             {
                 _glows = glow > 0;
-                _rig.Glow(Colors.Black.Lerp(Materials.Srgb(0x9fd0ff), (float)glow)); // player.js: the convulsing body
+                _rig.Glow(Colors.Black.Lerp(Materials.Srgb(0x9fd0ff), (float)(glow * ElectrocutionLook.BodyGlow))); // player.js: the convulsing body
             }
             if (_turns != null)
             {

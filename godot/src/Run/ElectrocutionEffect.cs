@@ -8,7 +8,7 @@ namespace HvGame.Run
     /// <summary>
     /// The arc of an electrocution in the scene (scene.js <c>Lightning</c>, player.js sparks and smoke): three jagged
     /// bolts from the live part to the player's chest with a flash light, sparks at both ends while it burns, then smoke
-    /// over the body. Two draw calls for the bolts. All brightness comes from <see cref="ElectrocutionLook"/>.
+    /// over the body. Two draw calls for the bolts, drawn over everything: from behind the worker, the body would hide them. All brightness comes from <see cref="ElectrocutionLook"/>.
     /// </summary>
     public partial class ElectrocutionEffect : Node3D
     {
@@ -30,15 +30,15 @@ namespace HvGame.Run
         {
             _arc = new Node3D { Name = "Arc", Visible = false };
             AddChild(_arc);
-            (_core, _coreMaterial) = Bolts("Core", 0xffffff);
-            (_glow, _glowMaterial) = Bolts("Glow", 0x6fb7ff);
+            (_glow, _glowMaterial) = Bolts("Edge", 0x5b3cff, 0);
+            (_core, _coreMaterial) = Bolts("Core", 0xffffff, 1); // over the edge
             _light = new OmniLight3D
             {
                 Name = "Flash light",
                 LightColor = Materials.Srgb(0xb3d9ff),
                 LightEnergy = 0,
                 OmniRange = (float)ElectrocutionLook.LightRangeM,
-                OmniAttenuation = 2,
+                OmniAttenuation = 1,
                 Visible = false,
             };
             AddChild(_light);
@@ -56,7 +56,7 @@ namespace HvGame.Run
             (_from, _to, _shape) = (from, to, -1);
             _partSparks.Position = from;
             _sparks.Position = to;
-            _light.Position = from.Lerp(to, 0.5f);
+            _light.Position = from.Lerp(to, 0.5f) + new Vector3(0, 0.6f, 0);
         }
 
         /// <summary>
@@ -66,12 +66,14 @@ namespace HvGame.Run
         public void Show(double elapsed, bool reduced, Vector3 body, bool held)
         {
             var level = elapsed >= 0 ? (float)ElectrocutionLook.ArcLevel(elapsed, reduced) : 0;
-            _arc.Visible = _light.Visible = level > 0;
-            if (level > 0)
+            var bolts = (float)ElectrocutionLook.BoltLevel(elapsed, reduced);
+            _light.Visible = level > 0;
+            _light.LightEnergy = (float)ElectrocutionLook.LightEnergy * level;
+            _arc.Visible = bolts > 0;
+            if (bolts > 0)
             {
-                _light.LightEnergy = (float)SceneLight.Energy(ElectrocutionLook.LightIntensity) * level;
-                _coreMaterial.AlbedoColor = _coreMaterial.AlbedoColor with { A = 0.95f * level };
-                _glowMaterial.AlbedoColor = _glowMaterial.AlbedoColor with { A = 0.55f * level };
+                _coreMaterial.AlbedoColor = _coreMaterial.AlbedoColor with { A = bolts };
+                _glowMaterial.AlbedoColor = _glowMaterial.AlbedoColor with { A = 0.75f * bolts };
                 var shape = Ui.FlashSchedule.BoltShape(elapsed, reduced);
                 if (shape != _shape)
                 {
@@ -108,9 +110,12 @@ namespace HvGame.Run
             }
         }
 
-        private (MultiMesh, StandardMaterial3D) Bolts(string name, uint colour)
+        private (MultiMesh, StandardMaterial3D) Bolts(string name, uint colour, int priority)
         {
             var material = Particles.Additive(colour);
+            material.BlendMode = BaseMaterial3D.BlendModeEnum.Mix; // adding light shows nothing before a bright housing
+            material.NoDepthTest = true;
+            material.RenderPriority = priority;
             var multi = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,

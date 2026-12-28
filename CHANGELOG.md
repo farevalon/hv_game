@@ -11,7 +11,8 @@ All notable changes to this project are documented here. The format follows
 - An electrocuted worker jerks, falls and lies on the ground until the respawn, then stands again at the station. The body
   falls away from the live part to a free place beside housings and the fence, and from a ladder to the ground; after the
   last life it stays down. The camera follows the body and looks down at it; in first person the view sinks and tilts,
-  more gently with "Reduce flashing". The arc, its light and the body's glow follow the flash limit (at most 3 a second).
+  more gently with "Reduce flashing". Three jagged bolts show from the live part to the worker, and the status panel says ELECTROCUTED
+  instead of a zone. The arc's light and the body's glow follow the flash limit (at most 3 a second).
 - The worker wears version 1's clothes, shows the equipped PPE (helmet, face shield, gloves, arc clothing, boots) and
   holds the tool, in third and in first person, with short animations for the player's actions.
 - The kiosk's screen shows the single-line diagram with switch states and alarms, also in the full view; its alarm lamp

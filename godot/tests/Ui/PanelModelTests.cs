@@ -237,6 +237,20 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void TheHudNeverSaysSafeOverAnElectrocutedWorker()
+        {
+            var game = TestRuns.Plain();
+            var update = game.Update(0.01, 0, 0);
+            game.DeathTime = 1;
+            var hud = HudModel.Of(game, update, "");
+            Assert.That((hud.Zone.Text, hud.Distance, hud.PartLabel), Is.EqualTo(("⛔ ELECTROCUTED", "", "")));
+            game.DeathTime = 0;
+            Assert.That(HudModel.Of(game, update, "").Zone.Text, Does.Not.Contain("ELECTROCUTED"));
+            game.GameOver = true;
+            Assert.That(HudModel.Of(game, update, "").Zone.Text, Does.Contain("ELECTROCUTED"), "after the last life");
+        }
+
+        [Test]
         public void SettingsAreStoredUnderV1sKeysAndTheQuality()
         {
             var store = new MemorySettingsStore();
