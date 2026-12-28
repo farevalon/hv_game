@@ -69,6 +69,15 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void ALevelThrowFromTheStartLandsOnFreeGround()
+        {
+            var (_, actions, _) = Start();
+            var points = new List<(double X, double Y, double Z)>();
+            Assert.That(TeleportArc.Fill(points, actions.X, 1.1, actions.Z, 0, 0, -1), Is.True);
+            Assert.That(actions.CanTeleport(points[^1].X, points[^1].Z), Is.True, "the runtime test teleports there");
+        }
+
+        [Test]
         public void NoTeleportIntoAnObstacleOutOfTheSectionOrWhilePaused()
         {
             var (_, actions, _) = Start();
