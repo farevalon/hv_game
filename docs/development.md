@@ -435,7 +435,7 @@ screenshots.
   (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
   `--screenshot=<file.png>` (saves the start view, `<file>-station.png` and `<file>-pause.png`, then quits; with
   `--sign-views` also the site's signs from close up, `<file>-sign-*.png`; with `--fall-views` also an electrocuted
-  worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person` and, with a ladder in the run,
+  worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person`, or in a run with a ladder only
   `-fall-ladder`; with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
   the darkness after an outage). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
