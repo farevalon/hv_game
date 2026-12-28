@@ -26,7 +26,6 @@ namespace HvGame.Game
         private readonly List<List<Shown>> _stations = new List<List<Shown>>();
         private readonly List<List<Body>> _bodies = new List<List<Body>>();
         private readonly List<Mesh> _meshes = new List<Mesh>();
-        private readonly List<Transform> _puffs = new List<Transform>();
         private readonly List<(SceneSign Sign, Mesh Mesh)> _signs = new List<(SceneSign, Mesh)>();
         private readonly List<GameObject> _props = new List<GameObject>();
         private SceneLooks _looks = null!;
@@ -125,12 +124,11 @@ namespace HvGame.Game
         {
             var root = Holder(drawing.Name, parent);
             var shown = new Shown(drawing, root.gameObject, Draw(drawing.Meshes(shapes), root));
-            foreach (var (shape, look, at) in drawing.Puffs(shapes))
+            // The file's puffs are one in the other; the game lets smoke of their look rise from there.
+            var puffs = drawing.Puffs(shapes).ToList();
+            if (puffs.Count > 0)
             {
-                var puff = Draw(new Dictionary<string, ShapeMesh> { [look] = shapes.Mesh(shape) }, root)[0].Renderer;
-                puff.sharedMaterial = _looks.Smoke(look, _cards.Spot);
-                puff.transform.localPosition = ToUnity(SceneAxes.Point(at));
-                _puffs.Add(puff.transform);
+                Effects.Emergency.Rise(root, _looks.ColourOf(puffs[0].Look), puffs.Max(p => ((PuffShape)Run.File.Shapes[p.Shape]).Size));
             }
             foreach (var (sign, at) in drawing.Signs)
             {
@@ -165,7 +163,7 @@ namespace HvGame.Game
             return go.AddComponent<MeshRenderer>();
         }
 
-        private static Mesh ToMesh(string name, ShapeMesh shape)
+        internal static Mesh ToMesh(string name, ShapeMesh shape)
         {
             var mesh = new Mesh { name = name };
             Fill(mesh, shape);
@@ -288,23 +286,6 @@ namespace HvGame.Game
             if (font == _font)
             {
                 WriteSigns();
-            }
-        }
-
-        // The puffs of smoke face the camera: their front is +z in the file, so -z in Unity.
-        private void LateUpdate()
-        {
-            var eye = Camera.main;
-            if (eye == null)
-            {
-                return;
-            }
-            foreach (var puff in _puffs)
-            {
-                if (puff.gameObject.activeInHierarchy)
-                {
-                    puff.rotation = eye.transform.rotation;
-                }
             }
         }
 

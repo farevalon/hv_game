@@ -42,6 +42,7 @@ namespace HvGame.Game
             }
             var colours = run.File.Stations.Values.Select(s => s.Fire).First(f => f != null)!.Colours;
             effects.Fall = new FallView(colours.Select(SceneLooks.Colour).ToList(), root, cards, looks);
+            effects.Emergency = new EmergencyView(run, root, cards, looks);
             effects._horn = SceneView.Holder("Extinguisher cloud", root);
             for (var i = 0; i < CloudPuffs; i++)
             {
@@ -58,6 +59,9 @@ namespace HvGame.Game
 
         /// <summary>The arc and the flames on a worker who falls.</summary>
         public FallView Fall { get; private set; } = null!;
+
+        /// <summary>What an emergency shows.</summary>
+        public EmergencyView Emergency { get; private set; } = null!;
 
         /// <summary>The player whose falls are shown.</summary>
         public void Follow(PlayerView player) => _player = player;
@@ -109,6 +113,7 @@ namespace HvGame.Game
             {
                 fire?.Show(_time, reduced);
             }
+            Emergency.Show(dt, _time);
             if (_cloudTime > 10)
             {
                 return;
@@ -145,6 +150,7 @@ namespace HvGame.Game
                 casualty?.Dispose();
             }
             Fall.Dispose();
+            Emergency.Dispose();
         }
     }
 }

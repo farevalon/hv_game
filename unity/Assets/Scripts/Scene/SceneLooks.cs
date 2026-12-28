@@ -73,12 +73,8 @@ namespace HvGame.Game
             m.SetColor(EmissionId, Colour(ink));
         });
 
-        /// <summary>The material of smoke: the look's colour on a soft round spot.</summary>
-        public Material? Smoke(string look, Texture spot) => Special($"smoke {look}", TranslucentResource, m =>
-        {
-            m.color = Base(_scene.Looks[look]);
-            m.mainTexture = spot;
-        });
+        /// <summary>The colour of a look, with its opacity.</summary>
+        public Color ColourOf(string look) => Base(_scene.Looks[look]);
 
         /// <summary>A material of its own for something that changes while it is seen (T-417): <paramref name="resource"/> is one of the assets above.</summary>
         public Material? Own(string name, string resource)

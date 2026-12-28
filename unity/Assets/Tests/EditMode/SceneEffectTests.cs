@@ -127,5 +127,42 @@ namespace HvGame.Tests
             Assert.AreEqual(light, fire.Light);
             Assert.AreEqual(size, flame.localScale);
         }
+
+        [Test]
+        public void SmokeRisesOverTheKioskWhileItsEmergencyRuns()
+        {
+            var smoky = ThePool.Value.Emergencies.First(e => e.Effect == "smoke").Id;
+            var (run, view) = Build("C01", smoky);
+            var kiosk = run.Game.EmergencyIndex;
+            Play(view, 0.1f);
+            Assert.AreEqual(0, view.Effects.Emergency.Smoke);
+            Assert.IsTrue(run.Stations[kiosk].ShowEmergencySmoke(true));
+            view.Refresh(kiosk);
+            Play(view, 0.1f);
+            Assert.That(view.Effects.Emergency.Smoke, Is.InRange(9, 12));
+            run.ApplyEffect(kiosk, "smoke_panel");
+            view.Refresh(kiosk);
+            Assert.AreEqual(0, view.Effects.Emergency.Smoke, "the fire is out");
+        }
+
+        [Test]
+        public void TheOverheatedTankGlowsSlowlyAndCools()
+        {
+            var (_, view) = Build("C01");
+            var emergency = view.Effects.Emergency;
+            var shell = view.Effects.GetComponentsInChildren<MeshRenderer>(true).Single(r => r.name == "Overheat");
+            Play(view, 0.1f);
+            Assert.IsFalse(shell.enabled);
+            emergency.Overheats = true;
+            Play(view, 0.5f);
+            Assert.That(emergency.Glow, Is.InRange(0.2f, 0.5f));
+            Play(view, EmergencyView.GlowSeconds);
+            Assert.AreEqual(1f, emergency.Glow);
+            Assert.IsTrue(shell.enabled);
+            Assert.That(shell.bounds.size.y, Is.InRange(1.8f, 1.83f), "just around the tank");
+            emergency.Overheats = false;
+            Play(view, EmergencyView.GlowSeconds + 0.1f);
+            Assert.IsFalse(shell.enabled);
+        }
     }
 }

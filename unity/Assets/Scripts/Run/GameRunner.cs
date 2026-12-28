@@ -304,19 +304,34 @@ namespace HvGame.Game
             }));
             _subscriptions.Add(Events.On(GameEventNames.Emergency, e =>
             {
-                if (e.Arg<Case>(0) is Emergency emergency && emergency.Effect == "smoke")
+                if (e.Arg<Case>(0) is Emergency emergency)
                 {
-                    SetSmoke(true);
+                    SetSmoke(emergency.Effect == "smoke");
+                    SetOverheat(emergency.Effect == "overheat");
                 }
             }));
-            _subscriptions.Add(Events.On(GameEventNames.Outage, _ => SetSmoke(false)));
+            _subscriptions.Add(Events.On(GameEventNames.Outage, _ =>
+            {
+                SetSmoke(false);
+                SetOverheat(false);
+            }));
             _subscriptions.Add(Events.On(GameEventNames.CaseDone, e =>
             {
                 if (e.Arg<Case>(0) is Emergency)
                 {
                     SetSmoke(false);
+                    SetOverheat(false);
                 }
             }));
+        }
+
+        // Only the desktop's scene shows it: version 2's greybox has no such glow.
+        private void SetOverheat(bool on)
+        {
+            if (Scene != null)
+            {
+                Scene.Effects.Emergency.Overheats = on;
+            }
         }
 
         private BuiltStation? StationAt(int index) => index >= 0 && index < _stations.Count ? _stations[index] : null;
