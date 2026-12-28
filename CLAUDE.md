@@ -205,7 +205,8 @@ Two halves joined by one JSON file:
   allow-list, default `google/gemini-2.5-flash-lite`), `llm.py` (the one LLM factory: LangChain `ChatOpenAI` on
   OpenRouter, `extra_body={"usage": {"include": True}}`), `search.py` (BM25), `tools.py` (`search_safety_basis`,
   `get_pool_value`, `get_run_report`, built per question with numbered sources), `models.py` (bounded request and
-  answer shapes, `extra="forbid"`), `agent.py` (at most 5 tool steps of at most 3 calls each, then one answer without tools; unknown tools
+  answer shapes, `extra="forbid"`), `agent.py` (at most 5 tool steps of at most 3 calls each, then one answer without tools; a 60 s time budget per
+  question; unknown tools
   and tool errors become tool messages; `fill` checks prompt placeholders; per-call usage CSV without question text
   in `data/`, gitignored). `src/hv_game/server/`: `app.py` (`create_app`: static `web/` at `/` and `/play/`,
   `GET /api/assistant/status`, `POST /api/assistant`; LLM errors become short messages, never exception text) and

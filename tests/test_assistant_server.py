@@ -251,6 +251,45 @@ def test_oversized_body_is_refused(knowledge, web):
     assert response.status_code == 413
 
 
+def test_streamed_oversized_body_without_length_is_refused(knowledge, web):
+    def chunks():  # chunked upload: no Content-Length header, so only the streamed count can refuse it
+        yield from (b'{"question": "', b"x" * 10_000, b"y" * 10_000, b"z" * 10_000, b'"}')
+
+    response = make_client(knowledge, web).post(
+        "/api/assistant", content=chunks(), headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 413 and "too large" in response.json()["error"]
+
+
+def test_time_budget_bounds_the_answer(knowledge, web):
+    import time
+
+    class Slow(FakeToolModel):
+        def invoke(self, *args, **kwargs):
+            time.sleep(1.0)
+            return super().invoke(*args, **kwargs)
+
+    client = make_client(knowledge, web, llm=lambda s: Slow(responses=[AIMessage(content="late")]), time_budget_s=0.2)
+    started = time.monotonic()
+    response = client.post("/api/assistant", json=QUESTION)
+    assert response.status_code == 504 and "too long" in response.json()["error"]
+    assert time.monotonic() - started < 0.9  # answered at the budget, not after the slow call
+
+
+def test_llm_factory_runtime_error_is_503_but_agent_runtime_errors_are_not(knowledge, web):
+    def unconfigured(_settings):
+        raise RuntimeError("The assistant is not configured: no key.")
+
+    assert make_client(knowledge, web, llm=unconfigured).post("/api/assistant", json=QUESTION).status_code == 503
+
+    class Broken(FakeToolModel):
+        def invoke(self, *args, **kwargs):
+            raise RuntimeError("internal detail with the question text")
+
+    response = make_client(knowledge, web, llm=lambda s: Broken(responses=[])).post("/api/assistant", json=QUESTION)
+    assert response.status_code == 502 and "internal detail" not in response.text
+
+
 def _api_error(cls, status):
     request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
     response = httpx.Response(status, request=request, json={"error": {"message": f"bad key {KEY}"}})

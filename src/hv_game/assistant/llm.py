@@ -24,7 +24,7 @@ def make_llm(settings: Settings) -> BaseChatModel:
         temperature=0.2,
         max_tokens=settings.max_output_tokens,
         timeout=settings.timeout_s,
-        max_retries=1,
+        max_retries=0,  # the agent retries a 502/503 once itself (agent.invoke_with_retry); no hidden retries
         extra_body={"usage": {"include": True}},
         default_headers={"X-Title": "HV Safety Trainer"},
     )

@@ -222,6 +222,22 @@ def test_fallback_tool_results_are_bounded(knowledge, settings):
     assert len(sent[0]) <= len(agent.FALLBACK_NOTE) + agent.MAX_FALLBACK_CHARS
 
 
+def test_no_model_call_starts_after_the_time_budget(knowledge, settings):
+    now = [0.0]
+    calls = []
+
+    class Slow(FakeToolModel):
+        def invoke(self, messages, *args, **kwargs):
+            calls.append(now[0])
+            now[0] += 25  # each model call takes 25 s
+            return super().invoke(messages, *args, **kwargs)
+
+    looping = [reply(calls=[("get_pool_value", {"topic": "pass_mark"})]) for _ in range(6)]
+    with pytest.raises(TimeoutError, match="time budget"):
+        agent.ask(AskRequest(question="Pass?"), Slow(responses=looping), knowledge, settings, clock=lambda: now[0])
+    assert calls == [0, 25, 50]  # the budget is 60 s: a fourth call would start at 75 s
+
+
 def test_unknown_tools_and_tool_errors_become_text(knowledge, settings):
     model = FakeToolModel(
         responses=[
@@ -243,6 +259,7 @@ def test_make_llm_needs_a_key_and_an_allowed_model():
     llm = make_llm(Settings(_env_file=None, openrouter_api_key="k"))
     assert llm.model_name == "google/gemini-2.5-flash-lite" and "openrouter.ai" in str(llm.openai_api_base)
     assert llm.extra_body == {"usage": {"include": True}}
+    assert llm.max_retries == 0  # only the agent's own single retry of a 502/503
     assert "secret-value" not in repr(Settings(_env_file=None, openrouter_api_key="secret-value"))
 
 

@@ -57,6 +57,10 @@ All notable changes to this project are documented here. The format follows
   behind it."); between stations and in the report it still asks for the safe way (`ui.js explainQuestion`).
 - T-325: at most 3 tool calls run per model reply (the rest get "skipped: at most 3 tool calls per step"), and
   the tool results the 502 fallback sends as plain text are bounded to 8,000 characters.
+- T-326: the LLM client makes no hidden retries (`max_retries=0`; the agent's own single 502/503 retry stays);
+  one question has a time budget (60 s: no model call starts after it, and the server answers 504 at the latest);
+  the body is read as a stream and refused past 16 KB also without a Content-Length; only the LLM factory's
+  `RuntimeError` becomes a 503.
 
 #### Usage
 

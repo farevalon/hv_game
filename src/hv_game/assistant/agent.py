@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -167,12 +168,28 @@ def invoke_with_retry(model, messages: list[BaseMessage]) -> AIMessage:
         return model.invoke(messages)
 
 
-def ask(request: AskRequest, llm: BaseChatModel, knowledge: Knowledge, settings: Settings) -> Answer:
+class TimeBudget:
+    """The time left for one question (``settings.time_budget_s``); checked before every model call."""
+
+    def __init__(self, seconds: float, clock=time.monotonic) -> None:
+        self.clock, self.deadline = clock, clock() + seconds
+
+    def check(self) -> None:
+        """Raise ``TimeoutError`` (the server answers 504) once the budget is used up."""
+        if self.clock() >= self.deadline:
+            raise TimeoutError("the assistant's time budget for this question is used up")
+
+
+def ask(
+    request: AskRequest, llm: BaseChatModel, knowledge: Knowledge, settings: Settings, clock=time.monotonic
+) -> Answer:
     """Answer one question with up to ``settings.max_tool_steps`` rounds of at most ``MAX_CALLS_PER_STEP`` tool calls.
 
     Unknown tools and tool exceptions become tool messages the model can react to. When the cap is reached the model
-    is asked once more, without tools, to answer from what it has.
+    is asked once more, without tools, to answer from what it has. No model call starts after
+    ``settings.time_budget_s`` (``TimeoutError``).
     """
+    budget = TimeBudget(settings.time_budget_s, clock)
     sources = SourceList()
     tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, request.context, sources)}
     bound = llm.bind_tools(list(tools.values()))
@@ -183,6 +200,7 @@ def ask(request: AskRequest, llm: BaseChatModel, knowledge: Knowledge, settings:
     reply: AIMessage | None = None
     results: list[str] = []
     for step in range(settings.max_tool_steps + 1):
+        budget.check()
         try:
             reply = invoke_with_retry(bound, messages)
         except Exception as error:  # boundary: a provider that fails after tool results gets them as plain text
@@ -190,6 +208,7 @@ def ask(request: AskRequest, llm: BaseChatModel, knowledge: Knowledge, settings:
                 raise
             joined = "\n\n".join(results)[:MAX_FALLBACK_CHARS]
             fallback = [*messages[:2], HumanMessage(FALLBACK_NOTE + joined)]
+            budget.check()
             reply = invoke_with_retry(llm, fallback)
             meter.add(reply)
             break
@@ -218,6 +237,7 @@ def ask(request: AskRequest, llm: BaseChatModel, knowledge: Knowledge, settings:
             messages.append(ToolMessage(content=result, tool_call_id=call.get("id") or name))
     if capped:
         messages.append(HumanMessage(CAP_NOTE))
+        budget.check()
         reply = invoke_with_retry(llm, messages)
         meter.add(reply)
     text = _text(reply) if reply is not None else ""

@@ -9,6 +9,7 @@ spending limit set on the key in OpenRouter. Questions and the key are never log
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -128,11 +129,13 @@ def create_app(
             if not code_matches(request.headers.get("x-access-code"), code()):
                 failures.record()
                 return _error(401, "Wrong or missing access code.")
-        raw = await request.body()
-        if len(raw) > MAX_BODY_BYTES:
-            return _error(413, f"The request is too large (at most {MAX_BODY_BYTES} bytes).")
+        raw = bytearray()
+        async for part in request.stream():  # stop reading past the limit, also without a Content-Length
+            raw += part
+            if len(raw) > MAX_BODY_BYTES:
+                return _error(413, f"The request is too large (at most {MAX_BODY_BYTES} bytes).")
         try:
-            ask_request = AskRequest.model_validate_json(raw)
+            ask_request = AskRequest.model_validate_json(bytes(raw))
         except ValidationError as error:
             first = error.errors()[0]
             message = str(first.get("msg", "invalid request")).removeprefix("Value error, ")
@@ -142,9 +145,14 @@ def create_app(
             state["knowledge"] = Knowledge.load()
         try:
             llm = llm_factory(settings)
-            answer = await run_in_threadpool(ask, ask_request, llm, state["knowledge"], settings)
         except RuntimeError as error:  # make_llm: not configured
             return _error(503, str(error))
+        try:
+            # The agent stops starting model calls after the budget; wait_for bounds the response time as well (the
+            # worker thread finishes its current call in the background).
+            answer = await asyncio.wait_for(
+                run_in_threadpool(ask, ask_request, llm, state["knowledge"], settings), settings.time_budget_s
+            )
         except Exception as error:  # boundary: an LLM failure becomes a message, never a traceback or request data
             status_code, message = upstream_message(error)
             # Only the error's type and status: never the question, the context or the key.
