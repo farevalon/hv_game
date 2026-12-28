@@ -1,7 +1,7 @@
 name: Godot
 
 # Version 3 (Godot 4.8 .NET, desktop first; docs/godot-v3-plan.md). Godot runs only here, never on the laptop.
-# godot-test: the pure tests and the main scene headless in the editor; godot-export: the Windows build with the
+# godot-test: the pure tests, the Godot-runtime tests (gdUnit4Net) and the main scene headless in the editor; godot-export: the Windows build with the
 # size budget (artifact godot-windows, 30 days); godot-smoke-windows: the exported player started headless on
 # Windows. The C# rules tests run in ci.yml's `rules` job. No Android/Quest jobs before T-304 (desktop first).
 # The jobs are not required checks yet: the maintainer adds them to the branch ruleset after green runs.
@@ -93,6 +93,13 @@ jobs:
         run: godot --headless --path godot --import
       - name: Main scene headless (rules in the Godot runtime)
         run: uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke
+      # T-294: gdUnit4Net's [RequireGodotRuntime] suites (godot/runtime_tests) in a headless Godot started by the
+      # test adapter; GODOT_BIN is the editor binary behind the action's `godot` link.
+      - name: Godot-runtime tests (gdUnit4Net, headless)
+        working-directory: godot
+        run: |
+          export GODOT_BIN="$(readlink -f "$(command -v godot)")"
+          timeout 900 dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
       # T-294-T-296: a rendered look at the world (Compatibility renderer on Mesa's software OpenGL under Xvfb):
       # the start view and the first station's approach, as the godot-screenshots artifact.
       - name: Screenshots of the world (Xvfb, software OpenGL)
