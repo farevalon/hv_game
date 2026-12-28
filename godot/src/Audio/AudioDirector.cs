@@ -102,6 +102,7 @@ namespace HvGame.Audio
             _siren?.Stop();
             foreach (var a in _ambient)
             {
+                a.Player.Stop();
                 a.Player.QueueFree();
                 AudioServer.RemoveBus(AudioServer.GetBusIndex(a.Bus));
             }

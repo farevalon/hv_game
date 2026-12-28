@@ -425,6 +425,11 @@ screenshots.
   (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
   `--screenshot=<file.png>` (saves the start view and `<file>-station.png`, then quits). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
+- The aiming help and the cues in the scene (T-369): `src/Player/Aiming.cs` (reach, which hit counts, labels),
+  `src/Ui/Models/AimModel.cs` (crosshair and prompt), `src/Run/RouteCues.cs` (beacon, target cone, places of the
+  Guide-me markers) and `src/Ui/Models/GuideBadge.cs` are pure; `AimHelp`, `WorldCues`, `AimMark` and `GuideMarkers`
+  draw them. `WorldRoot.Connect` starts them and the run's hum and buzz. Scripted runs (`--playthrough`, `--screenshot`)
+  keep their options in memory and do not pause when the window loses the focus.
 - Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
   `export_credentials.cfg`, which is gitignored.

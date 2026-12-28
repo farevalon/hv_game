@@ -254,7 +254,7 @@ namespace HvGame.Run
                     actions.Pitch = Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z));
                     await Frames(2); // one frame places the camera, the next casts the aim ray from it
                 }
-                var aimed = _world.Rig.Aimed?.Hit;
+                var aimed = _world.Rig.AimedHit;
                 return aimed != null && game.ActionFor(aimed, actions.X, actions.Z).Kind == "step";
             }
 

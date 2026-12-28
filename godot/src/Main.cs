@@ -96,7 +96,15 @@ namespace HvGame
             var seed = long.TryParse(Arg("seed"), out var s) ? s : Seed;
             _pool = pool;
             _release = Arg("release") is { } r ? (r.Length == 0 ? null : r) : DefaultRelease;
-            _settings ??= new UserSettings(new ConfigFileStore());
+            // Scripted runs (CI) neither read nor write the player's options, and their window may never have the focus.
+            var screenshot = Arg("screenshot") is { Length: > 0 };
+            var scripted = screenshot || args.Contains("--playthrough") || Arg("playthrough") != null;
+            _settings ??= new UserSettings(scripted ? new MemorySettingsStore() : new ConfigFileStore());
+            Ui.PauseOnFocusLoss = !scripted;
+            if (screenshot)
+            {
+                _settings.Guide = true; // the markers above the stations are in the pictures
+            }
             foreach (var placeholder in new[] { "Ground", "Sun", "Camera" })
             {
                 GetNodeOrNull(placeholder)?.QueueFree();

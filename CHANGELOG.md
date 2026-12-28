@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot: aiming help, route cues and ambient sound (T-369)
+
+#### Added
+
+- T-369: version 3 shows a crosshair, what `E` or `X` would do now (the rules' own texts) and an outline of the aimed
+  object, all hidden behind a dialog; the blue beacon at the next station, the cone above the current target, and the
+  Guide-me markers above the stations (also as a strip in the status panel while the task panel is hidden).
+- T-369: the transformer hum and the 24 kV buzz play in every run from Start on; they were built but never started.
+- T-369: the game pauses when its window loses the focus.
+
+#### Fixed
+
+- T-369: the aim follows version 1: other objects count within 2.5 m only (6 m before), the current step's target as far
+  as its step works, and it wins over other hits. `E` on a part tells what it is instead of an empty text.
+
 ### Docs for the Godot desktop version (T-302, T-366)
 
 #### Added

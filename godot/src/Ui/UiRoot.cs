@@ -36,6 +36,7 @@ namespace HvGame.Ui
         private readonly SummaryPanel _summary = new SummaryPanel();
         private readonly ReportPanel _report = new ReportPanel();
         private readonly PausePanel _pause = new PausePanel();
+        private readonly AimHelp _aim = new AimHelp();
         private readonly FlashOverlay _flash = new FlashOverlay();
         private readonly ElectrocutionOverlay _overlay = new ElectrocutionOverlay();
         private Dialog? _shown;
@@ -89,6 +90,12 @@ namespace HvGame.Ui
         /// <summary>The listener: feet x/z and the view's right vector x/z (ambient volume and pan, the task hint), or null.</summary>
         public Func<(double X, double Z, double RightX, double RightZ)?>? Listener { get; set; }
 
+        /// <summary>What the player aims at (the rules' hit, or null), whether it is the SCADA screen, and the feet x/z.</summary>
+        public Func<(Hit? Hit, bool Screen, double X, double Z)?>? Aim { get; set; }
+
+        /// <summary>Play pauses when the window loses the focus (off for scripted runs, whose window may never have it).</summary>
+        public bool PauseOnFocusLoss { get; set; } = true;
+
         /// <summary>A dialog is open: the world passes dt = 0 to <c>Game.Update</c> and ignores movement and play keys.</summary>
         public bool BlocksPlay => Flow?.BlocksPlay ?? true;
 
@@ -112,6 +119,7 @@ namespace HvGame.Ui
         public Control LayerOf(UiLayer layer) => layer switch
         {
             UiLayer.ElectrocutionOverlay => _flash,
+            UiLayer.Aim => _aim,
             UiLayer.TaskPanel => _tasks,
             UiLayer.Hud => _hud,
             UiLayer.MessageLine => _message,
@@ -132,6 +140,9 @@ namespace HvGame.Ui
 
         /// <summary>The message line.</summary>
         public MessageLine Message => _message;
+
+        /// <summary>The crosshair and prompt.</summary>
+        public AimHelp AimHelp => _aim;
 
         /// <summary>The task panel.</summary>
         public TaskSidebar Tasks => _tasks;
@@ -159,6 +170,14 @@ namespace HvGame.Ui
 
         public override void _Process(double delta) => Refresh(delta);
 
+        public override void _Notification(int what)
+        {
+            if (what == NotificationApplicationFocusOut && PauseOnFocusLoss)
+            {
+                Flow?.FocusLost();
+            }
+        }
+
         /// <summary>Advance the UI by <paramref name="delta"/> seconds and redraw what changed.</summary>
         public void Refresh(double delta)
         {
@@ -185,10 +204,11 @@ namespace HvGame.Ui
                 Audio.Play("thud");
             }
             var listener = Listener?.Invoke();
-            if (listener is { } l)
+            if (listener is { } l && flow.Dialog != Dialog.Start) // main.js: the hum and buzz start with Start
             {
                 Audio.UpdateListener(l.X, l.Z, l.RightX, l.RightZ, delta);
             }
+            _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
             _message.Show(flow.Messages.Current);
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
@@ -196,6 +216,7 @@ namespace HvGame.Ui
             if (inPlay)
             {
                 _hud.Show(HudModel.Of(game, LastUpdate?.Invoke(), HudFormat.RunLabel(flow.Seed, flow.Release)));
+                _hud.Guide.Show(_tasks.Visible ? Array.Empty<GuideLabel>() : flow.GuideMarks);
                 if (_tasks.Visible)
                 {
                     var position = listener is { } p ? new FloorPoint(p.X, p.Z) : null;

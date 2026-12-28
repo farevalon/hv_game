@@ -96,7 +96,9 @@ namespace HvGame.GodotTests
                 var game = Flow.Game;
                 _aimed = new Hit(game.CaseIndex, target, target);
                 await Frames(1);
-                return game.ActionFor(_aimed, Actions.X, Actions.Z).Kind == "step";
+                var goal = game.Station!.Targets[target];
+                return Aiming.InReach(game, _aimed, goal.X, goal.Z, Actions.X, Actions.Z) // the rig's limit (T-369)
+                    && game.ActionFor(_aimed, Actions.X, Actions.Z).Kind == "step";
             }
 
             public Task Shot(string name) => Task.CompletedTask;

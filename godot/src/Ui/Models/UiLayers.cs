@@ -11,6 +11,9 @@ namespace HvGame.Ui
         /// <summary>The electrocution flash and the black death fade.</summary>
         ElectrocutionOverlay,
 
+        /// <summary>The crosshair and the prompt below it.</summary>
+        Aim,
+
         /// <summary>The task panel (left sidebar).</summary>
         TaskPanel,
 
@@ -53,7 +56,7 @@ namespace HvGame.Ui
         /// <summary>The layers back to front.</summary>
         public static IReadOnlyList<UiLayer> Order { get; } = new[]
         {
-            UiLayer.ElectrocutionOverlay, UiLayer.TaskPanel, UiLayer.Hud, UiLayer.MessageLine,
+            UiLayer.ElectrocutionOverlay, UiLayer.Aim, UiLayer.TaskPanel, UiLayer.Hud, UiLayer.MessageLine,
             UiLayer.Start, UiLayer.Inventory, UiLayer.Question, UiLayer.Scada, UiLayer.Summary, UiLayer.Report, UiLayer.Pause,
         };
 
