@@ -43,6 +43,7 @@
     <Compile Include="../src/World/MetricUv.cs" Link="Game/World/MetricUv.cs" />
     <Compile Include="../src/World/ContactShade.cs" Link="Game/World/ContactShade.cs" />
     <Compile Include="../src/World/GraphicsQuality.cs" Link="Game/World/GraphicsQuality.cs" />
+    <Compile Include="../src/World/FlameLook.cs" Link="Game/World/FlameLook.cs" />
     <Compile Include="../src/World/SignArt.cs" Link="Game/World/SignArt.cs" />
     <Compile Include="../src/World/Look.cs" Link="Game/World/Look.cs" />
     <Compile Include="../src/World/PhysicsLayers.cs" Link="Game/World/PhysicsLayers.cs" />

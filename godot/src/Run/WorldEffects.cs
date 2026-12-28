@@ -1,6 +1,5 @@
 #nullable enable
 
-using System.Linq;
 using Godot;
 using HvGame.Player;
 using HvGame.Rules;
@@ -76,8 +75,7 @@ namespace HvGame.Run
             var (elapsed, reduced) = rig.Struck;
             var burnt = rig.Burning ? elapsed : -1;
             Electrocution.Show(rig.Burning ? -1 : elapsed, reduced, rig.Worker.Body.GlobalPosition, held);
-            Burn.Show(burnt, reduced, burnt >= 0 ? rig.Worker.Points(BurnEffect.Bones) : System.Array.Empty<Vector3>(),
-                _world.Actions.View == ViewMode.First ? rig.Camera : null, held);
+            Burn.Show(burnt, reduced, rig.Worker, rig.Camera, _world.Actions.View == ViewMode.First, held);
             _sprayLeft -= held ? 0 : delta;
             _spray.Emitting = _sprayLeft > 0;
             _spray.SpeedScale = held ? 0 : 1;

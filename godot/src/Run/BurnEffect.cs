@@ -7,21 +7,29 @@ using HvGame.World;
 namespace HvGame.Run
 {
     /// <summary>
-    /// Flames and smoke on the worker's burning clothes (T-378): a few cones like those of C11's fire
-    /// (<see cref="Stations.FireEffect"/>), two draw calls in all, with one light without shadows. They follow the body and always
-    /// point up; in first person they stand along the lower edge of the view. <see cref="BurnLook"/> says how large.
+    /// Flames and smoke on the worker's burning clothes (T-378): soft flames like those of C11's fire
+    /// (<see cref="FlameLook"/>), one draw call, with one light without shadows. Each stands on the side of the body that
+    /// faces the camera, so that it burns on the clothes and never beside them; in first person they
+    /// stand along the lower edge of the view. <see cref="BurnLook"/> says how large.
     /// </summary>
     public partial class BurnEffect : Node3D
     {
-        /// <summary>The bones the flames stand on, one each.</summary>
-        public static readonly IReadOnlyList<string> Bones = new[]
+        /// <summary>
+        /// Where the flames stand: a share of the way from one bone to another. No bones of the lower arms: the hands go to
+        /// the face (<see cref="Player.WorkerArms"/>) and their flames would float where the arms were.
+        /// </summary>
+        public static readonly IReadOnlyList<(string From, string To, float Share)> Places = new[]
         {
-            "Torso", "UpperArm.L", "UpperArm.R", "Abdomen", "UpperLeg.L", "UpperLeg.R", "LowerLeg.R",
+            ("Abdomen", "Torso", 0.5f), ("UpperArm.L", "UpperLeg.L", 0.35f), ("UpperArm.R", "UpperLeg.R", 0.35f),
+            ("UpperLeg.L", "UpperLeg.R", 0.5f), ("UpperLeg.L", "LowerLeg.L", 0.35f), ("UpperLeg.R", "LowerLeg.R", 0.35f),
+            ("LowerLeg.L", "UpperLeg.L", 0.05f), ("LowerLeg.R", "UpperLeg.R", 0.05f),
         };
 
-        private const float Radius = 0.085f, Height = 0.36f, FromBone = 0.15f;
+        private const float Width = 0.26f, Height = 0.4f, FromBone = 0.13f;
 
-        private MultiMesh _outer = null!, _inner = null!;
+        private readonly Vector3[] _points = new Vector3[Places.Count];
+        private MultiMesh _cards = null!;
+        private ShaderMaterial _flame = null!;
         private Node3D _flames = null!;
         private OmniLight3D _light = null!;
         private CpuParticles3D _smoke = null!;
@@ -29,15 +37,31 @@ namespace HvGame.Run
         /// <summary>The flames, visible while the clothes burn.</summary>
         public Node3D Flames => _flames;
 
+        /// <summary>Where they stand (last frame).</summary>
+        public IReadOnlyList<Vector3> Points => _points;
+
         /// <summary>Their light.</summary>
         public OmniLight3D Light => _light;
 
         public override void _Ready()
         {
-            _flames = new Node3D { Name = "Flames", Visible = false };
+            _flame = World.Flames.Material(byPlace: false);
+            _cards = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = World.Flames.Card(),
+                InstanceCount = Places.Count,
+            };
+            _flames = new MultiMeshInstance3D
+            {
+                Name = "Flames",
+                Visible = false,
+                Multimesh = _cards,
+                MaterialOverride = _flame,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                CustomAabb = new Aabb(new Vector3(-100, -10, -100), new Vector3(200, 40, 200)), // they move with the body
+            };
             AddChild(_flames);
-            _outer = Cones("Outer", 0xff6d00, 0.8f);
-            _inner = Cones("Inner", 0xffd54f, 0.9f);
             _light = new OmniLight3D
             {
                 Name = "Light",
@@ -52,71 +76,48 @@ namespace HvGame.Run
         }
 
         /// <summary>
-        /// Shows the sequence <paramref name="elapsed"/> seconds after its start (below 0 = none) on the body at
-        /// <paramref name="points"/>, or before <paramref name="eye"/> in first person; <paramref name="held"/> while a dialog holds the run.
+        /// Shows the sequence <paramref name="elapsed"/> seconds after its start (below 0 = none) on
+        /// <paramref name="worker"/>, seen by <paramref name="camera"/>; <paramref name="held"/> while a dialog holds the run.
         /// </summary>
-        public void Show(double elapsed, bool reduced, IReadOnlyList<Vector3> points, Camera3D? eye, bool held)
+        public void Show(double elapsed, bool reduced, Player.WorkerModel worker, Camera3D camera, bool firstPerson, bool held)
         {
             var level = (float)BurnLook.Level(elapsed);
             _flames.Visible = _light.Visible = level > 0;
-            _smoke.Emitting = elapsed > 0.2 && level > 0.05f && eye == null;
+            _smoke.Emitting = elapsed > 0.2 && level > 0.05f && !firstPerson;
             _smoke.SpeedScale = held ? 0 : 1;
-            if (level <= 0 || points.Count == 0)
+            if (level <= 0)
             {
                 return;
             }
-            _light.LightEnergy = (float)BurnLook.LightEnergy * level;
             var middle = Vector3.Zero;
-            foreach (var p in points)
+            for (var i = 0; i < _points.Length; i++)
             {
-                middle += p / points.Count;
+                var (from, to, share) = Places[i];
+                _points[i] = worker.BoneAt(from, 0.3f + 0.12f * i).Lerp(worker.BoneAt(to, 0.3f + 0.12f * i), share);
+                middle += _points[i] / _points.Length;
             }
+            World.Flames.SetClock(_flame, reduced ? 0 : elapsed);
+            _light.LightEnergy = (float)BurnLook.LightEnergy * level;
             _light.GlobalPosition = middle + new Vector3(0, 0.5f, 0);
             _smoke.GlobalPosition = middle + new Vector3(0, 0.25f, 0);
-            for (var i = 0; i < BurnLook.Flames; i++)
+            for (var i = 0; i < _points.Length; i++)
             {
-                Transform3D at;
-                var height = Height * level * (float)BurnLook.Sway(elapsed, i, reduced);
-                var width = Radius * (0.4f + 0.6f * level);
-                if (eye != null)
+                var height = Height * level * (float)FlameLook.Sway(elapsed, i, reduced);
+                var width = Width * (0.4f + 0.6f * level);
+                Vector3 foot;
+                if (firstPerson)
                 {
-                    var x = (i - (BurnLook.Flames - 1) / 2f) * 0.13f;
-                    at = eye.GlobalTransform * new Transform3D(Basis.Identity, new Vector3(x, -0.43f, -0.5f - i % 2 * 0.06f));
-                    height *= 0.55f;
-                    width *= 0.7f;
+                    var x = (i - (_points.Length - 1) / 2f) * 0.15f;
+                    foot = camera.GlobalTransform * new Vector3(x, -0.46f, -0.5f - i % 2 * 0.06f);
+                    height *= 0.6f;
                 }
                 else
                 {
-                    var angle = i * 2.4f; // spread around the body
-                    var p = points[i % points.Count] + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * FromBone;
-                    at = new Transform3D(Basis.Identity, p with { Y = Mathf.Max(p.Y - 0.05f, 0.02f) });
+                    foot = _points[i] + (camera.GlobalPosition - _points[i]).Normalized() * FromBone;
+                    foot.Y = Mathf.Max(foot.Y - 0.08f, 0.01f);
                 }
-                _outer.SetInstanceTransform(i, at * Cone(width, height));
-                _inner.SetInstanceTransform(i, at * Cone(width * 0.55f, height * 0.6f));
+                _cards.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new Vector3(width, height, width)), foot));
             }
-        }
-
-        /// <summary>The unit cone standing on the origin.</summary>
-        private static Transform3D Cone(float radius, float height) =>
-            new(Basis.FromScale(new Vector3(radius, height, radius)), new Vector3(0, height / 2, 0));
-
-        private MultiMesh Cones(string name, uint colour, float alpha)
-        {
-            var multi = new MultiMesh
-            {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh = new CylinderMesh { TopRadius = 0, BottomRadius = 1, Height = 1, RadialSegments = 8, Rings = 1, CapBottom = false },
-                InstanceCount = BurnLook.Flames,
-            };
-            _flames.AddChild(new MultiMeshInstance3D
-            {
-                Name = name,
-                Multimesh = multi,
-                MaterialOverride = Stations.FireEffect.Additive(colour, alpha),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                CustomAabb = new Aabb(new Vector3(-100, -10, -100), new Vector3(200, 40, 200)), // they move with the body
-            });
-            return multi;
         }
     }
 }

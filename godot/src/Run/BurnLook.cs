@@ -34,15 +34,9 @@ namespace HvGame.Run
         /// <summary>Energy of the light of the burning clothes in Godot's units.</summary>
         public const double LightEnergy = 0.6;
 
-        /// <summary>Flames on the clothes.</summary>
-        public const int Flames = 7;
-
         /// <summary>Size of the flames at <paramref name="t"/>, 0..1: they grow, stay until the body lies, and go out while it rolls.</summary>
         public static double Level(double t) => t < 0 ? 0
             : FlashSchedule.Smooth(t / 0.3) * (1 - FlashSchedule.Smooth((t - GroundAt) / (OutAt - GroundAt)));
-
-        /// <summary>Height factor of flame <paramref name="i"/>: it sways twice a second by a tenth, each on its own; steady with "Reduce flashing".</summary>
-        public static double Sway(double t, int i, bool reduced) => reduced ? 1 : 1 + 0.1 * Math.Sin(t * 12 + i * 1.7);
 
         /// <summary>The body at <paramref name="t"/>, falling as <paramref name="plan"/> says (away from the flames).</summary>
         public static ElectrocutionBody Body(double t, FallPlan plan)

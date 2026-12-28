@@ -25,7 +25,7 @@ namespace HvGame.World
         /// <summary>Grey smoke that rises slowly.</summary>
         public static CpuParticles3D Smoke(string name)
         {
-            var p = Make(name, 16, 2.5f, 0.35f, Materials.Translucent(0x555555, 0.3f, depthWrite: false));
+            var p = Make(name, 16, 2.5f, 0.45f, Materials.Translucent(0x555555, 0.4f, depthWrite: false), Flames.Puff());
             p.Direction = Vector3.Up;
             p.Spread = 15;
             p.InitialVelocityMin = 0.4f;
@@ -56,11 +56,11 @@ namespace HvGame.World
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
         };
 
-        private static CpuParticles3D Make(string name, int amount, float seconds, float size, StandardMaterial3D material)
+        private static CpuParticles3D Make(string name, int amount, float seconds, float size, StandardMaterial3D material, Texture2D? shape = null)
         {
             material.BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles;
             material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-            material.AlbedoTexture = Dot();
+            material.AlbedoTexture = shape ?? Dot();
             return new CpuParticles3D
             {
                 Name = name,
