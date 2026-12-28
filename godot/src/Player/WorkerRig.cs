@@ -1,0 +1,263 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using HvGame.World;
+
+namespace HvGame.Player
+{
+    /// <summary>
+    /// One instance of v1's rigged worker (Worker.glb): the player's body and C10's casualty. It has its own copy of the
+    /// model's materials, so it can be recoloured (player.js <c>useModel</c>, <c>dressModel</c>), and the triangles of
+    /// the hands are a surface of their own for the gloves. Everything belongs to the nodes and is freed with them.
+    /// </summary>
+    public sealed class WorkerRig
+    {
+        private readonly List<(string Name, bool OnHead, StandardMaterial3D Material, Color Own)> _paint = new();
+
+        private WorkerRig(Node3D root, Skeleton3D skeleton, AnimationPlayer? player)
+        {
+            Root = root;
+            Skeleton = skeleton;
+            Player = player;
+        }
+
+        /// <summary>The model, 1.8 m high, standing on the origin and facing +z.</summary>
+        public Node3D Root { get; }
+
+        /// <summary>The skeleton.</summary>
+        public Skeleton3D Skeleton { get; }
+
+        /// <summary>The model's clips.</summary>
+        public AnimationPlayer? Player { get; }
+
+        /// <summary>A new worker, or null without the copy of web/assets.</summary>
+        public static WorkerRig? Load()
+        {
+            var root = Shapes.Model(WorkerBlend.File, WorkerBlend.HeightM);
+            if (root == null)
+            {
+                return null;
+            }
+            if (First<Skeleton3D>(root) is not { } skeleton)
+            {
+                GD.PrintErr("[Worker] the model has no skeleton");
+                root.Free();
+                return null;
+            }
+            var rig = new WorkerRig(root, skeleton, First<AnimationPlayer>(root));
+            rig.OwnMaterials(root);
+            return rig;
+        }
+
+        /// <summary>The full animation name of the glTF clip <paramref name="clip"/>, or null.</summary>
+        public string? Clip(string clip) => Player?.GetAnimationList().FirstOrDefault(n => WorkerBlend.IsClip(n, clip));
+
+        /// <summary>The bone <paramref name="name"/> (as in the glb, e.g. <c>Wrist.R</c>), or -1.</summary>
+        public int Bone(string name)
+        {
+            static string Plain(string s) => s.Replace(".", "").Replace("_", "");
+            for (var i = 0; i < Skeleton.GetBoneCount(); i++)
+            {
+                if (Plain(Skeleton.GetBoneName(i)) == Plain(name))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Colours the materials: <paramref name="colour"/> gets the glb's material name and whether it is on the head; null = the model's own.</summary>
+        public void Paint(Func<string, bool, uint?> colour)
+        {
+            foreach (var (name, onHead, material, own) in _paint)
+            {
+                material.AlbedoColor = colour(name, onHead) is { } rgb ? Materials.Srgb(rgb) : own;
+            }
+        }
+
+        /// <summary>A glow over the whole body (black = none).</summary>
+        public void Glow(Color colour)
+        {
+            var on = colour.R + colour.G + colour.B > 0;
+            foreach (var (_, _, material, _) in _paint)
+            {
+                material.EmissionEnabled = on;
+                material.Emission = colour;
+            }
+        }
+
+        /// <summary>
+        /// A node on <paramref name="bone"/> whose axes and metres are those of <paramref name="frame"/> (an ancestor of
+        /// the model) in the skeleton's present pose, as player.js <c>holder</c>; null without the bone.
+        /// </summary>
+        public Node3D? Holder(string bone, Node3D frame)
+        {
+            var index = Bone(bone);
+            if (index < 0)
+            {
+                GD.PrintErr($"[Worker] bone missing: {bone}");
+                return null;
+            }
+            var pose = InFrame(frame) * Skeleton.GetBoneGlobalPose(index);
+            var attachment = new BoneAttachment3D { Name = "On " + bone.Replace('.', ' '), BoneName = Skeleton.GetBoneName(index) };
+            Skeleton.AddChild(attachment);
+            var holder = new Node3D
+            {
+                Name = "Holder",
+                Transform = pose.AffineInverse() * new Transform3D(Basis.Identity, pose.Origin),
+            };
+            attachment.AddChild(holder);
+            return holder;
+        }
+
+        /// <summary>The skeleton's transform in <paramref name="frame"/>, an ancestor of the model.</summary>
+        public Transform3D InFrame(Node3D frame)
+        {
+            var transform = Transform3D.Identity;
+            for (Node? n = Skeleton; n != null && n != frame; n = n.GetParent())
+            {
+                if (n is Node3D n3)
+                {
+                    transform = n3.Transform * transform;
+                }
+            }
+            return transform;
+        }
+
+        private void OwnMaterials(Node3D root)
+        {
+            foreach (var mesh in All<MeshInstance3D>(root))
+            {
+                if (mesh.Mesh == null)
+                {
+                    continue;
+                }
+                var onHead = mesh.Name.ToString().Contains("Head") || (mesh.GetParent()?.Name.ToString().Contains("Head") ?? false);
+                var names = SplitHands(mesh, onHead);
+                for (var i = 0; i < names.Count; i++)
+                {
+                    if (mesh.Mesh.SurfaceGetMaterial(i) is StandardMaterial3D shared)
+                    {
+                        var own = (StandardMaterial3D)shared.Duplicate();
+                        mesh.SetSurfaceOverrideMaterial(i, own);
+                        _paint.Add((names[i], onHead, own, own.AlbedoColor));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gives the hands of a body mesh their own surface (player.js <c>splitHands</c>) in a copy of the mesh, and
+        /// returns the material name of each surface.
+        /// </summary>
+        private List<string> SplitHands(MeshInstance3D node, bool onHead)
+        {
+            var mesh = node.Mesh;
+            var names = new List<string>();
+            for (var i = 0; i < mesh.GetSurfaceCount(); i++)
+            {
+                names.Add(mesh.SurfaceGetMaterial(i)?.ResourceName ?? "");
+            }
+            var skin = names.IndexOf("Skin");
+            if (onHead || skin < 0 || node.Skin == null || mesh is not ArrayMesh source)
+            {
+                return names;
+            }
+            var arrays = source.SurfaceGetArrays(skin);
+            var index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            var joints = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array();
+            var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length;
+            if (vertices == 0 || index.Length == 0 || joints.Length < 4 * vertices || weights.Length != joints.Length)
+            {
+                return names;
+            }
+            var isHand = Enumerable.Range(0, node.Skin.GetBindCount()).Select(b => WorkerHands.IsHandBone(BindName(node.Skin, b))).ToArray();
+            var (bare, hand) = WorkerHands.Split(index, joints, weights, joints.Length / vertices, j => j >= 0 && j < isHand.Length && isHand[j]);
+            if (hand.Length == 0 || bare.Length == 0)
+            {
+                return names;
+            }
+            var copy = new ArrayMesh();
+            void Add(Godot.Collections.Array surface, int from)
+            {
+                var eight = source.SurfaceGetFormat(from) & Mesh.ArrayFormat.FlagUse8BoneWeights;
+                copy.AddSurfaceFromArrays(source.SurfaceGetPrimitiveType(from), surface, null, null, eight);
+                copy.SurfaceSetMaterial(copy.GetSurfaceCount() - 1, source.SurfaceGetMaterial(from));
+            }
+            for (var i = 0; i < names.Count; i++)
+            {
+                var surface = i == skin ? arrays : source.SurfaceGetArrays(i);
+                if (i == skin)
+                {
+                    surface[(int)Mesh.ArrayType.Index] = bare;
+                }
+                Add(surface, i);
+            }
+            arrays[(int)Mesh.ArrayType.Index] = hand;
+            Add(arrays, skin);
+            names.Add(WorkerHands.GloveMaterial);
+            node.Mesh = copy;
+            return names;
+        }
+
+        private string BindName(Skin skin, int bind)
+        {
+            var name = skin.GetBindName(bind).ToString();
+            var bone = skin.GetBindBone(bind);
+            return name.Length > 0 ? name : bone >= 0 ? Skeleton.GetBoneName(bone) : "";
+        }
+
+        private static T? First<T>(Node node) where T : Node => All<T>(node).FirstOrDefault();
+
+        private static IEnumerable<T> All<T>(Node node) where T : Node
+        {
+            if (node is T found)
+            {
+                yield return found;
+            }
+            foreach (var child in node.GetChildren())
+            {
+                foreach (var deeper in All<T>(child))
+                {
+                    yield return deeper;
+                }
+            }
+        }
+    }
+
+    /// <summary>Turns the torso and the head on top of the clips (player.js <c>updateModel</c>'s overlays).</summary>
+    public partial class WorkerTurns : SkeletonModifier3D
+    {
+        /// <summary>The torso's bone.</summary>
+        public int Torso { get; set; } = -1;
+
+        /// <summary>The head's bone.</summary>
+        public int Head { get; set; } = -1;
+
+        /// <summary>The turns to show.</summary>
+        public WorkerMoves? Moves { get; set; }
+
+        public override void _ProcessModificationWithDelta(double delta)
+        {
+            if (GetSkeleton() is not { } skeleton || Moves is not { } m)
+            {
+                return;
+            }
+            Turn(skeleton, Torso, m.TorsoYaw, 0);
+            Turn(skeleton, Head, m.HeadYaw, m.HeadPitch);
+        }
+
+        private static void Turn(Skeleton3D skeleton, int bone, double yaw, double pitch)
+        {
+            if (bone >= 0 && (yaw != 0 || pitch != 0))
+            {
+                skeleton.SetBonePoseRotation(bone, skeleton.GetBonePoseRotation(bone)
+                    * new Quaternion(Vector3.Up, (float)yaw) * new Quaternion(Vector3.Right, (float)pitch));
+            }
+        }
+    }
+}

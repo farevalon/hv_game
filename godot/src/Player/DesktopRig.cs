@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Collections.Generic;
 using Godot;
 using HvGame.Rules;
 using HvGame.World;
@@ -31,12 +32,19 @@ namespace HvGame.Player
         private Node3D _pivot = null!;
         private Camera3D _camera = null!;
         private WorkerModel _worker = null!;
+        private ViewModel _view = null!;
 
         /// <summary>The action layer the rig shows (set by <see cref="Attach"/>).</summary>
         public GameActions Actions => _actions;
 
         /// <summary>The camera.</summary>
         public Camera3D Camera => _camera;
+
+        /// <summary>The player's body.</summary>
+        public WorkerModel Worker => _worker;
+
+        /// <summary>The arm and tool shown in first person.</summary>
+        public ViewModel ViewModel => _view;
 
         /// <summary>What the player aims at within reach (last frame; an <see cref="IAimTarget"/>), or null.</summary>
         public CollisionObject3D? Aimed { get; private set; }
@@ -70,6 +78,9 @@ namespace HvGame.Player
             rig.AddChild(rig._pivot);
             rig._camera = new Camera3D { Name = "Camera", Current = true, Fov = 70, Near = 0.05f, Far = 200 };
             rig._pivot.AddChild(rig._camera);
+            rig._view = new ViewModel();
+            rig._camera.AddChild(rig._view);
+            rig.Wire(actions.Game);
             return rig;
         }
 
@@ -93,7 +104,46 @@ namespace HvGame.Player
                 Input.MouseMode = Input.MouseModeEnum.Visible; // a dialog is open: the panels need the mouse
             }
             Place();
-            _worker.Animate(_actions.Speed, delta);
+            var game = _actions.Game;
+            var look = WorkerLook.Of(game.Equipped.Contains, game.Held);
+            _worker.Dress(look);
+            _view.Dress(look);
+            // The short animations stop behind a dialog, but the last ones still end once the run is finished.
+            var moveDt = _actions.Paused && !game.Finished ? 0 : delta;
+            _worker.Animate(_actions.Speed, delta, moveDt);
+            _view.Animate(_actions.View == ViewMode.First && !game.Dying, _actions.Speed, moveDt);
+        }
+
+        /// <summary>Plays the worker's animations on the rules' events (main.js <c>player.play</c>).</summary>
+        private void Wire(Game game)
+        {
+            game.On("vicinity", _ => _worker.Moves.Play(WorkerMove.Recoil));
+            game.On("outage", _ => _worker.Moves.Play(WorkerMove.LookAround));
+            game.On("respawn", _ => _worker.Moves.Reset());
+            game.On("sound", e =>
+            {
+                if (e.Args[0] as string == "success")
+                {
+                    _worker.Moves.Play(WorkerMove.Nod);
+                }
+            });
+            game.On("caseDone", e =>
+            {
+                if (e.Args[1] is CaseResult { Completed: true })
+                {
+                    _worker.Moves.Play(WorkerMove.ThumbsUp);
+                }
+            });
+            game.On("effect", e =>
+            {
+                var (index, target) = ((int)e.Args[0]!, e.Args[1] as string);
+                var move = WorkerMoves.For(game, index, target);
+                var at = target != null && index < game.Stations.Count && game.Stations[index]?.Targets.GetValueOrDefault(target) is { } p
+                    ? WorkerMoves.AngleTo(_actions.X, _actions.Z, _actions.Yaw, p.X, p.Z)
+                    : 0;
+                _worker.Moves.Play(move, at);
+                _view.Kick(move);
+            });
         }
 
         /// <summary>Places the body, the pivot and the camera from the action layer's pose.</summary>
