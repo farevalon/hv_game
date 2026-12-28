@@ -158,7 +158,12 @@ Two halves joined by one JSON file:
   show the mirror image. `rules/HvGame.SceneData` compiles the same files, `rules/HvGame.SceneData.Tests` tests them in `dotnet test rules`. Desktop runs use `SceneRun` (pure, the
   pool's axes) and `Scripts/Scene/SceneView` (GameObjects, one mesh per look and moving group); the player's public position and heading are the pool's, and what stops
   the player are footprints (`FootprintMover`), colliders serve only aim and camera (layer 8: camera only). Its materials for glow, transparency and letters are assets
-  in `Resources/Scene`. The tests' csproj links the pure Unity files and `Tests/EditMode/ScenePlayer.cs`: keep the list in step. No Asset Store files, licence files or credentials in the repository.
+  in `Resources/Scene`. The tests' csproj links the pure Unity files and `Tests/EditMode/ScenePlayer.cs`: keep the list in step. `Assets/Scripts/Ui/Desktop/` (T-418): the desktop
+  panels. `DesktopUi` (one panel, `GamePanelRegistry.Desktop`) shows what `Models/UiFlow` decides; `Models/` is free of UnityEngine and tested by
+  `rules/HvGame.UnityUi.Tests`; `Palette` and `Pictograms` equal Godot's (`tests/test_unity_desktop_ui.py`). Styles are `dt-*` classes in `UI/Desktop/Desktop.uss`,
+  colours as token classes. World places come only from `IDesktopWorld` in Unity's axes (`SceneWorld` over the pure `SceneLinks`; it draws the kiosk screen, the lit lamp
+  lens and C06's picture). Settings: `DesktopSettings.Current` (PlayerPrefs), graphics through `GraphicsChoice.Target`, `CursorLock.Free` = remote desktop mouse,
+  `Player/HeldMove`: a direction held through a dialog or a respawn must be let go once. No Asset Store files, licence files or credentials in the repository.
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
   (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
   page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`
