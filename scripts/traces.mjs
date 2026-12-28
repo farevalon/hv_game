@@ -19,7 +19,7 @@
 //   node scripts/traces.mjs --pool <cases.json> [--dir <parity folder>] [--check]
 //
 // It also writes tests/parity/viewmodels.json (T-191): thermal.js's C06 grid, palette, joint readings and deltaClass
-// at the pool's band edges, runLabel, and SCADA/task-panel snapshots of plain runs over every emergency of the pool.
+// at the pool's band edges, the C12 viewfinder (T-352: temperatures, label layout and texts), runLabel, and SCADA/task-panel snapshots of plain runs over every emergency of the pool.
 // Every trace carries snapshots of taskPanelModel, guideLabels/guideProgress and scadaModel at its checkpoints.
 //
 // The generator is deterministic: no clock, no Math.random; the same pool and code give byte-identical files.
@@ -53,7 +53,7 @@ const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
 const { selectRun } = await web("random.js");
 const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
 const { scadaModel } = await web("scada.js");
-const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass } = await web("thermal.js");
+const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder } = await web("thermal.js");
 
 /** main.js's APPROACH_M (not exported: main.js runs the game on import), read from its source so both stay in step. */
 function approachM() {
@@ -901,6 +901,61 @@ function overflowRun(pool, cases) {
   return { emergency: emergency.id, cases: cases.map((c) => c.id), outage: false, live, walk, snapshots: JSON.parse(JSON.stringify(snaps)) };
 }
 
+/**
+ * C12's live viewfinder (T-352): views drawn with thermal.js on the 480 × 360 canvas of hud.js, each with the
+ * temperatures over a grid (colours from the recorded temperature), viewfinderLabels with the fixed-width text estimate
+ * (0.6 × font size per character, as thermal.js measures where a context cannot) and every text drawViewfinder writes
+ * with its anchor, recorded from a context without measureText.
+ */
+function viewfinderViews(pool) {
+  const W = 480;
+  const H = 360;
+  const imgW = W - Math.round(W * 0.16);
+  const aspect = (W * 0.84) / H; // main.js VIEWFINDER_ASPECT
+  const row = (pairs, u0, v, du, r) => pairs.map(([label, c], i) => ({ label, c, u: u0 + (i - 1) * du, v, r }));
+  const phases = [["L1", 28], ["L2", 95], ["L3", 29]];
+  const c12 = pool.cases.find((c) => c.thermal && c.station === "ir_disconnector") ?? pool.cases.find((c) => c.thermal);
+  const views = [
+    { ambientC: 20, minC: 20, maxC: 100, aspect: 1.12, saved: false, hint: "X saves the reading.", spots: row(phases, 0.5, 0.5, 0.2, 0.04) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect: 1.12, saved: true, hint: "Reading stored with ambient and load.", spots: [] },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: true, hint: "Reading stored with ambient and load.", spots: row(phases, 0.5, 0.5, 0.2, 0.04) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: false, hint: "Compare the phases.", spots: row(phases, 0.97, 0.95, 0.03, 0.02) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: false, hint: "Compare the phases.", spots: row(phases, 0.02, 0.15, 0, 0.02) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: false, hint: "Compare the phases.", spots: row(phases, 0.4, 0.3, 0.055, 0.015) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: false, hint: "Point the camera at the equipment.", spots: [{ label: "L1", c: 30, u: 0.5, v: 0.5, r: 0.1 }] },
+    { ambientC: 20, minC: 20, maxC: 60, aspect, saved: false, hint: null, spots: row(phases.map(([l]) => [l, 40]), 0.5, -0.05, 0.1, 0.05) },
+  ];
+  if (c12) {
+    const t = c12.thermal;
+    const spots = row(t.phases.map((p) => [p.label, p.c]), 0.5, 0.45, 0.12, 0.05);
+    const hottest = Math.max(t.ambient_c + 20, ...spots.map((sp) => sp.c));
+    views.push({ ambientC: t.ambient_c, minC: Math.floor(t.ambient_c / 10) * 10, maxC: Math.ceil((hottest + 5) / 10) * 10, aspect, saved: false, hint: "Compare the phases. X saves the reading.", spots });
+  }
+  const measure = (text, px) => text.length * px * 0.6;
+  return views.map((view) => {
+    const norm = (c) => (c - view.minC) / (view.maxC - view.minC);
+    const grid = [];
+    for (let i = 0; i <= 8; i++) {
+      for (let j = 0; j <= 8; j++) {
+        const [u, v] = [i / 8, j / 8];
+        const c = viewfinderTemperature(u, v, view);
+        grid.push({ u, v, c, rgb: ironColour(norm(c)) });
+      }
+    }
+    for (const sp of view.spots) {
+      const c = viewfinderTemperature(sp.u, sp.v, view);
+      grid.push({ u: sp.u, v: sp.v, c, rgb: ironColour(norm(c)) });
+    }
+    const texts = [];
+    const g = new Proxy({}, {
+      get: (o, k) => (k === "fillText" ? (text, x, y) => texts.push({ text, x, y }) : k === "measureText" ? undefined : k in o ? o[k] : () => {}),
+      set: (o, k, v) => ((o[k] = v), true),
+    });
+    drawViewfinder(g, W, H, view);
+    return { w: W, h: H, view, grid, labels: viewfinderLabels(view.spots, imgW, H, measure), texts };
+  });
+}
+
 /** The thermal.js grid, palette, readings and bands, runLabel, and the SCADA runs. */
 export function viewModels(pool) {
   const t = THERMOGRAM;
@@ -926,6 +981,7 @@ export function viewModels(pool) {
       ...deltas.map((deltaK) => ({ deltaK, hotC: null, band: deltaClass(deltaK, thermography).id })),
       ...[critical - 0.01, critical, critical + 0.01].flatMap((hotC) => [0, edges[0]].map((deltaK) => ({ deltaK, hotC, band: deltaClass(deltaK, thermography, hotC).id }))),
     ],
+    viewfinder: viewfinderViews(pool),
     runLabels: [[42, null], [42, "v2.0"], [7, ""]].map(([seed, release]) => ({ seed, release, text: runLabel(seed, release) })),
     scadaRuns: scadaRuns(pool),
   };

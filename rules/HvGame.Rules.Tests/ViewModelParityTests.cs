@@ -77,6 +77,61 @@ namespace HvGame.Rules.Tests
             }
         }
 
+        private static ViewfinderView ReadView(JToken json) => new ViewfinderView(
+            json.Value<double>("ambientC"), json.Value<double>("minC"), json.Value<double>("maxC"), json.Value<double>("aspect"),
+            json["spots"]!.Select(s => new ViewfinderSpot(s.Value<string>("label")!, s.Value<double>("u"), s.Value<double>("v"), s.Value<double>("r"), s.Value<double>("c"))).ToList(),
+            json.Value<bool>("saved"), json.Value<string?>("hint"));
+
+        private static JObject Tag(ViewfinderText t) => new JObject { ["label"] = t.Label, ["x"] = t.X, ["y"] = t.Y, ["w"] = t.W };
+
+        /// <summary>C12 (T-352): the viewfinder's heat map, label layout and texts equal thermal.js's.</summary>
+        [Test]
+        public void TheViewfinderMatchesThermalJs()
+        {
+            var rows = Fixture["viewfinder"]!.ToList();
+            Assert.That(rows.Count, Is.GreaterThanOrEqualTo(8));
+            for (var k = 0; k < rows.Count; k++)
+            {
+                var row = rows[k];
+                var view = ReadView(row["view"]!);
+                var w = row.Value<double>("w");
+                var h = row.Value<double>("h");
+                foreach (var point in row["grid"]!)
+                {
+                    var u = point.Value<double>("u");
+                    var v = point.Value<double>("v");
+                    var c = point.Value<double>("c");
+                    Assert.That(Thermal.ViewfinderTemperature(u, v, view), Is.EqualTo(c).Within(TraceJson.Tolerance), $"view {k}: viewfinderTemperature({u}, {v})");
+                    TraceJson.AssertSame(point["rgb"], TraceJson.Ser(Thermal.IronColour(view.Norm(c))), $"view {k}: colour at ({u}, {v})");
+                }
+                var imgW = w - Game.JsRound(w * 0.16);
+                var layout = Thermal.ViewfinderLabels(view.Spots, imgW, h);
+                TraceJson.AssertSame(row["labels"]!["tags"], new JArray(layout.Tags.Select(Tag)), $"view {k}: tags");
+                TraceJson.AssertSame(row["labels"]!["readouts"], new JArray(layout.Readouts.Select(t =>
+                    new JObject { ["label"] = t.Label, ["text"] = t.Text, ["x"] = t.X, ["y"] = t.Y, ["w"] = t.W })), $"view {k}: readouts");
+                TraceJson.AssertSame(row["texts"], new JArray(Thermal.ViewfinderTexts(view, w, h).Select(t =>
+                    new JObject { ["text"] = t.Text, ["x"] = t.X, ["y"] = t.Y })), $"view {k}: texts");
+            }
+        }
+
+        [Test]
+        public void TheViewfinderViewIsMainJsComposition()
+        {
+            var spots = new List<ViewfinderSpot> { new ViewfinderSpot("L1", 0.4, 0.5, 0.05, 29), new ViewfinderSpot("L2", 0.5, 0.5, 0.05, 95) };
+            var view = Thermal.ViewfinderViewFor(spots, 20, saved: false);
+            Assert.That((view.MinC, view.MaxC, view.Aspect), Is.EqualTo((20.0, 100.0, 480 * 0.84 / 360)));
+            Assert.That(view.Hint, Is.EqualTo("Compare the phases. X saves the reading."));
+            var empty = Thermal.ViewfinderViewFor(new List<ViewfinderSpot>(), 24.5, saved: false);
+            Assert.That((empty.MinC, empty.MaxC, empty.Hint), Is.EqualTo((20.0, 50.0, "Point the camera at the equipment.")));
+            Assert.That(Thermal.ViewfinderViewFor(spots, 20, saved: true).Hint, Is.EqualTo("Reading stored with ambient and load."));
+            Assert.That(Thermal.ViewfinderSpotRadius(1), Is.EqualTo(0.1));
+            Assert.That(Thermal.ViewfinderSpotRadius(6), Is.EqualTo(0.03).Within(1e-12));
+            Assert.That(Thermal.ViewfinderSpotRadius(100), Is.EqualTo(0.015));
+            var texts = Thermal.ViewfinderTexts(view, 480, 360).Select(t => t.Text).ToList();
+            Assert.That(texts, Does.Contain("Max 95.0 °C (L2)").And.Contain("ΔT 66.0 K vs L1"));
+            Assert.That(texts.Any(t => t.Contains("critical", StringComparison.OrdinalIgnoreCase)), Is.False, "the player classifies the reading");
+        }
+
         [Test]
         public void RunLabelsMatchTaskpanelJs()
         {
