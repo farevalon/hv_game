@@ -63,6 +63,27 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void TheLegendEndsBeforeTheAlarmListAndBelowTheDiagram()
+        {
+            // In both shapes the drawing gets: the kiosk's screen and the full view.
+            foreach (var (w, h) in new[] { (W, H), (968, 470), (1400, 600) })
+            {
+                var marks = ScadaDrawing.Of(Scada.Model(TestRuns.Pair()), w, h, true, Measure);
+                var words = new[] { "closed", "open (amber: tripped)", "live (colour = voltage)", "off, not proven dead", "isolated" }
+                    .Select(t => marks.Single(m => m.Text == t)).ToList();
+                foreach (var m in words)
+                {
+                    Assert.That(m.X1 + Measure(m.Text, m.Width, false), Is.LessThan(w * 0.6), m.Text);
+                    Assert.That(m.Y1 + m.Width / 2, Is.LessThan(h), m.Text);
+                }
+                Assert.That(words.Select(m => m.Y1).Distinct().Count(), Is.EqualTo(2));
+                var top = words.Min(m => m.Y1 - m.Width / 2);
+                Assert.That(marks.Where(m => m.Kind == ScadaMarkKind.Line && m.Ink != "muted" && m.Y2 < words[0].Y1 - 1).Max(m => m.Y2),
+                    Is.LessThan(top), "no line of the diagram runs into it");
+            }
+        }
+
+        [Test]
         public void VoltagesHaveTheirColoursAndDeadLinesAreGreyOrDashed()
         {
             var game = TestRuns.Pair();
