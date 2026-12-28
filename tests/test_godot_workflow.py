@@ -196,3 +196,17 @@ def test_ci_plays_and_shows_the_stations_outside_release_v20(flow):
 
     assert outside <= {case.id for seed in seeds("--playthrough=") for case in select_run(pool, seed, None)[0]}
     assert outside == {select_run(pool, seed, None)[0][0].id for seed in seeds("--screenshot=")}
+
+
+def test_ci_shows_the_looks_of_t372(flow):
+    # The pictures the views save must be the ones the workflow checks; C10 and C09 (a ladder) need their own seeds.
+    site, stations = (next(r for r in runs(flow, "godot-test") if needle in r) for needle in ("--sign-views", "$views"))
+    assert "--look-views" in site and "--fall-views" in site
+    pool = load_pool(POOL_PATH)
+    for flag, case in (("--fall-views", "C09"), ("--look-views", "C10")):
+        seed = int(re.search(rf'"\$seed" = (\d+) \]; then views="{flag}"', stations).group(1))
+        assert select_run(pool, seed, None)[0][0].id == case
+    code = (ROOT / "godot" / "src" / "MainViews.cs").read_text(encoding="utf-8")
+    code += (ROOT / "godot" / "src" / "Main.cs").read_text(encoding="utf-8")
+    for name in ("kiosk", "fallen-first-person", "fall-ladder", "outage"):
+        assert f'"{name}"' in code or f'"-{name}.png"' in code, name

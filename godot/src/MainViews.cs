@@ -1,0 +1,155 @@
+#nullable enable
+
+using System;
+using System.Linq;
+using Godot;
+
+namespace HvGame
+{
+    /// <summary>CI's extra pictures of the looks of T-372 (<c>--screenshot</c> with <c>--look-views</c> or <c>--fall-views</c>).</summary>
+    public partial class Main
+    {
+        /// <summary>
+        /// With <c>--look-views</c>, from a camera of its own and without the UI: the worker with equipment and tool
+        /// (<c>-worker-front.png</c>, <c>-worker-side.png</c>), the view model (<c>-first-person.png</c>), the kiosk in the
+        /// emergency (<c>-kiosk.png</c>), its full view (<c>-scada.png</c>) and C10's casualty (<c>-casualty-*.png</c>).
+        /// </summary>
+        private async System.Threading.Tasks.Task LookViews(string file, Run.WorldRoot world,
+            Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var (game, actions) = (world.Run.Game, world.Actions);
+            var player = GetViewport().GetCamera3D();
+            var camera = new Camera3D { Fov = 50 };
+            AddChild(camera);
+            async System.Threading.Tasks.Task Look(Vector3 from, Vector3 to, string name)
+            {
+                camera.LookAtFromPosition(from, to);
+                camera.MakeCurrent();
+                Ui.Visible = false;
+                await frames(5);
+                Save(file.Replace(".png", $"-{name}.png"));
+                Ui.Visible = true;
+                player.MakeCurrent();
+            }
+            var held = game.Held;
+            var worn = new[] { "helmet", "face_shield", "gloves_class0", "arc_suit", "lv_tester" }.Where(i => !game.Equipped.Contains(i)).ToList();
+            foreach (var item in worn)
+            {
+                game.Equipped.Add(item);
+            }
+            game.Held = "lv_tester";
+            await frames(5);
+            var rig = world.Rig;
+            Vector3 Beside(float x, float y, float z) => rig.ToGlobal(new Vector3(x, y, z));
+            await Look(Beside(0.5f, 1.5f, -2.4f), Beside(0, 1, 0), "worker-front");
+            await Look(Beside(2.4f, 1.3f, -0.4f), Beside(0, 1, 0), "worker-side");
+            actions.View = Player.ViewMode.First;
+            await frames(10);
+            Save(file.Replace(".png", "-first-person.png"));
+            actions.View = Player.ViewMode.Third;
+            foreach (var item in worn)
+            {
+                game.Equipped.Remove(item);
+            }
+            game.Held = held;
+
+            if (world.Effects.Kiosk is { } display && world.Stations[game.EmergencyIndex] is { } kiosk)
+            {
+                display.Reduced = () => true; // the lamp glows steadily, so the picture never catches it dark
+                display.Alarm = true;
+                while (!display.LampLit)
+                {
+                    await frames(1);
+                }
+                var root = kiosk.Root;
+                await Look(root.ToGlobal(new Vector3(0.2f, 1.7f, 2.2f)), root.ToGlobal(new Vector3(0.2f, 1.5f, -0.2f)), "kiosk");
+                display.Alarm = false;
+                Ui.OpenScada();
+                await frames(10);
+                Save(file.Replace(".png", "-scada.png"));
+                Ui.Command(Player.UiKey.Pause); // closes it
+                await frames(5);
+            }
+            foreach (var built in world.Stations.Where(s => s?.Casualty != null).Select(s => s!))
+            {
+                Vector3 At(float x, float y, float z) => built.Root.ToGlobal(new Vector3(x, y, z));
+                await Look(At(2.0f, 1.7f, 1.6f), At(0, 1.1f, 0.3f), "casualty-stuck");
+                await Look(At(0.9f, 1.75f, 0.6f), At(0.15f, 1.5f, -0.1f), "casualty-fist");
+                foreach (var (target, name) in new[] { ("isolator", "down"), ("victim", "airway"), ("victim", "recovery") })
+                {
+                    built.Show(built.Plan.ApplyEffect(target));
+                    await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
+                    await Look(At(1.9f, 1.5f, 2.4f), At(0, 0.2f, 0.9f), $"casualty-{name}");
+                }
+            }
+            camera.QueueFree();
+        }
+
+        /// <summary>
+        /// With <c>--fall-views</c>: the electrocuted worker in slow motion (T-372): the arc without the full-view flash over
+        /// it (<c>-shock.png</c>), the fall, the body on the ground, after the respawn, and the ground in first person; in a
+        /// run with a ladder also the body fallen from it (<c>-fall-ladder.png</c>).
+        /// </summary>
+        private async System.Threading.Tasks.Task FallViews(string file, Run.WorldRoot world,
+            Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var (game, actions) = (world.Run.Game, world.Actions);
+            async System.Threading.Tasks.Task At(double seconds, string name, bool ui = true)
+            {
+                Ui.Visible = ui;
+                while (world.Rig.Struck.Elapsed is var t && t < seconds && (t >= 0 || game.Dying))
+                {
+                    await frames(1);
+                }
+                await frames(1);
+                Save(file.Replace(".png", $"-{name}.png"));
+                Ui.Visible = true;
+            }
+            async System.Threading.Tasks.Task Strike(HvGame.Rules.StationData station, double x, double z, double elevation)
+            {
+                game.Lives = HvGame.Rules.Game.MaxLives;
+                (actions.Mover.X, actions.Mover.Z, game.Elevation) = (x, z, elevation);
+                double Off(HvGame.Rules.LivePart p) =>
+                    Math.Pow((p.Box.Min.X + p.Box.Max.X) / 2 - x, 2) + Math.Pow((p.Box.Min.Z + p.Box.Max.Z) / 2 - z, 2);
+                var part = station.Live.OrderBy(Off).First();
+                actions.Yaw = Player.PlayerMotion.YawTowards(x, z, (part.Box.Min.X + part.Box.Max.X) / 2, (part.Box.Min.Z + part.Box.Max.Z) / 2);
+                actions.Pitch = -0.1;
+                await frames(5);
+                Engine.TimeScale = 0.1; // the slow software renderer must not skip a flash
+                game.Electrocute(part, game.Pool.Voltages[part.Voltage], x, z);
+                await frames(2);
+            }
+            async System.Threading.Tasks.Task Respawn()
+            {
+                Engine.TimeScale = 1;
+                while (game.Dying)
+                {
+                    await frames(1);
+                }
+                await frames(60);
+            }
+            var station = game.Stations.First(s => s is { Live.Count: > 0 })!;
+            await Strike(station, station.Approach.X, station.Approach.Z, 0);
+            await At(0.02, "shock", ui: false);
+            await At(0.85, "falling");
+            Engine.TimeScale = 0.5;
+            await At(1.8, "fallen");
+            await Respawn();
+            Save(file.Replace(".png", "-respawned.png"));
+            actions.View = Player.ViewMode.First;
+            await Strike(station, station.Approach.X, station.Approach.Z, 0);
+            Engine.TimeScale = 0.5;
+            await At(1.8, "fallen-first-person");
+            await Respawn();
+            actions.View = Player.ViewMode.Third;
+            if (game.Stations.FirstOrDefault(s => s is { Live.Count: > 0, Stands.Count: > 0 }) is { } high)
+            {
+                var stand = high.Stands!.Values.First();
+                await Strike(high, stand.X, stand.Z, 1.5);
+                Engine.TimeScale = 0.5;
+                await At(1.8, "fall-ladder");
+                await Respawn();
+            }
+        }
+    }
+}

@@ -436,11 +436,15 @@ screenshots.
   `--screenshot=<file.png>` (saves the start view, `<file>-station.png` and `<file>-pause.png`, then quits; with
   `--sign-views` also the site's signs from close up, `<file>-sign-*.png`; with `--fall-views` also an electrocuted
   worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person` and, with a ladder in the run,
-  `-fall-ladder`). CI runs the last one under
+  `-fall-ladder`; with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
+  the darkness after an outage). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
 - Electrocution (T-372): `src/Run/ElectrocutionLook.cs` gives the arc, the body and the camera as functions of the
   seconds since the strike, `src/Run/FallPlan.cs` the free place where the body lies and the side the camera looks
   from (both pure). The worker is on the ground after 1.5 s of the rules' 3.2 s; the fade to black starts at 2.5 s.
+- C10's casualty (T-372): `src/Stations/CasualtyRig.cs` (pure) turns v1's poses into bone rotations of Worker.glb;
+  `WorkerRig.BindBones`/`Pose` connect it to the skeleton. The height of each pose above the floor is a constant that
+  `CasualtyRigTests` checks against the skinned mesh of the real file.
 - Light and sky (T-361, T-376): `src/World/SceneLight.cs` holds version 3's own sun, haze and tone mapping, and
   `src/World/SkyImage.cs` paints the sky once as a panorama (about half a second at the start; no picture file). The
   renderer takes the reflections and part of the ambient light from it; the rest is an even fill. The horizon has

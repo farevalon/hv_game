@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using HvGame.Stations;
 using HvGame.World;
 
 namespace HvGame.Player
@@ -125,6 +126,57 @@ namespace HvGame.Player
                 }
             }
             return transform;
+        }
+
+        /// <summary>
+        /// Every bone in the pose the mesh was bound in, in the frame of <paramref name="frame"/> (an ancestor of the
+        /// model), metres. The clips and the skeleton's rests start from another pose.
+        /// </summary>
+        public IReadOnlyList<RigBone> BindBones(Node3D frame)
+        {
+            var bound = new Dictionary<string, Transform3D>();
+            foreach (var skin in All<MeshInstance3D>(Root).Select(m => m.Skin).Where(s => s != null))
+            {
+                for (var b = 0; b < skin.GetBindCount(); b++)
+                {
+                    bound[BindName(skin, b)] = skin.GetBindPose(b).AffineInverse();
+                }
+            }
+            Transform3D Bound(int bone)
+            {
+                if (bound.TryGetValue(Skeleton.GetBoneName(bone), out var at))
+                {
+                    return at;
+                }
+                var parent = Skeleton.GetBoneParent(bone);
+                return parent < 0 ? Skeleton.GetBoneRest(bone) : Bound(parent) * Skeleton.GetBoneRest(bone);
+            }
+            var toFrame = InFrame(frame);
+            return Enumerable.Range(0, Skeleton.GetBoneCount()).Select(i =>
+            {
+                var at = toFrame * Bound(i);
+                var turn = at.Basis.Orthonormalized().GetRotationQuaternion();
+                return new RigBone(Skeleton.GetBoneName(i), Skeleton.GetBoneParent(i),
+                    new(at.Origin.X, at.Origin.Y, at.Origin.Z), new(turn.X, turn.Y, turn.Z, turn.W));
+            }).ToList();
+        }
+
+        /// <summary>Puts the skeleton into the pose of <paramref name="casualty"/> (made of <see cref="BindBones"/>), whose frame is <paramref name="frame"/>.</summary>
+        public void Pose(CasualtyRig casualty, Node3D frame)
+        {
+            var toFrame = InFrame(frame);
+            var back = toFrame.AffineInverse();
+            var unit = 1 / toFrame.Basis.Scale.X; // skeleton units per metre
+            var turned = toFrame.Basis.Orthonormalized().GetRotationQuaternion().Inverse();
+            for (var i = 0; i < Skeleton.GetBoneCount(); i++)
+            {
+                var root = Skeleton.GetBoneParent(i) < 0;
+                var (p, q) = root ? casualty.Global(i) : (casualty.LocalAt(i), casualty.LocalTurn(i));
+                var (at, turn) = (new Vector3(p.X, p.Y, p.Z), new Quaternion(q.X, q.Y, q.Z, q.W).Normalized());
+                Skeleton.SetBonePosePosition(i, root ? back * at : at * unit);
+                Skeleton.SetBonePoseRotation(i, root ? turned * turn : turn);
+                Skeleton.SetBonePoseScale(i, Vector3.One);
+            }
         }
 
         private void OwnMaterials(Node3D root)

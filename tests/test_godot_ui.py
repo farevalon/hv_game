@@ -78,7 +78,9 @@ def test_scada_colours_equal_scadadraw_js():
     expected["info"] = re.search(r'info: "(#[0-9a-f]{6})"', js).group(1)
     expected["ok"] = re.search(r'EARTHED\|LOCKED/\.test\(f\) \? "(#[0-9a-f]{6})"', js).group(1)
     expected["logged"] = re.search(r'"logged" \? "(#[0-9a-f]{6})"', js).group(1)
-    block = re.search(r"ScadaInk = new Dictionary<string, string>\s*\{(.*?)\};", PALETTE_CS.read_text(encoding="utf-8"), re.S)
+    block = re.search(
+        r"ScadaInk = new Dictionary<string, string>\s*\{(.*?)\};", PALETTE_CS.read_text(encoding="utf-8"), re.S
+    )
     godot = dict(re.findall(r'\["(\w+)"\] = "(#[0-9A-F]{6})"', block.group(1)))
     assert godot == {key: value.upper() for key, value in expected.items()}
 

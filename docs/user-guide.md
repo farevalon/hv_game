@@ -604,11 +604,8 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 
 - **No full play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's full play
   test and the release v3.0.0 are still open.
-- **Worker:** the worker does not show the PPE you wear or the tool in your hand, and has no ladder pose or fall. An
-  electrocution shows the flash and a fade to black, without the lightning arc.
-- **Kiosk:** the SCADA screen is blank in the scene. Press `E` on it to read it as a list.
+- **Worker:** the worker has no pose of their own on a ladder; they stand on it.
 - **C06:** the heat map has no temperature scale.
-- **Alarm and outage:** the kiosk's alarm lamp does not blink, and the lights stay on in an outage.
 - **VR and the safety assistant** are not in the build.
 
 ## Privacy and cost

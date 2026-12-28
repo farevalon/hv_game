@@ -64,8 +64,8 @@ namespace HvGame.Stations
     /// <summary>
     /// The C10 casualty as pure data (stations.js:496-640 <c>CASUALTY_POSES</c>, <c>casualty()</c>): poses by joint
     /// directions in the figure's frame (feet at the origin, facing −z towards the panel, right hand at +x), blended by
-    /// quaternions, and the boxes that hang on the joints. This is v1's box figure; the rigged Worker.glb that v1 poses
-    /// over it in the browser is not ported. Each pose is lifted so that no box is below the floor, as v1 does
+    /// quaternions, and the boxes that hang on the joints. This is v1's box figure, shown only without
+    /// Worker.glb; else <see cref="CasualtyRig"/> puts the rigged worker into the same poses. Each pose is lifted so that no box is below the floor, as v1 does
     /// with the model.
     /// </summary>
     public sealed class CasualtyFigure
@@ -257,6 +257,9 @@ namespace HvGame.Stations
         /// <summary>What the casualty does now.</summary>
         public CasualtyState State { get; private set; } = CasualtyState.Stuck;
 
+        /// <summary>Share of the way into <see cref="State"/>, 0..1, eased.</summary>
+        public float Share { get; private set; } = 1;
+
         /// <summary>Sideways shake, metres (about 2 mm at 9.3 Hz while stuck).</summary>
         public double ShakeX { get; private set; }
 
@@ -271,6 +274,7 @@ namespace HvGame.Stations
             _progress = 0;
             _seconds = next switch { CasualtyState.Down => 0.9, CasualtyState.Airway => 0.5, _ => 0.8 };
             State = next;
+            Share = 0;
         }
 
         /// <summary>One frame of <paramref name="dt"/> seconds at time <paramref name="t"/>.</summary>
@@ -280,7 +284,8 @@ namespace HvGame.Stations
             {
                 _progress = Math.Min(1, _progress + dt / _seconds);
                 var p = _progress;
-                Figure.Blend(_from, _to, (float)(State == CasualtyState.Down ? p * p : p * p * (3 - 2 * p))); // a fall accelerates
+                Share = (float)(State == CasualtyState.Down ? p * p : p * p * (3 - 2 * p)); // a fall accelerates
+                Figure.Blend(_from, _to, Share);
             }
             var stuck = State == CasualtyState.Stuck;
             ShakeX = stuck ? 0.002 * Math.Sin(t * 2 * Math.PI * 9.3) : 0;
