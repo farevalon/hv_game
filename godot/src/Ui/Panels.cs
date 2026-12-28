@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -8,13 +9,23 @@ namespace HvGame.Ui
 {
     /// <summary>
     /// A dialog card (start, inventory, question, SCADA, summary, report, pause): centred in its parent with a
-    /// scrolling body. Layout uses anchors relative to the parent Control only, never the screen, so the same panel can
+    /// scrolling body and, below it, a footer whose buttons are always visible (T-371). Layout uses anchors relative to the parent Control only, never the screen, so the same panel can
     /// be drawn into a SubViewport on a VR quad (T-306).
     /// </summary>
     public partial class DialogPanel : PanelContainer
     {
         /// <summary>The card's content.</summary>
         public VBoxContainer Body { get; } = new VBoxContainer();
+
+        /// <summary>The buttons below the scrolling body; they wrap in a narrow card.</summary>
+        public HFlowContainer Footer { get; } = new HFlowContainer { Name = "Footer" };
+
+        /// <summary>The scrolling part of the card.</summary>
+        public ScrollContainer Scroll { get; } = new ScrollContainer
+        {
+            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true, // Tab scrolls to the focused control
+        };
 
         /// <summary>A card of 70 % of the parent's width and 86 % of its height.</summary>
         public DialogPanel() : this(0.7f, 0.86f) { }
@@ -29,12 +40,29 @@ namespace HvGame.Ui
             AnchorBottom = 1 - AnchorTop;
             OffsetLeft = OffsetRight = OffsetTop = OffsetBottom = 0;
             AddThemeStyleboxOverride("panel", UiTheme.Box("panel", Palette.PanelAlpha, UiTheme.SpaceL, "text-muted", 1));
-            var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-            AddChild(scroll);
+            var column = new VBoxContainer();
+            column.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+            AddChild(column);
+            column.AddChild(Scroll);
+            column.AddChild(Footer);
+            Separate(Footer);
             Body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             Body.AddThemeConstantOverride("separation", UiTheme.SpaceM);
-            scroll.AddChild(Body);
+            Scroll.AddChild(Body);
             Visible = false;
+        }
+
+        /// <summary>Empty the card before it is drawn again.</summary>
+        protected void Clear()
+        {
+            UiTheme.Clear(Body);
+            UiTheme.Clear(Footer);
+        }
+
+        private static void Separate(HFlowContainer row)
+        {
+            row.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
+            row.AddThemeConstantOverride("v_separation", UiTheme.SpaceS);
         }
 
         /// <summary>Add a label to the body.</summary>
@@ -45,11 +73,20 @@ namespace HvGame.Ui
             return label;
         }
 
-        /// <summary>A row of buttons at the end of the body.</summary>
-        protected HBoxContainer Actions(params Button[] buttons)
+        /// <summary>The buttons of the footer.</summary>
+        protected void Actions(params Button[] buttons)
         {
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+            foreach (var b in buttons)
+            {
+                Footer.AddChild(b);
+            }
+        }
+
+        /// <summary>A row of buttons in the body, wrapping in a narrow card.</summary>
+        protected HFlowContainer Row(params Button[] buttons)
+        {
+            var row = new HFlowContainer();
+            Separate(row);
             foreach (var b in buttons)
             {
                 row.AddChild(b);
@@ -58,19 +95,25 @@ namespace HvGame.Ui
             return row;
         }
 
-        /// <summary>The controls list of help.js as "key caps  text" lines.</summary>
-        protected void Controls()
+        /// <summary>The controls list of help.js as "key caps  text" lines, in the body or in <paramref name="into"/>.</summary>
+        protected void Controls(Container? into = null)
         {
-            Line("Controls", UiTheme.FontBody, "accent-held");
-            var grid = new GridContainer { Columns = 2 };
+            into ??= Body;
+            into.AddChild(UiTheme.Label("Controls", UiTheme.FontBody, "accent-held"));
+            // The texts take the width the keys leave: a wrapping label has no width of its own (as the report, T-360).
+            var grid = new GridContainer { Name = "Controls", Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
+            grid.AddThemeConstantOverride("v_separation", 0);
             foreach (var c in HowToPlay.Controls)
             {
                 var keys = UiTheme.Label(string.Join("  ", c.Keys.Select(k => $"[{k}]")), UiTheme.FontSmall, "accent-current", false);
+                keys.SizeFlagsVertical = SizeFlags.ShrinkBegin;
                 grid.AddChild(keys);
-                grid.AddChild(UiTheme.Label(c.Text, UiTheme.FontSmall));
+                var text = UiTheme.Label(c.Text, UiTheme.FontSmall);
+                text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                grid.AddChild(text);
             }
-            Body.AddChild(grid);
+            into.AddChild(grid);
         }
     }
 
@@ -86,6 +129,12 @@ namespace HvGame.Ui
         /// <summary>An option changed: sound, guide, reduce flashing.</summary>
         public event Action<string, bool>? OptionChanged;
 
+        /// <summary>Quit was pressed.</summary>
+        public event Action? Quit;
+
+        /// <summary>A large card: the stations and the controls fit side by side at 1280 x 720.</summary>
+        public StartScreen() : base(0.86f, 0.94f) { }
+
         /// <summary>The Start button (focused first).</summary>
         public Button Start { get; private set; } = null!;
 
@@ -95,23 +144,30 @@ namespace HvGame.Ui
         /// <summary>Show <paramref name="model"/> with the stored <paramref name="settings"/>.</summary>
         public void Show(StartModel model, UserSettings settings)
         {
-            UiTheme.Clear(Body);
+            Clear();
             Line(StartModel.Title, UiTheme.FontTitle);
             Line(StartModel.Intro);
-            Line($"{StartModel.CasesHeading} ({model.Run})", UiTheme.FontBody, "accent-held");
+            // The stations and the controls side by side, or one above the other in a narrow card.
+            var columns = new HFlowContainer { Name = "Columns" };
+            columns.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
+            columns.AddThemeConstantOverride("v_separation", UiTheme.SpaceM);
+            Body.AddChild(columns);
+            var left = Column(columns);
+            left.AddChild(UiTheme.Label($"{StartModel.CasesHeading} ({model.Run})", UiTheme.FontBody, "accent-held"));
             for (var i = 0; i < model.Cases.Count; i++)
             {
-                Line($"{i + 1}. {model.Cases[i]}");
+                left.AddChild(UiTheme.Label($"{i + 1}. {model.Cases[i]}"));
             }
-            Line(model.Emergency, UiTheme.FontSmall, "text-muted");
+            left.AddChild(UiTheme.Label(model.Emergency, UiTheme.FontSmall, "text-muted"));
             var seedRow = new HBoxContainer();
             seedRow.AddChild(UiTheme.Label("Seed", UiTheme.FontBody, "text", false));
             Seed = new LineEdit { Text = model.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture), CustomMinimumSize = new Vector2(180, 44), MaxLength = 10 };
             seedRow.AddChild(Seed);
             var use = UiTheme.Button("Use this seed");
             seedRow.AddChild(use);
-            Body.AddChild(seedRow);
-            var error = Line("", UiTheme.FontSmall, "zone-vicinity");
+            left.AddChild(seedRow);
+            var error = UiTheme.Label("", UiTheme.FontSmall, "zone-vicinity");
+            left.AddChild(error);
             void Apply()
             {
                 if (StartModel.ParseSeed(Seed.Text) is { } seed)
@@ -126,7 +182,7 @@ namespace HvGame.Ui
             }
             use.Pressed += Apply;
             Seed.TextSubmitted += _ => Apply();
-            Controls();
+            Controls(Column(columns));
             Line("View, sound, guide and flashing", UiTheme.FontBody, "accent-held");
             Option(StartModel.SoundLabel, settings.Sound, "sound");
             Option(StartModel.GuideLabel, settings.Guide, "guide");
@@ -134,15 +190,25 @@ namespace HvGame.Ui
             Line($"Clock: you have {model.Time} for the route (more steps, more time).", UiTheme.FontSmall);
             Start = UiTheme.Button("Start", primary: true);
             Start.Pressed += () => StartPressed?.Invoke();
-            Actions(Start);
+            var quit = UiTheme.Button("Quit");
+            quit.Pressed += () => Quit?.Invoke();
+            Actions(Start, quit);
             Line(StartModel.Disclaimer, UiTheme.FontSmall, "text-muted");
             Visible = true;
             Start.CallDeferred(Control.MethodName.GrabFocus);
         }
 
+        private static VBoxContainer Column(Container columns)
+        {
+            var column = new VBoxContainer { CustomMinimumSize = new Vector2(380, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            column.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+            columns.AddChild(column);
+            return column;
+        }
+
         private void Option(string text, bool on, string key)
         {
-            var box = new CheckBox { Text = text, ButtonPressed = on };
+            var box = new CheckBox { Text = text, ButtonPressed = on, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             box.AddThemeColorOverride("font_color", UiTheme.Token("text"));
             box.Toggled += value => OptionChanged?.Invoke(key, value);
             Body.AddChild(box);
@@ -161,12 +227,12 @@ namespace HvGame.Ui
         /// <summary>Show <paramref name="model"/>.</summary>
         public void Show(InventoryModel model)
         {
-            UiTheme.Clear(Body);
+            Clear();
             Line($"{InventoryModel.Title}  ·  {InventoryModel.Hint}", UiTheme.FontBody, "accent-held");
             foreach (var kind in new[] { InventoryModel.Ppe, InventoryModel.Tool })
             {
                 Line(model.TabCaption(kind), UiTheme.FontBody, "accent-current");
-                var grid = new GridContainer { Columns = 4 };
+                var grid = new GridContainer { Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
                 grid.AddThemeConstantOverride("v_separation", UiTheme.SpaceM);
                 foreach (var card in model.Cards(kind))
@@ -183,13 +249,21 @@ namespace HvGame.Ui
 
         private Control Card(InventoryCard card)
         {
-            var button = new Button { CustomMinimumSize = new Vector2(170, 140), TooltipText = card.Description, FocusMode = FocusModeEnum.All };
+            var smallest = new Vector2(170, 140);
+            var button = new Button
+            {
+                CustomMinimumSize = smallest, TooltipText = card.Description, FocusMode = FocusModeEnum.All,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
             var border = card.Unsuitable ? "zone-live" : card.On ? "zone-safe" : "text-muted";
             button.AddThemeStyleboxOverride("normal", UiTheme.Box("panel", 1, UiTheme.SpaceS, border, card.On || card.Unsuitable ? 3 : 1));
             button.AddThemeStyleboxOverride("hover", UiTheme.Box("panel", 1, UiTheme.SpaceS, "accent-held", 3));
             button.AddThemeStyleboxOverride("focus", UiTheme.Box("panel", 1, UiTheme.SpaceS, "accent-current", 3));
             var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            column.SetAnchorsPreset(LayoutPreset.FullRect);
+            column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, UiTheme.SpaceS);
+            // A button does not grow with its children: follow the height of the texts (the reason takes several lines).
+            column.MinimumSizeChanged += () => button.CustomMinimumSize =
+                new Vector2(smallest.X, Math.Max(smallest.Y, column.GetCombinedMinimumSize().Y + 2 * UiTheme.SpaceS));
             var icon = new PictogramView(56);
             icon.Set(card.Id, card.Unsuitable, true);
             column.AddChild(icon);
@@ -197,6 +271,10 @@ namespace HvGame.Ui
             var mark = UiTheme.Label(card.Unsuitable ? card.Warning : card.State, UiTheme.FontSmall);
             UiTheme.Style(mark, card.Unsuitable ? "inventory--unsuitable" : card.On ? "inventory--on" : "inventory--off");
             column.AddChild(mark);
+            if (card.Reason.Length > 0)
+            {
+                column.AddChild(UiTheme.Label(card.Reason, UiTheme.FontSmall));
+            }
             foreach (var child in column.GetChildren().OfType<Control>())
             {
                 child.MouseFilter = MouseFilterEnum.Ignore;
@@ -220,9 +298,8 @@ namespace HvGame.Ui
         /// <summary>Show <paramref name="model"/>.</summary>
         public void Show(QuestionModel model)
         {
-            UiTheme.Clear(Body);
-            Line(model.Question, UiTheme.FontBody + 2);
-            Button? first = null;
+            Clear();
+            var question = Line(model.Question, UiTheme.FontBody + 2);
             foreach (var option in model.Options)
             {
                 var mark = option.State == "right" ? "✓ " : option.State == "wrong" ? "✗ " : "";
@@ -239,7 +316,6 @@ namespace HvGame.Ui
                 var index = option.Index;
                 button.Pressed += () => Answered?.Invoke(index);
                 Body.AddChild(button);
-                first ??= button;
             }
             if (model.Answered)
             {
@@ -253,7 +329,11 @@ namespace HvGame.Ui
             else
             {
                 Line("Press 1-4 or click an answer.", UiTheme.FontSmall, "text-muted");
-                first?.CallDeferred(Control.MethodName.GrabFocus);
+                // The question takes the focus, not an option: Space or Enter, still held from play, must not answer.
+                // Tab goes on to the first option (without any focus Godot ignores Tab).
+                question.FocusMode = FocusModeEnum.All;
+                question.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+                question.CallDeferred(Control.MethodName.GrabFocus);
             }
             Visible = true;
         }
@@ -262,25 +342,42 @@ namespace HvGame.Ui
     /// <summary>The kiosk's SCADA screen full view (scadadraw.js as text rows): devices, states and the alarm list.</summary>
     public partial class ScadaPanel : DialogPanel
     {
+        private readonly List<Control> _blinking = new List<Control>();
         private string _key = "";
 
         /// <summary>Close was pressed.</summary>
         public event Action? Closed;
 
-        /// <summary>A wide card.</summary>
-        public ScadaPanel() : base(0.8f, 0.9f) { }
+        /// <summary>A wide card. Its Close button stays while the view changes, so a click on it is never lost.</summary>
+        public ScadaPanel() : base(0.8f, 0.9f)
+        {
+            Close = UiTheme.Button("Close (E or Esc)");
+            Close.Pressed += () => Closed?.Invoke();
+            Actions(Close);
+        }
+
+        /// <summary>The Close button.</summary>
+        public Button Close { get; }
 
         /// <summary>Show <paramref name="view"/>; <paramref name="blinkOn"/> is the active alarms' blink phase.</summary>
         public void Show(ScadaView view, bool blinkOn)
         {
             Visible = true;
-            var key = view.Key + blinkOn;
-            if (key == _key)
+            if (view.Key != _key)
             {
-                return;
+                _key = view.Key;
+                Redraw(view);
             }
-            _key = key;
+            foreach (var row in _blinking)
+            {
+                row.Modulate = new Color(1, 1, 1, blinkOn ? 1 : 0.45f);
+            }
+        }
+
+        private void Redraw(ScadaView view)
+        {
             UiTheme.Clear(Body);
+            _blinking.Clear();
             Line(view.Title, UiTheme.FontTitle - 6);
             Line(view.Status, UiTheme.FontBody, "accent-current");
             Line(ScadaView.Legend, UiTheme.FontSmall, "text-muted");
@@ -292,7 +389,9 @@ namespace HvGame.Ui
                 UiTheme.Style(swatch, row.SwatchClass, 1);
                 swatch.CustomMinimumSize = new Vector2(70, 0);
                 line.AddChild(swatch);
-                line.AddChild(UiTheme.Label(row.Text, UiTheme.FontSmall));
+                var text = UiTheme.Label(row.Text, UiTheme.FontSmall);
+                text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                line.AddChild(text);
                 Body.AddChild(line);
             }
             Line(view.AlarmHeading, UiTheme.FontBody, "accent-held");
@@ -308,16 +407,16 @@ namespace HvGame.Ui
                 var text = UiTheme.Label($"{alarm.Head}  {alarm.Text}", UiTheme.FontSmall);
                 text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 row.AddChild(text);
-                row.Modulate = alarm.Blinks && !blinkOn ? new Color(1, 1, 1, 0.45f) : new Color(1, 1, 1, 1);
+                if (alarm.Blinks)
+                {
+                    _blinking.Add(row);
+                }
                 Body.AddChild(row);
             }
             if (view.MoreLine.Length > 0)
             {
                 Line(view.MoreLine, UiTheme.FontSmall, "text-muted");
             }
-            var close = UiTheme.Button("Close (E or Esc)");
-            close.Pressed += () => Closed?.Invoke();
-            Actions(close);
         }
 
         /// <summary>Forget the drawn view (the next Show redraws).</summary>
@@ -333,7 +432,7 @@ namespace HvGame.Ui
         /// <summary>Show <paramref name="model"/>.</summary>
         public void Show(SummaryModel model)
         {
-            UiTheme.Clear(Body);
+            Clear();
             Line(model.Title, UiTheme.FontTitle - 6);
             var score = Line(model.Score, UiTheme.FontTitle);
             UiTheme.Style(score, model.Outage ? "report-verdict--failed" : null);
@@ -363,10 +462,13 @@ namespace HvGame.Ui
         /// <summary>A new random route.</summary>
         public event Action? NewRoute;
 
+        /// <summary>Quit the game.</summary>
+        public event Action? Quit;
+
         /// <summary>Show <paramref name="model"/>.</summary>
         public void Show(ReportModel model)
         {
-            UiTheme.Clear(Body);
+            Clear();
             Line(model.Title, UiTheme.FontTitle);
             var verdict = Line(model.Verdict, UiTheme.FontBody + 2);
             UiTheme.Style(verdict, model.Report.Passed && !model.Report.GameOver && !model.Report.TimeUp ? "report-verdict--passed" : "report-verdict--failed", 1);
@@ -401,7 +503,9 @@ namespace HvGame.Ui
             next.Pressed += () => NewRoute?.Invoke();
             var copy = UiTheme.Button("Copy seed");
             copy.Pressed += () => DisplayServer.ClipboardSet(model.CopyText(null));
-            Actions(again, next, copy);
+            var quit = UiTheme.Button("Quit");
+            quit.Pressed += () => Quit?.Invoke();
+            Actions(again, next, copy, quit);
             Visible = true;
             again.CallDeferred(Control.MethodName.GrabFocus);
         }
@@ -413,23 +517,40 @@ namespace HvGame.Ui
         /// <summary>Resume.</summary>
         public event Action? Resume;
 
-        /// <summary>Restart this route (confirmed).</summary>
-        public event Action? Restart;
+        /// <summary>A button that would lose the run: ask for confirmation.</summary>
+        public event Action<PauseConfirm>? Asked;
 
-        /// <summary>New random route (confirmed).</summary>
-        public event Action? NewRoute;
+        /// <summary>Yes in the confirmation.</summary>
+        public event Action? Confirmed;
+
+        /// <summary>Cancel in the confirmation.</summary>
+        public event Action? Cancelled;
+
+        private PauseConfirm _confirm;
+        private Action<PauseConfirm> _show = _ => { };
+
+        /// <summary>Show the confirmation <paramref name="confirm"/>, or the buttons again for none.</summary>
+        public void ShowConfirm(PauseConfirm confirm)
+        {
+            if (confirm != _confirm)
+            {
+                _confirm = confirm;
+                _show(confirm);
+            }
+        }
 
         /// <summary>Show <paramref name="model"/>.</summary>
         public void Show(PauseModel model)
         {
-            UiTheme.Clear(Body);
+            Clear();
             Line($"Paused {model.Run}", UiTheme.FontTitle);
             Line("The clocks are stopped while this screen is open.", UiTheme.FontSmall, "text-muted");
             var resume = UiTheme.Button("Resume", primary: true);
             resume.Pressed += () => Resume?.Invoke();
             var restart = UiTheme.Button("Restart this route");
             var fresh = UiTheme.Button("New random route");
-            var actions = Actions(resume, restart, fresh);
+            var quit = UiTheme.Button("Quit");
+            var actions = Row(resume, restart, fresh, quit);
             var confirm = new VBoxContainer { Visible = false };
             var question = UiTheme.Label("");
             var yes = UiTheme.Button("", primary: true);
@@ -440,24 +561,19 @@ namespace HvGame.Ui
             row.AddChild(no);
             confirm.AddChild(row);
             Body.AddChild(confirm);
-            Action? onYes = null;
-            void Ask(bool restartRoute)
+            restart.Pressed += () => Asked?.Invoke(PauseConfirm.Restart);
+            fresh.Pressed += () => Asked?.Invoke(PauseConfirm.NewRoute);
+            quit.Pressed += () => Asked?.Invoke(PauseConfirm.Quit);
+            yes.Pressed += () => Confirmed?.Invoke();
+            no.Pressed += () => Cancelled?.Invoke();
+            _confirm = PauseConfirm.None;
+            _show = asked =>
             {
-                question.Text = restartRoute ? PauseModel.RestartQuestion : PauseModel.NewRouteQuestion;
-                yes.Text = restartRoute ? "Yes, restart this route" : "Yes, new random route";
-                onYes = restartRoute ? () => Restart?.Invoke() : () => NewRoute?.Invoke();
-                actions.Visible = false;
-                confirm.Visible = true;
-                no.GrabFocus();
-            }
-            restart.Pressed += () => Ask(true);
-            fresh.Pressed += () => Ask(false);
-            yes.Pressed += () => onYes?.Invoke();
-            no.Pressed += () =>
-            {
-                confirm.Visible = false;
-                actions.Visible = true;
-                resume.GrabFocus();
+                question.Text = PauseModel.QuestionOf(asked);
+                yes.Text = PauseModel.YesOf(asked);
+                actions.Visible = asked == PauseConfirm.None;
+                confirm.Visible = !actions.Visible;
+                (actions.Visible ? resume : no).GrabFocus();
             };
             Line("Current task and goal", UiTheme.FontBody, "accent-held");
             foreach (var text in new[] { model.Station, model.Title, model.Goal, model.Step, model.Progress, model.Clocks })

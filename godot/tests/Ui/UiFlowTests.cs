@@ -286,6 +286,43 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void EscInAConfirmationCancelsItAndDoesNotResume()
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            var asked = 0;
+            var quit = 0;
+            flow.RunRequested += _ => asked++;
+            flow.QuitRequested += () => quit++;
+            flow.Start();
+            flow.AskPause(PauseConfirm.Restart);
+            Assert.That(flow.PauseConfirm, Is.EqualTo(PauseConfirm.None), "only on the pause screen");
+            foreach (var confirm in new[] { PauseConfirm.Restart, PauseConfirm.NewRoute, PauseConfirm.Quit })
+            {
+                flow.Command(UiKey.Pause);
+                flow.AskPause(confirm);
+                Assert.That(PauseModel.QuestionOf(confirm), Does.Contain("Your progress in this run is lost."));
+                Assert.That(PauseModel.YesOf(confirm), Does.StartWith("Yes, "));
+                flow.Command(UiKey.Pause);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Pause), "Esc cancels the confirmation only");
+                Assert.That(flow.PauseConfirm, Is.EqualTo(PauseConfirm.None));
+                flow.ConfirmPause();
+                flow.Command(UiKey.Pause);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the next Esc resumes");
+            }
+            Assert.That(asked + quit, Is.Zero, "nothing was confirmed");
+            flow.Command(UiKey.Pause);
+            flow.AskPause(PauseConfirm.Restart);
+            flow.ConfirmPause();
+            flow.AskPause(PauseConfirm.NewRoute);
+            flow.ConfirmPause();
+            Assert.That(asked, Is.EqualTo(2));
+            flow.AskPause(PauseConfirm.Quit);
+            flow.ConfirmPause();
+            Assert.That(quit, Is.EqualTo(1));
+        }
+
+        [Test]
         public void UiKeysFromTheInputLayerRouteToTheDialogs()
         {
             // T-338: GameActions raises the UI keys; UiFlow.Command is main.js's keydown for them.

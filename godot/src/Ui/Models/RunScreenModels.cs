@@ -64,6 +64,22 @@ namespace HvGame.Ui
             TaskPanel.RunLabel(seed, release);
     }
 
+    /// <summary>The pause screen's open confirmation (ui.js <c>pauseConfirm</c>).</summary>
+    public enum PauseConfirm
+    {
+        /// <summary>No confirmation: the buttons show.</summary>
+        None,
+
+        /// <summary>Restart this route?</summary>
+        Restart,
+
+        /// <summary>A new random route?</summary>
+        NewRoute,
+
+        /// <summary>Quit the game? (version 3 only: a browser tab has its own close button.)</summary>
+        Quit,
+    }
+
     /// <summary>
     /// The pause screen's view model (docs/unity-ui.md screen 15; taskpanel.js <c>pauseSummary</c> and ui.js
     /// <c>pauseTaskHtml</c>): the run, the current task and goal, the step, progress and the stopped clocks. Derived from
@@ -77,6 +93,27 @@ namespace HvGame.Ui
 
         /// <summary>ui.js <c>pauseConfirm("new")</c>.</summary>
         public const string NewRouteQuestion = "Start a new random route? Your progress in this run is lost.";
+
+        /// <summary>The question of the Quit button.</summary>
+        public const string QuitQuestion = "Quit the game? Your progress in this run is lost.";
+
+        /// <summary>The question of <paramref name="confirm"/>, or "".</summary>
+        public static string QuestionOf(PauseConfirm confirm) => confirm switch
+        {
+            PauseConfirm.Restart => RestartQuestion,
+            PauseConfirm.NewRoute => NewRouteQuestion,
+            PauseConfirm.Quit => QuitQuestion,
+            _ => "",
+        };
+
+        /// <summary>The confirming button of <paramref name="confirm"/>, or "".</summary>
+        public static string YesOf(PauseConfirm confirm) => confirm switch
+        {
+            PauseConfirm.Restart => "Yes, restart this route",
+            PauseConfirm.NewRoute => "Yes, new random route",
+            PauseConfirm.Quit => "Yes, quit",
+            _ => "",
+        };
 
         private PauseModel(string run, string station, string title, string goal, string step, string progress, string clocks)
         {

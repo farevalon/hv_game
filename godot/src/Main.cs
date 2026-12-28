@@ -104,7 +104,8 @@ namespace HvGame
             if (!_uiWired)
             {
                 _uiWired = true;
-                // A restart (same seed), a new route (null) or a typed seed: rebuild after the button's input is done.
+                // Quit; a restart (same seed), a new route (null) or a typed seed: rebuild after the button's input is done.
+                Ui.QuitRequested += () => GetTree().Quit();
                 Ui.RunRequested += next => Callable.From(() => StartRun(next ?? StartModel.NewSeed(new Random()))).CallDeferred();
             }
             var line = StartRun(seed);
