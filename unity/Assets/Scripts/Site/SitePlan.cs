@@ -275,7 +275,7 @@ namespace HvGame.Game
 
         /// <summary>
         /// The always-live background parts as rule input, in scene.js's order (per bushing: terminal, dropper; then
-        /// the conductors). The terminals at 2.3 m and the droppers are below <c>live_part_min_height_m</c>: the
+        /// the conductors). The terminals at 2.7 m and the droppers are below <c>live_part_min_height_m</c>: the
         /// documented exception of the unfenced transformer.
         /// </summary>
         public IReadOnlyList<LivePart> BackgroundLive()

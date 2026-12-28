@@ -188,7 +188,7 @@ export function createScene() {
 
 /**
  * Ground, the open central 24 kV installation (transformer + 5 m portal with conductors at 4.4 m; no fence: the
- * site is for skilled persons, and the bushings at 2.3 m are an open hazard within reach of a raised hand), and
+ * site is for skilled persons, and the bushing terminals at 2.7 m are above a raised hand and its 0.22 m), and
  * the perimeter fence with its gate. Returns {live, obstacles, fence, transformerMaterial, tank}: live parts as world
  * boxes, obstacles as meshes (footprints used for collision; they include the fence panels, also listed in
  * `fence`) and the transformer's own material (an emergency can make it glow without touching stations).
@@ -204,8 +204,8 @@ export function buildBackground(scene, layout) {
   scene.add(ground);
 
   // Transformer (tank z -0.1 to 1.3) with its bushings on the rear edge of the cover, towards the portal:
-  // terminals at 2.3 m, droppers up to the portal conductors. Standing behind the tank, a raised hand reaches the
-  // terminals' live working zone; the route keeps more than 4 m away.
+  // terminals at 2.7 m, droppers up to the portal conductors. Nobody on the ground reaches their live working zone (T-397),
+  // but behind the tank one stands in the vicinity zone; the route keeps more than 4 m away.
   const transformerMaterial = MAT.transformer.clone();
   const tank = box(2.0, 1.8, 1.4, transformerMaterial, 0, 0, 0.6);
   scene.add(tank);
@@ -220,11 +220,11 @@ export function buildBackground(scene, layout) {
   }
   const bushingZ = 0.0;
   for (const x of [-0.6, 0, 0.6]) {
-    scene.add(insulator(0.06, 0.5, x, 1.8, bushingZ));
-    const terminal = box(0.12, 0.2, 0.12, MAT.live, x, 2.3, bushingZ);
+    scene.add(insulator(0.06, 0.9, x, 1.8, bushingZ));
+    const terminal = box(0.12, 0.2, 0.12, MAT.live, x, 2.7, bushingZ);
     scene.add(terminal);
     live.push({ label: "transformer bushing", voltage: "hv24", mesh: terminal });
-    const dropper = box(0.03, 2.0, 0.03, MAT.live, x, 2.5, bushingZ - 0.02);
+    const dropper = box(0.03, 1.6, 0.03, MAT.live, x, 2.9, bushingZ - 0.02);
     scene.add(dropper);
     live.push({ label: "24 kV dropper", voltage: "hv24", mesh: dropper });
   }

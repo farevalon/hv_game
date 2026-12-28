@@ -170,7 +170,7 @@ Two halves joined by one JSON file:
   `findAimed`. Camera data never reaches `Game`.
   `Assets/Scripts/Site/` (T-87): `SitePlan` is the greybox site as data from the pool's `layout` (ground, fence 2.0 m
   with the gate at `layout.start`, the route line start → approaches → start, the unfenced transformer with its
-  bushings at 2.3 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
+  bushings at 2.7 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
   traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
   sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up. `ShapeMeshes` (pure)
   generates v1's shapes at real size with UVs in metres (T-276: the rounded housing of tank and cabinet-coloured
@@ -330,7 +330,8 @@ Two halves joined by one JSON file:
   `DesktopInput`), `GameActions` (the one layer that calls the rules for the player: look, `FootprintMover` (controls.js
   `tryMove`/`pushOut` over the plans' footprints, so `Bumped` is what game.js's contact rule expects), E/X/Q/1-9/wheel/C,
   `Game.Update(dt, x, z, bumped)`, pause = dt 0; tests drive it headless), `PlayerMotion`/`ThirdPersonCamera`/
-  `WorkerBlend` (controls.js and player.js maths), `DesktopRig` (CharacterBody3D, third person pulled in by a ray along
+  `WorkerBlend` (controls.js and player.js maths), `Smooth` (T-399: the drawn pose between physics frames, spread remote
+  pointer, soft start and stop; the rules get the exact feet), `DesktopRig` (CharacterBody3D, third person pulled in by a ray along
   `ThirdPersonCamera.Direction(pitch)` turned by the rig's yaw only, V first person, pointer captured only in play,
   never by a click while paused; the wheel goes through the InputMap actions `cycle_next`/`previous_tool`) and `WorkerModel` (Worker.glb at 1.8 m, idle/walk/run
   AnimationTree; capsule stand-in without the copy). `src/Run/`: `RunPlan` (site + stations + the rules' `Game` for a
@@ -394,8 +395,9 @@ Invariants that span files:
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
   must keep unprotected live parts ≥ `live_part_min_height_m` (3.0 m) and structures ≤ 5 m. Deliberate exception: the
-  central background transformer is unfenced (expert-only site); its bushing terminals at 2.3 m on the rear edge of
-  the cover are an open hazard a raised hand behind the tank can reach. Keep the route and every station approach
+  central background transformer is unfenced (expert-only site); its bushing terminals are at 2.7 m
+  (T-397), below the stations' 3.0 m but above the standard's H of 2.5 m: nobody on the ground reaches their live working zone;
+  behind the tank one is in the vicinity zone, and E on a terminal is still a touch. Keep the route and every station approach
   outside its zones (a Node test checks the route clearance).
 - **Only the perimeter fence**: it makes the whole section the closed electrical operating area (C09, station
   `operating_area`). Stations must not add fences and must stay inside the fence line at every slot; the kiosk stands

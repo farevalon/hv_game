@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format follows
   larger in first person, and gloves have a rolled cuff.
 - T-396: every tool and PPE item has its own picture in the inventory, a vector drawing of what the worker wears or holds,
   rendered at the screen's pixels.
+- T-397: the terminals of the central transformer are at 2.7 m instead of 2.3 m, in the browser game and in versions 2 and 3 of the code. You can
+  walk behind the tank without being electrocuted; without the full 24 kV PPE the warning and the penalty stay.
 - T-395: real-looking levers, padlocks, relay, telephone, sealing ends, tubes and bars in place of coloured blocks, door leaves with
   louvres, locks and rating plates, steel profiles on foot plates, even paint, and kiosk boards that no longer overlap. Rules, colliders
   and aim areas are unchanged, and no station needs more draw calls: plain small parts share one material.
