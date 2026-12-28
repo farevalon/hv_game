@@ -7,7 +7,6 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Version 1.1: RAG safety assistant (T-313–T-317, review fixes T-321–T-334) ([#86](https://github.com/farevalon/hv_game/pull/86), not merged yet)
-- T-335: the access-code field shows only while the server needs a code (CSS `display: block` overrode `hidden`; found by the tester).
 
 #### Added
 
@@ -89,6 +88,7 @@ All notable changes to this project are documented here. The format follows
 - T-333: a usage-log write that fails in `ask`'s `finally` is logged and never replaces the answer or the original
   `TimeoutError`/provider error (`UsageMeter.write` also logs an unwritable path instead of ignoring it).
 - T-334: `HVGAME_FAILED_CODES_PER_HOUR` must be at least 2, so the per-visitor cap is always below the global one;
+- T-335: the access-code field shows only while the server needs a code (CSS `display: block` overrode `hidden`; found by the tester).
   `docs/deploy-v11.md` says the rate limit counts by visitor key (an IPv6 address by its /64).
 
 #### Usage
