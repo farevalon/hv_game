@@ -28,6 +28,26 @@ The programs are not signed, so Windows may ask before the first start.
 
 The browser build of the same project still plays C01 and E04 only, when its address names no release.
 
+## Screens and help
+
+The desktop has the panels of the Godot version. Version 2 in the browser keeps its own.
+
+| Key | Panel |
+|---|---|
+| `T` | task panel: the current step first, then the station, its steps, the route and the clock |
+| `I` | inventory with a picture of every tool and piece of PPE |
+| `E` on the kiosk | the SCADA diagram in full; `E` or `Esc` closes it |
+| `Esc` | pause: the task, the route, options, all keys and the zones |
+
+- **Start screen:** type a seed, choose a release or all cases, and set the options. They are stored and are also on the pause screen.
+- **Options:** view, full screen, graphics quality, 3D resolution, sound, Guide me, Reduce flashing, remote desktop mouse. Quality and resolution
+  are stored, but change nothing before task T-420.
+- **Guide me** numbers the stations. A disc marks the next one and a cone the target of the current step.
+- **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it recognises a remote desktop.
+
+The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Models/UiFlow` decides. Everything in `Models/` is free of Unity, so
+`dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes.
+
 ## Builds and checks
 
 `.github/workflows/unity-desktop.yml` builds both programs in one job with the Editor image `windows-mono`. It is separate from `unity.yml`, which
