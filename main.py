@@ -28,6 +28,7 @@ from hv_game.cases.loader import EXPORT_PATH, ROOT, UNITY_EXPORT_PATH, export_po
 from hv_game.kanban.health import LOG_ENV, health_from_env
 from hv_game.kanban.live import live_board
 from hv_game.kanban.monitor import Monitor
+from hv_game.scene_data import export_scene
 from hv_game.server.security import host_name
 
 WEB_DIR = ROOT / "web"
@@ -50,10 +51,15 @@ CONTENT_ENCODINGS = {".br": "br", ".gz": "gzip"}
 def build() -> list[Path]:
     """Validate the case pool and write it for both games: ``web/data/cases.json`` and the Unity StreamingAssets copy.
 
-    Both pool files have the same content (the whole pool; each game picks the release at run time).
+    Both pool files have the same content (the whole pool; each game picks the release at run time). Unity also gets the
+    scene data (``scene.json``, docs/scene-data.md).
     """
     pool = load_pool()
-    return [export_pool(pool, EXPORT_PATH), export_pool(pool, UNITY_EXPORT_PATH)]
+    return [
+        export_pool(pool, EXPORT_PATH),
+        export_pool(pool, UNITY_EXPORT_PATH),
+        export_scene(UNITY_EXPORT_PATH.with_name("scene.json")),
+    ]
 
 
 BOARD = ROOT / "kanban" / "board.json"

@@ -3,6 +3,7 @@
     "rootNamespace": "HvGame.Game",
     "references": [
         "HvGame.Rules",
+        "HvGame.SceneData",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

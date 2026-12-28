@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Unity game's scene data (unity/Assets/Scripts/SceneData, T-414), compiled here as Unity compiles it
+       (netstandard2.1, C# 9, no engine), so that `dotnet test rules` checks it without a Unity Editor. The sources stay
+       in the Unity project; this folder holds only the project file. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <RootNamespace>HvGame.SceneData</RootNamespace>
+    <AssemblyName>HvGame.SceneData</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The version Unity's package ships: see HvGame.Rules.csproj. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Scripts/SceneData/**/*.cs" LinkBase="SceneData" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HvGame.SceneData.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HvGame.Rules/HvGame.Rules.csproj" />
+  </ItemGroup>
+</Project>

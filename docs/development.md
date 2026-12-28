@@ -218,7 +218,7 @@ unity/
   Studio) and the built-in modules the game may use; Collab and unused modules (2D physics, terrain, cloth, vehicles,
   wind, video, AI navigation, analytics, ...) are removed to keep the WebGL build small. UI Toolkit is the built-in
   `com.unity.modules.uielements`; uGUI is removed (nothing depends on it, the UI is UI Toolkit only).
-- `Assets/StreamingAssets/` holds the pool `cases.json` (written by `uv run hv-game export --unity`, gitignored);
+- `Assets/StreamingAssets/` holds the pool `cases.json` and the scene `scene.json` (written by `uv run hv-game export --unity`, gitignored);
   its `README.md` keeps the folder and its GUID in git.
 - **The rules as a local package:** `"com.hvgame.rules": "file:../../rules/HvGame.Rules"` (relative to
   `unity/Packages/`). Unity compiles the same sources as `dotnet test rules` and resolves its dependency
@@ -268,7 +268,7 @@ it locally when needed. Results and logs go to `unity/Logs/` (`results-<platform
 To work in the Editor, open `unity/` in Unity Hub or with `unity open unity` (accept the Editor terms once when
 asked). Always open the `unity/` folder, never the repository root.
 
-### Case data for the Unity game
+### Case and scene data for the Unity game
 
 The Unity game reads the same pool JSON as the web game from `unity/Assets/StreamingAssets/cases.json`.
 `uv run hv-game export --unity` writes it (byte-identical to `web/data/cases.json`), `main.py` writes both files on
@@ -276,6 +276,23 @@ every start, and `uv run hv-game export --unity --check` fails when the copy is 
 release subset (`releases` in the pool); the game picks the release at run time, like `/play/?release=`, so there is
 no `--release` on export. The file and the `.meta` Unity creates for it are gitignored: run the export before opening
 the project or starting a batchmode run (the CI Unity job does the same).
+
+The same command copies the [scene data](scene-data.md) `tests/parity/scene.json` to `StreamingAssets/scene.json`, also
+gitignored and covered by `--check`. The code for it is `Assets/Scripts/SceneData/`, an assembly without Unity types:
+
+| Class | Does |
+|---|---|
+| `SceneLoader` | reads the file into `SceneFile`; an unknown, missing, doubled or null field, a value of another kind or a name that points to nothing is an error that names its place |
+| `StationScene` | one case at one slot: parts, colliders, aim boxes and balls, ladders, connections, obstacles and `Data()`, the rules' input; `ApplyEffect(target)` moves on to the state after a step |
+| `SiteScene` | the parts and obstacles of the site, and the background live parts for the rules |
+| `SceneAxes` | the only conversion to Unity's axes, and back |
+
+All places are in the pool's axes until `SceneAxes` converts them. The game does not draw from this data yet; the hand-written templates in
+`Assets/Scripts/Stations` and `Assets/Scripts/Site` still do, and they show the mirror image, so do not mix the two.
+
+`dotnet test rules` also compiles these files (`rules/HvGame.SceneData`, as Unity does: C# 9, no engine) and tests them
+(`rules/HvGame.SceneData.Tests`): the station input equals every recorded trace within 0.000006 m, half of the file's last decimal and the
+rounding of three.js, and every trace plays the same on it.
 
 ### Boot scene and start screen
 

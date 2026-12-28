@@ -25,6 +25,8 @@ wheels/
 web/data/cases.json
 unity/Assets/StreamingAssets/cases.json
 unity/Assets/StreamingAssets/cases.json.meta
+unity/Assets/StreamingAssets/scene.json
+unity/Assets/StreamingAssets/scene.json.meta
 # No longer written (T-328); ignored so old local copies are never committed or published.
 web/data/knowledge.json
 web/data/prompts.json

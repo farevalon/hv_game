@@ -5,8 +5,9 @@ import json
 import pytest
 
 import main as entry
-from hv_game import cli
+from hv_game import cli, scene_data
 from hv_game.cases.loader import pool_to_json
+from hv_game.scene_data import SCENE_PATH
 
 
 def test_validate(capsys):
@@ -83,6 +84,33 @@ def test_export_unity_check(monkeypatch, tmp_path, capsys):
     assert "out of date" in err and "hv-game export --unity" in err
 
 
+def test_export_unity_copies_the_scene(monkeypatch, tmp_path, capsys):
+    unity = tmp_path / "StreamingAssets" / "cases.json"
+    scene = unity.with_name("scene.json")
+    monkeypatch.setattr(cli, "UNITY_EXPORT_PATH", unity)
+    assert cli.main(["export", "--unity"]) == 0
+    assert scene.read_bytes() == SCENE_PATH.read_bytes()  # one source, copied as it is
+    assert str(scene) in capsys.readouterr().out
+    assert cli.main(["export", "--unity", "--check"]) == 0
+    scene.write_text(scene.read_text(encoding="utf-8").replace("Cabinet left", "Cabinet", 1), encoding="utf-8")
+    assert cli.main(["export", "--unity", "--check"]) == 1  # stale
+    assert "scene.json is out of date: run `hv-game export --unity`" in capsys.readouterr().err
+    scene.unlink()
+    assert cli.main(["export", "--unity", "--check"]) == 1
+    assert "scene.json is missing" in capsys.readouterr().err
+
+
+def test_a_wrong_scene_is_not_exported(monkeypatch, tmp_path, capsys):
+    wrong = tmp_path / "scene.json"
+    wrong.write_text('{"format": 1}', encoding="utf-8")
+    monkeypatch.setattr(scene_data, "SCENE_PATH", wrong)
+    unity = tmp_path / "StreamingAssets" / "cases.json"
+    monkeypatch.setattr(cli, "UNITY_EXPORT_PATH", unity)
+    assert cli.main(["export", "--unity"]) == 1
+    assert "cannot export the scene" in capsys.readouterr().err
+    assert not unity.with_name("scene.json").exists()
+
+
 def test_export_godot_writes_the_godot_data_file(monkeypatch, tmp_path, capsys, pool):
     godot = tmp_path / "godot" / "data" / "cases.json"  # folders do not exist yet
     monkeypatch.setattr(cli, "GODOT_EXPORT_PATH", godot)
@@ -133,6 +161,7 @@ def test_main_builds_without_serving(monkeypatch, tmp_path, pool):
     assert entry.main(["--no-serve"]) == 0
     assert web.read_text(encoding="utf-8") == pool_to_json(pool)
     assert unity.read_bytes() == web.read_bytes()
+    assert unity.with_name("scene.json").read_bytes() == SCENE_PATH.read_bytes()
     assert served == []
     unity.unlink()
     web.unlink()

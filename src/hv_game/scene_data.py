@@ -812,6 +812,20 @@ def load_scene(path: Path = SCENE_PATH) -> Scene:
     return Scene.model_validate_json(path.read_text(encoding="utf-8"))
 
 
+def export_scene(path: Path, source: Path | None = None) -> Path:
+    """Copy the checked scene unchanged to ``path`` (the Unity game's StreamingAssets); returns ``path``."""
+    source = source or SCENE_PATH
+    load_scene(source)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(source.read_bytes())
+    return path
+
+
+def scene_is_current(path: Path, source: Path | None = None) -> bool:
+    """True if ``path`` is an exact copy of the scene."""
+    return path.is_file() and path.read_bytes() == (source or SCENE_PATH).read_bytes()
+
+
 def difference(a: object, b: object, where: str = "") -> str | None:
     """Where two parsed files differ first, numbers within :data:`TOLERANCE`; None if they are the same."""
     if isinstance(a, dict) and isinstance(b, dict):
