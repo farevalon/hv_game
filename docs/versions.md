@@ -60,7 +60,8 @@ build from `main`, checked in the code, and changes with it.
 | First and third person (V), worker model | yes | yes (v1's worker) | yes (v1's worker) |
 | Worker animations | idle, walk, run, interact, ladder pose, electrocution | idle, walk, run, electrocution fall | idle, walk, run |
 | Held tool shown in first person | yes | no | no |
-| CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) | yes (no roughness maps) |
+| CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) | yes, with its own sky, sun, reflections and haze (no roughness maps) |
+| Graphics quality setting | no | no | low, medium, high |
 | Rounded housings, shed insulators, radiators, props | yes | yes | insulators, radiators and props yes; housings are plain boxes |
 | Portal masts | square, 0.25 m | round, by decision of the maintainer (2026-12-24); the collider stays the 0.25 m square box, so the player stops up to about 5 cm from the round surface at its corners | round, as version 2; same collider |
 | Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder | screen flash, C11 flames and smoke, overheat glow, C06 heat map (without scale and labels), static smoke at the kiosk; no lightning arc |
@@ -69,6 +70,11 @@ build from `main`, checked in the code, and changes with it.
 | Input | keyboard and mouse | keyboard and mouse, gamepad bindings | keyboard and mouse, gamepad bindings |
 | Delivery | static files, no build step (`/play/`, `/v1/play/`) | WebGL build of about 14 MB, built by CI; served locally by `main.py` at `/unity/` | Windows program (about 200 MB unpacked), built by CI; no release yet |
 | Tests | Node tests of the pure modules, pytest | NUnit edit-mode and play-mode tests, trace parity, headless WebGL play-through in CI | NUnit tests with trace parity, tests in the Godot runtime, play-through of the Windows build in CI |
+
+**Version 3 looks different on purpose** (maintainer request, 2026-12-28, T-376). The desktop game shall look better than the
+browser game, so version 1 is no longer its model for sky, light and surfaces: version 3 has a sky with clouds and sun,
+a lower sun with longer shadows, reflections, and haze that starts further away. Not changed: the rules, all distances
+and positions, colliders, and the colours that carry a meaning (signs, zones, live parts, earthed parts).
 
 Everything version 2.0.0 left out is listed in [Future features](future-features.md). What a player of version 3 will
 miss is in the [user guide](user-guide.md#known-limits-version-3).

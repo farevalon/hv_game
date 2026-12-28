@@ -115,6 +115,8 @@ def test_option_labels_equal_index_html():
     names = ("OptionsHeading", "ThirdPersonLabel", "FirstPersonLabel", "SoundLabel", "GuideLabel", "ReduceFlashLabel")
     for name in names:
         text = re.search(rf'\b{name} = "([^"]+)"', cs).group(1)
+        if name == "OptionsHeading":
+            text = text.replace(", graphics", "")  # only version 3 has the graphics quality (T-376)
         assert page.count(text) >= 2, f"{name}: not on the start and the pause screen of version 1"
 
 

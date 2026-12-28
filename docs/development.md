@@ -436,16 +436,27 @@ screenshots.
   `--screenshot=<file.png>` (saves the start view, `<file>-station.png` and `<file>-pause.png`, then quits; with
   `--sign-views` also the site's signs from close up, `<file>-sign-*.png`). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
-- Light (T-361): `src/World/SceneLight.cs` holds scene.js's light and tone mapping values and converts them for the
-  Compatibility renderer: intensity / π, the exposure for the same ACES input, a white point that divides by 1, and
-  0.22 of the sun's energy, because the renderer adds a shadow-casting light after the sRGB encoding (its only
-  approximation: in the model, dark, middle and light texels of the sunlit surfaces are within 13 of 255 of v1's; shade
-  within 2). `WorldRoot` turns the environment's adjustments on at neutral values: only then does the renderer tone-map
-  after the lights are summed; otherwise sunlit textures get twice the contrast and the walkway burns out. The price: the
-  frame holds at most 1 before the tone mapping, shown as 228, so white signs and the yellow route line are softer.
-  `SceneLightTests` compute both renderers' colours, `tests/test_godot_lighting.py` compares the values with scene.js.
-  Change the values there and not by eye from a screenshot. v1 draws sky, fog, signs, route line, flames, C06's thermogram and
-  C10's sparks outside the tone mapping; `SceneLight.Displayed` gives the input that Godot's tone mapping shows as that colour (T-348).
+- Light and sky (T-361, T-376): `src/World/SceneLight.cs` holds version 3's own sun, haze and tone mapping, and
+  `src/World/SkyImage.cs` paints the sky once as a panorama (about half a second at the start; no picture file). The
+  renderer takes the reflections and half of the ambient light from it; the other half is an even fill. The horizon has
+  exactly the fog's colour and the fog does not touch the sky, so the ground fades into it. The renderer adds a
+  shadow-casting light after the sRGB encoding of the rest, so only `SunShare` (0.22) of the sun's strength goes in: a
+  fit against a correct linear sum, within 17 of 255 on dark, middle and light texels of the sunlit surfaces.
+  `WorldRoot` turns the environment's adjustments on at neutral values: only then does the renderer tone-map after the
+  lights are summed; otherwise the walkway burns out. The frame holds at most 1, shown as white. `SceneLightTests`
+  compute all this; change the values there and not by eye from a screenshot. Signs, route line, flames, C06's
+  thermogram and C10's sparks must keep their colour: `SceneLight.Displayed` gives the input that the tone mapping
+  shows as that colour (T-348).
+- Drawing speed (T-376): `StaticMeshes` joins the meshes that never change into one per material, for the site and each
+  station (`StationMeshes`), and gives textured ones coordinates in metres (`MetricUv`), so a texture needs one sample
+  instead of the three of triplanar mapping. Colliders, aim areas and named nodes stay. Parts named by a station's
+  effects, ladders, the screen, the fire and the casualty are left alone; **any other part that code moves, hides or
+  recolours later must be in the Godot group `moving`** (`StaticMeshes.Moving`), or it is joined and no longer reacts.
+  The dark rim at the foot of equipment is a few triangles (`ContactShade`), not a screen-space effect.
+- Graphics quality (T-376): `GraphicsQuality` is the table of low, medium (default) and high: 3D resolution, MSAA, shadow
+  map, samples and distance, normal maps, SSAO. `Graphics.Apply` sets the renderer at once. For pictures or
+  measurements add `--quality=<low|medium|high>` to `--screenshot` or `--playthrough`. Anisotropic filtering stays at the
+  engine's 4x: the Compatibility renderer reads it only at the start.
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
   its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
   own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.

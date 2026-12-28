@@ -549,8 +549,11 @@ To remove the game, delete the folder. Only a small file with your options stays
 
 ### Starting a run (version 3)
 
-The start screen lists the five stations, the controls and the options: the view, **Sound**, **Guide me** and **Reduce
-flashing**. They are on the pause screen too, and the game remembers them.
+The start screen lists the five stations, the controls and the options: the view, the **graphics quality**, **Sound**,
+**Guide me** and **Reduce flashing**. They are on the pause screen too, and the game remembers them.
+
+- **Graphics:** *Medium* is the default. Choose *Low* if the picture is not smooth, or *High* if your PC has a graphics
+  card. The change is visible at once. The quality changes only the look, never the rules or distances.
 
 - The game always opens with seed 42. For another route, type a number into **Seed** and click **Use this seed**.
 - Click **Start**, then click into the view to look around with the mouse.

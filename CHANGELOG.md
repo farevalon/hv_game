@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Better graphics for the Godot version (T-376, first part)
+
+#### Added
+
+- T-376: a sky with sun, clouds and a hazy horizon, painted by the game itself, gives the ambient light and the reflections on metal,
+  paint and glazed insulators. A dark rim grounds equipment and posts.
+- T-376: a graphics quality setting (low, medium, high) on the start and pause screens. It is stored and applies at once;
+  medium is the default. Smooth edges on medium and high.
+
+#### Changed
+
+- T-376: version 3 has its own light instead of version 1's (maintainer request, 2026-12-28): a lower, warmer sun with
+  softer shadows, haze from 18 m instead of 14 m, and white signs that are fully white.
+- T-376: less work per frame: still parts are joined into one mesh per material, textures need one sample instead of
+  three, and the sun uses one shadow map over the near 26 m instead of four over 100 m. Rules, distances and colliders
+  are unchanged.
+
 ### Godot panels a person can use (T-371)
 
 #### Added

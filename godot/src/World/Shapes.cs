@@ -119,7 +119,8 @@ namespace HvGame.World
             {
                 Name = "Board",
                 Mesh = new BoxMesh { Size = new Vector3((float)w, (float)h, 0.01f) },
-                MaterialOverride = Materials.Unshaded(warning ? SignArt.WarningBoard : SignArt.InfoBoard),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = Materials.SharedUnshaded(warning ? SignArt.WarningBoard : SignArt.InfoBoard),
             });
             var z = 0.006f; // each layer 1 mm in front of the last
             if (warning)
@@ -161,9 +162,42 @@ namespace HvGame.World
             arrays[(int)Mesh.ArrayType.Index] = Geometry2D.TriangulatePolygon(outline);
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            var material = Materials.Unshaded(colour);
-            material.CullMode = BaseMaterial3D.CullModeEnum.Disabled; // whatever the triangulation's winding
-            return new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, Position = new Vector3(0, 0, z) };
+            return new MeshInstance3D
+            {
+                Name = name,
+                Mesh = mesh,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = Materials.SharedUnshaded(colour, doubleSided: true), // whatever the triangulation's winding
+                Position = new Vector3(0, 0, z),
+            };
+        }
+
+        /// <summary>The soft dark rims on the ground around <paramref name="feet"/> (<see cref="ContactShade"/>), in one mesh.</summary>
+        public static MeshInstance3D Contact(System.Collections.Generic.IEnumerable<ContactShade.Foot> feet)
+        {
+            var mesh = new ArrayMesh();
+            var points = ContactShade.Triangles(feet);
+            if (points.Count > 0)
+            {
+                var arrays = new Godot.Collections.Array();
+                arrays.Resize((int)Mesh.ArrayType.Max);
+                arrays[(int)Mesh.ArrayType.Vertex] = points.ConvertAll(p => new Vector3((float)p.X, (float)p.Y, (float)p.Z)).ToArray();
+                arrays[(int)Mesh.ArrayType.Color] = points.ConvertAll(p => new Color(0, 0, 0, (float)p.Alpha)).ToArray();
+                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            }
+            return new MeshInstance3D
+            {
+                Name = "Contact shade",
+                Mesh = mesh,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    VertexColorUseAsAlbedo = true,
+                    RenderPriority = -2, // on the ground, below everything else that is see-through
+                },
+            };
         }
 
         /// <summary>

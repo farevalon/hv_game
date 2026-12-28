@@ -189,13 +189,18 @@ namespace HvGame.Ui
             {
                 left.AddChild(UiTheme.Label($"{i + 1}. {model.Cases[i]}"));
             }
-            left.AddChild(UiTheme.Label(model.Emergency, UiTheme.FontSmall, "text-muted"));
-            var seedRow = new HBoxContainer();
+            var seedRow = new HFlowContainer();
             seedRow.AddChild(UiTheme.Label("Seed", UiTheme.FontBody, "text", false));
             Seed = new LineEdit { Text = model.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture), CustomMinimumSize = new Vector2(180, 44), MaxLength = 10 };
             seedRow.AddChild(Seed);
             var use = UiTheme.Button("Use this seed");
             seedRow.AddChild(use);
+            // Beside the seed: the options must fit above the fold (T-376).
+            var emergency = UiTheme.Label(model.Emergency, UiTheme.FontSmall, "text-muted");
+            emergency.CustomMinimumSize = new Vector2(180, 0);
+            emergency.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            emergency.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            seedRow.AddChild(emergency);
             left.AddChild(seedRow);
             var error = UiTheme.Label("", UiTheme.FontSmall, "zone-vicinity");
             error.Visible = false;
