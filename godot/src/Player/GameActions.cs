@@ -26,6 +26,9 @@ namespace HvGame.Player
         private bool _paused;
         private bool _lastPaused;
 
+        // After a respawn: ignore an axis until it was let go once, so a key held through the sequence does not walk back.
+        private bool _heldForward, _heldStrafe;
+
         /// <summary>The action layer of a run, the player at the run's spawn.</summary>
         public GameActions(RunPlan run)
         {
@@ -65,6 +68,7 @@ namespace HvGame.Player
                 // main.js:402: back at the approach, out of any obstacle onto a safe spot, facing the station.
                 (Mover.X, Mover.Z) = (e.Arg<double>(0), e.Arg<double>(1));
                 Climbing = false;
+                _heldForward = _heldStrafe = true;
                 Mover.PushOut(Safe);
                 var station = game.Station;
                 if (station != null)
@@ -197,9 +201,15 @@ namespace HvGame.Player
                 }
             }
             Speed = 0;
-            if (running && !frozen && !Climbing)
+            if (running && !frozen)
             {
-                var (dx, dz) = PlayerMotion.Step(input.Forward, input.Strafe, Yaw, input.Run, dt);
+                _heldForward &= input.Forward != 0;
+                _heldStrafe &= input.Strafe != 0;
+            }
+            // Game.Paused: from a station's last step to the next one (the summary opens 0.9 s after it) nobody walks.
+            if (running && !frozen && !Climbing && !Game.Paused)
+            {
+                var (dx, dz) = PlayerMotion.Step(_heldForward ? 0 : input.Forward, _heldStrafe ? 0 : input.Strafe, Yaw, input.Run, dt);
                 var moved = Mover.Move(dx, dz);
                 Speed = dt > 0 ? moved / dt : 0;
             }
