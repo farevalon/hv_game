@@ -1,7 +1,9 @@
 #nullable enable
 
 using HvGame.Rules;
+using HvGame.GodotTests;
 using HvGame.Rules.Tests;
+using HvGame.SceneData;
 using NUnit.Framework;
 
 namespace HvGame.UnityUi.Tests
@@ -13,22 +15,82 @@ namespace HvGame.UnityUi.Tests
     {
         private const double Frame = 1 / 60.0;
 
-        /// <summary>WCAG 2.3.1: at most three flashes a second; here at most one, or one in three seconds with Reduce flashing.</summary>
-        [TestCase(false, 10)]
-        [TestCase(true, 4)]
-        public void ViolationsFlashAtMostOnceASecond(bool reduced, int most)
+        private static readonly double Death = HvGame.Rules.Game.DeathSeconds;
+
+        /// <summary>
+        /// The brightness of the whole view as DesktopUi drives it, sampled at <paramref name="fps"/> and held between the frames:
+        /// violations reported in every frame from <paramref name="first"/> on, the alarm lamp (0.15 of the view), heat and C11's
+        /// fire, and an electrocution or burn at <paramref name="end"/>. The lamp's clock starts at 0.
+        /// </summary>
+        private static List<double> View(double first, double end, bool burn, bool reduced, int fps, bool fire)
+        {
+            var (violation, blink, glow) = (new ViolationFlash(), new AlarmBlink(), new HeatGlow());
+            var values = new List<double>();
+            for (var i = 0; i / (double)fps < end + Death; i++)
+            {
+                var (t, dt) = (i / (double)fps, 1.0 / fps);
+                var elapsed = t - end;
+                var dying = elapsed >= 0;
+                if (t >= first)
+                {
+                    violation.Trigger(reduced, dying);
+                }
+                var v = violation.Tick(dt, reduced, dying, blink.Settled);
+                v += blink.Tick(t, violation.Level > 0, reduced, dying) ? 0.15 : 0;
+                if (fire)
+                {
+                    v += glow.Tick(dt, !dying && i % 3 != 0, dying && burn ? elapsed : -1, reduced) + 0.5 * FlameLook.Light(t, reduced) / 2.2;
+                }
+                if (dying && burn)
+                {
+                    v += 0.5 * HeatGlow.BurnLevel(elapsed) * Enumerable.Range(0, 8).Average(k => FlameLook.Sway(elapsed, k, reduced));
+                }
+                else if (dying)
+                {
+                    v += FlashSchedule.Opacity(elapsed, reduced) + 0.5 * ElectrocutionLook.ArcLevel(elapsed, reduced)
+                        + 0.2 * ElectrocutionLook.BoltLevel(elapsed, reduced);
+                }
+                while (values.Count <= (i + 1) / (FlashCount.Step * fps))
+                {
+                    values.Add(v);
+                }
+            }
+            return values;
+        }
+
+        /// <summary>WCAG 2.3.1: at most three flashes in any second, all lights together, whenever each of them starts.</summary>
+        [Test]
+        public void AllLightsTogetherStayAtThreeFlashesASecond([Values(24, 30, 60, 144)] int fps, [Values] bool reduced,
+            [Values] bool burn, [Values] bool fire)
+        {
+            for (var first = 0.0; first < 1; first += 0.05)
+            {
+                for (var end = 1.0; end < 2.05; end += 0.05)
+                {
+                    var times = FlashCount.Transitions(View(first, end, burn, reduced, fps, fire));
+                    Assert.That(FlashCount.MaxFlashesPerSecond(times), Is.InRange(1, 3), $"violations from {first:0.00} s, the end at {end:0.00} s");
+                }
+            }
+        }
+
+        /// <summary>The violation flash alone, reported in every frame: once a second, or once in three with Reduce flashing.</summary>
+        [TestCase(false, 1)]
+        [TestCase(true, 3)]
+        public void ViolationsFlashAtMostOnceASecond(bool reduced, double interval)
         {
             var flash = new ViolationFlash();
-            var (flashes, before) = (0, 0.0);
-            for (var i = 0; i < 600; i++) // ten seconds with a violation in every frame
+            var values = new List<double> { 0 };
+            for (var i = 0; i < 10 / FlashCount.Step; i++) // ten seconds
             {
                 flash.Trigger(reduced, false);
-                var now = flash.Tick(Frame, reduced, false);
-                Assert.That(now, Is.InRange(0, reduced ? ViolationFlash.ReducedPeak + 1e-9 : ViolationFlash.Peak));
-                flashes += now > 0 && before == 0 ? 1 : 0;
-                before = now;
+                values.Add(flash.Tick(FlashCount.Step, reduced, false));
             }
-            Assert.That(flashes, Is.InRange(1, most));
+            Assert.That(values, Is.All.InRange(0, (reduced ? ViolationFlash.ReducedPeak : ViolationFlash.Peak) + 1e-9));
+            var times = FlashCount.Transitions(values);
+            Assert.That(FlashCount.MaxFlashesPerSecond(times), Is.EqualTo(1));
+            var rises = times.Where((_, i) => i % 2 == 0).ToList();
+            Assert.That(rises, Has.Count.GreaterThan(2));
+            Assert.That(rises.Zip(rises.Skip(1), (a, b) => b - a), Is.All.GreaterThan(interval - 0.01));
         }
 
         [Test]
@@ -36,15 +98,31 @@ namespace HvGame.UnityUi.Tests
         {
             var flash = new ViolationFlash();
             flash.Trigger(false, true);
-            Assert.That(flash.Tick(Frame, false, true), Is.Zero);
+            Assert.That(flash.Tick(Frame, false, true), Is.Zero, "one reported during it");
+            flash.Trigger(false, false);
+            Assert.That(flash.Tick(Frame, false, false), Is.EqualTo(ViolationFlash.Peak));
+            Assert.That(flash.Tick(Frame, false, true), Is.Zero, "one that is running");
+            Assert.That(flash.Tick(Frame, false, false), Is.Zero, "and it does not come back");
+            flash = new ViolationFlash();
+            flash.Trigger(false, false);
+            Assert.That(flash.Tick(Frame, false, false, false), Is.Zero, "waits for the lamp");
+            Assert.That(flash.Tick(Frame, false, true, false), Is.Zero);
+            Assert.That(flash.Tick(Frame, false, false), Is.Zero, "one that was waiting is dropped");
         }
 
         [Test]
-        public void TheAlarmBlinksOnceASecondOrGlowsSteadily()
+        public void TheAlarmBlinksOnceASecondAndHoldsStillWhenAsked()
         {
-            var seen = Enumerable.Range(0, 100).Select(i => AlarmBlink.On(i / 25.0, false, false)).ToList();
-            Assert.That(seen.Zip(seen.Skip(1)).Count(p => p.First != p.Second), Is.EqualTo(7), "four seconds");
-            Assert.That(Enumerable.Range(0, 100).All(i => AlarmBlink.On(i / 25.0, true, false)));
+            static List<bool> Run(bool hold, bool reduced, bool dying)
+            {
+                var blink = new AlarmBlink();
+                return Enumerable.Range(0, 100).Select(i => blink.Tick(i / 25.0, hold && i > 0, reduced, dying)).ToList();
+            }
+            var seen = Run(false, false, false);
+            Assert.That(seen.Zip(seen.Skip(1)).Count(p => p.First != p.Second), Is.InRange(6, 7), "four seconds");
+            Assert.That(Run(true, false, false).Distinct().Count(), Is.EqualTo(1), "a violation flash shows");
+            Assert.That(Run(false, true, false), Is.All.True);
+            Assert.That(Run(false, false, true), Is.All.True);
         }
 
         [Test]

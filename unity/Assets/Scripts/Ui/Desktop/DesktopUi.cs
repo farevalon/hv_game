@@ -27,6 +27,7 @@ namespace HvGame.Game
 
         private readonly PanelInput _input = new PanelInput();
         private readonly ViolationFlash _violation = new ViolationFlash();
+        private readonly AlarmBlink _blink = new AlarmBlink();
         private readonly HeatGlow _heat = new HeatGlow();
         private GameRunner? _runner;
         private AimPanel? _aim;
@@ -317,7 +318,7 @@ namespace HvGame.Game
             var camera = player.Eye;
             var play = flow.BlocksPlay ? 0 : dt;
 
-            _wash!.Show(_violation.Tick(play, settings.ReduceFlash, game.Dying),
+            _wash!.Show(_violation.Tick(play, settings.ReduceFlash, game.Dying, !_alarm || _blink.Settled),
                 _heat.Tick(play, game.HeatAt != null && !game.Finished,
                     game.Burning && game.Dying ? HvGame.Rules.Game.DeathSeconds - game.DeathTime : -1, settings.ReduceFlash));
 
@@ -336,7 +337,7 @@ namespace HvGame.Game
             _signs!.Tick(game, guide, player.FeetX, player.FeetZ, camera, play);
             _viewfinder!.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null);
 
-            var bright = AlarmBlink.On(Time.unscaledTimeAsDouble, settings.ReduceFlash, game.Dying);
+            var bright = _blink.Tick(Time.unscaledTimeAsDouble, play > 0 && _violation.Level > 0, settings.ReduceFlash, game.Dying);
             _world!.Refresh();
             _kiosk!.Tick(game, dt, bright, _alarm);
             if (flow.Dialog == Dialog.Scada)

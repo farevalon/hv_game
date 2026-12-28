@@ -19,5 +19,9 @@
     <Compile Include="../HvGame.Rules.Tests/Traces.cs" Link="Shared/Traces.cs" />
     <Compile Include="../HvGame.Rules.Tests/TraceJson.cs" Link="Shared/TraceJson.cs" />
     <Compile Include="../HvGame.Rules.Tests/RepoData.cs" Link="Shared/RepoData.cs" />
+    <!-- Version 3's counter of flashes, and the electrocution in the scene, whose light adds to the view's. -->
+    <Compile Include="../../godot/tests/Ui/FlashCount.cs" Link="Shared/FlashCount.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/ElectrocutionLook.cs" Link="Shared/ElectrocutionLook.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/FallPlan.cs" Link="Shared/FallPlan.cs" />
   </ItemGroup>
 </Project>

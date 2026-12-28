@@ -31,29 +31,36 @@ namespace HvGame.Game
         public const string Token = "zone-live";
 
         private double _since = double.PositiveInfinity;
-        private bool _shown;
+        private bool _shown, _waiting;
+
+        /// <summary>The opacity now.</summary>
+        public double Level { get; private set; }
 
         /// <summary>The rules reported a violation (<c>alarm</c>).</summary>
         public void Trigger(bool reduced, bool dying)
         {
             if (!dying && _since >= (reduced ? ReducedIntervalSeconds : MinIntervalSeconds))
             {
-                _since = 0;
-                _shown = true;
+                _waiting = true;
             }
         }
 
-        /// <summary>The opacity after <paramref name="dt"/> seconds; an electrocution ends the flash.</summary>
-        public double Tick(double dt, bool reduced, bool dying)
+        /// <summary>
+        /// The opacity after <paramref name="dt"/> seconds; an electrocution ends the flash. A new one starts only when
+        /// <paramref name="settled"/>: the alarm lamp has not just changed (<see cref="AlarmBlink.Settled"/>).
+        /// </summary>
+        public double Tick(double dt, bool reduced, bool dying, bool settled = true)
         {
             _shown &= !dying;
+            _waiting &= !dying;
+            if (_waiting && settled)
+            {
+                (_waiting, _shown, _since) = (false, true, 0);
+            }
             var t = _since;
             _since += Math.Max(0, dt);
-            if (!_shown || t >= Seconds)
-            {
-                return 0;
-            }
-            return reduced
+            return Level = !_shown || t >= Seconds ? 0
+                : reduced
                 ? ReducedPeak * FlashSchedule.Opacity(t, true, Seconds) / FlashSchedule.ReducedPeak
                 : Peak * Math.Min(1, (Seconds - t) / FlashSchedule.FadeOutSeconds);
         }
@@ -61,16 +68,38 @@ namespace HvGame.Game
 
     /// <summary>
     /// The one blink clock of the scene and the panels: the kiosk's alarm lamp and the active alarms of the SCADA screen
-    /// change together, once a second (v1: lamp 1.5, screen 1 a second, each on its own clock), and hold still during an
-    /// electrocution and with "Reduce flashing". So all that blinks together stays at 3 flashes a second or less.
+    /// change together, once a second (v1: lamp 1.5, screen 1 a second, each on its own clock), and stand bright during an
+    /// electrocution and with "Reduce flashing". The strokes of an electrocution (2 flashes) and a violation flash just before
+    /// them are 3 flashes in a second already, so the lamp must not change next to a violation flash: it holds still while one
+    /// shows, and one that would start right after a change waits until the lamp is <see cref="Settled"/>.
     /// </summary>
-    public static class AlarmBlink
+    public sealed class AlarmBlink
     {
         /// <summary>One blink per second.</summary>
         public const double PeriodSeconds = 1;
 
-        /// <summary>True in the bright half of the blink, and always when it holds still.</summary>
-        public static bool On(double time, bool reduced, bool dying) =>
-            reduced || dying || time % PeriodSeconds < PeriodSeconds / 2;
+        /// <summary>
+        /// A violation flash starts no sooner than this after a change of the lamp. With the 0.37 s until the flash has visibly
+        /// faded, a change and the second stroke's end (0.46 s after the first) are then more than a second apart.
+        /// </summary>
+        public const double SettleSeconds = 0.2;
+
+        private double _changed = double.NegativeInfinity;
+        private bool _on = true;
+
+        /// <summary>The last change is long enough ago for a violation flash.</summary>
+        public bool Settled { get; private set; } = true;
+
+        /// <summary>True while bright, at <paramref name="time"/> seconds; <paramref name="hold"/>: a violation flash shows.</summary>
+        public bool Tick(double time, bool hold, bool reduced, bool dying)
+        {
+            var still = reduced || dying;
+            if (still ? !_on : !hold && time - _changed >= PeriodSeconds / 2)
+            {
+                (_on, _changed) = (!_on, time);
+            }
+            Settled = still || time - _changed >= SettleSeconds;
+            return _on;
+        }
     }
 }
