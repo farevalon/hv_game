@@ -259,7 +259,9 @@ Two halves joined by one JSON file:
   only be listed (`--list-tests`). **Godot never runs on the laptop**: the editor, templates and exports run
   only in `.github/workflows/godot.yml`; locally only `dotnet build godot/HvGame.sln` and `dotnet test` from `godot/`.
   Export preset `Windows Desktop` in `export_presets.cfg` (no signing; `export_credentials.cfg` is gitignored).
-  No Android/Quest work before T-304.
+  Quest (3.1.0, T-304, `docs/godot-v3-vr.md`): `godot-quest.yml` builds the APK; `scripts/godot_quest.py prepare` adds the vendors plugin, `godot/quest/settings.cfg`
+  and `preset.cfg` in the CI checkout only (the desktop's `project.godot` and `export_presets.cfg` stay), `check-apk` tests the package. `src/Xr/XrRig` runs if OpenXR
+  started, else `DesktopRig`; both are `IPlayerRig`, so shared code uses `WorldRoot.Player`. `src/Xr/Models` is pure (`PureCode.props`).
   UI and sound (T-299, T-300): pure C# (no Godot types, compiled into `godot/tests` by glob) in `src/Ui/Models/`
   (ports of Unity's `HudModel`/`PanelModels`/`RunScreenModels`/`ScadaView`/`FlashSchedule` without the slice, plus
   `Palette` (the only colours: palette.js tokens, icons.js and flash.js colours, style classes → tokens;
@@ -521,4 +523,5 @@ this section for the project's specifics:
   (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work goes
   on `main` and must leave `/v1/play/` working. Version 2 (Unity WebGL slice) is tag `v2.0.0` (on `6d1d585`), with
   no GitHub Release, its build in `builds/v2.0.0/` served at `/v2/unity/` (web development stopped there); don't
-  move it either. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).
+  move it either. Version 3.0.0 (Godot desktop) is tag `v3.0.0`, frozen 2026-12-28, no GitHub Release, its Windows build in `builds/v3.0.0/` (never change it): no new desktop features or changed looks in `godot/`; VR
+  (3.1.0, one app for Quest 2 and newer) goes on there and must leave the desktop game as it is. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).
