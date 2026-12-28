@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format follows
 
 - T-387: the panels no longer flicker behind the flash of a burn or an electrocution, also with "Reduce flashing". The flash
   now always lies behind the panels, so the advice stays readable.
+- T-388: the worker stands still while any dialog is open. Before, a held key walked on behind a question or a station's
+  summary, even into the flames. A key held since before the dialog does nothing until you press it again.
 
 ### Fire: heat and burning clothes (T-378, T-379, T-381 to T-383)
 
