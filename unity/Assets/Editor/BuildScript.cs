@@ -9,14 +9,22 @@ using UnityEngine;
 namespace HvGame.Editor
 {
     /// <summary>
-    /// The WebGL build of version 2: menu <c>HV Game/Build WebGL</c>, or batchmode
-    /// <c>-executeMethod HvGame.Editor.BuildScript.WebGL</c> (scripts/unity.py build, and GameCI's buildMethod in
-    /// T-101). Output: <c>unity/Builds/WebGL</c> (gitignored). In batchmode a failed build exits with code 1.
+    /// The builds of the project: WebGL (version 2) and the desktop players for Windows and Linux (version 4, T-410).
+    /// Menu <c>HV Game/Build ...</c>, or batchmode <c>-executeMethod HvGame.Editor.BuildScript.WebGL</c>,
+    /// <c>.Windows</c> or <c>.Linux</c> (scripts/unity.py build, and GameCI's buildMethod in unity.yml and
+    /// unity-desktop.yml). Output: <c>unity/Builds/WebGL</c>, <c>Windows</c>, <c>Linux</c> (gitignored). In batchmode a
+    /// failed build exits with code 1.
     /// </summary>
     public static class BuildScript
     {
-        /// <summary>Output folder, relative to the project.</summary>
+        /// <summary>Output folder of the WebGL build, relative to the project.</summary>
         public const string OutputPath = "Builds/WebGL";
+
+        /// <summary>The Windows player, relative to the project; its folder is the whole game.</summary>
+        public const string WindowsPlayer = "Builds/Windows/HvSafetyTrainer.exe";
+
+        /// <summary>The Linux player, relative to the project; its folder is the whole game.</summary>
+        public const string LinuxPlayer = "Builds/Linux/HvSafetyTrainer.x86_64";
 
         /// <summary>WebGL template: Assets/WebGLTemplates/HvGame (Minimal's loader, full-window canvas).</summary>
         public const string Template = "PROJECT:HvGame";
@@ -25,16 +33,28 @@ namespace HvGame.Editor
         /// Build the scenes of the Build Settings for WebGL with the release settings of <see cref="ApplyWebSettings"/>.
         /// </summary>
         [MenuItem("HV Game/Build WebGL")]
-        public static void WebGL()
+        public static void WebGL() => Run("WebGL", Build);
+
+        /// <summary>Build the desktop player for Windows (64 bit).</summary>
+        [MenuItem("HV Game/Build Windows")]
+        public static void Windows() =>
+            Run("Windows", () => BuildDesktop("Windows", BuildTarget.StandaloneWindows64, WindowsPlayer));
+
+        /// <summary>Build the desktop player for Linux (64 bit).</summary>
+        [MenuItem("HV Game/Build Linux")]
+        public static void Linux() =>
+            Run("Linux", () => BuildDesktop("Linux", BuildTarget.StandaloneLinux64, LinuxPlayer));
+
+        private static void Run(string name, Func<BuildReport> build)
         {
             BuildReport report = null;
             try
             {
-                report = Build();
+                report = build();
             }
             catch (Exception error)
             {
-                Debug.LogError($"[BuildScript] WebGL build threw: {error}");
+                Debug.LogError($"[BuildScript] {name} build threw: {error}");
             }
             var ok = report != null && report.summary.result == BuildResult.Succeeded;
             if (Application.isBatchMode)
@@ -47,28 +67,50 @@ namespace HvGame.Editor
         public static BuildReport Build()
         {
             ApplyWebSettings();
+            return BuildPlayer("WebGL", BuildTarget.WebGL, BuildTargetGroup.WebGL, OutputPath, OutputPath);
+        }
+
+        private static BuildReport BuildDesktop(string name, BuildTarget target, string player)
+        {
+            ApplyDesktopSettings();
+            var folder = Path.GetDirectoryName(player);
+            var report = BuildPlayer(name, target, BuildTargetGroup.Standalone, player, folder);
+            if (Directory.Exists(folder))
+            {
+                // Unity and Burst put debug folders next to the player that must not be handed on.
+                foreach (var extra in Directory.GetDirectories(folder, "*DoNotShip"))
+                {
+                    Directory.Delete(extra, true);
+                }
+            }
+            return report;
+        }
+
+        private static BuildReport BuildPlayer(string name, BuildTarget target, BuildTargetGroup group, string location,
+            string folder)
+        {
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0)
             {
                 throw new InvalidOperationException("no enabled scene in the Build Settings");
             }
-            if (Directory.Exists(OutputPath))
+            if (Directory.Exists(folder))
             {
-                Directory.Delete(OutputPath, true); // no stale files from an earlier build in the size check
+                Directory.Delete(folder, true); // no stale files from an earlier build in the size check
             }
             var options = new BuildPlayerOptions
             {
                 scenes = scenes,
-                locationPathName = OutputPath,
-                target = BuildTarget.WebGL,
-                targetGroup = BuildTargetGroup.WebGL,
+                locationPathName = location,
+                target = target,
+                targetGroup = group,
                 options = BuildOptions.None,
             };
             var report = BuildPipeline.BuildPlayer(options);
             var summary = report.summary;
             if (summary.result == BuildResult.Succeeded)
             {
-                Debug.Log($"[BuildScript] WebGL build succeeded: {summary.outputPath}, {summary.totalSize} bytes, "
+                Debug.Log($"[BuildScript] {name} build succeeded: {summary.outputPath}, {summary.totalSize} bytes, "
                     + $"{summary.totalTime.TotalSeconds:F0} s");
             }
             else
@@ -76,7 +118,7 @@ namespace HvGame.Editor
                 var errors = report.steps.SelectMany(step => step.messages)
                     .Where(m => m.type == LogType.Error || m.type == LogType.Exception)
                     .Select(m => "  " + m.content);
-                Debug.LogError($"[BuildScript] WebGL build {summary.result} with {summary.totalErrors} error(s):\n"
+                Debug.LogError($"[BuildScript] {name} build {summary.result} with {summary.totalErrors} error(s):\n"
                     + string.Join("\n", errors));
             }
             return report;
@@ -106,6 +148,27 @@ namespace HvGame.Editor
             // Stored in Library/ (per machine), so it is set on every build rather than committed.
             UnityEditor.WebGL.UserBuildSettings.codeOptimization = UnityEditor.WebGL.WasmCodeOptimization.DiskSize;
 #endif
+            SavePlayerSettings();
+        }
+
+        /// <summary>
+        /// Settings of the desktop players: the Mono backend, the only one a Linux Editor can build for Windows, and the
+        /// same for Linux, so that CI's start of the Linux player tests what Windows gets; our own and Newtonsoft's
+        /// code unstripped (Minimal); full screen (the project settings hold the screen's own resolution), with a
+        /// resizable window on F11 (<c>DesktopApp</c>).
+        /// </summary>
+        public static void ApplyDesktopSettings()
+        {
+            var target = NamedBuildTarget.Standalone;
+            PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Minimal);
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.resizableWindow = true;
+            SavePlayerSettings();
+        }
+
+        private static void SavePlayerSettings()
+        {
             // Save only the Player Settings (SaveAssets would also write unrelated dirty assets, e.g. URP upgrades).
             foreach (var settings in Resources.FindObjectsOfTypeAll<PlayerSettings>())
             {

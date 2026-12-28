@@ -101,6 +101,18 @@ void fragment() {
             return flames;
         }
 
+        /// <summary>Where the foot of C11's flames, the foot of its smoke and its light are in the station's frame (stations.js:977-996), metres.</summary>
+        public static readonly System.Numerics.Vector3 FlamesAt = new(0, 0.22f, 0.25f), SmokeAt = new(0, 0.9f, 0.1f), LightAt = new(0, 0.6f, 0.6f);
+
+        /// <summary>The firelight's colour (stations.js:992 <c>PointLight(0xff7a1a, 2.5, 4, 2)</c>).</summary>
+        public const uint LightColour = 0xff7a1a;
+
+        /// <summary>The firelight's reach, metres.</summary>
+        public const float LightRangeM = 4;
+
+        /// <summary>The smoke's size of a puff, how far it rises, and how far the wind takes it towards -z, metres.</summary>
+        public const float PuffM = 0.54f, RiseM = 2.2f, DriftM = 0.9f; // v1's balls of 0.36 m; the outer third of a card is nearly clear
+
         /// <summary>Height factor of flame <paramref name="i"/>: it sways twice a second by a tenth; steady with "Reduce flashing".</summary>
         public static double Sway(double t, int i, bool reduced) => reduced ? 1 : 1 + 0.1 * Math.Sin(t * 12 + i * 1.7);
 

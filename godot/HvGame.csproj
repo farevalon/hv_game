@@ -9,8 +9,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The pure tests are their own project (dotnet test godot/tests), not part of the game assembly. -->
+    <!-- The pure tests (dotnet test godot/tests) and the scene export (T-409) are their own projects, not part of the game assembly. -->
     <Compile Remove="tests/**" />
+    <Compile Remove="scene_export/**" />
   </ItemGroup>
   <!-- Godot-runtime tests (T-294): gdUnit4Net [RequireGodotRuntime] suites in runtime_tests/, run by
        `dotnet test HvGame.csproj` with the settings file runtime_tests/ci.runsettings with GODOT_BIN set (godot.yml's godot-test).

@@ -103,16 +103,16 @@ namespace HvGame.Stations
                     pivot.AddChild(new MeshInstance3D
                     {
                         Name = "Face",
-                        Mesh = new SphereMesh { Radius = 0.105f, Height = 0.21f, RadialSegments = 14, Rings = 10 },
+                        Mesh = new SphereMesh { Radius = CasualtyFigure.FaceR, Height = 2 * CasualtyFigure.FaceR, RadialSegments = 14, Rings = 10 },
                         MaterialOverride = Materials.For(PoolLooks.Skin),
-                        Position = new Vector3(0, 0, 0.15f),
+                        Position = new Vector3(0, 0, CasualtyFigure.FaceAt),
                     });
                     pivot.AddChild(new MeshInstance3D
                     {
                         Name = "Hard hat",
-                        Mesh = new SphereMesh { Radius = 0.12f, Height = 0.12f, IsHemisphere = true, RadialSegments = 14, Rings = 8 },
+                        Mesh = new SphereMesh { Radius = CasualtyFigure.HatR, Height = CasualtyFigure.HatR, IsHemisphere = true, RadialSegments = 14, Rings = 8 },
                         MaterialOverride = Materials.For(PoolLooks.HardHat),
-                        Position = new Vector3(0, 0, 0.18f),
+                        Position = new Vector3(0, 0, CasualtyFigure.HatAt),
                         Rotation = new Vector3(Mathf.Pi / 2, 0, 0), // the dome along +z
                     });
                 }

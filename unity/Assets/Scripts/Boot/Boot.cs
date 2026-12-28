@@ -3,6 +3,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -13,7 +14,8 @@ namespace HvGame.Game
     /// The Boot scene's loader: reads <c>StreamingAssets/cases.json</c> with UnityWebRequest (the same path in the
     /// Editor and in WebGL), takes the seed and release from the page address, and sets up the run with the rules
     /// package (<see cref="BootResult.Create"/>): the fixed <see cref="SliceRoute"/> by default, the seed's draw when
-    /// <c>?release=</c> names one. The start screen shows <see cref="Result"/>.
+    /// <c>?release=</c> names one. The desktop player (version 4) reads the file from the disk and the seed and release
+    /// from its command line, and always draws. The start screen shows <see cref="Result"/>.
     /// </summary>
     public sealed class Boot : MonoBehaviour
     {
@@ -22,8 +24,7 @@ namespace HvGame.Game
 
         /// <summary>
         /// Tests and the Editor: a query (<c>?seed=42&amp;release=v2.0</c>) used instead of the page address. Null
-        /// means the address in a web build, or the command-line arguments <c>-seed N</c> / <c>-release R</c>
-        /// elsewhere.
+        /// means the address in a web build, or the command line (<see cref="CommandLineQuery"/>) elsewhere.
         /// </summary>
         public static string? QueryOverride { get; set; }
 
@@ -64,8 +65,14 @@ namespace HvGame.Game
 
         private IEnumerator Start()
         {
-            var options = RunOptions.FromUrl(Query(), RunOptions.NewSeed);
+            var options = RunOptions.FromUrl(Query(), RunOptions.NewSeed, DesktopApp.IsDesktop);
             Result = BootResult.Loading(options);
+            if (DesktopApp.IsDesktop && CasesUrlOverride == null)
+            {
+                yield return null; // as a web request: Finished comes after every Awake and OnEnable
+                Finish(FromDisk(Path.Combine(Application.streamingAssetsPath, CasesFile), options));
+                yield break;
+            }
             var url = CasesUrlOverride ?? ToUrl(Application.streamingAssetsPath + "/" + CasesFile);
             using (var request = UnityWebRequest.Get(url))
             {
@@ -78,19 +85,40 @@ namespace HvGame.Game
                         $"could not load {CasesFile}{status}: {request.error}. Run `uv run hv-game export --unity` and rebuild."));
                     yield break;
                 }
-                BootResult result;
-                try
-                {
-                    result = BootResult.Create(request.downloadHandler.text, options);
-                }
-                catch (Exception error)
-                {
-                    // Boundary: Create turns the expected failures (bad pool, unknown release) into results; anything
-                    // else (a rules bug, a schema the C# model lags behind) must still reach the start screen as a
-                    // visible load error instead of leaving it on "Loading" with only a console exception.
-                    result = BootResult.LoadFailed(options, $"{error.GetType().Name}: {error.Message}");
-                }
-                Finish(result);
+                Finish(Create(request.downloadHandler.text, options));
+            }
+        }
+
+        /// <summary>
+        /// The pool of a desktop player, read as a file: no URL, so any folder works, also a network share or a name with
+        /// special characters.
+        /// </summary>
+        public static BootResult FromDisk(string path, RunOptions options)
+        {
+            string json;
+            try
+            {
+                json = File.ReadAllText(path);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                return BootResult.LoadFailed(options, $"could not read {CasesFile}: {error.Message} Unpack the game again.");
+            }
+            return Create(json, options);
+        }
+
+        private static BootResult Create(string json, RunOptions options)
+        {
+            try
+            {
+                return BootResult.Create(json, options);
+            }
+            catch (Exception error)
+            {
+                // Boundary: Create turns the expected failures (bad pool, unknown release) into results; anything
+                // else (a rules bug, a schema the C# model lags behind) must still reach the start screen as a
+                // visible load error instead of leaving it on "Loading" with only a console exception.
+                return BootResult.LoadFailed(options, $"{error.GetType().Name}: {error.Message}");
             }
         }
 
@@ -99,8 +127,11 @@ namespace HvGame.Game
             Result = result;
             if (result.Status == BootStatus.Ready)
             {
-                var run = result.Slice ? SliceRoute.Name : $"release {result.Options!.Release}";
-                Debug.Log($"[Boot] seed {result.Options!.Seed}, {run}: {string.Join(" ", CaseIds)}");
+                Debug.Log($"[Boot] seed {result.Options!.Seed}, {result.Options.SourceName}: {string.Join(" ", CaseIds)}");
+                if (result.Unbuilt.Count > 0)
+                {
+                    Debug.Log($"[Boot] not built yet: {string.Join(" ", result.Unbuilt)}");
+                }
             }
             else
             {
@@ -147,15 +178,31 @@ namespace HvGame.Game
             return CommandLineQuery(Environment.GetCommandLineArgs());
         }
 
-        /// <summary><c>-seed N</c> and <c>-release R</c> from command-line arguments, as a query string.</summary>
+        /// <summary>
+        /// The seed and release of the command line as a query string: <c>--seed=N</c> and <c>--release=R</c> as version
+        /// 3 takes them (an empty <c>--release=</c> is kept), also with one dash, and <c>-seed N</c>, <c>-release R</c>.
+        /// Other arguments (Unity's own) are ignored.
+        /// </summary>
         public static string CommandLineQuery(IReadOnlyList<string> args)
         {
             var parts = new List<string>();
-            for (var i = 0; i + 1 < args.Count; i++)
+            for (var i = 0; i < args.Count; i++)
             {
-                if (args[i] == "-seed" || args[i] == "-release")
+                var arg = args[i];
+                var dashes = arg.StartsWith("--", StringComparison.Ordinal) ? 2 : arg.StartsWith("-", StringComparison.Ordinal) ? 1 : 0;
+                var eq = arg.IndexOf('=');
+                var name = dashes == 0 ? "" : eq >= 0 ? arg.Substring(dashes, eq - dashes) : arg.Substring(dashes);
+                if (name != "seed" && name != "release")
                 {
-                    parts.Add($"{args[i].Substring(1)}={Uri.EscapeDataString(args[i + 1])}");
+                    continue;
+                }
+                if (eq >= 0)
+                {
+                    parts.Add($"{name}={Uri.EscapeDataString(arg.Substring(eq + 1))}");
+                }
+                else if (i + 1 < args.Count && !args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                {
+                    parts.Add($"{name}={Uri.EscapeDataString(args[++i])}");
                 }
             }
             return parts.Count > 0 ? "?" + string.Join("&", parts) : "";

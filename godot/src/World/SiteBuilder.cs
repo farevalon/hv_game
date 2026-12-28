@@ -17,8 +17,6 @@ namespace HvGame.World
         /// <summary>Physics layer of the aimable things (targets, live parts, the SCADA screen): areas, not obstacles.</summary>
         public const uint AimLayer = PhysicsLayers.Aim;
 
-        private static readonly Look JointLook = new(Surface.Plain, 0x55524b);
-
         /// <summary>Builds the site under a new node "Site"; <paramref name="tank"/> gets the tank's mesh.</summary>
         public static Node3D Build(SitePlan plan, out MeshInstance3D? tank)
         {
@@ -37,9 +35,9 @@ namespace HvGame.World
                 }
                 if (part.Surface == Surface.Path && EquipmentDetails.Shown)
                 {
-                    foreach (var along in EquipmentDetails.Joints(part.D))
+                    foreach (var joint in DrawnParts.Joints(part.W, part.H, part.D))
                     {
-                        node.AddChild(Shapes.Detail(new EquipmentDetails.Box(JointLook, 0, part.H, along, part.W, 0.0004, 0.012)));
+                        node.AddChild(Shapes.Detail(joint));
                     }
                 }
                 if (part.HasCollider)
@@ -78,9 +76,9 @@ namespace HvGame.World
                     node.AddChild(new MeshInstance3D // seen from inside: bare metal, not a blank white board
                     {
                         Name = "Back",
-                        Mesh = new BoxMesh { Size = new Vector3((float)sign.W, (float)sign.H, 0.004f) },
+                        Mesh = new BoxMesh { Size = new Vector3((float)sign.W, (float)sign.H, DrawnParts.SignBackM) },
                         MaterialOverride = Materials.For(Surface.Galvanised, SitePlan.White),
-                        Position = new Vector3(0, 0, -0.007f),
+                        Position = new Vector3(0, 0, DrawnParts.SignBackZ),
                     });
                 }
                 root.AddChild(node);

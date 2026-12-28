@@ -20,7 +20,7 @@ namespace HvGame.Run
         public const string LampPart = "Alarm lamp";
 
         /// <summary>The alarm lamp's red (main.js <c>lampOn</c>).</summary>
-        public const uint LampRed = 0xff1744;
+        public const uint LampRed = DrawnParts.LampRed;
 
         private const double Interval = 0.25;
         private readonly SubViewport _viewport = new()

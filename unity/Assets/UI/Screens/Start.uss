@@ -39,6 +39,10 @@
     color: var(--text-muted);
 }
 
+.wrap {
+    white-space: normal;
+}
+
 .error {
     display: none;
     margin-top: var(--space-m);

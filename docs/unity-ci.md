@@ -180,6 +180,8 @@ Decided for the workflow `.github/workflows/unity.yml` (T-101) from the research
 - **Editor image:** `unityci/editor:ubuntu-6000.7.1f1-webgl-4.0.0` exists on Docker Hub (generation 4, pushed
   2026-12-17, about 7.9 GB). There are no generation-3 tags for 6000.7.1f1, so `game-ci/unity-builder@v4`, whose
   default is generation 3, fails without an image override. The project stays on 6000.7.1f1.
+- **Desktop image** (`unity-desktop.yml`, T-410): `unityci/editor:ubuntu-6000.7.1f1-windows-mono-4.0.0`, generation 4, about 5.9 GB, for
+  Windows and Linux. Unity lists no Linux Mono module for the Linux Editor, so we expect it to be built in; the first run has to prove it.
 - **Build:** `game-ci/unity-builder@v6.0.1`, a thin wrapper around `game-ci/cli` (`unityVersion: auto` reads
   `ProjectVersion.txt`), with `cliVersion: v0.1.85` pinned so a run is reproducible, `targetPlatform: WebGL`,
   `projectPath: unity`, `customImage` set to the image above and `buildMethod: HvGame.Editor.BuildScript.WebGL`.

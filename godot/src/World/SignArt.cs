@@ -58,6 +58,9 @@ namespace HvGame.World
             return Math.Min(wanted, MaxLineShare * w / text.Split('\n').Max(LineWidthEm));
         }
 
+        /// <summary>From line to line, in font sizes.</summary>
+        public const double LinePerFont = LinePx / FontPx;
+
         /// <summary>The widest a line may be, as a share of the board's width.</summary>
         public const double MaxLineShare = 0.96;
 

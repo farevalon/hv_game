@@ -1,0 +1,114 @@
+"""The desktop workflow of version 4 (unity-desktop.yml, T-410): triggers, pins, secrets, artifacts, smoke test."""
+
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
+TEXT = (WORKFLOWS / "unity-desktop.yml").read_text(encoding="utf-8")
+
+
+def load(name: str) -> dict:
+    data = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+    data["on"] = data.pop(True, data.get("on"))  # YAML 1.1 reads the key `on` as True
+    return data
+
+
+@pytest.fixture(scope="module")
+def flow() -> dict:
+    return load("unity-desktop.yml")
+
+
+@pytest.fixture(scope="module")
+def steps(flow) -> list[dict]:
+    assert list(flow["jobs"]) == ["unity-desktop"]
+    return flow["jobs"]["unity-desktop"]["steps"]
+
+
+def index(steps, text):
+    found = [i for i, step in enumerate(steps) if text in step.get("run", "") + step.get("name", "")]
+    assert found, text
+    return found[0]
+
+
+def test_triggers_and_permissions(flow):
+    assert set(flow["on"]) == {"push", "pull_request", "workflow_dispatch"}  # never pull_request_target
+    assert flow["on"]["push"]["branches"] == ["main"]
+    paths = flow["on"]["push"]["paths"]
+    assert paths == flow["on"]["pull_request"]["paths"]
+    for path in ("unity/**", "rules/**", "cases/**", "scripts/unity.py", ".github/workflows/unity-desktop.yml"):
+        assert path in paths
+    assert flow["permissions"] == {"contents": "read"}
+    assert "head.repo.full_name == github.repository" in flow["jobs"]["unity-desktop"]["if"]
+
+
+def test_pages_and_the_webgl_workflow_do_not_depend_on_it(flow):
+    # Pages waits for the workflow named "Unity"; this one has another name and no WebGL build.
+    assert flow["name"] == "Unity desktop"
+    assert load("pages.yml")["on"]["workflow_run"]["workflows"] == ["Unity"]
+    assert "unity-webgl" not in TEXT and "BuildScript.WebGL" not in TEXT
+
+
+def test_pins_match_the_webgl_workflow_and_the_project(flow, steps):
+    version = re.search(
+        r"m_EditorVersion:\s*(\S+)", (ROOT / "unity/ProjectSettings/ProjectVersion.txt").read_text("utf-8")
+    ).group(1)
+    assert flow["env"]["UNITY_IMAGE"] == f"unityci/editor:ubuntu-{version}-windows-mono-4.0.0"
+    webgl = {
+        s["uses"].split("@")[0]: s["uses"] for s in load("unity.yml")["jobs"]["unity-build"]["steps"] if "uses" in s
+    }
+    for step in steps:
+        if "uses" in step:
+            assert step["uses"] == webgl[step["uses"].split("@")[0]]
+
+
+def test_both_players_are_built_after_the_export(steps):
+    export = index(steps, "hv-game export --unity")
+    builds = [i for i, step in enumerate(steps) if "unity-builder" in step.get("uses", "")]
+    assert all(i > export for i in builds)
+    assert [(steps[i]["with"]["targetPlatform"], steps[i]["with"]["buildMethod"]) for i in builds] == [
+        ("StandaloneLinux64", "HvGame.Editor.BuildScript.Linux"),
+        ("StandaloneWindows64", "HvGame.Editor.BuildScript.Windows"),
+    ]
+    for i in builds:
+        assert set(steps[i]["env"]) == {"UNITY_LICENSE", "UNITY_EMAIL", "UNITY_PASSWORD"}
+        assert steps[i]["with"]["cliVersion"] == "v0.1.85"
+        assert steps[i]["with"]["customImage"] == "${{ env.UNITY_IMAGE }}"
+
+
+def test_artifacts_are_kept_seven_days_and_survive_a_failed_smoke_test(steps):
+    uploads = {s["with"]["name"]: (i, s["with"]) for i, s in enumerate(steps) if "upload-artifact" in s.get("uses", "")}
+    assert set(uploads) == {"unity-linux", "unity-windows"}
+    smoke = index(steps, "scripts/unity.py smoke")
+    for i, options in uploads.values():
+        assert options["retention-days"] == 7 and options["if-no-files-found"] == "error"
+        assert i < smoke
+    pack = steps[index(steps, "tar -czf")]["run"]  # upload-artifact drops the execute permission
+    assert "chmod +x unity/Builds/Linux/HvSafetyTrainer.x86_64" in pack
+    assert uploads["unity-linux"][1]["path"] in pack
+    assert uploads["unity-windows"][1]["path"] == "unity/Builds/Windows"
+
+
+def test_the_linux_player_is_started_with_the_release_and_the_whole_pool(steps):
+    runs = [step["run"] for step in steps if "scripts/unity.py smoke" in step.get("run", "")]
+    assert len(runs) == 2
+    assert all("unity/Builds/Linux/HvSafetyTrainer.x86_64" in run for run in runs)
+    assert "--release" not in runs[0] and runs[1].endswith("--release=")
+
+
+def test_secrets_are_never_printed():
+    for line in TEXT.splitlines():
+        if re.search(r"\b(echo|printf|cat)\b", line):
+            assert "UNITY_" not in line.replace("Unity secrets not set:$missing", ""), line
+    assert "set -x" not in TEXT
+
+
+def test_desktop_players_start_in_full_screen_at_the_screens_resolution():
+    settings = (ROOT / "unity/ProjectSettings/ProjectSettings.asset").read_text("utf-8")
+    for line in ("fullscreenMode: 1", "defaultIsNativeResolution: 1", "resizableWindow: 1", "runInBackground: 0"):
+        assert re.search(rf"^  {line}$", settings, re.M), line
+    keys = (ROOT / "unity/Assets/Input/HvGame.inputactions").read_text("utf-8")
+    assert '"path": "<Keyboard>/f11"' in keys

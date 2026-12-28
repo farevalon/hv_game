@@ -56,6 +56,12 @@ FAKE_EDITOR = textwrap.dedent(
     if mode == "sleep":
         time.sleep(60)
     if mode.startswith("build"):
+        if value("-buildTarget") == "StandaloneLinux64":
+            assert value("-executeMethod") == "HvGame.Editor.BuildScript.Linux"
+            out = Path(value("-projectPath")) / "Builds" / "Linux"
+            out.mkdir(parents=True)
+            (out / "HvSafetyTrainer.x86_64").write_bytes(b"p" * 2_000_000)
+            sys.exit(0)
         assert value("-executeMethod") == "HvGame.Editor.BuildScript.WebGL"
         if mode == "build-fail":
             Path(value("-logFile")).write_text("[BuildScript] WebGL build Failed with 1 error(s)\\nLICENSE secret\\n")
@@ -89,7 +95,6 @@ def fake(tmp_path):
             project=tmp_path / "project",
             logs=tmp_path / "Logs",
             timeout=timeout,
-            build_dir=tmp_path / "project" / "Builds" / "WebGL",
             max_mb=max_mb,
             run=unity.run_unity,
             export=lambda: exported.append(True),
@@ -191,6 +196,105 @@ def test_build_command_arguments(tmp_path):
     assert "-batchmode" in command and "-nographics" in command and "-quit" in command
 
 
+def test_build_targets_match_the_build_script(tmp_path):
+    script = (SCRIPTS.parent / "unity" / "Assets" / "Editor" / "BuildScript.cs").read_text(encoding="utf-8")
+    for name, spec in unity.TARGETS.items():
+        pairs = dict(itertools.pairwise(unity.build_command(["Unity"], tmp_path, tmp_path / "b.log", name)))
+        assert pairs["-buildTarget"] == spec.unity
+        assert pairs["-executeMethod"] == spec.method
+        assert f"public static void {spec.method.rsplit('.', 1)[1]}() =>" in script
+        assert spec.output.removesuffix("/index.html") in script
+        assert f"BuildTarget.{spec.unity}" in script
+
+
+def test_desktop_build_prints_the_player_and_has_no_budget(fake, capsys):
+    ctx, exported = fake("build", max_mb=1)
+    assert unity.command_build(ctx, "linux") == unity.OK
+    assert exported == [True]
+    assert "whole folder 2.00 MB" in capsys.readouterr().out
+    assert (ctx.logs / "build-linux.log").is_file()
+
+
+GOOD_RUN = """Mono path[0] = 'x'
+[Boot] seed 42, release v2.0: C06 C01 E04 C11 C05 C07
+[Boot] not built yet: C06 C11 C05 C07
+[Game] run: C06 C01 E04 C11 C05 C07
+[Smoke] passed
+[Desktop] quit
+"""
+
+
+def test_smoke_accepts_the_python_draw():
+    assert unity.check_smoke(GOOD_RUN, 42, "v2.0") == []
+    whole = GOOD_RUN.replace("release v2.0: C06 C01 E04 C11 C05 C07", "whole pool: C08 C06 E04 C11 C10 C02")
+    assert unity.check_smoke(whole, 42, "") == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "problem"),
+    [
+        ("[Boot] seed 42, release v2.0: C06 C01", "[Boot] seed 42, release v2.0: C01 C06", "differs from Python"),
+        ("release v2.0:", "v2.0.0 slice:", "differs from Python"),
+        ("[Boot] seed", "[Boot] sd", "no '[Boot] seed' line"),
+        ("[Game] run:", "[Game]", "no '[Game] run:' line"),
+        ("[Smoke] passed", "[Smoke] FAILED: the route clock stands still", "route clock stands still"),
+        ("[Desktop] quit", "NullReferenceException: Object reference not set", "NullReferenceException"),
+        ("[Desktop] quit", "Caught fatal signal - signo:11", "fatal signal"),
+    ],
+)
+def test_smoke_finds_problems(old, new, problem):
+    assert old in GOOD_RUN
+    assert any(problem in p for p in unity.check_smoke(GOOD_RUN.replace(old, new), 42, "v2.0"))
+
+
+FAKE_PLAYER = """
+import os, sys, time
+args = sys.argv[1:]
+assert "-batchmode" in args and "-nographics" in args and "--smoke" in args and "--seed=42" in args
+assert not any(a.startswith("--release") for a in args)
+open(args[args.index("-logFile") + 1], "w").write(os.environ["PLAYER_LOG"])
+print("on the console")
+time.sleep(float(os.environ["PLAYER_SLEEP"]))
+sys.exit(int(os.environ["PLAYER_EXIT"]))
+"""
+
+
+@pytest.mark.parametrize(
+    ("log", "exit_code", "sleep", "want"),
+    [
+        (GOOD_RUN, "0", "0", unity.OK),
+        (GOOD_RUN, "139", "0", unity.FAILED),
+        ("", "0", "0", unity.FAILED),
+        (GOOD_RUN, "0", "60", unity.TIMEOUT),
+    ],
+)
+def test_smoke_runs_the_player(tmp_path, monkeypatch, capsys, log, exit_code, sleep, want):
+    player = tmp_path / "player.py"
+    player.write_text(FAKE_PLAYER, encoding="utf-8")
+    for name, value in {"PLAYER_LOG": log, "PLAYER_EXIT": exit_code, "PLAYER_SLEEP": sleep}.items():
+        monkeypatch.setenv(name, value)
+    timeout = 5 if want == unity.TIMEOUT else 60
+    assert unity.command_smoke([sys.executable, str(player)], 42, "v2.0", timeout) == want
+    assert log in capsys.readouterr().out
+
+
+def test_smoke_needs_a_player(tmp_path):
+    assert unity.main(["smoke", str(tmp_path / "none")], env={}) == unity.FAILED
+    assert unity.main(["smoke", "x"], env={"HVGAME_UNITY_SMOKE_S": "0"}) == unity.USAGE
+
+
+def test_smoke_waits_for_lines_the_game_logs():
+    scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts"
+    boot = (scripts / "Boot" / "Boot.cs").read_text(encoding="utf-8")
+    assert "[Boot] seed {result.Options!.Seed}, {result.Options.SourceName}: {" in boot
+    smoke = (scripts / "Desktop" / "DesktopSmoke.cs").read_text(encoding="utf-8")
+    assert 'PassedLine = "[Smoke] passed"' in smoke and 'FailedPrefix = "[Smoke] FAILED: "' in smoke
+    app = (scripts / "Desktop" / "DesktopApp.cs").read_text(encoding="utf-8")
+    assert 'SmokeOption = "--smoke"' in app
+    options = (scripts / "Boot" / "RunOptions.cs").read_text(encoding="utf-8")
+    assert f'DefaultRelease = "{unity.DEFAULT_RELEASE}"' in options
+
+
 def test_build_prints_size_within_budget(fake, capsys):
     ctx, exported = fake("build")
     assert unity.command_build(ctx) == unity.OK
@@ -250,7 +354,7 @@ def test_main_build_uses_the_budget(monkeypatch, tmp_path):
     exe.write_text("", encoding="utf-8")
     seen = {}
     monkeypatch.setattr(unity, "project_locked", lambda project: False)
-    monkeypatch.setattr(unity, "command_build", lambda ctx: seen.update(max_mb=ctx.max_mb, timeout=ctx.timeout))
+    monkeypatch.setattr(unity, "command_build", lambda ctx, target: seen.update(max_mb=ctx.max_mb, timeout=ctx.timeout))
     env = {"HVGAME_UNITY": str(exe), "HVGAME_WEBGL_MAX_MB": "25"}
     assert unity.main(["build"], env=env) is None  # the fake command returns None
     assert seen == {"max_mb": 25.0, "timeout": unity.DEFAULT_BUILD_TIMEOUT_S}  # builds get the longer default

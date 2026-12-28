@@ -79,6 +79,9 @@ namespace HvGame.Stations
         // stations.js:523 LIMB.
         private const float Upper = 0.3f, Fore = 0.24f, Thigh = 0.45f, Shin = 0.42f, Torso = 0.55f, Shoulder = 0.17f, Hip = 0.09f;
 
+        /// <summary>The balls on the head joint of the box figure: the face and the hard hat (a half ball), radius and place along the joint, metres.</summary>
+        public const float FaceR = 0.105f, FaceAt = 0.15f, HatR = 0.12f, HatAt = 0.18f;
+
         private static readonly int Joints = Enum.GetValues<CasualtyJoint>().Length;
 
         /// <summary>The boxes of the figure (the head and the hard hat are spheres, added by the builder).</summary>
@@ -272,10 +275,13 @@ namespace HvGame.Stations
             _from = Figure.Current;
             _to = CasualtyFigure.PoseOf(next);
             _progress = 0;
-            _seconds = next switch { CasualtyState.Down => 0.9, CasualtyState.Airway => 0.5, _ => 0.8 };
+            _seconds = SecondsTo(next);
             State = next;
             Share = 0;
         }
+
+        /// <summary>How long the move into <paramref name="next"/> takes, seconds.</summary>
+        public static double SecondsTo(CasualtyState next) => next switch { CasualtyState.Down => 0.9, CasualtyState.Airway => 0.5, _ => 0.8 };
 
         /// <summary>One frame of <paramref name="dt"/> seconds at time <paramref name="t"/>; <paramref name="reduced"/>: "Reduce flashing".</summary>
         public void Update(double dt, double t, bool reduced = false)
