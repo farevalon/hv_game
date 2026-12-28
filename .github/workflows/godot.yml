@@ -1,8 +1,8 @@
 name: Godot
 
 # Version 3 (Godot 4.8 .NET, desktop first; docs/godot-v3-plan.md). Godot runs only here, never on the laptop.
-# godot-test: the pure tests, the Godot-runtime tests (gdUnit4Net) and the main scene headless in the editor; godot-export: the Windows build with the
-# size budget (artifact godot-windows, 30 days); godot-smoke-windows: the exported player started headless on
+# godot-test: the pure tests, the Godot-runtime tests (gdUnit4Net) and the main scene headless in the editor; godot-export: the Windows and Linux
+# builds with the size budget (artifacts godot-windows and godot-linux, 30 days); godot-smoke-windows: the exported player started headless on
 # Windows, then its scripted play-through (T-301: start, walk, every station, the report; screenshots and log as the
 # godot-playthrough artifact, 7 days). The C# rules tests run in ci.yml's `rules` job. No Android/Quest jobs before T-304 (desktop first).
 # The jobs are not required checks yet: the maintainer adds them to the branch ruleset after green runs.

@@ -1,6 +1,7 @@
 """The Godot project (version 3, ``godot/``): its files and pins, and the smoke check of ``scripts/godot.py``.
 Godot itself runs only in CI (``.github/workflows/godot.yml``)."""
 
+import configparser
 import importlib.util
 import json
 import re
@@ -63,11 +64,23 @@ def test_windows_preset_has_no_signing_and_ships_the_pool():
     text = (GODOT / "export_presets.cfg").read_text(encoding="utf-8")
     assert 'name="Windows Desktop"' in text
     assert 'platform="Windows Desktop"' in text
-    assert 'name="Linux"\nplatform="Linux"' in text  # T-375
     assert "codesign/enable=false" in text
     assert 'include_filter="data/*.json"' in text  # res://data/cases.json is in the .pck
     assert "debug/export_console_wrapper=2" in text  # HvGame.console.exe for the CI smoke test
     assert "Android" not in text  # desktop first (VR/Quest is T-304)
+
+
+def test_linux_preset_equals_the_windows_one():
+    """T-375: the same content in both builds; `build/*` keeps one export's files out of the other's package."""
+    presets = configparser.RawConfigParser()
+    presets.read(GODOT / "export_presets.cfg", encoding="utf-8")
+    windows, linux = dict(presets["preset.0"]), dict(presets["preset.1"])
+    assert (linux["name"], linux["platform"]) == ('"Linux"', '"Linux"')
+    assert linux["export_path"] == '"build/linux/HvGame.x86_64"'
+    assert linux["exclude_filter"] == '"tests/*,build/*"'
+    own = {"name", "platform", "export_path"}
+    assert {k: v for k, v in linux.items() if k not in own} == {k: v for k, v in windows.items() if k not in own}
+    assert not [k for k in presets["preset.1.options"] if k.startswith(("codesign/", "application/"))]
 
 
 # --- scripts/godot.py smoke ---------------------------------------------------------------------------------------

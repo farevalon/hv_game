@@ -517,14 +517,15 @@ model, the worker's PPE colours and ladder pose, VR and touch come in later vers
   sizes have not been checked yet.
 - The first load downloads the player (up to 40 MB). The browser caches it for later visits.
 
-## Version 3 (Godot, Windows)
+## Version 3 (Godot, desktop)
 
-Version 3 is a Windows program made with the Godot engine. It runs without a browser. It is **in development and not
+Version 3 is a program for Windows and Linux, made with the Godot engine. It runs without a browser. It is **in development and not
 released**: you can try the current build, but parts are missing and it can change at any time.
 
 A run works as on `/play/`: five stations and one emergency, drawn by a seed. The rules, texts, distances, clocks and
-penalties are the same. The build plays the stations of release v2.0: cases C01, C02, C05, C06, C07 and C11, and
-emergencies E01 and E04. [Versions](versions.md) compares it with versions 1 and 2.
+penalties are the same. The build has all 12 cases and four emergencies. It starts with the smaller release v2.0: cases
+C01, C02, C05, C06, C07 and C11, and emergencies E01 and E04. To draw from all cases, start it from a terminal in its
+folder with `HvGame.exe -- --release=` (nothing after the equals sign; on Linux see [below](#getting-the-linux-build)). [Versions](versions.md) compares it with versions 1 and 2.
 
 ### Getting the Windows build
 
@@ -539,13 +540,37 @@ You need a 64-bit Windows PC and a GitHub account. GitHub gives build files only
 4. Double-click **HvGame.exe**. Nothing is installed, and you do not need .NET. (`HvGame.console.exe` starts the same
    game with a text window for error messages.)
 
-The build is not signed, so Windows may warn about an unknown publisher. Continue only if you downloaded the file
-yourself from the project's page.
+The build is not signed, so Windows may show a blue window, "Windows protected your PC". If you downloaded the file
+yourself from the project's page above, click **More info**, then **Run anyway**. If you got the file from anywhere else,
+click **Don't run** and delete it.
 
 GitHub deletes a build after **30 days**. If the newest run has no artifact left, ask the maintainer for a new one
 (Actions → Godot → *Run workflow*).
 
-To remove the game, delete the folder. Only a small file with your options stays in your Windows user folder.
+To remove the game, delete the folder. A second folder stays in your Windows user folder; you can delete it too, which
+resets your options. To open it, press `Windows` + `R` and enter `%APPDATA%\Godot\app_userdata\HV Safety Trainer`. It
+holds:
+
+- `settings.cfg`: your options.
+- `logs`: `godot.log` and a few older logs, with technical messages, the seeds and cases you played and the messages the
+  game showed you. The game itself writes no name there.
+- Technical files the engine may add.
+
+The place of this folder and the log files (at most five) are Godot's documented defaults
+([data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html),
+[logging](https://docs.godotengine.org/en/stable/tutorials/scripting/logging.html)); the game does not change them.
+
+### Getting the Linux build
+
+The same workflow run has the artifact **godot-linux** (64-bit, Ubuntu 22.04 or newer: `ldd --version`
+must show 2.34 or higher). Unzip it into a new folder, then in a terminal in that folder:
+
+```bash
+chmod +x HvGame.x86_64      # the zip loses this permission
+./HvGame.x86_64             # all cases: ./HvGame.x86_64 -- --release=
+```
+
+Your options and the log files are in `~/.local/share/godot/app_userdata/HV Safety Trainer`.
 
 ### Starting a run (version 3)
 
@@ -559,7 +584,7 @@ The start screen lists the five stations, the controls and the options: the view
 - Click **Start**, then click into the view to look around with the mouse.
 - **Restart this route** and **New random route** are on the pause screen and in the report. The report also has
   **Copy seed**.
-- To quit, press `Esc` and close the window. The run is not saved.
+- To quit, click **Quit** on the start screen, the pause screen (`Esc`) or the report. The run is not saved.
 
 With the same seed you get the same route as on `/play/?seed=42&release=v2.0`.
 
@@ -577,19 +602,22 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 
 ### Known limits (version 3)
 
-- **No play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's play
+- **No full play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's full play
   test and the release v3.0.0 are still open.
 - **Worker:** the worker does not show the PPE you wear or the tool in your hand, and has no ladder pose or fall. An
   electrocution shows the flash and a fade to black, without the lightning arc.
 - **Kiosk:** the SCADA screen is blank in the scene. Press `E` on it to read it as a list.
 - **C06:** the heat map has no temperature scale.
-- **Other stations** (C03, C04, C08, C09, C10, C12), VR and the safety assistant are not in the build.
+- **Alarm and outage:** the kiosk's alarm lamp does not blink, and the lights stay on in an outage.
+- **VR and the safety assistant** are not in the build.
 
 ## Privacy and cost
 
 - The game runs entirely in your browser. **No data leaves your computer**: no accounts, no tracking, no scores
   sent anywhere. On GitHub Pages it makes **no AI (LLM) calls** and costs nothing to play.
-- Version 3 (Windows) also sends nothing. It stores only your options, in your Windows user folder.
+- Version 3 also sends nothing. It keeps your options and a few log files (seeds, cases, game messages; no
+  name) in your user folder, which you can delete: see [Windows](#getting-the-windows-build) and
+  [Linux](#getting-the-linux-build).
 - **Exception: the safety assistant (version 1.1)**, only on a trainer's server. When you ask the blue flame, your
   question and your run's results (no name) go to that server and to OpenRouter; the trainer pays a fraction of a
   cent per question. See [Safety assistant](#safety-assistant-the-blue-flame-version-11).

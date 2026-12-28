@@ -132,6 +132,20 @@ def test_export_size_check_and_artifact(flow):
     assert artifact["if-no-files-found"] == "error"
 
 
+def test_linux_export_starts_and_is_uploaded(flow):
+    """T-375: the Linux player is exported, checked for size, started, then uploaded."""
+    found = steps(flow, "godot-export")
+
+    def at(text):
+        return next(i for i, step in enumerate(found) if text in step.get("run", ""))
+
+    upload = next(i for i, step in enumerate(found) if step.get("with", {}).get("name") == "godot-linux")
+    smoke = at("scripts/godot.py smoke -- godot/build/linux/HvGame.x86_64 --headless -- --smoke")
+    assert at('--export-release "Linux"') == at("scripts/godot.py size godot/build/linux") < smoke < upload
+    assert found[upload]["with"]["path"] == "godot/build/linux"
+    assert found[upload]["with"]["if-no-files-found"] == "error"
+
+
 def test_caches(flow):
     for job in ("godot-test", "godot-export"):
         caches = [step["with"]["path"] for step in steps(flow, job) if "actions/cache" in step.get("uses", "")]
