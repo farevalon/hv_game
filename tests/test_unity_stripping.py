@@ -268,8 +268,8 @@ def test_material_smoothness_is_one_minus_v1_roughness() -> None:
         assert spec and float(spec.group(1)) == expected, f"{mat.name}: _SpecColor.a (Simple Lit's smoothness)"
 
 
-# T-416: glow, transparency and letters of the desktop's scene data, each with its keywords in an asset (else the variant
-# is stripped from the player build).
+# T-416: glow, transparency and letters of the desktop's scene data, each with its keywords in an asset (else the
+# variant is stripped from the player build).
 SCENE_MATERIALS = {
     "Glow": {"_EMISSION"},
     "Translucent": {"_SURFACE_TYPE_TRANSPARENT"},
@@ -290,6 +290,8 @@ def test_scene_materials_have_their_keywords() -> None:
         assert f"  m_Name: {name}\n" in text
         shader = re.search(r"^  m_Shader: \{fileID: 4800000, guid: ([0-9a-f]{32}), type: 3\}$", text, re.M)
         assert shader and URP_SHADERS.get(shader.group(1)) == "Simple Lit", name
-        assert set(re.search(r"m_ValidKeywords:((?:\n  - \w+)*)", text).group(1).split()) - {"-"} == keywords
+        found = re.search(r"m_ValidKeywords:((?:\n  - \w+)*)", text)
+        assert found and set(re.findall(r"\w+", found.group(1))) == keywords, name
         clear = "_SURFACE_TYPE_TRANSPARENT" in keywords
-        assert ("- _Surface: 1\n" in text) == ("- _ZWrite: 0\n" in text) == ("m_CustomRenderQueue: 3000" in text) == clear
+        for line in ("- _Surface: 1\n", "- _ZWrite: 0\n", "m_CustomRenderQueue: 3000\n"):
+            assert (line in text) == clear, f"{name}: {line}"
