@@ -50,7 +50,7 @@ namespace HvGame.Ui
             }
             _key = key;
             var named = aimed is { } n && n <= tools.Count ? tools[n - 1] : null;
-            _hint.Text = named != null ? game.Items[named].Label : tools.Count > 0 ? ToolBeltText.Hint : ToolBeltText.Empty;
+            _hint.Text = named != null ? game.Items[named].Label : tools.Count > 0 ? HeadsetText.Tools : HeadsetText.NoTools;
             if (!tools.SequenceEqual(_tools))
             {
                 Fill(tools);

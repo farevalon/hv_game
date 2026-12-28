@@ -130,5 +130,23 @@ namespace HvGame.GodotTests
                 Assert.That(Desktop.IsMatch(line.Text), Is.False, line.Text);
             }
         }
+
+        [Test]
+        public void TheSeedIsTypedWithButtons()
+        {
+            var entry = new SeedEntry("421337");
+            Assert.That(entry.Add(0), Is.EqualTo("0"), "the first digit starts a new seed");
+            Assert.That(entry.Add(4), Is.EqualTo("4"), "no leading zero");
+            Assert.That(entry.Add(2), Is.EqualTo("42"));
+            Assert.That(entry.Delete(), Is.EqualTo("4"));
+            Assert.That(entry.Delete() + entry.Delete(), Is.EqualTo(""));
+            for (var i = 0; i < 12; i++)
+            {
+                entry.Add(9);
+            }
+            Assert.That(entry.Text, Has.Length.EqualTo(SeedEntry.MostDigits));
+            Assert.That(StartModel.ParseSeed(entry.Text), Is.Null, "too large: the start screen says so");
+            Assert.That(new SeedEntry("421").Delete(), Is.EqualTo("42"), "the shown seed can be changed");
+        }
     }
 }

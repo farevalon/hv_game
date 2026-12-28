@@ -38,10 +38,10 @@ namespace HvGame.Xr
         /// <summary>The flash and the fade, for the whole view.</summary>
         public FlashOverlay Flash => _ui.Flash;
 
-        /// <summary>The boards of <paramref name="ui"/>, which moves here from the flat window.</summary>
-        public static XrScreen For(UiRoot ui)
+        /// <summary>The boards of <paramref name="ui"/>, which moves here from the flat window; <paramref name="comfort"/>: its options.</summary>
+        public static XrScreen For(UiRoot ui, XrSettings comfort)
         {
-            ui.UseHeadset();
+            ui.UseHeadset(comfort);
             var screen = new XrScreen { Name = "XrScreen", _ui = ui, _hud = ui.LayerOf(UiLayer.Hud) };
             XrBoard Board(string name, BoardPlan plan, int layer)
             {
@@ -86,13 +86,8 @@ namespace HvGame.Xr
             Dialogs.Show(open, lively: true);
             if (open)
             {
-                var to = Dialogs.GlobalPosition - eyes;
-                var off = Mathf.Abs(Mathf.AngleDifference((float)yaw, Mathf.Atan2(-to.X, -to.Z)));
-                if (!_open || !_placed || off > Mathf.DegToRad(XrBoards.LostDeg))
-                {
-                    Dialogs.Face(eyes + new Basis(Vector3.Up, (float)yaw) * new Vector3(0, -0.1f, -(float)XrBoards.Dialog.DistanceM), eyes);
-                    _placed = true;
-                }
+                Dialogs.Stand(head, XrBoards.Dialog.DistanceM, !_open || !_placed);
+                _placed = true;
             }
             _open = open;
 

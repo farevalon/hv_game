@@ -6,13 +6,6 @@ using System.Text.RegularExpressions;
 
 namespace HvGame.Ui
 {
-    /// <summary>The headset's tool belt in words.</summary>
-    public static class ToolBeltText
-    {
-        /// <summary>Above the pictures, and with none.</summary>
-        public const string Hint = "Tools: point at one and press the trigger", Empty = "No tools: press X and take some";
-    }
-
     /// <summary>
     /// The one place that turns the desktop's keys in the game's texts into the buttons of the headset's controllers (T-306).
     /// The rules and the pool write "press I" for every device; a panel passes each text through <see cref="Of"/> once, when

@@ -63,7 +63,7 @@ namespace HvGame.Xr
         /// <summary>Scroll the open panel: +1 down, −1 up, 0 none.</summary>
         public int Scroll { get; init; }
 
-        /// <summary>The other angle of the snap turn.</summary>
+        /// <summary>The other angle of the snap turn (in play only: a panel has it among its options).</summary>
         public bool ChangeAngle { get; init; }
 
         /// <summary>The dark edges while turning on or off.</summary>
@@ -135,8 +135,8 @@ namespace HvGame.Xr
                 Snap = snap,
                 Press = _pressing,
                 Scroll = scroll,
-                ChangeAngle = input.RightClick && !last.RightClick && Middle(input.RightStick),
-                ChangeVignette = input.LeftClick && !last.LeftClick && Middle(input.LeftStick),
+                ChangeAngle = !panelOpen && input.RightClick && !last.RightClick && Middle(input.RightStick),
+                ChangeVignette = !panelOpen && input.LeftClick && !last.LeftClick && Middle(input.LeftStick),
             };
         }
 

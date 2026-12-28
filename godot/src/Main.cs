@@ -95,6 +95,10 @@ namespace HvGame
             {
                 GD.PrintErr($"[Boot] failed: {error}");
                 status.Text = $"Could not load the case pool: {error.Message}";
+                if (_headset != null)
+                {
+                    AddChild(Xr.XrFailure.Of(status.Text)); // the headset does not show the window's label
+                }
                 if (smoke)
                 {
                     _ = QuitWith(this, 1);
@@ -113,8 +117,9 @@ namespace HvGame
             {
                 return;
             }
-            AddChild(_board = Xr.XrScreen.For(Ui));
-            Settings ??= new UserSettings(_comfort = new Xr.XrSettings(new ConfigFileStore(Xr.XrSettings.Keys), Xr.XrSession.Headset));
+            _comfort = new Xr.XrSettings(new ConfigFileStore(Xr.XrSettings.Keys), Xr.XrSession.Headset);
+            Settings ??= new UserSettings(_comfort);
+            AddChild(_board = Xr.XrScreen.For(Ui, _comfort));
             _headset.Away += () => Ui.Flow?.FocusLost();
             _headset.Back += () => World?.Headset?.Recentre();
             _headset.Recentred += () => World?.Headset?.Recentre();

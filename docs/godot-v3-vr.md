@@ -64,6 +64,9 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   a fire and the death fade fill the whole view.
 - **Tools by hand.** Point the right hand at a tool on the left hand's board and press the trigger. The trigger never
   reaches through that board.
+- **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle and the dark
+  edges; no window, resolution, view or mouse. The seed is typed with buttons.
+- **A failed start.** If the case pool cannot be loaded, a board in front of the player says so (`XrFailure`).
 - **Defaults.** "Reduce flashing" is on, the quality is Low on every headset until T-308 has measured it.
 - **Without Godot XR Tools.** Its latest stable release does not declare Godot 4.8, and its movement would bypass
   `GameActions`; the few parts needed are in `godot/src/Xr/`, the decisions without Godot types in `src/Xr/Models/`.

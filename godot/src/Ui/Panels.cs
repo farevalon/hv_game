@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using HvGame.Rules;
+using HvGame.Xr;
 
 namespace HvGame.Ui
 {
@@ -246,8 +247,8 @@ namespace HvGame.Ui
         /// <summary>The seed field.</summary>
         public LineEdit Seed { get; private set; } = null!;
 
-        /// <summary>Show <paramref name="model"/> with the stored <paramref name="settings"/>.</summary>
-        public void Show(StartModel model, UserSettings settings)
+        /// <summary>Show <paramref name="model"/> with the stored <paramref name="settings"/> (and a headset's <paramref name="comfort"/>).</summary>
+        public void Show(StartModel model, UserSettings settings, XrSettings? comfort = null)
         {
             Clear();
             Title(StartModel.Title, UiTheme.FontTitle);
@@ -279,7 +280,7 @@ namespace HvGame.Ui
             var error = UiTheme.Label("", UiTheme.FontSmall, "zone-vicinity");
             error.Visible = false;
             left.AddChild(error);
-            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));
+            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on), comfort);
             left.AddChild(Options);
             void Apply()
             {
@@ -294,6 +295,11 @@ namespace HvGame.Ui
                     error.Visible = true;
                 }
             }
+            if (comfort != null)
+            {
+                left.AddChild(SeedPad(Apply));
+                left.MoveChild(left.GetChild(-1), seedRow.GetIndex() + 1);
+            }
             use.Pressed += Apply;
             Seed.TextSubmitted += _ => Apply();
             Controls(Column(columns, 1));
@@ -307,6 +313,36 @@ namespace HvGame.Ui
             Line(StartModel.Disclaimer, UiTheme.FontSmall, "text-muted");
             Visible = true;
             UiTheme.FocusSoon(Start);
+        }
+
+        /// <summary>The digits as buttons: a headset has no keyboard. Random also uses the new seed.</summary>
+        private HFlowContainer SeedPad(Action apply)
+        {
+            Seed.Editable = Seed.VirtualKeyboardEnabled = false;
+            Seed.FocusMode = FocusModeEnum.None;
+            var entry = new SeedEntry(Seed.Text);
+            var pad = new HFlowContainer { Name = "SeedPad" };
+            pad.AddThemeConstantOverride("h_separation", UiTheme.SpaceS);
+            void Key(string text, Func<string> press)
+            {
+                var button = UiTheme.Button(text);
+                button.Pressed += () => Seed.Text = press();
+                pad.AddChild(button);
+            }
+            for (var digit = 0; digit <= 9; digit++)
+            {
+                var d = digit;
+                Key(d.ToString(System.Globalization.CultureInfo.InvariantCulture), () => entry.Add(d));
+            }
+            Key(HeadsetText.Delete, entry.Delete);
+            var random = UiTheme.Button(HeadsetText.Random);
+            random.Pressed += () =>
+            {
+                Seed.Text = StartModel.NewSeed(new Random()).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                apply();
+            };
+            pad.AddChild(random);
+            return pad;
         }
 
         private static VBoxContainer Column(Container columns, float stretch)
@@ -719,6 +755,7 @@ namespace HvGame.Ui
             var quit = UiTheme.Button("Quit");
             quit.Pressed += () => Quit?.Invoke();
             Actions(again, next, copy, quit);
+            copy.Visible = !Wording.InHeadset; // nothing there to paste it into; the seed stands above
             Visible = true;
         }
     }
@@ -758,7 +795,7 @@ namespace HvGame.Ui
         public OptionsBox? Options { get; private set; }
 
         /// <summary>Show <paramref name="model"/> with the stored <paramref name="settings"/>.</summary>
-        public void Show(PauseModel model, UserSettings settings)
+        public void Show(PauseModel model, UserSettings settings, XrSettings? comfort = null)
         {
             Clear();
             // The buttons stay in view above the scrolling part, as ui.js .pause-top.
@@ -797,7 +834,7 @@ namespace HvGame.Ui
             Section("Route", model.Route, "accent-held", UiTheme.FontRead);
             Controls();
             Body.AddChild(new ZoneLegend());
-            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));
+            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on), comfort);
             Body.AddChild(Options);
             Visible = true;
             UiTheme.FocusSoon(resume);

@@ -89,6 +89,20 @@ namespace HvGame.Xr
             GlobalTransform = new Transform3D(new Basis(right, back.Cross(right), back), at);
         }
 
+        /// <summary>
+        /// Stands at <paramref name="distance"/> in front of <paramref name="head"/>, a little below the eyes: now if
+        /// <paramref name="anew"/>, else only when the player has turned away from it.
+        /// </summary>
+        public void Stand(Transform3D head, double distance, bool anew)
+        {
+            var yaw = (float)HeadPose.Yaw(-head.Basis.Z.X, -head.Basis.Z.Y, -head.Basis.Z.Z, head.Basis.Y.X, head.Basis.Y.Z);
+            var to = GlobalPosition - head.Origin;
+            if (anew || Mathf.Abs(Mathf.AngleDifference(yaw, Mathf.Atan2(-to.X, -to.Z))) > Mathf.DegToRad(XrBoards.LostDeg))
+            {
+                Face(head.Origin + new Basis(Vector3.Up, yaw) * new Vector3(0, -0.1f, -(float)distance), head.Origin);
+            }
+        }
+
         /// <summary>The place in the room of <paramref name="unit"/>, a point of the layout.</summary>
         public Vector3 At(Vector2 unit) => GlobalTransform * new Vector3((float)((unit.X / _plan.UnitsX - 0.5) * _plan.WidthM),
             (float)((0.5 - unit.Y / _plan.UnitsY) * _plan.HeightM), 0);

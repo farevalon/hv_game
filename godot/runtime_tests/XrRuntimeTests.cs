@@ -89,7 +89,7 @@ namespace HvGame.RuntimeTests
         {
             var (world, rig) = await Load();
             var ui = new UiRoot();
-            var screen = AutoFree(XrScreen.For(ui))!;
+            var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))))!;
             await RuntimeWorld.Add(screen);
             ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))));
             world.Connect(ui);
@@ -171,6 +171,41 @@ namespace HvGame.RuntimeTests
             AssertThat(screen.OnHand(head.LookingAt(new Vector3(5, 1.6f, -5), Vector3.Up)) == null).IsTrue();
         }
 
+        [TestCase]
+        public async Task TheStartScreenHasTheHeadsetsOptionsAndDigits()
+        {
+            var (_, ui, _) = await Panels();
+            var start = ui.PanelOf(Dialog.Start);
+            var boxes = RuntimeWorld.All<CheckBox>(start);
+            AssertThat(boxes.Exists(b => b.Text == StartModel.FullScreenLabel || b.Text == StartModel.RemoteMouseLabel
+                || b.Text == StartModel.FirstPersonLabel || b.Text == StartModel.ThirdPersonLabel)).IsFalse();
+            AssertThat(RuntimeWorld.All<OptionButton>(start).Count).IsEqual(0);
+            boxes.Find(b => b.Text.Contains("45°"))!.ButtonPressed = true;
+            boxes.Find(b => b.Text == HeadsetText.DarkEdges)!.ButtonPressed = false;
+            AssertThat(ui.Comfort!.SnapDegrees).IsEqual(45);
+            AssertThat(ui.Comfort.Vignette).IsFalse();
+            long? asked = null;
+            ui.RunRequested += seed => asked = seed;
+            void Press(string text) => RuntimeWorld.All<Button>(start).Find(b => b.Text == text)!.EmitSignal(BaseButton.SignalName.Pressed);
+            foreach (var key in new[] { "3", "5", "7", HeadsetText.Delete, "Use this seed" })
+            {
+                Press(key);
+            }
+            AssertThat(asked ?? -1).IsEqual(35L);
+        }
+
+        [TestCase]
+        public async Task AFailedLoadIsShownInFrontOfThePlayer()
+        {
+            var failure = AutoFree(XrFailure.Of("Could not load the case pool: test"))!;
+            await RuntimeWorld.Add(failure);
+            await RuntimeWorld.PhysicsFrames(3);
+            var board = RuntimeWorld.All<XrBoard>(failure)[0];
+            AssertThat(board.Visible).IsTrue();
+            AssertThat((double)board.GlobalPosition.Z).IsLess(-1.0);
+            AssertThat(RuntimeWorld.All<Label>(failure).Exists(l => l.Text == failure.Text && l.IsVisibleInTree())).IsTrue();
+        }
+
         [AfterTest]
         public void TheOtherTestsAreOnTheDesktop() => Wording.InHeadset = false;
 
@@ -180,7 +215,7 @@ namespace HvGame.RuntimeTests
             world.Headset!.Input = () => default;
             await RuntimeWorld.Add(world);
             var ui = new UiRoot();
-            var screen = AutoFree(XrScreen.For(ui))!; // the rig does not know it: the test places the boards
+            var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))))!; // the rig does not know it: the test places the boards
             await RuntimeWorld.Add(screen);
             ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))));
             world.Connect(ui);
