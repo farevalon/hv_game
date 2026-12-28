@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
 using HvGame.Run;
+using HvGame.Stations;
 using HvGame.World;
 using static GdUnit4.Assertions;
 
@@ -70,6 +71,23 @@ namespace HvGame.RuntimeTests
             // T-347: the aim areas stay non-monitorable (no overlap bookkeeping); the ray still finds them under the
             // physics engine the game itself uses (project.godot sets none, so Godot's default for both).
             AssertThat(area.Monitorable).IsFalse();
+        }
+
+        /// <summary>T-380: the cables are drawn with the site's meshes and add nothing to meet or to aim at.</summary>
+        [TestCase]
+        public void TheCablesAreJoinedWithTheSiteAndHaveNoColliders()
+        {
+            var run = RunPlan.ForSeed(RuntimeWorld.Pool(), 42, Main.DefaultRelease);
+            var plain = AutoFree(SiteBuilder.Build(run.Site, out _))!;
+            StaticMeshes.Merge(plain);
+            var site = AutoFree(SiteBuilder.Build(run.Site, out _))!;
+            var bodies = RuntimeWorld.All<CollisionObject3D>(site).Count;
+            var cables = CableView.Add(site, CableRoutes.For(run.Site, run.RouteStations));
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(cables).Count).IsGreater(40);
+            AssertThat(RuntimeWorld.All<CollisionObject3D>(site).Count).IsEqual(bodies);
+            StaticMeshes.Merge(site);
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(cables).Count).IsEqual(0);
+            AssertThat(site.GetNode("Merged").GetChildCount() - plain.GetNode("Merged").GetChildCount()).IsLessEqual(2);
         }
 
         /// <summary>T-380: the lines and the land outside the fence are there, cost a few draw calls, and nothing can meet or aim at them.</summary>

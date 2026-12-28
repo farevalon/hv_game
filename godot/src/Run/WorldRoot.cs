@@ -52,6 +52,7 @@ namespace HvGame.Run
             var world = new WorldRoot { Name = "World", Run = run };
             world.AddEnvironment();
             var site = SiteBuilder.Build(run.Site, out world._tank);
+            CableView.Add(site, CableRoutes.For(run.Site, run.RouteStations));
             var joined = StaticMeshes.Merge(site);
             StaticMeshes.UseMetres(site);
             world.AddChild(site);
