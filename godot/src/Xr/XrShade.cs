@@ -43,11 +43,12 @@ void fragment() {
             Visible = false;
         }
 
-        /// <summary>Shows a frame of <see cref="XrComfort.Tick"/> and of the overlay <paramref name="over"/>, if there is one.</summary>
-        public void Show(double dark, double clearDeg, FlashOverlay? over = null)
+        /// <summary>Shows <paramref name="cover"/> with the colours of the overlay <paramref name="over"/>, if there is one.</summary>
+        public void Show(XrCover cover, FlashOverlay? over = null)
         {
-            var (flash, edge) = (over?.Colour ?? Colors.Transparent, over?.Edge ?? 0);
-            dark = Math.Max(dark, over?.Last.Black ?? 0);
+            var (dark, clearDeg) = (cover.Dark, cover.ClearDeg);
+            var flash = cover.Flash && over != null ? over.Colour : Colors.Transparent;
+            var edge = cover.Glow && over != null ? over.Edge : 0;
             Visible = dark > 0.001 || clearDeg < XrComfort.OpenDeg || flash.A > 0 || edge > 0;
             if (Visible)
             {

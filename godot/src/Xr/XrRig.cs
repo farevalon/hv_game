@@ -246,8 +246,8 @@ namespace HvGame.Xr
             _laser.Position = new Vector3(0, 0, -length / 2);
             var game = _actions.Game;
             var walks = _actions.Running && !_actions.Climbing && !game.Dying && !game.Paused;
-            var (dark, clear) = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette);
-            _shade.Show(dark, clear, Screen?.Flash);
+            var over = Screen?.Flash;
+            _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Last.Black ?? 0, over?.Colour.A ?? 0, over?.Edge ?? 0), over);
         }
 
         private float _aimedM;

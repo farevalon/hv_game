@@ -51,8 +51,13 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   raised hand stays at its fixed height, so seated and standing players are judged the same.
 - **Tracking that jumps.** Faster than a person (3.5 m/s, and 0.3 m on top for a quick lean) is no step: the play space moves,
   the feet stay (`HeadTrack`). The same holds for some frames after a new middle of the room.
-- **View.** The game never moves the view on its own. The origin moves only with a teleport, a snap turn, a ladder step
-  or a respawn, each behind a short fade. With the head inside an obstacle the view darkens.
+- **View.** The game never moves the view on its own. The play space moves only with a teleport, a snap turn, a ladder step, a
+  respawn, a tracking that jumps, a new middle of the room, or when a panel closes and the player has walked meanwhile. A
+  snap turn has dark edges and no fade; all others fade in from black. With the head well away from the body, for example
+  inside an obstacle, the view darkens.
+- **Pulses.** Fade, dark edges, the electrocution's flash, the glow of a fire and the death fade share one count: at most three
+  pulses in any second (`XrComfort`). When jumps come faster, the view stays dark, or the edges narrow, until the count allows
+  it to open. The lightning in the world has its own schedule (at most 2.5 a second, none with "Reduce flashing").
 - **Teleport.** The arc stops at solid things. The ring is grey where nobody can stand; it does **not** warn of zones:
   the rules judge the new spot in the same frame, so a teleport into a live working zone is an electrocution. Only the
   end point is judged, not the way there.

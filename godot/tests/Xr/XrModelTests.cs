@@ -225,15 +225,17 @@ namespace HvGame.GodotTests
         public void AJumpFadesInFromBlackAndATurnOpensItsEdges()
         {
             var comfort = new XrComfort();
-            Assert.That(comfort.Tick(0.01, 0, true), Is.EqualTo((0.0, XrComfort.OpenDeg)));
+            Assert.That(comfort.Tick(0.01, 0, true), Is.EqualTo(new XrCover(0, XrComfort.OpenDeg, false, false)));
             comfort.Blink();
-            Assert.That(comfort.Tick(XrComfort.BlinkSeconds / 2, 0, true).Dark, Is.EqualTo(1));
-            Assert.That(comfort.Tick(XrComfort.BlinkSeconds, 0, true).Dark, Is.EqualTo(0.5).Within(1e-9));
-            Assert.That(comfort.Tick(0, 0, true).Dark, Is.EqualTo(0));
+            Assert.That(comfort.Tick(Frame, 0, true).Dark, Is.EqualTo(1));
+            Assert.That(comfort.Tick(XrComfort.BlinkSeconds / 2, 0, true).Dark, Is.EqualTo(0.5).Within(1e-9));
+            Assert.That(comfort.Tick(XrComfort.BlinkSeconds, 0, true).Dark, Is.EqualTo(0));
+            comfort = new XrComfort();
             comfort.Turned();
-            Assert.That(comfort.Tick(0, 0, true).ClearDeg, Is.EqualTo(XrComfort.NarrowDeg).Within(1e-9));
-            Assert.That(comfort.Tick(XrComfort.TurnSeconds, 0, false).ClearDeg, Is.EqualTo(XrComfort.OpenDeg), "switched off");
-            Assert.That(comfort.Tick(0, 0, true).ClearDeg, Is.EqualTo(XrComfort.OpenDeg));
+            Assert.That(comfort.Tick(Frame, 0, true).ClearDeg, Is.EqualTo(XrComfort.NarrowDeg).Within(1e-9));
+            Assert.That(comfort.Tick(XrComfort.TurnSeconds, 0, true).ClearDeg, Is.EqualTo(XrComfort.OpenDeg));
+            comfort.Turned();
+            Assert.That(comfort.Tick(Frame, 0, false).ClearDeg, Is.EqualTo(XrComfort.OpenDeg), "switched off");
         }
 
         [Test]
@@ -242,6 +244,132 @@ namespace HvGame.GodotTests
             var comfort = new XrComfort();
             Assert.That(comfort.Tick(0, XrComfort.AwayFromM, true).Dark, Is.EqualTo(0));
             Assert.That(comfort.Tick(0, 1, true).Dark, Is.EqualTo(XrComfort.AwayDark));
+        }
+
+        /// <summary>The most dips of a tenth or more that begin within one second.</summary>
+        private static int Pulses(IReadOnlyList<double> light)
+        {
+            var (starts, falling, turn) = (new List<int>(), false, light[0]);
+            for (var i = 0; i < light.Count; i++)
+            {
+                if (falling)
+                {
+                    turn = Math.Min(turn, light[i]);
+                    if (light[i] >= turn + 0.1)
+                    {
+                        (falling, turn) = (false, light[i]);
+                    }
+                }
+                else
+                {
+                    turn = Math.Max(turn, light[i]);
+                    if (light[i] <= turn - 0.1)
+                    {
+                        (falling, turn) = (true, light[i]);
+                        starts.Add(i);
+                    }
+                }
+            }
+            return starts.Count == 0 ? 0 : starts.Max(s => starts.Count(o => o >= s && o < s + 72));
+        }
+
+        /// <summary>The light in the middle and at the edge of the view.</summary>
+        private static (double Middle, double Edge) Seen(XrCover c, double flash, double glow)
+        {
+            var middle = (1 - c.Dark) * (1 - (c.Flash ? flash : 0));
+            var narrow = (XrComfort.OpenDeg - c.ClearDeg) / (XrComfort.OpenDeg - XrComfort.NarrowDeg);
+            return (middle, middle * (1 - narrow) * (1 - (c.Glow ? glow : 0)));
+        }
+
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void SixFlicksASecondGiveAtMostThreePulses(bool turns, bool teleports)
+        {
+            var comfort = new XrComfort();
+            var (middle, edge) = (new List<double>(), new List<double>());
+            for (var i = 0; i < 72 * 5; i++)
+            {
+                if (i % 12 == 0)
+                {
+                    if (turns && (!teleports || i % 24 == 0))
+                    {
+                        comfort.Turned();
+                    }
+                    else
+                    {
+                        comfort.Blink();
+                    }
+                }
+                var cover = comfort.Tick(Frame, 0, true);
+                Assert.That(!turns && i % 12 == 0 ? cover.Dark : 1, Is.EqualTo(1), "a jump is always covered");
+                var (m, e) = Seen(cover, 0, 0);
+                middle.Add(m);
+                edge.Add(e);
+            }
+            Assert.That(Pulses(middle), Is.LessThanOrEqualTo(3));
+            Assert.That(Pulses(edge), Is.InRange(1, 3));
+        }
+
+        [Test]
+        public void NothingTogetherPulsesMoreThanThreeTimesASecond([Range(1, 200)] int seed)
+        {
+            var random = new Random(seed);
+            var comfort = new XrComfort();
+            var (middle, edge) = (new List<double>(), new List<double>());
+            var (away, glow, hot, struck, reduced, busy) = (0.0, 0.0, false, -1.0, false, random.NextDouble() * 0.15);
+            for (var i = 0; i < 72 * 60; i++)
+            {
+                if (random.NextDouble() < busy)
+                {
+                    comfort.Turned();
+                }
+                var jumps = random.NextDouble() < busy / 2;
+                away = random.NextDouble() < 0.02 ? random.NextDouble() : away;
+                hot = random.NextDouble() < 0.02 ? !hot : hot;
+                glow = Math.Clamp(glow + (hot ? HeatGlow.RisePerSecond : -HeatGlow.FallPerSecond) * Frame, 0, HeatGlow.Heat);
+                if (struck < 0 && random.NextDouble() < 0.005)
+                {
+                    (struck, reduced) = (0, random.Next(2) == 0);
+                }
+                var (flash, black) = (0.0, 0.0);
+                if (struck >= 0)
+                {
+                    (flash, black) = (FlashSchedule.Opacity(struck, reduced), FlashSchedule.DeathFade(struck, HvGame.Rules.Game.DeathSeconds));
+                    struck += Frame;
+                    if (struck > HvGame.Rules.Game.DeathSeconds)
+                    {
+                        (struck, jumps) = (-1, true); // the respawn
+                    }
+                }
+                if (jumps)
+                {
+                    comfort.Blink();
+                }
+                var cover = comfort.Tick(Frame, away, true, black, flash, glow);
+                Assert.That(cover.Dark, Is.GreaterThanOrEqualTo(jumps ? 1 : black));
+                var (m, e) = Seen(cover, flash, glow);
+                middle.Add(m);
+                edge.Add(e);
+            }
+            Assert.That(Pulses(middle), Is.InRange(1, 3), "in the middle");
+            Assert.That(Pulses(edge), Is.InRange(1, 3), "at the edge");
+        }
+
+        [TestCase(true, 1)]
+        [TestCase(false, 2)]
+        public void ATeleportIntoALiveZoneShowsItsFlash(bool reduced, int least)
+        {
+            var (comfort, shown, was) = (new XrComfort(), 0, 0.0);
+            comfort.Blink();
+            for (var t = 0.0; t < 1.2; t += Frame)
+            {
+                var flash = FlashSchedule.Opacity(t, reduced);
+                var seen = comfort.Tick(Frame, 0, true, 0, flash).Flash ? flash : 0;
+                shown += seen > 0.2 && was <= 0.2 ? 1 : 0;
+                was = seen;
+            }
+            Assert.That(shown, Is.InRange(1, least));
         }
 
         [TestCase("Quest 2", 2)]
