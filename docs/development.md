@@ -126,7 +126,7 @@ If `dotnet` on your `PATH` is an older SDK, call the .NET 10 one by its full pat
   distractor charge once per step), plus the emergency's `Effect` passed through from the pool; `Game.Report.cs` the
   report (every field of game.js's `report()`, `RouteTimeLeft` and `Percent` rounded as `Math.round`) and the hint for every step
   type and state. `GameReportTests` reads `web/js/game.js` and fails if `PENALTY`, `EMERGENCY_AFTER`, `MAX_LIVES`,
-  `STATION_RADIUS`, `DEATH_SECONDS`, `WARNING_INTERVAL`, `VERDICT_RANK`, `TOUCH_REACH_M` or `PUSH_REACH_M` changes without its C# twin. The casualty rules of C10 (`LiveVictim`: E on a casualty still in contact within arm's reach is `touch`, before the station's question; X within `PushReachM` is `pushFree`) are in `Game.Zones.cs`/`Game.Steps.cs`/`Game.Tools.cs` since T-351 (`GameCasualtyTests`).
+  `STATION_RADIUS`, `DEATH_SECONDS`, `WARNING_INTERVAL`, `VERDICT_RANK`, `TOUCH_REACH_M`, `PUSH_REACH_M` or `CONTACT_M` changes without its C# twin. The casualty rules of C10 (`LiveVictim`: E on a casualty still in contact within arm's reach is `touch`, before the station's question; X within `PushReachM` is `pushFree`) are in `Game.Zones.cs`/`Game.Steps.cs`/`Game.Tools.cs` since T-351 (`GameCasualtyTests`).
   `Equipped` is an insertion-ordered set like JavaScript's `Set`, so texts list items in game.js's order.
   `StationData.cs` has the plain station data the scene passes in (approach, live parts with box and voltage, targets
   with optional footprint `box` and `facing`, ladder `stands`) and the aimed `Hit`, with game.js's JSON names;

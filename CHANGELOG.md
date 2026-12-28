@@ -33,6 +33,8 @@ All notable changes to this project are documented here. The format follows
 
 - T-354: `tests/js/thermal.test.mjs` fails if a pool `thermal.phases[].label` sorts differently with `localeCompare`
   (thermal.js) and ordinally (`Thermal.cs`), so the viewfinder's readout row cannot drift between the twins.
+- T-356: docs/development.md names every constant the `GameReportTests` drift guard checks (`CONTACT_M` was
+  missing).
 
 #### Usage
 
