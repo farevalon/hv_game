@@ -70,6 +70,9 @@ namespace HvGame.World
             return (_painted, new Vector2(uv.X, uv.Y));
         }
 
+        /// <summary>The colours of <see cref="Painted"/> as they are sent to the renderer; null before the first one.</summary>
+        public static Image? PaintedColours => _paintColours;
+
         /// <summary>The same for a material of <see cref="For(Look)"/>; null for the picture's own material and all others.</summary>
         public static (StandardMaterial3D Material, Vector2 Uv)? PaintedAs(Material? material)
         {
