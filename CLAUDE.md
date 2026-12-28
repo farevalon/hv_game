@@ -207,7 +207,11 @@ Two halves joined by one JSON file:
   `scripts/godot_assets.py`, both gitignored, `web/assets/` stays the one source) with `PoolLoader` and draw seed 42; `--smoke` (user argument) prints `[Boot] seed 42: ...`
   and quits, and `scripts/godot.py smoke -- <cmd>` compares the line with the Python draw. `godot/tests` (net10.0
   NUnit, `.gdignore`, excluded from the game assembly) links the rules tests' `Traces.cs`/`TraceJson.cs`/`RepoData.cs`
-  (never copy them) and replays one trace. **Godot never runs on the laptop**: the editor, templates and exports run
+  (never copy them) and replays one trace. Godot-runtime tests (T-294): gdUnit4Net (`gdUnit4.api` 5.1.0-rc7,
+  `gdUnit4.test.adapter` 3.2.0, works on 4.8) `[RequireGodotRuntime]` suites in `godot/runtime_tests/`, compiled into
+  the game assembly in Debug only (exports carry no test packages), run by godot.yml's `godot-test` as
+  `dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings` with `GODOT_BIN` (headless); locally they can
+  only be listed (`--list-tests`). **Godot never runs on the laptop**: the editor, templates and exports run
   only in `.github/workflows/godot.yml`; locally only `dotnet build godot/HvGame.sln` and `dotnet test` from `godot/`.
   Export preset `Windows Desktop` in `export_presets.cfg` (no signing; `export_credentials.cfg` is gitignored).
   No Android/Quest work before T-304.
@@ -219,18 +223,21 @@ Two halves joined by one JSON file:
   its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), and the builders
   `SiteBuilder`, `Shapes`, `Materials` (StandardMaterial3D per look, v1's CC0 sets from `res://assets` with world
   triplanar mapping at the set's tile size, plain grey if the copy is missing), `AimArea` (an Area3D on layer 2
-  carrying the rules' `Hit`). `src/Stations/`: `StationPlan` + `StationTemplates` (stations.js builders of release
+  carrying the rules' `Hit`, non-monitorable: rays find it), `PhysicsLayers` (pure: Solid 1, Aim 2, Player 4,
+  CameraOnly 8 for hidden solids such as C05's open-panel body, which pull the camera in but never block the aim;
+  camera ray = Solid | CameraOnly, aim ray = Solid | Aim). `src/Stations/`: `StationPlan` + `StationTemplates` (stations.js builders of release
   v2.0: `cabinet_24kv`, `disconnector` with its ladder, `lv_panel_460`, `ir_panel`, `switchgear_bay`, `fire_cabinet`,
   `control_room`; `Data()` equals the traces' station input incl. target boxes, facings and stands, checked by
   `StationTests`; effects as data, `ApplyEffect` moves footprints), `StationBuilder`/`BuiltStation` (nodes, colliders
-  on layer 1, aim areas, ladders, effects shown) and `FireEffect` (C11 flames, smoke, firelight). Other templates
+  on `StationPart.ColliderLayer`, aim areas, ladders, effects shown) and `FireEffect` (C11 flames, smoke, firelight). Other templates
   throw `NotSupportedException` naming T-297; `RunPlan` then gives a bare approach (`Unbuilt`). `src/Player/`:
   `ActionFrame` (one frame of input from any device), `InputBindings` (v1's keys + gamepad as data, registered by
   `DesktopInput`), `GameActions` (the one layer that calls the rules for the player: look, `FootprintMover` (controls.js
   `tryMove`/`pushOut` over the plans' footprints, so `Bumped` is what game.js's contact rule expects), E/X/Q/1-9/wheel/C,
   `Game.Update(dt, x, z, bumped)`, pause = dt 0; tests drive it headless), `PlayerMotion`/`ThirdPersonCamera`/
-  `WorkerBlend` (controls.js and player.js maths), `DesktopRig` (CharacterBody3D, third person pulled in by a ray on
-  layer 1, V first person, pointer captured only in play) and `WorkerModel` (Worker.glb at 1.8 m, idle/walk/run
+  `WorkerBlend` (controls.js and player.js maths), `DesktopRig` (CharacterBody3D, third person pulled in by a ray along
+  `ThirdPersonCamera.Direction(pitch)` turned by the rig's yaw only, V first person, pointer captured only in play,
+  never by a click while paused; the wheel goes through the InputMap actions `cycle_next`/`previous_tool`) and `WorkerModel` (Worker.glb at 1.8 m, idle/walk/run
   AnimationTree; capsule stand-in without the copy). `src/Run/`: `RunPlan` (site + stations + the rules' `Game` for a
   seed and release) and `WorldRoot` (scene.js's sky, fog, sun; event wiring: effects, ladders, emergency `smoke`/
   `overheat`). `Main.cs` builds the world of `--seed=` (default 42) and `--release=` (default `v2.0`; empty = whole

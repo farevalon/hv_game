@@ -32,9 +32,38 @@ All notable changes to this project are documented here. The format follows
   the trace input at every slot in `tests/parity/traces`; the traces were not regenerated.
 - `godot.yml`'s `godot-test` renders the world under Xvfb (Mesa software OpenGL) and uploads `godot-screenshots`.
 
+- T-294 (review of #87): Godot-runtime tests with gdUnit4Net: `gdUnit4.api` 5.1.0-rc7 and `gdUnit4.test.adapter`
+  3.2.0 (the pair of gdUnit4Net's own example project; the adapter needs api >= 5.1.0-rc6 and Godot >= 4.7; the
+  stable api 5.0.0 targets Godot 4.4) in `HvGame.csproj`, Debug only, so the exports carry no test packages.
+  `[RequireGodotRuntime]` suites in `godot/runtime_tests/` run in `godot-test` as `dotnet test HvGame.csproj
+  --settings runtime_tests/ci.runsettings` with `GODOT_BIN` (headless). **GdUnit4 on Godot 4.8: works** (CI,
+  Godot v4.8.stable.mono.official.6b1d9928d: the runtime suites passed; gdUnit4Net's own CI matrix also lists 4.8),
+  so no 4.7.2 fallback. Suites: `SiteRuntimeTests` (one aim area per background live part, the aim ray finds one;
+  T-347: it is non-monitorable), `PlayerRuntimeTests` (T-295), `StationRuntimeTests` (T-296).
+
+#### Fixed (review of #87)
+
+- T-295: the camera pull-in ray was pitched twice (`ThirdPersonCamera.Direction(pitch)` is already pitched and
+  `DesktopRig` turned it by the pivot's basis); it now uses the rig's yaw-only basis. `ThirdPersonCamera.PivotToRig`;
+  a pure test (the ray points at the camera's offset pitched once) and a runtime test (a wall across that line pulls
+  the camera in at three pitches).
+- T-296: C05's hidden full-size panel body stopped the aim ray at its front face before the busbars (v1 never
+  raycasts it). `PhysicsLayers` (pure) names the layers; a hidden solid part's collider goes on a camera-only layer
+  (layer 4, value 8): it still pulls the camera in, the aim ray (Solid | Aim) passes it, its footprint still blocks
+  movement. Pure test of each release-v2.0 part's layer and a clear line to each busbar; runtime aim test at C05.
+  The task's description now matches its title (the release v2.0 templates incl. `ir_panel` and `fire_cabinet`;
+  `switchgear_ppe` and `tester_bay` belong to T-297).
+- T-345: the mouse wheel goes through InputMap actions (`cycle_next` = wheel down, `previous_tool` = wheel up and
+  the gamepad's left shoulder), read from the input events; no raw button checks.
+- T-346: a click while paused no longer captures the pointer (the game stayed paused with a captured pointer).
+- T-347: the aim areas stay non-monitorable; the runtime test proves the aim ray finds them under Godot 4.8's
+  default physics engine.
+- Planned for the tester, not tuned: T-348, compare the washed-out look of the software-rendered CI screenshots
+  with the Windows build on a real GPU next to /v1/play/.
+
 #### Usage
 
-**Claude Code usage:** 1 session, 1,631,876,516 tokens (16,828 in / 5,550,200 out / 26,794,128 cache write / 1,599,515,360 cache read), API-equivalent cost $578.99 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
+**Claude Code usage:** 1 session, 1,775,293,698 tokens (18,736 in / 6,038,977 out / 29,758,641 cache write / 1,739,477,344 cache read), API-equivalent cost $632.52 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
 
 ### Godot setup: project, .NET 10, data export, CI ([#84](https://github.com/farevalon/hv_game/pull/84), not merged yet)
 
