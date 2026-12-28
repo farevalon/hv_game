@@ -245,7 +245,7 @@ namespace HvGame.Xr
             _laser.Scale = new Vector3(1, 1, length);
             _laser.Position = new Vector3(0, 0, -length / 2);
             var game = _actions.Game;
-            var walks = _actions.Running && !_actions.Climbing && !game.Dying && !game.Paused;
+            var walks = _actions.Running && !game.Dying && !game.Paused;
             var over = Screen?.Flash;
             _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Last.Black ?? 0, over?.Colour.A ?? 0, over?.Edge ?? 0), over);
         }
@@ -328,6 +328,7 @@ namespace HvGame.Xr
             return new XrInput
             {
                 LeftStick = Stick(_left),
+                LeftLost = !Tracked(_leftAim),
                 RightStick = Stick(_right),
                 Trigger = _right.GetFloat("trigger"),
                 Grip = _right.GetFloat("grip"),
@@ -345,9 +346,9 @@ namespace HvGame.Xr
         private CollisionObject3D? Aim()
         {
             var from = _rightAim.GlobalPosition;
-            if (Blocked(_camera.GlobalPosition, from))
+            if (Length(Away) > XrComfort.AwayFromM || Blocked(_camera.GlobalPosition, from))
             {
-                return null; // a hand put through a wall reaches nothing behind it
+                return null; // a hand put through a wall reaches nothing behind it, nor does a head in it: a ray that starts inside does not see it
             }
             if (_aimRay == null)
             {

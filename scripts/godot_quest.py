@@ -54,6 +54,8 @@ LIBRARIES = (
     "libgodotopenxrvendors.so",
 )
 ASSEMBLIES = ("HvGame.dll", "HvGame.Rules.dll", "Newtonsoft.Json.dll", "GodotSharp.dll")
+MIN_KB = {"HvGame.dll": 400, "HvGame.Rules.dll": 60}
+"""An assembly below this is a stub: the built ones have about 1,300 and 130 kB, their reference assemblies far less."""
 ASSEMBLY_FOLDER = "assets/.godot/mono/publish/arm64/"
 POOL = "assets/data/cases.json"
 MAX_MB = 250.0
@@ -166,6 +168,9 @@ def check_contents(apk: zipfile.ZipFile, pool: bytes) -> list[str]:
         problems.append(f"libraries for {', '.join(sorted(abis)) or 'no architecture'}, not only {ABI}")
     problems += [f"no {name}" for lib in LIBRARIES if (name := f"lib/{ABI}/{lib}") not in names]
     problems += [f"no {name}" for dll in ASSEMBLIES if (name := ASSEMBLY_FOLDER + dll) not in names]
+    for dll, least in MIN_KB.items():
+        if (name := ASSEMBLY_FOLDER + dll) in names and (size := apk.getinfo(name).file_size) < least * 1000:
+            problems.append(f"{name} has only {size} bytes")
     if POOL not in names:
         problems.append(f"no {POOL}")
     elif apk.read(POOL) != pool:

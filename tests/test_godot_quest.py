@@ -129,7 +129,8 @@ def test_plugin_and_build_template_are_never_committed():
 def _files() -> dict[str, bytes]:
     names = [f"lib/{quest.ABI}/{lib}" for lib in quest.LIBRARIES]
     names += [quest.ASSEMBLY_FOLDER + dll for dll in quest.ASSEMBLIES]
-    return dict.fromkeys(names, b"x") | {quest.POOL: b"{}"}
+    built = {quest.ASSEMBLY_FOLDER + dll: bytes(least * 1000) for dll, least in quest.MIN_KB.items()}
+    return dict.fromkeys(names, b"x") | built | {quest.POOL: b"{}"}
 
 
 def _problems(files: dict[str, bytes]) -> list[str]:
@@ -148,6 +149,12 @@ def test_missing_rules_pool_and_other_architectures_are_reported():
     assert "HvGame.Rules.dll" in text
     assert "no assets/data/cases.json" in text
     assert "armeabi-v7a" in text
+
+
+@pytest.mark.parametrize("dll", quest.MIN_KB)
+def test_an_assembly_without_code_is_reported(dll):
+    name = quest.ASSEMBLY_FOLDER + dll
+    assert _problems(_files() | {name: b"x"}) == [f"{name} has only 1 bytes"]
 
 
 def test_an_old_pool_is_reported():

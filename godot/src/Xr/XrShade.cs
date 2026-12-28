@@ -33,6 +33,8 @@ void fragment() {
         private static readonly StringName Dark = "dark", ClearAngle = "clear_angle", Flash = "flash", Glow = "glow";
         private readonly ShaderMaterial _material = new() { Shader = new Shader { Code = Code }, RenderPriority = (int)Material.RenderPriorityMax };
 
+        private Color _tint = Colors.Transparent;
+
         /// <summary>The ball, hidden while the view is clear.</summary>
         public XrShade()
         {
@@ -47,8 +49,11 @@ void fragment() {
         public void Show(XrCover cover, FlashOverlay? over = null)
         {
             var (dark, clearDeg) = (cover.Dark, cover.ClearDeg);
-            var flash = cover.Flash && over != null ? over.Colour : Colors.Transparent;
-            var edge = cover.Glow && over != null ? over.Edge : 0;
+            if (over?.Colour is { A: > 0 } colour)
+            {
+                _tint = colour; // a flash that is held keeps its colour
+            }
+            var (flash, edge) = (_tint with { A = (float)cover.Flash }, cover.Glow);
             Visible = dark > 0.001 || clearDeg < XrComfort.OpenDeg || flash.A > 0 || edge > 0;
             if (Visible)
             {

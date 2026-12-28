@@ -57,12 +57,14 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   inside an obstacle, the view darkens.
 - **Pulses.** Fade, dark edges, the electrocution's flash, the glow of a fire and the death fade share one count: at most three
   pulses in any second (`XrComfort`). When jumps come faster, the view stays dark, or the edges narrow, until the count allows
-  it to open. The lightning in the world has its own schedule (at most 2.5 a second, none with "Reduce flashing").
-- **Teleport.** The arc stops at solid things. The ring is grey where nobody can stand; it does **not** warn of zones:
+  it to open. The lightning in the world has its own schedule (at most 2.5 a second, one steady fade with "Reduce flashing").
+- **Teleport.** Losing the left controller while aiming cancels it. The arc stops at solid things. The ring is grey where nobody can stand; it does **not** warn of zones:
   the rules judge the new spot in the same frame, so a teleport into a live working zone is an electrocution. Only the
   end point is judged, not the way there.
 - **Ladders.** A ladder step is an action on the aimed ladder, as on the desktop; no climbing by hand.
-- **Pause.** Taking the headset off, or opening the system menu, opens the pause screen.
+- **No smooth movement.** The left stick only teleports; walking is done with one's own feet.
+- **Pause.** Taking the headset off, or opening the system menu, should open the pause screen. A runtime test sends the
+  signals; whether the headset sends them is untested.
 - **Panels.** The desktop's `UiRoot` and `UiFlow` stay the one UI with the one pause state; `XrScreen` only puts their parts
   on four boards (`XrBoards`: sizes and distances). Dialogs stand 1.5 m in front of the player and come round when the player
   turns away. The message line and the prompt float below the line of sight; they stay while the player looks around a little
@@ -85,7 +87,7 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 `.github/workflows/godot-quest.yml` builds the APK; Godot and the Android SDK never run on a developer's PC.
 `scripts/godot_quest.py prepare` adds the OpenXR vendors plugin (pinned release, SHA-256 checked), the project settings
 and the export preset to the job's checkout only. `check-apk` then fails the job unless the APK holds arm64 libraries
-only, the game, the rules, the current pool, and a manifest with exactly the four headsets.
+only, the game and the rules (with a minimum size), the current pool, and a manifest with exactly the four headsets.
 
 [godot#109655](https://github.com/godotengine/godot/issues/109655) (a netstandard library referenced by an Android
 build) does not hit: `dotnet publish` with the exporter's arguments for `android-arm64` passes with the rules

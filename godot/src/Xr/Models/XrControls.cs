@@ -11,6 +11,9 @@ namespace HvGame.Xr
         /// <summary>The left stick.</summary>
         public (double X, double Y) LeftStick { get; init; }
 
+        /// <summary>The left controller is not tracked: its stick then reads as let go, which must not trigger the teleport.</summary>
+        public bool LeftLost { get; init; }
+
         /// <summary>The right stick.</summary>
         public (double X, double Y) RightStick { get; init; }
 
@@ -104,7 +107,7 @@ namespace HvGame.Xr
             var snap = side != _turned && !panelOpen ? side : 0;
             _turned = side;
             var (aimed, forward) = (_aiming, Held(_aiming, input.LeftStick.Y));
-            _aiming = forward && !panelOpen && (_aiming || last.LeftStick.Y <= On);
+            _aiming = forward && !panelOpen && !input.LeftLost && (_aiming || last.LeftStick.Y <= On);
 
             var scroll = 0;
             var tilt = input.RightStick.Y;
@@ -131,7 +134,7 @@ namespace HvGame.Xr
                     Pause = menu || b && panelOpen, // B goes back
                 },
                 TeleportAim = _aiming,
-                TeleportGo = aimed && !forward && !panelOpen,
+                TeleportGo = aimed && !forward && !panelOpen && !input.LeftLost,
                 Snap = snap,
                 Press = _pressing,
                 Scroll = scroll,
