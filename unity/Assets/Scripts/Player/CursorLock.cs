@@ -34,13 +34,10 @@ namespace HvGame.Game
 #endif
 
         /// <summary>
-        /// Desktop: the pointer is never captured (the remote desktop mouse, <see cref="RemoteMouseLook"/>, T-418).
+        /// Desktop: the pointer is never captured (the remote desktop mouse, <see cref="RemoteMouseLook"/>, T-418). It is
+        /// the setting itself, so it is right from the player's first frame on and changes with the option.
         /// </summary>
-        public static bool Free { get; set; }
-
-        // Domain reload is off: forget it in a new play session.
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => Free = false;
+        public static bool Free => DesktopApp.IsDesktop && DesktopSettings.Current.RemoteMouse;
 
         /// <summary>True while the pointer is locked to the game (mouse look possible).</summary>
         public static bool Locked

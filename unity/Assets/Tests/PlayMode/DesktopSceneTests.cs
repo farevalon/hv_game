@@ -3,6 +3,8 @@ using System.Linq;
 using HvGame.Game;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -17,18 +19,40 @@ namespace HvGame.Tests
     public class DesktopSceneTests
     {
         private ViewMode _view;
+        private bool _remote;
+        private Keyboard _keyboard;
+        private Mouse _mouse;
+        private InputSettings.BackgroundBehavior _background;
+#if UNITY_EDITOR
+        private InputSettings.EditorInputBehaviorInPlayMode _editorInput;
+#endif
 
         [SetUp]
         public void PlayAsDesktop()
         {
             DesktopApp.IsDesktopOverride = true;
             _view = DesktopSettings.Current.View; // the run stores the view a test chooses, and later tests would get it
+            _remote = DesktopSettings.Current.RemoteMouse;
+            _background = InputSystem.settings.backgroundBehavior;
+#if UNITY_EDITOR
+            _editorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+#endif
         }
 
         [TearDown]
         public void Reset()
         {
             DesktopSettings.Current.View = _view;
+            DesktopSettings.Current.RemoteMouse = _remote;
+            foreach (var device in new InputDevice[] { _keyboard, _mouse }.Where(d => d != null))
+            {
+                InputSystem.RemoveDevice(device);
+            }
+            (_keyboard, _mouse) = (null, null);
+            InputSystem.settings.backgroundBehavior = _background;
+#if UNITY_EDITOR
+            InputSystem.settings.editorInputBehaviorInPlayMode = _editorInput;
+#endif
             DesktopApp.IsDesktopOverride = null;
             Boot.QueryOverride = null;
             RunContext.Clear();
@@ -106,6 +130,7 @@ namespace HvGame.Tests
             var pause = ui.PanelOf(Dialog.Pause);
             Assert.AreEqual(HowToPlay.DesktopControls.Count, pause.Q("controls").Query<VisualElement>(className: "dt-control").ToList().Count);
             Assert.IsNotNull(pause.Q("zone-legend"));
+            Assert.AreEqual(DesktopPause.ClocksStopped, pause.Q<Label>("pause-clocks-stopped").text);
             Assert.IsNotNull(pause.Q("pause-route"));
             ui.Flow.AskPause(PauseConfirm.Quit);
             yield return null;
@@ -161,6 +186,107 @@ namespace HvGame.Tests
             Assert.IsTrue(ui.Signs.Beacon.activeSelf, "the disc at station 1");
             Assert.IsFalse(ui.Signs.Cone.activeSelf, "the target only at the station");
             Assert.IsNull(ui.Signs.Beacon.GetComponent<Collider>());
+        }
+
+        // A batchmode Editor has no focused Game view and no devices: route all input to the game and add them.
+        private void AddDevices()
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            _mouse = InputSystem.AddDevice<Mouse>();
+        }
+
+        private static IEnumerator Frames(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                yield return null;
+            }
+        }
+
+        private void Pointer(float x, float y, bool down) =>
+            InputSystem.QueueStateEvent(_mouse, new MouseState { position = new Vector2(x, y) }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, down));
+
+        /// <summary>
+        /// The mouse for remote desktop from the first frame on: nothing captures the pointer, W walks, the clock runs, and only
+        /// dragging turns the view, wherever the pointer jumps to.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator WithTheRemoteMouseTheRunStartsAndThePointerStaysFree()
+        {
+            AddDevices();
+            DesktopSettings.Current.RemoteMouse = true;
+            Assert.IsTrue(CursorLock.Free, "before the run is there");
+            yield return LoadBoot("?seed=42");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var player = runner.Player;
+            var ui = Ui(runner);
+            player.RequestCursorLock(); // as a click on the view
+            Assert.IsFalse(CursorLock.Locked);
+            var (x, z, clock) = (player.FeetX, player.FeetZ, runner.Game.RouteTime);
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.W));
+            var waited = 0f;
+            while (waited < 1f)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
+            yield return null;
+            Assert.AreEqual(Dialog.None, ui.Flow.Dialog);
+            Assert.IsTrue(player.Active);
+            Assert.Greater(new Vector2(player.FeetX - x, player.FeetZ - z).magnitude, 0.5f, "W walks");
+            Assert.Less(runner.Game.RouteTime, clock, "the clock runs");
+
+            var (middleX, middleY) = (Screen.width / 2f, Screen.height / 2f);
+            Pointer(middleX, middleY, false);
+            yield return Frames(2);
+            var yaw = player.Yaw;
+            Pointer(middleX + 60, middleY, false);
+            yield return Frames(2);
+            Assert.AreEqual(yaw, player.Yaw, 1e-5f, "a pointer that jumps turns nothing");
+            Pointer(middleX, middleY, true);
+            yield return Frames(2);
+            Assert.AreEqual(yaw, player.Yaw, 1e-5f, "nor does the press");
+            Pointer(middleX + 20, middleY, true);
+            yield return Frames(2);
+            Assert.AreEqual(20 * PlayerMotion.MouseRadiansPerPixel, Mathf.Abs(player.Yaw - yaw), 1e-4f, "dragging does");
+            yaw = player.Yaw;
+            Pointer(middleX + 20, middleY, false); // let go, and pressed elsewhere, within one frame
+            Pointer(middleX - 60, middleY, true);
+            yield return Frames(2);
+            Assert.AreEqual(yaw, player.Yaw, 1e-5f, "a new press starts from its own place");
+            Pointer(middleX - 60, middleY, false);
+            yield return Frames(2);
+        }
+
+        /// <summary>Keys and clocks never stand still without a dialog that says so; the option can change on that screen.</summary>
+        [UnityTest]
+        public IEnumerator WhenPlayStopsByItselfThePauseScreenOpens()
+        {
+            DesktopSettings.Current.RemoteMouse = false;
+            yield return LoadBoot("?seed=42");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var ui = Ui(runner);
+            Assert.AreEqual(Dialog.None, ui.Flow.Dialog);
+            runner.Player.Active = false; // as when the system takes the pointer lock away
+            yield return Frames(2);
+            Assert.AreEqual(Dialog.Pause, ui.Flow.Dialog);
+            DesktopSettings.Current.RemoteMouse = true;
+            Assert.IsTrue(CursorLock.Free, "at once");
+            DesktopSettings.Current.RemoteMouse = false;
+            Assert.IsFalse(CursorLock.Free);
+            runner.Player.ClearActive();
+            ui.Key(UiKey.Pause);
+            yield return Frames(3);
+            Assert.AreEqual(Dialog.None, ui.Flow.Dialog, "Resume goes on");
+            Assert.IsTrue(runner.Running);
         }
 
         /// <summary>C06's picture appears with its step, the kiosk shows the diagram, and nothing of it is in the way.</summary>

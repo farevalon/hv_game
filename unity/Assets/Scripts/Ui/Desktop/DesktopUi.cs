@@ -308,6 +308,7 @@ namespace HvGame.Game
             {
                 return;
             }
+            flow.WatchPlay(runner.Player.Active);
             flow.Tick(dt);
             Sync();
             var game = flow.Game;

@@ -287,8 +287,8 @@ gitignored and covered by `--check`. The code for it is `Assets/Scripts/SceneDat
 | `SiteScene` | the parts and obstacles of the site, and the background live parts for the rules |
 | `SceneAxes` | the only conversion to Unity's axes, and back |
 
-All places are in the pool's axes until `SceneAxes` converts them. The game does not draw from this data yet; the hand-written templates in
-`Assets/Scripts/Stations` and `Assets/Scripts/Site` still do, and they show the mirror image, so do not mix the two.
+All places are in the pool's axes until `SceneAxes` converts them. The desktop game draws from this data (`SceneView`, T-416). The hand-written templates
+in `Assets/Scripts/Stations` and `Assets/Scripts/Site` serve only the browser build of version 2 and show the mirror image, so do not mix the two.
 
 `dotnet test rules` also compiles these files (`rules/HvGame.SceneData`, as Unity does: C# 9, no engine) and tests them
 (`rules/HvGame.SceneData.Tests`): the station input equals every recorded trace within 0.000006 m, half of the file's last decimal and the

@@ -66,5 +66,43 @@ namespace HvGame.UnityUi.Tests
             flow.Escape();
             Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
         }
+
+        /// <summary>Keys and clocks never stand still without a dialog that says so, e.g. when the system takes the pointer.</summary>
+        [Test]
+        public void ThePauseScreenOpensWhenPlayStopsByItself()
+        {
+            using var flow = Flow(TestRuns.Plain());
+            flow.WatchPlay(true);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
+            flow.WatchPlay(false);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Pause));
+            flow.WatchPlay(false);
+            flow.Escape();
+            flow.WatchPlay(false);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the player is back a frame after Resume");
+            flow.WatchPlay(true);
+            flow.ToggleInventory();
+            flow.WatchPlay(false);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Inventory), "an open dialog stays");
+            flow.ToggleInventory();
+            flow.WatchPlay(false);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Pause), "stopped meanwhile and still stopped");
+            using var first = Flow(TestRuns.Plain());
+            first.WatchPlay(false);
+            Assert.That(first.Dialog, Is.EqualTo(Dialog.Pause), "also before the first frame");
+        }
+
+        /// <summary>The option of the remote desktop mouse, switched at any time: no lock is needed, and letting go of one stops nothing.</summary>
+        [Test]
+        public void AFreePointerNeedsNoLock()
+        {
+            var activity = new PlayActivity();
+            activity.Update(true, true, true); // taken before the option was known
+            Assert.That(activity.Update(false, true, true), Is.True);
+            activity.Update(true, true);
+            Assert.That(activity.Update(false, true), Is.False, "without the option the lock was lost");
+            activity.Update(false, false, true); // the pause screen: the option is switched on
+            Assert.That(activity.Update(false, true, true), Is.True, "Resume");
+        }
     }
 }

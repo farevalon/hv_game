@@ -82,6 +82,7 @@ namespace HvGame.Game
 
         private readonly RulesGame _game;
         private double _guard;
+        private bool _wasActive = true;
         private readonly UserSettings _settings;
         private ChooseStep? _question;
         private int? _picked;
@@ -350,6 +351,24 @@ namespace HvGame.Game
             {
                 Open(Dialog.Pause);
             }
+        }
+
+        /// <summary>
+        /// Each frame: whether the player is in play (<c>FirstPersonPlayer.Active</c>). When that stops without a dialog, e.g.
+        /// because the system took the pointer away, keys and clocks stand still, so the pause screen opens and says so (version
+        /// 2's pause screen does the same). Only the change counts: after Resume the player is back a frame later.
+        /// </summary>
+        public void WatchPlay(bool active)
+        {
+            if (Dialog != Dialog.None)
+            {
+                return;
+            }
+            if (_wasActive && !active)
+            {
+                FocusLost();
+            }
+            _wasActive = active;
         }
 
         /// <summary>

@@ -15,7 +15,6 @@ namespace HvGame.Game
         private readonly FreePointer _pointer = new FreePointer();
         private GameRunner? _runner;
         private InputAction? _point, _click;
-        private bool _wasDown;
 
         /// <summary>Adds it to <paramref name="runner"/>'s object.</summary>
         public static RemoteMouseLook AddTo(GameRunner runner)
@@ -28,8 +27,6 @@ namespace HvGame.Game
             return look;
         }
 
-        private void OnDestroy() => CursorLock.Free = false;
-
         private void Update()
         {
             var player = _runner != null ? _runner.Player : null;
@@ -37,9 +34,7 @@ namespace HvGame.Game
             {
                 return;
             }
-            var on = DesktopSettings.Current.RemoteMouse;
-            CursorLock.Free = on;
-            if (!on)
+            if (!CursorLock.Free)
             {
                 _pointer.Release();
                 return;
@@ -54,11 +49,10 @@ namespace HvGame.Game
             var down = _click.IsPressed();
             var now = Time.unscaledTimeAsDouble;
             var blocked = !player.InputEnabled || !player.Active;
-            if (down && !_wasDown)
+            if (_click.WasPressedThisFrame()) // also when it was let go and pressed elsewhere since the last frame
             {
                 _pointer.Press(at.x, at.y, now, blocked);
             }
-            _wasDown = down;
             var (x, y) = _pointer.Move(at.x, at.y, now, blocked, down);
             if (x != 0 || y != 0)
             {

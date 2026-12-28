@@ -294,6 +294,9 @@ namespace HvGame.Game
     /// <summary>Pause and help: the buttons, the current task, the route, the options, the controls and the zones.</summary>
     internal sealed class DesktopPause : DesktopDialog
     {
+        /// <summary>Under the title, as version 3.</summary>
+        public const string ClocksStopped = "The clocks are stopped while this screen is open.";
+
         private readonly Action _resume, _confirmed, _cancelled;
         private readonly Action<PauseConfirm> _asked;
         private readonly Action<string> _changed;
@@ -317,6 +320,7 @@ namespace HvGame.Game
             var head = Dt.Box("dt-row dt-gap--m").In(Header);
             Dt.Text("Paused", Dt.Title, bold: true, wrap: false).In(head, "dt-space");
             Dt.Text(model.Run, Dt.Small, "text-muted").In(head, "dt-grow");
+            Dt.Text(ClocksStopped, Dt.Small, "text-muted").In(Header, "dt-gap--m").name = "pause-clocks-stopped";
             _buttons.In(Header);
             _confirm = PauseConfirm.None;
             ShowButtons();

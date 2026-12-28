@@ -286,7 +286,7 @@ namespace HvGame.Game
             // Every frame, so the settle and the activity see the frame the lock is taken or lost even while inactive.
             var locked = CursorLock.Locked;
             var pointerLook = _lookSettle.Allow(locked);
-            _activity.Update(locked, InputEnabled);
+            _activity.Update(locked, InputEnabled, CursorLock.Free);
             // WebGL: a click on the canvas takes the lock inside the browser gesture while in play and no panel is open,
             // and a click that closed a panel (Resume) takes it in the frame this turns true (T-269).
             CursorLock.Want(PlayActivity.WantsLock(InputEnabled, Active));

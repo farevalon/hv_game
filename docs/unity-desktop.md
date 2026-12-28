@@ -5,7 +5,8 @@ Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
 (T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
-too. What still differs is light, materials and measured speed (T-420, T-421).
+too. Still missing are worn PPE and the tools in the hand (T-422) and some sounds, such as the hum of single stations and the burning clothes. Light,
+materials and measured speed also differ (T-420, T-421).
 
 ## Start the game
 
@@ -43,8 +44,10 @@ The desktop has the panels of the Godot version. Version 2 in the browser keeps 
 - **Options:** view, full screen, graphics quality, 3D resolution, sound, Guide me, Reduce flashing, remote desktop mouse. Quality and resolution
   are stored, but change nothing before task T-420.
 - **Guide me** numbers the stations. A disc marks the next one and a cone the target of the current step.
+- **Pause:** the game also pauses when its window loses the focus or the system takes the pointer away.
 - **After a dialog or a respawn,** let go of a direction key once before it moves you again.
-- **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it recognises a remote desktop.
+- **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it recognises a remote desktop. It can
+  also be switched during a run, on the pause screen.
 
 The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Models/UiFlow` decides. Everything in `Models/` is free of Unity, so
 `dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes. In a run on the
@@ -90,7 +93,7 @@ T-414 to T-416 are built. `StationTemplates.cs` and `SitePlan.cs` with sizes cop
 ```text
 godot/src + cases/pool.yaml --scene_data.py--> tests/parity/scene.json --hv-game export --unity--> StreamingAssets/scene.json
 StreamingAssets/scene.json --> SceneData --> StationScene, SiteScene --> rules input (pool's axes)
-                                                     \--> SceneBuilder --> SceneAxes --> GameObjects (Unity's axes)
+                                                     \--> SceneView --> SceneAxes --> GameObjects (Unity's axes)
 ```
 
 - Boot reads `scene.json` next to `cases.json`. A missing or wrong file is a load error on the start screen, never a run with gaps.
@@ -112,7 +115,7 @@ shows. Three places need care: the player's heading, the 180 degrees extra for m
 | `SceneAxes` | the conversion above | vectors only |
 | `SceneShapes` | one mesh per shape name, shared by all parts | yes |
 | `SceneLooks` | one material per look: a copy of a material asset, never made from a shader by name (it would be stripped from the build) | yes |
-| `SceneBuilder` | GameObjects: groups, parts, details, signs, props; box colliders and aim boxes with the present `StationTarget`, `StationLive`, `StationScreen` | yes |
+| `SceneView` | GameObjects: groups, parts, details, signs, props; box colliders and aim boxes with the present `StationTarget`, `StationLive`, `StationScreen` | yes |
 | `SceneEffects` | applies `effects` after a step; `special` ones have their own code | yes |
 
 `RunPlan` and `GameRunner` keep their form; `RunPlan.For` chooses the source of the stations. Aiming, panels and sounds stay as they are.

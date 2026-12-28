@@ -163,10 +163,13 @@ namespace HvGame.Game
         /// <summary>True while in play (keyboard movement allowed; mouse look also needs the lock).</summary>
         public bool InPlay { get; private set; } = true;
 
-        /// <summary>Updates <see cref="InPlay"/> from this frame's lock state and whether input is enabled (no panel).</summary>
-        public bool Update(bool locked, bool inputEnabled)
+        /// <summary>
+        /// Updates <see cref="InPlay"/> from this frame's lock state and whether input is enabled (no panel). With a
+        /// <paramref name="free"/> pointer (<see cref="CursorLock.Free"/>) play needs no lock, so letting go of one is no loss.
+        /// </summary>
+        public bool Update(bool locked, bool inputEnabled, bool free = false)
         {
-            if (_wasLocked && !locked && _wasInputEnabled && inputEnabled)
+            if (_wasLocked && !locked && _wasInputEnabled && inputEnabled && !free)
             {
                 InPlay = false; // the lock was lost during play: pause
             }
