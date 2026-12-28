@@ -69,6 +69,8 @@
     <Compile Include="../src/Run/RouteCues.cs" Link="Game/Run/RouteCues.cs" />
     <Compile Include="../src/Player/RemoteMouse.cs" Link="Game/Player/RemoteMouse.cs" />
     <Compile Include="../src/Player/Aiming.cs" Link="Game/Player/Aiming.cs" />
+    <Compile Include="../src/World/SceneryMesh.cs" Link="Game/World/SceneryMesh.cs" />
+    <Compile Include="../src/World/PowerLines.cs" Link="Game/World/PowerLines.cs" />
     <Compile Include="../src/World/BoxEdges.cs" Link="Game/World/BoxEdges.cs" />
   </ItemGroup>
 </Project>

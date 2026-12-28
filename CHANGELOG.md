@@ -21,6 +21,15 @@ All notable changes to this project are documented here. The format follows
 
 - T-378: walking up to the burning cabinet, which only failed the extinguish step before, now also costs the heat penalty.
 
+### Godot: lines, cables and the land outside the fence (T-380)
+
+#### Added
+
+- T-380: a 24 kV line comes over four lattice towers and the south fence to the portal and joins the conductors of the
+  transformer. A 110 kV line passes far away in the haze. Both are only to look at: the wires inside the fence hang higher
+  above a raised hand, also on a ladder, than the 24 kV warning distance.
+- T-380: `--benchmark --off=surroundings` measures what the lines and the land outside the fence cost.
+
 ### Godot: mouse look (T-377)
 
 #### Added
