@@ -115,7 +115,7 @@ Two halves joined by one JSON file:
   builders' trigger markers, `Aiming` (pure) maps the hit to the rules' `Hit`, `AimPanel` (a registered panel) tints
   the aimed object, shows `Game.ActionFor`'s prompt and calls `InteractWith`/`UseHeldTool` on E/X. `Assets/Scenes/Game.unity` holds only `GameRunner` (`Assets/Scripts/Run/`: takes the
   run from `RunContext`, builds site and stations from the pure `RunPlan`, spawns the player, calls `Game.Update`
-  each frame, re-raises rule events on `GameEventHub`) and one PanelRenderer (`UI/Screens/Game.uxml`, empty
+  each frame, re-raises rule events on `GameEventHub`, whose names `tests/test_unity_events.py` compares with the rules) and one PanelRenderer (`UI/Screens/Game.uxml`, empty
   containers); panels register in code in `GamePanelRegistry` with one line each, never by editing Game.unity.
   While a panel is open `PlayerActionGate` (`Run/`, applied in `GameRunner.GatePlayer`) turns the Player map's play
   actions off (tool keys, Interact, UseHeldTool, ClimbDown, ToggleView, Pause; not Inventory or the UI map); a panel
@@ -299,6 +299,13 @@ Two halves joined by one JSON file:
   `GuideBadge` are pure; `AimHelp`, `WorldCues`, `AimMark`, `GuideMarkers` draw them. Dialogs (T-371): fixed header and footer
   around a scrolling part, `TaskScroll` keeps the current step in view, `UiFlow` writes the messages main.js writes itself
   (opening, tool in hand, emergency), `UiFlow.GuardSeconds` ignores a double press on the report and in confirmations.
+  Display and speed (T-394, T-399): `src/Run/GameDisplay.cs` (full screen, F11/Alt+Enter; `[Display] run:/quit:` log lines) with the pure
+  `PictureScale` (3D resolution steps: evenness at the screen's refresh rate before sharpness), `PlayStats` (late frames, worst frame and its
+  situation) and `PanelLayout`; `WarmUp` draws every material once with and without a lamp behind the start screen, so no shader is built
+  in play. Tools (T-393): `ToolNodes`/`WorkerKit` caches and `ToolSwap` (lower/raise; display only); static caches are cleared in `Shutdown`.
+  Pictures and texts (T-396, T-398): `Pictograms` (one SVG per item) drawn by `PictogramView`, `HeldPicture`; `KeyedText` splits rule texts into
+  keys and words, `TaskScroll`, bold font in `UiTheme.Create` (no static Godot resources). `--text-views` makes the full HD text pictures in CI.
+  `ConnectionTests` (`NoPartFloats`, `NothingOfTheSiteFloats`; a Node twin for the browser): every drawn part must reach the ground through parts it touches.
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.

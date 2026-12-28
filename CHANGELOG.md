@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Look around by dragging, tool changes, resolution, better looks (T-392–T-395)
+### Smooth movement, clear texts, tool pictures, full screen, better looks (T-392–T-401, T-403)
 
 #### Changed
 
