@@ -124,6 +124,8 @@ namespace HvGame.Player
 
         public override void _Ready()
         {
+            _stood = (_actions.X, _actions.Z);
+            _place.Step(_actions.X, _actions.Elevation, _actions.Z);
             Place();
             if (!_actions.Paused && !_input.Remote)
             {
@@ -149,15 +151,23 @@ namespace HvGame.Player
             }
         }
 
-        /// <summary>The view follows the mouse on every drawn frame; the physics frames alone made it jerky.</summary>
+        private readonly SmoothPointer _pointer = new();
+        private readonly SmoothPlace _place = new();
+
+        /// <summary>The view and the body move on every drawn frame; the physics frames alone made it jerky (T-399).</summary>
         public override void _Process(double delta)
         {
             var moved = _input.TakePointer();
-            if (moved != Vector2.Zero)
+            if (_actions.Paused)
             {
-                _actions.Turn(moved.X, moved.Y);
-                Place();
+                _pointer.Clear();
             }
+            else
+            {
+                var (x, y) = _pointer.Take(moved.X, moved.Y, delta, _input.Remote ? SmoothPointer.RemoteSeconds : 0);
+                _actions.Turn(x, y);
+            }
+            Place(Engine.GetPhysicsInterpolationFraction());
         }
 
         public override void _PhysicsProcess(double delta)
@@ -175,7 +185,9 @@ namespace HvGame.Player
                 Capture();
             }
             _wasPaused = _actions.Paused;
-            var (dx, dz) = (_actions.X - Position.X, _actions.Z - Position.Z);
+            var (dx, dz) = (_actions.X - _stood.X, _actions.Z - _stood.Z);
+            _stood = (_actions.X, _actions.Z);
+            _place.Step(_actions.X, _actions.Elevation, _actions.Z);
             Place();
             var game = _actions.Game;
             var look = WorkerLook.Of(game.Equipped.Contains, game.Held);
@@ -253,17 +265,24 @@ namespace HvGame.Player
             _fall = FallPlan.For(_actions.Mover, _actions.Yaw, facing, _actions.Elevation);
         }
 
-        /// <summary>Places the body, the pivot and the camera from the action layer's pose.</summary>
-        private void Place()
+        private (double X, double Z) _stood; // the feet after the last physics frame
+
+        /// <summary>
+        /// Places the body, the pivot and the camera from the action layer's pose: exactly there for the aim in a physics
+        /// frame, or at <paramref name="share"/> of the way through it for a drawn one.
+        /// </summary>
+        private void Place(double share = 1)
         {
-            Position = new Vector3((float)_actions.X, (float)_actions.Elevation, (float)_actions.Z);
-            Rotation = new Vector3(0, (float)_actions.Yaw, 0);
+            var (atX, atY, atZ) = share < 1 ? _place.At(share) : (_actions.X, _actions.Elevation, _actions.Z);
+            var (turnedYaw, turnedPitch) = _actions.TurnedByStick;
+            Position = new Vector3((float)atX, (float)atY, (float)atZ);
+            Rotation = new Vector3(0, (float)(_actions.Yaw - turnedYaw * (1 - share)), 0);
             var view = _actions.View;
             var (struck, reduced) = Struck;
             var shock = struck < 0 || _fall is not { } fall ? default
                 : Burning ? BurnLook.Camera(struck, fall, view == ViewMode.First, reduced)
                 : ElectrocutionLook.Camera(struck, fall, view == ViewMode.First, reduced);
-            var pitch = shock.Towards(_actions.Pitch, shock.Pitch);
+            var pitch = shock.Towards(_actions.Pitch - turnedPitch * (1 - share), shock.Pitch);
             var turn = (float)shock.Towards(0, shock.Yaw);
             _pivot.Rotation = new Vector3((float)pitch, turn, 0);
             _pivot.Position = new Vector3((float)shock.Towards(0, shock.Pivot.X),
@@ -286,7 +305,7 @@ namespace HvGame.Player
                     hit = from.DistanceTo((Vector3)result["position"]);
                 }
             }
-            var pivotY = _actions.Elevation + _pivot.Position.Y;
+            var pivotY = atY + _pivot.Position.Y;
             var (x, y, z) = ThirdPersonCamera.LocalOffset(view, pitch, hit, pivotY, shock.PullOut);
             _camera.Position = new Vector3((float)(x + shock.ShakeX), (float)(y + shock.ShakeY), (float)z);
             _camera.Rotation = new Vector3(0, 0, (float)shock.Roll);

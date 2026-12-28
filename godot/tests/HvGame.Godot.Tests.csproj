@@ -84,6 +84,7 @@
     <Compile Include="../src/Run/FrameTimes.cs" Link="Game/Run/FrameTimes.cs" />
     <Compile Include="../src/Run/RouteCues.cs" Link="Game/Run/RouteCues.cs" />
     <Compile Include="../src/Player/RemoteMouse.cs" Link="Game/Player/RemoteMouse.cs" />
+    <Compile Include="../src/Player/Smooth.cs" Link="Game/Player/Smooth.cs" />
     <Compile Include="../src/Player/Aiming.cs" Link="Game/Player/Aiming.cs" />
     <Compile Include="../src/World/SceneryMesh.cs" Link="Game/World/SceneryMesh.cs" />
     <Compile Include="../src/World/PowerLines.cs" Link="Game/World/PowerLines.cs" />
