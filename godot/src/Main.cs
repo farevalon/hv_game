@@ -142,6 +142,10 @@ namespace HvGame
                 Ui.QuitRequested += () => _ = QuitWith(this, 0);
                 Ui.RunRequested += next => Callable.From(() => StartRun(next ?? StartModel.NewSeed(new Random()))).CallDeferred();
             }
+            if (!scripted && !args.Contains("--smoke") && DisplayServer.GetName() != "headless")
+            {
+                AddChild(new Run.GameDisplay(Settings, Ui, () => World?.Run.Game)); // before the world, which asks for the 3D scale
+            }
             var line = StartRun(seed);
             if (args.Contains("--playthrough") || Arg("playthrough") != null)
             {

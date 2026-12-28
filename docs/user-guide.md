@@ -596,6 +596,9 @@ The start screen lists the five stations, the controls and the options: the view
 
 - **Graphics:** *Medium* is the default. Choose *Low* if the picture is not smooth, or *High* if your PC has a graphics
   card. The change is visible at once. The quality changes only the look, never the rules or distances.
+- **Full screen:** the game starts in full screen. F11 switches to a window and back, also during play.
+- **3D: automatic** lowers the resolution of the 3D picture a little when the game is not smooth, and raises it again when it
+  can. You can also fix it at 100 %, 80 % or 67 %. Texts and panels are always drawn at the full resolution.
 
 - The game always opens with seed 42. For another route, type a number into **Seed** and click **Use this seed**.
 - Click **Start**. The mouse then looks around at once, also after you close a panel.

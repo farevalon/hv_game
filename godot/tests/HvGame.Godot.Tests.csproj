@@ -73,6 +73,8 @@
     <Compile Include="../src/Run/FallPlan.cs" Link="Game/Run/FallPlan.cs" />
     <Compile Include="../src/Run/ElectrocutionLook.cs" Link="Game/Run/ElectrocutionLook.cs" />
     <Compile Include="../src/Run/BurnLook.cs" Link="Game/Run/BurnLook.cs" />
+    <Compile Include="../src/Run/PictureScale.cs" Link="Game/Run/PictureScale.cs" />
+    <Compile Include="../src/Run/PlayStats.cs" Link="Game/Run/PlayStats.cs" />
     <Compile Include="../src/Run/FrameTimes.cs" Link="Game/Run/FrameTimes.cs" />
     <Compile Include="../src/Run/RouteCues.cs" Link="Game/Run/RouteCues.cs" />
     <Compile Include="../src/Player/RemoteMouse.cs" Link="Game/Player/RemoteMouse.cs" />
