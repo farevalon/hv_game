@@ -171,6 +171,16 @@ public class CableRouteTests
     }
 
     [Test]
+    public void EveryStationOfThePoolHasAnEntry()
+    {
+        foreach (var kase in Pool.Cases)
+        {
+            var site = SitePlan.For(Pool.Layout, Pool.Layout.Slots);
+            Assert.That(CableRoutes.For(site, new[] { StationPlan.For(kase, Pool.Layout.Slots[0]) }).Cables, Is.Not.Empty, kase.Station);
+        }
+    }
+
+    [Test]
     public void AStationThatIsNotBuiltGetsNoCable() =>
         Assert.That(CableRoutes.For(SitePlan.For(Pool.Layout, Pool.Layout.Slots), new StationPlan?[] { null }).Cables, Is.Empty);
 }

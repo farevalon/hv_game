@@ -70,6 +70,7 @@
     <Compile Include="../src/Player/Aiming.cs" Link="Game/Player/Aiming.cs" />
     <Compile Include="../src/World/SceneryMesh.cs" Link="Game/World/SceneryMesh.cs" />
     <Compile Include="../src/World/PowerLines.cs" Link="Game/World/PowerLines.cs" />
+    <Compile Include="../src/World/Surroundings.cs" Link="Game/World/Surroundings.cs" />
     <Compile Include="../src/Stations/CableRoutes.cs" Link="Game/Stations/CableRoutes.cs" />
     <Compile Include="../src/World/BoxEdges.cs" Link="Game/World/BoxEdges.cs" />
   </ItemGroup>

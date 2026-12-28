@@ -487,6 +487,18 @@ screenshots.
 - Equipment details (T-376): `EquipmentDetails` and `StationDetails` are roofs, door seams, hinges, handles, vents, cable glands, the
   tank's flange and bolts and the walkway's joints. They are display only: not in the plans' parts, no collider, no aim
   area, no text. They keep clear of signs, targets and live parts (`GraphicsTests`).
+- Lines, cables and the land outside the fence (T-380), display only: no collider, no aim area, no live part, so the rules
+  and traces do not know them. All plans are pure:
+    - `src/World/PowerLines.cs`: the 24 kV line over four towers to the portal and the 110 kV line in the haze.
+      `PowerLineTests` keep every bare wire inside the fence further from a raised hand than the pool's 24 kV warning
+      distance, for every case at every slot and on every ladder, and the numbered markers free as seen from the start.
+    - `src/Stations/CableRoutes.cs`: where each station's cable comes from (the busbar of its voltage in `scada.js`) and the
+      covers and ducts that show it. **A new station needs an entry there**, else it gets no cable. Covers lie 3 mm
+      high, below the walkway; nothing bare leads to a station, so no isolated part looks fed. `CableView` adds them to
+      the site before `StaticMeshes` joins it.
+    - `src/World/Surroundings.cs`: grass, road, trees, bushes and the auxiliary building with T2 and the 240 V busbar.
+      `SurroundingsView` draws them and the lines as three meshes with a colour per corner (`SceneryMesh`), without
+      shadows; low quality hides `Extras` (bushes, 110 kV line), `--off=surroundings` everything outside.
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
   its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
   own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.

@@ -94,7 +94,7 @@ namespace HvGame.RuntimeTests
         [TestCase]
         public async Task TheSurroundingsAreOnlyAPicture()
         {
-            var view = AutoFree(SurroundingsView.Build())!;
+            var view = AutoFree(SurroundingsView.Build(Site()))!;
             await RuntimeWorld.Add(view);
             AssertThat(RuntimeWorld.All<CollisionObject3D>(view).Any() || RuntimeWorld.All<CollisionShape3D>(view).Any()).IsFalse();
             var meshes = RuntimeWorld.All<GeometryInstance3D>(view);

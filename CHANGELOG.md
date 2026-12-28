@@ -14,8 +14,10 @@ All notable changes to this project are documented here. The format follows
   transformer. A 110 kV line passes far away in the haze. Both are only to look at: the wires inside the fence hang higher
   above a raised hand, also on a ladder, than the 24 kV warning distance.
 - T-380: every station has a supply on the level of the kiosk's single-line diagram: cables in trenches under flush concrete
-  covers, from the portal (24 kV) and the transformer (460 V), with a duct and gland behind each housing. The cables vanish
+  covers, from the portal (24 kV), the transformer (460 V) and the auxiliary building outside the fence (240 V), with a duct and gland behind each housing. The cables vanish
   in the ground, so nothing shows an isolated part as fed.
+- T-380: grass, a gravel road to the gate, bushes and a treeline around the section. Low quality leaves out the bushes and
+  the 110 kV line. Rules, station data and colliders are unchanged.
 - T-380: `--benchmark --off=surroundings` measures what the lines and the land outside the fence cost.
 
 ### Godot: mouse look (T-377)

@@ -56,7 +56,7 @@ namespace HvGame.Run
             var joined = StaticMeshes.Merge(site);
             StaticMeshes.UseMetres(site);
             world.AddChild(site);
-            world.Surroundings = SurroundingsView.Build();
+            world.Surroundings = SurroundingsView.Build(run.Site);
             world.AddChild(world.Surroundings);
             for (var i = 0; i < run.RouteStations.Count; i++)
             {
