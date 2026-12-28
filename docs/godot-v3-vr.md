@@ -39,7 +39,7 @@ signs in it are the lines `[XR] OpenXR on Quest ...`, `[Boot] seed 42: ...` and 
 | Y | task panel (T) | |
 | Menu (left) | pause (Esc) | back |
 
-The prompts still name the desktop's keys until T-306.
+The panels name these buttons: `Wording` maps the keys in the texts of the rules and the pool, and a test reads all of them.
 
 ## How it works
 

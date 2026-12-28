@@ -51,6 +51,7 @@ namespace HvGame.Xr
         public static XrScreen For(UiRoot ui)
         {
             var screen = new XrScreen { Name = "XrScreen", Visible = false };
+            ui.UseHeadset();
             screen.AddChild(screen._view);
             screen.AddChild(screen._board);
             ui.GetParent()?.RemoveChild(ui);

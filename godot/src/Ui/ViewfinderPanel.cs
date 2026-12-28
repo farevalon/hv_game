@@ -79,10 +79,11 @@ namespace HvGame.Ui
             double Measure(string text, double px) => font.GetStringSize(text, HorizontalAlignment.Left, -1, (int)px).X;
             foreach (var line in ViewfinderModel.Lines(_view, Measure))
             {
-                var x = line.Centred ? line.X - Measure(line.Text, line.Px) / 2 : line.X;
+                var words = Wording.Of(line.Text);
+                var x = line.Centred ? line.X - Measure(words, line.Px) / 2 : line.X;
                 var at = new Vector2((float)x, (float)line.Y);
-                DrawStringOutline(font, at, line.Text, HorizontalAlignment.Left, -1, line.Px, 4, UiTheme.Token("panel")); // legible on any heat
-                DrawString(font, at, line.Text, HorizontalAlignment.Left, -1, line.Px, UiTheme.Token(line.Token));
+                DrawStringOutline(font, at, words, HorizontalAlignment.Left, -1, line.Px, 4, UiTheme.Token("panel")); // legible on any heat
+                DrawString(font, at, words, HorizontalAlignment.Left, -1, line.Px, UiTheme.Token(line.Token));
             }
         }
 

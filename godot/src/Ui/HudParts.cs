@@ -65,7 +65,7 @@ namespace HvGame.Ui
             UiTheme.Show(_distance, m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "", m.Zone.ClassName);
             UiTheme.Show(_clock, m.Clock?.Text ?? "", m.Clock?.ClassName);
             Text(_caption, m.Clock?.Caption ?? "");
-            Text(_hand, m.HandTop.Length > 0 ? $"{m.HandTop}\n{m.HandBottom}" : m.HandBottom);
+            Text(_hand, m.HandTop.Length > 0 ? $"{Wording.Of(m.HandTop)}\n{m.HandBottom}" : Wording.Of(m.HandBottom));
             if (m.HeldId != _held)
             {
                 _held = m.HeldId;
@@ -76,7 +76,7 @@ namespace HvGame.Ui
             {
                 slots.Append(slot.Held ? $"[{slot.Number}] " : $"{slot.Number} ");
             }
-            Text(_tools, $"{slots}{m.Tools.OverflowText}  {m.Tools.Hint}");
+            Text(_tools, $"{slots}{m.Tools.OverflowText}  {Wording.Of(m.Tools.Hint)}");
             Text(_run, m.RunLabel);
         }
 
@@ -142,8 +142,8 @@ namespace HvGame.Ui
             _shown = message;
             var (lead, rest) = message.Parts;
             _kind.Text = message.Heading;
-            _lead.Text = KeyedText.KeepUnits(lead);
-            _rest.Text = KeyedText.KeepUnits(rest);
+            _lead.Text = KeyedText.KeepUnits(Wording.Of(lead));
+            _rest.Text = KeyedText.KeepUnits(Wording.Of(rest));
             _rest.Visible = rest.Length > 0;
             UiTheme.Style(_kind, message.ClassName, 1);
             var fill = Palette.StyleOf(message.ClassName).Fill ?? "fill-info";
@@ -197,6 +197,7 @@ namespace HvGame.Ui
         private readonly Label _next = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
         private readonly Label _head = UiTheme.Label("", UiTheme.FontSmall, "text", false);
         private readonly Label _clock = UiTheme.Label("", UiTheme.FontSmall, "text", false);
+        private readonly HBoxContainer _toggle = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         private bool? _emergency;
         private string _key = "";
         private string _route = "";
@@ -236,15 +237,9 @@ namespace HvGame.Ui
             _foot.AddChild(_strip);
             _foot.AddChild(_next);
             _foot.AddChild(Flow(_head, _clock));
-            var toggle = KeyedText.Of(TaskPanelView.Foot);
-            var foot = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            foot.AddThemeConstantOverride("separation", UiTheme.SpaceS);
-            foreach (var key in toggle.Keys)
-            {
-                foot.AddChild(UiTheme.KeyCap(key, UiTheme.FontSmall, outline: true));
-            }
-            foot.AddChild(UiTheme.Label(toggle.Head, UiTheme.FontSmall, "text-muted", false));
-            _foot.AddChild(foot);
+            _toggle.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+            Reword();
+            _foot.AddChild(_toggle);
             _column.AddChild(_foot);
             AddChild(_column);
             foreach (var label in new[] { _progress, _countdown, _now, _needs, _title, _briefing, _next, _head, _clock })
@@ -253,6 +248,18 @@ namespace HvGame.Ui
             }
             _body.MinimumSizeChanged += Fit;
             _column.MinimumSizeChanged += Fit;
+        }
+
+        /// <summary>Writes the key of the last line for the device in use.</summary>
+        public void Reword()
+        {
+            UiTheme.Clear(_toggle);
+            var toggle = KeyedText.Of(TaskPanelView.Foot);
+            foreach (var key in toggle.Keys)
+            {
+                _toggle.AddChild(UiTheme.KeyCap(key, UiTheme.FontSmall, outline: true));
+            }
+            _toggle.AddChild(UiTheme.Label(toggle.Head, UiTheme.FontSmall, "text-muted", false));
         }
 
         /// <summary>The middle part: the station, its briefing and the steps.</summary>

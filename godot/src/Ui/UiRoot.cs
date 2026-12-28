@@ -211,6 +211,14 @@ namespace HvGame.Ui
             Refresh(0);
         }
 
+        /// <summary>From here on the panels name the buttons of the headset's controllers (T-306).</summary>
+        public void UseHeadset()
+        {
+            Wording.InHeadset = true;
+            _tasks.Reword();
+            _scada.Reword();
+        }
+
         /// <summary>E on the kiosk's SCADA screen: open the full view.</summary>
         public void OpenScada() => Flow?.ToggleScada();
 

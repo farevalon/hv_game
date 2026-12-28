@@ -114,7 +114,7 @@ namespace HvGame.Ui
             column.AddChild(UiTheme.Bold(UiTheme.Label(heading, UiTheme.FontSmall, "accent-held")));
             foreach (var line in lines)
             {
-                column.AddChild(UiTheme.Label(KeyedText.KeepUnits(line), size));
+                column.AddChild(UiTheme.Label(KeyedText.KeepUnits(Wording.Of(line)), size));
             }
             card.AddChild(column);
             Body.AddChild(card);
@@ -203,7 +203,7 @@ namespace HvGame.Ui
             var grid = new GridContainer { Name = "Controls", Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
             grid.AddThemeConstantOverride("v_separation", 0);
-            foreach (var c in HowToPlay.Controls)
+            foreach (var c in Wording.Controls)
             {
                 var keys = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin };
                 foreach (var key in c.Keys)
@@ -251,7 +251,7 @@ namespace HvGame.Ui
         {
             Clear();
             Title(StartModel.Title, UiTheme.FontTitle);
-            Line(StartModel.Intro);
+            Line(Wording.Of(StartModel.Intro));
             // The stations with the options and the controls side by side, or one above the other in a narrow card.
             var columns = new HFlowContainer { Name = "Columns" };
             columns.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
@@ -358,7 +358,7 @@ namespace HvGame.Ui
         {
             Clear();
             _cards.Clear();
-            FocusLine($"{InventoryModel.Title}  ·  {InventoryModel.Hint}", UiTheme.FontBody, "accent-held");
+            FocusLine($"{InventoryModel.Title}  ·  {Wording.Of(InventoryModel.Hint)}", UiTheme.FontBody, "accent-held");
             foreach (var kind in new[] { InventoryModel.Ppe, InventoryModel.Tool })
             {
                 _captions[kind] = Title("", UiTheme.FontBody, "accent-current");
@@ -375,7 +375,7 @@ namespace HvGame.Ui
                 }
                 Body.AddChild(grid);
             }
-            var close = UiTheme.Button("Close (I)");
+            var close = UiTheme.Button(Wording.Of("Close (I)"));
             close.Pressed += () => Closed?.Invoke();
             Actions(close);
         }
@@ -467,7 +467,7 @@ namespace HvGame.Ui
             }
             else
             {
-                InFooter("Press 1-4 or click an answer.");
+                InFooter(Wording.Of("Press 1-4 or click an answer."));
             }
             Visible = true;
         }
@@ -530,7 +530,8 @@ namespace HvGame.Ui
         /// <summary>A wide card. Its Close button stays while the view changes, so a click on it is never lost.</summary>
         public ScadaPanel() : base(0.8f, 0.9f)
         {
-            Close = UiTheme.Button("Close (E or Esc)");
+            Close = UiTheme.Button("");
+            Reword();
             Close.Pressed += () => Closed?.Invoke();
             Actions(Close);
             var column = Body.GetParent();
@@ -545,6 +546,9 @@ namespace HvGame.Ui
 
         /// <summary>The Close button.</summary>
         public Button Close { get; }
+
+        /// <summary>Writes the button's keys for the device in use.</summary>
+        public void Reword() => Close.Text = Wording.Of("Close (E or Esc)");
 
         /// <summary>The single-line diagram, as on the kiosk's screen; the same follows in words below it, without the title.</summary>
         public ScadaDiagram Diagram { get; } = new ScadaDiagram
