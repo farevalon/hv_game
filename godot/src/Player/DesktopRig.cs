@@ -168,6 +168,7 @@ namespace HvGame.Player
                 Capture();
             }
             _wasPaused = _actions.Paused;
+            var (dx, dz) = (_actions.X - Position.X, _actions.Z - Position.Z);
             Place();
             var game = _actions.Game;
             var look = WorkerLook.Of(game.Equipped.Contains, game.Held);
@@ -178,7 +179,9 @@ namespace HvGame.Player
             var (struck, reduced) = Struck;
             _struck = struck;
             _worker.Struck = struck >= 0 && _fall is { } fall ? Burning ? BurnLook.Body(struck, fall) : ElectrocutionLook.Body(struck, fall, reduced) : null;
-            _worker.Animate(_actions.Speed, delta, moveDt);
+            var (cos, sin) = (Math.Cos(_actions.Yaw), Math.Sin(_actions.Yaw));
+            var walks = _actions.Speed > 0.1;
+            _worker.Animate(_actions.Speed, delta, moveDt, walks ? dx * cos - dz * sin : 0, walks ? -dx * sin - dz * cos : 0);
             _view.Animate(_actions.View == ViewMode.First && !game.Dying, _actions.Speed, moveDt);
         }
 

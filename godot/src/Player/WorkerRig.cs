@@ -11,15 +11,23 @@ namespace HvGame.Player
 {
     /// <summary>
     /// One instance of v1's rigged worker (Worker.glb): the player's body and C10's casualty. It has its own copy of the
-    /// model's materials, so it can be recoloured (player.js <c>useModel</c>, <c>dressModel</c>), and the triangles of
-    /// the hands are a surface of their own for the gloves. Everything belongs to the nodes and is freed with them.
+    /// model's materials, so it can be recoloured (player.js <c>useModel</c>, <c>dressModel</c>), its meshes are rounded
+    /// (<see cref="WorkerMeshes"/>, shared), and the hands are a surface of their own for the gloves. Everything belongs to the nodes and is freed with them.
     /// </summary>
     public sealed class WorkerRig
     {
-        private readonly List<(string Name, bool OnHead, StandardMaterial3D Material, Color Own)> _paint = new();
+        private static readonly Color Shine = new(0.05f, 0.05f, 0.045f); // reflective tape stays visible in the shade
+
+        private readonly List<Painted> _paint = new();
 
         private Func<string, bool, uint?>? _colour;
         private float _soot;
+        private bool _relief;
+
+        private sealed record Painted(string Name, bool OnHead, StandardMaterial3D Material, Color Own, bool Rounded)
+        {
+            public WorkerFinish Finish { get; set; }
+        }
 
         private WorkerRig(Node3D root, Skeleton3D skeleton, AnimationPlayer? player)
         {
@@ -73,15 +81,61 @@ namespace HvGame.Player
             return -1;
         }
 
-        /// <summary>Colours the materials: <paramref name="colour"/> gets the glb's material name and whether it is on the head; null = the model's own.</summary>
-        public void Paint(Func<string, bool, uint?> colour)
+        /// <summary>
+        /// Colours the materials: <paramref name="colour"/> gets the glb's material name and whether it is on the head (null = the
+        /// model's own), <paramref name="finish"/> says what each is made of (null = without protective equipment).
+        /// </summary>
+        public void Paint(Func<string, bool, uint?> colour, Func<string, bool, WorkerFinish>? finish = null)
         {
             _colour = colour;
-            foreach (var (name, onHead, material, own) in _paint)
+            foreach (var part in _paint)
             {
-                var clean = colour(name, onHead) is { } rgb ? Materials.Srgb(rgb) : own;
-                var clothes = !onHead && name != "Skin" && name != WorkerHands.GloveMaterial;
-                material.AlbedoColor = clothes ? clean.Lerp(Materials.Srgb(0x1c1a18), _soot) : clean;
+                var made = (finish ?? WorkerLook.FinishOf)(part.Name, part.OnHead);
+                if (made != part.Finish)
+                {
+                    part.Finish = made;
+                    Finish(part);
+                }
+            }
+            Tint();
+        }
+
+        /// <summary>Closes the eyes of the painted face (the casualty).</summary>
+        public void CloseEyes()
+        {
+            _closedEyes = true;
+            _paint.ForEach(Finish);
+        }
+
+        private bool _closedEyes;
+
+        private void Finish(Painted part)
+        {
+            WorkerMeshes.Finish(part.Material, part.Finish, part.Rounded, _relief, _closedEyes);
+            Shining(part, Colors.Black);
+        }
+
+        /// <summary>Shows or hides the relief of cloth, as the graphics quality says (<see cref="Materials.HasNormalMaps"/>).</summary>
+        public void FollowQuality()
+        {
+            if (_relief == Materials.HasNormalMaps)
+            {
+                return;
+            }
+            _relief = Materials.HasNormalMaps;
+            foreach (var part in _paint)
+            {
+                part.Material.NormalEnabled = _relief && part.Material.NormalTexture != null;
+            }
+        }
+
+        private void Tint()
+        {
+            foreach (var part in _paint)
+            {
+                var clean = _colour?.Invoke(part.Name, part.OnHead) is { } rgb ? Materials.Srgb(rgb) : part.Own;
+                var clothes = !part.OnHead && part.Finish != WorkerFinish.Skin && part.Name != WorkerHands.GloveMaterial;
+                part.Material.AlbedoColor = clothes ? clean.Lerp(Materials.Srgb(0x1c1a18), _soot) : clean;
             }
         }
 
@@ -94,25 +148,37 @@ namespace HvGame.Player
                 return;
             }
             _soot = soot;
-            Paint(_colour ?? ((_, _) => null));
+            Tint();
         }
 
         /// <summary>A glow over the whole body (black = none).</summary>
         public void Glow(Color colour)
         {
-            var on = colour.R + colour.G + colour.B > 0;
-            foreach (var (_, _, material, _) in _paint)
+            foreach (var part in _paint)
             {
-                material.EmissionEnabled = on;
-                material.Emission = colour;
+                Shining(part, colour);
             }
+        }
+
+        private static void Shining(Painted part, Color glow)
+        {
+            var colour = part.Finish == WorkerFinish.Reflective ? glow + Shine : glow;
+            part.Material.EmissionEnabled = colour.R + colour.G + colour.B > 0;
+            part.Material.Emission = colour;
         }
 
         /// <summary>
         /// A node on <paramref name="bone"/> whose axes and metres are those of <paramref name="frame"/> (an ancestor of
         /// the model) in the skeleton's present pose, as player.js <c>holder</c>; null without the bone.
         /// </summary>
-        public Node3D? Holder(string bone, Node3D frame)
+        public Node3D? Holder(string bone, Node3D frame) =>
+            Holder(bone, frame, Bone(bone) is var i && i >= 0 ? Skeleton.GetBoneGlobalPose(i) : Transform3D.Identity);
+
+        /// <summary>As <see cref="Holder(string, Node3D)"/>, but in the pose the mesh was bound in: for what is fitted to the mesh.</summary>
+        public Node3D? BoundHolder(string bone, Node3D frame) =>
+            Holder(bone, frame, Bone(bone) is var i && i >= 0 ? Bound(i, BindPoses()) : Transform3D.Identity);
+
+        private Node3D? Holder(string bone, Node3D frame, Transform3D at)
         {
             var index = Bone(bone);
             if (index < 0)
@@ -120,7 +186,7 @@ namespace HvGame.Player
                 GD.PrintErr($"[Worker] bone missing: {bone}");
                 return null;
             }
-            var pose = InFrame(frame) * Skeleton.GetBoneGlobalPose(index);
+            var pose = InFrame(frame) * at;
             var attachment = new BoneAttachment3D { Name = "On " + bone.Replace('.', ' '), BoneName = Skeleton.GetBoneName(index) };
             Skeleton.AddChild(attachment);
             var holder = new Node3D
@@ -152,6 +218,15 @@ namespace HvGame.Player
         /// </summary>
         public IReadOnlyList<RigBone> BindBones(Node3D frame)
         {
+            var bound = BindPoses();
+            return Bones(frame, i => Bound(i, bound));
+        }
+
+        /// <summary>Every bone in its present pose, in the frame of <paramref name="frame"/>, metres.</summary>
+        public IReadOnlyList<RigBone> PoseBones(Node3D frame) => Bones(frame, i => Skeleton.GetBoneGlobalPose(i));
+
+        private Dictionary<string, Transform3D> BindPoses()
+        {
             var bound = new Dictionary<string, Transform3D>();
             foreach (var skin in All<MeshInstance3D>(Root).Select(m => m.Skin).Where(s => s != null))
             {
@@ -160,19 +235,25 @@ namespace HvGame.Player
                     bound[BindName(skin, b)] = skin.GetBindPose(b).AffineInverse();
                 }
             }
-            Transform3D Bound(int bone)
+            return bound;
+        }
+
+        private Transform3D Bound(int bone, Dictionary<string, Transform3D> bound)
+        {
+            if (bound.TryGetValue(Skeleton.GetBoneName(bone), out var at))
             {
-                if (bound.TryGetValue(Skeleton.GetBoneName(bone), out var at))
-                {
-                    return at;
-                }
-                var parent = Skeleton.GetBoneParent(bone);
-                return parent < 0 ? Skeleton.GetBoneRest(bone) : Bound(parent) * Skeleton.GetBoneRest(bone);
+                return at;
             }
+            var parent = Skeleton.GetBoneParent(bone);
+            return parent < 0 ? Skeleton.GetBoneRest(bone) : Bound(parent, bound) * Skeleton.GetBoneRest(bone);
+        }
+
+        private IReadOnlyList<RigBone> Bones(Node3D frame, Func<int, Transform3D> pose)
+        {
             var toFrame = InFrame(frame);
             return Enumerable.Range(0, Skeleton.GetBoneCount()).Select(i =>
             {
-                var at = toFrame * Bound(i);
+                var at = toFrame * pose(i);
                 var turn = at.Basis.Orthonormalized().GetRotationQuaternion();
                 return new RigBone(Skeleton.GetBoneName(i), Skeleton.GetBoneParent(i),
                     new(at.Origin.X, at.Origin.Y, at.Origin.Z), new(turn.X, turn.Y, turn.Z, turn.W));
@@ -199,6 +280,8 @@ namespace HvGame.Player
 
         private void OwnMaterials(Node3D root)
         {
+            _relief = Materials.HasNormalMaps;
+            var unit = InFrame(root).Basis.Scale.X;
             foreach (var mesh in All<MeshInstance3D>(root))
             {
                 if (mesh.Mesh == null)
@@ -206,77 +289,36 @@ namespace HvGame.Player
                     continue;
                 }
                 var onHead = mesh.Name.ToString().Contains("Head") || (mesh.GetParent()?.Name.ToString().Contains("Head") ?? false);
-                var names = SplitHands(mesh, onHead);
+                var isHand = mesh.Skin == null ? Array.Empty<bool>()
+                    : Enumerable.Range(0, mesh.Skin.GetBindCount()).Select(b => WorkerHands.IsHandBone(BindName(mesh.Skin, b))).ToArray();
+                var rounded = WorkerMeshes.Of(mesh, onHead, j => j >= 0 && j < isHand.Length && isHand[j], unit);
+                var names = rounded?.Names ?? Enumerable.Range(0, mesh.Mesh.GetSurfaceCount())
+                    .Select(i => mesh.Mesh.SurfaceGetMaterial(i)?.ResourceName ?? "").ToList();
+                if (rounded != null)
+                {
+                    mesh.Mesh = rounded.Mesh;
+                    HandsSplit |= names.Contains(WorkerHands.GloveMaterial);
+                }
                 for (var i = 0; i < names.Count; i++)
                 {
                     if (mesh.Mesh.SurfaceGetMaterial(i) is StandardMaterial3D shared)
                     {
                         var own = (StandardMaterial3D)shared.Duplicate();
                         mesh.SetSurfaceOverrideMaterial(i, own);
-                        _paint.Add((names[i], onHead, own, own.AlbedoColor));
+                        var part = new Painted(names[i], onHead, own, own.AlbedoColor, rounded != null) { Finish = WorkerLook.FinishOf(names[i], onHead) };
+                        _paint.Add(part);
+                        Finish(part);
                     }
                 }
             }
         }
 
-        /// <summary>
-        /// Gives the hands of a body mesh their own surface (player.js <c>splitHands</c>) in a copy of the mesh, and
-        /// returns the material name of each surface.
-        /// </summary>
-        private List<string> SplitHands(MeshInstance3D node, bool onHead)
+        /// <summary>The skeleton's bone of each joint of the body's mesh.</summary>
+        public Func<int, int> BoneOfJoint()
         {
-            var mesh = node.Mesh;
-            var names = new List<string>();
-            for (var i = 0; i < mesh.GetSurfaceCount(); i++)
-            {
-                names.Add(mesh.SurfaceGetMaterial(i)?.ResourceName ?? "");
-            }
-            var skin = names.IndexOf("Skin");
-            if (onHead || skin < 0 || node.Skin == null || mesh is not ArrayMesh source)
-            {
-                return names;
-            }
-            var arrays = source.SurfaceGetArrays(skin);
-            if (arrays.Count == 0)
-            {
-                return names; // no renderer (headless): meshes cannot be read back
-            }
-            var index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-            var joints = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array();
-            var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
-            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length;
-            if (vertices == 0 || index.Length == 0 || joints.Length < 4 * vertices || weights.Length != joints.Length)
-            {
-                return names;
-            }
-            var isHand = Enumerable.Range(0, node.Skin.GetBindCount()).Select(b => WorkerHands.IsHandBone(BindName(node.Skin, b))).ToArray();
-            var (bare, hand) = WorkerHands.Split(index, joints, weights, joints.Length / vertices, j => j >= 0 && j < isHand.Length && isHand[j]);
-            if (hand.Length == 0 || bare.Length == 0)
-            {
-                return names;
-            }
-            var copy = new ArrayMesh();
-            void Add(Godot.Collections.Array surface, int from)
-            {
-                var eight = source.SurfaceGetFormat(from) & Mesh.ArrayFormat.FlagUse8BoneWeights;
-                copy.AddSurfaceFromArrays(source.SurfaceGetPrimitiveType(from), surface, null, null, eight);
-                copy.SurfaceSetMaterial(copy.GetSurfaceCount() - 1, source.SurfaceGetMaterial(from));
-            }
-            for (var i = 0; i < names.Count; i++)
-            {
-                var surface = i == skin ? arrays : source.SurfaceGetArrays(i);
-                if (i == skin)
-                {
-                    surface[(int)Mesh.ArrayType.Index] = bare;
-                }
-                Add(surface, i);
-            }
-            arrays[(int)Mesh.ArrayType.Index] = hand;
-            Add(arrays, skin);
-            names.Add(WorkerHands.GloveMaterial);
-            node.Mesh = copy;
-            HandsSplit = true;
-            return names;
+            var skin = All<MeshInstance3D>(Root).First(m => m.Skin != null && m.Name.ToString().Contains("Body")).Skin;
+            var bones = Enumerable.Range(0, skin.GetBindCount()).Select(b => Bone(BindName(skin, b))).ToArray();
+            return j => bones[j];
         }
 
         /// <summary>True if the hands have a surface of their own (gloves); not without a renderer.</summary>

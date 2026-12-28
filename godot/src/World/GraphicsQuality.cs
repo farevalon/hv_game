@@ -35,6 +35,9 @@ namespace HvGame.World
     public sealed record GraphicsQuality(double Scale, int Msaa, bool Shadows, int ShadowMap, int ShadowSamples, int ShadowSplits,
         double ShadowDistanceM, bool NormalMaps, bool RoughnessMaps, bool Ssao)
     {
+        /// <summary>Models may be this many pixels off their full shape (Godot's mesh LOD threshold): coarser people on low.</summary>
+        public double LodPixels => Scale < 1 ? 5 : 1;
+
         /// <summary>
         /// Medium shows <c>GroundShadow</c>, drawn once, instead of the sun's live shadows. Prepared for the case that medium is too slow.
         /// </summary>

@@ -23,8 +23,10 @@ Rules:
 
 Details (read from the glTF JSON):
 
-- Rigged, 62 joints, 4 skinned meshes (`Worker_Feet`, `Worker_Legs`, `Worker_Body`, `Worker_Head`), 3,350 triangles,
+- Rigged, 62 joints, 4 skinned meshes (`Worker_Feet`, `Worker_Legs`, `Worker_Body`, `Worker_Head`), 5,240 triangles,
   plain colour materials (no textures), self-contained GLB (no external buffers or images).
+- The Godot version rounds this model once at load (`godot/src/Player/WorkerMesh.cs`, about 30,000 triangles near by, the
+  model's own number from afar) and paints cloth, face and reflective tape itself (`WorkerPaint.cs`). No further files.
 - Wears a yellow hard hat (material `Worker_Yellow` in `Worker_Head`) and an orange vest (`Worker_Vest`,
   `Worker_Yellow` in `Worker_Body`). `player.js` recolours these for the PPE states (insulating helmet white, arc
   suit navy with reflective stripes, unsuitable fleece magenta) and adds the visor, gloves and tool on bone holders.

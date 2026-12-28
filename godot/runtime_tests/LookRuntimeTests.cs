@@ -57,6 +57,7 @@ namespace HvGame.RuntimeTests
             AssertThat(visor.Y > 1.3f && visor.Y < 1.9f && visor.Z < 0).OverrideFailureMessage($"visor {visor}").IsTrue();
             var tool = Local(worker.Tool!);
             AssertThat(tool.X > 0.1f && tool.Y > 0.5f && tool.Y < 1.2f).OverrideFailureMessage($"tool {tool}").IsTrue();
+            AssertThat(tool.Z < -0.2f).OverrideFailureMessage($"tool {tool}: the forearm forwards").IsTrue();
             AssertThat((double)worker.Tool!.GlobalBasis.Y.Normalized().Dot(Vector3.Up)).IsGreater(0.8);
             AssertThat((double)worker.Tool.GlobalBasis.Scale.X).IsEqualApprox(1, 0.05); // metres on the scaled skeleton
         }

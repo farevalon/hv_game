@@ -11,7 +11,7 @@ namespace HvGame
     {
         /// <summary>
         /// With <c>--look-views</c>, from a camera of its own and without the UI: the worker with equipment and tool
-        /// (<c>-worker-front.png</c>, <c>-worker-side.png</c>), the view model (<c>-first-person.png</c>), the kiosk in the
+        /// (<c>-worker-front.png</c>, <c>-worker-side.png</c>, <c>-worker-face.png</c>, <c>-worker-hand.png</c>), the view model (<c>-first-person.png</c>), the kiosk in the
         /// emergency (<c>-kiosk.png</c>), its full view (<c>-scada.png</c>) and C10's casualty (<c>-casualty-*.png</c>).
         /// </summary>
         private async System.Threading.Tasks.Task LookViews(string file, Run.WorldRoot world,
@@ -43,6 +43,10 @@ namespace HvGame
             Vector3 Beside(float x, float y, float z) => rig.ToGlobal(new Vector3(x, y, z));
             await Look(Beside(0.5f, 1.5f, -2.4f), Beside(0, 1, 0), "worker-front");
             await Look(Beside(2.4f, 1.3f, -0.4f), Beside(0, 1, 0), "worker-side");
+            game.Equipped.Remove("face_shield"); // the face and the hands from close up
+            await Look(Beside(0.3f, 1.6f, -1.0f), Beside(0, 1.55f, -0.1f), "worker-face");
+            await Look(Beside(0.75f, 1.35f, -0.95f), Beside(0.15f, 1.05f, -0.3f), "worker-hand");
+            game.Equipped.Add("face_shield");
             actions.View = Player.ViewMode.First;
             await frames(10);
             Save(file.Replace(".png", "-first-person.png"));

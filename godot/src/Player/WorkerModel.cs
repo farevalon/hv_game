@@ -10,7 +10,7 @@ namespace HvGame.Player
     /// <summary>
     /// The worker of v1 (<see cref="WorkerRig"/>) as the player's body: turned to face −z like the rig, its idle / walk /
     /// run clips blended by speed with <see cref="WorkerBlend"/> in an <see cref="AnimationTree"/>, a short animation
-    /// (<see cref="WorkerMoves"/>) over them, dressed for the equipped items with the face shield on the head and the
+    /// (<see cref="WorkerMoves"/>) over them, livelier through <see cref="WorkerMotion"/>, dressed for the equipped items with the face shield on the head and the
     /// tool in the right hand (<see cref="WorkerLook"/>). Without the copy of web/assets a capsule stands in.
     /// </summary>
     public partial class WorkerModel : Node3D
@@ -21,10 +21,13 @@ namespace HvGame.Player
         private AnimationTree? _tree;
         private AnimationNodeAnimation? _shot;
         private WorkerTurns? _turns;
+        private WorkerLife? _life;
+        private WorkerHold? _raised, _carried;
+        private PeopleShade? _shade;
         private WorkerArms? _arms;
         private int[] _points = System.Array.Empty<int>();
         private WorkerLook? _look;
-        private Node3D? _hand;
+        private Node3D? _hand, _wrist;
         private Node3D? _tool;
         private MeshInstance3D? _visor;
         private double _shotLength;
@@ -40,6 +43,9 @@ namespace HvGame.Player
 
         /// <summary>The short animation running.</summary>
         public WorkerMoves Moves { get; } = new();
+
+        /// <summary>The turned legs, breathing and shifting weight.</summary>
+        public WorkerMotion Motion { get; } = new();
 
         /// <summary>The body in the electrocution sequence, or null outside it.</summary>
         public ElectrocutionBody? Struck { get; set; }
@@ -102,7 +108,7 @@ namespace HvGame.Player
             {
                 return; // the stand-in, or not in the tree yet
             }
-            _rig.Paint(look.Paint);
+            _rig.Paint(look.Paint, look.Finish);
             if (_visor != null)
             {
                 _visor.Visible = look.Visor;
@@ -111,14 +117,34 @@ namespace HvGame.Player
             {
                 _tool?.QueueFree();
                 _tool = look.Tool is { } id ? ToolNodes.Build(id, HandTools.Of(id), true) : null;
+                Hold(look.Tool);
                 if (_tool != null)
                 {
+                    _tool.Rotation = new Vector3((float)HandTools.Lean(look.Tool!), 0, 0);
                     _hand.AddChild(_tool);
                 }
             }
         }
 
+        /// <summary>Closes the hand around <paramref name="tool"/> and moves the grip there, or opens it (null).</summary>
+        private void Hold(string? tool)
+        {
+            var hold = tool == null ? null : HandTools.Carried(tool) ? _carried : _raised;
+            _life?.Hold(hold);
+            if (hold == null || _rig == null || _hand?.GetParent() is not Node3D)
+            {
+                return;
+            }
+            // From the wrist's frame (skeleton units) to an upright one in the closed hand (metres).
+            var (at, turn) = hold.Wrist;
+            var back = new Quaternion(turn.X, turn.Y, turn.Z, turn.W).Normalized().Inverse();
+            var unit = _rig.InFrame(this).Basis.Scale.X;
+            _wrist!.Transform = new Transform3D(new Basis(back).Scaled(Vector3.One / unit), back * ToolNodes.Godot(hold.Grip - at) / unit);
+            _hand.Position = Vector3.Zero;
+        }
+
         // The tree's parameters: made once, not from a string in every physics frame. The .NET runtime frees them at its end.
+        private static readonly StringName IdleScale = "parameters/idle_speed/scale";
         private static readonly StringName MoveBlend = "parameters/move/blend_amount";
         private static readonly StringName GaitBlend = "parameters/gait/blend_amount";
         private static readonly StringName WalkScale = "parameters/walk_speed/scale";
@@ -128,13 +154,30 @@ namespace HvGame.Player
         private static readonly StringName CollapseBlend = "parameters/collapse/blend_amount";
         private static readonly StringName CollapseSeek = "parameters/collapse_at/seek_request";
 
-        /// <summary>One frame at <paramref name="speed"/> m/s (player.js <c>updateModel</c>); <paramref name="moveDt"/> is 0 while a dialog holds the run.</summary>
-        public void Animate(double speed, double dt, double moveDt)
+        /// <summary>
+        /// One frame at <paramref name="speed"/> m/s (player.js <c>updateModel</c>), moved by <paramref name="right"/> and
+        /// <paramref name="ahead"/> metres; <paramref name="moveDt"/> is 0 while a dialog holds the run.
+        /// </summary>
+        public void Animate(double speed, double dt, double moveDt, double right = 0, double ahead = 0)
         {
             _blend.Update(speed, dt);
             Moves.Tick(moveDt);
             var struck = Struck;
-            _body.Basis = new Basis(Vector3.Up, (float)(struck?.Yaw ?? 0)) * new Basis(Vector3.Back, (float)(struck?.Roll ?? 0));
+            if (struck != null)
+            {
+                Motion.Reset();
+            }
+            else
+            {
+                Motion.Update(right, ahead, _blend.Idle * (1 - Moves.Weight), dt);
+            }
+            if (_life != null)
+            {
+                _life.Arm = struck != null ? 0 : 1 - Moves.Weight;
+            }
+            _rig?.FollowQuality();
+            _shade?.Follow();
+            _body.Basis = new Basis(Vector3.Up, (float)(struck?.Yaw ?? Motion.Legs)) * new Basis(Vector3.Back, (float)(struck?.Roll ?? 0));
             var axis = new Vector3(0, (float)BurnLook.AxisM, 0); // the lying body rolls around it
             _body.Position = struck is { } s
                 ? new Vector3((float)s.Offset.X, (float)s.Offset.Y, (float)s.Offset.Z) + axis - _body.Basis * axis
@@ -161,8 +204,9 @@ namespace HvGame.Player
             }
             _tree.Set(MoveBlend, _blend.Moving);
             _tree.Set(GaitBlend, _blend.Running);
-            _tree.Set(WalkScale, WorkerBlend.WalkTimeScale(speed));
-            _tree.Set(RunScale, WorkerBlend.RunTimeScale(speed));
+            var way = Motion.Backwards ? -1 : 1;
+            _tree.Set(WalkScale, way * WorkerBlend.WalkTimeScale(speed));
+            _tree.Set(RunScale, way * WorkerBlend.RunTimeScale(speed));
             Shot(struck != null ? WorkerMoves.ClipOf(WorkerMove.Recoil) : Moves.Clip);
             _tree.Set(OverBlend, struck != null ? 1 : _shotClip != null ? Moves.Weight : 0);
             _tree.Set(ShotSeek, struck is { } b && _shotLength > 0
@@ -212,6 +256,7 @@ namespace HvGame.Player
             tree.AddNode("idle", new AnimationNodeAnimation { Animation = idle });
             tree.AddNode("walk", new AnimationNodeAnimation { Animation = walk });
             tree.AddNode("run", new AnimationNodeAnimation { Animation = run });
+            tree.AddNode("idle_speed", new AnimationNodeTimeScale());
             tree.AddNode("walk_speed", new AnimationNodeTimeScale());
             tree.AddNode("run_speed", new AnimationNodeTimeScale());
             tree.AddNode("gait", new AnimationNodeBlend2());
@@ -228,7 +273,8 @@ namespace HvGame.Player
             tree.ConnectNode("run_speed", 0, "run");
             tree.ConnectNode("gait", 0, "walk_speed");
             tree.ConnectNode("gait", 1, "run_speed");
-            tree.ConnectNode("move", 0, "idle");
+            tree.ConnectNode("idle_speed", 0, "idle");
+            tree.ConnectNode("move", 0, "idle_speed");
             tree.ConnectNode("move", 1, "gait");
             tree.ConnectNode("shot_at", 0, "shot");
             tree.ConnectNode("over", 0, "move");
@@ -241,28 +287,43 @@ namespace HvGame.Player
             player.AddSibling(_tree);
             _tree.AnimPlayer = _tree.GetPathTo(player);
             _tree.Active = true;
+            _tree.Set(IdleScale, WorkerBlend.IdleTimeScale);
         }
 
         private void Holders(WorkerRig rig)
         {
+            _life = new WorkerLife(rig, Motion);
+            rig.Skeleton.AddChild(_life);
             _turns = new WorkerTurns { Name = "Turns", Torso = rig.Bone("Torso"), Head = rig.Bone("Head"), Moves = Moves, Active = false };
             rig.Skeleton.AddChild(_turns);
             _arms = WorkerArms.For(rig);
             rig.Skeleton.AddChild(_arms);
-            if (rig.Holder("Head", this) is { } head)
+            _shade = new PeopleShade(rig);
+            AddChild(_shade);
+            var bind = rig.BindBones(this);
+            if (rig.BoundHolder("Head", this) is { } head)
             {
-                var visor = HandTools.Visor;
-                _visor = ToolNodes.Build(visor, Materials.Translucent(visor.Colour, (float)HandTools.VisorOpacity), false);
-                _visor.Name = "Visor";
+                _visor = ToolNodes.Visor(bind[rig.Bone("Head")].At);
                 _visor.Visible = false;
                 head.AddChild(_visor);
+            }
+            try
+            {
+                var idle = rig.PoseBones(this);
+                (_raised, _carried) = (new WorkerHold(idle, true), new WorkerHold(idle, false));
+                WorkerMeshes.MakeArm(_raised, bind, rig.InFrame(this), rig.BoneOfJoint());
+            }
+            catch (System.ArgumentException error)
+            {
+                GD.PrintErr($"[Worker] {error.Message}"); // the tool stays at the open hand
             }
             _hand = new Node3D
             {
                 Name = "Hand",
                 Position = new Vector3((float)HandTools.Grip.X, (float)HandTools.Grip.Y, (float)HandTools.Grip.Z),
             };
-            rig.Holder("Wrist.R", this)?.AddChild(_hand);
+            _wrist = rig.Holder("Wrist.R", this);
+            _wrist?.AddChild(_hand);
             if (_hand.GetParent() == null)
             {
                 _hand.Free();

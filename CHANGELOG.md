@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot: better looking people (T-384)
+
+#### Added
+
+- T-384: the worker and the casualty are smooth instead of faceted: rounded head, helmet, arms and hands, with hard edges
+  only at the brim, soles and seams. A painted face with eyes, brows and a shaved beard replaces the blocks; the casualty's eyes are
+  closed. Every pose (fall, roll, ladder, casualty) moves as before.
+- T-384: materials you can tell apart: woven cloth with folds, a glossy helmet, rubber or leather gloves, leather shoes, and
+  silver reflective tape with a yellow border. The colours of the protective equipment keep their meaning.
+- T-384: the hand closes around the tool. Testers, poles and the camera are held up with the forearm forwards; extinguishers,
+  broom and ladders hang from the arm. The tools have more detail. In first person you see the worker's own hand and sleeve.
+- T-384: a standing worker breathes calmly and shifts the weight; soft shade lies under the feet, or under a lying body.
+
+#### Changed
+
+- T-384: the arc-rated suit and the fleece jacket now cover the arms. The face shield is a bent clear sheet down to the chin.
+
+#### Fixed
+
+- T-384: the feet no longer slide when walking and running, and the legs turn when you walk sideways or backwards.
+
 ### Fire: heat and burning clothes (T-378, T-379, T-381 to T-383)
 
 #### Added

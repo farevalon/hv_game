@@ -49,6 +49,24 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void ProtectiveEquipmentIsRecognisableByColourAndMaterial()
+        {
+            Assert.That(Look(null, "gloves_class0").Finish(WorkerHands.GloveMaterial, false), Is.EqualTo(WorkerFinish.Rubber));
+            Assert.That(Look(null, "leather_gloves").Finish(WorkerHands.GloveMaterial, false), Is.EqualTo(WorkerFinish.Leather));
+            Assert.That(Look(null).Finish(WorkerHands.GloveMaterial, false), Is.EqualTo(WorkerFinish.Skin));
+            foreach (var suit in new[] { "arc_suit", "fleece_jacket" })
+            {
+                var look = Look(null, suit);
+                Assert.That((look.Paint("Skin", false), look.Finish("Skin", false)), Is.EqualTo(((uint?)look.SuitColour, WorkerFinish.Cloth)), $"{suit} covers the arms");
+                Assert.That((look.Paint("Skin", true), look.Finish("Skin", true)), Is.EqualTo(((uint?)null, WorkerFinish.Face)), "not the face");
+            }
+            Assert.That((Look(null).Paint("Skin", false), Look(null).Finish("Skin", false)), Is.EqualTo(((uint?)null, WorkerFinish.Skin)), "short sleeves");
+            Assert.That(Look(null, "arc_suit").Finish("Worker_Yellow", false), Is.EqualTo(WorkerFinish.Reflective));
+            Assert.That(Look(null, "fleece_jacket").Finish("Worker_Yellow", false), Is.EqualTo(WorkerFinish.Cloth), "the fleece hides the tape");
+            Assert.That(Look(null, "helmet").Finish("Worker_Yellow", true), Is.EqualTo(WorkerFinish.Plastic));
+        }
+
+        [Test]
         public void EveryToolOfPlayerJsAndThePoolHasItsModel()
         {
             var block = PlayerJs[PlayerJs.IndexOf("      co2_extinguisher: () => [", StringComparison.Ordinal)..];
@@ -60,21 +78,6 @@ namespace HvGame.GodotTests
             Assert.That(pool, Is.Not.Empty);
             Assert.That(pool.Except(HandTools.Known), Is.Empty, "a tool of the pool without a model");
             Assert.That(HandTools.Of("something new"), Has.Count.EqualTo(1), "a plain case");
-        }
-
-        [Test]
-        public void TheViewPosesEqualPlayerJs()
-        {
-            var block = Regex.Match(PlayerJs, "const VIEW_POSE = \\{(.*?)\\n\\};", RegexOptions.Singleline).Groups[1].Value;
-            var rows = Regex.Matches(block, "(\\w+): \\{([^}]*)\\}");
-            Assert.That(rows, Is.Not.Empty);
-            foreach (Match row in rows)
-            {
-                double Value(string key) => Regex.Match(row.Groups[2].Value, $"\\b{key}: (-?[0-9.]+)") is { Success: true } m
-                    ? double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
-                Assert.That(HandTools.ViewPose(row.Groups[1].Value), Is.EqualTo((Value("y"), Value("z"), Value("rx"))), row.Groups[1].Value);
-            }
-            Assert.That(HandTools.ViewPose("lv_tester"), Is.EqualTo((0.0, 0.0, 0.0)));
         }
 
         [Test]

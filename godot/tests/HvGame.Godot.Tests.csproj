@@ -55,6 +55,13 @@
     <Compile Include="../src/Player/PlayerMotion.cs" Link="Game/Player/PlayerMotion.cs" />
     <Compile Include="../src/Player/ThirdPersonCamera.cs" Link="Game/Player/ThirdPersonCamera.cs" />
     <Compile Include="../src/Player/WorkerLook.cs" Link="Game/Player/WorkerLook.cs" />
+    <Compile Include="../src/Player/WorkerMesh.cs" Link="Game/Player/WorkerMesh.cs" />
+    <Compile Include="../src/Player/WorkerShape.cs" Link="Game/Player/WorkerShape.cs" />
+    <Compile Include="../src/Player/WorkerHold.cs" Link="Game/Player/WorkerHold.cs" />
+    <Compile Include="../src/Player/WorkerMotion.cs" Link="Game/Player/WorkerMotion.cs" />
+    <Compile Include="../src/Player/ShadeSpots.cs" Link="Game/Player/ShadeSpots.cs" />
+    <Compile Include="../src/Player/ToolMesh.cs" Link="Game/Player/ToolMesh.cs" />
+    <Compile Include="../src/Player/WorkerPaint.cs" Link="Game/Player/WorkerPaint.cs" />
     <Compile Include="../src/Player/WorkerMoves.cs" Link="Game/Player/WorkerMoves.cs" />
     <Compile Include="../src/Player/HandTools.cs" Link="Game/Player/HandTools.cs" />
     <Compile Include="../src/Player/FootprintMover.cs" Link="Game/Player/FootprintMover.cs" />

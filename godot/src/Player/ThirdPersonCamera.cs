@@ -182,11 +182,20 @@ namespace HvGame.Player
             Run += (moving * running - Run) * k;
         }
 
-        /// <summary>Playback speed of the walk clip (player.js:612: speed / 1.8 within 0.7-1.6).</summary>
-        public static double WalkTimeScale(double speed) => Math.Max(0.7, Math.Min(1.6, speed / 1.8));
+        /// <summary>
+        /// Ground speed of the walk and the run clip at their own pace for a worker 1.8 m high, m/s: how fast the standing foot
+        /// moves back (measured from Worker.glb by a test). Played faster or slower by speed / this, the feet do not slide.
+        /// </summary>
+        public const double WalkClipMps = 1.31, RunClipMps = 3.13;
 
-        /// <summary>Playback speed of the run clip (player.js:613: speed / 3.6 within 0.8-1.4).</summary>
-        public static double RunTimeScale(double speed) => Math.Max(0.8, Math.Min(1.4, speed / 3.6));
+        /// <summary>Playback speed of the idle clip: its breath takes 1.7 s, too fast for a resting person.</summary>
+        public const double IdleTimeScale = 0.6;
+
+        /// <summary>Playback speed of the walk clip (player.js divides by 1.8, which lets the feet slide).</summary>
+        public static double WalkTimeScale(double speed) => Math.Max(0.5, Math.Min(2.2, speed / WalkClipMps));
+
+        /// <summary>Playback speed of the run clip.</summary>
+        public static double RunTimeScale(double speed) => Math.Max(0.8, Math.Min(1.4, speed / RunClipMps));
 
         /// <summary>
         /// True if an imported animation name is the glTF clip <paramref name="clip"/>: the name without the armature

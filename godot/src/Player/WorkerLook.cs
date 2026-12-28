@@ -32,6 +32,34 @@ namespace HvGame.Player
         Insulating,
     }
 
+    /// <summary>What a part of the worker is made of (T-384): its gloss and relief; the colour is separate.</summary>
+    public enum WorkerFinish
+    {
+        /// <summary>Woven cloth.</summary>
+        Cloth,
+
+        /// <summary>Reflective tape.</summary>
+        Reflective,
+
+        /// <summary>The helmet.</summary>
+        Plastic,
+
+        /// <summary>Insulating gloves, soles.</summary>
+        Rubber,
+
+        /// <summary>Leather gloves, shoes.</summary>
+        Leather,
+
+        /// <summary>Bare arms and hands.</summary>
+        Skin,
+
+        /// <summary>The painted head.</summary>
+        Face,
+
+        /// <summary>Hair and moustache.</summary>
+        Hair,
+    }
+
     /// <summary>
     /// How the worker looks with the equipped items (player.js <c>appearance</c>), pure. Without
     /// <paramref name="InsulatingHelmet"/> a hard hat is worn; <paramref name="Tool"/> is the tool in the right hand, or null.
@@ -56,6 +84,31 @@ namespace HvGame.Player
         /// <summary>The gloves' colour (player.js <c>COLOURS.gloves</c>), or the skin's.</summary>
         public uint GloveColour => Gloves switch { WorkerGloves.Insulating => 0xc62828, WorkerGloves.Leather => 0x8d5a2b, _ => Skin };
 
+        /// <summary>The arc-rated suit and the fleece cover the arms; the workwear has short sleeves.</summary>
+        public bool LongSleeves => Suit != WorkerSuit.Work;
+
+        /// <summary>What the material <paramref name="name"/> of Worker.glb is made of with this equipment.</summary>
+        public WorkerFinish Finish(string name, bool onHead) => name switch
+        {
+            WorkerHands.GloveMaterial => Gloves switch { WorkerGloves.Insulating => WorkerFinish.Rubber, WorkerGloves.Leather => WorkerFinish.Leather, _ => WorkerFinish.Skin },
+            WorkerShape.Skin when !onHead && LongSleeves => WorkerFinish.Cloth,
+            WorkerShape.Bands when !onHead && Suit == WorkerSuit.Fleece => WorkerFinish.Cloth,
+            _ => FinishOf(name, onHead),
+        };
+
+        /// <summary>What the material <paramref name="name"/> of Worker.glb is made of without protective equipment.</summary>
+        public static WorkerFinish FinishOf(string name, bool onHead) => (name, onHead) switch
+        {
+            (WorkerShape.Helmet, true) => WorkerFinish.Plastic,
+            (WorkerShape.Skin, true) => WorkerFinish.Face,
+            (_, true) => WorkerFinish.Hair,
+            (WorkerShape.Bands, _) => WorkerFinish.Reflective,
+            (WorkerShape.Skin or WorkerHands.GloveMaterial, _) => WorkerFinish.Skin,
+            (WorkerShape.Shoe, _) => WorkerFinish.Leather,
+            (WorkerShape.Sole, _) => WorkerFinish.Rubber,
+            _ => WorkerFinish.Cloth,
+        };
+
         /// <summary>The colour of the material <paramref name="name"/> of Worker.glb (player.js <c>dressModel</c>), or null for the model's own.</summary>
         public uint? Paint(string name, bool onHead) => name switch
         {
@@ -64,6 +117,7 @@ namespace HvGame.Player
             "Worker_Vest" => Suit == WorkerSuit.Work ? 0xff6d00u : SuitColour,
             "LightBrown" => SuitColour,
             "Brown" or "Brown2" => Suit == WorkerSuit.Work ? 0x2f3d52u : SuitColour,
+            WorkerShape.Skin when !onHead && LongSleeves => SuitColour,
             "Black" => Boots ? 0x1b1b1bu : 0x8a8f96u,
             WorkerHands.GloveMaterial => Gloves == WorkerGloves.Bare ? null : GloveColour,
             _ => null,

@@ -1,23 +1,60 @@
 #nullable enable
 
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using HvGame.World;
 
 namespace HvGame.Player
 {
-    /// <summary>Builds the nodes of <see cref="ToolPart"/>s.</summary>
+    /// <summary>Builds the nodes of <see cref="ToolPart"/>s and <see cref="ToolMesh"/>es.</summary>
     public static class ToolNodes
     {
-        /// <summary>A node with <paramref name="parts"/>, in the materials of the scene.</summary>
-        public static Node3D Build(string name, IEnumerable<ToolPart> parts, bool shadows)
+        /// <summary>A node with all <paramref name="parts"/> as one mesh.</summary>
+        public static MeshInstance3D Build(string name, IEnumerable<ToolPart> parts, bool shadows) => new()
         {
-            var root = new Node3D { Name = name };
-            foreach (var part in parts)
+            Name = name,
+            Mesh = MeshOf(ToolMesh.Of(parts)),
+            MaterialOverride = new StandardMaterial3D
             {
-                root.AddChild(Build(part, Materials.For(new Look(Surface.Plain, part.Colour)), shadows));
-            }
-            return root;
+                VertexColorUseAsAlbedo = true,
+                VertexColorIsSrgb = true,
+                Roughness = 0.45f,
+                MetallicSpecular = 0.4f,
+            },
+            CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+
+        /// <summary>The clear, bent face shield for a head whose bone is at <paramref name="head"/> in the model's frame.</summary>
+        public static MeshInstance3D Visor(System.Numerics.Vector3 head)
+        {
+            var material = Materials.Translucent(HandTools.VisorColour, (float)HandTools.VisorOpacity, false);
+            material.Roughness = 0.12f;
+            material.MetallicSpecular = 0.6f;
+            material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+            return new MeshInstance3D
+            {
+                Name = "Visor",
+                Mesh = MeshOf(ToolMesh.Visor(head)),
+                MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+        }
+
+        /// <summary>A pure vector as Godot's.</summary>
+        public static Vector3 Godot(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+
+        private static ArrayMesh MeshOf(ToolMesh mesh)
+        {
+            var arrays = new global::Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = mesh.Points.Select(Godot).ToArray();
+            arrays[(int)Mesh.ArrayType.Normal] = mesh.Normals.Select(Godot).ToArray();
+            arrays[(int)Mesh.ArrayType.Color] = mesh.Colours.Select(c => Materials.Srgb(c)).ToArray();
+            arrays[(int)Mesh.ArrayType.Index] = mesh.Triangles.ToArray();
+            var built = new ArrayMesh();
+            built.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            return built;
         }
 
         /// <summary>One part in <paramref name="material"/>.</summary>
@@ -78,15 +115,33 @@ namespace HvGame.Player
             {
                 return;
             }
-            var arm = new List<ToolPart> { HandTools.Sleeve(look.SuitColour) };
-            arm.AddRange(HandTools.Hand(look.GloveColour));
-            _arm = ToolNodes.Build("Arm", arm, false);
+            _arm = Arm(look);
             _tool = ToolNodes.Build(id, HandTools.Of(id), false);
-            var (y, z, turn) = HandTools.ViewPose(id);
-            _tool.Position = new Vector3(0, (float)y, (float)z);
+            var (y, turn) = HandTools.ViewPose(id);
+            _tool.Position = new Vector3(0, (float)y, 0);
             _tool.Rotation = new Vector3((float)turn, 0, 0);
             _grip.AddChild(_arm);
             _grip.AddChild(_tool);
+        }
+
+        /// <summary>The worker's own arm in the suit and glove worn; plain boxes without the copy of web/assets.</summary>
+        private static MeshInstance3D Arm(WorkerLook look)
+        {
+            if (WorkerMeshes.Arm is not { } mesh)
+            {
+                return ToolNodes.Build("Arm", HandTools.Hand(look.GloveColour).Prepend(HandTools.Sleeve(look.SuitColour)), false);
+            }
+            var arm = new MeshInstance3D { Name = "Arm", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            foreach (var (surface, colour, finish) in new[]
+            {
+                (0, look.SuitColour, WorkerFinish.Cloth), (1, look.GloveColour, look.Finish(WorkerHands.GloveMaterial, false)),
+            })
+            {
+                var material = new StandardMaterial3D { AlbedoColor = Materials.Srgb(colour) };
+                WorkerMeshes.Finish(material, finish, true, Materials.HasNormalMaps);
+                arm.SetSurfaceOverrideMaterial(surface, material);
+            }
+            return arm;
         }
 
         /// <summary>Thrusts the tool forward for a use.</summary>
