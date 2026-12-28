@@ -1,0 +1,162 @@
+name: Unity desktop
+
+# Version 4 (native Unity, docs/unity-desktop.md) in CI with GameCI: the desktop players for Windows and Linux, and a
+# headless start of the Linux one. Separate from unity.yml, so that version 2's WebGL jobs and Pages (which waits for
+# that workflow) do not depend on it. The edit- and play-mode tests of the shared project run in unity.yml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "unity/**"
+      - "rules/**"
+      - "cases/**"
+      - "src/hv_game/**"
+      - "scripts/unity.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/unity-desktop.yml"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "unity/**"
+      - "rules/**"
+      - "cases/**"
+      - "src/hv_game/**"
+      - "scripts/unity.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/unity-desktop.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The Linux Editor for 6000.7.1f1 with Windows support (Mono); it builds Linux (Mono) without a module. Generation 4.
+  UNITY_IMAGE: unityci/editor:ubuntu-6000.7.1f1-windows-mono-4.0.0
+
+jobs:
+  unity-desktop:
+    name: unity-desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Fork pull requests get no secrets, so they cannot activate Unity: skip them (never pull_request_target).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Free disk space (the editor image is about 6 GB packed)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: LFS object list
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+
+      - name: Restore the LFS cache
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+
+      - name: Fetch LFS objects
+        run: git lfs pull
+
+      - name: Check the Unity secrets are set (never prints them)
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$UNITY_LICENSE" ] || missing="$missing UNITY_LICENSE"
+          [ -n "$UNITY_EMAIL" ] || missing="$missing UNITY_EMAIL"
+          [ -n "$UNITY_PASSWORD" ] || missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Unity secrets not set:$missing (see docs/unity-ci.md)"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Export the pool to StreamingAssets/cases.json
+        run: uv run hv-game export --unity
+
+      - name: Restore the Library cache
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: library-desktop-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**', 'rules/HvGame.Rules/**') }}
+          restore-keys: library-desktop-
+
+      - name: Linux build (HvGame.Editor.BuildScript.Linux)
+        uses: game-ci/unity-builder@v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.85 # pinned game-ci/cli release, so runs are reproducible
+          targetPlatform: StandaloneLinux64
+          projectPath: unity
+          customImage: ${{ env.UNITY_IMAGE }}
+          buildMethod: HvGame.Editor.BuildScript.Linux # writes unity/Builds/Linux, exits 1 on a failed build
+          versioning: None # no git-derived version: the semantic default refuses the CI checkout as 'dirty'
+
+      # The artifact would lose the program's execute permission, a tar file keeps it. The build container writes as root.
+      - name: Pack the Linux game
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" unity/Builds
+          chmod +x unity/Builds/Linux/HvSafetyTrainer.x86_64
+          tar -czf hv-safety-trainer-linux.tar.gz -C unity/Builds --transform 's,^Linux,hv-safety-trainer,' Linux
+
+      # Before the smoke test, so that a build that fails it can be downloaded and looked at.
+      - name: Upload the Linux game
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-linux
+          path: hv-safety-trainer-linux.tar.gz
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Windows build (HvGame.Editor.BuildScript.Windows)
+        uses: game-ci/unity-builder@v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.85 # pinned game-ci/cli release, so runs are reproducible
+          targetPlatform: StandaloneWindows64
+          projectPath: unity
+          customImage: ${{ env.UNITY_IMAGE }}
+          buildMethod: HvGame.Editor.BuildScript.Windows # writes unity/Builds/Windows, exits 1 on a failed build
+          versioning: None # no git-derived version: the semantic default refuses the CI checkout as 'dirty'
+
+      - name: Upload the Windows game
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-windows
+          path: unity/Builds/Windows
+          retention-days: 7
+          if-no-files-found: error
+
+      # The player starts, draws the same run as Python, opens the Game scene, lets the clock run and quits (exit 0).
+      - name: Smoke test of the Linux game (release v2.0, the default)
+        run: uv run python scripts/unity.py smoke unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 42
+
+      - name: Smoke test of the Linux game (whole pool)
+        run: uv run python scripts/unity.py smoke unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 7 --release=
