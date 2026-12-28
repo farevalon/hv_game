@@ -713,7 +713,17 @@ column headers keep the counts), then the cards (group by stage or by agent; loc
 often before committing, so the board of the `main` checkout lags until their pull requests merge. The local
 server therefore also serves `/kanban/live.json`, computed on every request by `src/hv_game/kanban/live.py`:
 
-**Laptop health (local only).** "No healthy hardware, no development": a load monitor outside the repository samples
+**Computer health (local only).** "No healthy hardware, no development". On Linux the local server samples CPU, RAM and
+core temperatures itself every 5 s (`hv_game.kanban.monitor`, in memory, nothing to set up) and the badge says "PC". The
+temperature limits and tolerance times are the laptop's, described below. The PC has twice the laptop's cores and RAM,
+so its load limits are higher: GREEN below 90 % CPU and RAM, YELLOW from 90 %, RED above 97 % CPU or 93 % RAM for more
+than 3 minutes, or above 99 % CPU / 95 % RAM at once; back to YELLOW below 90 %, to GREEN below 85 %. While GREEN: six
+agents below 65 % CPU, 75 % RAM and 75 °C, four below 80 % CPU and RAM, else two (RAM 85-90 %: light work only).
+`main.py --app` has no monitor. A log named by `HVGAME_HWMON_LOG` wins over the built-in monitor.
+These numbers are the start: while GREEN, add one agent, watch for 3 minutes, and add the next one only if it stayed
+GREEN (YELLOW adds none, RED pauses). The tooltip shows how long the PC has been GREEN; it cannot see when an agent started.
+
+On the Windows laptop a load monitor outside the repository samples
 CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before
 `uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json`
 (`hv_game.kanban.health`), refreshed every 5 s (the monitor samples every 5 s). Levels (CPU is a rolling average of about 2 minutes; with Turbo Boost off the

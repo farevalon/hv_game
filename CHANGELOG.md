@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Dashboard health check for the Linux PC (T-363)
+
+#### Added
+
+- T-363: the local server samples CPU, RAM and core temperatures itself on Linux (`hv_game.kanban.monitor`), so the
+  health badge works without an external load monitor and says "PC". The PC has twice the laptop's cores and RAM: it is
+  GREEN below 90 % CPU and RAM, and starts with six, four or two agents by load, then adds one at a time after 3
+  minutes of GREEN each (also in CLAUDE.md). Temperature limits are unchanged. A log in `HVGAME_HWMON_LOG` still wins.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 3,444,530 tokens (82 in / 34,955 out / 132,135 cache write / 3,277,358 cache read), API-equivalent cost $2.41 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
+
 ### C# rules gaps and traces for all cases (T-298, T-351–T-354, T-356, T-357) ([#89](https://github.com/farevalon/hv_game/pull/89), not merged yet)
 
 #### Added

@@ -1,0 +1,94 @@
+"""The built-in Linux load monitor behind the dashboard's health badge."""
+
+from __future__ import annotations
+
+import pytest
+
+from hv_game.kanban.health import LIMITS, STALE_SECONDS
+from hv_game.kanban.monitor import PC_LIMITS, Monitor, StateMachine, core_temperatures, cpu_times, ram_percent
+
+
+def _write(root, busy, idle, available=75, temps=(50, 60)):
+    (root / "stat").write_text(f"cpu  {busy} 0 0 {idle} 0 0 0 0 0 0\ncpu0 1 2 3 4\n")
+    (root / "meminfo").write_text(f"MemTotal: 100 kB\nMemAvailable: {available} kB\nHugePages_Total: 0\n")
+    chip = root / "hwmon" / "hwmon2"
+    chip.mkdir(parents=True, exist_ok=True)
+    (chip / "name").write_text("coretemp\n")
+    (chip / "temp1_label").write_text("Package id 0\n")
+    (chip / "temp1_input").write_text("99000\n")
+    for core, temp in enumerate(temps):
+        (chip / f"temp{core + 2}_label").write_text(f"Core {core}\n")
+        (chip / f"temp{core + 2}_input").write_text(f"{temp * 1000}\n")
+
+
+def test_parsers(tmp_path):
+    _write(tmp_path, 10, 90)
+    assert cpu_times("cpu  10 0 5 80 5 0 0 0 7 0\n") == (15, 100)  # iowait is idle, guest not counted twice
+    assert ram_percent((tmp_path / "meminfo").read_text()) == pytest.approx(25)
+    assert core_temperatures(tmp_path / "hwmon") == [50, 60]  # the package sensor is not a core
+    assert core_temperatures(tmp_path / "none") == []
+
+
+def test_monitor_samples_and_averages(tmp_path):
+    _write(tmp_path, 0, 0)
+    monitor = Monitor(tmp_path, tmp_path / "hwmon")
+    assert monitor.summary()["available"] is False
+    _write(tmp_path, 20, 80, temps=(50, 60))
+    monitor.sample(1000)
+    _write(tmp_path, 60, 140, temps=(60, 64))
+    monitor.sample(1005)
+    health = monitor.summary(1006)
+    latest = health["latest"]
+    assert (latest["cpu"], latest["cpu_avg"], latest["ram"]) == (40, 30, 25)
+    assert (latest["temp"], latest["temp_avg"], latest["cores_avg"]) == (64, 62, [55, 62])
+    assert latest["state"] == "GREEN" and len(health["history"]) == 2
+    assert health["host"] == "PC" and not health["stale"]
+    assert monitor.summary(1006 + STALE_SECONDS)["stale"] is True
+
+
+def test_green_time_restarts_after_yellow_and_after_a_gap(tmp_path):
+    _write(tmp_path, 0, 0)
+    monitor = Monitor(tmp_path, tmp_path / "hwmon")
+
+    def green_seconds(now, available):
+        _write(tmp_path, 0, now, available=available)
+        monitor.sample(now)
+        return monitor.summary(now)["green_seconds"]
+
+    samples = [(1000, 75), (1100, 75), (1180, 75), (1185, 8), (1190, 75), (1200, 75), (2000, 75)]
+    assert [green_seconds(*sample) for sample in samples] == [0, 100, 180, 0, 0, 10, 0]
+    assert monitor.summary(2000)["ramp_seconds"] == 180
+
+
+def test_the_temperature_limit_is_the_laptops():
+    assert PC_LIMITS["temperature"] == LIMITS["temperature"]
+    assert set(PC_LIMITS) - set(LIMITS) == {"more agents"}
+
+
+@pytest.mark.parametrize(
+    ("load", "state"),
+    [
+        ((89, 89, 82, 82), "GREEN"),
+        ((90, 10, 50, 50), "YELLOW"),
+        ((10, 90, 50, 50), "YELLOW"),
+        ((10, 10, 84, 83), "YELLOW"),
+        ((99.5, 10, 50, 50), "RED"),
+        ((10, 95.5, 50, 50), "RED"),
+        ((10, 10, 92, 60), "RED"),
+        ((10, 10, None, None), "GREEN"),
+    ],
+)
+def test_state_at_once(load, state):
+    assert StateMachine().update(0, *load) == state
+
+
+def test_tolerance_times():
+    load, heat = StateMachine(), StateMachine()
+    assert [load.update(t, 98, 50, 50, 50) for t in (0, 180, 181)] == ["YELLOW", "YELLOW", "RED"]
+    assert [heat.update(t, 50, 50, 89, 88) for t in (0, 60, 61)] == ["YELLOW", "YELLOW", "RED"]
+
+
+def test_recovery_needs_a_margin():
+    machine = StateMachine()
+    states = [machine.update(t, cpu, 50, 50, 50) for t, cpu in enumerate((99.5, 91, 89, 86, 84, 89))]
+    assert states == ["RED", "RED", "YELLOW", "YELLOW", "GREEN", "GREEN"]

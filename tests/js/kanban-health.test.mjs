@@ -31,3 +31,17 @@ test("health badge lists each core's average temperature", () => {
     latest: { time: "12:00:00", cpu: 30, cpu_avg: 30, ram: 60, state: "GREEN", temp: 80, temp_avg: 78, cores_avg: [76, 77.4, 75, 78] } });
   assert.match(b.text, /· 78 °C \(cores 76\/77\/75\/78\)$/);
 });
+
+test("health badge names the PC when the built-in monitor reports it", () => {
+  const latest = { time: "12:00:00", cpu: 5, cpu_avg: 6, ram: 9, state: "GREEN" };
+  assert.match(healthBadge({ available: true, host: "PC", limits: {}, latest }).text, /^✓ PC GREEN · CPU 6 %/);
+  assert.equal(healthBadge({ available: false, host: "PC" }).text, "PC: monitor off");
+});
+
+test("health tooltip says when one more agent may start", () => {
+  const title = (state, green) => healthBadge({ available: true, host: "PC", limits: {}, green_seconds: green, ramp_seconds: 180,
+    latest: { time: "12:00:00", cpu: 5, cpu_avg: 6, ram: 9, state } }).title;
+  assert.match(title("GREEN", 200), /green for 3 min: one more agent may start/);
+  assert.match(title("GREEN", 60), /green for 60 s: watch until 3 min/);
+  assert.doesNotMatch(title("YELLOW", 0), /agent may start|watch until/);
+});
