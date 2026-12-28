@@ -8,6 +8,8 @@ import { distanceToBox } from "./zones.js";
 export const OFFER_LINES = Object.freeze({
   wrong_answer: "That answer was not safe.",
   live_zone: "You were electrocuted.",
+  burned: "Your clothes caught fire.",
+  heat: "That was too close to the fire.",
   no_ppe: "You entered a vicinity zone without the PPE.",
   order: "That was out of order.",
   unsafe_item: "That equipment is not suitable.",
@@ -52,6 +54,11 @@ export function ruleText(level, pool) {
   return `${level.label}: live working zone ${dl} (never enter it); vicinity zone ${level.dv_m} m, only with: ${level.required_ppe.map((id) => labels[id] ?? id).join(", ")}.`;
 }
 
+/** The pool's rule for open flames, in words. */
+export function fireRuleText(pool) {
+  return pool.fire ? `Open flames: closer than ${pool.fire.heat_m} m is too hot; within ${pool.fire.burn_m} m of the flames clothes catch fire (game values).` : "";
+}
+
 /**
  * The failure sent with a "Want to know why?" question: {kind, text, case, voltage, rule, explanation}. For a wrong
  * answer the explanation is the one the game showed after the (finished) question; nothing else of the case is sent.
@@ -69,7 +76,7 @@ export function failureContext(game, caseIndex, event) {
     text: clip(event.text, 800),
     case: clip(game.results[caseIndex]?.title ?? kase.title, 160),
     voltage: level?.label ?? "",
-    rule: clip(ruleText(level, game.pool), 800),
+    rule: clip(event.kind === "burned" || event.kind === "heat" ? fireRuleText(game.pool) : ruleText(level, game.pool), 800),
     explanation: clip(explanation, 800),
   };
 }

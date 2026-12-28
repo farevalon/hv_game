@@ -205,6 +205,10 @@ namespace HvGame.Rules
                     WarningTimer = WarningInterval;
                 }
             }
+            if (!Dying)
+            {
+                CheckFires(x, z); // an electrocution in this frame wins: one life only
+            }
             return new UpdateResult(nearest, worst.Verdict);
         }
 
@@ -259,15 +263,17 @@ namespace HvGame.Rules
             Say($"ELECTROCUTED ({level.Label}): {text} {Lives} {(Lives == 1 ? "life" : "lives")} left.", "danger", 7);
         }
 
-        /// <summary>End of the electrocution sequence: restart at the respawn point (the station's steps done so far stay done).</summary>
+        /// <summary>End of the electrocution or burn sequence: restart at the respawn point (the station's steps done so far stay done).</summary>
         public void Respawn()
         {
             DeathTime = 0;
             Elevation = 0; // back on the ground, off any ladder
             Ladder = null;
+            var advice = Burning ? $"{BurnAdvice} " : ""; // again, as this message replaces the burn's
+            Burning = false;
             var p = RespawnPoint();
             Emit("respawn", p.X, p.Z);
-            Say($"You restart at {(Arrived ? "this station" : "the last safe point of the route")}. {Hint(p.X, p.Z)}", "info", 5);
+            Say($"You restart at {(Arrived ? "this station" : "the last safe point of the route")}. {advice}{Hint(p.X, p.Z)}", "info", advice.Length > 0 ? 9 : 5);
         }
 
         private readonly struct ZoneHit

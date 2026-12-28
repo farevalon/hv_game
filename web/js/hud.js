@@ -365,8 +365,8 @@ export class Hud {
 
   /** Vermillion full-view flash for a violation (one fade, no strobe). */
   alarm() {
-    // An electrocution emits "alarm" in the same tick: its flash (strobe or Reduce flashing) keeps running.
-    if (this.flicker && this.flashTime > 0) return;
+    // An electrocution or a burn emits "alarm" in the same tick: its own flash or glow keeps running.
+    if ((this.flicker || this.burnGlow) && this.flashTime > 0) return;
     this.flashColour(rgba(PALETTE["zone-live"], 0.45), 0.6);
   }
 
@@ -383,11 +383,18 @@ export class Hud {
     this.flashElapsed = 0;
     this.flashLength = seconds;
     this.flicker = flicker;
+    this.burnGlow = false;
   }
 
   /** Electrocution flash: the white-blue strobe, or with "Reduce flashing" a steady red fade (flash.js). */
   electrocuted(seconds = FLASH_SECONDS) {
     this.flashColour(flashColour(this.reduceFlash), seconds, true);
+  }
+
+  /** Clothes on fire: one orange glow that fades once, never a strobe; weaker with "Reduce flashing". */
+  burned(seconds = 1.6) {
+    this.flashColour(rgba(PALETTE["zone-vicinity"], this.reduceFlash ? 0.3 : 0.5), seconds);
+    this.burnGlow = true;
   }
 
   /** Black overlay with opacity `alpha` (0 = none): death fade-out and fade-in. */

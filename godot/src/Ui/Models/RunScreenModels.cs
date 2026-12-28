@@ -363,7 +363,8 @@ namespace HvGame.Ui
             }
             var title = report.GameOver ? "Game over" : report.TimeUp ? "Time is up" : "Final report";
             var verdict = report.GameOver
-                ? "✗ Game over: electrocuted three times. In a real installation each one could have been fatal. Review the recommendations and try again."
+                ? (report.Burns > 0 ? "✗ Game over: no lives left. In a real installation each accident" : "✗ Game over: electrocuted three times. In a real installation each one")
+                    + " could have been fatal. Review the recommendations and try again."
                 : report.TimeUp
                     ? "✗ Time is up before the route was finished. Plan your moves, but never skip a safety step to save time."
                     : report.Passed

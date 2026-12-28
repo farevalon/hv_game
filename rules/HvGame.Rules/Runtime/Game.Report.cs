@@ -28,6 +28,8 @@ namespace HvGame.Rules
                 GameOver = GameOver,
                 TimeUp = TimeUp,
                 Outages = Outages,
+                Electrocutions = Results.Sum(r => r.Events.Count(e => e.Kind == "live_zone")),
+                Burns = Results.Sum(r => r.Events.Count(e => e.Kind == "burned")),
                 RouteTimeLeft = JsRound(RouteTime),
                 Completed = completed,
                 Cases = Cases.Select((kase, i) => new ReportCase(Results[i], kase.Recommendation, kase.CommonMistake)).ToList(),
@@ -130,6 +132,12 @@ namespace HvGame.Rules
 
         /// <summary>Emergency time-outs.</summary>
         public int Outages { get; set; }
+
+        /// <summary>Lives lost by electrocution.</summary>
+        public int Electrocutions { get; set; }
+
+        /// <summary>Lives lost by burning clothes (C11).</summary>
+        public int Burns { get; set; }
 
         /// <summary>Seconds left on the route clock, rounded as JavaScript's <c>Math.round</c>.</summary>
         public double RouteTimeLeft { get; set; }

@@ -46,6 +46,9 @@ namespace HvGame.Rules
         /// <summary>Severity criteria for thermal readings, or null.</summary>
         [Preserve, JsonProperty("thermography")] public Thermography? Thermography { get; private set; }
 
+        /// <summary>Heat of an open fire (C11), or null.</summary>
+        [Preserve, JsonProperty("fire")] public FireLimits? Fire { get; private set; }
+
         /// <summary>Named subsets of cases and emergencies per game version (e.g. <c>v2.0</c>); empty if none.</summary>
         [Preserve, JsonProperty("releases", Required = Required.DisallowNull)]
         public Dictionary<string, Release> Releases { get; private set; } = new Dictionary<string, Release>();
@@ -262,6 +265,17 @@ namespace HvGame.Rules
 
         /// <summary>What to do.</summary>
         [Preserve, JsonProperty("action", Required = Required.Always)] public string Action { get; private set; } = "";
+    }
+
+    /// <summary>Heat of an open fire at a station (C11), from the body surface to the visible flames.</summary>
+    [Preserve]
+    public sealed class FireLimits
+    {
+        /// <summary>Within this distance: a warning and one penalty per station, metres.</summary>
+        [Preserve, JsonProperty("heat_m", Required = Required.Always)] public double HeatM { get; private set; }
+
+        /// <summary>Within this distance the clothes catch fire: one life lost, metres.</summary>
+        [Preserve, JsonProperty("burn_m", Required = Required.Always)] public double BurnM { get; private set; }
     }
 
     /// <summary>Severity criteria for thermographic readings.</summary>

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mulberry32, selectIndices, selectEmergency, selectRun, releaseSubset, UnknownReleaseError } from "../../web/js/random.js";
 import { classify, judge, distanceToBox, BODY_RADIUS_M, REACH_HEIGHT_M } from "../../web/js/zones.js";
-import { Game, PENALTY, DEATH_SECONDS, CONTACT_M, TOUCH_REACH_M, strikePoint } from "../../web/js/game.js";
+import { Game, PENALTY, DEATH_SECONDS, BURN_ADVICE, CONTACT_M, TOUCH_REACH_M, strikePoint } from "../../web/js/game.js";
 import { THERMOGRAM, hotSpot, temperatureAt, ironColour, drawThermogram } from "../../web/js/thermal.js";
 
 // Shared parity fixtures (scripts/parity.py; also read by tests/test_generator.py, tests/test_zones.py and the C# tests).
@@ -2097,5 +2097,155 @@ test("no station approach is within touching reach of a live part at any slot (E
         assert.ok(d > TOUCH_REACH_M && d > CONTACT_M, `${kase.id} at (${slot.x}, ${slot.z}): ${p.label} ${d.toFixed(2)} m from the approach`);
       }
     }
+  }
+});
+
+// ---- open fire (T-378): heat and burning clothes at C11 ------------------------------------------------------------
+/** C11 alone at a layout slot with its real station, the fire included, and an event log. */
+async function fireGame(slotIndex = 2) {
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const { buildStation, gameFire, gameTarget } = await importWeb("stations.js");
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const kase = pool.cases.find((c) => c.id === "C11");
+  const slot = pool.layout.slots[slotIndex];
+  const s = buildStation(kase, slot);
+  const targets = Object.fromEntries(Object.entries(s.targets).map(([name, o]) => [name, gameTarget(o)]));
+  const approach = { x: slot.x + s.front.x * 2.2, z: slot.z + s.front.z * 2.2 }; // main.js APPROACH_M
+  const fire = gameFire(s);
+  const game = new Game({ pool, cases: [kase], stations: [{ live: [], targets, approach, fire }], seed: 1, start: approach });
+  const events = [];
+  for (const name of ["say", "sound", "alarm", "heat", "burned", "electrocuted", "respawn", "lives", "finished"]) game.on(name, (...args) => events.push([name, ...args]));
+  /** The point whose body surface is `d` m in front of the flames. */
+  const before = (d) => {
+    const half = (Math.abs(s.front.x) * (fire.box.max.x - fire.box.min.x) + Math.abs(s.front.z) * (fire.box.max.z - fire.box.min.z)) / 2;
+    const r = half + BODY_RADIUS_M + d;
+    return [(fire.box.min.x + fire.box.max.x) / 2 + s.front.x * r, (fire.box.min.z + fire.box.max.z) / 2 + s.front.z * r];
+  };
+  const count = (name) => events.filter(([n]) => n === name).length;
+  return { THREE, pool, kase, s, targets, approach, fire, game, events, before, count, heat: pool.fire.heat_m, burn: pool.fire.burn_m };
+}
+
+test("fire: the heat warns at each entry and costs points once per station", async () => {
+  const { game, before, count, events, heat, burn } = await fireGame();
+  const hot = before((heat + burn) / 2);
+  game.update(0.1, ...before(heat + 0.01));
+  assert.equal(count("heat"), 0);
+  game.update(0.1, ...hot);
+  assert.equal(count("heat"), 1);
+  assert.match(events.find(([n]) => n === "say")[1], /^Too close to the burning cabinet: .*Step back\.$/);
+  assert.equal(game.results[0].points, 100 - PENALTY.heat);
+  for (let i = 0; i < 30; i++) game.update(0.1, ...hot);
+  assert.equal(count("heat"), 1); // staying there says nothing new
+  game.update(0.1, ...before(heat + 0.2));
+  game.update(0.1, ...hot);
+  assert.equal(count("heat"), 2);
+  assert.equal(game.results[0].points, 100 - PENALTY.heat); // charged once
+  assert.equal(game.lives, 3);
+});
+
+test("fire: in the flames the clothes catch fire: a life, the advice, the respawn at the approach", async () => {
+  const { game, before, count, events, approach, burn } = await fireGame();
+  game.update(0.1, approach.x, approach.z);
+  events.length = 0;
+  const [x, z] = before(burn - 0.01);
+  game.update(0.1, x, z);
+  assert.deepEqual(events.map(([n]) => n), ["lives", "burned", "alarm", "sound", "say"]);
+  const info = events[1][1];
+  assert.deepEqual(Object.keys(info), ["name", "text", "advice", "point", "player", "lives", "gameOver"]);
+  assert.deepEqual([info.name, info.lives, info.gameOver, info.player], ["burning cabinet", 2, false, { x, z }]);
+  for (const word of [/stop/, /drop to the ground/, /roll/, /smother/, /cool small burns with water/, /112/]) assert.match(info.advice, word);
+  assert.ok(events[4][1].includes(BURN_ADVICE));
+  assert.equal(game.results[0].points, 100 - PENALTY.burned);
+  assert.ok(game.dying);
+  // During the sequence nothing more happens, even in the flames.
+  for (let t = 0; t < DEATH_SECONDS - 0.2; t += 0.1) game.update(0.1, x, z);
+  assert.equal(count("burned"), 1);
+  game.update(0.3, x, z);
+  const respawn = events.find(([n]) => n === "respawn");
+  assert.deepEqual(respawn.slice(1), [approach.x, approach.z]);
+  assert.ok(events.at(-1)[1].includes(BURN_ADVICE)); // the restart message repeats it
+  assert.deepEqual([game.report().burns, game.report().electrocutions], [1, 0]);
+});
+
+test("fire: the last life ends the run, and nothing burns after the report", async () => {
+  const { game, before, count, burn } = await fireGame();
+  const spot = before(burn / 2);
+  for (let i = 0; i < 3; i++) {
+    game.update(0.1, ...spot);
+    if (!game.finished) game.update(DEATH_SECONDS + 0.1, ...spot);
+  }
+  assert.ok(game.finished && game.gameOver);
+  assert.deepEqual([game.lives, count("burned"), count("finished"), game.report().burns], [0, 3, 1, 3]);
+  game.update(DEATH_SECONDS + 1, ...spot);
+  game.update(0.1, ...spot);
+  assert.equal(count("burned"), 3);
+});
+
+test("fire: no effect while paused, once it is out, or without the pool's distances", async () => {
+  const { game, before, count, kase, burn, heat } = await fireGame();
+  const spot = before(burn / 2);
+  game.interact(...before(heat + 0.5)); // the first question
+  assert.ok(game.paused);
+  game.update(0.1, ...spot);
+  assert.equal(count("burned") + count("heat"), 0);
+  game.answer(kase.steps[0].answer);
+  game.closeQuestion();
+  game.actedTargets.add("0:fire_base"); // what the extinguish step leaves behind
+  assert.equal(game.fireBurns(0), false);
+  game.update(0.1, ...spot);
+  assert.equal(count("burned") + count("heat"), 0);
+  game.actedTargets.clear();
+  game.pool = { ...game.pool, fire: undefined };
+  game.update(0.1, ...spot);
+  assert.equal(count("burned") + count("heat"), 0);
+});
+
+test("fire: an electrocution in the same frame wins, one life only", async () => {
+  const { game, before, count, burn } = await fireGame();
+  const [x, z] = before(burn / 2);
+  game.stations[0].live = [{ label: "test bar", voltage: "hv24", stationIndex: 0, box: { min: { x: x - 0.1, y: 0, z: z - 0.1 }, max: { x: x + 0.1, y: 2, z: z + 0.1 } } }];
+  game.update(0.1, x, z);
+  assert.deepEqual([count("electrocuted"), count("burned"), game.lives], [1, 0, 2]);
+});
+
+test("fire: at every slot the work is free of heat, and the flames can be walked into", async () => {
+  const { FirstPersonControls } = await importWeb("controls.js");
+  const slots = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8")).layout.slots;
+  for (let i = 0; i < slots.length; i++) {
+    const { THREE, game, s, kase, targets, approach, heat, burn } = await fireGame(i);
+    const distance = (x, z) => game.nearestFire(x, z).distance;
+    // The whole range of the extinguish step: every spot from its min_m to its max_m on the side it is done from.
+    const use = kase.steps.find((step) => step.type === "use");
+    const { x: tx, z: tz, facing } = targets[use.target];
+    let checked = 0;
+    for (let dx = -3; dx <= 3; dx += 0.05) {
+      for (let dz = -3; dz <= 3; dz += 0.05) {
+        const [x, z] = [tx + dx, tz + dz];
+        const d = game.targetDistance(targets[use.target], x, z);
+        if (d < use.min_m || d > use.max_m || dx * facing.x + dz * facing.z <= 0) continue;
+        checked += 1;
+        assert.ok(distance(x, z) > heat, `slot ${i}: heat at ${distance(x, z).toFixed(2)} m inside the extinguish range`);
+      }
+    }
+    assert.ok(checked > 100);
+    // The straight ways from the approach to the alarm point and to the isolator's working side.
+    for (const name of ["alarm_point", "isolator"]) {
+      const t = targets[name];
+      const front = t.facing ?? s.front;
+      for (let k = 0; k <= 1; k += 0.02) {
+        const x = approach.x + (t.x + front.x * 0.6 - approach.x) * k;
+        const z = approach.z + (t.z + front.z * 0.6 - approach.z) * k;
+        assert.ok(distance(x, z) > heat, `slot ${i}: heat on the way to ${name}`);
+      }
+    }
+    // Walking straight at the cabinet: the plinth stops the body only inside the burn distance.
+    const dom = { addEventListener() {}, requestPointerLock() {} };
+    const controls = new FirstPersonControls(new THREE.PerspectiveCamera(), dom, 9.7);
+    controls.obstacles = s.obstacles.map((mesh) => new THREE.Box3().setFromObject(mesh));
+    controls.rig.position.set(approach.x, 0, approach.z);
+    for (let n = 0; n < 200 && !controls.bumped; n++) controls.tryMove(-s.front.x * 0.037, -s.front.z * 0.037);
+    assert.ok(controls.bumped);
+    const p = controls.rig.position;
+    assert.ok(distance(p.x, p.z) <= burn, `slot ${i}: stopped ${distance(p.x, p.z).toFixed(2)} m from the flames`);
   }
 });

@@ -2,11 +2,11 @@
 // Pure logic (no three.js, no DOM): stations are plain data, results are reported through events.
 import { distanceToBox, judge, classify, REACH_HEIGHT_M } from "./zones.js";
 
-export const PENALTY = { live_zone: 40, no_ppe: 20, wrong_answer: 15, missing_items: 10, unsafe_item: 10, order: 5, too_close: 5, outage: 100 };
+export const PENALTY = { live_zone: 40, no_ppe: 20, wrong_answer: 15, missing_items: 10, unsafe_item: 10, order: 5, too_close: 5, heat: 5, burned: 40, outage: 100 };
 export const EMERGENCY_AFTER = 2; // the emergency interrupts the route after this many completed stations
-export const MAX_LIVES = 3; // electrocution (entering a live working zone) costs one life; none left = game over
+export const MAX_LIVES = 3; // electrocution (entering a live working zone) or burning clothes cost one life; none left = game over
 export const STATION_RADIUS = 5.0; // metres from the station's approach point where its steps can be done
-export const DEATH_SECONDS = 3.2; // electrocution sequence: input frozen, clocks paused, then respawn
+export const DEATH_SECONDS = 3.2; // electrocution or burn sequence: input frozen, clocks paused, then respawn
 export const TOUCH_REACH_M = 0.7; // E on a casualty still in contact within arm's reach (from the body surface) = touch
 export const PUSH_REACH_M = 1.5; // X on them with a held object (a broom handle's length)
 /** Bumping into an obstacle (main.js passes controls.bumped to update) with an energised, uncovered live part within
@@ -15,6 +15,8 @@ export const PUSH_REACH_M = 1.5; // X on them with a held object (a broom handle
  * 0.05 m inside its box), so the body stops just short of them. Not a safety distance (those live in the pool): a
  * game tolerance for the collision geometry. Sides and backs of a cabinet stay farther away (0.15 m and more). */
 export const CONTACT_M = 0.1;
+/** What to do when clothes burn (docs/safety-basis.md, Cabinet fire): shown when it happens and at the restart. */
+export const BURN_ADVICE = "If clothes burn: stop, drop to the ground, roll, smother the flames. Then cool small burns with water and call 112.";
 const WARNING_INTERVAL = 1.2;
 const VERDICT_RANK = { ok: 0, warning: 1, violation_no_ppe: 2, violation_live_zone: 3 };
 
@@ -39,7 +41,9 @@ export function strikePoint(x, z, box, elevation = 0) {
  * stations: [{live: [{label, voltage, box: {min, max}, deenergisable, victim?, target?, coveredBy?}] (victim: a
  * casualty in contact; target: the step target it covers, see liveVictim; coveredBy: the step target whose step
  * fits insulating covers over the part, after which it cannot be touched, C05), targets: {name: {x, y, z}}, approach: {x, z},
- * stands (optional): {ladderTarget: {x, z}} where the player stands while on that ladder}]
+ * stands (optional): {ladderTarget: {x, z}} where the player stands while on that ladder,
+ * fire (optional): {label, box: {min, max} of the visible flames, out: the step target whose step puts it out},
+ * see checkFires}]
  * background: [{label, voltage, box}] (always live).
  * emergency / emergencyStation (optional): an emergency case and its station, inserted into the route after
  * EMERGENCY_AFTER stations with its own countdown. timing: pool.timing (route and emergency clocks).
@@ -91,6 +95,9 @@ export class Game {
     this.warningTimer = 0;
     this.lastZoneLabel = null;
     this.noPpeCharged = new Set(); // "<charged station>:<part station or bg>:<part label>": vicinity without PPE costs points once
+    this.heatAt = null; // station index of the fire whose heat the player is in (its warning shows once per entry)
+    this.heatCharged = new Set(); // station indices: too close to a fire costs points once per station
+    this.burning = false; // the running death sequence is a burn: respawn repeats BURN_ADVICE
     this.start = { ...start };
     this.arrived = false; // reached the current station's approach area (respawn point after electrocution)
     this.deathTime = 0; // seconds left of the electrocution sequence
@@ -119,7 +126,7 @@ export class Game {
     return this.finished ? null : this.stations[this.caseIndex];
   }
 
-  /** True during the electrocution sequence (input frozen, clocks paused, no zone checks). */
+  /** True during the electrocution or burn sequence (input frozen, clocks paused, no zone checks). */
   get dying() {
     return this.deathTime > 0;
   }
@@ -353,7 +360,85 @@ export class Game {
         this.warningTimer = WARNING_INTERVAL;
       }
     }
+    if (!this.dying) this.checkFires(x, z); // an electrocution in this frame wins: one life only
     return { nearest, verdict: worst.verdict };
+  }
+
+  // ---- fire ------------------------------------------------------------------------------------------------------
+  /** True while the fire of station `index` burns: it has one and the step on its `out` target is not done. */
+  fireBurns(index) {
+    const fire = this.stations[index]?.fire;
+    return Boolean(fire) && !this.actedTargets.has(`${index}:${fire.out}`);
+  }
+
+  /** The nearest burning fire to the player at (x, z): {index, fire, distance} (body surface to the flames' box, as
+   * the zone rule), or null. No side effects. */
+  nearestFire(x, z) {
+    let nearest = null;
+    this.stations.forEach((station, index) => {
+      if (!this.fireBurns(index)) return;
+      const distance = distanceToBox(x, z, station.fire.box, undefined, undefined, this.elevation);
+      if (!nearest || distance < nearest.distance) nearest = { index, fire: station.fire, distance };
+    });
+    return nearest;
+  }
+
+  /** The heat of a fire (pool.fire): within `burn_m` of the flames the clothes catch fire; within `heat_m` a warning
+   * per entry and a penalty once per station. */
+  checkFires(x, z) {
+    const limits = this.pool.fire;
+    const near = limits ? this.nearestFire(x, z) : null;
+    if (!near || near.distance > limits.heat_m) {
+      this.heatAt = null;
+      return;
+    }
+    if (near.distance <= limits.burn_m) {
+      this.burn(near, x, z);
+      return;
+    }
+    if (this.heatAt !== near.index) {
+      this.heatAt = near.index;
+      this.emit("heat", near.fire.label);
+      this.emit("say", `Too close to the ${near.fire.label}: the heat can burn you and set your clothes on fire. Step back.`, "warning", 4);
+      if (!this.heatCharged.has(near.index)) {
+        this.heatCharged.add(near.index);
+        this.penalise("heat", `Went closer than ${limits.heat_m} m to the ${near.fire.label}: its heat can burn you and set your clothes on fire.`, near.index);
+      }
+    }
+    if (this.warningTimer === 0) {
+      this.emit("sound", "warning");
+      this.warningTimer = WARNING_INTERVAL;
+    }
+  }
+
+  /**
+   * The player got into the flames: the clothes catch fire. One life is lost and the same sequence as an electrocution
+   * runs (DEATH_SECONDS, then the respawn); the last life ends the game.
+   * Emits "burned" with {name, text, advice, point (on the flames), player {x, z}, lives, gameOver}.
+   */
+  burn({ index, fire }, x, z) {
+    const text = `you got into the flames of the ${fire.label} and your clothes caught fire. Keep away from flames.`;
+    this.penalise("burned", `CLOTHES ON FIRE: ${text}`, index);
+    this.lives -= 1;
+    this.heatAt = null;
+    this.lastZoneLabel = null;
+    this.deathTime = DEATH_SECONDS;
+    this.burning = true;
+    const gameOver = this.lives <= 0;
+    this.emit("lives", this.lives);
+    this.emit("burned", {
+      name: fire.label, text, advice: BURN_ADVICE, point: strikePoint(x, z, fire.box, this.elevation), player: { x, z }, lives: this.lives, gameOver,
+    });
+    this.emit("alarm");
+    this.emit("sound", "violation");
+    if (gameOver) {
+      this.emit("say", `CLOTHES ON FIRE: ${BURN_ADVICE} No lives left: game over.`, "danger", 8);
+      this.finished = true;
+      this.gameOver = true;
+      this.emit("finished", this.report());
+      return;
+    }
+    this.emit("say", `CLOTHES ON FIRE: ${BURN_ADVICE} ${this.lives} ${this.lives === 1 ? "life" : "lives"} left.`, "danger", 7);
   }
 
   /** Vicinity zone without the level's PPE: a warning, and a penalty once per station and part. No push-back. */
@@ -403,14 +488,16 @@ export class Game {
     this.emit("say", `ELECTROCUTED (${level.label}): ${text} ${this.lives} ${this.lives === 1 ? "life" : "lives"} left.`, "danger", 7);
   }
 
-  /** End of the electrocution sequence: restart at the respawn point (the station's steps done so far stay done). */
+  /** End of the electrocution or burn sequence: restart at the respawn point (the station's steps done so far stay done). */
   respawn() {
     this.deathTime = 0;
     this.elevation = 0; // back on the ground, off any ladder
     this.ladder = null;
+    const advice = this.burning ? `${BURN_ADVICE} ` : ""; // again, as this message replaces the burn's
+    this.burning = false;
     const p = this.respawnPoint();
     this.emit("respawn", p.x, p.z);
-    this.emit("say", `You restart at ${this.arrived ? "this station" : "the last safe point of the route"}. ${this.hint(p.x, p.z)}`, "info", 5);
+    this.emit("say", `You restart at ${this.arrived ? "this station" : "the last safe point of the route"}. ${advice}${this.hint(p.x, p.z)}`, "info", advice ? 9 : 5);
   }
 
   // ---- clocks ----------------------------------------------------------------------------------------------
@@ -914,6 +1001,7 @@ export class Game {
     const percent = Math.round((100 * this.score) / max);
     const completed = this.results.filter((r) => r.completed).length;
     const passPercent = this.pool.pass_percent;
+    const count = (kind) => this.results.reduce((n, r) => n + r.events.filter((e) => e.kind === kind).length, 0);
     return {
       seed: this.seed,
       score: this.score,
@@ -926,6 +1014,8 @@ export class Game {
       gameOver: this.gameOver,
       timeUp: this.timeUp,
       outages: this.outages,
+      electrocutions: count("live_zone"),
+      burns: count("burned"),
       routeTimeLeft: Math.round(this.routeTime),
       completed,
       cases: this.cases.map((kase, i) => ({

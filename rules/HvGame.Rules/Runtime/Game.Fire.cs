@@ -1,0 +1,118 @@
+#nullable enable
+
+using System.Collections.Generic;
+
+namespace HvGame.Rules
+{
+    // An open fire at a station (C11, T-378): game.js fireBurns, nearestFire, checkFires and burn.
+    public sealed partial class Game
+    {
+        /// <summary>What to do when clothes burn (game.js <c>BURN_ADVICE</c>).</summary>
+        public const string BurnAdvice = "If clothes burn: stop, drop to the ground, roll, smother the flames. Then cool small burns with water and call 112.";
+
+        /// <summary>Station index of the fire whose heat the player is in (its warning shows once per entry), or null.</summary>
+        public int? HeatAt { get; set; }
+
+        /// <summary>Station indices: too close to a fire costs points once per station.</summary>
+        public HashSet<int> HeatCharged { get; } = new HashSet<int>();
+
+        /// <summary>The running death sequence is a burn: <see cref="Respawn"/> repeats <see cref="BurnAdvice"/>.</summary>
+        public bool Burning { get; private set; }
+
+        /// <summary>True while the fire of station <paramref name="index"/> burns: it has one and the step on its
+        /// <see cref="StationFire.Out"/> target is not done.</summary>
+        public bool FireBurns(int index)
+        {
+            var fire = index >= 0 && index < Stations.Count ? Stations[index].Fire : null;
+            return fire != null && !ActedTargets.Contains($"{Num(index)}:{fire.Out}");
+        }
+
+        /// <summary>The nearest burning fire to the player at (x, z) with the distance from the body surface to the
+        /// flames' box, or null. No side effects.</summary>
+        public (int Index, StationFire Fire, double Distance)? NearestFire(double x, double z)
+        {
+            (int Index, StationFire Fire, double Distance)? nearest = null;
+            for (var i = 0; i < Stations.Count; i++)
+            {
+                if (!FireBurns(i))
+                {
+                    continue;
+                }
+                var fire = Stations[i].Fire!;
+                var distance = Zones.DistanceToBox(x, z, fire.Box.MinTuple, fire.Box.MaxTuple, elevationM: Elevation);
+                if (nearest == null || distance < nearest.Value.Distance)
+                {
+                    nearest = (i, fire, distance);
+                }
+            }
+            return nearest;
+        }
+
+        /// <summary>
+        /// The heat of a fire (<see cref="Pool.Fire"/>): within <c>burn_m</c> of the flames the clothes catch fire; within
+        /// <c>heat_m</c> a warning per entry and a penalty once per station.
+        /// </summary>
+        private void CheckFires(double x, double z)
+        {
+            var limits = Pool.Fire;
+            var near = limits != null ? NearestFire(x, z) : null;
+            if (near == null || near.Value.Distance > limits!.HeatM)
+            {
+                HeatAt = null;
+                return;
+            }
+            var (index, fire, distance) = near.Value;
+            if (distance <= limits.BurnM)
+            {
+                Burn(index, fire, x, z);
+                return;
+            }
+            if (HeatAt != index)
+            {
+                HeatAt = index;
+                Emit("heat", fire.Label);
+                Say($"Too close to the {fire.Label}: the heat can burn you and set your clothes on fire. Step back.", "warning", 4);
+                if (HeatCharged.Add(index))
+                {
+                    Penalise("heat", $"Went closer than {Num(limits.HeatM)} m to the {fire.Label}: its heat can burn you and set your clothes on fire.", index);
+                }
+            }
+            if (WarningTimer == 0)
+            {
+                Sound("warning");
+                WarningTimer = WarningInterval;
+            }
+        }
+
+        /// <summary>
+        /// The player got into the flames: the clothes catch fire. One life is lost and the same sequence as an
+        /// electrocution runs (<see cref="DeathSeconds"/>, then the respawn); the last life ends the game. Emits
+        /// <c>burned</c> with a <see cref="BurnInfo"/>.
+        /// </summary>
+        private void Burn(int index, StationFire fire, double x, double z)
+        {
+            var text = $"you got into the flames of the {fire.Label} and your clothes caught fire. Keep away from flames.";
+            Penalise("burned", $"CLOTHES ON FIRE: {text}", index);
+            Lives -= 1;
+            HeatAt = null;
+            LastZoneLabel = null;
+            DeathTime = DeathSeconds;
+            Burning = true;
+            var gameOver = Lives <= 0;
+            Emit("lives", Lives);
+            Emit("burned", new BurnInfo(
+                fire.Label, text, BurnAdvice, StrikePoint(x, z, fire.Box, Elevation), new FloorPoint(x, z), Lives, gameOver));
+            Emit("alarm");
+            Sound("violation");
+            if (gameOver)
+            {
+                Say($"CLOTHES ON FIRE: {BurnAdvice} No lives left: game over.", "danger", 8);
+                Finished = true;
+                GameOver = true;
+                Emit("finished", Report());
+                return;
+            }
+            Say($"CLOTHES ON FIRE: {BurnAdvice} {Lives} {(Lives == 1 ? "life" : "lives")} left.", "danger", 7);
+        }
+    }
+}

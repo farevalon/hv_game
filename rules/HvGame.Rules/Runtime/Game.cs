@@ -26,6 +26,8 @@ namespace HvGame.Rules
             ["unsafe_item"] = 10,
             ["order"] = 5,
             ["too_close"] = 5,
+            ["heat"] = 5,
+            ["burned"] = 40,
             ["outage"] = 100,
         };
 
@@ -38,7 +40,7 @@ namespace HvGame.Rules
         /// <summary>Metres from a station's approach point where its steps can be done (game.js <c>STATION_RADIUS</c>).</summary>
         public const double StationRadius = 5.0;
 
-        /// <summary>Electrocution sequence: input frozen, clocks paused, then respawn (game.js <c>DEATH_SECONDS</c>).</summary>
+        /// <summary>Electrocution or burn sequence: input frozen, clocks paused, then respawn (game.js <c>DEATH_SECONDS</c>).</summary>
         public const double DeathSeconds = 3.2;
 
         /// <summary>E on an energised live part (or a casualty still in contact) within this distance of the body

@@ -259,6 +259,20 @@ def test_invalid_thermography_is_rejected(raw_pool, write_pool, mutate, message)
         load_pool(write_pool(raw_pool))
 
 
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda d: d.pop("fire"), "needs the pool's fire distances"),
+        (lambda d: d["fire"].update(burn_m=0.7), "must be less than heat_m"),
+        (lambda d: d["fire"].update(heat_m=0), "greater than 0"),
+    ],
+)
+def test_invalid_fire_distances_are_rejected(raw_pool, write_pool, mutate, message):
+    mutate(raw_pool)
+    with pytest.raises(ValueError, match=message):
+        load_pool(write_pool(raw_pool))
+
+
 def _raw_c12(raw):
     return next(case for case in raw["cases"] if case["id"] == "C12")
 

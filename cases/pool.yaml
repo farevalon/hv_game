@@ -89,6 +89,13 @@ thermography:
     - {id: critical, label: "Critical (> 15 K)", action: "Major discrepancy: repair immediately, in a planned outage."}
   critical_above_c: 90   # bolted bare-copper joint in air: 90 °C maximum (IEC 62271-1 Table 14, ex IEC 60694 Table 3)
 
+# Heat of an open fire (C11), from the body surface to the visible flames. Game values, not limits from a standard
+# (docs/safety-basis.md § Values used in the game). heat_m must stay below 0.78 m, the distance to the flames at the
+# extinguish step's min_m: the flames reach 0.22 m in front of the cabinet, which min_m is measured to.
+fire:
+  heat_m: 0.7    # too close: a warning and one penalty per station
+  burn_m: 0.15   # in the flames: the clothes catch fire, one life lost
+
 # Release subsets: a game version can play part of the pool. The seeded draw then runs on the listed ids in their
 # listed order (src/hv_game/cases/generator.py release_subset; web/js/random.js). v2.0 = first Unity release.
 releases:

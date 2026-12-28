@@ -249,6 +249,19 @@ class Thermography(_Model):
         return self
 
 
+class FireLimits(_Model):
+    """Heat of an open fire at a station (C11), measured from the body surface to the visible flames."""
+
+    heat_m: float = Field(gt=0, description="Within this distance: a warning and one penalty per station, metres.")
+    burn_m: float = Field(ge=0, description="Within this distance the clothes catch fire: one life lost, metres.")
+
+    @model_validator(mode="after")
+    def _ordered(self) -> FireLimits:
+        if self.burn_m >= self.heat_m:
+            raise ValueError(f"fire: burn_m {self.burn_m} must be less than heat_m {self.heat_m}")
+        return self
+
+
 Step = Annotated[EquipStep | ChooseStep | InteractStep | UseStep, Field(discriminator="type")]
 
 
@@ -307,6 +320,7 @@ class Pool(_Model):
     cases: list[Case] = Field(min_length=POOL_SIZE, max_length=POOL_SIZE)
     emergencies: list[Emergency] = Field(min_length=1)
     thermography: Thermography | None = Field(default=None, description="Severity criteria for thermal readings.")
+    fire: FireLimits | None = Field(default=None, description="Heat of an open fire (needed by station fire_cabinet).")
     releases: dict[str, Release] = Field(
         default_factory=dict, description="Named subsets of cases and emergencies per game version (optional)."
     )
@@ -325,6 +339,8 @@ class Pool(_Model):
             if case.station == "control_room":
                 raise ValueError(f"case {case.id}: the control_room station is reserved for emergencies")
         for case in [*self.cases, *self.emergencies]:
+            if case.station == "fire_cabinet" and self.fire is None:
+                raise ValueError(f"case {case.id}: a station with flames needs the pool's fire distances")
             if case.thermal is not None and self.thermography is None:
                 raise ValueError(f"case {case.id}: thermal readings need the pool's thermography criteria")
             if case.voltage not in self.voltages:

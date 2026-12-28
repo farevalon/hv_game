@@ -402,6 +402,12 @@ namespace HvGame.Stations
         /// <summary>True if the station has C11's flames and smoke (stations.js <c>flames</c>, <c>smokePlume</c>).</summary>
         public bool Fire { get; internal set; }
 
+        /// <summary>
+        /// The fire of the rules (stations.js <c>gameFire</c>): what burns, the step target that puts it out and the box
+        /// of the visible flames at rest in the station's frame; null without a fire. The look is <c>FireEffect</c>'s.
+        /// </summary>
+        public (string Label, string Out, PartBox Box)? Flames { get; internal set; }
+
         /// <summary>True if the station has C10's casualty (<see cref="CasualtyFigure"/>).</summary>
         public bool Casualty { get; internal set; }
 
@@ -478,8 +484,12 @@ namespace HvGame.Stations
             {
                 throw new InvalidOperationException($"{part.Name}: only unrotated parts have a rule box");
             }
-            var (gx, gy, gz) = part.Group != null ? GroupAt(part.Group) : (0, 0, 0);
-            var box = BoxOf(part);
+            return WorldBox(BoxOf(part), part.Group != null ? GroupAt(part.Group) : (0, 0, 0));
+        }
+
+        private Box WorldBox(PartBox box, (double X, double Y, double Z) offset)
+        {
+            var (gx, gy, gz) = offset;
             double minX = double.MaxValue, minZ = double.MaxValue, maxX = double.MinValue, maxZ = double.MinValue;
             foreach (var dx in new[] { -box.W / 2, box.W / 2 })
             {
@@ -559,6 +569,10 @@ namespace HvGame.Stations
             {
                 var (sx, _, sz) = ToWorld(ladder.Stand.X, 0, ladder.Stand.Z);
                 data.Stands[ladder.Name] = new FloorPoint(sx, sz);
+            }
+            if (Flames is { } fire)
+            {
+                data.Fire = new StationFire { Label = fire.Label, Out = fire.Out, Box = WorldBox(fire.Box, (0, 0, 0)) };
             }
             return data;
         }

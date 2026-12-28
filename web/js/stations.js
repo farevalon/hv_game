@@ -987,6 +987,7 @@ BUILDERS.fire_cabinet = (s) => {
   seat.userData.facing = new THREE.Vector3(0, 0, 1);
   const fire = flames(0.8, 0, 0.22, 0.25);
   s.group.add(fire.group);
+  s.fire = { label: "burning cabinet", object: fire.group, out: "fire_base" }; // the heat rule (gameFire)
   const smoke = smokePlume(0, 0.9, 0.1);
   s.group.add(smoke.group);
   const light = new THREE.PointLight(0xff7a1a, 2.5, 4, 2); // firelight on the ground and the cabinet
@@ -1105,6 +1106,14 @@ export function gameTarget(obj) {
  * again after each effect, so a target that moves (the C10 casualty collapsing) carries its marker and distances. */
 export function gameTargets(s) {
   return Object.fromEntries(Object.entries(s.targets).map(([name, obj]) => [name, gameTarget(obj)]));
+}
+
+/** The fire of a station as the rules see it (game.js checkFires), or undefined: the world box of its visible flames at
+ * rest and the step target that puts them out. */
+export function gameFire(s) {
+  if (!s.fire) return undefined;
+  const { min, max } = new THREE.Box3().setFromObject(s.fire.object);
+  return { label: s.fire.label, box: { min: { x: min.x, y: min.y, z: min.z }, max: { x: max.x, y: max.y, z: max.z } }, out: s.fire.out };
 }
 
 /** Build the station for `kase` at a layout slot; live parts carry the case's voltage key. */

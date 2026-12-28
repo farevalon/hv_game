@@ -1,7 +1,7 @@
 // Entry point: load the case pool, draw 5 cases for the seed, build the scene and run the game loop.
 import * as THREE from "three";
 import { createRenderer, createScene, buildBackground, buildRoute, MAT, Lightning } from "./scene.js";
-import { buildStation, gameTargets } from "./stations.js";
+import { buildStation, gameFire, gameTargets } from "./stations.js";
 import { FirstPersonControls, chooseView, nextView, slotForKey, NEXT_TOOL_KEY, VIEW_STORAGE_KEY } from "./controls.js";
 import { Player } from "./player.js";
 import { Game, MAX_LIVES, DEATH_SECONDS, partName } from "./game.js";
@@ -115,6 +115,7 @@ async function main() {
       const v = c.stand.getWorldPosition(new THREE.Vector3());
       return [name, { x: v.x, z: v.z }];
     })),
+    fire: gameFire(s),
   });
 
   const game = new Game({
@@ -346,7 +347,7 @@ async function main() {
     const last = events.filter((e) => offerFor(e.event)).at(-1);
     if (last) {
       const offer = { ...offerFor(last.event), failure: failureContext(game, last.caseIndex, last.event) };
-      if (last.event.kind === "live_zone") assistant.pending = offer;
+      if (last.event.kind === "live_zone" || last.event.kind === "burned") assistant.pending = offer;
       else showOffer(offer, t);
     }
     if (assistant.pending && !game.dying && !game.finished) {
@@ -439,7 +440,7 @@ async function main() {
     refreshPanel();
   };
   hud.showLegend(!panelOn);
-  for (const name of ["say", "effect", "caseDone", "emergency", "outage", "electrocuted", "respawn", "lives", "held"]) game.on(name, () => refreshPanel());
+  for (const name of ["say", "effect", "caseDone", "emergency", "outage", "electrocuted", "burned", "respawn", "lives", "held"]) game.on(name, () => refreshPanel());
   const voltageLabel = (kase) => pool.voltages[kase.voltage].label;
 
   // Marker above the current target and a beacon at the next station.
@@ -468,6 +469,13 @@ async function main() {
       controls.frozen = true;
       death = { t: 0, gameOver: info.gameOver };
     })
+    .on("burned", (info) => {
+      // Clothes on fire: the same sequence with an orange glow instead of the arc; no strobe (hud.burned).
+      hud.burned();
+      player.play("electrocute", { point: info.point, burn: true, reduced: hud.reduceFlash });
+      controls.frozen = true;
+      death = { t: 0, gameOver: info.gameOver };
+    })
     .on("respawn", (x, z) => {
       controls.teleport(x, z);
       // The approach point may since be covered by an effect (barrier, casualty): step out to a free, safe spot.
@@ -489,6 +497,7 @@ async function main() {
       sounds.click();
     })
     .on("vicinity", () => player.play("recoil"))
+    .on("heat", () => player.play("recoil"))
     .on("held", (id) => {
       // Tool in hand (1-9, mouse wheel, Q = next tool, or the first tool taken): shown in the hand, the view model and the HUD.
       player.setEquipment(game.equipped, id);

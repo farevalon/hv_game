@@ -639,6 +639,14 @@ export class Player {
     this.spray.emit(from, 5, () => dir.clone().multiplyScalar(4 + Math.random() * 2).add(new THREE.Vector3(rnd(0.6), rnd(0.6), rnd(0.6))), 0.7);
   }
 
+  /** Clothes on fire (C11): an orange glow that swells about once a second (steady with "Reduce flashing") and goes
+   * out while the worker lies on the ground. */
+  burnGlow(a) {
+    const swell = a.data.reduced ? 0.8 : 0.75 + 0.25 * Math.sin(a.t * 6);
+    const k = swell * Math.min(1, a.t / 0.2) * (1 - THREE.MathUtils.clamp((a.t - 1.4) / 1.2, 0, 1));
+    for (const mat of this.bodyMaterials) mat.emissive.setRGB(0.9 * k, 0.32 * k, 0.03 * k);
+  }
+
   /**
    * Model electrocution: 0–0.6 s the shock clip convulses fast, glowing, with sparks; then the Death clip plays
    * while the body is thrown 1.1 m back, away from the part; smoke rises from where it lies. Lasts until reset().
@@ -666,6 +674,10 @@ export class Player {
     const body = bones.chest.getWorldPosition(new THREE.Vector3());
     if (t < 0.6) {
       r.position.set(rnd(0.04), 0.05 + rnd(0.04), rnd(0.04));
+      if (a.data.burn) {
+        this.burnGlow(a);
+        return;
+      }
       const glow = Math.random() > 0.5 ? 0x9fd0ff : 0x203a66;
       for (const mat of this.bodyMaterials) mat.emissive.setHex(glow);
       this.sparks.emit(body, 10, () => new THREE.Vector3(rnd(3), Math.random() * 4, rnd(3)), 0.9);
@@ -673,7 +685,8 @@ export class Player {
       if (p) this.sparks.emit(new THREE.Vector3(p.x, p.y, p.z), 6, () => new THREE.Vector3(rnd(2.5), Math.random() * 2.5, rnd(2.5)), 0.7);
       return;
     }
-    for (const mat of this.bodyMaterials) mat.emissive.setHex(t < 0.9 && Math.random() > 0.6 ? 0x331100 : 0x000000);
+    if (a.data.burn) this.burnGlow(a);
+    else for (const mat of this.bodyMaterials) mat.emissive.setHex(t < 0.9 && Math.random() > 0.6 ? 0x331100 : 0x000000);
     const f = ease((t - 0.6) / 0.6);
     const air = Math.sin(Math.PI * Math.min((t - 0.6) / 0.6, 1)) * 0.25;
     const back = 1.1 * f;
@@ -727,6 +740,10 @@ export class Player {
       this.legs[0].rotation.set(rnd(k * 0.5), 0, 0.15);
       this.legs[1].rotation.set(rnd(k * 0.5), 0, -0.15);
       r.position.set(rnd(0.04), 0.05 + rnd(0.04), rnd(0.04));
+      if (a.data.burn) {
+        this.burnGlow(a);
+        return;
+      }
       const glow = Math.random() > 0.5 ? 0x9fd0ff : 0x203a66;
       for (const mat of this.bodyMaterials) mat.emissive.setHex(glow);
       const body = this.torso.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, 0));
@@ -735,7 +752,8 @@ export class Player {
       if (p) this.sparks.emit(new THREE.Vector3(p.x, p.y, p.z), 6, () => new THREE.Vector3(rnd(2.5), Math.random() * 2.5, rnd(2.5)), 0.7);
       return;
     }
-    for (const mat of this.bodyMaterials) mat.emissive.setHex(t < 0.9 && Math.random() > 0.6 ? 0x331100 : 0x000000);
+    if (a.data.burn) this.burnGlow(a);
+    else for (const mat of this.bodyMaterials) mat.emissive.setHex(t < 0.9 && Math.random() > 0.6 ? 0x331100 : 0x000000);
     const f = ease((t - 0.6) / 0.6);
     const air = Math.sin(Math.PI * Math.min((t - 0.6) / 0.6, 1)) * 0.35;
     const bounce = t > 1.2 ? Math.sin((t - 1.2) * 14) * 0.06 * Math.max(0, 1.6 - t) : 0;
