@@ -55,7 +55,7 @@ A public server spends the key's credit for anyone who finds it. Three layers:
    deployed without a code stays closed. Wrong codes are limited globally: after `HVGAME_FAILED_CODES_PER_HOUR`
    (default 30) wrong or missing codes in an hour, from any addresses, every question waits until the oldest one is
    an hour old, so guessing the code stays slow however many addresses are used.
-2. **Rate limit per visitor** (by client address, in memory): `HVGAME_RATE_PER_MINUTE` (default 6) and
+2. **Rate limit per visitor** (by the client address the trusted proxy saw, see below; in memory): `HVGAME_RATE_PER_MINUTE` (default 6) and
    `HVGAME_RATE_PER_DAY` (default 60) questions, plus a 16 KB body and 1000-character question limit. The counts
    reset when the server restarts (Render's free plan sleeps when idle), so the limit is a brake, not a guarantee.
    A question must be JSON (`Content-Type: application/json`, else 415) and, when the browser sends an `Origin`,
@@ -112,12 +112,14 @@ Agents never deploy or change the Render account. `render.yaml` holds a second s
 
 The free plan sleeps after inactivity: the first request after a pause takes about a minute.
 
-## Cost
+## Provider errors
 
 Gemini models on OpenRouter sometimes answer a request that carries a tool result with a 502 ("Provider returned an
 empty response"). The agent retries a 502 once and, after tool results, asks the model again with the results as
-plain text, so the trainee still gets an answer.
+plain text (at most 8,000 characters), so the trainee still gets an answer. Other upstream errors become short
+messages in the panel (rejected key, used-up credit, rate limit, time-out), never the provider's error text.
 
+## Cost
 
 The default model `google/gemini-2.5-flash-lite` costs USD 0.10 per million input and USD 0.40 per million output
 tokens on OpenRouter (checked 2026-12-27). A typical question uses two to three model calls and about 3,000 to

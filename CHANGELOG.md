@@ -61,6 +61,9 @@ All notable changes to this project are documented here. The format follows
   one question has a time budget (60 s: no model call starts after it, and the server answers 504 at the latest);
   the body is read as a stream and refused past 16 KB also without a Content-Length; only the LLM factory's
   `RuntimeError` becomes a 503.
+- T-327: docs: the rate-limit wording follows T-321; development.md, requirements.md and the v3 assistant plan
+  no longer say the project makes no LLM calls (true for the static game, not for the v1.1 server); the Gemini 502
+  paragraph moved from Cost to a Provider errors section of `docs/deploy-v11.md`.
 
 #### Usage
 

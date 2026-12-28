@@ -554,8 +554,9 @@ Pull request checklist:
 
 1. `uv run pre-commit run --all-files` passes.
 2. `.gitignore`, `CLAUDE.md`, `README.md` and the docs updated for changed layout, commands or behaviour.
-3. `CHANGELOG.md` has a section for the PR, including the usage line (Claude Code tokens and cost; the game itself
-   makes no LLM calls).
+3. `CHANGELOG.md` has a section for the PR, including the usage line (Claude Code tokens and cost; the static
+   game makes no LLM calls, and when a PR made real calls through the version 1.1 assistant server, add an
+   "OpenRouter usage" line from the assistant's usage records).
 4. Safety values changed only in `docs/safety-basis.md` and `cases/pool.yaml`, with sources.
 5. Seed and zone parity tests still pass in Python and JS.
 
