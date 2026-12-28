@@ -129,17 +129,183 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>
+        /// The fence is closed all around. The game's limit of the movement is a little inside its straight parts, so here the limit is far outside:
+        /// only the fence can stop the player.
+        /// </summary>
         [Test]
         public void TheFenceStopsThePlayer()
         {
             var plan = PlanOf(Five(0), null);
-            var player = new ScenePlayer(plan, new BodyRay(plan).Cast);
-            player.Heading = plan.Axes.Heading(0); // to the gate, +z in the pool
-            for (var i = 0; i < 200; i++)
+            var half = Scene.Layout.AreaM / 2;
+            for (var i = 0; i < 80; i++)
             {
-                player.Walk(0.05f);
+                var player = new ScenePlayer(plan, new BodyRay(plan).Cast, limit: 3 * half) { MayBeStruck = true };
+                var along = -half + 0.5 + (half - 0.5) * 2 * (i / 4) / 19;
+                var (x, z, dx, dz) = (i % 4) switch
+                {
+                    0 => (along, half - 0.6, 0, 1),
+                    1 => (along, -half + 0.6, 0, -1),
+                    2 => (half - 0.6, along, 1, 0),
+                    _ => (-half + 0.6, along, -1, 0),
+                };
+                player.Place(x, z);
+                player.Heading = plan.Axes.Heading((float)Math.Atan2(dx, dz));
+                for (var step = 0; step < 50; step++)
+                {
+                    player.Walk(0.05f);
+                }
+                Assert.That(player.Bumped, $"from ({x}, {z})");
+                Assert.That(Math.Max(Math.Abs(player.X), Math.Abs(player.Z)), Is.LessThan(half), $"from ({x}, {z})");
             }
-            Assert.That(player.Z, Is.InRange(8.5, PlayerMotion.Limit(Scene.Layout.AreaM) + 1e-6));
+        }
+
+        /// <summary>The bodies of the site and of every station are obstacles of the run.</summary>
+        [TestCaseSource(nameof(Starts))]
+        public void ThePlayerCannotWalkThroughTheEquipment(int start)
+        {
+            var plan = PlanOf(Five(start), GamePool.Emergencies[start % GamePool.Emergencies.Count]);
+            var things = plan.Scene!.Stations.SelectMany(s => s.Obstacles().Select(o => ($"{s.Case.Id} {o.Key}", o.Value.ToRules())))
+                .Append(("tank", plan.Scene.Site.Obstacles()[RunPlan.TankName].ToRules())).ToList();
+            foreach (var (name, box) in things)
+            {
+                var player = new ScenePlayer(plan, new BodyRay(plan).Cast);
+                var (cx, cz) = ((box.Min.X + box.Max.X) / 2, (box.Min.Z + box.Max.Z) / 2);
+                for (var k = 0; k < 8; k++)
+                {
+                    var turn = k * Math.PI / 4;
+                    var (dx, dz) = (Math.Sin(turn), Math.Cos(turn));
+                    var far = (box.Max.X - box.Min.X + box.Max.Z - box.Min.Z) / 2 + 0.4;
+                    player.Place(cx - dx * far, cz - dz * far);
+                    player.Heading = plan.Axes.Heading((float)turn);
+                    for (var step = 0; step < 100; step++)
+                    {
+                        player.Walk(0.02f);
+                        var inside = player.X > box.Min.X && player.X < box.Max.X && player.Z > box.Min.Z && player.Z < box.Max.Z;
+                        Assert.That(inside, Is.False, name);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The low-voltage live zone begins at the surface (DL 0 m), so in C05 and C10 only the contact rule electrocutes a player who
+        /// walks into the open panel: it needs the obstacle that stops them and <c>Bumped</c>.
+        /// </summary>
+        [Test]
+        public void WalkingIntoTheOpenPanelElectrocutes([Values("C05", "C10")] string id, [Values(0, 1, 2, 3, 4)] int slot)
+        {
+            var others = GamePool.Cases.Where(c => c.Id != id).Take(4).ToList();
+            others.Insert(slot, GamePool.Cases.Single(c => c.Id == id));
+            var plan = PlanOf(others, null);
+            var index = plan.Game.Cases.Select((c, i) => (c, i)).Single(c => c.c.Id == id).i;
+            var station = plan.Game.Stations[index];
+            var player = new ScenePlayer(plan, new BodyRay(plan).Cast) { MayBeStruck = true };
+            player.Place(station.Approach.X, station.Approach.Z);
+            var box = station.Live[0].Box;
+            player.WalkTowards((box.Min.X + box.Max.X) / 2, (box.Min.Z + box.Max.Z) / 2, 4);
+            Assert.That(player.Struck, Is.Not.Null, $"stopped at ({player.X:0.00}, {player.Z:0.00}), bumped: {player.Bumped}");
+            Assert.That(plan.Game.Dying);
+            Assert.That(station.Live.Any(l => Within(player.Struck!.Point, l.Box)), "struck by a part of this station");
+        }
+
+        /// <summary>The aim names the very part it meets: the rules' live part at that index is where the ray's body is.</summary>
+        [TestCaseSource(nameof(Starts))]
+        public void EveryLivePartOfTheAimIsTheRulesPart(int start)
+        {
+            var plan = PlanOf(Five(start), null);
+            var bodies = SceneBody.Of(plan.Scene!.Site).Select(b => (Body: b, What: SceneAiming.Of(b, null)))
+                .Concat(plan.Scene.Stations.SelectMany((s, i) => SceneBody.Of(s).Select(b => (Body: b, What: SceneAiming.Of(b, i)))))
+                .Where(b => b.What.Kind == AimKind.Live).ToList();
+            Assert.That(bodies, Has.Count.EqualTo(plan.Game.Background.Count + plan.Game.Stations.Sum(s => s.Live.Count)));
+            foreach (var (body, what) in bodies)
+            {
+                var parts = what.Station is { } i ? plan.Game.Stations[i].Live : plan.Game.Background;
+                Assert.That(what.Live, Is.InRange(0, parts.Count - 1), body.Name);
+                var (at, box) = (body.Box()!.Pose.At, parts[what.Live].Box);
+                var middle = new Point3((box.Min.X + box.Max.X) / 2, (box.Min.Y + box.Max.Y) / 2, (box.Min.Z + box.Max.Z) / 2);
+                Assert.That(Math.Abs(at.X - middle.X) + Math.Abs(at.Y - middle.Y) + Math.Abs(at.Z - middle.Z), Is.LessThan(0.03), $"{body.Name} is not {parts[what.Live].Label}");
+            }
+        }
+
+        [Test]
+        public void EOnALivePartOfAStationElectrocutes()
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                var plan = PlanOf(new[] { GamePool.Cases.Single(c => c.Id == "C05") }.Concat(GamePool.Cases.Where(c => c.Id != "C05").Take(4)).ToList(), null);
+                Assert.That(plan.Game.Stations[0].Live, Has.Count.EqualTo(3));
+                Touch(plan, plan.Game.Stations[0].Live[i], firstSteps: 1); // before the decision, E at a station is the question
+            }
+        }
+
+        /// <summary>The transformer has no fence: from behind the tank its terminals can be touched.</summary>
+        [Test]
+        public void EOnATerminalOfTheTransformerElectrocutes()
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                var plan = PlanOf(Five(0), null);
+                var terminals = plan.Game.Background.Where(p => p.Label.Contains("bushing")).ToList();
+                Assert.That(terminals, Has.Count.EqualTo(3));
+                Touch(plan, terminals[i]);
+            }
+        }
+
+        private static bool Within(Vec3 p, Box b) => p.X >= b.Min.X - 1e-6 && p.X <= b.Max.X + 1e-6 && p.Y >= b.Min.Y - 1e-6 && p.Y <= b.Max.Y + 1e-6
+            && p.Z >= b.Min.Z - 1e-6 && p.Z <= b.Max.Z + 1e-6;
+
+        // Stands where the ray reaches the part and presses E; the part that struck must be this one.
+        private static void Touch(RunPlan plan, LivePart part, int firstSteps = 0)
+        {
+            var player = new ScenePlayer(plan, new BodyRay(plan).Cast) { MayBeStruck = true };
+            for (var i = 0; i < firstSteps; i++)
+            {
+                player.DoStep();
+            }
+            var box = part.Box;
+            var at = new Point3((box.Min.X + box.Max.X) / 2, (box.Min.Y + box.Max.Y) / 2, (box.Min.Z + box.Max.Z) / 2);
+            foreach (var spot in player.FreeAround(at.X, at.Z))
+            {
+                player.Place(spot.X, spot.Z);
+                if (player.ActionAt(at) is { Kind: "touch" } action && ReferenceEquals(action.Part, part))
+                {
+                    player.PressEAt(at);
+                    Assert.That(player.Struck, Is.Not.Null, part.Label);
+                    Assert.That(Within(player.Struck!.Point, box), $"struck by the {part.Label}");
+                    return;
+                }
+            }
+            Assert.Fail($"no free place from which E touches the {part.Label}");
+        }
+
+        /// <summary>An effect can move a target; the rules must then have the new place.</summary>
+        [Test]
+        public void TheRulesGetTheTargetsThatAnEffectMoved()
+        {
+            var moved = new List<string>();
+            foreach (var kase in AllCases)
+            {
+                var emergency = kase as Emergency;
+                var plan = PlanOf(emergency != null ? Five(0) : new[] { kase }.Concat(GamePool.Cases.Where(c => c.Id != kase.Id).Take(4)).ToList(), emergency);
+                var index = emergency != null ? plan.Game.EmergencyIndex : 0;
+                var station = plan.Scene!.Stations[index];
+                foreach (var effect in station.Station.Effects.Select(e => e.Target).ToList())
+                {
+                    var before = station.Targets().ToDictionary(t => t.Key, t => (t.Value.X, t.Value.Z));
+                    plan.Scene.ApplyEffect(index, effect);
+                    foreach (var (name, now) in station.Targets())
+                    {
+                        var rules = plan.Game.Stations[index].Targets[name];
+                        Assert.That((rules.X, rules.Z), Is.EqualTo((now.X, now.Z)), $"{kase.Id} {name} after {effect}");
+                        if (before.TryGetValue(name, out var then) && then != (now.X, now.Z))
+                        {
+                            moved.Add($"{kase.Id} {name}");
+                        }
+                    }
+                }
+            }
+            Assert.That(moved, Does.Contain("C10 victim"), string.Join(", ", moved));
         }
 
         private static IEnumerable<int> Starts() => Enumerable.Range(0, 12);
