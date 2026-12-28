@@ -27,8 +27,11 @@ namespace HvGame.Ui
             AddChild(UiTheme.Label(StartModel.OptionsHeading, UiTheme.FontBody, "accent-held"));
             var view = new ButtonGroup();
             var first = settings.View == ViewMode.First;
-            Option(StartModel.ThirdPersonLabel, !first, null, view);
-            Option(StartModel.FirstPersonLabel, first, on => changed(FirstPerson, on), view); // off = third person chosen
+            var views = new HFlowContainer();
+            views.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
+            AddChild(views);
+            Option(StartModel.ThirdPersonLabel, !first, null, view, views);
+            Option(StartModel.FirstPersonLabel, first, on => changed(FirstPerson, on), view, views); // off = third person chosen
             _sound = Option(StartModel.SoundLabel, settings.Sound, on => changed(Sound, on));
             Option(StartModel.GuideLabel, settings.Guide, on => changed(Guide, on));
             Option(StartModel.ReduceFlashLabel, settings.ReduceFlash, on => changed(ReduceFlash, on));
@@ -43,15 +46,20 @@ namespace HvGame.Ui
             }
         }
 
-        private CheckBox Option(string text, bool on, Action<bool>? changed, ButtonGroup? group = null)
+        private CheckBox Option(string text, bool on, Action<bool>? changed, ButtonGroup? group = null, Container? into = null)
         {
             var box = new CheckBox { Text = text, ButtonGroup = group, ButtonPressed = on };
+            box.AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
+            if (into == null)
+            {
+                box.AutowrapMode = TextServer.AutowrapMode.WordSmart; // else its text sets the width of a narrow card
+            }
             box.AddThemeColorOverride("font_color", UiTheme.Token("text"));
             if (changed != null)
             {
                 box.Toggled += value => changed(value);
             }
-            AddChild(box);
+            (into ?? this).AddChild(box);
             return box;
         }
     }

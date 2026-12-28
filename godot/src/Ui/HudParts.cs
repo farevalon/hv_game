@@ -7,15 +7,15 @@ namespace HvGame.Ui
     /// <summary>The status panel (hud.js): station, score and lives, the distance meter, the clock, the hand and the run.</summary>
     public partial class HudPanel : PanelContainer
     {
-        private readonly Label _header = UiTheme.Label("", UiTheme.FontBody, "text", false);
+        private readonly Label _header = UiTheme.Label("", UiTheme.FontBody, "text");
         private readonly Label _score = UiTheme.Label("", UiTheme.FontBody, "text", false);
         private readonly Label _zone = UiTheme.Label("", UiTheme.FontSmall);
-        private readonly Label _distance = UiTheme.Label("", UiTheme.FontBody, "text", false);
-        private readonly Label _clock = UiTheme.Label("", UiTheme.FontBody, "text", false);
-        private readonly Label _caption = UiTheme.Label("", UiTheme.FontSmall, "text-muted", false);
+        private readonly Label _distance = UiTheme.Label("", UiTheme.FontBody); // wraps: a long part name must not widen the panel
+        private readonly Label _clock = UiTheme.Label("", UiTheme.FontBody, "text");
+        private readonly Label _caption = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
         private readonly Label _hand = UiTheme.Label("", UiTheme.FontSmall);
-        private readonly Label _tools = UiTheme.Label("", UiTheme.FontSmall, "text-muted", false);
-        private readonly Label _run = UiTheme.Label("", UiTheme.FontSmall, "text-muted", false);
+        private readonly Label _tools = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
+        private readonly Label _run = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
 
         /// <summary>The panel, top right of its parent.</summary>
         public HudPanel()
@@ -78,8 +78,8 @@ namespace HvGame.Ui
             AnchorRight = 0.8f;
             AnchorTop = 1;
             AnchorBottom = 1;
-            OffsetTop = -120;
-            OffsetBottom = -UiTheme.SpaceL;
+            OffsetTop = OffsetBottom = -UiTheme.SpaceL;
+            GrowVertical = GrowDirection.Begin; // as high as its text, upwards from the bottom
             HorizontalAlignment = HorizontalAlignment.Center;
             VerticalAlignment = VerticalAlignment.Bottom;
             AutowrapMode = TextServer.AutowrapMode.WordSmart;

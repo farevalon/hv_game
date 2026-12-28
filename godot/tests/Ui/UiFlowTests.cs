@@ -130,6 +130,17 @@ namespace HvGame.GodotTests
             Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report), "Esc does not close the report");
             long? asked = -1;
             flow.RunRequested += s => asked = s;
+            var quit = 0;
+            flow.QuitRequested += () => quit++;
+            flow.Restart();
+            flow.NewRoute();
+            flow.Quit();
+            flow.Tick(UiFlow.GuardSeconds - 0.05);
+            flow.Restart();
+            Assert.That((asked, quit), Is.EqualTo(((long?)-1, 0)), "a double press on the summary leaves the report open");
+            flow.Tick(0.1);
+            flow.Quit();
+            Assert.That(quit, Is.EqualTo(1));
             flow.Restart();
             Assert.That(asked, Is.EqualTo(7));
             flow.NewRoute();
@@ -314,12 +325,46 @@ namespace HvGame.GodotTests
             flow.Command(UiKey.Pause);
             flow.AskPause(PauseConfirm.Restart);
             flow.ConfirmPause();
+            Assert.That(asked, Is.Zero, "the second press of a double-click does not confirm");
+            Assert.That(flow.PauseConfirm, Is.EqualTo(PauseConfirm.Restart));
+            flow.Tick(UiFlow.GuardSeconds + 0.01);
+            flow.ConfirmPause();
             flow.AskPause(PauseConfirm.NewRoute);
+            flow.Tick(UiFlow.GuardSeconds + 0.01);
             flow.ConfirmPause();
             Assert.That(asked, Is.EqualTo(2));
             flow.AskPause(PauseConfirm.Quit);
+            flow.Tick(UiFlow.GuardSeconds + 0.01);
             flow.ConfirmPause();
             Assert.That(quit, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TAndMDoNothingDuringAQuestionAndOnceFinished()
+        {
+            // main.js keydown: ui.questionKey takes the keys of a question, and nothing acts after game.finished.
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Assert.That(flow.SwitchKeys, Is.False, "the start screen has its own switches");
+            flow.Start();
+            Assert.That(flow.SwitchKeys, Is.True);
+            flow.Command(UiKey.Pause);
+            Assert.That(flow.SwitchKeys, Is.True, "main.js: M and T also act while paused");
+            flow.Command(UiKey.Pause);
+            Arrive(game);
+            game.Interact(0, 0);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Question));
+            var on = flow.TaskPanelOn;
+            Assert.That(flow.SwitchKeys, Is.False);
+            Assert.That(flow.Command(UiKey.TaskPanel), Is.False);
+            game.RouteTime = 0.01;
+            flow.AnswerKey(1);
+            flow.ContinueQuestion();
+            game.Update(0.02, 0, 0);
+            Assert.That(game.Finished, Is.True);
+            Assert.That(flow.SwitchKeys, Is.False, "also while the report waits");
+            Assert.That(flow.Command(UiKey.TaskPanel), Is.False);
+            Assert.That(flow.TaskPanelOn, Is.EqualTo(on));
         }
 
         [Test]

@@ -18,7 +18,7 @@ namespace HvGame.Ui
             Id = device.Id;
             Depth = depth;
             Label = device.Label;
-            Voltage = device.Voltage;
+            Voltage = device.VoltageLabel;
             Symbol = ScadaView.SymbolOf(device.State);
             StateWord = ScadaView.StateWordOf(device.State);
             Power = ScadaView.PowerOf(device);
@@ -35,7 +35,7 @@ namespace HvGame.Ui
         /// <summary>The diagram label.</summary>
         public string Label { get; }
 
-        /// <summary>Voltage key of the pool (hv24, lv460, lv240).</summary>
+        /// <summary>The voltage as the pool labels it ("24 kV", "460 V", "240 V").</summary>
         public string Voltage { get; }
 
         /// <summary>■ closed, □ open or tripped, "" for a device without a switch.</summary>

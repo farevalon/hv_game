@@ -39,6 +39,10 @@ namespace HvGame.Ui
         private readonly PausePanel _pause = new PausePanel();
         private readonly AimHelp _aim = new AimHelp();
         private readonly FlashOverlay _flash = new FlashOverlay();
+        private readonly ColorRect _backdrop = new ColorRect
+        {
+            Name = "Backdrop", Color = UiTheme.Token("panel", Palette.BackdropAlpha), MouseFilter = MouseFilterEnum.Ignore,
+        };
         private readonly ElectrocutionOverlay _overlay = new ElectrocutionOverlay();
         private Dialog? _shown;
         private string _questionKey = "";
@@ -50,6 +54,7 @@ namespace HvGame.Ui
             Name = "UiRoot";
             SetAnchorsPreset(LayoutPreset.FullRect);
             MouseFilter = MouseFilterEnum.Ignore;
+            _backdrop.SetAnchorsPreset(LayoutPreset.FullRect);
             foreach (var layer in UiLayers.Order) // back to front: the flash and black fade lie under every panel
             {
                 AddChild(LayerOf(layer));
@@ -63,7 +68,7 @@ namespace HvGame.Ui
             {
                 Flow?.PickItem(id);
                 Audio.Play("click");
-                _shown = null; // redraw the cards
+                _shown = null; // show the changed cards
             };
             _inventory.Closed += () => Flow?.ToggleInventory();
             _question.Answered += i => Flow?.AnswerQuestion(i);
@@ -138,6 +143,7 @@ namespace HvGame.Ui
             UiLayer.Hud => _hud,
             UiLayer.Viewfinder => _viewfinder,
             UiLayer.MessageLine => _message,
+            UiLayer.Backdrop => _backdrop,
             _ => PanelOfLayer(layer),
         };
 
@@ -241,6 +247,7 @@ namespace HvGame.Ui
         private void ShowDialog(UiFlow flow)
         {
             var dialog = flow.Dialog;
+            _backdrop.Visible = dialog != Dialog.None;
             if (dialog == Dialog.Scada && _shown == Dialog.Scada)
             {
                 _scada.Show(flow.ScadaNow, Math.Floor(_time * 4) % 2 == 0); // active alarms blink at most twice a second
@@ -308,7 +315,7 @@ namespace HvGame.Ui
             }
             if (key == UiKey.Mute)
             {
-                if (flow.Dialog == Dialog.Start)
+                if (!flow.SwitchKeys)
                 {
                     return false; // the start screen has its own sound switch
                 }
