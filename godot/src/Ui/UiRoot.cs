@@ -47,7 +47,6 @@ namespace HvGame.Ui
         private ViolationFlash _violation = new ViolationFlash();
         private Dialog? _shown;
         private string _questionKey = "";
-        private double _time;
 
         /// <summary>The UI, filling its parent.</summary>
         public UiRoot()
@@ -211,7 +210,6 @@ namespace HvGame.Ui
             {
                 return;
             }
-            _time += delta;
             flow.Tick(delta);
             var game = flow.Game;
             _overlay.Choose(Settings.ReduceFlash, game.Dying); // on: at once; off: from the next sequence
@@ -253,7 +251,7 @@ namespace HvGame.Ui
             _backdrop.Visible = dialog != Dialog.None;
             if (dialog == Dialog.Scada && _shown == Dialog.Scada)
             {
-                _scada.Show(flow.ScadaNow, Math.Floor(_time * 4) % 2 == 0); // active alarms blink at most twice a second
+                _scada.Show(Scada.Model(flow.Game), AlarmBlink.On(Time.GetTicksMsec() / 1000.0, Settings.ReduceFlash, flow.Game.Dying));
             }
             if (dialog == Dialog.Pause && _shown == Dialog.Pause)
             {
@@ -303,7 +301,7 @@ namespace HvGame.Ui
                     break;
                 case Dialog.Scada:
                     _scada.Reset();
-                    _scada.Show(flow.ScadaNow, true);
+                    _scada.Show(Scada.Model(flow.Game), true);
                     break;
             }
         }

@@ -124,5 +124,37 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.PhysicsFrames(90);
             AssertThat((double)sun.LightEnergy).IsEqualApprox(before * OutageDim.Left, 0.01 + before * 0.01);
         }
+
+        [TestCase]
+        public async Task TheKioskScreenIsDrawnOnlyWhenItChangesAndTheLampBlinksInTheEmergency()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            var kiosk = main.World!.Effects.Kiosk!;
+            await RuntimeWorld.PhysicsFrames(30);
+            AssertThat(kiosk.Drawn).IsEqual(1); // the start screen holds the clocks
+            AssertThat(kiosk.LampLit).IsFalse();
+            var game = main.World!.Run.Game;
+            game.CaseIndex = game.EmergencyIndex - 1;
+            game.NextCase();
+            AssertThat(kiosk.Alarm).IsTrue();
+            var (lit, dark, changes, last) = (0, 0, 0, kiosk.LampLit);
+            for (var i = 0; i < 120; i++)
+            {
+                await RuntimeWorld.PhysicsFrames(1);
+                (lit, dark) = kiosk.LampLit ? (lit + 1, dark) : (lit, dark + 1);
+                changes += kiosk.LampLit != last ? 1 : 0;
+                last = kiosk.LampLit;
+            }
+            AssertThat(lit > 10 && dark > 10).IsTrue();
+            AssertThat(changes).IsLessEqual(5); // 2 s at one blink a second
+            AssertThat(kiosk.Drawn).IsGreater(1);
+            main.Ui.Settings.ReduceFlash = true;
+            await RuntimeWorld.PhysicsFrames(5);
+            for (var i = 0; i < 60; i++)
+            {
+                await RuntimeWorld.PhysicsFrames(1);
+                AssertThat(kiosk.LampLit).IsTrue(); // steady
+            }
+        }
     }
 }

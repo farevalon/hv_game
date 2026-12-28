@@ -10,7 +10,7 @@ namespace HvGame.Run
 {
     /// <summary>
     /// What the rules' events change in the scene for the eye only (T-372): the arc of an electrocution, the dark section
-    /// after an outage and the extinguisher's spray. It reads the rules and the UI's flash clock and never calls a rule;
+    /// after an outage, the extinguisher's spray and the kiosk's screen and lamp. It reads the rules and the UI's flash clock and never calls a rule;
     /// its nodes have no colliders.
     /// </summary>
     public partial class WorldEffects : Node3D
@@ -24,6 +24,9 @@ namespace HvGame.Run
 
         /// <summary>The darkness after an outage.</summary>
         public OutageDim Outage { get; private set; } = null!;
+
+        /// <summary>The kiosk's screen and lamp, or null without a kiosk.</summary>
+        public KioskDisplay? Kiosk { get; private set; }
 
         /// <summary>The effects of <paramref name="world"/>; add the node to it.</summary>
         public static WorldEffects For(WorldRoot world)
@@ -40,6 +43,11 @@ namespace HvGame.Run
             effects.AddChild(effects.Outage);
             effects.AddChild(effects._spray);
             var game = world.Run.Game;
+            effects.Kiosk = KioskDisplay.For(game, game.EmergencyIndex >= 0 ? world.Stations[game.EmergencyIndex] : null);
+            if (effects.Kiosk != null)
+            {
+                effects.AddChild(effects.Kiosk);
+            }
             game.On("electrocuted", e =>
             {
                 if (e.Args[0] is ElectrocutionInfo info)

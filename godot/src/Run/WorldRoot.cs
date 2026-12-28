@@ -80,6 +80,10 @@ namespace HvGame.Run
             Actions.ScadaRequested += ui.OpenScada;
             ui.LastUpdate = () => Actions.Last;
             Rig.Electrocution = () => (ui.Flash.Last.Elapsed, ui.Flash.Last.Reduced); // one clock for all that flashes
+            if (Effects.Kiosk is { } kiosk)
+            {
+                kiosk.Reduced = () => ui.Settings.ReduceFlash;
+            }
             ui.Listener = () =>
             {
                 if (!IsInstanceValid(this) || !Rig.IsInsideTree())

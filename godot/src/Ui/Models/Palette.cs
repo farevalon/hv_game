@@ -80,6 +80,28 @@ namespace HvGame.Ui
         /// <summary>icons.js <c>GREY_LINE</c>: outline of an inactive pictogram.</summary>
         public const string IconGrey = "#78909C";
 
+        /// <summary>
+        /// The colours of the SCADA diagram (scadadraw.js: a screen of its own, not UI panels): background, lines per
+        /// voltage key when live, severities and texts.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string> ScadaInk = new Dictionary<string, string>
+        {
+            ["background"] = "#0D1B24",
+            ["panel"] = "#132733",
+            ["grid"] = "#1D3A4A",
+            ["text"] = "#D7E3EA",
+            ["muted"] = "#7F98A6",
+            ["dead"] = "#5F7682",
+            ["alert"] = "#FF5252",
+            ["amber"] = "#FFB300",
+            ["hv24"] = "#FF6E6E",
+            ["lv460"] = "#FFAB40",
+            ["lv240"] = "#FFEE58",
+            ["info"] = "#4FC3F7",
+            ["ok"] = "#81C784",
+            ["logged"] = "#A9BCC7",
+        };
+
         /// <summary>The colour of token <paramref name="name"/>; throws for an unknown token.</summary>
         public static string Token(string name) =>
             Tokens.TryGetValue(name, out var hex) ? hex : throw new ArgumentException($"unknown colour token '{name}'", nameof(name));

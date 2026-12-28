@@ -1,0 +1,103 @@
+#nullable enable
+
+using HvGame.Rules;
+using HvGame.Ui;
+using NUnit.Framework;
+
+namespace HvGame.GodotTests
+{
+    /// <summary>T-372: the SCADA diagram's drawing commands (the port of web/js/scadadraw.js) for the kiosk screen and the full view.</summary>
+    public class ScadaDrawingTests
+    {
+        private const int W = ScadaDrawing.ScreenWidth, H = ScadaDrawing.ScreenHeight;
+
+        /// <summary>A plain font: 0.55 of the size per letter.</summary>
+        private static double Measure(string text, double size, bool bold) => text.Length * size * (bold ? 0.6 : 0.55);
+
+        private static IReadOnlyList<ScadaMark> Draw(Game game, bool bright = true) =>
+            ScadaDrawing.Of(Scada.Model(game), W, H, bright, Measure);
+
+        private static IEnumerable<Game> Runs()
+        {
+            foreach (var emergency in TestRuns.Pool.Emergencies)
+            {
+                foreach (var kase in TestRuns.Pool.Cases)
+                {
+                    yield return TestRuns.Pair(kase.Id, emergency.Id);
+                }
+            }
+        }
+
+        [Test]
+        public void EveryDeviceIsDrawnInsideTheScreen()
+        {
+            foreach (var game in Runs())
+            {
+                foreach (var at in new[] { 0, game.EmergencyIndex })
+                {
+                    game.CaseIndex = at;
+                    var model = Scada.Model(game);
+                    var marks = Draw(game);
+                    var texts = marks.Where(m => m.Kind == ScadaMarkKind.Text).Select(m => m.Text).ToList();
+                    foreach (var device in model.Devices.Where(d => d.Kind != "bay"))
+                    {
+                        Assert.That(texts, Does.Contain(device.Label));
+                        Assert.That(device.Flags, Is.SubsetOf(texts), "the state is written, not only coloured");
+                    }
+                    if (model.Bay != null)
+                    {
+                        Assert.That(texts, Does.Contain($"WORK BAY {model.Bay.CaseId}"));
+                    }
+                    foreach (var m in marks)
+                    {
+                        Assert.That(m.X1, Is.InRange(0, W), m.ToString());
+                        Assert.That(m.Y1, Is.InRange(0, H), m.ToString());
+                        Assert.That(Palette.ScadaInk.ContainsKey(m.Ink), Is.True, m.Ink);
+                        if (m.Kind == ScadaMarkKind.Text)
+                        {
+                            Assert.That(m.Width, Is.GreaterThanOrEqualTo(10), "readable: " + m.Text);
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void VoltagesHaveTheirColoursAndDeadLinesAreGreyOrDashed()
+        {
+            var game = TestRuns.Pair();
+            var marks = Draw(game);
+            foreach (var bus in new[] { "hv24", "lv460", "lv240" })
+            {
+                Assert.That(marks.Any(m => m.Kind == ScadaMarkKind.Line && m.Ink == bus && m.X2 - m.X1 > 200 && !m.Dashed), Is.True,
+                    $"the {bus} busbar is live");
+            }
+            var swung = Math.Round(Math.Min(W / 2.0, H) * 0.035 * 0.9, 6);
+            Assert.That(marks.Any(m => m.Kind == ScadaMarkKind.Line && Math.Abs(m.X2 - m.X1 - swung) < 1e-3), Is.False, "nothing is open");
+        }
+
+        [Test]
+        public void ItIsDrawnAgainOnlyWhenSomethingShownChanges()
+        {
+            var game = TestRuns.Pair();
+            string Key(bool bright = true) => ScadaDrawing.KeyOf(Scada.Model(game), bright);
+            var before = Key();
+            Assert.That(Key(), Is.EqualTo(before));
+            Assert.That(Key(false), Is.EqualTo(before), "without an active alarm nothing blinks");
+            game.CaseIndex = game.EmergencyIndex;
+            Assert.That(Key(), Is.Not.EqualTo(before));
+            Assert.That(Scada.Model(game).Blinking, Is.True);
+            Assert.That(Key(false), Is.Not.EqualTo(Key()));
+            var changed = Draw(game).Zip(Draw(game, false)).Count(p => p.First != p.Second);
+            Assert.That(changed, Is.InRange(1, 4), "only the emergency's words and the alarm's marker blink");
+        }
+
+        [Test]
+        public void LongAlarmsAreWrappedAndCut()
+        {
+            Assert.That(ScadaDrawing.Wrap("one two three four", 9, 2, t => t.Length), Is.EqualTo(new[] { "one two", "three…" }).Or.EqualTo(new[] { "one two", "three fo…" }));
+            Assert.That(ScadaDrawing.Wrap("a", 0, 2, t => t.Length), Is.EqualTo(new[] { "a" }));
+            Assert.That(ScadaDrawing.Wrap("", 10, 2, t => t.Length), Is.Empty);
+        }
+    }
+}
