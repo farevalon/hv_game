@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Docs for the Godot desktop version (T-302, T-366)
+### Health check corrections, route line, Godot docs and Unreal research (T-302, T-312, T-363, T-366, T-373)
 
 #### Added
 
@@ -14,20 +14,16 @@ All notable changes to this project are documented here. The format follows
   start it and play it, with its controls and known limits; docs/versions.md compares version 3 with versions 1 and 2
   (features and cases); docs/development.md lists every step of `godot.yml` and the local checks. Version 3 is not
   released yet, and the pages say so.
-
-#### Changed
-
-- T-366: docs/unity-ui.md no longer calls mobile "version 3"; docs/godot-v3-vr-mvp.md gives the current status of
-  version 3; docs/unity-ci.md names the play-through steps with and without a console line.
-
-### PC setup guide, status docs and health check fixes (T-287, T-288, T-363–T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
-
-### Health check corrections, route line and docs review fixes (T-363, T-373, T-287, T-288, T-364)
+- T-312: docs/unreal-v5-research.md, the research for a desktop Unreal version: Unreal Engine 5.9 and its licence, the
+  rules as a C++ twin or from the C# library, where Windows builds can run, what the maintainer's Linux PC can do, a
+  5-day scope (C01 then E04) and the open decisions. Linked from docs/versions.md and the navigation.
 
 #### Changed
 
 - T-363: the PC starts with eight, six or three agents by load (was six, four or two), after up to six agents kept the
   CPU average below 39 % and the cores below 62 °C on average; a finished agent may be replaced at once.
+- T-366: docs/unity-ui.md no longer calls mobile "version 3"; docs/godot-v3-vr-mvp.md gives the current status of
+  version 3; docs/unity-ci.md names the play-through steps with and without a console line.
 
 #### Fixed (reviews of #90 and #91)
 

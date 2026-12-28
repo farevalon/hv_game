@@ -11,7 +11,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
 | 3 | Godot | desktop, then VR (Quest) | in development: playable from [CI builds](user-guide.md#version-3-godot-windows) with the 7 station types of release v2.0 (`godot/`), not released yet; the other stations follow in 3.0.x and VR in 3.1.0 ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
-| 5 | Unreal Engine | desktop and VR | backlog (T-285) |
+| 5 | Unreal Engine | desktop and VR | backlog (T-285); no plan yet ([research](unreal-v5-research.md)) |
 
 Web development stopped with version 2.0.0 (maintainer decision 2026-12-24). `/play/` keeps serving version 1 as
 it is on `main`; without the version 1.1 server it shows no assistant, so it plays as version 1.
