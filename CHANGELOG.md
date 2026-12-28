@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot game complete enough to play: all 12 cases, aiming help, panels, display (T-297, T-348, T-350, T-355, T-360–T-362, T-367–T-371, T-374, T-375)
+### Godot game complete enough to play: all 12 cases, aiming help, panels, display (T-297, T-348, T-350, T-355, T-360–T-362, T-367–T-371, T-374, T-375) ([#93](https://github.com/farevalon/hv_game/pull/93), not merged yet)
 
 #### Added
 
@@ -110,6 +110,10 @@ All notable changes to this project are documented here. The format follows
   `Thermal.ViewfinderCrop`.
 - T-371: options that are off have a light outline, so they can be seen on the dark cards.
 - Quit and closing the window free the scene before the engine stops, as the CI modes do (`Shutdown.cs`).
+
+#### Usage
+
+**Claude Code usage:** 0 sessions, 0 tokens (0 in / 0 out / 0 cache write / 0 cache read), API-equivalent cost $0.00 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: none; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). The figure covers the whole project log since that date, so it includes #92.
 
 ### Health check corrections, route line, Godot docs and Unreal research (T-302, T-312, T-363, T-366, T-373) ([#92](https://github.com/farevalon/hv_game/pull/92), not merged yet)
 
