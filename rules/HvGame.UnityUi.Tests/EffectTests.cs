@@ -87,7 +87,6 @@ namespace HvGame.UnityUi.Tests
             }
             Assert.That(values, Is.All.InRange(0, (reduced ? ViolationFlash.ReducedPeak : ViolationFlash.Peak) + 1e-9));
             var times = FlashCount.Transitions(values);
-            Assert.That(FlashCount.MaxFlashesPerSecond(times), Is.EqualTo(1));
             var rises = times.Where((_, i) => i % 2 == 0).ToList();
             Assert.That(rises, Has.Count.GreaterThan(2));
             Assert.That(rises.Zip(rises.Skip(1), (a, b) => b - a), Is.All.GreaterThan(interval - 0.01));

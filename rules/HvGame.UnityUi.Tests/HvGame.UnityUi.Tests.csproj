@@ -23,5 +23,7 @@
     <Compile Include="../../godot/tests/Ui/FlashCount.cs" Link="Shared/FlashCount.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/ElectrocutionLook.cs" Link="Shared/ElectrocutionLook.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/FallPlan.cs" Link="Shared/FallPlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Shared/FootprintMover.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Player/PushOut.cs" Link="Shared/PushOut.cs" />
   </ItemGroup>
 </Project>
