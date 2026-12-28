@@ -137,7 +137,8 @@ namespace HvGame.Stations
                 switch (part.Kind)
                 {
                     case StationPartKind.Solid:
-                        node.AddChild(Shapes.Collider("Collider", part.W, part.H, part.D, SiteBuilder.SolidLayer));
+                        // A hidden solid (C05's full-size panel body) pulls the camera in but lets the aim through.
+                        node.AddChild(Shapes.Collider("Collider", part.W, part.H, part.D, part.ColliderLayer));
                         break;
                     case StationPartKind.Live:
                         var liveArea = AimArea.Box(part.W, part.H, part.D);

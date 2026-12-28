@@ -123,6 +123,17 @@ namespace HvGame.Stations
         /// <summary>Shown at build time (stations.js sets <c>visible = false</c> on hidden parts).</summary>
         public bool Visible { get; internal set; } = true;
 
+        /// <summary>
+        /// The physics layer of the part's collider: <see cref="PhysicsLayers.Solid"/> for a visible solid part,
+        /// <see cref="PhysicsLayers.CameraOnly"/> for a hidden one (C05's open-panel body: it must not stop the aim
+        /// ray before the busbars; v1 never raycasts it), none for the other kinds (targets, live parts and the screen
+        /// get aim areas instead).
+        /// </summary>
+        public uint ColliderLayer =>
+            Kind != StationPartKind.Solid ? PhysicsLayers.None
+            : Visible ? PhysicsLayers.Solid
+            : PhysicsLayers.CameraOnly;
+
         /// <summary>The text of a sign.</summary>
         public string? Text { get; internal set; }
 

@@ -38,7 +38,7 @@ namespace HvGame.RuntimeTests
 
             // A 0.6 m panel across that line, its near face 1.5 m from the pivot.
             const float near = 1.5f, thick = 0.02f;
-            var wall = AutoFree(new StaticBody3D { CollisionLayer = SiteBuilder.SolidLayer, CollisionMask = 0 })!;
+            var wall = AutoFree(new StaticBody3D { CollisionLayer = PhysicsLayers.Solid, CollisionMask = 0 })!;
             wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.6f, 0.6f, thick) } });
             var at = pivot + dir * (near + thick / 2);
             wall.Transform = new Transform3D(Basis.LookingAt(dir, Mathf.Abs(dir.Y) > 0.95f ? Vector3.Right : Vector3.Up), at);

@@ -196,6 +196,46 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void OnlyVisibleSolidsBlockTheAimAndC05sBusbarsAreReachable()
+        {
+            // T-296 review: C05's hidden full-size panel body stays an obstacle (footprint) and pulls the camera in,
+            // but its collider must not stop the aim ray at its front face before the busbars (v1 never raycasts it).
+            var pool = Pool;
+            foreach (var template in ReleaseTemplates)
+            {
+                var kase = pool.Cases.Cast<Case>().Concat(pool.Emergencies).First(c => c.Station == template);
+                var plan = StationPlan.For(kase, kase is Emergency ? pool.Layout.EmergencySlot : pool.Layout.Slots[0]);
+                foreach (var part in plan.Parts)
+                {
+                    var expected = part.Kind != StationPartKind.Solid ? PhysicsLayers.None
+                        : part.Visible ? PhysicsLayers.Solid : PhysicsLayers.CameraOnly;
+                    Assert.That(part.ColliderLayer, Is.EqualTo(expected), $"{template}: {part.Name}");
+                    Assert.That(part.ColliderLayer & PhysicsLayers.Aim, Is.Zero, "aim areas are not colliders");
+                }
+            }
+            var c05 = StationPlan.For(CaseOf(pool, "C05"), pool.Layout.Slots[0]);
+            var body = c05.Parts.Single(p => p.Kind == StationPartKind.Solid && !p.Visible);
+            Assert.That(body.ColliderLayer & PhysicsLayers.CameraRay, Is.Not.Zero, "the camera is still pulled in by it");
+            Assert.That(body.ColliderLayer & PhysicsLayers.AimRay, Is.Zero, "the aim ray passes it");
+            Assert.That(c05.Obstacles().Count(), Is.EqualTo(c05.Parts.Count(p => p.Kind == StationPartKind.Solid)),
+                "it still blocks movement");
+            var blockers = c05.Parts.Where(p => (p.ColliderLayer & PhysicsLayers.AimRay) != 0 && p.Group == null).ToList();
+            var busbars = c05.Parts.Where(p => p.Kind == StationPartKind.Live).ToList();
+            Assert.That(busbars, Has.Count.EqualTo(3));
+            foreach (var bar in busbars)
+            {
+                // A straight aim from the front (local +z) at the bar's centre crosses no aim-blocking collider.
+                var y = bar.Y + bar.H / 2;
+                for (var z = bar.Z + bar.D / 2 + 0.001; z <= 1.5; z += 0.01)
+                {
+                    var inside = blockers.FirstOrDefault(p =>
+                        Math.Abs(bar.X - p.X) < p.W / 2 && y > p.Y && y < p.Y + p.H && Math.Abs(z - p.Z) < p.D / 2);
+                    Assert.That(inside, Is.Null, $"{bar.Name} at y {y:0.00}: blocked at z {z:0.00} by {inside?.Name}");
+                }
+            }
+        }
+
+        [Test]
         public void TheDisconnectorLadderStandsWhereC02Climbs()
         {
             var pool = Pool;

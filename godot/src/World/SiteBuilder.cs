@@ -12,10 +12,10 @@ namespace HvGame.World
     public static class SiteBuilder
     {
         /// <summary>Physics layer of the site's and the stations' solid parts (camera pull-in, aim ray).</summary>
-        public const uint SolidLayer = 1;
+        public const uint SolidLayer = PhysicsLayers.Solid;
 
         /// <summary>Physics layer of the aimable things (targets, live parts, the SCADA screen): areas, not obstacles.</summary>
-        public const uint AimLayer = 2;
+        public const uint AimLayer = PhysicsLayers.Aim;
 
         /// <summary>Builds the site under a new node "Site"; <paramref name="tank"/> gets the tank's mesh.</summary>
         public static Node3D Build(SitePlan plan, out MeshInstance3D? tank)

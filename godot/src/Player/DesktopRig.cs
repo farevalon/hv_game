@@ -17,7 +17,7 @@ namespace HvGame.Player
     public partial class DesktopRig : CharacterBody3D
     {
         /// <summary>Physics layer of the player's body (nothing collides with it; rays exclude it).</summary>
-        public const uint PlayerLayer = 4;
+        public const uint PlayerLayer = PhysicsLayers.Player;
 
         /// <summary>Longest aim ray, metres (beyond any station's reach).</summary>
         public const float AimRange = 6f;
@@ -100,7 +100,7 @@ namespace HvGame.Player
                 var dir = (GlobalBasis * new Vector3((float)dx, (float)dy, (float)dz)).Normalized();
                 var from = _pivot.GlobalPosition;
                 var to = from + dir * (float)ThirdPersonCamera.MaxDistance;
-                var query = PhysicsRayQueryParameters3D.Create(from, to, SiteBuilder.SolidLayer, new() { GetRid() });
+                var query = PhysicsRayQueryParameters3D.Create(from, to, PhysicsLayers.CameraRay, new() { GetRid() });
                 var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
                 if (result.Count > 0)
                 {
@@ -128,7 +128,7 @@ namespace HvGame.Player
             foreach (var from in new[] { _camera.GlobalPosition + forward * skip, _pivot.GlobalPosition })
             {
                 var query = PhysicsRayQueryParameters3D.Create(from, from + forward * AimRange,
-                    SiteBuilder.SolidLayer | SiteBuilder.AimLayer, new() { GetRid() });
+                    PhysicsLayers.AimRay, new() { GetRid() });
                 query.CollideWithAreas = true;
                 var result = space.IntersectRay(query);
                 if (result.Count > 0 && result["collider"].AsGodotObject() is AimArea area)
