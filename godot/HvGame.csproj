@@ -12,6 +12,23 @@
     <!-- The pure tests are their own project (dotnet test godot/tests), not part of the game assembly. -->
     <Compile Remove="tests/**" />
   </ItemGroup>
+  <!-- Godot-runtime tests (T-294): gdUnit4Net [RequireGodotRuntime] suites in runtime_tests/, run by
+       `dotnet test HvGame.csproj` with the settings file runtime_tests/ci.runsettings with GODOT_BIN set (godot.yml's godot-test).
+       Only the Debug configuration (editor builds, dotnet build/test) compiles them and references the test packages;
+       the exports (ExportDebug/ExportRelease) carry neither. Versions pinned as gdUnit4Net's own example project. -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="runtime_tests/**" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <VSTestTestAdapterPath>none</VSTestTestAdapterPath>
+    <TestFramework>GdUnit4</TestFramework>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="gdUnit4.api" Version="5.1.0-rc7" />
+    <PackageReference Include="gdUnit4.test.adapter" Version="3.2.0" />
+  </ItemGroup>
   <ItemGroup>
     <!-- The game rules, unchanged and shared with Unity (version 2): netstandard2.1, no engine references. -->
     <ProjectReference Include="../rules/HvGame.Rules/HvGame.Rules.csproj" />

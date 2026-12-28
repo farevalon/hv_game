@@ -23,4 +23,21 @@
     <Compile Include="../../rules/HvGame.Rules.Tests/TraceJson.cs" Link="Shared/TraceJson.cs" />
     <Compile Include="../../rules/HvGame.Rules.Tests/RepoData.cs" Link="Shared/RepoData.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The game's pure plan code (no Godot types; T-294-T-296), compiled in as links: the Godot node builders stay
+         out, so these tests need no Godot runtime. Keep the list in step with CLAUDE.md (Godot architecture). -->
+    <Compile Include="../src/World/SiteDimensions.cs" Link="Game/World/SiteDimensions.cs" />
+    <Compile Include="../src/World/Surface.cs" Link="Game/World/Surface.cs" />
+    <Compile Include="../src/World/Look.cs" Link="Game/World/Look.cs" />
+    <Compile Include="../src/World/PhysicsLayers.cs" Link="Game/World/PhysicsLayers.cs" />
+    <Compile Include="../src/World/SitePlan.cs" Link="Game/World/SitePlan.cs" />
+    <Compile Include="../src/Stations/StationPlan.cs" Link="Game/Stations/StationPlan.cs" />
+    <Compile Include="../src/Stations/StationTemplates.cs" Link="Game/Stations/StationTemplates.cs" />
+    <Compile Include="../src/Player/PlayerMotion.cs" Link="Game/Player/PlayerMotion.cs" />
+    <Compile Include="../src/Player/ThirdPersonCamera.cs" Link="Game/Player/ThirdPersonCamera.cs" />
+    <Compile Include="../src/Player/FootprintMover.cs" Link="Game/Player/FootprintMover.cs" />
+    <Compile Include="../src/Player/ActionFrame.cs" Link="Game/Player/ActionFrame.cs" />
+    <Compile Include="../src/Player/GameActions.cs" Link="Game/Player/GameActions.cs" />
+    <Compile Include="../src/Run/RunPlan.cs" Link="Game/Run/RunPlan.cs" />
+  </ItemGroup>
 </Project>

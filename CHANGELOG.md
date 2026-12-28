@@ -6,7 +6,66 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 1.1: RAG safety assistant (T-313–T-317, review fixes T-321–T-336) ([#86](https://github.com/farevalon/hv_game/pull/86), not merged yet)
+### Godot world: site, desktop player, release v2.0 stations ([#87](https://github.com/farevalon/hv_game/pull/87), not merged yet)
+
+#### Added
+
+- T-294: the site of version 3 from the pool layout (`godot/src/World/`): `SitePlan` (a port of Unity's, scene.js
+  sizes in `SiteDimensions`) with the ground, the 2.0 m perimeter fence and its gate at `layout.start`, the route
+  line and walkway, the unfenced transformer with its bushings at 2.3 m and the 5 m portal, and v1's props;
+  `SiteBuilder` makes Godot nodes with v1's CC0 textures from `godot/assets` (world triplanar at the sets' tile size,
+  plain greys without the copy), colliders for the camera and aim, and aim areas on the live parts.
+  `SiteTests`: the background live parts equal every trace's, the fence closes the section except the gate.
+- T-295: the desktop player (`godot/src/Player/`): `ActionFrame` and `InputBindings` (v1's keys and a gamepad,
+  registered by `DesktopInput`), `GameActions` (the one layer that calls the rules: look, movement over the plans'
+  footprints with controls.js' `tryMove`/`pushOut` so `Bumped` feeds the contact rule as on /play/, E/X/Q/1-9/wheel/C,
+  `Game.Update`, pause), `DesktopRig` (CharacterBody3D, third person pulled in by obstacles, `V` first person, pointer
+  captured only in play) and `WorkerModel` (Worker.glb with an idle/walk/run blend). `RunPlan` and `WorldRoot` build a
+  run's world (sky, fog, sun) and show the rules' effects; `Main.cs` takes `--seed=`, `--release=` (default `v2.0`)
+  and `--screenshot=`. `PlayerTests`, `GameActionsTests`: walking into a live zone emits `electrocuted`, then
+  `respawn`.
+- T-296: the seven stations of release v2.0 (`godot/src/Stations/`): `cabinet_24kv`, `control_room` (SCADA screen,
+  emergency smoke), `switchgear_bay`, `disconnector` (with its ladder spot), `lv_panel_460`, `ir_panel`
+  (thermogram from the rules' `Thermal`) and `fire_cabinet` (flames, smoke plume, firelight), ported from stations.js
+  with targets, live parts, ladders and effects as data; the emergency effects `smoke` and `overheat`.
+  `StationTests`: each station's `StationData` (live parts, targets with boxes and facings, approach, stands) equals
+  the trace input at every slot in `tests/parity/traces`; the traces were not regenerated.
+- `godot.yml`'s `godot-test` renders the world under Xvfb (Mesa software OpenGL) and uploads `godot-screenshots`.
+
+- T-294 (review of #87): Godot-runtime tests with gdUnit4Net: `gdUnit4.api` 5.1.0-rc7 and `gdUnit4.test.adapter`
+  3.2.0 (the pair of gdUnit4Net's own example project; the adapter needs api >= 5.1.0-rc6 and Godot >= 4.7; the
+  stable api 5.0.0 targets Godot 4.4) in `HvGame.csproj`, Debug only, so the exports carry no test packages.
+  `[RequireGodotRuntime]` suites in `godot/runtime_tests/` run in `godot-test` as `dotnet test HvGame.csproj
+  --settings runtime_tests/ci.runsettings` with `GODOT_BIN` (headless). **GdUnit4 on Godot 4.8: works** (CI,
+  Godot v4.8.stable.mono.official.6b1d9928d: the runtime suites passed; gdUnit4Net's own CI matrix also lists 4.8),
+  so no 4.7.2 fallback. Suites: `SiteRuntimeTests` (one aim area per background live part, the aim ray finds one;
+  T-347: it is non-monitorable), `PlayerRuntimeTests` (T-295), `StationRuntimeTests` (T-296).
+
+#### Fixed (review of #87)
+
+- T-295: the camera pull-in ray was pitched twice (`ThirdPersonCamera.Direction(pitch)` is already pitched and
+  `DesktopRig` turned it by the pivot's basis); it now uses the rig's yaw-only basis. `ThirdPersonCamera.PivotToRig`;
+  a pure test (the ray points at the camera's offset pitched once) and a runtime test (a wall across that line pulls
+  the camera in at three pitches).
+- T-296: C05's hidden full-size panel body stopped the aim ray at its front face before the busbars (v1 never
+  raycasts it). `PhysicsLayers` (pure) names the layers; a hidden solid part's collider goes on a camera-only layer
+  (layer 4, value 8): it still pulls the camera in, the aim ray (Solid | Aim) passes it, its footprint still blocks
+  movement. Pure test of each release-v2.0 part's layer and a clear line to each busbar; runtime aim test at C05.
+  The task's description now matches its title (the release v2.0 templates incl. `ir_panel` and `fire_cabinet`;
+  `switchgear_ppe` and `tester_bay` belong to T-297).
+- T-345: the mouse wheel goes through InputMap actions (`cycle_next` = wheel down, `previous_tool` = wheel up and
+  the gamepad's left shoulder), read from the input events; no raw button checks.
+- T-346: a click while paused no longer captures the pointer (the game stayed paused with a captured pointer).
+- T-347: the aim areas stay non-monitorable; the runtime test proves the aim ray finds them under Godot 4.8's
+  default physics engine.
+- Planned for the tester, not tuned: T-348, compare the washed-out look of the software-rendered CI screenshots
+  with the Windows build on a real GPU next to /v1/play/.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,775,293,698 tokens (18,736 in / 6,038,977 out / 29,758,641 cache write / 1,739,477,344 cache read), API-equivalent cost $632.52 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
+
+### Version 1.1: RAG safety assistant (T-313–T-317, review fixes T-321–T-336) ([#86](https://github.com/farevalon/hv_game/pull/86), merged 2026-12-28)
 
 #### Added
 

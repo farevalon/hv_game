@@ -63,7 +63,7 @@ their own small PR.
 |---|---|---|
 | T-290 | `godot/` Godot 4.8 .NET project (`project.godot`, `HvGame.csproj` with a `ProjectReference` to the rules, `godot/global.json` SDK 10.0.x, `.gitignore` for `.godot/`), a C# test that loads `cases.json` with `PoolLoader` and replays one trace from `tests/parity/traces/`; a minimal `godot.yml` that runs it headless and exports a Windows build | CI green with the Windows artifact and its size in the PR; the maintainer starts the build and sees the test scene |
 
-GdUnit4 was not set up in PR 1 (#84 uses plain NUnit tests plus a headless `--smoke` run); its setup and the 4.8 check move to T-294. If GdUnit4 fails on 4.8, fall back to 4.7.2 only after asking. The Quest question (C# on Android) waits for T-304.
+GdUnit4 was not set up in PR 1 (#84 uses plain NUnit tests plus a headless `--smoke` run); its setup and the 4.8 check moved to T-294. Result (PR #87): gdUnit4Net (`gdUnit4.api` 5.1.0-rc7, `gdUnit4.test.adapter` 3.2.0) runs `[RequireGodotRuntime]` tests headless on Godot 4.8 in `godot-test`, so 4.8 stays and the 4.7.2 fallback is not needed. The Quest question (C# on Android) waits for T-304.
 
 ### M1. Foundation: data, CI, site, desktop player (about 3 days)
 
@@ -135,7 +135,7 @@ per export. Your play tests and Quest checks come on top.
 
 1. **C# on the Quest** (experimental in Godot): tested at the start of M4 (desktop first); if it fails, T-310 (a
    GDScript rules copy for the Quest, about 3–4 days more) delays v3.1.0, not v3.0.0.
-2. **Add-ons on Godot 4.8** (XR Tools, GdUnit4 list 4.7): GdUnit4 checked in T-294 (moved from M0), XR Tools in T-304; fallback 4.7.2 only after asking.
+2. **Add-ons on Godot 4.8** (XR Tools, GdUnit4 list 4.7): GdUnit4 checked in T-294 (moved from M0): works on 4.8, XR Tools in T-304; fallback 4.7.2 only after asking.
 3. **Station look and size of M2:** 13 station types are most of the work; v1's builders are the reference and the
    trace fixtures keep the rule geometry equal.
 4. **Quest frame rate:** measured in T-308; the Compatibility renderer and v1's light models keep the budget low.
