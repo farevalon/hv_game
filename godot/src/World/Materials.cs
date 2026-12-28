@@ -261,7 +261,7 @@ namespace HvGame.World
             switch (surface)
             {
                 case Surface.Galvanised or Surface.Steel:
-                    m.Metallic = 0.3f; // zinc: dull, a little of the sky
+                    m.Metallic = (float)Surfaces.ZincMetallic; // dull, a little of the sky
                     break;
             }
             if (look == Look.Insulator)

@@ -97,7 +97,6 @@ public class SurroundingsTests
         foreach (var (pixels, size, mean) in new[]
                  {
                      (Surroundings.PaintGrass(), Surroundings.GrassSize, Surroundings.GrassMean),
-                     (Surroundings.PaintPatches(), Surroundings.PatchSize, Surroundings.PatchMean),
                  })
         {
             Assert.That(pixels, Has.Length.EqualTo(3 * size * size));
@@ -109,6 +108,28 @@ public class SurroundingsTests
         var grass = new SceneryMesh();
         Land.DrawGrass(grass);
         Assert.That(grass.Colours.Max(c => Math.Max(c.X, Math.Max(c.Y, c.Z))), Is.LessThan(1), "a vertex colour above 1 is cut off");
+    }
+
+    /// <summary>T-395: the grass has patches, but is as bright as before on average, and close to the section its mesh is fine enough for them.</summary>
+    [Test]
+    public void TheGrassHasPatchesAroundItsColour()
+    {
+        var places = Enumerable.Range(0, 80 * 80).Select(i => Surroundings.GrassAt(i % 80 - 40.3, i / 80 - 40.7).Y).ToArray();
+        Assert.That(places.Average() / SceneLight.Linear(Surroundings.Grass).G, Is.EqualTo(1).Within(0.08));
+        Assert.That(places.Max() / places.Min(), Is.GreaterThan(1.5));
+        var grass = new SceneryMesh();
+        Land.DrawGrass(grass);
+        TestContext.Out.WriteLine($"grass: {grass.Vertices.Count} corners, {grass.Triangles.Count / 3} triangles");
+        Assert.That(grass.Triangles.Count / 3, Is.LessThan(12000));
+        var area = 0f;
+        for (var i = 0; i < grass.Triangles.Count; i += 3)
+        {
+            var (a, b, c) = (grass.Vertices[grass.Triangles[i]], grass.Vertices[grass.Triangles[i + 1]], grass.Vertices[grass.Triangles[i + 2]]);
+            var cross = System.Numerics.Vector3.Cross(b - a, c - a);
+            Assert.That(cross.Y, Is.LessThan(0), "all look up");
+            area += cross.Length() / 2;
+        }
+        Assert.That(area, Is.EqualTo(Land.Fields.Sum(f => (f.X1 - f.X0) * (f.Z1 - f.Z0))).Within(5), "no gap and no overlap");
     }
 
     /// <summary>
