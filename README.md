@@ -175,5 +175,6 @@ Proprietary, all rights reserved ([LICENSE](LICENSE)): no copying, changing, hos
 permission; viewing the code and playing the published game are fine. Versions up to commit `0b0f84a` (PR #27) were
 published under MIT and stay MIT for those copies. Parts may be opened later under their own license (per path in `REUSE.toml`).
 three.js (vendored in `web/vendor/three/`) is © the three.js authors, MIT. The models and
-textures in `web/assets/` are CC0 1.0 (credits in `docs/assets.md`). Cite this project
+textures in `web/assets/` are CC0 1.0 (credits in `docs/assets.md`). All parts made by others,
+with their licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Cite this project
 with [CITATION.cff](CITATION.cff).

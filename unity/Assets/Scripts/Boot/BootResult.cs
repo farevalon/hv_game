@@ -64,6 +64,12 @@ namespace HvGame.Game
         /// <summary>True when the run is the fixed <see cref="SliceRoute"/>, false when drawn from a release.</summary>
         public bool Slice { get; private set; }
 
+        /// <summary>
+        /// Ids of the run's cases and emergency whose station the Unity game does not build yet (T-412): they are a
+        /// bare approach in the Game scene, so the start screen and the log name them.
+        /// </summary>
+        public IReadOnlyList<string> Unbuilt { get; private set; } = Array.Empty<string>();
+
         /// <summary>The release names the pool defines, sorted (for the unknown-release message).</summary>
         public IReadOnlyList<string> KnownReleases { get; private set; } = Array.Empty<string>();
 
@@ -76,7 +82,7 @@ namespace HvGame.Game
 
         /// <summary>
         /// Parse the pool and set up the run for <paramref name="options"/>: the <see cref="SliceRoute"/> when the address
-        /// names no release, else the seed's draw from the release. An unknown release, a bad pool or a slice id the
+        /// names no release, else the seed's draw from the release (desktop: also from the whole pool). An unknown release, a bad pool or a slice id the
         /// pool lacks gives a result with that status instead of throwing.
         /// </summary>
         public static BootResult Create(string json, RunOptions options)
@@ -107,14 +113,17 @@ namespace HvGame.Game
                 }
                 return Ready(pool, options, sliceCases.OfType<Case>().ToList(), sliceEmergency!, known, slice: true);
             }
-            if (!pool.Releases.ContainsKey(options.Release))
+            if (!options.WholePool && !pool.Releases.ContainsKey(options.Release))
             {
                 var list = known.Count > 0 ? string.Join(", ", known) : "none";
                 return new BootResult(
                     BootStatus.UnknownRelease,
                     options,
-                    $"Unknown release \"{options.Release}\" in the address (?release=). Known releases: {list}. "
-                    + "Fix or remove the parameter, then reload.")
+                    options.Desktop
+                        ? $"Unknown release \"{options.Release}\" on the command line (--release=). Known releases: {list}. "
+                          + "Fix or remove the option, then start the game again."
+                        : $"Unknown release \"{options.Release}\" in the address (?release=). Known releases: {list}. "
+                          + "Fix or remove the parameter, then reload.")
                 {
                     Pool = pool,
                     KnownReleases = known,
@@ -124,7 +133,7 @@ namespace HvGame.Game
             Emergency emergency;
             try
             {
-                (cases, emergency) = Selection.SelectRun(pool, options.Seed, options.Release);
+                (cases, emergency) = Selection.SelectRun(pool, options.Seed, options.WholePool ? null : options.Release);
             }
             catch (Exception error) when (error is ArgumentException || error is PoolFormatException)
             {
@@ -148,6 +157,8 @@ namespace HvGame.Game
                 Game = game,
                 KnownReleases = known,
                 Slice = slice,
+                Unbuilt = cases.Append<Case>(emergency).Where(c => !StationPlan.Templates.Contains(c.Station))
+                    .Select(c => c.Id).ToList(),
             };
         }
 

@@ -1,0 +1,158 @@
+using System.IO;
+using System.Linq;
+using HvGame.Game;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace HvGame.Tests
+{
+    /// <summary>
+    /// The desktop player's pure parts (T-411, T-412): command line, default draw, whole pool, window sizes, the pool
+    /// from the disk, and the stations that are not built yet.
+    /// </summary>
+    public class DesktopTests
+    {
+        private static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+
+        private static string PoolPath => Path.Combine(Application.dataPath, "StreamingAssets", "cases.json");
+
+        private static JToken Run(long seed, string release) =>
+            JObject.Parse(File.ReadAllText(Path.Combine(RepoRoot, "tests", "parity", "seeds.json")))["runs"]
+                .First(r => (long)r["seed"] == seed && (string)r["release"] == release);
+
+        private static BootResult Create(params string[] args) =>
+            BootResult.Create(File.ReadAllText(PoolPath),
+                RunOptions.FromUrl(Boot.CommandLineQuery(args), () => 42, desktop: true));
+
+        private static void AssertRun(JToken run, BootResult result)
+        {
+            Assert.AreEqual(BootStatus.Ready, result.Status, result.Message);
+            CollectionAssert.AreEqual(run["cases"].Select(c => (string)c).ToArray(), result.Cases.Select(c => c.Id).ToArray());
+            Assert.AreEqual((string)run["emergency"], result.Emergency.Id);
+        }
+
+        [TestCase("?seed=42", "--seed=42")]
+        [TestCase("?seed=42", "-seed=42")]
+        [TestCase("?seed=42&release=v2.0", "--seed", "42", "--release", "v2.0")]
+        [TestCase("?seed=42&release=", "--seed=42", "--release=")]
+        [TestCase("?release=a%26b", "--release=a&b")]
+        [TestCase("?seed=7", "-batchmode", "-logFile", "-", "--smoke", "--seed=7", "-screen-width", "1280")]
+        [TestCase("", "seed=7", "--seeds=7")]
+        [TestCase("?seed=7", "--release", "--seed=7")]
+        public void CommandLine(string expected, params string[] args)
+        {
+            Assert.AreEqual(expected, Boot.CommandLineQuery(new[] { "HvSafetyTrainer.x86_64" }.Concat(args).ToArray()));
+        }
+
+        [Test]
+        public void DesktopDrawsFromTheReleaseByDefault()
+        {
+            var result = Create("--seed=42");
+            AssertRun(Run(42, RunOptions.DefaultRelease), result);
+            Assert.IsFalse(result.Slice);
+            Assert.AreEqual("release v2.0", result.Options.SourceName);
+            Assert.AreEqual("seed 42, release v2.0", RunText.Label(42, result.Options));
+        }
+
+        [Test]
+        public void AnEmptyReleaseDrawsFromTheWholePool()
+        {
+            var result = Create("--seed=42", "--release=");
+            AssertRun(Run(42, null), result);
+            Assert.IsTrue(result.Options.WholePool);
+            Assert.AreEqual("seed 42, whole pool", RunText.Label(42, result.Options));
+            Assert.AreEqual("Seed 42, whole pool", HudFormat.RunLabel(result.Options));
+        }
+
+        [TestCase("--seed=9")]
+        [TestCase("--seed=9", "--release=")]
+        [TestCase("--seed=9", "--release=v2.0")]
+        public void ReplayKeepsTheSource(params string[] args)
+        {
+            var first = RunOptions.FromUrl(Boot.CommandLineQuery(args), () => 1, desktop: true);
+            var again = RunOptions.FromUrl(first.QueryFor(9), () => 1, desktop: true);
+            Assert.AreEqual(9, again.Seed);
+            Assert.AreEqual(first.SourceName, again.SourceName);
+        }
+
+        [Test]
+        public void AnUnknownReleaseNamesTheOption()
+        {
+            var result = Create("--release=v9");
+            Assert.AreEqual(BootStatus.UnknownRelease, result.Status);
+            StringAssert.Contains("on the command line (--release=)", result.Message);
+        }
+
+        [Test]
+        public void TheWebBuildKeepsTheSlice()
+        {
+            Assert.IsTrue(RunOptions.FromUrl("?seed=42&release=", () => 1).PlaysSlice);
+            Assert.IsFalse(RunOptions.FromUrl("?seed=42&release=", () => 1).WholePool);
+        }
+
+        [Test]
+        public void EveryStationWithoutABuilderIsNamedAndNoDrawFails()
+        {
+            for (var seed = 0; seed < 60; seed++)
+            {
+                foreach (var release in new[] { "--release=", "--release=v2.0" })
+                {
+                    var result = Create($"--seed={seed}", release);
+                    Assert.AreEqual(BootStatus.Ready, result.Status, result.Message);
+                    var plan = RunPlan.For(result.Pool, result.Cases, result.Emergency, seed);
+                    CollectionAssert.AreEquivalent(plan.Unbuilt, result.Unbuilt, $"seed {seed} {release}");
+                    var feet = plan.Spawn;
+                    Assert.DoesNotThrow(() => plan.Game.Update(0.1, feet.X, feet.Z, false));
+                }
+            }
+        }
+
+        [Test]
+        public void TheSliceIsBuilt()
+        {
+            var slice = BootResult.Create(File.ReadAllText(PoolPath), RunOptions.FromUrl("?seed=7", () => 1));
+            Assert.IsEmpty(slice.Unbuilt);
+        }
+
+        [Test]
+        public void ThePoolIsReadFromTheDisk()
+        {
+            var options = RunOptions.FromUrl("?seed=42", () => 1, desktop: true);
+            Assert.AreEqual(BootStatus.Ready, Boot.FromDisk(PoolPath, options).Status);
+            var missing = Boot.FromDisk(Path.Combine(Application.temporaryCachePath, "no such folder", "cases.json"), options);
+            Assert.AreEqual(BootStatus.LoadError, missing.Status);
+            StringAssert.StartsWith("Could not start the game: could not read cases.json", missing.Message);
+        }
+
+        [TestCase(1920, 1080, 1280, 720)]
+        [TestCase(2560, 1440, 1706, 960)]
+        [TestCase(1366, 768, 1280, 720)]
+        [TestCase(1024, 600, 1024, 600)]
+        public void F11SwitchesBetweenFullScreenAndAWindow(int width, int height, int windowWidth, int windowHeight)
+        {
+            Assert.AreEqual(new DesktopWindow(windowWidth, windowHeight, FullScreenMode.Windowed),
+                DesktopWindow.Toggled(true, width, height));
+            Assert.AreEqual(new DesktopWindow(width, height, FullScreenMode.FullScreenWindow),
+                DesktopWindow.Toggled(false, width, height));
+        }
+
+        [Test]
+        public void F11IsAnActionOfTheUiMap()
+        {
+            var action = PanelInput.Ui(InputSystem.actions, DesktopApp.FullScreenAction);
+            Assert.IsNotNull(action);
+            Assert.AreEqual("<Keyboard>/f11", action.bindings.Single().path);
+        }
+
+        [Test]
+        public void OnlyNativePlayersAreDesktop()
+        {
+            Assert.IsTrue(DesktopApp.IsDesktopPlayer(RuntimePlatform.WindowsPlayer));
+            Assert.IsTrue(DesktopApp.IsDesktopPlayer(RuntimePlatform.LinuxPlayer));
+            Assert.IsFalse(DesktopApp.IsDesktopPlayer(RuntimePlatform.WebGLPlayer));
+            Assert.IsFalse(DesktopApp.IsDesktop, "the Editor plays as the web build");
+        }
+    }
+}

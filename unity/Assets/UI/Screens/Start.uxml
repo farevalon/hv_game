@@ -13,10 +13,12 @@
                 <ui:VisualElement name="stations" class="stations" />
                 <ui:Label name="emergency" class="muted" />
                 <ui:Label name="clock" class="muted" />
+                <ui:Label name="unbuilt" class="muted wrap" style="display: none;" />
             </ui:VisualElement>
             <ui:VisualElement class="actions">
                 <ui:Button name="start" text="Start" class="button primary" />
                 <ui:Button name="reload" text="Reload" class="button" />
+                <ui:Button name="quit" text="Quit" class="button" style="display: none;" />
             </ui:VisualElement>
             <ui:Label text="Training aid only: it does not replace site rules, the standards or instruction by a qualified person." class="disclaimer" />
         </ui:VisualElement>

@@ -25,7 +25,7 @@ namespace HvGame.Game
         {
             _runner = runner;
             var run = runner.Run;
-            _runLabel = run?.Options != null ? HudFormat.RunLabel(run.Options.Seed, run.Options.Release, run.Slice) : "";
+            _runLabel = run?.Options != null ? HudFormat.RunLabel(run.Options) : "";
             View = new HudView();
             container.Add(View.Root); // the container may hold other panels' elements: add, never clear
             Tick(0);

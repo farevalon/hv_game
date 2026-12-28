@@ -2,7 +2,8 @@
 
 Open-source 3D models and textures used by the three.js game. They live in `web/assets/` (served with the game,
 also at `/play/assets/` on Pages) and are loaded by `web/js/assets.js`. The Unity version can re-fetch the
-full-resolution sources from the links below.
+full-resolution sources from the links below. Licences of code, packages and engines:
+[THIRD_PARTY_NOTICES.md](https://github.com/farevalon/hv_game/blob/main/THIRD_PARTY_NOTICES.md).
 
 Rules:
 

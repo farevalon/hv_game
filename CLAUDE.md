@@ -14,6 +14,7 @@ uv run python main.py                     # export cases + serve game at http://
 uv run python main.py --no-serve          # only write web/data/cases.json (+ the Unity copy)
 uv run hv-game export --unity            # write unity/Assets/StreamingAssets/cases.json (--check: fail if stale)
 uv run hv-game export --godot            # write godot/data/cases.json for version 3 (--check: fail if stale)
+uv run python scripts/scene_data.py       # rewrite tests/parity/scene.json, the scene as data for Unreal/Unity (--check: stale?; --schema: no .NET)
 uv run python scripts/godot_assets.py     # copy web/assets/{models,props,textures} to godot/assets (--check)
 uv run python scripts/godot.py smoke -- <cmd>   # CI: run the Godot main scene with --smoke, compare its draw with Python
 uv run python scripts/godot.py playthrough --shots <dir> -- <cmd>   # CI: scripted play-through to the report (T-301)
@@ -35,6 +36,8 @@ pip install -r docs/requirements.txt && mkdocs serve   # docs site locally
 dotnet test rules                         # C# rules library tests (SDK 10 via global.json; see below)
 uv run python scripts/unity.py test       # Unity edit-mode tests, batchmode (--platform playmode|all; play mode runs in CI)
 uv run python scripts/unity.py size       # size check (40 MB budget) of unity/Builds/WebGL, e.g. the CI artifact
+uv run python scripts/unity.py build --target windows|linux   # version 4: desktop player (heavy, CI builds it)
+uv run python scripts/unity.py smoke <player> --seed 42      # headless start of a desktop player, its draw compared with Python
 uv run python scripts/unity.py build      # local WebGL build: heavy, optional, never on the laptop (CI builds it)
 ```
 
@@ -146,6 +149,10 @@ Two halves joined by one JSON file:
   `/unity/` (T-196); WebGL builds and play-mode tests run only in CI (`unity.yml`), locally edit-mode tests only. The pool
   release `v2.0` stays the trace-parity subset. Everything else is in `docs/future-features.md` (v2.1 and later).
 
+- **Unity desktop (`unity/`, version 4, `docs/unity-desktop.md`)**: the same project as version 2. `unity-desktop.yml` builds the Windows and Linux players (Mono)
+  and starts the Linux one headless; `unity.yml` keeps the tests and the WebGL build. `Assets/Scripts/Desktop/`: `DesktopApp` (F11, Quit), `DesktopWindow`,
+  `DesktopSmoke`. A desktop player draws from release v2.0 (`--release=` empty: whole pool, `--seed=`), WebGL plays the slice. A new Unity package needs
+  a row in `THIRD_PARTY_NOTICES.md` (pytest). No Asset Store files, licence files or credentials in the repository.
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
   (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
   page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`
@@ -299,6 +306,9 @@ Two halves joined by one JSON file:
   `GuideBadge` are pure; `AimHelp`, `WorldCues`, `AimMark`, `GuideMarkers` draw them. Dialogs (T-371): fixed header and footer
   around a scrolling part, `TaskScroll` keeps the current step in view, `UiFlow` writes the messages main.js writes itself
   (opening, tool in hand, emergency), `UiFlow.GuardSeconds` ignores a double press on the report and in confirmations.
+  Scene data (T-409, `docs/scene-data.md`): `godot/scene_export` (console project, no Godot types) writes `tests/parity/scene.json` from the plan
+  code; schema `src/hv_game/scene_data.py`. `SceneExport.cs` mirrors how `SiteBuilder`, `StationBuilder`, `Shapes` and `ConnectionView` draw a
+  part: change them together, keep sizes in plan code (`DrawnParts`), and rewrite the file after any change to the scene or the pool.
   Display and speed (T-394, T-399): `src/Run/GameDisplay.cs` (full screen, F11/Alt+Enter; `[Display] run:/quit:` log lines) with the pure
   `PictureScale` (3D resolution steps: evenness at the screen's refresh rate before sharpness), `PlayStats` (late frames, worst frame and its
   situation) and `PanelLayout`; `WarmUp` draws every material once with and without a lamp behind the start screen, so no shader is built
@@ -306,8 +316,8 @@ Two halves joined by one JSON file:
   Pictures and texts (T-396, T-398): `Pictograms` (one SVG per item) drawn by `PictogramView`, `HeldPicture`; `KeyedText` splits rule texts into
   keys and words, `TaskScroll`, bold font in `UiTheme.Create` (no static Godot resources). `--text-views` makes the full HD text pictures in CI.
   `ConnectionTests` (`NoPartFloats`, `NothingOfTheSiteFloats`; a Node twin for the browser): every drawn part must reach the ground through parts it touches.
-  The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
-  keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
+  The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` through
+  the one list `godot/PureCode.props`: add a new pure file there) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
   `src/World/`: `SitePlan` (Unity's twin: ground, fence 2.0 m with the gate at `layout.start`, route, the unfenced
   transformer, props; `BackgroundLive()` equals the traces' background), `SiteDimensions` (scene.js sizes, each naming

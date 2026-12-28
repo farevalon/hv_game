@@ -17,6 +17,10 @@ wheels/
 # Local secrets
 .env
 
+# Unity licence files (they belong in GitHub's secrets, docs/unity-ci.md)
+*.ulf
+*.alf
+
 # Generated (rebuilt by `uv run python main.py`, CI and the docs build)
 web/data/cases.json
 unity/Assets/StreamingAssets/cases.json

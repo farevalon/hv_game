@@ -15,7 +15,20 @@ namespace HvGame.World
         /// <summary>A corner: place, normal, the texture's right direction, and its coordinates in metres.</summary>
         public readonly record struct Vertex(Vector3 Point, Vector3 Normal, Vector3 Right, Vector2 Uv);
 
+        /// <summary>
+        /// How a simple shape was made, for the engine-neutral scene (T-409; docs/scene-data.md has the formulas): what was called
+        /// with which sizes. <paramref name="D"/> is also a panel's depth; <paramref name="W"/> is a round bar's diameter and
+        /// <paramref name="H"/> its length.
+        /// </summary>
+        public sealed record Recipe(string Kind, double W = 0, double H = 0, double D = 0, double Bevel = 0, int Sides = 0, double Waist = 1,
+            IReadOnlyList<(double R, double Y)>? Outline = null);
+
         private SmoothShapes() { }
+
+        private SmoothShapes(Recipe recipe) => Made.Add((recipe, Vector3.Zero, Quaternion.Identity));
+
+        /// <summary>The simple shapes this one consists of, each with its place and turn.</summary>
+        public List<(Recipe What, Vector3 At, Quaternion Turn)> Made { get; } = new();
 
         /// <summary>The corners.</summary>
         public List<Vertex> Vertices { get; } = new();
@@ -49,7 +62,7 @@ namespace HvGame.World
         /// <summary>Turns <paramref name="outline"/> (bottom to top) about the vertical, open at both ends.</summary>
         public static SmoothShapes Turned(IReadOnlyList<(double R, double Y)> outline, int segments = 16)
         {
-            var shape = new SmoothShapes();
+            var shape = new SmoothShapes(new Recipe("turned", Sides: segments, Outline: outline));
             for (var i = 0; i < outline.Count; i++)
             {
                 var (before, after) = (outline[Math.Max(i - 1, 0)], outline[Math.Min(i + 1, outline.Count - 1)]);
@@ -95,7 +108,9 @@ namespace HvGame.World
                 outline.AddRange(new[] { (r, -0.3 * h), (r, -0.3 * h), (r * waist, -0.2 * h), (r * waist, -0.2 * h), (r * waist, 0.2 * h), (r * waist, 0.2 * h), (r, 0.3 * h), (r, 0.3 * h) });
             }
             outline.AddRange(new[] { (r, h - b), (r, h - b), (r - b, h), (r - b, h), (0, h) });
-            return Turned(outline, segments);
+            var shape = Turned(outline, segments);
+            shape.Made[0] = (new Recipe("round", diameter, length, 0, b, segments, waist), Vector3.Zero, Quaternion.Identity);
+            return shape;
         }
 
         /// <summary>
@@ -108,7 +123,7 @@ namespace HvGame.World
             var b = (float)Math.Min(bevel, 0.3 * Math.Min(w, h));
             Vector3[] outer = { new(-x, -y, -z), new(x, -y, -z), new(x, y, -z), new(-x, y, -z) };
             Vector3[] inner = { new(b - x, b - y, z), new(x - b, b - y, z), new(x - b, y - b, z), new(b - x, y - b, z) };
-            var shape = new SmoothShapes();
+            var shape = new SmoothShapes(new Recipe("panel", w, h, d, b));
             shape.Face(inner[0], inner[1], inner[2], inner[3], Vector3.UnitZ);
             foreach (var (i, side) in new[] { (0, -Vector3.UnitY), (1, Vector3.UnitX), (2, Vector3.UnitY), (3, -Vector3.UnitX) })
             {
@@ -122,7 +137,7 @@ namespace HvGame.World
         public static SmoothShapes Block(double w, double h, double d)
         {
             var half = new Vector3((float)w, (float)h, (float)d) / 2;
-            var shape = new SmoothShapes();
+            var shape = new SmoothShapes(new Recipe("box", w, h, d));
             foreach (var n in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
             {
                 var right = MetricUv.Right(n);
@@ -136,7 +151,7 @@ namespace HvGame.World
         public static SmoothShapes Louvre(double w, double h, double d)
         {
             var (x, y, z) = ((float)w / 2, (float)h / 2, (float)d / 2);
-            var shape = new SmoothShapes();
+            var shape = new SmoothShapes(new Recipe("louvre", w, h, d));
             shape.Face(new(-x, -y, z), new(x, -y, z), new(x, y, -z), new(-x, y, -z), Vector3.Normalize(new Vector3(0, (float)d, (float)h)));
             foreach (var side in new[] { -1, 1 })
             {
@@ -174,6 +189,10 @@ namespace HvGame.World
             {
                 Triangles.Add(first + t);
             }
+            foreach (var (what, place, turned) in other.Made)
+            {
+                Made.Add((what, Vector3.Transform(place, q) + at, q * turned));
+            }
             return this;
         }
 
@@ -188,9 +207,9 @@ namespace HvGame.World
         /// <summary>A box of this size around the origin whose edges are rounded with <paramref name="radius"/>.</summary>
         public static SmoothShapes RoundedBox(double w, double h, double d, double radius)
         {
-            var shape = new SmoothShapes();
             var half = new Vector3((float)w, (float)h, (float)d) / 2;
             var r = (float)Math.Min(radius, Math.Min(w, Math.Min(h, d)) / 2);
+            var shape = new SmoothShapes(new Recipe("rounded_box", w, h, d, r));
             var core = half - new Vector3(r);
             foreach (var n in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
             {

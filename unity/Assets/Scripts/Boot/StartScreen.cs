@@ -12,7 +12,8 @@ namespace HvGame.Game
     /// Controller of the start screen (docs/unity-ui.md, screen 1, minimal for M3): the run label, the stations (the
     /// v2.0.0 slice: C01 and the emergency E04 with their briefings; a drawn release: the five stations and the
     /// emergency line) and Start, which hands the run to the Game scene; or the unknown-release message with Start
-    /// disabled; or the load error with Reload. Display only: the run comes from <see cref="Boot.Result"/>.
+    /// disabled; or the load error with Reload. The desktop player also has Quit, and names the stations that are not
+    /// built yet (T-411, T-412). Display only: the run comes from <see cref="Boot.Result"/>.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class StartScreen : MonoBehaviour
@@ -29,6 +30,8 @@ namespace HvGame.Game
         private Label? _clock;
         private Button? _start;
         private Button? _reload;
+        private Button? _quit;
+        private Label? _unbuilt;
 
         /// <summary>The screen's root, for tests (null until the panel is ready).</summary>
         public VisualElement? Root { get; private set; }
@@ -51,6 +54,12 @@ namespace HvGame.Game
         /// <summary>The heading above the stations.</summary>
         public string Heading => _heading?.text ?? "";
 
+        /// <summary>The line naming the stations that are not built yet, or "" when all are.</summary>
+        public string UnbuiltText => _unbuilt?.text ?? "";
+
+        /// <summary>Whether Quit is shown (the desktop player only).</summary>
+        public bool QuitShown => _quit != null && _quit.style.display != DisplayStyle.None;
+
         /// <summary>The run label ("seed 42, v2.0.0 slice").</summary>
         public string RunLabel => _run?.text ?? "";
 
@@ -59,6 +68,10 @@ namespace HvGame.Game
             boot ??= GetComponent<Boot>();
             _panel = GetComponent<PanelRenderer>();
             _panel.RegisterUIReloadCallback(OnUIReload);
+            if (DesktopApp.IsDesktop)
+            {
+                CursorLock.Release(); // a run that ended with the pointer captured (restart, new route)
+            }
             if (boot != null)
             {
                 boot.Finished += _ => Refresh();
@@ -88,6 +101,9 @@ namespace HvGame.Game
             _reload = root.Q<Button>("reload");
             _start.clicked += PressStart;
             _reload.clicked += OnReload;
+            _quit = root.Q<Button>("quit");
+            _unbuilt = root.Q<Label>("unbuilt");
+            _quit.clicked += OnQuit;
             Refresh();
         }
 
@@ -105,10 +121,13 @@ namespace HvGame.Game
             _heading!.text = slice ? $"Your stations ({SliceRoute.Name})" : "Your 5 stations";
             _run!.text = options == null ? ""
                 : slice ? $"seed {options.Seed}, {SliceRoute.Name}"
-                : $"seed {options.Seed}, release {options.Release}";
+                : $"seed {options.Seed}, {options.SourceName}";
             _stations!.Clear();
             _emergency!.text = "";
             _clock!.text = "";
+            _unbuilt!.text = "";
+            Show(_unbuilt, false);
+            Show(_quit!, DesktopApp.IsDesktop);
             Show(_error!, status == BootStatus.UnknownRelease || status == BootStatus.LoadError);
             _error!.text = result?.Message ?? "";
             Show(_reload!, status == BootStatus.LoadError);
@@ -141,6 +160,11 @@ namespace HvGame.Game
                 _emergency.text = result.Emergency != null
                     ? $"+ one emergency ({result.Emergency.Id}) after station {game.EmergencyIndex}"
                     : "";
+            }
+            if (result.Unbuilt.Count > 0)
+            {
+                _unbuilt.text = UnbuiltLine(result.Unbuilt);
+                Show(_unbuilt, true);
             }
             var seconds = (int)System.Math.Round(game.RouteTimeTotal);
             _clock.text = $"Route clock: {seconds / 60} min {seconds % 60} s";
@@ -181,6 +205,12 @@ namespace HvGame.Game
 
         private string[] Texts(string className) =>
             _stations?.Query<Label>(className: className).ToList().Select(l => l.text).ToArray() ?? new string[0];
+
+        /// <summary>The line for stations without a builder (T-412).</summary>
+        public static string UnbuiltLine(System.Collections.Generic.IReadOnlyList<string> ids) =>
+            $"Not built in this version yet: {string.Join(", ", ids)}. Only their place is there, so the run cannot be finished.";
+
+        private static void OnQuit() => DesktopApp.Quit();
 
         private static void OnReload()
         {

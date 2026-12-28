@@ -11,8 +11,11 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
 | 3.0.0 | Godot | desktop | frozen, tag `v3.0.0`; playable on Windows from `builds/v3.0.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) with all 12 cases (`godot/`; release v2.0 is the default draw) |
 | 3.1.0 | Godot | VR: Meta Quest 2, 3, 3S and Pro | in development since 2026-12-28 (T-304 to T-309), one app that runs on the headset; no version for the first Quest (2019) ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
-| 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
-| 5 | Unreal Engine | desktop and VR | backlog (T-285); no plan yet ([research](unreal-v5-research.md)) |
+| 4 | Unity 6 (native) | desktop, then Meta Quest | in development (T-284): desktop builds in CI, two of 13 station types so far; [how to start it and what comes next](unity-desktop.md), [desktop target](desktop-target.md) |
+| 5 | Unreal Engine | desktop, then VR | developed in parallel with version 4 in its own repository (T-285): [desktop target](desktop-target.md), [research](unreal-v5-research.md) |
+
+**VR (maintainer decision, 2026-12-28):** one app for Meta Quest 2, 3, 3S and Pro, running on the headset itself; the Quest 2 sets the minimum, newer
+models get more detail. No version for the first Quest (2019), which Meta no longer supports. VR starts with Godot (3.1.0); Unity and Unreal follow after their desktop versions.
 
 Web development stopped with version 2.0.0 (maintainer decision 2026-12-24). `/play/` keeps serving version 1 as
 it is on `main`; without the version 1.1 server it shows no assistant, so it plays as version 1.
@@ -28,7 +31,7 @@ not in game code. A folder is created when its version's work starts; frozen ver
 | 1 (three.js) | browser, desktop (VR via WebXR later) | `web/` (also the dashboard, the exported `cases.json` and the CC0 assets the other clients copy) | no build step; Pages |
 | 2 (Unity WebGL) | browser, desktop | `unity/`; frozen build in `builds/v2.0.0/` | `unity.yml` (frozen) |
 | 3 (Godot) | Windows and Linux desktop, then Quest and PC VR | `godot/` | `godot.yml` |
-| 4 (Unity native) | desktop and Meta Quest | `unity_native/` (later) | its own workflow |
+| 4 (Unity native) | desktop and Meta Quest | `unity/`, the same project as version 2 | `unity-desktop.yml` |
 | 5 (Unreal) | desktop and VR | `unreal/` (later) | its own workflow |
 
 Shared by all: `cases/pool.yaml` and the schema in `src/hv_game/` (the content), `rules/HvGame.Rules` (the C# rules,
