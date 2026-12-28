@@ -155,6 +155,13 @@ namespace HvGame.GodotTests
                     middle.Add(a.Aggregate((p, q) => p + q) / a.Length);
                 }
                 Assert.That(Vector3.Distance(middle[1], middle[2]), Is.GreaterThan(0.35f), "one on either side");
+
+                var arc = ElectrocutionLook.Arc(from, to, 0);
+                Assert.That(arc, Has.Count.EqualTo(ElectrocutionLook.Pieces));
+                Assert.That(arc.Select(p => p.Width).Distinct().Count(), Is.GreaterThan(10), "thinner towards the end, not one width");
+                Assert.That(arc.All(p => p.Width is > 0 and <= 0.11f && float.IsFinite(p.To.X + p.To.Y + p.To.Z)), Is.True);
+                Assert.That(arc.Average(p => Vector3.Distance(p.From, p.To)), Is.LessThan(0.35f), "short pieces, no scribble");
+                Assert.That(arc.Max(p => Vector3.Distance(p.To, (from + to) / 2)), Is.LessThan(Vector3.Distance(from, to) + 0.6f), "the branches stay near");
             }
         }
     }

@@ -8,12 +8,13 @@ namespace HvGame.Run
     /// <summary>
     /// The arc of an electrocution in the scene (scene.js <c>Lightning</c>, player.js sparks and smoke): three jagged
     /// bolts from the live part to the player's chest with a flash light, sparks at both ends while it burns, then smoke
-    /// over the body. Two draw calls for the bolts, drawn over everything: from behind the worker, the body would hide them. All brightness comes from <see cref="ElectrocutionLook"/>.
+    /// over the body. One draw call for the bolts and their branches, drawn over everything: from behind the worker, the body would hide them. All brightness comes from <see cref="ElectrocutionLook"/>.
     /// </summary>
     public partial class ElectrocutionEffect : Node3D
     {
-        private StandardMaterial3D _coreMaterial = null!, _glowMaterial = null!;
-        private MultiMesh _core = null!, _glow = null!;
+        private static readonly StringName Level = "level";
+        private ShaderMaterial _material = null!;
+        private MultiMesh _pieces = null!;
         private Node3D _arc = null!;
         private OmniLight3D _light = null!;
         private CpuParticles3D _sparks = null!, _partSparks = null!, _smoke = null!;
@@ -30,8 +31,7 @@ namespace HvGame.Run
         {
             _arc = new Node3D { Name = "Arc", Visible = false };
             AddChild(_arc);
-            (_glow, _glowMaterial) = Bolts("Edge", 0x5b3cff, 0);
-            (_core, _coreMaterial) = Bolts("Core", 0xffffff, 1); // over the edge
+            Bolts();
             _light = new OmniLight3D
             {
                 Name = "Flash light",
@@ -72,8 +72,7 @@ namespace HvGame.Run
             _arc.Visible = bolts > 0;
             if (bolts > 0)
             {
-                _coreMaterial.AlbedoColor = _coreMaterial.AlbedoColor with { A = bolts };
-                _glowMaterial.AlbedoColor = _glowMaterial.AlbedoColor with { A = 0.75f * bolts };
+                _material.SetShaderParameter(Level, bolts);
                 var shape = Ui.FlashSchedule.BoltShape(elapsed, reduced);
                 if (shape != _shape)
                 {
@@ -92,44 +91,39 @@ namespace HvGame.Run
 
         private void Draw(int shape)
         {
-            System.Numerics.Vector3 V(Vector3 v) => new(v.X, v.Y, v.Z);
-            for (var bolt = 0; bolt < ElectrocutionLook.Bolts; bolt++)
+            static System.Numerics.Vector3 V(Vector3 v) => new(v.X, v.Y, v.Z);
+            static Vector3 G(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+            var pieces = ElectrocutionLook.Arc(V(_from), V(_to), shape);
+            for (var i = 0; i < pieces.Count; i++)
             {
-                var points = ElectrocutionLook.Bolt(V(_from), V(_to), bolt, shape);
-                var (core, glow) = ElectrocutionLook.Radius(bolt);
-                for (var i = 0; i < ElectrocutionLook.Segments; i++)
-                {
-                    var a = new Vector3(points[i].X, points[i].Y, points[i].Z);
-                    var b = new Vector3(points[i + 1].X, points[i + 1].Y, points[i + 1].Z);
-                    var along = b - a;
-                    var turn = along.LengthSquared() > 1e-8f ? new Basis(new Quaternion(Vector3.Up, along.Normalized())) : Basis.Identity;
-                    var at = bolt * ElectrocutionLook.Segments + i;
-                    _core.SetInstanceTransform(at, new Transform3D(turn * Basis.FromScale(new Vector3(core, along.Length(), core)), (a + b) / 2));
-                    _glow.SetInstanceTransform(at, new Transform3D(turn * Basis.FromScale(new Vector3(glow, along.Length(), glow)), (a + b) / 2));
-                }
+                var (a, b, width) = (G(pieces[i].From), G(pieces[i].To), pieces[i].Width);
+                var along = b - a;
+                var turn = along.LengthSquared() > 1e-8f ? new Basis(new Quaternion(Vector3.Up, along.Normalized())) : Basis.Identity;
+                // A little longer than the piece, so that no gap opens at a bend.
+                var length = along.Length() + 0.1f * width;
+                _pieces.SetInstanceTransform(i, new Transform3D(turn * Basis.FromScale(new Vector3(width, length, width)), a));
             }
         }
 
-        private (MultiMesh, StandardMaterial3D) Bolts(string name, uint colour, int priority)
+        private void Bolts()
         {
-            var material = Particles.Additive(colour);
-            material.BlendMode = BaseMaterial3D.BlendModeEnum.Mix; // adding light shows nothing before a bright housing
-            material.NoDepthTest = true;
-            material.RenderPriority = priority;
-            var multi = new MultiMesh
+            _material = new ShaderMaterial { Shader = new Shader { Code = ElectrocutionLook.Shader } };
+            // Blended, not added: adding light shows nothing before a bright housing.
+            _material.SetShaderParameter("edge", Materials.Displayed(0x5b3cff));
+            _pieces = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                Mesh = new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = 1, RadialSegments = 6, Rings = 1, CapTop = false, CapBottom = false },
-                InstanceCount = ElectrocutionLook.Bolts * ElectrocutionLook.Segments,
+                Mesh = Flames.Card(),
+                InstanceCount = ElectrocutionLook.Pieces,
             };
             _arc.AddChild(new MultiMeshInstance3D
             {
-                Name = name,
-                Multimesh = multi,
-                MaterialOverride = material,
+                Name = "Bolts",
+                Multimesh = _pieces,
+                MaterialOverride = _material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                CustomAabb = new Aabb(new Vector3(-100, -10, -100), new Vector3(200, 40, 200)), // anywhere at the site
             });
-            return (multi, material);
         }
     }
 }
