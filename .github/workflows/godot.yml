@@ -1,8 +1,8 @@
 name: Godot
 
 # Version 3 (Godot 4.8 .NET, desktop first; docs/godot-v3-plan.md). Godot runs only here, never on the laptop.
-# godot-test: the pure tests, the Godot-runtime tests (gdUnit4Net) and the main scene headless in the editor; godot-export: the Windows build with the
-# size budget (artifact godot-windows, 30 days); godot-smoke-windows: the exported player started headless on
+# godot-test: the pure tests, the Godot-runtime tests (gdUnit4Net) and the main scene headless in the editor; godot-export: the Windows and Linux
+# builds with the size budget (artifacts godot-windows and godot-linux, 30 days); godot-smoke-windows: the exported player started headless on
 # Windows, then its scripted play-through (T-301: start, walk, every station, the report; screenshots and log as the
 # godot-playthrough artifact, 7 days). The C# rules tests run in ci.yml's `rules` job. No Android/Quest jobs before T-304 (desktop first).
 # The jobs are not required checks yet: the maintainer adds them to the branch ruleset after green runs.
@@ -54,7 +54,7 @@ jobs:
   godot-test:
     name: godot-test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,10 +97,19 @@ jobs:
       # T-301: the scripted play-through headless (no screenshots), so a broken run shows up before the Windows job.
       - name: Play-through headless (start, walk, every station, the report)
         run: uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-headless"
+      # T-297: the stations outside release v2.0. Seeds 1 and 28 of the whole pool draw C03, C04, C08, C09, C10 and C12
+      # between them (tests/test_godot_workflow.py checks it).
+      - name: Play-through headless of the whole pool (the stations outside release v2.0)
+        run: |
+          for seed in 1 28; do
+            uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --release= --seed=$seed --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-pool-$seed"
+          done
       - name: UI smoke headless (every panel, flash and sound; T-299, T-300)
+        shell: bash # with pipefail: tee does not hide the exit code
         run: |
           timeout 300 godot --headless --path godot res://scenes/ui/ui_smoke.tscn 2>&1 | tee ui-smoke.log
           grep -q "\[UiSmoke\] all panels ok" ui-smoke.log
+          uv run python scripts/godot.py exit-log ui-smoke.log
       # T-294: gdUnit4Net's [RequireGodotRuntime] suites (godot/runtime_tests) in a headless Godot started by the
       # test adapter; GODOT_BIN is the editor binary behind the action's `godot` link.
       - name: Godot-runtime tests (gdUnit4Net, headless)
@@ -109,16 +118,30 @@ jobs:
           export GODOT_BIN="$(readlink -f "$(command -v godot)")"
           timeout 900 dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
       # T-294-T-296: a rendered look at the world (Compatibility renderer on Mesa's software OpenGL under Xvfb):
-      # the start view and the first station's approach, as the godot-screenshots artifact.
+      # the start view, the first station's approach and the site's signs from close up, as the godot-screenshots artifact.
       - name: Screenshots of the world (Xvfb, software OpenGL)
+        shell: bash
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
           mkdir -p godot/build/screenshots
           timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
-            -- --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
+            -- --sign-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
           grep -E "^\[World\] seed" godot/build/screenshots/log.txt
           ls -la godot/build/screenshots
           test -s godot/build/screenshots/site.png
+          test -s godot/build/screenshots/site-sign-fence-east.png # T-374: the last of the views of the site's signs
+          uv run python scripts/godot.py exit-log godot/build/screenshots/log.txt
+      # T-297: the same look at each station outside release v2.0, the first case of these seeds of the whole pool:
+      # C08, C09, C12, C03, C04 and C10.
+      - name: Screenshots of the stations outside release v2.0
+        shell: bash
+        run: |
+          for seed in 1 2 4 9 12 20; do
+            timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+              -- --release= --seed=$seed --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
+            test -s "godot/build/screenshots/pool-$seed-station.png"
+          done
+          uv run python scripts/godot.py exit-log --runs 6 godot/build/screenshots/log-pool.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -171,6 +194,20 @@ jobs:
         with:
           name: godot-windows
           path: godot/build/windows
+          retention-days: 30
+          if-no-files-found: error
+      # T-375: the same game for Linux, for play tests on the maintainer's PC (the zip drops the executable bit).
+      - name: Export Linux
+        run: |
+          mkdir -p godot/build/linux
+          godot --headless --path godot --export-release "Linux" "$GITHUB_WORKSPACE/godot/build/linux/HvGame.x86_64"
+          uv run python scripts/godot.py size godot/build/linux
+      - name: The exported Linux player starts and draws the same run as Python
+        run: uv run python scripts/godot.py smoke -- godot/build/linux/HvGame.x86_64 --headless -- --smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-linux
+          path: godot/build/linux
           retention-days: 30
           if-no-files-found: error
 

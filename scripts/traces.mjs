@@ -20,6 +20,8 @@
 //
 // It also writes tests/parity/viewmodels.json (T-191): thermal.js's C06 grid, palette, joint readings and deltaClass
 // at the pool's band edges, the C12 viewfinder (T-352: temperatures, label layout and texts), runLabel, and SCADA/task-panel snapshots of plain runs over every emergency of the pool.
+// And tests/parity/stations.json (T-297): the obstacle boxes and the humming mesh of every station at every slot.
+// And tests/parity/signs.json (T-374): the warning signs of scene.js's site (tank, fence, gate) as they stand in the world.
 // Every trace carries snapshots of taskPanelModel, guideLabels/guideProgress and scadaModel at its checkpoints.
 //
 // The generator is deterministic: no clock, no Math.random; the same pool and code give byte-identical files.
@@ -53,7 +55,7 @@ const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
 const { selectRun } = await web("random.js");
 const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
 const { scadaModel } = await web("scada.js");
-const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder, viewfinderViewFor, viewfinderSpotRadius, VIEWFINDER_ASPECT } =
+const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder, viewfinderViewFor, viewfinderSpotRadius, VIEWFINDER_ASPECT, VIEWFINDER_CROP } =
   await web("thermal.js");
 
 /** main.js's APPROACH_M (not exported: main.js runs the game on import), read from its source so both stay in step. */
@@ -959,7 +961,8 @@ function viewfinderViews(pool) {
 
 /**
  * main.js's viewfinder composition (T-357): thermal.js viewfinderViewFor (colour scale and hint from the visible spots,
- * the station's ambient and its saved flag) and viewfinderSpotRadius over distances around its clamp edges.
+ * the station's ambient and its saved flag), viewfinderSpotRadius over distances around its clamp edges, and
+ * VIEWFINDER_CROP, by which main.js scales the projected spots (T-368).
  */
 function viewfinderComposition(pool) {
   const spot = (label, c, u = 0.5) => ({ label, c, u, v: 0.5, r: 0.05 });
@@ -978,6 +981,7 @@ function viewfinderComposition(pool) {
   ];
   if (c12) inputs.push([c12.thermal.phases.map((p, i) => spot(p.label, p.c, 0.4 + 0.1 * i)), c12.thermal.ambient_c, false]);
   return {
+    crop: VIEWFINDER_CROP,
     views: inputs.map(([spots, ambientC, saved]) => ({ spots, ambientC, saved, view: viewfinderViewFor(spots, ambientC, saved) })),
     spotRadius: [0.1, 1, 1.79, 1.8, 1.81, 2, 6, 11.99, 12, 12.01, 100].map((distance) => ({ distance, r: viewfinderSpotRadius(distance) })),
   };
@@ -1015,6 +1019,86 @@ export function viewModels(pool) {
   };
 }
 
+// ---- station footprints (T-297) ------------------------------------------------------------------------------------
+/** The box as [min x, y, z, max x, y, z], rounded to a nanometre. */
+const flatBox = (object) => {
+  const { min, max } = boxOf(object);
+  return [min.x, min.y, min.z, max.x, max.y, max.z].map((v) => Math.round(v * 1e9) / 1e9 + 0);
+};
+
+/**
+ * What blocks the player at a station, and what hums there: every case at every slot and every emergency at the kiosk's.
+ * `obstacles` are the boxes main.js `updateObstacles` reads at the start; `effects` runs the effect of each step with a
+ * target, in the case's order (a target may come twice), with the boxes after it if they changed. `hum` is main.js's
+ * extra ambient source.
+ */
+export function stationFootprints(pool) {
+  const { slots, emergency_slot } = pool.layout;
+  const places = [
+    ...pool.cases.flatMap((kase) => slots.map((slot, i) => [kase, slot, i])),
+    ...pool.emergencies.map((kase) => [kase, emergency_slot, "emergency"]),
+  ];
+  return places.map(([kase, at, slot]) => {
+    const s = buildStation(kase, at);
+    const boxes = () => {
+      s.group.updateMatrixWorld(true);
+      return s.obstacles.map(flatBox);
+    };
+    let last = boxes();
+    const out = { case: kase.id, slot, hum: s.hum ? { kind: s.humKind ?? "transformer", box: flatBox(s.hum) } : null, obstacles: last, effects: [] };
+    for (const { target } of kase.steps) {
+      if (!target) continue;
+      s.effects[target]?.();
+      const now = boxes();
+      const changed = JSON.stringify(now) !== JSON.stringify(last);
+      out.effects.push(changed ? { target, obstacles: now } : { target });
+      last = now;
+    }
+    return out;
+  });
+}
+
+/**
+ * The signs scene.js puts on the site itself (transformer tank, perimeter fence, gate), read from the built scene:
+ * text, board size, warning sign or information board, the world position of its centre and the turn about the vertical.
+ */
+export function siteSigns(pool) {
+  const before = globalThis.document;
+  // A canvas that remembers what `sign` draws: the board's colour (its first fillRect) and the lines of text.
+  const createElement = () => {
+    const canvas = { board: null, lines: [], style: {} };
+    const own = {
+      fillRect: () => { canvas.board ??= own.fillStyle; },
+      fillText: (line) => canvas.lines.push(line),
+      measureText: () => ({ width: 10 }),
+    };
+    canvas.getContext = () => new Proxy(own, { get: (t, k) => t[k] ?? (() => {}) });
+    return canvas;
+  };
+  const scene = new THREE.Scene();
+  try {
+    globalThis.document = { createElement, addEventListener: () => {} };
+    buildBackground(scene, pool.layout);
+  } finally {
+    globalThis.document = before;
+  }
+  scene.updateMatrixWorld(true);
+  const round = (v) => Math.round(v * 1e9) / 1e9 + 0;
+  const signs = [];
+  scene.traverse((o) => {
+    const canvas = o.material?.map?.image;
+    if (!canvas?.lines?.length) return;
+    const at = o.getWorldPosition(new THREE.Vector3());
+    const front = o.getWorldDirection(new THREE.Vector3()); // the face of a plane: its +z
+    const { width: w, height: h } = o.geometry.parameters;
+    signs.push({
+      text: canvas.lines.join("\n"), w, h, warning: canvas.board === "#ffffff",
+      x: round(at.x), y: round(at.y), z: round(at.z), front: [round(front.x), round(front.y), round(front.z)],
+    });
+  });
+  return signs;
+}
+
 // ---- files -------------------------------------------------------------------------------------------------------
 /** The trace file text: one input per line, so a diff shows which input changed. */
 export function render(trace) {
@@ -1044,10 +1128,12 @@ function renderViewModels(data) {
   return `{\n${lines.join(",\n")}\n}\n`;
 }
 
-/** Expected files under the parity folder `dir`: path -> text (traces/<scenario>.json and viewmodels.json). */
+/** Expected files under the parity folder `dir`: path -> text (traces/<scenario>.json, viewmodels.json, stations.json, signs.json). */
 export function expected(pool, dir = PARITY_DIR) {
   const files = Object.fromEntries(Object.entries(scenarios(pool)).map(([name, trace]) => [path.join(dir, "traces", `${name}.json`), render(trace)]));
   files[path.join(dir, "viewmodels.json")] = renderViewModels(viewModels(pool));
+  files[path.join(dir, "stations.json")] = `[\n${stationFootprints(pool).map((s) => JSON.stringify(s)).join(",\n")}\n]\n`;
+  files[path.join(dir, "signs.json")] = `[\n${siteSigns(pool).map((s) => JSON.stringify(s)).join(",\n")}\n]\n`;
   return files;
 }
 
@@ -1066,7 +1152,7 @@ function main(argv) {
   const check = argv.includes("--check");
   const at = argv.indexOf("--pool");
   const dirAt = argv.indexOf("--dir");
-  const dir = dirAt >= 0 ? path.resolve(argv[dirAt + 1]) : PARITY_DIR; // holds traces/ and viewmodels.json
+  const dir = dirAt >= 0 ? path.resolve(argv[dirAt + 1]) : PARITY_DIR; // holds traces/, viewmodels.json, stations.json and signs.json
   const pool = loadPool(at >= 0 ? argv[at + 1] : undefined);
   if (check) {
     const outdated = stale(pool, dir);

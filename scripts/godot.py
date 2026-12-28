@@ -6,6 +6,7 @@ Usage::
     uv run python scripts/godot.py smoke -- build/windows/HvGame.console.exe --headless -- --smoke
     uv run python scripts/godot.py size godot/build/windows
     uv run python scripts/godot.py playthrough --shots out -- HvGame.console.exe -- --playthrough=out
+    uv run python scripts/godot.py exit-log ui-smoke.log
 
 ``smoke`` runs the given command (the Godot main scene with the user argument ``--smoke``, see
 ``godot/src/Main.cs``), waits at most ``HVGAME_GODOT_TIMEOUT_S`` seconds (default 300), prints its output and checks
@@ -22,7 +23,12 @@ first Windows build with v1's assets (T-293, 2026-12-27: 199.0 MB = HvGame.exe 1
 a scripted player goes from the start screen through every case to the report with the player's input), waits at
 most ``HVGAME_GODOT_TIMEOUT_S`` seconds (default ``DEFAULT_PLAYTHROUGH_TIMEOUT_S``), writes its output to
 ``<shots>/log.txt`` and fails on an error or exception in the log, a ``[Play] FAILED`` line, less than ``MIN_WALK_M``
-walked with W held, no ``[Play] report`` line, a missing screenshot (``REQUIRED_SHOTS``) or a non-zero exit code.
+walked with W held, no ``[Play] report`` line of a passed and complete run, no ``[Play] passed`` line, a missing
+screenshot (``REQUIRED_SHOTS``) or one that is not 1280x720 (``SHOT_SIZE``), or a non-zero exit code.
+
+``exit-log`` checks how a run ended from its saved log (the UI smoke and the screenshots): one ``[Shutdown] scene
+freed`` line per run (``--runs``, default 1) and no crash line. ``smoke`` and ``playthrough`` check the same, because
+a crash while Godot closes can still exit with 0 (T-367).
 
 Godot runs only in GitHub Actions (``.github/workflows/godot.yml``), never on the maintainer's laptop.
 
@@ -50,10 +56,38 @@ DEFAULT_TIMEOUT_S = 300
 DEFAULT_PLAYTHROUGH_TIMEOUT_S = 600
 MIN_WALK_M = 0.3
 """Metres the play-through must walk with W held (1.5 s at 2.2 m/s is 3.3 m unblocked), as webgl_playthrough.mjs."""
-REQUIRED_SHOTS = ("01-start.png", "02-walk.png", "03-station.png", "99-report.png")
+REQUIRED_SHOTS = (
+    "01-start.png",
+    "02-walk.png",
+    "03-station.png",
+    "03a-question.png",
+    "03b-inventory.png",
+    "05-emergency.png",
+    "06-scada.png",
+    "07-task-panel.png",
+    "99-report.png",
+)
+SHOT_SIZE = (1280, 720)
+"""Pixels of every screenshot: project.godot's window size (T-362)."""
 WALK_LINE = re.compile(r"^\[Play\] walked (?P<m>\d+(?:\.\d+)?) m", re.M)
-REPORT_LINE = re.compile(r"^\[Play\] report: .*$", re.M)
-ERROR_LINE = re.compile(r"^(?:(?:ERROR|SCRIPT ERROR|USER ERROR):.*|.*(?:Unhandled exception|\[Play\] FAILED).*)$", re.M)
+REPORT_LINE = re.compile(r"^\[Play\] report: (?P<text>.*?)\s*$", re.M)
+REPORT_RESULT = re.compile(
+    r"\bpassed (?P<passed>True|False), (?P<done>\d+) of (?P<total>\d+) done\b.*"
+    r"\bgame over (?P<game_over>True|False), time up (?P<time_up>True|False)$"
+)
+"""The result in the report line, as ``PlaythroughBot.Play`` writes it (``godot/src/Run/Playthrough.cs``)."""
+PASSED_LINE = re.compile(r"^\[Play\] passed\s*$", re.M)
+CRASH_LINE = re.compile(
+    r"^.*(?:Unhandled exception|Fatal error\.|Program crashed|Process terminated\.|Stack overflow\.).*$", re.M
+)
+"""A crash of the .NET runtime or of Godot itself."""
+SHUTDOWN_LINE = re.compile(r"^\[Shutdown\] scene freed\b", re.M)
+"""``godot/src/Run/Shutdown.cs`` finished its clean-up."""
+ERROR_LINE = re.compile(
+    r"^(?:(?:ERROR|SCRIPT ERROR|USER ERROR):.*"
+    r"|.*\[Play\] FAILED.*)$",
+    re.M,
+)
 """Godot's error lines (push_error, engine errors, C# exceptions) and the play-through's own failure."""
 DEFAULT_MAX_MB = 250.0
 """Size budget of the Windows build (unpacked), about 25 % above the first measured build (199.0 MB)."""
@@ -89,6 +123,28 @@ def timeout_s(env: dict[str, str] | os._Environ[str] = os.environ, default: floa
     return value
 
 
+def check_exit(output: str, runs: int = 1) -> list[str]:
+    """What is wrong with how the ``runs`` runs in ``output`` ended; empty when each closed cleanly."""
+    problems = [f"crash in the log: {line.strip()}" for line in CRASH_LINE.findall(output)]
+    freed = len(SHUTDOWN_LINE.findall(output))
+    if freed != runs:
+        problems.append(f"{freed} '[Shutdown] scene freed' lines for {runs} runs (a run did not close cleanly)")
+    return problems
+
+
+def exit_log(file: Path, runs: int) -> int:
+    """Check a saved log with ``check_exit``."""
+    try:
+        output = file.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        print(f"godot exit-log: cannot read {file}: {error}", file=sys.stderr)
+        return FAILED
+    problems = check_exit(output, runs)
+    for problem in problems:
+        print(f"godot exit-log: FAILED: {problem}", file=sys.stderr)
+    return FAILED if problems else OK
+
+
 def smoke(command: list[str]) -> int:
     """Run ``command``, print its output and check the boot line and the exit code."""
     try:
@@ -109,6 +165,8 @@ def smoke(command: list[str]) -> int:
     problem = check_output(output)
     if problem is None and done.returncode != 0:
         problem = f"{command[0]} exited with {done.returncode}"
+    if problem is None:
+        problem = next(iter(check_exit(output)), None)
     if problem is not None:
         print(f"godot smoke: FAILED: {problem}", file=sys.stderr)
         return FAILED
@@ -116,21 +174,55 @@ def smoke(command: list[str]) -> int:
     return OK
 
 
+def png_size(file: Path) -> tuple[int, int] | None:
+    """Width and height from a PNG's header, or None if it is not a PNG."""
+    with file.open("rb") as stream:
+        head = stream.read(24)
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def check_report(output: str) -> list[str]:
+    """What is wrong with the ``[Play] report`` line; empty for a passed run with every station done."""
+    line = REPORT_LINE.search(output)
+    if line is None:
+        return ["no '[Play] report' line (the run did not reach the report)"]
+    result = REPORT_RESULT.search(line["text"])
+    if result is None:
+        return [f"cannot read the report line: {line['text']}"]
+    problems = []
+    if result["passed"] != "True":
+        problems.append("not passed")
+    if int(result["total"]) == 0 or result["done"] != result["total"]:
+        problems.append(f"{result['done']} of {result['total']} stations done")
+    if result["game_over"] == "True":
+        problems.append("game over")
+    if result["time_up"] == "True":
+        problems.append("time up")
+    return [f"the run was lost or incomplete ({', '.join(problems)}): {line['text']}"] if problems else []
+
+
 def check_playthrough(output: str, shots: Path | None = None) -> list[str]:
     """What is wrong with a play-through's output (and its screenshots in ``shots``); empty when it passed."""
     problems = [f"error in the log: {line.strip()}" for line in ERROR_LINE.findall(output)]
+    problems += check_exit(output)
     walked = WALK_LINE.search(output)
     if walked is None:
         problems.append("no '[Play] walked' line (the run did not get to the walk)")
     elif float(walked["m"]) < MIN_WALK_M:
         problems.append(f"walked {walked['m']} m with W held, less than {MIN_WALK_M} m")
-    if REPORT_LINE.search(output) is None:
-        problems.append("no '[Play] report' line (the run did not reach the report)")
+    problems += check_report(output)
+    if PASSED_LINE.search(output) is None:
+        problems.append("no '[Play] passed' line (the play-through did not finish)")
     if shots is not None:
         for name in REQUIRED_SHOTS:
             file = shots / name
             if not file.is_file() or file.stat().st_size == 0:
                 problems.append(f"screenshot {name} is missing or empty in {shots}")
+            elif (size_px := png_size(file)) != SHOT_SIZE:
+                got = "not a PNG" if size_px is None else f"{size_px[0]}x{size_px[1]}"
+                problems.append(f"screenshot {name} is {got}, not {SHOT_SIZE[0]}x{SHOT_SIZE[1]}")
     return problems
 
 
@@ -226,7 +318,12 @@ def main(argv: list[str] | None = None) -> int:
     play = sub.add_parser("playthrough", help="run the scripted play-through of a build and check its log")
     play.add_argument("--shots", type=Path, help="the folder of the screenshots (also gets log.txt); then required")
     play.add_argument("cmd", nargs=argparse.REMAINDER, help="the command, after --")
+    log = sub.add_parser("exit-log", help="check that the runs of a saved log closed without a crash")
+    log.add_argument("file", type=Path)
+    log.add_argument("--runs", type=int, default=1, help="how many runs the log holds")
     args = parser.parse_args(argv)
+    if args.command == "exit-log":
+        return exit_log(args.file, args.runs)
     if args.command == "size":
         return size(args.folder)
     command = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd

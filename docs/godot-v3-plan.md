@@ -39,7 +39,7 @@ in C#: cases C01, C02, C05, C06, C07, C11 and emergencies E01, E04 (7 station ty
 with its ladder, `lv_panel_460`, `ir_panel` with the thermal camera, `switchgear_bay`, `fire_cabinet`,
 `control_room` with SCADA), 5 cases per run drawn by seed within the subset (the same draw as v1's
 `?release=v2.0`), third person with `V` for first person, the task panel, Guide me, report, sound, "Reduce
-flashing". The other cases (C03, C04, C08, C09, C10, C12, E02, E03) follow in 3.0.x (T-297, T-298). v1 (`/play/`) is the reference for looks and behaviour,
+flashing". The other cases (C03, C04, C08, C09, C10, C12, E02, E03) follow in 3.0.x: their stations (T-297) and rules (T-298) are built, and `--release=` plays the whole pool; the default stays `v2.0`. v1 (`/play/`) is the reference for looks and behaviour,
 the C# rules (with trace parity to `game.js`) for the rules.
 
 **Version 3.1.0 (VR):** the same game on Quest standalone and PC VR, following the VR MVP design: first person,

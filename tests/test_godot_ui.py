@@ -99,11 +99,31 @@ def test_controls_equal_help_js():
     assert godot == help_js
 
 
+def test_zone_legend_equals_help_js():
+    js = (ROOT / "web" / "js" / "help.js").read_text(encoding="utf-8")
+    block = re.search(r"const MEANING = \{(.*?)\};", js, re.S).group(1)
+    meaning = re.findall(r'(\w+): "([^"]+)"', block)
+    cs = (UI / "Models" / "RunScreenModels.cs").read_text(encoding="utf-8")
+    godot = [(zone.lower(), text) for zone, text in re.findall(r'new ZoneLine\(Zone\.(\w+), "([^"]+)"\)', cs)]
+    assert len(meaning) == 3
+    assert godot == meaning
+
+
+def test_option_labels_equal_index_html():
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    cs = (UI / "Models" / "StartModel.cs").read_text(encoding="utf-8")
+    names = ("OptionsHeading", "ThirdPersonLabel", "FirstPersonLabel", "SoundLabel", "GuideLabel", "ReduceFlashLabel")
+    for name in names:
+        text = re.search(rf'\b{name} = "([^"]+)"', cs).group(1)
+        assert page.count(text) >= 2, f"{name}: not on the start and the pause screen of version 1"
+
+
 def test_settings_keys_equal_v1():
     keys = {
         "audio.js": r'SOUND_STORAGE_KEY = "([^"]+)"',
         "flash.js": r'REDUCE_FLASH_STORAGE_KEY = "([^"]+)"',
         "taskpanel.js": r'TASK_PANEL_STORAGE_KEY = "([^"]+)"',
+        "controls.js": r'VIEW_STORAGE_KEY = "([^"]+)"',
     }
     models = "".join(p.read_text(encoding="utf-8") for p in (UI / "Models").glob("*.cs"))
     synth = (ROOT / "godot" / "src" / "Audio" / "Synth" / "SoundBank.cs").read_text(encoding="utf-8")

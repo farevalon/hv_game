@@ -126,14 +126,15 @@ namespace HvGame.Rules.Tests
         };
 
         /// <summary>
-        /// T-357: main.js's viewfinder composition, thermal.js <c>viewfinderViewFor</c> and <c>viewfinderSpotRadius</c>
-        /// as recorded in viewmodels.json, equals <see cref="Thermal.ViewfinderViewFor"/> and
-        /// <see cref="Thermal.ViewfinderSpotRadius"/>.
+        /// T-357: main.js's viewfinder composition, thermal.js <c>viewfinderViewFor</c>, <c>viewfinderSpotRadius</c>
+        /// and <c>VIEWFINDER_CROP</c> (T-368) as recorded in viewmodels.json, equals <see cref="Thermal.ViewfinderViewFor"/>,
+        /// <see cref="Thermal.ViewfinderSpotRadius"/> and <see cref="Thermal.ViewfinderCrop"/>.
         /// </summary>
         [Test]
         public void TheViewfinderViewIsMainJsComposition()
         {
             var composition = Fixture["viewfinderComposition"]!;
+            Assert.That(Thermal.ViewfinderCrop, Is.EqualTo(composition.Value<double>("crop")).Within(TraceJson.Tolerance), "VIEWFINDER_CROP");
             var rows = composition["views"]!.ToList();
             Assert.That(rows.Count, Is.GreaterThanOrEqualTo(10));
             foreach (var row in rows)

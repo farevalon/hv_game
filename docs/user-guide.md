@@ -517,14 +517,15 @@ model, the worker's PPE colours and ladder pose, VR and touch come in later vers
   sizes have not been checked yet.
 - The first load downloads the player (up to 40 MB). The browser caches it for later visits.
 
-## Version 3 (Godot, Windows)
+## Version 3 (Godot, desktop)
 
-Version 3 is a Windows program made with the Godot engine. It runs without a browser. It is **in development and not
+Version 3 is a program for Windows and Linux, made with the Godot engine. It runs without a browser. It is **in development and not
 released**: you can try the current build, but parts are missing and it can change at any time.
 
 A run works as on `/play/`: five stations and one emergency, drawn by a seed. The rules, texts, distances, clocks and
-penalties are the same. The build plays the stations of release v2.0: cases C01, C02, C05, C06, C07 and C11, and
-emergencies E01 and E04. [Versions](versions.md) compares it with versions 1 and 2.
+penalties are the same. The build has all 12 cases and four emergencies. It starts with the smaller release v2.0: cases
+C01, C02, C05, C06, C07 and C11, and emergencies E01 and E04. To draw from all cases, start it from a terminal in its
+folder with `HvGame.exe -- --release=` (nothing after the equals sign; on Linux see [below](#getting-the-linux-build)). [Versions](versions.md) compares it with versions 1 and 2.
 
 ### Getting the Windows build
 
@@ -559,16 +560,28 @@ The place of this folder and the log files (at most five) are Godot's documented
 ([data paths](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html),
 [logging](https://docs.godotengine.org/en/stable/tutorials/scripting/logging.html)); the game does not change them.
 
+### Getting the Linux build
+
+The same workflow run has the artifact **godot-linux** (64-bit, Ubuntu 22.04 or newer: `ldd --version`
+must show 2.34 or higher). Unzip it into a new folder, then in a terminal in that folder:
+
+```bash
+chmod +x HvGame.x86_64      # the zip loses this permission
+./HvGame.x86_64             # all cases: ./HvGame.x86_64 -- --release=
+```
+
+Your options and the log files are in `~/.local/share/godot/app_userdata/HV Safety Trainer`.
+
 ### Starting a run (version 3)
 
-The start screen lists the five stations, the controls and three options: **Sound**, **Guide me** and **Reduce
-flashing**. The game remembers them. The view always starts in third person.
+The start screen lists the five stations, the controls and the options: the view, **Sound**, **Guide me** and **Reduce
+flashing**. They are on the pause screen too, and the game remembers them.
 
 - The game always opens with seed 42. For another route, type a number into **Seed** and click **Use this seed**.
 - Click **Start**, then click into the view to look around with the mouse.
 - **Restart this route** and **New random route** are on the pause screen and in the report. The report also has
   **Copy seed**.
-- To quit, press `Esc` and close the window. The run is not saved.
+- To quit, click **Quit** on the start screen, the pause screen (`Esc`) or the report. The run is not saved.
 
 With the same seed you get the same route as on `/play/?seed=42&release=v2.0`.
 
@@ -578,7 +591,7 @@ The keys are the same as in the [table for `/play/`](#controls), with these diff
 
 - After you close a panel, click into the view again to look around with the mouse.
 - `T` hides or shows the task panel. No legend replaces it.
-- Switching to another window does not pause the game: press `Esc` first.
+- Switching to another window pauses the game.
 
 A gamepad is bound too, but it is not part of the tests: left stick moves (press it to walk faster), right stick looks, `A`
 acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons change the tool, `Back` changes the view,
@@ -586,37 +599,22 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 
 ### Known limits (version 3)
 
-- **No play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's play
+- **No full play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's full play
   test and the release v3.0.0 are still open.
-- **No crosshair, outline or prompt.** `E` and `X` act on what is in the middle of the view. If nothing is there, `E`
-  still does the current step when you stand close enough to its part. The task panel says what to do.
-- **No equipment information.** `E` on a cabinet or another housing does not tell you what it is.
-- **No beacon at the next station.** Follow the yellow line. In an emergency the game says "blue beacon", but there is
-  none: go to the control kiosk near the entrance.
-- **No marker above the part** you need for the current step. Read the step in the task panel.
-- **No Guide me markers** above the stations. The numbers are only in the task panel's route list.
-- **Options only on the start screen.** Sound, Guide me and **Reduce flashing** are not on the pause screen (`M` still
-  switches the sound). If flashing light bothers you, tick **Reduce flashing** before you start.
-- **No icons in the status panel** for the PPE you wear, the view and the sound. Press `I` to see what you wear.
-- **No zone patterns.** The distance meter shows the zone's colour, symbol and word, but no hatched bar.
-- **No hum or buzz.** The transformer and the 24 kV parts are silent, so do not rely on your ears near live parts. Watch
-  the distance meter. Alarms, warnings and the siren work.
-- **The worker does not show your PPE** or the tool in your hand.
-- **No ladder pose or fall** of the worker.
-- **No lightning arc.** An electrocution shows the flash and a fade to black.
-- **The alarm lamp does not blink** at the kiosk.
-- **The lights stay on in an outage.**
-- **The SCADA screen is blank in the scene.** Press `E` on it to read it as a list.
-- **The C06 heat map has no temperature scale.**
-- **Other stations** (C03, C04, C08, C09, C10, C12), VR and the safety assistant are not in the build.
+- **Worker:** the worker does not show the PPE you wear or the tool in your hand, and has no ladder pose or fall. An
+  electrocution shows the flash and a fade to black, without the lightning arc.
+- **Kiosk:** the SCADA screen is blank in the scene. Press `E` on it to read it as a list.
+- **C06:** the heat map has no temperature scale.
+- **Alarm and outage:** the kiosk's alarm lamp does not blink, and the lights stay on in an outage.
+- **VR and the safety assistant** are not in the build.
 
 ## Privacy and cost
 
 - The game runs entirely in your browser. **No data leaves your computer**: no accounts, no tracking, no scores
   sent anywhere. On GitHub Pages it makes **no AI (LLM) calls** and costs nothing to play.
-- Version 3 (Windows) also sends nothing. It keeps your options and a few log files (seeds, cases, game messages; no
-  name) in your Windows user folder, which you can delete: see
-  [Getting the Windows build](#getting-the-windows-build).
+- Version 3 also sends nothing. It keeps your options and a few log files (seeds, cases, game messages; no
+  name) in your user folder, which you can delete: see [Windows](#getting-the-windows-build) and
+  [Linux](#getting-the-linux-build).
 - **Exception: the safety assistant (version 1.1)**, only on a trainer's server. When you ask the blue flame, your
   question and your run's results (no name) go to that server and to OpenRouter; the trainer pays a fraction of a
   cent per question. See [Safety assistant](#safety-assistant-the-blue-flame-version-11).

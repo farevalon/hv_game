@@ -32,7 +32,7 @@ namespace HvGame.Ui
                 _failures++;
             }
             GD.Print(_failures == 0 ? "[UiSmoke] all panels ok" : $"[UiSmoke] {_failures} failure(s)");
-            GetTree().Quit(_failures == 0 ? 0 : 1);
+            _ = HvGame.Run.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
         }
 
         private void Check(string name, bool ok, string detail = "")
@@ -73,6 +73,13 @@ namespace HvGame.Ui
             ui.Command(UiKey.Mute);
             Check("mute", ui.Audio.Muted && !settings.Sound);
             ui.Command(UiKey.Mute);
+
+            ui.Viewfinder = () => Thermal.ViewfinderViewFor(new[] { new ViewfinderSpot("L2", 0.5, 0.5, 0.05, 95) }, 20, false);
+            ui.Refresh(0.016);
+            Check("viewfinder", ui.LayerOf(UiLayer.Viewfinder).Visible);
+            ui.Viewfinder = null;
+            ui.Refresh(0.016);
+            Check("viewfinder hides", !ui.LayerOf(UiLayer.Viewfinder).Visible);
 
             ui.Command(UiKey.Inventory);
             ui.Refresh(0.016);

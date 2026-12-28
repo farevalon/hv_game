@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using Godot;
 using HvGame.Player;
@@ -29,6 +30,9 @@ namespace HvGame.Run
 
         /// <summary>The desktop rig.</summary>
         public DesktopRig Rig { get; private set; } = null!;
+
+        /// <summary>The cues in the scene, or null before <see cref="Connect"/>.</summary>
+        public WorldCues? Cues { get; private set; }
 
         /// <summary>The built stations in route order (null = unbuilt template).</summary>
         public IReadOnlyList<BuiltStation?> Stations => _stations;
@@ -60,8 +64,9 @@ namespace HvGame.Run
         /// Runs <paramref name="ui"/> over this world (T-338; attach the UI to <see cref="RunPlan.Game"/> first): the
         /// UI's <c>BlocksPlay</c> becomes the one pause state of <see cref="Actions"/> (dt = 0 and no play keys while a
         /// dialog is open), the UI keys of the InputMap layer go to <see cref="UiRoot.Command"/>, E on the kiosk screen
-        /// opens the SCADA view, and the HUD and sound read the last rule result and the listener (feet x/z and the
-        /// camera's right vector).
+        /// opens the SCADA view, the HUD and sound read the last rule result and the listener (feet x/z and the
+        /// camera's right vector), and the thermographic camera's viewfinder follows the camera (C12). The aiming help, the cues in the
+        /// scene and the run's hum and buzz start here (T-369).
         /// </summary>
         public void Connect(UiRoot ui)
         {
@@ -78,6 +83,26 @@ namespace HvGame.Run
                 var right = Rig.Camera.GlobalBasis.X;
                 return (Actions.X, Actions.Z, right.X, right.Z);
             };
+            ui.Viewfinder = () =>
+            {
+                if (!IsInstanceValid(this) || !Rig.IsInsideTree())
+                {
+                    return null;
+                }
+                var camera = Rig.Camera;
+                var size = camera.GetViewport().GetVisibleRect().Size;
+                (double, double, double) V(Vector3 v) => (v.X, v.Y, v.Z);
+                return ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(camera.GlobalPosition),
+                    V(camera.GlobalBasis.X), V(camera.GlobalBasis.Y), V(-camera.GlobalBasis.Z), camera.Fov, size.X / Math.Max(1, size.Y)));
+            };
+            void SetView(ViewMode view) => Actions.View = Actions.AllowThirdPerson ? view : ViewMode.First;
+            SetView(ui.Settings.View); // the stored choice; V and the options change it (T-370)
+            Actions.ViewToggled += view => ui.Settings.View = view;
+            ui.ViewChosen = SetView;
+            ui.Aim = () => IsInstanceValid(this) ? (Rig.AimedHit, Rig.AimedScreen, Actions.X, Actions.Z) : null;
+            ui.Audio.AddRunAmbient(Run);
+            Cues = WorldCues.For(this, ui);
+            AddChild(Cues);
         }
 
         private void Wire()
@@ -116,34 +141,55 @@ namespace HvGame.Run
             }
         }
 
-        /// <summary>scene.js:174-181: sky 0xbfd4e6, linear fog 14-32 m, hemisphere sky/ground light and the sun.</summary>
+        /// <summary>
+        /// scene.js:159-187: sky 0xbfd4e6, linear fog 14-32 m, the hemisphere light and the sun, in Godot's units
+        /// (<see cref="SceneLight"/>). No reflected background: v1 has no environment map.
+        /// </summary>
         private void AddEnvironment()
         {
             var env = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = Materials.Srgb(0xbfd4e6),
+                BackgroundColor = Materials.Displayed(SceneLight.Sky),
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = Materials.Srgb(0xa9b2bd), // between the hemisphere's 0xe8f1ff sky and 0x6b6250 ground
-                AmbientLightEnergy = 1.0f,
+                AmbientLightColor = Materials.FromLinear(SceneLight.Ambient),
+                AmbientLightEnergy = 1,
+                ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
                 TonemapMode = Godot.Environment.ToneMapper.Aces,
-                TonemapExposure = 1.05f,
+                TonemapExposure = (float)SceneLight.Exposure,
+                TonemapWhite = (float)SceneLight.White,
+                AdjustmentEnabled = true, // neutral values; makes the renderer tone-map after all lights are summed
                 FogEnabled = true,
                 FogMode = Godot.Environment.FogModeEnum.Depth,
-                FogLightColor = Materials.Srgb(0xbfd4e6),
-                FogDepthBegin = 14,
-                FogDepthEnd = 32,
+                FogLightColor = Materials.Displayed(SceneLight.Sky),
+                FogDepthBegin = (float)SceneLight.FogStart,
+                FogDepthEnd = (float)SceneLight.FogEnd,
             };
             AddChild(new WorldEnvironment { Name = "Environment", Environment = env });
             var sun = new DirectionalLight3D
             {
                 Name = "Sun",
-                LightColor = Materials.Srgb(0xfff4e0),
-                LightEnergy = 1.6f,
+                LightColor = Materials.Srgb(SceneLight.Sun),
+                LightEnergy = (float)SceneLight.SunEnergy,
                 ShadowEnabled = true,
             };
-            sun.Transform = new Transform3D(Basis.Identity, new Vector3(7, 14, 5)).LookingAt(Vector3.Zero, Vector3.Up); // scene.js:178
+            var (x, y, z) = SceneLight.SunPosition;
+            sun.Transform = new Transform3D(Basis.Identity, new Vector3((float)x, (float)y, (float)z)).LookingAt(Vector3.Zero, Vector3.Up);
             AddChild(sun);
+            // The hemisphere light's gradient over the ambient mean: more from above, less from below.
+            foreach (var above in new[] { true, false })
+            {
+                AddChild(new DirectionalLight3D
+                {
+                    Name = above ? "HemisphereSky" : "HemisphereGround",
+                    LightColor = Materials.FromLinear(SceneLight.HemisphereGradient),
+                    LightEnergy = 1,
+                    LightNegative = !above,
+                    LightSpecular = 0,
+                    ShadowEnabled = false,
+                    RotationDegrees = new Vector3(above ? -90 : 90, 0, 0), // a light shines along its -z
+                });
+            }
         }
     }
 }

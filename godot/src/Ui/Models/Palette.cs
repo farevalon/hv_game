@@ -35,6 +35,9 @@ namespace HvGame.Ui
         /// <summary>palette.js <c>PANEL_ALPHA</c>: opacity of the HUD, task panel and dialog backgrounds.</summary>
         public const double PanelAlpha = 0.97;
 
+        /// <summary>Opacity of the panel colour behind an open dialog (style.css <c>--bg</c>).</summary>
+        public const double BackdropAlpha = 0.72;
+
         /// <summary>palette.js <c>FILL_ALPHA</c>: opacity of the message line and prompt fills.</summary>
         public const double FillAlpha = 0.95;
 
@@ -109,6 +112,8 @@ namespace HvGame.Ui
             ["message--success"] = new Style("fill-success", "text"),
             ["message--warning"] = new Style("zone-vicinity", "panel"),
             ["message--danger"] = new Style("fill-danger", "text"),
+            ["aim-prompt"] = new Style("panel", "text"),
+            ["aim-prompt--action"] = new Style("fill-info", "text"),
             ["zone-safe"] = new Style(null, "zone-safe"),
             ["zone-vicinity"] = new Style(null, "zone-vicinity"),
             ["zone-live"] = new Style(null, "zone-live"),

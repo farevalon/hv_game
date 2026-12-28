@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using HvGame.Player;
 using HvGame.Rules;
@@ -58,7 +59,14 @@ namespace HvGame.Ui
         /// </summary>
         public static double GameOverReportDelaySeconds => RulesGame.DeathSeconds + 0.3;
 
+        /// <summary>
+        /// How long the buttons that end the run are ignored after they appear (report, confirmation): longer than a
+        /// double-click (500 ms), whose second click would otherwise hit a button nobody has seen.
+        /// </summary>
+        public const double GuardSeconds = 0.6;
+
         private readonly RulesGame _game;
+        private double _guard;
         private readonly UserSettings _settings;
         private ChooseStep? _question;
         private int? _picked;
@@ -100,6 +108,12 @@ namespace HvGame.Ui
         /// <summary>The message line (the only place a rules <c>say</c> shows).</summary>
         public MessageLog Messages { get; } = new MessageLog();
 
+        /// <summary>The message on screen, or null: main.js hides the message line with the HUD when the report opens.</summary>
+        public Message? MessageShown => Dialog == Dialog.Report ? null : Messages.Current;
+
+        /// <summary>The confirmation open on the pause screen.</summary>
+        public PauseConfirm PauseConfirm { get; private set; }
+
         /// <summary>The task panel is shown (T toggles; stored).</summary>
         public bool TaskPanelOn { get; private set; }
 
@@ -122,6 +136,9 @@ namespace HvGame.Ui
         /// <summary>Raised when the player asks for a new run: same seed (restart) or a new one (null).</summary>
         public event Action<long?>? RunRequested;
 
+        /// <summary>Raised when the player quits the game.</summary>
+        public event Action? QuitRequested;
+
         /// <summary>Raised when Start is pressed on the start screen.</summary>
         public event Action? Started;
 
@@ -137,11 +154,23 @@ namespace HvGame.Ui
         /// <summary>The Guide-me labels of the stations (for the world's markers); empty when Guide me is off.</summary>
         public IReadOnlyList<GuideLabel> GuideLabels => Guide ? TaskPanel.GuideLabels(_game) : new List<GuideLabel>();
 
+        /// <summary>
+        /// The labels of the markers in the scene: <see cref="GuideLabels"/> from Start until the run ends (main.js).
+        /// </summary>
+        public IReadOnlyList<GuideLabel> GuideMarks =>
+            Guide && Dialog != Dialog.Start && !_game.Finished ? GuideLabels : Array.Empty<GuideLabel>();
+
         /// <summary>The SCADA view now.</summary>
         public ScadaView ScadaNow => ScadaView.Of(Scada.Model(_game));
 
         /// <summary>The pause screen now.</summary>
         public PauseModel PauseNow => PauseModel.Of(_game, RunLabel);
+
+        /// <summary>
+        /// T and M switch the task panel and the sound: not on the start screen, during a question or once the run is
+        /// finished (main.js keydown).
+        /// </summary>
+        public bool SwitchKeys => Dialog != Dialog.Start && Dialog != Dialog.Question && !_game.Finished;
 
         /// <summary>The start screen.</summary>
         public StartModel StartNow => StartModel.Of(_game.Pool, Seed, Release);
@@ -153,6 +182,7 @@ namespace HvGame.Ui
         public void Tick(double dt)
         {
             Messages.Tick(dt);
+            _guard = Math.Max(0, _guard - Math.Max(0, dt));
             if (_pendingReport is { } report)
             {
                 _reportDelay -= Math.Max(0, dt);
@@ -182,6 +212,7 @@ namespace HvGame.Ui
                 return;
             }
             Open(Dialog.None);
+            Say("Follow the yellow line to station 1. Watch the distance meter (top right).", "info", 6); // main.js ui.start
             Started?.Invoke();
         }
 
@@ -262,7 +293,7 @@ namespace HvGame.Ui
             _game.NextCase();
         }
 
-        /// <summary>Esc: closes inventory and SCADA, opens or closes the pause screen.</summary>
+        /// <summary>Esc: closes inventory and SCADA, cancels an open confirmation, opens or closes the pause screen.</summary>
         public void Escape()
         {
             switch (Dialog)
@@ -271,12 +302,61 @@ namespace HvGame.Ui
                 case Dialog.Scada:
                     Open(Dialog.None);
                     break;
+                case Dialog.Pause when PauseConfirm != PauseConfirm.None:
+                    CancelPause(); // ui.js pauseEscape: the confirmation first, then the screen
+                    break;
                 case Dialog.Pause:
                     Open(Dialog.None);
                     break;
                 case Dialog.None when !_game.Finished:
                     Open(Dialog.Pause);
                     break;
+            }
+        }
+
+        /// <summary>A button of the pause screen that would lose the run: ask first.</summary>
+        public void AskPause(PauseConfirm confirm)
+        {
+            if (Dialog == Dialog.Pause)
+            {
+                PauseConfirm = confirm;
+                _guard = GuardSeconds; // "Yes" appears where the pressed button was
+            }
+        }
+
+        /// <summary>Cancel: back to the pause screen's buttons.</summary>
+        public void CancelPause() => PauseConfirm = PauseConfirm.None;
+
+        /// <summary>Yes: do what the open confirmation asks (not within <see cref="GuardSeconds"/> of asking).</summary>
+        public void ConfirmPause()
+        {
+            if (_guard > 0)
+            {
+                return;
+            }
+            switch (PauseConfirm)
+            {
+                case PauseConfirm.Restart:
+                    Restart();
+                    break;
+                case PauseConfirm.NewRoute:
+                    NewRoute();
+                    break;
+                case PauseConfirm.Quit:
+                    Quit();
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// The window lost the focus: play pauses (T-369), as main.js pauses when the browser takes the pointer lock. An
+        /// open dialog stays, and coming back does not resume by itself.
+        /// </summary>
+        public void FocusLost()
+        {
+            if (Dialog == Dialog.None && !_game.Finished)
+            {
+                Open(Dialog.Pause);
             }
         }
 
@@ -296,7 +376,7 @@ namespace HvGame.Ui
                 case UiKey.Pause:
                     Escape();
                     return true;
-                case UiKey.TaskPanel when Dialog != Dialog.Start:
+                case UiKey.TaskPanel when SwitchKeys:
                     ToggleTaskPanel();
                     Say(TaskPanelOn ? "Task panel on (T)." : "Task panel off (T).");
                     return true;
@@ -323,10 +403,34 @@ namespace HvGame.Ui
         }
 
         /// <summary>Restart this route (same seed) from the pause screen or the report.</summary>
-        public void Restart() => RunRequested?.Invoke(Seed);
+        public void Restart()
+        {
+            if (!Guarded)
+            {
+                RunRequested?.Invoke(Seed);
+            }
+        }
 
         /// <summary>A new random route.</summary>
-        public void NewRoute() => RunRequested?.Invoke(null);
+        public void NewRoute()
+        {
+            if (!Guarded)
+            {
+                RunRequested?.Invoke(null);
+            }
+        }
+
+        /// <summary>Quit the game (start screen and report at once, the pause screen after its confirmation).</summary>
+        public void Quit()
+        {
+            if (!Guarded)
+            {
+                QuitRequested?.Invoke();
+            }
+        }
+
+        /// <summary>The report has just opened: a double press on the last summary must not leave it unread.</summary>
+        private bool Guarded => Dialog == Dialog.Report && _guard > 0;
 
         /// <summary>Say something on the message line from the UI (e.g. "Sound off (M).").</summary>
         public void Say(string text, string kind = "info", double seconds = 2) =>
@@ -342,6 +446,17 @@ namespace HvGame.Ui
                 case "say":
                     Messages.Add(e.Args[0] as string ?? "", e.Args.Count > 1 ? e.Args[1] as string : null,
                         e.Args.Count > 2 && e.Args[2] is double s ? s : (double?)null, StationNumber());
+                    break;
+                case "emergency": // the rules give no text here: main.js writes the alarm
+                    var seconds = Math.Floor(e.Arg<double>(1) + 0.5).ToString(CultureInfo.InvariantCulture); // Math.round
+                    Say($"{e.Arg<Emergency>(0).Alarm} Go to the control kiosk: {seconds} s.", "danger", 7);
+                    break;
+                case "held":
+                    if (e.Args[0] is string held)
+                    {
+                        var slot = _game.ToolSlots.ToList().IndexOf(held) + 1;
+                        Say($"In hand ({slot}): {_game.Items[held].Label}. X uses it, Q: next tool.");
+                    }
                     break;
                 case "question":
                     if (e.Args.Count > 0 && e.Args[0] is ChooseStep step)
@@ -399,7 +514,12 @@ namespace HvGame.Ui
             }
         }
 
-        private void Open(Dialog dialog) => Dialog = dialog;
+        private void Open(Dialog dialog)
+        {
+            Dialog = dialog;
+            PauseConfirm = PauseConfirm.None;
+            _guard = dialog == Dialog.Report ? GuardSeconds : 0;
+        }
 
         private int StationNumber() => _game.Finished ? 0 : Math.Min(_game.CaseIndex, _game.Cases.Count - 1) + 1;
     }

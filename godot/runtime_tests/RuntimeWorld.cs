@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using HvGame.Rules;
+using HvGame.Ui;
 
 namespace HvGame.RuntimeTests
 {
@@ -20,6 +21,26 @@ namespace HvGame.RuntimeTests
         public static async Task Add(Node node)
         {
             Tree.Root.AddChild(node);
+            await PhysicsFrames(2);
+        }
+
+        /// <summary>
+        /// The main scene (seed 42) in the tree, with its options in <paramref name="settings"/> (new ones in memory by
+        /// default): the tests never touch the player's user://settings.cfg.
+        /// </summary>
+        public static async Task<Main> LoadMain(UserSettings? settings = null)
+        {
+            var main = GD.Load<PackedScene>("res://scenes/main.tscn").Instantiate<Main>();
+            main.Settings = settings ?? new UserSettings(new MemorySettingsStore());
+            await Add(main);
+            return main;
+        }
+
+        /// <summary>Presses and releases <paramref name="action"/> as the InputMap would report a key.</summary>
+        public static async Task Press(string action)
+        {
+            Tree.Root.PushInput(new InputEventAction { Action = action, Pressed = true });
+            Tree.Root.PushInput(new InputEventAction { Action = action, Pressed = false });
             await PhysicsFrames(2);
         }
 

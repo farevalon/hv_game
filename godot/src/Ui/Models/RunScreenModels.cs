@@ -54,6 +54,41 @@ namespace HvGame.Ui
             new ControlLine("task panel", "T"),
             new ControlLine("pause", "Esc"),
         };
+
+        /// <summary>The line above the zone legend (web/index.html; version 3's meter has no pattern yet).</summary>
+        public const string ZonesHeading = "Distance meter, top right (colour, symbol and word):";
+
+        /// <summary>
+        /// The distance meter's legend (help.js <c>zoneLegend</c>): the meter's own symbol, word (up to the first ":")
+        /// and colour of each zone, and what it means. Without v1's pattern words, as version 3 draws no pattern.
+        /// </summary>
+        public static readonly IReadOnlyList<ZoneLine> Zones = new[]
+        {
+            new ZoneLine(Zone.Safe, "outside every zone"),
+            new ZoneLine(Zone.Vicinity, "keep out unless your task needs it, then only with the PPE"),
+            new ZoneLine(Zone.Live, "never allowed: you are electrocuted"),
+        };
+    }
+
+    /// <summary>One line of the zone legend.</summary>
+    public sealed class ZoneLine
+    {
+        internal ZoneLine(Zone zone, string meaning)
+        {
+            var view = HudFormat.ZoneOf(zone);
+            Label = $"{view.Symbol} {view.Word.Split(':')[0].Trim()}";
+            ClassName = view.ClassName;
+            Meaning = meaning;
+        }
+
+        /// <summary>"⚠ VICINITY ZONE".</summary>
+        public string Label { get; }
+
+        /// <summary>The style class of the zone's colour.</summary>
+        public string ClassName { get; }
+
+        /// <summary>What it means.</summary>
+        public string Meaning { get; }
     }
 
     /// <summary>The run label of the start screen, the pause screen and the report ("seed 42, release v2.0").</summary>
@@ -62,6 +97,22 @@ namespace HvGame.Ui
         /// <summary>"seed N, release R" for a drawn release (taskpanel.js <c>runLabel</c>), or "seed N" without one.</summary>
         public static string Label(long seed, string? release) =>
             TaskPanel.RunLabel(seed, release);
+    }
+
+    /// <summary>The pause screen's open confirmation (ui.js <c>pauseConfirm</c>).</summary>
+    public enum PauseConfirm
+    {
+        /// <summary>No confirmation: the buttons show.</summary>
+        None,
+
+        /// <summary>Restart this route?</summary>
+        Restart,
+
+        /// <summary>A new random route?</summary>
+        NewRoute,
+
+        /// <summary>Quit the game? (version 3 only: a browser tab has its own close button.)</summary>
+        Quit,
     }
 
     /// <summary>
@@ -77,6 +128,27 @@ namespace HvGame.Ui
 
         /// <summary>ui.js <c>pauseConfirm("new")</c>.</summary>
         public const string NewRouteQuestion = "Start a new random route? Your progress in this run is lost.";
+
+        /// <summary>The question of the Quit button.</summary>
+        public const string QuitQuestion = "Quit the game? Your progress in this run is lost.";
+
+        /// <summary>The question of <paramref name="confirm"/>, or "".</summary>
+        public static string QuestionOf(PauseConfirm confirm) => confirm switch
+        {
+            PauseConfirm.Restart => RestartQuestion,
+            PauseConfirm.NewRoute => NewRouteQuestion,
+            PauseConfirm.Quit => QuitQuestion,
+            _ => "",
+        };
+
+        /// <summary>The confirming button of <paramref name="confirm"/>, or "".</summary>
+        public static string YesOf(PauseConfirm confirm) => confirm switch
+        {
+            PauseConfirm.Restart => "Yes, restart this route",
+            PauseConfirm.NewRoute => "Yes, new random route",
+            PauseConfirm.Quit => "Yes, quit",
+            _ => "",
+        };
 
         private PauseModel(string run, string station, string title, string goal, string step, string progress, string clocks)
         {

@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace HvGame.GodotTests
 {
     /// <summary>
-    /// T-296: the station plans of release v2.0. The StationData each gives equals what /play/ hands to game.js (every
+    /// T-296, T-355: the station plans. The StationData each gives equals what /play/ hands to game.js (every
     /// station recorded in tests/parity/traces, at every slot used there: live parts with their boxes and flags,
     /// targets with their boxes and facings, approach, ladder stands); every target a case's steps name exists; the
     /// geometry keeps v1's safety layout rules; effects move the barrier's footprint.
@@ -23,6 +23,12 @@ namespace HvGame.GodotTests
             "cabinet_24kv", "control_room", "switchgear_bay", "disconnector", "lv_panel_460", "ir_panel", "fire_cabinet",
         };
 
+        /// <summary>The station templates outside release v2.0 (T-297).</summary>
+        private static readonly string[] PoolTemplates =
+        {
+            "switchgear_ppe", "tester_bay", "ct_vt", "operating_area", "ir_disconnector", "victim",
+        };
+
         private static Pool Pool => PoolLoader.LoadFile(RepoData.CasesJson);
 
         private static Case CaseOf(Pool pool, string id) =>
@@ -31,22 +37,19 @@ namespace HvGame.GodotTests
         private static Slot SlotOf(Layout layout, JToken slot) =>
             slot.Type == JTokenType.String ? layout.EmergencySlot : layout.Slots[(int)slot];
 
-        /// <summary>Each distinct station recorded in the traces of release v2.0 (the full-pool traces of T-298 hold the
-        /// other templates too; T-297 builds them and drops this filter).</summary>
-        private static List<JObject> TraceStations()
+        /// <summary>
+        /// Each distinct station of the traces (all of them: release v2.0 and the full pool, so a template is compared at
+        /// every slot it stands at) whose template Godot builds (T-355).
+        /// </summary>
+        private static List<JObject> TraceStations(Pool pool)
         {
             var seen = new HashSet<string>();
             var stations = new List<JObject>();
             foreach (var file in Directory.GetFiles(Path.Combine(RepoData.Root, "tests", "parity", "traces"), "*.json"))
             {
-                var trace = JObject.Parse(File.ReadAllText(file));
-                if ((string?)trace["release"] != "v2.0")
+                foreach (var s in ((JArray)JObject.Parse(File.ReadAllText(file))["stations"]!).Cast<JObject>())
                 {
-                    continue;
-                }
-                foreach (var s in ((JArray)trace["stations"]!).Cast<JObject>())
-                {
-                    if (seen.Add(s.ToString()))
+                    if (StationPlan.Templates.Contains(CaseOf(pool, (string)s["case"]!).Station) && seen.Add(s.ToString()))
                     {
                         stations.Add(s);
                     }
@@ -61,22 +64,83 @@ namespace HvGame.GodotTests
         [Test]
         public void TheReleaseTemplatesAreBuilt()
         {
-            Assert.That(StationPlan.Templates, Is.EquivalentTo(ReleaseTemplates));
+            Assert.That(StationPlan.Templates, Is.EquivalentTo(ReleaseTemplates.Concat(PoolTemplates)));
             var pool = Pool;
             var release = pool.Releases!["v2.0"];
             foreach (var id in release.Cases.Concat(release.Emergencies))
             {
                 Assert.That(StationPlan.Templates, Does.Contain(CaseOf(pool, id).Station), id);
             }
+            Assert.That(pool.Cases.Cast<Case>().Concat(pool.Emergencies).Select(c => c.Station).Distinct(),
+                Is.EquivalentTo(StationPlan.Templates), "every case of the pool can be played");
+        }
+
+        /// <summary>
+        /// The effects of every trace, in its order, on Godot's plans: where an effect moved a target (C10 collapsing and
+        /// turned on the side), the plan gives the point the trace recorded. Facings are compared as directions: v1's
+        /// turned isolator handle (C11) shortens the vector it derives from the mesh.
+        /// </summary>
+        [Test]
+        public void TargetsMovedByEffectsEqualTheTraces()
+        {
+            var pool = Pool;
+            var moved = new HashSet<string>();
+            foreach (var file in Directory.GetFiles(Path.Combine(RepoData.Root, "tests", "parity", "traces"), "*.json"))
+            {
+                var trace = JObject.Parse(File.ReadAllText(file));
+                var plans = ((JArray)trace["stations"]!).Select(s =>
+                    StationPlan.For(CaseOf(pool, (string)s["case"]!), SlotOf(pool.Layout, s["slot"]!))).ToList();
+                foreach (var op in (JArray)trace["ops"]!)
+                {
+                    var events = (JArray)op["events"]!;
+                    var changes = (op["retarget"] as JArray)?.ToDictionary(r => (int)r["event"]!) ?? new();
+                    for (var i = 0; i < events.Count; i++)
+                    {
+                        if ((string?)events[i][0] != "effect")
+                        {
+                            continue;
+                        }
+                        var plan = plans[(int)events[i][1]!];
+                        var before = plan.GameTargets();
+                        plan.ApplyEffect((string)events[i][2]!);
+                        var now = plan.GameTargets();
+                        var where = $"{Path.GetFileName(file)} {plan.Case.Id} effect {events[i][2]}";
+                        if (!changes.TryGetValue(i, out var change))
+                        {
+                            Assert.That(now.All(t => (t.Value.X, t.Value.Y, t.Value.Z) == (before[t.Key].X, before[t.Key].Y,
+                                before[t.Key].Z)), Is.True, $"{where} moves nothing");
+                            continue;
+                        }
+                        foreach (var (name, e) in (JObject)change["targets"]!)
+                        {
+                            var a = now[name];
+                            Near(e!["x"], a.X, $"{where}: {name}.x");
+                            Near(e["y"], a.Y, $"{where}: {name}.y");
+                            Near(e["z"], a.Z, $"{where}: {name}.z");
+                            if (e["facing"] is { } f)
+                            {
+                                double fx = (double)f["x"]!, fz = (double)f["z"]!;
+                                Assert.That((fx * a.Facing!.X + fz * a.Facing.Z) / Math.Sqrt(fx * fx + fz * fz),
+                                    Is.EqualTo(1).Within(1e-6), $"{where}: {name} facing");
+                            }
+                        }
+                        if (plan.Case.Id == "C10")
+                        {
+                            moved.Add($"{events[i][2]} {now["victim"].Y:0.###}");
+                        }
+                    }
+                }
+            }
+            Assert.That(moved, Has.Count.EqualTo(2), "the collapse and the recovery position are in the traces");
         }
 
         [Test]
         public void StationDataEqualsTheTraces()
         {
             var pool = Pool;
-            var stations = TraceStations();
+            var stations = TraceStations(pool);
             Assert.That(stations.Select(s => CaseOf(pool, (string)s["case"]!).Station).Distinct(),
-                Is.EquivalentTo(ReleaseTemplates), "the traces record every release station");
+                Is.EquivalentTo(StationPlan.Templates), "the traces record every built station");
             foreach (var expected in stations)
             {
                 var id = $"{expected["case"]} at slot {expected["slot"]}";
@@ -207,14 +271,14 @@ namespace HvGame.GodotTests
             // T-296 review: C05's hidden full-size panel body stays an obstacle (footprint) and pulls the camera in,
             // but its collider must not stop the aim ray at its front face before the busbars (v1 never raycasts it).
             var pool = Pool;
-            foreach (var template in ReleaseTemplates)
+            foreach (var template in StationPlan.Templates)
             {
                 var kase = pool.Cases.Cast<Case>().Concat(pool.Emergencies).First(c => c.Station == template);
                 var plan = StationPlan.For(kase, kase is Emergency ? pool.Layout.EmergencySlot : pool.Layout.Slots[0]);
                 foreach (var part in plan.Parts)
                 {
-                    var expected = part.Kind != StationPartKind.Solid ? PhysicsLayers.None
-                        : part.Visible ? PhysicsLayers.Solid : PhysicsLayers.CameraOnly;
+                    var expected = part.Kind != StationPartKind.Solid && !part.Blocks ? PhysicsLayers.None
+                        : part.Visible && !part.Blocks ? PhysicsLayers.Solid : PhysicsLayers.CameraOnly;
                     Assert.That(part.ColliderLayer, Is.EqualTo(expected), $"{template}: {part.Name}");
                     Assert.That(part.ColliderLayer & PhysicsLayers.Aim, Is.Zero, "aim areas are not colliders");
                 }
@@ -241,11 +305,12 @@ namespace HvGame.GodotTests
             }
         }
 
-        [Test]
-        public void TheDisconnectorLadderStandsWhereC02Climbs()
+        [TestCase("C02")]
+        [TestCase("C09")]
+        public void TheLadderStandsWhereTheCaseClimbs(string id)
         {
             var pool = Pool;
-            var kase = CaseOf(pool, "C02");
+            var kase = CaseOf(pool, id);
             var plan = StationPlan.For(kase, pool.Layout.Slots[2]);
             var ladder = plan.Ladders.Single();
             Assert.That(ladder.Name, Is.EqualTo("ladder"));
@@ -254,6 +319,79 @@ namespace HvGame.GodotTests
             Assert.That(plan.Data().Stands!.ContainsKey("ladder"), Is.True);
             var target = plan.Targets.Single(t => t.Name == "ladder");
             Assert.That(target.Point.Y, Is.EqualTo(StationPlan.LadderTargetY));
+        }
+
+        [Test]
+        public void C04sLockerIsATargetThatBlocksThePlayer()
+        {
+            var pool = Pool;
+            var plan = StationPlan.For(CaseOf(pool, "C04"), pool.Layout.Slots[2]);
+            var locker = plan.Parts.Single(p => p.Name == "locker");
+            Assert.That(locker.Kind, Is.EqualTo(StationPartKind.Target));
+            Assert.That(plan.Obstacles().Count(), Is.EqualTo(3), "two panels and the locker (stations.js s.obstacles)");
+            Assert.That(plan.Obstacles(), Has.Some.Matches<Box>(b => b.Min.X == plan.WorldBox(locker).Min.X));
+        }
+
+        [Test]
+        public void C10sHitBoxFollowsTheCasualtyAndTheZoneBoxLeavesTheAim()
+        {
+            var pool = Pool;
+            var slot = pool.Layout.Slots[2]; // facing 0: local = world offsets
+            var plan = StationPlan.For(CaseOf(pool, "C10"), slot);
+            var data = plan.Data();
+            Assert.That(data.Live.Count(p => p.Victim), Is.EqualTo(1));
+            Assert.That(data.Live.Where(p => !p.Victim).All(p => !p.Deenergisable), Is.True, "the busbars stay live");
+            var hit = plan.Parts.Single(p => p.Name == "victim");
+            Assert.That(hit.Visible, Is.False);
+            Assert.That(hit.ColliderLayer, Is.EqualTo(PhysicsLayers.CameraOnly), "its aim area answers the ray");
+            Assert.That(plan.WorldBox(hit).Max.Y, Is.EqualTo(1.8).Within(1e-9), "standing");
+
+            var off = plan.ApplyEffect("isolator");
+            Assert.That(off.Select(e => (e.Node, e.Pose, e.Aim)), Is.EquivalentTo(new (string, CasualtyState?, bool?)[]
+            {
+                ("victim", CasualtyState.Down, null), ("casualty (still in contact)", null, false),
+            }));
+            var lying = plan.WorldBox(hit);
+            Assert.That(lying.Max.Y, Is.EqualTo(0.3).Within(1e-9));
+            Assert.That(lying.Max.Z, Is.EqualTo(slot.Z + 1.9).Within(1e-9), "clear of the approach point at 2.2 m");
+            Assert.That(plan.Obstacles(), Has.Some.Matches<Box>(b => b.Max.Z == lying.Max.Z), "the footprint moved too");
+
+            Assert.That(plan.ApplyEffect("victim").Single().Pose, Is.EqualTo(CasualtyState.Airway), "the check comes first");
+            Assert.That(plan.WorldBox(hit).Max.Z, Is.EqualTo(lying.Max.Z));
+            Assert.That(plan.ApplyEffect("victim").Single().Pose, Is.EqualTo(CasualtyState.Recovery));
+            Assert.That(plan.WorldBox(hit).Max.Y, Is.EqualTo(0.45).Within(1e-9));
+        }
+
+        [Test]
+        public void ShortingC03sSecondariesShowsTheLinksAndTakesTheMeterOff()
+        {
+            var pool = Pool;
+            var plan = StationPlan.For(CaseOf(pool, "C03"), pool.Layout.Slots[2]);
+            Assert.That(plan.Parts.Single(p => p.Name == "Shorting links").Visible, Is.False);
+            Assert.That(plan.ApplyEffect("terminal_box").Select(e => (e.Node, e.Visible)),
+                Is.EquivalentTo(new (string, bool?)[] { ("Shorting links", true), ("Meter", false) }));
+        }
+
+        [Test]
+        public void EarthingC09sTransformerShowsALeadToEveryFuse()
+        {
+            var pool = Pool;
+            var plan = StationPlan.For(CaseOf(pool, "C09"), pool.Layout.Slots[2]);
+            var leads = plan.Parts.Where(p => p.Group == "Earth leads").ToList();
+            Assert.That(plan.Groups.Single(g => g.Name == "Earth leads").Visible, Is.False, "no leads before the step");
+            var effect = plan.ApplyEffect("earth_point").Single();
+            Assert.That((effect.Node, effect.Visible), Is.EqualTo(("Earth leads", (bool?)true)));
+            var point = plan.Targets.Single(t => t.Name == "earth_point").Point;
+            var fuses = plan.Parts.Where(p => p.Label == "24 kV HV fuse").ToList();
+            Assert.That(leads.Select(p => p.To!.Value.X), Is.EquivalentTo(fuses.Select(f => f.X)), "one lead per phase");
+            foreach (var lead in leads)
+            {
+                Assert.That(lead.Visible, Is.True, "shown with its group");
+                Assert.That(Math.Abs(lead.X - point.X) + Math.Abs(lead.Y - point.Y) + Math.Abs(lead.Z - point.Z), Is.LessThan(0.1),
+                    "from the earth point");
+                Assert.That(fuses.Any(f => Math.Abs(f.X - lead.To!.Value.X) < 1e-9 && Math.Abs(f.Y - lead.To.Value.Y) < 0.05
+                    && Math.Abs(f.Z - lead.To.Value.Z) < 0.1), Is.True, "to the fuse");
+            }
         }
 
         [Test]
@@ -268,12 +406,14 @@ namespace HvGame.GodotTests
         }
 
         [Test]
-        public void UnbuiltTemplatesSayWhichTaskBuildsThem()
+        public void AnUnknownTemplateSaysWhichStationIsMissing()
         {
             var pool = Pool;
-            var c03 = CaseOf(pool, "C03");
-            var error = Assert.Throws<NotSupportedException>(() => StationPlan.For(c03, pool.Layout.Slots[0]));
-            Assert.That(error!.Message, Does.Contain("ct_vt").And.Contain("T-297"));
+            var json = JObject.Parse(File.ReadAllText(RepoData.CasesJson));
+            json["cases"]![0]!["station"] = "no_such_station";
+            var kase = PoolLoader.Load(json.ToString()).Cases[0];
+            var error = Assert.Throws<NotSupportedException>(() => StationPlan.For(kase, pool.Layout.Slots[0]));
+            Assert.That(error!.Message, Does.Contain("no_such_station").And.Contain(kase.Id));
         }
     }
 }

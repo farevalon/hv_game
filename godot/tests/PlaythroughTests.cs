@@ -11,7 +11,7 @@ namespace HvGame.GodotTests
 {
     /// <summary>
     /// T-301: the play-through bot of CI's Windows run, played here on the pure layers (<c>GameActions.Step</c> with
-    /// <see cref="ActionFrame"/>s, <c>UiFlow</c>, the rules) without Godot: it must reach the report of the v2.0 runs
+    /// <see cref="ActionFrame"/>s, <c>UiFlow</c>, the rules) without Godot: it must reach the report of v2.0 and full-pool runs
     /// with every step done right and no aim fallback (the pure aim always finds the target), so a failure in CI points
     /// at the Godot player, its input or its aim, not at the script.
     /// </summary>
@@ -24,15 +24,13 @@ namespace HvGame.GodotTests
             private readonly HashSet<string> _pressed = new();
             private Hit? _aimed;
 
-            public PureDriver(RunPlan run)
+            public PureDriver(RunPlan run, string? release)
             {
                 Actions = new GameActions(run);
-                Flow = new UiFlow(run.Game, run.Game.Seed, Release, new UserSettings(new MemorySettingsStore()));
+                Flow = new UiFlow(run.Game, run.Game.Seed, release, new UserSettings(new MemorySettingsStore()));
                 Actions.Blocks = () => Flow.BlocksPlay;
                 Actions.UiKeyPressed += (key, number) => Flow.Command(key, number);
             }
-
-            public const string Release = "v2.0";
 
             public GameActions Actions { get; }
 
@@ -96,7 +94,9 @@ namespace HvGame.GodotTests
                 var game = Flow.Game;
                 _aimed = new Hit(game.CaseIndex, target, target);
                 await Frames(1);
-                return game.ActionFor(_aimed, Actions.X, Actions.Z).Kind == "step";
+                var goal = game.Station!.Targets[target];
+                return Aiming.InReach(game, _aimed, goal.X, goal.Z, Actions.X, Actions.Z) // the rig's limit (T-369)
+                    && game.ActionFor(_aimed, Actions.X, Actions.Z).Kind == "step";
             }
 
             public Task Shot(string name) => Task.CompletedTask;
@@ -126,22 +126,37 @@ namespace HvGame.GodotTests
             }
         }
 
-        private static (PlaythroughBot Bot, PureDriver Driver, Report Report) PlaySeed(long seed)
+        private static (PlaythroughBot Bot, PureDriver Driver, Report Report) PlaySeed(long seed, string? release)
         {
             var pool = PoolLoader.LoadFile(RepoData.CasesJson);
-            var run = RunPlan.ForSeed(pool, seed, PureDriver.Release);
-            var driver = new PureDriver(run);
+            var run = RunPlan.ForSeed(pool, seed, release);
+            var driver = new PureDriver(run, release);
             var bot = new PlaythroughBot();
             var report = bot.Play(driver).GetAwaiter().GetResult();
             return (bot, driver, report);
         }
 
-        [TestCase(42)]
-        [TestCase(1)]
-        [TestCase(7)]
-        public void TheBotPlaysAV20RunToAPassedReport(long seed)
+        /// <summary>The seeds of the full-pool traces: between them every case and every emergency (T-297).</summary>
+        private static readonly long[] PoolSeeds = { 1, 3, 28, 30 };
+
+        [Test]
+        public void ThePoolSeedsPlayEveryCaseAndEmergency()
         {
-            var (bot, driver, report) = PlaySeed(seed);
+            var pool = PoolLoader.LoadFile(RepoData.CasesJson);
+            var played = PoolSeeds.SelectMany(s => RunPlan.ForSeed(pool, s).Game.Cases).Select(c => c.Id).Distinct();
+            Assert.That(played, Is.EquivalentTo(pool.Cases.Cast<Case>().Concat(pool.Emergencies).Select(c => c.Id)));
+        }
+
+        [TestCase(42, "v2.0")]
+        [TestCase(1, "v2.0")]
+        [TestCase(7, "v2.0")]
+        [TestCase(1, null)]
+        [TestCase(3, null)]
+        [TestCase(28, null)]
+        [TestCase(30, null)]
+        public void TheBotPlaysARunToAPassedReport(long seed, string? release)
+        {
+            var (bot, driver, report) = PlaySeed(seed, release);
             var lines = string.Join("\n", driver.Lines);
             Assert.That(driver.Flow.Dialog, Is.EqualTo(Dialog.Report), lines);
             Assert.That(report.GameOver || report.TimeUp, Is.False, lines);

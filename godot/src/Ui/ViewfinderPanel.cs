@@ -1,0 +1,100 @@
+#nullable enable
+
+using System;
+using Godot;
+using HvGame.Rules;
+
+namespace HvGame.Ui
+{
+    /// <summary>
+    /// The thermographic camera's live viewfinder (C12; hud.js <c>drawViewfinder</c>, thermal.js): the heat map in the
+    /// iron palette with the spot meter, the phase tags, the readout row and the colour scale, at the right edge over the
+    /// message line (v1 centres it there; here the status panel above is taller). Draws <see cref="ViewfinderModel"/>.
+    /// </summary>
+    public partial class ViewfinderPanel : Control
+    {
+        /// <summary>Height as a fraction of the view (hud.js:152).</summary>
+        private const float HeightShare = 0.34f;
+
+        private const float AboveMessages = 130;
+
+        private ImageTexture? _scale;
+        private ImageTexture? _heat;
+        private ViewfinderView? _view;
+
+        /// <summary>The panel, hidden until <see cref="Show(ViewfinderView)"/> gets a view.</summary>
+        public ViewfinderPanel()
+        {
+            Name = "Viewfinder";
+            MouseFilter = MouseFilterEnum.Ignore;
+            Visible = false;
+        }
+
+        /// <summary>Shows <paramref name="view"/>, or hides the viewfinder for null.</summary>
+        public void Show(ViewfinderView? view)
+        {
+            _view = view;
+            Visible = view != null;
+            if (view == null)
+            {
+                return;
+            }
+            var parent = GetParentAreaSize();
+            var height = Math.Max(1, parent.Y * HeightShare);
+            Size = new Vector2(height * ViewfinderModel.Width / ViewfinderModel.Height, height);
+            Position = new Vector2(parent.X - Size.X - UiTheme.SpaceM, Math.Max(0, parent.Y - AboveMessages - height));
+            var (w, h) = ViewfinderModel.Cells;
+            var image = Image.CreateFromData(w, h, false, Image.Format.Rgb8, ViewfinderModel.HeatMap(view));
+            if (_heat == null)
+            {
+                _heat = ImageTexture.CreateFromImage(image);
+            }
+            else
+            {
+                _heat.Update(image);
+            }
+            QueueRedraw();
+        }
+
+        public override void _Draw()
+        {
+            if (_view == null || _heat == null)
+            {
+                return;
+            }
+            const int w = ViewfinderModel.Width, h = ViewfinderModel.Height;
+            float imageW = ViewfinderModel.ImageWidth;
+            var k = Size.Y / h;
+            DrawSetTransform(Vector2.Zero, 0, new Vector2(k, k)); // canvas pixels of hud.js from here on
+            DrawRect(new Rect2(0, 0, w, h), UiTheme.Token("panel"));
+            DrawTextureRect(_heat, new Rect2(0, 0, imageW, h), false);
+            DrawRect(new Rect2(imageW / 2 - 14, h / 2f - 14, 28, 28), UiTheme.Token("text", 0.8), false, 2); // spot meter
+            if (_view.Spots.Count > 0)
+            {
+                DrawRect(new Rect2(0, h - 36 - Thermal.ReadoutFontPx - 4, imageW, Thermal.ReadoutFontPx + 10), UiTheme.Token("panel", 0.6));
+            }
+            _scale ??= ColourScale();
+            DrawTextureRect(_scale, new Rect2(imageW + 8, 30, 16, h - 60), false);
+            var font = GetThemeDefaultFont();
+            double Measure(string text, double px) => font.GetStringSize(text, HorizontalAlignment.Left, -1, (int)px).X;
+            foreach (var line in ViewfinderModel.Lines(_view, Measure))
+            {
+                var x = line.Centred ? line.X - Measure(line.Text, line.Px) / 2 : line.X;
+                var at = new Vector2((float)x, (float)line.Y);
+                DrawStringOutline(font, at, line.Text, HorizontalAlignment.Left, -1, line.Px, 4, UiTheme.Token("panel")); // legible on any heat
+                DrawString(font, at, line.Text, HorizontalAlignment.Left, -1, line.Px, UiTheme.Token(line.Token));
+            }
+        }
+
+        /// <summary>The colour scale, hottest at the top.</summary>
+        private static ImageTexture ColourScale()
+        {
+            var rgb = new byte[256 * 3];
+            for (var y = 0; y < 256; y++)
+            {
+                ViewfinderModel.ColourAt(1 - y / 255.0).CopyTo(rgb, y * 3);
+            }
+            return ImageTexture.CreateFromImage(Image.CreateFromData(1, 256, false, Image.Format.Rgb8, rgb));
+        }
+    }
+}

@@ -32,11 +32,15 @@
          out, so these tests need no Godot runtime. Keep the list in step with CLAUDE.md (Godot architecture). -->
     <Compile Include="../src/World/SiteDimensions.cs" Link="Game/World/SiteDimensions.cs" />
     <Compile Include="../src/World/Surface.cs" Link="Game/World/Surface.cs" />
+    <Compile Include="../src/World/SceneLight.cs" Link="Game/World/SceneLight.cs" />
+    <Compile Include="../src/World/SignArt.cs" Link="Game/World/SignArt.cs" />
     <Compile Include="../src/World/Look.cs" Link="Game/World/Look.cs" />
     <Compile Include="../src/World/PhysicsLayers.cs" Link="Game/World/PhysicsLayers.cs" />
     <Compile Include="../src/World/SitePlan.cs" Link="Game/World/SitePlan.cs" />
     <Compile Include="../src/Stations/StationPlan.cs" Link="Game/Stations/StationPlan.cs" />
     <Compile Include="../src/Stations/StationTemplates.cs" Link="Game/Stations/StationTemplates.cs" />
+    <Compile Include="../src/Stations/PoolStationTemplates.cs" Link="Game/Stations/PoolStationTemplates.cs" />
+    <Compile Include="../src/Stations/CasualtyFigure.cs" Link="Game/Stations/CasualtyFigure.cs" />
     <Compile Include="../src/Player/PlayerMotion.cs" Link="Game/Player/PlayerMotion.cs" />
     <Compile Include="../src/Player/ThirdPersonCamera.cs" Link="Game/Player/ThirdPersonCamera.cs" />
     <Compile Include="../src/Player/FootprintMover.cs" Link="Game/Player/FootprintMover.cs" />
@@ -44,5 +48,8 @@
     <Compile Include="../src/Player/GameActions.cs" Link="Game/Player/GameActions.cs" />
     <Compile Include="../src/Run/RunPlan.cs" Link="Game/Run/RunPlan.cs" />
     <Compile Include="../src/Run/Playthrough.cs" Link="Game/Run/Playthrough.cs" />
+    <Compile Include="../src/Run/RouteCues.cs" Link="Game/Run/RouteCues.cs" />
+    <Compile Include="../src/Player/Aiming.cs" Link="Game/Player/Aiming.cs" />
+    <Compile Include="../src/World/BoxEdges.cs" Link="Game/World/BoxEdges.cs" />
   </ItemGroup>
 </Project>

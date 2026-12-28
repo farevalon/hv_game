@@ -38,7 +38,7 @@ namespace HvGame.World
         /// <summary>scene.js <c>MAT.hazard</c>: HazardStripes, white (the C01 barrier rail).</summary>
         HazardStripes,
 
-        /// <summary>scene.js <c>chainLinkMaterial</c>: Fence_ChainLink, alpha-clipped wire mesh (fence panels, gate leaf).</summary>
+        /// <summary>scene.js <c>chainLinkMaterial</c>: Fence_ChainLink, alpha-blended wire mesh (fence panels, gate leaf).</summary>
         ChainLink,
     }
 
@@ -98,6 +98,12 @@ namespace HvGame.World
             Surface.HazardStripes or Surface.ChainLink => (1.0, 1.0, 1.0),
             _ => null,
         };
+
+        /// <summary>scene.js <c>CHAIN_LINK_COLOR</c>: the fence's wire.</summary>
+        public const uint ChainLinkColour = 0xc3c9ce;
+
+        /// <summary>scene.js <c>CHAIN_LINK_MIP_BOOST</c>: how much the wire's alpha grows per mip level.</summary>
+        public const double ChainLinkMipBoost = 0.6;
 
         /// <summary>The same grey without the texture (when the set is missing), linear RGB.</summary>
         public static (double R, double G, double B)? PlainLinear(Surface surface) => surface switch

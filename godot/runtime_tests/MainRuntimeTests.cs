@@ -22,21 +22,11 @@ namespace HvGame.RuntimeTests
     {
         private static async Task<Main> LoadMain()
         {
-            var main = GD.Load<PackedScene>("res://scenes/main.tscn").Instantiate<Main>();
-            await RuntimeWorld.Add(main);
+            var main = await RuntimeWorld.LoadMain();
             AssertThat(main.World).IsNotNull();
             AssertThat(main.Ui.Flow).IsNotNull();
             AssertThat(main.World!.Run.Game.Seed).IsEqual(Main.Seed);
             return main;
-        }
-
-        /// <summary>Presses and releases <paramref name="action"/> as the InputMap would report a key.</summary>
-        private static async Task Press(string action)
-        {
-            var root = RuntimeWorld.Tree.Root;
-            root.PushInput(new InputEventAction { Action = action, Pressed = true });
-            root.PushInput(new InputEventAction { Action = action, Pressed = false });
-            await RuntimeWorld.PhysicsFrames(2);
         }
 
         [TestCase]
@@ -57,19 +47,19 @@ namespace HvGame.RuntimeTests
             AssertThat(actions.Paused).IsFalse();
             AssertThat(game.RouteTime).IsLess(time); // the route clock runs in play
 
-            await Press(InputBindings.Pause);
+            await RuntimeWorld.Press(InputBindings.Pause);
             AssertThat(flow.Dialog).IsEqual(Dialog.Pause);
             AssertThat(actions.Paused).IsTrue();
             time = game.RouteTime;
             await RuntimeWorld.PhysicsFrames(5);
             AssertThat(game.RouteTime).IsEqual(time); // Esc pauses the rules (dt = 0)
 
-            await Press(InputBindings.Pause);
+            await RuntimeWorld.Press(InputBindings.Pause);
             AssertThat(flow.Dialog).IsEqual(Dialog.None);
-            await Press(InputBindings.Inventory);
+            await RuntimeWorld.Press(InputBindings.Inventory);
             AssertThat(flow.Dialog).IsEqual(Dialog.Inventory);
             AssertThat(actions.Paused).IsTrue();
-            await Press(InputBindings.Pause);
+            await RuntimeWorld.Press(InputBindings.Pause);
             AssertThat(flow.Dialog).IsEqual(Dialog.None);
         }
 

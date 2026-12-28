@@ -32,17 +32,35 @@ namespace HvGame
 
         private Pool? _pool;
         private string? _release;
-        private UserSettings? _settings;
         private bool _uiWired;
 
         /// <summary>The world of the current run, or null before the pool loaded.</summary>
         public Run.WorldRoot? World { get; private set; }
 
+        /// <summary>The player's options; set before the scene enters the tree to keep them elsewhere (runtime tests).</summary>
+        public UserSettings? Settings { get; set; }
+
         /// <summary>The UI over the world.</summary>
         public UiRoot Ui => GetNode<UiRoot>("UiLayer/UiRoot");
 
+        /// <summary>How the game ends, with the scene and the exit code: <see cref="Run.Shutdown.Quit"/> (replaced in tests).</summary>
+        public Func<Node, int, System.Threading.Tasks.Task> QuitWith { get; set; } = Run.Shutdown.Quit;
+
+        /// <summary>The window's close button ends the game like Quit does: through <see cref="Run.Shutdown"/> (T-367).</summary>
+        public override void _Notification(int what)
+        {
+            if (what == NotificationWMCloseRequest)
+            {
+                _ = QuitWith(this, 0);
+            }
+        }
+
+        /// <summary>From here on, also while <see cref="Run.Shutdown"/> waits, closing the window quits at once.</summary>
+        public override void _ExitTree() => GetTree().AutoAcceptQuit = true;
+
         public override void _Ready()
         {
+            GetTree().AutoAcceptQuit = false; // _Notification closes the window
             var smoke = OS.GetCmdlineUserArgs().Contains("--smoke");
             var status = GetNode<Label>("Hud/Status");
             try
@@ -64,7 +82,7 @@ namespace HvGame
                 GetNode<CanvasLayer>("Hud").Visible = false; // the UI's start screen takes over (a CanvasLayer, not a CanvasItem)
                 if (smoke)
                 {
-                    GetTree().Quit(0);
+                    _ = QuitWith(this, 0);
                 }
             }
             catch (Exception error)
@@ -73,7 +91,7 @@ namespace HvGame
                 status.Text = $"Could not load the case pool: {error.Message}";
                 if (smoke)
                 {
-                    GetTree().Quit(1);
+                    _ = QuitWith(this, 1);
                 }
             }
         }
@@ -86,7 +104,7 @@ namespace HvGame
         /// <c>--release=&lt;name&gt;</c> (default <see cref="DefaultRelease"/>, <c>--release=</c> for the whole pool) after
         /// the <c>--</c> of the command line; the spike's placeholder ground, sun and camera give way to it. With
         /// <c>--screenshot=&lt;file.png&gt;</c> it starts the run, saves the view after a few frames and quits (CI's look
-        /// at the site). Returns the <c>[World]</c> line it prints.
+        /// at the site; with <c>--sign-views</c> also its signs from close up). Returns the <c>[World]</c> line it prints.
         /// </summary>
         private string BuildWorld(Pool pool)
         {
@@ -96,7 +114,14 @@ namespace HvGame
             var seed = long.TryParse(Arg("seed"), out var s) ? s : Seed;
             _pool = pool;
             _release = Arg("release") is { } r ? (r.Length == 0 ? null : r) : DefaultRelease;
-            _settings ??= new UserSettings(new ConfigFileStore());
+            var screenshot = Arg("screenshot") is { Length: > 0 };
+            var scripted = ScriptedRun.Is(args);
+            Settings ??= new UserSettings(ScriptedRun.Store(args, () => new ConfigFileStore()));
+            Ui.PauseOnFocusLoss = !scripted;
+            if (screenshot)
+            {
+                Settings.Guide = true; // the markers above the stations are in the pictures
+            }
             foreach (var placeholder in new[] { "Ground", "Sun", "Camera" })
             {
                 GetNodeOrNull(placeholder)?.QueueFree();
@@ -104,7 +129,8 @@ namespace HvGame
             if (!_uiWired)
             {
                 _uiWired = true;
-                // A restart (same seed), a new route (null) or a typed seed: rebuild after the button's input is done.
+                // Quit; a restart (same seed), a new route (null) or a typed seed: rebuild after the button's input is done.
+                Ui.QuitRequested += () => _ = QuitWith(this, 0);
                 Ui.RunRequested += next => Callable.From(() => StartRun(next ?? StartModel.NewSeed(new Random()))).CallDeferred();
             }
             var line = StartRun(seed);
@@ -135,7 +161,7 @@ namespace HvGame
             var world = Run.WorldRoot.Build(run);
             World = world;
             // The UI first, then the world into the tree: the rig's _Ready already sees the start screen blocking play.
-            Ui.Attach(run.Game, seed, release, _settings!);
+            Ui.Attach(run.Game, seed, release, Settings!);
             world.Connect(Ui);
             AddChild(world);
             var line = $"[World] seed {seed} release {release ?? "(all)"}: " +
@@ -169,10 +195,51 @@ namespace HvGame
             }
             await Frames(30);
             Save(file.Replace(".png", "-station.png"));
+            if (OS.GetCmdlineUserArgs().Contains("--sign-views"))
+            {
+                await SignViews(file, world, Frames);
+            }
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);
             Save(file.Replace(".png", "-pause.png"));
-            GetTree().Quit(0);
+            _ = QuitWith(this, 0);
+        }
+
+        /// <summary>
+        /// With <c>--sign-views</c>: the site's signs from 1.6 m in front, without the UI, as <c>-sign-*.png</c>
+        /// (T-374; the player cannot stand outside the fence, where the gate's signs are).
+        /// </summary>
+        private async System.Threading.Tasks.Task SignViews(string file, Run.WorldRoot world,
+            Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var half = world.Run.Site.Half;
+            var views = new (string Name, Func<HvGame.World.SiteSign, bool> Shows)[]
+            {
+                ("tank", s => s.Mount == HvGame.World.SignMount.Tank && s.X == 0),
+                ("tank-side", s => s.Mount == HvGame.World.SignMount.Tank && s.X > 0),
+                ("gate", s => s.Mount == HvGame.World.SignMount.GateLeaf),
+                ("entrance-outside", s => s.Mount == HvGame.World.SignMount.Fence && s.Z > half),
+                ("entrance-inside", s => s.Mount == HvGame.World.SignMount.Fence && s.Z > half - 1 && s.Z < half),
+                ("fence-east", s => s.Mount == HvGame.World.SignMount.Fence && s.X > half - 1 && s.X < half),
+            };
+            var player = GetViewport().GetCamera3D();
+            var camera = new Camera3D { Fov = 50 };
+            AddChild(camera);
+            Ui.Visible = false;
+            camera.MakeCurrent();
+            foreach (var (name, shows) in views)
+            {
+                var signs = world.Run.Site.Signs.Where(shows).ToList();
+                var (x, z) = signs[0].Front;
+                camera.Position = new Vector3((float)(signs.Average(s => s.X) + 1.6 * x), (float)signs[0].Y,
+                    (float)(signs.Average(s => s.Z) + 1.6 * z));
+                camera.RotationDegrees = new Vector3(0, (float)signs[0].YawDeg, 0); // a camera looks along its -z
+                await frames(5);
+                Save(file.Replace(".png", $"-sign-{name}.png"));
+            }
+            player.MakeCurrent();
+            camera.QueueFree();
+            Ui.Visible = true;
         }
 
         private void Save(string file)

@@ -35,6 +35,9 @@ namespace HvGame.Stations
 
         internal FireEffect? Fire { get; set; }
 
+        /// <summary>C10's casualty figure, or null.</summary>
+        public CasualtyEffect? Casualty { get; internal set; }
+
         /// <summary>
         /// Shows the effects a done step ran on the plan (stations.js <c>s.effects[target]</c>; the plan's
         /// <see cref="StationPlan.ApplyEffect"/>, called by the run, already moved its footprints).
@@ -64,6 +67,21 @@ namespace HvGame.Stations
                 {
                     mesh.MaterialOverride = Materials.For(look);
                 }
+                if (effect.Reshape is { } box)
+                {
+                    Reshape(node, box);
+                }
+                if (effect.Aim == false)
+                {
+                    foreach (var area in node.GetChildren().OfType<AimArea>())
+                    {
+                        area.CollisionLayer = PhysicsLayers.None;
+                    }
+                }
+                if (effect.Pose is { } pose)
+                {
+                    Casualty?.Motion.Go(pose);
+                }
                 if (effect.Special == StationPlan.FireOut)
                 {
                     Fire?.Out();
@@ -71,6 +89,20 @@ namespace HvGame.Stations
                 if (effect.Special == StationPlan.ShowThermogram && node.GetNodeOrNull<MeshInstance3D>("Mesh") is { } plane)
                 {
                     plane.MaterialOverride = StationBuilder.ThermogramMaterial();
+                }
+            }
+        }
+
+        /// <summary>Moves a part and gives its aim area and collider the new size (its hidden mesh stays as it is).</summary>
+        private static void Reshape(Node3D node, PartBox box)
+        {
+            node.Position = new Vector3((float)box.X, (float)box.Y, (float)box.Z);
+            foreach (var body in node.GetChildren().OfType<CollisionObject3D>())
+            {
+                foreach (var shape in body.GetChildren().OfType<CollisionShape3D>())
+                {
+                    shape.Shape = new BoxShape3D { Size = new Vector3((float)box.W, (float)box.H, (float)box.D) };
+                    shape.Position = new Vector3(0, (float)box.H / 2, 0);
                 }
             }
         }
@@ -101,8 +133,8 @@ namespace HvGame.Stations
     /// <summary>
     /// Turns a <see cref="StationPlan"/> into Godot nodes (T-296), as stations.js <c>buildStation</c>: parts with v1's
     /// materials, colliders on the solid parts (camera pull-in; movement uses the plan's footprints), aim areas on the
-    /// step targets, live parts and the SCADA screen carrying the rules' <see cref="Hit"/>, ladders, signs, and C11's
-    /// flames and smoke.
+    /// step targets, live parts and the SCADA screen carrying the rules' <see cref="Hit"/>, ladders, signs, C11's
+    /// flames and smoke, and C10's casualty.
     /// </summary>
     public static class StationBuilder
     {
@@ -134,15 +166,18 @@ namespace HvGame.Stations
                 (part.Group != null ? built.Groups[part.Group] : root).AddChild(node);
                 built.Parts.TryAdd(part.Name, node);
                 node.Visible = part.Visible;
+                if (part.IsObstacle)
+                {
+                    // A hidden solid (C05's full-size panel body) pulls the camera in but lets the aim through.
+                    var body = Shapes.Collider("Collider", part.W, part.H, part.D, part.ColliderLayer);
+                    body.Hit = part.ColliderLayer == PhysicsLayers.Solid ? new Hit(station, null, part.Name) : null;
+                    node.AddChild(body);
+                }
                 switch (part.Kind)
                 {
-                    case StationPartKind.Solid:
-                        // A hidden solid (C05's full-size panel body) pulls the camera in but lets the aim through.
-                        node.AddChild(Shapes.Collider("Collider", part.W, part.H, part.D, part.ColliderLayer));
-                        break;
                     case StationPartKind.Live:
                         var liveArea = AimArea.Box(part.W, part.H, part.D);
-                        liveArea.Hit = new Hit(station, null, part.Label ?? part.Name) { Live = live++ };
+                        liveArea.Hit = new Hit(station, part.LiveTarget, part.Label ?? part.Name) { Live = live++ };
                         node.AddChild(liveArea);
                         break;
                     case StationPartKind.Screen:
@@ -169,7 +204,7 @@ namespace HvGame.Stations
                 var node = built.Parts[t.Name];
                 var part = plan.Parts.First(p => p.Name == t.Name && p.Kind == StationPartKind.Target);
                 var area = AimArea.Box(Math.Max(part.W, 0.06), Math.Max(part.H, 0.06), Math.Max(part.D, 0.06));
-                if (part.Shape is StationShape.Disc or StationShape.Plane)
+                if (part.Shape is StationShape.Disc or StationShape.Plane or StationShape.Sign)
                 {
                     area.Position = new Vector3(0, -(float)Math.Max(part.H, 0.06) / 2, 0); // centred parts
                 }
@@ -187,6 +222,11 @@ namespace HvGame.Stations
                 var fire = new FireEffect { Name = "Fire" };
                 root.AddChild(fire);
                 built.Fire = fire;
+            }
+            if (plan.Casualty)
+            {
+                built.Casualty = new CasualtyEffect { Name = "Casualty" };
+                root.AddChild(built.Casualty);
             }
             return built;
         }
@@ -316,7 +356,8 @@ namespace HvGame.Stations
 
         /// <summary>
         /// The C06 thermogram (stations.js:252 <c>drawThermogram</c>, simplified): the rules' heat map
-        /// (<see cref="Thermal.TemperatureAt"/>) in the iron palette (<see cref="Thermal.IronColour"/>), unshaded.
+        /// (<see cref="Thermal.TemperatureAt"/>) in the iron palette (<see cref="Thermal.IronColour"/>), unshaded and, as a display,
+        /// in exactly these colours (v1: <c>toneMapped: false</c>).
         /// </summary>
         internal static StandardMaterial3D ThermogramMaterial()
         {
@@ -329,7 +370,7 @@ namespace HvGame.Stations
                 {
                     var c = Thermal.TemperatureAt((x + 0.5) / w, (y + 0.5) / h);
                     var rgb = Thermal.IronColour(t.Norm(c));
-                    image.SetPixel(x, y, new Color(rgb[0] / 255f, rgb[1] / 255f, rgb[2] / 255f));
+                    image.SetPixel(x, y, Materials.Displayed((uint)(rgb[0] << 16 | rgb[1] << 8 | rgb[2])));
                 }
             }
             return new StandardMaterial3D

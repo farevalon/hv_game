@@ -44,7 +44,7 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   full marks and with mistakes for the seeds a greedy search picks so that between them they play all 12 cases and 4
   emergencies (`full-pool-*-seed-1`, `-3`, `-28`, `-30`), and `casualty` (C10: E on the casualty, `pushFree` with an
   insulating, a plain and a conductive item, then the case after the isolation). The v2.0 traces stay as they were; the
-  Godot and Unity station tests compare only the stations of the v2.0 traces. Positions keep at least 1e-6 m from every boundary
+  Godot station tests compare every station of all traces, Unity's only those of the v2.0 traces. Positions keep at least 1e-6 m from every boundary
   (zones, reach windows, station radius, a target's front), as `Math.hypot` and C#'s `Math.Sqrt` can differ by one
   ulp. Case arguments are compared by id (game.js passes a copy of the emergency). The C# `TraceParityTests` replay
   every trace through one serializer (`TraceJson`, game.js's JSON names) and compare events, results, state and
@@ -59,6 +59,8 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   `deltaClass` at and 0.01 K around each band edge of the pool's `thermography` (and around `critical_above_c`), nine
   C12 viewfinder views (T-352: `viewfinderTemperature` over a grid, `viewfinderLabels`, and every text `drawViewfinder`
   writes with its anchor, measured with thermal.js's fixed-width estimate; one view from the pool's C12 readings),
+  `viewfinderComposition` (T-357: `viewfinderViewFor`'s colour scale and hint for eleven sets of visible spots,
+  `viewfinderSpotRadius` around its clamp edges, and `VIEWFINDER_CROP`),
   `runLabel`, and SCADA snapshots of plain runs (targets at the origin) over every emergency of the pool, played
   right (a snapshot after every move) and timed out (snapshots from the emergency on; the earlier ones repeat the
   played-right run), which cover the relay and gas-gauge branches that v2.0 lacks, plus a run whose alarm list
@@ -66,6 +68,14 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   down C02's ladder with C (`climbDown`). The C# `TraceParityTests` and
   `ViewModelParityTests` compare `TaskPanel.cs`, `Scada.cs` and `Thermal.cs` with them (numbers within 1e-9; colours
   exactly, from the recorded temperature, as `Math.exp` may differ by one ulp). `--check` covers this file too.
+- Station footprints (T-297): the same script writes `tests/parity/stations.json`, the obstacle boxes of every case at
+  every slot and of the kiosk for every emergency, at the start and after each step's effect, and the mesh that hums
+  (`s.hum`). Godot's `StationFootprintTests` compare the station plans with it within 1e-6 m. One known difference: the
+  sign on C01's placed barrier makes v1's box 1 cm deeper. `--check` covers this file too.
+- Site signs (T-374): the same script writes `tests/parity/signs.json`, the text, size, place and facing of every sign
+  scene.js puts on the transformer tank, the perimeter fence and the gate; Godot's `SiteTests` compare `SitePlan.Signs`
+  with it. One deliberate difference: the signs in the middle of the three plain fence sides stand 5 cm instead of 3 cm in
+  front of the fence line, because v1's fence post shows through their text.
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
 - Icon preview (developer page, not linked from the game): `web/icons-preview.html` draws every icon of
   `web/js/icons.js` on light and dark backgrounds, to check them by eye. Open it at
@@ -423,11 +433,31 @@ screenshots.
   Godot: the background live parts and every traced station's `StationData` equal `tests/parity/traces`, and walking
   into a live zone through `GameActions` emits `electrocuted`. `Main.cs` takes the user arguments `--seed=<n>`
   (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
-  `--screenshot=<file.png>` (saves the start view and `<file>-station.png`, then quits). CI runs the last one under
+  `--screenshot=<file.png>` (saves the start view, `<file>-station.png` and `<file>-pause.png`, then quits; with
+  `--sign-views` also the site's signs from close up, `<file>-sign-*.png`). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
+- Light (T-361): `src/World/SceneLight.cs` holds scene.js's light and tone mapping values and converts them for the
+  Compatibility renderer: intensity / π, the exposure for the same ACES input, a white point that divides by 1, and
+  0.22 of the sun's energy, because the renderer adds a shadow-casting light after the sRGB encoding (its only
+  approximation: in the model, dark, middle and light texels of the sunlit surfaces are within 13 of 255 of v1's; shade
+  within 2). `WorldRoot` turns the environment's adjustments on at neutral values: only then does the renderer tone-map
+  after the lights are summed; otherwise sunlit textures get twice the contrast and the walkway burns out. The price: the
+  frame holds at most 1 before the tone mapping, shown as 228, so white signs and the yellow route line are softer.
+  `SceneLightTests` compute both renderers' colours, `tests/test_godot_lighting.py` compares the values with scene.js.
+  Change the values there and not by eye from a screenshot. v1 draws sky, fog, signs, route line, flames, C06's thermogram and
+  C10's sparks outside the tone mapping; `SceneLight.Displayed` gives the input that Godot's tone mapping shows as that colour (T-348).
+- Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
+  its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
+  own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.
+- The aiming help and the cues in the scene (T-369): `src/Player/Aiming.cs` (reach, which hit counts, labels),
+  `src/Ui/Models/AimModel.cs` (crosshair and prompt), `src/Run/RouteCues.cs` (beacon, target cone, places of the
+  Guide-me markers) and `src/Ui/Models/GuideBadge.cs` are pure; `AimHelp`, `WorldCues`, `AimMark` and `GuideMarkers`
+  draw them. `WorldRoot.Connect` starts them and the run's hum and buzz. Scripted runs (`--playthrough`, `--screenshot`)
+  keep their options in memory and do not pause when the window loses the focus. The aim ray stops at the nearest `IAimTarget`:
+  an `AimArea` (target, live part, screen) or a `SolidBody` (visible solid part, equipment without a target).
 - Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
-  `export_credentials.cfg`, which is gitignored.
+  `export_credentials.cfg`, which is gitignored. The preset `Linux` (T-375) has the same content.
 
 ## Unity UI (version 2)
 
@@ -547,8 +577,8 @@ the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps
 
 | Job | What it runs |
 |---|---|
-| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), the play-through headless (below), the UI smoke (`scenes/ui/ui_smoke.tscn` opens every panel), the Godot-runtime tests (gdUnit4Net, `godot/runtime_tests`, `dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings`), then the world rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`, 7 days) |
-| `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
+| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), the play-through headless (below; seed 42 of release v2.0, then seeds 1 and 28 of the whole pool, T-297), the UI smoke (`scenes/ui/ui_smoke.tscn` opens every panel), the Godot-runtime tests (gdUnit4Net, `godot/runtime_tests`, `dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings`), then the world and each station outside release v2.0 rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`, 7 days) |
+| `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days); then the same for `Linux`, started with `--smoke`, artifact `godot-linux` (30 days) |
 | `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke`, then the play-through (T-301) of the exported player in a window: `HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- --playthrough=<dir>` through `scripts/godot.py playthrough --shots godot-playthrough`, artifact `godot-playthrough` (screenshots and `log.txt`, 7 days) |
 
 **Play-through (T-301).** Like `scripts/webgl_playthrough.mjs` for the Unity slice, a scripted player plays the
@@ -563,9 +593,18 @@ or a click without effect, is done directly and logged as a fallback, so the scr
 not verified through the input path. The same run is played headless on Linux in `godot-test` (no screenshots; the headless view is 64 × 64 pixels, so
 there the clicks miss and every button is pressed by the fallback; the Windows run clicks them for real), and
 the bot itself is tested without Godot in `godot/tests/PlaythroughTests.cs`. `scripts/godot.py playthrough` fails
-the job on an `ERROR:` or exception line, a `[Play] FAILED` line, less than 0.3 m walked with W held, no
-`[Play] report` line, a missing screenshot (`01-start`, `02-walk`, `03-station`, `99-report`) or a non-zero exit;
-`HVGAME_GODOT_TIMEOUT_S` (default 600 s) bounds it, and the player quits on its own after 480 s.
+the job on an `ERROR:`, exception or .NET crash line anywhere in the log (also after the report), a `[Play] FAILED`
+line, less than 0.3 m walked with W held, no `[Play] report` line of a passed run with every station done (a game over
+or a time-out fails), no `[Play] passed` line, a screenshot (`01-start`, `02-walk`, `03-station`, `03a-question`, `03b-inventory`, `05-emergency`, `06-scada`, `07-task-panel`, `99-report`) that is missing or not 1280 × 720, or a non-zero exit;
+`HVGAME_GODOT_TIMEOUT_S` (default 600 s) bounds it, and the player quits on its own after 480 s. Windows cuts a window with a title bar to the desktop's width plus its
+frame (1028 pixels on the runner's 1024 × 768 desktop), so the play-through makes the window borderless when it is not
+1280 × 720 and logs both sizes and the desktop's (`[Play] window: ...`, T-362).
+
+**Quitting (T-367).** The CI modes (`--smoke`, `--screenshot`, `--playthrough`, the UI smoke) end through
+`src/Run/Shutdown.cs`, never with `SceneTree.Quit` directly: it frees the scene and the cached materials, lets .NET
+collect and finalize what is left while the engine still processes frames, logs `[Shutdown] scene freed, ...` and then
+quits. Quitting with the world loaded let .NET's finalizer thread release Godot objects during the engine's teardown,
+which now and then crashed it (`Fatal error. 0xC0000005 at Godot.GodotObject.Finalize`) and left thousands of leak lines.
 
 The first Windows build (T-290/T-293, with v1's assets) is 199.0 MB unpacked (`HvGame.exe` 104.8 MB, the .NET
 runtime and assemblies in `data_HvGame_windows_x86_64`, `HvGame.pck` 6.5 MB) and an 84 MB zip artifact. These jobs

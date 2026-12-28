@@ -184,6 +184,24 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void ReduceFlashingWorksAtOnceWhenSwitchedOnAndLaterWhenSwitchedOff()
+        {
+            // T-370: a player who pauses because of the strobe and switches it off must not see another flash of it.
+            var overlay = new ElectrocutionOverlay();
+            var total = HvGame.Rules.Game.DeathSeconds;
+            overlay.Choose(false, true);
+            Assert.That(overlay.Tick(0, true, total - 0.1, false).Reduced, Is.False);
+            overlay.Choose(true, true);
+            var after = overlay.Tick(0, true, total - 0.1, false);
+            Assert.That(after.Reduced, Is.True);
+            Assert.That(after.Flash, Is.EqualTo(FlashSchedule.Opacity(after.Elapsed, true)).Within(1e-9));
+            overlay.Choose(false, true);
+            Assert.That(overlay.Reduced, Is.True, "never back to the strobe in the middle of a sequence");
+            overlay.Choose(false, false);
+            Assert.That(overlay.Reduced, Is.False, "from the next sequence");
+        }
+
+        [Test]
         public void ResetForgetsAGameOver()
         {
             var overlay = new ElectrocutionOverlay();
@@ -229,7 +247,10 @@ namespace HvGame.GodotTests
             Assert.That(SoundCues.AmbientGain("buzz", 1, hv, false, false), Is.EqualTo(0), "dead or silenced");
             var near = SoundCues.AmbientGain("transformer", 2, hv, true, false);
             Assert.That(near, Is.EqualTo(SoundBank.HumLevel(2, Zone.Safe, 8)).Within(1e-12));
-            Assert.That(SoundCues.AmbientGain("transformer", 2, hv, true, true), Is.EqualTo(Math.Min(1, near * 1.8)).Within(1e-12));
+            Assert.That(SoundCues.AmbientGain("transformer", 2, hv, true, true), Is.EqualTo(near * 1.8).Within(1e-12));
+            Assert.That(SoundCues.AmbientGain("transformer", 0, hv, true, true), Is.EqualTo(1.8).Within(1e-12),
+                "at the tank the alarm is louder than the normal hum's maximum");
+            Assert.That(SoundCues.AmbientGain("buzz", 0.1, hv, true, true), Is.LessThanOrEqualTo(1), "only transformers strain");
             Assert.That(SoundCues.AmbientGain("buzz", 0.1, hv, true, false), Is.LessThanOrEqualTo(1));
         }
     }

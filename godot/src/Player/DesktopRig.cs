@@ -20,8 +20,11 @@ namespace HvGame.Player
         /// <summary>Physics layer of the player's body (nothing collides with it; rays exclude it).</summary>
         public const uint PlayerLayer = PhysicsLayers.Player;
 
-        /// <summary>Longest aim ray, metres (beyond any station's reach).</summary>
-        public const float AimRange = 6f;
+        /// <summary>
+        /// Longest aim ray, metres: C12's scan works to 6.5 m (main.js lets a step target's ray reach max_m + 0.3 m on
+        /// the floor), and the joint is about 1.6 m above the eye.
+        /// </summary>
+        public const float AimRange = 7f;
 
         private GameActions _actions = null!;
         private DesktopInput _input = null!;
@@ -35,8 +38,14 @@ namespace HvGame.Player
         /// <summary>The camera.</summary>
         public Camera3D Camera => _camera;
 
-        /// <summary>What the aim ray hit in the last frame, or null.</summary>
-        public AimArea? Aimed { get; private set; }
+        /// <summary>What the player aims at within reach (last frame; an <see cref="IAimTarget"/>), or null.</summary>
+        public CollisionObject3D? Aimed { get; private set; }
+
+        /// <summary>The rules' hit for <see cref="Aimed"/>, with main.js's label and info (<see cref="Aiming.Describe"/>).</summary>
+        public Hit? AimedHit { get; private set; }
+
+        /// <summary>True if <see cref="Aimed"/> is the kiosk's SCADA screen.</summary>
+        public bool AimedScreen => (Aimed as IAimTarget)?.Screen ?? false;
 
         /// <summary>Creates the rig's nodes for <paramref name="actions"/>; add it to the tree afterwards.</summary>
         public static DesktopRig Attach(GameActions actions)
@@ -77,7 +86,8 @@ namespace HvGame.Player
         {
             var frame = _input.Read();
             Aimed = Aim();
-            _actions.Step(frame, delta, Aimed?.Hit, Aimed?.Screen ?? false);
+            AimedHit = Aiming.Describe(_actions.Game, HitOf(Aimed), AimedScreen);
+            _actions.Step(frame, delta, AimedHit, AimedScreen);
             if (InputBindings.ReleasesPointer(DesktopInput.Captured, _actions.Paused))
             {
                 Input.MouseMode = Input.MouseModeEnum.Visible; // a dialog is open: the panels need the mouse
@@ -115,31 +125,46 @@ namespace HvGame.Player
             _camera.Position = new Vector3((float)x, (float)y, (float)z);
         }
 
+        private static Hit? HitOf(CollisionObject3D? aimed) => (aimed as IAimTarget)?.Hit;
+
         /// <summary>
         /// The aimed object (main.js <c>findAimed</c>): a ray from the camera centre, skipping the stretch behind the
-        /// pivot in third person, then from the pivot; solid parts block it, aim areas answer with their hit.
+        /// pivot in third person, and there a second ray from the pivot; <see cref="Aiming.PivotWins"/> chooses.
         /// </summary>
-        private AimArea? Aim()
+        private CollisionObject3D? Aim()
         {
             if (!IsInsideTree())
             {
                 return null;
             }
-            var space = GetWorld3D().DirectSpaceState;
             var forward = -_camera.GlobalBasis.Z.Normalized();
             var skip = (float)ThirdPersonCamera.AimSkip(_actions.View, _camera.GlobalPosition.DistanceTo(_pivot.GlobalPosition));
-            foreach (var from in new[] { _camera.GlobalPosition + forward * skip, _pivot.GlobalPosition })
+            var fromCamera = Cast(_camera.GlobalPosition + forward * skip, forward);
+            if (_actions.View == ViewMode.First)
             {
-                var query = PhysicsRayQueryParameters3D.Create(from, from + forward * AimRange,
-                    PhysicsLayers.AimRay, new() { GetRid() });
-                query.CollideWithAreas = true;
-                var result = space.IntersectRay(query);
-                if (result.Count > 0 && result["collider"].AsGodotObject() is AimArea area)
-                {
-                    return area;
-                }
+                return fromCamera;
             }
-            return null;
+            var fromPivot = Cast(_pivot.GlobalPosition, forward);
+            return Aiming.PivotWins(_actions.Game, HitOf(fromCamera), HitOf(fromPivot)) ? fromPivot : fromCamera;
+        }
+
+        /// <summary>
+        /// The first thing on a ray (main.js <c>firstInReach</c>): an aim area or visible solid part within reach of
+        /// the body, else null. The nearest object blocks the ones behind it.
+        /// </summary>
+        private CollisionObject3D? Cast(Vector3 from, Vector3 forward)
+        {
+            var query = PhysicsRayQueryParameters3D.Create(from, from + forward * AimRange,
+                PhysicsLayers.AimRay, new() { GetRid() });
+            query.CollideWithAreas = true;
+            var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
+            if (result.Count == 0 || result["collider"].AsGodotObject() is not CollisionObject3D first
+                || HitOf(first) is not { } hit)
+            {
+                return null;
+            }
+            var at = (Vector3)result["position"];
+            return Aiming.InReach(_actions.Game, hit, at.X, at.Z, _actions.X, _actions.Z) ? first : null;
         }
     }
 }

@@ -1,4 +1,4 @@
-"""The trace fixtures (tests/parity/traces/*.json, tests/parity/viewmodels.json) match web/js and the pool.
+"""The trace fixtures (tests/parity/traces, viewmodels.json, stations.json, signs.json) match web/js and the pool.
 
 `node scripts/traces.mjs --check` regenerates them in memory and compares.
 
@@ -46,14 +46,17 @@ def test_check_fails_after_editing_a_fixture_and_on_an_extra_trace(cases_json, t
     (tmp_path / "traces").mkdir()
     for trace in (PARITY / "traces").glob("*.json"):
         shutil.copy(trace, tmp_path / "traces" / trace.name)
-    shutil.copy(PARITY / "viewmodels.json", tmp_path / "viewmodels.json")
+    for name in ("viewmodels.json", "stations.json", "signs.json"):
+        shutil.copy(PARITY / name, tmp_path / name)
     check = ("--check", "--pool", str(cases_json), "--dir", str(tmp_path))
     assert _traces(*check).returncode == 0
 
-    # A changed value (not just formatting) in a trace and in viewmodels.json.
+    # A changed value (not just formatting) in a trace, in viewmodels.json, stations.json and signs.json.
     for name, old, value in (
         ("traces/game-over.json", '"lives":2', '"lives":7'),
         ("viewmodels.json", '"blinking":false', '"blinking":true'),
+        ("stations.json", '"kind":"buzz"', '"kind":"transformer"'),
+        ("signs.json", '"y":1.35', '"y":1.4'),
     ):
         edited = tmp_path / name
         original = edited.read_text(encoding="utf-8")

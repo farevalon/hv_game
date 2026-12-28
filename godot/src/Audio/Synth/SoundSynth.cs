@@ -148,6 +148,29 @@ namespace HvGame.Audio
         }
 
         /// <summary>
+        /// The cooling fans of audio.js's <c>Ambient</c>, heard only under strain (E01): two seconds of noise low-passed
+        /// at 600 Hz, at gain 0.05. The filter runs over the loop twice, so the loop starts in its steady state.
+        /// </summary>
+        public static float[] Fans(Random random, int sampleRate = SampleRate)
+        {
+            var noise = new double[2 * sampleRate];
+            for (var i = 0; i < noise.Length; i++)
+            {
+                noise[i] = random.NextDouble() * 2 - 1;
+            }
+            var low = Biquad.LowPass(600, Math.Sqrt(0.5), sampleRate);
+            var data = new float[noise.Length];
+            for (var pass = 0; pass < 2; pass++)
+            {
+                for (var i = 0; i < noise.Length; i++)
+                {
+                    data[i] = (float)(low.Process(noise[i]) * 0.05);
+                }
+            }
+            return data;
+        }
+
+        /// <summary>
         /// The buzz of audio.js's <c>Ambient</c> near 24 kV parts, three seconds to loop: a 100 Hz sawtooth low-passed
         /// at 500 Hz (gain 0.025) and corona crackle, sparse clicks (0.2 %) over 0.02 noise high-passed at 3000 Hz
         /// (gain 0.25). The filters run over the loop twice, so the loop starts in their steady state.

@@ -129,6 +129,17 @@ namespace HvGame.World
         /// <summary>True if the part blocks the player (collider and movement obstacle).</summary>
         public bool Solid => Kind is SitePartKind.Fence or SitePartKind.Gate or SitePartKind.Structure;
 
+        /// <summary>
+        /// What E calls the solid part (main.js <c>register</c>), or null for the rest. main.js leaves out the portal's
+        /// beam and the posts and rails of the fence; here they answer like the mast and the fence.
+        /// </summary>
+        public string? AimLabel => Kind switch
+        {
+            SitePartKind.Fence or SitePartKind.Gate => SitePlan.FenceLabel,
+            SitePartKind.Structure => Name == SitePlan.TankName ? SitePlan.TankLabel : SitePlan.MastLabel,
+            _ => null,
+        };
+
         /// <summary>True if the part has a collider (the solid parts and the ground the player stands on).</summary>
         public bool HasCollider => Solid || Kind == SitePartKind.Ground;
 
@@ -168,6 +179,69 @@ namespace HvGame.World
     }
 
     /// <summary>
+    /// A sign of scene.js's <c>sign</c> on the tank, the fence or the gate: its centre, and a front that looks along
+    /// (sin, cos) of <see cref="YawDeg"/>. Display only: no collider, no obstacle, never aimed at.
+    /// </summary>
+    public sealed class SiteSign
+    {
+        internal SiteSign(SignKind kind, SignMount mount, double x, double y, double z, double yawDeg)
+        {
+            (Text, W, H, Warning) = (kind.Text, kind.W, kind.H, kind.Warning);
+            Mount = mount;
+            X = x;
+            Y = y;
+            Z = z;
+            YawDeg = yawDeg;
+        }
+
+        /// <summary>The text, one line per row.</summary>
+        public string Text { get; }
+
+        /// <summary>Board width, metres.</summary>
+        public double W { get; }
+
+        /// <summary>Board height, metres.</summary>
+        public double H { get; }
+
+        /// <summary>A warning sign with the triangle, or an information board.</summary>
+        public bool Warning { get; }
+
+        /// <summary>What carries it.</summary>
+        public SignMount Mount { get; }
+
+        /// <summary>Centre x, metres.</summary>
+        public double X { get; }
+
+        /// <summary>Centre height, metres.</summary>
+        public double Y { get; }
+
+        /// <summary>Centre z, metres.</summary>
+        public double Z { get; }
+
+        /// <summary>Turn about the vertical, degrees (three.js and Godot <c>rotation.y</c>).</summary>
+        public double YawDeg { get; }
+
+        /// <summary>The direction the front looks in.</summary>
+        public (double X, double Z) Front => (Math.Sin(YawDeg * Math.PI / 180), Math.Cos(YawDeg * Math.PI / 180));
+    }
+
+    /// <summary>What carries a <see cref="SiteSign"/>.</summary>
+    public enum SignMount
+    {
+        /// <summary>The transformer tank.</summary>
+        Tank,
+
+        /// <summary>The perimeter fence: a sign outside and one inside, back to back.</summary>
+        Fence,
+
+        /// <summary>The gate leaf, outside only: its bare back shows through the mesh.</summary>
+        GateLeaf,
+    }
+
+    /// <summary>A sign's text, board size and kind.</summary>
+    internal sealed record SignKind(string Text, double W, double H, bool Warning);
+
+    /// <summary>
     /// The site as data, from the pool's <c>layout</c> (T-294, a port of Unity's <c>SitePlan</c>, itself a port of
     /// scene.js's <c>buildBackground</c>, <c>buildPerimeterFence</c> and <c>buildRoute</c>): ground, the perimeter
     /// fence with its gate at <c>layout.start</c>, the route line from the start to the stations' approaches, and the
@@ -197,6 +271,12 @@ namespace HvGame.World
 
         private readonly List<SitePart> _parts = new List<SitePart>();
         private readonly List<SiteProp> _props = new List<SiteProp>();
+        private readonly List<SiteSign> _signs = new List<SiteSign>();
+
+        // scene.js:216 (tank), 406, 409 and 417 (fence and gate).
+        private static readonly SignKind TankSign = new("DANGER\n24 kV", 0.45, 0.6, true);
+        private static readonly SignKind HighVoltage = new("DANGER\nHIGH VOLTAGE", 0.45, 0.5, true);
+        private static readonly SignKind Authorised = new("Authorised\n(skilled)\npersons only", 0.6, 0.45, false);
 
         private SitePlan(Layout layout, IReadOnlyList<(double X, double Z)> route)
         {
@@ -210,6 +290,7 @@ namespace HvGame.World
             AddRoute();
             AddTransformer();
             AddProps();
+            AddSigns();
         }
 
         /// <summary>The pool layout the plan comes from.</summary>
@@ -229,6 +310,9 @@ namespace HvGame.World
 
         /// <summary>v1's CC0 props in the corners of the section.</summary>
         public IReadOnlyList<SiteProp> Props => _props;
+
+        /// <summary>v1's signs on the transformer tank, the perimeter fence and the gate.</summary>
+        public IReadOnlyList<SiteSign> Signs => _signs;
 
         /// <summary>
         /// The plan for the given case slots: the route runs from <c>layout.start</c> to the approach of each slot in
@@ -301,6 +385,15 @@ namespace HvGame.World
 
         /// <summary>Node name of the transformer tank.</summary>
         public const string TankName = "Transformer tank";
+
+        /// <summary>main.js's label of the tank when aimed at.</summary>
+        public const string TankLabel = "24 kV transformer T1";
+
+        /// <summary>main.js's label of the fence when aimed at.</summary>
+        public const string FenceLabel = "perimeter fence";
+
+        /// <summary>main.js's label of the portal when aimed at.</summary>
+        public const string MastLabel = "5 m portal mast";
 
         private void Add(string name, SitePartKind kind, double x, double y, double z, double w, double h, double d,
             uint colour, string? label = null, Surface surface = Surface.Plain, bool round = false) =>
@@ -436,6 +529,51 @@ namespace HvGame.World
             _props.Add(new SiteProp("props/TrafficCone.glb", 0.5, c, -c + 1.2));
             _props.Add(new SiteProp("props/Toolbox.glb", 0.25, -c + 0.1, c - 0.4, 0.4 * 180 / Math.PI));
             _props.Add(new SiteProp("props/TrafficCone.glb", 0.5, -c + 0.9, c - 0.1));
+        }
+
+        /// <summary>
+        /// The signs of scene.js: on the tank's front and short sides (215-220), on the gate leaf's outside (406-411),
+        /// and on both faces of the fence beside the gate and in the middle of the other three sides (416-422).
+        /// </summary>
+        private void AddSigns()
+        {
+            void Tank(double x, double z, double yawDeg) =>
+                _signs.Add(new SiteSign(TankSign, SignMount.Tank, x, TankSignY, z, yawDeg));
+            Tank(0, TankZ + TankD / 2 + TankSignGapM, 0);
+            Tank(TankW / 2 + TankSignGapM, TankZ, 90);
+            Tank(-TankW / 2 - TankSignGapM, TankZ, -90);
+
+            var (gx, gz) = Gate;
+            var leafZ = gz + GateLeafOffsetM + GateSignOffsetM;
+            _signs.Add(new SiteSign(HighVoltage, SignMount.GateLeaf, gx - GateSignX, FenceSignY, leafZ, 0));
+            _signs.Add(new SiteSign(Authorised, SignMount.GateLeaf, gx + GateSignX, FenceSignY, leafZ, 0));
+
+            FenceSigns(gx - GateWidthM / 2 - EntranceSignsBesideGateM, Half, 0, 1, HighVoltage, Authorised);
+            FenceSigns(0, -Half, 0, -1, HighVoltage);
+            FenceSigns(-Half, 0, -1, 0, HighVoltage);
+            FenceSigns(Half, 0, 1, 0, HighVoltage);
+        }
+
+        /// <summary>
+        /// scene.js:366 <c>fenceSigns</c>: signs side by side at (x, z) on the fence line, each outside and inside;
+        /// (<paramref name="outX"/>, <paramref name="outZ"/>) is the unit normal pointing out of the site.
+        /// </summary>
+        private void FenceSigns(double x, double z, double outX, double outZ, params SignKind[] kinds)
+        {
+            for (var i = 0; i < kinds.Length; i++)
+            {
+                var along = (i - (kinds.Length - 1) / 2.0) * FenceSignSpacingM;
+                double sx = x + outZ * along, sz = z - outX * along;
+                var reach = kinds[i].W / 2 + FencePostRadiusM;
+                var post = _parts.Exists(p => p.Kind == SitePartKind.Fence && p.Shape == SiteShape.Cylinder
+                    && Math.Abs(p.X - sx) < reach && Math.Abs(p.Z - sz) < reach);
+                var offset = post ? FenceSignOverPostM : FenceSignOffsetM;
+                foreach (var face in new[] { 1, -1 })
+                {
+                    _signs.Add(new SiteSign(kinds[i], SignMount.Fence, sx + outX * offset * face, FenceSignY,
+                        sz + outZ * offset * face, Math.Atan2(outX * face, outZ * face) * 180 / Math.PI));
+                }
+            }
         }
 
         /// <summary>

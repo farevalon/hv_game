@@ -32,6 +32,28 @@ namespace HvGame.RuntimeTests
             AssertThat(live.All(a => a.CollisionLayer == SiteBuilder.AimLayer)).IsTrue();
         }
 
+        /// <summary>T-374: a sign is only a picture: the ray from its front meets the fence, gate or tank behind it.</summary>
+        [TestCase]
+        public async Task SignsHaveNoCollidersAndLeaveTheAimToWhatCarriesThem()
+        {
+            var plan = Site();
+            var site = AutoFree(SiteBuilder.Build(plan, out _))!;
+            await RuntimeWorld.Add(site);
+            var signs = site.GetChildren().OfType<Node3D>().Where(n => n.GetNodeOrNull("Board") != null).ToList();
+            AssertThat(signs.Count).IsEqual(plan.Signs.Count);
+            for (var i = 0; i < signs.Count; i++)
+            {
+                var (node, sign) = (signs[i], plan.Signs[i]);
+                AssertThat(RuntimeWorld.All<CollisionObject3D>(node).Any()).IsFalse();
+                var front = node.GlobalBasis.Z; // Shapes.Sign draws its front on +z
+                AssertThat(front.IsEqualApprox(new Vector3((float)sign.Front.X, 0, (float)sign.Front.Z))).IsTrue();
+                var hit = RuntimeWorld.Ray(site, node.GlobalPosition + front, node.GlobalPosition - front, PhysicsLayers.AimRay);
+                AssertThat(hit.Count > 0).IsTrue();
+                AssertThat((hit["collider"].AsGodotObject() as SolidBody)?.Hit?.Label)
+                    .IsEqual(sign.Mount == SignMount.Tank ? SitePlan.TankLabel : SitePlan.FenceLabel);
+            }
+        }
+
         [TestCase]
         public async Task TheAimRayFindsABackgroundLivePart()
         {
@@ -46,9 +68,8 @@ namespace HvGame.RuntimeTests
             AssertThat(area != null).IsTrue();
             AssertThat(area!.Hit!.Station == null && area.Hit.Live != null).IsTrue();
             // T-347: the aim areas stay non-monitorable (no overlap bookkeeping); the ray still finds them under the
-            // project's physics engine (project.godot sets none: Godot 4.8's default), printed for the record.
+            // physics engine the game itself uses (project.godot sets none, so Godot's default for both).
             AssertThat(area.Monitorable).IsFalse();
-            GD.Print($"[RuntimeTests] physics engine: {ProjectSettings.GetSetting("physics/3d/physics_engine")}");
         }
     }
 }

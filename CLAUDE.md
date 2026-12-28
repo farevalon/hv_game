@@ -257,13 +257,13 @@ Two halves joined by one JSON file:
   (ports of Unity's `HudModel`/`PanelModels`/`RunScreenModels`/`ScadaView`/`FlashSchedule` without the slice, plus
   `Palette` (the only colours: palette.js tokens, icons.js and flash.js colours, style classes → tokens;
   `tests/test_godot_ui.py` compares them and rejects colour literals in `src/Ui`), `TaskPanelView`, `StartModel`
-  (typed seed, release `v2.0`), `UserSettings` (v1's on/off keys only, `ConfigFileStore` = user://settings.cfg),
+  (typed seed, release `v2.0`), `UserSettings` (v1's on/off keys and the view; scripted runs (`ScriptedRun`) and tests use a memory store, `ConfigFileStore` = user://settings.cfg),
   `Pictograms`, `ElectrocutionOverlay` (flash.js schedule and death fade on the rules' `DeathTime`), and `UiFlow`,
   the run's UI state from `Game.Emitted`: dialogs, message line (the only place of `say`), question, summary after
   0.9 s, report) and in `src/Audio/Synth/` (`SoundSynth`/`SoundBank` ported, `SoundCues` = event → sound). Godot nodes:
   `src/Ui/UiRoot.cs` (all panels built in code, layout relative to the parent Control so they can go on a VR quad;
   scene `scenes/ui/ui_root.tscn`) and `src/Audio/AudioDirector.cs` (`AudioStreamWav` from the samples, siren, hum and
-  buzz with `humLevel` and a panner bus, M mutes). The world integrates through `UiRoot.Attach(game, seed, release,
+  buzz with `humLevel` and a panner bus from the pure `Synth/AmbientSources.cs`, incl. C10's and C12's own hum and E01's fans, M mutes). The world integrates through `UiRoot.Attach(game, seed, release,
   settings)`, `LastUpdate`, `Listener`, `BlocksPlay` (pass dt 0 to `Game.Update`), `OpenScada()`, `Command(UiKey)`
   and `RunRequested`; `WorldRoot.Connect(ui)` wires them (T-338). UiRoot reads no keys: Esc, I, T, M (and E, 1-9
   while a dialog is open) come from the one InputMap layer (`DesktopInput` latches the button actions from the
@@ -275,32 +275,50 @@ Two halves joined by one JSON file:
   captures it again. `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
   Play-through (T-301): `--playthrough=<folder>` (user argument) adds `src/Run/PlaythroughNode.cs`, the Godot driver
   of the pure `PlaythroughBot` (`src/Run/Playthrough.cs`, linked into `godot/tests`; `PlaythroughTests` plays seeds
-  42, 1 and 7 to a passed report without Godot): start screen, Start clicked, V, W held 1.5 s toward station 1
+  42, 1 and 7 of v2.0 and 1, 3, 28 and 30 of the whole pool, every case and emergency, to a passed report without Godot): start screen, Start clicked, V, W held 1.5 s toward station 1
   (`[Play] walked <m> m`), then every step with the player's input (InputMap actions through
   `Viewport.PushInput`, W held with `Input.ActionPress`, mouse clicks at the buttons' centres, the view turned onto each target and accepted only
   when the rig's aim ray makes `Game.ActionFor` the step), summaries and the report (`[Play] report: ...`); later
   stations and working spots (`Spots`, traces.mjs `spot`) are reached by placing the feet (`[Play] teleport`). An
   aim or click that does not work is done directly and logged (`[Play] aim fallback`, `[Play] click fallback`).
-  Screenshots `01-start`, `02-walk`, `03-station`, `04-summary`, `99-report` (`zz-failed` on a failure); exit 0, or 1
+  Screenshots `01-start`, `02-walk`, `03-station`, `03a-question`, `03b-inventory`, `04-summary`, `05-emergency`, `06-scada`,
+  `07-task-panel`, `99-report` (`zz-failed` on a failure); exit 0, or 1
   with `[Play] FAILED`. `scripts/godot.py playthrough [--shots <dir>] -- <cmd>` fails on `ERROR:`/exception lines,
-  less than 0.3 m walked, no report line, missing screenshots or a non-zero exit. CI: headless on Linux in
-  `godot-test` (a 64 × 64 view: clicks fall back there), rendered on Windows (ANGLE on the runner's software adapter) in `godot-smoke-windows` (artifact `godot-playthrough`, 7 days).
+  less than 0.3 m walked, no report of a passed and complete run, no `[Shutdown] scene freed` line, screenshots missing or not 1280 × 720 (T-362: borderless window on the small CI desktop) or a non-zero exit. CI: headless on Linux in
+  `godot-test` (a 64 × 64 view: clicks fall back there; also seeds 1 and 28 of the whole pool, T-297), rendered on Windows (ANGLE on the runner's software adapter) in `godot-smoke-windows` (artifact `godot-playthrough`, 7 days).
+  Quitting (T-367): every way out (Quit buttons, the window's close button, the CI modes) goes through `src/Run/Shutdown.cs`,
+  which frees the scene and collects the garbage before `SceneTree.Quit` (else .NET's finalizers can crash the engine's
+  teardown, with exit code 0); never call `GetTree().Quit()` directly, and clear a new static cache of Godot resources
+  there (`Materials.Clear`). `scripts/godot.py smoke`/`playthrough`/`exit-log <log> [--runs n]` fail on a crash line.
+  Aiming and cues (T-369): `src/Player/Aiming.cs` is main.js's `findAimed` (2.5 m reach, the current step's target farther and
+  first, camera ray before pivot ray) and equipment texts; visible solids carry a hit without a target (`SolidBody`), so a
+  housing shields what is behind it. `AimModel` (crosshair, prompt), `RouteCues` (beacon, target cone, Guide-me places) and
+  `GuideBadge` are pure; `AimHelp`, `WorldCues`, `AimMark`, `GuideMarkers` draw them. Dialogs (T-371): fixed header and footer
+  around a scrolling part, `TaskScroll` keeps the current step in view, `UiFlow` writes the messages main.js writes itself
+  (opening, tool in hand, emergency), `UiFlow.GuardSeconds` ignores a double press on the report and in confirmations.
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
   `src/World/`: `SitePlan` (Unity's twin: ground, fence 2.0 m with the gate at `layout.start`, route, the unfenced
   transformer, props; `BackgroundLive()` equals the traces' background), `SiteDimensions` (scene.js sizes, each naming
-  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), and the builders
+  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), `SceneLight` (scene.js's light and
+  tone mapping values with their conversion to Godot's units, T-361; change with scene.js, never tune by eye;
+  `Displayed` for what v1 draws outside the tone mapping: sky, fog, signs, route line; keep `AdjustmentEnabled` on in
+  `WorldRoot`, it makes the renderer tone-map after the sun is added), `SignArt` (scene.js `sign`'s shapes), and the builders
   `SiteBuilder`, `Shapes`, `Materials` (StandardMaterial3D per look, v1's CC0 sets from `res://assets` with world
   triplanar mapping at the set's tile size, plain grey if the copy is missing), `AimArea` (an Area3D on layer 2
   carrying the rules' `Hit`, non-monitorable: rays find it), `PhysicsLayers` (pure: Solid 1, Aim 2, Player 4,
   CameraOnly 8 for hidden solids such as C05's open-panel body, which pull the camera in but never block the aim;
   camera ray = Solid | CameraOnly, aim ray = Solid | Aim). `src/Stations/`: `StationPlan` + `StationTemplates` (stations.js builders of release
   v2.0: `cabinet_24kv`, `disconnector` with its ladder, `lv_panel_460`, `ir_panel`, `switchgear_bay`, `fire_cabinet`,
-  `control_room`; `Data()` equals the traces' station input incl. target boxes, facings and stands, checked by
-  `StationTests`; effects as data, `ApplyEffect` moves footprints), `StationBuilder`/`BuiltStation` (nodes, colliders
-  on `StationPart.ColliderLayer`, aim areas, ladders, effects shown) and `FireEffect` (C11 flames, smoke, firelight). Other templates
-  throw `NotSupportedException` naming T-297; `RunPlan` then gives a bare approach (`Unbuilt`). `src/Player/`:
+  `control_room`) + `PoolStationTemplates` (T-297, the others: `switchgear_ppe`, `tester_bay`, `ct_vt`, `operating_area` with its ladder,
+  `ir_disconnector`, `victim`; so all 12 cases play with `--release=`); `Data()` equals the traces' station input incl. target boxes, facings and stands, checked by
+  `StationTests` for every trace station (effects as data, `ApplyEffect` moves footprints and reshapes C10's hit box, and `RunPlan` re-reads
+  `GameTargets()` into the rules after each effect, as main.js), `StationBuilder`/`BuiltStation` (nodes, colliders
+  on `StationPart.ColliderLayer`, aim areas, ladders, effects shown), `FireEffect` (C11 flames, smoke, firelight) and `CasualtyEffect` (C10: v1's box
+  figure, not its rigged Worker.glb; poses, tremor and sparks from the pure `CasualtyFigure.cs`). A template Godot does not build
+  throws `NotSupportedException`; `RunPlan` then gives a bare approach (`Unbuilt`; none today). C12's viewfinder: `StationPlan.Thermal`, the pure
+  `Ui/Models/ViewfinderModel.cs` (projection, then the rules' `Thermal` twins) and `Ui/ViewfinderPanel.cs`, fed by `UiRoot.Viewfinder`. `src/Player/`:
   `ActionFrame` (one frame of input from any device), `InputBindings` (v1's keys + gamepad as data, registered by
   `DesktopInput`), `GameActions` (the one layer that calls the rules for the player: look, `FootprintMover` (controls.js
   `tryMove`/`pushOut` over the plans' footprints, so `Bumped` is what game.js's contact rule expects), E/X/Q/1-9/wheel/C,
@@ -313,7 +331,7 @@ Two halves joined by one JSON file:
   `overheat`). `Main.cs` builds the world of `--seed=` (default 42) and `--release=` (default `v2.0`; empty = whole
   pool) and prints `[World] seed ...`, then runs the UI (`UiLayer/UiRoot` in `main.tscn`) over it: start screen
   first, a restart, new route or typed seed rebuilds the world (`Main.StartRun`); `--screenshot=<file.png>` starts
-  the run, saves the start view, `-station.png` and `-pause.png` and quits (godot.yml's `godot-screenshots` artifact,
+  the run, saves the start view, `-station.png` and `-pause.png` (with `--sign-views` also the site's signs from close up) and quits (godot.yml's `godot-screenshots` artifact,
   Xvfb + Mesa). Aiming + E/X reach `Game.InteractWith`/`UseHeldTool`; E on the kiosk screen opens the SCADA view.
   `runtime_tests/MainRuntimeTests` load `main.tscn` (seed 42): Esc pauses the rules, I opens the inventory, a game
   over shows the report.
@@ -353,7 +371,8 @@ Invariants that span files:
   difference in C#, or raise a game.js bug. After changing game.js, stations.js or the pool, run
   `node scripts/traces.mjs` and review the diff; `--check` (pytest `tests/test_traces.py`) fails on stale traces.
   The same script records view-model snapshots (task panel, Guide me, SCADA) at trace checkpoints and writes
-  `tests/parity/viewmodels.json` (thermal grid, palette, `deltaClass` at the pool's band edges, C12 viewfinder views,
+  `tests/parity/stations.json` (obstacle boxes and hum of every case, slot and effect) and `signs.json` (the site's signs), both
+  compared by the Godot tests, and `tests/parity/viewmodels.json` (thermal grid, palette, `deltaClass` at the pool's band edges, C12 viewfinder views,
   SCADA runs over every emergency); `TraceParityTests` and `ViewModelParityTests` compare the C# view models with them. Change taskpanel.js,
   scada.js or thermal.js together with their C# twins.
 - **Zone rule parity**: `safety/zones.py`, `web/js/zones.js` and `rules/HvGame.Rules/Runtime/Zones.cs` (version 2; its tests

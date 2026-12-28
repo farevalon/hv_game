@@ -37,7 +37,16 @@ namespace HvGame.Player
                 Obstacles = run.Obstacles(),
             };
             Yaw = run.Spawn.Yaw;
-            run.EffectApplied += (_, _) => Mover.Obstacles = run.Obstacles(); // main.js updateObstacles
+            run.EffectApplied += (_, _) =>
+            {
+                // main.js: effects can move objects (barrier placed, casualty moved). If one now covers the player, step
+                // aside (not on a ladder: its stand may be over a plinth's footprint).
+                Mover.Obstacles = run.Obstacles();
+                if (!Climbing)
+                {
+                    Mover.PushOut(Safe);
+                }
+            };
             var game = run.Game;
             game.On("climb", e =>
             {
@@ -95,6 +104,9 @@ namespace HvGame.Player
 
         /// <summary>Pitch, radians, positive looking up.</summary>
         public double Pitch { get; set; }
+
+        /// <summary>V changed the camera mode (the UI stores it).</summary>
+        public event Action<ViewMode>? ViewToggled;
 
         /// <summary>The camera mode.</summary>
         public ViewMode View { get; set; } = ViewMode.Third;
@@ -164,6 +176,7 @@ namespace HvGame.Player
             if (input.ToggleView && running)
             {
                 View = ThirdPersonCamera.Next(View, AllowThirdPerson);
+                ViewToggled?.Invoke(View);
             }
             if (running && !frozen)
             {

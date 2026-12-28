@@ -9,7 +9,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
 | 1.1.0 | three.js + FastAPI server | browser, desktop | in development (T-313 to T-317): version 1 with the safety assistant (blue flame); served by its own FastAPI app (`main.py --app`, Render), not on GitHub Pages ([design and deployment](deploy-v11.md)) |
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
-| 3 | Godot | desktop, then VR (Quest) | in development: playable from [CI builds](user-guide.md#version-3-godot-windows) with the 7 station types of release v2.0 (`godot/`), not released yet; the other stations follow in 3.0.x and VR in 3.1.0 ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
+| 3 | Godot | desktop, then VR (Quest) | in development: playable from [CI builds](user-guide.md#version-3-godot-desktop) with all 12 cases (`godot/`; release v2.0 is the default draw), not released yet; VR follows in 3.1.0 ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
 | 5 | Unreal Engine | desktop and VR | backlog (T-285); no plan yet ([research](unreal-v5-research.md)) |
 
@@ -26,7 +26,7 @@ not in game code. A folder is created when its version's work starts; frozen ver
 |---|---|---|---|
 | 1 (three.js) | browser, desktop (VR via WebXR later) | `web/` (also the dashboard, the exported `cases.json` and the CC0 assets the other clients copy) | no build step; Pages |
 | 2 (Unity WebGL) | browser, desktop | `unity/`; frozen build in `builds/v2.0.0/` | `unity.yml` (frozen) |
-| 3 (Godot) | Windows desktop, then Quest and PC VR | `godot/` | `godot.yml` |
+| 3 (Godot) | Windows and Linux desktop, then Quest and PC VR | `godot/` | `godot.yml` |
 | 4 (Unity native) | desktop and Meta Quest | `unity_native/` (later) | its own workflow |
 | 5 (Unreal) | desktop and VR | `unreal/` (later) | its own workflow |
 
@@ -49,11 +49,13 @@ build from `main`, checked in the code, and changes with it.
 | Question cards (E, keys 1–4, explanations) | yes | yes | yes |
 | Inventory of PPE and tools with "unsuitable" reasons | yes | yes | yes |
 | Tool in hand: 1–9, numpad, wheel, Q; X to use | yes | yes (no use step in the slice's cases) | yes |
-| Ladders and climbing (C to climb down) | yes (C02, C09) | key wired; no ladder station in the slice | yes (C02) |
+| Ladders and climbing (C to climb down) | yes (C02, C09) | key wired; no ladder station in the slice | yes (C02, C09) |
 | Kiosk SCADA screen | in the scene and full screen | full-screen view only | full-screen view as a text list only |
-| HUD | canvas panels in the 3D scene (VR-ready) | UI Toolkit screen overlay | Godot panels over the 3D view; no icons for worn PPE, view and sound |
-| Task panel (T) and "Guide me" markers | yes | no | task panel yes; Guide me numbers the route list, no markers above the stations; no beacon at the next station, no marker above the current part |
-| Pause screen with controls and current task | yes | yes | yes; options such as "Reduce flashing" only on the start screen |
+| HUD | canvas panels in the 3D scene (VR-ready) | UI Toolkit screen overlay | Godot panels over the 3D view |
+| Crosshair, prompt for E and X, outline of the aimed object | yes | yes | yes |
+| Beacon at the next station, marker above the current target | yes | no | yes |
+| Task panel (T) and "Guide me" markers | yes | no | yes |
+| Pause screen with controls and current task | yes | yes | yes |
 | Case summary and final report with pass mark | yes | yes | yes |
 | First and third person (V), worker model | yes | yes (v1's worker) | yes (v1's worker) |
 | Worker animations | idle, walk, run, interact, ladder pose, electrocution | idle, walk, run, electrocution fall | idle, walk, run |
@@ -61,9 +63,9 @@ build from `main`, checked in the code, and changes with it.
 | CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) | yes (no roughness maps) |
 | Rounded housings, shed insulators, radiators, props | yes | yes | insulators, radiators and props yes; housings are plain boxes |
 | Portal masts | square, 0.25 m | round, by decision of the maintainer (2026-12-24); the collider stays the 0.25 m square box, so the player stops up to about 5 cm from the round surface at its corners | round, as version 2; same collider |
-| Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder | screen flash, C11 flames and smoke, overheat glow, C06 heat map (without scale and labels), static smoke at the kiosk; no lightning arc, blinking alarm lamp or blackout |
-| Synthesised sounds, HV hum, M to mute | yes | yes (no C10/C12 station hums or E01 fans) | event sounds, siren and M to mute; no HV hum or buzz yet |
-| Colour-blind palette (Okabe-Ito), zone words next to colours | yes | yes (same colour tokens) | yes (same colour tokens); no zone patterns |
+| Effects: lightning arc, smoke and flames, overheat glow, thermal views (C06, C12) | yes | screen flash and a static smoke placeholder | screen flash, C11 flames and smoke, overheat glow, C06 heat map (without scale and labels), static smoke at the kiosk; no lightning arc |
+| Synthesised sounds, HV hum, M to mute | yes | yes (no C10/C12 station hums or E01 fans) | yes |
+| Colour-blind palette (Okabe-Ito), zone words next to colours | yes | yes (same colour tokens) | yes (same colour tokens) |
 | Input | keyboard and mouse | keyboard and mouse, gamepad bindings | keyboard and mouse, gamepad bindings |
 | Delivery | static files, no build step (`/play/`, `/v1/play/`) | WebGL build of about 14 MB, built by CI; served locally by `main.py` at `/unity/` | Windows program (about 200 MB unpacked), built by CI; no release yet |
 | Tests | Node tests of the pure modules, pytest | NUnit edit-mode and play-mode tests, trace parity, headless WebGL play-through in CI | NUnit tests with trace parity, tests in the Godot runtime, play-through of the Windows build in CI |
@@ -78,31 +80,32 @@ Version 1 has all 12 cases and 4 emergencies of `cases/pool.yaml` (5 cases and o
 release `v2.0` (C01, C02, C05, C06, C07, C11; E01, E04) is the subset whose rules the C# library already runs and
 checks against version 1's recorded traces; its stations other than C01's cabinet and the kiosk are not built yet,
 so they are not playable (versions 2.1 and later in [Future features](future-features.md)). Version 3 has the
-stations of that release and draws from it by default; the other stations follow (T-297).
+stations of all cases (T-297). It draws from that release by default, and from the whole pool with `--release=`.
 
 | Id | Case | Level | Version 1 | Version 2.0.0 | Version 3 on `main` |
 |---|---|---|---|---|---|
 | C01 | Keep distance from an open 24 kV cabinet | 24 kV | yes | **played** (slice, station built) | **played** |
 | C02 | Disconnector: isolate, earth, climb and replace an insulator | 24 kV | yes | rules and traces only | **played** |
-| C03 | Current and voltage transformers: secondary circuits | 24 kV | yes | no | rules and traces only |
-| C04 | Choose the right PPE for switching | 24 kV | yes | no | rules and traces only |
+| C03 | Current and voltage transformers: secondary circuits | 24 kV | yes | no | played with `--release=` |
+| C04 | Choose the right PPE for switching | 24 kV | yes | no | played with `--release=` |
 | C05 | Insulated tools in a 460 V panel | 460 V | yes | rules and traces only | **played** |
 | C06 | Thermographic check of a panel | 240 V | yes | rules and traces only (thermal view model too) | **played** |
 | C07 | The five safety rules on a 24 kV feeder bay | 24 kV | yes | rules and traces only | **played** |
-| C08 | Prove the voltage tester (live-dead-live) | 240 V | yes | no | rules and traces only |
-| C09 | Closed operating area: access and changing HV fuses | 24 kV | yes | no | rules and traces only |
-| C10 | Emergency: a colleague in contact with a live part | 460 V | yes | no | rules and traces only |
+| C08 | Prove the voltage tester (live-dead-live) | 240 V | yes | no | played with `--release=` |
+| C09 | Closed operating area: access and changing HV fuses | 24 kV | yes | no | played with `--release=` |
+| C10 | Emergency: a colleague in contact with a live part | 460 V | yes | no | played with `--release=` |
 | C11 | Fire in a live 240 V cabinet: put it out with CO2 | 240 V | yes | rules and traces only | **played** |
-| C12 | Loud buzz at a 24 kV disconnector: thermographic scan of a loose joint | 24 kV | yes | no | rules and traces only |
+| C12 | Loud buzz at a 24 kV disconnector: thermographic scan of a loose joint | 24 kV | yes | no | played with `--release=` |
 | E01 | Emergency: transformer overtemperature | kiosk | yes | rules and traces only | **played** |
-| E02 | Emergency: feeder protection trip | kiosk | yes | no | rules and traces; kiosk built, not in release v2.0 |
-| E03 | Emergency: SF6 low-pressure alarm | kiosk | yes | no | rules and traces; kiosk built, not in release v2.0 |
+| E02 | Emergency: feeder protection trip | kiosk | yes | no | played with `--release=` |
+| E03 | Emergency: SF6 low-pressure alarm | kiosk | yes | no | played with `--release=` |
 | E04 | Emergency: smoke from a 460 V panel | kiosk | yes | **played** (slice, kiosk SCADA alarm, CO2) | **played** |
 
 ## Playing version 3
 
-There is no release yet. The current Windows build is the artifact `godot-windows` of the Godot workflow on GitHub (30
-days, GitHub sign-in needed): see [Getting the Windows build](user-guide.md#getting-the-windows-build).
+There is no release yet. The current builds are the artifacts `godot-windows` and `godot-linux` of the Godot workflow on
+GitHub (30 days, GitHub sign-in needed): see [Getting the Windows build](user-guide.md#getting-the-windows-build) and
+[Getting the Linux build](user-guide.md#getting-the-linux-build).
 
 ## Playing version 2.0.0
 
@@ -129,5 +132,6 @@ execution alias for the Store, not a real Python: install Python 3 from <https:/
 run" means the seed, as above (the slice's route is fixed), and the launcher keeps preferring `python` over `py`.
 
 On other systems: `cd builds/v2.0.0/game` and `python3 -m http.server 8800`, then open <http://127.0.0.1:8800/>.
-The build was made by the green unity.yml run of `14e8bba`, whose game files equal tag `v2.0.0`; rebuilding it
-needs Unity 6000.7.1f1 (`uv run python scripts/unity.py build`, heavy; CI builds it).
+The build is the `unity-webgl` artifact of the green unity.yml run 51670782570 of `31a47da` (the last commit of pull
+request #76), whose game files equal tag `v2.0.0`; rebuilding it needs Unity 6000.7.1f1
+(`uv run python scripts/unity.py build`, heavy; CI builds it).

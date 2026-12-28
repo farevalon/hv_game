@@ -19,9 +19,26 @@ namespace HvGame.World
 
         private static readonly Dictionary<Look, StandardMaterial3D> Cache = new();
 
+        /// <summary>Drops the cached materials (<see cref="Run.Shutdown"/>, after the nodes that show them are freed).</summary>
+        public static void Clear()
+        {
+            Cache.Clear();
+            _chainLink = null;
+        }
+
         /// <summary>An sRGB 0xRRGGBB colour.</summary>
         public static Color Srgb(uint rgb, float alpha = 1f) =>
             new Color(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
+
+        /// <summary>A Godot colour (sRGB) of linear RGB; components may exceed 1 (tints, lights).</summary>
+        public static Color FromLinear((double R, double G, double B) rgb) =>
+            new Color((float)rgb.R, (float)rgb.G, (float)rgb.B).LinearToSrgb();
+
+        /// <summary>
+        /// The colour the tone mapping shows as sRGB 0xRRGGBB, for what v1 draws outside it: sky, fog, unlit displays
+        /// (<see cref="SceneLight.Displayed"/>).
+        /// </summary>
+        public static Color Displayed(uint rgb, float alpha = 1f) => new(FromLinear(SceneLight.Displayed(rgb)), alpha);
 
         /// <summary>True if <paramref name="file"/> (relative to <see cref="AssetsRoot"/>) can be loaded.</summary>
         public static bool AssetExists(string file) => ResourceLoader.Exists(AssetsRoot + file);
@@ -67,7 +84,7 @@ namespace HvGame.World
                 if (Surfaces.LinearTint(surface) is { } tint)
                 {
                     // Components above 1 are allowed: the colour only multiplies the texture (scene.js greyTint).
-                    m.AlbedoColor = new Color((float)tint.R, (float)tint.G, (float)tint.B).LinearToSrgb();
+                    m.AlbedoColor = FromLinear(tint);
                 }
                 var repeat = (float)(1 / Surfaces.TileM(surface));
                 m.Uv1Triplanar = true;
@@ -77,15 +94,10 @@ namespace HvGame.World
             }
             else if (Surfaces.PlainLinear(surface) is { } grey)
             {
-                m.AlbedoColor = new Color((float)grey.R, (float)grey.G, (float)grey.B).LinearToSrgb();
+                m.AlbedoColor = FromLinear(grey);
             }
             switch (surface)
             {
-                case Surface.ChainLink when albedo != null:
-                    m.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-                    m.AlphaScissorThreshold = 0.5f;
-                    m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-                    break;
                 case Surface.Galvanised or Surface.Steel:
                     m.Metallic = 0.12f; // scene.js:27-28: metalness 0.12 (no environment map)
                     m.Roughness = 1f;
@@ -109,13 +121,71 @@ namespace HvGame.World
             return m;
         }
 
-        /// <summary>An unshaded colour (the route line, scene.js:26 <c>MAT.route</c>; markers).</summary>
+        private static Material? _chainLink;
+
+        /// <summary>
+        /// The fence's wire mesh (scene.js <c>chainLinkMaterial</c>): a flat wire colour, blended with the texture's
+        /// alpha. Mipmapping averages the thin wires away (8 % of the texels), so the alpha grows with the mip level
+        /// (× (1 + 0.6 × level)): crisp wires up close, a faint grey veil further away. An alpha test would leave
+        /// speckle or nothing. Only the face towards the viewer of the 4 cm panel is drawn, and it casts no shadow, as
+        /// v1's plane. Plain grey if the copy of web/assets is missing.
+        /// </summary>
+        public static Material ChainLink()
+        {
+            var file = Surfaces.AlbedoFile(Surfaces.TextureSet(Surface.ChainLink)!);
+            if (_chainLink != null || !AssetExists(file))
+            {
+                return _chainLink ?? For(new Look(Surface.ChainLink, 0xffffff));
+            }
+            var m = new ShaderMaterial { Shader = new Shader { Code = ChainLinkShader } };
+            m.SetShaderParameter("wire", GD.Load<Texture2D>(AssetsRoot + file));
+            m.SetShaderParameter("wire_colour", Srgb(Surfaces.ChainLinkColour));
+            m.SetShaderParameter("mip_boost", (float)Surfaces.ChainLinkMipBoost);
+            m.SetShaderParameter("tile_m", (float)Surfaces.TileM(Surface.ChainLink));
+            return _chainLink = m;
+        }
+
+        private const string ChainLinkShader = """
+            shader_type spatial;
+            render_mode cull_back;
+
+            uniform sampler2D wire : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+            uniform vec3 wire_colour : source_color;
+            uniform float mip_boost;
+            uniform float tile_m;
+            varying vec3 world_position;
+            varying vec3 world_normal;
+
+            void vertex() {
+                world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+                world_normal = mat3(MODEL_MATRIX) * NORMAL;
+            }
+
+            void fragment() {
+                vec3 facing = abs(world_normal);
+                vec2 uv = (facing.x > facing.z ? world_position.zy : world_position.xy) / tile_m;
+                vec2 texel = uv * vec2(textureSize(wire, 0));
+                vec2 dx = dFdx(texel);
+                vec2 dy = dFdy(texel);
+                float level = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
+                float edge = step(facing.y, 0.5); // no wire on the panel's top and bottom
+                ALBEDO = wire_colour;
+                ROUGHNESS = 0.7;
+                METALLIC = 0.12;
+                ALPHA = clamp(texture(wire, uv).a * (1.0 + mip_boost * level), 0.0, 1.0) * edge;
+            }
+            """;
+
+        /// <summary>
+        /// An unshaded colour shown exactly (the route line, scene.js:26 <c>MAT.route</c>; signs; screens): v1's
+        /// <c>toneMapped: false</c>.
+        /// </summary>
         public static StandardMaterial3D Unshaded(uint colour, float alpha = 1f)
         {
             var m = new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                AlbedoColor = Srgb(colour, alpha),
+                AlbedoColor = Displayed(colour, alpha),
             };
             if (alpha < 1f)
             {

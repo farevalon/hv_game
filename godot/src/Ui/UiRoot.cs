@@ -27,6 +27,7 @@ namespace HvGame.Ui
         };
 
         private readonly HudPanel _hud = new HudPanel();
+        private readonly ViewfinderPanel _viewfinder = new ViewfinderPanel();
         private readonly MessageLine _message = new MessageLine();
         private readonly TaskSidebar _tasks = new TaskSidebar();
         private readonly StartScreen _start = new StartScreen();
@@ -36,7 +37,12 @@ namespace HvGame.Ui
         private readonly SummaryPanel _summary = new SummaryPanel();
         private readonly ReportPanel _report = new ReportPanel();
         private readonly PausePanel _pause = new PausePanel();
+        private readonly AimHelp _aim = new AimHelp();
         private readonly FlashOverlay _flash = new FlashOverlay();
+        private readonly ColorRect _backdrop = new ColorRect
+        {
+            Name = "Backdrop", Color = UiTheme.Token("panel", Palette.BackdropAlpha), MouseFilter = MouseFilterEnum.Ignore,
+        };
         private readonly ElectrocutionOverlay _overlay = new ElectrocutionOverlay();
         private Dialog? _shown;
         private string _questionKey = "";
@@ -48,6 +54,7 @@ namespace HvGame.Ui
             Name = "UiRoot";
             SetAnchorsPreset(LayoutPreset.FullRect);
             MouseFilter = MouseFilterEnum.Ignore;
+            _backdrop.SetAnchorsPreset(LayoutPreset.FullRect);
             foreach (var layer in UiLayers.Order) // back to front: the flash and black fade lie under every panel
             {
                 AddChild(LayerOf(layer));
@@ -56,11 +63,12 @@ namespace HvGame.Ui
             _start.StartPressed += () => Flow?.Start();
             _start.SeedEntered += seed => RunRequested?.Invoke(seed);
             _start.OptionChanged += OnOption;
+            _pause.OptionChanged += OnOption;
             _inventory.Picked += id =>
             {
                 Flow?.PickItem(id);
                 Audio.Play("click");
-                _shown = null; // redraw the cards
+                _shown = null; // show the changed cards
             };
             _inventory.Closed += () => Flow?.ToggleInventory();
             _question.Answered += i => Flow?.AnswerQuestion(i);
@@ -69,9 +77,12 @@ namespace HvGame.Ui
             _summary.Continued += () => Flow?.ContinueSummary();
             _report.Restart += () => Flow?.Restart();
             _report.NewRoute += () => Flow?.NewRoute();
+            _report.Quit += () => Flow?.Quit();
+            _start.Quit += () => Flow?.Quit();
             _pause.Resume += () => Flow?.Escape();
-            _pause.Restart += () => Flow?.Restart();
-            _pause.NewRoute += () => Flow?.NewRoute();
+            _pause.Asked += confirm => Flow?.AskPause(confirm);
+            _pause.Confirmed += () => Flow?.ConfirmPause();
+            _pause.Cancelled += () => Flow?.CancelPause();
         }
 
         /// <summary>The run's UI state (null before <see cref="Attach"/>).</summary>
@@ -89,11 +100,26 @@ namespace HvGame.Ui
         /// <summary>The listener: feet x/z and the view's right vector x/z (ambient volume and pan, the task hint), or null.</summary>
         public Func<(double X, double Z, double RightX, double RightZ)?>? Listener { get; set; }
 
+        /// <summary>What the thermographic camera in hand shows (<see cref="ViewfinderModel.Of"/>), or null without it.</summary>
+        public Func<ViewfinderView?>? Viewfinder { get; set; }
+
+        /// <summary>What the player aims at (the rules' hit, or null), whether it is the SCADA screen, and the feet x/z.</summary>
+        public Func<(Hit? Hit, bool Screen, double X, double Z)?>? Aim { get; set; }
+
+        /// <summary>The view was chosen in the options: the world's camera follows.</summary>
+        public Action<ViewMode>? ViewChosen { get; set; }
+
+        /// <summary>Play pauses when the window loses the focus (off for scripted runs, whose window may never have it).</summary>
+        public bool PauseOnFocusLoss { get; set; } = true;
+
         /// <summary>A dialog is open: the world passes dt = 0 to <c>Game.Update</c> and ignores movement and play keys.</summary>
         public bool BlocksPlay => Flow?.BlocksPlay ?? true;
 
         /// <summary>A new run: the same seed (restart, or a typed seed) or null for a new random one.</summary>
         public event Action<long?>? RunRequested;
+
+        /// <summary>The player quits the game (<c>Main</c> ends the process).</summary>
+        public event Action? QuitRequested;
 
         /// <summary>The panel of <paramref name="dialog"/> (for the UI smoke): visible only while that dialog is open.</summary>
         public Control PanelOf(Dialog dialog) => dialog switch
@@ -112,9 +138,12 @@ namespace HvGame.Ui
         public Control LayerOf(UiLayer layer) => layer switch
         {
             UiLayer.ElectrocutionOverlay => _flash,
+            UiLayer.Aim => _aim,
             UiLayer.TaskPanel => _tasks,
             UiLayer.Hud => _hud,
+            UiLayer.Viewfinder => _viewfinder,
             UiLayer.MessageLine => _message,
+            UiLayer.Backdrop => _backdrop,
             _ => PanelOfLayer(layer),
         };
 
@@ -133,6 +162,9 @@ namespace HvGame.Ui
         /// <summary>The message line.</summary>
         public MessageLine Message => _message;
 
+        /// <summary>The crosshair and prompt.</summary>
+        public AimHelp AimHelp => _aim;
+
         /// <summary>The task panel.</summary>
         public TaskSidebar Tasks => _tasks;
 
@@ -146,6 +178,7 @@ namespace HvGame.Ui
             Settings = settings;
             Flow = new UiFlow(game, seed, release, settings);
             Flow.RunRequested += s => RunRequested?.Invoke(s);
+            Flow.QuitRequested += () => QuitRequested?.Invoke();
             Audio.Attach(game, settings);
             _overlay.Reset();
             _overlay.Reduced = settings.ReduceFlash;
@@ -159,6 +192,14 @@ namespace HvGame.Ui
 
         public override void _Process(double delta) => Refresh(delta);
 
+        public override void _Notification(int what)
+        {
+            if (what == NotificationApplicationFocusOut && PauseOnFocusLoss)
+            {
+                Flow?.FocusLost();
+            }
+        }
+
         /// <summary>Advance the UI by <paramref name="delta"/> seconds and redraw what changed.</summary>
         public void Refresh(double delta)
         {
@@ -170,12 +211,7 @@ namespace HvGame.Ui
             _time += delta;
             flow.Tick(delta);
             var game = flow.Game;
-            // "Reduce flashing" is read when a sequence starts, so a change mid-flash never switches style.
-            // Dying stays true after a game over: the last sequence keeps its style while it fades out on its own clock.
-            if (!game.Dying)
-            {
-                _overlay.Reduced = Settings.ReduceFlash;
-            }
+            _overlay.Choose(Settings.ReduceFlash, game.Dying); // on: at once; off: from the next sequence
             // main.js animateDeath: the death sequence does not run behind an overlay, except after a game over, where
             // the overlay runs on its own clock (the world passes dt = 0 to Game.Update once the run is finished).
             var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver);
@@ -185,17 +221,20 @@ namespace HvGame.Ui
                 Audio.Play("thud");
             }
             var listener = Listener?.Invoke();
-            if (listener is { } l)
+            if (listener is { } l && flow.Dialog != Dialog.Start) // main.js: the hum and buzz start with Start
             {
                 Audio.UpdateListener(l.X, l.Z, l.RightX, l.RightZ, delta);
             }
-            _message.Show(flow.Messages.Current);
+            _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
+            _message.Show(flow.MessageShown);
+            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null); // main.js:789
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
             _tasks.Visible = inPlay && flow.TaskPanelOn && !game.Finished; // and the task panel on finished
             if (inPlay)
             {
                 _hud.Show(HudModel.Of(game, LastUpdate?.Invoke(), HudFormat.RunLabel(flow.Seed, flow.Release)));
+                _hud.Guide.Show(_tasks.Visible ? Array.Empty<GuideLabel>() : flow.GuideMarks);
                 if (_tasks.Visible)
                 {
                     var position = listener is { } p ? new FloorPoint(p.X, p.Z) : null;
@@ -208,9 +247,14 @@ namespace HvGame.Ui
         private void ShowDialog(UiFlow flow)
         {
             var dialog = flow.Dialog;
+            _backdrop.Visible = dialog != Dialog.None;
             if (dialog == Dialog.Scada && _shown == Dialog.Scada)
             {
                 _scada.Show(flow.ScadaNow, Math.Floor(_time * 4) % 2 == 0); // active alarms blink at most twice a second
+            }
+            if (dialog == Dialog.Pause && _shown == Dialog.Pause)
+            {
+                _pause.ShowConfirm(flow.PauseConfirm);
             }
             if (dialog == Dialog.Question && flow.Question is { } q)
             {
@@ -252,7 +296,7 @@ namespace HvGame.Ui
                     _report.Show(flow.Report);
                     break;
                 case Dialog.Pause:
-                    _pause.Show(flow.PauseNow);
+                    _pause.Show(flow.PauseNow, Settings);
                     break;
                 case Dialog.Scada:
                     _scada.Reset();
@@ -271,11 +315,12 @@ namespace HvGame.Ui
             }
             if (key == UiKey.Mute)
             {
-                if (flow.Dialog == Dialog.Start)
+                if (!flow.SwitchKeys)
                 {
                     return false; // the start screen has its own sound switch
                 }
                 Audio.SetMuted(!Audio.Muted);
+                _pause.Options?.ShowSound(!Audio.Muted);
                 flow.Say(Audio.Muted ? "Sound off (M)." : "Sound on (M).");
                 return true;
             }
@@ -288,6 +333,10 @@ namespace HvGame.Ui
             {
                 case "sound":
                     Audio.SetMuted(!on);
+                    break;
+                case OptionsBox.FirstPerson:
+                    Settings.View = on ? ViewMode.First : ViewMode.Third;
+                    ViewChosen?.Invoke(Settings.View);
                     break;
                 case "guide":
                     Flow?.SetGuide(on);
