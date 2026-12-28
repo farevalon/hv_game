@@ -133,6 +133,29 @@ export function deltaClass(deltaK, thermography, hotC = -Infinity) {
   return bands.find((b) => (b.below_k != null && deltaK < b.below_k) || (b.up_to_k != null && deltaK <= b.up_to_k)) ?? bands.at(-1);
 }
 
+/** Fraction of the view width the camera image covers (main.js projects the spots into it). */
+export const VIEWFINDER_CROP = 0.6;
+/** Width / height of the image part of the 480 × 360 hud.js viewfinder canvas. */
+export const VIEWFINDER_ASPECT = (480 * 0.84) / 360;
+
+/** A spot's blob radius in u at `distance` metres from the eye: 0.18 / distance, clamped to [0.015, 0.1]. */
+export function viewfinderSpotRadius(distance) {
+  return Math.min(Math.max(0.18 / distance, 0.015), 0.1);
+}
+
+/**
+ * The viewfinder's `view` for drawViewfinder from the visible `spots` (already in u, v), the `ambientC` of the station
+ * they belong to and whether its reading is `saved`: the colour scale (from ambient down to its ten, up to 5 °C above
+ * the hottest spot or ambient + 20, rounded up to ten) and the bottom hint.
+ */
+export function viewfinderViewFor(spots, ambientC, saved) {
+  const hottest = Math.max(ambientC + 20, ...spots.map((sp) => sp.c));
+  return {
+    ambientC, minC: Math.floor(ambientC / 10) * 10, maxC: Math.ceil((hottest + 5) / 10) * 10, aspect: VIEWFINDER_ASPECT, spots, saved,
+    hint: saved ? "Reading stored with ambient and load." : spots.length ? "Compare the phases. X saves the reading." : "Point the camera at the equipment.",
+  };
+}
+
 /** Temperature (°C) at (u, v) of the viewfinder: ambient (a little warmer at the bottom) plus a blob per spot. */
 export function viewfinderTemperature(u, v, view) {
   let c = view.ambientC + 1.5 * v;

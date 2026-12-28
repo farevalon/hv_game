@@ -48,14 +48,20 @@ namespace HvGame.Tests
             return built;
         }
 
-        /// <summary>Each distinct station of C01 and E04 in the traces, with its slot.</summary>
+        /// <summary>Each distinct station of C01 and E04 in the traces of release v2.0, with its slot (the full-pool
+        /// traces of T-298 put them at other slots too).</summary>
         private static List<JObject> TraceStations()
         {
             var seen = new HashSet<string>();
             var stations = new List<JObject>();
             foreach (var file in Directory.GetFiles(Path.Combine(RepoRoot, "tests", "parity", "traces"), "*.json"))
             {
-                foreach (JObject s in (JArray)JObject.Parse(File.ReadAllText(file))["stations"])
+                var trace = JObject.Parse(File.ReadAllText(file));
+                if ((string)trace["release"] != "v2.0")
+                {
+                    continue;
+                }
+                foreach (JObject s in (JArray)trace["stations"])
                 {
                     if (SliceIds.Contains((string)s["case"]) && seen.Add(s.ToString()))
                     {

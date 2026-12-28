@@ -25,7 +25,7 @@ After v2.0.0 (the C01 + E04 slice). The pool release `v2.0` (C01, C02, C05, C06,
 - **T-88** Other v2.0 stations: disconnector + ladder (C02), lv_panel_460 (C05), ir_panel (C06), switchgear_bay (C07), fire_cabinet (C11) and E01 (overheat) (T-88 was narrowed to cabinet_24kv + kiosk; these builders, their play-mode checks and the E01 SCADA/overheat state come next, then `release=v2.0` draws in Unity).
 - **T-197** Full port wave 1: C08 (live-dead-live) and C12 (thermal viewfinder, use step) (stations, view models, traces).
 - **T-198** Full port wave 2: C03, C04 and emergencies E02, E03 (SCADA states) (stations, traces).
-- **T-199** Full port wave 3: C09 (operating area, fuses, climb) and C10 (casualty); default = full pool; tag v2.1.0 (C10's casualty rules in C# also wait for this).
+- **T-199** Full port wave 3: C09 (operating area, fuses, climb) and C10 (casualty); default = full pool; tag v2.1.0 (C10's casualty rules and the C12 viewfinder are in the C# rules since T-298, with traces for every case).
 
 ## Unity polish (deferred until the slice plays)
 

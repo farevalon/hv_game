@@ -144,8 +144,9 @@ namespace HvGame.Rules
         /// What X does with the held tool on an aimed object <paramref name="hit"/> with the player at (x, z) (pure, no
         /// side effects): <c>use</c> (the current step wants this tool on this target: a use step, or an interact step
         /// that requires the held tool), <c>wrongTool</c> (the current use step's target, with another tool),
-        /// <c>idle</c> (a tool in hand, nothing to use it on), <c>noTool</c> (empty hand) or <c>none</c> (no input now).
-        /// The casualty kind <c>pushFree</c> comes with C10 (T-199).
+        /// <c>pushFree</c> (a casualty still in contact, within <see cref="PushReachM"/>: never rewarded while the
+        /// supply can be switched off; a conductive item electrocutes), <c>idle</c> (a tool in hand, nothing to use it
+        /// on), <c>noTool</c> (empty hand) or <c>none</c> (no input now).
         /// </summary>
         public GameAction UseAction(Hit? hit, double x, double z)
         {
@@ -159,6 +160,10 @@ namespace HvGame.Rules
             }
             var step = Step;
             var label = ItemName(Held);
+            if (LiveVictim(hit, x, z, PushReachM) != null)
+            {
+                return new GameAction("pushFree", $"X: push the casualty free with the {label}");
+            }
             var onTarget = AimsAtStep(hit, x, z);
             if (onTarget && step is UseStep use)
             {
@@ -244,6 +249,30 @@ namespace HvGame.Rules
                     if (item?.Unsafe != null)
                     {
                         FlagPenalty("unsafe_item", $"Used the {label}: {item.Unsafe}", $"{Kase!.Id}:{StepIndex}:use:{Held}");
+                    }
+                    break;
+                }
+                case "pushFree":
+                {
+                    // docs/safety-basis.md § 8: an insulating object is the last resort, only if the supply cannot be
+                    // switched off; the pool marks each item's `electrical` behaviour.
+                    Items.TryGetValue(Held!, out var item);
+                    if (item?.Electrical == "conductive")
+                    {
+                        var part = LiveVictim(hit, x, z, PushReachM)!;
+                        Electrocute(part, Pool.Voltages[part.Voltage], x, z);
+                        if (!Finished)
+                        {
+                            Say($"The {label} conducts: it put you in the casualty's circuit. Switch off at the main switch first.", "danger", 7);
+                        }
+                    }
+                    else
+                    {
+                        var text = item?.Electrical == "insulating"
+                            ? $"The {label} insulates, but pushing a casualty free with it is a last resort, only if the supply cannot be switched off. The main switch is within reach: switch it off first."
+                            : $"The {label} is not a rescue object: never push a casualty with it. Switch off at the main switch first.";
+                        Say(text, "warning", 6);
+                        FlagPenalty("order", $"Tried to push the casualty free with the {label} while the supply could be switched off", $"{Kase!.Id}:pushFree");
                     }
                     break;
                 }

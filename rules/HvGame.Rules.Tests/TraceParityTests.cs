@@ -26,13 +26,40 @@ namespace HvGame.Rules.Tests
             Assert.That(names.Count(n => n.StartsWith("full-marks-", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(2));
             Assert.That(names.Count(n => n.StartsWith("mistakes-", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(2));
             Assert.That(names.Count(n => n.StartsWith("emergency-time-out-", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(1));
-            // Between them, the full-marks and mistakes runs play every case and emergency of their release.
-            var played = names.Where(n => n.StartsWith("full-marks-", StringComparison.Ordinal)).Select(Trace.Load).ToList();
-            var release = GamePool.Releases[played[0].Release];
-            var cases = played.SelectMany(t => t.Json["cases"]!.Values<string>()).ToHashSet();
-            var emergencies = played.Select(t => t.Json.Value<string>("emergency")).ToHashSet();
-            Assert.That(cases, Is.SupersetOf(release.Cases));
-            Assert.That(emergencies, Is.SupersetOf(release.Emergencies));
+            // Between them, the full-marks runs play every case and emergency of release v2.0 (its traces stay as they
+            // were), and the full-pool runs every case and emergency of the pool (T-298), each also with mistakes.
+            static (HashSet<string?> Cases, HashSet<string?> Emergencies) Played(IEnumerable<string> runs)
+            {
+                var traces = runs.Select(Trace.Load).ToList();
+                return (traces.SelectMany(t => t.Json["cases"]!.Values<string>()).ToHashSet(),
+                    traces.Select(t => t.Json.Value<string>("emergency")).ToHashSet());
+            }
+            var v2 = names.Where(n => n.StartsWith("full-marks-", StringComparison.Ordinal)).ToList();
+            Assert.That(v2.Select(n => Trace.Load(n).Release).Distinct(), Is.EqualTo(new[] { "v2.0" }));
+            var (cases, emergencies) = Played(v2);
+            Assert.That(cases, Is.SupersetOf(GamePool.Releases["v2.0"].Cases));
+            Assert.That(emergencies, Is.SupersetOf(GamePool.Releases["v2.0"].Emergencies));
+            foreach (var prefix in new[] { "full-pool-full-marks-", "full-pool-mistakes-" })
+            {
+                var full = names.Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+                Assert.That(full.Select(n => Trace.Load(n).Release), Is.All.Null, prefix);
+                (cases, emergencies) = Played(full);
+                Assert.That(cases, Is.SupersetOf(GamePool.Cases.Select(c => c.Id)), prefix);
+                Assert.That(emergencies, Is.SupersetOf(GamePool.Emergencies.Select(e => e.Id)), prefix);
+            }
+        }
+
+        [Test]
+        public void TheCasualtyTracePlaysEveryC10Rule()
+        {
+            var ops = Trace.Load("casualty").Ops;
+            var kinds = ops.Select(op => op["result"]).OfType<JObject>().Select(r => r.Value<string>("kind")).ToList();
+            Assert.That(kinds, Does.Contain("pushFree").And.Contain("touch"));
+            var says = ops.SelectMany(op => op["events"]!).Where(e => (string?)e[0] == "say").Select(e => (string)e[1]!).ToList();
+            Assert.That(says.Any(s => s.Contains("insulates, but pushing a casualty free")), Is.True);
+            Assert.That(says.Any(s => s.Contains("is not a rescue object")), Is.True);
+            Assert.That(says.Any(s => s.Contains("conducts: it put you in the casualty's circuit")), Is.True);
+            Assert.That(says.Any(s => s.StartsWith("ELECTROCUTED (460 V): you touched the 460 V casualty", StringComparison.Ordinal)), Is.True);
         }
 
         [TestCaseSource(nameof(Scenarios))]

@@ -1,6 +1,7 @@
 // Trace parity fixtures: tests/parity/traces/<scenario>.json, recorded from the JS twin (web/js/game.js).
 //
-// Each trace is one scripted run of release v2.0 for a seed: the run is drawn with random.js, the stations are built by
+// Each trace is one scripted run for a seed, of release v2.0 or (full-pool-*, casualty: T-298) of the full pool, so
+// every case and emergency is replayed in C#: the run is drawn with random.js, the stations are built by
 // stations.js at the layout slots main.js uses (assets.js gives plain materials in Node, so no canvas or network), and
 // a scripted player feeds the Game the calls main.js makes (a frame = update(dt, x, z) + checkEquip(), E =
 // interactWith (a live part aimed at carries `live`, its index in the station's list), X = useHeldTool, I = toggleItem, 1-9 = selectSlot, Q = nextTool, hold(null) = an empty hand (not a key: main.js never empties the hand while tools are carried; the trace sets it to cover Q's slot-1 branch), the wheel = cycleTool, the
@@ -18,7 +19,7 @@
 //   node scripts/traces.mjs --pool <cases.json> [--dir <parity folder>] [--check]
 //
 // It also writes tests/parity/viewmodels.json (T-191): thermal.js's C06 grid, palette, joint readings and deltaClass
-// at the pool's band edges, runLabel, and SCADA/task-panel snapshots of plain runs over every emergency of the pool.
+// at the pool's band edges, the C12 viewfinder (T-352: temperatures, label layout and texts), runLabel, and SCADA/task-panel snapshots of plain runs over every emergency of the pool.
 // Every trace carries snapshots of taskPanelModel, guideLabels/guideProgress and scadaModel at its checkpoints.
 //
 // The generator is deterministic: no clock, no Math.random; the same pool and code give byte-identical files.
@@ -52,7 +53,8 @@ const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
 const { selectRun } = await web("random.js");
 const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
 const { scadaModel } = await web("scada.js");
-const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass } = await web("thermal.js");
+const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder, viewfinderViewFor, viewfinderSpotRadius, VIEWFINDER_ASPECT } =
+  await web("thermal.js");
 
 /** main.js's APPROACH_M (not exported: main.js runs the game on import), read from its source so both stay in step. */
 function approachM() {
@@ -68,9 +70,10 @@ function boxOf(object) {
 }
 
 // ---- the run, set up as main.js does ----------------------------------------------------------------------------------
-/** Build the Game of `seed` (release v2.0) with main.js's stations, background and approaches. */
-export function setUp(pool, seed) {
-  const { cases, emergency } = selectRun(pool, seed, RELEASE);
+/** Build the Game of `seed` (release v2.0 by default, null = the full pool) with main.js's stations, background and
+ * approaches. */
+export function setUp(pool, seed, release = RELEASE) {
+  const { cases, emergency } = selectRun(pool, seed, release);
   const layout = pool.layout;
   const background = buildBackground(new THREE.Scene(), layout);
   const stations = cases.map((kase, i) => buildStation(kase, layout.slots[i]));
@@ -166,8 +169,9 @@ function views(game, at) {
 
 // ---- the recorder -----------------------------------------------------------------------------------------------
 class Recorder {
-  constructor(pool, seed, scenario, about, withViews) {
-    Object.assign(this, setUp(pool, seed));
+  constructor(pool, seed, scenario, about, withViews, release = RELEASE) {
+    Object.assign(this, setUp(pool, seed, release));
+    this.release = release;
     this.pool = pool;
     this.seed = seed;
     this.scenario = scenario;
@@ -554,6 +558,30 @@ class Recorder {
     return { x: Math.round((c.x + front.x * r) * 1e4) / 1e4, z: Math.round((c.z + front.z * r) * 1e4) / 1e4 };
   }
 
+  /** A position at the current station whose distance (zone rule, body surface) to live part `live` of the current
+   * station lies in (lo, hi), outside every live working zone and clear of every boundary; "ok" positions first. */
+  nearLive(live, lo, hi) {
+    const game = this.game;
+    const part = game.station.live[live];
+    const { min, max } = part.box;
+    const cx = (min.x + max.x) / 2;
+    const cz = (min.z + max.z) / 2;
+    let fallback = null;
+    for (let r = 0; r <= 3; r += 0.05) {
+      for (let k = 0; k < 360; k += 15) {
+        const x = Math.round((cx + r * Math.cos((k * Math.PI) / 180)) * 1e4) / 1e4;
+        const z = Math.round((cz + r * Math.sin((k * Math.PI) / 180)) * 1e4) / 1e4;
+        const d = game.distanceTo(x, z, part);
+        if (!(d > lo + EPS && d < hi - EPS) || !game.atStation(x, z) || this.marginProblem(x, z)) continue;
+        const verdict = game.verdictAt(x, z);
+        if (verdict === "ok") return { x, z };
+        if (verdict !== "violation_live_zone") fallback ??= { x, z };
+      }
+    }
+    if (fallback) return fallback;
+    throw new Error(`${this.scenario}: no position at ${lo}..${hi} m from live part ${live}`);
+  }
+
   /** Walk into a live working zone, then wait out the electrocution sequence (frames until the respawn). */
   die() {
     const p = this.deadlySpot();
@@ -573,7 +601,7 @@ class Recorder {
       about: `${this.about} Generated by scripts/traces.mjs from web/js/game.js and the pool; do not edit.`,
       scenario: this.scenario,
       seed: this.seed,
-      release: RELEASE,
+      release: this.release,
       cases: this.cases.map((c) => c.id),
       emergency: this.emergency?.id ?? null,
       emergencyIndex: game.emergencyIndex,
@@ -596,7 +624,7 @@ const EVERY_STEP = ["caseIndex", "stepIndex", "lives", "paused", "finished", "ou
 const EVERY_CASE = ["caseIndex", "lives", "finished", "outages"];
 const VIEW_SCENARIOS = [
   [/^full-marks-seed-[12]$/, EVERY_STEP], [/^tool-switch$/, EVERY_STEP], [/^route-time-out$/, EVERY_STEP], [/^game-over$/, EVERY_STEP],
-  [/^mistakes-seed-1$/, EVERY_CASE], [/^death-and-respawn$/, EVERY_CASE], [/^emergency-time-out-/, EVERY_CASE],
+  [/^mistakes-seed-1$/, EVERY_CASE], [/^full-pool-full-marks-/, EVERY_STEP], [/^full-pool-mistakes-/, EVERY_CASE], [/^death-and-respawn$/, EVERY_CASE], [/^casualty$/, EVERY_STEP], [/^emergency-time-out-/, EVERY_CASE],
 ];
 
 /** Seeds whose v2.0 runs between them play every case and both emergencies: the first seed found for each. */
@@ -612,8 +640,30 @@ function coveringSeeds(pool) {
   return runs.map((r) => r.seed);
 }
 
-function record(pool, seed, name, about, play) {
-  const rec = new Recorder(pool, seed, name, about, VIEW_SCENARIOS.find(([re]) => re.test(name))?.[1] ?? null);
+/** Seeds whose full-pool runs (no release) between them play every case and emergency of the pool: greedily the
+ * seed (1-999) that adds the most cases and emergencies not played yet, the smallest on a tie. */
+function fullPoolSeeds(pool) {
+  const want = new Set([...pool.cases, ...pool.emergencies].map((c) => c.id));
+  const runs = Array.from({ length: 999 }, (_, i) => {
+    const { cases, emergency } = selectRun(pool, i + 1, null);
+    return { seed: i + 1, ids: [...cases.map((c) => c.id), emergency.id] };
+  });
+  const seeds = [];
+  while (want.size) {
+    let best = null;
+    for (const run of runs) {
+      const gain = run.ids.filter((id) => want.has(id)).length;
+      if (gain && (!best || gain > best.gain)) best = { run, gain };
+    }
+    if (!best) throw new Error(`no full-pool seed plays ${[...want].join(", ")}`);
+    seeds.push(best.run.seed);
+    for (const id of best.run.ids) want.delete(id);
+  }
+  return seeds.sort((x, y) => x - y);
+}
+
+function record(pool, seed, name, about, play, release = RELEASE) {
+  const rec = new Recorder(pool, seed, name, about, VIEW_SCENARIOS.find(([re]) => re.test(name))?.[1] ?? null, release);
   rec.initialStations = rec.game.stations.map((s, i) => ({ case: rec.game.cases[i].id, slot: rec.slots[i], ...JSON.parse(JSON.stringify(s)) }));
   for (const s of rec.initialStations) for (const part of s.live) delete part.stationIndex;
   play(rec);
@@ -624,7 +674,7 @@ function record(pool, seed, name, about, play) {
 export function scenarios(pool) {
   const [a, b] = coveringSeeds(pool);
   const out = {};
-  const add = (name, seed, about, play) => (out[name] = record(pool, seed, name, about, play));
+  const add = (name, seed, about, play, release = RELEASE) => (out[name] = record(pool, seed, name, about, play, release));
   const full = (mistakes) => (rec) => {
     while (!rec.game.finished) rec.playCase(mistakes);
   };
@@ -722,6 +772,40 @@ export function scenarios(pool) {
     rec.e(hit, p.x, p.z);
     rec.playCase(false);
   });
+  // Version 3 (T-298): the full pool (no release), so every case and emergency is replayed in C#.
+  for (const seed of fullPoolSeeds(pool)) {
+    add(`full-pool-full-marks-seed-${seed}`, seed, "The whole route of the full pool (no release) played right: every station at full marks.", full(false), null);
+    add(`full-pool-mistakes-seed-${seed}`, seed, "The whole route of the full pool (no release) with typical mistakes at every step (as mistakes-seed-*).", full(true), null);
+  }
+  const c10Seed = fullPoolSeeds(pool).find((seed) => selectRun(pool, seed, null).cases.some((c) => c.id === "C10"));
+  add("casualty", c10Seed, "C10, a casualty still in contact (full pool): E on them within arm's reach before the question (touch), X with an insulating broom (a last resort while the supply can be switched off: charged once), with a tool that is not a rescue object, with a conductive extinguisher (electrocution); after the isolation the casualty is dead and the case is played right.", (rec) => {
+    const game = rec.game;
+    while (game.kase.id !== "C10") rec.playCase(false);
+    rec.frame(...xz(rec.approach()));
+    const victim = game.station.live.findIndex((p) => p.victim);
+    const hit = rec.hit(game.station.live[victim].target);
+    const push = rec.nearLive(victim, TOUCH_REACH_M, PUSH_REACH_M); // beyond arm's reach, within a broom's length
+    rec.frame(push.x, push.z, FRAME_DT, hit); // E decides (the question), X has no tool
+    rec.x(hit, push.x, push.z); // nothing in hand
+    for (const [tool, tries] of [["wooden_broom", 2], ["lv_tester", 1], ["co2_extinguisher", 1]]) {
+      rec.toggle(tool);
+      rec.holdTool(tool);
+      rec.frame(push.x, push.z, FRAME_DT, hit);
+      for (let i = 0; i < tries; i++) rec.x(hit, push.x, push.z);
+      while (game.dying) rec.frame(rec.pos.x, rec.pos.z, 0.5);
+    }
+    const grab = rec.nearLive(victim, 0, TOUCH_REACH_M);
+    rec.frame(grab.x, grab.z, FRAME_DT, hit); // E: pull the casualty free by hand
+    rec.e(hit, grab.x, grab.z);
+    while (game.dying) rec.frame(rec.pos.x, rec.pos.z, 0.5);
+    while (game.kase.id === "C10" && game.deenergised.has(game.caseIndex) === false) rec.playStep(false);
+    rec.frame(grab.x, grab.z, FRAME_DT, hit); // isolated: the casualty can be touched and is no push target
+    rec.x(hit, grab.x, grab.z);
+    while (!game.finished) {
+      if (game.kase.id === "C10" && game.step) rec.playStep(false);
+      else rec.playCase(false);
+    }
+  }, null);
   return out;
 }
 
@@ -818,6 +902,87 @@ function overflowRun(pool, cases) {
   return { emergency: emergency.id, cases: cases.map((c) => c.id), outage: false, live, walk, snapshots: JSON.parse(JSON.stringify(snaps)) };
 }
 
+/**
+ * C12's live viewfinder (T-352): views drawn with thermal.js on the 480 × 360 canvas of hud.js, each with the
+ * temperatures over a grid (colours from the recorded temperature), viewfinderLabels with the fixed-width text estimate
+ * (0.6 × font size per character, as thermal.js measures where a context cannot) and every text drawViewfinder writes
+ * with its anchor, recorded from a context without measureText.
+ */
+function viewfinderViews(pool) {
+  const W = 480;
+  const H = 360;
+  const imgW = W - Math.round(W * 0.16);
+  const aspect = VIEWFINDER_ASPECT;
+  const row = (pairs, u0, v, du, r) => pairs.map(([label, c], i) => ({ label, c, u: u0 + (i - 1) * du, v, r }));
+  const phases = [["L1", 28], ["L2", 95], ["L3", 29]];
+  const c12 = pool.cases.find((c) => c.thermal && c.station === "ir_disconnector") ?? pool.cases.find((c) => c.thermal);
+  const views = [
+    { ambientC: 20, minC: 20, maxC: 100, aspect: 1.12, saved: false, hint: "X saves the reading.", spots: row(phases, 0.5, 0.5, 0.2, 0.04) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect: 1.12, saved: true, hint: "Reading stored with ambient and load.", spots: [] },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: true, hint: "Reading stored with ambient and load.", spots: row(phases, 0.5, 0.5, 0.2, 0.04) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: false, hint: "Compare the phases.", spots: row(phases, 0.97, 0.95, 0.03, 0.02) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: false, hint: "Compare the phases.", spots: row(phases, 0.02, 0.15, 0, 0.02) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: false, hint: "Compare the phases.", spots: row(phases, 0.4, 0.3, 0.055, 0.015) },
+    { ambientC: 20, minC: 20, maxC: 100, aspect, saved: false, hint: "Point the camera at the equipment.", spots: [{ label: "L1", c: 30, u: 0.5, v: 0.5, r: 0.1 }] },
+    { ambientC: 20, minC: 20, maxC: 60, aspect, saved: false, hint: null, spots: row(phases.map(([l]) => [l, 40]), 0.5, -0.05, 0.1, 0.05) },
+  ];
+  if (c12) {
+    const t = c12.thermal;
+    const spots = row(t.phases.map((p) => [p.label, p.c]), 0.5, 0.45, 0.12, 0.05);
+    const hottest = Math.max(t.ambient_c + 20, ...spots.map((sp) => sp.c));
+    views.push({ ambientC: t.ambient_c, minC: Math.floor(t.ambient_c / 10) * 10, maxC: Math.ceil((hottest + 5) / 10) * 10, aspect, saved: false, hint: "Compare the phases. X saves the reading.", spots });
+  }
+  const measure = (text, px) => text.length * px * 0.6;
+  return views.map((view) => {
+    const norm = (c) => (c - view.minC) / (view.maxC - view.minC);
+    const grid = [];
+    for (let i = 0; i <= 8; i++) {
+      for (let j = 0; j <= 8; j++) {
+        const [u, v] = [i / 8, j / 8];
+        const c = viewfinderTemperature(u, v, view);
+        grid.push({ u, v, c, rgb: ironColour(norm(c)) });
+      }
+    }
+    for (const sp of view.spots) {
+      const c = viewfinderTemperature(sp.u, sp.v, view);
+      grid.push({ u: sp.u, v: sp.v, c, rgb: ironColour(norm(c)) });
+    }
+    const texts = [];
+    const g = new Proxy({}, {
+      get: (o, k) => (k === "fillText" ? (text, x, y) => texts.push({ text, x, y }) : k === "measureText" ? undefined : k in o ? o[k] : () => {}),
+      set: (o, k, v) => ((o[k] = v), true),
+    });
+    drawViewfinder(g, W, H, view);
+    return { w: W, h: H, view, grid, labels: viewfinderLabels(view.spots, imgW, H, measure), texts };
+  });
+}
+
+/**
+ * main.js's viewfinder composition (T-357): thermal.js viewfinderViewFor (colour scale and hint from the visible spots,
+ * the station's ambient and its saved flag) and viewfinderSpotRadius over distances around its clamp edges.
+ */
+function viewfinderComposition(pool) {
+  const spot = (label, c, u = 0.5) => ({ label, c, u, v: 0.5, r: 0.05 });
+  const c12 = pool.cases.find((c) => c.thermal && c.station === "ir_disconnector") ?? pool.cases.find((c) => c.thermal);
+  const inputs = [
+    [[], 20, false],
+    [[], 24.5, false],
+    [[], 30, true],
+    [[], -5, false],
+    [[spot("L1", 29, 0.4), spot("L2", 95)], 20, false],
+    [[spot("L1", 29, 0.4), spot("L2", 95)], 20, true],
+    [[spot("L1", 35)], 20, false],
+    [[spot("L1", 45), spot("L2", 41)], 20, false],
+    [[spot("L1", 45.5)], 19.9, false],
+    [[spot("L3", 12)], 25, false],
+  ];
+  if (c12) inputs.push([c12.thermal.phases.map((p, i) => spot(p.label, p.c, 0.4 + 0.1 * i)), c12.thermal.ambient_c, false]);
+  return {
+    views: inputs.map(([spots, ambientC, saved]) => ({ spots, ambientC, saved, view: viewfinderViewFor(spots, ambientC, saved) })),
+    spotRadius: [0.1, 1, 1.79, 1.8, 1.81, 2, 6, 11.99, 12, 12.01, 100].map((distance) => ({ distance, r: viewfinderSpotRadius(distance) })),
+  };
+}
+
 /** The thermal.js grid, palette, readings and bands, runLabel, and the SCADA runs. */
 export function viewModels(pool) {
   const t = THERMOGRAM;
@@ -843,6 +1008,8 @@ export function viewModels(pool) {
       ...deltas.map((deltaK) => ({ deltaK, hotC: null, band: deltaClass(deltaK, thermography).id })),
       ...[critical - 0.01, critical, critical + 0.01].flatMap((hotC) => [0, edges[0]].map((deltaK) => ({ deltaK, hotC, band: deltaClass(deltaK, thermography, hotC).id }))),
     ],
+    viewfinder: viewfinderViews(pool),
+    viewfinderComposition: viewfinderComposition(pool),
     runLabels: [[42, null], [42, "v2.0"], [7, ""]].map(([seed, release]) => ({ seed, release, text: runLabel(seed, release) })),
     scadaRuns: scadaRuns(pool),
   };

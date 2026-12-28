@@ -6,7 +6,44 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot playable: panels, sound, flash, UI wiring, CI play-through (T-299, T-300, T-337, T-338, T-301) ([#88](https://github.com/farevalon/hv_game/pull/88), not merged yet)
+### C# rules gaps and traces for all cases (T-298, T-351–T-354, T-356, T-357) ([#89](https://github.com/farevalon/hv_game/pull/89), not merged yet)
+
+#### Added
+
+- T-351: C10's casualty rules in the C# rules (`Game.Zones.cs`, `Game.Steps.cs`, `Game.Tools.cs`), twins of game.js:
+  `PushReachM` (1.5 m), `LiveVictim`, E on a casualty still in contact within arm's reach is `touch` (before the
+  station's question), X with a held object within `PushReachM` is `pushFree` (a conductive item electrocutes; an
+  insulating or any other item warns and charges an order penalty once per case). `GameCasualtyTests`; the
+  `GameReportTests` drift guard also reads `PUSH_REACH_M`.
+- T-352: C12's live viewfinder in `Thermal.cs`: `ViewfinderTemperature`, `ViewfinderLabels` (tags pushed apart, the
+  readout row) and `ViewfinderTexts` (every text `drawViewfinder` writes, with its anchor), plus main.js's
+  `ViewfinderViewFor` (colour scale and hint) and `ViewfinderSpotRadius`. `viewmodels.json` holds nine viewfinder
+  views from thermal.js (one with the pool's C12 readings), compared by `ViewModelParityTests`.
+- T-353: traces for all 12 cases and 4 emergencies: `scripts/traces.mjs` records full-pool runs (`release: null`) at
+  full marks and with mistakes for seeds 1, 3, 28 and 30 (a greedy cover of C01–C12 and E01–E04) and a `casualty`
+  scenario (C10), with view-model snapshots; the C# `TraceParityTests` replay all of them. The v2.0 traces are
+  byte-identical.
+
+#### Changed
+
+- The Godot and Unity station tests compare only the stations of the v2.0 traces (the full-pool traces hold stations
+  that Godot builds with T-297 and Unity not at all).
+
+#### Fixed (review)
+
+- T-354: `tests/js/thermal.test.mjs` fails if a pool `thermal.phases[].label` sorts differently with `localeCompare`
+  (thermal.js) and ordinally (`Thermal.cs`), so the viewfinder's readout row cannot drift between the twins.
+- T-356: docs/development.md names every constant the `GameReportTests` drift guard checks (`CONTACT_M` was
+  missing).
+- T-357 (WIP): main.js's viewfinder composition moved into pure thermal.js (`viewfinderViewFor`,
+  `viewfinderSpotRadius`, `VIEWFINDER_CROP`/`VIEWFINDER_ASPECT`); `scripts/traces.mjs` records it as
+  `viewfinderComposition` in `viewmodels.json`, which `ViewModelParityTests` compares with the C# twins.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 169,894,563 tokens (2,298 in / 646,229 out / 3,720,689 cache write / 165,525,347 cache read), API-equivalent cost $66.15 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #85–#87 (all work since 2026-12-28), so the lines overlap.
+
+### Godot playable: panels, sound, flash, UI wiring, CI play-through (T-299, T-300, T-337, T-338, T-301) ([#88](https://github.com/farevalon/hv_game/pull/88), merged 2026-12-28)
 
 #### Added
 
