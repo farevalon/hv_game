@@ -66,11 +66,11 @@ namespace HvGame.Ui
             ["bus240"] = (0.44, 0.96, Bus240),
         };
 
-        private static readonly Dictionary<string, (double U, double V, double End)> Bays = new()
+        private static readonly Dictionary<string, (double U, double V, double End, bool Stacked)> Bays = new()
         {
-            ["bus24"] = (0.8, 0.39, 0.47),
-            ["bus460"] = (0.8, 0.67, 0.75),
-            ["bus240"] = (0.8, 0.9, 0.97),
+            ["bus24"] = (0.78, 0.39, 0.47, true),
+            ["bus460"] = (0.78, 0.67, 0.75, true),
+            ["bus240"] = (0.7, 0.9, 0.97, false),
         };
 
         private readonly List<ScadaMark> _marks = new();
@@ -225,7 +225,8 @@ namespace HvGame.Ui
             Bus("bus240");
             if (_model.Bay is { Parent: { } parent } bay && Bays.TryGetValue(parent, out var at))
             {
-                Outgoing(bay, at.U, at.V, at.End, $"WORK BAY {bay.CaseId}");
+                // Stacked: one line would run into the alarm list (scadadraw.js BAY).
+                Outgoing(bay, at.U, at.V, at.End, at.Stacked ? bay.CaseId : $"WORK BAY {bay.CaseId}", at.Stacked ? "WORK BAY" : null);
             }
         }
 
@@ -238,8 +239,9 @@ namespace HvGame.Ui
             Text(device.Label, X(to), Y(v) - _unit * 0.025, 0.026, "muted", ScadaAlign.Right);
         }
 
-        /// <summary>A feeder or the work bay: from the busbar through its switch to an arrow, the label on the right.</summary>
-        private void Outgoing(ScadaDevice device, double u, double v, double end, string? name = null)
+        /// <summary>A feeder or the work bay: from the busbar through its switch to an arrow, the label on the right and <paramref name="above"/>
+        /// a line over it.</summary>
+        private void Outgoing(ScadaDevice device, double u, double v, double end, string? name = null, string? above = null)
         {
             var x = X(u);
             var parent = Device(device.Parent!);
@@ -250,6 +252,10 @@ namespace HvGame.Ui
             if (device.Earthed == true)
             {
                 Earth(x, (y + Y(end)) / 2);
+            }
+            if (above != null)
+            {
+                Text(above, x + _size, Y(v) - _unit * 0.034, 0.03, "text", bold: true);
             }
             Text(name ?? device.Label, x + _size, Y(v), 0.03, "text", bold: device.Kind == "bay");
             Flags(device, x + _size, Y(v));

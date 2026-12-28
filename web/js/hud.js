@@ -48,6 +48,14 @@ class Panel {
     this.mesh.position.set(x, y, -DIST);
   }
 
+  /** Change the canvas size; the old GPU texture has a fixed size, so it is dropped. */
+  resize(width, height) {
+    if (this.canvas.width === width && this.canvas.height === height) return;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.texture.dispose();
+  }
+
   clear() {
     this.g.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
@@ -76,18 +84,32 @@ export function handLines(held) {
   return [`IN HAND ${held.slot} · Q: next tool`, label];
 }
 
-/** Draw `text` wrapped to `maxWidth`; returns the y below the last line. */
-function wrap(g, text, x, y, maxWidth, lineHeight) {
+/** Canvas pixels per view height of the message panel and of the prompt: their text sizes on screen. */
+const MESSAGE_PX = 1214;
+const PROMPT_PX = 1422;
+
+/**
+ * Size of the message panel for a view of `aspect` (width / height): {width, font, line, pad} in canvas pixels. A wide
+ * view keeps the full 1400 px; a narrower one gets a narrower panel with smaller type and more lines, so that no line
+ * is cut off (T-389).
+ */
+export function messageLayout(aspect) {
+  const width = Math.min(1400, Math.floor(MESSAGE_PX * aspect * 0.97));
+  return width < 1000 ? { width, font: 30, line: 37, pad: 22 } : { width, font: 36, line: 44, pad: 32 };
+}
+
+/** Draw `text` wrapped to `maxWidth`; returns the y below the last line. With `draw` false it only measures. */
+function wrap(g, text, x, y, maxWidth, lineHeight, draw = true) {
   let line = "";
   for (const word of text.split(" ")) {
     const test = line ? `${line} ${word}` : word;
     if (g.measureText(test).width > maxWidth && line) {
-      g.fillText(line, x, y);
+      if (draw) g.fillText(line, x, y);
       line = word;
       y += lineHeight;
     } else line = test;
   }
-  if (line) g.fillText(line, x, y);
+  if (line && draw) g.fillText(line, x, y);
   return y + lineHeight;
 }
 
@@ -157,7 +179,8 @@ export class Hud {
     const c = this.camera;
     this.legend.place(c, 0.62, -1, 1);
     this.status.place(c, 0.27, 1, 1);
-    this.message.place(c, 0.14, 0, -1);
+    if (this.said && this.message.mesh.visible) this.drawMessage(); // wrapped again for the new width
+    else this.message.place(c, this.message.canvas.height / MESSAGE_PX, 0, -1);
     this.viewfinder.place(c, 0.34, 1, 0); // right edge, between the status panel and the message line
     this.cross.place(c, 0.035, 0, 0);
     this.prompt.place(c, 0.045, 0, 0);
@@ -343,14 +366,15 @@ export class Hud {
     if (!text) return;
     p.clear();
     p.g.font = "bold 34px sans-serif";
-    const width = Math.min(p.g.measureText(text).width + 40, p.canvas.width);
+    const room = Math.min(p.canvas.width, PROMPT_PX * this.camera.aspect * 0.97); // the view's width in canvas pixels
+    const width = Math.min(p.g.measureText(text).width + 40, room);
     p.g.fillStyle = primary ? rgba(PALETTE["fill-info"], FILL_ALPHA) : panelFill();
     p.g.beginPath();
     p.g.roundRect((p.canvas.width - width) / 2, 0, width, 64, 14);
     p.g.fill();
     p.g.fillStyle = PALETTE.text;
     p.g.textAlign = "center";
-    p.g.fillText(text, p.canvas.width / 2, 44, p.canvas.width - 40);
+    p.g.fillText(text, p.canvas.width / 2, 44, room - 40); // a longer text is condensed
     p.g.textAlign = "left";
     p.commit();
   }
@@ -361,15 +385,29 @@ export class Hud {
     // orange warning), nearly opaque so the ratio holds over the scene.
     const fills = { info: PALETTE["fill-info"], success: PALETTE["fill-success"], warning: PALETTE["zone-vicinity"], danger: PALETTE["fill-danger"] };
     const fill = fills[kind] ?? fills.info;
+    this.said = { text, fill };
+    this.drawMessage();
+    this.message.mesh.visible = true;
+    this.messageTime = seconds;
+  }
+
+  /** Draw the last message for the width of the view; the panel grows with the number of lines. */
+  drawMessage() {
+    const { text, fill } = this.said;
     const p = this.message;
+    const { width, font, line, pad } = messageLayout(this.camera.aspect);
+    const top = pad + 30;
+    const setFont = () => (p.g.font = `bold ${font}px sans-serif`);
+    setFont();
+    const below = wrap(p.g, text, pad, top, width - 2 * pad, line, false);
+    p.resize(width, Math.max(170, below - line + pad));
+    p.place(this.camera, p.canvas.height / MESSAGE_PX, 0, -1);
     p.clear();
     p.box(rgba(fill, FILL_ALPHA));
     p.g.fillStyle = textOn(fill);
-    p.g.font = "bold 36px sans-serif";
-    wrap(p.g, text, 32, 62, 1336, 44);
+    setFont(); // resizing a canvas resets its context
+    wrap(p.g, text, pad, top, width - 2 * pad, line);
     p.commit();
-    p.mesh.visible = true;
-    this.messageTime = seconds;
   }
 
   /** Vermillion full-view flash for a violation (one fade, no strobe). */

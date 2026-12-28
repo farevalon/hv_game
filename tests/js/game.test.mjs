@@ -2139,10 +2139,13 @@ test("fire: the heat warns at each entry; the first is free, a later one costs p
   game.update(0.1, ...before(heat + 0.2));
   game.update(0.1, ...hot);
   assert.equal(count("heat"), 2);
-  assert.equal(game.results[0].points, 100 - PENALTY.heat); // the second one is charged
+  assert.equal(game.results[0].points, 100 - PENALTY.heat); // the second one is charged, and says so
+  const lastSay = () => events.filter(([n]) => n === "say").at(-1)[1];
+  assert.match(lastSay(), new RegExp(`again: .*Step back\\. This costs ${PENALTY.heat} points\\.$`));
   game.update(0.1, ...before(heat + 0.2));
   game.update(0.1, ...hot);
   assert.equal(count("heat"), 3);
+  assert.doesNotMatch(lastSay(), /points/);
   assert.equal(game.results[0].points, 100 - PENALTY.heat); // once per station
   assert.equal(game.lives, 3);
 });

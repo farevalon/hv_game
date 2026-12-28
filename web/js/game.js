@@ -400,9 +400,12 @@ export class Game {
     if (this.heatAt !== near.index) {
       this.heatAt = near.index;
       this.emit("heat", near.fire.label);
-      this.emit("say", `Too close to the ${near.fire.label}: the heat can burn you. Step back.`, "warning", 4);
-      if (!this.heatWarned.has(near.index)) this.heatWarned.add(near.index);
-      else if (!this.heatCharged.has(near.index)) {
+      const charged = this.heatWarned.has(near.index) && !this.heatCharged.has(near.index);
+      this.heatWarned.add(near.index);
+      this.emit("say", charged
+        ? `Too close to the ${near.fire.label} again: the heat can burn you. Step back. This costs ${PENALTY.heat} points.`
+        : `Too close to the ${near.fire.label}: the heat can burn you. Step back.`, "warning", 4);
+      if (charged) {
         this.heatCharged.add(near.index);
         this.penalise("heat", `Went closer than ${limits.heat_m} m to the ${near.fire.label} again: its heat can burn you.`, near.index);
       }
