@@ -11,7 +11,7 @@ plugin (checked by its SHA-256) into ``godot/addons/`` (gitignored), merges ``go
 for the CI job's checkout; the committed desktop project (version 3.0.0, frozen) has neither OpenXR nor the preset.
 
 ``check-apk`` opens the exported package and fails unless it holds only arm64 libraries with Godot, the Mono runtime,
-the OpenXR loader and the plugin, the game's and the rules' assemblies, the case pool equal to ``godot/data/cases.json``,
+the OpenXR loader and the plugin, the game's and the rules' assemblies, the pool equal to ``godot/data/cases.json``,
 and a manifest with the package name, the immersive OpenXR category and exactly the supported headsets.
 
 Exit codes: 0 passed; 1 failed; 2 bad arguments; 8 the package is above the size budget.
@@ -146,7 +146,7 @@ def prepare(godot: Path = GODOT) -> int:
     added = add_preset(
         presets.read_text(encoding="utf-8"), (godot / "quest" / "preset.cfg").read_text(encoding="utf-8")
     )
-    with urllib.request.urlopen(PLUGIN_URL, timeout=120) as answer:  # noqa: S310 (a constant https address)
+    with urllib.request.urlopen(PLUGIN_URL, timeout=120) as answer:
         count = install_plugin(answer.read(), godot)
     project.write_text(merged, encoding="utf-8", newline="\n")
     presets.write_text(added, encoding="utf-8", newline="\n")
@@ -179,9 +179,7 @@ def check_manifest(dump: str) -> list[str]:
     package = re.search(r'\bpackage="([^"]*)"', dump)
     if package is None or package[1] != PACKAGE:
         problems.append(f"package {package[1] if package else 'missing'}, not {PACKAGE}")
-    devices = re.search(
-        r':name(?:\(\w+\))?="com\.oculus\.supportedDevices".*?:value(?:\(\w+\))?="([^"]*)"', dump, re.S
-    )
+    devices = re.search(r':name(?:\(\w+\))?="com\.oculus\.supportedDevices".*?:value(?:\(\w+\))?="([^"]*)"', dump, re.S)
     if devices is None or devices[1] != DEVICES:
         problems.append(f"supported devices {devices[1] if devices else 'missing'}, not {DEVICES}")
     if f'="{IMMERSIVE}"' not in dump:

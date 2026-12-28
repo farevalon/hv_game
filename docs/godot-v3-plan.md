@@ -96,6 +96,10 @@ GdUnit4 was not set up in PR 1 (#84 uses plain NUnit tests plus a headless `--sm
 
 ### M4. VR, release v3.1.0 (about 5 days)
 
+Started 2026-12-28 for Quest 2, 3, 3S and Pro (standalone only; no Quest Link on a Linux PC). State, controls and
+installation: [VR app](godot-v3-vr.md). Differences from the table: the APK has its own workflow
+(`godot-quest.yml`), and XR Tools is not used.
+
 | Task | What | Done when |
 |---|---|---|
 | T-304 | Quest spike, then XR setup: first an arm64 debug APK with the rules referenced (if godot#109655 hits: `UseMonoRuntime=true` on the rules reference, via `AdditionalProperties` in `godot/HvGame.csproj` or a Godot-only condition in `rules/Directory.Build.props`, not a props file under `godot/`; keep its `obj/` apart from `dotnet test rules`, see [research Q2](godot-v3-research.md#q2-reusing-ruleshvgamerules)) and the Android SDK cached in `godot.yml`, which the maintainer starts on the Quest (gate: if it fails, T-310); then OpenXR enabled, vendors plugin 5.2.x (Quest loader), XR Tools; start-up picks `XrRig` when OpenXR initialises, else `DesktopRig` (`--xr-mode off` forces desktop); pause while the headset is off | the APK starts in VR on the Quest and on PC through Link; desktop unchanged |

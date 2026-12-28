@@ -26,6 +26,12 @@ namespace HvGame.Player
         /// <summary>Right stick deflection (x right, y down), −1..1.</summary>
         public (double X, double Y) Stick { get; init; }
 
+        /// <summary>How far the player's own steps moved the head over the floor, metres (VR; x, z in the world).</summary>
+        public (double X, double Z) Body { get; init; }
+
+        /// <summary>A spot on the floor to jump to (VR), or null; the rules judge it like a spot walked to.</summary>
+        public (double X, double Z)? Teleport { get; init; }
+
         /// <summary>E: act on the aimed object (<c>Game.InteractWith</c>).</summary>
         public bool Interact { get; init; }
 

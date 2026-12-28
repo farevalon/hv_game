@@ -70,7 +70,7 @@ namespace HvGame.Run
 
         public override void _Process(double delta)
         {
-            var rig = _world.Rig;
+            var rig = _world.Player;
             var held = _world.Actions.Paused && !_world.Run.Game.Finished;
             var (elapsed, reduced) = rig.Struck;
             var burnt = rig.Burning ? elapsed : -1;
@@ -89,10 +89,7 @@ namespace HvGame.Run
             {
                 return;
             }
-            var rig = _world.Rig;
-            var from = rig.Worker.Tool is { } tool && rig.Worker.Visible
-                ? tool.GlobalPosition
-                : rig.ToGlobal(new Vector3(0.2f, 1.1f, -0.3f));
+            var from = _world.Player.SprayFrom;
             _spray.GlobalPosition = from;
             _spray.Direction = (new Vector3((float)at.X, (float)at.Y, (float)at.Z) - from).Normalized();
             _sprayLeft = 0.85 * WorkerMoves.Seconds(WorkerMove.Spray);

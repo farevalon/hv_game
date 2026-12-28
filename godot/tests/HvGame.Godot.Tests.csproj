@@ -28,6 +28,7 @@
          nodes next to them (godot/src/Ui/*.cs, godot/src/Audio/*.cs) are built only by the game project. -->
     <Compile Include="../src/Ui/Models/**/*.cs" Link="Game/Ui/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../src/Audio/Synth/**/*.cs" Link="Game/Audio/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../src/Xr/Models/**/*.cs" Link="Game/Xr/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The game's pure plan code (no Godot types; T-294-T-296), compiled in as links: the Godot node builders stay
          out, so these tests need no Godot runtime. Keep the list in step with CLAUDE.md (Godot architecture). -->
     <Compile Include="../src/World/SiteDimensions.cs" Link="Game/World/SiteDimensions.cs" />

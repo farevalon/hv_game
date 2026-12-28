@@ -1,0 +1,113 @@
+#nullable enable
+
+using HvGame.Player;
+using HvGame.Rules;
+using HvGame.Rules.Tests;
+using HvGame.Run;
+using HvGame.Xr;
+using NUnit.Framework;
+
+namespace HvGame.GodotTests
+{
+    /// <summary>T-304, T-305: the player's own steps and the teleport reach the rules like walking does.</summary>
+    public class XrActionTests
+    {
+        private static (RunPlan Run, GameActions Actions, List<GameEvent> Events) Start()
+        {
+            var run = RunPlan.ForSeed(PoolLoader.LoadFile(RepoData.CasesJson), 42, "v2.0");
+            var events = new List<GameEvent>();
+            run.Game.Emitted += events.Add;
+            return (run, new GameActions(run) { AllowThirdPerson = false, View = ViewMode.First }, events);
+        }
+
+        /// <summary>A free spot in the live working zone of C01's open cabinet.</summary>
+        private static (double X, double Z) LiveSpot(RunPlan run, GameActions actions)
+        {
+            var slot = run.RouteStations[1]!.Slot;
+            for (var r = 0.0; r < 3; r += 0.02)
+            {
+                for (var a = 0; a < 90; a++)
+                {
+                    var (x, z) = (slot.X + r * Math.Cos(a * Math.PI / 45), slot.Z + r * Math.Sin(a * Math.PI / 45));
+                    if (actions.CanTeleport(x, z) && run.Game.VerdictAt(x, z) == Verdict.ViolationLiveZone)
+                    {
+                        return (x, z);
+                    }
+                }
+            }
+            throw new InvalidOperationException("no free spot in the live zone");
+        }
+
+        [Test]
+        public void ATeleportIntoALiveZoneIsAnElectrocution()
+        {
+            var (run, actions, events) = Start();
+            var placed = 0;
+            actions.Placed += () => placed++;
+            var spot = LiveSpot(run, actions);
+            actions.Step(new ActionFrame { Teleport = spot }, 1 / 72.0, null);
+            Assert.That((actions.X, actions.Z), Is.EqualTo(spot));
+            Assert.That(placed, Is.EqualTo(1));
+            Assert.That(events.Select(e => e.Name), Does.Contain("electrocuted"), "in the same frame, as if walked in");
+            Assert.That(run.Game.Lives, Is.EqualTo(Game.MaxLives - 1));
+            for (var i = 0; i < 1000 && events.All(e => e.Name != "respawn"); i++)
+            {
+                actions.Step(default, 1 / 72.0, null);
+            }
+            Assert.That(placed, Is.EqualTo(2), "the respawn moves the view too");
+        }
+
+        [Test]
+        public void ATeleportOnSafeGroundOnlyMovesTheFeet()
+        {
+            var (run, actions, events) = Start();
+            var goal = run.Game.Stations[0].Approach;
+            actions.Step(new ActionFrame { Teleport = (goal.X, goal.Z) }, 1 / 72.0, null);
+            Assert.That((actions.X, actions.Z), Is.EqualTo((goal.X, goal.Z)));
+            Assert.That(actions.Bumped, Is.False);
+            Assert.That(events.Select(e => e.Name), Does.Not.Contain("electrocuted"));
+        }
+
+        [Test]
+        public void NoTeleportIntoAnObstacleOutOfTheSectionOrWhilePaused()
+        {
+            var (_, actions, _) = Start();
+            var from = (actions.X, actions.Z);
+            var box = actions.Mover.Obstacles[0];
+            actions.Step(new ActionFrame { Teleport = ((box.Min.X + box.Max.X) / 2, (box.Min.Z + box.Max.Z) / 2) }, 0.01, null);
+            actions.Step(new ActionFrame { Teleport = (50, 0) }, 0.01, null);
+            actions.Blocks = () => true;
+            actions.Step(new ActionFrame { Teleport = (0, 7) }, 0.01, null);
+            Assert.That((actions.X, actions.Z), Is.EqualTo(from));
+        }
+
+        [Test]
+        public void OwnStepsMoveTheFeetAndStopAtAnObstacle()
+        {
+            var (_, actions, _) = Start();
+            var (x, z) = (actions.X, actions.Z);
+            actions.Step(new ActionFrame { Body = (0.05, -0.02) }, 1 / 72.0, null);
+            Assert.That(actions.X - x, Is.EqualTo(0.05).Within(1e-9));
+            Assert.That(actions.Z - z, Is.EqualTo(-0.02).Within(1e-9));
+            // The head goes 3 m on through whatever stands there: the body stops in front of it.
+            var box = actions.Mover.Obstacles.First(b => b.Max.X - b.Min.X > 0.4 && b.Max.Z - b.Min.Z > 0.4);
+            var middle = (X: (box.Min.X + box.Max.X) / 2, Z: (box.Min.Z + box.Max.Z) / 2);
+            (actions.Mover.X, actions.Mover.Z) = (middle.X, box.Max.Z + 0.6);
+            for (var i = 0; i < 60; i++)
+            {
+                actions.Step(new ActionFrame { Body = HeadPose.Step(middle.X - actions.X, middle.Z - actions.Z) }, 1 / 72.0, null);
+            }
+            Assert.That(FootprintMover.FootprintDistance(actions.X, actions.Z, box), Is.EqualTo(Zones.BodyRadiusM).Within(1e-3));
+        }
+
+        [Test]
+        public void OwnStepsDoNotCountBehindAnOpenPanel()
+        {
+            var (_, actions, _) = Start();
+            var from = (actions.X, actions.Z);
+            actions.Blocks = () => true;
+            actions.Step(new ActionFrame { Body = (0.05, 0) }, 1 / 72.0, null);
+            Assert.That((actions.X, actions.Z), Is.EqualTo(from));
+        }
+    }
+}

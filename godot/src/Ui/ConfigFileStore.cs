@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -18,9 +19,12 @@ namespace HvGame.Ui
         private const string Section = "settings";
         private readonly ConfigFile _file = new ConfigFile();
 
-        /// <summary>Load the file if it exists.</summary>
-        public ConfigFileStore()
+        private readonly IReadOnlyList<string> _keys;
+
+        /// <summary>Load the file if it exists; <paramref name="keys"/> instead of the desktop's (the headset has more).</summary>
+        public ConfigFileStore(IReadOnlyList<string>? keys = null)
         {
+            _keys = keys ?? UserSettings.Keys;
             if (FileAccess.FileExists(Path) && _file.Load(Path) != Error.Ok)
             {
                 GD.PushWarning($"[Settings] could not read {Path}: the defaults apply");
@@ -34,7 +38,7 @@ namespace HvGame.Ui
         /// <inheritdoc/>
         public void Set(string key, string value)
         {
-            if (!UserSettings.Keys.Contains(key))
+            if (!_keys.Contains(key))
             {
                 return; // allow-list: nothing else is stored
             }

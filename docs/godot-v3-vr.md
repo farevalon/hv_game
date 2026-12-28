@@ -1,0 +1,82 @@
+# Version 3.1 (Godot): the VR app for Meta Quest
+
+Status: in development (T-304, T-305). The desktop game stays frozen as version 3.0.0. The app has not run on a
+headset yet: what CI and the tests cannot show is listed [below](#what-only-the-headset-can-show).
+
+One standalone app for **Quest 2, 3, 3S and Pro**; the Quest 2 sets the minimum (72 pictures a second). The original
+Quest is not supported.
+
+## Install from Linux over USB
+
+1. Turn on developer mode for the headset in Meta's phone app (it needs a developer account), then restart the headset.
+2. Install adb: `sudo apt install adb android-sdk-platform-tools-common` (the second package has the USB rules).
+3. Get the APK: open the newest green run of the *Godot Quest* workflow on GitHub and download the artifact
+   `godot-quest-apk`, or `gh run download <run-id> -n godot-quest-apk`. It is kept for 7 days.
+4. Connect the headset, put it on and allow USB debugging. `adb devices` must show it as `device`, not `unauthorized`.
+5. Remove an older build, then install: `adb uninstall hvgame.safetytrainer.vr` (an error is fine if there is none) and
+   `adb install HvGameVR.apk`. Each build is signed with a new debug key, so a build cannot replace an older one, and
+   the settings stored in the headset go with it.
+6. Start *HV Safety Trainer VR* in the app library under *Unknown Sources*, or with
+   `adb shell monkey -p hvgame.safetytrainer.vr 1`.
+
+If something fails, save the log: `adb logcat -s godot GodotOpenXR DOTNET mono-rt AndroidRuntime > quest.log`. Good
+signs in it are the lines `[XR] OpenXR on Quest ...`, `[Boot] seed 42: ...` and `[World] seed ...`.
+
+## Controls
+
+| Control | In play | On an open panel |
+|---|---|---|
+| Right hand | aims (the ray) | the pointer |
+| Right trigger | act on the aimed object (E) | click |
+| Right grip | use the tool in hand (X) | |
+| A | next tool (Q) | |
+| B | climb down (C) | back (Esc) |
+| Right stick left/right | snap turn, 30° or 45° | up/down: scroll |
+| Right stick pressed in | other turn angle (stored) | |
+| Left stick forward, then let go | teleport to the ring | |
+| Left stick pressed in | dark edges while turning on/off (stored) | |
+| X | inventory (I) | close it |
+| Y | task panel (T) | |
+| Menu (left) | pause (Esc) | back |
+
+The prompts still name the desktop's keys until T-306.
+
+## How it works
+
+- **Start.** `Main` asks `XrSession.Start` whether the engine has started OpenXR. Only the Quest build's project
+  settings ask for it (`godot/quest/settings.cfg`), so every desktop build takes the desktop path, unchanged.
+  `WorldRoot` then builds `XrRig` instead of `DesktopRig`; the effects and the UI know both as `IPlayerRig`.
+- **Feet.** The head's place over the floor is the feet's x/z for the rules, through `GameActions` as on the desktop,
+  at most 0.1 m per physics frame and stopped by the same footprints. The head's height never reaches the rules: the
+  raised hand stays at its fixed height, so seated and standing players are judged the same.
+- **View.** The game never moves the view on its own. The origin moves only with a teleport, a snap turn, a ladder step
+  or a respawn, each behind a short fade. With the head inside an obstacle the view darkens.
+- **Teleport.** The arc stops at solid things. The ring is grey where nobody can stand; it does **not** warn of zones:
+  the rules judge the new spot in the same frame, so a teleport into a live working zone is an electrocution. Only the
+  end point is judged, not the way there.
+- **Ladders.** A ladder step is an action on the aimed ladder, as on the desktop; no climbing by hand.
+- **Pause.** Taking the headset off, or opening the system menu, opens the pause screen.
+- **Panels (stopgap until T-306).** The desktop UI is one picture on one board: large in front of the player while a
+  dialog is open, small on the left hand in play.
+- **Defaults.** "Reduce flashing" is on, the quality is Low on every headset until T-308 has measured it.
+- **Without Godot XR Tools.** Its latest stable release does not declare Godot 4.8, and its movement would bypass
+  `GameActions`; the few parts needed are in `godot/src/Xr/`, the decisions without Godot types in `src/Xr/Models/`.
+
+## The build
+
+`.github/workflows/godot-quest.yml` builds the APK; Godot and the Android SDK never run on a developer's PC.
+`scripts/godot_quest.py prepare` adds the OpenXR vendors plugin (pinned release, SHA-256 checked), the project settings
+and the export preset to the job's checkout only. `check-apk` then fails the job unless the APK holds arm64 libraries
+only, the game, the rules, the current pool, and a manifest with exactly the four headsets.
+
+[godot#109655](https://github.com/godotengine/godot/issues/109655) (a netstandard library referenced by an Android
+build) does not hit: `dotnet publish` with the exporter's arguments for `android-arm64` passes with the rules
+referenced unchanged (checked 2026-12-28).
+
+## What only the headset can show
+
+- that the app starts in VR and the .NET runtime loads the rules (the gate of T-304; if not: T-310);
+- the controllers' poses, buttons and the tool's place in the hand;
+- pause and return when the headset is taken off and put on;
+- the frame rate (T-308), and whether text on the hand's board can be read;
+- comfort: fade times, the dark edges, the turn angle.

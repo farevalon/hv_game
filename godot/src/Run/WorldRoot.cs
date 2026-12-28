@@ -9,6 +9,7 @@ using HvGame.Rules;
 using HvGame.Stations;
 using HvGame.Ui;
 using HvGame.World;
+using HvGame.Xr;
 
 namespace HvGame.Run
 {
@@ -32,8 +33,14 @@ namespace HvGame.Run
         /// <summary>The action layer of the player.</summary>
         public GameActions Actions { get; private set; } = null!;
 
-        /// <summary>The desktop rig.</summary>
+        /// <summary>The desktop rig (not there in a headset: <see cref="Headset"/>).</summary>
         public DesktopRig Rig { get; private set; } = null!;
+
+        /// <summary>The headset's rig, or null on the desktop (T-304).</summary>
+        public XrRig? Headset { get; private set; }
+
+        /// <summary>The player's rig, whichever it is.</summary>
+        public IPlayerRig Player => (IPlayerRig?)Headset ?? Rig;
 
         /// <summary>The cues in the scene, or null before <see cref="Connect"/>.</summary>
         public WorldCues? Cues { get; private set; }
@@ -47,8 +54,11 @@ namespace HvGame.Run
         /// <summary>The built stations in route order (null = unbuilt template).</summary>
         public IReadOnlyList<BuiltStation?> Stations => _stations;
 
-        /// <summary>Builds the world of <paramref name="run"/> (add the node to the tree afterwards).</summary>
-        public static WorldRoot Build(RunPlan run)
+        /// <summary>
+        /// Builds the world of <paramref name="run"/> (add the node to the tree afterwards), with the desktop rig or, in a
+        /// headset, with <see cref="XrRig"/>.
+        /// </summary>
+        public static WorldRoot Build(RunPlan run, bool headset = false)
         {
             var world = new WorldRoot { Name = "World", Run = run };
             world.AddEnvironment();
@@ -72,8 +82,16 @@ namespace HvGame.Run
             }
             GD.Print($"[Graphics] {joined} still meshes joined");
             world.Actions = new GameActions(run);
-            world.Rig = DesktopRig.Attach(world.Actions);
-            world.AddChild(world.Rig);
+            if (headset)
+            {
+                world.Headset = XrRig.Attach(world.Actions);
+                world.AddChild(world.Headset);
+            }
+            else
+            {
+                world.Rig = DesktopRig.Attach(world.Actions);
+                world.AddChild(world.Rig);
+            }
             world.Wire();
             world.Effects = WorldEffects.For(world);
             world.AddChild(world.Effects);
@@ -94,7 +112,7 @@ namespace HvGame.Run
             Actions.UiKeyPressed += (key, number) => ui.Command(key, number);
             Actions.ScadaRequested += ui.OpenScada;
             ui.LastUpdate = () => Actions.Last;
-            Rig.Electrocution = () => (ui.Flash.Last.Elapsed, ui.Flash.Last.Reduced); // one clock for all that flashes
+            Player.Electrocution = () => (ui.Flash.Last.Elapsed, ui.Flash.Last.Reduced); // one clock for all that flashes
             if (Effects.Kiosk is { } kiosk)
             {
                 kiosk.Reduced = () => ui.Settings.ReduceFlash;
@@ -109,34 +127,36 @@ namespace HvGame.Run
             }
             ui.Listener = () =>
             {
-                if (!IsInstanceValid(this) || !Rig.IsInsideTree())
+                if (!IsInstanceValid(this) || !IsInsideTree())
                 {
                     return null;
                 }
-                var right = Rig.Camera.GlobalBasis.X;
+                var right = Player.Camera.GlobalBasis.X;
                 return (Actions.X, Actions.Z, right.X, right.Z);
             };
             ui.Viewfinder = () =>
             {
-                if (!IsInstanceValid(this) || !Rig.IsInsideTree())
+                if (!IsInstanceValid(this) || !IsInsideTree())
                 {
                     return null;
                 }
-                var camera = Rig.Camera;
-                var size = camera.GetViewport().GetVisibleRect().Size;
+                var (pose, fov, aspect) = Player.Looks;
                 (double, double, double) V(Vector3 v) => (v.X, v.Y, v.Z);
-                return ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(camera.GlobalPosition),
-                    V(camera.GlobalBasis.X), V(camera.GlobalBasis.Y), V(-camera.GlobalBasis.Z), camera.Fov, size.X / Math.Max(1, size.Y)));
+                return ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(pose.Origin),
+                    V(pose.Basis.X), V(pose.Basis.Y), V(-pose.Basis.Z), fov, aspect));
             };
             void SetView(ViewMode view) => Actions.View = Actions.AllowThirdPerson ? view : ViewMode.First;
             SetView(ui.Settings.View); // the stored choice; V and the options change it (T-370)
             Actions.ViewToggled += view => ui.Settings.View = view;
             ui.ViewChosen = SetView;
             ui.QualityChosen = SetQuality;
-            ui.RemoteMouseChosen = Rig.SetRemoteMouse;
-            Rig.SetRemoteMouse(ui.Settings.RemoteMouse);
+            if (Headset == null)
+            {
+                ui.RemoteMouseChosen = Rig.SetRemoteMouse;
+                Rig.SetRemoteMouse(ui.Settings.RemoteMouse);
+            }
             _quality = ui.Settings.Quality;
-            ui.Aim = () => IsInstanceValid(this) ? (Rig.AimedHit, Rig.AimedScreen, Actions.X, Actions.Z) : null;
+            ui.Aim = () => IsInstanceValid(this) ? (Player.AimedHit, Player.AimedScreen, Actions.X, Actions.Z) : null;
             ui.Audio.AddRunAmbient(Run);
             Cues = WorldCues.For(this, ui);
             AddChild(Cues);
@@ -236,6 +256,10 @@ namespace HvGame.Run
             if (IsInstanceValid(this) && IsInsideTree())
             {
                 Graphics.Apply(level, GetViewport(), _environment, _sun);
+                if (Headset != null)
+                {
+                    XrSession.Apply(level, GetViewport(), _environment);
+                }
                 Surroundings.Show(level);
                 UseGroundShadow(level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);
                 if (_warmUp != null && IsInstanceValid(_warmUp))
@@ -243,7 +267,7 @@ namespace HvGame.Run
                     _warmUp.QueueFree();
                 }
                 _warmUp = WarmUp.For(this); // each quality has its own programs
-                Rig.Camera.AddChild(_warmUp);
+                Player.Camera.AddChild(_warmUp);
             }
         }
 
@@ -285,7 +309,7 @@ namespace HvGame.Run
                 Graphics.UseShadows(_sun, false);
                 if (_groundShadow == null)
                 {
-                    _groundShadow = GroundShadow.Of(this, Rig);
+                    _groundShadow = GroundShadow.Of(this, (Node3D)Player);
                     AddChild(_groundShadow);
                 }
             }

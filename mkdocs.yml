@@ -35,6 +35,7 @@ nav:
   - "Version 3 (Godot): VR MVP design": godot-v3-vr-mvp.md
   - "Version 3 (Godot): research": godot-v3-research.md
   - "Version 3 (Godot): plan": godot-v3-plan.md
+  - "Version 3.1 (Godot): VR app for Quest": godot-v3-vr.md
   - "Version 3 (Godot): RAG assistant plan": godot-v3-assistant.md
   - "Version 5 (Unreal): research": unreal-v5-research.md
   - Development: development.md
