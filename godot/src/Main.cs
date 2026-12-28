@@ -64,7 +64,7 @@ namespace HvGame
                 GetNode<CanvasLayer>("Hud").Visible = false; // the UI's start screen takes over (a CanvasLayer, not a CanvasItem)
                 if (smoke)
                 {
-                    GetTree().Quit(0);
+                    _ = Run.Shutdown.Quit(this, 0);
                 }
             }
             catch (Exception error)
@@ -73,7 +73,7 @@ namespace HvGame
                 status.Text = $"Could not load the case pool: {error.Message}";
                 if (smoke)
                 {
-                    GetTree().Quit(1);
+                    _ = Run.Shutdown.Quit(this, 1);
                 }
             }
         }
@@ -172,7 +172,7 @@ namespace HvGame
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);
             Save(file.Replace(".png", "-pause.png"));
-            GetTree().Quit(0);
+            _ = Run.Shutdown.Quit(this, 0);
         }
 
         private void Save(string file)

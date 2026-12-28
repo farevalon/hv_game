@@ -46,9 +46,8 @@ namespace HvGame.RuntimeTests
             AssertThat(area != null).IsTrue();
             AssertThat(area!.Hit!.Station == null && area.Hit.Live != null).IsTrue();
             // T-347: the aim areas stay non-monitorable (no overlap bookkeeping); the ray still finds them under the
-            // project's physics engine (project.godot sets none: Godot 4.8's default), printed for the record.
+            // physics engine the game itself uses (project.godot sets none, so Godot's default for both).
             AssertThat(area.Monitorable).IsFalse();
-            GD.Print($"[RuntimeTests] physics engine: {ProjectSettings.GetSetting("physics/3d/physics_engine")}");
         }
     }
 }

@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Trustworthy Godot CI checks (T-350, T-367, T-368)
+
+#### Fixed
+
+- T-367: the play-through no longer fails at random after `[Play] passed`. The leak lines followed a crash: .NET's
+  finalizer thread released a Godot object while the engine was shutting down with the whole world loaded. The CI
+  modes (`--smoke`, `--screenshot`, `--playthrough`, the UI smoke) now free the scene and finalize the garbage while
+  the engine still runs, then quit (`Shutdown.cs`). No error line is tolerated, and a .NET crash line fails too.
+- T-367: a lost run no longer passes: `scripts/godot.py playthrough` needs a report that is passed, with every station
+  done, no game over and no time-out, and the `[Play] passed` line; the player itself exits with 1 otherwise.
+- T-350: `SiteRuntimeTests` no longer claims to record the physics engine: its line never reached the CI log, and the
+  project setting it printed does not name the engine when `project.godot` leaves it at the default.
+- T-368: docs/versions.md and the entry of #79 name the run that made `builds/v2.0.0/`: 51670782570 (`31a47da`, all
+  seven files identical by SHA-256), not the main run of `14e8bba` (same sources, another `WebGL.data`);
+  docs/development.md lists `viewfinderComposition`; the fixture records `VIEWFINDER_CROP`, checked against
+  `Thermal.ViewfinderCrop`.
+
 ### Godot display fixes (T-360, T-361, T-362, first part of T-348)
 
 #### Fixed
@@ -466,7 +483,7 @@ All notable changes to this project are documented here. The format follows
 
 #### Added
 
-- T-289: `builds/v2.0.0/`, the frozen v2.0.0 WebGL build (14 MB, from the green unity.yml run of `14e8bba`, game
+- T-289: `builds/v2.0.0/`, the frozen v2.0.0 WebGL build (14 MB, from the green unity.yml run 51670782570 of `31a47da`, game
   files equal to tag `v2.0.0`) with `Play HV Safety Trainer v2.cmd` (Windows, Python 3: a local server on
   127.0.0.1:8800 and the browser) and a README. Maintainer decision 2026-12-24: committed once in plain git instead
   of a GitHub Release (the Release created briefly was deleted; the tag stays).

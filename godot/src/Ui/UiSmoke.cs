@@ -32,7 +32,7 @@ namespace HvGame.Ui
                 _failures++;
             }
             GD.Print(_failures == 0 ? "[UiSmoke] all panels ok" : $"[UiSmoke] {_failures} failure(s)");
-            GetTree().Quit(_failures == 0 ? 0 : 1);
+            _ = HvGame.Run.Shutdown.Quit(this, _failures == 0 ? 0 : 1);
         }
 
         private void Check(string name, bool ok, string detail = "")

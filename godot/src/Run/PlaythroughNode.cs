@@ -16,7 +16,7 @@ namespace HvGame.Run
     /// the viewport (so <c>DesktopInput</c> latches them as it does real key presses; W is held with <c>Input.ActionPress</c>), buttons are
     /// clicked with mouse events at their centre, the view is turned onto a target and the rig's own aim ray must find
     /// it (<c>Game.ActionFor(aimed)</c> is the step). Prints <c>[Play]</c> lines, saves screenshots into the folder,
-    /// and quits with 0 at the report or 1 with a <c>[Play] FAILED</c> line (also after <see cref="LimitSeconds"/>).
+    /// and quits with 0 at the report of a passed, complete run or 1 with a <c>[Play] FAILED</c> line (also after <see cref="LimitSeconds"/>).
     /// <c>scripts/godot.py playthrough</c> checks the log.
     /// </summary>
     public partial class PlaythroughNode : Node
@@ -28,6 +28,7 @@ namespace HvGame.Run
         private string _folder = "";
         private int _clickFallbacks;
         private bool _done;
+        private SceneTreeTimer? _limit;
 
         /// <summary>A play-through of <paramref name="main"/>'s current run, screenshots into <paramref name="folder"/>.</summary>
         public static PlaythroughNode For(Main main, string folder) =>
@@ -37,10 +38,12 @@ namespace HvGame.Run
         {
             _folder = System.IO.Path.GetFullPath(_folder.Length > 0 ? _folder : "playthrough");
             System.IO.Directory.CreateDirectory(_folder);
-            GetTree().CreateTimer(LimitSeconds, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout +=
-                () => Finish(false, $"no report within {LimitSeconds:0} s");
+            _limit = GetTree().CreateTimer(LimitSeconds, processAlways: true, processInPhysics: false, ignoreTimeScale: true);
+            _limit.Timeout += OnLimit;
             _ = Run();
         }
+
+        private void OnLimit() => Finish(false, $"no report within {LimitSeconds:0} s");
 
         private async Task Run()
         {
@@ -51,8 +54,12 @@ namespace HvGame.Run
                 GD.Print($"[Play] screenshots: {_folder}");
                 await UseProjectWindowSize();
                 var bot = new PlaythroughBot();
-                await bot.Play(driver);
+                var report = await bot.Play(driver);
                 GD.Print($"[Play] click fallbacks: {_clickFallbacks}");
+                if (!report.Passed) // also false for a game over, a time-out or a station not done
+                {
+                    throw new PlaythroughFailed("the run reached the report but was not passed and complete");
+                }
                 Finish(true, "");
             }
             catch (Exception error) // the play-through's boundary: any failure is a FAILED line and exit code 1
@@ -96,6 +103,7 @@ namespace HvGame.Run
                 return;
             }
             _done = true;
+            _limit!.Timeout -= OnLimit; // the tree keeps the timer, and with it this node's objects, to its end
             if (passed)
             {
                 GD.Print("[Play] passed");
@@ -105,7 +113,7 @@ namespace HvGame.Run
                 GD.PrintErr($"[Play] FAILED: {reason}");
                 SaveShot("zz-failed");
             }
-            GetTree().Quit(passed ? 0 : 1);
+            _ = Shutdown.Quit(_main, passed ? 0 : 1);
         }
 
         private void SaveShot(string name)

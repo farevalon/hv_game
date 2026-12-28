@@ -19,6 +19,9 @@ namespace HvGame.World
 
         private static readonly Dictionary<Look, StandardMaterial3D> Cache = new();
 
+        /// <summary>Drops the cached materials (<see cref="Run.Shutdown"/>, after the nodes that show them are freed).</summary>
+        public static void Clear() => Cache.Clear();
+
         /// <summary>An sRGB 0xRRGGBB colour.</summary>
         public static Color Srgb(uint rgb, float alpha = 1f) =>
             new Color(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
