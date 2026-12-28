@@ -132,6 +132,10 @@ All notable changes to this project are documented here. The format follows
 - T-389: when you go back into the heat of the fire and lose 5 points, the message says so.
 - T-389: the label of the work bay on the SCADA diagram is complete, in the browser game and in the Godot version.
 
+#### Usage
+
+**Claude Code usage:** 1 session, 268,796,721 tokens (2,752 in / 2,394,360 out / 17,605,978 cache write / 248,793,631 cache read), API-equivalent cost $189.77 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). The figure is for the whole day and also contains the work of #92 and #93 on that day.
+
 ### Godot game complete enough to play: all 12 cases, aiming help, panels, display (T-297, T-348, T-350, T-355, T-360–T-362, T-367–T-371, T-374, T-375) ([#93](https://github.com/farevalon/hv_game/pull/93), merged 2026-12-28)
 
 #### Added
@@ -240,7 +244,7 @@ All notable changes to this project are documented here. The format follows
 
 #### Usage
 
-**Claude Code usage:** 0 sessions, 0 tokens (0 in / 0 out / 0 cache write / 0 cache read), API-equivalent cost $0.00 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: none; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). The figure covers the whole project log since that date, so it includes #92.
+**Claude Code usage:** not measured separately (the script ran in a git worktree and found no logs); contained in the figure for 2026-12-28 in the section above. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Health check corrections, route line, Godot docs and Unreal research (T-302, T-312, T-363, T-366, T-373) ([#92](https://github.com/farevalon/hv_game/pull/92), merged 2026-12-28)
 
