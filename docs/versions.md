@@ -96,8 +96,10 @@ so they are not playable (versions 2.1 and later in [Future features](future-fea
 
 ## Playing version 2.0.0
 
-Online, in a desktop browser: <https://farevalon.github.io/hv_game/v2/unity/> (also at `/unity/`). Click once into the view, then play;
-`?seed=42` fixes the run.
+Online, in a desktop browser: <https://farevalon.github.io/hv_game/v2/unity/> (also at `/unity/`). Click once into the view, then play.
+`?seed=42` fixes the seed; the slice's route is always C01 then E04, and the seed is shown and kept for replays.
+`?release=v2.0` draws five stations and an emergency from the release subset instead (only C01's cabinet and the
+kiosk are built; see the [user guide](user-guide.md#starting-it)).
 
 Offline, the built game is in the repository, in `builds/v2.0.0/` (14 MB, committed once; it does not change):
 
@@ -105,7 +107,16 @@ Offline, the built game is in the repository, in `builds/v2.0.0/` (14 MB, commit
 2. Double-click `builds/v2.0.0/Play HV Safety Trainer v2.cmd`. It starts a local web server for `builds/v2.0.0/game`
    and opens the game in your browser at <http://127.0.0.1:8800/>; close the console window to stop it. It needs
    Python 3 (`python` or `py` on the PATH).
-3. Click once into the view, then play. Add `?seed=42` to the address to fix the run.
+3. Click once into the view, then play. Add `?seed=42` to the address to fix the seed (the route stays C01 then
+   E04; add `&release=v2.0` to draw one, as online).
+
+If the console window only says "Python was not found" (or the Microsoft Store opens), `python` is Windows' App
+execution alias for the Store, not a real Python: install Python 3 from <https://www.python.org/downloads/> (tick
+"Add python.exe to PATH"), or turn the alias off in Settings → Apps → Advanced app settings → App execution aliases
+(`python.exe` and `python3.exe`), then double-click the launcher again.
+
+`builds/v2.0.0/` is frozen byte for byte, launcher and `README.txt` included: its README's "Add ?seed=42 to fix the
+run" means the seed, as above (the slice's route is fixed), and the launcher keeps preferring `python` over `py`.
 
 On other systems: `cd builds/v2.0.0/game` and `python3 -m http.server 8800`, then open <http://127.0.0.1:8800/>.
 The build was made by the green unity.yml run of `14e8bba`, whose game files equal tag `v2.0.0`; rebuilding it

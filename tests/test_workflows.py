@@ -179,6 +179,7 @@ def test_pages_without_an_artifact_falls_back_unless_triggered_by_unity(pages):
     fail = run.split('if [ "$EVENT" = "workflow_run" ]; then', 1)[1].split("fi", 1)[0]
     assert "::error::" in fail and "exit 1" in fail
     assert "::warning::" in run and 'echo "found=false" >> "$GITHUB_OUTPUT"' in run and "exit 0" in run
+    assert "/unity/ keeps the frozen v2.0.0 build" in run and "coming-soon" not in run  # T-196: v2 is on Pages
     assert run.rstrip().endswith('echo "found=true" >> "$GITHUB_OUTPUT"')
     serve = build[build.index(download) + 1]
     assert serve["if"] == f"{SWITCH} && steps.unity.outputs.found == 'true'"
@@ -273,6 +274,37 @@ def test_assemble_unity_refuses_a_build_without_the_decompression_fallback(tmp_p
     result = subprocess.run([BASH, "scripts/assemble_unity.sh", "unity-webgl"], cwd=tmp_path, capture_output=True)
     assert result.returncode != 0 and b"decompression fallback" in result.stderr
     assert (tmp_path / "site" / "unity" / "index.html").read_text(encoding="utf-8") == "coming soon"
+
+
+@pytest.mark.skipif(BASH is None, reason="needs bash")
+def test_assemble_unity_refuses_a_build_without_Build(tmp_path):
+    build = _site(tmp_path)
+    shutil.rmtree(build / "Build")
+    result = subprocess.run([BASH, "scripts/assemble_unity.sh", "unity-webgl"], cwd=tmp_path, capture_output=True)
+    assert result.returncode != 0 and b"Build missing" in result.stderr
+    assert (tmp_path / "site" / "unity" / "index.html").read_text(encoding="utf-8") == "coming soon"
+
+
+@pytest.mark.skipif(BASH is None, reason="needs bash")
+@pytest.mark.parametrize("target", ["..", ".", "", "/tmp/x", "../x", "a/../..", "unity/.."])
+def test_assemble_unity_refuses_a_target_outside_site(tmp_path, target):
+    # T-319: the script runs rm -rf "site/$target"; ".." would delete the repository root, "." or "" all of site/.
+    build = _site(tmp_path)
+    result = subprocess.run(
+        [BASH, "scripts/assemble_unity.sh", "unity-webgl", target], cwd=tmp_path, capture_output=True
+    )
+    assert result.returncode != 0 and b"target" in result.stderr
+    assert (tmp_path / "site" / "index.html").read_text(encoding="utf-8") == "docs"
+    assert (tmp_path / "site" / "unity" / "index.html").read_text(encoding="utf-8") == "coming soon"
+    assert (tmp_path / "scripts" / "assemble_unity.sh").exists() and build.exists()
+
+
+def test_frozen_v2_build_has_no_br_or_gz_files():
+    # Pages sends no Content-Encoding: the committed build must use the decompression fallback (.unityweb only).
+    build = ROOT / "builds" / "v2.0.0" / "game" / "Build"
+    assert build.is_dir()
+    assert not [p.name for p in build.rglob("*") if p.suffix in (".br", ".gz")]
+    assert any(p.suffix == ".unityweb" for p in build.iterdir())
 
 
 # WebGL smoke test (docs/unity-ci.md#webgl-smoke-test): the built IL2CPP player must start a game in headless Chromium.

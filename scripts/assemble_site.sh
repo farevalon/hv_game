@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Add the game, the kanban dashboard and the version 2 placeholder to the built docs site, so one static site serves
 # docs at /, the game at /play/, the dashboard at /kanban/ and a 'coming soon' page at /unity/.
-# /unity/ gets the Unity WebGL build only when pages.yml runs scripts/assemble_unity.sh (repo variable UNITY_PUBLISH).
+# pages.yml then replaces /unity/ with the frozen v2.0.0 build (or, with UNITY_PUBLISH, the newest main build) via
+# scripts/assemble_unity.sh; render.yaml (suspended) keeps the page.
 # Used by .github/workflows/pages.yml and render.yaml; run after `hv-game export` and `mkdocs build`.
 set -euo pipefail
 cd "$(dirname "$0")/.."

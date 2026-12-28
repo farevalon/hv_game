@@ -6,7 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot setup: project, .NET 10, data export, CI ([#84](https://github.com/farevalon/hv_game/pull/84), not merged yet)
+### Review follow-ups: v2 on Pages and Godot research (T-318–T-320) ([#85](https://github.com/farevalon/hv_game/pull/85), not merged yet)
+
+#### Changed
+
+- T-318: the docs (`architecture.md`, `development.md`, `unity-ci.md`, `requirements.md`, `versions.md`, CLAUDE.md)
+  and `pages.yml`'s comment and `::warning::` now say what Pages serves since T-196: the frozen `builds/v2.0.0` build
+  at `/v2/unity/` and `/unity/`; `UNITY_PUBLISH` would replace only `/unity/`, and without an artifact `/unity/`
+  keeps the frozen build (asserted in `test_workflows.py`). `versions.md`: `?seed=` fixes the seed, the slice's
+  route is always C01 then E04; the launcher's workaround when `python` is the Microsoft Store alias (the frozen
+  launcher stays). Pages serves `.unityweb` without `Content-Encoding` (as `application/vnd.unity`, checked);
+  CLAUDE.md notes that `render.yaml` (suspended) lacks the frozen versions. T-196's title and #81's merge date fixed.
+- T-320: `docs/godot-v3-research.md` corrected: the Godot maintainer's reply in godot#109655 only suggests
+  `UseMonoRuntime` in the library's csproj (the rest is marked as inference); options for T-304
+  (`AdditionalProperties` on the reference, or a Godot-only condition in `rules/Directory.Build.props`) and the
+  shared `obj/` risk; a status line (the plan takes precedence: desktop first, Quest in M4); snap turn (30° default,
+  30°/45° setting) and ladders as an aimed interact running the climb step, for T-305; Linux export out of scope.
+  The T-304 row of `docs/godot-v3-plan.md` matches.
+
+#### Fixed
+
+- T-319: `scripts/assemble_unity.sh` refuses a target that is not a relative folder inside `site/` (absolute,
+  empty, `.` or a `..` segment) before its `rm -rf`. New tests: those targets, a build without `Build/`, and no
+  `.br`/`.gz` files in `builds/v2.0.0/game/Build`.
+
+**Claude Code usage:** 1 session, 1,562,080,439 tokens (16,180 in / 5,286,226 out / 26,267,499 cache write / 1,530,510,534 cache read), API-equivalent cost $557.18 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
+
+### Godot setup: project, .NET 10, data export, CI ([#84](https://github.com/farevalon/hv_game/pull/84), merged 2026-12-28)
 
 #### Added
 
@@ -52,7 +78,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,491,757,377 tokens (15,230 in / 4,899,132 out / 25,027,708 cache write / 1,461,815,307 cache read), API-equivalent cost $529.10 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#81 (all work since 2026-12-22), so the lines overlap.
 
-### Version 2 playable on GitHub Pages at /v2/unity/ ([#81](https://github.com/farevalon/hv_game/pull/81), not merged yet)
+### Version 2 playable on GitHub Pages at /v2/unity/ ([#81](https://github.com/farevalon/hv_game/pull/81), merged 2026-12-27)
 
 #### Added
 
