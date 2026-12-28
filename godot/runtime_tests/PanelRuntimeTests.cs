@@ -265,7 +265,7 @@ namespace HvGame.RuntimeTests
             await Press();
             AssertThat(requested).IsEqual(0);
             AssertThat(ui.PanelOf(Dialog.Report).Visible).IsTrue();
-            AssertThat(view.GuiGetFocusOwner() is Label).IsTrue();
+            AssertThat(view.GuiGetFocusOwner() is Label).IsEqual(!click); // a click moves the focus to the button it hits
             ui.Refresh(UiFlow.GuardSeconds + 0.1);
             if (!click)
             {
@@ -329,7 +329,7 @@ namespace HvGame.RuntimeTests
             hud.Show(HudModel.Of(game, game.Update(0.02, 0, 0), HudFormat.RunLabel(42, Main.DefaultRelease)));
             await Layout(6);
             AssertInside(hud, new Rect2(0, 0, 1280, 720), "the status panel");
-            var line = RuntimeWorld.All<Label>(hud).Single(l => l.Text.Contains(name));
+            var line = RuntimeWorld.All<Label>(hud).Single(l => l.Text.Contains(HudFormat.Truncate(name, HudFormat.PartLabelChars)));
             AssertInside(line, hud.GetGlobalRect(), "the distance");
             AssertThat(line.GetLineCount()).IsGreater(1);
         }
