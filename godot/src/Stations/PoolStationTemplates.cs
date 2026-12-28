@@ -165,6 +165,56 @@ namespace HvGame.Stations
             }
             s.Effect("hot_joint", "Crossbeam").Special = StationPlan.SaveReading; // changes nothing on the structure
         }
+
+        /// <summary>
+        /// C10, a colleague stuck to the lowest busbar of an open 460 V panel, with the main switch 2.4 m away:
+        /// stations.js:340 <c>victim</c>. The figure, its tremor and the sparks are the builder's
+        /// (<see cref="StationPlan.Casualty"/>); here are its hit box, reshaped with each pose, and its zone box.
+        /// </summary>
+        internal static void Victim(StationPlan s)
+        {
+            StationTemplates.LvPanel(s, "460 V", 0, width: 1.2);
+            // Conservative: the main switch is not the five safety rules, so the busbars stay live after it.
+            foreach (var part in s.Parts.Where(p => p.Kind == Live))
+            {
+                part.Deenergisable = false;
+            }
+            s.Casualty = true;
+            var standing = HitBox(-0.25, 0.25, 1.8, -0.2, 0.15);
+            s.TargetBox("victim", Look.Workwear, standing.W, standing.H, standing.D, standing.X, standing.Y, standing.Z);
+            var hit = s.PartNamed("victim");
+            hit.Visible = false;
+            hit.Blocks = true;
+            // Zone box: the casualty is part of the circuit until the supply is off (E on them = touching).
+            const string zone = "casualty (still in contact)";
+            var body = s.LiveBox(zone, 0.45, 1.75, 0.6, 0, 0, 0.35);
+            body.Visible = false;
+            body.Deenergisable = true;
+            body.Victim = true;
+            body.LiveTarget = "victim";
+            s.Add("Main switch box", Detail, Look.Cabinet, 0.4, 0.5, 0.2, -2.4, 1.0, 0.2);
+            s.Add("Main switch post", Detail, Look.Steel, 0.06, 1.0, 0.06, -2.4, 0, 0.2);
+            s.TargetBox("isolator", Look.Red, 0.12, 0.2, 0.06, -2.4, 1.15, 0.33);
+            s.InfoBoard("MAIN SWITCH", -2.4, 1.75, 0.31);
+
+            // They let go and fall back, legs towards the panel; the aim then finds them on the floor, not the zone box.
+            var down = s.Effect("isolator", "victim");
+            down.Pose = CasualtyState.Down;
+            down.Reshape = HitBox(-0.55, 0.55, 0.3, -0.4, 1.35);
+            s.Effect("isolator", zone).Aim = false;
+            // Two steps target the casualty: the check tilts the head back, first aid turns them on the side.
+            var check = s.Effect("victim", "victim");
+            check.Nth = 1;
+            check.Pose = CasualtyState.Airway;
+            var aid = s.Effect("victim", "victim");
+            aid.Nth = 2;
+            aid.Pose = CasualtyState.Recovery;
+            aid.Reshape = HitBox(-0.65, 0.3, 0.45, -0.4, 1.3);
+        }
+
+        /// <summary>stations.js:362 <c>shape</c>: x and z ranges in the figure's frame, height above the floor.</summary>
+        private static PartBox HitBox(double x0, double x1, double h, double z0, double z1) =>
+            new((x0 + x1) / 2, 0, 0.55 + (z0 + z1) / 2, x1 - x0, h, z1 - z0);
     }
 
     /// <summary>The materials only the stations of <see cref="PoolStationTemplates"/> use.</summary>
@@ -175,5 +225,23 @@ namespace HvGame.Stations
 
         /// <summary>stations.js:1036 <c>OXIDE</c>: discoloured, overheated terminal pad.</summary>
         internal static readonly Look Oxide = new(Surface.Plain, 0x6d4c41);
+
+        /// <summary>scene.js:39 <c>MAT.skin</c>.</summary>
+        internal static readonly Look Skin = new(Surface.Plain, 0xd9a07a);
+
+        /// <summary>stations.js:521 <c>HARD_HAT</c>.</summary>
+        internal static readonly Look HardHat = new(Surface.Plain, 0xf2f2f2);
+
+        /// <summary>stations.js:522 <c>SHOE</c>.</summary>
+        internal static readonly Look Shoe = new(Surface.Plain, 0x2b2b2b);
+
+        /// <summary>stations.js:829 <c>CASUALTY_TINT.Worker_Vest</c>: unlike the player's, so nobody mistakes them.</summary>
+        internal static readonly Look CasualtyVest = new(Surface.Plain, 0x2e7d32);
+
+        /// <summary>stations.js:829 <c>CASUALTY_TINT.LightBrown</c>.</summary>
+        internal static readonly Look CasualtyShirt = new(Surface.Plain, 0x90a4ae);
+
+        /// <summary>stations.js:829 <c>CASUALTY_TINT.Brown</c>.</summary>
+        internal static readonly Look CasualtyTrousers = new(Surface.Plain, 0x37474f);
     }
 }

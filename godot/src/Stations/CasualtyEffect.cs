@@ -1,0 +1,134 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using Godot;
+using HvGame.World;
+
+namespace HvGame.Stations
+{
+    /// <summary>
+    /// The C10 casualty in the scene (stations.js:340 <c>victim</c>): v1's box figure moved by
+    /// <see cref="CasualtyMotion"/> each frame, with the sparks at the fist while the current flows. Visual only: the hit
+    /// box and the zone box are the station's parts.
+    /// </summary>
+    public partial class CasualtyEffect : Node3D
+    {
+        private const float SparkRadius = 0.0125f; // stations.js: point size 0.025 m
+        private readonly List<(CasualtyJoint Joint, Node3D Pivot)> _joints = new();
+        private readonly List<(MeshInstance3D Mesh, StandardMaterial3D Material)> _sparks = new();
+        private readonly Node3D _figure = new() { Name = "Figure" };
+        private MeshInstance3D _flash = null!;
+        private double _time;
+
+        /// <summary>The casualty's motion (state, pose, tremor, sparks).</summary>
+        public CasualtyMotion Motion { get; } = new(new Random());
+
+        public override void _Ready()
+        {
+            AddChild(_figure);
+            foreach (var joint in Enum.GetValues<CasualtyJoint>())
+            {
+                var pivot = new Node3D { Name = joint.ToString() };
+                _figure.AddChild(pivot);
+                _joints.Add((joint, pivot));
+                foreach (var box in CasualtyFigure.Boxes)
+                {
+                    if (box.Joint == joint)
+                    {
+                        pivot.AddChild(new MeshInstance3D
+                        {
+                            Mesh = new BoxMesh { Size = new Vector3(box.W, box.D, box.Length) },
+                            MaterialOverride = Materials.For(box.Look),
+                            Position = new Vector3(0, 0, box.From + box.Length / 2),
+                        });
+                    }
+                }
+                if (joint == CasualtyJoint.Head)
+                {
+                    pivot.AddChild(new MeshInstance3D
+                    {
+                        Name = "Face",
+                        Mesh = new SphereMesh { Radius = 0.105f, Height = 0.21f, RadialSegments = 14, Rings = 10 },
+                        MaterialOverride = Materials.For(PoolLooks.Skin),
+                        Position = new Vector3(0, 0, 0.15f),
+                    });
+                    pivot.AddChild(new MeshInstance3D
+                    {
+                        Name = "Hard hat",
+                        Mesh = new SphereMesh { Radius = 0.12f, Height = 0.12f, IsHemisphere = true, RadialSegments = 14, Rings = 8 },
+                        MaterialOverride = Materials.For(PoolLooks.HardHat),
+                        Position = new Vector3(0, 0, 0.18f),
+                        Rotation = new Vector3(Mathf.Pi / 2, 0, 0), // the dome along +z
+                    });
+                }
+            }
+            var contact = CasualtyFigure.Contact;
+            var origin = new Node3D
+            {
+                Name = "Sparks",
+                Position = new Vector3(contact.X, contact.Y, contact.Z + CasualtyFigure.StandZ),
+            };
+            AddChild(origin);
+            var ball = new SphereMesh { Radius = SparkRadius, Height = 2 * SparkRadius, RadialSegments = 6, Rings = 3 };
+            for (var i = 0; i < SparkBursts.Max; i++)
+            {
+                var material = Glow(0xfff3a0);
+                var spark = new MeshInstance3D { Mesh = ball, MaterialOverride = material, Visible = false };
+                origin.AddChild(spark);
+                _sparks.Add((spark, material));
+            }
+            _flash = new MeshInstance3D
+            {
+                Name = "Flash",
+                Mesh = new SphereMesh { Radius = 0.035f, Height = 0.07f, RadialSegments = 10, Rings = 5 },
+                MaterialOverride = Glow(0xfff1b0),
+                Visible = false,
+            };
+            origin.AddChild(_flash);
+            Show(0);
+        }
+
+        public override void _Process(double delta) => Show(delta);
+
+        /// <summary>Advances the motion by <paramref name="delta"/> seconds and shows it.</summary>
+        public void Show(double delta)
+        {
+            _time += delta;
+            Motion.Update(delta, _time);
+            var figure = Motion.Figure;
+            _figure.Position = new Vector3((float)Motion.ShakeX, figure.Lift, CasualtyFigure.StandZ);
+            _figure.Rotation = new Vector3(0, 0, (float)Motion.ShakeRoll);
+            foreach (var (joint, pivot) in _joints)
+            {
+                var at = figure.At(joint);
+                var turn = figure.Turn(joint);
+                pivot.Position = new Vector3(at.X, at.Y, at.Z);
+                pivot.Quaternion = new Quaternion(turn.X, turn.Y, turn.Z, turn.W).Normalized();
+            }
+            var sparks = Motion.Sparks;
+            _flash.Visible = sparks.Flash;
+            for (var i = 0; i < _sparks.Count; i++)
+            {
+                var (mesh, material) = _sparks[i];
+                mesh.Visible = sparks.Visible && i < sparks.Count;
+                if (mesh.Visible)
+                {
+                    var p = sparks.Positions[i];
+                    mesh.Position = new Vector3(p.X, p.Y, p.Z);
+                    var colour = Materials.Srgb(0xfff3a0).Lerp(Materials.Srgb(0xff8a1a), sparks.Warmth[i]);
+                    material.AlbedoColor = colour with { A = (float)sparks.Opacity };
+                }
+            }
+        }
+
+        private static StandardMaterial3D Glow(uint colour) => new()
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            AlbedoColor = Materials.Srgb(colour),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+        };
+    }
+}

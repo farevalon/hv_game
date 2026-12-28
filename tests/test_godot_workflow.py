@@ -7,6 +7,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from hv_game.cases.generator import select_run
+from hv_game.cases.loader import POOL_PATH, load_pool
+
 ROOT = Path(__file__).parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "godot.yml"
 
@@ -166,3 +169,16 @@ def test_windows_play_through_after_the_smoke_with_screenshots(flow):
         "scripts/godot.py playthrough -- godot --headless --path godot -- --playthrough=" in run
         for run in runs(flow, "godot-test")
     )
+
+
+def test_ci_plays_and_shows_the_stations_outside_release_v20(flow):
+    # T-297: whole-pool seeds cover every case the v2.0 play-through cannot draw; the pictures show each as first case.
+    pool = load_pool(POOL_PATH)
+    outside = {case.id for case in pool.cases} - set(pool.releases["v2.0"].cases)
+
+    def seeds(needle: str) -> list[int]:
+        run = next(run for run in runs(flow, "godot-test") if "--release= " in run and needle in run)
+        return [int(seed) for seed in re.search(r"for seed in ([\d ]+);", run).group(1).split()]
+
+    assert outside <= {case.id for seed in seeds("--playthrough=") for case in select_run(pool, seed, None)[0]}
+    assert outside == {select_run(pool, seed, None)[0][0].id for seed in seeds("--screenshot=")}

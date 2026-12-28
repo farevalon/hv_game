@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot stations for all 12 cases (T-297, T-355)
+
+#### Added
+
+- T-297: the station templates outside release v2.0 (`godot/src/Stations/PoolStationTemplates.cs`), so the Godot game
+  plays all 12 cases with `--release=` (the default stays `v2.0`): `switchgear_ppe` (C04, the PPE locker blocks the
+  player), `tester_bay` (C08), `ct_vt` (C03, the shorting links replace the meter), `operating_area` (C09, with its
+  ladder, earthing leads and HV fuses), `ir_disconnector` (C12) and `victim` (C10). Their `StationData` equals the
+  full-pool traces.
+- C12: the live viewfinder while the thermographic camera is in hand (`ViewfinderModel`, `ViewfinderPanel`), composed
+  with the rules' `Thermal` twins; the scan stores the reading. The aim ray is 7 m long (was 6 m), as the scan works to
+  6.5 m.
+- C10: the casualty as v1's box figure (`CasualtyFigure`, `CasualtyEffect`): stuck with a fine tremor and short sparks
+  while the current flows, then the collapse, the airway check and the recovery position. The hit box, the footprint and
+  the rules' target follow the casualty. v1's rigged worker model for the casualty is not ported yet.
+- The play-through bot is tested on seeds 1, 3, 28 and 30 of the whole pool (every case and emergency); CI also plays
+  seeds 1 and 28 headless and takes a screenshot of each new station.
+
+#### Changed
+
+- An effect that moves an object onto the player (C01's barrier, C10's casualty) pushes the player aside, as main.js.
+- T-355: the Godot station tests compare every trace station whose template Godot builds, at every slot, instead of
+  only those of the v2.0 traces, and the target points that effects move.
+
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
 
 #### Added

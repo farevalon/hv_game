@@ -14,8 +14,8 @@ namespace HvGame.Run
     /// One run as data (as Unity's <c>RunPlan</c> and main.js's setup): the site for the cases' slots, a station plan
     /// per case and for the emergency's kiosk, the rules' <see cref="RulesGame"/> built from their StationData and the
     /// site's background live parts, and the player's spawn at <c>layout.start</c> facing the first approach. Pure: the
-    /// Godot world builds nodes from it, tests drive it without Godot. A case whose template is not built yet (T-297)
-    /// gets a bare approach so the run still plays (<see cref="Unbuilt"/>).
+    /// Godot world builds nodes from it, tests drive it without Godot. A case whose template is not built
+    /// (a station added to the pool only) gets a bare approach so the run still plays (<see cref="Unbuilt"/>).
     /// </summary>
     public sealed class RunPlan
     {
@@ -36,6 +36,11 @@ namespace HvGame.Run
                     return;
                 }
                 var effects = plan.ApplyEffect(target);
+                // main.js: re-read the points, so the step marker and the distances follow a moved target (C10).
+                foreach (var (name, point) in plan.GameTargets())
+                {
+                    game.Stations[index].Targets[name] = point;
+                }
                 EffectApplied?.Invoke(index, effects);
             });
         }
@@ -52,7 +57,7 @@ namespace HvGame.Run
         /// <summary>The player's start: feet x/z and yaw (controls.js convention) facing the first approach.</summary>
         public (double X, double Z, double Yaw) Spawn { get; }
 
-        /// <summary>Ids of the cases whose station templates are not built yet.</summary>
+        /// <summary>Ids of the cases whose station templates are not built (none today).</summary>
         public IReadOnlyList<string> Unbuilt { get; }
 
         /// <summary>

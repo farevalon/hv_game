@@ -37,7 +37,16 @@ namespace HvGame.Player
                 Obstacles = run.Obstacles(),
             };
             Yaw = run.Spawn.Yaw;
-            run.EffectApplied += (_, _) => Mover.Obstacles = run.Obstacles(); // main.js updateObstacles
+            run.EffectApplied += (_, _) =>
+            {
+                // main.js: effects can move objects (barrier placed, casualty moved). If one now covers the player, step
+                // aside (not on a ladder: its stand may be over a plinth's footprint).
+                Mover.Obstacles = run.Obstacles();
+                if (!Climbing)
+                {
+                    Mover.PushOut(Safe);
+                }
+            };
             var game = run.Game;
             game.On("climb", e =>
             {

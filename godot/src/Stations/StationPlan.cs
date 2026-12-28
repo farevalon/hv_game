@@ -120,7 +120,13 @@ namespace HvGame.Stations
         /// <summary>A live part's <c>coveredBy</c> step target (C05's insulating covers), else null.</summary>
         public string? CoveredBy { get; internal set; }
 
-        /// <summary>True for a target mesh that also blocks the player (stations.js pushes it to <c>s.obstacles</c>: C04's locker).</summary>
+        /// <summary>True for the live part that stands for a casualty in contact (C10; the rules' <c>victim</c>).</summary>
+        public bool Victim { get; internal set; }
+
+        /// <summary>The step target a live part covers (C10's casualty), else null.</summary>
+        public string? LiveTarget { get; internal set; }
+
+        /// <summary>True for a target mesh that also blocks the player (stations.js pushes it to <c>s.obstacles</c>: C04's locker, C10's casualty).</summary>
         public bool Blocks { get; internal set; }
 
         /// <summary>True if the part's footprint stops the player.</summary>
@@ -152,6 +158,9 @@ namespace HvGame.Stations
         /// <summary>Centre y, metres (local).</summary>
         public double CentreY => Shape is StationShape.Disc or StationShape.Plane or StationShape.Sign ? Y : Y + H / 2;
     }
+
+    /// <summary>Position (bottom centre, local) and size of a box part, metres.</summary>
+    public readonly record struct PartBox(double X, double Y, double Z, double W, double H, double D);
 
     /// <summary>A group of parts that an effect moves, turns or hides (stations.js' barrier, blade, smoke groups).</summary>
     public sealed class StationGroup
@@ -203,6 +212,18 @@ namespace HvGame.Stations
 
         /// <summary>New material, or null (C07's feeder turns earthed green, C11's embers go dark).</summary>
         public Look? Look { get; internal set; }
+
+        /// <summary>New box of the part, or null (C10's hit box follows the casualty).</summary>
+        public PartBox? Reshape { get; internal set; }
+
+        /// <summary>False: the aim no longer finds the part (C10's zone box once the supply is off); null: unchanged.</summary>
+        public bool? Aim { get; internal set; }
+
+        /// <summary>The pose the casualty moves into, or null.</summary>
+        public CasualtyState? Pose { get; internal set; }
+
+        /// <summary>Runs only when a step on <see cref="Target"/> is done for the nth time (1, 2, ...); 0 = every time.</summary>
+        public int Nth { get; internal set; }
 
         /// <summary>A named special effect the builder runs (<see cref="StationPlan.FireOut"/>, <see cref="StationPlan.ShowThermogram"/>)
         /// or the plan does (<see cref="StationPlan.SaveReading"/>).</summary>
@@ -325,6 +346,8 @@ namespace HvGame.Stations
         private readonly List<LadderSpot> _ladders = new List<LadderSpot>();
         private readonly Dictionary<string, (double X, double Y, double Z)> _groupAt =
             new Dictionary<string, (double X, double Y, double Z)>();
+        private readonly Dictionary<string, PartBox> _reshaped = new Dictionary<string, PartBox>();
+        private readonly Dictionary<string, int> _done = new Dictionary<string, int>();
 
         // Every station of schema.py: release v2.0's in StationTemplates (T-296), the others in PoolStationTemplates (T-297).
         private static readonly Dictionary<string, Action<StationPlan>> Builders =
@@ -342,6 +365,7 @@ namespace HvGame.Stations
                 ["ct_vt"] = PoolStationTemplates.CtVt,
                 ["operating_area"] = PoolStationTemplates.OperatingArea,
                 ["ir_disconnector"] = PoolStationTemplates.IrDisconnector,
+                ["victim"] = PoolStationTemplates.Victim,
             };
 
         private StationPlan(Case kase, Slot slot)
@@ -378,6 +402,9 @@ namespace HvGame.Stations
         /// <summary>True if the station has C11's flames and smoke (stations.js <c>flames</c>, <c>smokePlume</c>).</summary>
         public bool Fire { get; internal set; }
 
+        /// <summary>True if the station has C10's casualty (<see cref="CasualtyFigure"/>).</summary>
+        public bool Casualty { get; internal set; }
+
         /// <summary>The kiosk's smoke group shown while an emergency with <c>effect: smoke</c> runs, or null.</summary>
         public string? EmergencySmoke { get; internal set; }
 
@@ -391,7 +418,7 @@ namespace HvGame.Stations
         public static IEnumerable<string> Templates => Builders.Keys;
 
         /// <summary>The station of <paramref name="kase"/> at <paramref name="slot"/>.</summary>
-        /// <exception cref="NotSupportedException">The case's station template is not built yet (T-297).</exception>
+        /// <exception cref="NotSupportedException">The case's station template is not built.</exception>
         public static StationPlan For(Case kase, Slot slot)
         {
             if (kase == null)
@@ -405,7 +432,7 @@ namespace HvGame.Stations
             if (!Builders.TryGetValue(kase.Station, out var build))
             {
                 throw new NotSupportedException(
-                    $"station template {kase.Station} ({kase.Id}) is not built in Godot yet (T-297)");
+                    $"station template {kase.Station} ({kase.Id}) is not built in Godot");
             }
             var plan = new StationPlan(kase, slot);
             build(plan);
@@ -430,6 +457,11 @@ namespace HvGame.Stations
         public (double X, double Y, double Z) GroupAt(string group) =>
             _groupAt.TryGetValue(group, out var at) ? at : _groups.First(g => g.Name == group).Position;
 
+        /// <summary>The current local box of a part (reshaped by effects), in its group's frame.</summary>
+        public PartBox BoxOf(StationPart part) => _reshaped.TryGetValue(part.Name, out var box)
+            ? box
+            : new PartBox(part.X, part.Y, part.Z, part.W, part.H, part.D);
+
         /// <summary>
         /// The world axis-aligned box of a box-like part (its corners turned with the station), including its group's
         /// current offset; parts with a rotation of their own have no rule box.
@@ -441,37 +473,43 @@ namespace HvGame.Stations
                 throw new InvalidOperationException($"{part.Name}: only unrotated parts have a rule box");
             }
             var (gx, gy, gz) = part.Group != null ? GroupAt(part.Group) : (0, 0, 0);
+            var box = BoxOf(part);
             double minX = double.MaxValue, minZ = double.MaxValue, maxX = double.MinValue, maxZ = double.MinValue;
-            foreach (var dx in new[] { -part.W / 2, part.W / 2 })
+            foreach (var dx in new[] { -box.W / 2, box.W / 2 })
             {
-                foreach (var dz in new[] { -part.D / 2, part.D / 2 })
+                foreach (var dz in new[] { -box.D / 2, box.D / 2 })
                 {
-                    var (x, _, z) = ToWorld(gx + part.X + dx, 0, gz + part.Z + dz);
+                    var (x, _, z) = ToWorld(gx + box.X + dx, 0, gz + box.Z + dz);
                     minX = Math.Min(minX, x);
                     maxX = Math.Max(maxX, x);
                     minZ = Math.Min(minZ, z);
                     maxZ = Math.Max(maxZ, z);
                 }
             }
-            var y0 = gy + part.Y;
-            return new Box(new Vec3(minX, y0, minZ), new Vec3(maxX, y0 + part.H, maxZ));
+            var y0 = gy + box.Y;
+            return new Box(new Vec3(minX, y0, minZ), new Vec3(maxX, y0 + box.H, maxZ));
         }
 
         /// <summary>The footprints that stop the player now (the solid parts, a moved barrier at its new place).</summary>
         public IEnumerable<Box> Obstacles() => _parts.Where(p => p.IsObstacle).Select(WorldBox);
 
         /// <summary>
-        /// Runs the effects of the step on <paramref name="target"/> on the plan's state (group positions) and returns
-        /// them for the builder to show. Unknown targets have no effect.
+        /// Runs the effects of the step on <paramref name="target"/> on the plan's state (group positions, reshaped parts,
+        /// a saved reading) and returns them for the builder to show. Unknown targets have no effect.
         /// </summary>
         public IReadOnlyList<StationEffect> ApplyEffect(string target)
         {
-            var effects = _effects.Where(e => e.Target == target).ToList();
+            var nth = _done[target] = _done.GetValueOrDefault(target) + 1;
+            var effects = _effects.Where(e => e.Target == target && (e.Nth == 0 || e.Nth == nth)).ToList();
             foreach (var e in effects)
             {
                 if (e.MoveTo is { } to && _groups.Any(g => g.Name == e.Node))
                 {
                     _groupAt[e.Node] = to;
+                }
+                if (e.Reshape is { } box)
+                {
+                    _reshaped[e.Node] = box;
                 }
                 if (e.Special == SaveReading && Thermal != null)
                 {
@@ -503,11 +541,35 @@ namespace HvGame.Stations
                     Box = WorldBox(part),
                     Deenergisable = part.Deenergisable ?? !string.IsNullOrEmpty(Case.DeenergisedBy),
                     CoveredBy = part.CoveredBy,
+                    Victim = part.Victim,
+                    Target = part.LiveTarget,
                 });
             }
+            foreach (var (name, target) in GameTargets())
+            {
+                data.Targets[name] = target;
+            }
+            foreach (var ladder in _ladders)
+            {
+                var (sx, _, sz) = ToWorld(ladder.Stand.X, 0, ladder.Stand.Z);
+                data.Stands[ladder.Name] = new FloorPoint(sx, sz);
+            }
+            return data;
+        }
+
+        /// <summary>
+        /// The step targets as the rules see them now (stations.js <c>gameTargets</c>): world points, with the box of
+        /// their extent and their facing. The run reads them again after each effect, so a target that moves (C10's
+        /// collapsing casualty) takes its distances with it.
+        /// </summary>
+        public Dictionary<string, Target> GameTargets()
+        {
+            var targets = new Dictionary<string, Target>();
             foreach (var t in _targets)
             {
-                var (x, y, z) = ToWorld(t.Point.X, t.Point.Y, t.Point.Z);
+                var (x, y, z) = _reshaped.TryGetValue(t.Name, out var box)
+                    ? ToWorld(box.X, box.Y + box.H / 2, box.Z)
+                    : ToWorld(t.Point.X, t.Point.Y, t.Point.Z);
                 var target = new Target(x, y, z);
                 if (t.Extent != null)
                 {
@@ -518,14 +580,9 @@ namespace HvGame.Stations
                     var (fx, fz) = DirectionToWorld(f.X, f.Z);
                     target.Facing = new FloorPoint(fx, fz);
                 }
-                data.Targets[t.Name] = target;
+                targets[t.Name] = target;
             }
-            foreach (var ladder in _ladders)
-            {
-                var (sx, _, sz) = ToWorld(ladder.Stand.X, 0, ladder.Stand.Z);
-                data.Stands[ladder.Name] = new FloorPoint(sx, sz);
-            }
-            return data;
+            return targets;
         }
 
         // ---- template helpers (stations.js' add / liveBox / target / hvSign / infoBoard / ladderSpot) -------------

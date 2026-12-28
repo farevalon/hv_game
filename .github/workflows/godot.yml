@@ -54,7 +54,7 @@ jobs:
   godot-test:
     name: godot-test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,6 +97,13 @@ jobs:
       # T-301: the scripted play-through headless (no screenshots), so a broken run shows up before the Windows job.
       - name: Play-through headless (start, walk, every station, the report)
         run: uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-headless"
+      # T-297: the stations outside release v2.0. Seeds 1 and 28 of the whole pool draw C03, C04, C08, C09, C10 and C12
+      # between them (tests/test_godot_workflow.py checks it).
+      - name: Play-through headless of the whole pool (the stations outside release v2.0)
+        run: |
+          for seed in 1 28; do
+            uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --release= --seed=$seed --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-pool-$seed"
+          done
       - name: UI smoke headless (every panel, flash and sound; T-299, T-300)
         run: |
           timeout 300 godot --headless --path godot res://scenes/ui/ui_smoke.tscn 2>&1 | tee ui-smoke.log
@@ -119,6 +126,15 @@ jobs:
           grep -E "^\[World\] seed" godot/build/screenshots/log.txt
           ls -la godot/build/screenshots
           test -s godot/build/screenshots/site.png
+      # T-297: the same look at each station outside release v2.0, the first case of these seeds of the whole pool:
+      # C08, C09, C12, C03, C04 and C10.
+      - name: Screenshots of the stations outside release v2.0
+        run: |
+          for seed in 1 2 4 9 12 20; do
+            timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+              -- --release= --seed=$seed --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
+            test -s "godot/build/screenshots/pool-$seed-station.png"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

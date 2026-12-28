@@ -238,6 +238,35 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void ACasualtyFallingOnThePlayerPushesThemAside()
+        {
+            var pool = PoolLoader.LoadFile(RepoData.CasesJson);
+            var run = RunPlan.For(pool, new[] { pool.Cases.Single(c => c.Id == "C10") }, null, 1);
+            var actions = new GameActions(run);
+            var game = run.Game;
+            var plan = run.RouteStations[0]!;
+            var (ax, az) = plan.Approach;
+            (actions.Mover.X, actions.Mover.Z) = (ax, az);
+            actions.Step(new ActionFrame(), 0.016, null);
+            game.InteractWith(null, ax, az);
+            game.Answer(((ChooseStep)game.Step!).Answer);
+            game.CloseQuestion();
+            Assert.That(game.Step, Is.InstanceOf<InteractStep>(), "switch off at the main switch");
+
+            // The feet stand where the casualty will lie; the rules get the working spot at the switch.
+            var (fx, _, fz) = plan.ToWorld(0, 0, 1.5);
+            (actions.Mover.X, actions.Mover.Z) = (fx, fz);
+            Assert.That(actions.Mover.IsFree(fx, fz), Is.True);
+            var before = game.Station!.Targets["victim"].Y;
+            var (sx, _, sz) = plan.ToWorld(-2.4, 0, 1.0);
+            game.InteractWith(new Hit(0, "isolator", "isolator"), sx, sz);
+            Assert.That(game.Deenergised, Does.Contain(0));
+            Assert.That(game.Station.Targets["victim"].Y, Is.LessThan(before), "the rules' target lies on the floor");
+            Assert.That(actions.Mover.IsFree(fx, fz), Is.False, "the casualty covers the old spot");
+            Assert.That(actions.Mover.IsFree(actions.X, actions.Z), Is.True, "the player stepped aside");
+        }
+
+        [Test]
         public void ThePointerIsFreedBehindADialogAndOnlyAClickInPlayTakesIt()
         {
             Assert.That(InputBindings.ReleasesPointer(captured: true, paused: true), Is.True);

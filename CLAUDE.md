@@ -274,7 +274,7 @@ Two halves joined by one JSON file:
   captures it again. `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
   Play-through (T-301): `--playthrough=<folder>` (user argument) adds `src/Run/PlaythroughNode.cs`, the Godot driver
   of the pure `PlaythroughBot` (`src/Run/Playthrough.cs`, linked into `godot/tests`; `PlaythroughTests` plays seeds
-  42, 1 and 7 to a passed report without Godot): start screen, Start clicked, V, W held 1.5 s toward station 1
+  42, 1 and 7 of v2.0 and 1, 3, 28 and 30 of the whole pool, every case and emergency, to a passed report without Godot): start screen, Start clicked, V, W held 1.5 s toward station 1
   (`[Play] walked <m> m`), then every step with the player's input (InputMap actions through
   `Viewport.PushInput`, W held with `Input.ActionPress`, mouse clicks at the buttons' centres, the view turned onto each target and accepted only
   when the rig's aim ray makes `Game.ActionFor` the step), summaries and the report (`[Play] report: ...`); later
@@ -283,7 +283,7 @@ Two halves joined by one JSON file:
   Screenshots `01-start`, `02-walk`, `03-station`, `04-summary`, `99-report` (`zz-failed` on a failure); exit 0, or 1
   with `[Play] FAILED`. `scripts/godot.py playthrough [--shots <dir>] -- <cmd>` fails on `ERROR:`/exception lines,
   less than 0.3 m walked, no report line, missing screenshots or a non-zero exit. CI: headless on Linux in
-  `godot-test` (a 64 × 64 view: clicks fall back there), rendered on Windows (ANGLE on the runner's software adapter) in `godot-smoke-windows` (artifact `godot-playthrough`, 7 days).
+  `godot-test` (a 64 × 64 view: clicks fall back there; also seeds 1 and 28 of the whole pool, T-297), rendered on Windows (ANGLE on the runner's software adapter) in `godot-smoke-windows` (artifact `godot-playthrough`, 7 days).
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
@@ -296,10 +296,14 @@ Two halves joined by one JSON file:
   CameraOnly 8 for hidden solids such as C05's open-panel body, which pull the camera in but never block the aim;
   camera ray = Solid | CameraOnly, aim ray = Solid | Aim). `src/Stations/`: `StationPlan` + `StationTemplates` (stations.js builders of release
   v2.0: `cabinet_24kv`, `disconnector` with its ladder, `lv_panel_460`, `ir_panel`, `switchgear_bay`, `fire_cabinet`,
-  `control_room`; `Data()` equals the traces' station input incl. target boxes, facings and stands, checked by
-  `StationTests`; effects as data, `ApplyEffect` moves footprints), `StationBuilder`/`BuiltStation` (nodes, colliders
-  on `StationPart.ColliderLayer`, aim areas, ladders, effects shown) and `FireEffect` (C11 flames, smoke, firelight). Other templates
-  throw `NotSupportedException` naming T-297; `RunPlan` then gives a bare approach (`Unbuilt`). `src/Player/`:
+  `control_room`) + `PoolStationTemplates` (T-297, the others: `switchgear_ppe`, `tester_bay`, `ct_vt`, `operating_area` with its ladder,
+  `ir_disconnector`, `victim`; so all 12 cases play with `--release=`); `Data()` equals the traces' station input incl. target boxes, facings and stands, checked by
+  `StationTests` for every trace station (effects as data, `ApplyEffect` moves footprints and reshapes C10's hit box, and `RunPlan` re-reads
+  `GameTargets()` into the rules after each effect, as main.js), `StationBuilder`/`BuiltStation` (nodes, colliders
+  on `StationPart.ColliderLayer`, aim areas, ladders, effects shown), `FireEffect` (C11 flames, smoke, firelight) and `CasualtyEffect` (C10: v1's box
+  figure, not its rigged Worker.glb; poses, tremor and sparks from the pure `CasualtyFigure.cs`). A template Godot does not build
+  throws `NotSupportedException`; `RunPlan` then gives a bare approach (`Unbuilt`; none today). C12's viewfinder: `StationPlan.Thermal`, the pure
+  `Ui/Models/ViewfinderModel.cs` (projection, then the rules' `Thermal` twins) and `Ui/ViewfinderPanel.cs`, fed by `UiRoot.Viewfinder`. `src/Player/`:
   `ActionFrame` (one frame of input from any device), `InputBindings` (v1's keys + gamepad as data, registered by
   `DesktopInput`), `GameActions` (the one layer that calls the rules for the player: look, `FootprintMover` (controls.js
   `tryMove`/`pushOut` over the plans' footprints, so `Bumped` is what game.js's contact rule expects), E/X/Q/1-9/wheel/C,

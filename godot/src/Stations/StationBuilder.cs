@@ -35,6 +35,9 @@ namespace HvGame.Stations
 
         internal FireEffect? Fire { get; set; }
 
+        /// <summary>C10's casualty figure, or null.</summary>
+        public CasualtyEffect? Casualty { get; internal set; }
+
         /// <summary>
         /// Shows the effects a done step ran on the plan (stations.js <c>s.effects[target]</c>; the plan's
         /// <see cref="StationPlan.ApplyEffect"/>, called by the run, already moved its footprints).
@@ -64,6 +67,21 @@ namespace HvGame.Stations
                 {
                     mesh.MaterialOverride = Materials.For(look);
                 }
+                if (effect.Reshape is { } box)
+                {
+                    Reshape(node, box);
+                }
+                if (effect.Aim == false)
+                {
+                    foreach (var area in node.GetChildren().OfType<AimArea>())
+                    {
+                        area.CollisionLayer = PhysicsLayers.None;
+                    }
+                }
+                if (effect.Pose is { } pose)
+                {
+                    Casualty?.Motion.Go(pose);
+                }
                 if (effect.Special == StationPlan.FireOut)
                 {
                     Fire?.Out();
@@ -71,6 +89,20 @@ namespace HvGame.Stations
                 if (effect.Special == StationPlan.ShowThermogram && node.GetNodeOrNull<MeshInstance3D>("Mesh") is { } plane)
                 {
                     plane.MaterialOverride = StationBuilder.ThermogramMaterial();
+                }
+            }
+        }
+
+        /// <summary>Moves a part and gives its aim area and collider the new size (its hidden mesh stays as it is).</summary>
+        private static void Reshape(Node3D node, PartBox box)
+        {
+            node.Position = new Vector3((float)box.X, (float)box.Y, (float)box.Z);
+            foreach (var body in node.GetChildren().OfType<CollisionObject3D>())
+            {
+                foreach (var shape in body.GetChildren().OfType<CollisionShape3D>())
+                {
+                    shape.Shape = new BoxShape3D { Size = new Vector3((float)box.W, (float)box.H, (float)box.D) };
+                    shape.Position = new Vector3(0, (float)box.H / 2, 0);
                 }
             }
         }
@@ -101,8 +133,8 @@ namespace HvGame.Stations
     /// <summary>
     /// Turns a <see cref="StationPlan"/> into Godot nodes (T-296), as stations.js <c>buildStation</c>: parts with v1's
     /// materials, colliders on the solid parts (camera pull-in; movement uses the plan's footprints), aim areas on the
-    /// step targets, live parts and the SCADA screen carrying the rules' <see cref="Hit"/>, ladders, signs, and C11's
-    /// flames and smoke.
+    /// step targets, live parts and the SCADA screen carrying the rules' <see cref="Hit"/>, ladders, signs, C11's
+    /// flames and smoke, and C10's casualty.
     /// </summary>
     public static class StationBuilder
     {
@@ -143,7 +175,7 @@ namespace HvGame.Stations
                 {
                     case StationPartKind.Live:
                         var liveArea = AimArea.Box(part.W, part.H, part.D);
-                        liveArea.Hit = new Hit(station, null, part.Label ?? part.Name) { Live = live++ };
+                        liveArea.Hit = new Hit(station, part.LiveTarget, part.Label ?? part.Name) { Live = live++ };
                         node.AddChild(liveArea);
                         break;
                     case StationPartKind.Screen:
@@ -188,6 +220,11 @@ namespace HvGame.Stations
                 var fire = new FireEffect { Name = "Fire" };
                 root.AddChild(fire);
                 built.Fire = fire;
+            }
+            if (plan.Casualty)
+            {
+                built.Casualty = new CasualtyEffect { Name = "Casualty" };
+                root.AddChild(built.Casualty);
             }
             return built;
         }

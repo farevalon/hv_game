@@ -44,7 +44,7 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   full marks and with mistakes for the seeds a greedy search picks so that between them they play all 12 cases and 4
   emergencies (`full-pool-*-seed-1`, `-3`, `-28`, `-30`), and `casualty` (C10: E on the casualty, `pushFree` with an
   insulating, a plain and a conductive item, then the case after the isolation). The v2.0 traces stay as they were; the
-  Godot and Unity station tests compare only the stations of the v2.0 traces. Positions keep at least 1e-6 m from every boundary
+  Godot station tests compare every station of all traces, Unity's only those of the v2.0 traces. Positions keep at least 1e-6 m from every boundary
   (zones, reach windows, station radius, a target's front), as `Math.hypot` and C#'s `Math.Sqrt` can differ by one
   ulp. Case arguments are compared by id (game.js passes a copy of the emergency). The C# `TraceParityTests` replay
   every trace through one serializer (`TraceJson`, game.js's JSON names) and compare events, results, state and
@@ -539,7 +539,7 @@ the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps
 
 | Job | What it runs |
 |---|---|
-| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, and the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), then the world rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`) |
+| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, and the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), the play-through headless (seed 42 of release v2.0, then seeds 1 and 28 of the whole pool, T-297), then the world and each station outside release v2.0 rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`) |
 | `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
 | `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke`, then the play-through (T-301) of the exported player in a window: `HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- --playthrough=<dir>` through `scripts/godot.py playthrough --shots godot-playthrough`, artifact `godot-playthrough` (screenshots and `log.txt`, 7 days) |
 
