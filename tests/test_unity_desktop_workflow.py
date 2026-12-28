@@ -89,7 +89,11 @@ def test_artifacts_are_kept_seven_days_and_survive_a_failed_smoke_test(steps):
     pack = steps[index(steps, "tar -czf")]["run"]  # upload-artifact drops the execute permission
     assert "chmod +x unity/Builds/Linux/HvSafetyTrainer.x86_64" in pack
     assert uploads["unity-linux"][1]["path"] in pack
-    assert uploads["unity-windows"][1]["path"] == "unity/Builds/Windows"
+    windows = uploads["unity-windows"][1]["path"].split()
+    assert windows[0] == "unity/Builds/Windows"
+    for folder in ("*_BackUpThisFolder_*", "*_BurstDebugInformation_*"):  # Unity's debug data, not to be passed on
+        assert f"--exclude='{folder}'" in pack
+        assert f"!unity/Builds/Windows/{folder}/**" in windows
 
 
 def test_the_linux_player_is_started_with_the_release_and_the_whole_pool(steps):
