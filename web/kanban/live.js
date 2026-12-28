@@ -94,7 +94,9 @@ export function healthBadge(health) {
   const cores = Array.isArray(latest.cores_avg) && latest.cores_avg.length
     ? ` (cores ${latest.cores_avg.map((c) => Math.round(c)).join("/")})` : "";
   const temp = latest.temp_avg != null ? ` · ${Math.round(latest.temp_avg)} °C${cores}` : "";
-  const text = `${HEALTH_SYMBOL[state] ?? "?"} ${host} ${state} · CPU ${Math.round(latest.cpu_avg)} % · RAM ${Math.round(latest.ram)} %${temp}`;
+  const lost = latest.sensors_lost ? ` · ⚠ ${plural(latest.sensors_lost, "temperature sensor")} lost`
+    : health.host && latest.temp_avg == null ? " · no temperature sensor" : "";
+  const text = `${HEALTH_SYMBOL[state] ?? "?"} ${host} ${state} · CPU ${Math.round(latest.cpu_avg)} % · RAM ${Math.round(latest.ram)} %${temp}${lost}`;
   const title = [`${state}: ${HEALTH_WORD[state] ?? ""}`, ...rampLine(health), `sample ${latest.time}, CPU now ${Math.round(latest.cpu)} %`,
     ...Object.entries(limits).map(([k, v]) => `${k.toUpperCase()}: ${v}`)].join("\n");
   return { cls: state, text, title };

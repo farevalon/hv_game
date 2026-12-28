@@ -129,34 +129,54 @@ namespace HvGame.Run
             }
         }
 
-        /// <summary>scene.js:174-181: sky 0xbfd4e6, linear fog 14-32 m, hemisphere sky/ground light and the sun.</summary>
+        /// <summary>
+        /// scene.js:159-187: sky 0xbfd4e6, linear fog 14-32 m, the hemisphere light and the sun, in Godot's units
+        /// (<see cref="SceneLight"/>). No reflected background: v1 has no environment map.
+        /// </summary>
         private void AddEnvironment()
         {
             var env = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = Materials.Srgb(0xbfd4e6),
+                BackgroundColor = Materials.Displayed(SceneLight.Sky),
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = Materials.Srgb(0xa9b2bd), // between the hemisphere's 0xe8f1ff sky and 0x6b6250 ground
-                AmbientLightEnergy = 1.0f,
+                AmbientLightColor = Materials.FromLinear(SceneLight.Ambient),
+                AmbientLightEnergy = 1,
+                ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
                 TonemapMode = Godot.Environment.ToneMapper.Aces,
-                TonemapExposure = 1.05f,
+                TonemapExposure = (float)SceneLight.Exposure,
+                TonemapWhite = (float)SceneLight.White,
                 FogEnabled = true,
                 FogMode = Godot.Environment.FogModeEnum.Depth,
-                FogLightColor = Materials.Srgb(0xbfd4e6),
-                FogDepthBegin = 14,
-                FogDepthEnd = 32,
+                FogLightColor = Materials.Displayed(SceneLight.Sky),
+                FogDepthBegin = (float)SceneLight.FogStart,
+                FogDepthEnd = (float)SceneLight.FogEnd,
             };
             AddChild(new WorldEnvironment { Name = "Environment", Environment = env });
             var sun = new DirectionalLight3D
             {
                 Name = "Sun",
-                LightColor = Materials.Srgb(0xfff4e0),
-                LightEnergy = 1.6f,
+                LightColor = Materials.Srgb(SceneLight.Sun),
+                LightEnergy = (float)SceneLight.SunEnergy,
                 ShadowEnabled = true,
             };
-            sun.Transform = new Transform3D(Basis.Identity, new Vector3(7, 14, 5)).LookingAt(Vector3.Zero, Vector3.Up); // scene.js:178
+            var (x, y, z) = SceneLight.SunPosition;
+            sun.Transform = new Transform3D(Basis.Identity, new Vector3((float)x, (float)y, (float)z)).LookingAt(Vector3.Zero, Vector3.Up);
             AddChild(sun);
+            // The hemisphere light's gradient over the ambient mean: more from above, less from below.
+            foreach (var above in new[] { true, false })
+            {
+                AddChild(new DirectionalLight3D
+                {
+                    Name = above ? "HemisphereSky" : "HemisphereGround",
+                    LightColor = Materials.FromLinear(SceneLight.HemisphereGradient),
+                    LightEnergy = 1,
+                    LightNegative = !above,
+                    LightSpecular = 0,
+                    ShadowEnabled = false,
+                    RotationDegrees = new Vector3(above ? -90 : 90, 0, 0), // a light shines along its -z
+                });
+            }
         }
     }
 }

@@ -187,11 +187,15 @@ WARNING: a warning is no failure
 """
 
 
-def _shots(tmp_path, names=godot_ci.REQUIRED_SHOTS):
+def _png_head(width, height):
+    return b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + width.to_bytes(4, "big") + height.to_bytes(4, "big")
+
+
+def _shots(tmp_path, names=godot_ci.REQUIRED_SHOTS, size=godot_ci.SHOT_SIZE):
     folder = tmp_path / "shots"
     folder.mkdir(exist_ok=True)
     for name in names:
-        (folder / name).write_bytes(b"\x89PNG")
+        (folder / name).write_bytes(_png_head(*size))
     return folder
 
 
@@ -222,6 +226,16 @@ def test_check_playthrough_needs_the_screenshots(tmp_path):
     problems = godot_ci.check_playthrough(PLAY_OK, shots)
     assert any("02-walk.png is missing or empty" in p for p in problems)
     assert any("99-report.png is missing or empty" in p for p in problems)
+
+
+def test_check_playthrough_needs_screenshots_of_the_project_window_size(tmp_path):
+    # T-362: the 1024 pixel wide desktop of the Windows runner cut the window to 1028 x 720.
+    project = (GODOT / "project.godot").read_text(encoding="utf-8")
+    assert "window/size/viewport_width={}\nwindow/size/viewport_height={}".format(*godot_ci.SHOT_SIZE) in project
+    problems = godot_ci.check_playthrough(PLAY_OK, _shots(tmp_path, size=(1028, 720)))
+    assert "screenshot 01-start.png is 1028x720, not 1280x720" in problems
+    (tmp_path / "shots" / "01-start.png").write_bytes(b"text")
+    assert any("01-start.png is not a PNG" in p for p in godot_ci.check_playthrough(PLAY_OK, tmp_path / "shots"))
 
 
 def test_playthrough_passes_keeps_the_log_and_fails_on_exit_code(tmp_path, capsys):

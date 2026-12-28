@@ -131,12 +131,13 @@ Two halves joined by one JSON file:
   The WebGL build uses the project template `Assets/WebGLTemplates/HvGame` (full-window canvas); CI's `unity-build` job
   loads the built player headless with `scripts/webgl_smoke.mjs` and fails unless Boot logs `[Boot] seed`, because green
   Editor tests do not prove the IL2CPP player works. After the build upload, `scripts/webgl_playthrough.mjs` (same
-  server and launch, pointer lock emulated) plays the slice headless: start screen, Start (Enter, Tab + Enter, then
-  clicks down the button's column) until GameRunner logs `[Game] run:`, HUD, I, Esc, W held (verified by GameRunner's
-  `[Player] spawn`/`pos` lines); screenshots and
+  server and launch; the browser's real pointer lock, a stand-in only if headless Chromium refuses it) plays the slice headless: start screen, Start (Enter, Tab + Enter, then
+  clicks down the button's column) until GameRunner logs `[Game] run:`, HUD, I, Esc, a click on Resume (T-269), look (a
+  click and a mouse move, T-263), W held (verified by GameRunner's `[Player] spawn`/`pos` lines), V (T-265); screenshots and
   console log go to the `webgl-playthrough` artifact (7 days). Steps without a console line are "not verified"; the
-  run fails on console errors, exceptions, page errors, time limits, less than `MOVED_MIN_M` (0.3 m) of movement
-  while W is held, and magenta above `MAGENTA_MAX` (3 %) of a screenshot (T-262). Look at the slice there, not in a laptop browser.
+  run fails on console errors, exceptions, page errors, Boot's "Could not start the game", the template's load error,
+  time limits, a failed look (no pointer lock, or a yaw change of 5 degrees or less), less than `MOVED_MIN_M` (0.3 m) of movement
+  while W is held, and magenta above `MAGENTA_MAX` (3 %) of the HUD or moved screenshot (T-262). Look at the slice there, not in a laptop browser.
   Scope of v2.0.0 (user decision 2026-12-23, 5-day limit): a vertical slice, C01 then E04 (a fixed route constant,
   `SliceRoute.Route` in `Assets/Scripts/Boot/`, played when the address names no release; not a pool release, since
   a release needs 5 cases; `/v1/play/?seed=35` starts with C01 and draws E04, for comparison), simple geometry; frozen as tag `v2.0.0` (2026-12-24, no GitHub
@@ -282,14 +283,16 @@ Two halves joined by one JSON file:
   aim or click that does not work is done directly and logged (`[Play] aim fallback`, `[Play] click fallback`).
   Screenshots `01-start`, `02-walk`, `03-station`, `04-summary`, `99-report` (`zz-failed` on a failure); exit 0, or 1
   with `[Play] FAILED`. `scripts/godot.py playthrough [--shots <dir>] -- <cmd>` fails on `ERROR:`/exception lines,
-  less than 0.3 m walked, no report line, missing screenshots or a non-zero exit. CI: headless on Linux in
+  less than 0.3 m walked, no report line, screenshots missing or not 1280 × 720 (T-362: borderless window on the small CI desktop) or a non-zero exit. CI: headless on Linux in
   `godot-test` (a 64 × 64 view: clicks fall back there; also seeds 1 and 28 of the whole pool, T-297), rendered on Windows (ANGLE on the runner's software adapter) in `godot-smoke-windows` (artifact `godot-playthrough`, 7 days).
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
   `src/World/`: `SitePlan` (Unity's twin: ground, fence 2.0 m with the gate at `layout.start`, route, the unfenced
   transformer, props; `BackgroundLive()` equals the traces' background), `SiteDimensions` (scene.js sizes, each naming
-  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), and the builders
+  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), `SceneLight` (scene.js's light and
+  tone mapping values with their conversion to Godot's units, T-361; change with scene.js, never tune by eye;
+  `Displayed` for what v1 draws outside the tone mapping: sky, fog, signs, route line), and the builders
   `SiteBuilder`, `Shapes`, `Materials` (StandardMaterial3D per look, v1's CC0 sets from `res://assets` with world
   triplanar mapping at the set's tile size, plain grey if the copy is missing), `AimArea` (an Area3D on layer 2
   carrying the rules' `Hit`, non-monitorable: rays find it), `PhysicsLayers` (pure: Solid 1, Aim 2, Player 4,
@@ -425,9 +428,9 @@ this section for the project's specifics:
   branch still has it; the badge is dimmed when its source's last commit is over 2 days old.
   `... sync` mirrors tasks to GitHub Issues with `KANBAN_GITHUB_TOKEN` from `.env`. That is outward-facing, so
   run it only when the user asks, and the token must never reach `web/` or `site/`.
-- **Parallel agents (Linux PC):** check the dashboard's health badge (`/kanban/health.json`) first: start with six, four
-  or two agents by load (`PC_LIMITS` in `src/hv_game/kanban/monitor.py`); while GREEN add one, watch for 3 minutes,
-  and add the next only if it stayed GREEN. YELLOW adds none, RED pauses agents. The laptop keeps its own limits.
+- **Parallel agents (Linux PC):** check the dashboard's health badge (`/kanban/health.json`) first: start with eight, six
+  or three agents by load (`PC_LIMITS` in `src/hv_game/kanban/monitor.py`); while GREEN add one, watch for 3 minutes,
+  and add the next only if it stayed GREEN. A finished agent may be replaced at once. YELLOW adds none, RED pauses agents. The laptop keeps its own limits.
 - **Library docs (Context7):** `.mcp.json` registers the Context7 MCP server (remote, `https://mcp.context7.com/mcp`,
   approve it once when Claude Code asks). Before writing or changing code against a library API, look it up there
   instead of relying on memory: `resolve-library-id`, then `query-docs` with the version used here (three.js 0.170,

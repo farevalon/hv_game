@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot display fixes (T-360, T-361, T-362, first part of T-348)
+
+#### Fixed
+
+- T-361: station housings no longer render plain white. The textures were in the export all along; the light was too
+  strong: v1's intensities were not converted to Godot's units (three.js divides by π), Godot's default tone mapping
+  white point brightened everything by 28 %, and the Compatibility renderer adds the shadow-casting sun after the sRGB
+  encoding. `SceneLight.cs` holds v1's values and the conversion, checked by a model of both renderers that also
+  reproduces the old white housings and the measured sky.
+- T-360: the report's Station and Recommendation columns share the width of the card, so case titles take one or two
+  lines instead of a few letters per line; cells are aligned to the top, as in v1.
+- T-362: the Windows play-through renders at 1280x720. Windows limits a window with a title bar to the desktop's
+  width plus its frame, 1028 pixels on the runner's 1024x768 desktop; the play-through now uses a borderless window when
+  the size differs, logs `[Play] window: ...`, and `scripts/godot.py playthrough` fails on a screenshot of another size.
+- T-348 (analysis from the settings and the CI screenshots; the comparison on a real GPU is still open): the washed-out
+  look is real, not the software renderer. Besides T-361's light: sky, fog, signs, route line and flames are now shown in
+  v1's colours although Godot tone-maps them, textures are imported with mipmaps (none had them, hence the
+  speckled gravel), and C11's firelight uses v1's strength and falloff.
+
 ### Godot stations for all 12 cases (T-297, T-355)
 
 #### Added
@@ -32,6 +51,43 @@ All notable changes to this project are documented here. The format follows
 
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
 
+### Health check corrections and docs review fixes (T-363, T-287, T-288, T-364)
+
+#### Changed
+
+- T-363: the PC starts with eight, six or three agents by load (was six, four or two), after up to six agents kept the
+  CPU average below 39 % and the cores below 62 °C on average; a finished agent may be replaced at once.
+
+#### Fixed (reviews of #90 and #91)
+
+- T-363: the PC's health badge no longer turns GREEN while a core is within 5 °C of the 92 °C limit, and a temperature
+  sensor that fails never counts as cool (the state cannot improve, YELLOW after a minute, the badge says so). One
+  unreadable core no longer hides the others; old samples say UNKNOWN; durations ignore clock changes, and samples from
+  before a sleep are dropped.
+- T-287: CLAUDE.md no longer calls the play-through's pointer lock emulated.
+- T-288: docs/future-features.md limits the decision on round portal masts to version 2, which version 3 follows.
+- T-364: docs/tools.md names Git 2.28 in both places and links how to install micromamba.
+- Board: T-301, T-311, T-354, T-356 and T-357 done after review, T-289 to testing; follow-ups T-367 and T-368.
+
+### PC setup guide and status docs (T-287, T-288, T-364, T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), merged 2026-12-28)
+
+#### Changed
+
+- T-364: docs/tools.md explains the Linux setup without sudo: the Python environment in the home folder when the
+  repository is on a FAT drive, Git hooks on a `noexec` drive, and a newer Git (one test needs 2.28).
+- T-365: docs/versions.md lists version 3 (Godot) as in development instead of planned; the headings of #77, #89 and
+  #90 have their merge dates.
+- T-287: CLAUDE.md names every step and every failing check of `scripts/webgl_playthrough.mjs` (Resume, look and V;
+  a failed look, Boot's warning and the template's load error; magenta on the HUD and moved screenshots).
+- T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of versions 2 and 3 as a
+  maintainer decision (2026-12-24); the collider stays v1's 0.25 m square box.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 6,757,032 tokens (136 in / 49,925 out / 177,959 cache write / 6,529,012 cache read), API-equivalent cost $3.73 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #90.
+
+### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), merged 2026-12-28)
+
 #### Added
 
 - T-363: the local server samples CPU, RAM and core temperatures itself on Linux (`hv_game.kanban.monitor`), so the
@@ -43,7 +99,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 3,444,530 tokens (82 in / 34,955 out / 132,135 cache write / 3,277,358 cache read), API-equivalent cost $2.41 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
 
-### C# rules gaps and traces for all cases (T-298, T-351–T-354, T-356, T-357) ([#89](https://github.com/farevalon/hv_game/pull/89), not merged yet)
+### C# rules gaps and traces for all cases (T-298, T-351–T-354, T-356, T-357) ([#89](https://github.com/farevalon/hv_game/pull/89), merged 2026-12-28)
 
 #### Added
 
@@ -72,7 +128,7 @@ All notable changes to this project are documented here. The format follows
   (thermal.js) and ordinally (`Thermal.cs`), so the viewfinder's readout row cannot drift between the twins.
 - T-356: docs/development.md names every constant the `GameReportTests` drift guard checks (`CONTACT_M` was
   missing).
-- T-357 (WIP): main.js's viewfinder composition moved into pure thermal.js (`viewfinderViewFor`,
+- T-357: main.js's viewfinder composition moved into pure thermal.js (`viewfinderViewFor`,
   `viewfinderSpotRadius`, `VIEWFINDER_CROP`/`VIEWFINDER_ASPECT`); `scripts/traces.mjs` records it as
   `viewfinderComposition` in `viewmodels.json`, which `ViewModelParityTests` compares with the C# twins.
 
@@ -455,7 +511,7 @@ All notable changes to this project are documented here. The format follows
 Version 2: the Unity WebGL vertical slice (C01 then E04), frozen as tag `v2.0.0`, not published online
 ([Versions](https://farevalon.github.io/hv_game/versions/)).
 
-### Release review of the v2.0.0 slice; v3 assistant plan ([#77](https://github.com/farevalon/hv_game/pull/77), not merged yet)
+### Release review of the v2.0.0 slice; v3 assistant plan ([#77](https://github.com/farevalon/hv_game/pull/77), merged 2026-12-24)
 
 #### Added
 
