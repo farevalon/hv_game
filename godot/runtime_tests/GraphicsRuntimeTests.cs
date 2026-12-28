@@ -122,6 +122,14 @@ namespace HvGame.RuntimeTests
             AssertThat(Materials.CopyCount).IsEqual(before);
         }
 
+        /// <summary>True if the picture has the look's colour at <paramref name="uv"/>, to one step of 255 (Image rounds down).</summary>
+        private static bool Shows(Image picture, Vector2 uv, Look look)
+        {
+            var (shown, wanted) = (picture.GetPixel((int)(uv.X * PaintBox.Side), (int)(uv.Y * PaintBox.Side)), Materials.Srgb(look.Colour));
+            const float step = 1.1f / 255;
+            return Mathf.Abs(shown.R - wanted.R) < step && Mathf.Abs(shown.G - wanted.G) < step && Mathf.Abs(shown.B - wanted.B) < step;
+        }
+
         [TestCase]
         public void PlainColoursShareOneMaterialAndKeepTheirColour()
         {
@@ -130,11 +138,10 @@ namespace HvGame.RuntimeTests
             {
                 root.AddChild(Shapes.Box("Part", 1, 1, 1, Materials.For(look)));
                 var (material, uv) = Materials.Painted(look)!.Value;
-                var picture = ((ImageTexture)material.AlbedoTexture).GetImage();
-                if (picture is { } shown && !shown.IsEmpty())
+                AssertThat(Shows(Materials.PaintedColours!, uv, look)).OverrideFailureMessage($"{look}: not in the picture").IsTrue();
+                if (DisplayServer.GetName() != "headless") // the headless renderer ignores ImageTexture.Update: it gives back the first, black picture
                 {
-                    var colour = shown.GetPixel((int)(uv.X * PaintBox.Side), (int)(uv.Y * PaintBox.Side));
-                    AssertThat(colour.ToHtml(false)).IsEqual(Materials.Srgb(look.Colour).ToHtml(false));
+                    AssertThat(Shows(((ImageTexture)material.AlbedoTexture).GetImage(), uv, look)).OverrideFailureMessage($"{look}: not in the texture").IsTrue();
                 }
             }
             AssertThat(StaticMeshes.Merge(root)).IsEqual(4);
