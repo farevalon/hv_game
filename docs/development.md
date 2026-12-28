@@ -399,15 +399,23 @@ uv run hv-game export --godot          # the pool for the game: godot/data/cases
 uv run python scripts/godot_assets.py  # v1's models, props and textures to godot/assets (gitignored; --check)
 cd godot
 dotnet build HvGame.sln     # compiles the game against GodotSharp from NuGet (no Godot needed)
-dotnet test tests           # pure tests: pool, one trace, site/station plans vs the traces, the player headless
+dotnet test tests           # pure tests: pool, one trace, site/station plans vs the traces, player, UI and sound models
+dotnet test HvGame.csproj --list-tests   # lists the Godot-runtime tests; they run in CI only
 ```
 
+The `tests/test_godot*.py` files (part of pytest) check the project files, the asset copy, the UI colours and the
+workflow without .NET.
+To look at the game, download CI's Windows build ([user guide](user-guide.md#getting-the-windows-build)) or its
+screenshots.
+
 - `godot/global.json` pins the .NET SDK (10.0.x) and `Godot.NET.Sdk` (4.8.x); run `dotnet` from `godot/` so it
-  applies. The workflow's `GODOT_VERSION` must equal the `Godot.NET.Sdk` version (`tests/test_godot.py`).
-- `scenes/main.tscn` with `src/Main.cs` is the M0 spike scene: it loads `res://data/cases.json` with `PoolLoader` and
-  draws seed 42. With the user argument `--smoke` it prints `[Boot] seed 42: <cases> + <emergency>` and quits (exit
-  code 0, or 1 on an error); `uv run python scripts/godot.py smoke -- <command>` runs the command and compares the
-  line with the Python draw (`select_run`).
+  applies. The workflow's `GODOT_VERSION` must equal the `Godot.NET.Sdk` version
+  (`tests/test_godot_workflow.py`).
+- `scenes/main.tscn` with `src/Main.cs` is the game's main scene: it loads `res://data/cases.json` with `PoolLoader`,
+  builds the world of the run and shows the UI over it, start screen first. With the user argument `--smoke` it
+  prints `[Boot] seed 42: <cases> + <emergency>` and quits (exit code 0, or 1 on an error);
+  `uv run python scripts/godot.py smoke -- <command>` runs the command and compares the line with the Python draw
+  (`select_run`).
 - `godot/tests` (NUnit, net10.0) compiles the rules tests' `Traces.cs`, `TraceJson.cs` and `RepoData.cs` as links, so
   the trace replay is shared, not copied; it has a `.gdignore` and is excluded from the game assembly.
 - The world (T-294-T-296) is built from pure plans (`src/World/SitePlan.cs`, `src/Stations/StationPlan.cs`,
@@ -539,7 +547,7 @@ the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps
 
 | Job | What it runs |
 |---|---|
-| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, and the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), then the world rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`) |
+| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), the play-through headless (below), the UI smoke (`scenes/ui/ui_smoke.tscn` opens every panel), the Godot-runtime tests (gdUnit4Net, `godot/runtime_tests`, `dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings`), then the world rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`, 7 days) |
 | `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
 | `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke`, then the play-through (T-301) of the exported player in a window: `HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- --playthrough=<dir>` through `scripts/godot.py playthrough --shots godot-playthrough`, artifact `godot-playthrough` (screenshots and `log.txt`, 7 days) |
 

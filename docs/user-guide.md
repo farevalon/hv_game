@@ -517,10 +517,81 @@ model, the worker's PPE colours and ladder pose, VR and touch come in later vers
   sizes have not been checked yet.
 - The first load downloads the player (up to 40 MB). The browser caches it for later visits.
 
+## Version 3 (Godot, Windows)
+
+Version 3 is a Windows program made with the Godot engine. It runs without a browser. It is **in development and not
+released**: you can try the current build, but parts are missing and it can change at any time.
+
+A run works as on `/play/`: five stations and one emergency, drawn by a seed. The rules, texts, distances, clocks and
+penalties are the same. The build plays the stations of release v2.0: cases C01, C02, C05, C06, C07 and C11, and
+emergencies E01 and E04. [Versions](versions.md) compares it with versions 1 and 2.
+
+### Getting the Windows build
+
+You need a 64-bit Windows PC and a GitHub account. GitHub gives build files only to people who are signed in.
+
+1. Sign in to GitHub and open the
+   [Godot workflow, runs on main](https://github.com/farevalon/hv_game/actions/workflows/godot.yml?query=branch%3Amain).
+2. Open the newest run with a green tick. Under **Artifacts** at the bottom, download **godot-windows** (a zip of
+   about 85 MB).
+3. Unzip the whole file into a new folder (about 200 MB). Keep all files together: the game needs the `.pck` file and
+   the `data_...` folder next to the program.
+4. Double-click **HvGame.exe**. Nothing is installed, and you do not need .NET. (`HvGame.console.exe` starts the same
+   game with a text window for error messages.)
+
+The build is not signed, so Windows may warn about an unknown publisher. Continue only if you downloaded the file
+yourself from the project's page.
+
+GitHub deletes a build after **30 days**. If the newest run has no artifact left, ask the maintainer for a new one
+(Actions → Godot → *Run workflow*).
+
+To remove the game, delete the folder. Only a small file with your options stays in your Windows user folder.
+
+### Starting a run (version 3)
+
+The start screen lists the five stations, the controls and three options: **Sound**, **Guide me** and **Reduce
+flashing**. The game remembers them. The view always starts in third person.
+
+- The game always opens with seed 42. For another route, type a number into **Seed** and click **Use this seed**.
+- Click **Start**, then click into the view to look around with the mouse.
+- **Restart this route** and **New random route** are on the pause screen and in the report. The report also has
+  **Copy seed**.
+- To quit, press `Esc` and close the window. The run is not saved.
+
+With the same seed you get the same route as on `/play/?seed=42&release=v2.0`.
+
+### Controls (version 3)
+
+The keys are the same as in the [table for `/play/`](#controls), with these differences:
+
+- After you close a panel, click into the view again to look around with the mouse.
+- `T` hides or shows the task panel. No legend replaces it.
+- Switching to another window does not pause the game: press `Esc` first.
+
+A gamepad is bound too, but it is not part of the tests: left stick moves (press it to walk faster), right stick looks, `A`
+acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons change the tool, `Back` changes the view,
+`Start` pauses and D-pad up shows the task panel.
+
+### Known limits (version 3)
+
+- **No play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's play
+  test and the release v3.0.0 are still open.
+- **Aiming:** there is no crosshair, no outline and no prompt. `E` and `X` act on what is in the middle of the view. The
+  task panel says what to do.
+- **Guide me** shows the numbers in the task panel's route list only, not above the stations.
+- **Sound:** alarms, warnings and the siren work. The transformer hum and the buzz of 24 kV parts are missing, so do not
+  rely on your ears near live parts. Watch the distance meter.
+- **Worker:** the worker does not show the PPE you wear or the tool in your hand, and has no ladder pose or fall. An
+  electrocution shows the flash and a fade to black, without the lightning arc.
+- **Kiosk:** the SCADA screen is blank in the scene. Press `E` on it to read it as a list.
+- **C06:** the heat map has no temperature scale.
+- **Other stations** (C03, C04, C08, C09, C10, C12), VR and the safety assistant are not in the build.
+
 ## Privacy and cost
 
 - The game runs entirely in your browser. **No data leaves your computer**: no accounts, no tracking, no scores
   sent anywhere. On GitHub Pages it makes **no AI (LLM) calls** and costs nothing to play.
+- Version 3 (Windows) also sends nothing. It stores only your options, in your Windows user folder.
 - **Exception: the safety assistant (version 1.1)**, only on a trainer's server. When you ask the blue flame, your
   question and your run's results (no name) go to that server and to OpenRouter; the trainer pays a fraction of a
   cent per question. See [Safety assistant](#safety-assistant-the-blue-flame-version-11).
