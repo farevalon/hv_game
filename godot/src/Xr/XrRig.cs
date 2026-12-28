@@ -42,7 +42,7 @@ namespace HvGame.Xr
         /// <summary>The comfort settings (defaults until <c>Main</c> sets the stored ones).</summary>
         public XrSettings Settings { get; set; } = new(new MemorySettingsStore(), XrHeadset.Of(null));
 
-        /// <summary>The board with the UI, or null (tests).</summary>
+        /// <summary>The boards with the UI, or null (tests).</summary>
         public XrScreen? Screen { get; set; }
 
         /// <summary>Shows a message to the player.</summary>
@@ -92,7 +92,7 @@ namespace HvGame.Xr
         public Vector3 SprayFrom => _right.GlobalPosition;
 
         /// <summary>The thermographic camera is in the right hand and looks where it points.</summary>
-        public (Transform3D Pose, double FovDeg, double Aspect) Looks => (_rightAim.GlobalTransform, 50, (double)XrScreen.PixelsX / XrScreen.PixelsY);
+        public (Transform3D Pose, double FovDeg, double Aspect) Looks => (_rightAim.GlobalTransform, 50, 16.0 / 9);
 
         /// <summary>Creates the rig's nodes for <paramref name="actions"/>; add it to the tree afterwards.</summary>
         public static XrRig Attach(GameActions actions)
@@ -138,7 +138,7 @@ namespace HvGame.Xr
             _left.AddChild(glove);
             _right.AddChild(_glove = (MeshInstance3D)glove.Duplicate());
             _right.AddChild(_tool = Shape("Tool", new ArrayMesh(), ToolNodes.Material));
-            _rightAim.AddChild(_laser = Shape("Laser", new BoxMesh { Size = new Vector3(LaserM, LaserM, 1) }, Glow(accent, 101)));
+            _rightAim.AddChild(_laser = Shape("Laser", new BoxMesh { Size = new Vector3(LaserM, LaserM, 1) }, Glow(accent, 110)));
             _canGo = Materials.Unshaded(accent);
             _cannot = Materials.Unshaded(Dim, 0.6f);
             AddChild(_ring = Shape("Teleport", new TorusMesh { InnerRadius = 0.2f, OuterRadius = (float)Zones.BodyRadiusM, Rings = 24, RingSegments = 6 }, _canGo));
@@ -182,6 +182,13 @@ namespace HvGame.Xr
             Comfort(commands);
             _actions.Yaw = HeadYaw();
             Aimed = Aim();
+            // The trigger on the left hand's board takes a tool; it never reaches through the board.
+            _onHand = _actions.Paused ? null : Screen?.OnHand(_rightAim.GlobalTransform);
+            if (_onHand is { } board)
+            {
+                Aimed = null;
+                commands = commands with { Frame = commands.Frame with { Interact = false, Slot = commands.Frame.Interact ? board.Slot : null } };
+            }
             AimedHit = Aiming.Describe(_actions.Game, (Aimed as IAimTarget)?.Hit, AimedScreen);
             _actions.Step(commands.Frame with { Body = HeadPose.Step(Away.X, Away.Z), Teleport = commands.TeleportGo ? _spot : null },
                 delta, AimedHit, AimedScreen);
@@ -208,14 +215,16 @@ namespace HvGame.Xr
         }
 
         private XrCommands _commands;
+        private (float Distance, int? Slot)? _onHand;
 
         /// <summary>The board, the laser and the shade follow the head and the hands on every drawn frame.</summary>
         public override void _Process(double delta)
         {
             var open = _actions.Paused;
-            Screen?.Place(_camera.GlobalTransform, Tracked(_left) ? _left.GlobalTransform : null, open);
+            Screen?.Place(delta, _camera.GlobalTransform, Tracked(_left) ? _left.GlobalTransform : null,
+                Tracked(_right) ? _right.GlobalTransform : null, open);
             var board = Screen?.Point(_rightAim.GlobalTransform, _commands.Press, TakeScroll());
-            var length = board ?? (open ? 2 : Aimed != null ? _aimedM : 0.6f);
+            var length = board ?? _onHand?.Distance ?? (open ? 2 : Aimed != null ? _aimedM : 0.6f);
             _tool.GlobalBasis = _rightAim.GlobalBasis; // it points where the ray does
             _laser.Visible = Tracked(_rightAim);
             _laser.Scale = new Vector3(1, 1, length);
@@ -223,7 +232,7 @@ namespace HvGame.Xr
             var game = _actions.Game;
             var walks = _actions.Running && !_actions.Climbing && !game.Dying && !game.Paused;
             var (dark, clear) = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette);
-            _shade.Show(dark, clear);
+            _shade.Show(dark, clear, Screen?.Flash);
         }
 
         private float _aimedM;

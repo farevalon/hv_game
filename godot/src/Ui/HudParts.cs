@@ -101,6 +101,7 @@ namespace HvGame.Ui
         private readonly Label _lead = UiTheme.Bold(UiTheme.Label("", UiTheme.FontBody));
         private readonly Label _rest = UiTheme.Label("", UiTheme.FontBody);
         private Message? _shown;
+        private bool _alone;
 
         /// <summary>The line, filling its parent; only <see cref="Box"/> is drawn.</summary>
         public MessageLine()
@@ -126,6 +127,13 @@ namespace HvGame.Ui
             Box.AddChild(column);
             AddChild(Box);
             Resized += Fit;
+        }
+
+        /// <summary>The line on a board of its own (the headset), without the two panels beside it.</summary>
+        public void Alone()
+        {
+            _alone = true;
+            Box.OffsetLeft = Box.OffsetRight = Box.OffsetTop = Box.OffsetBottom = 0;
         }
 
         /// <summary>The box around the message.</summary>
@@ -160,7 +168,7 @@ namespace HvGame.Ui
             {
                 return;
             }
-            var gap = Size.X - TaskSidebar.Right - HudPanel.Width - 3 * UiTheme.SpaceM;
+            var gap = _alone ? Size.X : Size.X - TaskSidebar.Right - HudPanel.Width - 3 * UiTheme.SpaceM;
             var most = System.Math.Clamp(gap - 8 - 2 * UiTheme.SpaceM, 200, MostText);
             UiTheme.FitWidth(_lead, most);
             UiTheme.FitWidth(_rest, most);
@@ -490,6 +498,9 @@ namespace HvGame.Ui
 
         /// <summary>The last frame shown (for tests and the play-through).</summary>
         public OverlayFrame Last { get; private set; }
+
+        /// <summary>The colour that lies over the view now, with its opacity.</summary>
+        public Color Colour => _flash.Color;
 
         /// <summary>The last opacity of the red flash on a violation.</summary>
         public double Violation { get; private set; }

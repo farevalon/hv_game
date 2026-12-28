@@ -18,6 +18,9 @@ namespace HvGame.Ui
 
         private const float AboveMessages = 130;
 
+        /// <summary>The viewfinder fills its parent: the headset shows it at the camera in the hand.</summary>
+        public bool Alone { get; set; }
+
         private ImageTexture? _scale;
         private ImageTexture? _heat;
         private ViewfinderView? _view;
@@ -40,9 +43,9 @@ namespace HvGame.Ui
                 return;
             }
             var parent = GetParentAreaSize();
-            var height = Math.Max(1, parent.Y * HeightShare);
+            var height = Math.Max(1, Alone ? parent.Y : parent.Y * HeightShare);
             Size = new Vector2(height * ViewfinderModel.Width / ViewfinderModel.Height, height);
-            Position = new Vector2(parent.X - Size.X - UiTheme.SpaceM, Math.Max(0, parent.Y - AboveMessages - height));
+            Position = Alone ? Vector2.Zero : new Vector2(parent.X - Size.X - UiTheme.SpaceM, Math.Max(0, parent.Y - AboveMessages - height));
             var (w, h) = ViewfinderModel.Cells;
             var image = Image.CreateFromData(w, h, false, Image.Format.Rgb8, ViewfinderModel.HeatMap(view));
             if (_heat == null)

@@ -6,6 +6,13 @@ using System.Text.RegularExpressions;
 
 namespace HvGame.Ui
 {
+    /// <summary>The headset's tool belt in words.</summary>
+    public static class ToolBeltText
+    {
+        /// <summary>Above the pictures, and with none.</summary>
+        public const string Hint = "Tools: point at one and press the trigger", Empty = "No tools: press X and take some";
+    }
+
     /// <summary>
     /// The one place that turns the desktop's keys in the game's texts into the buttons of the headset's controllers (T-306).
     /// The rules and the pool write "press I" for every device; a panel passes each text through <see cref="Of"/> once, when
@@ -24,7 +31,7 @@ namespace HvGame.Ui
             @"|\b(?<tools>1-9 or the mouse wheel|1-9 / wheel / Q)\b" +
             @"|\b(?<key>I) or Esc\b(?<back>)" +
             @"|\b(?<only>Esc or E|E or Esc)\b" +
-            @"|(?<gone> \(M\)| \(full screen\))" +
+            @"|(?<gone> \(M\)| \(full screen\)| \(keys 1-[^)]*\))" +
             @"|^(?<click>click)(?= to equip)" +
             @"|(?<answer>^Press 1-4 or click an answer)" +
             @"|(?<=\btask panel )(?<hand>on the left)\b" +

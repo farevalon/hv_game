@@ -14,7 +14,7 @@ namespace HvGame.GodotTests
     {
         // A key's letter alone, or a word of the desktop. "class E" and the like would have to be listed in Allowed.
         private static readonly Regex Desktop = new(
-            @"(?<![\w°/.-]|\d |\d\()[ECXIQTMV](?![\w°/-])|\b1-[49]\b|\b(?:Esc|F11|Shift|[Mm]ouse|[Ww]heel|[Cc]lick\w*|[Kk]eyboard|full screen|top right|on the left(?! hand))\b",
+            @"(?<![\w°/.-]|\d |\d\()[ECXIQTMV](?![\w°/-])|\b1-[49]\b|\bkeys 1-|\b(?:Esc|F11|Shift|[Mm]ouse|[Ww]heel|[Cc]lick\w*|[Kk]eyboard|full screen|top right|on the left(?! hand))\b",
             RegexOptions.CultureInvariant);
 
         /// <summary>Texts of the desktop only: no headset shows them.</summary>

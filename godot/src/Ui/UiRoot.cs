@@ -189,6 +189,9 @@ namespace HvGame.Ui
         /// <summary>The task panel.</summary>
         public TaskSidebar Tasks => _tasks;
 
+        /// <summary>The thermographic camera's picture.</summary>
+        public ViewfinderPanel Finder => _viewfinder;
+
         /// <summary>The flash and death fade.</summary>
         public FlashOverlay Flash => _flash;
 

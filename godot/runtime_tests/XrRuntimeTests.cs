@@ -96,16 +96,15 @@ namespace HvGame.RuntimeTests
             rig.Screen = screen;
             await RuntimeWorld.PhysicsFrames(5);
             AssertThat(ui.Flow!.Dialog).IsEqual(Dialog.Start);
-            AssertThat(screen.Visible).IsTrue();
+            AssertThat(screen.Dialogs.Visible).IsTrue();
+            AssertThat(screen.Hand.Visible || screen.View.Visible).IsFalse();
             Button? start = null;
             foreach (var button in RuntimeWorld.All<Button>(ui.PanelOf(Dialog.Start)))
             {
                 start ??= button.Text.Contains("Start") && button.IsVisibleInTree() ? button : null;
             }
             AssertThat(start != null).IsTrue();
-            var pixel = start!.GetGlobalRect().GetCenter();
-            var at = screen.GlobalTransform * new Vector3((pixel.X / XrScreen.PixelsX - 0.5f) * screen.SizeM.X,
-                (0.5f - pixel.Y / XrScreen.PixelsY) * screen.SizeM.Y, 0);
+            var at = screen.Dialogs.At(start!.GetGlobalRect().GetCenter());
             rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, rig.Camera.GlobalPosition).LookingAt(at, Vector3.Up);
             await RuntimeWorld.PhysicsFrames(3);
             rig.Input = () => new XrInput { Trigger = 1 };
@@ -114,6 +113,107 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.PhysicsFrames(3);
             AssertThat(ui.Flow.Dialog).IsEqual(Dialog.None);
             AssertThat(world.Actions.Running).IsTrue();
+            await RuntimeWorld.PhysicsFrames(3);
+            AssertThat(screen.Dialogs.Visible).IsFalse();
+            AssertThat(screen.View.Visible).IsTrue(); // the opening message
+            var to = screen.View.GlobalPosition - rig.Camera.GlobalPosition;
+            AssertThat((double)to.Normalized().Dot(-rig.Camera.GlobalBasis.Z)).IsGreater(0.7);
+        }
+
+        [TestCase]
+        public async Task ThePanelsStandOnTheirBoardsAndNameTheButtons()
+        {
+            var (world, ui, screen) = await Panels();
+            var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
+            var hand = new Transform3D(Basis.Identity, new Vector3(-0.2f, 1.1f, -0.4f));
+            foreach (var dialog in new[] { Dialog.Start, Dialog.Inventory, Dialog.Pause })
+            {
+                Open(ui, dialog);
+                await RuntimeWorld.PhysicsFrames(3);
+                screen.Place(0.01, head, hand, null, true);
+                AssertThat(ui.PanelOf(dialog).IsVisibleInTree()).IsTrue();
+                var card = ui.PanelOf(dialog).GetGlobalRect();
+                AssertThat(new Rect2(0, 0, XrBoards.Dialog.UnitsX, XrBoards.Dialog.UnitsY).Encloses(card)).IsTrue();
+                NoKeys(screen);
+            }
+            ui.Command(UiKey.Pause);
+            await RuntimeWorld.PhysicsFrames(3);
+            screen.Place(0.01, head, hand, null, false);
+            AssertThat(screen.Hand.Visible).IsTrue();
+            AssertThat(ui.Tasks.IsVisibleInTree()).IsTrue();
+            AssertThat(ui.Tasks.GetGlobalRect().Intersects(ui.LayerOf(UiLayer.Hud).GetGlobalRect())).IsFalse();
+            NoKeys(screen);
+        }
+
+        [TestCase]
+        public async Task TheRightHandTakesAToolFromTheLeftHandsBoard()
+        {
+            var (world, ui, screen) = await Panels();
+            var game = world.Run.Game;
+            ui.Flow!.Start();
+            foreach (var id in new[] { "hv_detector", "earthing_set", "lv_tester" })
+            {
+                game.ToggleItem(id);
+            }
+            var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
+            var hand = new Transform3D(Basis.Identity, new Vector3(-0.2f, 1.1f, -0.4f));
+            screen.Place(0.01, head, hand, null, false);
+            await RuntimeWorld.PhysicsFrames(4);
+            AssertThat(game.ToolSlots.Count).IsEqual(3);
+            AssertThat(screen.Belt.GetGlobalRect().Intersects(ui.LayerOf(UiLayer.Hud).GetGlobalRect())).IsFalse();
+            for (var slot = 1; slot <= 3; slot++)
+            {
+                var picture = RuntimeWorld.All<PictogramView>(screen.Belt)[slot - 1];
+                var ray = new Transform3D(Basis.Identity, new Vector3(0.2f, 1.2f, 0)).LookingAt(
+                    screen.Hand.At(picture.GetGlobalRect().GetCenter()), Vector3.Up);
+                AssertThat(screen.OnHand(ray)?.Slot ?? 0).IsEqual(slot);
+            }
+            AssertThat(screen.OnHand(head.LookingAt(new Vector3(5, 1.6f, -5), Vector3.Up)) == null).IsTrue();
+        }
+
+        [AfterTest]
+        public void TheOtherTestsAreOnTheDesktop() => Wording.InHeadset = false;
+
+        private static async Task<(WorldRoot World, UiRoot Ui, XrScreen Screen)> Panels()
+        {
+            var world = AutoFree(WorldRoot.Build(RunPlan.ForSeed(RuntimeWorld.Pool(), 42, "v2.0"), headset: true))!;
+            world.Headset!.Input = () => default;
+            await RuntimeWorld.Add(world);
+            var ui = new UiRoot();
+            var screen = AutoFree(XrScreen.For(ui))!; // the rig does not know it: the test places the boards
+            await RuntimeWorld.Add(screen);
+            ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))));
+            world.Connect(ui);
+            await RuntimeWorld.PhysicsFrames(3);
+            return (world, ui, screen);
+        }
+
+        private static void Open(UiRoot ui, Dialog dialog)
+        {
+            if (dialog == Dialog.Inventory)
+            {
+                ui.Flow!.Start();
+                ui.Command(UiKey.Inventory);
+            }
+            else if (dialog == Dialog.Pause)
+            {
+                ui.Command(UiKey.Pause); // closes the inventory
+                ui.Command(UiKey.Pause);
+            }
+        }
+
+        /// <summary>No label or button that can be seen names a key, the mouse or the window.</summary>
+        private static void NoKeys(Node root)
+        {
+            var desktop = new System.Text.RegularExpressions.Regex(@"\bEsc\b|\bF11\b|[Mm]ouse|[Ww]heel|[Cc]lick|\([EIT]\)|\b1-9\b|[Ff]ull screen|^[EIQTVCM]$");
+            foreach (var control in RuntimeWorld.All<Control>(root))
+            {
+                var text = control is Label label ? label.Text : control is Button button ? button.Text : "";
+                if (control.IsVisibleInTree() && desktop.IsMatch(text))
+                {
+                    AssertThat(text).IsEqual("no desktop key");
+                }
+            }
         }
     }
 }

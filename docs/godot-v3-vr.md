@@ -27,7 +27,7 @@ signs in it are the lines `[XR] OpenXR on Quest ...`, `[Boot] seed 42: ...` and 
 | Control | In play | On an open panel |
 |---|---|---|
 | Right hand | aims (the ray) | the pointer |
-| Right trigger | act on the aimed object (E) | click |
+| Right trigger | act on the aimed object (E); take a tool from the left hand's board (1-9) | click |
 | Right grip | use the tool in hand (X) | |
 | A | next tool (Q) | |
 | B | climb down (C) | back (Esc) |
@@ -56,8 +56,14 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   end point is judged, not the way there.
 - **Ladders.** A ladder step is an action on the aimed ladder, as on the desktop; no climbing by hand.
 - **Pause.** Taking the headset off, or opening the system menu, opens the pause screen.
-- **Panels (stopgap until T-306).** The desktop UI is one picture on one board: large in front of the player while a
-  dialog is open, small on the left hand in play.
+- **Panels.** The desktop's `UiRoot` and `UiFlow` stay the one UI with the one pause state; `XrScreen` only puts their parts
+  on four boards (`XrBoards`: sizes and distances). Dialogs stand 1.5 m in front of the player and come round when the player
+  turns away. The message line and the prompt float below the line of sight; they stay while the player looks around a little
+  and then glide after the view (`LazyFollow`). Task panel, status and carried tools are above the left hand. The
+  thermographic camera's picture is above the right hand. The smallest text is about one degree high. The flash, the glow of
+  a fire and the death fade fill the whole view.
+- **Tools by hand.** Point the right hand at a tool on the left hand's board and press the trigger. The trigger never
+  reaches through that board.
 - **Defaults.** "Reduce flashing" is on, the quality is Low on every headset until T-308 has measured it.
 - **Without Godot XR Tools.** Its latest stable release does not declare Godot 4.8, and its movement would bypass
   `GameActions`; the few parts needed are in `godot/src/Xr/`, the decisions without Godot types in `src/Xr/Models/`.
