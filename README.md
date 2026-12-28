@@ -66,6 +66,14 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 **Privacy and cost:** everything runs in your browser. There are no accounts, nothing is sent anywhere, and there
 are no paid services. The full guide is in the [user guide](https://farevalon.github.io/hv_game/user-guide/).
 
+**Version 1.1: the safety assistant (blue flame).** On a trainer's server (`uv run python main.py --app`, or a
+hosted copy; not on GitHub Pages) a small blue flame floats beside the gate. Aim at it and press **E** to ask about
+electrical safety; after a mistake it comes over and offers *"Want to know why?"*. It is also on the case summary
+and the final report. Answers cite numbered sources from the safety basis, and it never gives the answers of the
+station you are still playing. Your question and your run's results (no name) go to the trainer's server and to
+OpenRouter; each question costs the trainer a fraction of a cent. See
+[Safety assistant](https://farevalon.github.io/hv_game/user-guide/#safety-assistant-the-blue-flame-version-11).
+
 **Version 2 (Unity, frozen at tag `v2.0.0`).** A Unity rebuild of the game as a vertical slice: one station (C01,
 keep your distance from an open 24 kV cabinet) followed by one emergency (E04, smoke from a 460 V panel), with v1's
 textures, shapes, lights and sounds. Play it at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) (desktop browser), or offline by double-clicking
@@ -82,6 +90,7 @@ in the user guide.
 uv sync                          # Python 3.12 + dev tools
 uv run python main.py            # http://localhost:8000/ (game) and /kanban/ (dashboard)
 uv run python main.py --kanban   # only the dashboard, http://localhost:8000/kanban/ (live across local branches)
+uv run python main.py --app      # version 1.1: game + safety assistant (FastAPI; OPENROUTER_API_KEY in .env)
 uv run python -m pytest          # tests (Python + JS logic via Node)
 uv run pre-commit install        # hooks, incl. the Conventional Commits message check
 ```
@@ -106,12 +115,16 @@ uv run python scripts/unity.py size   # version 2: size check of a WebGL build (
 ## Structure
 
 ```text
-main.py                 build case data + local server
+main.py                 build case data + local server (--app: the v1.1 FastAPI app with the safety assistant)
+prompts/                the safety assistant's system and human prompts (named placeholders)
+render.yaml             Render Blueprint: the static site and the v1.1 FastAPI service (secrets in the dashboard)
 cases/pool.yaml         the 12 cases, voltage levels, PPE/tools, layout (single source of safety values)
 src/hv_game/
   cases/                schema (pydantic), loader/exporter, seeded generator
   safety/zones.py       approach-zone rules (twin of web/js/zones.js)
   kanban/live.py        live kanban board merged across local branches and worktrees (local dashboard)
+  assistant/            v1.1 safety assistant: knowledge export, settings, LLM factory, BM25 search, tools, agent
+  server/               v1.1 FastAPI app (game + /api/assistant) and its protection (access code, rate limit)
   cli.py                hv-game command
 rules/                  version 2: C# rules library (HvGame.Rules, netstandard2.1, also a local Unity package) + NUnit tests
 global.json             pins the .NET SDK to 10.0.x for rules/ (godot/global.json for godot/)

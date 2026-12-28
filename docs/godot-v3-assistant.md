@@ -7,7 +7,8 @@ for desktop and Quest. Input for the version 3 plan (T-268); task T-280 in the b
 - A tool-calling agent that answers HV/LV safety questions inside the v3 (Godot) game, on desktop and Quest, with numbered sources.
 - Available only between stations (on the case summary) and in the final report; never during play, so it cannot
   answer a station's questions or steps for the player.
-- Starts after v3's desktop milestone; v1 and v2 stay without LLM calls.
+- Starts after v3's desktop milestone; v1 (`/v1/play/`) and v2 stay without LLM calls (version 1.1 has its own
+  server-side assistant, `docs/deploy-v11.md`).
 
 ## Platforms: desktop and Quest
 - Same assistant on both v3 targets, the Windows desktop game and the Quest (standalone OpenXR) build.

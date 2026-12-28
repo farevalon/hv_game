@@ -21,6 +21,9 @@ wheels/
 web/data/cases.json
 unity/Assets/StreamingAssets/cases.json
 unity/Assets/StreamingAssets/cases.json.meta
+# No longer written (T-328); ignored so old local copies are never committed or published.
+web/data/knowledge.json
+web/data/prompts.json
 docs/kanban.md
 # the docs build at the root only (not unity/Assets/Scripts/Site/: git on Windows ignores case)
 /site/
@@ -43,3 +46,6 @@ rules/**/TestResults/
 
 # WebGL play-through output (scripts/webgl_playthrough.mjs, uploaded by unity.yml)
 webgl-playthrough/
+
+# Safety assistant usage log (time, model, tokens, cost; src/hv_game/assistant/agent.py)
+/data/

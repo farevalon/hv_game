@@ -18,6 +18,8 @@ uv run python scripts/godot_assets.py     # copy web/assets/{models,props,textur
 uv run python scripts/godot.py smoke -- <cmd>   # CI: run the Godot main scene with --smoke, compare its draw with Python
 uv run python scripts/godot.py playthrough --shots <dir> -- <cmd>   # CI: scripted play-through to the report (T-301)
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
+uv run python main.py --app               # v1.1: export, then the FastAPI app (game + safety assistant) on 127.0.0.1
+node scripts/assistant_smoke.mjs <url>    # optional headless check of the assistant panel with a faked API (Playwright)
 uv run hv-game validate                   # check cases/pool.yaml against the schema
 uv run hv-game cases --seed 42            # which 5 cases a seed selects
 uv run hv-game cases --seed 42 --release v2.0   # the same within a release subset (pool `releases`)
@@ -200,6 +202,39 @@ Two halves joined by one JSON file:
   New Unity code and assets need their `.meta`
   files committed.
 
+- **Safety assistant (version 1.1, T-313 to T-317; `docs/deploy-v11.md`)**: the only place the project makes LLM
+  calls, and only on the server, never in the browser and never on GitHub Pages. `src/hv_game/assistant/`:
+  `knowledge.py` (docs/safety-basis.md chunks by `##`/`###` heading with ids `S<n>` and docs anchors, pool values
+  without steps/answers, `prompts/*.md`; built in memory on the server, never exported to `web/`, so the system prompt is not
+  published),
+  `config.py` (the one settings object, pydantic-settings, secrets as `SecretStr`, `env_ignore_empty`; model
+  allow-list, default `google/gemini-2.5-flash-lite`), `llm.py` (the one LLM factory: LangChain `ChatOpenAI` on
+  OpenRouter, `extra_body={"usage": {"include": True}}`), `search.py` (BM25), `tools.py` (`search_safety_basis`,
+  `get_pool_value`, `get_run_report`, built per question with numbered sources), `models.py` (bounded request and
+  answer shapes, `extra="forbid"`), `agent.py` (at most 5 tool steps of at most 3 calls each, then one answer without tools; a 60 s time budget per
+  question; unknown tools
+  and tool errors become tool messages; `fill` checks prompt placeholders; per-call usage CSV without question text
+  in `data/`, gitignored). `src/hv_game/server/`: `app.py` (`create_app`: static `web/` at `/` and `/play/`,
+  `GET /api/assistant/status`, `POST /api/assistant`; LLM errors become short messages, never exception text) and
+  `security.py` (pure: `host_name` (also used by main.py), `client_address`, `is_local`, `is_json`,
+  `same_origin`, constant-time `code_matches`, `visitor_key` (IPv6 by /64), `RateLimiter`, `AddressFailureLimit`,
+  `FailureLimit`; the POST answers 415 to a non-JSON
+  Content-Type and 403 to a cross-origin Origin).
+  Protection: with `HVGAME_ACCESS_CODE` set every question needs it (`X-Access-Code`), and wrong codes have a
+  per-visitor hourly cap checked before the global one (kept below it), both before the rate limit (a locked-out
+  request uses no quota); without one only localhost (Host header and client address, never behind a proxy) may ask;
+  per-visitor rate limit and size limits; the client address is the socket peer, or behind a proxy the
+  `HVGAME_TRUSTED_PROXY_HOPS`-th X-Forwarded-For entry from the right (1 on Render; never uvicorn's
+  `--proxy-headers`/`--forwarded-allow-ips`, which trust the client-written leftmost entry); the OpenRouter key's spending
+  limit is set by the maintainer. Never log questions or the key. Browser: `assistantclient.js` (transport, access
+  code in sessionStorage, usage totals), `flameoffer.js` (pure: which result events get a "Want to know why?" offer,
+  `failureContext`, `runContext`, `flameHome`/`flameSpot` outside every zone, `glidePathClear`: the flame jumps
+  with a fade instead of gliding through a zone or obstacle; it polls `game.results`, so game.js and
+  its C# twin stay unchanged), `flame.js` (the blue flame: additive sprites, a soft light, an invisible aim sphere;
+  display only, no collider; gentle with Reduce flashing) and the panel in `ui.js` (`assistantAnswerHtml`,
+  `Ui.assistant`, `assistantAvailable`). `main.js` creates the flame and shows the summary/report buttons only after
+  the status answers `enabled: true`, so GitHub Pages and the plain static server stay exactly version 1. Render:
+  `render.yaml`'s `hv-safety-trainer-v11` Python service (secrets `sync: false`); agents never deploy it.
 - **Godot game (`godot/`, version 3, desktop first)**: Godot 4.8 .NET (`project.godot`, Compatibility renderer;
   `HvGame.csproj` net10.0 with a `ProjectReference` to `rules/HvGame.Rules`, unchanged; `godot/global.json` pins SDK
   10.0.x and `Godot.NET.Sdk`, equal to `GODOT_VERSION` in `godot.yml`; keep the csproj's `Sdk="Godot.NET.Sdk"` without
@@ -282,6 +317,21 @@ Two halves joined by one JSON file:
   over shows the report.
 
 Invariants that span files:
+
+- **The assistant never gives away the station being played**: during play `runContext` sends finished stations,
+  the current station's mistakes so far and the failure, never its steps, options, answers, recommendation or
+  common mistake (Node test); the server's models reject other fields and the system prompt forbids the solution.
+  docs/safety-basis.md has per-case sections, so `knowledge.tag_cases` tags each chunk with the pool ids it names
+  (or whose title heads it) and in play `search_safety_basis` withholds the current station's chunks with a note
+  (by the context's `current_case` id, which `runContext` sends because an emergency's title reads "Emergency: ...";
+  fallback title -> id via `case_ids`, prefix removed). Guaranteed: no excerpt naming the current case; general text
+  naming no case stays searchable, so name the case id in a safety-basis section that holds a station's procedure or
+  wrong answers (a pytest test requires a tagged chunk for every emergency and every case outside its
+  general-only allow-list; `###` subsections inherit the ids of their `##` heading). By design the general standard
+  sections (zones, five rules, live-dead-live, CT shorting, the "Procedures" bullet of *Values used in the game*)
+  stay searchable during play.
+  The panel opens during play only through the flame (E), otherwise from the case summary and the report; the clocks
+  stop while it is open (`ui.open`).
 
 - **Seed parity**: Python, JS and C# (`rules/HvGame.Rules/Runtime/Selection.cs`) selection must give the same cases and emergency for a seed (`select_indices`/
   `selectIndices`, `select_emergency`/`selectEmergency`, the latter seeded with `seed ^ 0x5BD1E995`). Known seeds live in
@@ -396,15 +446,16 @@ this section for the project's specifics:
   stays text (Force Text). Nothing else uses LFS (v1's `web/assets/` stays plain git); CI jobs other than the Unity
   build check out without LFS files to stay within GitHub's free quota.
 - CHANGELOG: one section per PR with a usage line from `scripts/usage.py` (Claude Code tokens and API-equivalent cost via ccusage, an estimate at API list prices, not a bill;
-  the game itself makes no LLM calls).
+  the game makes LLM calls only through the version 1.1 assistant server: add an "OpenRouter usage" line from the
+  assistant's usage records when a PR made real calls).
 - Docs: MkDocs `readthedocs` theme, `mkdocs build --strict`; Pages = docs at `/`, game at `/play/`, dashboard at
   `/kanban/` (assembled by `scripts/assemble_site.sh`, called from `.github/workflows/pages.yml` and from `render.yaml`,
-  the Render static-site Blueprint with the same layout; Render is suspended, GitHub Pages is the live host).
+  the Render static-site Blueprint with the same layout except the frozen builds (`/v1/play/`, `/v2/unity/`, and `/unity/`, which keeps the coming-soon page on Render); Render is suspended, GitHub Pages is the live host).
 - `/unity/` and `/v2/unity/` (version 2): pages.yml copies the frozen `builds/v2.0.0/game` there with
   `assemble_unity.sh <dir> <target>` (before that, `assemble_site.sh` writes a 'coming soon' page at `/unity/`). Only
   when the repository variable `UNITY_PUBLISH` is `true` does `pages.yml` download the `unity-webgl` artifact of the
   latest successful push/manual `unity.yml` run of this repo's main (`gh run download`, `actions: read`; none left:
-  coming-soon page with a warning, only a `workflow_run`-triggered run fails) and
+  the frozen v2.0.0 build stays at `/unity/` with a warning, only a `workflow_run`-triggered run fails) and
   `scripts/assemble_unity.sh` put it at `/unity/`. pages.yml never needs Unity or LFS (`lfs: false`). Only the
   maintainer turns the switch on, never an agent; with v2 frozen (2026-12-24) it stays off.
 - Frozen versions: version 1 (three.js) is tag `v1.0.0`, published unchanged at `/v1/play/` by `pages.yml`

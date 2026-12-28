@@ -449,6 +449,36 @@ Copy `trailer.mp4` and `poster.jpg` to `web/assets/trailer/`. The scene windows 
 after re-recording, check the frames and adjust `SCENES`. The docs and the README link to the published copy on
 GitHub Pages (`/play/assets/trailer/`), so the docs build needs no copy of the video.
 
+## Safety assistant (version 1.1)
+
+Design, protection and the Render steps: [Version 1.1: safety assistant](deploy-v11.md).
+
+- **Python side** (`src/hv_game/assistant/`): `knowledge.py` (safety-basis chunks by heading with source ids, pool
+  values, prompts; built in memory on the server and never exported to `web/`), `config.py` (one
+  pydantic-settings object: `OPENROUTER_API_KEY`, `HVGAME_ACCESS_CODE`, `HVGAME_ASSISTANT_MODEL` from an allow-list,
+  rate limits; secrets as `SecretStr`), `llm.py` (the one LLM factory: `ChatOpenAI` on OpenRouter with
+  `usage: {include: true}`), `search.py` (BM25), `tools.py` (`search_safety_basis`, `get_pool_value`,
+  `get_run_report`, bound per question), `models.py` (bounded request/response shapes, `extra="forbid"`) and
+  `agent.py` (the loop: at most 5 tool steps of at most 3 calls each, then one answer without tools; unknown tools
+  and tool errors become tool messages; usage per call to `data/assistant_usage.csv`). Prompts live in `prompts/assistant_system.md` and
+  `prompts/assistant_human.md`; `agent.fill` refuses a template whose placeholders differ from what the code passes.
+- **Server** (`src/hv_game/server/`): `app.py` (`create_app(settings, llm_factory, knowledge, web_dir)`, so tests
+  pass fakes) and `security.py` (pure: `host_name`, `is_local`, `code_matches`, `RateLimiter`; `main.py` reuses
+  `host_name` for the kanban routes).
+- **Browser side** (`web/js/`): `assistantclient.js` (transport and usage totals, injected `fetch`/storage),
+  `flameoffer.js` (pure: offers, failure context, run context, flame spots), `flame.js` (the three.js flame,
+  display only) and the panel in `ui.js` (`assistantAnswerHtml`, `Ui.assistant`). `main.js` creates the flame only
+  after `GET /api/assistant/status` answers `enabled: true`.
+- **Tests, no network or key**: `tests/test_assistant_knowledge.py`, `tests/test_assistant_agent.py` (LangChain
+  `FakeMessagesListChatModel` with a `bind_tools` override), `tests/test_assistant_server.py` (FastAPI `TestClient`,
+  monkeypatched failures; the key never appears in a response), `tests/test_render_blueprint.py` and
+  `tests/js/assistant.test.mjs` (fake `fetch`, zone clearance of the flame at every slot, no current-station
+  answers in the context). `node scripts/assistant_smoke.mjs <url>` is an optional headless check of the panel with
+  a faked API (needs Playwright via `PW_NODE_MODULES`; never a visible window).
+- **Real calls** cost money: only with the maintainer's consent, through `uv run python main.py --app` with the key
+  loaded into the environment (never printed). Record calls, tokens and cost from `data/assistant_usage.csv` (or
+  `HVGAME_USAGE_LOG`) in the CHANGELOG.
+
 ## Lint and pre-commit
 
 ```bash
@@ -545,14 +575,18 @@ merging: the checkout fails, and with it every Pages run, while the tag is missi
 `/kanban/board.json` is served with `Cache-Control: no-cache`. Render deploys on pushes to `main` that touch the
 paths in its `buildFilter`.
 
-Version 2 (Unity) goes live at `/unity/` only when it is playable. Until then `scripts/assemble_site.sh` writes a
-small "coming soon" page there that links `/play/` and `/v1/play/`; Render gets the same page. The switch is the
-repository variable `UNITY_PUBLISH` (GitHub → Settings → Secrets and variables → Actions → Variables): with it set
-to `true`, the Pages workflow downloads the `unity-webgl` artifact of the latest successful `unity.yml` run on
-`main` (push or manual runs of this repository only) and `scripts/assemble_unity.sh` serves it at `/unity/`; a green
-Unity run on `main` then also republishes the site. Without an unexpired build (kept 30 days) a push run keeps the
-coming-soon page with a warning; Actions → Unity → Run workflow makes a fresh one. The Pages job never builds Unity and checks out without LFS. The maintainer turns the switch on after the
-slice tester pass, in the release task T-195. Details: [Unity CI](unity-ci.md#publishing-at-unity).
+Version 2 (Unity WebGL slice, tag `v2.0.0`) is frozen as the build committed in `builds/v2.0.0/game` (plain git, no
+LFS). `scripts/assemble_site.sh` first writes a small "coming soon" page at `/unity/` (linking `/play/` and
+`/v1/play/`); the Pages workflow then runs `scripts/assemble_unity.sh` twice to serve the frozen build at
+`/v2/unity/` and at `/unity/`, which replaces that page (T-196). Render, suspended, keeps the coming-soon page: its
+`render.yaml` does not copy the frozen build. The switch for newer builds is the repository variable
+`UNITY_PUBLISH` (GitHub → Settings → Secrets and variables → Actions → Variables): with it set to `true`, the Pages
+workflow downloads the `unity-webgl` artifact of the latest successful `unity.yml` run on `main` (push or manual
+runs of this repository only) and `scripts/assemble_unity.sh` serves it at `/unity/` instead, never at `/v2/unity/`;
+a green Unity run on `main` then also republishes the site. Without an unexpired build (kept 30 days) a push run
+keeps the frozen v2.0.0 build at `/unity/` with a warning; Actions → Unity → Run workflow makes a fresh one. The
+Pages job never builds Unity and checks out without LFS. Only the maintainer turns the switch on; with version 2
+frozen it stays off. Details: [Unity CI](unity-ci.md#publishing-at-unity).
 
 ## Git LFS
 
@@ -591,8 +625,9 @@ Pull request checklist:
 
 1. `uv run pre-commit run --all-files` passes.
 2. `.gitignore`, `CLAUDE.md`, `README.md` and the docs updated for changed layout, commands or behaviour.
-3. `CHANGELOG.md` has a section for the PR, including the usage line (Claude Code tokens and cost; the game itself
-   makes no LLM calls).
+3. `CHANGELOG.md` has a section for the PR, including the usage line (Claude Code tokens and cost; the static
+   game makes no LLM calls, and when a PR made real calls through the version 1.1 assistant server, add an
+   "OpenRouter usage" line from the assistant's usage records).
 4. Safety values changed only in `docs/safety-basis.md` and `cases/pool.yaml`, with sources.
 5. Seed and zone parity tests still pass in Python and JS.
 

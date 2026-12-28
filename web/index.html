@@ -124,6 +124,7 @@
       <p id="sum-mistake"></p>
       <p class="small">Sources: <span id="sum-sources"></span></p>
       <button id="sum-continue" class="primary"></button>
+      <button id="sum-ask" class="assistant-ask" hidden>Ask the safety assistant (blue flame)</button>
     </div>
   </section>
 
@@ -139,6 +140,34 @@
       </table>
       <button id="rep-replay" class="primary">Replay this route</button>
       <button id="rep-new">New random route</button>
+      <button id="rep-ask" class="assistant-ask" hidden>Ask the safety assistant (blue flame)</button>
+    </div>
+  </section>
+
+  <!-- Version 1.1 safety assistant (T-316): only when the server has /api/assistant; hidden on GitHub Pages. -->
+  <section id="assistant" class="overlay" hidden>
+    <div class="card assistant-card" role="dialog" aria-modal="true" aria-labelledby="as-title">
+      <h2 id="as-title"><span class="as-flame" aria-hidden="true"></span> Safety assistant <small id="as-phase"></small></h2>
+      <p id="as-offer" class="as-offer" hidden></p>
+      <div id="as-log" class="as-log" aria-live="polite"></div>
+      <form id="as-form" class="as-form">
+        <label id="as-code-row" class="as-code" hidden>Access code (from your trainer)
+          <input id="as-code" type="password" autocomplete="off" maxlength="200"></label>
+        <label for="as-question" class="as-label">Your question about electrical safety</label>
+        <textarea id="as-question" maxlength="1000" rows="3"
+          placeholder="e.g. Why do I need the PPE inside the vicinity zone?"></textarea>
+        <p class="small as-count" id="as-count"></p>
+        <p id="as-error" class="as-error" role="alert" hidden></p>
+        <button id="as-send" class="primary" type="submit">Ask</button>
+        <button id="as-explain" type="button" hidden>Explain this failure</button>
+        <button id="as-close" type="button">Back</button>
+      </form>
+      <p class="small" id="as-usage"></p>
+      <p class="small as-note">Privacy and cost: your question and your run's results (no name or account) go to the
+        trainer's server and to OpenRouter, whose language model answers for a fraction of a cent per question, paid
+        by the server's key. Do not type personal data. The assistant can be wrong: check its sources. It never gives
+        the answers of a station you are still playing. Training aid only, not a substitute for the site rules, the
+        standards or a qualified person.</p>
     </div>
   </section>
 

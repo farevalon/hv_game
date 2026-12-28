@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot: playable and released, part 1: panels, sound and flash (draft PR, becomes part of PR 3 with T-301–T-303)
+### Godot playable: panels, sound, flash, UI wiring, CI play-through (T-299, T-300, T-337, T-338, T-301) (PR_GODOT, not merged yet)
 
 #### Added
 
@@ -67,7 +67,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,672,265,084 tokens (17,148 in / 5,635,053 out / 27,503,442 cache write / 1,639,109,441 cache read), API-equivalent cost $592.65 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
 
-### Godot world: site, desktop player, release v2.0 stations ([#87](https://github.com/farevalon/hv_game/pull/87), not merged yet; based on #84)
+### Godot world: site, desktop player, release v2.0 stations ([#87](https://github.com/farevalon/hv_game/pull/87), merged 2026-12-28)
 
 #### Added
 
@@ -126,7 +126,125 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,775,293,698 tokens (18,736 in / 6,038,977 out / 29,758,641 cache write / 1,739,477,344 cache read), API-equivalent cost $632.52 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
 
-### Godot setup: project, .NET 10, data export, CI ([#84](https://github.com/farevalon/hv_game/pull/84), not merged yet)
+### Version 1.1: RAG safety assistant (T-313–T-317, review fixes T-321–T-336) ([#86](https://github.com/farevalon/hv_game/pull/86), merged 2026-12-28)
+
+#### Added
+
+- T-313: `hv_game.assistant.knowledge` splits `docs/safety-basis.md` by heading into chunks with source ids and
+  docs anchors and collects the pool's exact values (no case steps or answers); `prompts/assistant_system.md` and
+  `prompts/assistant_human.md` hold the prompts with named placeholders. Built in memory on the server (no export
+  to `web/` since T-328).
+- T-314: the agent in Python (`src/hv_game/assistant/`): one pydantic-settings object, one LangChain `ChatOpenAI`
+  factory on OpenRouter with `usage: {include: true}`, tools `search_safety_basis` (BM25, numbered sources),
+  `get_pool_value` and `get_run_report`, at most 5 tool steps, unknown tools and tool errors as text, bounded
+  request models, per-call usage log without question text; a provider 502 is retried once, and after tool results
+  the model gets them as plain text (Gemini sometimes returns an empty response after a tool result). Default model `google/gemini-2.5-flash-lite` (cheap,
+  tool-capable; allow-list with `openai/gpt-4.1-nano` and `mistralai/mistral-small-3.2-24b-instruct`).
+- T-315: `src/hv_game/server/`: a FastAPI app that serves the game and `GET /api/assistant/status` +
+  `POST /api/assistant`, protected by an access code (constant-time; without one only localhost), a per-visitor
+  rate limit and size limits; LLM failures become short messages that never echo the key. `uv run python main.py
+  --app` runs it; `render.yaml` gains the `hv-safety-trainer-v11` Python web service (secrets set in the
+  dashboard; not deployed).
+- T-316: the assistant as a **blue flame** in the scene (`web/js/flame.js`, display only, outside every zone):
+  `E` on it opens the chat panel (clocks paused); after a failure it floats over and offers "Want to know why?"
+  with the failure context (`web/js/flameoffer.js`, pure). The case summary and the report get an ask button. The
+  panel (`ui.js`) shows answers with linked numbered sources, the tool calls, the running cost and the access code
+  field. Without the server's status (GitHub Pages, static server) the game stays version 1.
+  `scripts/assistant_smoke.mjs`: optional headless check of the panel with a faked API.
+- T-317: `docs/deploy-v11.md` (design, why the agent runs on the server, protection, Render steps with the
+  OpenRouter spending limit, cost), user guide section and FAQ, README short guide, CLAUDE.md, development docs,
+  API reference, versions table, `.env.example`.
+
+#### Changed
+
+- Dependencies: `fastapi`, `uvicorn`, `langchain-openai`, `pydantic-settings` (dev: `httpx`).
+- `main.py` reuses `hv_game.server.security.host_name` for the kanban routes.
+
+#### Fixed (review of #86)
+
+- T-321: the rate limit and the localhost check no longer trust a client-written `X-Forwarded-For` entry:
+  `render.yaml` drops uvicorn's `--proxy-headers --forwarded-allow-ips="*"` (which took the leftmost entry, so every
+  request could pick a fresh bucket) and the app takes the entry `HVGAME_TRUSTED_PROXY_HOPS` places from the right
+  (1 on Render, 0 = socket peer locally); behind a proxy no request is local; a global limit on wrong access codes
+  (`HVGAME_FAILED_CODES_PER_HOUR`, default 30).
+- T-322: in play `search_safety_basis` withholds the safety-basis excerpts of the station being played (chunks are
+  tagged with the case ids they name or whose title heads them; the station title maps to its id via the pool) and
+  says they are withheld until the station is finished; knowledge.py's docstring and the CLAUDE.md invariant now
+  state what is guaranteed. Re-review: during an emergency nothing was withheld (the game titles it
+  "Emergency: ..."), so `runContext` now sends the case id (`current_case`, `^[CE]\d{2}$` on the server) and the
+  title lookup is only a fallback, prefix removed; the safety-basis headings of E02, E03, E04 and section 8 (C10)
+  name their ids, and a test requires a tagged chunk for every emergency and every case outside a general-only
+  allow-list (C01, C03, C05, C07, C08). Final review: *Working at height and replacing parts (C02, C09)* is tagged
+  (it holds C09's fuse replacement and C02's climb; its subsections inherit the ids), the title fallback tries the
+  exact title first (C10's pool title starts with "Emergency: "), and the docs say the general standard sections
+  stay searchable by design.
+- T-323: `POST /api/assistant` answers 415 to a Content-Type other than `application/json` and 403 to an
+  `Origin` whose host differs from the Host header.
+- T-324: during play "Explain this failure" asks only why ("Why was that wrong? Explain the safety principle
+  behind it."); between stations and in the report it still asks for the safe way (`ui.js explainQuestion`).
+- T-325: at most 3 tool calls run per model reply (the rest get "skipped: at most 3 tool calls per step"), and
+  the tool results the 502 fallback sends as plain text are bounded to 8,000 characters.
+- T-326: the LLM client makes no hidden retries (`max_retries=0`; the agent's own single 502/503 retry stays);
+  one question has a time budget (60 s: no model call starts after it, and the server answers 504 at the latest);
+  the body is read as a stream and refused past 16 KB also without a Content-Length; only the LLM factory's
+  `RuntimeError` becomes a 503.
+- T-327: docs: the rate-limit wording follows T-321; development.md, requirements.md and the v3 assistant plan
+  no longer say the project makes no LLM calls (true for the static game, not for the v1.1 server); the Gemini 502
+  paragraph moved from Cost to a Provider errors section of `docs/deploy-v11.md`.
+- T-328: `main.py` and `hv-game export` no longer write `web/data/knowledge.json` and `prompts.json`: nothing in
+  the browser reads them, and they would publish the system prompt on GitHub Pages at `/play/data/`.
+- T-329: when the straight glide to an offer spot (or home) would cross a zone or an obstacle
+  (`flameoffer.js glidePathClear`, sampled every 0.25 m), the flame fades out, moves and fades in instead of gliding.
+- T-330: timed-out and failed questions are written to `data/assistant_usage.csv` too (the usage meter is written
+  in a `finally`), and the single 502/503 retry starts only within the time budget; the docs say a call still
+  running at the budget's end can finish, and spend, in the background.
+- T-331: a per-visitor cap on wrong access codes (`HVGAME_FAILED_CODES_PER_ADDRESS`, default 10, kept below the
+  global cap) runs before the global one, so one address cannot lock the assistant for everybody; IPv6 visitors
+  count by their /64; requests refused by a lock-out use no rate-limit quota. `docs/deploy-v11.md` states that
+  several addresses can still keep it locked, and the remedy (new access code and a restart; the counters are in
+  memory).
+- T-332: `glidePathClear` grows obstacle footprints by half the sample spacing plus 0.1 m, so a post thinner than
+  the spacing cannot fall between two samples.
+- T-333: a usage-log write that fails in `ask`'s `finally` is logged and never replaces the answer or the original
+  `TimeoutError`/provider error (`UsageMeter.write` also logs an unwritable path instead of ignoring it).
+- T-334: `HVGAME_FAILED_CODES_PER_HOUR` must be at least 2, so the per-visitor cap is always below the global one;
+- T-335: the access-code field shows only while the server needs a code (CSS `display: block` overrode `hidden`; found by the tester).
+- T-336: the E that opens the assistant panel no longer types an "e" into the question box (found by the tester).
+  `docs/deploy-v11.md` says the rate limit counts by visitor key (an IPv6 address by its /64).
+
+#### Usage
+
+**OpenRouter usage:** 15 calls, 17,170 tokens (16,416 in / 754 out), $0.0017 (source: the assistant's usage records of the test calls through `main.py --app`, model google/gemini-2.5-flash-lite; misses about six attempts that OpenRouter answered with 502 "Provider returned an empty response" and four refused by the key's guardrails (404), which are not recorded).
+
+**Claude Code usage:** 1 session, 1,626,673,023 tokens (16,790 in / 5,536,499 out / 26,749,423 cache write / 1,594,370,311 cache read), API-equivalent cost $577.46 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). Same window as #28–#83 (all work since 2026-12-22), so the lines overlap.
+
+### Review follow-ups: v2 on Pages and Godot research (T-318–T-320) ([#85](https://github.com/farevalon/hv_game/pull/85), merged 2026-12-28)
+
+#### Changed
+
+- T-318: the docs (`architecture.md`, `development.md`, `unity-ci.md`, `requirements.md`, `versions.md`, CLAUDE.md)
+  and `pages.yml`'s comment and `::warning::` now say what Pages serves since T-196: the frozen `builds/v2.0.0` build
+  at `/v2/unity/` and `/unity/`; `UNITY_PUBLISH` would replace only `/unity/`, and without an artifact `/unity/`
+  keeps the frozen build (asserted in `test_workflows.py`). `versions.md`: `?seed=` fixes the seed, the slice's
+  route is always C01 then E04; the launcher's workaround when `python` is the Microsoft Store alias (the frozen
+  launcher stays). Pages serves `.unityweb` without `Content-Encoding` (as `application/vnd.unity`, checked);
+  CLAUDE.md notes that `render.yaml` (suspended) lacks the frozen versions. T-196's title and #81's merge date fixed.
+- T-320: `docs/godot-v3-research.md` corrected: the Godot maintainer's reply in godot#109655 only suggests
+  `UseMonoRuntime` in the library's csproj (the rest is marked as inference); options for T-304
+  (`AdditionalProperties` on the reference, or a Godot-only condition in `rules/Directory.Build.props`) and the
+  shared `obj/` risk; a status line (the plan takes precedence: desktop first, Quest in M4); snap turn (30° default,
+  30°/45° setting) and ladders as an aimed interact running the climb step, for T-305; Linux export out of scope.
+  The T-304 row of `docs/godot-v3-plan.md` matches.
+
+#### Fixed
+
+- T-319: `scripts/assemble_unity.sh` refuses a target that is not a relative folder inside `site/` (absolute,
+  empty, `.` or a `..` segment) before its `rm -rf`. New tests: those targets, a build without `Build/`, and no
+  `.br`/`.gz` files in `builds/v2.0.0/game/Build`.
+
+**Claude Code usage:** 1 session, 1,562,080,439 tokens (16,180 in / 5,286,226 out / 26,267,499 cache write / 1,530,510,534 cache read), API-equivalent cost $557.18 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
+
+### Godot setup: project, .NET 10, data export, CI ([#84](https://github.com/farevalon/hv_game/pull/84), merged 2026-12-28)
 
 #### Added
 
@@ -172,7 +290,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,491,757,377 tokens (15,230 in / 4,899,132 out / 25,027,708 cache write / 1,461,815,307 cache read), API-equivalent cost $529.10 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#81 (all work since 2026-12-22), so the lines overlap.
 
-### Version 2 playable on GitHub Pages at /v2/unity/ ([#81](https://github.com/farevalon/hv_game/pull/81), not merged yet)
+### Version 2 playable on GitHub Pages at /v2/unity/ ([#81](https://github.com/farevalon/hv_game/pull/81), merged 2026-12-27)
 
 #### Added
 

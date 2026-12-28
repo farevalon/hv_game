@@ -4,6 +4,7 @@ import { drawScada } from "./scadadraw.js";
 import { runLabel } from "./taskpanel.js";
 import { controlsHtml, zoneLegendHtml } from "./help.js";
 import { clockLow, cssVariables } from "./palette.js";
+import { validateQuestion, totalsText, MAX_QUESTION_CHARS } from "./assistantclient.js";
 const $ = (id) => document.getElementById(id);
 
 // The palette (palette.js) as CSS custom properties for the overlays and the task panel: one source of the colours.
@@ -99,6 +100,50 @@ export function pauseTaskHtml(p) {
     <p class="pause-title"><b>${escape(p.title)}</b>${p.voltage ? ` <span class="pause-voltage">${escape(p.voltage)}</span>` : ""}</p>
     <p class="pause-goal"><b>Goal:</b> ${escape(p.goal)}</p>${step}${needs}
     ${p.hint ? `<p class="pause-hint">${escape(p.hint)}</p>` : ""}${progress}`;
+}
+
+/** The docs site (GitHub Pages) where the assistant's sources live: docs/safety-basis.md as a page. */
+export const DOCS_BASE = "https://farevalon.github.io/hv_game/";
+
+/** Where each assistant panel is opened from, as the panel's subtitle. */
+export const ASSISTANT_PHASES = Object.freeze({
+  play: "during play: the clocks are paused",
+  between_stations: "between stations",
+  report: "final report",
+});
+
+/**
+ * The question of the "Explain this failure" button. During play it asks only why (the station is still running,
+ * and the safe way would be its solution); between stations and in the report it also asks for the safe way.
+ */
+export function explainQuestion(phase) {
+  return phase === "play"
+    ? "Why was that wrong? Explain the safety principle behind it."
+    : "Why was that wrong, and what is the safe way? Explain the failure.";
+}
+
+/**
+ * HTML of one assistant answer: the text (escaped, line breaks kept) with [n] / [1, 2] citations linked to the
+ * numbered sources, the sources it cites (all of them if it cites none), and the tool calls in one compact line.
+ */
+export function assistantAnswerHtml({ answer, sources = [], toolCalls = [] }) {
+  const byNumber = new Map(sources.map((s) => [s.n, s]));
+  const link = (n) => {
+    const s = byNumber.get(n);
+    return s ? `<a href="${escape(DOCS_BASE + s.url)}" target="_blank" rel="noopener" title="${escape(s.title)}">${n}</a>` : String(n);
+  };
+  const text = escape(answer)
+    .replace(/\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g, (_, group) => `<sup class="as-cite">[${group.split(",").map((n) => link(Number(n.trim()))).join(", ")}]</sup>`)
+    .replace(/\n/g, "<br>");
+  const cited = sources.filter((s) => s.cited);
+  const shown = cited.length ? cited : sources;
+  const list = shown.length
+    ? `<ol class="as-sources">${shown.map((s) => `<li value="${s.n}"><a href="${escape(DOCS_BASE + s.url)}" target="_blank" rel="noopener">${escape(s.title)}</a></li>`).join("")}</ol>`
+    : "";
+  const tools = toolCalls.length
+    ? `<p class="as-tools">Tools: ${toolCalls.map((c) => `<code title="${escape(c.summary ?? "")}">${escape(c.name)}(${escape(Object.values(c.args ?? {}).map((v) => JSON.stringify(v)).join(", "))})</code>`).join(" · ")}</p>`
+    : "";
+  return `<div class="as-answer">${text}</div>${list}${tools}`;
 }
 
 /** Start screen for an unknown ?release=: the message names the known releases and Start stays disabled. */
@@ -409,6 +454,93 @@ export class Ui {
     $("sum-continue").textContent = isLast ? "See the final report" : "Continue to the next station";
     $("sum-continue").onclick = onContinue;
     this.show("summary");
+  }
+
+  /**
+   * Show or hide the "Ask the safety assistant" buttons of the case summary and the report (only when the server has
+   * an assistant: on GitHub Pages and the plain static server they stay hidden and v1 is unchanged).
+   */
+  assistantAvailable(onAsk) {
+    for (const id of ["sum-ask", "rep-ask"]) {
+      const button = $(id);
+      button.hidden = !onAsk;
+      button.onclick = onAsk ? () => onAsk(id === "rep-ask" ? "report" : "between_stations") : null;
+    }
+  }
+
+  /**
+   * The assistant panel (T-316). phase: "play" | "between_stations" | "report"; offer: the flame's line after a
+   * failure (or null); client: an AssistantClient; status: fetchStatus(); context(): the run context to send (built
+   * fresh for each question); failure: sent with the first question only; onClose: back to where it was opened.
+   */
+  assistant({ phase, offer = null, client, status, context, failure = null, onClose }) {
+    this.assistantLog ??= [];
+    let pendingFailure = failure;
+    $("as-phase").textContent = `(${ASSISTANT_PHASES[phase] ?? phase})`;
+    $("as-offer").hidden = !offer;
+    $("as-offer").textContent = offer ? `${offer.line} ${offer.question} Ask, or press "Explain this failure".` : "";
+    $("as-explain").hidden = !failure;
+    const question = $("as-question");
+    question.maxLength = status?.maxChars ?? MAX_QUESTION_CHARS;
+    question.value = "";
+    const count = () => ($("as-count").textContent = `${question.value.length} / ${question.maxLength}`);
+    question.oninput = count;
+    count();
+    const codeRow = $("as-code-row");
+    const showCode = () => (codeRow.hidden = !(status?.accessCodeRequired && !client.accessCode));
+    showCode();
+    const render = () => {
+      $("as-log").innerHTML = this.assistantLog
+        .map((e) => `<div class="as-q"><b>You:</b> ${escape(e.question)}</div>${e.html ? `<div class="as-a">${e.html}</div>` : '<div class="as-a as-wait">The flame is thinking…</div>'}`)
+        .join("");
+      $("as-log").scrollTop = $("as-log").scrollHeight;
+      $("as-usage").textContent = client.totals.questions ? `This session: ${totalsText(client.totals)}` : "";
+    };
+    const error = (text) => {
+      $("as-error").textContent = text ?? "";
+      $("as-error").hidden = !text;
+    };
+    const send = async (text) => {
+      const invalid = validateQuestion(text, question.maxLength);
+      if (invalid) return error(invalid);
+      if (!codeRow.hidden) {
+        const code = $("as-code").value.trim();
+        if (!code) return error("Enter the access code the trainer gave you.");
+        client.accessCode = code;
+      }
+      error(null);
+      const entry = { question: text.trim(), html: null };
+      this.assistantLog.push(entry);
+      render();
+      $("as-send").disabled = $("as-explain").disabled = true;
+      const ctx = { ...context(), failure: pendingFailure };
+      const result = await client.ask(text, ctx);
+      $("as-send").disabled = $("as-explain").disabled = false;
+      if (result.ok) {
+        pendingFailure = null;
+        $("as-explain").hidden = true;
+        entry.html = assistantAnswerHtml(result);
+        question.value = "";
+        count();
+      } else {
+        this.assistantLog.pop();
+        error(result.error);
+        if (result.needCode) $("as-code").value = "";
+      }
+      showCode();
+      render();
+    };
+    $("as-form").onsubmit = (e) => {
+      e.preventDefault();
+      send(question.value);
+    };
+    $("as-explain").onclick = () => send(explainQuestion(phase));
+    $("as-close").onclick = onClose;
+    this.assistantClose = onClose;
+    error(null);
+    render();
+    this.show("assistant");
+    (failure ? $("as-explain") : question).focus();
   }
 
   report(report, onReplay, onNew) {
