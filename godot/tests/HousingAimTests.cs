@@ -163,7 +163,7 @@ namespace HvGame.GodotTests
         [Test]
         public void ScriptedRunsKeepThePlayersOptionsOut()
         {
-            foreach (var args in new[] { new[] { "--seed=1", "--playthrough" }, new[] { "--playthrough=x" }, new[] { "--screenshot=a.png" } })
+            foreach (var args in new[] { new[] { "--seed=1", "--playthrough" }, new[] { "--playthrough=x" }, new[] { "--benchmark" }, new[] { "--screenshot=a.png" } })
             {
                 Assert.That(ScriptedRun.Is(args), Is.True);
                 Assert.That(ScriptedRun.Store(args, () => throw new AssertionException("the player's file")), Is.TypeOf<MemorySettingsStore>());

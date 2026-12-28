@@ -20,7 +20,8 @@ All notable changes to this project are documented here. The format follows
 - T-376: a sky with sun, clouds and a hazy horizon, painted by the game itself, gives the ambient light and the reflections on metal,
   paint and glazed insulators. A dark rim grounds equipment and posts.
 - T-376: a graphics quality setting (low, medium, high) on the start and pause screens. It is stored and applies at once;
-  medium is the default. Smooth edges on medium and high.
+  medium is the default. Smooth edges (MSAA 4x) on medium and high.
+- T-376: `--benchmark` prints the frame times at the start view and at three stations.
 
 #### Changed
 

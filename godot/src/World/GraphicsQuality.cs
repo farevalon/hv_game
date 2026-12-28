@@ -39,7 +39,7 @@ namespace HvGame.World
         private static readonly IReadOnlyDictionary<QualityLevel, GraphicsQuality> Levels = new Dictionary<QualityLevel, GraphicsQuality>
         {
             [QualityLevel.Low] = new(0.75, 1, 2048, 1, 1, 20, false, false),
-            [QualityLevel.Medium] = new(1, 2, 2048, 5, 1, 26, true, false),
+            [QualityLevel.Medium] = new(1, 4, 2048, 5, 1, 26, true, false),
             [QualityLevel.High] = new(1, 4, 4096, 13, 2, 45, true, true),
         };
 

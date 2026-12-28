@@ -101,12 +101,19 @@ public class GraphicsTests
     }
 
     [Test]
+    public void TheBenchmarkNamesTheAverageAndTheWorstFrame()
+    {
+        Assert.That(FrameTimes.Summary(new[] { 10.0, 10.0, 25.0, 15.0 }), Is.EqualTo("66.7 fps, average 15.0 ms, worst 25.0 ms (4 frames)"));
+        Assert.That(FrameTimes.Summary(Array.Empty<double>()), Is.EqualTo("no frames"));
+    }
+
+    [Test]
     public void EachQualityLevelCostsMoreThanTheOneBelow()
     {
         var (low, medium, high) = (GraphicsQuality.Of(QualityLevel.Low), GraphicsQuality.Of(QualityLevel.Medium), GraphicsQuality.Of(QualityLevel.High));
         Assert.That(new[] { low.Scale, medium.Scale, high.Scale }, Is.Ordered);
         Assert.That(low.Scale, Is.LessThan(medium.Scale));
-        Assert.That(new[] { low.Msaa, medium.Msaa, high.Msaa }, Is.EqualTo(new[] { 1, 2, 4 }));
+        Assert.That(new[] { low.Msaa, medium.Msaa, high.Msaa }, Is.EqualTo(new[] { 1, 4, 4 }));
         static int Samples(GraphicsQuality q) => q.ShadowSamples * q.ShadowSplits;
         Assert.That(Samples(low), Is.LessThan(Samples(medium)));
         Assert.That(Samples(medium), Is.LessThan(Samples(high)));

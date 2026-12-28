@@ -144,6 +144,11 @@ namespace HvGame
                 // T-301: CI's scripted play-through of the exported player, from the start screen to the report.
                 AddChild(Run.PlaythroughNode.For(this, Arg("playthrough") ?? ""));
             }
+            else if (args.Contains("--benchmark"))
+            {
+                Ui.Flow?.Start();
+                _ = Measure(World!);
+            }
             else if (Arg("screenshot") is { Length: > 0 } file)
             {
                 Ui.Flow?.Start(); // the HUD over the world, as after Start
@@ -177,6 +182,12 @@ namespace HvGame
             return line;
         }
 
+        private async System.Threading.Tasks.Task Measure(Run.WorldRoot world)
+        {
+            await HvGame.Run.Benchmark.Measure(this, world, HvGame.World.GraphicsQuality.NameOf(Settings!.Quality));
+            _ = QuitWith(this, 0);
+        }
+
         /// <summary>Saves the view of the start, of the first station's approach, then of the pause screen over it, and quits.</summary>
         private async System.Threading.Tasks.Task Screenshot(string file, Run.WorldRoot world)
         {
@@ -194,9 +205,7 @@ namespace HvGame
             var first = world.Run.RouteStations.FirstOrDefault(p => p != null);
             if (first != null)
             {
-                (actions.Mover.X, actions.Mover.Z) = first.Approach;
-                actions.Yaw = Player.PlayerMotion.YawTowards(first.Approach.X, first.Approach.Z, first.Slot.X, first.Slot.Z);
-                actions.Pitch = -0.15;
+                actions.PlaceAt(first);
             }
             await Frames(30);
             Save(file.Replace(".png", "-station.png"));
