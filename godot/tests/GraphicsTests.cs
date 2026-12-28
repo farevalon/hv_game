@@ -100,6 +100,56 @@ public class GraphicsTests
         Assert.That(site.Feet().Count(), Is.GreaterThan(10), "the posts too");
     }
 
+    [TestCase(Surface.Gravel)]
+    [TestCase(Surface.Path)]
+    [TestCase(Surface.PaintedSteel)]
+    [TestCase(Surface.Weathered)]
+    [TestCase(Surface.Galvanised)]
+    public void TheVariationKeepsTheMeanColour(Surface surface)
+    {
+        double sum = 0;
+        const int n = 60;
+        for (var i = 0; i < n * n; i++)
+        {
+            var shade = Weathering.Shade(surface, new Vector3(i % n * 0.31f - 9, surface is Surface.Gravel or Surface.Path ? 0 : 1.7f, i / n * 0.31f - 9));
+            Assert.That(new[] { shade.X, shade.Y, shade.Z }, Is.All.InRange(0.5f, 1f));
+            sum += shade.Y;
+        }
+        Assert.That(sum / (n * n), Is.EqualTo(Weathering.Mean(surface)).Within(0.02));
+    }
+
+    [Test]
+    public void ColoursWithAMeaningDoNotVary()
+    {
+        foreach (var surface in new[] { Surface.Plain, Surface.HazardStripes, Surface.ChainLink })
+        {
+            Assert.That(Weathering.Has(surface), Is.False);
+            Assert.That(Weathering.Shade(surface, new Vector3(1, 0, 2)), Is.EqualTo(Vector3.One));
+        }
+    }
+
+    [Test]
+    public void DividingAFaceKeepsItsAreaAndEveryEdgeShort()
+    {
+        Weathering.Corner At(float x, float z) => new(new Vector3(x, 0, z), Vector3.UnitY, Vector3.UnitX, new Vector2(x, z), new Vector2(x, z));
+        foreach (var (surface, half) in new[] { (Surface.Gravel, 120f), (Surface.Path, 2f) })
+        {
+            var corners = new List<Weathering.Corner> { At(-half, -half), At(half, -half), At(half, half), At(-half, half) };
+            var triangles = Weathering.Divide(surface, corners, new[] { 0, 1, 2, 0, 2, 3 });
+            double area = 0;
+            for (var i = 0; i < triangles.Count; i += 3)
+            {
+                var (a, b, c) = (corners[triangles[i]].Point, corners[triangles[i + 1]].Point, corners[triangles[i + 2]].Point);
+                var cross = Vector3.Cross(b - a, c - a);
+                Assert.That(cross.Y, Is.LessThan(0), "the same side stays up");
+                area += cross.Length() / 2;
+                Assert.That(Vector3.Distance(a, b), Is.LessThanOrEqualTo(Weathering.EdgeM(surface, (a + b) / 2) + 1e-4));
+            }
+            Assert.That(area, Is.EqualTo(4 * half * half).Within(0.01 * half * half));
+            Assert.That(triangles.Count / 3, Is.LessThan(20000), "cheap to draw");
+        }
+    }
+
     [Test]
     public void TheBenchmarkNamesTheAverageAndTheWorstFrame()
     {

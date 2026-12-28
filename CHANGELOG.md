@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
   paint and glazed insulators. A dark rim grounds equipment and posts.
 - T-376: a graphics quality setting (low, medium, high) on the start and pause screens. It is stored and applies at once;
   medium is the default. Smooth edges (MSAA 4x) on medium and high.
+- T-376: new CC0 textures for gravel, walkway, concrete, painted and galvanised steel (2.9 MB, only in version 3), with
+  roughness maps on medium and high, patches and dirt that hide the repeating tile, and splashed dirt at the foot of steel.
 - T-376: `--benchmark` prints the frame times at the start view and at three stations.
 
 #### Changed

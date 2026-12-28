@@ -27,7 +27,7 @@ namespace HvGame.World
             sun.DirectionalShadowMaxDistance = (float)q.ShadowDistanceM;
             environment.SsaoEnabled = q.Ssao;
             RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.Medium, false, 0.5f, 0, 50, 300);
-            Materials.UseNormalMaps(q.NormalMaps);
+            Materials.UseMaps(q.NormalMaps, q.RoughnessMaps);
         }
     }
 }

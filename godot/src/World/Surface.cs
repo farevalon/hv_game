@@ -5,9 +5,8 @@ using System;
 namespace HvGame.World
 {
     /// <summary>
-    /// The look of a site or station part: one of v1's textured materials (scene.js <c>MAT</c>, made by assets.js
-    /// <c>pbr(set)</c> from the CC0 sets in web/assets/textures, credits in docs/assets.md), or a flat colour. The
-    /// same list as Unity's <c>Surface</c> (T-264).
+    /// The look of a site or station part: one of v1's textured materials (scene.js <c>MAT</c>) with version 3's CC0
+    /// textures (T-376, credits in docs/assets.md), or a flat colour. The same list as Unity's <c>Surface</c> (T-264).
     /// </summary>
     public enum Surface
     {
@@ -43,39 +42,62 @@ namespace HvGame.World
     }
 
     /// <summary>
-    /// What each <see cref="Surface"/> is made of: its texture set under <c>res://assets/textures</c> (a copy of
-    /// web/assets/textures, never committed), the real size of one tile and the fixed tint. Pure (no Godot types).
+    /// What each <see cref="Surface"/> is made of: its texture set, the real size of one tile and the fixed tint. Pure (no Godot types).
     /// </summary>
     public static class Surfaces
     {
-        /// <summary>The texture set of a surface (assets.js <c>TEXTURE_SETS</c> key), or null for a plain colour.</summary>
+        /// <summary>
+        /// The texture set of a surface, or null for a plain colour. Version 3 has its own sets (T-376) in
+        /// <c>godot/textures</c>; the stripes and the wire mesh are v1's.
+        /// </summary>
         public static string? TextureSet(Surface surface) => surface switch
         {
             Surface.Plain => null,
             Surface.Gravel => "Gravel",
-            Surface.Path or Surface.Concrete => "Concrete",
+            Surface.Path => "Walkway",
+            Surface.Concrete => "Concrete",
             Surface.Galvanised or Surface.Steel => "GalvanisedSteel",
-            Surface.PaintedSteel => "PaintedSteel_Cabinet",
-            Surface.Weathered => "PaintedSteel_Weathered",
+            Surface.PaintedSteel => "PaintedSteel",
+            Surface.Weathered => "PaintedSteelOutdoor",
             Surface.HazardStripes => "HazardStripes",
             Surface.ChainLink => "Fence_ChainLink",
             _ => throw new ArgumentOutOfRangeException(nameof(surface), surface, null),
         };
 
-        /// <summary>The albedo file of a set, relative to the assets folder (assets.js <c>texture(set, "albedo")</c>).</summary>
-        public static string AlbedoFile(string set) =>
-            $"textures/{set}/{set}_albedo.{(set == "Fence_ChainLink" ? "png" : "jpg")}";
+        private static bool FromV1(string set) => set is "HazardStripes" or "Fence_ChainLink";
+
+        private static string Folder(string set) => FromV1(set) ? $"assets/textures/{set}/{set}" : $"textures/{set}/{set}";
+
+        /// <summary>The albedo file of a set, relative to the project (<c>assets/</c> is the copy of web/assets).</summary>
+        public static string AlbedoFile(string set) => $"{Folder(set)}_albedo.{(set == "Fence_ChainLink" ? "png" : "jpg")}";
 
         /// <summary>The normal map of a set, or null (assets.js: the chain link has none).</summary>
-        public static string? NormalFile(string set) =>
-            set == "Fence_ChainLink" ? null : $"textures/{set}/{set}_normal.jpg";
+        public static string? NormalFile(string set) => set == "Fence_ChainLink" ? null : $"{Folder(set)}_normal.jpg";
 
-        /// <summary>Real size of one texture tile, metres (assets.js:17-23 <c>TEXTURE_SETS[set].tile</c>).</summary>
+        /// <summary>The roughness map of a set (grey), or null for v1's.</summary>
+        public static string? RoughnessFile(string set) => FromV1(set) ? null : $"{Folder(set)}_rough.jpg";
+
+        /// <summary>The mean of the roughness map, for a surface without it (low quality, or a missing file).</summary>
+        public static double Roughness(Surface surface) => surface switch
+        {
+            Surface.Gravel => 0.78,
+            Surface.Path => 0.86,
+            Surface.Concrete => 0.73,
+            Surface.PaintedSteel => 0.43,
+            Surface.Weathered => 0.53,
+            Surface.Galvanised or Surface.Steel => 0.5,
+            _ => 0.8,
+        };
+
+        /// <summary>Real size of one texture tile, metres.</summary>
         public static double TileM(Surface surface) => surface switch
         {
-            Surface.Gravel or Surface.Path or Surface.Concrete => 2.0,
+            Surface.Gravel => 2.0,
+            Surface.Path or Surface.Concrete => 3.0,
             Surface.PaintedSteel => 2.5,
-            Surface.Weathered or Surface.Galvanised or Surface.Steel or Surface.HazardStripes => 1.0,
+            Surface.Weathered => 2.0,
+            Surface.Galvanised or Surface.Steel => 1.5,
+            Surface.HazardStripes => 1.0,
             Surface.ChainLink => 0.5,
             _ => 1.0,
         };

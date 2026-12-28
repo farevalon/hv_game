@@ -21,24 +21,25 @@ public class SceneLightTests
 
     private static readonly Lighting Now = new(SceneLight.SunStrength, SceneLight.SkyShare, SceneLight.Fill, SceneLight.Specular);
 
-    // sRGB texels of web/assets/textures/<set>/<set>_albedo.jpg: the 5th, 50th and 95th percentile by brightness.
-    private static readonly uint[] Concrete = { 0x564f3d, 0x766b57, 0xa39884 };
-    private static readonly uint[] Gravel = { 0x737067, 0xaea898, 0xdfdbd0 };
-    private static readonly uint[] Galvanised = { 0x79838d, 0x7e8894, 0x818d99 };
-    private static readonly uint[] Cabinet = { 0xc2c2c2, 0xc8c8c8, 0xcdcdcd };
-    private static readonly uint[] Weathered = { 0xc5c5c5, 0xc7c7c7, 0xcacaca };
+    // sRGB texels of godot/textures/<set>/<set>_albedo.jpg: the 5th, 50th and 95th percentile by brightness.
+    private static readonly uint[] Walkway = { 0x5c503f, 0x7d7260, 0x8c8471 };
+    private static readonly uint[] Concrete = { 0x706454, 0x78715e, 0x867a6a };
+    private static readonly uint[] Gravel = { 0x98948b, 0xa9a79b, 0xcdc9bd };
+    private static readonly uint[] Galvanised = { 0x6d7781, 0x7d8793, 0x8e9aa8 };
+    private static readonly uint[] Cabinet = { 0xc1c0be, 0xc8c8c8, 0xceced0 };
+    private static readonly uint[] Weathered = { 0xb5b4b2, 0xc8c8ca, 0xd6d7d9 };
 
     // Texels, tint (the surface's fixed one, or the part's colour), 1 - metalness, roughness, normal, direction to the camera.
     private static readonly object[] Surfaces =
     {
-        new object[] { "walkway", Concrete, Fixed(Surface.Path), 1.0, 0.8, Top, Low },
-        new object[] { "slab", Concrete, Fixed(Surface.Concrete), 1.0, 0.8, Top, Low },
-        new object[] { "gravel", Gravel, Colour(0xb8b2a4, Surface.Gravel), 1.0, 0.8, Top, Low },
-        new object[] { "housing, front", Cabinet, Colour(0xe6e8ea, Surface.PaintedSteel), 1.0, 0.4, South, FromSouth },
-        new object[] { "housing, side", Cabinet, Colour(0xe6e8ea, Surface.PaintedSteel), 1.0, 0.4, East, FromEast },
-        new object[] { "galvanised steel", Galvanised, Fixed(Surface.Galvanised), 0.7, 0.5, South, FromSouth },
-        new object[] { "transformer, front", Weathered, Colour(0x7d8c80, Surface.Weathered), 1.0, 0.5, South, FromSouth },
-        new object[] { "transformer, side", Weathered, Colour(0x7d8c80, Surface.Weathered), 1.0, 0.5, East, FromEast },
+        new object[] { "walkway", Walkway, Fixed(Surface.Path), 1.0, Rough(Surface.Path), Top, Low },
+        new object[] { "slab", Concrete, Fixed(Surface.Concrete), 1.0, Rough(Surface.Concrete), Top, Low },
+        new object[] { "gravel", Gravel, Colour(0xb8b2a4, Surface.Gravel), 1.0, Rough(Surface.Gravel), Top, Low },
+        new object[] { "housing, front", Cabinet, Colour(0xe6e8ea, Surface.PaintedSteel), 1.0, Rough(Surface.PaintedSteel), South, FromSouth },
+        new object[] { "housing, side", Cabinet, Colour(0xe6e8ea, Surface.PaintedSteel), 1.0, Rough(Surface.PaintedSteel), East, FromEast },
+        new object[] { "galvanised steel", Galvanised, Fixed(Surface.Galvanised), 0.7, Rough(Surface.Galvanised), South, FromSouth },
+        new object[] { "transformer, front", Weathered, Colour(0x7d8c80, Surface.Weathered), 1.0, Rough(Surface.Weathered), South, FromSouth },
+        new object[] { "transformer, side", Weathered, Colour(0x7d8c80, Surface.Weathered), 1.0, Rough(Surface.Weathered), East, FromEast },
     };
 
     /// <summary>
@@ -117,7 +118,7 @@ public class SceneLightTests
     {
         // Why WorldRoot turns the adjustments on: without them the light texels of the walkway were 255 (measured in CI
         // on 982214a with a sun share of 0.475), although its mean was not.
-        var (shade, sun) = Light(Concrete[2], Fixed(Surface.Path).Select(c => c * 0.32 / 0.22).ToArray(), 1, 0.8, Top, Low,
+        var (shade, sun) = Light(0xa39884, Fixed(Surface.Path).Select(c => c * 0.32 / 0.22).ToArray(), 1, 0.8, Top, Low,
             new Lighting(1.2, 0.5, (0.54, 0.55, 0.56), 0.5)); // that bright light
         Assert.That(Godot(shade, Scaled(sun, 0.475), afterSum: false), Is.EqualTo(new[] { 255.0, 255.0, 255.0 }));
     }
@@ -162,6 +163,8 @@ public class SceneLightTests
     /// scene.glsl: ambient light and the sky's reflection (Lazarov's approximation, blurred like the ambient light), and the
     /// sun's diffuse light and highlight (GGX), all in linear light.
     /// </summary>
+    private static double Rough(Surface surface) => HvGame.World.Surfaces.Roughness(surface);
+
     private static (double[] Shade, double[] Sun) Light(uint texel, double[] tint, double diffuse, double roughness,
         (double X, double Y, double Z) n, (double X, double Y, double Z) v, Lighting light)
     {

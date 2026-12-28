@@ -60,7 +60,7 @@ build from `main`, checked in the code, and changes with it.
 | First and third person (V), worker model | yes | yes (v1's worker) | yes (v1's worker) |
 | Worker animations | idle, walk, run, interact, ladder pose, electrocution | idle, walk, run, electrocution fall | idle, walk, run |
 | Held tool shown in first person | yes | no | no |
-| CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) | yes, with its own sky, sun, reflections and haze (no roughness maps) |
+| CC0 textures, lighting, fog | yes | yes (weaker surface relief: URP Simple Lit) | yes, with its own sky, sun, reflections and haze, own CC0 textures with roughness maps and weathering |
 | Graphics quality setting | no | no | low, medium, high |
 | Rounded housings, shed insulators, radiators, props | yes | yes | insulators, radiators and props yes; housings are plain boxes |
 | Portal masts | square, 0.25 m | round, by decision of the maintainer (2026-12-24); the collider stays the 0.25 m square box, so the player stops up to about 5 cm from the round surface at its corners | round, as version 2; same collider |

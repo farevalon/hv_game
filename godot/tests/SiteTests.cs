@@ -205,7 +205,7 @@ namespace HvGame.GodotTests
         }
 
         [Test]
-        public void TextureSetsAreV1Assets()
+        public void TheTextureFilesExist()
         {
             foreach (var surface in Enum.GetValues<Surface>())
             {
@@ -214,12 +214,15 @@ namespace HvGame.GodotTests
                 {
                     continue;
                 }
-                Assert.That(File.Exists(Path.Combine(RepoData.Root, "web", "assets", Surfaces.AlbedoFile(set))), Is.True,
-                    $"{surface} albedo");
-                if (Surfaces.NormalFile(set) is { } normal)
+                foreach (var file in new[] { Surfaces.AlbedoFile(set), Surfaces.NormalFile(set), Surfaces.RoughnessFile(set) })
                 {
-                    Assert.That(File.Exists(Path.Combine(RepoData.Root, "web", "assets", normal)), Is.True,
-                        $"{surface} normal");
+                    if (file == null)
+                    {
+                        continue;
+                    }
+                    var v1 = file.StartsWith("assets/", StringComparison.Ordinal); // copied from web/assets before the import
+                    Assert.That(File.Exists(Path.Combine(RepoData.Root, v1 ? "web" : "godot", file)), Is.True, $"{surface}: {file}");
+                    Assert.That(v1 || File.Exists(Path.Combine(RepoData.Root, "godot", file + ".import")), Is.True, $"{file}: import settings");
                 }
             }
         }

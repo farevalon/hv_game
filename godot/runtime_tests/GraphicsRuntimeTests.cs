@@ -55,6 +55,24 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public void TheTexturesAreImportedForTheRenderer()
+        {
+            foreach (var look in new[] { Look.Concrete, Look.Cabinet, Look.Galvanised, new Look(Surface.Gravel, SitePlan.GroundColour), new Look(Surface.Weathered, 0x7d8c80), new Look(Surface.Path, 0xffffff) })
+            {
+                var material = Materials.For(look);
+                AssertThat(Materials.SurfaceOf((Material)material.Duplicate()) == look.Surface).IsTrue(); // the tank's own copy
+                AssertThat(material.AlbedoTexture != null).OverrideFailureMessage($"{look.Surface}: no texture").IsTrue();
+                AssertThat(material.AlbedoTexture!.GetImage().HasMipmaps()).IsTrue();
+                AssertThat(material.AlbedoTexture.GetImage().IsCompressed()).OverrideFailureMessage($"{look.Surface}: not compressed").IsTrue();
+                AssertThat(material.NormalTexture != null).IsTrue();
+            }
+            Materials.UseMaps(false, false);
+            AssertThat(Materials.For(Look.Cabinet).RoughnessTexture == null && !Materials.For(Look.Cabinet).NormalEnabled).IsTrue();
+            Materials.UseMaps(true, true);
+            AssertThat(Materials.For(Look.Cabinet).RoughnessTexture != null && Materials.For(Look.Cabinet).NormalEnabled).IsTrue();
+        }
+
+        [TestCase]
         public void AMeshInTheMovingGroupStaysWhereItIs()
         {
             var root = AutoFree(new Node3D())!;
