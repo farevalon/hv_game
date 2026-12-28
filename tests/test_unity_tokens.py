@@ -46,6 +46,7 @@ GAME_USS = [
     "Summary/Summary.uss",
     "Report/Report.uss",
     "Pause/Pause.uss",
+    "Desktop/Desktop.uss",
 ]
 
 

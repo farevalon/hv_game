@@ -1,0 +1,176 @@
+/* The desktop version's panels (T-418), in the look of the Godot version, built by Scripts/Ui/Desktop. Every colour is a
+   token of Theme/tokens.uss: no colour literals here. The dt-ink-*, dt-fill-* and dt-edge-* classes give an element a
+   token as text, background and frame colour; Dt.cs sets them, so that the view models' states name tokens only. */
+
+/* Texts: a size, never smaller than 14 at 1280 x 720. */
+.dt-text { margin: 0; padding: 0; flex-shrink: 1; white-space: normal; }
+.dt-nowrap { white-space: nowrap; flex-shrink: 0; }
+.dt-bold { -unity-font-style: bold; }
+.dt-title { font-size: 32px; }
+.dt-lead { font-size: 21px; }
+.dt-body { font-size: 18px; }
+.dt-read { font-size: 15px; }
+.dt-small { font-size: 14px; }
+
+/* Layout. */
+.dt-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.dt-row { flex-direction: row; align-items: center; }
+.dt-row--top { align-items: flex-start; }
+.dt-flow { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.dt-grow { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; }
+.dt-fixed { flex-shrink: 0; }
+.dt-gap { margin-bottom: 6px; }
+.dt-gap--m { margin-bottom: 12px; }
+.dt-space { margin-right: 12px; }
+
+.dt-panel { background-color: var(--panel); border-radius: 6px; padding: 12px; }
+
+/* A part set apart: a bar on the left in the colour of its state. */
+.dt-card { border-left-width: 4px; padding-left: 12px; padding-top: 6px; padding-bottom: 6px; margin-bottom: 12px; flex-shrink: 0; }
+
+/* A key as on the keyboard: dark on white, or outlined in lists. */
+.dt-key {
+    background-color: var(--text); color: var(--panel); border-radius: 4px; border-width: 1px; border-color: var(--text);
+    padding: 1px 7px; margin: 0 4px 0 0; min-width: 24px; -unity-text-align: middle-center; -unity-font-style: bold;
+    white-space: nowrap; flex-shrink: 0;
+}
+.dt-key--outline { background-color: var(--panel); color: var(--text); }
+
+.dt-badge { border-width: 1px; border-color: var(--text-muted); border-radius: 4px; padding: 0 6px; flex-shrink: 0; }
+
+/* The task panel, left. */
+.dt-task { position: absolute; left: 12px; top: 12px; width: 384px; max-height: 95%; }
+.dt-task-view { overflow: hidden; flex-shrink: 1; min-height: 0; margin-bottom: 12px; }
+.dt-task-body { flex-shrink: 0; }
+.dt-mark { width: 18px; flex-shrink: 0; }
+.dt-chip { border-radius: 4px; border-width: 1px; padding: 0 6px; margin: 0 5px 4px 0; min-width: 26px; -unity-text-align: middle-center; }
+.dt-chip--current { border-width: 2px; }
+
+/* The status panel, right. */
+.dt-hud { position: absolute; right: 12px; top: 12px; width: 368px; }
+
+/* The message line, in the gap between the two; the prompt, at the bottom right of the middle. */
+.dt-message-area { position: absolute; left: 408px; right: 392px; top: 12px; align-items: center; }
+.dt-message { max-width: 660px; border-width: 2px; border-left-width: 8px; }
+.dt-message-kind { align-self: flex-start; padding: 0 6px; margin-bottom: 4px; border-radius: 3px; }
+.dt-prompt-row { position: absolute; left: 0; right: 0; bottom: 24px; align-items: center; }
+.dt-prompt { max-width: 46%; border-width: 2px; }
+
+/* The crosshair of Hud/Aim.uss gets a dark rim, so that it is seen on light ground. */
+.dt-crosshair .aim-crosshair-tick { border-width: 1px; border-color: var(--panel); width: 5px; }
+.dt-crosshair .aim-crosshair-tick--w, .dt-crosshair .aim-crosshair-tick--e { width: 30%; height: 5px; }
+
+/* Dialogs. */
+.dt-backdrop { background-color: var(--panel); opacity: 0.72; }
+.dt-center { align-items: center; justify-content: center; }
+.dt-dialog { background-color: var(--panel); border-width: 1px; border-color: var(--text-muted); border-radius: 6px; padding: 24px; }
+.dt-dialog-head { flex-shrink: 0; margin-bottom: 12px; }
+.dt-dialog-scroll { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.dt-dialog-foot { flex-shrink: 0; flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.dt-columns { flex-direction: row; }
+.dt-control { margin-bottom: 4px; }
+.dt-step { margin-bottom: 4px; }
+
+.dt-button {
+    min-height: 44px; min-width: 120px; padding: 4px 18px; margin: 0 12px 0 0; font-size: 18px; -unity-font-style: bold;
+    color: var(--text); background-color: var(--panel); border-width: 2px; border-color: var(--text-muted); border-radius: 6px;
+}
+.dt-button--primary { background-color: var(--fill-info); border-color: var(--fill-info); }
+.dt-button:hover { border-color: var(--accent-held); }
+.dt-button:focus { border-color: var(--accent-current); }
+
+/* An option: a drawn box or circle with its mark, so that it is seen when it is off. */
+.dt-option {
+    flex-direction: row; align-items: center; min-height: 26px; margin: 0 24px 0 0; padding: 2px 4px; background-color: var(--panel);
+    border-width: 1px; border-color: var(--panel); border-radius: 4px; flex-shrink: 1;
+}
+.dt-option:hover { border-color: var(--accent-held); }
+.dt-option:focus { border-color: var(--accent-current); }
+.dt-option-box {
+    width: 18px; height: 18px; margin-right: 8px; border-width: 2px; border-color: var(--text); border-radius: 2px;
+    align-items: center; justify-content: center; flex-shrink: 0;
+}
+.dt-option-box--round { border-radius: 9px; }
+.dt-option-mark { width: 8px; height: 8px; background-color: var(--text); border-radius: 1px; }
+.dt-option-box--round .dt-option-mark { border-radius: 4px; }
+
+.dt-field { width: 180px; min-height: 40px; margin: 0 12px 0 0; }
+.dt-field > .unity-base-text-field__input {
+    background-color: var(--panel); color: var(--text); border-width: 2px; border-color: var(--text-muted); border-radius: 4px; font-size: 18px;
+    padding: 0 8px;
+}
+.dt-field:focus > .unity-base-text-field__input { border-color: var(--accent-current); }
+
+/* The question's answers. */
+.dt-answer {
+    flex-direction: row; align-items: center; min-height: 48px; margin: 0 0 12px 0; padding: 12px; background-color: var(--panel);
+    border-width: 2px; border-color: var(--text-muted); border-radius: 6px; flex-shrink: 0; -unity-text-align: middle-left;
+}
+.dt-answer:hover { border-color: var(--accent-held); }
+.dt-answer:focus { border-color: var(--accent-current); }
+.dt-answer:disabled { opacity: 1; }
+
+/* The inventory. */
+.dt-cards { flex-direction: row; flex-wrap: wrap; margin-bottom: 12px; }
+.dt-item {
+    width: 23.5%; min-height: 140px; margin: 0 1.5% 12px 0; padding: 6px; background-color: var(--panel); border-width: 1px;
+    border-radius: 6px; align-items: flex-start; justify-content: flex-start; -unity-text-align: upper-left;
+}
+.dt-item--marked { border-width: 3px; }
+.dt-item:hover { border-color: var(--accent-held); }
+.dt-item:focus { border-color: var(--accent-current); }
+
+/* The report's table. */
+.dt-cell { padding: 0 12px 12px 0; }
+
+/* The signs above the stations (Guide me). */
+.dt-marker { position: absolute; border-radius: 50%; align-items: center; justify-content: center; }
+
+/* The thermographic camera's viewfinder (C12), above the prompt. */
+.dt-viewfinder { position: absolute; right: 12px; bottom: 130px; overflow: hidden; }
+.dt-viewfinder-spot { border-width: 1px; border-color: var(--text); opacity: 0.8; }
+.dt-viewfinder-band { background-color: var(--panel); opacity: 0.6; }
+.dt-viewfinder-text { -unity-text-outline-width: 1px; -unity-text-outline-color: var(--panel); }
+
+/* The colours over the whole view: a violation, and the heat of a fire at the edge. */
+.dt-wash { opacity: 0; }
+
+/* The tokens, last: they win over the colours above. */
+.dt-ink-zone-safe { color: var(--zone-safe); }
+.dt-ink-zone-vicinity { color: var(--zone-vicinity); }
+.dt-ink-zone-live { color: var(--zone-live); }
+.dt-ink-zone-none { color: var(--zone-none); }
+.dt-ink-accent-current { color: var(--accent-current); }
+.dt-ink-accent-held { color: var(--accent-held); }
+.dt-ink-fill-info { color: var(--fill-info); }
+.dt-ink-fill-success { color: var(--fill-success); }
+.dt-ink-fill-danger { color: var(--fill-danger); }
+.dt-ink-text { color: var(--text); }
+.dt-ink-text-muted { color: var(--text-muted); }
+.dt-ink-panel { color: var(--panel); }
+
+.dt-fill-zone-safe { background-color: var(--zone-safe); }
+.dt-fill-zone-vicinity { background-color: var(--zone-vicinity); }
+.dt-fill-zone-live { background-color: var(--zone-live); }
+.dt-fill-zone-none { background-color: var(--zone-none); }
+.dt-fill-accent-current { background-color: var(--accent-current); }
+.dt-fill-accent-held { background-color: var(--accent-held); }
+.dt-fill-fill-info { background-color: var(--fill-info); }
+.dt-fill-fill-success { background-color: var(--fill-success); }
+.dt-fill-fill-danger { background-color: var(--fill-danger); }
+.dt-fill-text { background-color: var(--text); }
+.dt-fill-text-muted { background-color: var(--text-muted); }
+.dt-fill-panel { background-color: var(--panel); }
+
+.dt-edge-zone-safe { border-color: var(--zone-safe); }
+.dt-edge-zone-vicinity { border-color: var(--zone-vicinity); }
+.dt-edge-zone-live { border-color: var(--zone-live); }
+.dt-edge-zone-none { border-color: var(--zone-none); }
+.dt-edge-accent-current { border-color: var(--accent-current); }
+.dt-edge-accent-held { border-color: var(--accent-held); }
+.dt-edge-fill-info { border-color: var(--fill-info); }
+.dt-edge-fill-success { border-color: var(--fill-success); }
+.dt-edge-fill-danger { border-color: var(--fill-danger); }
+.dt-edge-text { border-color: var(--text); }
+.dt-edge-text-muted { border-color: var(--text-muted); }
+.dt-edge-panel { border-color: var(--panel); }
