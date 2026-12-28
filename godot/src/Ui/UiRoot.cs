@@ -3,6 +3,7 @@
 using System;
 using Godot;
 using HvGame.Audio;
+using HvGame.Player;
 using HvGame.Rules;
 
 namespace HvGame.Ui
@@ -13,8 +14,9 @@ namespace HvGame.Ui
     /// small interface: <see cref="Attach"/> with the run's <see cref="Game"/>, <see cref="LastUpdate"/> and
     /// <see cref="Listener"/> for the HUD and the ambient sound, <see cref="BlocksPlay"/> to pass dt = 0 to
     /// <c>Game.Update</c> and ignore play keys while a dialog is open, <see cref="OpenScada"/> when E hits the kiosk's
-    /// screen, and <see cref="RunRequested"/> for a restart or a typed seed.
-    /// UI keys handled here: I, Esc, M, T, 1-4 (answers), E (closes SCADA); buttons take Enter when focused.
+    /// screen, <see cref="Command"/> for the UI keys the world's <c>GameActions</c> raises from the one InputMap layer
+    /// (Esc, I, T, M; E and 1-4 while a dialog is open; T-338), and <see cref="RunRequested"/> for a restart or a typed
+    /// seed. It reads no keys itself; buttons take Enter when focused.
     /// The root fills its parent Control (the screen today, a SubViewport on a VR quad later).
     /// </summary>
     public partial class UiRoot : Control
@@ -169,6 +171,7 @@ namespace HvGame.Ui
             flow.Tick(delta);
             var game = flow.Game;
             // "Reduce flashing" is read when a sequence starts, so a change mid-flash never switches style.
+            // Dying stays true after a game over: the last sequence keeps its style while it fades out on its own clock.
             if (!game.Dying)
             {
                 _overlay.Reduced = Settings.ReduceFlash;
@@ -258,53 +261,25 @@ namespace HvGame.Ui
             }
         }
 
-        public override void _UnhandledInput(InputEvent @event)
-        {
-            if (Flow == null || @event is not InputEventKey { Pressed: true, Echo: false } key)
-            {
-                return;
-            }
-            if (HandleKey(key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode))
-            {
-                GetViewport().SetInputAsHandled();
-            }
-        }
-
-        /// <summary>The UI keys of main.js; true when the key was used.</summary>
-        public bool HandleKey(Key key)
+        /// <summary>A UI key (<see cref="UiFlow.Command"/>; M switches the sound here); true when the key was used.</summary>
+        public bool Command(UiKey key, int number = 0)
         {
             var flow = Flow;
             if (flow == null)
             {
                 return false;
             }
-            if (flow.Dialog == Dialog.Question && key >= Key.Key1 && key <= Key.Key4)
+            if (key == UiKey.Mute)
             {
-                flow.AnswerKey((int)(key - Key.Key1) + 1);
+                if (flow.Dialog == Dialog.Start)
+                {
+                    return false; // the start screen has its own sound switch
+                }
+                Audio.SetMuted(!Audio.Muted);
+                flow.Say(Audio.Muted ? "Sound off (M)." : "Sound on (M).");
                 return true;
             }
-            switch (key)
-            {
-                case Key.Escape:
-                    flow.Escape();
-                    return true;
-                case Key.M when flow.Dialog != Dialog.Start:
-                    Audio.SetMuted(!Audio.Muted);
-                    flow.Say(Audio.Muted ? "Sound off (M)." : "Sound on (M).");
-                    return true;
-                case Key.T when flow.Dialog != Dialog.Start:
-                    flow.ToggleTaskPanel();
-                    flow.Say(flow.TaskPanelOn ? "Task panel on (T)." : "Task panel off (T).");
-                    return true;
-                case Key.I when !flow.Game.Dying && (flow.Dialog == Dialog.None || flow.Dialog == Dialog.Inventory):
-                    flow.ToggleInventory();
-                    return true;
-                case Key.E when flow.Dialog == Dialog.Scada:
-                    flow.ToggleScada();
-                    return true;
-                default:
-                    return false;
-            }
+            return flow.Command(key, number);
         }
 
         private void OnOption(string key, bool on)

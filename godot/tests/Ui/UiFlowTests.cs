@@ -1,5 +1,6 @@
 #nullable enable
 
+using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Rules.Tests;
 using HvGame.Ui;
@@ -253,6 +254,38 @@ namespace HvGame.GodotTests
             Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report));
             Assert.That(flow.Report!.Verdict, Does.StartWith("✓ Passed"));
             Assert.That(flow.Messages.Log, Is.Not.Empty);
+        }
+        [Test]
+        public void UiKeysFromTheInputLayerRouteToTheDialogs()
+        {
+            // T-338: GameActions raises the UI keys; UiFlow.Command is main.js's keydown for them.
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Assert.That(flow.Command(UiKey.Inventory), Is.False, "no inventory over the start screen");
+            Assert.That(flow.Command(UiKey.TaskPanel), Is.False, "T does nothing on the start screen");
+            Assert.That(flow.Command(UiKey.Mute), Is.False, "M belongs to the sound (UiRoot)");
+            flow.Start();
+            Assert.That(flow.Command(UiKey.Pause), Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Pause));
+            Assert.That(flow.BlocksPlay, Is.True, "the pause screen is the one pause state");
+            Assert.That(flow.Command(UiKey.Inventory), Is.False, "I does not open over the pause screen");
+            flow.Command(UiKey.Pause);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
+            Assert.That(flow.Command(UiKey.Inventory), Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Inventory));
+            Assert.That(flow.Command(UiKey.Inventory), Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "I closes it again");
+            var on = flow.TaskPanelOn;
+            Assert.That(flow.Command(UiKey.TaskPanel), Is.True);
+            Assert.That(flow.TaskPanelOn, Is.Not.EqualTo(on));
+            Assert.That(flow.Messages.Current?.Text, Does.StartWith("Task panel"));
+            Assert.That(flow.Command(UiKey.Interact), Is.False, "E in play is a play key, not the UI's");
+            Assert.That(flow.Command(UiKey.Number, 1), Is.False, "1-9 in play pick tools");
+            flow.ToggleScada();
+            Assert.That(flow.Command(UiKey.Interact), Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "E closes the SCADA view");
+            game.DeathTime = 1; // dying
+            Assert.That(flow.Command(UiKey.Inventory), Is.False, "no inventory during the death sequence");
         }
     }
 }

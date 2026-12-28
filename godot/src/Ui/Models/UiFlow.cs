@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HvGame.Player;
 using HvGame.Rules;
 using RulesGame = HvGame.Rules.Game;
 
@@ -276,6 +277,38 @@ namespace HvGame.Ui
                 case Dialog.None when !_game.Finished:
                     Open(Dialog.Pause);
                     break;
+            }
+        }
+
+        /// <summary>
+        /// A UI key from the world's one input layer (<c>GameActions.UiKeyPressed</c>, T-338), as main.js's keydown:
+        /// Esc closes inventory, SCADA or pause, or pauses; I opens or closes the inventory (not while dying or
+        /// finished); T switches the task panel and says so; E closes the SCADA view; 1-4 answer the open question.
+        /// <see cref="UiKey.Mute"/> belongs to the sound (<c>UiRoot</c>). Returns true when the key was used.
+        /// </summary>
+        public bool Command(UiKey key, int number = 0)
+        {
+            switch (key)
+            {
+                case UiKey.Number when Dialog == Dialog.Question:
+                    AnswerKey(number);
+                    return true;
+                case UiKey.Pause:
+                    Escape();
+                    return true;
+                case UiKey.TaskPanel when Dialog != Dialog.Start:
+                    ToggleTaskPanel();
+                    Say(TaskPanelOn ? "Task panel on (T)." : "Task panel off (T).");
+                    return true;
+                case UiKey.Inventory when Dialog == Dialog.None || Dialog == Dialog.Inventory:
+                    var open = Dialog;
+                    ToggleInventory();
+                    return Dialog != open;
+                case UiKey.Interact when Dialog == Dialog.Scada:
+                    ToggleScada();
+                    return true;
+                default:
+                    return false;
             }
         }
 

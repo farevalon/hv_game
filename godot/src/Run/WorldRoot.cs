@@ -5,6 +5,7 @@ using Godot;
 using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Stations;
+using HvGame.Ui;
 using HvGame.World;
 
 namespace HvGame.Run
@@ -55,6 +56,30 @@ namespace HvGame.Run
             return world;
         }
 
+        /// <summary>
+        /// Runs <paramref name="ui"/> over this world (T-338; attach the UI to <see cref="RunPlan.Game"/> first): the
+        /// UI's <c>BlocksPlay</c> becomes the one pause state of <see cref="Actions"/> (dt = 0 and no play keys while a
+        /// dialog is open), the UI keys of the InputMap layer go to <see cref="UiRoot.Command"/>, E on the kiosk screen
+        /// opens the SCADA view, and the HUD and sound read the last rule result and the listener (feet x/z and the
+        /// camera's right vector).
+        /// </summary>
+        public void Connect(UiRoot ui)
+        {
+            Actions.Blocks = () => ui.BlocksPlay;
+            Actions.UiKeyPressed += (key, number) => ui.Command(key, number);
+            Actions.ScadaRequested += ui.OpenScada;
+            ui.LastUpdate = () => Actions.Last;
+            ui.Listener = () =>
+            {
+                if (!IsInstanceValid(this) || !Rig.IsInsideTree())
+                {
+                    return null;
+                }
+                var right = Rig.Camera.GlobalBasis.X;
+                return (Actions.X, Actions.Z, right.X, right.Z);
+            };
+        }
+
         private void Wire()
         {
             Run.EffectApplied += (index, effects) => _stations[index]?.Show(effects);
@@ -75,7 +100,7 @@ namespace HvGame.Run
                 }
             });
             game.On("outage", _ => EmergencyEffect(null, false));
-            game.On("say", e => GD.Print($"[Game] {e.Args[0]}")); // the message line comes with PR 3's panels
+            game.On("say", e => GD.Print($"[Game] {e.Args[0]}")); // also in the log; the UI's message line shows it
         }
 
         /// <summary>main.js <c>EFFECTS</c>: smoke at the kiosk's 460 V panel, the transformer tank glowing (overheat).</summary>

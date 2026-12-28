@@ -3,6 +3,7 @@
 using System;
 using System.Linq;
 using Godot;
+using HvGame.Player;
 using HvGame.Rules;
 
 namespace HvGame.Ui
@@ -65,30 +66,30 @@ namespace HvGame.Ui
             ui.Refresh(0.016);
             Check("hud", ui.PanelOf(Dialog.None).Visible && !ui.PanelOf(Dialog.Start).Visible);
             Check("task panel", ui.Tasks.Visible);
-            ui.HandleKey(Key.T);
+            ui.Command(UiKey.TaskPanel);
             ui.Refresh(0.016);
             Check("task panel toggle", !ui.Tasks.Visible && ui.Message.Visible, "T hides it and says so");
-            ui.HandleKey(Key.T);
-            ui.HandleKey(Key.M);
+            ui.Command(UiKey.TaskPanel);
+            ui.Command(UiKey.Mute);
             Check("mute", ui.Audio.Muted && !settings.Sound);
-            ui.HandleKey(Key.M);
+            ui.Command(UiKey.Mute);
 
-            ui.HandleKey(Key.I);
+            ui.Command(UiKey.Inventory);
             ui.Refresh(0.016);
             Check("inventory", ui.PanelOf(Dialog.Inventory).Visible);
-            ui.HandleKey(Key.Escape);
+            ui.Command(UiKey.Pause);
             ui.Refresh(0.016);
             Check("inventory closes", !ui.PanelOf(Dialog.Inventory).Visible);
 
             ui.OpenScada();
             ui.Refresh(0.016);
             Check("scada", ui.PanelOf(Dialog.Scada).Visible);
-            ui.HandleKey(Key.E);
+            ui.Command(UiKey.Interact);
 
-            ui.HandleKey(Key.Escape);
+            ui.Command(UiKey.Pause);
             ui.Refresh(0.016);
             Check("pause", ui.PanelOf(Dialog.Pause).Visible);
-            ui.HandleKey(Key.Escape);
+            ui.Command(UiKey.Pause);
             ui.Refresh(0.016);
 
             game.Update(0.016, 0, 0);
@@ -98,7 +99,7 @@ namespace HvGame.Ui
             Check("question", !question || ui.PanelOf(Dialog.Question).Visible, "a first choose step opens the card");
             if (question)
             {
-                ui.HandleKey(Key.Key1);
+                ui.Command(UiKey.Number, 1);
                 flow.ContinueQuestion();
                 ui.Refresh(0.016);
             }
