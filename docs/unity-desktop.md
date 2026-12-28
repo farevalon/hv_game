@@ -3,9 +3,8 @@
 The native desktop version is built from the same project as version 2, `unity/`. What it has to reach is in [Desktop target](desktop-target.md).
 Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
-**State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). Only two of the 13 station types are built in Unity: the 24 kV cabinet
-(C01) and the control kiosk (all emergencies). The game names the others on its start screen; a run with them starts, but cannot be finished
-before tasks T-414 to T-417 (below).
+**State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
+(T-416). Special effects are missing: the casualty of C10, the flames of C11 and the blinking lamps (T-417).
 
 ## Start the game
 
@@ -59,7 +58,7 @@ A new package also needs a line with its licence in
 
 ## Design: site and stations from the scene data
 
-T-414 and T-415 are built: the reader and the rules input. The game does not use them yet (T-416 to T-419). Today `StationTemplates.cs` and `SitePlan.cs` hold sizes copied by hand. Version 4 reads them from
+T-414 to T-416 are built. `StationTemplates.cs` and `SitePlan.cs` with sizes copied by hand serve only the browser build of version 2. The desktop reads
 `tests/parity/scene.json` instead, the [scene data](scene-data.md) of version 3: site, all 13 station types, colliders, aim boxes, effects.
 
 ### Data flow
@@ -70,7 +69,7 @@ StreamingAssets/scene.json --> SceneData --> StationScene, SiteScene --> rules i
                                                      \--> SceneBuilder --> SceneAxes --> GameObjects (Unity's axes)
 ```
 
-- From T-416 on, Boot reads `scene.json` next to `cases.json`. A missing or wrong file is a load error on the start screen, never a run with gaps.
+- Boot reads `scene.json` next to `cases.json`. A missing or wrong file is a load error on the start screen, never a run with gaps.
 - The rules get the pool's x and z, as today. Zones and distances stay in `rules/HvGame.Rules`; nothing is computed from GameObjects.
 - The browser build keeps its templates and its picture. Only the desktop takes the new path, until the WebGL jobs are retired.
 
