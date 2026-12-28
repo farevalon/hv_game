@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### PC setup guide and status docs (T-287, T-288, T-364, T-365)
+
+#### Changed
+
+- T-364: docs/tools.md explains the Linux setup without sudo: the Python environment in the home folder when the
+  repository is on a FAT drive, Git hooks on a `noexec` drive, and a newer Git (one test needs 2.28).
+
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
 
 #### Added
