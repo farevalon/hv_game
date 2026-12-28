@@ -11,13 +11,23 @@ namespace HvGame.Run
     /// <param name="ShockSeconds">Time in the shock clip, which loops.</param>
     /// <param name="CollapseSeconds">Time in the collapse clip.</param>
     /// <param name="Collapse">Weight of the collapse over the shock, 0..1.</param>
-    /// <param name="Offset">The body's shift in the rig's frame, metres: a tremor, then thrown back from the part.</param>
+    /// <param name="Offset">The body's shift in the rig's frame, metres: a tremor, then thrown back from the part to the ground.</param>
+    /// <param name="Yaw">The body's direction in the rig's frame, radians.</param>
     /// <param name="Glow">Brightness of the blue glow over the body, 0..1.</param>
     public readonly record struct ElectrocutionBody(double ShockSeconds, double CollapseSeconds, double Collapse,
-        (double X, double Y, double Z) Offset, double Glow);
+        (double X, double Y, double Z) Offset, double Yaw, double Glow);
 
     /// <summary>What the electrocution does to the camera (main.js <c>animateDeath</c>, controls.js <c>effect</c>).</summary>
-    public readonly record struct ElectrocutionCamera(double ShakeX, double ShakeY, double Drop, double Roll, double Pitch, double PullOut);
+    /// <param name="Fall">Share of the way from the player's view to the view of the end of the fall, 0..1.</param>
+    /// <param name="Pivot">Where the pivot goes, in the rig's frame, metres.</param>
+    /// <param name="Pitch">The pitch at the end, radians.</param>
+    /// <param name="Yaw">The turn around the body at the end, radians.</param>
+    public readonly record struct ElectrocutionCamera(double ShakeX, double ShakeY, double Fall,
+        (double X, double Y, double Z) Pivot, double Pitch, double Yaw, double Roll, double PullOut)
+    {
+        /// <summary><paramref name="from"/> moved towards <paramref name="to"/> by <see cref="Fall"/>.</summary>
+        public double Towards(double from, double to) => from + (to - from) * Fall;
+    }
 
     /// <summary>
     /// The electrocution sequence in the scene as a function of the seconds since its start, pure: the arc and its light,
@@ -74,32 +84,43 @@ namespace HvGame.Run
             return points;
         }
 
-        /// <summary>The body at <paramref name="t"/>, facing the part at <paramref name="facing"/> (radians in the rig's frame).</summary>
-        public static ElectrocutionBody Body(double t, double facing, bool reduced)
+        /// <summary>From here on the worker lies still on the ground, seconds; well before the fade to black (2.5 s).</summary>
+        public const double DownSeconds = ArcSeconds + 0.9;
+
+        /// <summary>The body at <paramref name="t"/>: it jerks while the arc burns, then falls as <paramref name="plan"/> says and stays down.</summary>
+        public static ElectrocutionBody Body(double t, FallPlan plan, bool reduced)
         {
             var glow = ArcLevel(t, reduced);
             var shock = Math.Max(0, t) * 3;
             if (t < ArcSeconds)
             {
                 return new ElectrocutionBody(shock, 0, 0,
-                    (0.04 * Tremor(t, 71), 0.05 + 0.04 * Tremor(t, 83), 0.04 * Tremor(t, 97)), glow);
+                    (0.04 * Tremor(t, 71), 0.05 + 0.04 * Tremor(t, 83), 0.04 * Tremor(t, 97)), plan.Facing, glow);
             }
             var since = t - ArcSeconds;
-            var back = ThrownBackM * FlashSchedule.Smooth(since / 0.6);
+            var thrown = FlashSchedule.Smooth(since / 0.6);
             var air = Math.Sin(Math.PI * Math.Min(since / 0.6, 1)) * 0.25;
+            var drop = Math.Min(plan.Elevation, 4.905 * since * since); // free fall from a ladder
+            var yaw = plan.Facing + plan.Turn * thrown;
+            var back = plan.Back * thrown;
             return new ElectrocutionBody(shock, since * 1.2, Math.Min(1, since / 0.15),
-                (Math.Sin(facing) * back, air, Math.Cos(facing) * back), glow);
+                (Math.Sin(plan.Facing + plan.Turn) * back, air - drop, Math.Cos(plan.Facing + plan.Turn) * back), yaw, glow);
         }
 
-        /// <summary>The camera at <paramref name="t"/>; it does not shake with "Reduce flashing" (v1 shakes it).</summary>
-        public static ElectrocutionCamera Camera(double t, bool firstPerson, bool reduced)
+        /// <summary>
+        /// The camera at <paramref name="t"/>. Third person: it follows the body and looks down at it from the plan's free
+        /// side. First person: the view sinks to the ground where the body lies and tilts. With "Reduce flashing" it does
+        /// not shake (v1 shakes it), and the first-person view sinks more slowly and tilts less.
+        /// </summary>
+        public static ElectrocutionCamera Camera(double t, FallPlan plan, bool firstPerson, bool reduced)
         {
-            var shake = reduced || t >= 0.9 ? 0 : 0.02 + 0.07 * (1 - t / 0.9);
-            var fall = FlashSchedule.Smooth((t - ArcSeconds) / 1.0);
+            var shake = reduced || t < 0 || t >= 0.9 ? 0 : 0.02 + 0.07 * (1 - t / 0.9);
+            var fall = FlashSchedule.Smooth((t - ArcSeconds) / (reduced ? 1.6 : 1.0));
             var (x, y) = (shake * Tremor(t, 89), shake * Tremor(t, 107));
+            var (mx, mz) = plan.Middle;
             return firstPerson
-                ? new ElectrocutionCamera(x, y, 1.3 * fall, 1.2 * fall, -0.3 * fall, 0)
-                : new ElectrocutionCamera(x, y, 0, 0, -0.55 * fall, 2.5 * FlashSchedule.Smooth((t - 0.5) / 2.0));
+                ? new ElectrocutionCamera(x, y, fall, (mx, 0.3 - plan.Elevation, mz), -0.3, 0, (reduced ? 0.5 : 1.2) * fall, 0)
+                : new ElectrocutionCamera(x, y, fall, (mx, 0.6 - plan.Elevation, mz), -0.6, plan.CameraTurn, 0, 1.2 * fall);
         }
 
         /// <summary>A quick irregular wobble in −1..1 (v1: random numbers each frame).</summary>

@@ -47,7 +47,10 @@ namespace HvGame.RuntimeTests
             actions.Game.Held = "lv_tester";
             await RuntimeWorld.PhysicsFrames(5);
             AssertThat(worker.Visor!.Visible).IsTrue();
-            AssertThat(Colour(worker.Rig!, "Skin").ToHtml(false)).IsEqual("c62828"); // the last Skin surface: the hands
+            if (worker.Rig!.HandsSplit) // not headless: meshes cannot be read back
+            {
+                AssertThat(Colour(worker.Rig, "Skin").ToHtml(false)).IsEqual("c62828"); // the last Skin surface: the hands
+            }
             // In the rig's frame: the shield in front of the face, the tool at the hip on the right, upright.
             Vector3 Local(Node3D n) => rig.ToLocal(n.GlobalPosition);
             var visor = Local(worker.Visor);
@@ -75,13 +78,8 @@ namespace HvGame.RuntimeTests
             AssertThat(rig.ViewModel.Visible).IsFalse();
         }
 
-        [TestCase]
-        public async Task AnElectrocutionShowsTheArcAndThrowsTheWorkerBack()
+        private static void Strike(WorldRoot world)
         {
-            var main = AutoFree(await RuntimeWorld.LoadMain())!;
-            main.Ui.Flow!.Start();
-            await RuntimeWorld.PhysicsFrames(5);
-            var world = main.World!;
             var game = world.Run.Game;
             var (x, z) = (world.Actions.X, world.Actions.Z);
             var part = new LivePart
@@ -90,8 +88,40 @@ namespace HvGame.RuntimeTests
                 Box = new Box(new Vec3 { X = x - 0.1, Y = 2, Z = z - 1.1 }, new Vec3 { X = x + 0.1, Y = 2.2, Z = z - 0.9 }),
             };
             game.Electrocute(part, game.Pool.Voltages["hv24"], x, z);
-            var arcs = 0;
-            var brightest = 0f;
+        }
+
+        private static async Task<WorldRoot> Playing(Main main)
+        {
+            main.Ui.Flow!.Start();
+            await RuntimeWorld.PhysicsFrames(5);
+            return main.World!;
+        }
+
+        private static float HeadHeight(WorldRoot world)
+        {
+            var rig = world.Rig.Worker.Rig!;
+            return (rig.InFrame(world) * rig.Skeleton.GetBoneGlobalPose(rig.Bone("Head"))).Origin.Y;
+        }
+
+        /// <summary>Waits until <paramref name="seconds"/> into the electrocution (at most 10 s).</summary>
+        private static async Task Until(WorldRoot world, double seconds)
+        {
+            for (var i = 0; i < 600 && world.Rig.Struck.Elapsed < seconds; i++)
+            {
+                await RuntimeWorld.PhysicsFrames(1);
+            }
+            await RuntimeWorld.PhysicsFrames(2);
+        }
+
+        [TestCase]
+        public async Task TheElectrocutedWorkerFallsStaysDownAndStandsAgainAfterTheRespawn()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            var world = await Playing(main);
+            var game = world.Run.Game;
+            AssertThat((double)HeadHeight(world)).IsGreater(1.4);
+            Strike(world);
+            var (arcs, brightest) = (0, 0f);
             for (var i = 0; i < 40; i++)
             {
                 await RuntimeWorld.PhysicsFrames(1);
@@ -100,17 +130,59 @@ namespace HvGame.RuntimeTests
             }
             AssertThat(arcs).IsGreater(5);
             AssertThat(brightest).IsGreater(5f);
-            await RuntimeWorld.PhysicsFrames(60);
+            await Until(world, ElectrocutionLook.DownSeconds);
             AssertThat(world.Effects.Electrocution.Arc.Visible).IsFalse();
             AssertThat(world.Effects.Electrocution.Light.Visible).IsFalse();
-            var body = world.Rig.Worker.Body.GlobalPosition;
-            AssertThat((double)(body.Z - z)).IsEqualApprox(ElectrocutionLook.ThrownBackM, 0.05); // away from the part
-            var rig = world.Rig.Worker.Rig!;
-            var head = (rig.InFrame(world) * rig.Skeleton.GetBoneGlobalPose(rig.Bone("Head"))).Origin;
-            AssertThat((double)head.Y).OverrideFailureMessage($"head at {head}").IsLess(0.7); // on the ground
-            await RuntimeWorld.PhysicsFrames(150);
+            AssertThat(game.Dying).IsTrue();
+            AssertThat((double)HeadHeight(world)).OverrideFailureMessage($"head at {HeadHeight(world)} m").IsLess(0.5);
+            // The camera looks at the body from above: it is in the middle of the view.
+            var camera = main.GetViewport().GetCamera3D();
+            var (mx, mz) = world.Rig.Fall!.Middle;
+            var middle = world.Rig.ToGlobal(new Vector3((float)mx, 0.2f, (float)mz));
+            AssertThat((double)(middle - camera.GlobalPosition).Normalized().Dot(-camera.GlobalBasis.Z)).IsGreater(0.9);
+            AssertThat((double)camera.GlobalPosition.Y).IsGreater(1);
+            await Until(world, 2.9);
+            AssertThat((double)HeadHeight(world)).IsLess(0.5); // still down shortly before the respawn
+            for (var i = 0; i < 120 && game.Dying; i++)
+            {
+                await RuntimeWorld.PhysicsFrames(1);
+            }
+            await RuntimeWorld.PhysicsFrames(3);
             AssertThat(game.Dying).IsFalse();
+            AssertThat((double)HeadHeight(world)).IsGreater(1.4);
             AssertThat((double)world.Rig.Worker.Body.Position.Length()).IsLess(0.01);
+        }
+
+        [TestCase]
+        public async Task FromALadderTheWorkerEndsOnTheGround()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            var world = await Playing(main);
+            world.Run.Game.Elevation = 1.5;
+            Strike(world);
+            await Until(world, ElectrocutionLook.DownSeconds);
+            AssertThat((double)world.Rig.GlobalPosition.Y).IsEqualApprox(1.5, 1e-3); // the rules' height is unchanged
+            AssertThat((double)HeadHeight(world)).OverrideFailureMessage($"head at {HeadHeight(world)} m").IsLess(0.5);
+        }
+
+        [TestCase]
+        public async Task AfterTheLastLifeTheWorkerStaysDownAndARestartStandsUp()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            var world = await Playing(main);
+            world.Run.Game.Lives = 1;
+            Strike(world);
+            AssertThat(world.Run.Game.GameOver).IsTrue();
+            await RuntimeWorld.PhysicsFrames(270); // past the sequence: the report is open
+            AssertThat((double)HeadHeight(world)).OverrideFailureMessage($"head at {HeadHeight(world)} m").IsLess(0.5);
+            main.StartRun(42);
+            world = await Playing(main);
+            Strike(world);
+            await Until(world, 1);
+            main.StartRun(42); // in the middle of the fall
+            world = await Playing(main);
+            AssertThat(world.Rig.Struck.Elapsed).IsLess(0.0);
+            AssertThat((double)HeadHeight(world)).IsGreater(1.4);
         }
 
         [TestCase]

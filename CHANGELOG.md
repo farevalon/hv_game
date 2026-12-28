@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Missing looks of the Godot version (T-372)
+
+- An electrocuted worker jerks, falls and lies on the ground until the respawn, then stands again at the station. The body
+  falls away from the live part to a free place beside housings and the fence, and from a ladder to the ground; after the
+  last life it stays down. The camera follows the body and looks down at it; in first person the view sinks and tilts,
+  more gently with "Reduce flashing". The arc, its light and the body's glow follow the flash limit (at most 3 a second).
+
 ### Better graphics for the Godot version (T-376, first part)
 
 #### Added

@@ -38,7 +38,7 @@ namespace HvGame.GodotTests
                 var red = violation.Tick(1.0 / fps, reduced, dying);
                 var frame = overlay.Tick(1.0 / fps, dying, dying ? Death - elapsed : 0, false);
                 var arc = dying ? ElectrocutionLook.ArcLevel(elapsed, reduced) : 0;
-                var glow = dying ? ElectrocutionLook.Body(elapsed, 0, reduced).Glow : 0;
+                var glow = dying ? ElectrocutionLook.Body(elapsed, FallPlan.Free(0), reduced).Glow : 0;
                 var lamp = alarms && AlarmBlink.On(t, reduced, dying) ? 0.15 : 0;
                 var v = red + scene * (frame.Flash * frame.FlashAlpha + 0.5 * arc + 0.2 * glow) + lamp;
                 while (values.Count <= (i + 1) * 1000.0 / fps)
@@ -84,7 +84,7 @@ namespace HvGame.GodotTests
                 var flash = FlashSchedule.Opacity(t);
                 var arc = ElectrocutionLook.ArcLevel(t, false);
                 Assert.That(arc, Is.LessThanOrEqualTo(flash + 1e-12), $"{t}: never brighter while the view is dark");
-                Assert.That(ElectrocutionLook.Body(t, 1, false).Glow, Is.EqualTo(arc), "the body glows with the arc");
+                Assert.That(ElectrocutionLook.Body(t, FallPlan.Free(1), false).Glow, Is.EqualTo(arc), "the body glows with the arc");
             }
             var shapes = Enumerable.Range(0, 600).Select(i => FlashSchedule.BoltShape(i * Step)).Distinct();
             Assert.That(shapes, Is.EqualTo(new[] { 0, 1 }), "a new shape once per pulse");
@@ -141,22 +141,6 @@ namespace HvGame.GodotTests
                         Is.LessThan(0.14f * Vector3.Distance(from, to)));
                 }
             }
-        }
-
-        [Test]
-        public void TheBodyIsThrownAwayFromThePartAndTheCameraFollows()
-        {
-            var start = ElectrocutionLook.Body(0.3, 0, false);
-            Assert.That((start.Collapse, Math.Abs(start.Offset.Z) < 0.05), Is.EqualTo((0.0, true)));
-            var end = ElectrocutionLook.Body(2, 0, false); // the part is straight ahead (-z)
-            Assert.That(end.Collapse, Is.EqualTo(1));
-            Assert.That(end.Offset.Z, Is.EqualTo(ElectrocutionLook.ThrownBackM).Within(1e-9));
-            Assert.That(end.Offset.Y, Is.EqualTo(0).Within(1e-9), "on the ground");
-            Assert.That(ElectrocutionLook.Camera(0, false, false).PullOut, Is.EqualTo(0));
-            Assert.That(ElectrocutionLook.Camera(2.5, false, false).PullOut, Is.EqualTo(2.5));
-            Assert.That(ElectrocutionLook.Camera(2, true, false).Drop, Is.EqualTo(1.3), "first person: to the ground");
-            Assert.That(ElectrocutionLook.Camera(0.2, false, true).ShakeX, Is.EqualTo(0), "no shaking with Reduce flashing");
-            Assert.That(ThirdPersonCamera.Distance(0, null, pullOut: 2.5), Is.EqualTo(ThirdPersonCamera.FullDistance(2.5)).Within(1e-12));
         }
     }
 }

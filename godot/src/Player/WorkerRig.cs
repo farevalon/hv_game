@@ -167,6 +167,10 @@ namespace HvGame.Player
                 return names;
             }
             var arrays = source.SurfaceGetArrays(skin);
+            if (arrays.Count == 0)
+            {
+                return names; // no renderer (headless): meshes cannot be read back
+            }
             var index = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
             var joints = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array();
             var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
@@ -201,8 +205,12 @@ namespace HvGame.Player
             Add(arrays, skin);
             names.Add(WorkerHands.GloveMaterial);
             node.Mesh = copy;
+            HandsSplit = true;
             return names;
         }
+
+        /// <summary>True if the hands have a surface of their own (gloves); not without a renderer.</summary>
+        public bool HandsSplit { get; private set; }
 
         private string BindName(Skin skin, int bind)
         {

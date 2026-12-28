@@ -16,6 +16,9 @@ namespace HvGame.Run
     /// </summary>
     public partial class KioskDisplay : Node
     {
+        /// <summary>The kiosk plan's part that blinks.</summary>
+        public const string LampPart = "Alarm lamp";
+
         /// <summary>The alarm lamp's red (main.js <c>lampOn</c>).</summary>
         public const uint LampRed = 0xff1744;
 
@@ -68,7 +71,7 @@ namespace HvGame.Run
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 AlbedoTexture = display._viewport.GetTexture(),
             };
-            if (kiosk.Parts.TryGetValue("Alarm lamp", out var lamp))
+            if (kiosk.Parts.TryGetValue(LampPart, out var lamp))
             {
                 display._lamp = lamp.GetNodeOrNull<MeshInstance3D>("Mesh");
                 display._lampOff = display._lamp?.MaterialOverride;

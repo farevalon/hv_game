@@ -104,7 +104,8 @@ namespace HvGame
         /// <c>--release=&lt;name&gt;</c> (default <see cref="DefaultRelease"/>, <c>--release=</c> for the whole pool) after
         /// the <c>--</c> of the command line; the spike's placeholder ground, sun and camera give way to it. With
         /// <c>--screenshot=&lt;file.png&gt;</c> it starts the run, saves the view after a few frames and quits (CI's look
-        /// at the site, in the graphics quality <c>--quality=&lt;low|medium|high&gt;</c>, default medium; with <c>--sign-views</c> also its signs from close up). Returns the <c>[World]</c> line it prints.
+        /// at the site, in the graphics quality <c>--quality=&lt;low|medium|high&gt;</c>, default medium; with <c>--sign-views</c> also its signs from close up,
+        /// with <c>--fall-views</c> also an electrocution). Returns the <c>[World]</c> line it prints.
         /// </summary>
         private string BuildWorld(Pool pool)
         {
@@ -203,6 +204,10 @@ namespace HvGame
             {
                 await SignViews(file, world, Frames);
             }
+            if (OS.GetCmdlineUserArgs().Contains("--fall-views"))
+            {
+                await FallViews(file, world, Frames);
+            }
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);
             Save(file.Replace(".png", "-pause.png"));
@@ -244,6 +249,73 @@ namespace HvGame
             player.MakeCurrent();
             camera.QueueFree();
             Ui.Visible = true;
+        }
+
+        /// <summary>
+        /// With <c>--fall-views</c>: the electrocuted worker in slow motion (T-372): the arc without the full-view flash over
+        /// it (<c>-shock.png</c>), the fall, the body on the ground, after the respawn, and the ground in first person; in a
+        /// run with a ladder also the body fallen from it (<c>-fall-ladder.png</c>).
+        /// </summary>
+        private async System.Threading.Tasks.Task FallViews(string file, Run.WorldRoot world,
+            Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var (game, actions) = (world.Run.Game, world.Actions);
+            async System.Threading.Tasks.Task At(double seconds, string name, bool ui = true)
+            {
+                Ui.Visible = ui;
+                while (world.Rig.Struck.Elapsed is var t && t < seconds && (t >= 0 || game.Dying))
+                {
+                    await frames(1);
+                }
+                await frames(1);
+                Save(file.Replace(".png", $"-{name}.png"));
+                Ui.Visible = true;
+            }
+            async System.Threading.Tasks.Task Strike(HvGame.Rules.StationData station, double x, double z, double elevation)
+            {
+                game.Lives = HvGame.Rules.Game.MaxLives;
+                (actions.Mover.X, actions.Mover.Z, game.Elevation) = (x, z, elevation);
+                double Off(HvGame.Rules.LivePart p) =>
+                    Math.Pow((p.Box.Min.X + p.Box.Max.X) / 2 - x, 2) + Math.Pow((p.Box.Min.Z + p.Box.Max.Z) / 2 - z, 2);
+                var part = station.Live.OrderBy(Off).First();
+                actions.Yaw = Player.PlayerMotion.YawTowards(x, z, (part.Box.Min.X + part.Box.Max.X) / 2, (part.Box.Min.Z + part.Box.Max.Z) / 2);
+                actions.Pitch = -0.1;
+                await frames(5);
+                Engine.TimeScale = 0.1; // the slow software renderer must not skip a flash
+                game.Electrocute(part, game.Pool.Voltages[part.Voltage], x, z);
+                await frames(2);
+            }
+            async System.Threading.Tasks.Task Respawn()
+            {
+                Engine.TimeScale = 1;
+                while (game.Dying)
+                {
+                    await frames(1);
+                }
+                await frames(60);
+            }
+            var station = game.Stations.First(s => s is { Live.Count: > 0 })!;
+            await Strike(station, station.Approach.X, station.Approach.Z, 0);
+            await At(0.02, "shock", ui: false);
+            await At(0.85, "falling");
+            Engine.TimeScale = 0.5;
+            await At(1.8, "fallen");
+            await Respawn();
+            Save(file.Replace(".png", "-respawned.png"));
+            actions.View = Player.ViewMode.First;
+            await Strike(station, station.Approach.X, station.Approach.Z, 0);
+            Engine.TimeScale = 0.5;
+            await At(1.8, "fallen-first-person");
+            await Respawn();
+            actions.View = Player.ViewMode.Third;
+            if (game.Stations.FirstOrDefault(s => s is { Live.Count: > 0, Stands.Count: > 0 }) is { } high)
+            {
+                var stand = high.Stands!.Values.First();
+                await Strike(high, stand.X, stand.Z, 1.5);
+                Engine.TimeScale = 0.5;
+                await At(1.8, "fall-ladder");
+                await Respawn();
+            }
         }
 
         private void Save(string file)

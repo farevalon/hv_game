@@ -42,9 +42,6 @@ namespace HvGame.Player
         /// <summary>The body in the electrocution sequence, or null outside it.</summary>
         public ElectrocutionBody? Struck { get; set; }
 
-        /// <summary>The direction of the part that struck, in this node's frame (radians).</summary>
-        public double Facing { get; set; }
-
         /// <summary>The body with its visual offsets (thrown back by an electrocution).</summary>
         public Node3D Body => _body;
 
@@ -119,7 +116,7 @@ namespace HvGame.Player
             _body.Position = struck is { } s
                 ? new Vector3((float)s.Offset.X, (float)s.Offset.Y, (float)s.Offset.Z)
                 : new Vector3(0, 0, (float)Moves.Back);
-            _body.Rotation = new Vector3(0, struck != null ? (float)Facing : 0, 0);
+            _body.Rotation = new Vector3(0, (float)(struck?.Yaw ?? 0), 0);
             var glow = struck?.Glow ?? 0;
             if (_rig != null && (glow > 0 || _glows))
             {
