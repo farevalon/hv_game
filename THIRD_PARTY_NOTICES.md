@@ -1,0 +1,69 @@
+# Third-party notices
+
+This project's own code and content are proprietary ([LICENSE](LICENSE)). This page lists the parts made by others. Licences were read on each
+part's own licence page on 2026-12-28; what could not be verified says so. `REUSE.toml` has the licence of every file in the repository.
+
+## Unity packages (versions 2 and 4)
+
+The packages are **not in this repository**: `unity/Packages/manifest.json` names them and the Unity Editor fetches them. Parts of them are inside built games.
+`tests/test_third_party.py` fails when a package of the manifest is missing here.
+
+| Package | Licence |
+|---|---|
+| `com.unity.cloud.gltfast` | [Apache 2.0](https://docs.unity3d.com/Packages/com.unity.cloud.gltfast@6.22/license/LICENSE.html) |
+| `com.unity.ide.rider` (Editor only) | [MIT](https://docs.unity3d.com/Packages/com.unity.ide.rider@3.1/license/LICENSE.html) |
+| `com.unity.ide.visualstudio` (Editor only) | [MIT](https://docs.unity3d.com/Packages/com.unity.ide.visualstudio@2.0/license/LICENSE.html) |
+| `com.unity.inputsystem` | [Unity Companion License](https://docs.unity3d.com/Packages/com.unity.inputsystem@6.7/license/LICENSE.html) |
+| `com.unity.render-pipelines.universal` | [Unity Companion License](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.7/license/LICENSE.html); contains FXAA 3.11, © NVIDIA, under [its own licence](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.7/license/Third%20Party%20Notices.html) |
+| `com.unity.test-framework` (tests only) | [Unity Companion License](https://docs.unity3d.com/Packages/com.unity.test-framework@1.9/license/LICENSE.html) |
+
+These bring further packages (`unity/Packages/packages-lock.json`). Those that can end up in a built game:
+
+| Package | Licence |
+|---|---|
+| `com.unity.nuget.newtonsoft-json` | [Unity Companion License](https://docs.unity3d.com/Packages/com.unity.nuget.newtonsoft-json@3.2/license/LICENSE.html); the library in it, Newtonsoft.Json, is MIT (below) |
+| `com.unity.render-pipelines.core` | [Unity Companion License](https://docs.unity3d.com/Packages/com.unity.render-pipelines.core@17.7/license/LICENSE.html); its [notices](https://docs.unity3d.com/Packages/com.unity.render-pipelines.core@17.7/license/Third%20Party%20Notices.html) name RadeonRays (MIT), Bullet Physics (zlib) and a Sobol sampler (MIT) |
+| `com.unity.shadergraph` | [Unity Companion License](https://docs.unity3d.com/Packages/com.unity.shadergraph@17.7/license/LICENSE.html) |
+| `com.unity.collections` | [Unity Companion License](https://docs.unity3d.com/Packages/com.unity.collections@6.7/license/LICENSE.html) |
+| `com.unity.burst` | **not verified** for version 2.0.0 (no licence page found); [version 1.8](https://docs.unity3d.com/Packages/com.unity.burst@1.8/license/LICENSE.html): source Unity Companion License, the rest Unity Package Distribution License |
+| `com.unity.render-pipelines.universal-config`, `com.unity.profiling.core` | **not verified** |
+
+The [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license) is Unity's own: use and redistribution only together with
+content made with Unity. `com.unity.modules.*` are parts of the Unity Engine itself (next section but one).
+
+## Libraries
+
+| Part | Used by | Where | Licence |
+|---|---|---|---|
+| [three.js](https://github.com/mrdoob/three.js) r170 | version 1 | copy in `web/vendor/three/` | MIT, © the three.js authors ([text](web/vendor/three/LICENSE)) |
+| [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json) 13.0.2 | C# rules, so versions 2, 3 and 4 | fetched at build time, inside built games | MIT, © 2007 James Newton-King |
+| [NUnit](https://github.com/nunit/nunit), [NUnit3TestAdapter](https://github.com/nunit/nunit3-vs-adapter), [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) | tests | fetched, never in a game | MIT |
+| [gdUnit4Net](https://github.com/godot-gdunit-labs/gdUnit4Net) (`gdUnit4.api`, `gdUnit4.test.adapter`) | tests of version 3 | fetched, never in a game | MIT, © Mike Schulze |
+
+Python packages for the tools and the version 1.1 server are fetched from PyPI (`uv.lock`) and are not listed here.
+
+## Engines inside the built games
+
+| Part | Where | Terms |
+|---|---|---|
+| Unity Runtime 6000.7.1f1, © Unity Technologies | `builds/v2.0.0/game` (WebGL) and the desktop players of version 4 (CI artifacts), which also hold the Mono runtime that Unity ships | [Unity Editor Software Terms](https://unity.com/legal/editor-terms-of-service/software), section 2.2: may be distributed only as part of a project. The Editor may not be redistributed. The licences of the third-party code inside the runtime: **not verified** |
+| Godot 4.8, © Godot Engine contributors, Juan Linietsky, Ariel Manzur | version 3 (CI artifacts) | [MIT](https://github.com/godotengine/godot/blob/master/LICENSE.txt); parts of others: Godot's [COPYRIGHT.txt](https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt) |
+| .NET runtime, © .NET Foundation and contributors | version 3 | [MIT](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) |
+
+The versions made with Unity: *HV Safety Trainer was made with Unity®. Unity is a trademark or registered trademark of Unity Technologies.
+Copyright © 2005-2026 Unity Technologies. All rights reserved.*
+
+To do before a release of version 3 or 4: put the notices into the package itself (MIT asks for its text to go along), and for Unity check section
+2.2, which wants recipients bound by terms that protect Unity as its own do.
+
+## Models, textures and music
+
+All are [CC0 1.0](LICENSES/CC0-1.0.txt): no credit is required, we give it anyway. Sources, files and changes: [docs/assets.md](docs/assets.md).
+
+| What | By |
+|---|---|
+| Worker, traffic cone, A-frame sign | Quaternius, via Poly Pizza |
+| Toolbox | CreativeTrio, via Poly Pizza |
+| Textures from Poly Haven | Dimitrios Savva, Jenelle van Heerden, Rob Tuytel, Amal Kumar, Rico Cilliers |
+| Textures from ambientCG | Lennart Demes |
+| Music of the trailer, "Tense Future Loop" | gmason, via OpenGameArt |

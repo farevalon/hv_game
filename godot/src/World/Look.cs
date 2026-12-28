@@ -81,6 +81,48 @@ namespace HvGame.World
         /// <summary>stations.js:887 kiosk smoke: grey 0x555555, 0.45 opaque.</summary>
         public static readonly Look Smoke = new(Surface.Plain, 0x555555, 0.45);
 
+        /// <summary>
+        /// What the texture is multiplied with, linear RGB (components above 1 are allowed, scene.js <c>greyTint</c>): the surface's fixed
+        /// tint, or the part's colour; without a texture the colour itself.
+        /// </summary>
+        public (double R, double G, double B) Tint
+        {
+            get
+            {
+                if (Surfaces.LinearTint(Surface) is { } tint)
+                {
+                    return tint;
+                }
+                var (c, gain) = (SceneLight.Linear(Colour), Surfaces.Gain(Surface));
+                return (c.R * gain, c.G * gain, c.B * gain);
+            }
+        }
+
+        /// <summary>
+        /// Roughness, metalness and reflectance of the look on a mesh of its own, without the texture's gloss map. Small plain parts
+        /// drawn together have <see cref="PaintBox.Gloss"/> instead.
+        /// </summary>
+        public (double Roughness, double Metallic, double Specular) Gloss
+        {
+            get
+            {
+                if (Emission != 0)
+                {
+                    return (0.35, Emission == 0x3a1400 ? 0.6 : 0, SceneLight.Specular); // bare copper
+                }
+                if (this == Insulator)
+                {
+                    return (0.15, 0, 0.5); // glazed porcelain
+                }
+                if (this == Aluminium)
+                {
+                    return (0.42, 0.45, SceneLight.Specular);
+                }
+                var zinc = Surface is Surface.Galvanised or Surface.Steel;
+                return (Weathering.Has(Surface) ? Surfaces.Roughness(Surface) : 0.8, zinc ? Surfaces.ZincMetallic : 0, SceneLight.Specular); // zinc: dull, a little of the sky
+            }
+        }
+
         /// <summary>The C06 thermogram plane before the scan (stations.js:251: hidden white plane).</summary>
         public static readonly Look Thermogram = new(Surface.Plain, 0xffffff);
     }

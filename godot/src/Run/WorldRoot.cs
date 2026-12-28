@@ -197,7 +197,7 @@ namespace HvGame.Run
             {
                 var glow = on && effect == "overheat";
                 tank.EmissionEnabled = glow;
-                tank.Emission = Materials.Srgb(0x661100); // main.js:204
+                tank.Emission = Materials.Srgb(DrawnParts.OverheatGlow);
             }
         }
 

@@ -59,8 +59,8 @@ namespace HvGame.Game
     public static class RunText
     {
         /// <summary>
-        /// "seed N, v2.0.0 slice" for the slice, "seed N, release R" for a drawn release (StartScreen's label), or
-        /// "seed N" without options.
+        /// "seed N, v2.0.0 slice" for the slice, "seed N, release R" for a drawn release, "seed N, whole pool" for the
+        /// desktop player's draw from all cases (StartScreen's label), or "seed N" without options.
         /// </summary>
         public static string Label(long seed, RunOptions? options)
         {
@@ -68,7 +68,9 @@ namespace HvGame.Game
             {
                 return TaskPanel.RunLabel(seed);
             }
-            return options.PlaysSlice ? $"seed {seed}, {SliceRoute.Name}" : TaskPanel.RunLabel(seed, options.Release);
+            return options.PlaysSlice || options.WholePool
+                ? $"seed {seed}, {options.SourceName}"
+                : TaskPanel.RunLabel(seed, options.Release);
         }
     }
 
@@ -82,6 +84,9 @@ namespace HvGame.Game
         /// <summary>ui.js <c>pauseConfirm("restart")</c>.</summary>
         public const string RestartQuestion =
             "Restart this route from the start (same stations and emergency)? Your progress in this run is lost.";
+
+        /// <summary>Before Quit (the desktop player only, T-411).</summary>
+        public const string QuitQuestion = "Quit the game? Your progress in this run is lost.";
 
         /// <summary>ui.js <c>pauseConfirm("new")</c>.</summary>
         public const string NewRouteQuestion = "Start a new random route? Your progress in this run is lost.";

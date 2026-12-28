@@ -1,17 +1,27 @@
-"""Run the Unity project's tests, or build the WebGL game, headless with the installed Editor.
+"""Run the Unity project's tests, or build the game, headless with the installed Editor; check a built player.
 
 Usage::
 
     uv run python scripts/unity.py test                      # edit-mode tests (the default)
     uv run python scripts/unity.py test --platform all       # editmode | playmode | all (play mode runs in CI)
     uv run python scripts/unity.py build                     # WebGL build to unity/Builds/WebGL + size check
+    uv run python scripts/unity.py build --target linux      # desktop player (version 4): windows | linux
     uv run python scripts/unity.py size [DIR]                # only the size check of a build (CI's artifact)
+    uv run python scripts/unity.py smoke PLAYER              # start a desktop player headless and check its run
 
 ``build`` is heavy (the first build of a checkout compiles IL2CPP and the engine to WebAssembly, over 30 minutes on
 a laptop) and optional: CI builds the game (``.github/workflows/unity.yml``) and runs ``size`` on the artifact.
 ``build`` runs ``-executeMethod HvGame.Editor.BuildScript.WebGL`` and then, like ``size``, sums the download (the
 files in ``Builds/WebGL/Build``, compressed as served); it fails above ``HVGAME_WEBGL_MAX_MB`` (default 40, in MB of
-1,000,000 bytes). Its log is ``unity/Logs/build-webgl.log``.
+1,000,000 bytes). Its log is ``unity/Logs/build-webgl.log``. ``--target windows`` and ``linux`` run
+``BuildScript.Windows`` and ``.Linux`` (``unity/Builds/Windows``, ``Linux``) and print the size, without a budget.
+
+``smoke`` (T-410) starts a built desktop player with ``-batchmode -nographics --smoke`` (``DesktopSmoke.cs``): it waits
+for Boot, presses Start, lets the route clock run and quits. The player must log ``[Boot] seed ...`` with the run
+Python draws for ``--seed`` (default 42) and ``--release`` (default v2.0; empty: the whole pool), then ``[Game] run:``
+and ``[Smoke] passed``, log no exception or crash, and exit with 0 within ``HVGAME_UNITY_SMOKE_S`` seconds (default
+240).
+It prints the player's log and needs no Editor.
 
 It exports the case pool to ``unity/Assets/StreamingAssets/cases.json`` first (``hv-game export --unity``), then runs
 ``Unity -batchmode -nographics -projectPath unity -buildTarget WebGL -runTests -testPlatform <p>`` once per platform,
@@ -26,6 +36,7 @@ Results and logs go to ``unity/Logs/`` (gitignored): ``results-<platform>.xml`` 
 Exit codes: 0 all tests passed (or the build is done and within budget); 1 a test failed; 2 bad arguments; 3 no
 Editor found; 4 the project is open in another Editor; 5 time-out; 6 Unity ended without results (compile error,
 licence, crash: read the log); 7 the build failed; 8 the build is larger than the budget.
+``smoke``: 1 failed, 5 time-out.
 Nothing from the environment or the licence is printed; only test names, counts and compiler error lines.
 """
 
@@ -38,10 +49,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import IO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_tools import editor_exe, editor_roots
@@ -54,9 +67,31 @@ DEFAULT_TIMEOUT_S = 1800
 DEFAULT_BUILD_TIMEOUT_S = 5400  # the first WebGL build compiles IL2CPP and the engine to Wasm: over 30 min on a laptop
 DEFAULT_MAX_MB = 40.0
 MB = 1_000_000
-BUILD_METHOD = "HvGame.Editor.BuildScript.WebGL"
+DEFAULT_SMOKE_TIMEOUT_S = 240
 
 OK, FAILED, USAGE, NO_EDITOR, LOCKED, TIMEOUT, UNITY_ERROR, BUILD_FAILED, TOO_LARGE = range(9)
+
+
+@dataclass(frozen=True)
+class Target:
+    """A build target: Unity's name for it, the build method and the file that proves the build."""
+
+    label: str
+    unity: str
+    method: str
+    output: str
+    """Relative to the project."""
+
+
+TARGETS = {
+    "webgl": Target("WebGL", "WebGL", "HvGame.Editor.BuildScript.WebGL", "Builds/WebGL/index.html"),
+    "windows": Target(
+        "Windows", "StandaloneWindows64", "HvGame.Editor.BuildScript.Windows", "Builds/Windows/HvSafetyTrainer.exe"
+    ),
+    "linux": Target(
+        "Linux", "StandaloneLinux64", "HvGame.Editor.BuildScript.Linux", "Builds/Linux/HvSafetyTrainer.x86_64"
+    ),
+}
 
 PLATFORMS = {"editmode": "EditMode", "playmode": "PlayMode"}
 
@@ -156,18 +191,20 @@ def project_locked(project: Path = PROJECT) -> bool:
 # ---- running Unity ---------------------------------------------------------------------------------------------
 
 
-def timeout_seconds(env: Mapping[str, str] | None = None, default: float = DEFAULT_TIMEOUT_S) -> float:
-    """``HVGAME_UNITY_TIMEOUT_S`` or ``default``; a bad value is an argument error."""
+def timeout_seconds(
+    env: Mapping[str, str] | None = None, default: float = DEFAULT_TIMEOUT_S, name: str = "HVGAME_UNITY_TIMEOUT_S"
+) -> float:
+    """The variable ``name`` or ``default``; a bad value is an argument error."""
     env = os.environ if env is None else env
-    text = env.get("HVGAME_UNITY_TIMEOUT_S", "")
+    text = env.get(name, "")
     if not text:
         return default
     try:
         value = float(text)
     except ValueError:
-        raise RunnerError(f"HVGAME_UNITY_TIMEOUT_S must be a number of seconds, got {text!r}", USAGE) from None
+        raise RunnerError(f"{name} must be a number of seconds, got {text!r}", USAGE) from None
     if value <= 0:
-        raise RunnerError(f"HVGAME_UNITY_TIMEOUT_S must be positive, got {text!r}", USAGE)
+        raise RunnerError(f"{name} must be positive, got {text!r}", USAGE)
     return value
 
 
@@ -203,12 +240,12 @@ def kill_tree(process: subprocess.Popen) -> None:
         process.wait(timeout=120)
 
 
-def run_unity(command: Sequence[str], timeout: float) -> int:
-    """Run the Editor (its output goes to ``-logFile``); return its exit code, or raise on a time-out."""
+def run_unity(command: Sequence[str], timeout: float, output: IO[bytes] | None = None) -> int:
+    """Run the Editor or a player (its log goes to ``-logFile``, anything else to ``output``); return its exit code,
+    or raise on a time-out."""
+    sink = subprocess.DEVNULL if output is None else output
     extra = {} if os.name == "nt" else {"start_new_session": True}
-    process = subprocess.Popen(
-        list(command), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra
-    )
+    process = subprocess.Popen(list(command), stdin=subprocess.DEVNULL, stdout=sink, stderr=sink, **extra)
     try:
         return process.wait(timeout=timeout)
     except KeyboardInterrupt:  # Ctrl+C: do not leave a headless Editor (and its children) running
@@ -223,8 +260,8 @@ def run_unity(command: Sequence[str], timeout: float) -> int:
         ) from None
 
 
-def base_command(editor: Sequence[str], project: Path, log: Path) -> list[str]:
-    """The batchmode arguments every run shares (WebGL is the only target; the active platform lives in Library/)."""
+def base_command(editor: Sequence[str], project: Path, log: Path, target: str = "WebGL") -> list[str]:
+    """The batchmode arguments every run shares (tests run as WebGL; the active platform lives in Library/)."""
     return [
         *editor,
         "-batchmode",
@@ -232,7 +269,7 @@ def base_command(editor: Sequence[str], project: Path, log: Path) -> list[str]:
         "-projectPath",
         str(project),
         "-buildTarget",
-        "WebGL",
+        target,
         "-logFile",
         str(log),
     ]
@@ -250,9 +287,10 @@ def test_command(editor: Sequence[str], project: Path, platform: str, results: P
     ]
 
 
-def build_command(editor: Sequence[str], project: Path, log: Path) -> list[str]:
-    """The WebGL build through the Editor build script (it exits 1 itself when the build fails)."""
-    return [*base_command(editor, project, log), "-executeMethod", BUILD_METHOD, "-quit"]
+def build_command(editor: Sequence[str], project: Path, log: Path, target: str = "webgl") -> list[str]:
+    """A build through the Editor build script (it exits 1 itself when the build fails)."""
+    spec = TARGETS[target]
+    return [*base_command(editor, project, log, spec.unity), "-executeMethod", spec.method, "-quit"]
 
 
 _COMPILER_ERROR = re.compile(
@@ -331,7 +369,6 @@ class Context:
     project: Path = PROJECT
     logs: Path = LOGS
     timeout: float = DEFAULT_TIMEOUT_S
-    build_dir: Path = BUILD_DIR
     max_mb: float = DEFAULT_MAX_MB
     run: Callable[[Sequence[str], float], int] = run_unity
     export: Callable[[], None] = export_cases
@@ -390,18 +427,23 @@ def build_size(build_dir: Path) -> BuildSize:
     return BuildSize(download, sum(size for _, size in files), tuple(files))
 
 
-def command_build(ctx: Context) -> int:
-    """``build``: export, build WebGL, print the size; 0 only when the build exists and is within the budget."""
+def command_build(ctx: Context, target: str = "webgl") -> int:
+    """``build``: export, build, print the size; 0 only when the build exists (WebGL: and is within the budget)."""
+    spec = TARGETS[target]
+    output = ctx.project / spec.output
     ctx.export()
     ctx.logs.mkdir(parents=True, exist_ok=True)
-    log = ctx.logs / "build-webgl.log"
-    print(f"Building WebGL to {ctx.build_dir} (log: {log}) ...", flush=True)
-    code = ctx.run(build_command(ctx.editor, ctx.project, log), ctx.timeout)
-    if code != 0 or not (ctx.build_dir / "index.html").is_file():
+    log = ctx.logs / f"build-{target}.log"
+    print(f"Building {spec.label} to {output.parent} (log: {log}) ...", flush=True)
+    code = ctx.run(build_command(ctx.editor, ctx.project, log, target), ctx.timeout)
+    if code != 0 or not output.is_file():
         details = "".join(f"\n  {line}" for line in log_errors(log))
-        print(f"error: the WebGL build failed (Unity exit code {code}); see {log}{details}", file=sys.stderr)
+        print(f"error: the {spec.label} build failed (Unity exit code {code}); see {log}{details}", file=sys.stderr)
         return BUILD_FAILED
-    return check_size(ctx.build_dir, ctx.max_mb)
+    if target == "webgl":
+        return check_size(output.parent, ctx.max_mb)
+    print(f"{spec.label} player: {output}, whole folder {build_size(output.parent).total / MB:.2f} MB")
+    return OK
 
 
 def check_size(build_dir: Path, max_mb: float) -> int:
@@ -421,12 +463,99 @@ def check_size(build_dir: Path, max_mb: float) -> int:
     return OK
 
 
+# ---- the desktop player's smoke test (T-410) -------------------------------------------------------------------
+
+BOOT_LINE = re.compile(r"^\[Boot\] seed (?P<seed>\d+), (?P<source>[^:]+): (?P<ids>[A-Z0-9 ]+?)\s*$", re.M)
+SMOKE_ERROR = re.compile(
+    r"^(?:.*\b\w*Exception\b.*|.*Could not start the game.*|\[Smoke\] FAILED.*"
+    r"|.*(?:Caught fatal signal|Native Crash Reporting|Crash!!!|Segmentation fault|Aborted \(core).*)$",
+    re.M,
+)
+"""An exception in any line, Boot's or the check's own failure, or a crash of the player."""
+
+
+def check_smoke(output: str, seed: int, release: str) -> list[str]:
+    """What is wrong with the log of a ``--smoke`` run; empty when it passed. ``release`` "" is the whole pool."""
+    from hv_game.cases.generator import select_run
+    from hv_game.cases.loader import POOL_PATH, load_pool
+
+    problems = [f"error in the log: {line.strip()}" for line in dict.fromkeys(SMOKE_ERROR.findall(output))]
+    boot = BOOT_LINE.search(output)
+    if boot is None:
+        problems.append("no '[Boot] seed' line: the game did not get to its start screen")
+    else:
+        cases, emergency = select_run(load_pool(POOL_PATH), seed, release or None)
+        want = [case.id for case in cases]
+        got = boot["ids"].split()
+        source = f"release {release}" if release else "whole pool"
+        if (
+            (int(boot["seed"]), boot["source"]) != (seed, source)
+            or emergency.id not in got
+            or [i for i in got if i != emergency.id] != want
+        ):
+            problems.append(
+                f"the player's run differs from Python's:\n  player: {boot.group(0).strip()}\n"
+                f"  Python: seed {seed}, {source}: {' '.join(want)} and {emergency.id}"
+            )
+    for line in ("[Game] run:", "[Smoke] passed"):
+        if not re.search(rf"^{re.escape(line)}", output, re.M):
+            problems.append(f"no '{line}' line")
+    return problems
+
+
+def smoke_command(player: Sequence[str], log: Path, seed: int, release: str) -> list[str]:
+    """The headless start; ``--release`` is left out for the default, so that the default itself is tested."""
+    command = [*player, "-batchmode", "-nographics", "-logFile", str(log), "--smoke", f"--seed={seed}"]
+    return command if release == DEFAULT_RELEASE else [*command, f"--release={release}"]
+
+
+DEFAULT_RELEASE = "v2.0"
+"""What the desktop player draws from without ``--release`` (``RunOptions.DefaultRelease``)."""
+
+
+def command_smoke(player: Sequence[str], seed: int, release: str, timeout: float) -> int:
+    """``smoke``: run the player, print its log and check it."""
+    with tempfile.TemporaryDirectory() as folder:
+        log = Path(folder) / "player.log"
+        console = Path(folder) / "console.log"  # what the system says, e.g. a missing library or a crash
+        code: int | None = None
+        try:
+            with console.open("wb") as sink:
+                code = run_unity(smoke_command(player, log, seed, release), timeout, sink)
+        except OSError as error:
+            print(f"error: cannot start {player[0]}: {error}", file=sys.stderr)
+            return FAILED
+        except RunnerError as error:
+            if error.code != TIMEOUT:
+                raise
+        output = "".join(p.read_text(encoding="utf-8", errors="replace") + "\n" for p in (log, console) if p.is_file())
+    print(output)
+    problems = check_smoke(output, seed, release)
+    if code is None:
+        problems.append(f"the player did not quit within {timeout:.0f} s and was stopped")
+    elif code != 0:
+        problems.append(f"the player exited with {code}")
+    for problem in problems:
+        print(f"unity smoke: FAILED: {problem}", file=sys.stderr)
+    if code is None:
+        return TIMEOUT
+    if problems:
+        return FAILED
+    print(f"unity smoke: passed (seed {seed}, {f'release {release}' if release else 'whole pool'})")
+    return OK
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     test = sub.add_parser("test", help="run the edit- and/or play-mode tests in batchmode")
     test.add_argument("--platform", choices=["editmode", "playmode", "all"], default="editmode")
-    sub.add_parser("build", help="build the WebGL game to unity/Builds/WebGL and check its size (heavy)")
+    build = sub.add_parser("build", help="build the game to unity/Builds/<target> (heavy)")
+    build.add_argument("--target", choices=list(TARGETS), default="webgl")
+    smoke = sub.add_parser("smoke", help="start a built desktop player headless and check its run (no Editor)")
+    smoke.add_argument("player", type=Path)
+    smoke.add_argument("--seed", type=int, default=42)
+    smoke.add_argument("--release", default=DEFAULT_RELEASE, help="empty: the whole pool")
     size = sub.add_parser("size", help="check the download size of an existing WebGL build (no Editor; used by CI)")
     size.add_argument("build_dir", nargs="?", type=Path, default=BUILD_DIR)
     return parser
@@ -438,6 +567,9 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     try:
         if args.command == "size":
             return check_size(args.build_dir, max_megabytes(env))
+        if args.command == "smoke":
+            limit = timeout_seconds(env, DEFAULT_SMOKE_TIMEOUT_S, "HVGAME_UNITY_SMOKE_S")
+            return command_smoke([str(args.player.resolve())], args.seed, args.release, limit)
         building = args.command == "build"
         timeout = timeout_seconds(env, DEFAULT_BUILD_TIMEOUT_S if building else DEFAULT_TIMEOUT_S)
         max_mb = max_megabytes(env) if building else DEFAULT_MAX_MB
@@ -449,7 +581,7 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             )
         ctx = Context(editor=[str(editor)], timeout=timeout, max_mb=max_mb, run=run_unity, export=export_cases)
         if args.command == "build":
-            return command_build(ctx)
+            return command_build(ctx, args.target)
         return command_test(ctx, args.platform)
     except RunnerError as error:
         print(f"error: {error}", file=sys.stderr)

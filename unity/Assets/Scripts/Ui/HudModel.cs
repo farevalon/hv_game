@@ -320,8 +320,14 @@ namespace HvGame.Game
         public static string RunLabel(long seed, string? release, bool slice)
         {
             var label = slice ? $"{TaskPanel.RunLabel(seed)}, {SliceRoute.Name}" : TaskPanel.RunLabel(seed, release);
-            return label.Length == 0 ? label : char.ToUpperInvariant(label[0]) + label.Substring(1);
+            return Capitalised(label);
         }
+
+        /// <summary>The run label of the start screen (<see cref="RunText.Label"/>) with a capital first letter.</summary>
+        public static string RunLabel(RunOptions options) => Capitalised(RunText.Label(options.Seed, options));
+
+        private static string Capitalised(string label) =>
+            label.Length == 0 ? label : char.ToUpperInvariant(label[0]) + label.Substring(1);
 
         /// <summary>
         /// hud.js <c>handLines</c>: with a tool, "IN HAND n · Q: next tool" and its name (ellipsised after 28

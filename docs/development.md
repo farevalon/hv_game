@@ -281,10 +281,11 @@ the project or starting a batchmode run (the CI Unity job does the same).
 
 `Assets/Scenes/Boot.unity` holds the camera and one `Boot` object with three components (T-85):
 
-- `Boot` (`Assets/Scripts/Boot/Boot.cs`) loads `StreamingAssets/cases.json` with `UnityWebRequest`, the same code
-  path in the Editor (a `file://` URI) and in WebGL (the page's `StreamingAssets/` URL), and shows a load error when
-  the request fails. It reads `?seed=` and `?release=` from `Application.absoluteURL` in a web build, from the
-  command-line arguments `-seed N -release R` elsewhere, or from `Boot.QueryOverride` in tests.
+- `Boot` (`Assets/Scripts/Boot/Boot.cs`) loads `StreamingAssets/cases.json` with `UnityWebRequest` in the Editor (a
+  `file://` URI) and in WebGL (the page's `StreamingAssets/` URL), and as a plain file in a desktop player; it shows a
+  load error when that fails. It reads `?seed=` and `?release=` from `Application.absoluteURL` in a web build, from
+  the command line elsewhere (`--seed=N --release=R`, see [Unity for the desktop](unity-desktop.md)), or from
+  `Boot.QueryOverride` in tests. A desktop player draws from release `v2.0` by default instead of playing the slice.
   `Boot.CaseIds` is the drawn route (the emergency at its position) for browser checks (T-102).
 - `RunOptions` reads the address like /play/: the seed is the leading integer of `?seed=` (JavaScript `parseInt`)
   if it is >= 0, else a random seed below 1,000,000; an absent or empty `?release=` plays the slice
@@ -642,7 +643,10 @@ touch `unity/`, `rules/`, `cases/`, `src/hv_game/`, `scripts/unity.py` or the wo
 | `unity-test` | free disk space, checkout with the cached LFS store, `uv run hv-game export --unity`, the Library cache, `game-ci/unity-test-runner` (edit and play mode; all play-mode tests of the slice run here), results as the artifact `unity-test-results` |
 | `unity-build` | the same setup, `game-ci/unity-builder` with `buildMethod: HvGame.Editor.BuildScript.WebGL`, then `uv run python scripts/unity.py size unity/Builds/WebGL` (40 MB budget) and the artifact `unity-webgl` |
 
-**These two jobs are not required checks yet**: they go into the branch ruleset only after they have run green
+`.github/workflows/unity-desktop.yml` (version 4, T-410) has one job, `unity-desktop`: the players for Windows and Linux, and a headless start of
+the Linux one ([Unity for the desktop](unity-desktop.md#builds-and-checks)). It uses the same secrets and is not a required check.
+
+**The two jobs of `unity.yml` are not required checks yet**: they go into the branch ruleset only after they have run green
 (task T-228), so a failing or skipped Unity run does not block merging until then. Pull requests from forks get
 no secrets and skip both jobs; the workflow never uses `pull_request_target`. Versions, image and sources:
 [GameCI version and image](unity-ci.md#gameci-version-and-image).

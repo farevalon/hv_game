@@ -1,0 +1,77 @@
+<Project>
+  <!-- The game's code without Godot types, compiled as links into the tests (godot/tests) and the scene export (godot/scene_export). -->
+  <ItemGroup>
+    <!-- The pure parts of the game (no Godot types): UI view models and sound synthesis (T-299, T-300). The Godot
+         nodes next to them (godot/src/Ui/*.cs, godot/src/Audio/*.cs) are built only by the game project. -->
+    <Compile Include="$(MSBuildThisFileDirectory)src/Ui/Models/**/*.cs" Link="Game/Ui/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Audio/Synth/**/*.cs" Link="Game/Audio/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Xr/Models/**/*.cs" Link="Game/Xr/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The game's pure plan code (no Godot types; T-294-T-296), compiled in as links: the Godot node builders stay
+         out, so the tests and the scene export need no Godot runtime. Keep the list in step with CLAUDE.md (Godot architecture). -->
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/SiteDimensions.cs" Link="Game/World/SiteDimensions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/Surface.cs" Link="Game/World/Surface.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/SceneLight.cs" Link="Game/World/SceneLight.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/BenchmarkPlan.cs" Link="Game/Run/BenchmarkPlan.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/SmoothShapes.cs" Link="Game/World/SmoothShapes.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/PaintBox.cs" Link="Game/World/PaintBox.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/LiveShapes.cs" Link="Game/World/LiveShapes.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Stations/PartShapes.cs" Link="Game/Stations/PartShapes.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/MetalRelief.cs" Link="Game/World/MetalRelief.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/Weathering.cs" Link="Game/World/Weathering.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/EquipmentDetails.cs" Link="Game/World/EquipmentDetails.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Stations/StationDetails.cs" Link="Game/Stations/StationDetails.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/SkyImage.cs" Link="Game/World/SkyImage.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/MetricUv.cs" Link="Game/World/MetricUv.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/ContactShade.cs" Link="Game/World/ContactShade.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/GraphicsQuality.cs" Link="Game/World/GraphicsQuality.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/FlameLook.cs" Link="Game/World/FlameLook.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/SignArt.cs" Link="Game/World/SignArt.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/DrawnParts.cs" Link="Game/World/DrawnParts.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/Look.cs" Link="Game/World/Look.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/PhysicsLayers.cs" Link="Game/World/PhysicsLayers.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/SitePlan.cs" Link="Game/World/SitePlan.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Stations/StationPlan.cs" Link="Game/Stations/StationPlan.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Stations/StationTemplates.cs" Link="Game/Stations/StationTemplates.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Stations/PoolStationTemplates.cs" Link="Game/Stations/PoolStationTemplates.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Stations/CasualtyFigure.cs" Link="Game/Stations/CasualtyFigure.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Stations/CasualtyRig.cs" Link="Game/Stations/CasualtyRig.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/PlayerMotion.cs" Link="Game/Player/PlayerMotion.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/ThirdPersonCamera.cs" Link="Game/Player/ThirdPersonCamera.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerLook.cs" Link="Game/Player/WorkerLook.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerMesh.cs" Link="Game/Player/WorkerMesh.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerShape.cs" Link="Game/Player/WorkerShape.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerKit.cs" Link="Game/Player/WorkerKit.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/ToolSwap.cs" Link="Game/Player/ToolSwap.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerHold.cs" Link="Game/Player/WorkerHold.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerMotion.cs" Link="Game/Player/WorkerMotion.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/ShadeSpots.cs" Link="Game/Player/ShadeSpots.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/ToolMesh.cs" Link="Game/Player/ToolMesh.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerPaint.cs" Link="Game/Player/WorkerPaint.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerMoves.cs" Link="Game/Player/WorkerMoves.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/HandTools.cs" Link="Game/Player/HandTools.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/FootprintMover.cs" Link="Game/Player/FootprintMover.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/ActionFrame.cs" Link="Game/Player/ActionFrame.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/GameActions.cs" Link="Game/Player/GameActions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/RunPlan.cs" Link="Game/Run/RunPlan.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/Playthrough.cs" Link="Game/Run/Playthrough.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/FallPlan.cs" Link="Game/Run/FallPlan.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/ElectrocutionLook.cs" Link="Game/Run/ElectrocutionLook.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/BurnLook.cs" Link="Game/Run/BurnLook.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/PictureScale.cs" Link="Game/Run/PictureScale.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/PanelLayout.cs" Link="Game/Run/PanelLayout.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/PlayStats.cs" Link="Game/Run/PlayStats.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/FrameTimes.cs" Link="Game/Run/FrameTimes.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Run/RouteCues.cs" Link="Game/Run/RouteCues.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/RemoteMouse.cs" Link="Game/Player/RemoteMouse.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/Smooth.cs" Link="Game/Player/Smooth.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/Aiming.cs" Link="Game/Player/Aiming.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/SceneryMesh.cs" Link="Game/World/SceneryMesh.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/PowerLines.cs" Link="Game/World/PowerLines.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/PlantPictures.cs" Link="Game/World/PlantPictures.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/Surroundings.cs" Link="Game/World/Surroundings.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Stations/Connections.cs" Link="Game/Stations/Connections.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/WireMesh.cs" Link="Game/World/WireMesh.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Stations/CableRoutes.cs" Link="Game/Stations/CableRoutes.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/BoxEdges.cs" Link="Game/World/BoxEdges.cs" />
+  </ItemGroup>
+</Project>
