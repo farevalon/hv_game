@@ -9,7 +9,7 @@ namespace HvGame.Stations
 {
     /// <summary>
     /// The <see cref="EquipmentDetails"/> of a station's closed cabinets and tanks, in its own frame. An open cabinet (cover
-    /// or door off) gets none, and hinges and handle are left to the station where it has its own. Pure.
+    /// or door off) gets only its roof, and hinges and handle are left to the station where it has its own. Pure.
     /// </summary>
     public static class StationDetails
     {
@@ -29,9 +29,17 @@ namespace HvGame.Stations
                 {
                     boxes.AddRange(EquipmentDetails.Tank(p.Look, p.X, p.Y, p.Z, p.W, p.H, p.D, taken));
                 }
-                else if (p.Look.Surface == Surface.PaintedSteel && p.H >= 0.8 && !p.Name.Contains("cover removed", StringComparison.Ordinal))
+                else if (p.Look.Surface == Surface.PaintedSteel && p.H >= 0.8)
                 {
                     var door = p.W <= 1.5;
+                    if (door)
+                    {
+                        boxes.AddRange(EquipmentDetails.Roof(p.Look, p.X, p.Y, p.Z, p.W, p.H, p.D, taken));
+                    }
+                    if (p.Name.Contains("cover removed", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
                     var parts = EquipmentDetails.Cabinet(p.X, p.Y, p.Z, p.W, p.H, p.D, door, taken);
                     boxes.AddRange(parts.Where(b => !own || b.Look == EquipmentDetails.Gap || b.Y < p.Y));
                 }

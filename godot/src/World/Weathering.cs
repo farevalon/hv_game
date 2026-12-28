@@ -21,7 +21,7 @@ namespace HvGame.World
             Surface.Path or Surface.Concrete => 0.88,
             Surface.PaintedSteel => 0.97,
             Surface.Weathered => 0.93,
-            Surface.Galvanised or Surface.Steel => 0.93,
+            Surface.Galvanised or Surface.Steel => 0.97,
             _ => 1,
         };
 
@@ -42,7 +42,7 @@ namespace HvGame.World
                 Surface.Concrete => (0.24f, 0f),
                 Surface.PaintedSteel => (0.06f, 0.24f * Splash(p, patches)),
                 Surface.Weathered => (0.14f, 0.34f * Splash(p, patches)),
-                Surface.Galvanised or Surface.Steel => (0.14f, 0.24f * Splash(p, patches)),
+                Surface.Galvanised or Surface.Steel => (0.06f, 0.12f * Splash(p, patches)), // zinc: blotches would look like concrete
                 _ => (0f, 0f),
             };
             var clean = 1 - range * (1 - patches);

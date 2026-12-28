@@ -152,6 +152,17 @@ namespace HvGame.Stations
         /// <summary>True for a yellow warning sign (stations.js <c>hvSign</c>), false for a white info board.</summary>
         public bool Warning { get; internal set; }
 
+        /// <summary>True for a thin conductor: it is drawn round and stranded inside its rule box (as the site's).</summary>
+        public bool IsWire
+        {
+            get
+            {
+                var sides = new[] { W, H, D };
+                Array.Sort(sides);
+                return Kind == StationPartKind.Live && sides[1] <= 0.05 && sides[2] >= 4 * sides[1] && sides[1] - sides[0] < 1e-9;
+            }
+        }
+
         /// <summary>The far end of a <see cref="StationShape.Rod"/> (local), else null.</summary>
         public (double X, double Y, double Z)? To { get; internal set; }
 

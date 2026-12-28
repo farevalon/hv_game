@@ -477,7 +477,9 @@ screenshots.
   dirt at the foot of steel as vertex colours: `StaticMeshes` divides large faces for it, and the material's colour
   compensates its mean. The mean of a texture is part of the light's tuning: keep it when a file changes, or update
   `Surface.cs` and the texels in `SceneLightTests`.
-- Equipment details (T-376): `EquipmentDetails` and `StationDetails` are door seams, hinges, handles, vents, cable glands, the
+- Smooth shapes (T-376): `SmoothShapes` turns the insulators' sheds and rounds the edges of painted housings, and `MetalRelief` computes the normal maps of live
+  conductors (strands on round ones, brushed bars). Both only change the look: the orange of live parts and every rule box stay.
+- Equipment details (T-376): `EquipmentDetails` and `StationDetails` are roofs, door seams, hinges, handles, vents, cable glands, the
   tank's flange and bolts and the walkway's joints. They are display only: not in the plans' parts, no collider, no aim
   area, no text. They keep clear of signs, targets and live parts (`GraphicsTests`).
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when

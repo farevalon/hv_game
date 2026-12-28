@@ -96,7 +96,7 @@ namespace HvGame.World
             Surface.Path or Surface.Concrete => 3.0,
             Surface.PaintedSteel => 2.5,
             Surface.Weathered => 2.0,
-            Surface.Galvanised or Surface.Steel => 1.5,
+            Surface.Galvanised or Surface.Steel => 1.0,
             Surface.HazardStripes => 1.0,
             Surface.ChainLink => 0.5,
             _ => 1.0,
