@@ -38,18 +38,9 @@
     <Compile Include="../../unity/Assets/Scripts/Stations/StationTemplates.cs" Link="Game/StationTemplates.cs" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Version 3's pure classes and its reader of Worker.glb: the ports are compared with them. -->
-    <Compile Include="../../godot/src/Player/FootprintMover.cs" Link="Godot/FootprintMover.cs" />
-    <Compile Include="../../godot/src/Run/BurnLook.cs" Link="Godot/BurnLook.cs" />
-    <Compile Include="../../godot/src/Run/ElectrocutionLook.cs" Link="Godot/ElectrocutionLook.cs" />
-    <Compile Include="../../godot/src/Run/FallPlan.cs" Link="Godot/FallPlan.cs" />
-    <Compile Include="../../godot/src/Ui/Models/FlashSchedule.cs" Link="Godot/FlashSchedule.cs" />
-    <Compile Include="../../godot/src/World/FlameLook.cs" Link="Godot/FlameLook.cs" />
-    <Compile Include="../../godot/src/World/PlantPictures.cs" Link="Godot/PlantPictures.cs" />
-    <Compile Include="../../godot/src/World/SceneryMesh.cs" Link="Godot/SceneryMesh.cs" />
-    <Compile Include="../../godot/src/Player/WorkerMesh.cs" Link="Godot/WorkerMesh.cs" />
-    <Compile Include="../../godot/src/Stations/CasualtyFigure.cs" Link="Godot/CasualtyFigure.cs" />
-    <Compile Include="../../godot/src/Stations/CasualtyRig.cs" Link="Godot/CasualtyRig.cs" />
+    <!-- Version 3's code without Godot types, in an assembly of its own (its names and Unity's namespace HvGame.Game do not mix),
+         and its readers of Worker.glb and of flashes: the ports are compared with them. -->
+    <ProjectReference Include="../../godot/scene_export/HvGame.SceneExport.csproj" />
     <Compile Include="../../godot/tests/WorkerGlb.cs" Link="Godot/WorkerGlb.cs" />
     <Compile Include="../../godot/tests/Ui/FlashCount.cs" Link="Godot/FlashCount.cs" />
   </ItemGroup>
