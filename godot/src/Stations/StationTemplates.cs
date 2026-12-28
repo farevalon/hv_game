@@ -241,7 +241,12 @@ namespace HvGame.Stations
         {
             const double BoardW = 0.46, BoardH = 0.16; // smaller than v1's 0.6 x 0.4 m, which overlap (T-395)
             s.Add("Control panel wall", Solid, Look.Cabinet, 2.6, 2.4, 0.3, 0.4, 0, -0.35);
-            s.Add("Canopy", Detail, Look.Steel, 2.7, 0.1, 1.2, 0.4, 2.6, 0);
+            s.Add("Canopy", Detail, Look.Steel, 2.7, 0.1, 1.2, 0.4, 2.4, 0);
+            foreach (var x in new[] { -0.82, 1.62 })
+            {
+                s.Add("Canopy bracket, upright", Detail, Look.Steel, 0.06, 0.45, 0.05, x, 1.95, -0.175);
+                s.Add("Canopy bracket, arm", Detail, Look.Steel, 0.06, 0.06, 0.72, x, 2.34, 0.21);
+            }
             s.InfoBoard("CONTROL KIOSK", 0.4, 2.2, -0.19, w: 0.9, h: 0.2);
             s.Add("SCADA bezel", Detail, Look.CabinetDark, 1.48, 0.68, 0.02, 0.4, 0.51, -0.2);
             // The 1.4 m x 0.6 m screen plane centred at (0.4, 0.85, -0.178); E on it opens the SCADA view (PR 3).

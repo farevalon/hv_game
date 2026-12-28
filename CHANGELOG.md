@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
 
 - T-392: With the option "Remote desktop mouse" the view turns only while the left button is held; at the window's edge it keeps
   turning. The free pointer alone turns nothing any more.
+- T-403: the roof of the control kiosk rests on its wall and two steel brackets instead of floating 20 cm above it (browser and
+  Godot; the Unity code too).
 - T-399: smooth walking and looking: the body is drawn between the physics frames, a remote desktop's bursts of pointer
   positions are spread over 0.1 s, and walking starts and stops softly. The rules still get the exact position.
 - T-394: version 3 starts in full screen at the screen's resolution (F11: window), with sharp texts and panels. The 3D picture's

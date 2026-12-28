@@ -44,7 +44,12 @@ namespace HvGame.Game
         internal static void ControlRoom(StationPlan s)
         {
             s.Add("Control panel wall", Solid, Cabinet, 2.6, 2.4, 0.3, 0.4, 0, -0.35);
-            s.Add("Canopy", Detail, Steel, 2.7, 0.1, 1.2, 0.4, 2.6, 0);
+            s.Add("Canopy", Detail, Steel, 2.7, 0.1, 1.2, 0.4, 2.4, 0);
+            foreach (var x in new[] { -0.82, 1.62 })
+            {
+                s.Add("Canopy bracket, upright", Detail, Steel, 0.06, 0.45, 0.05, x, 1.95, -0.175);
+                s.Add("Canopy bracket, arm", Detail, Steel, 0.06, 0.06, 0.72, x, 2.34, 0.21);
+            }
             s.Add("SCADA bezel", Detail, CabinetDark, 1.48, 0.68, 0.02, 0.4, 0.51, -0.2);
             // The 1.4 m x 0.6 m screen plane centred at (0.4, 0.85, -0.178); E on it opens the SCADA view (scada.js).
             s.Add("SCADA screen", StationPartKind.Screen, StationColour.Screen, 1.4, 0.6, 0.005, 0.4, 0.85 - 0.3, -0.178);

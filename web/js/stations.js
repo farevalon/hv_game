@@ -836,7 +836,11 @@ const CASUALTY_CURL_RELAXED = 0.3; // after the current stops
  * switchgear panel with its density monitor and room ventilation, and a 460 V panel that can catch fire. */
 BUILDERS.control_room = (s) => {
   add(s, box(2.6, 2.4, 0.3, MAT.cabinet, 0.4, 0, -0.35), { obstacle: true }); // control panel wall
-  add(s, box(2.7, 0.1, 1.2, MAT.steel, 0.4, 2.6, 0)); // canopy
+  add(s, box(2.7, 0.1, 1.2, MAT.steel, 0.4, 2.4, 0)); // canopy, on the wall
+  for (const x of [-0.82, 1.62]) {
+    add(s, box(0.06, 0.45, 0.05, MAT.steel, x, 1.95, -0.175)); // brackets: upright on the wall, arm under the canopy
+    add(s, box(0.06, 0.06, 0.72, MAT.steel, x, 2.34, 0.21));
+  }
   infoBoard(s, "CONTROL KIOSK", 0.4, 2.2, -0.19);
   // SCADA screen below the controls (scada.js / scadadraw.js): main.js calls s.screen.update(scadaModel(game)).
   add(s, box(1.48, 0.68, 0.02, MAT.cabinetDark, 0.4, 0.51, -0.2)); // bezel

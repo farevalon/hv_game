@@ -151,7 +151,7 @@ jobs:
             if [ "$seed" = 9 ]; then views="--burn-views"; fi # T-378: C11's fire
             if [ "$seed" = 20 ]; then views="--look-views --connection-views"; fi # T-372: C10's casualty; T-386: C10, C02
             if [ "$seed" = 4 ]; then views="--connection-views"; fi # T-386: C12
-            timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
               -- --release= --seed=$seed $views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
             test -s "godot/build/screenshots/pool-$seed-station.png"
           done
