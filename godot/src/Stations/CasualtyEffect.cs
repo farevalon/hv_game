@@ -22,8 +22,10 @@ namespace HvGame.Stations
         private readonly List<(MeshInstance3D Mesh, StandardMaterial3D Material)> _sparks = new();
         private readonly Node3D _figure = new() { Name = "Figure" };
         private CasualtyRig? _pose;
+        private PeopleShade? _shade;
         private (CasualtyState State, float Share) _posed;
         private MeshInstance3D _flash = null!;
+        private int _shadeFrames = 3;
         private double _time;
 
         /// <summary>The casualty's motion (state, pose, tremor, sparks).</summary>
@@ -68,6 +70,9 @@ namespace HvGame.Stations
                 return false;
             }
             rig.Paint(CasualtyRig.Paint);
+            rig.CloseEyes();
+            _shade = new PeopleShade(rig);
+            AddChild(_shade);
             rig.Pose(_pose, _figure);
             _posed = (CasualtyState.Stuck, 1);
             Rig = rig;
@@ -156,7 +161,14 @@ namespace HvGame.Stations
                 _posed = (Motion.State, Motion.Share);
                 _pose.Show(Motion.State, Motion.Share);
                 Rig!.Pose(_pose, _figure);
+                _shadeFrames = 3; // the skeleton shows the pose a frame later
             }
+            if (_shadeFrames > 0 && IsInsideTree())
+            {
+                _shadeFrames--;
+                _shade?.Follow();
+            }
+            Rig?.FollowQuality();
             foreach (var (joint, pivot) in _joints)
             {
                 var at = figure.At(joint);

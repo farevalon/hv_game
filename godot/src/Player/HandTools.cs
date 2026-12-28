@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace HvGame.Player
 {
@@ -23,14 +24,15 @@ namespace HvGame.Player
         double X, double Y, double Z, double RotX = 0, double RotZ = 0);
 
     /// <summary>
-    /// The tools in the worker's hand (player.js <c>toolMeshes</c>, <c>VIEW_POSE</c>) and the first-person view model
+    /// The tools in the worker's hand (the kinds and colours of player.js <c>toolMeshes</c>, placed so that the closed hand
+    /// holds them, T-384) and the first-person view model
     /// (<c>attachViewModel</c>, <c>animateViewModel</c>), as data. Pure; <see cref="WorkerModel"/> and
     /// <see cref="ViewModel"/> build the nodes.
     /// </summary>
     public static class HandTools
     {
         private const uint Red = 0xc62828, Dark = 0x2b2f33, Yellow = 0xf2c200, Orange = 0xff8f00, Steel = 0x9aa1a6,
-            White = 0xeeeeee, Wood = 0xa87445, Bristle = 0x6b4a2b;
+            White = 0xeeeeee, Wood = 0xa87445, Bristle = 0x6b4a2b, Lens = 0x11161c;
 
         private static ToolPart Box(double w, double h, double d, uint colour, double x, double y, double z, double rx = 0) =>
             new(ToolShape.Box, w, h, d, colour, x, y, z, rx);
@@ -47,61 +49,77 @@ namespace HvGame.Player
         private static ToolPart Along(ToolPart part, double d) =>
             part with { Y = Math.Cos(BroomTilt) * d, Z = Math.Sin(BroomTilt) * d, RotX = BroomTilt };
 
+        // Carried upright at the side: a rail through the hand, the rungs down to the other rail.
         private static ToolPart[] Ladder(uint colour)
         {
             var parts = new List<ToolPart>();
-            foreach (var x in new[] { -0.18, 0.18 })
+            foreach (var y in new[] { 0, -0.36 })
             {
-                parts.Add(Box(0.04, 0.06, 1.4, colour, x, -0.05, -0.55));
+                parts.Add(Box(0.025, 0.05, 1.4, colour, 0, y, -0.15));
             }
-            foreach (var z in new[] { -0.1, -0.45, -0.8, -1.15 })
+            foreach (var z in new[] { 0.35, 0, -0.35, -0.7 })
             {
-                parts.Add(Rod(0.015, 0.015, 0.36, colour, 0, -0.05, z, 0, Math.PI / 2));
+                parts.Add(Rod(0.015, 0.015, 0.36, colour, 0, -0.18, z));
             }
             return parts.ToArray();
         }
 
+        // A steel bottle hanging from its handle, with the label's band in the colour that tells the kinds apart.
+        private static ToolPart[] Extinguisher(uint band, params ToolPart[] nozzle) => new List<ToolPart>
+        {
+            Rod(0.009, 0.009, 0.17, Dark, 0, 0, -0.01, Math.PI / 2),
+            Rod(0.007, 0.007, 0.15, Dark, 0, -0.035, -0.005, Math.PI / 2 - 0.2),
+            Rod(0.018, 0.022, 0.08, Steel, 0, -0.06, 0.01),
+            Rod(0.028, 0.07, 0.05, Red, 0, -0.115, 0.01),
+            Rod(0.07, 0.07, 0.42, Red, 0, -0.35, 0.01),
+            Rod(0.071, 0.071, 0.07, band, 0, -0.24, 0.01),
+            Rod(0.066, 0.066, 0.02, Dark, 0, -0.565, 0.01),
+        }.Concat(nozzle).ToArray();
+
+        // A pole held upright in its dark grip below the round hand guard.
+        private static ToolPart[] Pole(double length, uint colour, params ToolPart[] head) => new List<ToolPart>
+        {
+            Rod(0.015, 0.015, length, colour, 0, length / 2 - 0.3, 0),
+            Rod(0.018, 0.018, 0.26, Dark, 0, -0.03, 0),
+            Rod(0.036, 0.036, 0.014, colour, 0, 0.11, 0),
+        }.Concat(head).ToArray();
+
         private static readonly Dictionary<string, ToolPart[]> Parts = new()
         {
-            ["co2_extinguisher"] = new[]
-            {
-                Rod(0.07, 0.07, 0.5, Red, 0, -0.28, 0),
-                Rod(0.071, 0.071, 0.06, Dark, 0, -0.2, 0),
-                Rod(0.02, 0.05, 0.2, Dark, 0, -0.02, -0.08),
-            },
-            ["water_extinguisher"] = new[]
-            {
-                Rod(0.07, 0.07, 0.5, Red, 0, -0.28, 0),
-                Rod(0.071, 0.071, 0.06, White, 0, -0.2, 0),
-                Rod(0.012, 0.012, 0.18, Dark, 0, -0.04, -0.07),
-            },
-            ["hv_detector"] = new[] { Rod(0.018, 0.018, 1.6, Orange, 0, 0.2, -0.5, -0.6), Box(0.07, 0.12, 0.05, Yellow, 0, 0.75, -0.95) },
-            ["earthing_set"] = new[]
-            {
-                Rod(0.018, 0.018, 1.6, Yellow, 0, 0.2, -0.5, -0.6),
-                Box(0.05, 0.1, 0.07, Steel, 0, 0.75, -0.95),
-                Ring(0.1, 0.015, Dark, 0, -0.12, 0.02),
-            },
-            ["fuse_tongs"] = new[] { Rod(0.02, 0.02, 1.2, Orange, 0, 0.15, -0.38, -0.6), Box(0.1, 0.04, 0.12, Dark, 0, 0.55, -0.72) },
+            ["co2_extinguisher"] = Extinguisher(Dark, Rod(0.012, 0.012, 0.12, Dark, 0, -0.09, -0.06, 1.2), Rod(0.02, 0.05, 0.22, Dark, 0, -0.2, -0.13, 0.25)),
+            ["water_extinguisher"] = Extinguisher(White, Rod(0.01, 0.01, 0.1, Dark, 0, -0.08, -0.06, 1.2), Rod(0.012, 0.008, 0.26, Dark, 0, -0.21, -0.105, 0.1)),
+            ["hv_detector"] = Pole(1.6, Orange, Box(0.06, 0.13, 0.05, Yellow, 0, 1.35, 0), Rod(0.004, 0.006, 0.09, Steel, 0, 1.45, 0),
+                Rod(0.011, 0.011, 0.006, Red, 0, 1.38, 0.027, Math.PI / 2)),
+            ["earthing_set"] = Pole(1.6, Yellow, Box(0.05, 0.1, 0.07, Steel, 0, 1.33, 0), Box(0.02, 0.05, 0.07, Steel, 0.025, 1.4, 0), Ring(0.1, 0.012, Dark, 0, -0.17, 0.03)),
+            ["fuse_tongs"] = Pole(1.2, Orange, Box(0.1, 0.05, 0.05, Dark, 0, 0.92, 0), Box(0.016, 0.09, 0.05, Dark, -0.042, 0.98, 0), Box(0.016, 0.09, 0.05, Dark, 0.042, 0.98, 0)),
             ["wooden_broom"] = new[]
             {
-                Along(Rod(0.016, 0.016, 1.2, Wood, 0, 0, 0), 0.45),
+                Along(Rod(0.014, 0.014, 1.2, Wood, 0, 0, 0), 0.45),
                 Along(Box(0.3, 0.05, 0.07, Wood, 0, 0, 0), 1.07),
                 Along(Box(0.28, 0.1, 0.05, Bristle, 0, 0, 0), 1.14),
             },
-            ["thermal_camera"] = new[] { Box(0.12, 0.1, 0.16, Dark, 0, 0, -0.08), Rod(0.03, 0.03, 0.04, Yellow, 0, 0, -0.18, Math.PI / 2) },
-            ["lv_tester"] = new[] { Box(0.05, 0.16, 0.03, Yellow, 0, 0.02, -0.05) },
-            ["voltage_pen"] = new[] { Rod(0.012, 0.012, 0.15, Red, 0, 0.03, -0.05) },
-            ["insulated_tools"] = new[] { Rod(0.015, 0.015, 0.22, Red, 0, 0.05, -0.08) },
-            ["metal_tape"] = new[] { Box(0.08, 0.08, 0.04, Steel, 0, 0, -0.05) },
+            ["thermal_camera"] = new[]
+            {
+                Box(0.034, 0.13, 0.042, Dark, 0, -0.01, 0, 0.12), Box(0.085, 0.085, 0.14, Dark, 0, 0.09, -0.025),
+                Rod(0.03, 0.03, 0.045, Yellow, 0, 0.09, -0.11, Math.PI / 2), Rod(0.021, 0.021, 0.048, Lens, 0, 0.09, -0.111, Math.PI / 2),
+                Box(0.066, 0.052, 0.006, Lens, 0, 0.094, 0.046),
+            },
+            ["lv_tester"] = new[]
+            {
+                Box(0.045, 0.17, 0.03, Yellow, 0, 0.035, 0), Box(0.03, 0.045, 0.004, Lens, 0, 0.082, 0.015), Rod(0.003, 0.004, 0.05, Steel, 0, 0.14, 0),
+                Box(0.02, 0.14, 0.02, Yellow, -0.04, 0.05, -0.01), Rod(0.003, 0.004, 0.05, Steel, -0.04, 0.14, -0.01),
+            },
+            ["voltage_pen"] = new[] { Rod(0.01, 0.012, 0.15, Red, 0, 0.03, 0), Rod(0.003, 0.007, 0.03, Dark, 0, 0.118, 0), Rod(0.0125, 0.0125, 0.014, White, 0, 0.07, 0) },
+            ["insulated_tools"] = new[] { Rod(0.012, 0.017, 0.12, Red, 0, 0, 0), Rod(0.006, 0.006, 0.12, Red, 0, 0.115, 0), Rod(0.0035, 0.0035, 0.02, Steel, 0, 0.183, 0) },
+            ["metal_tape"] = new[] { Box(0.05, 0.085, 0.085, Steel, 0, 0.035, -0.02), Box(0.016, 0.003, 0.09, Steel, 0, 0.0, -0.1), Box(0.052, 0.05, 0.05, Dark, 0, 0.035, -0.02) },
             ["padlock_tag"] = new[]
             {
-                Box(0.05, 0.05, 0.025, Red, 0, -0.03, -0.05),
-                Ring(0.018, 0.005, Steel, 0, -0.005, -0.05), // v1's half ring; the lower half is inside the padlock
-                Box(0.06, 0.09, 0.003, White, 0, -0.1, -0.05),
+                Box(0.05, 0.05, 0.025, Red, 0, 0.045, 0),
+                Ring(0.018, 0.005, Steel, 0, 0.075, 0), // v1's half ring; the lower half is inside the padlock
+                Box(0.06, 0.09, 0.003, White, 0, -0.095, -0.01),
             },
-            ["ct_shorting_link"] = new[] { Box(0.1, 0.015, 0.02, Steel, 0, 0, -0.05) },
-            ["insulating_cover"] = new[] { Box(0.3, 0.24, 0.012, Orange, 0, -0.08, -0.06) },
+            ["ct_shorting_link"] = new[] { Box(0.02, 0.17, 0.012, Steel, 0, 0.05, 0), Rod(0.007, 0.007, 0.018, Dark, 0, 0.12, 0, Math.PI / 2) },
+            ["insulating_cover"] = new[] { Box(0.3, 0.24, 0.012, Orange, 0, 0.1, -0.005) },
             ["grp_ladder"] = Ladder(Yellow),
             ["aluminium_ladder"] = Ladder(Steel),
         };
@@ -114,37 +132,41 @@ namespace HvGame.Player
         /// <summary>The parts of tool <paramref name="id"/>; a tool without a model is a plain dark case.</summary>
         public static IReadOnlyList<ToolPart> Of(string id) => Parts.TryGetValue(id, out var parts) ? parts : Unknown;
 
-        /// <summary>Where the view model holds a tool (player.js <c>VIEW_POSE</c>): offset y and z, turn about x.</summary>
-        public static (double Y, double Z, double RotX) ViewPose(string id) => id switch
+        /// <summary>True for a tool carried at the hanging arm; the others are held upright with the forearm forwards.</summary>
+        public static bool Carried(string id) => id is "co2_extinguisher" or "water_extinguisher" or "wooden_broom" or "grp_ladder" or "aluminium_ladder";
+
+        /// <summary>The tool's turn about x in the hand of the third-person worker: the long poles lean forwards.</summary>
+        public static double Lean(string id) => id is "hv_detector" or "earthing_set" or "fuse_tongs" ? -0.3 : 0;
+
+        /// <summary>The tool in the hand of the view model: its offset upwards and its turn about x, so that its working end is in view.</summary>
+        public static (double Y, double RotX) ViewPose(string id) => id switch
         {
-            "co2_extinguisher" or "water_extinguisher" => (0.12, 0.1, 1.0),
-            "hv_detector" or "earthing_set" or "fuse_tongs" => (-0.15, 0.25, -0.25),
-            "wooden_broom" => (-0.15, 0.25, 0.87),
-            "thermal_camera" => (0.08, 0, 0),
-            "padlock_tag" or "insulating_cover" => (0.1, 0, 0.8),
-            "grp_ladder" or "aluminium_ladder" => (-0.1, 0.3, 0.2),
-            _ => (0, 0, 0),
+            "co2_extinguisher" or "water_extinguisher" => (0, 1.15),
+            "hv_detector" or "earthing_set" or "fuse_tongs" => (0, -0.75),
+            "wooden_broom" => (0, 0.87),
+            "grp_ladder" or "aluminium_ladder" => (0.18, 0.1),
+            _ => (0, 0.25),
         };
 
-        /// <summary>The visor of the face shield in the head's frame (player.js: a box of 0.24 × 0.17 × 0.02 m, scaled 1.05 × 1.1).</summary>
-        public static readonly ToolPart Visor = Box(0.252, 0.187, 0.02, 0x9ad7ff, 0, 0.13, -0.15);
+        /// <summary>The colour and opacity of the face shield.</summary>
+        public const uint VisorColour = 0x9ad7ff;
 
         /// <summary>The visor's opacity.</summary>
-        public const double VisorOpacity = 0.45;
+        public const double VisorOpacity = 0.4;
 
-        /// <summary>The grip in the right wrist's frame (player.js <c>hand.position</c> in <c>useModel</c>).</summary>
+        /// <summary>The empty hand's middle from the right wrist (player.js <c>hand.position</c> in <c>useModel</c>).</summary>
         public static readonly (double X, double Y, double Z) Grip = (0, -0.08, -0.01);
 
-        /// <summary>The view model's place on the camera and its scale (it looks as large as at full size, 30 % of the way).</summary>
+        /// <summary>The view model's place on the camera and its scale (it looks as large as at full size, 40 % of the way).</summary>
         public static readonly (double X, double Y, double Z) ViewRest = (0.15, -0.11, -0.26);
 
         /// <summary>The view model's scale.</summary>
-        public const double ViewScale = 0.3;
+        public const double ViewScale = 0.4;
 
-        /// <summary>The forearm of the view model.</summary>
+        /// <summary>The forearm of the view model without the copy of web/assets.</summary>
         public static ToolPart Sleeve(uint suit) => Box(0.11, 0.12, 0.42, suit, 0.03, -0.06, 0.24, 0.15);
 
-        /// <summary>The hand and the thumb of the view model.</summary>
+        /// <summary>The hand and the thumb of the view model without the copy of web/assets.</summary>
         public static IReadOnlyList<ToolPart> Hand(uint gloves) =>
             new[] { Box(0.09, 0.1, 0.13, gloves, 0, 0, 0.02), Box(0.03, 0.04, 0.08, gloves, -0.055, 0.02, -0.02) };
 

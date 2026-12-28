@@ -348,7 +348,7 @@ namespace HvGame.Stations
         }
 
         /// <summary>Finger joints (not the palm bones Index1 etc.): knuckle, middle and end joint; less for the thumb.</summary>
-        private static float? FingerShare(string plainName)
+        internal static float? FingerShare(string plainName)
         {
             if (plainName.Length < 6 || plainName[^1] is not ('L' or 'R'))
             {
@@ -366,7 +366,7 @@ namespace HvGame.Stations
         private static Vector3 Unit(float x, float y, float z) => Vector3.Normalize(new Vector3(x, y, z));
 
         /// <summary>three.js <c>setFromUnitVectors</c>.</summary>
-        private static Quaternion Between(Vector3 a, Vector3 b)
+        internal static Quaternion Between(Vector3 a, Vector3 b)
         {
             var w = 1 + Vector3.Dot(a, b);
             if (w < 1e-6f)

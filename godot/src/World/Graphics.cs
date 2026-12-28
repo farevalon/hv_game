@@ -14,6 +14,7 @@ namespace HvGame.World
             viewport.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear;
             viewport.Scaling3DScale = (float)q.Scale;
             viewport.Msaa3D = q.Msaa switch { 1 => Viewport.Msaa.Disabled, 2 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
+            viewport.MeshLodThreshold = (float)q.LodPixels;
             RenderingServer.DirectionalShadowAtlasSetSize(q.ShadowMap, false);
             RenderingServer.DirectionalSoftShadowFilterSetQuality(q.ShadowSamples switch
             {

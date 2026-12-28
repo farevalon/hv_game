@@ -1,0 +1,255 @@
+#nullable enable
+
+using System.Numerics;
+using HvGame.Player;
+using HvGame.Stations;
+using NUnit.Framework;
+
+namespace HvGame.GodotTests
+{
+    /// <summary>T-384: the rounded worker: the shape and the weights of Worker.glb, in every pose, and what it holds.</summary>
+    public class WorkerMeshTests
+    {
+        private static readonly WorkerGlb Glb = new();
+        private static readonly bool[] Hand = Glb.Bones.Select(b => WorkerHands.IsHandBone(b.Name)).ToArray();
+
+        private static readonly Dictionary<string, (List<WorkerMesh.Part> Before, List<WorkerMesh.Refined> After)> Meshes = Glb.Meshes.ToDictionary(m => m, m =>
+        {
+            var head = m == "Worker_Head";
+            var parts = Glb.Parts(m);
+            return (WorkerShape.Prepare(parts, head, j => Hand[j], Glb.Unit), WorkerShape.Refine(parts, head, j => Hand[j], Glb.Unit));
+        });
+
+        private static int BoneAt(string name) => Glb.Bones.ToList().FindIndex(b => b.Name == name);
+
+        /// <summary>Points of a mesh with the bones in <paramref name="pose"/>.</summary>
+        private static Vector3[] Posed(Vector3[] points, int[] joints, float[] weights, IReadOnlyList<(Vector3 At, Quaternion Turn)> pose) =>
+            points.Select((p, v) =>
+            {
+                var (from, sum) = (Vector3.Transform(p, Glb.ToModel), Vector3.Zero);
+                for (var k = 4 * v; k < 4 * v + 4; k++)
+                {
+                    var bind = Glb.Bones[joints[k]];
+                    var (at, turn) = pose[joints[k]];
+                    sum += weights[k] * (at + Vector3.Transform(from - bind.At, turn * Quaternion.Conjugate(bind.Turn)));
+                }
+                return sum;
+            }).ToArray();
+
+        private static IEnumerable<(string, List<(Vector3, Quaternion)>)> Poses()
+        {
+            foreach (var (clip, at) in new[] { ("Idle", 0f), ("Walk", 0.4f), ("Run", 0.3f), ("Death", 0.5f), ("Death", 9f), ("Interact", 0.4f), ("HitRecieve", 0.2f) })
+            {
+                yield return ($"{clip} {at}", Glb.Pose(clip, at).Select(b => (b.At, b.Turn)).ToList());
+            }
+            foreach (var state in Enum.GetValues<CasualtyState>())
+            {
+                var rig = new CasualtyRig(Glb.Bones);
+                rig.Show(state, 0);
+                rig.Show(state, 1);
+                yield return ($"casualty {state}", Enumerable.Range(0, Glb.Bones.Count).Select(rig.Global).ToList());
+            }
+        }
+
+        [Test]
+        public void EveryPoseKeepsItsShape()
+        {
+            foreach (var (name, pose) in Poses())
+            {
+                foreach (var (mesh, (before, after)) in Meshes)
+                {
+                    foreach (var (old, now) in before.Zip(after))
+                    {
+                        // Each coarse triangle and its corners in the finest mesh are the same points, posed.
+                        var a = Posed(old.Points, old.Joints, old.Weights, pose);
+                        var b = Posed(now.Points, now.Joints, now.Weights, pose);
+                        var coarsest = now.Coarser[^1].Index;
+                        Assert.That(coarsest, Has.Length.EqualTo(old.Index.Length), $"{mesh} {old.Name}");
+                        for (var i = 0; i < coarsest.Length; i++)
+                        {
+                            Assert.That(Vector3.Distance(b[coarsest[i]], a[old.Index[i]]), Is.LessThan(0.002), $"{name}: {mesh} {old.Name}");
+                        }
+                        // The divisions of a triangle stay near it: no torn or stretched skin.
+                        var per = now.Index.Length / old.Index.Length;
+                        for (var t = 0; t < old.Index.Length; t += 3)
+                        {
+                            var corners = new[] { a[old.Index[t]], a[old.Index[t + 1]], a[old.Index[t + 2]] };
+                            var (middle, size) = ((corners[0] + corners[1] + corners[2]) / 3, 0f);
+                            size = corners.Max(c => Vector3.Distance(c, middle));
+                            for (var i = t * per; i < (t + 3) * per; i++)
+                            {
+                                Assert.That(Vector3.Distance(b[now.Index[i]], middle), Is.LessThan(1.45f * size + 0.004f), $"{name}: {mesh} {old.Name} triangle {t / 3}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TheWeightsAreWholeAndTheNormalsPointOutwards()
+        {
+            foreach (var part in Meshes.Values.SelectMany(m => m.After))
+            {
+                for (var v = 0; v < part.Points.Length; v++)
+                {
+                    Assert.That(part.Weights[(4 * v)..(4 * v + 4)].Sum(), Is.EqualTo(1).Within(1e-3), part.Name);
+                    Assert.That(part.Normals[v].Length(), Is.EqualTo(1).Within(1e-3), part.Name);
+                    Assert.That(part.Right[v].Length(), Is.EqualTo(1).Within(1e-3), part.Name);
+                    Assert.That(part.Shade[v], Is.InRange(0.4f, 1f), part.Name);
+                }
+                var (with, against) = (0, 0);
+                for (var t = 0; t < part.Index.Length; t += 3)
+                {
+                    var (a, b, c) = (part.Index[t], part.Index[t + 1], part.Index[t + 2]);
+                    var face = Vector3.Cross(part.Points[b] - part.Points[a], part.Points[c] - part.Points[a]);
+                    _ = Vector3.Dot(face, part.Normals[a] + part.Normals[b] + part.Normals[c]) >= 0 ? with++ : against++; // glTF: counter-clockwise
+                }
+                Assert.That(against, Is.LessThan(0.01 * with + 1), part.Name);
+            }
+        }
+
+        [Test]
+        public void NeighbouringPartsShareTheirBorder()
+        {
+            // Every open edge of the rounded meshes comes from an open edge of the model: no cracks between the parts.
+            static int Open(IEnumerable<(Vector3[] Points, int[] Index)> parts, float weld)
+            {
+                var edges = new Dictionary<((int, int, int), (int, int, int)), int>();
+                foreach (var (points, index) in parts)
+                {
+                    (int, int, int) Key(int i) => ((int)MathF.Round(points[i].X / weld), (int)MathF.Round(points[i].Y / weld), (int)MathF.Round(points[i].Z / weld));
+                    for (var t = 0; t < index.Length; t += 3)
+                    {
+                        for (var i = 0; i < 3; i++)
+                        {
+                            var (a, b) = (Key(index[t + i]), Key(index[t + (i + 1) % 3]));
+                            var edge = a.CompareTo(b) < 0 ? (a, b) : (b, a);
+                            edges[edge] = edges.GetValueOrDefault(edge) + 1;
+                        }
+                    }
+                }
+                return edges.Count(e => e.Value == 1);
+            }
+            foreach (var (mesh, (before, after)) in Meshes)
+            {
+                var times = 1 << WorkerShape.Levels(mesh == "Worker_Head");
+                var weld = 0.00005f / Glb.Unit;
+                var open = Open(before.Select(p => (p.Points, p.Index)), weld);
+                Assert.That(Open(after.Select(p => (p.Points, p.Index)), weld), Is.LessThanOrEqualTo(times * open + 8), mesh);
+            }
+        }
+
+        [Test]
+        public void TheWorkerStaysAsTallAndThePartsAreFew()
+        {
+            var points = Meshes.Values.SelectMany(m => m.After).SelectMany(p => p.Points).Select(p => Vector3.Transform(p, Glb.ToModel).Y).ToList();
+            Assert.That(points.Max() - points.Min(), Is.EqualTo(1.8).Within(0.006));
+            Assert.That(Meshes.Values.Sum(m => m.After.Count), Is.EqualTo(11), "draw calls; the model has 13 parts");
+            var body = Meshes["Worker_Body"].After;
+            Assert.That(body.Select(p => p.Name), Is.EquivalentTo(new[] { "Worker_Yellow", "Worker_Vest", "LightBrown", "Skin", "Gloves" }));
+            Assert.That(Meshes["Worker_Head"].After.Select(p => p.Name), Is.EquivalentTo(new[] { "Worker_Yellow", "Skin", "Eyebrows" }), "eyes and brows are painted");
+            Assert.That(Meshes.Values.SelectMany(m => m.After).Sum(p => p.Index.Length / 3), Is.LessThan(32000));
+            Assert.That(Meshes.Values.SelectMany(m => m.After).Sum(p => p.Coarser[^1].Index.Length / 3), Is.LessThanOrEqualTo(5240), "from afar no more than the model");
+        }
+
+        [Test]
+        public void EdgesStayHardOnlyWhereTheyBelong()
+        {
+            // At one place: normals far apart = a hard edge. The brim and the sole have them, the fingers do not.
+            static double Hard(WorkerMesh.Refined part) => part.Points.Zip(part.Normals).GroupBy(p => p.First)
+                .Count(g => g.Any(a => g.Any(b => Vector3.Dot(a.Second, b.Second) < 0.8f))) / (double)part.Points.Distinct().Count();
+            var parts = Meshes.Values.SelectMany(m => m.After).ToList();
+            Assert.That(Hard(Meshes["Worker_Head"].After.Single(p => p.Name == "Worker_Yellow")), Is.GreaterThan(0.03), "helmet");
+            Assert.That(Hard(parts.Single(p => p.Name == "Black")), Is.GreaterThan(0.05), "sole");
+            Assert.That(Hard(parts.Single(p => p.Name == "Gloves")), Is.LessThan(0.02), "fingers");
+        }
+
+        [Test]
+        public void TheCasualtyStillLiesOnTheFloor()
+        {
+            foreach (var (name, pose) in Poses().Where(p => p.Item1.StartsWith("casualty")))
+            {
+                var lowest = Meshes.Values.SelectMany(m => m.After).Min(p => Posed(p.Points, p.Joints, p.Weights, pose).Min(v => v.Y));
+                Assert.That(lowest, Is.EqualTo(0).Within(0.012), name);
+            }
+        }
+
+        [Test]
+        public void TheClosedHandHoldsEveryTool([Values] bool raised)
+        {
+            var hold = new WorkerHold(Glb.Pose("Idle", 0), raised);
+            Vector3 At(string bone) => hold.Global(BoneAt(bone)).At;
+            foreach (var finger in new[] { "Index4.R", "Middle4.R", "Ring4.R" })
+            {
+                Assert.That(Vector3.Distance(At(finger), hold.Grip), Is.LessThan(0.06), $"{finger} around the grip");
+            }
+            Assert.That(hold.Global(BoneAt("Foot.L")).At.Y, Is.LessThan(0.05), "the rest of the body stands");
+            Assert.That(hold.Grip.X, Is.InRange(0.1, 0.3));
+            if (raised)
+            {
+                Assert.That(At("Wrist.R").Z, Is.LessThan(At("LowerArm.R").Z - 0.15), "the forearm forwards (-z)");
+                Assert.That(At("Thumb3.R").Y, Is.GreaterThan(At("Pinky3.R").Y + 0.03), "the thumb on top");
+            }
+            foreach (var id in HandTools.Known.Where(t => HandTools.Carried(t) != raised))
+            {
+                var mesh = ToolMesh.Of(HandTools.Of(id));
+                var turn = Matrix4x4.CreateRotationX((float)HandTools.Lean(id));
+                var points = mesh.Points.Select(p => Vector3.Transform(p, turn)).ToList();
+                Assert.That(ThroughTheHand(mesh), Is.True, $"{id} is in the hand");
+                Assert.That(points.Min(p => p.Y) + hold.Grip.Y, Is.GreaterThan(0.05), $"{id} above the ground");
+                Assert.That(points.Max(p => p.Y) + hold.Grip.Y, Is.LessThan(2.6), $"{id} not out of sight");
+                for (var t = 0; t < mesh.Triangles.Count; t += 3)
+                {
+                    var (a, b, c) = (mesh.Triangles[t], mesh.Triangles[t + 1], mesh.Triangles[t + 2]);
+                    var face = Vector3.Cross(mesh.Points[b] - mesh.Points[a], mesh.Points[c] - mesh.Points[a]);
+                    Assert.That(Vector3.Dot(face, mesh.Normals[a] + mesh.Normals[b] + mesh.Normals[c]), Is.LessThan(1e-7), $"{id}: Godot's front is clockwise");
+                }
+            }
+        }
+
+        /// <summary>A part of the tool comes within 2.5 cm of the grip's middle.</summary>
+        private static bool ThroughTheHand(ToolMesh mesh)
+        {
+            for (var t = 0; t < mesh.Triangles.Count; t += 3)
+            {
+                var (a, b, c) = (mesh.Points[mesh.Triangles[t]], mesh.Points[mesh.Triangles[t + 1]], mesh.Points[mesh.Triangles[t + 2]]);
+                for (var i = 0; i <= 40; i++)
+                {
+                    for (var j = 0; j <= 40 - i; j++)
+                    {
+                        if ((a + (b - a) * (i / 40f) + (c - a) * (j / 40f)).Length() < 0.025f)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        [Test]
+        public void TheFirstPersonArmIsTheRightForearmAndHand()
+        {
+            var hold = new WorkerHold(Glb.Pose("Idle", 0), true);
+            var arm = hold.ViewArm(Meshes["Worker_Body"].After, Glb.ToModel, Glb.Bones, j => j);
+            Assert.That(arm.Select(p => p.Name), Is.EqualTo(new[] { "Skin", "Gloves" }), "the sleeve, then the hand");
+            Assert.That(arm[1].Index, Is.Not.Empty);
+            Assert.That(arm[1].Points.Max(p => p.Length()), Is.LessThan(0.2), "one hand around the grip");
+            Assert.That(arm[0].Points.Max(p => p.Z), Is.GreaterThan(0.35), "the forearm runs back out of the picture");
+            Assert.That(arm[0].Points.OrderByDescending(p => p.Z).First().Y, Is.LessThan(-0.02), "from below");
+        }
+
+        [Test]
+        public void TheVisorCoversTheFaceWithoutTouchingIt()
+        {
+            var head = Glb.Bones[BoneAt("Head")].At;
+            var visor = ToolMesh.Visor(head).Points.Select(p => p + head).ToList();
+            var face = Meshes["Worker_Head"].After.Single(p => p.Name == "Skin").Points.Select(p => Vector3.Transform(p, Glb.ToModel))
+                .Where(p => p.Y is > 1.48f and < 1.65f && MathF.Abs(p.X) < 0.05f).ToList();
+            Assert.That(visor.Min(p => p.Z), Is.LessThan(face.Min(p => p.Z) - 0.02), "in front of the nose");
+            Assert.That(visor.Min(p => p.Y), Is.LessThan(1.5), "down to the chin");
+            Assert.That(visor.Max(p => p.Y), Is.GreaterThan(1.64), "from the helmet");
+        }
+    }
+}
