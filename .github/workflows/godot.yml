@@ -126,7 +126,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
           mkdir -p godot/build/screenshots
-          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
             -- --sign-views --look-views --fall-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
           grep -E "^\[World\] seed" godot/build/screenshots/log.txt
           ls -la godot/build/screenshots

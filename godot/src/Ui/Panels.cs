@@ -79,7 +79,7 @@ namespace HvGame.Ui
             label.FocusMode = FocusModeEnum.All;
             label.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
             InHeader(label);
-            label.CallDeferred(Control.MethodName.GrabFocus);
+            UiTheme.FocusSoon(label);
             return label;
         }
 
@@ -232,7 +232,7 @@ namespace HvGame.Ui
             Actions(Start, quit);
             Line(StartModel.Disclaimer, UiTheme.FontSmall, "text-muted");
             Visible = true;
-            Start.CallDeferred(Control.MethodName.GrabFocus);
+            UiTheme.FocusSoon(Start);
         }
 
         private static VBoxContainer Column(Container columns, float stretch)
@@ -392,7 +392,7 @@ namespace HvGame.Ui
                 var go = UiTheme.Button("Continue", primary: true);
                 go.Pressed += () => Continued?.Invoke();
                 Actions(go);
-                go.CallDeferred(Control.MethodName.GrabFocus);
+                UiTheme.FocusSoon(go);
             }
             else
             {
@@ -533,7 +533,7 @@ namespace HvGame.Ui
             go.Pressed += () => Continued?.Invoke();
             Actions(go);
             Visible = true;
-            go.CallDeferred(Control.MethodName.GrabFocus);
+            UiTheme.FocusSoon(go);
         }
     }
 
@@ -676,7 +676,7 @@ namespace HvGame.Ui
             Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));
             Body.AddChild(Options);
             Visible = true;
-            resume.CallDeferred(Control.MethodName.GrabFocus);
+            UiTheme.FocusSoon(resume);
         }
     }
 }

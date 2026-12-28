@@ -229,7 +229,7 @@ namespace HvGame
             if (looks)
             {
                 world.Effects.Outage.Start(world); // last: it stays dark
-                await Frames(90);
+                await Seconds(1.5);
                 Save(file.Replace(".png", "-outage.png"));
             }
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)

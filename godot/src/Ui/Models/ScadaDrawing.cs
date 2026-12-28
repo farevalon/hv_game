@@ -161,7 +161,7 @@ namespace HvGame.Ui
             var split = Math.Round(_w * 0.6);
             (_ax, _ay, _aw, _ah) = (_unit * 0.02, head + _unit * 0.02, split - _unit * 0.04, _h - head - _unit * 0.1);
             Diagram();
-            Legend(_unit * 0.03, _h - _unit * 0.04);
+            Legend(_unit * 0.03, _h - _unit * 0.058, _h - _unit * 0.024);
             Alarms(split, head, _w - split, _h - head);
         }
 
@@ -325,9 +325,10 @@ namespace HvGame.Ui
             }
         }
 
-        /// <summary>v1's legend line, with drawn symbols instead of characters a font may lack.</summary>
-        private void Legend(double x, double y)
+        /// <summary>v1's legend, on two lines so that it ends before the alarm list, with drawn symbols instead of characters a font may lack.</summary>
+        private void Legend(double left, double y, double second)
         {
+            var x = left;
             const double scale = 0.024;
             var box = _unit * 0.016;
             void Words(string text)
@@ -348,6 +349,7 @@ namespace HvGame.Ui
             Words("open (amber: tripped)");
             Sample("hv24", false);
             Words("live (colour = voltage)");
+            (x, y) = (left, second);
             Sample("hv24", true);
             Words("off, not proven dead");
             Sample("dead", false);
