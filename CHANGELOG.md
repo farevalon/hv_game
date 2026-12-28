@@ -16,6 +16,13 @@ All notable changes to this project are documented here. The format follows
   normal maps and roughness, and what is still untested in Unreal. The game looks and plays as before.
 - T-424: `THIRD_PARTY_NOTICES.md` lists the parts made by others with their licences; a test fails when a Unity package is missing in it.
   `docs/unity-desktop.md` says what may be committed.
+- T-410: the workflow `unity-desktop.yml` builds the native Unity game for Windows and Linux and starts the Linux one headless.
+  `scripts/unity.py` has `build --target windows|linux` and `smoke`. Not proven by a run yet.
+- T-411: the native Unity game fills the screen, `F11` gives a window, Quit is on the start, pause and report screens, `--seed=` and
+  `--release=` choose the run. The WebGL build stays as it was.
+- T-412: it draws from release v2.0 (`--release=` alone: the whole pool) and names the stations that are not built yet: all but C01's
+  cabinet and the kiosk.
+- T-413: design for building the site and all 13 station types from the scene data, in `docs/unity-desktop.md`.
 
 ### Smooth movement, clear texts, tool pictures, full screen, better looks (T-392–T-401, T-403) ([#95](https://github.com/farevalon/hv_game/pull/95))
 

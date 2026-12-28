@@ -10,7 +10,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 1.1.0 | three.js + FastAPI server | browser, desktop | in development (T-313 to T-317): version 1 with the safety assistant (blue flame); served by its own FastAPI app (`main.py --app`, Render), not on GitHub Pages ([design and deployment](deploy-v11.md)) |
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
 | 3 | Godot | desktop, then VR (Quest) | in development: playable from [CI builds](user-guide.md#version-3-godot-desktop) with all 12 cases (`godot/`; release v2.0 is the default draw), not released yet; VR follows in 3.1.0 ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
-| 4 | Unity 6 (native) | desktop, then Meta Quest | backlog (T-284), after version 5; [desktop target](desktop-target.md) |
+| 4 | Unity 6 (native) | desktop, then Meta Quest | in development (T-284): desktop builds in CI, two of 13 station types so far; [how to start it and what comes next](unity-desktop.md), [desktop target](desktop-target.md) |
 | 5 | Unreal Engine | desktop, then VR | next after version 3 (T-285): [desktop target](desktop-target.md), [research](unreal-v5-research.md) |
 
 Web development stopped with version 2.0.0 (maintainer decision 2026-12-24). `/play/` keeps serving version 1 as
@@ -27,7 +27,7 @@ not in game code. A folder is created when its version's work starts; frozen ver
 | 1 (three.js) | browser, desktop (VR via WebXR later) | `web/` (also the dashboard, the exported `cases.json` and the CC0 assets the other clients copy) | no build step; Pages |
 | 2 (Unity WebGL) | browser, desktop | `unity/`; frozen build in `builds/v2.0.0/` | `unity.yml` (frozen) |
 | 3 (Godot) | Windows and Linux desktop, then Quest and PC VR | `godot/` | `godot.yml` |
-| 4 (Unity native) | desktop and Meta Quest | `unity_native/` (later) | its own workflow |
+| 4 (Unity native) | desktop and Meta Quest | `unity/`, the same project as version 2 | `unity-desktop.yml` |
 | 5 (Unreal) | desktop and VR | `unreal/` (later) | its own workflow |
 
 Shared by all: `cases/pool.yaml` and the schema in `src/hv_game/` (the content), `rules/HvGame.Rules` (the C# rules,
