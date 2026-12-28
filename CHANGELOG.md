@@ -124,6 +124,15 @@ All notable changes to this project are documented here. The format follows
 - An effect that moves an object onto the player (C01's barrier, C10's casualty) pushes the player aside, as main.js.
 - T-355: the Godot station tests compare every trace station whose template Godot builds, at every slot, instead of
   only those of the v2.0 traces, and the target points that effects move.
+- T-297 (review): `scripts/traces.mjs` also writes `tests/parity/stations.json`: what blocks the player at each station,
+  for every case and emergency at every slot, before and after each step's effect, and what hums there. The Godot tests
+  compare the station plans with it. Tests also cover the safe spot after a push, the player who stays on C09's ladder,
+  and C09's earthing leads.
+
+#### Fixed (review of T-297)
+
+- C10's 460 V panel hums until the supply is switched off, C12's loose joint buzzes, and E01's cooling fans run during
+  the overtemperature alarm. The strained hum is 1.8 times louder near the tank too; it was capped at the normal maximum.
 
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
 

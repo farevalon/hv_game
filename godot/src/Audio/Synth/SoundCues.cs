@@ -80,7 +80,7 @@ namespace HvGame.Audio
         public const double StrainFactor = 1.8;
 
         /// <summary>
-        /// audio.js <c>Ambient.update</c>: the gain (0..1, a player stops at 1) of an ambient source of
+        /// audio.js <c>Ambient.update</c>: the gain (0..1, up to <see cref="StrainFactor"/> under strain) of an ambient source of
         /// <paramref name="kind"/> ("transformer", range 8 m, or "buzz", range 5 m) heard at <paramref name="distance"/>
         /// from <paramref name="level"/>'s parts; 0 when not live or silenced.
         /// </summary>
@@ -93,7 +93,13 @@ namespace HvGame.Audio
             var transformer = kind == "transformer";
             var gain = SoundBank.HumLevel(distance, Zones.Classify(distance, level), transformer ? 8 : 5)
                 * (transformer && strain ? StrainFactor : 1);
-            return Math.Min(gain, 1);
+            return Math.Min(gain, StrainFactor);
         }
+
+        /// <summary>
+        /// audio.js <c>setStrain</c>: the gain of a source's cooling fans (<see cref="SoundSynth.Fans"/>): that of the
+        /// source, <paramref name="gain"/>, while a transformer runs too hot, else 0. A buzz has no fans.
+        /// </summary>
+        public static double FanGain(string kind, double gain, bool strain) => kind == "transformer" && strain ? gain : 0;
     }
 }

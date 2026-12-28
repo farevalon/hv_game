@@ -20,6 +20,7 @@
 //
 // It also writes tests/parity/viewmodels.json (T-191): thermal.js's C06 grid, palette, joint readings and deltaClass
 // at the pool's band edges, the C12 viewfinder (T-352: temperatures, label layout and texts), runLabel, and SCADA/task-panel snapshots of plain runs over every emergency of the pool.
+// And tests/parity/stations.json (T-297): the obstacle boxes and the humming mesh of every station at every slot.
 // Every trace carries snapshots of taskPanelModel, guideLabels/guideProgress and scadaModel at its checkpoints.
 //
 // The generator is deterministic: no clock, no Math.random; the same pool and code give byte-identical files.
@@ -1017,6 +1018,45 @@ export function viewModels(pool) {
   };
 }
 
+// ---- station footprints (T-297) ------------------------------------------------------------------------------------
+/** The box as [min x, y, z, max x, y, z], rounded to a nanometre. */
+const flatBox = (object) => {
+  const { min, max } = boxOf(object);
+  return [min.x, min.y, min.z, max.x, max.y, max.z].map((v) => Math.round(v * 1e9) / 1e9 + 0);
+};
+
+/**
+ * What blocks the player at a station, and what hums there: every case at every slot and every emergency at the kiosk's.
+ * `obstacles` are the boxes main.js `updateObstacles` reads at the start; `effects` runs the effect of each step with a
+ * target, in the case's order (a target may come twice), with the boxes after it if they changed. `hum` is main.js's
+ * extra ambient source.
+ */
+export function stationFootprints(pool) {
+  const { slots, emergency_slot } = pool.layout;
+  const places = [
+    ...pool.cases.flatMap((kase) => slots.map((slot, i) => [kase, slot, i])),
+    ...pool.emergencies.map((kase) => [kase, emergency_slot, "emergency"]),
+  ];
+  return places.map(([kase, at, slot]) => {
+    const s = buildStation(kase, at);
+    const boxes = () => {
+      s.group.updateMatrixWorld(true);
+      return s.obstacles.map(flatBox);
+    };
+    let last = boxes();
+    const out = { case: kase.id, slot, hum: s.hum ? { kind: s.humKind ?? "transformer", box: flatBox(s.hum) } : null, obstacles: last, effects: [] };
+    for (const { target } of kase.steps) {
+      if (!target) continue;
+      s.effects[target]?.();
+      const now = boxes();
+      const changed = JSON.stringify(now) !== JSON.stringify(last);
+      out.effects.push(changed ? { target, obstacles: now } : { target });
+      last = now;
+    }
+    return out;
+  });
+}
+
 // ---- files -------------------------------------------------------------------------------------------------------
 /** The trace file text: one input per line, so a diff shows which input changed. */
 export function render(trace) {
@@ -1046,10 +1086,11 @@ function renderViewModels(data) {
   return `{\n${lines.join(",\n")}\n}\n`;
 }
 
-/** Expected files under the parity folder `dir`: path -> text (traces/<scenario>.json and viewmodels.json). */
+/** Expected files under the parity folder `dir`: path -> text (traces/<scenario>.json, viewmodels.json, stations.json). */
 export function expected(pool, dir = PARITY_DIR) {
   const files = Object.fromEntries(Object.entries(scenarios(pool)).map(([name, trace]) => [path.join(dir, "traces", `${name}.json`), render(trace)]));
   files[path.join(dir, "viewmodels.json")] = renderViewModels(viewModels(pool));
+  files[path.join(dir, "stations.json")] = `[\n${stationFootprints(pool).map((s) => JSON.stringify(s)).join(",\n")}\n]\n`;
   return files;
 }
 
@@ -1068,7 +1109,7 @@ function main(argv) {
   const check = argv.includes("--check");
   const at = argv.indexOf("--pool");
   const dirAt = argv.indexOf("--dir");
-  const dir = dirAt >= 0 ? path.resolve(argv[dirAt + 1]) : PARITY_DIR; // holds traces/ and viewmodels.json
+  const dir = dirAt >= 0 ? path.resolve(argv[dirAt + 1]) : PARITY_DIR; // holds traces/, viewmodels.json and stations.json
   const pool = loadPool(at >= 0 ? argv[at + 1] : undefined);
   if (check) {
     const outdated = stale(pool, dir);

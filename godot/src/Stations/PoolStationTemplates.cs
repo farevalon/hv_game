@@ -154,6 +154,7 @@ namespace HvGame.Stations
                 s.InfoBoard(label, x, 2.57, 0.13, w: 0.6 * 0.35, h: 0.4 * 0.5);
             }
             fronts["L2"].Look = PoolLooks.Oxide; // the loose joint, darkened by overheating
+            s.Hum = (fronts["L2"], "buzz"); // it buzzes and crackles louder than the other parts
             s.TargetPoint("hot_joint", 0, 3.21, 0.4).Label = "L2 front terminal joint";
             if (s.Case.Thermal is { } thermal)
             {
@@ -174,6 +175,7 @@ namespace HvGame.Stations
         internal static void Victim(StationPlan s)
         {
             StationTemplates.LvPanel(s, "460 V", 0, width: 1.2);
+            s.Hum = (s.PartNamed("460 V panel"), "transformer"); // hums until the main switch is off
             // Conservative: the main switch is not the five safety rules, so the busbars stay live after it.
             foreach (var part in s.Parts.Where(p => p.Kind == Live))
             {

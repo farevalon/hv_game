@@ -411,6 +411,12 @@ namespace HvGame.Stations
         /// <summary>What the thermographic camera sees here (C12, stations.js <c>s.thermal</c>), or null.</summary>
         public StationThermal? Thermal { get; internal set; }
 
+        /// <summary>
+        /// The part an extra ambient sound comes from until the station is isolated (stations.js <c>s.hum</c>, with
+        /// <c>s.humKind</c>: "transformer" for C10's panel, "buzz" for C12's loose joint), or null.
+        /// </summary>
+        public (StationPart Part, string Kind)? Hum { get; internal set; }
+
         /// <summary>Where the route reaches the station (main.js:95), pool x/z.</summary>
         public (double X, double Z) Approach => SitePlan.Approach(Slot);
 

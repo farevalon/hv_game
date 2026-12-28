@@ -68,6 +68,10 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   down C02's ladder with C (`climbDown`). The C# `TraceParityTests` and
   `ViewModelParityTests` compare `TaskPanel.cs`, `Scada.cs` and `Thermal.cs` with them (numbers within 1e-9; colours
   exactly, from the recorded temperature, as `Math.exp` may differ by one ulp). `--check` covers this file too.
+- Station footprints (T-297): the same script writes `tests/parity/stations.json`, the obstacle boxes of every case at
+  every slot and of the kiosk for every emergency, at the start and after each step's effect, and the mesh that hums
+  (`s.hum`). Godot's `StationFootprintTests` compare the station plans with it within 1e-6 m. One known difference: the
+  sign on C01's placed barrier makes v1's box 1 cm deeper. `--check` covers this file too.
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
 - Icon preview (developer page, not linked from the game): `web/icons-preview.html` draws every icon of
   `web/js/icons.js` on light and dark backgrounds, to check them by eye. Open it at
