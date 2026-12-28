@@ -95,7 +95,7 @@ namespace HvGame.Rules
         /// surface (min_m and max_m are from the body centre).</summary>
         private string StepBackFrom(int index, StationFire fire) =>
             index == CaseIndex && Step is UseStep step && step.Target == fire.Out
-                ? $"Step back: work from {Num(step.MinM - Zones.BodyRadiusM)} to {Num(step.MaxM - Zones.BodyRadiusM)} m."
+                ? $"Step back: work from {FromBody(step.MinM)} to {FromBody(step.MaxM)} m."
                 : "Step back.";
 
         /// <summary>

@@ -490,9 +490,9 @@ function makeSpreadGame() {
 test("a near-miss is out of order only next to a later step's part that is in reach and closer", () => {
   const { game, said } = makeSpreadGame();
   game.interact(-2.8, 0); // next to a part C07 never uses
-  assert.equal(said.at(-1), `Too far: the part for this step is 2.8 m away, come within ${game.step.max_m} m. ${game.step.text}.`);
+  assert.equal(said.at(-1), `Too far: the part for this step is 2.6 m away, come within 0.35 m. ${game.step.text}.`);
   game.interact(0, 1.0); // 1.0 m from the isolator (max 0.6), lock 2.0 m away: just a near-miss
-  assert.equal(said.at(-1), `Too far: the part for this step is 1 m away, come within ${game.step.max_m} m. ${game.step.text}.`);
+  assert.equal(said.at(-1), `Too far: the part for this step is 0.8 m away, come within 0.35 m. ${game.step.text}.`);
   assert.equal(game.results[0].events.length, 0);
   game.interact(0, 2.6); // 0.4 m from the lock (a later step, max 0.6) and closer to it than to the isolator
   assert.match(said.at(-1), /that is a later step/); // first time: a warning only (could be a near-miss)
@@ -503,7 +503,7 @@ test("a near-miss is out of order only next to a later step's part that is in re
   game.interact(0, 0.2);
   assert.equal(game.step.id, "c07-lock");
   game.interact(0.2, 0.3); // back at the isolator (an earlier step): not out of order
-  assert.equal(said.at(-1), `Too far: the part for this step is 2.8 m away, come within ${game.step.max_m} m. ${game.step.text}.`);
+  assert.equal(said.at(-1), `Too far: the part for this step is 2.5 m away, come within 0.35 m. ${game.step.text}.`);
   assert.equal(game.results[0].points, 100 - PENALTY.order);
 });
 
@@ -1168,7 +1168,7 @@ test("a use step: only the named tool, from within [min_m, max_m] of the target;
   game.cycleTool(1);
   assert.equal(game.held, "co2_extinguisher");
   assert.equal(game.useAction(fire, 0, 1.8).prompt, "X: Spray the base of the fire");
-  assert.match(game.useAction(fire, 0, 2.5).prompt, /^Move closer \(2.25 m\)/);
+  assert.match(game.useAction(fire, 0, 2.5).prompt, /^Move closer \(2 m\)/);
   game.useHeldTool(fire, 0, 2.5); // too far: nothing happens
   assert.equal(game.step.id, "cx-spray");
   game.useHeldTool(fire, 0, 1.8); // the water extinguisher is still carried: blocked, no new charge
@@ -1209,7 +1209,7 @@ test("prompts measure to a target's footprint as interact() does", () => {
   assert.ok(Math.abs(game.targetDistance(cabinet, x, z) - 0.5) < 1e-9);
   assert.deepEqual(game.actionFor(hit, x, z), { kind: "step", prompt: "E: Open the cabinet" });
   assert.equal(game.actionFor({ ...hit, target: null }, x, z).kind, "step"); // any mesh of the station within reach
-  assert.match(game.actionFor(hit, x, 1.3).prompt, /^Move closer \(0.8 m\)/); // 1.05 m from the footprint
+  assert.match(game.actionFor(hit, x, 1.3).prompt, /^Move closer \(0.55 m\)/); // 0.8 m from the footprint, less the body radius
   game.interactWith(hit, x, z); // the prompt said E works here, and it does
   assert.ok(game.finished || game.results[0].completed, events.join(" | "));
 });
@@ -1497,7 +1497,9 @@ test("E04: the kiosk's 2 kg CO2 on the 460 V panel from 1-1.5 m (body surface); 
   let p = inFront(2.0); // 1.75 m from the body surface: beyond the 2 kg extinguisher's effective range
   game.interactWith(hitAt("smoke_panel"), p.x, p.z);
   assert.equal(game.step.id, step.id);
-  assert.equal(game.actionFor(hitAt("smoke_panel"), p.x, p.z).prompt, `Move closer (${step.max_m} m) — ${step.text}`);
+  assert.equal(game.actionFor(hitAt("smoke_panel"), p.x, p.z).prompt, `Move closer (1.5 m) — ${step.text}`);
+  // Both distances from the body surface, as the step's own "from 1 to 1.5 m away" (T-400).
+  assert.equal(says().at(-1), `Too far: the part for this step is 1.8 m away, come within 1.5 m. ${step.text}.`);
   p = inFront(1.0); // 0.75 m from the body surface: closer than the 1 m minimum on live LV equipment
   game.interactWith(hitAt("smoke_panel"), p.x, p.z);
   assert.match(says().at(-1), /^Too close/);
@@ -2337,4 +2339,34 @@ test("X before its step says what to do now, in the same words for every tool, a
   game.stepIndex = 1;
   game.update(0.1, 0, 0.8);
   assert.match(said.at(-1), /again: the heat can burn you\. Step back\. This costs/);
+});
+
+test("a live background part electrocutes like a station's: zone, lost life, respawn; E on it is a touch", () => {
+  const { game: plain } = makeGame();
+  const box = { min: { x: 3, y: 2.3, z: -0.1 }, max: { x: 3.4, y: 2.5, z: 0.1 } }; // at the height of a raised hand
+  const background = [{ label: "invented terminal", voltage: "hv24", box }];
+  const game = new Game({ pool: plain.pool, cases: plain.cases, stations: plain.stations, seed: 1, start: { x: 0, z: 8 }, background });
+  const events = [];
+  for (const name of ["electrocuted", "respawn"]) game.on(name, (...args) => events.push([name, ...args]));
+  for (const id of game.pool.voltages.hv24.required_ppe) game.equipped.add(id); // PPE does not help in the live zone
+  game.update(0.1, 2.6, 0); // 0.15 m from the body surface, 0.05 m above the hand: inside 0.22 m
+  const [, info] = events.find(([name]) => name === "electrocuted");
+  assert.equal(info.name, "24 kV invented terminal");
+  assert.match(info.text, /^you came within 0.22 m of the 24 kV invented terminal/);
+  assert.equal(game.lives, 2);
+  assert.equal(game.results[0].points, 100 - PENALTY.live_zone); // charged to the current station
+  assert.equal(game.dying, true);
+  game.update(DEATH_SECONDS + 0.1, 2.6, 0);
+  assert.equal(game.dying, false);
+  assert.deepEqual(events.find(([name]) => name === "respawn"), ["respawn", 0, 0]); // the station's approach: 2.6 m is within its radius
+  game.stepIndex = 1; // past the question, which E would open wherever the player aims
+  // E on it from outside its live zone but within reach: a touch, with the same end.
+  const hit = { station: null, target: null, live: 0, label: "terminal", info: "" };
+  assert.equal(game.actionFor(hit, 1.9, 0).kind, "inspect"); // 0.85 m away: beyond arm's reach
+  assert.deepEqual([game.actionFor(hit, 2.4, 0)].map((a) => [a.kind, a.prompt]), [["touch", "E: touch the 24 kV invented terminal (LIVE)"]]);
+  game.interactWith(hit, 2.4, 0);
+  assert.match(events.findLast(([name]) => name === "electrocuted")[1].text, /^you touched the live 24 kV invented terminal\./);
+  assert.equal(game.lives, 1);
+  game.update(DEATH_SECONDS + 0.1, 2.4, 0);
+  assert.equal(events.filter(([name]) => name === "respawn").length, 2);
 });

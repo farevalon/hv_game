@@ -129,9 +129,9 @@ namespace HvGame.Rules.Tests
             Assert.That(disconnect.MaxM, Is.LessThan(1.0));
             Assert.That(lockStep.MaxM, Is.GreaterThanOrEqualTo(0.4).And.LessThan(2.0));
             game.Interact(-2.8, 0); // next to a part C07 never uses
-            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 2.8 m away, come within {Game.Num(((InteractStep)game.Step!).MaxM)} m. {game.Step!.Text}."));
+            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 2.6 m away, come within 0.35 m. {game.Step!.Text}."));
             game.Interact(0, 1.0); // 1.0 m from the isolator, lock 2.0 m away: just a near-miss
-            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 1 m away, come within {Game.Num(((InteractStep)game.Step!).MaxM)} m. {game.Step!.Text}."));
+            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 0.8 m away, come within 0.35 m. {game.Step!.Text}."));
             Assert.That(game.Results[0].Events, Is.Empty);
             game.Interact(0, 2.6); // 0.4 m from the lock (a later step) and closer to it than to the isolator
             Assert.That(events.LastSay, Does.Contain("that is a later step")); // first time: a warning only
@@ -143,7 +143,7 @@ namespace HvGame.Rules.Tests
             game.Interact(0, 0.2);
             Assert.That(game.Step!.Id, Is.EqualTo("c07-lock"));
             game.Interact(0.2, 0.3); // back at the isolator (an earlier step): not out of order
-            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 2.8 m away, come within {Game.Num(((InteractStep)game.Step!).MaxM)} m. {game.Step!.Text}."));
+            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 2.5 m away, come within 0.35 m. {game.Step!.Text}."));
             Assert.That(game.Results[0].Points, Is.EqualTo(100 - Game.Penalty["order"]));
         }
 
@@ -274,7 +274,7 @@ namespace HvGame.Rules.Tests
             var action = game.ActionFor(hit, x, z);
             Assert.That((action.Kind, action.Prompt), Is.EqualTo(("step", "E: Open the cabinet")));
             Assert.That(game.ActionFor(new Hit(0, null, "cabinet"), x, z).Kind, Is.EqualTo("step")); // any mesh within reach
-            Assert.That(game.ActionFor(hit, x, 1.3).Prompt, Does.StartWith("Move closer (0.8 m)")); // 1.05 m from the footprint
+            Assert.That(game.ActionFor(hit, x, 1.3).Prompt, Does.StartWith("Move closer (0.55 m)")); // 0.8 m from the footprint, less the body radius
             game.InteractWith(hit, x, z); // the prompt said E works here, and it does
             Assert.That(game.Results[0].Completed, Is.True, string.Join(" | ", events.Says));
         }

@@ -129,7 +129,7 @@ body) is under it, a white outline marks it and a prompt appears under the cross
 
 - **E: *the step*** (teal): this is the current step's part. `E` does the step, with the usual rules (distance,
   PPE, tools, order). If you are too far away for that step, the prompt says **Move closer** and the needed
-  distance.
+  distance from your body.
 - **E: decide**: at a decision step, `E` opens the question, whatever you aim at.
 - **E: use the *part***: a part used by a later step of this station. Using it now is out of order (first a
   warning, then −5).

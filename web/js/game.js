@@ -20,6 +20,11 @@ export const BURN_ADVICE = "Do not run: stop, drop, cover your face and roll unt
 const WARNING_INTERVAL = 1.2;
 const VERDICT_RANK = { ok: 0, warning: 1, violation_no_ppe: 2, violation_live_zone: 3 };
 
+/** A step's min_m or max_m (from the body centre) as the texts give it: from the body surface, metres. */
+function fromBody(m) {
+  return Math.max(0, Math.round((m - BODY_RADIUS_M) * 100) / 100);
+}
+
 /** Name of a live part with its voltage, without repeating the voltage if the label already has it. */
 export function partName(part, level) {
   return part.label.includes(level.label) ? part.label : `${level.label} ${part.label}`;
@@ -422,7 +427,7 @@ export class Game {
   stepBackFrom({ index, fire }) {
     const step = this.step;
     if (index !== this.caseIndex || step?.type !== "use" || step.target !== fire.out) return "Step back.";
-    return `Step back: work from ${step.min_m - BODY_RADIUS_M} to ${step.max_m - BODY_RADIUS_M} m.`;
+    return `Step back: work from ${fromBody(step.min_m)} to ${fromBody(step.max_m)} m.`;
   }
 
   /**
@@ -590,8 +595,8 @@ export class Game {
       if (other) {
         this.outOfOrder(other);
       } else {
-        const away = Math.ceil(d * 10 - 1e-6) / 10; // never "1 m away" for more than 1 m
-        this.emit("say", goal ? `Too far: the part for this step is ${away} m away, come within ${step.max_m} m. ${step.text}.`
+        const away = Math.ceil((d - BODY_RADIUS_M) * 10 - 1e-6) / 10; // rounded up: never "1 m away" for more than 1 m
+        this.emit("say", goal ? `Too far: the part for this step is ${away} m away, come within ${fromBody(step.max_m)} m. ${step.text}.`
           : "Move closer to the highlighted part.", "info", goal ? 4 : 2);
       }
       return;
@@ -631,7 +636,7 @@ export class Game {
   interactPrompt(step, x, z, key) {
     const goal = this.station.targets[step.target];
     const d = this.targetDistance(goal, x, z);
-    if (d > step.max_m) return `Move closer (${step.max_m} m) — ${step.text}`;
+    if (d > step.max_m) return `Move closer (${fromBody(step.max_m)} m) — ${step.text}`;
     if (this.wrongSide(step, goal, x, z, d)) return `Go round to the front — ${step.text}`;
     return `${key}: ${step.text}`;
   }
@@ -696,7 +701,7 @@ export class Game {
       if (this.held !== step.tool) return { kind: "wrongTool", prompt: `X: use the ${label}` };
       const goal = this.station.targets[step.target];
       const d = this.targetDistance(goal, x, z);
-      if (d > step.max_m) return { kind: "use", prompt: `Move closer (${step.max_m} m) — ${step.text}` };
+      if (d > step.max_m) return { kind: "use", prompt: `Move closer (${fromBody(step.max_m)} m) — ${step.text}` };
       if (this.wrongSide(step, goal, x, z, d)) return { kind: "use", prompt: `Go round to the front — ${step.text}` };
       if (this.zoneBlocks(step, x, z)) return { kind: "use", prompt: `Step back out of the zone — ${step.text}` };
       return { kind: "use", prompt: `X: ${step.text}` };
@@ -746,7 +751,7 @@ export class Game {
     } else if (action.kind === "use") {
       const goal = this.station.targets[step.target];
       const d = this.targetDistance(goal, x, z); // to the target's footprint if it has one
-      if (d > step.max_m) this.emit("say", `Move closer (${step.max_m} m): ${step.text}.`, "info", 3);
+      if (d > step.max_m) this.emit("say", `Move closer (${fromBody(step.max_m)} m): ${step.text}.`, "info", 3);
       else if (this.wrongSide(step, goal, x, z, d)) this.emit("say", `Wrong side: go round to the front. ${step.text}.`, "info", 3);
       else if (this.stepBlocked(step, d)) return action;
       else if (this.zoneBlocks(step, x, z)) {
@@ -901,7 +906,7 @@ export class Game {
     if (this.paused || this.dying || this.elevation > 0) return;
     const goal = this.station.targets[step.target];
     if (this.targetDistance(goal, x, z) > step.max_m) {
-      this.emit("say", `Move closer (${step.max_m} m) to the ladder.`, "info", 2);
+      this.emit("say", `Move closer (${fromBody(step.max_m)} m) to the ladder.`, "info", 2);
       return;
     }
     const unsafe = this.unsafeEquipped();
