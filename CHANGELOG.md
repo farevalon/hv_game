@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot panels a person can use (T-371)
+
+#### Added
+
+- T-371: a Quit button on the start screen, the report and (with a confirmation) the pause screen.
+- T-371: the CI play-through also saves the question, inventory, emergency, SCADA and seven-step task panel screens;
+  runtime tests check the layout of the panels.
+
+#### Fixed
+
+- T-371: the controls list shows one line per control instead of one letter per line. The buttons of every dialog
+  except the pause screen's (at its top) stand below the scrolling part, so Start is always visible; the start screen
+  shows stations and controls side by side.
+- T-371: the task panel follows the current step; "Needs" and the hint are always visible below the steps.
+- T-371: the emergency's alarm, the opening message and the tool taken in hand appear on the message line, with
+  version 1's texts, and no message shows below the report.
+- T-371: the SCADA view keeps its Close button while it updates, so a click is not lost; its device texts use the
+  full width.
+- T-371: the card of an unsuitable item says why; Esc in a confirmation of the pause screen cancels it instead of
+  resuming play; Space or Enter no longer answers a question that has just opened (1-4, or Tab and Enter, do).
+
 ### Godot display fixes (T-360, T-361, T-362, first part of T-348)
 
 #### Fixed
