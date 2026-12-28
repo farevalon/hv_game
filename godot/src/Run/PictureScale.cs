@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace HvGame.Run
@@ -25,7 +26,7 @@ namespace HvGame.Run
     /// Chooses the resolution of the 3D picture in fixed steps, so that play stays near <see cref="TargetFps"/> (T-394). A
     /// change makes the renderer allocate its buffers again, so changes are rare: downwards after two slow seconds and at
     /// least <see cref="LowerAfterS"/> apart, upwards one step after <see cref="RaiseAfterS"/> good ones, and only if the next step has
-    /// room. A step that turned out too slow is not tried again for a minute, then two, and so on. Outside play (dialogs, the
+    /// room. A step that turned out too slow is tried once more after a minute, then never again. Outside play (dialogs, the
     /// death sequence) nothing is measured or changed. Pure (no Godot types), without allocations per frame.
     /// </summary>
     public sealed class PictureScale
@@ -51,13 +52,14 @@ namespace HvGame.Run
         // Without a measured GPU time: the display's 60 Hz are reached all the time.
         private const double SteadyMs = 17.5;
 
-        private const double SettleS = 1, RetryS = 60, RetryMostS = 600, SoonS = 30, HitchMs = 100;
+        private const double SettleS = 1, RetryS = 60, SoonS = 30, HitchMs = 100;
 
         private static readonly double[] Ladder = { 1, 0.9, 0.8, 0.72, 0.64, 0.57, 0.5, 0.45, 0.4, 0.36, 0.33 };
 
+        private readonly List<double> _failed = new(); // the lines of the steps that were too much
         private double[] _steps = { 1 };
         private int _index;
-        private int _frames, _measured, _failures;
+        private int _frames, _measured, _lines;
         private double _settle, _time, _sum, _gpu, _good, _since, _blocked;
         private bool _raised;
 
@@ -65,7 +67,7 @@ namespace HvGame.Run
         public double Scale => _steps[_index];
 
         /// <summary>The steps for the window, from the sharpest to the lowest.</summary>
-        public System.Collections.Generic.IReadOnlyList<double> Steps => _steps;
+        public IReadOnlyList<double> Steps => _steps;
 
         /// <summary>The scale of a fixed choice, or null for the automatic one.</summary>
         public static double? Of(PictureResolution choice) => choice switch
@@ -90,7 +92,7 @@ namespace HvGame.Run
             {
                 _index = i;
             }
-            (_failures, _good, _since, _blocked, _raised) = (0, 0, 0, 0, false);
+            (_lines, _good, _since, _blocked, _raised) = (windowLines, 0, 0, 0, false);
             Forget(SettleS);
         }
 
@@ -135,13 +137,26 @@ namespace HvGame.Run
                 return false;
             }
             _good += time;
-            if (_good < RaiseAfterS || _blocked > 0)
+            if (_good < RaiseAfterS || _blocked > 0 || Failures(_index - 1) >= 2)
             {
                 return false;
             }
             Change(_index - 1, true);
             return true;
         }
+
+        private int Failures(int index)
+        {
+            var (lines, count) = (_steps[index] * _lines, 0);
+            foreach (var failed in _failed)
+            {
+                count += Math.Abs(failed - lines) <= 0.02 * lines ? 1 : 0;
+            }
+            return count;
+        }
+
+        /// <summary>Another graphics quality: what was too slow before may run now.</summary>
+        public void ForgetFailures() => _failed.Clear();
 
         private bool HasRoom(double mean, double gpu)
         {
@@ -153,7 +168,8 @@ namespace HvGame.Run
         {
             if (_raised && _since < SoonS)
             {
-                _blocked = Math.Min(RetryMostS, RetryS * Math.Pow(2, _failures++)); // the higher step was too much
+                _failed.Add(_steps[_index] * _lines); // the higher step was too much
+                _blocked = RetryS;
             }
             // The time goes with the number of pixels; two steps at most, as part of it does not.
             var wanted = gpu > 0 ? RoomMs / gpu : 1000 / TargetFps / mean;

@@ -94,6 +94,19 @@ namespace HvGame.RuntimeTests
             }
         }
 
+        [TestCase]
+        public async Task SwitchingTheWindowDoesNotPause() // T-394
+        {
+            var (_, ui, _) = await Ui();
+            ui.PauseOnFocusLoss = true;
+            ui.IgnoreFocusLoss(60);
+            ui.Notification((int)Node.NotificationApplicationFocusOut);
+            AssertThat(ui.BlocksPlay).IsFalse();
+            ui.IgnoreFocusLoss(0);
+            ui.Notification((int)Node.NotificationApplicationFocusOut);
+            AssertThat(ui.BlocksPlay).IsTrue();
+        }
+
         [TestCase(1280, 720)]
         [TestCase(1280, 960)] // GameDisplay lays out for at least 1280 x 720 (T-394): a 4:3, a tall and a very wide window
         [TestCase(1280, 1600)]

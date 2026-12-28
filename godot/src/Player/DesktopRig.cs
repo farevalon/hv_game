@@ -119,6 +119,9 @@ namespace HvGame.Player
             return rig;
         }
 
+        /// <summary>The window changed under the pointer (<see cref="DesktopInput.ReleasePointer"/>).</summary>
+        public void ReleasePointer() => _input.ReleasePointer();
+
         public override void _Ready()
         {
             Place();

@@ -144,7 +144,7 @@ namespace HvGame
             }
             if (!scripted && !args.Contains("--smoke") && DisplayServer.GetName() != "headless")
             {
-                AddChild(new Run.GameDisplay(Settings, Ui, () => World?.Run.Game)); // before the world, which asks for the 3D scale
+                AddChild(new Run.GameDisplay(Settings, Ui, () => World)); // before the world, which asks for the 3D scale
             }
             var line = StartRun(seed);
             if (args.Contains("--playthrough") || Arg("playthrough") != null)

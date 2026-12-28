@@ -604,7 +604,8 @@ The start screen lists the five stations, the controls and the options: the view
 - Click **Start**. The mouse then looks around at once, also after you close a panel.
 - **Playing over remote desktop** (VNC, AnyDesk, Windows Remote Desktop): tick **Remote desktop mouse**. The pointer
   stays free. **Hold the left button** and move to look around; at the edge of the window the view keeps turning while
-  you hold it. Let go, and the view stays. The game ticks the option by
+  you hold it. Let go, and the view stays. If it keeps turning after you let go outside the remote viewer, click once in
+  the game. The game ticks the option by
   itself when it finds no mouse (Linux) or a Remote Desktop session (Windows).
 - **Restart this route** and **New random route** are on the pause screen and in the report. The report also has
   **Copy seed**.

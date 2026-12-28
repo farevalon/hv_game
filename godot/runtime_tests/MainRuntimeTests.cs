@@ -114,7 +114,10 @@ namespace HvGame.RuntimeTests
             Button(700, 450, true);
             MoveTo(703, 450);
             AssertThat(input.Read().Pointer).IsEqual((3.0, 0.0));
-            Button(703, 450, false);
+            input.ReleasePointer(); // F11 with the button held: the positions have another unit (T-394)
+            MoveTo(470, 300);
+            AssertThat(input.Read().Pointer).IsEqual((0.0, 0.0));
+            Button(470, 300, false);
             MoveTo(900, 450);
             AssertThat(input.Read().Pointer).IsEqual((0.0, 0.0));
         }
