@@ -392,8 +392,8 @@ namespace HvGame.Rules
         /// step), <c>inspect</c> (plain equipment, or anything away from the current station: info only),
         /// <c>touch</c> (an energised, uncovered live part, or a casualty's hit box, within <see cref="TouchReachM"/>,
         /// at any station, unless E there means the current step: an electrocution, see <see cref="TouchPart"/>) or
-        /// <c>none</c>. game.js's first casualty check (E on the casualty at the current station before its question)
-        /// comes with C10 (T-199).
+        /// <c>none</c>. A casualty still in contact within arm's reach at the current station (<see cref="LiveVictim"/>)
+        /// is <c>touch</c> before anything else, even a question (C10).
         /// </summary>
         public GameAction ActionFor(Hit? hit, double x, double z)
         {
@@ -415,7 +415,12 @@ namespace HvGame.Rules
             }
             var step = Step;
             var here = AtStation(x, z);
-            // The casualty kind (touch: E on a casualty still in contact within arm's reach) comes with C10 (T-199).
+            // A casualty still in contact within arm's reach: E means grabbing them (before any question at the station).
+            var victim = here ? LiveVictim(hit, x, z) : null;
+            if (victim != null)
+            {
+                return new GameAction("touch", "E: pull the casualty free by hand", part: victim);
+            }
             if (here && step is ChooseStep)
             {
                 return new GameAction("decide", $"E: decide — {step.Text}");

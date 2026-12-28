@@ -101,6 +101,21 @@ namespace HvGame.Rules
             return part != null && Touchable(part) && DistanceTo(x, z, part) <= TouchReachM ? part : null;
         }
 
+        /// <summary>
+        /// The energised casualty (a live part with <c>victim</c> and the target it covers) of the current station that
+        /// <paramref name="hit"/> aims at, within <paramref name="reach"/> metres of the player's body surface at (x, z),
+        /// or null (game.js <c>liveVictim</c>). While the supply is on, the casualty is part of the circuit.
+        /// </summary>
+        public LivePart? LiveVictim(Hit? hit, double x, double z, double reach = TouchReachM)
+        {
+            if (hit?.Target == null || hit.Station != CaseIndex || Deenergised.Contains(CaseIndex))
+            {
+                return null;
+            }
+            var part = Station?.Live.FirstOrDefault(p => p.Victim && p.Target == hit.Target);
+            return part != null && DistanceTo(x, z, part) <= reach ? part : null;
+        }
+
         // ---- per-frame update ---------------------------------------------------------------------------------
 
         /// <summary>

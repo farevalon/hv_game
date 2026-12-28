@@ -45,6 +45,10 @@ namespace HvGame.Rules
         /// surface is touching it (game.js <c>TOUCH_REACH_M</c>).</summary>
         public const double TouchReachM = 0.7;
 
+        /// <summary>X on a casualty still in contact with a held object within this distance of the body surface (a
+        /// broom handle's length; game.js <c>PUSH_REACH_M</c>).</summary>
+        public const double PushReachM = 1.5;
+
         /// <summary>
         /// A bump into an obstacle with an energised, uncovered live part within this distance of the body surface is
         /// touching it (game.js <c>CONTACT_M</c>): colliders are a few centimetres bigger than the conductors they hold.
