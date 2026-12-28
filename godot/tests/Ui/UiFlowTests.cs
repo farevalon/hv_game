@@ -124,6 +124,8 @@ namespace HvGame.GodotTests
             Assert.That(flow.Report, Is.Not.Null);
             Assert.That(flow.Report!.Run, Is.EqualTo("seed 7, release v2.0"));
             Assert.That(flow.Messages.Frozen, Is.True);
+            Assert.That(flow.Messages.Current, Is.Not.Null);
+            Assert.That(flow.MessageShown, Is.Null, "no message below the report (main.js hud.setVisible(false))");
             flow.Escape();
             Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report), "Esc does not close the report");
             long? asked = -1;
@@ -255,6 +257,34 @@ namespace HvGame.GodotTests
             Assert.That(flow.Report!.Verdict, Does.StartWith("✓ Passed"));
             Assert.That(flow.Messages.Log, Is.Not.Empty);
         }
+
+        [Test]
+        public void MessagesMainJsWritesItselfAppear()
+        {
+            // T-371: main.js ui.start, on("held") and on("emergency"); the rules emit no text for them.
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Assert.That(flow.MessageShown, Is.Null);
+            flow.Start();
+            Assert.That(flow.MessageShown!.Text, Is.EqualTo("Follow the yellow line to station 1. Watch the distance meter (top right)."));
+            Assert.That(flow.MessageShown.Seconds, Is.EqualTo(6));
+
+            var tools = game.Pool.Items.Where(i => i.Kind == "tool" && i.Unsafe == null).Take(2).ToList();
+            foreach (var tool in tools)
+            {
+                game.ToggleItem(tool.Id);
+            }
+            game.SelectSlot(2);
+            Assert.That(flow.MessageShown!.Text, Is.EqualTo($"In hand (2): {tools[1].Label}. X uses it, Q: next tool."));
+
+            game.NextCase(); // into the emergency
+            var emergency = (Emergency)game.Kase!;
+            Assert.That(flow.MessageShown!.Text,
+                Is.EqualTo($"{emergency.Alarm} Go to the control kiosk: {Math.Floor(game.EmergencyTime + 0.5)} s."));
+            Assert.That(flow.MessageShown.Kind, Is.EqualTo("danger"));
+            Assert.That(flow.MessageShown.Seconds, Is.EqualTo(7));
+        }
+
         [Test]
         public void UiKeysFromTheInputLayerRouteToTheDialogs()
         {

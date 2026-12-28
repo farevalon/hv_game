@@ -189,7 +189,7 @@ namespace HvGame.Ui
             {
                 Audio.UpdateListener(l.X, l.Z, l.RightX, l.RightZ, delta);
             }
-            _message.Show(flow.Messages.Current);
+            _message.Show(flow.MessageShown);
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
             _tasks.Visible = inPlay && flow.TaskPanelOn && !game.Finished; // and the task panel on finished

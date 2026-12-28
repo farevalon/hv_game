@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using HvGame.Player;
 using HvGame.Rules;
@@ -100,6 +101,9 @@ namespace HvGame.Ui
         /// <summary>The message line (the only place a rules <c>say</c> shows).</summary>
         public MessageLog Messages { get; } = new MessageLog();
 
+        /// <summary>The message on screen, or null: main.js hides the message line with the HUD when the report opens.</summary>
+        public Message? MessageShown => Dialog == Dialog.Report ? null : Messages.Current;
+
         /// <summary>The task panel is shown (T toggles; stored).</summary>
         public bool TaskPanelOn { get; private set; }
 
@@ -182,6 +186,7 @@ namespace HvGame.Ui
                 return;
             }
             Open(Dialog.None);
+            Say("Follow the yellow line to station 1. Watch the distance meter (top right).", "info", 6); // main.js ui.start
             Started?.Invoke();
         }
 
@@ -342,6 +347,17 @@ namespace HvGame.Ui
                 case "say":
                     Messages.Add(e.Args[0] as string ?? "", e.Args.Count > 1 ? e.Args[1] as string : null,
                         e.Args.Count > 2 && e.Args[2] is double s ? s : (double?)null, StationNumber());
+                    break;
+                case "emergency": // the rules give no text here: main.js writes the alarm
+                    var seconds = Math.Floor(e.Arg<double>(1) + 0.5).ToString(CultureInfo.InvariantCulture); // Math.round
+                    Say($"{e.Arg<Emergency>(0).Alarm} Go to the control kiosk: {seconds} s.", "danger", 7);
+                    break;
+                case "held":
+                    if (e.Args[0] is string held)
+                    {
+                        var slot = _game.ToolSlots.ToList().IndexOf(held) + 1;
+                        Say($"In hand ({slot}): {_game.Items[held].Label}. X uses it, Q: next tool.");
+                    }
                     break;
                 case "question":
                     if (e.Args.Count > 0 && e.Args[0] is ChooseStep step)
