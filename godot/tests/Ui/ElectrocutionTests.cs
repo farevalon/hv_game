@@ -247,7 +247,10 @@ namespace HvGame.GodotTests
             Assert.That(SoundCues.AmbientGain("buzz", 1, hv, false, false), Is.EqualTo(0), "dead or silenced");
             var near = SoundCues.AmbientGain("transformer", 2, hv, true, false);
             Assert.That(near, Is.EqualTo(SoundBank.HumLevel(2, Zone.Safe, 8)).Within(1e-12));
-            Assert.That(SoundCues.AmbientGain("transformer", 2, hv, true, true), Is.EqualTo(Math.Min(1, near * 1.8)).Within(1e-12));
+            Assert.That(SoundCues.AmbientGain("transformer", 2, hv, true, true), Is.EqualTo(near * 1.8).Within(1e-12));
+            Assert.That(SoundCues.AmbientGain("transformer", 0, hv, true, true), Is.EqualTo(1.8).Within(1e-12),
+                "at the tank the alarm is louder than the normal hum's maximum");
+            Assert.That(SoundCues.AmbientGain("buzz", 0.1, hv, true, true), Is.LessThanOrEqualTo(1), "only transformers strain");
             Assert.That(SoundCues.AmbientGain("buzz", 0.1, hv, true, false), Is.LessThanOrEqualTo(1));
         }
     }

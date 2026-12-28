@@ -100,7 +100,7 @@ namespace HvGame.Run
             Actions.ViewToggled += view => ui.Settings.View = view;
             ui.ViewChosen = SetView;
             ui.Aim = () => IsInstanceValid(this) ? (Rig.AimedHit, Rig.AimedScreen, Actions.X, Actions.Z) : null;
-            ui.Audio.AddRunAmbient(Run.Game, Run.Site.Tank.Bounds);
+            ui.Audio.AddRunAmbient(Run);
             Cues = WorldCues.For(this, ui);
             AddChild(Cues);
         }

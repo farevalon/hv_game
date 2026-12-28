@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using HvGame.Rules;
+using HvGame.Run;
 using HvGame.Ui;
 
 namespace HvGame.Audio
@@ -41,8 +42,8 @@ namespace HvGame.Audio
         /// <summary>The siren loop runs.</summary>
         public bool SirenOn => _siren?.Playing ?? false;
 
-        /// <summary>The ambient sources and their current volume (0..1).</summary>
-        public IEnumerable<(string Kind, double Volume)> AmbientLevels => _ambient.Select(a => (a.Kind, a.Volume));
+        /// <summary>The ambient sources and their current volume (0..1, up to 1.8 under strain).</summary>
+        public IEnumerable<(string Kind, double Volume)> AmbientLevels => _ambient.Select(a => (a.Source.Kind, a.Volume));
 
         /// <summary>A 16-bit mono stream of <paramref name="samples"/> at <see cref="SoundSynth.SampleRate"/>, looping if asked.</summary>
         public static AudioStreamWav Stream(float[] samples, bool loop = false)
@@ -102,8 +103,11 @@ namespace HvGame.Audio
             _siren?.Stop();
             foreach (var a in _ambient)
             {
-                a.Player.Stop();
-                a.Player.QueueFree();
+                foreach (var player in new[] { a.Player, a.Fans })
+                {
+                    player?.Stop();
+                    player?.QueueFree();
+                }
                 AudioServer.RemoveBus(AudioServer.GetBusIndex(a.Bus));
             }
             _ambient.Clear();
@@ -139,8 +143,11 @@ namespace HvGame.Audio
             }
         }
 
-        /// <summary>An ambient source: "transformer" (hum) or "buzz" (24 kV), around <paramref name="box"/>.</summary>
-        public void AddAmbient(string kind, Box box, VoltageLevel level, Func<bool> isLive)
+        /// <summary>
+        /// Adds an ambient source, silent until <see cref="UpdateListener"/>. A transformer also gets its cooling fans,
+        /// heard only under strain (E01).
+        /// </summary>
+        public void AddAmbient(AmbientSource source)
         {
             var bus = $"Ambient{_ambient.Count}{GetInstanceId()}";
             var index = AudioServer.BusCount;
@@ -148,41 +155,26 @@ namespace HvGame.Audio
             AudioServer.SetBusName(index, bus);
             AudioServer.SetBusSend(index, "Master");
             AudioServer.AddBusEffect(index, new AudioEffectPanner());
-            var samples = kind == "transformer" ? SoundSynth.Hum() : SoundSynth.Buzz(new Random(_ambient.Count + 1));
-            var player = NewPlayer($"Ambient {kind} {_ambient.Count}", Stream(samples, loop: true));
-            player.Bus = bus;
-            player.VolumeDb = -80;
-            player.Play();
-            _ambient.Add(new Ambient(kind, box, level, isLive, player, bus));
+            var transformer = source.Kind == "transformer";
+            var random = new Random(_ambient.Count + 1);
+            AudioStreamPlayer Loop(string name, float[] samples)
+            {
+                var player = NewPlayer($"Ambient {name} {_ambient.Count}", Stream(samples, loop: true));
+                player.Bus = bus;
+                player.VolumeDb = -80;
+                player.Play();
+                return player;
+            }
+            var player = Loop(source.Kind, transformer ? SoundSynth.Hum() : SoundSynth.Buzz(random));
+            _ambient.Add(new Ambient(source, player, transformer ? Loop("fans", SoundSynth.Fans(random)) : null, bus));
         }
 
-        /// <summary>
-        /// main.js's sources for a run: the transformer hum at <paramref name="transformerTank"/> (if given), a buzz over
-        /// the background's 24 kV parts and one over each station's 24 kV parts while that station is live.
-        /// </summary>
-        public void AddRunAmbient(Game game, Box? transformerTank)
+        /// <summary>Adds every ambient source of <paramref name="run"/> (<see cref="AmbientSources"/>).</summary>
+        public void AddRunAmbient(RunPlan run)
         {
-            if (!game.Pool.Voltages.TryGetValue("hv24", out var hv))
+            foreach (var source in AmbientSources.For(run))
             {
-                return;
-            }
-            if (transformerTank != null)
-            {
-                AddAmbient("transformer", transformerTank, hv, () => true);
-            }
-            if (game.Background.Count > 0)
-            {
-                AddAmbient("buzz", Union(game.Background.Select(p => p.Box)), hv, () => true);
-            }
-            for (var i = 0; i < game.Stations.Count; i++)
-            {
-                var index = i;
-                var parts = game.Stations[i].Live.Where(p => p.Voltage == "hv24").ToList();
-                if (parts.Count > 0)
-                {
-                    AddAmbient("buzz", Union(parts.Select(p => p.Box)), hv,
-                        () => parts.Any(p => !(p.Deenergisable && game.Deenergised.Contains(index))));
-                }
+                AddAmbient(source);
             }
         }
 
@@ -192,12 +184,17 @@ namespace HvGame.Audio
             var k = 1 - Math.Exp(-Math.Max(0, dt) / SmoothingSeconds);
             foreach (var a in _ambient)
             {
-                var distance = Zones.DistanceToBox(x, z, (a.Box.Min.X, a.Box.Min.Y, a.Box.Min.Z), (a.Box.Max.X, a.Box.Max.Y, a.Box.Max.Z));
-                var target = SoundCues.AmbientGain(a.Kind, distance, a.Level, !_silenced && a.IsLive(), _strain);
+                var (kind, box, level, isLive) = a.Source;
+                var distance = Zones.DistanceToBox(x, z, (box.Min.X, box.Min.Y, box.Min.Z), (box.Max.X, box.Max.Y, box.Max.Z));
+                var target = SoundCues.AmbientGain(kind, distance, level, !_silenced && isLive(), _strain);
                 a.Volume += (target - a.Volume) * k;
-                a.Player.VolumeDb = a.Volume <= 0.0001 ? -80 : (float)(20 * Math.Log10(a.Volume));
-                var cx = (a.Box.Min.X + a.Box.Max.X) / 2 - x;
-                var cz = (a.Box.Min.Z + a.Box.Max.Z) / 2 - z;
+                a.Player.VolumeDb = Db(a.Volume);
+                if (a.Fans != null)
+                {
+                    a.Fans.VolumeDb = Db(SoundCues.FanGain(kind, a.Volume, _strain));
+                }
+                var cx = (box.Min.X + box.Max.X) / 2 - x;
+                var cz = (box.Min.Z + box.Max.Z) / 2 - z;
                 var bus = AudioServer.GetBusIndex(a.Bus);
                 if (bus >= 0 && AudioServer.GetBusEffect(bus, 0) is AudioEffectPanner panner)
                 {
@@ -237,31 +234,21 @@ namespace HvGame.Audio
             return player;
         }
 
-        private static Box Union(IEnumerable<Box> boxes)
-        {
-            var list = boxes.ToList();
-            return new Box(
-                new Vec3 { X = list.Min(b => b.Min.X), Y = list.Min(b => b.Min.Y), Z = list.Min(b => b.Min.Z) },
-                new Vec3 { X = list.Max(b => b.Max.X), Y = list.Max(b => b.Max.Y), Z = list.Max(b => b.Max.Z) });
-        }
+        private static float Db(double gain) => gain <= 0.0001 ? -80 : (float)(20 * Math.Log10(gain));
 
         private sealed class Ambient
         {
-            public Ambient(string kind, Box box, VoltageLevel level, Func<bool> isLive, AudioStreamPlayer player, string bus)
+            public Ambient(AmbientSource source, AudioStreamPlayer player, AudioStreamPlayer? fans, string bus)
             {
-                Kind = kind;
-                Box = box;
-                Level = level;
-                IsLive = isLive;
+                Source = source;
                 Player = player;
+                Fans = fans;
                 Bus = bus;
             }
 
-            public string Kind { get; }
-            public Box Box { get; }
-            public VoltageLevel Level { get; }
-            public Func<bool> IsLive { get; }
+            public AmbientSource Source { get; }
             public AudioStreamPlayer Player { get; }
+            public AudioStreamPlayer? Fans { get; }
             public string Bus { get; }
             public double Volume { get; set; }
         }
