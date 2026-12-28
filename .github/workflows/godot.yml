@@ -96,7 +96,7 @@ jobs:
         run: uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke
       # T-301: the scripted play-through headless (no screenshots), so a broken run shows up before the Windows job.
       - name: Play-through headless (start, walk, every station, the report)
-        run: uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --playthrough=godot/build/playthrough-headless
+        run: uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-headless"
       - name: UI smoke headless (every panel, flash and sound; T-299, T-300)
         run: |
           timeout 300 godot --headless --path godot res://scenes/ui/ui_smoke.tscn 2>&1 | tee ui-smoke.log

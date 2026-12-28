@@ -126,6 +126,7 @@ namespace HvGame.Run
                 await Frames(1);
                 Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = false });
                 await Frames(2);
+                await ProcessFrames(1); // the UI reacts in _Process
             }
 
             public void Hold(string action, bool down) =>
@@ -141,13 +142,22 @@ namespace HvGame.Run
                     PlayButton.ContinueSummary => (Dialog.Summary, b => b.Text == flow.Summary?.Button),
                     _ => (Dialog.Inventory, CardOf(item ?? "")),
                 };
-                await Frames(2); // the panel draws its buttons in _Process
+                await ProcessFrames(3); // the panel draws its buttons in _Process (fewer than physics frames on a slow renderer)
                 var panel = _ui.PanelOf(dialog);
                 var target = panel.FindChildren("*", nameof(Button), true, false).OfType<Button>()
                     .FirstOrDefault(b => b.IsVisibleInTree() && !b.Disabled && find(b))
                     ?? throw new PlaythroughFailed($"no {button} button {item} on the {dialog} panel");
+                // A long panel scrolls: bring the button into view first, as a player scrolls with the wheel.
+                if (Ancestor<ScrollContainer>(target) is { } scroll)
+                {
+                    scroll.EnsureControlVisible(target);
+                    await ProcessFrames(2);
+                }
                 var before = State();
                 var at = target.GetGlobalRect().GetCenter();
+                Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+                await ProcessFrames(1);
+                var hovered = _node.GetViewport().GuiGetHoveredControl();
                 foreach (var pressed in new[] { true, false })
                 {
                     Input.ParseInputEvent(new InputEventMouseButton
@@ -155,16 +165,42 @@ namespace HvGame.Run
                         ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at,
                         ButtonMask = pressed ? MouseButtonMask.Left : (MouseButtonMask)0,
                     });
-                    await Frames(1);
+                    await ProcessFrames(1);
                 }
+                await ProcessFrames(2);
                 await Frames(2);
                 if (State() == before)
                 {
-                    // The click did not reach the button (window scaling, focus): press it as Enter would, and say so.
+                    // The click did not reach the button: press it as Enter would, and say so (with what was under
+                    // the pointer, to find the cause).
                     _node._clickFallbacks++;
-                    GD.Print($"[Play] click fallback: {button} {item} at {at} had no effect; pressed the button directly");
+                    var under = hovered?.GetPath().ToString() ?? "nothing";
+                    var view = _node.GetViewport().GetVisibleRect().Size;
+                    GD.Print(FormattableString.Invariant(
+                        $"[Play] click fallback: {button} {item} at ({at.X:0}, {at.Y:0}) in a {view.X:0}x{view.Y:0} view had no effect (under the pointer: {under}); pressed the button directly"));
                     target.EmitSignal(BaseButton.SignalName.Pressed);
+                    await ProcessFrames(2);
                     await Frames(2);
+                }
+            }
+
+            private static T? Ancestor<T>(Node node) where T : Node
+            {
+                for (var n = node.GetParent(); n != null; n = n.GetParent())
+                {
+                    if (n is T found)
+                    {
+                        return found;
+                    }
+                }
+                return null;
+            }
+
+            private async Task ProcessFrames(int n)
+            {
+                for (var i = 0; i < n; i++)
+                {
+                    await _node.ToSignal(_node.GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
             }
 
