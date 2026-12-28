@@ -1,6 +1,7 @@
 """The safety assistant's knowledge (T-313): safety-basis chunks with source ids, pool values and the prompt files."""
 
 import json
+import re
 
 from hv_game import cli
 from hv_game.assistant import knowledge as kb
@@ -118,3 +119,19 @@ def test_main_build_writes_only_the_two_pool_files(monkeypatch, tmp_path):
     monkeypatch.setattr(entry, "UNITY_EXPORT_PATH", tmp_path / "unity" / "cases.json")
     assert [p.name for p in entry.build()] == ["cases.json", "cases.json"]
     assert sorted(p.name for p in (tmp_path / "web").iterdir()) == ["cases.json"]
+
+
+def test_every_chunk_with_the_heat_distances_is_tagged_c11(pool):
+    """In C11 the assistant must not quote the distances to the flames (T-378); the first aid stays searchable."""
+    chunks = kb.knowledge(pool)["chunks"]
+    limits = "|".join(re.escape(str(v)) for v in (pool.fire.heat_m, pool.fire.burn_m, 0.78))
+    distances = re.compile(rf"heat_m|burn_m|(?<![\d.])(?:{limits})\b[^|\n]{{0,4}}\bm\b")
+    named = [c for c in chunks if distances.search(c["text"]) and re.search(r"flame|heat|clothes", c["text"], re.I)]
+    assert len(named) >= 2
+    assert [c["title"] for c in named if "C11" not in c["cases"]] == []
+    first_aid = [c for c in chunks if c["section"] == "Burning clothes and burns: first aid"]
+    text = "\n".join(c["text"] for c in first_aid)
+    assert first_aid and not any(c["cases"] for c in first_aid)
+    assert "stop, drop" in text and "Fire blankets are not suitable" in text and "20 minutes" in text
+    burns = next(c for c in chunks if "| Burns: cover" in c["text"])
+    assert "C11" not in burns["cases"]

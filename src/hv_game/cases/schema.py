@@ -252,7 +252,9 @@ class Thermography(_Model):
 class FireLimits(_Model):
     """Heat of an open fire at a station (C11), measured from the body surface to the visible flames."""
 
-    heat_m: float = Field(gt=0, description="Within this distance: a warning and one penalty per station, metres.")
+    heat_m: float = Field(
+        gt=0, description="Within this distance (metres): a warning; one penalty per station from the second entry."
+    )
     burn_m: float = Field(ge=0, description="Within this distance the clothes catch fire: one life lost, metres.")
 
     @model_validator(mode="after")

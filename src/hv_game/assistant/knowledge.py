@@ -135,6 +135,13 @@ def pool_values(pool: Pool) -> dict:
         },
         "timing": pool.timing.model_dump(mode="json"),
         "pass_percent": pool.pass_percent,
+        "fire": {
+            **pool.fire.model_dump(mode="json"),
+            "note": "game values, from the body surface to the visible flames; not safe distances",
+            "cases": [case.id for case in pool.cases if case.station == "fire_cabinet"],
+        }
+        if pool.fire
+        else None,
         "thermography": pool.thermography.model_dump(mode="json") if pool.thermography else None,
     }
 

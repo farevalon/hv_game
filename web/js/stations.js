@@ -905,7 +905,7 @@ const WINDSOCK = new THREE.MeshLambertMaterial({ color: 0xff5722, side: THREE.Do
 /**
  * Flickering flames: a cluster of cones (outer orange, inner yellow) along `width` at local (x, y, z). Visual only:
  * not a target, an obstacle or a live part, so the aim ray passes through to the seat of the fire. Returns
- * {group, update(t)}.
+ * {group, update(t, steady)}; `steady` (Reduce flashing) lets them stand still.
  */
 function flames(width, x, y, z) {
   const group = new THREE.Group();
@@ -924,8 +924,13 @@ function flames(width, x, y, z) {
     group.add(tongue);
     tongues.push({ tongue, phase: i * 1.7 });
   }
-  const update = (t) => {
+  const update = (t, steady = false) => {
     for (const { tongue, phase } of tongues) {
+      if (steady) {
+        tongue.scale.setScalar(1);
+        tongue.rotation.z = 0;
+        continue;
+      }
       const s = 0.8 + 0.25 * Math.sin(t * 11 + phase) + 0.1 * Math.sin(t * 23 + phase * 2);
       tongue.scale.set(1, s, 1);
       tongue.rotation.z = 0.12 * Math.sin(t * 5 + phase);
@@ -965,6 +970,14 @@ function smokePlume(x, y, z, { puffs = 12, rise = 2.2, drift = 0.9 } = {}) {
   return { group, update, setDensity };
 }
 
+/**
+ * Intensity of C11's firelight at `t` seconds: it sways 2.4 times a second by less than a tenth in all, so it never
+ * counts as a flash (WCAG 2.3.1), and stands still with "Reduce flashing" (T-381; as FireLight in version 3).
+ */
+export function fireLight(t, steady = false) {
+  return steady ? 2.2 : 2.2 * (1 + 0.045 * Math.sin(t * 15));
+}
+
 /** C11: an outdoor 240 V auxiliary cabinet burning at its base, with a fire alarm call point, the upstream feeder
  * pillar a few metres away (a safe place to isolate from) and a windsock showing the wind blowing from the walkway
  * (+z) towards the cabinet, so a trainee in front has the wind at their back. The cabinet stays closed: no bare live
@@ -990,7 +1003,7 @@ BUILDERS.fire_cabinet = (s) => {
   s.fire = { label: "burning cabinet", object: fire.group, out: "fire_base" }; // the heat rule (gameFire)
   const smoke = smokePlume(0, 0.9, 0.1);
   s.group.add(smoke.group);
-  const light = new THREE.PointLight(0xff7a1a, 2.5, 4, 2); // firelight on the ground and the cabinet
+  const light = new THREE.PointLight(0xff7a1a, fireLight(0), 4, 2); // firelight on the ground and the cabinet
   light.position.set(0, 0.6, 0.6);
   s.group.add(light);
 
@@ -1019,10 +1032,10 @@ BUILDERS.fire_cabinet = (s) => {
   add(s, sock);
 
   let out = false;
-  s.animate = (dt, t) => {
-    if (!out) fire.update(t);
+  s.animate = (dt, t, reduced = false) => {
+    if (!out) fire.update(t, reduced);
     smoke.update(t);
-    light.intensity = out ? 0 : 2.2 + 0.6 * Math.sin(t * 17) + 0.3 * Math.sin(t * 29);
+    light.intensity = out ? 0 : fireLight(t, reduced);
   };
   s.effects.fire_base = () => {
     out = true;

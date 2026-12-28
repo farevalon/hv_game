@@ -2125,7 +2125,7 @@ async function fireGame(slotIndex = 2) {
   return { THREE, pool, kase, s, targets, approach, fire, game, events, before, count, heat: pool.fire.heat_m, burn: pool.fire.burn_m };
 }
 
-test("fire: the heat warns at each entry and costs points once per station", async () => {
+test("fire: the heat warns at each entry; the first is free, a later one costs points once per station", async () => {
   const { game, before, count, events, heat, burn } = await fireGame();
   const hot = before((heat + burn) / 2);
   game.update(0.1, ...before(heat + 0.01));
@@ -2133,13 +2133,17 @@ test("fire: the heat warns at each entry and costs points once per station", asy
   game.update(0.1, ...hot);
   assert.equal(count("heat"), 1);
   assert.match(events.find(([n]) => n === "say")[1], /^Too close to the burning cabinet: .*Step back\.$/);
-  assert.equal(game.results[0].points, 100 - PENALTY.heat);
+  assert.equal(game.results[0].points, 100); // the first entry is free
   for (let i = 0; i < 30; i++) game.update(0.1, ...hot);
   assert.equal(count("heat"), 1); // staying there says nothing new
   game.update(0.1, ...before(heat + 0.2));
   game.update(0.1, ...hot);
   assert.equal(count("heat"), 2);
-  assert.equal(game.results[0].points, 100 - PENALTY.heat); // charged once
+  assert.equal(game.results[0].points, 100 - PENALTY.heat); // the second one is charged
+  game.update(0.1, ...before(heat + 0.2));
+  game.update(0.1, ...hot);
+  assert.equal(count("heat"), 3);
+  assert.equal(game.results[0].points, 100 - PENALTY.heat); // once per station
   assert.equal(game.lives, 3);
 });
 
@@ -2153,8 +2157,8 @@ test("fire: in the flames the clothes catch fire: a life, the advice, the respaw
   const info = events[1][1];
   assert.deepEqual(Object.keys(info), ["name", "text", "advice", "point", "player", "lives", "gameOver"]);
   assert.deepEqual([info.name, info.lives, info.gameOver, info.player], ["burning cabinet", 2, false, { x, z }]);
-  for (const word of [/^Do not run/, /stop, drop/, /cover your face/, /roll/, /only small burns/, /112/]) assert.match(info.advice, word);
-  assert.doesNotMatch(info.advice, /blanket/); // unsuitable for a burning person (DGUV FBFHB-006)
+  for (const word of [/^Do not run/, /stop, drop/, /cover your face/, /roll/, /112 and get the burns treated/]) assert.match(info.advice, word);
+  assert.doesNotMatch(info.advice, /blanket|cool/); // unsuitable (DGUV FBFHB-006); sources disagree on cooling
   assert.ok(events[4][1].includes(BURN_ADVICE));
   assert.equal(game.results[0].points, 100 - PENALTY.burned);
   assert.ok(game.dying);
@@ -2249,4 +2253,27 @@ test("fire: at every slot the work is free of heat, and the flames can be walked
     const p = controls.rig.position;
     assert.ok(distance(p.x, p.z) <= burn, `slot ${i}: stopped ${distance(p.x, p.z).toFixed(2)} m from the flames`);
   }
+});
+
+test("fire: the firelight never counts as a flash and stands still with Reduce flashing (T-381)", async () => {
+  const { fireLight } = await importWeb("stations.js");
+  const { s } = await fireGame();
+  const light = s.group.children.find((o) => o.isPointLight);
+  const values = [];
+  let crossings = 0;
+  for (let i = 0; i < 2000; i++) {
+    const t = i / 200; // 10 s
+    s.animate(1 / 200, t);
+    assert.equal(light.intensity, fireLight(t));
+    if (i > 0 && (values.at(-1) < fireLight(0)) !== (light.intensity < fireLight(0))) crossings += 1;
+    values.push(light.intensity);
+  }
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  assert.ok(high > low && (high - low) / high < 0.1, "less than a tenth of the light: no flash (WCAG 2.3.1)");
+  assert.ok(crossings / 2 / 10 < 3, `${crossings / 20} sways a second`);
+  const shape = () => JSON.stringify(s.fire.object.children.map((o) => [o.scale.toArray(), o.rotation.z]));
+  s.animate(0.1, 0.3, true);
+  const still = [light.intensity, shape()];
+  s.animate(0.1, 0.47, true);
+  assert.deepEqual([light.intensity, shape()], still);
 });

@@ -15,8 +15,8 @@ export const PUSH_REACH_M = 1.5; // X on them with a held object (a broom handle
  * 0.05 m inside its box), so the body stops just short of them. Not a safety distance (those live in the pool): a
  * game tolerance for the collision geometry. Sides and backs of a cabinet stay farther away (0.15 m and more). */
 export const CONTACT_M = 0.1;
-/** What to do when clothes burn (docs/safety-basis.md, Heat near the fire and burning clothes; no fire blanket): shown when it happens and at the restart. */
-export const BURN_ADVICE = "Do not run: stop, drop, cover your face and roll until the flames are out. Then call 112; cool only small burns, briefly.";
+/** What to do when clothes burn (docs/safety-basis.md, Burning clothes and burns; no fire blanket): shown when it happens and at the restart. */
+export const BURN_ADVICE = "Do not run: stop, drop, cover your face and roll until the flames are out. Then call 112 and get the burns treated.";
 const WARNING_INTERVAL = 1.2;
 const VERDICT_RANK = { ok: 0, warning: 1, violation_no_ppe: 2, violation_live_zone: 3 };
 
@@ -96,7 +96,8 @@ export class Game {
     this.lastZoneLabel = null;
     this.noPpeCharged = new Set(); // "<charged station>:<part station or bg>:<part label>": vicinity without PPE costs points once
     this.heatAt = null; // station index of the fire whose heat the player is in (its warning shows once per entry)
-    this.heatCharged = new Set(); // station indices: too close to a fire costs points once per station
+    this.heatWarned = new Set(); // station indices: the first entry into a fire's heat there only warns
+    this.heatCharged = new Set(); // station indices: a later entry costs points once per station
     this.burning = false; // the running death sequence is a burn: respawn repeats BURN_ADVICE
     this.start = { ...start };
     this.arrived = false; // reached the current station's approach area (respawn point after electrocution)
@@ -384,7 +385,7 @@ export class Game {
   }
 
   /** The heat of a fire (pool.fire): within `burn_m` of the flames the clothes catch fire; within `heat_m` a warning
-   * per entry and a penalty once per station. */
+   * per entry; the first entry at a station is free, a later one costs points once per station. */
   checkFires(x, z) {
     const limits = this.pool.fire;
     const near = limits ? this.nearestFire(x, z) : null;
@@ -399,10 +400,11 @@ export class Game {
     if (this.heatAt !== near.index) {
       this.heatAt = near.index;
       this.emit("heat", near.fire.label);
-      this.emit("say", `Too close to the ${near.fire.label}: the heat can burn you and set your clothes on fire. Step back.`, "warning", 4);
-      if (!this.heatCharged.has(near.index)) {
+      this.emit("say", `Too close to the ${near.fire.label}: the heat can burn you. Step back.`, "warning", 4);
+      if (!this.heatWarned.has(near.index)) this.heatWarned.add(near.index);
+      else if (!this.heatCharged.has(near.index)) {
         this.heatCharged.add(near.index);
-        this.penalise("heat", `Went closer than ${limits.heat_m} m to the ${near.fire.label}: its heat can burn you and set your clothes on fire.`, near.index);
+        this.penalise("heat", `Went again closer than ${limits.heat_m} m to the ${near.fire.label}: its heat can burn you.`, near.index);
       }
     }
     if (this.warningTimer === 0) {

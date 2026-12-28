@@ -788,17 +788,19 @@ export function scenarios(pool) {
   });
   // T-378: the open fire of C11, drawn first so the run starts there.
   const fireSeed = Array.from({ length: 999 }, (_, i) => i + 1).find((seed) => selectRun(pool, seed, RELEASE).cases[0].station === "fire_cabinet");
-  add("fire-burn", fireSeed, "C11's flames: the heat warns at each entry and is charged once, nothing happens behind the question, in the flames the clothes catch fire (a life, respawn at the approach); once the fire is out the player walks through safely.", (rec) => {
+  add("fire-burn", fireSeed, "C11's flames: the heat warns at each entry and is charged once, from the second entry, nothing happens behind the question, in the flames the clothes catch fire (a life, respawn at the approach); once the fire is out the player walks through safely.", (rec) => {
     const game = rec.game;
     const { heat_m: heat, burn_m: burn } = pool.fire;
     rec.frame(...xz(rec.approach()));
     const hot = rec.beforeFire((heat + burn) / 2);
     const flames = rec.beforeFire(burn / 2);
     const clear = rec.beforeFire(heat + 0.05);
-    rec.frame(hot.x, hot.z); // the warning and the penalty
+    rec.frame(hot.x, hot.z); // the first entry: a warning only
     rec.frame(hot.x, hot.z); // still there: nothing new
     rec.frame(clear.x, clear.z);
-    rec.frame(hot.x, hot.z); // again: a warning only
+    rec.frame(hot.x, hot.z); // again: a warning and the penalty
+    rec.frame(clear.x, clear.z);
+    rec.frame(hot.x, hot.z); // once more: a warning, no second penalty
     rec.e(null); // the question pauses the run
     rec.frame(flames.x, flames.z); // no effect while paused
     rec.answer(game.step.answer);

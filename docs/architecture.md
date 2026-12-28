@@ -133,7 +133,7 @@ flowchart LR
       `caseIndex:station:label`). The player keeps control.
     - **Open fire (C11).** A station may have a `fire`: `{label, box, out}`, the box of its visible flames
       (`gameFire` in `stations.js`) and the step target that puts it out. `checkFires()` runs each frame after the
-      zones: within `fire.heat_m` (pool) it emits `heat(label)` and charges `PENALTY.heat` once per station; within
+      zones: within `fire.heat_m` (pool) it emits `heat(label)` at each entry; the first is free, a later one charges `PENALTY.heat` once per station; within
       `fire.burn_m`, `burn()` charges `PENALTY.burned`, takes a life and emits `burned` with
       `{name, text, advice, point, player, lives, gameOver}`, then runs the same sequence as an electrocution. An
       electrocution in the same frame wins. The report counts `burns` and `electrocutions`.

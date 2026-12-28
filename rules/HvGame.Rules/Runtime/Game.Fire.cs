@@ -8,12 +8,15 @@ namespace HvGame.Rules
     public sealed partial class Game
     {
         /// <summary>What to do when clothes burn (game.js <c>BURN_ADVICE</c>).</summary>
-        public const string BurnAdvice = "Do not run: stop, drop, cover your face and roll until the flames are out. Then call 112; cool only small burns, briefly.";
+        public const string BurnAdvice = "Do not run: stop, drop, cover your face and roll until the flames are out. Then call 112 and get the burns treated.";
 
         /// <summary>Station index of the fire whose heat the player is in (its warning shows once per entry), or null.</summary>
         public int? HeatAt { get; set; }
 
-        /// <summary>Station indices: too close to a fire costs points once per station.</summary>
+        /// <summary>Station indices: the first entry into a fire's heat there only warns.</summary>
+        public HashSet<int> HeatWarned { get; } = new HashSet<int>();
+
+        /// <summary>Station indices: a later entry costs points once per station.</summary>
         public HashSet<int> HeatCharged { get; } = new HashSet<int>();
 
         /// <summary>The running death sequence is a burn: <see cref="Respawn"/> repeats <see cref="BurnAdvice"/>.</summary>
@@ -50,7 +53,7 @@ namespace HvGame.Rules
 
         /// <summary>
         /// The heat of a fire (<see cref="Pool.Fire"/>): within <c>burn_m</c> of the flames the clothes catch fire; within
-        /// <c>heat_m</c> a warning per entry and a penalty once per station.
+        /// <c>heat_m</c> a warning per entry; the first entry at a station is free, a later one costs points once per station.
         /// </summary>
         private void CheckFires(double x, double z)
         {
@@ -71,10 +74,10 @@ namespace HvGame.Rules
             {
                 HeatAt = index;
                 Emit("heat", fire.Label);
-                Say($"Too close to the {fire.Label}: the heat can burn you and set your clothes on fire. Step back.", "warning", 4);
-                if (HeatCharged.Add(index))
+                Say($"Too close to the {fire.Label}: the heat can burn you. Step back.", "warning", 4);
+                if (!HeatWarned.Add(index) && HeatCharged.Add(index))
                 {
-                    Penalise("heat", $"Went closer than {Num(limits.HeatM)} m to the {fire.Label}: its heat can burn you and set your clothes on fire.", index);
+                    Penalise("heat", $"Went again closer than {Num(limits.HeatM)} m to the {fire.Label}: its heat can burn you.", index);
                 }
             }
             if (WarningTimer == 0)

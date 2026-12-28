@@ -164,6 +164,18 @@ def test_pool_value_tool_gives_exact_values(knowledge):
         value.invoke({"topic": "answers"})
 
 
+def test_fire_distances_are_withheld_while_the_fire_case_is_played(knowledge):
+    def ask(context, tool, **args):
+        tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, context, SourceList())}
+        return tools[tool].invoke(args)
+
+    playing = Context(phase="play", current_case="C11")
+    assert '"heat_m": 0.7' in ask(Context(), "get_pool_value", topic="fire")
+    assert '"burn_m": 0.15' in ask(Context(phase="play", current_case="C01"), "get_pool_value", topic="fire")
+    assert "withheld" in ask(playing, "get_pool_value", topic="fire")
+    assert "stop, drop" in ask(playing, "search_safety_basis", query="own clothes on fire stop drop roll")
+
+
 def test_run_report_holds_only_what_the_game_sent():
     context = Context(
         phase="play",

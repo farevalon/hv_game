@@ -30,7 +30,8 @@ class SourceList:
         return len(self.items)
 
 
-def _pool_value(pool: dict, topic: str, name: str) -> str:
+def _pool_value(pool: dict, topic: str, name: str, hidden: str = "") -> str:
+    """The pool values of a topic as JSON; `hidden` is the station being played, whose fire values are withheld."""
     name = name.strip().lower()[:MAX_NAME_CHARS]
     if topic == "voltage":
         levels = pool["voltages"].values()
@@ -53,6 +54,10 @@ def _pool_value(pool: dict, topic: str, name: str) -> str:
         data = {"pass_percent": pool["pass_percent"]}
     elif topic == "thermography":
         data = pool["thermography"] or "No thermography criteria in the pool."
+    elif topic == "fire":
+        data = pool["fire"] or "No fire distances in the pool."
+        if hidden and hidden in (pool["fire"] or {}).get("cases", ()):
+            return WITHHELD_NOTE
     else:
         return f"Unknown topic '{topic}'."
     return json.dumps(data, ensure_ascii=False)
@@ -148,17 +153,17 @@ def make_tools(knowledge: dict, index: Bm25, context: Context, sources: SourceLi
 
     @tool
     def get_pool_value(
-        topic: Literal["voltage", "item", "heights", "timing", "pass_mark", "thermography"], name: str = ""
+        topic: Literal["voltage", "item", "heights", "timing", "pass_mark", "thermography", "fire"], name: str = ""
     ) -> str:
         """Exact values the game uses, so answers never contradict it.
 
         Args:
             topic: "voltage" (live working zone dl_m, vicinity/warning distance dv_m and required PPE per level),
                 "item" (PPE and tools), "heights" (minimum height of live parts), "timing" (clocks), "pass_mark",
-                or "thermography" (temperature-difference bands).
+                "thermography" (temperature-difference bands) or "fire" (distances to open flames).
             name: for voltage a level such as "24 kV", "460 V" or "240 V"; for item part of its name; else empty.
         """
-        return _pool_value(knowledge["pool"], topic, name)
+        return _pool_value(knowledge["pool"], topic, name, hidden)
 
     @tool
     def get_run_report() -> str:

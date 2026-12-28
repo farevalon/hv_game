@@ -17,7 +17,7 @@ import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } fr
 import { selectRun, newSeed, UnknownReleaseError } from "./random.js";
 import { chooseReduceFlash, REDUCE_FLASH_STORAGE_KEY } from "./flash.js";
 import { Flame } from "./flame.js";
-import { flameHome, flameSpot, glidePathClear, newPenalties, offerFor, failureContext, runContext, OFFER_SECONDS } from "./flameoffer.js";
+import { flameHome, flameSpot, glidePathClear, newPenalties, offerFor, offerSayDelay, failureContext, runContext, OFFER_SECONDS } from "./flameoffer.js";
 import { AssistantClient, fetchStatus } from "./assistantclient.js";
 
 const CASES_PER_RUN = 5;
@@ -332,7 +332,7 @@ async function main() {
   };
   /** After a failure the flame floats beside the player (outside every zone) and offers "Want to know why?". */
   const showOffer = (offer, t) => {
-    assistant.offer = { ...offer, until: t + OFFER_SECONDS, sayAt: t + 3.5, caseIndex: game.caseIndex };
+    assistant.offer = { ...offer, until: t + OFFER_SECONDS, sayAt: t + offerSayDelay(offer.kind), caseIndex: game.caseIndex };
     const spot = flameSpot(controls.position.x, controls.position.z, controls.rig.rotation.y, [...game.liveParts()], pool, layout);
     if (spot) moveFlame(spot);
     assistant.flame.setOffer(true);
@@ -741,7 +741,7 @@ async function main() {
     controls.update(dt);
     player.update(dt, controls.speed);
     lightning.update(dt);
-    for (const s of routeStations) s.animate?.(dt, clock.elapsedTime); // station effects (C11 flames and smoke)
+    for (const s of routeStations) s.animate?.(dt, clock.elapsedTime, hud.reduceFlash); // station effects (C11 flames and smoke)
     ambient.update(controls.position.x, controls.position.z, controls.rig.rotation.y);
     const { x, z } = controls.position;
     // The electrocution sequence keeps running while the pointer is locked or released, but not behind an overlay.

@@ -10,16 +10,19 @@ All notable changes to this project are documented here. The format follows
 
 #### Added
 
-- T-378: in the cabinet-fire case (C11) the flames are dangerous. Within 0.7 m you get a warning and lose 5 points once per
-  station. Within 0.15 m your clothes catch fire: a life and 40 points lost, then the restart at the station. The
-  message says what to do: do not run; stop, drop, cover your face and roll. Nothing happens once the fire is out.
+- T-378: in the cabinet-fire case (C11) the flames are dangerous. Within 0.7 m you get a warning; if you go
+  back in, you lose 5 points once per station. Within 0.15 m your clothes catch fire: a life and 40 points lost, then the restart at the station. The
+  message says what to do: do not run; stop, drop, cover your face and roll, then call 112 and get the burns treated. Nothing happens once the fire is out.
 - T-378: the report counts burns separately from electrocutions.
 - T-378: the browser game shows an orange glow that never flashes; "Reduce flashing" makes it weaker and steady.
-- T-379: `docs/safety-basis.md` explains the two distances (game values) and the first aid for burning clothes.
+- T-379: `docs/safety-basis.md` explains the two distances (game values) and the first aid for burning clothes and burns, including
+  where the sources disagree (fire blankets, cooling).
+- T-378: the safety assistant can look up the two distances, except while the cabinet-fire case is played.
 
-#### Changed
+#### Fixed
 
-- T-378: walking up to the burning cabinet, which only failed the extinguish step before, now also costs the heat penalty.
+- T-381: in the browser game the light of the cabinet fire flickered faster than three times a second. It now sways gently,
+  and with "Reduce flashing" the flames and their light stand still.
 
 ### Godot: lines, cables and the land outside the fence (T-380)
 

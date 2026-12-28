@@ -354,14 +354,14 @@ put the PPE on.
 
 While the fire of the cabinet-fire case burns, keep your distance from the flames:
 
-- **Too close (0.7 m or less from the flames):** you hear a warning, your worker flinches back and it costs 5 points once
-  at that station. The place you extinguish from is outside this distance.
+- **Too close (0.7 m or less from the flames):** you hear a warning, and your worker flinches back. The first time at a
+  station is free; if you go back in, it costs 5 points, once at that station. The place you extinguish from is outside this distance.
 - **In the flames (0.15 m or less):** your clothes catch fire. This costs a life and 40 points, with the same fall and
   the same restart at the station as an electrocution, but with an orange glow instead of the arc. The glow does not
-  flash; *Reduce flashing* makes it weaker and steady.
+  flash; *Reduce flashing* makes it weaker and steady, and the flames and their light stand still.
 
 The message tells you what to do when your clothes burn: do not run; stop, drop, cover your face and roll until the
-flames are out; then call 112 and cool only small burns, briefly. Once the fire is out you can walk there safely. The
+flames are out; then call 112 and get the burns treated. Once the fire is out you can walk there safely. The
 report counts burns separately from electrocutions. Both distances are game values, not safe distances
 ([Safety basis](safety-basis.md)).
 
@@ -382,7 +382,7 @@ the emergency has a maximum of 600.
 | Equipping an unsuitable item (distractor) | −10 | |
 | Doing steps out of order | −5 | |
 | Standing too close for an action | −5 | |
-| Too close to a fire (once per station) | −5 | |
+| Too close to a fire again, after the first warning (once per station) | −5 | |
 
 Missing items, out-of-order and too-close penalties count at most once per step. A distractor costs points
 once per item **at each station** (picking it again at a later station costs again), and while you hold one,

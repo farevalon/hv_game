@@ -271,7 +271,7 @@ namespace HvGame.Rules
     [Preserve]
     public sealed class FireLimits
     {
-        /// <summary>Within this distance: a warning and one penalty per station, metres.</summary>
+        /// <summary>Within this distance: a warning; from the second entry one penalty per station, metres.</summary>
         [Preserve, JsonProperty("heat_m", Required = Required.Always)] public double HeatM { get; private set; }
 
         /// <summary>Within this distance the clothes catch fire: one life lost, metres.</summary>
