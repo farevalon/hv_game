@@ -15,19 +15,28 @@ namespace HvGame.GodotTests;
 /// T-386: at every station nothing ends in the air. Each end of a conductor meets another part, each cable, rod and bracket
 /// is joined at both ends, each handle and board is fixed to something; and nothing bare is added to a live part.
 /// </summary>
+[TestFixture(0)]
+[TestFixture(1)]
+[TestFixture(2)]
+[TestFixture(3)]
+[TestFixture(4)]
 public class ConnectionTests
 {
+    private readonly int _slot;
+
+    public ConnectionTests(int slot) => _slot = slot;
+
     /// <summary>Parts closer than this look joined, metres.</summary>
     private const double JoinedM = 0.012;
 
     private static readonly Pool Pool = PoolLoader.LoadFile(RepoData.CasesJson);
 
-    private static IEnumerable<StationPlan> Stations =>
-        Pool.Cases.Select(c => StationPlan.For(c, Pool.Layout.Slots[2])).Concat(Pool.Emergencies.Take(1).Select(e => StationPlan.For(e, Pool.Layout.EmergencySlot)));
+    private IEnumerable<StationPlan> Stations =>
+        Pool.Cases.Select(c => StationPlan.For(c, Pool.Layout.Slots[_slot])).Concat(Pool.Emergencies.Take(1).Select(e => StationPlan.For(e, Pool.Layout.EmergencySlot)));
 
     private static IEnumerable<string> Ids => Pool.Cases.Select(c => c.Id).Append(Pool.Emergencies[0].Id);
 
-    private static StationPlan Station(string id) => Stations.Single(s => s.Case.Id == id);
+    private StationPlan Station(string id) => Stations.Single(s => s.Case.Id == id);
 
     /// <summary>A visible thing as points on its axis and in its box, with the distance to its surface.</summary>
     private sealed record Thing(string Name, object Source, Func<Vector3, double> Distance);
@@ -217,6 +226,10 @@ public class ConnectionTests
             Assert.That(Gap(Grid(min, max), near), Is.LessThan(JoinedM), $"{id} {part.Name} {part.Text} floats beside {near.Name}");
         }
     }
+
+    [Test]
+    public void EverySlotIsTested() =>
+        Assert.That(typeof(ConnectionTests).GetCustomAttributes(typeof(TestFixtureAttribute), false), Has.Length.EqualTo(Pool.Layout.Slots.Count));
 
     [Test]
     public void TheySayNothingToTheRules()
