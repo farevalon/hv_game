@@ -16,6 +16,7 @@ from hv_game.cases.loader import (
     load_pool,
     pool_to_json,
 )
+from hv_game.scene_data import export_scene, scene_is_current
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,7 +35,8 @@ def build_parser() -> argparse.ArgumentParser:
     target.add_argument(
         "--unity",
         action="store_true",
-        help="write unity/Assets/StreamingAssets/cases.json instead (same content; the release is picked in-game)",
+        help="write unity/Assets/StreamingAssets/cases.json instead (same content; the release is picked in-game), and"
+        " without --out also scene.json next to it, a copy of tests/parity/scene.json",
     )
     target.add_argument(
         "--godot",
@@ -64,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "export":
         flag = "--unity" if args.unity else "--godot" if args.godot else ""
         out = args.out or {"--unity": UNITY_EXPORT_PATH, "--godot": GODOT_EXPORT_PATH}.get(flag, EXPORT_PATH)
+        scene = out.with_name("scene.json") if args.unity and not args.out else None
         if args.check:
             current = out.read_text(encoding="utf-8") if out.exists() else None
             if current != pool_to_json(pool):
@@ -72,8 +75,20 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{out} is {state}: run `{command}`", file=sys.stderr)
                 return 1
             print(f"{out} is up to date")
+            if scene and not scene_is_current(scene):
+                state = "out of date" if scene.exists() else "missing"
+                print(f"{scene} is {state}: run `hv-game export --unity`", file=sys.stderr)
+                return 1
+            if scene:
+                print(f"{scene} is up to date")
         else:
             print(f"wrote {export_pool(pool, out)}")
+            if scene:
+                try:
+                    print(f"wrote {export_scene(scene)}")
+                except (OSError, ValueError) as error:
+                    print(f"cannot export the scene (tests/parity/scene.json): {error}", file=sys.stderr)
+                    return 1
     else:
         try:
             cases, emergency = select_run(pool, args.seed, args.release)

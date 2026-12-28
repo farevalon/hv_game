@@ -309,7 +309,7 @@ recorded traces (see [Invariants](#invariants-across-files)). Scope of v2.0.0: t
 ```mermaid
 flowchart LR
     pool["cases/pool.yaml"] --> export["hv-game export --unity"]
-    export --> sa["StreamingAssets/cases.json<br/>(generated)"]
+    export --> sa["StreamingAssets/cases.json, scene.json<br/>(generated)"]
     subgraph pkg["rules/HvGame.Rules (UPM package, no UnityEngine)"]
         loader["PoolLoader<br/>strict JSON"]
         sel["Selection<br/>seeded draw"]

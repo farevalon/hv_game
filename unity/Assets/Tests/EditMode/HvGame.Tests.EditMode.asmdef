@@ -5,6 +5,7 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "HvGame.Rules",
+        "HvGame.SceneData",
         "HvGame.Game",
         "Unity.InputSystem"
     ],

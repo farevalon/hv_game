@@ -7,13 +7,14 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HvGame.Rules", "HvGame.Rule
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HvGame.Rules.Tests", "HvGame.Rules.Tests\HvGame.Rules.Tests.csproj", "{99AB7526-164E-4766-B6CA-56FE72EAD0B1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HvGame.SceneData", "HvGame.SceneData\HvGame.SceneData.csproj", "{DACF4C40-BC85-4084-92E1-081A8CB58992}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HvGame.SceneData.Tests", "HvGame.SceneData.Tests\HvGame.SceneData.Tests.csproj", "{9503C3C5-F4A8-4307-8EAD-6911CA0322C0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
 		Release|Any CPU = Release|Any CPU
-	EndGlobalSection
-	GlobalSection(SolutionProperties) = preSolution
-		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{BA30C546-02B3-4130-8553-C9199750091A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
@@ -24,5 +25,16 @@ Global
 		{99AB7526-164E-4766-B6CA-56FE72EAD0B1}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{99AB7526-164E-4766-B6CA-56FE72EAD0B1}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{99AB7526-164E-4766-B6CA-56FE72EAD0B1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DACF4C40-BC85-4084-92E1-081A8CB58992}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DACF4C40-BC85-4084-92E1-081A8CB58992}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DACF4C40-BC85-4084-92E1-081A8CB58992}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DACF4C40-BC85-4084-92E1-081A8CB58992}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9503C3C5-F4A8-4307-8EAD-6911CA0322C0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9503C3C5-F4A8-4307-8EAD-6911CA0322C0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9503C3C5-F4A8-4307-8EAD-6911CA0322C0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9503C3C5-F4A8-4307-8EAD-6911CA0322C0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
 	EndGlobalSection
 EndGlobal

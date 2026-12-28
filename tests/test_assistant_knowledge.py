@@ -112,12 +112,12 @@ def test_export_writes_only_the_cases(tmp_path, pool, capsys):
     assert sorted(p.name for p in (tmp_path / "StreamingAssets").iterdir()) == ["cases.json"]
 
 
-def test_main_build_writes_only_the_two_pool_files(monkeypatch, tmp_path):
+def test_main_build_writes_only_the_pool_and_scene_files(monkeypatch, tmp_path):
     import main as entry
 
     monkeypatch.setattr(entry, "EXPORT_PATH", tmp_path / "web" / "cases.json")
     monkeypatch.setattr(entry, "UNITY_EXPORT_PATH", tmp_path / "unity" / "cases.json")
-    assert [p.name for p in entry.build()] == ["cases.json", "cases.json"]
+    assert [p.name for p in entry.build()] == ["cases.json", "cases.json", "scene.json"]
     assert sorted(p.name for p in (tmp_path / "web").iterdir()) == ["cases.json"]
 
 
