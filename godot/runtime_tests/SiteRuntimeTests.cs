@@ -102,7 +102,7 @@ namespace HvGame.RuntimeTests
             foreach (var mesh in meshes)
             {
                 AssertThat(mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off).OverrideFailureMessage($"{mesh.Name} casts a shadow").IsTrue();
-                AssertThat(mesh.GetAabb().Size.X).OverrideFailureMessage($"{mesh.Name} is empty").IsGreater(20);
+                AssertThat(mesh.GetAabb().Size.X).OverrideFailureMessage($"{mesh.Name} is empty").IsGreater(4);
             }
             view.Show(QualityLevel.Low);
             AssertThat(view.Extras.Visible).IsFalse();

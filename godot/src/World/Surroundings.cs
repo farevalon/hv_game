@@ -38,7 +38,16 @@ namespace HvGame.World
         /// <summary>The hedge stands this far from the middle of the site, metres: before the trees, so that they do not end in the haze.</summary>
         public const double HedgeM = 57;
 
-        private const uint Wall = 0xb9b4a6, Plinth = 0x77756f, Roof = 0x5b5f61;
+        private const uint Wall = 0xf2eee4, Plinth = 0x9a9890, Roof = 0x9a9c9b, RoofEdge = 0x7d8182, Door = 0xa9b0b0, Slit = 0x4f5455;
+
+        /// <summary>The slits of the building's ventilation grille and of its door.</summary>
+        private const int Slits = 9;
+
+        /// <summary>Houses and barns far beyond the hedge: direction and distance from the middle of the site, half length and half width, metres, and the turn.</summary>
+        private static readonly (double Degrees, double Far, double Length, double Width, double Turn, uint Wall, uint Roof)[] Farm =
+        {
+            (201, 79, 7, 4.2, 0.4, 0x9d9584, 0x7a4636), (207.5, 84, 9, 5, 1.2, 0x83745f, 0x5f5f5e), (327, 78, 6.5, 4, -0.5, 0xa39b8b, 0x74412f),
+        };
 
         /// <summary>A tree or bush: where it stands, its height and the radius of its crown, metres.</summary>
         public readonly record struct Plant(double X, double Z, double HeightM, double RadiusM, bool Conifer);
@@ -110,10 +119,7 @@ namespace HvGame.World
                     for (var k = 0; k <= nz; k++)
                     {
                         var (x, z) = (f.X0 + (f.X1 - f.X0) * i / nx, f.Z0 + (f.Z1 - f.Z0) * k / nz);
-                        var dry = Math.Clamp(1.5 * Noise(x / 19, z / 19, 51) + 0.5 * Noise(x / 7, z / 7, 52) - 0.55, 0, 1);
-                        var tone = (0.88 + 0.24 * Noise(x / 31, z / 31, 53)) / (GrassMean * PatchMean);
-                        mesh.Corner(new Vector3((float)x, (float)GrassY, (float)z), Vector3.UnitY,
-                            Vector3.Lerp(SceneryMesh.Colour(Grass, tone), SceneryMesh.Colour(DryGrass, tone), (float)dry),
+                        mesh.Corner(new Vector3((float)x, (float)GrassY, (float)z), Vector3.UnitY, GrassAt(x, z) / (float)(GrassMean * PatchMean),
                             new Vector2((float)(x / GrassTileM), (float)(z / GrassTileM)));
                     }
                 }
@@ -127,6 +133,48 @@ namespace HvGame.World
                     }
                 }
             }
+        }
+
+        /// <summary>The grass's own colour at a place, linear: dry in patches.</summary>
+        private static Vector3 GrassAt(double x, double z)
+        {
+            var dry = Math.Clamp(1.5 * Noise(x / 19, z / 19, 51) + 0.5 * Noise(x / 7, z / 7, 52) - 0.55, 0, 1);
+            return Vector3.Lerp(SceneryMesh.Colour(Grass), SceneryMesh.Colour(DryGrass), (float)dry) * (float)(0.88 + 0.24 * Noise(x / 31, z / 31, 53));
+        }
+
+        /// <summary>
+        /// Adds the ragged edges of the grass where it meets the gravel, and the thin grass between the wheel tracks of the
+        /// road. They lie on the gravel beside the grass, so nothing flickers.
+        /// </summary>
+        public void DrawEdges(SceneryMesh mesh)
+        {
+            const float half = 0.7f, deep = 0.32f; // metres
+            var (rim, i) = (_half + GravelRimM, 0);
+            void Along(double x0, double z0, double x1, double z1, Vector3 towards, IReadOnlyList<PlantPictures.Region> pictures, double least)
+            {
+                var (from, to) = (new Vector3((float)x0, 0, (float)z0), new Vector3((float)x1, 0, (float)z1));
+                var count = (int)Math.Ceiling(Vector3.Distance(from, to) / (2 * half));
+                var step = (to - from) / count;
+                for (var k = 0; k < count; k++, i++)
+                {
+                    var middle = from + step * (k + 0.5f) + towards * (pictures == PlantPictures.Fringes ? deep - 0.02f : 0.35f * (float)(Random(i, 92) - 0.5));
+                    if (Random(i, 91) >= least)
+                    {
+                        Vector3 Colour(Vector3 p) => GrassAt(p.X, p.Z) / (float)GrassMean;
+                        var picture = pictures[k % pictures.Count];
+                        mesh.Flat(middle + Vector3.UnitY * 0.012f, step / 2, towards * deep, picture, Colour(from + step * k), Colour(from + step * (k + 1)));
+                    }
+                }
+            }
+            var (left, right) = (_gateX - RoadW / 2, _gateX + RoadW / 2);
+            Along(-rim, -rim, rim, -rim, Vector3.UnitZ, PlantPictures.Fringes, 0);
+            Along(-rim, -rim, -rim, rim, Vector3.UnitX, PlantPictures.Fringes, 0);
+            Along(rim, -rim, rim, rim, -Vector3.UnitX, PlantPictures.Fringes, 0);
+            Along(-rim, rim, left, rim, -Vector3.UnitZ, PlantPictures.Fringes, 0);
+            Along(right, rim, rim, rim, -Vector3.UnitZ, PlantPictures.Fringes, 0);
+            Along(left, rim, left, HedgeM + 8, Vector3.UnitX, PlantPictures.Fringes, 0);
+            Along(right, rim, right, HedgeM + 8, -Vector3.UnitX, PlantPictures.Fringes, 0);
+            Along(_gateX, rim + 1, _gateX, HedgeM + 8, Vector3.UnitX, PlantPictures.Strips, 0.25);
         }
 
         /// <summary>
@@ -246,15 +294,76 @@ namespace HvGame.World
             return new Vector3((float)(bright * (0.86 + 0.14 * dry)), (float)bright, (float)(bright * (0.95 - 0.15 * dry)));
         }
 
-        /// <summary>Adds the building to <paramref name="mesh"/>.</summary>
+        /// <summary>
+        /// Adds the building's plinth, roof, steel door and ventilation grille to <paramref name="mesh"/>, and the far houses. The
+        /// door has no handle, lock or sign: nothing there is for the trainee.
+        /// </summary>
         public void Draw(SceneryMesh mesh)
         {
             var (min, max) = (Building.Min, Building.Max);
-            mesh.Box(min, max with { Y = 0.35f }, SceneryMesh.Colour(Plinth));
-            mesh.Box(min with { Y = 0.35f } + new Vector3(0.05f, 0, 0.05f), max - new Vector3(0.05f, 0, 0.05f), SceneryMesh.Colour(Wall));
-            var (low, high) = (min with { Y = max.Y } - new Vector3(0.35f, 0, 0.35f), max + new Vector3(0.35f, 0.22f, 0.35f));
-            mesh.Box(low, high, SceneryMesh.Colour(Roof));
-            mesh.Quad(low, low with { X = high.X }, high with { Y = low.Y }, low with { Z = high.Z }, -Vector3.UnitY, SceneryMesh.Colour(Roof, 0.6));
+            mesh.Box(min, max with { Y = PlinthM }, SceneryMesh.Colour(Plinth));
+            var (low, high) = (min with { Y = max.Y } - new Vector3(0.35f, 0, 0.35f), max + new Vector3(0.35f, 0.16f, 0.35f));
+            mesh.Box(low, high, SceneryMesh.Colour(RoofEdge));
+            mesh.Box(low with { Y = high.Y } - new Vector3(0.04f, 0, 0.04f), high + new Vector3(0.04f, 0.06f, 0.04f), SceneryMesh.Colour(Roof)); // the cover's edge
+            mesh.Quad(low, low with { X = high.X }, high with { Y = low.Y }, low with { Z = high.Z }, -Vector3.UnitY, SceneryMesh.Colour(RoofEdge, 0.7));
+            var x = min.X;
+            Leaf(mesh, x, new Vector2(2.0f, 3.0f), PlinthM - 0.2f, 2.3f, 0.35f);  // the door, with a louvre at its foot
+            Leaf(mesh, x, new Vector2(-1.5f, -0.3f), 1.75f, 2.45f, 0.7f); // the grille
+            mesh.Box(new Vector3(x - 0.02f, 0, -2.05f), new Vector3(x + 0.07f, max.Y, -1.96f), SceneryMesh.Colour(RoofEdge)); // the rain pipe
+            foreach (var h in Farm)
+            {
+                var (sin, cos) = Math.SinCos(h.Degrees * Math.PI / 180);
+                var (turn, side) = ((float)Math.Sin(h.Turn), (float)Math.Cos(h.Turn));
+                mesh.House(new Vector3((float)(h.Far * sin), 0, (float)(h.Far * cos)), new Vector3(turn, 0, side), (float)h.Length, (float)h.Width, 4.4f, 3f,
+                    SceneryMesh.Colour(h.Wall), SceneryMesh.Colour(h.Roof));
+            }
+        }
+
+        /// <summary>How much lighter the plaster is than the slabs' concrete (0.2).</summary>
+        public const float WallGain = 3.6f;
+
+        private const float PlinthM = 0.35f;
+
+        /// <summary>A steel leaf in a frame on the wall that faces the site, between two z; its lowest <paramref name="louvre"/> metres have slits.</summary>
+        private static void Leaf(SceneryMesh mesh, float wall, Vector2 z, float bottom, float top, float louvre)
+        {
+            var (frame, leaf) = (SceneryMesh.Colour(RoofEdge), SceneryMesh.Colour(Door));
+            mesh.Box(new Vector3(wall - 0.03f, bottom - 0.06f, z.X - 0.07f), new Vector3(wall + 0.06f, top + 0.07f, z.Y + 0.07f), frame);
+            mesh.Box(new Vector3(wall - 0.045f, bottom, z.X), new Vector3(wall + 0.06f, top, z.Y), leaf);
+            var (from, step) = (bottom + 0.06f, (louvre - 0.06f) / Slits);
+            for (var i = 0; i < Slits; i++)
+            {
+                var (y0, y1, x) = (from + i * step, from + (i + 0.55f) * step, wall - 0.047f);
+                mesh.Quad(new Vector3(x, y0, z.X + 0.1f), new Vector3(x, y0, z.Y - 0.1f), new Vector3(x, y1, z.Y - 0.1f), new Vector3(x, y1, z.X + 0.1f), -Vector3.UnitX, SceneryMesh.Colour(Slit));
+            }
+        }
+
+        /// <summary>Adds the building's plastered walls, with places in the texture in metres; they are darker at the foot and below the roof.</summary>
+        public void DrawWalls(SceneryMesh mesh)
+        {
+            var (min, max) = (Building.Min + new Vector3(0.05f, 0, 0.05f), Building.Max - new Vector3(0.05f, 0, 0.05f));
+            var heights = new[] { (PlinthM, 0.72f), (0.75f, 0.94f), (2.5f, 1f), (max.Y - 0.25f, 0.92f), (max.Y, 0.62f) };
+            var corners = new[] { new Vector2(min.X, min.Z), new Vector2(max.X, min.Z), new Vector2(max.X, max.Z), new Vector2(min.X, max.Z) };
+            for (var side = 0; side < 4; side++)
+            {
+                var (a, b) = (corners[side], corners[(side + 1) % 4]);
+                var normal = new Vector3((b - a).Y, 0, -(b - a).X) / Vector2.Distance(a, b);
+                var first = mesh.Vertices.Count;
+                foreach (var (y, light) in heights)
+                {
+                    foreach (var p in new[] { a, b })
+                    {
+                        var at = new Vector3(p.X, y, p.Y);
+                        mesh.Corner(at, normal, SceneryMesh.Colour(Wall) * light, MetricUv.Flat(at, normal));
+                    }
+                }
+                for (var row = 0; row + 1 < heights.Length; row++)
+                {
+                    var i = first + 2 * row;
+                    mesh.Triangle(i, i + 1, i + 3);
+                    mesh.Triangle(i, i + 3, i + 2);
+                }
+            }
         }
 
         private IEnumerable<Plant> PlantTrees()
@@ -268,12 +377,16 @@ namespace HvGame.World
                 var conifer = Random(i, 7) < 0.4;
                 var height = (conifer ? 9 : 7) + 4 * Random(i, 8);
                 var tree = new Plant(far * Math.Sin(angle), far * Math.Cos(angle), height, height * (conifer ? 0.21 : 0.34 + 0.1 * Random(i, 9)), conifer);
-                if (IsClear(tree))
+                if (IsClear(tree) && !HidesAHouse(tree))
                 {
                     yield return tree;
                 }
             }
         }
+
+        private static bool HidesAHouse(Plant p) => Farm.Any(h =>
+            Math.Abs(Math.IEEERemainder(Math.Atan2(p.X, p.Z) - h.Degrees * Math.PI / 180, 2 * Math.PI)) * h.Far < h.Length + p.RadiusM
+            && Math.Sqrt(p.X * p.X + p.Z * p.Z) < h.Far + h.Length + p.RadiusM);
 
         private IEnumerable<Plant> PlantBushes()
         {
@@ -294,6 +407,11 @@ namespace HvGame.World
 
         private IEnumerable<Plant> PlantHedge()
         {
+            // The road turns away behind the hedge: pieces across it close the view.
+            for (var i = 0; i < 4; i++)
+            {
+                yield return new Plant(_gateX - 7.5 + 5 * i, HedgeM + 11 + Random(i, 74), 3.2 + Random(i, 75), 3.6, false);
+            }
             const int count = 74;
             var towers = PowerLines.Feeder().Towers.Concat(PowerLines.Background().Towers).ToList();
             for (var i = 0; i < 2 * count; i++)

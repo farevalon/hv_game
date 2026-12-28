@@ -430,7 +430,7 @@ namespace HvGame.Ui
         /// <summary>The Close button.</summary>
         public Button Close { get; }
 
-        /// <summary>The single-line diagram, as on the kiosk's screen; the same follows in words below it.</summary>
+        /// <summary>The single-line diagram, as on the kiosk's screen; the same follows in words below it, without the title.</summary>
         public ScadaDiagram Diagram { get; } = new ScadaDiagram
         {
             CustomMinimumSize = new Vector2(0, 470), SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -462,7 +462,6 @@ namespace HvGame.Ui
         {
             UiTheme.Clear(Body);
             _blinking.Clear();
-            Line(view.Title, UiTheme.FontTitle - 6);
             Line(view.Status, UiTheme.FontBody, "accent-current");
             Line(ScadaView.Legend, UiTheme.FontSmall, "text-muted");
             foreach (var row in view.Rows)

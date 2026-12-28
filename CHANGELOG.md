@@ -51,11 +51,17 @@ All notable changes to this project are documented here. The format follows
 - T-385: the grass is a mid green in daylight, slightly dry in places, instead of nearly black.
 - T-385: trees and bushes have leaves, irregular crowns and a sunlit side, and tall grass grows along the gravel. A hedge
   in front of the trees hides the hard white band where the land ended in the haze. Low quality leaves out the bushes and the tall grass.
+- T-385: three layers of hills with fields on the horizon and a few far roofs; the clouds have a clearer sunlit side.
+- T-385: the grass ends in a ragged edge along the gravel and the road, with a thin strip between the wheel tracks.
+- T-385: the auxiliary building has plastered walls, a plinth, a roof edge, a ventilation grille and a plain steel door.
+- T-385: the walkway slabs are calmer, without the hard dark dirt spots.
+- T-376: the SCADA full view no longer repeats its title below the diagram.
 
 #### Fixed
 
 - T-385: the fence's wire mesh had a hole that repeated every half metre and showed as a grid of dark dots before the
   grass. The mesh is now whole.
+- T-376: on the SCADA diagram the label "LV panel (kiosk)" no longer touches the symbol of T2.
 
 ### Godot: lines, cables and the land outside the fence (T-380)
 

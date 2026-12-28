@@ -504,8 +504,10 @@ screenshots.
       the blade). `ConnectionView` adds them before the meshes are joined. **A new station with a conductor or a handle
       needs an entry**: `ConnectionTests` fail for every end of a conductor, cable or rod that meets nothing.
     - `src/World/Surroundings.cs`: grass, road, trees, bushes and the auxiliary building with T2 and the 240 V busbar.
-      `SurroundingsView` draws them and the lines as five meshes with a colour per corner (`SceneryMesh`), without
+      `SurroundingsView` draws them and the lines as six meshes with a colour per corner (`SceneryMesh`), without
       shadows; low quality hides `Extras` (bushes, tall grass, 110 kV line), `--off=surroundings` everything outside.
+      The building's walls use the slabs' concrete texture, lighter; its door has no handle, lock or sign, because nothing outside
+      the fence is for the trainee. Hills and fields are painted in `SkyImage`, down to the horizon.
       Plants are cards with a picture that `PlantPictures` paints leaf by leaf (T-385); their normals bulge, so the sun
       lights one side. The colours of the grass are divided by the mean of its two textures (`GrassMean`, `PatchMean`),
       and `SceneLightTests` compares the shown green with the gravel. No image files are involved.

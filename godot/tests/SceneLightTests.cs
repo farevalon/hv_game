@@ -22,7 +22,7 @@ public class SceneLightTests
     private static readonly Lighting Now = new(SceneLight.SunStrength, SceneLight.SkyShare, SceneLight.Fill, SceneLight.Specular);
 
     // sRGB texels of godot/textures/<set>/<set>_albedo.jpg: the 5th, 50th and 95th percentile by brightness.
-    private static readonly uint[] Walkway = { 0x5c503f, 0x7d7260, 0x8c8471 };
+    private static readonly uint[] Walkway = { 0x6a5f4d, 0x7a705e, 0x877d6b };
     private static readonly uint[] Concrete = { 0x706454, 0x78715e, 0x867a6a };
     private static readonly uint[] Gravel = { 0x98948b, 0xa9a79b, 0xcdc9bd };
     private static readonly uint[] Galvanised = { 0x7b8590, 0x7e8894, 0x828c98 };
