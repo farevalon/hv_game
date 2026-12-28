@@ -51,7 +51,17 @@ DEFAULT_TIMEOUT_S = 300
 DEFAULT_PLAYTHROUGH_TIMEOUT_S = 600
 MIN_WALK_M = 0.3
 """Metres the play-through must walk with W held (1.5 s at 2.2 m/s is 3.3 m unblocked), as webgl_playthrough.mjs."""
-REQUIRED_SHOTS = ("01-start.png", "02-walk.png", "03-station.png", "99-report.png")
+REQUIRED_SHOTS = (
+    "01-start.png",
+    "02-walk.png",
+    "03-station.png",
+    "03a-question.png",
+    "03b-inventory.png",
+    "05-emergency.png",
+    "06-scada.png",
+    "07-task-panel.png",
+    "99-report.png",
+)
 SHOT_SIZE = (1280, 720)
 """Pixels of every screenshot: project.godot's window size (T-362)."""
 WALK_LINE = re.compile(r"^\[Play\] walked (?P<m>\d+(?:\.\d+)?) m", re.M)
