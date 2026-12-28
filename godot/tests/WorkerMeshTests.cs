@@ -171,7 +171,8 @@ namespace HvGame.GodotTests
             foreach (var (name, pose) in Poses().Where(p => p.Item1.StartsWith("casualty")))
             {
                 var lowest = Meshes.Values.SelectMany(m => m.After).Min(p => Posed(p.Points, p.Joints, p.Weights, pose).Min(v => v.Y));
-                Assert.That(lowest, Is.EqualTo(0).Within(0.012), name);
+                // Lying, the torso and limbs rest on the ground and a finger may press in, as in CasualtyRigTests.
+                Assert.That(lowest, Is.InRange(-0.03, 0.012), name);
             }
         }
 
