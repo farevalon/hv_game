@@ -156,10 +156,20 @@ namespace HvGame.Ui
                 c?.Briefing ?? "",
                 steps,
                 c == null || c.Needs.Count == 0 ? "" : "Needs: " + string.Join(", ", c.Needs.Select(n => n.Label)),
-                c?.Hint ?? "",
+                HintOf(c),
                 c?.Emergency ?? false,
                 clock,
                 emergencyClock);
+        }
+
+        /// <summary>
+        /// The rules' hint, but nothing for "Press I and equip: ." (game.js <c>groundHint</c>): with every item on, that
+        /// step is done as soon as the inventory closes, and until then the sentence names no item.
+        /// </summary>
+        private static string HintOf(CurrentCase? current)
+        {
+            var hint = current?.Hint ?? "";
+            return hint.EndsWith(": .", StringComparison.Ordinal) ? "" : hint;
         }
 
         /// <summary>The mark of <paramref name="status"/> (○ for an unknown one).</summary>

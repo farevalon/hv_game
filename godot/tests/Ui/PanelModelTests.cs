@@ -171,6 +171,22 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void TheEquipHintNeverNamesNothing()
+        {
+            var game = TestRuns.Pair("C04");
+            game.StepIndex = game.Kase!.Steps.FindIndex(s => s is EquipStep);
+            var step = (EquipStep)game.Step!;
+            string Hint() => TaskPanelView.Of(TaskPanel.Model(game, new FloorPoint(0, 0))).Hint;
+            Assert.That(Hint(), Does.StartWith("Press I and equip: ").And.Contain(game.Items[step.Items[0]].Label));
+            foreach (var id in step.Items)
+            {
+                game.ToggleItem(id);
+            }
+            Assert.That(game.Hint(0, 0), Is.EqualTo("Press I and equip: ."), "the rules' text (game.js), until play goes on");
+            Assert.That(Hint(), Is.Empty);
+        }
+
+        [Test]
         public void ScadaViewHasRowsAndAnAlarmHeading()
         {
             var game = TestRuns.Pair();
@@ -180,7 +196,9 @@ namespace HvGame.GodotTests
             foreach (var row in view.Rows)
             {
                 Assert.That(Palette.Styles.ContainsKey(row.SwatchClass.Split(' ')[0]), Is.True, row.SwatchClass);
+                Assert.That(game.Pool.Voltages.Values.Select(v => v.Label), Does.Contain(row.Voltage), "the label, not the key");
             }
+            Assert.That(view.Row("bus24")!.Voltage, Is.EqualTo("24 kV"));
         }
 
         [Test]
