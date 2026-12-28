@@ -215,6 +215,10 @@ namespace HvGame.Ui
                 : "";
             var nearest = update?.Nearest;
             var zone = HudFormat.ZoneOf(nearest?.Zone);
+            if (game.Dying || game.GameOver)
+            {
+                (nearest, zone) = (null, HudFormat.Electrocuted); // the zone of the lying body says nothing, least of all SAFE
+            }
             var clock = game.Clock;
             string Label(string id) => game.Items.TryGetValue(id, out var item) ? item.Label : id;
             var slots = game.ToolSlots;
@@ -271,6 +275,10 @@ namespace HvGame.Ui
         private static readonly ZoneView Vicinity = new ZoneView(
             "vicinity", "hatch", "⚠", "VICINITY ZONE: keep out unless your task needs it (PPE)");
         private static readonly ZoneView Live = new ZoneView("live", "crosshatch", "⛔", "LIVE WORKING ZONE!");
+
+        /// <summary>From the electrocution to the respawn, and after the last life.</summary>
+        public static readonly ZoneView Electrocuted = new ZoneView("live", "crosshatch", "⛔", "ELECTROCUTED");
+
         private static readonly ZoneView None = new ZoneView("none", "dotted", "", "none in range");
 
         /// <summary>palette.js <c>zoneStyle</c>: the view of a zone; null (no live part in range) is "none".</summary>

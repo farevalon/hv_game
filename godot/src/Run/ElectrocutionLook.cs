@@ -31,7 +31,7 @@ namespace HvGame.Run
 
     /// <summary>
     /// The electrocution sequence in the scene as a function of the seconds since its start, pure: the arc and its light,
-    /// the body and the camera. Everything that changes brightness (arc, light, the body's glow) is
+    /// the body and the camera. Everything that pulses (light, the body's glow) is
     /// <see cref="FlashSchedule.Opacity"/>, so it pulses together with the full-view flash: at most 2.5 flashes a second, or
     /// one steady fade with "Reduce flashing" (WCAG 2.3.1). v1's body flickers at random each frame; that is left out.
     /// </summary>
@@ -43,11 +43,17 @@ namespace HvGame.Run
         /// <summary>The arc ends this far above the feet (main.js: the chest).</summary>
         public const double ChestM = 1.25;
 
-        /// <summary>Intensity of the arc's light at full brightness (scene.js: 70), in three.js' units.</summary>
-        public const double LightIntensity = 70;
+        /// <summary>
+        /// The arc's light at full brightness, in Godot's units (1 shows a white face as white): it lights the
+        /// surroundings up without bleaching them (v1's 70 at 12 m turned cabinet, ground and worker white).
+        /// </summary>
+        public const double LightEnergy = 0.5;
 
         /// <summary>Reach of the arc's light, metres.</summary>
-        public const double LightRangeM = 12;
+        public const double LightRangeM = 5;
+
+        /// <summary>Strength of the glow over the body: the worker's clothes stay recognisable.</summary>
+        public const double BodyGlow = 0.25;
 
         /// <summary>Bolts of the arc; the first is the thick one.</summary>
         public const int Bolts = 3;
@@ -58,28 +64,38 @@ namespace HvGame.Run
         /// <summary>How far the body is thrown back, metres.</summary>
         public const double ThrownBackM = 1.1;
 
-        /// <summary>Brightness of the arc, its light and the body's glow at <paramref name="t"/>.</summary>
+        /// <summary>Brightness of the arc's light and the body's glow at <paramref name="t"/>.</summary>
         public static double ArcLevel(double t, bool reduced) => FlashSchedule.Opacity(t, reduced, ArcSeconds);
 
-        /// <summary>Core and glow radius of bolt <paramref name="bolt"/>.</summary>
-        public static (float Core, float Glow) Radius(int bolt) => bolt == 0 ? (0.018f, 0.06f) : (0.009f, 0.03f);
+        /// <summary>
+        /// Opacity of the bolts at <paramref name="t"/>: they stand steadily for the arc's whole time and fade out once, so
+        /// that they can be seen between the pulses of the flash and add no flash of their own.
+        /// </summary>
+        public static double BoltLevel(double t, bool reduced) => t < 0 || t >= ArcSeconds ? 0
+            : reduced ? ArcLevel(t, true) / FlashSchedule.ReducedPeak : Math.Min(1, (ArcSeconds - t) / 0.15);
+
+        /// <summary>Radius of the bright core and of the blue-violet edge of bolt <paramref name="bolt"/>.</summary>
+        public static (float Core, float Edge) Radius(int bolt) => bolt == 0 ? (0.02f, 0.05f) : (0.011f, 0.03f);
 
         /// <summary>
-        /// The corners of bolt <paramref name="bolt"/> from the live part to the chest in its jagged shape number
-        /// <paramref name="shape"/> (<see cref="FlashSchedule.BoltShape"/>); the ends are exact.
+        /// The corners of bolt <paramref name="bolt"/> in its jagged shape number <paramref name="shape"/>
+        /// (<see cref="FlashSchedule.BoltShape"/>). It starts exactly at the live part; the first ends at the chest, the
+        /// others bow out to either side and end at the arms, so that the worker's body does not cover them from behind.
         /// </summary>
         public static Vector3[] Bolt(Vector3 from, Vector3 to, int bolt, int shape)
         {
             var random = new Random(shape * Bolts + bolt + 1);
-            var jag = Vector3.Distance(from, to) * (bolt == 0 ? 0.08f : 0.14f);
+            var away = Vector3.Cross(to - from, Vector3.UnitY);
+            var side = (away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : Vector3.UnitX) * (bolt switch { 0 => 0, 1 => 1, _ => -1 });
+            var end = to + side * 0.24f;
+            var jag = Math.Max(0.12f, Vector3.Distance(from, to) * 0.14f);
             var points = new Vector3[Segments + 1];
             for (var i = 0; i <= Segments; i++)
             {
-                points[i] = Vector3.Lerp(from, to, (float)i / Segments);
-                if (i > 0 && i < Segments)
-                {
-                    points[i] += jag * new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f);
-                }
+                var s = (float)i / Segments;
+                points[i] = i == 0 ? from : i == Segments ? end
+                    : Vector3.Lerp(from, end, s) + side * (0.25f * MathF.Sin(MathF.PI * s))
+                        + jag * new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f);
             }
             return points;
         }

@@ -38,9 +38,10 @@ namespace HvGame.GodotTests
                 var red = violation.Tick(1.0 / fps, reduced, dying);
                 var frame = overlay.Tick(1.0 / fps, dying, dying ? Death - elapsed : 0, false);
                 var arc = dying ? ElectrocutionLook.ArcLevel(elapsed, reduced) : 0;
+                var bolt = dying ? ElectrocutionLook.BoltLevel(elapsed, reduced) : 0;
                 var glow = dying ? ElectrocutionLook.Body(elapsed, FallPlan.Free(0), reduced).Glow : 0;
                 var lamp = alarms && AlarmBlink.On(t, reduced, dying) ? 0.15 : 0;
-                var v = red + scene * (frame.Flash * frame.FlashAlpha + 0.5 * arc + 0.2 * glow) + lamp;
+                var v = red + scene * (frame.Flash * frame.FlashAlpha + 0.5 * arc + 0.2 * glow) + 0.2 * bolt + lamp;
                 while (values.Count <= (i + 1) * 1000.0 / fps)
                 {
                     values.Add(v);
@@ -126,20 +127,34 @@ namespace HvGame.GodotTests
         }
 
         [Test]
-        public void TheBoltsJoinThePartAndTheChest()
+        public void TheBoltsStandSteadilyAndFadeOnce([Values] bool reduced)
         {
-            var (from, to) = (new Vector3(1, 3, -2), new Vector3(2, 1.25f, 0));
-            for (var bolt = 0; bolt < ElectrocutionLook.Bolts; bolt++)
+            var levels = Enumerable.Range(-1, 3300).Select(i => ElectrocutionLook.BoltLevel(i * Step, reduced)).ToList();
+            Assert.That(Transitions(levels), Has.Count.EqualTo(2), "they appear and go once");
+            Assert.That(levels.Max(), Is.EqualTo(1).Within(0.02), "readable");
+            Assert.That(ElectrocutionLook.LightEnergy + 0.95, Is.LessThan(1.5), "with the daylight it does not bleach a grey housing");
+        }
+
+        [Test]
+        public void TheBoltsReachFromThePartToTheWorkerAndPassOnBothSides()
+        {
+            foreach (var (from, to) in new[]
             {
-                var a = ElectrocutionLook.Bolt(from, to, bolt, 0);
-                Assert.That((a[0], a[^1], a.Length), Is.EqualTo((from, to, ElectrocutionLook.Segments + 1)));
-                Assert.That(ElectrocutionLook.Bolt(from, to, bolt, 0), Is.EqualTo(a), "a shape stays while it is shown");
-                Assert.That(ElectrocutionLook.Bolt(from, to, bolt, 1), Is.Not.EqualTo(a));
-                for (var i = 0; i < a.Length; i++)
+                (new Vector3(1, 3, -2), new Vector3(2, 1.25f, 0)), (new Vector3(0, 1.3f, -0.3f), new Vector3(0, 1.25f, 0)),
+                (new Vector3(0, 3, 0), new Vector3(0, 1.25f, 0)),
+            })
+            {
+                var middle = new List<Vector3>();
+                for (var bolt = 0; bolt < ElectrocutionLook.Bolts; bolt++)
                 {
-                    Assert.That(Vector3.Distance(a[i], Vector3.Lerp(from, to, i / (float)ElectrocutionLook.Segments)),
-                        Is.LessThan(0.14f * Vector3.Distance(from, to)));
+                    var a = ElectrocutionLook.Bolt(from, to, bolt, 0);
+                    Assert.That((a[0], a.Length), Is.EqualTo((from, ElectrocutionLook.Segments + 1)));
+                    Assert.That(Vector3.Distance(a[^1], to), Is.LessThan(bolt == 0 ? 1e-6f : 0.25f), "the chest or an arm");
+                    Assert.That(ElectrocutionLook.Bolt(from, to, bolt, 0), Is.EqualTo(a), "a shape stays while it is shown");
+                    Assert.That(ElectrocutionLook.Bolt(from, to, bolt, 1), Is.Not.EqualTo(a));
+                    middle.Add(a.Aggregate((p, q) => p + q) / a.Length);
                 }
+                Assert.That(Vector3.Distance(middle[1], middle[2]), Is.GreaterThan(0.35f), "one on either side");
             }
         }
     }

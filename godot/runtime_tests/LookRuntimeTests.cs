@@ -129,7 +129,7 @@ namespace HvGame.RuntimeTests
                 brightest = Mathf.Max(brightest, world.Effects.Electrocution.Light.Visible ? world.Effects.Electrocution.Light.LightEnergy : 0);
             }
             AssertThat(arcs).IsGreater(5);
-            AssertThat(brightest).IsGreater(5f);
+            AssertThat(brightest).IsGreater(0.3f);
             await Until(world, ElectrocutionLook.DownSeconds);
             AssertThat(world.Effects.Electrocution.Arc.Visible).IsFalse();
             AssertThat(world.Effects.Electrocution.Light.Visible).IsFalse();
