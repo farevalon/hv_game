@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot display fixes (T-360, T-361, T-362, first part of T-348)
+
+#### Fixed
+
+- T-361: station housings no longer render plain white. The textures were in the export all along; the light was too
+  strong: v1's intensities were not converted to Godot's units (three.js divides by π), Godot's default tone mapping
+  white point brightened everything by 28 %, and the Compatibility renderer adds the shadow-casting sun after the sRGB
+  encoding. `SceneLight.cs` holds v1's values and the conversion, checked by a model of both renderers that also
+  reproduces the old white housings and the measured sky.
+
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
 
 #### Added

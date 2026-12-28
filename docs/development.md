@@ -417,6 +417,12 @@ dotnet test tests           # pure tests: pool, one trace, site/station plans vs
   (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
   `--screenshot=<file.png>` (saves the start view and `<file>-station.png`, then quits). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
+- Light (T-361): `src/World/SceneLight.cs` holds scene.js's light and tone mapping values and converts them for the
+  Compatibility renderer: intensity / π, the exposure for the same ACES input, a white point that divides by 1, and
+  0.475 of the sun's energy, because the renderer adds a shadow-casting light after the sRGB encoding (its only
+  approximation: sunlit surfaces are within 21 of 255 of v1's, the walkway being the brightest; shade is exact).
+  `SceneLightTests` compute both renderers' colours, `tests/test_godot_lighting.py` compares the values with scene.js.
+  Change the values there and not by eye from a screenshot.
 - Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
   `export_credentials.cfg`, which is gitignored.

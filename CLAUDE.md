@@ -289,7 +289,8 @@ Two halves joined by one JSON file:
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
   `src/World/`: `SitePlan` (Unity's twin: ground, fence 2.0 m with the gate at `layout.start`, route, the unfenced
   transformer, props; `BackgroundLive()` equals the traces' background), `SiteDimensions` (scene.js sizes, each naming
-  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), and the builders
+  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), `SceneLight` (scene.js's light and
+  tone mapping values with their conversion to Godot's units, T-361; change with scene.js, never tune by eye), and the builders
   `SiteBuilder`, `Shapes`, `Materials` (StandardMaterial3D per look, v1's CC0 sets from `res://assets` with world
   triplanar mapping at the set's tile size, plain grey if the copy is missing), `AimArea` (an Area3D on layer 2
   carrying the rules' `Hit`, non-monitorable: rays find it), `PhysicsLayers` (pure: Solid 1, Aim 2, Player 4,

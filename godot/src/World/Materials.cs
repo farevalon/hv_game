@@ -23,6 +23,10 @@ namespace HvGame.World
         public static Color Srgb(uint rgb, float alpha = 1f) =>
             new Color(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, alpha);
 
+        /// <summary>A Godot colour (sRGB) of linear RGB; components may exceed 1 (tints, lights).</summary>
+        public static Color FromLinear((double R, double G, double B) rgb) =>
+            new Color((float)rgb.R, (float)rgb.G, (float)rgb.B).LinearToSrgb();
+
         /// <summary>True if <paramref name="file"/> (relative to <see cref="AssetsRoot"/>) can be loaded.</summary>
         public static bool AssetExists(string file) => ResourceLoader.Exists(AssetsRoot + file);
 
@@ -67,7 +71,7 @@ namespace HvGame.World
                 if (Surfaces.LinearTint(surface) is { } tint)
                 {
                     // Components above 1 are allowed: the colour only multiplies the texture (scene.js greyTint).
-                    m.AlbedoColor = new Color((float)tint.R, (float)tint.G, (float)tint.B).LinearToSrgb();
+                    m.AlbedoColor = FromLinear(tint);
                 }
                 var repeat = (float)(1 / Surfaces.TileM(surface));
                 m.Uv1Triplanar = true;
@@ -77,7 +81,7 @@ namespace HvGame.World
             }
             else if (Surfaces.PlainLinear(surface) is { } grey)
             {
-                m.AlbedoColor = new Color((float)grey.R, (float)grey.G, (float)grey.B).LinearToSrgb();
+                m.AlbedoColor = FromLinear(grey);
             }
             switch (surface)
             {
