@@ -43,6 +43,11 @@ function infoBoard(s, text, x, y, z) {
   return add(s, m);
 }
 
+/** A plain steel box from corner to corner that holds something (T-403; Connections.cs in version 3): display only. */
+function strut(s, x0, x1, y0, y1, z0, z1, material = MAT.steel) {
+  return add(s, box(x1 - x0, y1 - y0, z1 - z0, material, (x0 + x1) / 2, y0, (z0 + z1) / 2));
+}
+
 /**
  * Low-voltage panel, 2.0 m high and 0.5 m deep with its front at z 0. Closed: a solid body. Open: a hollow cabinet
  * (back, sides, top, plinth, open front, door swung aside) with the live busbars on insulating standoffs 0.08 m
@@ -60,6 +65,7 @@ function lvPanel(s, label, x, { open = true, width = 1.6 } = {}) {
     add(s, box(width, t, 0.5, MAT.cabinet, x, 2.0 - t, -0.25)); // top
     add(s, box(width - 2 * t, 0.1, 0.5, MAT.cabinetDark, x, 0, -0.25)); // plinth
     add(s, box(width - 0.1, 1.8, 0.02, MAT.cabinetDark, x, 0.12, -0.14)); // mounting plate behind the busbars
+    strut(s, x - width / 2 + t, x + width / 2 - t, 1.0, 1.05, -0.17, -0.15); // the plate's rail between the sides
     const bar = width - 0.3;
     for (const y of [1.45, 1.6, 1.75]) {
       liveBox(s, `${label} busbar`, bar, 0.06, 0.04, x, y, -0.1);
@@ -161,7 +167,7 @@ const BUILDERS = {
       barrier.rotation.y = 0;
       const warn = sign("DANGER\nKEEP OUT", 0.3, 0.4);
       warn.position.set(0, 1.25, 0.04);
-      barrier.add(warn);
+      barrier.add(warn, box(0.04, 0.48, 0.005, MAT.steel, 0, 0.92, 0.0325)); // on a stave at the rail
     };
   },
 
@@ -180,6 +186,11 @@ const BUILDERS = {
     add(s, box(0.04, 1.6, 0.04, MAT.steel, 0.92, 1.0, 0.12)); // operating rod
     const handle = target(s, "handle", box(0.3, 0.08, 0.08, MAT.red, 0.92, 1.0, 0.2));
     handle.userData.label = "operating mechanism";
+    strut(s, 0.86, 0.98, 0.66, 1.12, 0.1, 0.145); // plate on the right post for handle and lock
+    strut(s, 0.9, 0.94, 1.02, 1.06, 0.14, 0.17);
+    strut(s, 0.84, 0.95, 1.9, 1.95, 0.1, 0.145); // clamp of the rod
+    // Insulating covers join the blade's hinge and contact on the insulators to the line connections.
+    for (const x of [-0.7, 0.7]) strut(s, x - 0.13, x + 0.13, 3.135, 3.285, -0.075, 0.075, MAT.cabinetDark);
     hvSign(s, "DANGER\n24 kV", -0.8, 1.6, 0.11);
     s.effects.handle = () => {
       blade.rotation.z = 1.1; // blade swings open
@@ -210,6 +221,8 @@ const BUILDERS = {
     add(s, box(0.6, 0.8, 0.25, MAT.cabinet, 0, 0.8, 0.0), { obstacle: true });
     target(s, "terminal_box", box(0.5, 0.25, 0.04, MAT.cabinetDark, 0, 1.25, 0.14));
     infoBoard(s, "Test terminal\nblock (CT/VT)", 0, 1.8, 0.13);
+    for (const y of [0.95, 1.4]) strut(s, -0.52, 0.52, y, y + 0.05, -0.2, -0.12); // rails between the posts carry the cabinet
+    strut(s, -0.03, 0.03, 1.5, 1.95, 0.09, 0.126);
     const meter = add(s, box(0.18, 0.25, 0.08, MAT.steel, 0.2, 0.95, 0.16));
     s.effects.terminal_box = () => {
       add(s, box(0.4, 0.03, 0.03, MAT.yellow, 0, 1.3, 0.17)); // shorting links in place
@@ -221,6 +234,7 @@ const BUILDERS = {
     for (const x of [0, 0.85]) add(s, box(0.8, 2.2, 1.2, MAT.cabinet, x, 0, -0.4), { obstacle: true });
     hvSign(s, "DANGER\n24 kV", 0, 1.7, 0.21);
     target(s, "switch_panel", box(0.06, 0.35, 0.06, MAT.red, 0.3, 1.1, 0.25));
+    strut(s, 0.27, 0.33, 1.2, 1.35, 0.195, 0.225);
     // Door hinges on the left edge: doors burst open at the latch (right) side, so the player stands on the left.
     for (const y of [0.35, 1.75]) add(s, box(0.04, 0.18, 0.05, MAT.steel, -0.39, y, 0.22));
     const locker = target(s, "locker", box(0.9, 2.0, 0.5, MAT.workwear, -1.3, 0, -0.5));
@@ -277,6 +291,9 @@ const BUILDERS = {
     add(s, box(0.06, 1.3, 0.06, MAT.steel, -1.6, 0, 0.3));
     target(s, "test_point", box(0.12, 0.12, 0.12, MAT.yellow, -1.6, 1.3, 0.3));
     infoBoard(s, "Feeder bay", -0.6, 1.8, -0.05);
+    strut(s, -1.24, 0.04, 0.9, 0.96, -0.235, -0.195); // rails on the posts for the cabinet and the sign, and the lock's hasp
+    strut(s, -0.04, 1.24, 1.6, 1.66, -0.228, -0.212);
+    strut(s, -0.62, -0.58, 1.22, 1.26, 0.095, 0.12);
     const barrier = add(s, box(0.03, 0.7, 0.5, MAT.cover, 0.0, 2.7, -0.3));
     barrier.visible = false;
     const stack = target(s, "cover", box(0.5, 0.5, 0.1, MAT.cover, 0.6, 0, 0.6));
@@ -297,6 +314,7 @@ const BUILDERS = {
     add(s, box(0.06, 1.1, 0.06, MAT.steel, -1.0, 0, 0.2));
     target(s, "proving_unit", box(0.25, 0.15, 0.12, MAT.red, -1.0, 1.1, 0.2));
     infoBoard(s, "Proving unit\n(known source)", -1.0, 1.55, 0.27);
+    strut(s, -1.03, -0.97, 1.0, 1.7, 0.225, 0.262);
   },
 
   operating_area(s) {
@@ -313,9 +331,11 @@ const BUILDERS = {
     infoBoard(s, "Auxiliary\ntransformer T3", 0, 0.5, -0.39);
     add(s, box(0.06, 1.0, 0.06, MAT.steel, 1.9, 0, 1.0));
     target(s, "permit_board", infoBoard(s, "Access board\nsign in here", 1.9, 1.3, 1.04));
+    strut(s, 1.87, 1.93, 0.95, 1.45, 1.0, 1.036);
     // C09: open HV fuse bases on a bracket in front of the bushings (fuse-links at 3.02-3.32 m, >= 3.0 m), the HV/LV
     // switch drive, an earth point on the plinth and a GRP ladder against the plinth (never on the tank).
     add(s, box(1.2, 0.06, 0.08, MAT.galvanised, 0, 2.55, -0.55));
+    for (const x of [-0.56, 0.56]) strut(s, x - 0.025, x + 0.025, 2.29, 2.56, -0.84, -0.53); // feet of the bracket on the tank
     for (const x of [-0.4, 0, 0.4]) {
       add(s, insulator(0.04, 0.4, x, 2.61, -0.55));
       liveBox(s, "24 kV HV fuse", 0.08, 0.3, 0.08, x, 3.02, -0.55); // 3.02: clear of 3.0 m despite rounding
@@ -327,6 +347,7 @@ const BUILDERS = {
     const isolator = target(s, "isolator", box(0.08, 0.25, 0.08, MAT.red, -1.6, 0.95, -0.01));
     isolator.userData.label = "HV switch and LV breaker of T3";
     infoBoard(s, "T3 HV / LV", -1.6, 1.45, -0.04);
+    strut(s, -1.63, -1.57, 1.15, 1.6, -0.08, -0.044);
     target(s, "test_point", new THREE.Object3D()).position.set(0, 2.8, -0.35);
     const earth = target(s, "earth_point", box(0.1, 0.1, 0.05, EARTH_LEAD, 0.7, 0.35, -0.38));
     earth.userData.label = "earth point";
@@ -367,6 +388,7 @@ const BUILDERS = {
     add(s, box(0.06, 1.0, 0.06, MAT.steel, -2.4, 0, 0.2));
     target(s, "isolator", box(0.12, 0.2, 0.06, MAT.red, -2.4, 1.15, 0.33));
     infoBoard(s, "MAIN SWITCH", -2.4, 1.75, 0.31);
+    strut(s, -2.43, -2.37, 1.5, 1.9, 0.2, 0.302);
     let state = "stuck"; // stuck → (isolator) down → (check) airway → (first aid) recovery
     let from = CASUALTY_POSES.stuck;
     let to = from;
@@ -878,6 +900,7 @@ BUILDERS.control_room = (s) => {
   add(s, box(0.05, 1.3, 0.05, MAT.steel, -1.0, 0, 0.6), { obstacle: true });
   target(s, "ventilation", box(0.15, 0.15, 0.06, MAT.workwear, -1.0, 1.2, 0.6));
   infoBoard(s, "Ventilation", -1.0, 1.55, 0.64);
+  strut(s, -1.03, -0.97, 1.25, 1.7, 0.6, 0.634);
 
   add(s, box(1.0, 2.0, 0.5, MAT.cabinet, -2.4, 0, -0.25), { obstacle: true }); // 460 V panel, door closed
   hvSign(s, "460 V", -2.4, 1.2, 0.01);
@@ -1025,6 +1048,7 @@ BUILDERS.fire_cabinet = (s) => {
   isolator.userData.facing = new THREE.Vector3(-1, 0, 0);
   const pillarSign = infoBoard(s, "Feeder pillar\nAUX supply", -2.585, 1.45, 0.6);
   pillarSign.rotation.y = -Math.PI / 2;
+  strut(s, -2.584, -2.5, 1.15, 1.6, 0.57, 0.63);
   add(s, box(1.67, 0.02, 0.12, MAT.cabinetDark, -1.39, 0, 0.35)); // cable cover strip on the ground
   s.effects.isolator = () => (isolator.rotation.z = 1.2);
 
@@ -1079,6 +1103,8 @@ BUILDERS.ir_disconnector = (s, kase) => {
   // Operating mechanism on the left post (visual only: opening a disconnector under load is a wrong answer).
   add(s, box(0.04, 1.5, 0.04, MAT.steel, -1.15, 1.0, 0.12));
   add(s, box(0.3, 0.08, 0.08, MAT.red, -1.15, 1.0, 0.18));
+  strut(s, -1.25, -1.12, 1.9, 1.95, 0.08, 0.14); // clamp of the rod on the post, and the handle's shaft
+  strut(s, -1.17, -1.13, 1.02, 1.06, 0.1, 0.15);
   hvSign(s, "DANGER\n24 kV", 1.3, 1.6, 0.1);
   for (const [i, x] of PHASES.entries()) infoBoard(s, `L${i + 1}`, x, 2.57, 0.13).scale.set(0.35, 0.5, 1); // phase labels on the crossbeam
   // The loose joint: the L2 front pad, darkened by overheating. It also carries the louder buzz (main.js `hum`).

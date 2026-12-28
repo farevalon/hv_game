@@ -814,6 +814,36 @@ test("the perimeter fence encloses the section with a gate at the entrance and c
   }
 });
 
+test("no part of a station floats: each reaches the ground through parts it touches (T-403)", async () => {
+  const { buildStation } = await importWeb("stations.js");
+  const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
+  const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
+  const touching = 0.013; // the kiosk screen stands 1.2 cm in front of its bezel
+  const gap = (a, b) => Math.hypot(...["x", "y", "z"].map((k) => Math.max(0, a.min[k] - b.max[k], b.min[k] - a.max[k])));
+  const floating = (s) => {
+    const left = [];
+    s.group.updateMatrixWorld(true);
+    s.group.traverseVisible((o) => {
+      if (o.isMesh && !o.material.transparent && o !== s.thermogram) left.push(new THREE.Box3().setFromObject(o)); // transparent: smoke, flames
+    });
+    const held = [];
+    for (let next = left.filter((b) => b.min.y < touching); next.length; next = left.filter((b) => held.some((h) => gap(h, b) < touching))) {
+      held.push(...next);
+      for (const b of next) left.splice(left.indexOf(b), 1);
+    }
+    return left.map((b) => `${b.min.toArray().map((v) => v.toFixed(2))} to ${b.max.toArray().map((v) => v.toFixed(2))}`);
+  };
+  for (const kase of [...pool.cases, ...pool.emergencies]) {
+    const s = buildStation(kase, { x: 0, z: 0, facing_deg: 0 });
+    assert.deepEqual(floating(s), [], `${kase.id}: before the first step`);
+    for (const [name, effect] of Object.entries(s.effects)) {
+      if (name === "ir_window") continue; // draws the thermogram on a real canvas
+      effect();
+      assert.deepEqual(floating(s), [], `${kase.id}: after ${name}`);
+    }
+  }
+});
+
 test("C09's unfenced bay keeps its live parts at or above the minimum height", async () => {
   const { buildStation } = await importWeb("stations.js");
   const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);

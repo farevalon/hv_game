@@ -1,7 +1,9 @@
 #nullable enable
 
+using System.Numerics;
 using HvGame.Rules;
 using HvGame.Rules.Tests;
+using HvGame.Stations;
 using HvGame.World;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -151,6 +153,24 @@ namespace HvGame.GodotTests
                 }
             }
             Assert.That((places > 10000, behind > 100), Is.EqualTo((true, true)));
+        }
+
+        /// <summary>T-403: fence, gate, signs, transformer, portal, their cables and the tank's details all reach the ground through what they touch.</summary>
+        [Test]
+        public void NothingOfTheSiteFloats()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            // Signs are boards of 1 cm (Shapes.Sign), on the gate with a back plate behind (SiteBuilder).
+            static Solid Box(string name, double x, double y, double z, double w, double h, double d, double yawDeg = 0) => new(name,
+                new Vector3((float)x, (float)(y + h / 2), (float)z), Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(yawDeg * Math.PI / 180)),
+                new Vector3((float)w, (float)h, (float)d) / 2);
+            var solids = plan.Parts.Select(p => Box(p.Name, p.X, p.Y, p.Z, p.W, p.H, p.D, p.YawDeg))
+                .Concat(plan.Signs.Select(s => Box("sign " + s.Text, s.X, s.Y - s.H / 2, s.Z, s.W, s.H, s.Mount == SignMount.GateLeaf ? 0.018 : 0.01, s.YawDeg)))
+                .Concat(CableRoutes.For(plan, Array.Empty<StationPlan?>()).Pieces.Select(p => Box(p.Name, p.X, p.Y, p.Z, p.W, p.H, p.D)))
+                .Concat(EquipmentDetails.Tank(new Look(plan.Tank.Surface, plan.Tank.Colour), plan.Tank.X, plan.Tank.Y, plan.Tank.Z, plan.Tank.W, plan.Tank.H, plan.Tank.D, plan.OnTank())
+                    .Select(d => Box($"detail {d.Form}", d.X, d.Y, d.Z, d.W, d.H, d.D)));
+            var floating = Solid.Floating(solids, 0.012);
+            Assert.That(floating, Is.Empty, string.Join("\n", floating));
         }
 
         [Test]

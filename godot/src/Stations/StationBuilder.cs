@@ -68,6 +68,10 @@ namespace HvGame.Stations
                 {
                     node.Rotation = new Vector3(node.Rotation.X, node.Rotation.Y, (float)rz);
                 }
+                if (effect.RotateX is { } rx)
+                {
+                    node.Rotation = new Vector3((float)rx, node.Rotation.Y, node.Rotation.Z);
+                }
                 if (effect.Visible is { } visible)
                 {
                     node.Visible = visible;

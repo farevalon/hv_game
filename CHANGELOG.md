@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
   turning. The free pointer alone turns nothing any more.
 - T-403: the roof of the control kiosk rests on its wall and two steel brackets instead of floating 20 cm above it (browser and
   Godot; the Unity code too).
+  A test in both games now finds every part that does not reach the ground through what it touches. In the browser rails, brackets, clamps
+  and strips hold cabinets, fuses, handles, busbars and boards of ten station types; the barrier's sign hangs on a stave.
+  In version 3 the switch of the burning cabinet's feeder pillar turns on the pillar's side instead of off it.
 - T-399: smooth walking and looking: the body is drawn between the physics frames, a remote desktop's bursts of pointer
   positions are spread over 0.1 s, and walking starts and stops softly. The rules still get the exact position.
 - T-394: version 3 starts in full screen at the screen's resolution (F11: window), with sharp texts and panels. The 3D picture's

@@ -35,14 +35,18 @@ namespace HvGame.Stations
             s.Add("Barrier rail", Solid, Look.Hazard, 1.2, 0.1, 0.06, 0, 0.9, 0).Group = "Barrier";
             s.Add("Barrier post left", Solid, Look.Red, 0.06, 1.0, 0.06, -0.55, 0, 0).Group = "Barrier";
             s.Add("Barrier post right", Solid, Look.Red, 0.06, 1.0, 0.06, 0.55, 0, 0).Group = "Barrier";
-            // stations.js:160-162: a "DANGER KEEP OUT" sign is hung on the barrier when it is placed.
+            // stations.js:160-162: a "DANGER KEEP OUT" sign is hung on the barrier when it is placed, on a stave at its rail.
             var warn = s.Add("Barrier sign", Detail, Look.Yellow, 0.3, 0.4, 0.01, 0, 1.25, 0.04, StationShape.Sign);
             warn.Text = "DANGER\nKEEP OUT";
             warn.Warning = true;
             warn.Group = "Barrier";
             warn.Visible = false;
+            var stave = s.Add("Barrier sign stave", Detail, Look.Steel, 0.04, 0.48, 0.005, 0, 0.92, 0.0325);
+            stave.Group = "Barrier";
+            stave.Visible = false;
             s.Effect("barrier", "Barrier").MoveTo = (0, 0, 2.0);
             s.Effect("barrier", "Barrier sign").Visible = true;
+            s.Effect("barrier", stave.Name).Visible = true;
         }
 
         /// <summary>The player's padlock and tag on the hasp of a target "lock".</summary>
@@ -225,7 +229,7 @@ namespace HvGame.Stations
             isolator.Facing = (-1, 0);
             s.InfoBoard("Feeder pillar\nAUX supply", -2.585, 1.45, 0.6, -Math.PI / 2);
             s.Add("Cable cover strip", Detail, Look.CabinetDark, 1.67, 0.02, 0.12, -1.39, 0, 0.35);
-            s.Effect("isolator", "isolator").RotateZ = 1.2;
+            s.Effect("isolator", "isolator").RotateX = 1.2; // it faces -x: it turns on the pillar's side
 
             // Windsock: wind from +z (the walkway) towards -z; the sock droops downwind from the pole top.
             s.Add("Windsock pole", Detail, Look.Galvanised, 0.05, 3.5, 0.05, 2.2, 0, -0.6);

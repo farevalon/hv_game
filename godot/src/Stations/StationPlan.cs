@@ -218,6 +218,9 @@ namespace HvGame.Stations
         /// <summary>New rotation about z, radians (the disconnector blade and handles), or null.</summary>
         public double? RotateZ { get; internal set; }
 
+        /// <summary>New rotation about x, radians (a handle on a side that faces x), or null.</summary>
+        public double? RotateX { get; internal set; }
+
         /// <summary>New visibility, or null.</summary>
         public bool? Visible { get; internal set; }
 
