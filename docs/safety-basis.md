@@ -452,6 +452,56 @@ bursts, then watch for re-ignition and keep the cabinet treated as live. Suggest
 decision taught. The 1 m minimum is the same at both voltages; the upper limit depends on the extinguisher
 size (E04: 2 kg in the kiosk, 1–1.5 m; C11: 5 kg in the open yard, 1–2 m).
 
+**Heat near the fire and burning clothes (C11, T-379).** How close may a worker in normal or arc-rated workwear get
+to a small cabinet fire, and what helps when the clothes burn? We found **no** standard or DGUV text that gives a
+distance in metres for this. Sources give heat flux (kW/m²); the distances below are estimates and game values.
+
+| Value / rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Bare skin tolerates up to about **2.5 kW/m²** for 30 min or longer; above that the time to a burn falls quickly. A 2024 revision text for NFPA 502 lowers the limit to **1.7 kW/m²** | Radiant heat on skin during escape | Gann & Bryner, NFPA *Fire Protection Handbook* chapter (NIST copy); NFPA 502 second-revision report, SR-10. ISO 13571 is paywalled, not read | **Medium** |
+| Severe pain after 45 s at 2, 27 s at 3, 18 s at 4 and 13 s at 5 kW/m²; second-degree burn after 187, 92, 57 and 40 s. So **2.5 kW/m² hurts after roughly 30–45 s** (interpolated), which does not fit the "30 min" above: use the shorter time | Bare skin | NOAA *Thermal Radiation Levels of Concern* (table from FEMA/DOT/EPA 1988) | **High** (table) / **Medium** (interpolation) |
+| EN ISO 11612 workwear: 5 min at **1.5 kW/m²**, 3 min at 2.0 kW/m²; avoid **2.5 kW/m²** and more unless the clothing keeps an air gap | Loose fit; tests with 12 firefighters | Heus et al., *Biology* 2022, 11(8), 1222 | **High** (for this clothing; not tested for arc-rated clothing as such) |
+| Peak heat release of a closed 0.34–1.42 m³ enclosure: **25–50 kW** (75th percentile), **200 kW** (98th). Up to 0.34 m³: 15 and 45 kW | Nuclear-plant cabinets, default fuel load. The C11 cabinet is about 1.1 m³ | NUREG-2178 Vol. 1 (2016), Table 4-2 | **High** (table) / **Medium** (applied to a yard cabinet) |
+| **Estimate:** 2.5 kW/m² is reached at about **0.7–0.8 m** for 50 kW, 1.0–1.1 m for 100 kW and **1.4–1.6 m** for 200 kW | Point source q = χQ/(4πr²), χ = 0.3–0.4, r from the source; no wind. Rough this close to the flames | Own calculation; model as in NUREG-2178 Vol. 1, Eq. 5-18, which puts the source at the edge of the enclosure | **Low–Medium** (estimate) |
+| Clothing can be ignited by **nearby flames**; clothing that could melt, or ignite and keep burning, is not allowed where there is a flame or arc hazard | Electrical work (US rule, comparison) | OSHA 1910.269 Appendix E | **High** |
+| Flame-resistant clothing is meant for **occasional, brief contact with small igniting flames**, not for standing in a fire | EN ISO 14116 | Scope of the withdrawn 2008 edition (BSI page). Current edition, EN ISO 11612 and ISO 15025 are paywalled, not read | **Medium** |
+| Arc-rated material **can ignite**: the box test allows it to go on burning for at most **5 s**; the open-arc test sets no limit | IEC 61482-1-2 / IEC 61482-1-1 | DGUV-I 203-077 (2020), annex A 2 | **High** (as reported by DGUV) |
+| Own clothes on fire: **stop, drop, cover the face with the hands, roll over and over** until the flames are out. Do not run | Alone, or until help arrives | Cheshire Fire & Rescue; no DGUV text found for the burning person | **Medium** |
+| Someone else on fire: **use an extinguisher**. Stay **2–3 m** away, start at chest and shoulders, then work down; avoid the face | Workplace | DGUV FBFHB-006 (09/2026), section 3 | **High** |
+| **CO2 on a person is allowed** and better than a fire blanket. Do not hold the jet on one spot (frostbite, about −70 °C); in a room, leave and ventilate afterwards | CO2 extinguisher at hand | DGUV FBFHB-006, section 3 | **High** |
+| **Fire blankets are not suitable** for a burning person: they endanger the helper and press burning fabric onto the skin | Workplace | DGUV FBFHB-006, sections 3 and 5. The German Red Cross (DRK, Oldenburg) still advises a non-synthetic blanket or water | **High** (sources disagree; we follow DGUV, which is written for workplaces) |
+| Afterwards: call **112**, take off burnt clothing that is **not** stuck to the skin, cool only small burns (about palm size) and only briefly, never large areas; cover, keep warm | Burns | DRK Oldenburg; agrees with DGUV-I 203-001, 1.3 (section 8, "Burns") | **High** |
+
+**Game values for C11** (body surface to the **visible flames**, while the fire burns):
+
+- **How the distances fit together:** the flames reach **0.22 m** in front of the cabinet, and the extinguishing
+  distance (1.0 m) is measured from the cabinet. At the closest allowed position the trainee is therefore
+  **0.78 m** from the flames, so the heat warning must stay below 0.78 m.
+- **Heat warning: 0.7 m** (0.92 m from the cabinet). **Game value**, supported by the estimate: at 50 kW about
+  1.4–1.9 kW/m² arrive there if the source is at the cabinet front, and 2.4–3.2 kW/m² if it is at the front of the
+  flames, so roughly where bare skin starts to hurt within about 30 s. It is not a safe limit for a larger fire.
+- **Clothes catch fire: 0.15 m.** **Game value**, no source gives a distance. It stands for flame contact, because
+  flames flicker and lean. It must not be taught as a safe distance: radiant heat burns skin well before.
+- **1 m is an electrical distance** (DIN VDE 0132 Table 8), not a heat limit. From roughly 80–105 kW upwards, 2.5 kW/m²
+  reaches beyond 1 m; at 200 kW a person 1 m from the source gets about 5–6 kW/m², which hurts within about 15 s. The
+  case is still acceptable because it is a small, incipient fire, fought for seconds with the wind at the back and
+  the way out clear. If the heat hurts or the fire grows, step back and leave it to the fire brigade.
+- **What the game may say:** "Too close: the heat can burn you. Step back." and "Your clothes are on fire. Do not run:
+  stop, drop, cover your face and roll. Call 112." About the clothing: "Arc-rated clothing limits burning after a
+  short flame or arc. It is not fireproof and does not let you stand in a fire." Do not say that it cannot burn,
+  that it always goes out by itself, or that a fire blanket is the right choice.
+
+Sources for this part: [NFPA handbook chapter](https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=900093),
+[NFPA 502 report](https://docinfofiles.nfpa.org/files/AboutTheCodes/502/502_A2025_ROA_AAA_SD_RevisionReport.pdf),
+[NOAA](https://response.restoration.noaa.gov/node/370), [Heus et al.](https://mdpi.com/2079-7737/11/8/1222),
+[NUREG-2178](https://www.nrc.gov/docs/ML1611/ML16110A140.pdf),
+[OSHA Appendix E](https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.269AppE),
+[EN ISO 14116 scope](https://knowledge.bsigroup.com/products/protective-clothing-protection-against-heat-and-flame-limited-flame-spread-materials-material-assemblies-and-clothing),
+[DGUV-I 203-077](https://publikationen.dguv.de/widgets/pdf/download/article/786),
+[FBFHB-006](https://publikationen.dguv.de/widgets/pdf/download/article/3703),
+[Cheshire Fire](https://www.cheshirefire.gov.uk/your-safety/in-the-event-of-a-fire/stop-drop-and-roll),
+[DRK Oldenburg](https://www.lv-oldenburg.drk.de/mediathek/pressemeldungen/aktuelle-meldungen/meldung/drk-gesundheitstipp.html).
+
 ### CO2 extinguisher reach and LV distance (E04)
 
 Question (T-127): E04's extinguish step allowed `max_m` 2.75, i.e. 2.5 m from the body surface. Is that within the
