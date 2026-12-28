@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Version 1.1: RAG safety assistant (T-313–T-317, review fixes T-321–T-334) ([#86](https://github.com/farevalon/hv_game/pull/86), not merged yet)
+- T-335: the access-code field shows only while the server needs a code (CSS `display: block` overrode `hidden`; found by the tester).
 
 #### Added
 

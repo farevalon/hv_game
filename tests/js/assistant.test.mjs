@@ -387,3 +387,11 @@ test("the panel and flame use palette tokens, never raw colours, in the CSS", ()
   assert.ok(block.length > 100);
   assert.doesNotMatch(block, /#[0-9a-fA-F]{3,6}\b/);
 });
+
+test("the access-code row obeys its hidden attribute (T-335)", () => {
+  // `.as-code { display: block }` would otherwise override [hidden], so the field always showed.
+  const css = readFileSync(new URL("../../web/css/style.css", import.meta.url), "utf8");
+  assert.match(css, /\.as-code\[hidden\]\s*\{\s*display:\s*none;?\s*\}/);
+  const html = readFileSync(new URL("../../web/index.html", import.meta.url), "utf8");
+  assert.match(html, /id="as-code-row"[^>]*class="[^"]*as-code|class="[^"]*as-code[^"]*"[^>]*id="as-code-row"/);
+});
