@@ -22,6 +22,10 @@
     <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Game/FootprintMover.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/PlayerMotion.cs" Link="Game/PlayerMotion.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/PushOut.cs" Link="Game/PushOut.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/BurnLook.cs" Link="Game/BurnLook.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/ElectrocutionLook.cs" Link="Game/ElectrocutionLook.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/FallPlan.cs" Link="Game/FallPlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Ui/FlashSchedule.cs" Link="Game/FlashSchedule.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/RunPlan.cs" Link="Game/RunPlan.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/SceneRun.cs" Link="Game/SceneRun.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/WorldAxes.cs" Link="Game/WorldAxes.cs" />
@@ -35,6 +39,12 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Version 3's pure classes and its reader of Worker.glb: the ports are compared with them. -->
+    <Compile Include="../../godot/src/Player/FootprintMover.cs" Link="Godot/FootprintMover.cs" />
+    <Compile Include="../../godot/src/Run/BurnLook.cs" Link="Godot/BurnLook.cs" />
+    <Compile Include="../../godot/src/Run/ElectrocutionLook.cs" Link="Godot/ElectrocutionLook.cs" />
+    <Compile Include="../../godot/src/Run/FallPlan.cs" Link="Godot/FallPlan.cs" />
+    <Compile Include="../../godot/src/Ui/Models/FlashSchedule.cs" Link="Godot/FlashSchedule.cs" />
+    <Compile Include="../../godot/src/World/FlameLook.cs" Link="Godot/FlameLook.cs" />
     <Compile Include="../../godot/src/Player/WorkerMesh.cs" Link="Godot/WorkerMesh.cs" />
     <Compile Include="../../godot/src/Stations/CasualtyFigure.cs" Link="Godot/CasualtyFigure.cs" />
     <Compile Include="../../godot/src/Stations/CasualtyRig.cs" Link="Godot/CasualtyRig.cs" />

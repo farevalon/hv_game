@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HvGame.Rules;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.InputSystem;
@@ -45,6 +46,11 @@ namespace HvGame.Game
         private readonly RaycastHit[] _hits = new RaycastHit[16];
         private readonly WorkerBlend _blend = new WorkerBlend();
         private readonly Dictionary<Color32, Material> _materials = new Dictionary<Color32, Material>();
+        private readonly Dictionary<Color32, Material> _headMaterials = new Dictionary<Color32, Material>();
+        // T-417: the fall of a run on the scene data, its materials that take soot, and what they show now.
+        private readonly Dictionary<Material, (Color Own, bool Clothes)> _tinted = new Dictionary<Material, (Color, bool)>();
+        private readonly Dictionary<string, Transform> _bones = new Dictionary<string, Transform>();
+        private (double Soot, double Glow) _tint;
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
         private readonly AnimationClipPlayable?[] _clips = new AnimationClipPlayable?[3];
@@ -167,6 +173,12 @@ namespace HvGame.Game
             {
                 return;
             }
+            var elapsed = FallSeconds;
+            if (elapsed >= 0 && Fall != null)
+            {
+                PlaceFallen(eye, Fall, elapsed);
+                return;
+            }
             var pitch = Player.Pitch;
             float? hit = null;
             if (View == ViewMode.Third)
@@ -219,10 +231,144 @@ namespace HvGame.Game
             Place();
             if (GameRunner.Current is { } runner)
             {
-                _subscriptions.Add(runner.Events.On(GameEventNames.Electrocuted, _ => Electrocute()));
+                _subscriptions.Add(runner.Events.On(GameEventNames.Electrocuted, e =>
+                {
+                    if (Player.Mover != null)
+                    {
+                        Fell(e.Arg<ElectrocutionInfo>(0).Point, false);
+                        return;
+                    }
+                    Electrocute();
+                }));
+                if (Player.Mover != null)
+                {
+                    _subscriptions.Add(runner.Events.On(GameEventNames.Burned, e => Fell(e.Arg<BurnInfo>(0).Point, true)));
+                    FallClock = () => runner.Game is { } game
+                        ? game.Dying ? HvGame.Rules.Game.DeathSeconds - game.DeathTime : game.GameOver ? HvGame.Rules.Game.DeathSeconds : -1
+                        : -1;
+                }
                 _subscriptions.Add(runner.Events.On(GameEventNames.Respawn, _ => Revive()));
             }
         }
+
+        /// <summary>How the worker falls now (T-417, a run on the scene data only), or null while they stand.</summary>
+        public FallPlan? Fall { get; private set; }
+
+        /// <summary>The clothes burn: the fall is that of C11, not of an electrocution.</summary>
+        public bool Burning { get; private set; }
+
+        /// <summary>Seconds since the start of the rules' sequence, below 0 outside it. After the last life it stays at the end.</summary>
+        public Func<double> FallClock { get; set; } = () => -1;
+
+        /// <summary>Seconds into the fall, below 0 while the worker stands.</summary>
+        public double FallSeconds => Fall != null ? FallClock() : -1;
+
+        /// <summary>
+        /// The worker falls away from <paramref name="point"/> (the live part or the flames, in the pool's axes) to where there is room among the
+        /// run's footprints. The rules' position stays.
+        /// </summary>
+        public void Fell(Vec3 point, bool burning)
+        {
+            var yaw = Player.Yaw + Math.PI; // version 3's 0 looks along -z, the pool's heading along +z
+            var facing = FallPlan.AngleTo(Player.FeetX, Player.FeetZ, yaw, point.X, point.Z);
+            Fall = FallPlan.For(Player.Mover!, yaw, facing, Player.Elevation);
+            Burning = burning;
+        }
+
+        /// <summary>Where a bone of the worker is, or <paramref name="height"/> metres above the feet without the model.</summary>
+        public Vector3 BoneAt(string bone, float height)
+        {
+            if (Model != null && !_bones.ContainsKey(bone))
+            {
+                var plain = SceneData.CasualtyRig.Plain(bone);
+                _bones[bone] = Model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => SceneData.CasualtyRig.Plain(t.name) == plain) ?? Model.transform;
+            }
+            return Model != null && _bones[bone] != Model.transform ? _bones[bone].position : transform.position + Vector3.up * (height + Player.Elevation);
+        }
+
+        // Version 3's frame of the player looks along -z, Unity's along +z: z and the turns about up change their sign.
+        private void PlaceFallen(Camera eye, FallPlan plan, double elapsed)
+        {
+            var reduced = ElectrocutionPanel.ReduceFlash;
+            var first = View == ViewMode.First;
+            var move = Burning ? BurnLook.Camera(elapsed, plan, first, reduced) : ElectrocutionLook.Camera(elapsed, plan, first, reduced);
+            var pitch = (float)move.Towards(Player.Pitch, -move.Pitch);
+            var turn = Quaternion.AngleAxis(-(float)move.Towards(0, move.Yaw) * Mathf.Rad2Deg, Vector3.up);
+            var view = turn * Quaternion.AngleAxis(pitch * Mathf.Rad2Deg, Vector3.right);
+            var pivot = new Vector3((float)move.Towards(0, move.Pivot.X),
+                Player.Elevation + (float)move.Towards(ThirdPersonCamera.PivotHeight, move.Pivot.Y), -(float)move.Towards(0, move.Pivot.Z));
+            var at = pivot + view * new Vector3((float)move.ShakeX, (float)move.ShakeY, 0f);
+            if (first)
+            {
+                at += view * Vector3.up * (PlayerMotion.EyeHeight - ThirdPersonCamera.PivotHeight);
+                CameraDistance = 0f;
+            }
+            else
+            {
+                var pullOut = (float)move.PullOut;
+                var (dx, dy, dz) = ThirdPersonCamera.Direction(pitch, pullOut);
+                var direction = turn * new Vector3(dx, dy, dz);
+                var hit = NearestObstacle(transform.TransformPoint(pivot), transform.TransformDirection(direction), ThirdPersonCamera.FullDistance(pullOut));
+                CameraDistance = ThirdPersonCamera.Distance(pitch, hit, pivot.y, pullOut);
+                at += direction * CameraDistance;
+            }
+            eye.transform.localPosition = at;
+            eye.transform.localRotation = view * Quaternion.AngleAxis((float)move.Roll * Mathf.Rad2Deg, Vector3.forward);
+
+            var body = Burning ? BurnLook.Body(elapsed, plan) : ElectrocutionLook.Body(elapsed, plan, reduced);
+            if (Model != null)
+            {
+                var lies = Quaternion.AngleAxis(-(float)body.Yaw * Mathf.Rad2Deg, Vector3.up)
+                    * Quaternion.AngleAxis((float)body.Roll * Mathf.Rad2Deg, Vector3.forward);
+                var axis = Vector3.up * (float)BurnLook.AxisM; // the lying body rolls around it
+                Model.transform.localRotation = lies;
+                Model.transform.localPosition = new Vector3((float)body.Offset.X, Player.Elevation + (float)body.Offset.Y, -(float)body.Offset.Z)
+                    + axis - lies * axis;
+            }
+            Tint(body.Soot, body.Glow);
+        }
+
+        // Shock and collapse at the rules' time, so that a pause holds them too.
+        private void AnimateFall(FallPlan plan, double elapsed)
+        {
+            var body = Burning ? BurnLook.Body(elapsed, plan) : ElectrocutionLook.Body(elapsed, plan, ElectrocutionPanel.ReduceFlash);
+            for (var i = 0; i < 3; i++)
+            {
+                SetWeight(i, 0f);
+            }
+            _poseClip = body.Collapse < 1 ? WorkerBlend.ShockClip : WorkerBlend.DeathClip;
+            Hold(_shock, (float)(1 - body.Collapse), s => (float)(body.ShockSeconds % s.length));
+            Hold(_death, (float)body.Collapse, s => (float)Math.Min(body.CollapseSeconds, s.length));
+        }
+
+        private static void Hold(AnimationState? state, float weight, Func<AnimationState, float> time)
+        {
+            if (state != null)
+            {
+                state.enabled = true;
+                state.weight = weight;
+                state.speed = 0f;
+                state.time = time(state);
+            }
+        }
+
+        // Soot on the clothes and the blue glow of the arc on everything, as the colours of the worker's own materials.
+        private void Tint(double soot, double glow)
+        {
+            if (_tint == (soot, glow))
+            {
+                return;
+            }
+            _tint = (soot, glow);
+            foreach (var pair in _tinted)
+            {
+                var (own, clothes) = pair.Value;
+                var dirty = clothes ? Color.Lerp(own, Soot, 0.7f * (float)soot) : own;
+                pair.Key.color = Color.Lerp(dirty, Glow, (float)(glow * ElectrocutionLook.BodyGlow));
+            }
+        }
+
+        private static readonly Color Soot = new Color32(0x1c, 0x1a, 0x18, 0xff), Glow = new Color32(0x9f, 0xd0, 0xff, 0xff);
 
         /// <summary>The name of the electrocution clip playing now (shock, then death), or null while alive.</summary>
         public string? ElectrocutionPose => _poseClip;
@@ -239,6 +385,20 @@ namespace HvGame.Game
         {
             _electrocuted = null;
             _poseClip = null;
+            if (Fall != null)
+            {
+                Fall = null;
+                Tint(0, 0);
+                if (Model != null)
+                {
+                    Model.transform.localPosition = Vector3.zero;
+                    Model.transform.localRotation = Quaternion.identity;
+                }
+                if (Player.Eye != null)
+                {
+                    Player.Eye.transform.localRotation = Quaternion.Euler(Player.Pitch * Mathf.Rad2Deg, 0f, 0f);
+                }
+            }
             foreach (var state in new[] { _shock, _death })
             {
                 if (state != null)
@@ -332,17 +492,24 @@ namespace HvGame.Game
             {
                 _graph.Destroy();
             }
-            foreach (var material in _materials.Values)
+            foreach (var material in _materials.Values.Concat(_headMaterials.Values))
             {
                 SiteBuilder.DestroyNow(material);
             }
             _materials.Clear();
+            _headMaterials.Clear();
         }
 
         private void Animate(float dt)
         {
             if (!_graph.IsValid() && _states[0] == null && _states[1] == null)
             {
+                return;
+            }
+            var elapsed = FallSeconds;
+            if (elapsed >= 0 && Fall != null)
+            {
+                AnimateFall(Fall, elapsed);
                 return;
             }
             if (AnimateElectrocution(dt))
@@ -430,6 +597,7 @@ namespace HvGame.Game
         {
             var shared = renderer.sharedMaterials;
             var changed = false;
+            var head = renderer.name.Contains("Head");
             for (var i = 0; i < shared.Length; i++)
             {
                 var m = shared[i];
@@ -441,9 +609,10 @@ namespace HvGame.Game
                 {
                     continue;
                 }
-                var copy = SiteBuilder.MaterialFor(c, _materials);
+                var copy = SiteBuilder.MaterialFor(c, head ? _headMaterials : _materials);
                 if (copy != null)
                 {
+                    _tinted[copy] = (c, !head && m.name != "Skin");
                     shared[i] = copy;
                     changed = true;
                 }

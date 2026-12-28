@@ -90,5 +90,42 @@ namespace HvGame.Tests
             Assert.AreEqual(CasualtyState.Recovery, casualty.Motion.State);
             Assert.Less(Math.Abs(worker.At("Middle2.R").Y - CasualtyRig.CheekHandM), 0.05f, "the hand under the cheek");
         }
+
+        [Test]
+        public void TheFireBurnsUntilItIsPutOut()
+        {
+            var (_, view) = Build("C11");
+            var fire = view.Effects.Fire(0)!;
+            Assert.IsNull(view.Effects.Fire(1));
+            view.Effects.Show(0.05f, false);
+            Assert.AreEqual(5, fire.Flames);
+            Assert.Greater(fire.Light, 0.5f);
+            var renderers = view.Effects.GetComponentsInChildren<MeshRenderer>(true);
+            Assert.IsTrue(renderers.All(r => r.sharedMaterial.shader.name == "Universal Render Pipeline/Simple Lit"));
+            Assert.IsEmpty(view.Effects.GetComponentsInChildren<Collider>(true));
+            Assert.That(renderers.Count(r => r.enabled && r.name.StartsWith("Puff", StringComparison.Ordinal)), Is.InRange(12, 18), "smoke, no cloud yet");
+
+            view.Effects.Done(0, "door");
+            Assert.IsTrue(fire.Burns);
+            view.Effects.Done(0, "fire_base");
+            view.Effects.Show(0.05f, false);
+            Assert.IsFalse(fire.Burns);
+            Assert.AreEqual(0, fire.Flames);
+            Assert.AreEqual(0, fire.Light);
+        }
+
+        [Test]
+        public void WithReduceFlashingTheFireStandsStill()
+        {
+            var (_, view) = Build("C11");
+            var fire = view.Effects.Fire(0)!;
+            view.Effects.Show(0.05f, true);
+            var light = fire.Light;
+            var flame = view.Effects.GetComponentsInChildren<Transform>().First(t => t.name == "Flame 1");
+            var size = flame.localScale;
+            Play(view, 0.3f, true);
+            Assert.AreEqual(light, fire.Light);
+            Assert.AreEqual(size, flame.localScale);
+        }
     }
 }

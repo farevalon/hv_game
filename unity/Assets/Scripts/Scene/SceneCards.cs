@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using HvGame.SceneData;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -15,6 +16,7 @@ namespace HvGame.Game
     {
         private readonly SceneLooks _looks;
         private readonly List<Card> _all = new List<Card>();
+        private readonly List<Texture2D> _pictures = new List<Texture2D>();
         private Mesh? _middle, _foot;
         private Texture2D? _spot;
 
@@ -25,18 +27,18 @@ namespace HvGame.Game
         public Texture2D Spot => _spot != null ? _spot : _spot = Picture("Smoke", 64, 64, (x, y) =>
         {
             var dense = Mathf.Clamp01(1 - Mathf.Sqrt(x * x + y * y));
-            return dense * dense * (3 - 2 * dense);
+            return new Color(1, 1, 1, dense * dense * (3 - 2 * dense));
         });
 
-        /// <summary>A white picture whose opacity is a function of the place, −1 to 1 each way.</summary>
-        public static Texture2D Picture(string name, int width, int height, Func<float, float, float> opacity)
+        /// <summary>A picture whose colour is a function of the place, −1 to 1 each way.</summary>
+        public static Texture2D Picture(string name, int width, int height, Func<float, float, Color> colour)
         {
             var picture = new Texture2D(width, height, TextureFormat.RGBA32, false) { name = name, wrapMode = TextureWrapMode.Clamp };
             var pixels = new Color32[width * height];
             for (var i = 0; i < pixels.Length; i++)
             {
                 float x = (i % width + 0.5f) / width * 2 - 1, y = (i / width + 0.5f) / height * 2 - 1;
-                pixels[i] = new Color32(255, 255, 255, (byte)(255 * opacity(x, y)));
+                pixels[i] = colour(x, y);
             }
             picture.SetPixels32(pixels);
             picture.Apply();
@@ -65,6 +67,16 @@ namespace HvGame.Game
             return card;
         }
 
+        /// <summary>A flame (T-417); <paramref name="seed"/> makes each another one.</summary>
+        public Flame MakeFlame(string name, Transform parent, IReadOnlyList<Color> colours, double seed)
+        {
+            var picture = new Texture2D(Flame.Width, Flame.Height, TextureFormat.RGBA32, false) { name = name, wrapMode = TextureWrapMode.Clamp };
+            _pictures.Add(picture);
+            var card = Make(name, parent, SceneLooks.LettersResource, picture, standing: true);
+            SceneLooks.ShinePicture(card.Material, picture);
+            return new Flame(card, picture, colours, seed);
+        }
+
         /// <summary>Turns every card that is seen to a camera.</summary>
         public void Face(Transform eye)
         {
@@ -89,9 +101,13 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>Destroys the meshes and the spot.</summary>
+        /// <summary>Destroys the meshes and the pictures.</summary>
         public void Dispose()
         {
+            foreach (var picture in _pictures)
+            {
+                SiteBuilder.DestroyNow(picture);
+            }
             foreach (var made in new UnityEngine.Object?[] { _middle, _foot, _spot })
             {
                 SiteBuilder.DestroyNow(made);
@@ -111,6 +127,58 @@ namespace HvGame.Game
             mesh.SetTriangles(new List<int> { 0, 3, 2, 0, 2, 1 }, 0);
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        /// <summary>
+        /// A soft flame whose picture is drawn anew up to <see cref="PicturesPerSecond"/> times a second (<see cref="FlameLook.At"/>), or once with
+        /// "Reduce flashing".
+        /// </summary>
+        public sealed class Flame
+        {
+            /// <summary>Pixels of the picture.</summary>
+            public const int Width = 24, Height = 40;
+
+            /// <summary>New pictures in a second; the pattern climbs smoothly enough with these.</summary>
+            public const double PicturesPerSecond = 20;
+
+            private readonly Texture2D _picture;
+            private readonly Color32[] _pixels = new Color32[Width * Height];
+            private readonly Color _tip, _middle, _core;
+            private readonly double _seed;
+            private double? _drawn;
+
+            internal Flame(Card card, Texture2D picture, IReadOnlyList<Color> colours, double seed)
+            {
+                Card = card;
+                _picture = picture;
+                (_tip, _middle, _core) = (colours[0], colours[1], colours[2]);
+                _seed = seed;
+            }
+
+            /// <summary>Its card.</summary>
+            public Card Card { get; }
+
+            /// <summary>Shows the flame at <paramref name="time"/> seconds.</summary>
+            public void Show(double time, bool reduced)
+            {
+                Card.Shown = true;
+                var clock = reduced ? 0 : Math.Floor(time * PicturesPerSecond) / PicturesPerSecond;
+                if (clock == _drawn)
+                {
+                    return;
+                }
+                _drawn = clock;
+                for (var i = 0; i < _pixels.Length; i++)
+                {
+                    var (heat, opacity) = FlameLook.At((i % Width + 0.5) / Width * 2 - 1, (i / Width + 0.5) / Height, clock, _seed);
+                    var (tip, middle, core) = FlameLook.Colour(heat);
+                    var colour = _tip * (float)tip + _middle * (float)middle + _core * (float)core;
+                    colour.a = (float)opacity;
+                    _pixels[i] = colour;
+                }
+                _picture.SetPixels32(_pixels);
+                _picture.Apply(false);
+            }
         }
 
         /// <summary>One card.</summary>
@@ -137,6 +205,18 @@ namespace HvGame.Game
             {
                 get => Renderer.enabled;
                 set => Renderer.enabled = value;
+            }
+
+            /// <summary>Shows it in one colour as smoke: lit by the scene, <paramref name="opacity"/> of it.</summary>
+            public void Smoke(Particle particle, Vector3 at, double sizeM, Color colour, double opacity)
+            {
+                Shown = particle.Opacity * opacity > 0.004;
+                if (Shown && Material != null)
+                {
+                    Put(at, (float)(particle.Size * sizeM), (float)(particle.Size * sizeM));
+                    colour.a = (float)(particle.Opacity * opacity);
+                    Material.color = colour;
+                }
             }
 
             /// <summary>Puts it at a place of its parent, <paramref name="width"/> x <paramref name="height"/> metres.</summary>

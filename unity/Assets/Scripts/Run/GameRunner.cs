@@ -170,6 +170,7 @@ namespace HvGame.Game
             var spawn = plan.Spawn;
             Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Layout.AreaM, axes: plan.Axes, obstacles: plan.Scene?.Obstacles());
             View = PlayerView.Attach(Player); // third person with v1's worker by default, V toggles (T-265)
+            Scene?.Effects.Follow(View);
             Player.Eye.clearFlags = CameraClearFlags.SolidColor;
             Player.Eye.backgroundColor = plan.Scene != null ? SceneLooks.Colour(plan.Scene.File.Light.Haze) : Sky;
             Debug.Log(SpawnLine(Player.FeetX, Player.FeetZ, Player.Yaw));
@@ -280,10 +281,16 @@ namespace HvGame.Game
                 {
                     scene.ApplyEffect(index, target);
                     Scene!.Refresh(index);
+                    Scene.Effects.Done(index, target);
                     Player!.Mover!.Obstacles = scene.Obstacles();
                     return;
                 }
                 StationAt(index)?.ApplyEffect(target);
+            }));
+            _subscriptions.Add(Events.On(GameEventNames.Electrocuted, e =>
+            {
+                var info = e.Arg<ElectrocutionInfo>(0);
+                Scene?.Effects.Fall.Strike(info.Point, info.Player, Player!.Elevation);
             }));
             _subscriptions.Add(Events.On(GameEventNames.Climb, e =>
             {

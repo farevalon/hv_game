@@ -25,6 +25,7 @@ namespace HvGame.Game
         public const string LettersResource = "Scene/Letters";
 
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
         private static readonly int SpecularId = Shader.PropertyToID("_SpecColor");
 
@@ -99,6 +100,17 @@ namespace HvGame.Game
             }
             material.color = new Color(0, 0, 0, opacity);
             material.SetColor(EmissionId, colour);
+        }
+
+        /// <summary>As <see cref="Shine"/>, in the colours of a picture.</summary>
+        public static void ShinePicture(Material? material, Texture picture)
+        {
+            if (material != null)
+            {
+                material.mainTexture = picture;
+                material.SetTexture(EmissionMapId, picture);
+                Shine(material, Color.white);
+            }
         }
 
         /// <summary>A light that throws no shadow is not blocked: signs drawn without light, and what one can see through.</summary>

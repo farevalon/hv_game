@@ -2,6 +2,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using HvGame.Rules;
 using HvGame.SceneData;
 using UnityEngine;
 
@@ -14,7 +15,15 @@ namespace HvGame.Game
     [DefaultExecutionOrder(200)] // the cards turn to the camera after PlayerView has put it
     public sealed class SceneEffects : MonoBehaviour
     {
+        private const int CloudPuffs = 24;
+        private const double CloudSeconds = 1.5, CloudM = 1.4;
+
         private readonly List<CasualtyView?> _casualties = new List<CasualtyView?>();
+        private readonly List<FireView?> _fires = new List<FireView?>();
+        private readonly List<SceneCards.Card> _cloud = new List<SceneCards.Card>();
+        private Transform _horn = null!;
+        private double _cloudTime = double.MaxValue;
+        private PlayerView? _player;
         private SceneRun _run = null!;
         private SceneCards _cards = null!;
         private double _time;
@@ -29,12 +38,55 @@ namespace HvGame.Game
             foreach (var station in run.Stations)
             {
                 effects._casualties.Add(station.Station.Casualty ? new CasualtyView(run.File.Casualty, station, root, cards) : null);
+                effects._fires.Add(station.Station.Fire is { } fire ? new FireView(fire, station, root, cards) : null);
+            }
+            var colours = run.File.Stations.Values.Select(s => s.Fire).First(f => f != null)!.Colours;
+            effects.Fall = new FallView(colours.Select(SceneLooks.Colour).ToList(), root, cards, looks);
+            effects._horn = SceneView.Holder("Extinguisher cloud", root);
+            for (var i = 0; i < CloudPuffs; i++)
+            {
+                effects._cloud.Add(cards.Make($"Puff {i + 1}", effects._horn, SceneLooks.TranslucentResource, cards.Spot));
             }
             return effects;
         }
 
         /// <summary>The casualty of a station (C10), or null.</summary>
         public CasualtyView? Casualty(int station) => _casualties[station];
+
+        /// <summary>The fire of a station (C11), or null.</summary>
+        public FireView? Fire(int station) => _fires[station];
+
+        /// <summary>The arc and the flames on a worker who falls.</summary>
+        public FallView Fall { get; private set; } = null!;
+
+        /// <summary>The player whose falls are shown.</summary>
+        public void Follow(PlayerView player) => _player = player;
+
+        /// <summary>The rules' event <c>effect</c>: a step on <paramref name="target"/> is done. The fire goes out under the extinguisher's cloud.</summary>
+        public void Done(int station, string target)
+        {
+            var burnt = _fires[station]?.Burns ?? false;
+            _fires[station]?.Done(target);
+            if (burnt && !_fires[station]!.Burns && _player != null)
+            {
+                var hand = _player.transform.TransformPoint(new Vector3(0.2f, 1.1f, 0.3f));
+                _horn.position = hand;
+                _horn.rotation = Quaternion.LookRotation(SceneView.ToUnity(SceneAxes.Point(_run.Stations[station].TargetPoint(target))) - hand);
+                _cloudTime = 0;
+            }
+        }
+
+        /// <summary>A lamp that throws no shadows, off at first.</summary>
+        public static Light PointLight(string name, Transform parent, Color colour, float rangeM)
+        {
+            var light = SceneView.Holder(name, parent).gameObject.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = colour;
+            light.range = rangeM;
+            light.shadows = LightShadows.None;
+            light.enabled = false;
+            return light;
+        }
 
         /// <summary>After the rules' event <c>effect</c> at a station.</summary>
         public void Refresh(int station)
@@ -53,7 +105,23 @@ namespace HvGame.Game
             {
                 casualty?.Show(dt, _time, reduced);
             }
+            foreach (var fire in _fires)
+            {
+                fire?.Show(_time, reduced);
+            }
+            if (_cloudTime > 10)
+            {
+                return;
+            }
+            _cloudTime += dt;
+            for (var i = 0; i < _cloud.Count; i++)
+            {
+                var puff = ParticleMotion.Spray(i, _cloud.Count, _cloudTime, CloudSeconds, CloudM);
+                _cloud[i].Smoke(puff, new Vector3((float)puff.X, (float)puff.Y, (float)puff.Z), 1, Cloud, 1);
+            }
         }
+
+        private static readonly Color Cloud = SceneLooks.Colour("#f2f6fa");
 
         private void Update() => Show(Time.deltaTime, ElectrocutionPanel.ReduceFlash);
 
@@ -62,6 +130,10 @@ namespace HvGame.Game
             var eye = Camera.main;
             if (eye != null)
             {
+                if (_player != null)
+                {
+                    Fall.Show(_player, eye.transform, ElectrocutionPanel.ReduceFlash);
+                }
                 _cards.Face(eye.transform);
             }
         }
@@ -72,6 +144,7 @@ namespace HvGame.Game
             {
                 casualty?.Dispose();
             }
+            Fall.Dispose();
         }
     }
 }

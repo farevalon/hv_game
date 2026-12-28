@@ -52,7 +52,11 @@ namespace HvGame.Game
         public const float AimSkipMargin = 0.3f;
 
         /// <summary>The full camera distance from the pivot, metres: the length of the shoulder offset (about 3.05 m).</summary>
-        public static float MaxDistance => (float)Math.Sqrt(Side * Side + Up * Up + Back * Back);
+        public static float MaxDistance => FullDistance(0f);
+
+        /// <summary>The full distance with the camera <paramref name="pullOut"/> metres farther back (a fall, T-417).</summary>
+        public static float FullDistance(float pullOut) =>
+            (float)Math.Sqrt(Side * Side + Up * Up + (Back + pullOut) * (Back + pullOut));
 
         /// <summary>The other view (controls.js <c>nextView</c>); stays first person if third person is not allowed (VR).</summary>
         public static ViewMode Next(ViewMode view, bool allowThirdPerson = true) =>
@@ -62,10 +66,10 @@ namespace HvGame.Game
         /// The unit direction from the pivot to the third-person camera in the player's frame for a pitch: the
         /// shoulder offset (side, up, −back) rotated about x. Looking down raises the camera, as in v1.
         /// </summary>
-        public static (float X, float Y, float Z) Direction(float pitch)
+        public static (float X, float Y, float Z) Direction(float pitch, float pullOut = 0f)
         {
-            var (y, z) = RotateX(Up, -Back, pitch);
-            var max = MaxDistance;
+            var (y, z) = RotateX(Up, -Back - pullOut, pitch);
+            var max = FullDistance(pullOut);
             return (Side / max, y / max, z / max);
         }
 
@@ -75,15 +79,15 @@ namespace HvGame.Game
         /// along the direction, never below <see cref="MinDistance"/>; and not below <see cref="MinHeight"/> above
         /// the ground when the direction points down. <paramref name="pivotHeight"/> is the pivot above the ground.
         /// </summary>
-        public static float Distance(float pitch, float? hitDistance, float pivotHeight = PivotHeight)
+        public static float Distance(float pitch, float? hitDistance, float pivotHeight = PivotHeight, float pullOut = 0f)
         {
-            var distance = MaxDistance;
+            var distance = FullDistance(pullOut);
             if (hitDistance is { } hit && hit - Margin < distance)
             {
                 distance = hit - Margin;
             }
             distance = Math.Max(distance, MinDistance);
-            var dirY = Direction(pitch).Y;
+            var dirY = Direction(pitch, pullOut).Y;
             if (dirY < 0 && pivotHeight + dirY * distance < MinHeight)
             {
                 distance = Math.Max(MinDistance, (pivotHeight - MinHeight) / -dirY);
