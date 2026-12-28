@@ -53,7 +53,8 @@ const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
 const { selectRun } = await web("random.js");
 const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
 const { scadaModel } = await web("scada.js");
-const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder } = await web("thermal.js");
+const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder, viewfinderViewFor, viewfinderSpotRadius, VIEWFINDER_ASPECT } =
+  await web("thermal.js");
 
 /** main.js's APPROACH_M (not exported: main.js runs the game on import), read from its source so both stay in step. */
 function approachM() {
@@ -911,7 +912,7 @@ function viewfinderViews(pool) {
   const W = 480;
   const H = 360;
   const imgW = W - Math.round(W * 0.16);
-  const aspect = (W * 0.84) / H; // main.js VIEWFINDER_ASPECT
+  const aspect = VIEWFINDER_ASPECT;
   const row = (pairs, u0, v, du, r) => pairs.map(([label, c], i) => ({ label, c, u: u0 + (i - 1) * du, v, r }));
   const phases = [["L1", 28], ["L2", 95], ["L3", 29]];
   const c12 = pool.cases.find((c) => c.thermal && c.station === "ir_disconnector") ?? pool.cases.find((c) => c.thermal);
@@ -956,6 +957,32 @@ function viewfinderViews(pool) {
   });
 }
 
+/**
+ * main.js's viewfinder composition (T-357): thermal.js viewfinderViewFor (colour scale and hint from the visible spots,
+ * the station's ambient and its saved flag) and viewfinderSpotRadius over distances around its clamp edges.
+ */
+function viewfinderComposition(pool) {
+  const spot = (label, c, u = 0.5) => ({ label, c, u, v: 0.5, r: 0.05 });
+  const c12 = pool.cases.find((c) => c.thermal && c.station === "ir_disconnector") ?? pool.cases.find((c) => c.thermal);
+  const inputs = [
+    [[], 20, false],
+    [[], 24.5, false],
+    [[], 30, true],
+    [[], -5, false],
+    [[spot("L1", 29, 0.4), spot("L2", 95)], 20, false],
+    [[spot("L1", 29, 0.4), spot("L2", 95)], 20, true],
+    [[spot("L1", 35)], 20, false],
+    [[spot("L1", 45), spot("L2", 41)], 20, false],
+    [[spot("L1", 45.5)], 19.9, false],
+    [[spot("L3", 12)], 25, false],
+  ];
+  if (c12) inputs.push([c12.thermal.phases.map((p, i) => spot(p.label, p.c, 0.4 + 0.1 * i)), c12.thermal.ambient_c, false]);
+  return {
+    views: inputs.map(([spots, ambientC, saved]) => ({ spots, ambientC, saved, view: viewfinderViewFor(spots, ambientC, saved) })),
+    spotRadius: [0.1, 1, 1.79, 1.8, 1.81, 2, 6, 11.99, 12, 12.01, 100].map((distance) => ({ distance, r: viewfinderSpotRadius(distance) })),
+  };
+}
+
 /** The thermal.js grid, palette, readings and bands, runLabel, and the SCADA runs. */
 export function viewModels(pool) {
   const t = THERMOGRAM;
@@ -982,6 +1009,7 @@ export function viewModels(pool) {
       ...[critical - 0.01, critical, critical + 0.01].flatMap((hotC) => [0, edges[0]].map((deltaK) => ({ deltaK, hotC, band: deltaClass(deltaK, thermography, hotC).id }))),
     ],
     viewfinder: viewfinderViews(pool),
+    viewfinderComposition: viewfinderComposition(pool),
     runLabels: [[42, null], [42, "v2.0"], [7, ""]].map(([seed, release]) => ({ seed, release, text: runLabel(seed, release) })),
     scadaRuns: scadaRuns(pool),
   };

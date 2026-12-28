@@ -114,19 +114,50 @@ namespace HvGame.Rules.Tests
             }
         }
 
+        private static JObject ViewJson(ViewfinderView view) => new JObject
+        {
+            ["ambientC"] = view.AmbientC,
+            ["minC"] = view.MinC,
+            ["maxC"] = view.MaxC,
+            ["aspect"] = view.Aspect,
+            ["spots"] = new JArray(view.Spots.Select(s => new JObject { ["label"] = s.Label, ["c"] = s.C, ["u"] = s.U, ["v"] = s.V, ["r"] = s.R })),
+            ["saved"] = view.Saved,
+            ["hint"] = view.Hint,
+        };
+
+        /// <summary>
+        /// T-357: main.js's viewfinder composition, thermal.js <c>viewfinderViewFor</c> and <c>viewfinderSpotRadius</c>
+        /// as recorded in viewmodels.json, equals <see cref="Thermal.ViewfinderViewFor"/> and
+        /// <see cref="Thermal.ViewfinderSpotRadius"/>.
+        /// </summary>
         [Test]
         public void TheViewfinderViewIsMainJsComposition()
         {
+            var composition = Fixture["viewfinderComposition"]!;
+            var rows = composition["views"]!.ToList();
+            Assert.That(rows.Count, Is.GreaterThanOrEqualTo(10));
+            foreach (var row in rows)
+            {
+                var spots = row["spots"]!.Select(s => new ViewfinderSpot(s.Value<string>("label")!, s.Value<double>("u"), s.Value<double>("v"), s.Value<double>("r"), s.Value<double>("c"))).ToList();
+                var ambientC = row.Value<double>("ambientC");
+                var saved = row.Value<bool>("saved");
+                TraceJson.AssertSame(row["view"], ViewJson(Thermal.ViewfinderViewFor(spots, ambientC, saved)),
+                    $"viewfinderViewFor({spots.Count} spots, {ambientC}, {saved})");
+            }
+            var radii = composition["spotRadius"]!.ToList();
+            Assert.That(radii, Is.Not.Empty);
+            foreach (var row in radii)
+            {
+                var distance = row.Value<double>("distance");
+                Assert.That(Thermal.ViewfinderSpotRadius(distance), Is.EqualTo(row.Value<double>("r")).Within(TraceJson.Tolerance), $"viewfinderSpotRadius({distance})");
+            }
+        }
+
+        [Test]
+        public void TheViewfinderLeavesTheClassificationToThePlayer()
+        {
             var spots = new List<ViewfinderSpot> { new ViewfinderSpot("L1", 0.4, 0.5, 0.05, 29), new ViewfinderSpot("L2", 0.5, 0.5, 0.05, 95) };
             var view = Thermal.ViewfinderViewFor(spots, 20, saved: false);
-            Assert.That((view.MinC, view.MaxC, view.Aspect), Is.EqualTo((20.0, 100.0, 480 * 0.84 / 360)));
-            Assert.That(view.Hint, Is.EqualTo("Compare the phases. X saves the reading."));
-            var empty = Thermal.ViewfinderViewFor(new List<ViewfinderSpot>(), 24.5, saved: false);
-            Assert.That((empty.MinC, empty.MaxC, empty.Hint), Is.EqualTo((20.0, 50.0, "Point the camera at the equipment.")));
-            Assert.That(Thermal.ViewfinderViewFor(spots, 20, saved: true).Hint, Is.EqualTo("Reading stored with ambient and load."));
-            Assert.That(Thermal.ViewfinderSpotRadius(1), Is.EqualTo(0.1));
-            Assert.That(Thermal.ViewfinderSpotRadius(6), Is.EqualTo(0.03).Within(1e-12));
-            Assert.That(Thermal.ViewfinderSpotRadius(100), Is.EqualTo(0.015));
             var texts = Thermal.ViewfinderTexts(view, 480, 360).Select(t => t.Text).ToList();
             Assert.That(texts, Does.Contain("Max 95.0 °C (L2)").And.Contain("ΔT 66.0 K vs L1"));
             Assert.That(texts.Any(t => t.Contains("critical", StringComparison.OrdinalIgnoreCase)), Is.False, "the player classifies the reading");

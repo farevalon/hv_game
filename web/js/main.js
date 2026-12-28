@@ -12,6 +12,7 @@ import {
 } from "./taskpanel.js";
 import { GuideMarkers } from "./guide.js";
 import { scadaModel } from "./scada.js";
+import { VIEWFINDER_ASPECT, VIEWFINDER_CROP, viewfinderSpotRadius, viewfinderViewFor } from "./thermal.js";
 import { sounds, Ambient, setMuted, isMuted, chooseSound, SOUND_STORAGE_KEY } from "./audio.js";
 import { selectRun, newSeed, UnknownReleaseError } from "./random.js";
 import { chooseReduceFlash, REDUCE_FLASH_STORAGE_KEY } from "./flash.js";
@@ -161,8 +162,6 @@ async function main() {
   const thermalStations = routeStations.filter((s) => s.thermal);
   const spotPos = new THREE.Vector3();
   const eyePos = new THREE.Vector3();
-  const VIEWFINDER_CROP = 0.6; // fraction of the view width the camera image covers
-  const VIEWFINDER_ASPECT = (480 * 0.84) / 360; // image part of the hud.js viewfinder canvas (w/h)
   const viewfinderView = () => {
     if (game.held !== "thermal_camera") return null;
     camera.getWorldPosition(eyePos);
@@ -178,17 +177,12 @@ async function main() {
         const u = (spotPos.x / VIEWFINDER_CROP + 1) / 2;
         const v = (1 - spotPos.y / cropY) / 2;
         if (u < -0.1 || u > 1.1 || v < -0.1 || v > 1.1) continue;
-        spots.push({ label: spot.label, c: spot.c, u, v, r: THREE.MathUtils.clamp(0.18 / distance, 0.015, 0.1) });
+        spots.push({ label: spot.label, c: spot.c, u, v, r: viewfinderSpotRadius(distance) });
         source = s;
       }
     }
     const ambientC = source?.thermal.ambientC ?? thermalStations[0]?.thermal.ambientC ?? 20;
-    const hottest = Math.max(ambientC + 20, ...spots.map((sp) => sp.c));
-    const saved = Boolean(source?.thermal.saved);
-    return {
-      ambientC, minC: Math.floor(ambientC / 10) * 10, maxC: Math.ceil((hottest + 5) / 10) * 10, aspect: VIEWFINDER_ASPECT, spots, saved,
-      hint: saved ? "Reading stored with ambient and load." : spots.length ? "Compare the phases. X saves the reading." : "Point the camera at the equipment.",
-    };
+    return viewfinderViewFor(spots, ambientC, Boolean(source?.thermal.saved));
   };
 
   const updateObstacles = () => {

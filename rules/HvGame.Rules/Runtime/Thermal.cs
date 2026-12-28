@@ -11,7 +11,7 @@ namespace HvGame.Rules
     /// (<see cref="Thermogram"/>, <see cref="HotSpot"/>, <see cref="TemperatureAt"/>, <see cref="IronColour"/>), a
     /// case's joint reading (<see cref="JointReading"/>) and <see cref="DeltaClass"/> with the pool's
     /// <c>thermography</c> bands, and the C12 live viewfinder (<see cref="ViewfinderTemperature"/>,
-    /// <see cref="ViewfinderLabels"/>, <see cref="ViewfinderTexts"/>, and main.js's <see cref="ViewfinderViewFor"/>).
+    /// <see cref="ViewfinderLabels"/>, <see cref="ViewfinderTexts"/>, <see cref="ViewfinderViewFor"/> and <see cref="ViewfinderSpotRadius"/>).
     /// Drawing stays in the UI. Change both or neither; parity: tests/parity/viewmodels.json.
     /// </summary>
     public static class Thermal
@@ -114,10 +114,10 @@ namespace HvGame.Rules
         /// <summary>Gap between two phase tags, px (thermal.js <c>TAG_GAP_PX</c>).</summary>
         public const int TagGapPx = 6;
 
-        /// <summary>Fraction of the view width the camera image covers (main.js <c>VIEWFINDER_CROP</c>).</summary>
+        /// <summary>Fraction of the view width the camera image covers (thermal.js <c>VIEWFINDER_CROP</c>).</summary>
         public const double ViewfinderCrop = 0.6;
 
-        /// <summary>Width / height of the image part of the 480 × 360 viewfinder canvas (main.js <c>VIEWFINDER_ASPECT</c>).</summary>
+        /// <summary>Width / height of the image part of the 480 × 360 viewfinder canvas (thermal.js <c>VIEWFINDER_ASPECT</c>).</summary>
         public const double ViewfinderAspect = 480 * 0.84 / 360;
 
         /// <summary>The text width thermal.js estimates where a context cannot measure: 0.6 × font size per character.</summary>
@@ -140,11 +140,11 @@ namespace HvGame.Rules
             return c;
         }
 
-        /// <summary>A spot's blob radius in u at <paramref name="distance"/> metres from the eye (main.js: 0.18 / d, clamped).</summary>
+        /// <summary>A spot's blob radius in u at <paramref name="distance"/> metres from the eye: 0.18 / d, clamped (thermal.js <c>viewfinderSpotRadius</c>).</summary>
         public static double ViewfinderSpotRadius(double distance) => Math.Min(Math.Max(0.18 / distance, 0.015), 0.1);
 
         /// <summary>
-        /// main.js's <c>viewfinderView</c> after the projection: the visible <paramref name="spots"/> (already in u, v),
+        /// thermal.js <c>viewfinderViewFor</c> (main.js's viewfinder after the projection): the visible <paramref name="spots"/> (already in u, v),
         /// the ambient of the station they belong to and whether its reading is saved give the colour scale and the
         /// bottom hint.
         /// </summary>
