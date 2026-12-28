@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Health check corrections and docs review fixes (T-363, T-287, T-288, T-364)
+### Health check corrections, route line and docs review fixes (T-363, T-373, T-287, T-288, T-364)
 
 #### Changed
 
@@ -19,6 +19,8 @@ All notable changes to this project are documented here. The format follows
   sensor that fails never counts as cool (the state cannot improve, YELLOW after a minute, the badge says so). One
   unreadable core no longer hides the others; old samples say UNKNOWN; durations ignore clock changes, and samples from
   before a sleep are dropped.
+- T-373: the browser game draws diagonal legs of the yellow route line and the walkway from station to station; they were
+  mirrored, so with seed 42 the first leg did not lead to station 1. `/v1/play/` (tag `v1.0.0`) stays frozen as it is.
 - T-287: CLAUDE.md no longer calls the play-through's pointer lock emulated.
 - T-288: docs/future-features.md limits the decision on round portal masts to version 2, which version 3 follows.
 - T-364: docs/tools.md names Git 2.28 in both places and links how to install micromamba.

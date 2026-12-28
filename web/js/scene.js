@@ -430,7 +430,7 @@ export function buildRoute(scene, points) {
     const len = Math.hypot(b.x - a.x, b.z - a.z);
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.12, len), MAT.route);
     strip.rotation.x = -Math.PI / 2;
-    strip.rotation.z = -Math.atan2(b.x - a.x, b.z - a.z);
+    strip.rotation.z = Math.atan2(b.x - a.x, b.z - a.z); // about the local axis that points up after the x turn
     strip.position.set((a.x + b.x) / 2, 0.01, (a.z + b.z) / 2);
     scene.add(strip);
     const walkway = new THREE.Mesh(new THREE.PlaneGeometry(1.2, len + 1.2), MAT.path);
