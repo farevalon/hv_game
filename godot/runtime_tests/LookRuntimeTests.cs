@@ -53,8 +53,9 @@ namespace HvGame.RuntimeTests
             }
             // In the rig's frame: the shield in front of the face, the tool at the hip on the right, upright.
             Vector3 Local(Node3D n) => rig.ToLocal(n.GlobalPosition);
-            var visor = Local(worker.Visor);
-            AssertThat(visor.Y > 1.3f && visor.Y < 1.9f && visor.Z < 0).OverrideFailureMessage($"visor {visor}").IsTrue();
+            // The middle of the shield itself: its node sits at the head's joint, which sways by millimetres around 0.
+            var visor = rig.ToLocal(worker.Visor.GlobalTransform * worker.Visor.Mesh.GetAabb().GetCenter());
+            AssertThat(visor.Y > 1.4f && visor.Y < 1.7f && visor.Z < -0.05f).OverrideFailureMessage($"visor {visor}").IsTrue();
             var tool = Local(worker.Tool!);
             AssertThat(tool.X > 0.1f && tool.Y > 0.5f && tool.Y < 1.2f).OverrideFailureMessage($"tool {tool}").IsTrue();
             AssertThat(tool.Z < -0.2f).OverrideFailureMessage($"tool {tool}: the forearm forwards").IsTrue();
