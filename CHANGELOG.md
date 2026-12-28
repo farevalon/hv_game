@@ -131,6 +131,8 @@ All notable changes to this project are documented here. The format follows
 - T-389: messages are no longer cut off in narrow windows: they wrap to the width of the view, also at 360 x 640.
 - T-389: when you go back into the heat of the fire and lose 5 points, the message says so.
 - T-389: the label of the work bay on the SCADA diagram is complete, in the browser game and in the Godot version.
+- T-378: The Unity version's list of event names knows `heat` and `burned`; a Python test now compares the list with the rules
+  without a Unity Editor.
 
 #### Usage
 
