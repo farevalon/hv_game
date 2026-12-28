@@ -78,11 +78,18 @@ OpenRouter; each question costs the trainer a fraction of a cent. See
 keep your distance from an open 24 kV cabinet) followed by one emergency (E04, smoke from a 460 V panel), with v1's
 textures, shapes, lights and sounds. Play it at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) (desktop browser), or offline by double-clicking
 `builds/v2.0.0/Play HV Safety Trainer v2.cmd` (Windows, Python 3); see [Versions](https://farevalon.github.io/hv_game/versions/), which also compares it with
-version 1 and lists versions 3 to 5 (Godot, native Unity, Unreal; desktop and VR). Controls: **W A S D**
+versions 1 and 3 and lists versions 3 to 5 (Godot, native Unity, Unreal; desktop and VR). Controls: **W A S D**
 or arrows to move, **click once** into the view and then the mouse looks around, **E** act or answer (**1–4** also
 answer), **I** inventory, **1–9**, the wheel or **Q** choose the tool in hand, **X** use it, **V** first or third
 person (third by default), **M** sound, **Esc** pause. See [Version 2 (Unity slice)](https://farevalon.github.io/hv_game/user-guide/#version-2-unity-slice)
 in the user guide.
+
+**Version 3 (Godot, in development, not released).** A Windows desktop program with six of the 12 cases and two of the
+four emergencies; five stations and one emergency are drawn per run. To try the current build, sign in to GitHub and
+open the newest green run of the
+[Godot workflow on `main`](https://github.com/farevalon/hv_game/actions/workflows/godot.yml?query=branch%3Amain).
+Download the artifact **godot-windows** (kept 30 days), unzip it and start `HvGame.exe`. Steps, controls and what is still missing:
+[Version 3 (Godot, Windows)](https://farevalon.github.io/hv_game/user-guide/#version-3-godot-windows).
 
 ## Quick start (developers)
 
@@ -110,6 +117,7 @@ uv run python scripts/parity.py  # regenerate the parity fixtures tests/parity/*
 node scripts/traces.mjs          # regenerate the trace fixtures tests/parity/traces/ from game.js (--check)
 uv run python scripts/unity.py test   # version 2: Unity edit-mode tests, headless (needs Unity 6000.7.1f1; play mode in CI)
 uv run python scripts/unity.py size   # version 2: size check of a WebGL build (CI builds it); main.py serves it at /unity/
+uv run hv-game export --godot         # version 3: godot/data/cases.json; then `dotnet test tests` in godot/ (Godot runs in CI only)
 ```
 
 ## Structure

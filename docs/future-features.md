@@ -139,5 +139,6 @@ Maintainer decisions 2026-12-24, after version 3 (Godot, T-267/T-268); see [Vers
   checked against the same parity fixtures (`tests/parity/`).
 - **T-286** Compare all versions on desktop and in VR with one method: the same cases and seeds, frame rate, load
   time, build size, visual quality, controls and comfort in VR, and development effort (CHANGELOG usage lines).
-  Versions 1 and 2 have no VR mode: add WebXR or list them as desktop only. The round portal masts of versions 2
-  and 3 (square in version 1) are a maintainer decision (2026-12-24), not drift; the colliders are the same.
+  Versions 1 and 2 have no VR mode: add WebXR or list them as desktop only. The round portal masts of version 2
+  (square in version 1) are a maintainer decision (2026-12-24), not drift; version 3 follows version 2, and the
+  colliders are the same.

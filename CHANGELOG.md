@@ -6,7 +6,43 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### PC setup guide and status docs (T-287, T-288, T-364, T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
+### Health check corrections, route line, Godot docs and Unreal research (T-302, T-312, T-363, T-366, T-373) ([#92](https://github.com/farevalon/hv_game/pull/92), not merged yet)
+
+#### Added
+
+- T-302: the user guide and the README explain how to get CI's Windows build of version 3 (artifact `godot-windows`),
+  start it and play it, with its controls and known limits; docs/versions.md compares version 3 with versions 1 and 2
+  (features and cases); docs/development.md lists every step of `godot.yml` and the local checks. Version 3 is not
+  released yet, and the pages say so.
+- T-312: docs/unreal-v5-research.md, the research for a desktop Unreal version: Unreal Engine 5.9 and its licence, the
+  rules as a C++ twin or from the C# library, where Windows builds can run, what the maintainer's Linux PC can do, a
+  5-day scope (C01 then E04) and the open decisions. Linked from docs/versions.md and the navigation.
+
+#### Changed
+
+- T-363: the PC starts with eight, six or three agents by load (was six, four or two), after up to six agents kept the
+  CPU average below 39 % and the cores below 62 °C on average; a finished agent may be replaced at once.
+- T-366: docs/unity-ui.md no longer calls mobile "version 3"; docs/godot-v3-vr-mvp.md gives the current status of
+  version 3; docs/unity-ci.md names the play-through steps with and without a console line.
+
+#### Fixed (reviews of #90 and #91)
+
+- T-363: the PC's health badge no longer turns GREEN while a core is within 5 °C of the 92 °C limit, and a temperature
+  sensor that fails never counts as cool (the state cannot improve, YELLOW after a minute, the badge says so). One
+  unreadable core no longer hides the others; old samples say UNKNOWN; durations ignore clock changes, and samples from
+  before a sleep are dropped.
+- T-373: the browser game draws diagonal legs of the yellow route line and the walkway from station to station; they were
+  mirrored, so with seed 42 the first leg did not lead to station 1. `/v1/play/` (tag `v1.0.0`) stays frozen as it is.
+- T-287: CLAUDE.md no longer calls the play-through's pointer lock emulated.
+- T-288: docs/future-features.md limits the decision on round portal masts to version 2, which version 3 follows.
+- T-364: docs/tools.md names Git 2.28 in both places and links how to install micromamba.
+- Board: T-301, T-311, T-354, T-356 and T-357 done after review, T-289 to testing; follow-ups T-367 and T-368.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 115,287,442 tokens (1,264 in / 997,114 out / 7,838,105 cache write / 106,450,959 cache read), API-equivalent cost $82.45 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
+
+### PC setup guide and status docs (T-287, T-288, T-364, T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), merged 2026-12-28)
 
 #### Changed
 
@@ -65,7 +101,7 @@ All notable changes to this project are documented here. The format follows
   (thermal.js) and ordinally (`Thermal.cs`), so the viewfinder's readout row cannot drift between the twins.
 - T-356: docs/development.md names every constant the `GameReportTests` drift guard checks (`CONTACT_M` was
   missing).
-- T-357 (WIP): main.js's viewfinder composition moved into pure thermal.js (`viewfinderViewFor`,
+- T-357: main.js's viewfinder composition moved into pure thermal.js (`viewfinderViewFor`,
   `viewfinderSpotRadius`, `VIEWFINDER_CROP`/`VIEWFINDER_ASPECT`); `scripts/traces.mjs` records it as
   `viewfinderComposition` in `viewmodels.json`, which `ViewModelParityTests` compares with the C# twins.
 

@@ -45,3 +45,11 @@ test("health tooltip says when one more agent may start", () => {
   assert.match(title("GREEN", 60), /green for 60 s: watch until 3 min/);
   assert.doesNotMatch(title("YELLOW", 0), /agent may start|watch until/);
 });
+
+test("health badge says when the PC's temperature is unknown", () => {
+  const badge = (extra) => healthBadge({ available: true, host: "PC", limits: {},
+    latest: { time: "12:00:00", cpu: 5, cpu_avg: 6, ram: 9, state: "YELLOW", ...extra } }).text;
+  assert.match(badge({ temp: 50, temp_avg: 50, sensors_lost: 1 }), /50 °C · ⚠ 1 temperature sensor lost$/);
+  assert.match(badge({}), /· no temperature sensor$/);
+  assert.doesNotMatch(badge({ temp: 50, temp_avg: 50 }), /sensor/);
+});

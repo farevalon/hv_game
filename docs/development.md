@@ -399,15 +399,23 @@ uv run hv-game export --godot          # the pool for the game: godot/data/cases
 uv run python scripts/godot_assets.py  # v1's models, props and textures to godot/assets (gitignored; --check)
 cd godot
 dotnet build HvGame.sln     # compiles the game against GodotSharp from NuGet (no Godot needed)
-dotnet test tests           # pure tests: pool, one trace, site/station plans vs the traces, the player headless
+dotnet test tests           # pure tests: pool, one trace, site/station plans vs the traces, player, UI and sound models
+dotnet test HvGame.csproj --list-tests   # lists the Godot-runtime tests; they run in CI only
 ```
 
+The `tests/test_godot*.py` files (part of pytest) check the project files, the asset copy, the UI colours and the
+workflow without .NET.
+To look at the game, download CI's Windows build ([user guide](user-guide.md#getting-the-windows-build)) or its
+screenshots.
+
 - `godot/global.json` pins the .NET SDK (10.0.x) and `Godot.NET.Sdk` (4.8.x); run `dotnet` from `godot/` so it
-  applies. The workflow's `GODOT_VERSION` must equal the `Godot.NET.Sdk` version (`tests/test_godot.py`).
-- `scenes/main.tscn` with `src/Main.cs` is the M0 spike scene: it loads `res://data/cases.json` with `PoolLoader` and
-  draws seed 42. With the user argument `--smoke` it prints `[Boot] seed 42: <cases> + <emergency>` and quits (exit
-  code 0, or 1 on an error); `uv run python scripts/godot.py smoke -- <command>` runs the command and compares the
-  line with the Python draw (`select_run`).
+  applies. The workflow's `GODOT_VERSION` must equal the `Godot.NET.Sdk` version
+  (`tests/test_godot_workflow.py`).
+- `scenes/main.tscn` with `src/Main.cs` is the game's main scene: it loads `res://data/cases.json` with `PoolLoader`,
+  builds the world of the run and shows the UI over it, start screen first. With the user argument `--smoke` it
+  prints `[Boot] seed 42: <cases> + <emergency>` and quits (exit code 0, or 1 on an error);
+  `uv run python scripts/godot.py smoke -- <command>` runs the command and compares the line with the Python draw
+  (`select_run`).
 - `godot/tests` (NUnit, net10.0) compiles the rules tests' `Traces.cs`, `TraceJson.cs` and `RepoData.cs` as links, so
   the trace replay is shared, not copied; it has a `.gdignore` and is excluded from the game assembly.
 - The world (T-294-T-296) is built from pure plans (`src/World/SitePlan.cs`, `src/Stations/StationPlan.cs`,
@@ -539,7 +547,7 @@ the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps
 
 | Job | What it runs |
 |---|---|
-| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, and the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), then the world rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`) |
+| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), the play-through headless (below), the UI smoke (`scenes/ui/ui_smoke.tscn` opens every panel), the Godot-runtime tests (gdUnit4Net, `godot/runtime_tests`, `dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings`), then the world rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`, 7 days) |
 | `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
 | `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke`, then the play-through (T-301) of the exported player in a window: `HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- --playthrough=<dir>` through `scripts/godot.py playthrough --shots godot-playthrough`, artifact `godot-playthrough` (screenshots and `log.txt`, 7 days) |
 
@@ -713,30 +721,6 @@ column headers keep the counts), then the cards (group by stage or by agent; loc
 often before committing, so the board of the `main` checkout lags until their pull requests merge. The local
 server therefore also serves `/kanban/live.json`, computed on every request by `src/hv_game/kanban/live.py`:
 
-**Computer health (local only).** "No healthy hardware, no development". On Linux the local server samples CPU, RAM and
-core temperatures itself every 5 s (`hv_game.kanban.monitor`, in memory, nothing to set up) and the badge says "PC". The
-temperature limits and tolerance times are the laptop's, described below. The PC has twice the laptop's cores and RAM,
-so its load limits are higher: GREEN below 90 % CPU and RAM, YELLOW from 90 %, RED above 97 % CPU or 93 % RAM for more
-than 3 minutes, or above 99 % CPU / 95 % RAM at once; back to YELLOW below 90 %, to GREEN below 85 %. While GREEN: six
-agents below 65 % CPU, 75 % RAM and 75 °C, four below 80 % CPU and RAM, else two (RAM 85-90 %: light work only).
-`main.py --app` has no monitor. A log named by `HVGAME_HWMON_LOG` wins over the built-in monitor.
-These numbers are the start: while GREEN, add one agent, watch for 3 minutes, and add the next one only if it stayed
-GREEN (YELLOW adds none, RED pauses). The tooltip shows how long the PC has been GREEN; it cannot see when an agent started.
-
-On the Windows laptop a load monitor outside the repository samples
-CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before
-`uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json`
-(`hv_game.kanban.health`), refreshed every 5 s (the monitor samples every 5 s). Levels (CPU is a rolling average of about 2 minutes; with Turbo Boost off the
-temperature rule protects the hardware, so the CPU limits are relaxed): GREEN (CPU below 80 % and RAM below 85 %: work
-may start; three agents below 50 % CPU, 70 % RAM and 75 °C, two below 65 % CPU and 75 % RAM, else one, and with RAM
-80-85 % only light work: no browser tests or Unity builds), YELLOW (CPU 80-90 % or RAM 85-90 %: start nothing new), RED
-(CPU or RAM above 90 % for more than 3 minutes, or CPU above 95 % / RAM above 93 % at once: pause agents after their
-current command). Recovery needs a margin: RED to YELLOW below 85 % CPU and RAM, YELLOW to GREEN below 75 % CPU and
-80 % RAM. Full RAM does not harm the hardware, it only swaps; heat does, hence the strict temperature rule. With Core Temp logging to
-`D:\Tools\CoreTemp`, the monitor adds the hottest core's temperature (cores must never reach 95 °C: YELLOW from 83 °C
-average, RED from 88 °C average for over a minute or 92 °C on any core at once) and the badge shows it. The badge shows the monitor's own state; without the
-variable, or with a log older than two minutes, it says the monitor is off. The route answers to localhost only.
-
 - base: the checkout's working-tree `kanban/board.json`;
 - overlays: the working-tree board of every worktree (`git worktree list --porcelain`, uncommitted changes
   included; a detached worktree is named after its folder) and the committed board of every local branch
@@ -760,6 +744,33 @@ no `live.json`, so `/kanban/` there shows the committed board without the toggle
 (a failed review) keeps showing its higher status while an older local branch that is not checked out still
 holds it; delete merged
 branches to clear that.
+
+**Computer health (local only).** "No healthy hardware, no development". On Linux the local server samples CPU, RAM and
+core temperatures itself every 5 s (`hv_game.kanban.monitor`, in memory, nothing to set up) and the badge says "PC". The
+temperature limits and tolerance times are the laptop's, described below. The PC has twice the laptop's cores and RAM,
+so its load limits are higher: GREEN below 90 % CPU and RAM, YELLOW from 90 %, RED above 97 % CPU or 93 % RAM for more
+than 3 minutes, or above 99 % CPU / 95 % RAM at once; back to YELLOW below 90 %, to GREEN below 85 %. While GREEN: eight
+agents below 65 % CPU, 75 % RAM and 75 °C, six below 80 % CPU and RAM, else three (RAM 85-90 %: light work only).
+Every temperature limit is left only 5 °C lower. If a temperature sensor stops answering, the state never improves, and it
+is at least YELLOW after a minute; the badge shows how many are lost (restart the server if a driver was reloaded). Any Linux computer gets these PC limits.
+`main.py --app` has no monitor. A log named by `HVGAME_HWMON_LOG` wins over the built-in monitor.
+These numbers are the start: while GREEN, add one agent, watch for 3 minutes, and add the next one only if it stayed
+GREEN (YELLOW adds none, RED pauses). A finished agent may be replaced at once. Measured on 2026-12-28 with up to six
+agents: CPU average below 39 %, cores on average below 62 °C, RAM 15 %. The tooltip shows how long the PC has been GREEN; it cannot see when an agent started.
+
+On the Windows laptop a load monitor outside the repository samples
+CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before
+`uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json`
+(`hv_game.kanban.health`), refreshed every 5 s (the monitor samples every 5 s). Levels (CPU is a rolling average of about 2 minutes; with Turbo Boost off the
+temperature rule protects the hardware, so the CPU limits are relaxed): GREEN (CPU below 80 % and RAM below 85 %: work
+may start; three agents below 50 % CPU, 70 % RAM and 75 °C, two below 65 % CPU and 75 % RAM, else one, and with RAM
+80-85 % only light work: no browser tests or Unity builds), YELLOW (CPU 80-90 % or RAM 85-90 %: start nothing new), RED
+(CPU or RAM above 90 % for more than 3 minutes, or CPU above 95 % / RAM above 93 % at once: pause agents after their
+current command). Recovery needs a margin: RED to YELLOW below 85 % CPU and RAM, YELLOW to GREEN below 75 % CPU and
+80 % RAM. Full RAM does not harm the hardware, it only swaps; heat does, hence the strict temperature rule. With Core Temp logging to
+`D:\Tools\CoreTemp`, the monitor adds the hottest core's temperature (cores must never reach 95 °C: YELLOW from 83 °C
+average, RED from 88 °C average for over a minute or 92 °C on any core at once) and the badge shows it. The badge shows the monitor's own state; without the
+variable, or with a log older than two minutes, it says the monitor is off. The route answers to localhost only.
 
 `scripts/kanban.py sync` mirrors the tasks to GitHub
 Issues with `KANBAN_GITHUB_TOKEN` from `.env`; the token is never published. Syncing is outward-facing, so it
