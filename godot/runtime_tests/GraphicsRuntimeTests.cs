@@ -49,8 +49,10 @@ namespace HvGame.RuntimeTests
                 (allBefore, allAfter) = (allBefore + meshes, allAfter + left);
                 AssertThat(RuntimeWorld.All<CollisionObject3D>(root).Count).IsEqual(bodies);
                 var after = Extent(root);
-                AssertThat(after.Position.DistanceTo(before.Position)).OverrideFailureMessage($"{item.Id}: {before} {after}").IsLess(0.01f);
-                AssertThat(after.End.DistanceTo(before.End)).OverrideFailureMessage($"{item.Id}: {before} {after}").IsLess(0.01f);
+                // Nothing grows. The boxes of slanted cables are a little larger than the cables; joined, the extent is exact.
+                AssertThat(before.Grow(0.01f).Encloses(after)).OverrideFailureMessage($"{item.Id}: {before} {after}").IsTrue();
+                AssertThat(after.Position.DistanceTo(before.Position)).OverrideFailureMessage($"{item.Id}: {before} {after}").IsLess(0.03f);
+                AssertThat(after.End.DistanceTo(before.End)).OverrideFailureMessage($"{item.Id}: {before} {after}").IsLess(0.03f);
                 foreach (var effect in plan.Effects.Where(e => e.Look != null && built.Parts.ContainsKey(e.Node)))
                 {
                     AssertThat(built.Parts[effect.Node].GetNodeOrNull("Mesh") != null).OverrideFailureMessage(effect.Node).IsTrue();
