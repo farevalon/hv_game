@@ -457,7 +457,9 @@ screenshots.
   The dark rim at the foot of equipment is a few triangles (`ContactShade`), not a screen-space effect.
 - Graphics quality (T-376): `GraphicsQuality` is the table of low, medium (default) and high: 3D resolution, MSAA, shadow
   map, samples and distance, normal maps, SSAO. `Graphics.Apply` sets the renderer at once. For pictures or
-  measurements add `--quality=<low|medium|high>` to `--screenshot` or `--playthrough`. Anisotropic filtering stays at the
+  measurements add `--quality=<low|medium|high>` to `--screenshot`,
+  `--playthrough` or `--benchmark`, which prints frames a second, average and worst frame time at the start view and at
+  three stations (`[Benchmark]` lines, about 6 s each, without vertical sync). Anisotropic filtering stays at the
   engine's 4x: the Compatibility renderer reads it only at the start.
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
   its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its

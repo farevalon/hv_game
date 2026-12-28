@@ -105,6 +105,14 @@ namespace HvGame.Player
         /// <summary>Pitch, radians, positive looking up.</summary>
         public double Pitch { get; set; }
 
+        /// <summary>Puts the player at the approach of <paramref name="station"/>, looking at it (pictures and measurements).</summary>
+        public void PlaceAt(HvGame.Stations.StationPlan station)
+        {
+            (Mover.X, Mover.Z) = station.Approach;
+            Yaw = PlayerMotion.YawTowards(station.Approach.X, station.Approach.Z, station.Slot.X, station.Slot.Z);
+            Pitch = -0.15;
+        }
+
         /// <summary>V changed the camera mode (the UI stores it).</summary>
         public event Action<ViewMode>? ViewToggled;
 

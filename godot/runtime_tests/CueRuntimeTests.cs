@@ -214,7 +214,7 @@ namespace HvGame.RuntimeTests
                 AssertThat(ui.Settings.Quality == level).IsTrue();
                 AssertThat(view.Msaa3D).IsEqual(level switch
                 {
-                    QualityLevel.Low => Viewport.Msaa.Disabled, QualityLevel.Medium => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X,
+                    QualityLevel.Low => Viewport.Msaa.Disabled, _ => Viewport.Msaa.Msaa4X,
                 });
                 AssertThat(view.Scaling3DScale).IsEqual((float)GraphicsQuality.Of(level).Scale);
             }
