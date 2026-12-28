@@ -136,6 +136,40 @@ namespace HvGame.Ui
             }
             ui.Refresh(0.016);
             Check("report", ui.PanelOf(Dialog.Report).Visible && flow.Report != null);
+
+            GameOver(pool, ui, settings, part, hv);
+        }
+
+        /// <summary>
+        /// A second run that ends in a game over, stepped with the world's dt rule (Game.Update gets dt only while
+        /// no dialog is open and the run is not finished): the flash still runs, the view ends black, and the report
+        /// shows over the black layer (F1, F2 of the T-300 review).
+        /// </summary>
+        private void GameOver(Pool pool, UiRoot ui, UserSettings settings, LivePart part, VoltageLevel hv)
+        {
+            var (cases, emergency) = Selection.SelectRun(pool, 42, StartModel.DefaultRelease);
+            var game = new Game(pool, cases, cases.Select(Plain).ToList(), 42, new FloorPoint(0, 0),
+                emergency: emergency, emergencyStation: Plain(emergency));
+            ui.Attach(game, 42, StartModel.DefaultRelease, settings);
+            ui.Flow!.Start();
+            ui.Refresh(0.016);
+            game.Lives = 1;
+            game.Electrocute(part, hv, 0, 0);
+            const double dt = 1.0 / 60;
+            var flashes = 0;
+            var limit = (int)((Game.DeathSeconds + 3) / dt); // bounded: a report that never opens fails, never hangs CI
+            for (var i = 0; i < limit && !ui.PanelOf(Dialog.Report).Visible; i++)
+            {
+                game.Update(ui.BlocksPlay || game.Finished ? 0 : dt, 0, 0);
+                ui.Refresh(dt);
+                flashes += ui.Flash.Last.Flash > 0 && ui.Flash.Last.Flash < 1 ? 1 : 0;
+            }
+            var report = ui.PanelOf(Dialog.Report);
+            Check("game over flash", flashes > 0, "the strobe runs on the overlay's clock after the last life");
+            Check("game over black", ui.Flash.Last.Black >= 1 && ui.Flash.Last.Flash == 0, $"black {ui.Flash.Last.Black}");
+            Check("game over report", report.Visible && ui.Flow!.Report != null && game.GameOver);
+            Check("report not covered", ui.Flash.GetIndex() < report.GetIndex() && ui.Flash.GetParent() == report.GetParent(),
+                $"overlay {ui.Flash.GetIndex()}, report {report.GetIndex()}");
         }
 
         private static StationData Plain(Case kase)

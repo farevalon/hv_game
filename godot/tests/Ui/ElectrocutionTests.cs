@@ -129,6 +129,74 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void AfterTheLastLifeTheOverlayRunsOnItsOwnClock()
+        {
+            // The world's dt rule (#87 GameActions.Step): Game.Update gets dt only while running, i.e. no dialog open
+            // and the run not finished. After the last electrocution the rules' DeathTime therefore stands still; the
+            // overlay must still play the flash, fade to black and stay black (main.js death.t after a game over).
+            var game = TestRuns.Pair();
+            using var flow = new UiFlow(game, game.Seed, "v2.0", new UserSettings(new MemorySettingsStore()));
+            flow.Start();
+            game.Lives = 1;
+            var part = new LivePart
+            {
+                Label = "busbar", Voltage = "hv24",
+                Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }),
+            };
+            game.Electrocute(part, game.Pool.Voltages["hv24"], 0, 0);
+            Assert.That(game.GameOver && game.Finished && game.Dying, Is.True);
+            var overlay = new ElectrocutionOverlay();
+            var frames = new List<OverlayFrame>();
+            var seconds = HvGame.Rules.Game.DeathSeconds + 1;
+            for (var t = 0.0; t < seconds; t += Dt)
+            {
+                var running = !flow.BlocksPlay && !game.Finished;
+                game.Update(running ? Dt : 0, 0, 0);
+                flow.Tick(Dt);
+                // UiRoot.Refresh: the overlay gets the frame's dt behind a dialog only after a game over.
+                frames.Add(overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : Dt, game.Dying, game.DeathTime, game.GameOver));
+            }
+            Assert.That(game.DeathTime, Is.EqualTo(HvGame.Rules.Game.DeathSeconds), "the rules' clock stood still");
+            var dying = frames.Where(f => f.Elapsed >= 0).ToList();
+            foreach (var f in dying)
+            {
+                Assert.That(f.Flash, Is.EqualTo(FlashSchedule.Opacity(f.Elapsed)).Within(1e-12));
+            }
+            Assert.That(dying.Last().Elapsed, Is.EqualTo(HvGame.Rules.Game.DeathSeconds).Within(1e-9), "the sequence ran to its end");
+            Assert.That(dying.Any(f => f.Flash > 0 && f.Flash < 1), Is.True, "the strobe moves, not frozen at 1");
+            Assert.That(frames.Count(f => f.Thud), Is.EqualTo(1), "one thud");
+            Assert.That(frames.Last().Flash, Is.EqualTo(0), "the flash is over");
+            Assert.That(frames.Last().Black, Is.EqualTo(1), "and the view stays black");
+        }
+
+        [Test]
+        public void TheOverlayLiesUnderEveryPanel()
+        {
+            // F1: after a game over the black layer stays at 1; it must never cover the report or another panel.
+            var overlay = UiLayers.Depth(UiLayer.ElectrocutionOverlay);
+            Assert.That(overlay, Is.EqualTo(0), "backmost, over the world only (hud.js fader: under message and legend)");
+            foreach (var dialog in Enum.GetValues<Dialog>())
+            {
+                Assert.That(UiLayers.Depth(UiLayers.Of(dialog)), Is.GreaterThan(overlay), dialog.ToString());
+            }
+            Assert.That(UiLayers.Depth(UiLayer.Report), Is.GreaterThan(UiLayers.Depth(UiLayer.Hud)), "the report covers the HUD");
+            Assert.That(UiLayers.Order.Distinct().Count(), Is.EqualTo(Enum.GetValues<UiLayer>().Length), "every layer once");
+        }
+
+        [Test]
+        public void ResetForgetsAGameOver()
+        {
+            var overlay = new ElectrocutionOverlay();
+            for (var i = 0; i < 300; i++) // a game over with the rules' clock frozen (world dt 0 once finished)
+            {
+                overlay.Tick(Dt, true, HvGame.Rules.Game.DeathSeconds, true);
+            }
+            overlay.Reset();
+            var f = overlay.Tick(Dt, false, 0, false);
+            Assert.That(f.Black, Is.EqualTo(0), "a new run starts without black");
+        }
+
+        [Test]
         public void SoundCuesFollowMainJs()
         {
             GameEvent E(string name, params object?[] args) => new GameEvent(name, args);

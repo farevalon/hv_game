@@ -41,9 +41,12 @@ namespace HvGame.Ui
     }
 
     /// <summary>
-    /// The electrocution sequence's overlays (T-300; main.js <c>animateDeath</c> and flash.js), driven only by the
-    /// rules' clock: elapsed = <c>Game.DeathSeconds</c> − <c>Game.DeathTime</c> while <c>Game.Dying</c>, so a paused
-    /// sequence pauses the flash too and the length is never copied here. The flash follows
+    /// The electrocution sequence's overlays (T-300; main.js <c>animateDeath</c> and flash.js), driven by the rules'
+    /// clock: elapsed = <c>Game.DeathSeconds</c> − <c>Game.DeathTime</c> while <c>Game.Dying</c>, so a paused
+    /// sequence pauses the flash too and the length is never copied here. After a game over the run is finished and
+    /// the world passes dt = 0 to <c>Game.Update</c>, which freezes <c>Game.DeathTime</c>; the overlay then runs on its
+    /// own clock, advanced by the frame's dt (main.js <c>death.t += ui.open &amp;&amp; !death.gameOver ? 0 : dt</c>), so the
+    /// last sequence still flashes, fades to black and stays black. The flash follows
     /// <see cref="FlashSchedule"/> (at most 2.5 flashes a second; one steady fade with "Reduce flashing"), the view
     /// fades to black over the last <see cref="FlashSchedule.DeathFadeSeconds"/> and back in after the respawn, and the
     /// thud plays <see cref="SoundBank.ThudAtSeconds"/> into the sequence. After a game over the view stays black
@@ -54,13 +57,24 @@ namespace HvGame.Ui
         private bool _wasDying;
         private bool _thudDone;
         private double _fadeIn;
+        private double _clock;
 
         /// <summary>"Reduce flashing" (read from the settings at the start of each sequence by the caller).</summary>
         public bool Reduced { get; set; }
 
+        /// <summary>Forget any sequence (a new run).</summary>
+        public void Reset()
+        {
+            _wasDying = false;
+            _thudDone = false;
+            _fadeIn = 0;
+            _clock = 0;
+        }
+
         /// <summary>
         /// The frame after <paramref name="dt"/> seconds, from the rules' <paramref name="dying"/>,
-        /// <paramref name="deathTime"/> (seconds left) and <paramref name="gameOver"/>.
+        /// <paramref name="deathTime"/> (seconds left) and <paramref name="gameOver"/>. While a game-over sequence
+        /// runs, <paramref name="dt"/> advances the overlay's own clock even when the rules' clock stands still.
         /// </summary>
         public OverlayFrame Tick(double dt, bool dying, double deathTime, bool gameOver)
         {
@@ -68,13 +82,20 @@ namespace HvGame.Ui
             var total = HvGame.Rules.Game.DeathSeconds;
             if (dying)
             {
+                var rules = Math.Min(total, Math.Max(0, total - deathTime));
                 if (!_wasDying)
                 {
                     _thudDone = false;
+                    _clock = rules;
+                }
+                else
+                {
+                    // Game over: the overlay's own clock (never behind the rules'); else the rules' clock alone.
+                    _clock = gameOver ? Math.Max(rules, Math.Min(total, _clock + dt)) : rules;
                 }
                 _wasDying = true;
                 _fadeIn = 0;
-                var elapsed = Math.Min(total, Math.Max(0, total - deathTime));
+                var elapsed = _clock;
                 var thud = !_thudDone && elapsed >= SoundBank.ThudAtSeconds;
                 _thudDone |= thud;
                 return new OverlayFrame(FlashSchedule.Opacity(elapsed, Reduced), Reduced,

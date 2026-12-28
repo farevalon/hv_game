@@ -46,9 +46,9 @@ namespace HvGame.Ui
             Name = "UiRoot";
             SetAnchorsPreset(LayoutPreset.FullRect);
             MouseFilter = MouseFilterEnum.Ignore;
-            foreach (var node in new Control[] { _tasks, _hud, _message, _start, _inventory, _question, _scada, _summary, _report, _pause, _flash })
+            foreach (var layer in UiLayers.Order) // back to front: the flash and black fade lie under every panel
             {
-                AddChild(node);
+                AddChild(LayerOf(layer));
             }
             AddChild(Audio);
             _start.StartPressed += () => Flow?.Start();
@@ -106,6 +106,28 @@ namespace HvGame.Ui
             _ => _hud,
         };
 
+        /// <summary>The Control of <paramref name="layer"/>.</summary>
+        public Control LayerOf(UiLayer layer) => layer switch
+        {
+            UiLayer.ElectrocutionOverlay => _flash,
+            UiLayer.TaskPanel => _tasks,
+            UiLayer.Hud => _hud,
+            UiLayer.MessageLine => _message,
+            _ => PanelOfLayer(layer),
+        };
+
+        private Control PanelOfLayer(UiLayer layer)
+        {
+            foreach (var d in Dialogs)
+            {
+                if (UiLayers.Of(d) == layer)
+                {
+                    return PanelOf(d);
+                }
+            }
+            throw new ArgumentOutOfRangeException(nameof(layer), layer, null);
+        }
+
         /// <summary>The message line.</summary>
         public MessageLine Message => _message;
 
@@ -123,6 +145,7 @@ namespace HvGame.Ui
             Flow = new UiFlow(game, seed, release, settings);
             Flow.RunRequested += s => RunRequested?.Invoke(s);
             Audio.Attach(game, settings);
+            _overlay.Reset();
             _overlay.Reduced = settings.ReduceFlash;
             _shown = null;
             _scada.Reset();
@@ -150,7 +173,8 @@ namespace HvGame.Ui
             {
                 _overlay.Reduced = Settings.ReduceFlash;
             }
-            // main.js: the death sequence does not run behind an overlay (except after a game over).
+            // main.js animateDeath: the death sequence does not run behind an overlay, except after a game over, where
+            // the overlay runs on its own clock (the world passes dt = 0 to Game.Update once the run is finished).
             var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver);
             _flash.Show(frame);
             if (frame.Thud)

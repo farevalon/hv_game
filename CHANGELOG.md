@@ -29,6 +29,14 @@ All notable changes to this project are documented here. The format follows
   and the thud from the rules' `DeathTime`. 65 pure C# tests in `godot/tests` and a headless UI smoke in
   `godot.yml` (`scenes/ui/ui_smoke.tscn`: every panel, a flash, the report).
 
+#### Fixed (review)
+
+- T-300: the electrocution overlay is now the backmost UI layer (`UiLayers`, as hud.js's fader under the message and
+  legend), so the black that stays after a game over no longer covers the report or any panel; after a game over it
+  runs on its own clock (frame dt, as main.js's `death.t`), because the world passes dt = 0 to `Game.Update` once the
+  run is finished and the flash froze at full opacity. Unit tests for the layer order and the world's dt rule; the
+  UI smoke plays a game over to the report.
+
 #### Usage
 
 **Claude Code usage:** 1 session, 1,672,265,084 tokens (17,148 in / 5,635,053 out / 27,503,442 cache write / 1,639,109,441 cache read), API-equivalent cost $592.65 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
