@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HvGame.Rules;
+using HvGame.SceneData;
 using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.Game
@@ -16,13 +17,19 @@ namespace HvGame.Game
     /// <see cref="RouteStations"/> splices the kiosk in at <c>Game.EmergencyIndex</c>, so an index of
     /// <c>Game.Cases</c> is also an index of the built stations. The player starts at <c>layout.start</c> facing the
     /// first approach (main.js <c>controls.lookAt</c>). No GameObjects and no rules here, so edit-mode tests cover it.
+    /// <para>Two sources (T-416), never mixed: the hand-written templates of version 2 (<see cref="Site"/>,
+    /// <see cref="RouteStations"/>), or the scene data (<see cref="Scene"/>), which has every station.</para>
     /// </summary>
     public sealed class RunPlan
     {
-        private RunPlan(SitePlan site, IReadOnlyList<StationPlan?> cases, StationPlan? kiosk, RulesGame game,
+        private readonly SitePlan? _site;
+
+        private RunPlan(SitePlan? site, SceneRun? scene, Layout layout, IReadOnlyList<StationPlan?> cases, StationPlan? kiosk, RulesGame game,
             IReadOnlyList<StationPlan?> route, SpawnPose spawn, IReadOnlyList<string> unbuilt)
         {
-            Site = site;
+            _site = site;
+            Scene = scene;
+            Layout = layout;
             CaseStations = cases;
             Kiosk = kiosk;
             Game = game;
@@ -31,10 +38,28 @@ namespace HvGame.Game
             Unbuilt = unbuilt;
         }
 
-        /// <summary>The greybox site with the route line through the case stations.</summary>
-        public SitePlan Site { get; }
+        /// <summary>The pool's layout.</summary>
+        public Layout Layout { get; }
 
-        /// <summary>The station of each case in route order (the emergency not included); null if not built yet.</summary>
+        /// <summary>The run on the scene data, or null for version 2's templates.</summary>
+        public SceneRun? Scene { get; }
+
+        /// <summary>How the run's scene lies to the pool's axes.</summary>
+        public WorldAxes Axes => Scene != null ? WorldAxes.Scene : WorldAxes.Pool;
+
+        /// <summary>The greybox site of version 2 with the route line through the case stations.</summary>
+        /// <exception cref="InvalidOperationException">The run is on the scene data (<see cref="Scene"/>).</exception>
+        public SitePlan Site => _site ?? throw new InvalidOperationException("this run is on the scene data: use Scene.Site");
+
+        /// <summary>The box of the transformer tank in the pool's axes (its hum).</summary>
+        public Box? TransformerTank => Scene != null
+            ? Scene.Site.Parts.FirstOrDefault(p => p.Id == TankName)?.Body()?.Bounds().ToRules()
+            : Site.Parts.FirstOrDefault(p => p.Name == TankName)?.Bounds;
+
+        /// <summary>The name of the transformer tank in both sources.</summary>
+        internal const string TankName = "Transformer tank";
+
+        /// <summary>Version 2's station of each case in route order (the emergency not included); null if not built yet.</summary>
         public IReadOnlyList<StationPlan?> CaseStations { get; }
 
         /// <summary>The emergency's kiosk, or null without an emergency.</summary>
@@ -55,9 +80,12 @@ namespace HvGame.Game
         /// </summary>
         public IReadOnlyList<string> Unbuilt { get; }
 
-        /// <summary>The plan for <paramref name="cases"/> (route order) and <paramref name="emergency"/>.</summary>
-        /// <exception cref="ArgumentException">More cases than the layout has slots.</exception>
-        public static RunPlan For(Pool pool, IReadOnlyList<Case> cases, Emergency? emergency, long seed)
+        /// <summary>
+        /// The plan for <paramref name="cases"/> (route order) and <paramref name="emergency"/>: on the scene data if
+        /// <paramref name="scene"/> is given, else with version 2's templates.
+        /// </summary>
+        /// <exception cref="ArgumentException">More cases than the layout has slots, or a scene of another pool.</exception>
+        public static RunPlan For(Pool pool, IReadOnlyList<Case> cases, Emergency? emergency, long seed, SceneFile? scene = null)
         {
             if (pool == null)
             {
@@ -71,6 +99,14 @@ namespace HvGame.Game
             if (cases.Count > layout.Slots.Count)
             {
                 throw new ArgumentException($"{cases.Count} cases but the layout has {layout.Slots.Count} slots", nameof(cases));
+            }
+            if (scene != null)
+            {
+                var run = SceneRun.For(scene, pool, cases, emergency, seed);
+                var approach = cases.Count > 0 ? StationScene.For(scene, cases[0], layout.Slots[0]).Slot.Approach : null;
+                return new RunPlan(null, run, layout, Array.Empty<StationPlan?>(), null, run.Game, Array.Empty<StationPlan?>(),
+                    SpawnPose.At(layout.Start.X, layout.Start.Z, approach != null ? (approach.A, approach.B) : ((double X, double Z)?)null),
+                    Array.Empty<string>());
             }
             var unbuilt = new List<string>();
             var slots = layout.Slots.Take(cases.Count).ToList();
@@ -88,7 +124,7 @@ namespace HvGame.Game
             }
             var spawn = SpawnPose.At(layout.Start.X, layout.Start.Z,
                 slots.Count > 0 ? SitePlan.Approach(slots[0]) : ((double X, double Z)?)null);
-            return new RunPlan(site, casePlans, kiosk, game, route, spawn, unbuilt);
+            return new RunPlan(site, null, layout, casePlans, kiosk, game, route, spawn, unbuilt);
         }
 
         private static StationPlan? PlanOrNull(Case kase, Slot slot, List<string> unbuilt)
@@ -112,7 +148,7 @@ namespace HvGame.Game
         }
     }
 
-    /// <summary>The player's start: feet at (<see cref="X"/>, <see cref="Z"/>), heading <see cref="Yaw"/>.</summary>
+    /// <summary>The player's start in the pool's axes: feet at (<see cref="X"/>, <see cref="Z"/>), heading <see cref="Yaw"/>.</summary>
     public readonly struct SpawnPose
     {
         /// <summary>Create a pose.</summary>

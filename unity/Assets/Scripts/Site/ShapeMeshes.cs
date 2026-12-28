@@ -6,28 +6,6 @@ using UnityEngine;
 
 namespace HvGame.Game
 {
-    /// <summary>How a builder draws a part: Unity's primitive mesh, or a <see cref="ShapeMeshes"/> mesh at real size.</summary>
-    public enum PartMesh
-    {
-        /// <summary>The primitive's own mesh, scaled to the part (its UVs show the texture once per face).</summary>
-        Primitive,
-
-        /// <summary><see cref="ShapeMeshes.RoundedBox"/>: v1's rounded housing (cabinets, transformer tank; T-276).</summary>
-        Rounded,
-
-        /// <summary>
-        /// <see cref="ShapeMeshes.Box"/>: a textured box with UVs in metres on every face (T-279), where the cube's
-        /// own UVs would stretch one tile across each face.
-        /// </summary>
-        Box,
-
-        /// <summary><see cref="ShapeMeshes.Cylinder"/>: a round bar inside the part's box (masts, conductors; T-277).</summary>
-        Cylinder,
-
-        /// <summary><see cref="ShapeMeshes.Insulator"/>: v1's post insulator with stacked sheds (T-277).</summary>
-        Insulator,
-    }
-
     /// <summary>
     /// Vertices, normals, UVs and triangles of a generated mesh (no GameObject, no Mesh asset), so edit-mode tests
     /// check the geometry; <see cref="ToMesh"/> makes the Unity mesh. Triangles are wound for Unity (front face when
@@ -89,7 +67,7 @@ namespace HvGame.Game
     /// centre and drawn at its real size (the GameObject keeps scale 1), with UVs in metres as scene.js
     /// <c>metricUv</c>: a material tiled 1 / tile size shows one texture tile at its real size on every face.
     /// </summary>
-    public static class ShapeMeshes
+    public static partial class ShapeMeshes
     {
         /// <summary>Arc segments per rounded corner (scene.js:66 <c>curveSegments: 4</c>).</summary>
         public const int CurveSegments = 4;
@@ -97,22 +75,8 @@ namespace HvGame.Game
         /// <summary>Segments of each top and bottom bevel (scene.js:66 <c>bevelSegments: 2</c>).</summary>
         public const int BevelSegments = 2;
 
-        /// <summary>Below this corner radius the housing is a plain box, metres (scene.js:52).</summary>
-        public const double MinRadiusM = 0.01;
-
         /// <summary>Largest bevel of the top and bottom edges, metres (scene.js:53).</summary>
         public const double MaxBevelM = 0.012;
-
-        /// <summary>
-        /// The corner radius scene.js:51 uses for a w × h × d box asked to round by <paramref name="radius"/>: at most a
-        /// quarter of each side.
-        /// </summary>
-        public static double EffectiveRadius(double w, double h, double d, double radius) =>
-            Math.Min(Math.Min(radius, w / 4), Math.Min(d / 4, h / 4));
-
-        /// <summary>True if <see cref="RoundedBox"/> rounds this box (else it is the plain <see cref="Box"/>).</summary>
-        public static bool IsRounded(double w, double h, double d, double radius) =>
-            EffectiveRadius(w, h, d, radius) >= MinRadiusM;
 
         /// <summary>A w × h × d box with UVs in metres (scene.js <c>metricUv(new BoxGeometry(...))</c>).</summary>
         public static MeshData Box(double w, double h, double d)

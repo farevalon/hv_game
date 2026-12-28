@@ -1,0 +1,160 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using HvGame.Game;
+using HvGame.Rules;
+using HvGame.SceneData;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace HvGame.Tests
+{
+    /// <summary>
+    /// T-416: runs on the scene data as GameObjects. Twelve runs hold every case once at every slot and every emergency three times. The
+    /// test runner fails a test that logs an error, so a missing material, font or mesh does.
+    /// </summary>
+    public class SceneViewTests
+    {
+        private static readonly string Data = Path.Combine(Application.dataPath, "StreamingAssets");
+
+        private static readonly Lazy<Pool> ThePool = new Lazy<Pool>(() => PoolLoader.Load(File.ReadAllText(Path.Combine(Data, "cases.json"))));
+        private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
+
+        private GameObject? _root;
+
+        [TearDown]
+        public void Clear()
+        {
+            if (_root != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_root);
+            }
+        }
+
+        private (RunPlan Plan, SceneView View) Build(int start)
+        {
+            var pool = ThePool.Value;
+            var cases = Enumerable.Range(start, 5).Select(i => pool.Cases[i % pool.Cases.Count]).ToList();
+            var plan = RunPlan.For(pool, cases, pool.Emergencies[start % pool.Emergencies.Count], 1, TheScene.Value);
+            _root = new GameObject("World");
+            return (plan, SceneView.Build(plan.Scene!, _root.transform));
+        }
+
+        [Test]
+        public void EveryStationIsDrawn([NUnit.Framework.Range(0, 11)] int start)
+        {
+            var (plan, view) = Build(start);
+            Assert.AreEqual(6, plan.Scene!.Stations.Count);
+            Assert.AreEqual(TheScene.Value.Site.Props.Count, view.Props.Count, "props");
+            Assert.Less(view.MeshCount, 500, "the pieces of a station are joined");
+            Assert.Greater(view.PieceCount, 2 * view.MeshCount);
+            foreach (var renderer in _root!.GetComponentsInChildren<Renderer>(true))
+            {
+                Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
+                Assert.AreEqual("Universal Render Pipeline/Simple Lit", renderer.sharedMaterial.shader.name, renderer.name);
+            }
+            foreach (var filter in _root.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name != "Text"))
+            {
+                Assert.Greater(filter.sharedMesh.vertexCount, 0, filter.name);
+            }
+            for (var i = 0; i < 6; i++)
+            {
+                // Drawn where the rules have it: the middle of the station is near its slot, mirrored into Unity's axes.
+                var bounds = new Bounds();
+                var first = true;
+                foreach (var renderer in view.Drawn(i).Where(d => d.Drawing.Name == "Fixed").SelectMany(d => d.Object.GetComponentsInChildren<Renderer>()))
+                {
+                    if (first)
+                    {
+                        bounds = renderer.bounds;
+                        first = false;
+                    }
+                    bounds.Encapsulate(renderer.bounds);
+                }
+                var at = SceneAxes.Point(plan.Scene.Stations[i].Pose.At);
+                Assert.Less(new Vector2(bounds.center.x - (float)at.X, bounds.center.z - (float)at.Z).magnitude, 1.5f, plan.Scene.Stations[i].Case.Id);
+            }
+        }
+
+        [Test]
+        public void SignsHaveTextOnTheirFront()
+        {
+            var (_, view) = Build(0);
+            var texts = _root!.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name == "Text").ToList();
+            Assert.Greater(texts.Count, TheScene.Value.Site.Signs.Count, "signs of the site and of stations");
+            foreach (var text in texts)
+            {
+                Assert.Greater(text.sharedMesh.vertexCount, 0, text.sharedMesh.name);
+                Assert.Less(text.sharedMesh.normals[0].z, -0.99f, "the front of a sign is -z in Unity");
+            }
+            Assert.IsNotNull(view);
+        }
+
+        /// <summary>
+        /// Every step of all 16 cases: from a free place outside the zones the ray at the colliders reaches the step's target, and the
+        /// step is done. <c>dotnet test rules</c> plays the same with its own ray.
+        /// </summary>
+        [Test]
+        public void TheAimRayReachesEveryStep([NUnit.Framework.Range(0, 11)] int start)
+        {
+            var (plan, view) = Build(start);
+            var ray = new AimRay(plan.Axes);
+            static Vector3 ToUnity(Point3 p) => new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+            var player = new ScenePlayer(plan, (from, way) => ray.Cast(new Ray(ToUnity(from), ToUnity(way))).Select(h => h.Item1).ToList(), view.Refresh);
+            var steps = 0;
+            while (!plan.Game.Finished)
+            {
+                Assert.Less(steps++, 200);
+                if (plan.Game.Step == null || plan.Game.Paused)
+                {
+                    plan.Game.NextCase();
+                    continue;
+                }
+                player.DoStep();
+            }
+            Assert.AreEqual(100, plan.Game.Report().Percent);
+        }
+
+        [Test]
+        public void CollidersAreWhereTheDataHasThem()
+        {
+            var (plan, view) = Build(4);
+            for (var i = 0; i < plan.Scene!.Stations.Count; i++)
+            {
+                foreach (var (body, collider) in view.Colliders(i))
+                {
+                    var box = body.Box();
+                    Assert.AreEqual(box != null, collider.gameObject.activeSelf, body.Name);
+                    if (box == null)
+                    {
+                        continue;
+                    }
+                    var want = SceneAxes.Box(box).Bounds();
+                    Assert.AreEqual(want.Low.X, collider.bounds.min.x, 1e-3, body.Name);
+                    Assert.AreEqual(want.Low.Z, collider.bounds.min.z, 1e-3, body.Name);
+                    Assert.AreEqual(want.High.Y, collider.bounds.max.y, 1e-3, body.Name);
+                    Assert.AreEqual(body.Stops == null, collider.isTrigger, body.Name);
+                    Assert.AreEqual(body.Stops == SceneCollider.CameraOnly ? AimRay.CameraOnlyLayer : 0, collider.gameObject.layer, body.Name);
+                }
+            }
+        }
+
+        [Test]
+        public void EveryLookHasAMaterial()
+        {
+            var looks = new SceneLooks(TheScene.Value);
+            foreach (var name in TheScene.Value.Looks.Keys)
+            {
+                var material = looks.For(name);
+                Assert.IsNotNull(material, name);
+                var look = TheScene.Value.Looks[name];
+                Assert.AreEqual(look.Unlit || look.Emission != null, material!.IsKeywordEnabled("_EMISSION"), name);
+                Assert.AreEqual(look.Alpha != null, material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"), name);
+                Assert.AreEqual(look.TileM != null, material.mainTexture != null, name);
+            }
+        }
+    }
+}

@@ -78,7 +78,8 @@ namespace HvGame.Editor
             if (Directory.Exists(folder))
             {
                 // Unity and Burst put debug folders next to the player that must not be handed on.
-                foreach (var extra in Directory.GetDirectories(folder, "*DoNotShip"))
+                foreach (var extra in Directory.GetDirectories(folder, "*DoNotShip")
+                             .Concat(Directory.GetDirectories(folder, "*_BackUpThisFolder_*")))
                 {
                     Directory.Delete(extra, true);
                 }

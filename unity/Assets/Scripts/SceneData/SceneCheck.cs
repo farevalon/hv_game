@@ -1,13 +1,59 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
 
 namespace HvGame.SceneData
 {
-    /// <summary>The names in a scene that point to nothing, as <c>Scene._problems</c> in <c>src/hv_game/scene_data.py</c> finds them.</summary>
+    /// <summary>
+    /// What is wrong in a scene although every field has the right kind: values out of their range, and names that point to nothing
+    /// (<c>Scene._problems</c> in <c>src/hv_game/scene_data.py</c>).
+    /// </summary>
     internal static class SceneCheck
     {
+        // The file has five decimals.
+        private const double Same = 1e-4;
+
+        private static readonly HashSet<string> Colours = new HashSet<string>
+            { "colour", "emission", "ink", "lit", "colours", "steel", "live", "earth", "insulator", "sun", "haze" };
+
+        private static readonly HashSet<string> AboveZero = new HashSet<string>
+            { "size", "diameter", "radius", "height", "height_m", "tile_m", "font_m", "line_m", "area_m" };
+
+        /// <summary>The first value out of its range, or null.</summary>
+        public static (string Path, string Problem)? Value(JObject root)
+        {
+            foreach (var field in root.Descendants().OfType<JProperty>())
+            {
+                var values = field.Value is JArray list ? list.OfType<JValue>() : new[] { field.Value }.OfType<JValue>();
+                foreach (var value in values)
+                {
+                    var problem = value.Type switch
+                    {
+                        JTokenType.String when Colours.Contains(field.Name) && !Regex.IsMatch((string)value!, @"\A#[0-9a-f]{6}\z") => "a colour is #rrggbb",
+                        JTokenType.String when field.Name == "effect" && (string?)value is not ("smoke" or "overheat") => "the effect of an emergency is smoke or overheat",
+                        JTokenType.String when field.Name == "handedness" && (string?)value != "right" => "the axes are right-handed",
+                        JTokenType.Integer or JTokenType.Float when AboveZero.Contains(field.Name) && !(Number(value) > 0) => "a size is above 0",
+                        JTokenType.Integer when field.Name == "nth" && Number(value) < 1 => "nth counts from 1",
+                        JTokenType.Integer when field.Name == "sides" && Number(value) < 3 => "at least 3 sides",
+                        _ => null,
+                    };
+                    if (problem != null)
+                    {
+                        return (value.Path, $"{problem}, not {value}");
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static double Number(JValue value) =>
+            value.Value is System.Numerics.BigInteger big ? (double)big : Convert.ToDouble(value.Value, CultureInfo.InvariantCulture);
+
         /// <summary>What is wrong, one line each.</summary>
         public static IEnumerable<string> Problems(SceneFile scene)
         {
@@ -30,6 +76,10 @@ namespace HvGame.SceneData
                 .Concat(scene.Casualty.Boxes.Select(b => b.Look))
                 .Concat(scene.Stations.Values.SelectMany(s => s.Effects).SelectMany(e => e.Changes).Select(c => c.Look).OfType<string>());
             foreach (var problem in Unknown("the scene", "look", looks, scene.Looks.Keys)
+                .Concat(Aims("site", scene.Site.Parts))
+                .Concat(scene.Stations.SelectMany(s => Aims(s.Key, s.Value.Parts)))
+                .Concat(scene.Samples.Where(s => s.Normals.Count != s.Points.Count || s.Triangles.Count % 3 != 0
+                    || s.Triangles.Any(t => t < 0 || t >= s.Points.Count)).Select(s => $"sample {s.Shape.Type}: its triangles or normals do not fit its points"))
                 .Concat(Site(scene.Site))
                 .Concat(scene.Stations.SelectMany(s => Station(s.Key, s.Value, scene.Casualty.Poses.Keys))))
             {
@@ -56,7 +106,7 @@ namespace HvGame.SceneData
 
         private static IEnumerable<string> Site(SceneSite site) => Twice("site", site.Parts.Select(p => p.Id))
             .Concat(Unknown("site", "part", new[] { site.Overheat.Part }, site.Parts.Select(p => p.Id)))
-            .Concat(Live("site", site.Parts.Where(p => p.Kind == SceneSitePartKind.Live), site.Live));
+            .Concat(Live("site", site.Parts.Where(p => p.Kind == SceneSitePartKind.Live), site.Live, _ => Point3.Zero));
 
         private static IEnumerable<string> Station(string name, SceneStation station, IEnumerable<string> poses)
         {
@@ -76,13 +126,14 @@ namespace HvGame.SceneData
                 .Concat(Unknown(name, "target", ofTargets, station.Targets.Keys))
                 .Concat(Unknown(name, "pose", changes.Select(c => c.Pose).OfType<string>(), poses))
                 .Concat(changes.Where(c => c.Part == null == (c.Group == null)).Select(_ => $"{name}: a change names a part or a group"))
-                .Concat(Live(name, station.Parts.Where(p => p.Kind == SceneStationPartKind.Live), station.Live));
+                .Concat(Live(name, station.Parts.Where(p => p.Kind == SceneStationPartKind.Live), station.Live,
+                    p => station.Groups.FirstOrDefault(g => g.Id == ((SceneStationPart)p).Group)?.At ?? Point3.Zero));
             return station.Obstacles.Keys.OrderBy(k => k).SequenceEqual(station.Parts.Where(p => p.Obstacle).Select(p => p.Id).OrderBy(k => k))
                 ? problems : problems.Append($"{name}: obstacles and the parts that are one differ");
         }
 
         /// <summary>The rules count live parts by their place in the list, so the parts, their aim and the list must agree.</summary>
-        private static IEnumerable<string> Live(string name, IEnumerable<ScenePart> parts, IReadOnlyList<SceneLive> live)
+        private static IEnumerable<string> Live(string name, IEnumerable<ScenePart> parts, IReadOnlyList<SceneLive> live, Func<ScenePart, Point3> group)
         {
             var own = parts.ToList();
             if (!own.Select(p => p.Id).SequenceEqual(live.Select(l => l.Part)))
@@ -90,7 +141,45 @@ namespace HvGame.SceneData
                 return new[] { $"{name}: live parts and the parts that are one differ" };
             }
             return own.Where((p, i) => p.Aim?.Kind != SceneAimKind.Live || p.Aim.Index != i)
-                .Select(p => $"{name} {p.Id}: its aim does not have its place in the list of live parts");
+                .Select(p => $"{name} {p.Id}: its aim does not have its place in the list of live parts")
+                .Concat(own.Where((p, i) => !Lies(p, group(p), live[i].Box)).Select(p => $"{name} {p.Id}: its live box is not where the part is"));
+        }
+
+        private static bool Lies(ScenePart part, Point3 group, Extent box)
+        {
+            if (part.Size is not { } size || part.Turn != null)
+            {
+                return false;
+            }
+            var (at, half) = (part.At + group, new Point3(size.X / 2, 0, size.Z / 2));
+            return Close(box.Low, new Point3(at.X - half.X, at.Y, at.Z - half.Z)) && Close(box.High, new Point3(at.X + half.X, at.Y + size.Y, at.Z + half.Z));
+        }
+
+        private static bool Close(Point3 a, Point3 b) =>
+            Math.Abs(a.X - b.X) <= Same && Math.Abs(a.Y - b.Y) <= Same && Math.Abs(a.Z - b.Z) <= Same;
+
+        /// <summary>What a collider, an obstacle or an aim needs to be found: a box, and whose it is.</summary>
+        private static IEnumerable<string> Aims(string where, IEnumerable<ScenePart> parts)
+        {
+            foreach (var part in parts)
+            {
+                if (part.Size == null && (part.Obstacle || part.Collider != null || (part.Aim != null && part.Aim.Size == null)))
+                {
+                    yield return $"{where} {part.Id}: an obstacle, a collider and an aim need a size";
+                }
+                if (part.Aim is not { } aim)
+                {
+                    continue;
+                }
+                if (aim.Kind == SceneAimKind.Target && aim.Target == null)
+                {
+                    yield return $"{where} {part.Id}: the aim of a target names it";
+                }
+                if ((aim.At == null) != (aim.Size == null))
+                {
+                    yield return $"{where} {part.Id}: an aim box has a place and a size";
+                }
+            }
         }
 
         private static IEnumerable<string> Unknown(string where, string kind, IEnumerable<string> names, IEnumerable<string> known) =>

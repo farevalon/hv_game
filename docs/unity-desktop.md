@@ -3,9 +3,8 @@
 The native desktop version is built from the same project as version 2, `unity/`. What it has to reach is in [Desktop target](desktop-target.md).
 Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
-**State:** the desktop build exists as a workflow, not yet proven by a run. Only two of the 13 station types are built in Unity: the 24 kV cabinet
-(C01) and the control kiosk (all emergencies). The game names the others on its start screen; a run with them starts, but cannot be finished
-before tasks T-414 to T-417 (below).
+**State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
+(T-416). Special effects are missing: the casualty of C10, the flames of C11 and the blinking lamps (T-417).
 
 ## Start the game
 
@@ -17,7 +16,7 @@ one of its artifacts (kept 7 days, GitHub login needed).
 | Windows | `unity-windows` | unzip everything, start `HvSafetyTrainer.exe` |
 | Linux | `unity-linux` | unzip, `tar -xzf hv-safety-trainer-linux.tar.gz`, start `hv-safety-trainer/HvSafetyTrainer.x86_64` |
 
-The programs are not signed, so Windows may ask before the first start.
+Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not signed, so Windows may ask before the first start.
 
 | Option or key | Effect |
 |---|---|
@@ -79,14 +78,14 @@ A new package also needs a line with its licence in
 
 ## Design: site and stations from the scene data
 
-Not built yet (T-414 to T-419). Today `StationTemplates.cs` and `SitePlan.cs` hold sizes copied by hand. Version 4 reads them from
+T-414 to T-416 are built. `StationTemplates.cs` and `SitePlan.cs` with sizes copied by hand serve only the browser build of version 2. The desktop reads
 `tests/parity/scene.json` instead, the [scene data](scene-data.md) of version 3: site, all 13 station types, colliders, aim boxes, effects.
 
 ### Data flow
 
 ```text
 godot/src + cases/pool.yaml --scene_data.py--> tests/parity/scene.json --hv-game export --unity--> StreamingAssets/scene.json
-StreamingAssets/scene.json --> SceneData --> ScenePlan --> rules input (pool's axes)
+StreamingAssets/scene.json --> SceneData --> StationScene, SiteScene --> rules input (pool's axes)
                                                      \--> SceneBuilder --> SceneAxes --> GameObjects (Unity's axes)
 ```
 
@@ -105,7 +104,7 @@ shows. Three places need care: the player's heading, the 180 degrees extra for m
 | Class | Does | Unity types |
 |---|---|---|
 | `SceneData` | the file as C# classes; an unknown or missing field is an error, as in `PoolLoader`; only `List` and `Dictionary` | no |
-| `ScenePlan` | puts stations into their slots, gives `StationData` before and after each step, live parts, obstacles, ladders | no |
+| `StationScene`, `SiteScene` | puts stations into their slots, gives `StationData` before and after each step, live parts, obstacles, ladders | no |
 | `SceneAxes` | the conversion above | vectors only |
 | `SceneShapes` | one mesh per shape name, shared by all parts | yes |
 | `SceneLooks` | one material per look: a copy of a material asset, never made from a shader by name (it would be stripped from the build) | yes |
@@ -119,13 +118,13 @@ shows. Three places need care: the player's heading, the 180 degrees extra for m
 | Task | Result | Proof |
 |---|---|---|
 | T-414 (D1) | export, `SceneData`, `SceneAxes`, `SceneShapes` | `axes.example`, the six `samples`, wrong files are refused |
-| T-415 (D2) | `ScenePlan` | station input equals every trace in `tests/parity/traces` |
+| T-415 (D2) | `StationScene`, `SiteScene` | station input equals every trace in `tests/parity/traces` |
 | T-416 (D3) | site and stations drawn | every station at every slot in edit-mode tests; nothing named as not built |
 | T-417 (D4) | effects, ladders, fire, casualty | C02, C09, C10, C11 and E01 can be finished |
 | T-418 (D5) | task panel, Guide me, SCADA in the scene, thermal views | view models equal `viewmodels.json` |
 | T-419 (D6) | scripted play-through with screenshots | all 12 cases and 4 emergencies end with a passed report |
 
-`SceneData` and `ScenePlan` use no Unity types, so `dotnet test` can check them on any PC before CI starts an Editor. That needs a small test
+`SceneData` and `StationScene` use no Unity types, so `dotnet test` can check them on any PC before CI starts an Editor. That needs a small test
 project that links these files, as `godot/tests` does.
 
 ### Risks

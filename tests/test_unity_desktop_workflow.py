@@ -39,8 +39,17 @@ def test_triggers_and_permissions(flow):
     assert flow["on"]["push"]["branches"] == ["main"]
     paths = flow["on"]["push"]["paths"]
     assert paths == flow["on"]["pull_request"]["paths"]
-    for path in ("unity/**", "rules/**", "cases/**", "scripts/unity.py", ".github/workflows/unity-desktop.yml"):
+    for path in (
+        "unity/**",
+        "rules/**",
+        "cases/**",
+        "tests/parity/scene.json",
+        "scripts/unity.py",
+        ".github/workflows/unity-desktop.yml",
+    ):
         assert path in paths
+    webgl = load("unity.yml")["on"]
+    assert all("tests/parity/scene.json" in webgl[event]["paths"] for event in ("push", "pull_request"))
     assert flow["permissions"] == {"contents": "read"}
     assert "head.repo.full_name == github.repository" in flow["jobs"]["unity-desktop"]["if"]
 
@@ -89,7 +98,11 @@ def test_artifacts_are_kept_seven_days_and_survive_a_failed_smoke_test(steps):
     pack = steps[index(steps, "tar -czf")]["run"]  # upload-artifact drops the execute permission
     assert "chmod +x unity/Builds/Linux/HvSafetyTrainer.x86_64" in pack
     assert uploads["unity-linux"][1]["path"] in pack
-    assert uploads["unity-windows"][1]["path"] == "unity/Builds/Windows"
+    windows = uploads["unity-windows"][1]["path"].split()
+    assert windows[0] == "unity/Builds/Windows"
+    for folder in ("*_BackUpThisFolder_*", "*_BurstDebugInformation_*"):  # Unity's debug data, not to be passed on
+        assert f"--exclude='{folder}'" in pack
+        assert f"!unity/Builds/Windows/{folder}/**" in windows
 
 
 def test_the_linux_player_is_started_with_the_release_and_the_whole_pool(steps):

@@ -16,8 +16,17 @@ namespace HvGame.Game
         /// <summary>Longest ray, metres: well beyond any reach, short enough to stay inside the site.</summary>
         public const float MaxDistanceM = 8f;
 
+        /// <summary>
+        /// The layer of a body that only pulls the camera in (the scene data's <c>camera_only</c>); without a name in the
+        /// project's settings. Version 2 has nothing on it.
+        /// </summary>
+        public const int CameraOnlyLayer = 8;
+
+        private const int Layers = Physics.DefaultRaycastLayers & ~(1 << CameraOnlyLayer);
+
         private readonly Dictionary<Transform, int> _stationRoots = new Dictionary<Transform, int>();
         private readonly Dictionary<GameObject, AimKind> _site = new Dictionary<GameObject, AimKind>();
+        private readonly WorldAxes _axes;
         private RaycastHit[] _hits = new RaycastHit[32];
 
         /// <summary>
@@ -27,6 +36,7 @@ namespace HvGame.Game
         /// </summary>
         public AimRay(IReadOnlyList<BuiltStation?> stations, BuiltSite? site)
         {
+            _axes = WorldAxes.Pool;
             for (var i = 0; i < stations.Count; i++)
             {
                 if (stations[i] is { } station)
@@ -73,11 +83,14 @@ namespace HvGame.Game
             Physics.SyncTransforms();
         }
 
+        /// <summary>A run on the scene data: its colliders say themselves what they are (<see cref="AimMarker"/>).</summary>
+        public AimRay(WorldAxes axes) => _axes = axes;
+
         /// <summary>The candidates along <paramref name="ray"/>, nearest first, with the collider of each.</summary>
         public IReadOnlyList<(AimCandidate Candidate, Collider Collider)> Cast(Ray ray)
         {
             int count;
-            while ((count = Physics.RaycastNonAlloc(ray, _hits, MaxDistanceM, Physics.DefaultRaycastLayers,
+            while ((count = Physics.RaycastNonAlloc(ray, _hits, MaxDistanceM, Layers,
                        QueryTriggerInteraction.Collide)) == _hits.Length)
             {
                 _hits = new RaycastHit[_hits.Length * 2];
@@ -92,10 +105,17 @@ namespace HvGame.Game
             return result;
         }
 
-        /// <summary>What <paramref name="collider"/> is for the aim (see <see cref="AimKind"/>).</summary>
-        public AimCandidate Classify(Collider collider, Vector3 point, float distance)
+        /// <summary>What <paramref name="collider"/> is for the aim (see <see cref="AimKind"/>); the point in the pool's axes.</summary>
+        public AimCandidate Classify(Collider collider, Vector3 at, float distance)
         {
+            var (x, z) = _axes.Ground(at.x, at.z);
+            var point = (x, z);
             var go = collider.gameObject;
+            var marker = go.GetComponent<AimMarker>();
+            if (marker != null)
+            {
+                return marker.Candidate(x, z, distance);
+            }
             if (collider.GetComponentInParent<FirstPersonPlayer>() != null)
             {
                 return new AimCandidate(AimKind.Ignore, distance: distance);

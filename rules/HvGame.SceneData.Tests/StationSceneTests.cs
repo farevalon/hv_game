@@ -4,6 +4,7 @@ using HvGame.SceneData;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using static HvGame.SceneData.Tests.SceneFixtures;
+using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.SceneData.Tests
 {
@@ -59,7 +60,7 @@ namespace HvGame.SceneData.Tests
             var kiosk = data[trace.EmergencyIndex];
             data.RemoveAt(trace.EmergencyIndex);
             var start = new FloorPoint(Scene.Layout.Start.A, Scene.Layout.Start.B);
-            var game = new Game(GamePool, cases, data, trace.Seed, start, new SiteScene(Scene).BackgroundLive(), emergency, kiosk);
+            var game = new RulesGame(GamePool, cases, data, trace.Seed, start, new SiteScene(Scene).BackgroundLive(), emergency, kiosk);
             var moved = 0;
             game.Emitted += e =>
             {
@@ -94,7 +95,7 @@ namespace HvGame.SceneData.Tests
         /// In the middle between C07's two bays both are nearest, and the last digit decides which of them the rules name: take the
         /// recorded name if that part is as near.
         /// </summary>
-        private static void NameTheSameOfTwo(JObject op, JObject actual, Game game)
+        private static void NameTheSameOfTwo(JObject op, JObject actual, RulesGame game)
         {
             if (op.SelectToken("result.update.nearest") is not JObject want || actual.SelectToken("result.update.nearest") is not JObject got
                 || (string?)want["label"] == (string?)got["label"])
