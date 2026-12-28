@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Health check corrections, route line, Godot docs and Unreal research (T-302, T-312, T-363, T-366, T-373)
+### Health check corrections, route line, Godot docs and Unreal research (T-302, T-312, T-363, T-366, T-373) ([#92](https://github.com/farevalon/hv_game/pull/92), not merged yet)
 
 #### Added
 
@@ -37,6 +37,10 @@ All notable changes to this project are documented here. The format follows
 - T-288: docs/future-features.md limits the decision on round portal masts to version 2, which version 3 follows.
 - T-364: docs/tools.md names Git 2.28 in both places and links how to install micromamba.
 - Board: T-301, T-311, T-354, T-356 and T-357 done after review, T-289 to testing; follow-ups T-367 and T-368.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 115,287,442 tokens (1,264 in / 997,114 out / 7,838,105 cache write / 106,450,959 cache read), API-equivalent cost $82.45 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
 
 ### PC setup guide and status docs (T-287, T-288, T-364, T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), merged 2026-12-28)
 
