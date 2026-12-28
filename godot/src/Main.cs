@@ -188,8 +188,24 @@ namespace HvGame
 
         private async System.Threading.Tasks.Task Measure(Run.WorldRoot world)
         {
-            await HvGame.Run.Benchmark.Measure(this, world, HvGame.World.GraphicsQuality.NameOf(Settings!.Quality));
-            _ = QuitWith(this, 0);
+            string? Arg(string name) =>
+                OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith($"--{name}=", StringComparison.Ordinal))?[(name.Length + 3)..];
+            var seed = world.Run.Game.Seed;
+            try
+            {
+                await HvGame.Run.Benchmark.Measure(this, Ui, world, Settings!.Quality, Arg("off"), Arg("view"), () =>
+                {
+                    StartRun(seed);
+                    Ui.Flow?.Start();
+                    return World!;
+                });
+                _ = QuitWith(this, 0);
+            }
+            catch (ArgumentException error)
+            {
+                GD.PrintErr($"[Benchmark] failed: {error.Message}");
+                _ = QuitWith(this, 1);
+            }
         }
 
         /// <summary>Saves the view of the start, of the first station's approach, then of the pause screen over it, and quits.</summary>

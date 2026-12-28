@@ -254,12 +254,28 @@ public class GraphicsTests
     }
 
     [Test]
+    public void TheBenchmarkTurnsFeaturesOffAloneOrTogether()
+    {
+        Assert.That(BenchmarkPlan.Combinations(null), Is.Empty);
+        Assert.That(BenchmarkPlan.Combinations("details,msaa,shadows+ui").Select(c => string.Join("+", c)), Is.EqualTo(new[] { "msaa", "shadows+ui", "details" }));
+        Assert.That(BenchmarkPlan.Combinations("all"), Has.Count.EqualTo(BenchmarkPlan.Features.Count));
+        Assert.That(() => BenchmarkPlan.Combinations("msaa,colour"), Throws.ArgumentException.With.Message.Contains("colour"));
+    }
+
+    [Test]
+    public void TheBenchmarkNamesWhenHitchesCame()
+    {
+        Assert.That(BenchmarkPlan.Hitches(new double[] { 20, 20, 200, 20, 20 }), Is.EqualTo("200 ms at 0.2 s"));
+        Assert.That(BenchmarkPlan.Hitches(new double[] { 20, 25, 20 }), Is.EqualTo("none"));
+    }
+
+    [Test]
     public void EachQualityLevelCostsMoreThanTheOneBelow()
     {
         var (low, medium, high) = (GraphicsQuality.Of(QualityLevel.Low), GraphicsQuality.Of(QualityLevel.Medium), GraphicsQuality.Of(QualityLevel.High));
         Assert.That(new[] { low.Scale, medium.Scale, high.Scale }, Is.Ordered);
         Assert.That(low.Scale, Is.LessThan(medium.Scale));
-        Assert.That(new[] { low.Msaa, medium.Msaa, high.Msaa }, Is.EqualTo(new[] { 1, 4, 4 }));
+        Assert.That(new[] { low.Msaa, medium.Msaa, high.Msaa }, Is.EqualTo(new[] { 1, 2, 4 }));
         static int Samples(GraphicsQuality q) => q.ShadowSamples * q.ShadowSplits;
         Assert.That(Samples(low), Is.LessThan(Samples(medium)));
         Assert.That(Samples(medium), Is.LessThan(Samples(high)));

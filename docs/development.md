@@ -467,8 +467,11 @@ screenshots.
 - Graphics quality (T-376): `GraphicsQuality` is the table of low, medium (default) and high: 3D resolution, MSAA, shadow
   map, samples and distance, normal and roughness maps, SSAO. `Graphics.Apply` sets the renderer at once. For pictures or
   measurements add `--quality=<low|medium|high>` to `--screenshot`,
-  `--playthrough` or `--benchmark`, which prints frames a second, average and worst frame time at the start view and at
-  three stations (`[Benchmark]` lines, about 6 s each, without vertical sync). Anisotropic filtering stays at the
+  `--playthrough` or `--benchmark`, which prints frames a second, average and worst frame time, render times, hitches and
+  garbage collections at the start view and at three stations (`[Benchmark]` lines, 4 s each, without vertical sync).
+  `--off=all` then measures one view (`--view=C01`, else the start) with each feature turned off in turn, `--off=msaa,shadows` only
+  those, `--off=msaa+shadows` both together (names: `BenchmarkPlan.Features`). A sun with shadows makes the Compatibility
+  renderer draw everything twice, so low has none. Anisotropic filtering stays at the
   engine's 4x: the Compatibility renderer reads it only at the start.
 - Textures (T-376): version 3 has its own CC0 sets in `godot/textures/` (credits and processing:
   [Third-party assets](assets.md#godot-version-3)); only the wire mesh and the hazard stripes still come from v1's copy in
@@ -477,6 +480,8 @@ screenshots.
   dirt at the foot of steel as vertex colours: `StaticMeshes` divides large faces for it, and the material's colour
   compensates its mean. The mean of a texture is part of the light's tuning: keep it when a file changes, or update
   `Surface.cs` and the texels in `SceneLightTests`.
+- Panels shown every frame set a label's text and style only when they change (`UiTheme.Show`): a style override lays out the
+  panel and shapes its text again even if nothing changed.
 - Smooth shapes (T-376): `SmoothShapes` turns the insulators' sheds and rounds the edges of painted housings, and `MetalRelief` computes the normal maps of live
   conductors (strands on round ones, brushed bars). Both only change the look: the orange of live parts and every rule box stay.
 - Equipment details (T-376): `EquipmentDetails` and `StationDetails` are roofs, door seams, hinges, handles, vents, cable glands, the

@@ -21,6 +21,7 @@ namespace HvGame.World
                 5 => RenderingServer.ShadowQuality.SoftLow,
                 _ => RenderingServer.ShadowQuality.SoftHigh,
             });
+            UseShadows(sun, q.Shadows);
             sun.DirectionalShadowMode = q.ShadowSplits == 1
                 ? DirectionalLight3D.ShadowMode.Orthogonal
                 : DirectionalLight3D.ShadowMode.Parallel2Splits;
@@ -28,6 +29,20 @@ namespace HvGame.World
             environment.SsaoEnabled = q.Ssao;
             RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.Medium, false, 0.5f, 0, 50, 300);
             Materials.UseMaps(q.NormalMaps, q.RoughnessMaps);
+        }
+
+        /// <summary>
+        /// Shadows on or off. A sun with shadows costs a second drawing of everything, added after the conversion to sRGB, hence
+        /// its reduced energy (<see cref="SceneLight.SunShare"/>). Without shadows it is part of the first, correct sum.
+        /// </summary>
+        public static void UseShadows(DirectionalLight3D sun, bool on)
+        {
+            if (sun.ShadowEnabled == on)
+            {
+                return;
+            }
+            sun.ShadowEnabled = on;
+            sun.LightEnergy *= (float)(on ? SceneLight.SunShare : 1 / SceneLight.SunShare); // relative: an outage dims it too
         }
     }
 }

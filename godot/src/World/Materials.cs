@@ -21,12 +21,19 @@ namespace HvGame.World
         private static readonly Dictionary<(uint, bool), StandardMaterial3D> Unlit = new();
         private static readonly Dictionary<(Look, bool Stranded), StandardMaterial3D> Conductors = new();
         private static readonly Dictionary<StandardMaterial3D, Texture2D> RoughnessMaps = new();
+        private static readonly List<StandardMaterial3D> Copies = new();
         private static bool _normalMaps = true, _roughnessMaps = true;
         private static Sky? _sky;
 
         /// <summary>True for a material that this class hands out to many meshes, which may be joined.</summary>
         public static bool IsShared(Material? material) => material is ShaderMaterial shader && shader == _chainLink
             || material is StandardMaterial3D m && (Cache.ContainsValue(m) || Unlit.ContainsValue(m) || Conductors.ContainsValue(m));
+
+        /// <summary>True while the textures' relief is shown.</summary>
+        public static bool HasNormalMaps => _normalMaps;
+
+        /// <summary>True while the textures' gloss is shown.</summary>
+        public static bool HasRoughnessMaps => _roughnessMaps;
 
         /// <summary>The surface a material shows (also of its copy), or plain.</summary>
         public static Surface SurfaceOf(Material? material) =>
@@ -36,7 +43,7 @@ namespace HvGame.World
         public static void UseMaps(bool normal, bool roughness)
         {
             (_normalMaps, _roughnessMaps) = (normal, roughness);
-            foreach (var m in System.Linq.Enumerable.Concat(Cache.Values, Conductors.Values))
+            foreach (var m in System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Cache.Values, Conductors.Values), Copies))
             {
                 m.NormalEnabled = normal && m.NormalTexture != null;
             }
@@ -44,6 +51,18 @@ namespace HvGame.World
             {
                 ShowRoughness(m);
             }
+        }
+
+        /// <summary>A copy of a shared material for one mesh that changes its look alone; the graphics quality reaches it too.</summary>
+        public static StandardMaterial3D Copy(StandardMaterial3D shared)
+        {
+            var copy = (StandardMaterial3D)shared.Duplicate();
+            Copies.Add(copy);
+            if (RoughnessMaps.TryGetValue(shared, out var map))
+            {
+                RoughnessMaps[copy] = map;
+            }
+            return copy;
         }
 
         private static void ShowRoughness(StandardMaterial3D m)
@@ -71,6 +90,7 @@ namespace HvGame.World
             Cache.Clear();
             Unlit.Clear();
             Conductors.Clear();
+            Copies.Clear();
             RoughnessMaps.Clear();
             _chainLink = null;
             _sky = null;

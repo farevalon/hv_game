@@ -13,6 +13,9 @@ namespace HvGame.World
     /// </summary>
     public static class EquipmentDetails
     {
+        /// <summary>False only while the benchmark measures what the details cost.</summary>
+        public static bool Shown { get; set; } = true;
+
         /// <summary>The dark gap of a seam or a vent.</summary>
         public static readonly Look Gap = new(Surface.Plain, 0x23272b);
 
