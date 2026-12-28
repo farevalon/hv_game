@@ -52,7 +52,7 @@ namespace HvGame.Player
                 Shape = new CapsuleShape3D { Radius = (float)Zones.BodyRadiusM, Height = 1.8f },
                 Position = new Vector3(0, 0.9f, 0),
             });
-            rig._input = new DesktopInput { Name = "Input" };
+            rig._input = new DesktopInput { Name = "Input", IsPaused = () => actions.Paused };
             rig.AddChild(rig._input);
             rig._worker = new WorkerModel { Name = "Worker" };
             rig.AddChild(rig._worker);

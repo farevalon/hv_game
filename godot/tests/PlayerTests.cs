@@ -173,5 +173,22 @@ namespace HvGame.GodotTests
                     $"{action} on the gamepad");
             }
         }
+
+        [Test]
+        public void TheWheelGoesThroughTheInputMapAndAClickCapturesOnlyInPlay()
+        {
+            // T-345: the wheel is bound in the InputMap (no raw button checks), down = next, up = previous.
+            var all = InputBindings.All;
+            Assert.That(all[InputBindings.CycleNext], Is.EquivalentTo(new[] { InputBindings.WheelNext }));
+            Assert.That(all[InputBindings.PreviousTool], Does.Contain(InputBindings.WheelPrevious));
+            Assert.That(all[InputBindings.PreviousTool], Does.Contain("joy:LeftShoulder"));
+            Assert.That(InputBindings.CycleStep(true, false), Is.EqualTo(1));
+            Assert.That(InputBindings.CycleStep(false, true), Is.EqualTo(-1));
+            Assert.That(InputBindings.CycleStep(false, false), Is.Zero);
+            // T-346: a click while paused leaves the pointer free (Esc resumes and captures it).
+            Assert.That(InputBindings.ClickCaptures(captured: false, paused: false), Is.True);
+            Assert.That(InputBindings.ClickCaptures(captured: false, paused: true), Is.False);
+            Assert.That(InputBindings.ClickCaptures(captured: true, paused: false), Is.False);
+        }
     }
 }

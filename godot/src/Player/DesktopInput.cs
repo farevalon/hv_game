@@ -8,13 +8,17 @@ namespace HvGame.Player
     /// <summary>
     /// The desktop source of <see cref="ActionFrame"/>s (T-295): registers <see cref="InputBindings"/> with Godot's
     /// InputMap (keyboard, mouse wheel, gamepad) and reads one frame per physics tick. Mouse look counts only while the
-    /// pointer is captured, as v1's pointer lock; the captured pointer is taken by a click in play and released by Esc.
+    /// pointer is captured, as v1's pointer lock; the captured pointer is taken by a click in play (not while paused) and
+    /// released by Esc. The wheel steps the tool through the InputMap actions, read from the events.
     /// </summary>
     public partial class DesktopInput : Node
     {
         private const float StickDeadzone = 0.2f;
         private Vector2 _pointer;
         private int _cycle;
+
+        /// <summary>True while the game is paused (set by the rig from <c>GameActions.Paused</c>).</summary>
+        public Func<bool> IsPaused { get; set; } = () => false;
 
         /// <summary>Adds every action of <see cref="InputBindings.All"/> to the InputMap once.</summary>
         public static void Register()
@@ -71,20 +75,15 @@ namespace HvGame.Player
                 case InputEventMouseMotion motion when Captured:
                     _pointer += motion.Relative;
                     break;
-                case InputEventMouseButton { Pressed: true } button:
-                    if (button.ButtonIndex == MouseButton.WheelDown)
-                    {
-                        _cycle = 1;
-                    }
-                    else if (button.ButtonIndex == MouseButton.WheelUp)
-                    {
-                        _cycle = -1;
-                    }
-                    else if (button.ButtonIndex == MouseButton.Left && !Captured)
-                    {
-                        Input.MouseMode = Input.MouseModeEnum.Captured; // a click on the game takes the pointer
-                    }
+                case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
+                    when InputBindings.ClickCaptures(Captured, IsPaused()):
+                    Input.MouseMode = Input.MouseModeEnum.Captured; // a click on the game in play takes the pointer
                     break;
+            }
+            if (InputBindings.CycleStep(e.IsActionPressed(InputBindings.CycleNext),
+                    e.IsActionPressed(InputBindings.PreviousTool)) is var step and not 0)
+            {
+                _cycle = step; // the wheel (and the gamepad's previous-tool button) through the InputMap
             }
         }
 
@@ -100,10 +99,6 @@ namespace HvGame.Player
                 }
             }
             var cycle = _cycle;
-            if (Input.IsActionJustPressed(InputBindings.PreviousTool))
-            {
-                cycle = -1;
-            }
             var frame = new ActionFrame
             {
                 Forward = Input.GetActionStrength(InputBindings.Forward) - Input.GetActionStrength(InputBindings.Back),

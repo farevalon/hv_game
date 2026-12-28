@@ -71,6 +71,7 @@ namespace HvGame.Player
         public const string Forward = "move_forward", Back = "move_back", Left = "move_left", Right = "move_right",
             Run = "run", LookLeft = "look_left", LookRight = "look_right", LookUp = "look_up", LookDown = "look_down",
             Interact = "interact", UseTool = "use_tool", NextTool = "next_tool", PreviousTool = "previous_tool",
+            CycleNext = "cycle_next",
             Inventory = "inventory", ToggleView = "toggle_view", ClimbDown = "climb_down", Pause = "pause", Mute = "mute",
             TaskPanel = "task_panel";
 
@@ -100,7 +101,10 @@ namespace HvGame.Player
                 [Interact] = new[] { "key:E", "joy:A" },
                 [UseTool] = new[] { "key:X", "joy:X" },
                 [NextTool] = new[] { "key:Q", "joy:RightShoulder" },
-                [PreviousTool] = new[] { "joy:LeftShoulder" },
+                // The wheel steps the tool (controls.js wheelStep): down = cycle_next, up = previous_tool, read from
+                // the input events through the InputMap (a wheel press and release come in one frame).
+                [CycleNext] = new[] { WheelNext },
+                [PreviousTool] = new[] { WheelPrevious, "joy:LeftShoulder" },
                 [Inventory] = new[] { "key:I", "joy:Y" },
                 [ToggleView] = new[] { "key:V", "joy:Back" },
                 [ClimbDown] = new[] { "key:C", "joy:B" },
@@ -117,5 +121,18 @@ namespace HvGame.Player
 
         /// <summary>The mouse wheel steps the tool (controls.js <c>wheelStep</c>): down = next, up = previous.</summary>
         public const string WheelNext = "mouse:WheelDown", WheelPrevious = "mouse:WheelUp";
+
+        /// <summary>
+        /// The tool step of one input event's actions (<see cref="CycleNext"/> +1, <see cref="PreviousTool"/> −1, else
+        /// 0), so the wheel, whose press and release arrive in the same frame, is never lost to polling.
+        /// </summary>
+        public static int CycleStep(bool cycleNext, bool previousTool) => cycleNext ? 1 : previousTool ? -1 : 0;
+
+        /// <summary>
+        /// True if a left click takes the pointer (v1's pointer lock on a click): only in play, i.e. not captured yet
+        /// and not paused (Esc resumes; a click on the pause screen must not leave the game paused with the pointer
+        /// captured).
+        /// </summary>
+        public static bool ClickCaptures(bool captured, bool paused) => !captured && !paused;
     }
 }
