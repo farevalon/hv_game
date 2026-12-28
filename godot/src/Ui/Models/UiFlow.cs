@@ -59,7 +59,14 @@ namespace HvGame.Ui
         /// </summary>
         public static double GameOverReportDelaySeconds => RulesGame.DeathSeconds + 0.3;
 
+        /// <summary>
+        /// How long the buttons that end the run are ignored after they appear (report, confirmation): longer than a
+        /// double-click (500 ms), whose second click would otherwise hit a button nobody has seen.
+        /// </summary>
+        public const double GuardSeconds = 0.6;
+
         private readonly RulesGame _game;
+        private double _guard;
         private readonly UserSettings _settings;
         private ChooseStep? _question;
         private int? _picked;
@@ -159,6 +166,12 @@ namespace HvGame.Ui
         /// <summary>The pause screen now.</summary>
         public PauseModel PauseNow => PauseModel.Of(_game, RunLabel);
 
+        /// <summary>
+        /// T and M switch the task panel and the sound: not on the start screen, during a question or once the run is
+        /// finished (main.js keydown).
+        /// </summary>
+        public bool SwitchKeys => Dialog != Dialog.Start && Dialog != Dialog.Question && !_game.Finished;
+
         /// <summary>The start screen.</summary>
         public StartModel StartNow => StartModel.Of(_game.Pool, Seed, Release);
 
@@ -169,6 +182,7 @@ namespace HvGame.Ui
         public void Tick(double dt)
         {
             Messages.Tick(dt);
+            _guard = Math.Max(0, _guard - Math.Max(0, dt));
             if (_pendingReport is { } report)
             {
                 _reportDelay -= Math.Max(0, dt);
@@ -306,15 +320,20 @@ namespace HvGame.Ui
             if (Dialog == Dialog.Pause)
             {
                 PauseConfirm = confirm;
+                _guard = GuardSeconds; // "Yes" appears where the pressed button was
             }
         }
 
         /// <summary>Cancel: back to the pause screen's buttons.</summary>
         public void CancelPause() => PauseConfirm = PauseConfirm.None;
 
-        /// <summary>Yes: do what the open confirmation asks.</summary>
+        /// <summary>Yes: do what the open confirmation asks (not within <see cref="GuardSeconds"/> of asking).</summary>
         public void ConfirmPause()
         {
+            if (_guard > 0)
+            {
+                return;
+            }
             switch (PauseConfirm)
             {
                 case PauseConfirm.Restart:
@@ -357,7 +376,7 @@ namespace HvGame.Ui
                 case UiKey.Pause:
                     Escape();
                     return true;
-                case UiKey.TaskPanel when Dialog != Dialog.Start:
+                case UiKey.TaskPanel when SwitchKeys:
                     ToggleTaskPanel();
                     Say(TaskPanelOn ? "Task panel on (T)." : "Task panel off (T).");
                     return true;
@@ -384,13 +403,34 @@ namespace HvGame.Ui
         }
 
         /// <summary>Restart this route (same seed) from the pause screen or the report.</summary>
-        public void Restart() => RunRequested?.Invoke(Seed);
+        public void Restart()
+        {
+            if (!Guarded)
+            {
+                RunRequested?.Invoke(Seed);
+            }
+        }
 
         /// <summary>A new random route.</summary>
-        public void NewRoute() => RunRequested?.Invoke(null);
+        public void NewRoute()
+        {
+            if (!Guarded)
+            {
+                RunRequested?.Invoke(null);
+            }
+        }
 
         /// <summary>Quit the game (start screen and report at once, the pause screen after its confirmation).</summary>
-        public void Quit() => QuitRequested?.Invoke();
+        public void Quit()
+        {
+            if (!Guarded)
+            {
+                QuitRequested?.Invoke();
+            }
+        }
+
+        /// <summary>The report has just opened: a double press on the last summary must not leave it unread.</summary>
+        private bool Guarded => Dialog == Dialog.Report && _guard > 0;
 
         /// <summary>Say something on the message line from the UI (e.g. "Sound off (M).").</summary>
         public void Say(string text, string kind = "info", double seconds = 2) =>
@@ -478,6 +518,7 @@ namespace HvGame.Ui
         {
             Dialog = dialog;
             PauseConfirm = PauseConfirm.None;
+            _guard = dialog == Dialog.Report ? GuardSeconds : 0;
         }
 
         private int StationNumber() => _game.Finished ? 0 : Math.Min(_game.CaseIndex, _game.Cases.Count - 1) + 1;
