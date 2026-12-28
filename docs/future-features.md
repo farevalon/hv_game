@@ -101,7 +101,6 @@ Low-severity findings in `/play/`; `/v1/play/` is frozen and never changes.
 - **T-183** Offer 'push the casualty free' only with insulating tools; clearer CO2 prompt.
 - **T-216** Start screen with an unknown ?release=: keep the seed and options filled.
 - **T-217** In-scene legend: long run label overlaps a wrapped hint.
-- **T-226** 'Move closer' prompt: one consistent distance (body centre vs body surface) (wording).
 - **T-235** Treat unsafe: "" consistently (C# and schema).
 - **T-236** Replace 'until the distance meter is green' with the zone word (SAFE) (wording).
 - **T-237** Lives hearts: shape cue for a lost heart, not colour only (hearts).

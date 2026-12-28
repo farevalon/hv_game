@@ -217,8 +217,16 @@ namespace HvGame.Run
                         Face(game.Station);
                     }
                     actions.Pitch = -1.2; // the floor under the crosshair: E means the decision, never a target
+                    if (game.Kase.Station == "control_room")
+                    {
+                        actions.Yaw += Math.PI; // close to the kiosk its screen is in the way, and E there opens the SCADA view
+                    }
                     await _d.Press(InputBindings.Interact);
-                    await Until(() => flow.Dialog == Dialog.Question, 1, $"{label}: E did not open the question");
+                    for (var i = 0; i < 1 / _d.FrameSeconds && flow.Dialog != Dialog.Question; i++)
+                    {
+                        await _d.Frames(1);
+                    }
+                    Require(flow.Dialog == Dialog.Question, $"{label}: E did not open the question (open: {flow.Dialog})");
                     await _d.Frames(3);
                     await ShotOnce("03a-question");
                     await _d.Press(InputBindings.Slot(choose.Answer + 1));
