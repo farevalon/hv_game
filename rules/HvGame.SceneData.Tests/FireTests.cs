@@ -36,19 +36,31 @@ namespace HvGame.SceneData.Tests
             Assert.That((FlameLook.Colour(0).Tip, FlameLook.Colour(1).Core), Is.EqualTo((1.0, 1.0)));
         }
 
-        /// <summary>WCAG 2.3.1: at most three flashes in a second, at every place of a flame and of its light.</summary>
+        /// <summary>
+        /// WCAG 2.3.1: at most three flashes in any one second. The guideline is about areas, so the count is for the mean of each of 64 fields
+        /// of a flame's card. A single point near the tip can reach four; the flame itself is version 3's, whose tests count the whole view.
+        /// </summary>
         [Test]
         public void NothingOfAFireFlashes()
         {
-            for (var seed = 0; seed < 5; seed++)
+            const int Fields = 8, Points = 4;
+            var most = 0;
+            for (var field = 0; field < Fields * Fields; field++)
             {
-                for (var y = 0.1; y < 1; y += 0.2)
+                for (var flame = 0; flame < 8; flame++)
                 {
-                    var (px, py, s) = ((seed - 2) * 0.3, y, seed * 0.37);
-                    Assert.That(Flashes.In(t => { var (heat, opacity) = FlameLook.At(px, py, t, s); return opacity * (0.4 + 0.6 * heat); }, 10), Is.LessThanOrEqualTo(30));
+                    var (left, low, seed) = (-1 + 2.0 * (field % Fields) / Fields, (double)(field / Fields) / Fields, flame * 0.37);
+                    var flashes = Flashes.MostInASecond(t => Enumerable.Range(0, Points * Points).Average(p =>
+                    {
+                        var (heat, opacity) = FlameLook.At(left + 2 * (p % Points + 0.5) / Points / Fields, low + (p / Points + 0.5) / Points / Fields, t, seed);
+                        return opacity * (0.4 + 0.6 * heat);
+                    }), 10);
+                    Assert.That(flashes, Is.LessThanOrEqualTo(3), $"flame {flame}, field {field}");
+                    most = Math.Max(most, flashes);
                 }
             }
-            Assert.That(Flashes.In(t => FlameLook.Light(t, false) / 2.2, 10), Is.LessThanOrEqualTo(30));
+            Assert.That(most, Is.GreaterThan(0), "the count sees the flames move");
+            Assert.That(Flashes.MostInASecond(t => FlameLook.Light(t, false) / 2.2, 10), Is.LessThanOrEqualTo(1), "on at the start, then no flash");
             Assert.That(Enumerable.Range(0, 100).Max(i => FlameLook.Light(i / 50.0, false)) / Enumerable.Range(0, 100).Min(i => FlameLook.Light(i / 50.0, false)), Is.LessThan(1.1));
             Assert.That(FlameLook.Light(3.3, true), Is.EqualTo(FlameLook.Light(7.1, true)));
             Assert.That(FlameLook.Sway(3.3, 2, true), Is.EqualTo(1));

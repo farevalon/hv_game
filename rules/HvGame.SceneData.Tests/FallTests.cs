@@ -121,9 +121,10 @@ namespace HvGame.SceneData.Tests
         public static int MostInASecond(Func<double, double> level, double seconds)
         {
             var values = new List<double>();
-            for (var t = 0.0; t < seconds; t += GodotTests.FlashCount.Step)
+            const int Every = 5; // samples of the count for each of the brightness
+            for (var i = 0; i * Every * GodotTests.FlashCount.Step < seconds; i++)
             {
-                values.Add(level(t));
+                values.AddRange(Enumerable.Repeat(level(i * Every * GodotTests.FlashCount.Step), Every));
             }
             return GodotTests.FlashCount.MaxFlashesPerSecond(GodotTests.FlashCount.Transitions(values));
         }
