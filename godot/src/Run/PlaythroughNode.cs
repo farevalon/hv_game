@@ -12,8 +12,8 @@ namespace HvGame.Run
 {
     /// <summary>
     /// CI's play-through of the exported player (T-301; <c>HvGame.console.exe -- --playthrough=&lt;folder&gt;</c>): the
-    /// Godot driver of <see cref="PlaythroughBot"/>. Input goes the player's way: InputMap actions are fed to
-    /// <c>Input.ParseInputEvent</c> (so <c>DesktopInput</c> latches them as it does real key presses), buttons are
+    /// Godot driver of <see cref="PlaythroughBot"/>. Input goes the player's way: InputMap actions are pushed into
+    /// the viewport (so <c>DesktopInput</c> latches them as it does real key presses; W is held with <c>Input.ActionPress</c>), buttons are
     /// clicked with mouse events at their centre, the view is turned onto a target and the rig's own aim ray must find
     /// it (<c>Game.ActionFor(aimed)</c> is the step). Prints <c>[Play]</c> lines, saves screenshots into the folder,
     /// and quits with 0 at the report or 1 with a <c>[Play] FAILED</c> line (also after <see cref="LimitSeconds"/>).
@@ -98,6 +98,7 @@ namespace HvGame.Run
             private readonly PlaythroughNode _node;
             private readonly WorldRoot _world;
             private readonly UiRoot _ui;
+            private string _focus = "";
 
             public Driver(PlaythroughNode node, WorldRoot world, UiRoot ui)
             {
@@ -122,15 +123,33 @@ namespace HvGame.Run
 
             public async Task Press(string action)
             {
-                Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = true, Strength = 1 });
+                // Straight into the viewport, as MainRuntimeTests does: the GUI, then the unhandled input where
+                // DesktopInput latches the action (Input.ParseInputEvent buffers events on Windows).
+                var viewport = _node.GetViewport();
+                var focus = viewport.GuiGetFocusOwner()?.GetPath().ToString() ?? "";
+                if (focus != _focus)
+                {
+                    _focus = focus;
+                    GD.Print($"[Play] keyboard focus: {(focus.Length > 0 ? focus : "none")}"); // what could take a key first
+                }
+                viewport.PushInput(new InputEventAction { Action = action, Pressed = true, Strength = 1 });
                 await Frames(1);
-                Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = false });
+                viewport.PushInput(new InputEventAction { Action = action, Pressed = false });
                 await Frames(2);
                 await ProcessFrames(1); // the UI reacts in _Process
             }
 
-            public void Hold(string action, bool down) =>
-                Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = down, Strength = down ? 1 : 0 });
+            public void Hold(string action, bool down)
+            {
+                if (down)
+                {
+                    Input.ActionPress(action); // the InputMap state DesktopInput polls for W
+                }
+                else
+                {
+                    Input.ActionRelease(action);
+                }
+            }
 
             public async Task Click(PlayButton button, string? item = null)
             {

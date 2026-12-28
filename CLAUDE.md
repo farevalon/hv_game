@@ -240,7 +240,7 @@ Two halves joined by one JSON file:
   of the pure `PlaythroughBot` (`src/Run/Playthrough.cs`, linked into `godot/tests`; `PlaythroughTests` plays seeds
   42, 1 and 7 to a passed report without Godot): start screen, Start clicked, V, W held 1.5 s toward station 1
   (`[Play] walked <m> m`), then every step with the player's input (InputMap actions through
-  `Input.ParseInputEvent`, mouse clicks at the buttons' centres, the view turned onto each target and accepted only
+  `Viewport.PushInput`, W held with `Input.ActionPress`, mouse clicks at the buttons' centres, the view turned onto each target and accepted only
   when the rig's aim ray makes `Game.ActionFor` the step), summaries and the report (`[Play] report: ...`); later
   stations and working spots (`Spots`, traces.mjs `spot`) are reached by placing the feet (`[Play] teleport`). An
   aim or click that does not work is done directly and logged (`[Play] aim fallback`, `[Play] click fallback`).
