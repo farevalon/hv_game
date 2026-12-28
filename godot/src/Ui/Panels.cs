@@ -371,20 +371,27 @@ namespace HvGame.Ui
             var verdict = Line(model.Verdict, UiTheme.FontBody + 2);
             UiTheme.Style(verdict, model.Report.Passed && !model.Report.GameOver && !model.Report.TimeUp ? "report-verdict--passed" : "report-verdict--failed", 1);
             Line($"Score {model.Score} · Lives {model.Lives} · Completed {model.Completed}");
-            var grid = new GridContainer { Columns = 4 };
+            // The two text columns share the width the numbers leave: a wrapping label has no width of its own, so
+            // without the expand flag its column is only as wide as its heading.
+            var grid = new GridContainer { Name = "Rows", Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
+            grid.AddThemeConstantOverride("v_separation", UiTheme.SpaceM);
             foreach (var head in new[] { "Station", "Points", "Mistakes", "Recommendation" })
             {
                 grid.AddChild(UiTheme.Label(head, UiTheme.FontSmall, "accent-held", false));
             }
             foreach (var row in model.Rows)
             {
-                grid.AddChild(UiTheme.Label(row.Title, UiTheme.FontSmall));
-                grid.AddChild(UiTheme.Label(row.Points, UiTheme.FontSmall, "text", false));
-                grid.AddChild(UiTheme.Label(row.Mistakes.ToString(System.Globalization.CultureInfo.InvariantCulture), UiTheme.FontSmall, "text", false));
-                var rec = UiTheme.Label(row.Recommendation, UiTheme.FontSmall, "text-muted");
-                rec.CustomMinimumSize = new Vector2(320, 0);
-                grid.AddChild(rec);
+                var title = UiTheme.Label(row.Title, UiTheme.FontSmall);
+                var points = UiTheme.Label(row.Points, UiTheme.FontSmall, "text", false);
+                var mistakes = UiTheme.Label(row.Mistakes.ToString(System.Globalization.CultureInfo.InvariantCulture), UiTheme.FontSmall, "text", false);
+                var recommendation = UiTheme.Label(row.Recommendation, UiTheme.FontSmall, "text-muted");
+                title.SizeFlagsHorizontal = recommendation.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                foreach (var cell in new[] { title, points, mistakes, recommendation })
+                {
+                    cell.SizeFlagsVertical = SizeFlags.ShrinkBegin; // style.css td: vertical-align top
+                    grid.AddChild(cell);
+                }
             }
             Body.AddChild(grid);
             Line($"Run: {model.Run}", UiTheme.FontSmall, "text-muted");

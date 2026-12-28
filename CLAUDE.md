@@ -283,14 +283,16 @@ Two halves joined by one JSON file:
   aim or click that does not work is done directly and logged (`[Play] aim fallback`, `[Play] click fallback`).
   Screenshots `01-start`, `02-walk`, `03-station`, `04-summary`, `99-report` (`zz-failed` on a failure); exit 0, or 1
   with `[Play] FAILED`. `scripts/godot.py playthrough [--shots <dir>] -- <cmd>` fails on `ERROR:`/exception lines,
-  less than 0.3 m walked, no report line, missing screenshots or a non-zero exit. CI: headless on Linux in
+  less than 0.3 m walked, no report line, screenshots missing or not 1280 × 720 (T-362: borderless window on the small CI desktop) or a non-zero exit. CI: headless on Linux in
   `godot-test` (a 64 × 64 view: clicks fall back there), rendered on Windows (ANGLE on the runner's software adapter) in `godot-smoke-windows` (artifact `godot-playthrough`, 7 days).
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
   `src/World/`: `SitePlan` (Unity's twin: ground, fence 2.0 m with the gate at `layout.start`, route, the unfenced
   transformer, props; `BackgroundLive()` equals the traces' background), `SiteDimensions` (scene.js sizes, each naming
-  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), and the builders
+  its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), `SceneLight` (scene.js's light and
+  tone mapping values with their conversion to Godot's units, T-361; change with scene.js, never tune by eye;
+  `Displayed` for what v1 draws outside the tone mapping: sky, fog, signs, route line), and the builders
   `SiteBuilder`, `Shapes`, `Materials` (StandardMaterial3D per look, v1's CC0 sets from `res://assets` with world
   triplanar mapping at the set's tile size, plain grey if the copy is missing), `AimArea` (an Area3D on layer 2
   carrying the rules' `Hit`, non-monitorable: rays find it), `PhysicsLayers` (pure: Solid 1, Aim 2, Player 4,

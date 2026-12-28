@@ -22,7 +22,8 @@ first Windows build with v1's assets (T-293, 2026-12-27: 199.0 MB = HvGame.exe 1
 a scripted player goes from the start screen through every case to the report with the player's input), waits at
 most ``HVGAME_GODOT_TIMEOUT_S`` seconds (default ``DEFAULT_PLAYTHROUGH_TIMEOUT_S``), writes its output to
 ``<shots>/log.txt`` and fails on an error or exception in the log, a ``[Play] FAILED`` line, less than ``MIN_WALK_M``
-walked with W held, no ``[Play] report`` line, a missing screenshot (``REQUIRED_SHOTS``) or a non-zero exit code.
+walked with W held, no ``[Play] report`` line, a missing screenshot (``REQUIRED_SHOTS``) or one that
+is not 1280x720 (``SHOT_SIZE``), or a non-zero exit code.
 
 Godot runs only in GitHub Actions (``.github/workflows/godot.yml``), never on the maintainer's laptop.
 
@@ -51,6 +52,8 @@ DEFAULT_PLAYTHROUGH_TIMEOUT_S = 600
 MIN_WALK_M = 0.3
 """Metres the play-through must walk with W held (1.5 s at 2.2 m/s is 3.3 m unblocked), as webgl_playthrough.mjs."""
 REQUIRED_SHOTS = ("01-start.png", "02-walk.png", "03-station.png", "99-report.png")
+SHOT_SIZE = (1280, 720)
+"""Pixels of every screenshot: project.godot's window size (T-362)."""
 WALK_LINE = re.compile(r"^\[Play\] walked (?P<m>\d+(?:\.\d+)?) m", re.M)
 REPORT_LINE = re.compile(r"^\[Play\] report: .*$", re.M)
 ERROR_LINE = re.compile(r"^(?:(?:ERROR|SCRIPT ERROR|USER ERROR):.*|.*(?:Unhandled exception|\[Play\] FAILED).*)$", re.M)
@@ -116,6 +119,15 @@ def smoke(command: list[str]) -> int:
     return OK
 
 
+def png_size(file: Path) -> tuple[int, int] | None:
+    """Width and height from a PNG's header, or None if it is not a PNG."""
+    with file.open("rb") as stream:
+        head = stream.read(24)
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
 def check_playthrough(output: str, shots: Path | None = None) -> list[str]:
     """What is wrong with a play-through's output (and its screenshots in ``shots``); empty when it passed."""
     problems = [f"error in the log: {line.strip()}" for line in ERROR_LINE.findall(output)]
@@ -131,6 +143,9 @@ def check_playthrough(output: str, shots: Path | None = None) -> list[str]:
             file = shots / name
             if not file.is_file() or file.stat().st_size == 0:
                 problems.append(f"screenshot {name} is missing or empty in {shots}")
+            elif (size_px := png_size(file)) != SHOT_SIZE:
+                got = "not a PNG" if size_px is None else f"{size_px[0]}x{size_px[1]}"
+                problems.append(f"screenshot {name} is {got}, not {SHOT_SIZE[0]}x{SHOT_SIZE[1]}")
     return problems
 
 

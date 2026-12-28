@@ -417,6 +417,16 @@ dotnet test tests           # pure tests: pool, one trace, site/station plans vs
   (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
   `--screenshot=<file.png>` (saves the start view and `<file>-station.png`, then quits). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
+- Light (T-361): `src/World/SceneLight.cs` holds scene.js's light and tone mapping values and converts them for the
+  Compatibility renderer: intensity / π, the exposure for the same ACES input, a white point that divides by 1, and
+  0.475 of the sun's energy, because the renderer adds a shadow-casting light after the sRGB encoding (its only
+  approximation: sunlit surfaces are within 21 of 255 of v1's, the walkway being the brightest; shade is exact).
+  `SceneLightTests` compute both renderers' colours, `tests/test_godot_lighting.py` compares the values with scene.js.
+  Change the values there and not by eye from a screenshot. v1 draws sky, fog, signs, route line and flames outside the
+  tone mapping; `SceneLight.Displayed` gives the input that Godot's tone mapping shows as that colour (T-348).
+- Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
+  its editor sees a texture in a 3D view, and CI imports without the editor. The chain link samples without them, as its
+  thin wires would fail the alpha test.
 - Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
   `export_credentials.cfg`, which is gitignored.
@@ -556,8 +566,10 @@ not verified through the input path. The same run is played headless on Linux in
 there the clicks miss and every button is pressed by the fallback; the Windows run clicks them for real), and
 the bot itself is tested without Godot in `godot/tests/PlaythroughTests.cs`. `scripts/godot.py playthrough` fails
 the job on an `ERROR:` or exception line, a `[Play] FAILED` line, less than 0.3 m walked with W held, no
-`[Play] report` line, a missing screenshot (`01-start`, `02-walk`, `03-station`, `99-report`) or a non-zero exit;
-`HVGAME_GODOT_TIMEOUT_S` (default 600 s) bounds it, and the player quits on its own after 480 s.
+`[Play] report` line, a screenshot (`01-start`, `02-walk`, `03-station`, `99-report`) that is missing or not 1280 × 720, or a non-zero exit;
+`HVGAME_GODOT_TIMEOUT_S` (default 600 s) bounds it, and the player quits on its own after 480 s. Windows cuts a window with a title bar to the desktop's width plus its
+frame (1028 pixels on the runner's 1024 × 768 desktop), so the play-through makes the window borderless when it is not
+1280 × 720 and logs both sizes and the desktop's (`[Play] window: ...`, T-362).
 
 The first Windows build (T-290/T-293, with v1's assets) is 199.0 MB unpacked (`HvGame.exe` 104.8 MB, the .NET
 runtime and assemblies in `data_HvGame_windows_x86_64`, `HvGame.pck` 6.5 MB) and an 84 MB zip artifact. These jobs

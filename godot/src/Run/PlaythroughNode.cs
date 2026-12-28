@@ -49,6 +49,7 @@ namespace HvGame.Run
                 var world = _main.World ?? throw new PlaythroughFailed("no world (the pool did not load)");
                 var driver = new Driver(this, world, _main.Ui);
                 GD.Print($"[Play] screenshots: {_folder}");
+                await UseProjectWindowSize();
                 var bot = new PlaythroughBot();
                 await bot.Play(driver);
                 GD.Print($"[Play] click fallbacks: {_clickFallbacks}");
@@ -58,6 +59,34 @@ namespace HvGame.Run
             {
                 Finish(false, error is PlaythroughFailed ? error.Message : error.ToString());
             }
+        }
+
+        /// <summary>
+        /// The project's window size also on a smaller desktop (T-362). Windows limits a window with a title bar to
+        /// the desktop's width plus its frame: 1028 of the 1280 pixels on the CI runner's 1024 x 768 desktop. A
+        /// borderless window (WS_POPUP) has no such limit; the part outside the desktop is still rendered.
+        /// </summary>
+        private async Task UseProjectWindowSize()
+        {
+            if (DisplayServer.GetName() == "headless")
+            {
+                return;
+            }
+            var wanted = new Vector2I(
+                ProjectSettings.GetSetting("display/window/size/viewport_width").AsInt32(),
+                ProjectSettings.GetSetting("display/window/size/viewport_height").AsInt32());
+            var window = GetWindow();
+            var before = window.Size;
+            if (before != wanted)
+            {
+                window.Borderless = true;
+                window.Size = wanted;
+                for (var i = 0; i < 5; i++) // the resize event, then the panels' layout
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+            }
+            GD.Print($"[Play] window: {window.Size.X}x{window.Size.Y} (was {before.X}x{before.Y}, desktop {DisplayServer.ScreenGetSize()})");
         }
 
         private void Finish(bool passed, string reason)

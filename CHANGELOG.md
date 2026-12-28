@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot display fixes (T-360, T-361, T-362, first part of T-348)
+
+#### Fixed
+
+- T-361: station housings no longer render plain white. The textures were in the export all along; the light was too
+  strong: v1's intensities were not converted to Godot's units (three.js divides by π), Godot's default tone mapping
+  white point brightened everything by 28 %, and the Compatibility renderer adds the shadow-casting sun after the sRGB
+  encoding. `SceneLight.cs` holds v1's values and the conversion, checked by a model of both renderers that also
+  reproduces the old white housings and the measured sky.
+- T-360: the report's Station and Recommendation columns share the width of the card, so case titles take one or two
+  lines instead of a few letters per line; cells are aligned to the top, as in v1.
+- T-362: the Windows play-through renders at 1280x720. Windows limits a window with a title bar to the desktop's
+  width plus its frame, 1028 pixels on the runner's 1024x768 desktop; the play-through now uses a borderless window when
+  the size differs, logs `[Play] window: ...`, and `scripts/godot.py playthrough` fails on a screenshot of another size.
+- T-348 (analysis from the settings and the CI screenshots; the comparison on a real GPU is still open): the washed-out
+  look is real, not the software renderer. Besides T-361's light: sky, fog, signs, route line and flames are now shown in
+  v1's colours although Godot tone-maps them, textures are imported with mipmaps (none had them, hence the
+  speckled gravel), and C11's firelight uses v1's strength and falloff.
+
+### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
+
 ### Health check corrections and docs review fixes (T-363, T-287, T-288, T-364)
 
 #### Changed

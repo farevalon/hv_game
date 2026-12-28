@@ -19,6 +19,13 @@ window/size/viewport_height=720
 
 project/assembly_name="HvGame"
 
+[importer_defaults]
+
+; Godot turns mipmaps on only when its editor sees a texture used in 3D; CI imports without the editor (T-348).
+texture={
+"mipmaps/generate": true
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
