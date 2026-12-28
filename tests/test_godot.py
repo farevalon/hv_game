@@ -63,6 +63,7 @@ def test_windows_preset_has_no_signing_and_ships_the_pool():
     text = (GODOT / "export_presets.cfg").read_text(encoding="utf-8")
     assert 'name="Windows Desktop"' in text
     assert 'platform="Windows Desktop"' in text
+    assert 'name="Linux"\nplatform="Linux"' in text  # T-375
     assert "codesign/enable=false" in text
     assert 'include_filter="data/*.json"' in text  # res://data/cases.json is in the .pck
     assert "debug/export_console_wrapper=2" in text  # HvGame.console.exe for the CI smoke test

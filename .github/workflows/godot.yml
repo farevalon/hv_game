@@ -196,6 +196,20 @@ jobs:
           path: godot/build/windows
           retention-days: 30
           if-no-files-found: error
+      # T-375: the same game for Linux, for play tests on the maintainer's PC (the zip drops the executable bit).
+      - name: Export Linux
+        run: |
+          mkdir -p godot/build/linux
+          godot --headless --path godot --export-release "Linux" "$GITHUB_WORKSPACE/godot/build/linux/HvGame.x86_64"
+          uv run python scripts/godot.py size godot/build/linux
+      - name: The exported Linux player starts and draws the same run as Python
+        run: uv run python scripts/godot.py smoke -- godot/build/linux/HvGame.x86_64 --headless -- --smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-linux
+          path: godot/build/linux
+          retention-days: 30
+          if-no-files-found: error
 
   godot-smoke-windows:
     name: godot-smoke-windows
