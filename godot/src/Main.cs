@@ -104,7 +104,7 @@ namespace HvGame
         /// <c>--release=&lt;name&gt;</c> (default <see cref="DefaultRelease"/>, <c>--release=</c> for the whole pool) after
         /// the <c>--</c> of the command line; the spike's placeholder ground, sun and camera give way to it. With
         /// <c>--screenshot=&lt;file.png&gt;</c> it starts the run, saves the view after a few frames and quits (CI's look
-        /// at the site). Returns the <c>[World]</c> line it prints.
+        /// at the site; with <c>--sign-views</c> also its signs from close up). Returns the <c>[World]</c> line it prints.
         /// </summary>
         private string BuildWorld(Pool pool)
         {
@@ -195,10 +195,51 @@ namespace HvGame
             }
             await Frames(30);
             Save(file.Replace(".png", "-station.png"));
+            if (OS.GetCmdlineUserArgs().Contains("--sign-views"))
+            {
+                await SignViews(file, world, Frames);
+            }
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);
             Save(file.Replace(".png", "-pause.png"));
             _ = QuitWith(this, 0);
+        }
+
+        /// <summary>
+        /// With <c>--sign-views</c>: the site's signs from 1.6 m in front, without the UI, as <c>-sign-*.png</c>
+        /// (T-374; the player cannot stand outside the fence, where the gate's signs are).
+        /// </summary>
+        private async System.Threading.Tasks.Task SignViews(string file, Run.WorldRoot world,
+            Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var half = world.Run.Site.Half;
+            var views = new (string Name, Func<HvGame.World.SiteSign, bool> Shows)[]
+            {
+                ("tank", s => s.Mount == HvGame.World.SignMount.Tank && s.X == 0),
+                ("tank-side", s => s.Mount == HvGame.World.SignMount.Tank && s.X > 0),
+                ("gate", s => s.Mount == HvGame.World.SignMount.GateLeaf),
+                ("entrance-outside", s => s.Mount == HvGame.World.SignMount.Fence && s.Z > half),
+                ("entrance-inside", s => s.Mount == HvGame.World.SignMount.Fence && s.Z > half - 1 && s.Z < half),
+                ("fence-east", s => s.Mount == HvGame.World.SignMount.Fence && s.X > half - 1 && s.X < half),
+            };
+            var player = GetViewport().GetCamera3D();
+            var camera = new Camera3D { Fov = 50 };
+            AddChild(camera);
+            Ui.Visible = false;
+            camera.MakeCurrent();
+            foreach (var (name, shows) in views)
+            {
+                var signs = world.Run.Site.Signs.Where(shows).ToList();
+                var (x, z) = signs[0].Front;
+                camera.Position = new Vector3((float)(signs.Average(s => s.X) + 1.6 * x), (float)signs[0].Y,
+                    (float)(signs.Average(s => s.Z) + 1.6 * z));
+                camera.RotationDegrees = new Vector3(0, (float)signs[0].YawDeg, 0); // a camera looks along its -z
+                await frames(5);
+                Save(file.Replace(".png", $"-sign-{name}.png"));
+            }
+            player.MakeCurrent();
+            camera.QueueFree();
+            Ui.Visible = true;
         }
 
         private void Save(string file)

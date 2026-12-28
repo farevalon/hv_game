@@ -28,6 +28,7 @@ namespace HvGame.World
         public const uint InfoText = 0xffffff;
 
         private const double Canvas = 256, CentreX = 128, Top = 18, Size = 150, Stroke = 12;
+        private const double InfoBoardW = 0.6, InfoBoardH = 0.4; // stations.js infoBoard
         private const double FontPx = 26, LinePx = 32, WarningBaseline = 200;
 
         /// <summary>The lightning flash, canvas pixels.</summary>
@@ -47,13 +48,13 @@ namespace HvGame.World
 
         /// <summary>
         /// The text's font size in metres: v1's 26 of 256 canvas pixels, less only if the longest line would not fit the
-        /// board. As in v1 the lines are the text's own and never wrap, so no word is broken. An information board is
-        /// v1's 0.6 × 0.4 m <c>infoBoard</c>, also when scaled (C12's phase labels, 0.21 × 0.2 m): its text
-        /// height follows the board's height.
+        /// board. As in v1 the lines are the text's own and never wrap, so no word is broken. An information board
+        /// narrower than v1's 0.6 × 0.4 m <c>infoBoard</c> is that board scaled (C12's phase labels, 0.21 × 0.2 m):
+        /// its text height follows the board's height.
         /// </summary>
         public static double TextHeight(string text, double w, double h, bool warning)
         {
-            var wanted = FontPx / Canvas * (warning ? w : Math.Max(w, h * 0.6 / 0.4));
+            var wanted = FontPx / Canvas * (warning || w >= InfoBoardW ? w : Math.Max(w, h * InfoBoardW / InfoBoardH));
             return Math.Min(wanted, MaxLineShare * w / text.Split('\n').Max(LineWidthEm));
         }
 

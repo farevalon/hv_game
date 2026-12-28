@@ -88,7 +88,14 @@ All notable changes to this project are documented here. The format follows
   docs/development.md lists `viewfinderComposition`; the fixture records `VIEWFINDER_CROP`, checked against
   `Thermal.ViewfinderCrop`.
 
-### Godot display fixes (T-360, T-361, T-362, first part of T-348)
+### Godot display fixes (T-360, T-361, T-362, T-374, first part of T-348)
+
+#### Added
+
+- T-374: version 1's danger signs on the transformer tank, on both faces of the perimeter fence and on the outside of the
+  gate, with the same texts, sizes, places and facing (`tests/parity/signs.json`, recorded from scene.js). Three pairs
+  stand 2 cm further from the fence line than in v1, where a fence post shows through their text. CI's
+  `godot-screenshots` artifact shows them from close up (`site-sign-*.png`).
 
 #### Fixed
 
@@ -110,6 +117,7 @@ All notable changes to this project are documented here. The format follows
   speckled gravel), and C11's firelight uses v1's strength and falloff. Signs are drawn as in v1: warning signs white with
   the yellow triangle and flash, information boards dark blue with white text (they were plain yellow, and white with
   blue text), in v1's text size and lines, so no word is broken ("DANG / ER"). The fence's wire mesh is alpha-blended as in v1 instead of black speckle.
+- T-374: C06's thermogram and C10's sparks are shown in v1's colours too, outside the tone mapping's effect.
 
 ### Godot stations for all 12 cases (T-297, T-355)
 

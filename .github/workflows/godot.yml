@@ -118,17 +118,18 @@ jobs:
           export GODOT_BIN="$(readlink -f "$(command -v godot)")"
           timeout 900 dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
       # T-294-T-296: a rendered look at the world (Compatibility renderer on Mesa's software OpenGL under Xvfb):
-      # the start view and the first station's approach, as the godot-screenshots artifact.
+      # the start view, the first station's approach and the site's signs from close up, as the godot-screenshots artifact.
       - name: Screenshots of the world (Xvfb, software OpenGL)
         shell: bash
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
           mkdir -p godot/build/screenshots
           timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
-            -- --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
+            -- --sign-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
           grep -E "^\[World\] seed" godot/build/screenshots/log.txt
           ls -la godot/build/screenshots
           test -s godot/build/screenshots/site.png
+          test -s godot/build/screenshots/site-sign-fence-east.png # T-374: the last of the views of the site's signs
           uv run python scripts/godot.py exit-log godot/build/screenshots/log.txt
       # T-297: the same look at each station outside release v2.0, the first case of these seeds of the whole pool:
       # C08, C09, C12, C03, C04 and C10.
