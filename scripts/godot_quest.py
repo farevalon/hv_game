@@ -1,0 +1,240 @@
+"""CI helpers for the Meta Quest build of the Godot game (version 3.1, T-304; ``.github/workflows/godot-quest.yml``).
+
+Usage::
+
+    uv run python scripts/godot_quest.py prepare                    # plugin, project settings and export preset
+    uv run python scripts/godot_quest.py check-apk --aapt2 <aapt2> godot/build/quest/HvGameVR.apk
+
+``prepare`` turns the checked-out desktop project into the Quest one: it downloads the pinned Godot OpenXR vendors
+plugin (checked by its SHA-256) into ``godot/addons/`` (gitignored), merges ``godot/quest/settings.cfg`` into
+``project.godot`` and appends ``godot/quest/preset.cfg`` to ``export_presets.cfg``. It changes tracked files, so it is
+for the CI job's checkout; the committed desktop project (version 3.0.0, frozen) has neither OpenXR nor the preset.
+
+``check-apk`` opens the exported package and fails unless it holds only arm64 libraries with Godot, the Mono runtime,
+the OpenXR loader and the plugin, the game's and the rules' assemblies, the case pool equal to ``godot/data/cases.json``,
+and a manifest with the package name, the immersive OpenXR category and exactly the supported headsets.
+
+Exit codes: 0 passed; 1 failed; 2 bad arguments; 8 the package is above the size budget.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import re
+import subprocess
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+GODOT = ROOT / "godot"
+
+PLUGIN_VERSION = "5.2.1-stable"
+PLUGIN_URL = (
+    f"https://github.com/GodotVR/godot_openxr_vendors/releases/download/{PLUGIN_VERSION}/godotopenxrvendorsaddon.zip"
+)
+PLUGIN_SHA256 = "feeac18cae3274b007607ddd032bdf4aaf3f1f60cba13619b7d7e02019dee2f8"
+PLUGIN_PREFIX = "asset/addons/godotopenxrvendors/"
+"""The plugin's folder in the archive; it goes to ``godot/addons/godotopenxrvendors/``."""
+
+PRESET_NAME = "Meta Quest"
+PACKAGE = "hvgame.safetytrainer.vr"
+DEVICES = "quest2|quest3|quest3s|questpro"
+"""``com.oculus.supportedDevices``: one app for these, without Quest 1."""
+IMMERSIVE = "org.khronos.openxr.intent.category.IMMERSIVE_HMD"
+ABI = "arm64-v8a"
+LIBRARIES = (
+    "libgodot_android.so",
+    "libmonosgen-2.0.so",
+    "libSystem.Native.so",
+    "libopenxr_loader.so",
+    "libgodotopenxrvendors.so",
+)
+ASSEMBLIES = ("HvGame.dll", "HvGame.Rules.dll", "Newtonsoft.Json.dll", "GodotSharp.dll")
+ASSEMBLY_FOLDER = "assets/.godot/mono/publish/arm64/"
+POOL = "assets/data/cases.json"
+MAX_MB = 250.0
+"""Budget of the debug package, in MB of 1,000,000 bytes, generous until the first build is measured."""
+
+OK, FAILED, TOO_BIG = 0, 1, 8
+
+
+class QuestError(Exception):
+    """A step that cannot go on, with the reason."""
+
+
+# --- prepare ------------------------------------------------------------------------------------------------------
+
+
+def install_plugin(archive: bytes, godot: Path, sha256: str = PLUGIN_SHA256) -> int:
+    """Unpack the plugin's folder of ``archive`` into ``godot/addons``; returns the number of files."""
+    got = hashlib.sha256(archive).hexdigest()
+    if got != sha256:
+        raise QuestError(f"the vendors plugin's SHA-256 is {got}, not the pinned {sha256}")
+    count = 0
+    target = (godot / "addons" / "godotopenxrvendors").resolve()
+    with zipfile.ZipFile(io.BytesIO(archive)) as source:
+        for item in source.infolist():
+            if item.is_dir() or not item.filename.startswith(PLUGIN_PREFIX):
+                continue
+            file = (target / item.filename[len(PLUGIN_PREFIX) :]).resolve()
+            if not file.is_relative_to(target):
+                raise QuestError(f"path outside the plugin's folder: {item.filename}")
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(source.read(item))
+            count += 1
+    if count == 0:
+        raise QuestError(f"no {PLUGIN_PREFIX} in the archive")
+    return count
+
+
+def sections(text: str) -> dict[str, list[str]]:
+    """The ``key=value`` lines of each section of a simple Godot config (one line per value, ``;`` comments)."""
+    found: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith(";"):
+            continue
+        if header := re.fullmatch(r"\[([^\]]+)\]", line):
+            current = found.setdefault(header[1], [])
+        elif current is None or "=" not in line:
+            raise QuestError(f"not a setting: {line}")
+        else:
+            current.append(line)
+    return found
+
+
+def merge_settings(project: str, extra: str) -> str:
+    """``project`` (project.godot) with the settings of ``extra``; a setting it already has is an error."""
+    lines = project.rstrip("\n").split("\n")
+    for section, settings in sections(extra).items():
+        for setting in settings:
+            key = setting.split("=", 1)[0]
+            if any(line.startswith(f"{key}=") for line in lines):
+                raise QuestError(f"project.godot already sets {key}")
+        header = f"[{section}]"
+        if header in lines:
+            at = lines.index(header) + 1
+            lines[at:at] = ["", *settings]
+        else:
+            lines += ["", header, "", *settings]
+    return "\n".join(lines) + "\n"
+
+
+def add_preset(presets: str, preset: str) -> str:
+    """``presets`` (export_presets.cfg) with ``preset`` under the next free number."""
+    if f'name="{PRESET_NAME}"' in presets:
+        raise QuestError(f"export_presets.cfg already has the preset {PRESET_NAME}")
+    number = len(re.findall(r"^\[preset\.\d+\]$", presets, re.M))
+    parts = sections(preset)
+    text = presets.rstrip("\n") + "\n"
+    for name, header in (("preset", f"[preset.{number}]"), ("preset.options", f"[preset.{number}.options]")):
+        text += "\n".join(["", header, "", *parts[name]]) + "\n"
+    return text
+
+
+def prepare(godot: Path = GODOT) -> int:
+    """Make the project in ``godot`` the Quest one."""
+    project, presets = godot / "project.godot", godot / "export_presets.cfg"
+    merged = merge_settings(
+        project.read_text(encoding="utf-8"), (godot / "quest" / "settings.cfg").read_text(encoding="utf-8")
+    )
+    added = add_preset(
+        presets.read_text(encoding="utf-8"), (godot / "quest" / "preset.cfg").read_text(encoding="utf-8")
+    )
+    with urllib.request.urlopen(PLUGIN_URL, timeout=120) as answer:  # noqa: S310 (a constant https address)
+        count = install_plugin(answer.read(), godot)
+    project.write_text(merged, encoding="utf-8", newline="\n")
+    presets.write_text(added, encoding="utf-8", newline="\n")
+    print(f"godot quest: vendors plugin {PLUGIN_VERSION} ({count} files), OpenXR settings and preset {PRESET_NAME}")
+    return OK
+
+
+# --- check-apk ----------------------------------------------------------------------------------------------------
+
+
+def check_contents(apk: zipfile.ZipFile, pool: bytes) -> list[str]:
+    """What is wrong with the files in ``apk``; empty when it holds what the game needs."""
+    names = set(apk.namelist())
+    problems = []
+    abis = {name.split("/")[1] for name in names if name.startswith("lib/") and name.count("/") >= 2}
+    if abis != {ABI}:
+        problems.append(f"libraries for {', '.join(sorted(abis)) or 'no architecture'}, not only {ABI}")
+    problems += [f"no {name}" for lib in LIBRARIES if (name := f"lib/{ABI}/{lib}") not in names]
+    problems += [f"no {name}" for dll in ASSEMBLIES if (name := ASSEMBLY_FOLDER + dll) not in names]
+    if POOL not in names:
+        problems.append(f"no {POOL}")
+    elif apk.read(POOL) != pool:
+        problems.append(f"{POOL} differs from the exported pool")
+    return problems
+
+
+def check_manifest(dump: str) -> list[str]:
+    """What is wrong with the manifest, printed by ``aapt2 dump xmltree --file AndroidManifest.xml``."""
+    problems = []
+    package = re.search(r'\bpackage="([^"]*)"', dump)
+    if package is None or package[1] != PACKAGE:
+        problems.append(f"package {package[1] if package else 'missing'}, not {PACKAGE}")
+    devices = re.search(
+        r':name(?:\(\w+\))?="com\.oculus\.supportedDevices".*?:value(?:\(\w+\))?="([^"]*)"', dump, re.S
+    )
+    if devices is None or devices[1] != DEVICES:
+        problems.append(f"supported devices {devices[1] if devices else 'missing'}, not {DEVICES}")
+    if f'="{IMMERSIVE}"' not in dump:
+        problems.append(f"no {IMMERSIVE}: the app would open as a flat window")
+    return problems
+
+
+def check_apk(file: Path, aapt2: str, pool: Path = GODOT / "data" / "cases.json") -> int:
+    """Check the exported package and print its size."""
+    try:
+        with zipfile.ZipFile(file) as apk:
+            problems = check_contents(apk, pool.read_bytes())
+            largest = sorted(apk.infolist(), key=lambda item: -item.compress_size)[:8]
+        dump = subprocess.run(
+            [aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", str(file)],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=True,
+        ).stdout
+    except (OSError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
+        raise QuestError(f"cannot read {file}: {error}") from error
+    problems += check_manifest(dump)
+    for item in largest:
+        print(f"  {item.compress_size / 1e6:8.1f} MB  {item.filename}")
+    size = file.stat().st_size / 1e6
+    print(f"godot quest: {file.name} {size:.1f} MB (budget {MAX_MB:.0f} MB)")
+    if problems:
+        for problem in problems:
+            print(f"godot quest: FAILED: {problem}", file=sys.stderr)
+        print(dump, file=sys.stderr)
+        return FAILED
+    if size > MAX_MB:
+        print(f"godot quest: FAILED: above the {MAX_MB:.0f} MB budget", file=sys.stderr)
+        return TOO_BIG
+    print(f"godot quest: passed ({ABI}, rules and pool inside, {DEVICES})")
+    return OK
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="godot_quest.py", description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("prepare", help="plugin, OpenXR settings and export preset (changes the checkout: CI only)")
+    check = sub.add_parser("check-apk", help="check the contents of the exported package")
+    check.add_argument("apk", type=Path)
+    check.add_argument("--aapt2", required=True, help="aapt2 of the Android SDK's build-tools")
+    args = parser.parse_args(argv)
+    try:
+        return prepare() if args.command == "prepare" else check_apk(args.apk, args.aapt2)
+    except (QuestError, OSError) as error:
+        print(f"godot quest: FAILED: {error}", file=sys.stderr)
+        return FAILED
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

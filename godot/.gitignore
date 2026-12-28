@@ -15,3 +15,6 @@ tests/TestResults/
 runtime_tests/TestResults/
 *.user
 .vs/
+# Meta Quest build (T-304), only in godot-quest.yml: the Android build template and the OpenXR vendors plugin
+/android/
+/addons/godotopenxrvendors/

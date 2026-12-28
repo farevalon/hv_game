@@ -150,3 +150,12 @@ the credit line in the form `"<title>" (<url>) by <author> is licensed under CC 
 | Village Ladder – Low Poly Medieval | Avramania | <https://sketchfab.com/3d-models/b5ee3e7fbb0049059bf23a6724eebc1b> | CC0 | 268 |
 
 No CC0 fire extinguisher was found on Poly Pizza (only CC BY 3.0 ones).
+
+## Software in the Quest build (Godot, version 3.1)
+
+| Component | Source | Author | Licence | Use |
+|---|---|---|---|---|
+| Godot OpenXR vendors plugin 5.2.1-stable | [GodotVR/godot_openxr_vendors](https://github.com/GodotVR/godot_openxr_vendors/releases/tag/5.2.1-stable) | Godot XR contributors | MIT; the headset makers' loaders and SDK parts in it keep their own licences (files in the plugin's folder) | Meta's OpenXR loader and the manifest entries for the headsets |
+
+The plugin is not in the repository: `scripts/godot_quest.py prepare` downloads the pinned release in
+`godot-quest.yml` and checks its SHA-256. Only the Quest APK contains it, never the desktop builds.

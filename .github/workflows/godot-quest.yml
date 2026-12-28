@@ -1,0 +1,148 @@
+name: Godot Quest
+
+# Version 3.1 (Godot on Meta Quest 2, 3, 3S and Pro; T-304, docs/godot-v3-vr.md): the arm64 debug APK as the artifact
+# godot-quest-apk (7 days), installed over USB with adb. Its own workflow, so that godot.yml keeps building the frozen
+# desktop version unchanged: OpenXR, the vendors plugin and the export preset come in here (scripts/godot_quest.py
+# prepare). Godot and the Android SDK (the runner image's) run only here. No secrets: the debug key is made in the job,
+# so each build has another one (uninstall the old app before installing a new build).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "godot/**"
+      - "rules/**"
+      - "cases/**"
+      - "src/hv_game/**"
+      - "web/assets/**"
+      - "scripts/godot_assets.py"
+      - "scripts/godot_quest.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/godot-quest.yml"
+  pull_request:
+    paths:
+      - "godot/**"
+      - "rules/**"
+      - "cases/**"
+      - "src/hv_game/**"
+      - "web/assets/**"
+      - "scripts/godot_assets.py"
+      - "scripts/godot_quest.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/godot-quest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-quest-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8.0 # equal to godot.yml's (tests/test_godot_quest.py)
+  BUILD_TOOLS: 36.1.0 # these two as Godot 4.8's Android export asks for
+  ANDROID_PLATFORM: android-36
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  godot-quest:
+    name: godot-quest
+    runs-on: ubuntu-24.04 # its image has the Android SDK
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: godot/global.json
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: .nuget/packages
+          key: nuget-quest-${{ runner.os }}-${{ hashFiles('godot/**/*.csproj', 'godot/global.json', 'rules/**/*.csproj') }}
+          restore-keys: nuget-quest-${{ runner.os }}-
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-quest-${{ env.GODOT_VERSION }}-${{ hashFiles('godot/quest/preset.cfg', 'scripts/godot_quest.py') }}
+          restore-keys: gradle-quest-${{ env.GODOT_VERSION }}-
+      - run: uv sync --locked
+      - run: uv run hv-game export --godot # godot/data/cases.json (res://data/cases.json)
+      - run: uv run python scripts/godot_assets.py # web/assets -> godot/assets
+      - name: OpenXR vendors plugin (pinned, checksum), project settings and export preset
+        run: uv run python scripts/godot_quest.py prepare
+      - name: Android SDK packages (in the runner image; installed if missing)
+        shell: bash
+        run: |
+          for package in "platform-tools" "build-tools/$BUILD_TOOLS" "platforms/$ANDROID_PLATFORM" "cmdline-tools/latest"; do
+            if [ ! -d "$ANDROID_HOME/$package" ]; then
+              (set +o pipefail; yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${package//\//;}" > /dev/null)
+            fi
+            test -d "$ANDROID_HOME/$package"
+          done
+          test -x "$JAVA_HOME_17_X64/bin/java"
+      - name: Set up Godot (.NET) with the export templates
+        uses: chickensoft-games/setup-godot@v2.5.0
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: true
+          include-templates: true
+          cache: true
+          path: .godot-engine
+          downloads-path: .godot-downloads
+          bin-path: .godot-bin
+      - name: Godot's paths of Java and the Android SDK
+        shell: bash
+        run: |
+          settings="${XDG_CONFIG_HOME:-$HOME/.config}/godot/editor_settings-4.8.tres"
+          mkdir -p "$(dirname "$settings")"
+          printf '%s\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' \
+            "export/android/java_sdk_path = \"$JAVA_HOME_17_X64\"" \
+            "export/android/android_sdk_path = \"$ANDROID_HOME\"" > "$settings"
+      - name: Debug key for this build only
+        shell: bash
+        run: |
+          key="$RUNNER_TEMP/debug.keystore"
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          "$JAVA_HOME_17_X64/bin/keytool" -genkeypair -keystore "$key" -storepass "$password" -keypass "$password" \
+            -alias debug -keyalg RSA -keysize 2048 -validity 365 -dname "CN=HV Safety Trainer debug"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$key"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=debug"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+      - name: Import the project
+        shell: bash
+        run: |
+          godot --headless --path godot --import
+          grep -q godotopenxrvendors godot/.godot/extension_list.cfg # else the manifest lacks the headset's entries
+      - name: Export the APK (Gradle, debug key)
+        shell: bash
+        run: |
+          mkdir -p godot/build/quest
+          godot --headless --path godot --install-android-build-template \
+            --export-debug "Meta Quest" "$GITHUB_WORKSPACE/godot/build/quest/HvGameVR.apk"
+          test -s godot/build/quest/HvGameVR.apk
+      - name: Check the APK (arm64, rules, pool, manifest, signature)
+        shell: bash
+        run: |
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          uv run python scripts/godot_quest.py check-apk --aapt2 "$tools/aapt2" godot/build/quest/HvGameVR.apk
+          "$tools/apksigner" verify --verbose godot/build/quest/HvGameVR.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-quest-apk
+          path: godot/build/quest/HvGameVR.apk
+          retention-days: 7
+          if-no-files-found: error
