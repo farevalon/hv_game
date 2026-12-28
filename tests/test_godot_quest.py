@@ -6,6 +6,8 @@ import hashlib
 import importlib.util
 import io
 import re
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -181,15 +183,19 @@ def test_check_apk_exit_codes(tmp_path, monkeypatch, capsys):
     apk, pool = tmp_path / "a.apk", tmp_path / "cases.json"
     apk.write_bytes(_zip(_files()))
     pool.write_bytes(b"{}")
-    aapt2 = tmp_path / "aapt2"
-    aapt2.write_text(f"#!/bin/sh\ncat <<'EOF'\n{MANIFEST}EOF\n", encoding="utf-8")
-    aapt2.chmod(0o755)
-    assert quest.check_apk(apk, str(aapt2), pool) == quest.OK
+    run = subprocess.run
+
+    def aapt2(command, **options):  # Python prints the manifest: Windows starts no shell script as a program
+        assert command == ["aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)]
+        return run([sys.executable, "-c", f"print({MANIFEST!r}, end='')"], **options)
+
+    monkeypatch.setattr(quest.subprocess, "run", aapt2)
+    assert quest.check_apk(apk, "aapt2", pool) == quest.OK
     assert "passed" in capsys.readouterr().out
     monkeypatch.setattr(quest, "MAX_MB", 0.0)
-    assert quest.check_apk(apk, str(aapt2), pool) == quest.TOO_BIG
+    assert quest.check_apk(apk, "aapt2", pool) == quest.TOO_BIG
     pool.write_bytes(b"new")
-    assert quest.check_apk(apk, str(aapt2), pool) == quest.FAILED
+    assert quest.check_apk(apk, "aapt2", pool) == quest.FAILED
     assert quest.main(["check-apk", "--aapt2", "none", str(tmp_path / "missing.apk")]) == quest.FAILED
 
 
