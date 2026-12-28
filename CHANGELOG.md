@@ -18,8 +18,11 @@ All notable changes to this project are documented here. The format follows
   lowers the old tool and raises the new one in 0.25 s, in both views; the rules have the new tool at once. The worker has a belt
   with pouch, pockets with badge and radio, a chin strap and laced boots; the tools show displays, leads, labels, hoses and joints,
   larger in first person, and gloves have a rolled cuff.
+- T-395: real-looking levers, padlocks, relay, telephone, sealing ends, tubes and bars in place of coloured blocks, door leaves with
+  louvres, locks and rating plates, steel profiles on foot plates, even paint, and kiosk boards that no longer overlap. Rules, colliders
+  and aim areas are unchanged, and no station needs more draw calls: plain small parts share one material.
 
-### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), not merged yet)
+### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), merged 2026-12-28)
 
 #### Added
 

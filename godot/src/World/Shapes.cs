@@ -98,6 +98,31 @@ namespace HvGame.World
             return Wrap(mesh);
         }
 
+        /// <summary>
+        /// A part made of several pieces in one mesh "Mesh" (<see cref="MeshOf"/>): plain colours from the box of paints, or, for a
+        /// glowing or textured part, one material for all.
+        /// </summary>
+        public static Node3D Assembly(string name, System.Collections.Generic.IEnumerable<(SmoothShapes Shape, System.Numerics.Vector3 At, System.Numerics.Quaternion Turn, Look Look)> pieces)
+        {
+            var all = SmoothShapes.Empty();
+            Material? material = null;
+            foreach (var (shape, at, turn, look) in pieces)
+            {
+                var painted = Materials.Painted(look);
+                material ??= painted?.Material ?? Materials.For(look);
+                all.With(shape, at, turn, painted is { } p ? new System.Numerics.Vector2(p.Uv.X, p.Uv.Y) : null);
+            }
+            return Wrap(Smooth(name, all, material!));
+        }
+
+        /// <summary>A thick live part (<see cref="LiveShapes"/>), bottom at the origin.</summary>
+        public static Node3D Live(string name, double w, double h, double d, Material material)
+        {
+            var mesh = Smooth(name, LiveShapes.For(w, h, d), material);
+            mesh.Position = new Vector3(0, (float)h / 2, 0);
+            return Wrap(mesh);
+        }
+
         /// <summary>A node showing <paramref name="shape"/> about its own origin.</summary>
         private static MeshInstance3D Smooth(string name, SmoothShapes shape, Material material)
         {
@@ -201,9 +226,19 @@ namespace HvGame.World
         public static Node3D Detail(EquipmentDetails.Box d)
         {
             var material = Materials.For(d.Look);
-            var node = d.Large && d.Look.Surface != Surface.Plain ? Rounded("Detail", d.W, d.H, d.D, material) : Box("Detail", d.W, d.H, d.D, material);
+            Node3D node;
+            if (EquipmentDetails.ShapeOf(d) is { } shape)
+            {
+                var mesh = Smooth("Detail", shape, material);
+                mesh.Position = new Vector3(0, (float)d.H / 2, 0);
+                node = Wrap(mesh);
+            }
+            else
+            {
+                node = Box("Detail", d.W, d.H, d.D, material);
+            }
             node.Position = new Vector3((float)d.X, (float)d.Y, (float)d.Z);
-            if (!d.Large)
+            if (d.Look.Surface is Surface.Plain or Surface.Steel) // on the paint they share the housing's draw call
             {
                 MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // too small to matter
             }

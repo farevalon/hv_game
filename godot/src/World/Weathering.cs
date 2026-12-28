@@ -41,7 +41,7 @@ namespace HvGame.World
                 Surface.Gravel => (0.32f, 0f),
                 Surface.Path => (0.16f, 0.22f * MathF.Exp(-MathF.Max(edge, 0) / 0.09f) * (0.5f + patches)),
                 Surface.Concrete => (0.24f, 0f),
-                Surface.PaintedSteel => (0.06f, 0.24f * Splash(p, patches)),
+                Surface.PaintedSteel => (0.05f, 0.24f * Splash(p, patches)),
                 Surface.Weathered => (0.14f, 0.34f * Splash(p, patches)),
                 Surface.Galvanised or Surface.Steel => (0.06f, 0.12f * Splash(p, patches)), // zinc: blotches would look like concrete
                 _ => (0f, 0f),

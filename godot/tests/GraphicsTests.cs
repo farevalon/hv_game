@@ -186,9 +186,10 @@ public class GraphicsTests
                     {
                         continue;
                     }
-                    var middle = p.Shape is StationShape.Sign or StationShape.Disc or StationShape.Plane ? p.Y : p.Y + p.H / 2;
-                    var over = Math.Abs(d.X - p.X) < (d.W + p.W) / 2 && Math.Abs(d.Y + d.H / 2 - middle) < (d.H + p.H) / 2;
-                    var infront = d.Z + d.D / 2 > p.Z + p.D / 2 - 0.0005 && d.Z - d.D / 2 < p.Z + 0.1;
+                    var group = p.Group != null ? plan.GroupAt(p.Group) : (X: 0, Y: 0, Z: 0);
+                    var middle = group.Y + (p.Shape is StationShape.Sign or StationShape.Disc or StationShape.Plane ? p.Y : p.Y + p.H / 2);
+                    var over = Math.Abs(d.X - group.X - p.X) < (d.W + p.W) / 2 && Math.Abs(d.Y + d.H / 2 - middle) < (d.H + p.H) / 2;
+                    var infront = d.Z + d.D / 2 > group.Z + p.Z + p.D / 2 - 0.0005 && d.Z - d.D / 2 < group.Z + p.Z + 0.1;
                     Assert.That(over && infront, Is.False, $"{item.Id}: detail at ({d.X:0.00}, {d.Y:0.00}, {d.Z:0.000}) over {p.Name}");
                 }
             }

@@ -123,6 +123,40 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public void PlainColoursShareOneMaterialAndKeepTheirColour()
+        {
+            var root = AutoFree(new Node3D())!;
+            foreach (var look in new[] { Look.Red, Look.Yellow, PaintBox.Zinc, EquipmentDetails.Black })
+            {
+                root.AddChild(Shapes.Box("Part", 1, 1, 1, Materials.For(look)));
+                var (material, uv) = Materials.Painted(look)!.Value;
+                var picture = ((ImageTexture)material.AlbedoTexture).GetImage();
+                if (picture is { } shown && !shown.IsEmpty())
+                {
+                    var colour = shown.GetPixel((int)(uv.X * PaintBox.Side), (int)(uv.Y * PaintBox.Side));
+                    AssertThat(colour.ToHtml(false)).IsEqual(Materials.Srgb(look.Colour).ToHtml(false));
+                }
+            }
+            AssertThat(StaticMeshes.Merge(root)).IsEqual(4);
+            AssertThat(root.GetNode("Merged").GetChildCount()).IsEqual(1);
+            AssertThat(Materials.Painted(Look.Live) == null && Materials.Painted(Look.Cabinet) == null).IsTrue();
+        }
+
+        [TestCase]
+        public void AControlIsOneMeshThatStillFillsItsPart()
+        {
+            var plan = StationPlan.For(RuntimeWorld.Pool().Cases.First(c => c.Id == "C07"), RuntimeWorld.Pool().Layout.Slots[0]);
+            var built = StationBuilder.Build(plan, 0);
+            var root = AutoFree(built.Root)!;
+            foreach (var name in new[] { "isolator", "lock", "earth_switch" })
+            {
+                AssertThat(RuntimeWorld.All<MeshInstance3D>(built.Parts[name]).Count).OverrideFailureMessage(name).IsEqual(1);
+            }
+            StationMeshes.Finish(built);
+            GD.Print($"[Meshes] C07: {RuntimeWorld.All<MeshInstance3D>(root).Count(m => m.Name != "Contact shade")} drawn");
+        }
+
+        [TestCase]
         public void AMeshInTheMovingGroupStaysWhereItIs()
         {
             var root = AutoFree(new Node3D())!;

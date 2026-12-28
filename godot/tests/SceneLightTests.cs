@@ -26,7 +26,7 @@ public class SceneLightTests
     private static readonly uint[] Concrete = { 0x706454, 0x78715e, 0x867a6a };
     private static readonly uint[] Gravel = { 0x98948b, 0xa9a79b, 0xcdc9bd };
     private static readonly uint[] Galvanised = { 0x7b8590, 0x7e8894, 0x828c98 };
-    private static readonly uint[] Cabinet = { 0xc1c0be, 0xc8c8c8, 0xceced0 };
+    private static readonly uint[] Cabinet = { 0xc4c4c4, 0xc8c8c8, 0xcacaca };
     private static readonly uint[] Weathered = { 0xb5b4b2, 0xc8c8ca, 0xd6d7d9 };
 
     // Texels, tint (the surface's fixed one, or the part's colour), 1 - metalness, roughness, normal, direction to the camera.
