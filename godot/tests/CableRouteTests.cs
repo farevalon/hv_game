@@ -42,6 +42,12 @@ public class CableRouteTests
         return Math.Sqrt(x * x + y * y + z * z);
     }
 
+    private static Box InWorld(StationPlan s, Connections.Link box)
+    {
+        var (a, b) = (s.ToWorld(box.From.X, box.From.Y, box.From.Z), s.ToWorld(box.To.X, box.To.Y, box.To.Z));
+        return new Box(new Vec3(Math.Min(a.X, b.X), a.Y, Math.Min(a.Z, b.Z)), new Vec3(Math.Max(a.X, b.X), b.Y, Math.Max(a.Z, b.Z)));
+    }
+
     private static bool Overlap(Box a, Box b, double by = 1e-6) =>
         Math.Min(a.Max.X, b.Max.X) - Math.Max(a.Min.X, b.Min.X) > by && Math.Min(a.Max.Y, b.Max.Y) - Math.Max(a.Min.Y, b.Min.Y) > by
         && Math.Min(a.Max.Z, b.Max.Z) - Math.Max(a.Min.Z, b.Min.Z) > by;
@@ -64,7 +70,7 @@ public class CableRouteTests
                 }
                 else
                 {
-                    Assert.That(feeds.Select(c => c.Voltage), Is.EqualTo(new[] { s.Case.Voltage }), s.Case.Id);
+                    Assert.That(feeds.Select(c => c.Voltage).Distinct(), Is.EqualTo(new[] { s.Case.Voltage }), s.Case.Id);
                 }
             }
         }
@@ -132,7 +138,8 @@ public class CableRouteTests
                 var box = Solid(piece);
                 var what = $"{piece.Name} at ({piece.X:F2}, {piece.Y:F2}, {piece.Z:F2})";
                 var housings = stations.SelectMany(s => s.Obstacles()).Concat(site.Obstacles()).ToList();
-                var parts = housings.Concat(stations.SelectMany(s => s.Parts.Where(p => p.Kind == StationPartKind.Detail && p.Shape == StationShape.Box && p.Rotation == default).Select(s.WorldBox)));
+                var parts = housings.Concat(stations.SelectMany(s => s.Parts.Where(p => p.Kind == StationPartKind.Detail && p.Shape == StationShape.Box && p.Rotation == default).Select(s.WorldBox)))
+                    .Concat(stations.SelectMany(s => Connections.For(s).Where(l => l.Shape == Connections.LinkShape.Box).Select(l => InWorld(s, l)))); // T-386: a pipe clamp
                 Assert.That(housings.Any(h => Overlap(box, h, 1e-4)), Is.False, what);
                 Assert.That(parts.Min(h => Gap(box, h)), Is.LessThan(0.02), what);
                 Assert.That(Math.Min(piece.W, piece.D), Is.LessThan(Zones.BodyRadiusM / 2), what);

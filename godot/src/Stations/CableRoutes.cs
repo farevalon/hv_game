@@ -54,25 +54,29 @@ namespace HvGame.Stations
 
         /// <summary>
         /// Where a cable goes up behind a housing: local x, the housing's back, the duct's height, and whether it is a
-        /// pipe on a post or a duct at a cabinet.
+        /// pipe on a post or a duct at a cabinet. <c>Below</c>: the pipe goes into a housing from below, without a gland.
         /// </summary>
-        private readonly record struct Entry(double X, double Back, double Height, bool Post = false, string? Voltage = null, bool Outgoing = false);
+        private readonly record struct Entry(double X, double Back, double Height, bool Post = false, bool Below = false, string? Voltage = null, bool Outgoing = false);
 
         // Every station of the pool. A post carries its cable to the steelwork below the insulators: no bare link is drawn.
         private static readonly Dictionary<string, Entry[]> Entries = new()
         {
             ["cabinet_24kv"] = new[] { new Entry(-0.85, -0.4, 0.45), new Entry(0.85, -0.4, 0.45, Outgoing: true) },
             ["disconnector"] = new[] { new Entry(-0.8, -0.1, 2.45, true), new Entry(0.8, -0.1, 2.45, true, Outgoing: true) },
-            ["ct_vt"] = new[] { new Entry(-0.6, -0.3, 2.6, true) },
+            ["ct_vt"] = new[] { new Entry(-0.6, -0.3, 2.6, true), new Entry(0.6, -0.3, 2.6, true, Outgoing: true) },
             ["switchgear_ppe"] = new[] { new Entry(0.85, -1.0, 0.45) },
             ["lv_panel_460"] = new[] { new Entry(0, -0.5, 0.45) },
             ["ir_panel"] = new[] { new Entry(0, -0.5, 0.45) },
-            ["switchgear_bay"] = new[] { new Entry(1.2, -0.375, 2.6, true), new Entry(-1.2, -0.375, 2.6, true, Outgoing: true) },
+            // The feeder through its drive cabinet; the neighbour from the middle post to the right one.
+            ["switchgear_bay"] = new[]
+            {
+                new Entry(-0.6, -0.015, 0.6, true, Below: true), new Entry(-1.2, -0.375, 2.6, true, Outgoing: true),
+                new Entry(0, -0.375, 2.6, true), new Entry(1.2, -0.375, 2.6, true, Outgoing: true),
+            },
             ["tester_bay"] = new[] { new Entry(0.3, -0.5, 0.45) },
             // T3's switch cabinet, and T3's low-voltage side.
-            ["operating_area"] = new[] { new Entry(-1.6, -0.35, 0.45), new Entry(0.5, -1.8, 0.7, Voltage: "lv240", Outgoing: true) },
-            // The main switch on its post, and from there the panel.
-            ["victim"] = new[] { new Entry(-2.4, 0.17, 0.95, true), new Entry(0, -0.5, 0.45, Outgoing: true) },
+            ["operating_area"] = new[] { new Entry(-1.6, -0.35, 0.45), new Entry(-1.07, -0.815, 2.3, true, Outgoing: true), new Entry(0.5, -1.8, 0.7, Voltage: "lv240", Outgoing: true) },
+            ["victim"] = new[] { new Entry(-2.4, 0.17, 0.95, true) }, // the main switch; Connections draws the conduit to the panel
             ["fire_cabinet"] = new[] { new Entry(-2.4, 0.35, 0.45) }, // the feeder pillar; v1's cover strip leads on to the cabinet
             ["ir_disconnector"] = new[] { new Entry(-1.3, -0.09, 2.45, true), new Entry(1.3, -0.09, 2.45, true, Outgoing: true) },
             ["control_room"] = new[] { new Entry(-1.4, -0.6, 0.45, Voltage: "hv24"), new Entry(-2.4, -0.5, 0.45, Voltage: "lv460") },
@@ -191,7 +195,10 @@ namespace HvGame.Stations
                 if (e.Post)
                 {
                     Add("Cable pipe", Look.Steel, 0, 0.07, e.Height, 0.07);
-                    Add("Gland", EquipmentDetails.Black, e.Height, 0.05, 0.05, 0.05);
+                    if (!e.Below)
+                    {
+                        Add("Gland", EquipmentDetails.Black, e.Height, 0.05, 0.05, 0.05);
+                    }
                 }
                 else
                 {

@@ -437,7 +437,7 @@ screenshots.
   `--sign-views` also the site's signs from close up, `<file>-sign-*.png`; with `--fall-views` also an electrocuted
   worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person`, or in a run with a ladder only
   `-fall-ladder`; with `--burn-views`, in a run with C11, the worker whose clothes catch fire: `-heat`, `-burning`,
-  `-rolling`, `-burn-out` and `-burning-first-person`; with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
+  `-rolling`, `-burn-out` and `-burning-first-person`; with `--connection-views` how the switches and cables of C02 (closed and open), C07, C10 and C12 hang together (`-connect-*`); with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
   the darkness after an outage). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
 - Electrocution (T-372): `src/Run/ElectrocutionLook.cs` gives the arc, the body and the camera as functions of the
@@ -498,6 +498,11 @@ screenshots.
       covers and ducts that show it. **A new station needs an entry there**, else it gets no cable. Covers lie 3 mm
       high, below the walkway; nothing bare leads to a station, so no isolated part looks fed. `CableView` adds them to
       the site before `StaticMeshes` joins it.
+    - `src/Stations/Connections.cs` (T-386): what joins the parts of a station, so that nothing ends in the air: cables with
+      sealing ends below the live parts, brackets, conduits, the drives of switches and the strips that hold boards. Only
+      insulated pieces touch a live part. A piece can be shown until or after a step (C02's lever and link turn over with
+      the blade). `ConnectionView` adds them before the meshes are joined. **A new station with a conductor or a handle
+      needs an entry**: `ConnectionTests` fail for every end of a conductor, cable or rod that meets nothing.
     - `src/World/Surroundings.cs`: grass, road, trees, bushes and the auxiliary building with T2 and the 240 V busbar.
       `SurroundingsView` draws them and the lines as three meshes with a colour per corner (`SceneryMesh`), without
       shadows; low quality hides `Extras` (bushes, 110 kV line), `--off=surroundings` everything outside.

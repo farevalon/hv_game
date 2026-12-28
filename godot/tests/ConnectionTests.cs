@@ -25,7 +25,7 @@ public class ConnectionTests
     private static IEnumerable<StationPlan> Stations =>
         Pool.Cases.Select(c => StationPlan.For(c, Pool.Layout.Slots[2])).Concat(Pool.Emergencies.Take(1).Select(e => StationPlan.For(e, Pool.Layout.EmergencySlot)));
 
-    private static IEnumerable<string> Ids => new[] { "C02" };
+    private static IEnumerable<string> Ids => Pool.Cases.Select(c => c.Id).Append(Pool.Emergencies[0].Id);
 
     private static StationPlan Station(string id) => Stations.Single(s => s.Case.Id == id);
 

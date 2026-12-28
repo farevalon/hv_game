@@ -246,6 +246,10 @@ namespace HvGame
             {
                 await BurnViews(file, world, Frames);
             }
+            if (OS.GetCmdlineUserArgs().Contains("--connection-views"))
+            {
+                await ConnectionViews(file, world, Frames);
+            }
             if (looks)
             {
                 world.Effects.Outage.Start(world); // last: it stays dark

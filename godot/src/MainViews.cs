@@ -6,7 +6,7 @@ using Godot;
 
 namespace HvGame
 {
-    /// <summary>CI's extra pictures of the looks of T-372 (<c>--screenshot</c> with <c>--look-views</c> or <c>--fall-views</c>) and T-378 (<c>--burn-views</c>).</summary>
+    /// <summary>CI's extra pictures of the looks of T-372 (<c>--screenshot</c> with <c>--look-views</c> or <c>--fall-views</c>) T-378 (<c>--burn-views</c>) and T-386 (<c>--connection-views</c>).</summary>
     public partial class Main
     {
         /// <summary>
@@ -230,6 +230,47 @@ namespace HvGame
             await At(1.0, "burning-first-person");
             await Respawn();
             actions.View = Player.ViewMode.Third;
+        }
+
+        /// <summary>
+        /// With <c>--connection-views</c> (T-386), how the switches and cables of the run's stations hang together:
+        /// <c>-connect-C07.png</c>, C12's also from behind (<c>-back</c>), C02's also opened (<c>-open</c>).
+        /// </summary>
+        private async System.Threading.Tasks.Task ConnectionViews(string file, Run.WorldRoot world, Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var player = GetViewport().GetCamera3D();
+            var camera = new Camera3D { Fov = 55 };
+            AddChild(camera);
+            Ui.Visible = false;
+            camera.MakeCurrent();
+            foreach (var station in world.Stations.OfType<Stations.BuiltStation>().Where(s => s.Plan.Case.Id is "C02" or "C07" or "C10" or "C12"))
+            {
+                var id = station.Plan.Case.Id;
+                async System.Threading.Tasks.Task Look(Vector3 from, Vector3 to, string name)
+                {
+                    camera.LookAtFromPosition(station.Root.ToGlobal(from), station.Root.ToGlobal(to));
+                    await frames(5);
+                    Save(file.Replace(".png", $"-connect-{name}.png"));
+                }
+                if (id == "C10")
+                {
+                    await Look(new Vector3(-0.8f, 1.7f, 4), new Vector3(-1, 1.4f, 0), id);
+                    continue;
+                }
+                await Look(new Vector3(1.6f, 1.7f, 3.4f), new Vector3(0, 2.2f, 0), id);
+                if (id == "C12")
+                {
+                    await Look(new Vector3(-1.9f, 1.7f, -2.1f), new Vector3(0.2f, 2.9f, -0.4f), "C12-back");
+                }
+                if (id == "C02")
+                {
+                    station.Show(station.Plan.ApplyEffect("handle"));
+                    await Look(new Vector3(1.6f, 1.7f, 3.4f), new Vector3(0, 2.2f, 0), "C02-open");
+                }
+            }
+            player.MakeCurrent();
+            camera.QueueFree();
+            Ui.Visible = true;
         }
 
         /// <summary>Waits <paramref name="seconds"/> of game time and two frames, however slow the renderer is.</summary>
