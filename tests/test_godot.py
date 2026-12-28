@@ -182,7 +182,7 @@ PLAY_OK = """[Boot] seed 42: C08 C06 C11 C10 C02 + E04
 [Play] start screen: seed 42, release v2.0
 [Play] walked 3.30 m in 1.5 s with W held, from (0.00, 8.50) to (-2.52, 6.36)
 WARNING: a warning is no failure
-[Play] report: 100% (pass 80%), passed True, 6 of 6 done
+[Play] report: 100% (pass 80%), passed True, 6 of 6 done, lives 3/3, outages 0, game over False, time up False
 [Play] passed
 """
 
@@ -214,10 +214,40 @@ def test_check_playthrough_accepts_a_full_run(tmp_path):
         (PLAY_OK.replace("walked 3.30 m", "walked 0.12 m"), "walked 0.12 m with W held, less than 0.3 m"),
         (PLAY_OK.replace("[Play] walked", "[Play] stood"), "no '[Play] walked' line"),
         (PLAY_OK.replace("[Play] report:", "[Play] no report"), "no '[Play] report' line"),
+        (PLAY_OK + "Fatal error.\n0xC0000005\n   at Godot.GodotObject.Finalize()\n", "error in the log: Fatal error."),
+        (PLAY_OK + "ERROR: 280 RID allocations of type 'N5GLES34MeshE' were leaked at exit.\n", "were leaked at exit"),
+        (PLAY_OK.replace("[Play] passed\n", ""), "no '[Play] passed' line"),
+        (PLAY_OK.replace("passed True", "passed False"), "(not passed)"),
+        (PLAY_OK.replace("6 of 6", "5 of 6"), "(5 of 6 stations done)"),
+        (PLAY_OK.replace("6 of 6", "0 of 0"), "(0 of 0 stations done)"),
+        (PLAY_OK.replace("game over False", "game over True"), "(game over)"),
+        (PLAY_OK.replace("time up False", "time up True"), "(time up)"),
+        (PLAY_OK.replace(", game over False", ""), "cannot read the report line"),
     ],
 )
 def test_check_playthrough_reports_errors_no_movement_and_no_report(output, problem):
     assert any(problem in p for p in godot_ci.check_playthrough(output)), godot_ci.check_playthrough(output)
+
+
+def test_check_playthrough_reads_windows_line_ends():
+    assert godot_ci.check_playthrough(PLAY_OK.replace("\n", "\r\n")) == []
+
+
+def test_the_play_through_writes_the_report_line_the_check_reads():
+    source = (GODOT / "src" / "Run" / "Playthrough.cs").read_text(encoding="utf-8")
+    for part in (
+        "passed {report.Passed}, ",
+        "{report.Completed} of {game.Cases.Count} done, ",
+        "game over {report.GameOver}, time up {report.TimeUp}",
+    ):
+        assert part in source
+
+
+def test_the_ci_modes_quit_only_after_freeing_the_scene():
+    # T-367: SceneTree.Quit with the world still loaded races .NET's finalizers against the engine's teardown.
+    quit_call = re.compile(r"(?<!Shutdown)\.Quit\(")
+    sources = (GODOT / "src").rglob("*.cs")
+    assert [p.name for p in sources if quit_call.search(p.read_text(encoding="utf-8"))] == ["Shutdown.cs"]
 
 
 def test_check_playthrough_needs_the_screenshots(tmp_path):

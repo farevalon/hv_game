@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Trustworthy Godot CI checks (T-350, T-367, T-368)
+
+#### Fixed
+
+- T-367: the play-through no longer fails at random after `[Play] passed`. The leak lines followed a crash: .NET's
+  finalizer thread released a Godot object while the engine was shutting down with the whole world loaded. The CI
+  modes (`--smoke`, `--screenshot`, `--playthrough`, the UI smoke) now free the scene and finalize the garbage while
+  the engine still runs, then quit (`Shutdown.cs`). No error line is tolerated, and a .NET crash line fails too.
+- T-367: a lost run no longer passes: `scripts/godot.py playthrough` needs a report that is passed, with every station
+  done, no game over and no time-out, and the `[Play] passed` line; the player itself exits with 1 otherwise.
+
 ### Godot display fixes (T-360, T-361, T-362, first part of T-348)
 
 #### Fixed

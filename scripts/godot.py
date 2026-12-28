@@ -22,8 +22,8 @@ first Windows build with v1's assets (T-293, 2026-12-27: 199.0 MB = HvGame.exe 1
 a scripted player goes from the start screen through every case to the report with the player's input), waits at
 most ``HVGAME_GODOT_TIMEOUT_S`` seconds (default ``DEFAULT_PLAYTHROUGH_TIMEOUT_S``), writes its output to
 ``<shots>/log.txt`` and fails on an error or exception in the log, a ``[Play] FAILED`` line, less than ``MIN_WALK_M``
-walked with W held, no ``[Play] report`` line, a missing screenshot (``REQUIRED_SHOTS``) or one that
-is not 1280x720 (``SHOT_SIZE``), or a non-zero exit code.
+walked with W held, no ``[Play] report`` line of a passed and complete run, no ``[Play] passed`` line, a missing
+screenshot (``REQUIRED_SHOTS``) or one that is not 1280x720 (``SHOT_SIZE``), or a non-zero exit code.
 
 Godot runs only in GitHub Actions (``.github/workflows/godot.yml``), never on the maintainer's laptop.
 
@@ -55,9 +55,20 @@ REQUIRED_SHOTS = ("01-start.png", "02-walk.png", "03-station.png", "99-report.pn
 SHOT_SIZE = (1280, 720)
 """Pixels of every screenshot: project.godot's window size (T-362)."""
 WALK_LINE = re.compile(r"^\[Play\] walked (?P<m>\d+(?:\.\d+)?) m", re.M)
-REPORT_LINE = re.compile(r"^\[Play\] report: .*$", re.M)
-ERROR_LINE = re.compile(r"^(?:(?:ERROR|SCRIPT ERROR|USER ERROR):.*|.*(?:Unhandled exception|\[Play\] FAILED).*)$", re.M)
-"""Godot's error lines (push_error, engine errors, C# exceptions) and the play-through's own failure."""
+REPORT_LINE = re.compile(r"^\[Play\] report: (?P<text>.*?)\s*$", re.M)
+REPORT_RESULT = re.compile(
+    r"\bpassed (?P<passed>True|False), (?P<done>\d+) of (?P<total>\d+) done\b.*"
+    r"\bgame over (?P<game_over>True|False), time up (?P<time_up>True|False)$"
+)
+"""The result in the report line, as ``PlaythroughBot.Play`` writes it (``godot/src/Run/Playthrough.cs``)."""
+PASSED_LINE = re.compile(r"^\[Play\] passed\s*$", re.M)
+ERROR_LINE = re.compile(
+    r"^(?:(?:ERROR|SCRIPT ERROR|USER ERROR):.*"
+    r"|.*(?:Unhandled exception|Fatal error\.|\[Play\] FAILED).*)$",
+    re.M,
+)
+"""Godot's error lines (push_error, engine errors, C# exceptions), a crash of the .NET runtime and the play-through's
+own failure."""
 DEFAULT_MAX_MB = 250.0
 """Size budget of the Windows build (unpacked), about 25 % above the first measured build (199.0 MB)."""
 BOOT_LINE = re.compile(r"^\[Boot\] seed (?P<seed>\d+): (?P<cases>[A-Z0-9 ]+?) \+ (?P<emergency>[A-Z0-9]+)\s*$", re.M)
@@ -128,6 +139,26 @@ def png_size(file: Path) -> tuple[int, int] | None:
     return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
 
 
+def check_report(output: str) -> list[str]:
+    """What is wrong with the ``[Play] report`` line; empty for a passed run with every station done."""
+    line = REPORT_LINE.search(output)
+    if line is None:
+        return ["no '[Play] report' line (the run did not reach the report)"]
+    result = REPORT_RESULT.search(line["text"])
+    if result is None:
+        return [f"cannot read the report line: {line['text']}"]
+    problems = []
+    if result["passed"] != "True":
+        problems.append("not passed")
+    if int(result["total"]) == 0 or result["done"] != result["total"]:
+        problems.append(f"{result['done']} of {result['total']} stations done")
+    if result["game_over"] == "True":
+        problems.append("game over")
+    if result["time_up"] == "True":
+        problems.append("time up")
+    return [f"the run was lost or incomplete ({', '.join(problems)}): {line['text']}"] if problems else []
+
+
 def check_playthrough(output: str, shots: Path | None = None) -> list[str]:
     """What is wrong with a play-through's output (and its screenshots in ``shots``); empty when it passed."""
     problems = [f"error in the log: {line.strip()}" for line in ERROR_LINE.findall(output)]
@@ -136,8 +167,9 @@ def check_playthrough(output: str, shots: Path | None = None) -> list[str]:
         problems.append("no '[Play] walked' line (the run did not get to the walk)")
     elif float(walked["m"]) < MIN_WALK_M:
         problems.append(f"walked {walked['m']} m with W held, less than {MIN_WALK_M} m")
-    if REPORT_LINE.search(output) is None:
-        problems.append("no '[Play] report' line (the run did not reach the report)")
+    problems += check_report(output)
+    if PASSED_LINE.search(output) is None:
+        problems.append("no '[Play] passed' line (the play-through did not finish)")
     if shots is not None:
         for name in REQUIRED_SHOTS:
             file = shots / name
