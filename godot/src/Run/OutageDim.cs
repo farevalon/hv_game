@@ -9,22 +9,22 @@ using HvGame.World;
 namespace HvGame.Run
 {
     /// <summary>
-    /// The dark section after an outage (main.js <c>blackout</c>): sun, sky light and ambient light fall to a quarter
-    /// and background and fog turn dark blue, once and slowly, so that it is no flash. It changes whatever the world's
+    /// The dark section after an outage (main.js <c>blackout</c>): sun, ambient light, sky and fog fall to
+    /// about half, so that the player still sees where it is safe to walk (v1: a quarter and a dark blue sky), once and slowly, so that it is no flash. It changes whatever the world's
     /// environment holds at that moment and nothing before.
     /// </summary>
     public partial class OutageDim : Node
     {
         /// <summary>Share of the light left.</summary>
-        public const double Left = 0.25;
+        public const double Left = 0.55;
 
         /// <summary>Length of the change, seconds (v1: at once).</summary>
         public const double Seconds = 1;
 
         private readonly List<(Light3D Light, float Energy)> _lights = new();
         private Environment? _environment;
-        private float _ambient, _backgroundEnergy;
-        private Color _background, _fog;
+        private float _ambient, _backgroundEnergy, _fogEnergy;
+        private Color _background;
         private double _time = -1;
 
         /// <summary>True once the section goes dark.</summary>
@@ -42,8 +42,8 @@ namespace HvGame.Run
             _environment = world.GetChildren().OfType<WorldEnvironment>().FirstOrDefault()?.Environment;
             if (_environment is { } e)
             {
-                (_ambient, _backgroundEnergy, _background, _fog) =
-                    (e.AmbientLightEnergy, e.BackgroundEnergyMultiplier, e.BackgroundColor, e.FogLightColor);
+                (_ambient, _backgroundEnergy, _background, _fogEnergy) =
+                    (e.AmbientLightEnergy, e.BackgroundEnergyMultiplier, e.BackgroundColor, e.FogLightEnergy);
             }
         }
 
@@ -67,16 +67,15 @@ namespace HvGame.Run
             {
                 return;
             }
-            var night = Materials.Displayed(0x2a3340);
             e.AmbientLightEnergy = _ambient * light;
-            e.FogLightColor = _fog.Lerp(night, k);
+            e.FogLightEnergy = _fogEnergy * light; // with the sky, so that the horizon stays closed
             if (e.BackgroundMode == Environment.BGMode.Sky)
             {
                 e.BackgroundEnergyMultiplier = _backgroundEnergy * light;
             }
             else
             {
-                e.BackgroundColor = _background.Lerp(night, k);
+                e.BackgroundColor = _background.Lerp(Materials.Displayed(0x2a3340), k * (1 - (float)Left));
             }
         }
     }
