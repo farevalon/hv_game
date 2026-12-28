@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
   white point brightened everything by 28 %, and the Compatibility renderer adds the shadow-casting sun after the sRGB
   encoding. `SceneLight.cs` holds v1's values and the conversion, checked by a model of both renderers that also
   reproduces the old white housings and the measured sky.
+- T-360: the report's Station and Recommendation columns share the width of the card, so case titles take one or two
+  lines instead of a few letters per line; cells are aligned to the top, as in v1.
 
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
 
