@@ -174,8 +174,16 @@ namespace HvGame.Tests
             var ui = Ui(runner);
             var world = (SceneWorld)ui.World;
             Assert.IsNotNull(world.ScadaScreen);
-            Assert.AreSame(ui.Kiosk.Texture, world.ScadaScreen.sharedMaterial.GetTexture("_EmissionMap"));
-            Assert.Greater(ui.Kiosk.Diagram.Drawn, 0);
+            if (KioskScreen.Draws(SystemInfo.graphicsDeviceType))
+            {
+                Assert.AreSame(ui.Kiosk.Texture, world.ScadaScreen.sharedMaterial.GetTexture("_EmissionMap"));
+                Assert.Greater(ui.Kiosk.Diagram.Drawn, 0);
+            }
+            else // -nographics: Unity would repaint the picture all the same and throw in every frame, which fails this test
+            {
+                Assert.IsNull(ui.Kiosk.Texture);
+                Assert.IsFalse(world.ScadaScreen.enabled, "no picture, no renderer without a material");
+            }
             Assert.IsEmpty(world.ScadaScreen.transform.root.GetComponentsInChildren<Collider>().Where(c => c.name.EndsWith("picture")));
             Assert.IsFalse(world.LampLight.activeSelf, "no alarm yet");
             Assert.IsFalse(world.Thermogram.activeSelf, "the window is closed");

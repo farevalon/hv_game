@@ -3,6 +3,7 @@
 using System;
 using HvGame.Rules;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UIElements;
 
 namespace HvGame.Game
@@ -29,7 +30,7 @@ namespace HvGame.Game
         {
             _screen = world.ScadaScreen;
             _lamp = world.LampLight;
-            if (_screen == null || settings == null)
+            if (_screen == null || settings == null || !Draws(SystemInfo.graphicsDeviceType))
             {
                 return;
             }
@@ -58,7 +59,14 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>The picture on the screen, 1024 x 440, or null without a screen.</summary>
+        /// <summary>
+        /// A picture can be drawn. Not without a graphics device (<c>-nographics</c>, the smoke test): nobody sees it, and Unity
+        /// repaints a panel with a target texture there all the same, though never the panel of the screen. The material of the
+        /// default font has no texture then, so UI Toolkit throws in every frame (<c>TextUtilities.GetTextCoreSettingsForElement</c>).
+        /// </summary>
+        internal static bool Draws(GraphicsDeviceType device) => device != GraphicsDeviceType.Null;
+
+        /// <summary>The picture on the screen, 1024 x 440, or null without a screen or a graphics device.</summary>
         public RenderTexture? Texture { get; }
 
         /// <summary>The diagram on the screen.</summary>
