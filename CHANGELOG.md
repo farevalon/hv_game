@@ -6,7 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### PC setup guide, status docs and health check fixes (T-287, T-288, T-363–T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
+### Health check corrections and docs review fixes (T-363, T-287, T-288, T-364)
+
+#### Changed
+
+- T-363: the PC starts with eight, six or three agents by load (was six, four or two), after up to six agents kept the
+  CPU average below 39 % and the cores below 62 °C on average; a finished agent may be replaced at once.
+
+#### Fixed (reviews of #90 and #91)
+
+- T-363: the PC's health badge no longer turns GREEN while a core is within 5 °C of the 92 °C limit, and a temperature
+  sensor that fails never counts as cool (the state cannot improve, YELLOW after a minute, the badge says so). One
+  unreadable core no longer hides the others; old samples say UNKNOWN; durations ignore clock changes, and samples from
+  before a sleep are dropped.
+- T-287: CLAUDE.md no longer calls the play-through's pointer lock emulated.
+- T-288: docs/future-features.md limits the decision on round portal masts to version 2, which version 3 follows.
+- T-364: docs/tools.md names Git 2.28 in both places and links how to install micromamba.
+- Board: T-301, T-311, T-354, T-356 and T-357 done after review, T-289 to testing; follow-ups T-367 and T-368.
+
+### PC setup guide and status docs (T-287, T-288, T-364, T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), merged 2026-12-28)
 
 #### Changed
 
@@ -15,18 +33,9 @@ All notable changes to this project are documented here. The format follows
 - T-365: docs/versions.md lists version 3 (Godot) as in development instead of planned; the headings of #77, #89 and
   #90 have their merge dates.
 - T-287: CLAUDE.md names every step and every failing check of `scripts/webgl_playthrough.mjs` (Resume, look and V;
-  a failed look, Boot's warning and the template's load error; magenta on the HUD and moved screenshots) and
-  no longer calls the pointer lock emulated.
-- T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of version 2 as a
-  maintainer decision (2026-12-24), which version 3 follows; the collider stays v1's 0.25 m square box.
-- T-363: the PC starts with eight, six or three agents by load (was six, four or two), after up to six agents kept the
-  CPU average below 39 % and the cores below 62 °C on average; a finished agent may be replaced at once.
-
-#### Fixed (review)
-
-- T-363: the PC's health badge no longer turns GREEN while a core is within 5 °C of the 92 °C limit, and a temperature
-  sensor that fails never counts as cool (the state cannot improve, YELLOW after a minute, the badge says so). One
-  unreadable core no longer hides the others; old samples say UNKNOWN; durations ignore clock changes, and samples from before a sleep are dropped.
+  a failed look, Boot's warning and the template's load error; magenta on the HUD and moved screenshots).
+- T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of versions 2 and 3 as a
+  maintainer decision (2026-12-24); the collider stays v1's 0.25 m square box.
 
 #### Usage
 
