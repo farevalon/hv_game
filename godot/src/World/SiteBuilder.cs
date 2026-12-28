@@ -35,7 +35,7 @@ namespace HvGame.World
                 {
                     Shapes.MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // flat on the ground
                 }
-                if (part.Surface == Surface.Path)
+                if (part.Surface == Surface.Path && EquipmentDetails.Shown)
                 {
                     foreach (var along in EquipmentDetails.Joints(part.D))
                     {
@@ -57,11 +57,11 @@ namespace HvGame.World
                 if (part.Name == SitePlan.TankName)
                 {
                     tank = Shapes.MeshOf(node);
-                    tank.MaterialOverride = (Material)tank.MaterialOverride.Duplicate(); // its own: the overheat glow
+                    tank.MaterialOverride = Materials.Copy((StandardMaterial3D)tank.MaterialOverride); // its own: the overheat glow
                 }
             }
             var steel = plan.Tank;
-            foreach (var d in EquipmentDetails.Tank(new Look(steel.Surface, steel.Colour), steel.X, steel.Y, steel.Z, steel.W, steel.H, steel.D, plan.OnTank()))
+            foreach (var d in !EquipmentDetails.Shown ? System.Array.Empty<EquipmentDetails.Box>() : EquipmentDetails.Tank(new Look(steel.Surface, steel.Colour), steel.X, steel.Y, steel.Z, steel.W, steel.H, steel.D, plan.OnTank()))
             {
                 root.AddChild(Shapes.Detail(d));
             }
