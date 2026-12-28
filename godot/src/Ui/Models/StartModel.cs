@@ -49,6 +49,9 @@ namespace HvGame.Ui
         /// <summary>The "Reduce flashing" check box (web/index.html; flash.js, WCAG 2.3.1).</summary>
         public const string ReduceFlashLabel = "Reduce flashing: a steady red fade instead of the strobe when electrocuted";
 
+        /// <summary>The option for a mouse that comes over remote desktop (T-377; version 3 only).</summary>
+        public const string RemoteMouseLabel = "Remote desktop mouse: the pointer stays free; near the window's edge the view keeps turning";
+
         /// <summary>The disclaimer at the bottom (web/index.html).</summary>
         public const string Disclaimer =
             "Training aid only: it does not replace site rules, the standards or instruction by a qualified person.";

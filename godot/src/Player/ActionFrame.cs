@@ -135,6 +135,9 @@ namespace HvGame.Player
         /// </summary>
         public static bool ClickCaptures(bool captured, bool paused) => !captured && !paused;
 
+        /// <summary>True if play has just begun or gone on (Start, a dialog closed): the mouse looks around without a click.</summary>
+        public static bool TakesPointer(bool wasPaused, bool paused, bool remote) => wasPaused && !paused && !remote;
+
         /// <summary>True if the captured pointer must be freed: a dialog is open (the panels need the mouse).</summary>
         public static bool ReleasesPointer(bool captured, bool paused) => captured && paused;
 

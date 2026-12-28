@@ -15,8 +15,8 @@ namespace HvGame.Player
     /// <c>updateCamera</c>), V = first person. Each physics frame it reads <see cref="DesktopInput"/>, casts the aim
     /// ray and hands both to <see cref="GameActions"/>, which moves the feet among the run's footprints and calls the
     /// rules' <c>Game.Update</c>; the rig only shows the pose. The pointer is captured only while playing: any open
-    /// dialog (<c>GameActions.Paused</c>) frees it, and only a click with nothing blocking play takes it back (T-346,
-    /// T-338). Camera data never reaches the rules.
+    /// dialog (<c>GameActions.Paused</c>) frees it, and closing the dialog, or a click with nothing blocking play, takes it
+    /// back (T-346, T-338, T-377); over remote desktop it stays free (<see cref="RemoteMouse"/>). Camera data never reaches the rules.
     /// </summary>
     public partial class DesktopRig : CharacterBody3D
     {
@@ -56,6 +56,7 @@ namespace HvGame.Player
 
         /// <summary>The direction of the part that struck, in the rig's frame (radians).</summary>
         private FallPlan? _fall;
+        private bool _wasPaused;
         private double _struck; // seconds into the last electrocution
 
         /// <summary>The sequence now (<see cref="Electrocution"/>).</summary>
@@ -114,9 +115,38 @@ namespace HvGame.Player
         public override void _Ready()
         {
             Place();
-            if (!_actions.Paused && !OS.HasFeature("headless") && DisplayServer.GetName() != "headless")
+            if (!_actions.Paused && !_input.Remote)
             {
-                Input.MouseMode = Input.MouseModeEnum.Captured; // in play from the start (no UI: tools and tests)
+                Capture(); // in play from the start (no UI: tools and tests)
+            }
+        }
+
+        private static void Capture()
+        {
+            if (!OS.HasFeature("headless") && DisplayServer.GetName() != "headless")
+            {
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+            }
+        }
+
+        /// <summary>Remote desktop: mouse look without capturing the pointer (T-377). Acts at once.</summary>
+        public void SetRemoteMouse(bool on)
+        {
+            _input.Remote = on;
+            if (on && DesktopInput.Captured)
+            {
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+            }
+        }
+
+        /// <summary>The view follows the mouse on every drawn frame; the physics frames alone made it jerky.</summary>
+        public override void _Process(double delta)
+        {
+            var moved = _input.TakePointer();
+            if (moved != Vector2.Zero)
+            {
+                _actions.Turn(moved.X, moved.Y);
+                Place();
             }
         }
 
@@ -130,6 +160,11 @@ namespace HvGame.Player
             {
                 Input.MouseMode = Input.MouseModeEnum.Visible; // a dialog is open: the panels need the mouse
             }
+            if (InputBindings.TakesPointer(_wasPaused, _actions.Paused, _input.Remote))
+            {
+                Capture();
+            }
+            _wasPaused = _actions.Paused;
             Place();
             var game = _actions.Game;
             var look = WorkerLook.Of(game.Equipped.Contains, game.Held);

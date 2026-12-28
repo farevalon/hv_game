@@ -189,11 +189,7 @@ namespace HvGame.Player
             if (running && !frozen)
             {
                 Buttons(input, aimed, aimedScreen);
-                var pointer = input.Pointer;
-                if (pointer.X != 0 || pointer.Y != 0)
-                {
-                    (Yaw, Pitch) = PlayerMotion.Look(Yaw, Pitch, pointer.X, pointer.Y, true, dt);
-                }
+                Turn(input.Pointer.X, input.Pointer.Y);
                 var stick = input.Stick;
                 if (stick.X != 0 || stick.Y != 0)
                 {
@@ -223,6 +219,18 @@ namespace HvGame.Player
                 PauseChanged?.Invoke(paused);
             }
             return Last;
+        }
+
+        /// <summary>
+        /// Turns the view by a pointer movement in pixels, unless play is paused or the worker lies on the ground. The rig
+        /// calls it for each drawn frame, between the physics frames.
+        /// </summary>
+        public void Turn(double x, double y)
+        {
+            if ((x != 0 || y != 0) && Running && !(Game.Dying && !Game.Finished))
+            {
+                (Yaw, Pitch) = PlayerMotion.Look(Yaw, Pitch, x, y, true, 0);
+            }
         }
 
         /// <summary>

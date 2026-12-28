@@ -113,6 +113,9 @@ namespace HvGame.Ui
         /// <summary>The graphics quality was chosen in the options (the world shows it at once).</summary>
         public Action<QualityLevel>? QualityChosen { get; set; }
 
+        /// <summary>The option for the remote desktop mouse changed (T-377).</summary>
+        public Action<bool>? RemoteMouseChosen { get; set; }
+
         /// <summary>Play pauses when the window loses the focus (off for scripted runs, whose window may never have it).</summary>
         public bool PauseOnFocusLoss { get; set; } = true;
 
@@ -349,6 +352,10 @@ namespace HvGame.Ui
                     break;
                 case "guide":
                     Flow?.SetGuide(on);
+                    break;
+                case OptionsBox.RemoteMouse:
+                    Settings.RemoteMouse = on;
+                    RemoteMouseChosen?.Invoke(on);
                     break;
                 case "reduce-flash":
                     Settings.ReduceFlash = on;

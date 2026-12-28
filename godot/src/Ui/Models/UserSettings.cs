@@ -43,11 +43,14 @@ namespace HvGame.Ui
         /// <summary>The graphics quality (T-376; version 3 only).</summary>
         public const string QualityKey = "hv-game-quality";
 
+        /// <summary>The mouse for remote desktop (T-377; version 3 only).</summary>
+        public const string RemoteMouseKey = "hv-game-remote-mouse";
+
         /// <summary>The keys written, nothing else.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
             HvGame.Audio.SoundBank.StorageKey, FlashSchedule.ReduceFlashKey, TaskPanelView.PanelKey, TaskPanelView.GuideKey,
-            ViewKey, QualityKey,
+            ViewKey, QualityKey, RemoteMouseKey,
         };
 
         private readonly ISettingsStore _store;
@@ -98,6 +101,16 @@ namespace HvGame.Ui
         {
             get => GraphicsQuality.Parse(_store.Get(QualityKey));
             set => _store.Set(QualityKey, GraphicsQuality.NameOf(value));
+        }
+
+        /// <summary>True if this computer seems to be used over remote desktop (<see cref="HvGame.Player.RemoteMouse.Likely"/>).</summary>
+        public bool RemoteLikely { get; set; }
+
+        /// <summary>The mouse for remote desktop: the player's choice, else <see cref="RemoteLikely"/>.</summary>
+        public bool RemoteMouse
+        {
+            get => _store.Get(RemoteMouseKey) is { } stored ? stored == "on" : RemoteLikely;
+            set => _store.Set(RemoteMouseKey, value ? "on" : "off");
         }
 
         /// <summary>M: flip the sound and store it; returns the new state.</summary>

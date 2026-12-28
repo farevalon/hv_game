@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot: mouse look (T-377)
+
+#### Added
+
+- T-377: a "Remote desktop mouse" option. Over VNC and similar tools the captured pointer jumped or did not react, because
+  they send positions instead of movements. The pointer now stays free there and the view turns with it. The game turns
+  the option on by itself when Linux lists no mouse or Windows runs in a Remote Desktop session.
+
+#### Changed
+
+- T-377: the mouse looks around right after Start and after a panel closes, without another click.
+- T-377: the view follows the mouse on every drawn frame instead of 60 times a second.
+
 ### Missing looks of the Godot version (T-372)
 
 - An electrocuted worker jerks, falls and lies on the ground until the respawn, then stands again at the station. The body

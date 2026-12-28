@@ -119,6 +119,9 @@ namespace HvGame
             var scripted = ScriptedRun.Is(args);
             Settings ??= new UserSettings(ScriptedRun.Store(args, () => new ConfigFileStore()));
             Ui.PauseOnFocusLoss = !scripted;
+            const string devices = "/proc/bus/input/devices";
+            Settings.RemoteLikely = !scripted && Player.RemoteMouse.Likely(
+                System.IO.File.Exists(devices) ? System.IO.File.ReadAllText(devices) : null, OS.GetEnvironment("SESSIONNAME"));
             if (scripted && Arg("quality") is { } quality)
             {
                 Settings.Quality = HvGame.World.GraphicsQuality.Parse(quality); // pictures and measurements of another quality

@@ -118,6 +118,8 @@ namespace HvGame.Run
             Actions.ViewToggled += view => ui.Settings.View = view;
             ui.ViewChosen = SetView;
             ui.QualityChosen = SetQuality;
+            ui.RemoteMouseChosen = Rig.SetRemoteMouse;
+            Rig.SetRemoteMouse(ui.Settings.RemoteMouse);
             _quality = ui.Settings.Quality;
             ui.Aim = () => IsInstanceValid(this) ? (Rig.AimedHit, Rig.AimedScreen, Actions.X, Actions.Z) : null;
             ui.Audio.AddRunAmbient(Run);

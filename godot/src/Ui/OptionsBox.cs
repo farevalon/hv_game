@@ -14,7 +14,7 @@ namespace HvGame.Ui
     public partial class OptionsBox : VBoxContainer
     {
         /// <summary>Option keys of the change callback.</summary>
-        public const string FirstPerson = "first-person", Sound = "sound", Guide = "guide", ReduceFlash = "reduce-flash";
+        public const string FirstPerson = "first-person", Sound = "sound", Guide = "guide", ReduceFlash = "reduce-flash", RemoteMouse = "remote-mouse";
 
         /// <summary>The option key of a graphics quality is this and its name (<see cref="GraphicsQuality.NameOf"/>).</summary>
         public const string Quality = "quality-";
@@ -63,6 +63,7 @@ namespace HvGame.Ui
             _sound = Option(StartModel.SoundLabel, settings.Sound, on => changed(Sound, on));
             Option(StartModel.GuideLabel, settings.Guide, on => changed(Guide, on));
             Option(StartModel.ReduceFlashLabel, settings.ReduceFlash, on => changed(ReduceFlash, on));
+            Option(StartModel.RemoteMouseLabel, settings.RemoteMouse, on => changed(RemoteMouse, on));
         }
 
         /// <summary>Shows the sound's state after M.</summary>

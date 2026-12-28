@@ -581,7 +581,10 @@ The start screen lists the five stations, the controls and the options: the view
   card. The change is visible at once. The quality changes only the look, never the rules or distances.
 
 - The game always opens with seed 42. For another route, type a number into **Seed** and click **Use this seed**.
-- Click **Start**, then click into the view to look around with the mouse.
+- Click **Start**. The mouse then looks around at once, also after you close a panel.
+- **Playing over remote desktop** (VNC, AnyDesk, Windows Remote Desktop): tick **Remote desktop mouse**. The pointer
+  stays free; moving it turns the view, and near the edge of the window the view keeps turning. The game ticks it by
+  itself when it finds no mouse (Linux) or a Remote Desktop session (Windows).
 - **Restart this route** and **New random route** are on the pause screen and in the report. The report also has
   **Copy seed**.
 - To quit, click **Quit** on the start screen, the pause screen (`Esc`) or the report. The run is not saved.
@@ -592,7 +595,6 @@ With the same seed you get the same route as on `/play/?seed=42&release=v2.0`.
 
 The keys are the same as in the [table for `/play/`](#controls), with these differences:
 
-- After you close a panel, click into the view again to look around with the mouse.
 - `T` hides or shows the task panel. No legend replaces it.
 - Switching to another window pauses the game.
 
