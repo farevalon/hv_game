@@ -108,36 +108,62 @@ namespace HvGame.World
         }
 
         /// <summary>
-        /// A sign: a coloured board w × h with text on its front (+z), centre at the origin (stations.js
-        /// <c>hvSign</c>: yellow warning sign; <c>infoBoard</c>: white board), unlit like scene.js <c>sign</c>.
+        /// A sign w × h with its front on +z, centre at the origin, unlit, as scene.js <c>sign</c> draws it
+        /// (<see cref="SignArt"/>): <paramref name="warning"/> (stations.js <c>hvSign</c>) = a white board with the yellow
+        /// warning triangle, its lightning flash and black text; else (<c>infoBoard</c>) dark blue with white text.
         /// </summary>
         public static Node3D Sign(string text, double w, double h, bool warning)
         {
             var root = new Node3D { Name = "Sign" };
-            var board = new MeshInstance3D
+            root.AddChild(new MeshInstance3D
             {
                 Name = "Board",
                 Mesh = new BoxMesh { Size = new Vector3((float)w, (float)h, 0.01f) },
-                MaterialOverride = Materials.Unshaded(warning ? 0xf2c200u : 0xf4f4f0u),
-            };
-            root.AddChild(board);
-            var label = new Label3D
+                MaterialOverride = Materials.Unshaded(warning ? SignArt.WarningBoard : SignArt.InfoBoard),
+            });
+            var z = 0.006f; // each layer 1 mm in front of the last
+            if (warning)
+            {
+                foreach (var (name, colour, points) in SignArt.Symbol(w, h))
+                {
+                    root.AddChild(Flat(name, points, colour, z));
+                    z += 0.001f;
+                }
+            }
+            var ink = Materials.Displayed(warning ? SignArt.WarningText : SignArt.InfoText);
+            var pixel = SignArt.TextHeight(text, w, h, warning) / 52;
+            root.AddChild(new Label3D
             {
                 Name = "Text",
                 Text = text,
-                FontSize = 48,
-                PixelSize = (float)(h / 240),
-                Modulate = Materials.Displayed(warning ? 0x111111u : 0x1d3557u),
-                OutlineSize = 0,
-                Position = new Vector3(0, 0, 0.006f),
+                FontSize = 52,
+                PixelSize = (float)pixel,
+                Modulate = ink,
+                OutlineModulate = ink, // v1's bold: a thin outline in the text's colour
+                OutlineSize = 4,
+                Position = new Vector3(0, (float)SignArt.TextCentreY(w, h, text.Split('\n').Length, warning), 0.006f),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Width = (float)(w / (h / 240)) * 0.9f,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                LineSpacing = -7, // v1's 32 canvas pixels from line to line
+                AutowrapMode = TextServer.AutowrapMode.Off, // the text's own lines, as v1: no broken words
                 Shaded = false,
-            };
-            root.AddChild(label);
+            });
             return root;
+        }
+
+        /// <summary>A flat unlit polygon facing +z at depth <paramref name="z"/>.</summary>
+        private static MeshInstance3D Flat(string name, (double X, double Y)[] points, uint colour, float z)
+        {
+            var outline = System.Array.ConvertAll(points, p => new Vector2((float)p.X, (float)p.Y));
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = System.Array.ConvertAll(outline, p => new Vector3(p.X, p.Y, 0));
+            arrays[(int)Mesh.ArrayType.Index] = Geometry2D.TriangulatePolygon(outline);
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            var material = Materials.Unshaded(colour);
+            material.CullMode = BaseMaterial3D.CullModeEnum.Disabled; // whatever the triangulation's winding
+            return new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, Position = new Vector3(0, 0, z) };
         }
 
         /// <summary>

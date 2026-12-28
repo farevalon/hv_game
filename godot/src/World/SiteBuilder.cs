@@ -65,7 +65,9 @@ namespace HvGame.World
             {
                 return Shapes.Box(part.Name, part.W, part.H, part.D, Materials.Unshaded(part.Colour));
             }
-            var material = Materials.For(part.Surface, part.Colour, part.Kind == SitePartKind.Live);
+            Material material = part.Surface == Surface.ChainLink
+                ? Materials.ChainLink()
+                : Materials.For(part.Surface, part.Colour, part.Kind == SitePartKind.Live);
             return part.Shape switch
             {
                 SiteShape.Insulator => Shapes.Insulator(part.Name, part.W / 2, part.H, material),

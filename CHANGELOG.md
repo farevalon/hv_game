@@ -13,8 +13,10 @@ All notable changes to this project are documented here. The format follows
 - T-361: station housings no longer render plain white. The textures were in the export all along; the light was too
   strong: v1's intensities were not converted to Godot's units (three.js divides by π), Godot's default tone mapping
   white point brightened everything by 28 %, and the Compatibility renderer adds the shadow-casting sun after the sRGB
-  encoding. `SceneLight.cs` holds v1's values and the conversion, checked by a model of both renderers that also
-  reproduces the old white housings and the measured sky.
+  encoding. `SceneLight.cs` holds v1's values and the conversion, checked by a model of both renderers on the textures'
+  dark, middle and light texels; it also reproduces the old white housings and the measured sky. Tone mapping runs once,
+  after all lights are summed (the environment's adjustments, at neutral values), so the sunlit walkway keeps its texture
+  instead of burning out in patches.
 - T-360: the report's Station and Recommendation columns share the width of the card, so case titles take one or two
   lines instead of a few letters per line; cells are aligned to the top, as in v1.
 - T-362: the Windows play-through renders at 1280x720. Windows limits a window with a title bar to the desktop's
@@ -23,7 +25,9 @@ All notable changes to this project are documented here. The format follows
 - T-348 (analysis from the settings and the CI screenshots; the comparison on a real GPU is still open): the washed-out
   look is real, not the software renderer. Besides T-361's light: sky, fog, signs, route line and flames are now shown in
   v1's colours although Godot tone-maps them, textures are imported with mipmaps (none had them, hence the
-  speckled gravel), and C11's firelight uses v1's strength and falloff.
+  speckled gravel), and C11's firelight uses v1's strength and falloff. Signs are drawn as in v1: warning signs white with
+  the yellow triangle and flash, information boards dark blue with white text (they were plain yellow, and white with
+  blue text), in v1's text size and lines, so no word is broken ("DANG / ER"). The fence's wire mesh is alpha-blended as in v1 instead of black speckle.
 
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), not merged yet)
 
