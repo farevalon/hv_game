@@ -36,7 +36,7 @@ namespace HvGame.Xr
         private string? _held;
         private MultiMesh _dots = null!;
         private MultiMeshInstance3D _dotsNode = null!;
-        private StandardMaterial3D _canGo = null!, _cannot = null!;
+        private StandardMaterial3D _laserLook = null!, _canGo = null!, _cannot = null!;
         private XrShade _shade = null!;
         private PhysicsRayQueryParameters3D? _aimRay, _arcRay, _reachRay;
         private (double X, double Z)? _spot; // where the arc ends, if the player can stand there
@@ -143,7 +143,7 @@ namespace HvGame.Xr
             _left.AddChild(_leftGlove = XrGlove.Of(left: true));
             _right.AddChild(_rightGlove = XrGlove.Of(left: false));
             _right.AddChild(_tool = Shape("Tool", new ArrayMesh(), ToolNodes.Material));
-            _rightAim.AddChild(_laser = Shape("Laser", new BoxMesh { Size = new Vector3(LaserM, LaserM, 1) }, Glow(accent, 110)));
+            _rightAim.AddChild(_laser = Shape("Laser", new BoxMesh { Size = new Vector3(LaserM, LaserM, 1) }, _laserLook = Glow(accent, XrBoards.PlayLaserLayer)));
             _canGo = Materials.Unshaded(accent);
             _cannot = Materials.Unshaded(Dim, 0.6f);
             AddChild(_ring = Shape("Teleport", new TorusMesh { InnerRadius = 0.2f, OuterRadius = (float)Zones.BodyRadiusM, Rings = 24, RingSegments = 6 }, _canGo));
@@ -243,6 +243,7 @@ namespace HvGame.Xr
             _tool.GlobalBasis = _rightAim.GlobalBasis * new Basis(Vector3.Right, (float)turn);
             _tool.GlobalPosition = _right.GlobalPosition + _rightAim.GlobalBasis.Y * (float)up;
             _laser.Visible = Tracked(_rightAim);
+            _laserLook.RenderPriority = open ? XrBoards.DialogLaserLayer : XrBoards.PlayLaserLayer;
             _laser.Scale = new Vector3(1, 1, length);
             _laser.Position = new Vector3(0, 0, -length / 2);
             var game = _actions.Game;

@@ -383,6 +383,43 @@ namespace HvGame.GodotTests
             Assert.That(Pulses(edge), Is.LessThanOrEqualTo(3), "at the edge");
         }
 
+        [Test]
+        public void AFlashDoesNotTakeTheLastPulse()
+        {
+            var comfort = new XrComfort();
+            for (var i = 0; i < 2 * 25; i++) // two jumps, 0.35 s each
+            {
+                if (i % 25 == 0)
+                {
+                    comfort.Blink();
+                }
+                comfort.Tick(Frame, 0, true);
+            }
+            for (var i = 0; i < 11; i++)
+            {
+                Assert.That(comfort.Tick(Frame, 0, true, 0, 1).Flash, Is.EqualTo(0), "it would stand still in the whole view");
+            }
+            comfort.Blink();
+            Assert.That(comfort.Tick(Frame, 0, true).Dark, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AFlashThatHasBegunReachesItsPeak()
+        {
+            var comfort = new XrComfort();
+            comfort.Blink();
+            for (var i = 0; i < 25; i++)
+            {
+                comfort.Tick(Frame, 0, true);
+            }
+            var most = 0.0;
+            for (var t = 0.0; t < FlashSchedule.FlashSeconds; t += Frame)
+            {
+                most = Math.Max(most, comfort.Tick(Frame, 0, true, 0, FlashSchedule.Opacity(t, reduced: true)).Flash);
+            }
+            Assert.That(most, Is.GreaterThan(FlashSchedule.ReducedPeak - 0.05), "it counts as the second pulse while it still rises");
+        }
+
         [TestCase(true, 1)]
         [TestCase(false, 2)]
         public void ATeleportIntoALiveZoneShowsItsFlash(bool reduced, int least)

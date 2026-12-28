@@ -20,13 +20,13 @@ namespace HvGame.Xr
 
         private BoardPlan _plan;
         private Vector2 _pointer = new(-1, -1);
-        private bool _pressed;
+        private bool _held, _pressed; // the hand's button; the button the panel knows of
         private int _frame;
 
         /// <summary>The parent of the controls, as large as the board.</summary>
         public Control Host { get; } = new() { Name = "Host", MouseFilter = Control.MouseFilterEnum.Ignore };
 
-        /// <summary>The empty board of <paramref name="plan"/>; <paramref name="layer"/> 1.. lies over those with a smaller one.</summary>
+        /// <summary>The empty board of <paramref name="plan"/>; <paramref name="layer"/>: what it lies over (<see cref="XrBoards.ShadeLayer"/>).</summary>
         public static XrBoard Of(string name, BoardPlan plan, int layer, Theme? theme)
         {
             var board = new XrBoard { Name = name, Visible = false, _plan = plan, _frame = layer };
@@ -50,7 +50,7 @@ namespace HvGame.Xr
                     AlbedoTexture = view.GetTexture(),
                     TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
                     NoDepthTest = true,
-                    RenderPriority = 100 + layer,
+                    RenderPriority = layer,
                     DisableFog = true,
                 },
             });
@@ -148,10 +148,14 @@ namespace HvGame.Xr
                     }
                 }
             }
-            if (press != _pressed && (hit != null || !press)) // a press beside the board is none; a release always counts
+            if (press != _held)
             {
-                _pressed = press;
-                Button(MouseButton.Left, press);
+                _held = press;
+                if (press ? hit != null : _pressed) // a press must begin on the board; its release always counts
+                {
+                    _pressed = press;
+                    Button(MouseButton.Left, press);
+                }
             }
             return hit?.Distance;
         }

@@ -18,7 +18,8 @@ namespace HvGame.Xr
     /// itself never moves the view; these only cover the jumps. All that covers the view, also the flash, the glow and the death
     /// fade, together gives at most <see cref="MostPulses"/> pulses in any second (WCAG 2.3.1): the pulses are counted in the
     /// light that is left, in the middle and at the edge of the view. While the count is full nothing gets brighter, so
-    /// no new pulse can begin; and all but black leave the last one to black, because a jump must always be covered. Pure.
+    /// no new pulse can begin; getting darker is always allowed. A flash does not take the last pulse: it would stand still in
+    /// the whole view until it may end. Pure.
     /// </summary>
     public sealed class XrComfort
     {
@@ -38,7 +39,7 @@ namespace HvGame.Xr
         public const int MostPulses = 3;
 
         private readonly Pulses _middle = new(), _edge = new();
-        private double _dark, _black, _edges, _flash, _glow;
+        private double _dark, _edges, _flash, _glow;
         private bool _jumped, _turned;
 
         /// <summary>The view jumped: black now.</summary>
@@ -59,19 +60,16 @@ namespace HvGame.Xr
             _edge.Pass(dt);
             var count = Math.Max(_middle.Count, _edge.Count);
             var brighter = count < MostPulses;
-            var edgeDarker = count < MostPulses - 1 || _edge.Falling; // a pulse that has begun may go on
-            var darker = count < MostPulses - 1 || _middle.Falling && _edge.Falling;
-            double To(double now, double asked, bool rises) => asked > now ? rises ? asked : now : brighter ? asked : now;
+            var mayFlash = count < MostPulses - 1 || _middle.Falling; // one that has begun may go on
+            double To(double now, double asked) => asked > now || brighter ? asked : now;
 
-            var must = _jumped ? 1 : black;
             var away = AwayDark * Smooth((awayM - AwayFromM) / (AwayFullM - AwayFromM));
-            var goesBlack = black > _black; // then the view does not open once more on the way
-            var opened = goesBlack ? _dark : Math.Max(0, _dark - dt / BlinkSeconds);
-            _dark = Math.Max(must, To(_dark, Math.Max(away, opened), darker));
-            _edges = To(_edges, !vignette ? 0 : _turned ? 1 : Math.Max(0, _edges - dt / TurnSeconds), edgeDarker);
-            _flash = To(_flash, flash, darker);
-            _glow = To(_glow, glow, edgeDarker);
-            (_jumped, _turned, _black) = (false, false, black);
+            var covered = _jumped ? 1 : Math.Max(black, away);
+            _dark = To(_dark, Math.Max(covered, _dark - dt / BlinkSeconds));
+            _edges = To(_edges, !vignette ? 0 : _turned ? 1 : Math.Max(0, _edges - dt / TurnSeconds));
+            _flash = To(_flash, mayFlash ? flash : Math.Min(flash, _flash));
+            _glow = To(_glow, glow);
+            (_jumped, _turned) = (false, false);
 
             var narrow = Smooth(_edges);
             var middle = (1 - _dark) * (1 - _flash);

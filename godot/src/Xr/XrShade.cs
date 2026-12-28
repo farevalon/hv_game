@@ -31,7 +31,7 @@ void fragment() {
 }";
 
         private static readonly StringName Dark = "dark", ClearAngle = "clear_angle", Flash = "flash", Glow = "glow";
-        private readonly ShaderMaterial _material = new() { Shader = new Shader { Code = Code }, RenderPriority = (int)Material.RenderPriorityMax };
+        private readonly ShaderMaterial _material = new() { Shader = new Shader { Code = Code }, RenderPriority = XrBoards.ShadeLayer };
 
         private Color _tint = Colors.Transparent;
 

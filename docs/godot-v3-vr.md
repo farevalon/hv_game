@@ -70,7 +70,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   turns away. The message line and the prompt float below the line of sight; they stay while the player looks around a little
   and then glide after the view (`LazyFollow`). Task panel, status and carried tools are above the left hand. The
   thermographic camera's picture is above the right hand. The smallest text is about one degree high. The flash, the glow of
-  a fire and the death fade fill the whole view.
+  a fire and the death fade fill the whole view. They cover the boards of play, but never an open dialog and its pointer: after
+  a game over the view stays black and the report stands in it.
 - **Tools by hand.** Point the right hand at a tool on the left hand's board and press the trigger. The trigger never
   reaches through that board.
 - **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose. The

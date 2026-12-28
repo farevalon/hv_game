@@ -49,10 +49,10 @@ namespace HvGame.Xr
                 screen.AddChild(board);
                 return board;
             }
-            screen.Dialogs = Board("Dialogs", XrBoards.Dialog, 1);
-            screen.View = Board("Messages", XrBoards.View, 2);
-            screen.Hand = Board("Hand", XrBoards.Hand, 3);
-            screen.Finder = Board("Finder", XrBoards.Finder, 4);
+            screen.Dialogs = Board("Dialogs", XrBoards.Dialog, XrBoards.DialogLayer);
+            screen.View = Board("Messages", XrBoards.View, XrBoards.MessageLayer);
+            screen.Hand = Board("Hand", XrBoards.Hand, XrBoards.HandLayer);
+            screen.Finder = Board("Finder", XrBoards.Finder, XrBoards.FinderLayer);
             screen.Dialogs.Take(ui);
             screen.View.Take(ui.Message).Alone();
             screen.View.Take(ui.AimHelp).Alone();

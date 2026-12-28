@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
 using HvGame.Player;
+using HvGame.Rules;
 using HvGame.Run;
 using HvGame.Ui;
 using HvGame.World;
@@ -208,12 +209,111 @@ namespace HvGame.RuntimeTests
                 NoKeys(screen);
             }
             ui.Command(UiKey.Pause);
+            ui.Refresh(0.016);
             await RuntimeWorld.Frames(3);
             screen.Place(0.01, head, hand, null, false);
             AssertThat(screen.Hand.Visible).IsTrue();
             AssertThat(ui.Tasks.IsVisibleInTree()).IsTrue();
             AssertThat(ui.Tasks.GetGlobalRect().Intersects(ui.LayerOf(UiLayer.Hud).GetGlobalRect())).IsFalse();
             NoKeys(screen);
+        }
+
+        [TestCase]
+        public async Task TheDialogsOfARunNameTheButtonsToo()
+        {
+            var (world, ui, screen) = await Panels();
+            var (game, flow) = (world.Run.Game, ui.Flow!);
+            void Shown(Dialog dialog)
+            {
+                ui.Refresh(UiFlow.SummaryDelaySeconds + 0.1);
+                AssertThat(flow.Dialog).IsEqual(dialog);
+                AssertThat(ui.PanelOf(dialog).IsVisibleInTree()).IsTrue();
+                NoKeys(screen);
+            }
+            flow.Start();
+            ui.OpenScada();
+            Shown(Dialog.Scada);
+            ui.Command(UiKey.Interact);
+            Shown(Dialog.None);
+
+            game.StepIndex = game.Cases[0].Steps.FindIndex(s => s is ChooseStep);
+            var at = game.Station!.Approach;
+            game.Interact(at.X, at.Z);
+            Shown(Dialog.Question);
+            ui.Command(UiKey.Number, 1);
+            AssertThat(flow.Question!.Answered).IsTrue();
+            Shown(Dialog.Question);
+            flow.ContinueQuestion();
+            Shown(Dialog.None);
+
+            game.CaseIndex = game.Cases.Count - 1;
+            game.Outage(); // the last station ends
+            Shown(Dialog.Summary);
+            flow.ContinueSummary();
+            Shown(Dialog.Report);
+        }
+
+        [TestCase]
+        public async Task AfterAGameOverTheReportStandsInTheBlackAndRestarts()
+        {
+            var (main, _, rig) = await Headset();
+            var (world, game, screen) = (main.World!, main.World!.Run.Game, rig.Screen!);
+            int Layer(Node under, string name)
+            {
+                var part = under.FindChild(name, true, false) as GeometryInstance3D;
+                AssertThat(part != null).OverrideFailureMessage($"no {name}").IsTrue();
+                return part!.MaterialOverride.RenderPriority;
+            }
+            await RuntimeWorld.Frames(2);
+            AssertThat(Layer(rig, "Laser")).IsLess(Layer(rig, "Shade")); // in play the shade covers all
+            AssertThat(Layer(screen.View, "Face")).IsLess(Layer(rig, "Shade"));
+
+            game.Lives = 1;
+            var part = new LivePart
+            {
+                Label = "busbar", Voltage = "hv24",
+                Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }),
+            };
+            game.Electrocute(part, game.Pool.Voltages["hv24"], world.Actions.X, world.Actions.Z);
+            AssertThat(game.GameOver).IsTrue();
+            AssertThat(await RuntimeWorld.Until(() => main.Ui.Flow!.Dialog == Dialog.Report && screen.Dialogs.Visible, 1200)).IsTrue();
+            await RuntimeWorld.Frames(5); // the layout
+            AssertThat(main.Ui.Flash.Last.Black).IsGreaterEqual(1.0);
+            AssertThat((rig.FindChild("Shade", true, false) as Node3D)!.Visible).IsTrue();
+            AssertThat(Layer(screen.Dialogs, "Face")).IsGreater(Layer(rig, "Shade"));
+            AssertThat(Layer(rig, "Laser")).IsGreater(Layer(screen.Dialogs, "Face"));
+
+            var restart = RuntimeWorld.All<Button>(main.Ui.PanelOf(Dialog.Report)).Find(b => b.Text.StartsWith("Restart"))!;
+            var at = screen.Dialogs.At(restart.GetGlobalRect().GetCenter());
+            rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, rig.Camera.GlobalPosition).LookingAt(at, Vector3.Up);
+            await RuntimeWorld.Frames(3);
+            main.Ui.Refresh(UiFlow.GuardSeconds + 0.1);
+            var pulls = 0;
+            rig.Input = () => new XrInput { Trigger = pulls++ == 0 ? 1 : 0 };
+            AssertThat(await RuntimeWorld.Until(() => main.World != world)).IsTrue();
+            AssertThat(main.World!.Run.Game.GameOver).IsFalse();
+        }
+
+        [TestCase]
+        public async Task APressCountsOnlyWhereItBegins()
+        {
+            var board = AutoFree(XrBoard.Of("Test", XrBoards.View, XrBoards.DialogLayer, null))!;
+            var (button, clicks) = (new Button { Text = "Go" }, 0);
+            button.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            button.Pressed += () => clicks++;
+            board.Take(button);
+            await RuntimeWorld.Add(board);
+            board.Show(true);
+            await RuntimeWorld.Frames(3);
+            var on = new Transform3D(Basis.Identity, new Vector3(0, 0, 1));
+            var beside = new Transform3D(Basis.Identity, new Vector3(5, 0, 1));
+            board.Point(beside, true, 0);
+            board.Point(on, true, 0);
+            board.Point(on, false, 0);
+            AssertThat(clicks).IsEqual(0);
+            board.Point(on, true, 0);
+            board.Point(on, false, 0);
+            AssertThat(clicks).IsEqual(1);
         }
 
         [TestCase]
@@ -228,8 +328,9 @@ namespace HvGame.RuntimeTests
             }
             var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
             var hand = new Transform3D(Basis.Identity, new Vector3(-0.2f, 1.1f, -0.4f));
+            ui.Refresh(0.016); // the HUD of the started run, which the tools belong to
             screen.Place(0.01, head, hand, null, false);
-            await RuntimeWorld.Frames(4);
+            await RuntimeWorld.Frames(4); // the layout
             AssertThat(game.ToolSlots.Count).IsEqual(3);
             AssertThat(screen.Belt.GetGlobalRect().Intersects(ui.LayerOf(UiLayer.Hud).GetGlobalRect())).IsFalse();
             for (var slot = 1; slot <= 3; slot++)

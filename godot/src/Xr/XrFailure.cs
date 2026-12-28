@@ -22,7 +22,7 @@ namespace HvGame.Xr
             var origin = new XROrigin3D { Name = "Origin", Current = true };
             failure.AddChild(origin);
             origin.AddChild(failure._camera = new XRCamera3D { Name = "Head", Current = true, Near = 0.05f });
-            failure.AddChild(failure._board = XrBoard.Of("Failure", XrBoards.View, 1, UiTheme.Create()));
+            failure.AddChild(failure._board = XrBoard.Of("Failure", XrBoards.View, XrBoards.DialogLayer, UiTheme.Create()));
             var column = UiTheme.Column(UiTheme.SpaceM);
             column.AddChild(UiTheme.Bold(UiTheme.Label(HeadsetText.Failed, UiTheme.FontLead, "zone-vicinity")));
             column.AddChild(UiTheme.Label(reason));
