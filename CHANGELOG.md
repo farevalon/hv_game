@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389)
+### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), not merged yet)
 
 #### Added
 
