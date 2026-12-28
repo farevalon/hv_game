@@ -264,6 +264,8 @@ Two halves joined by one JSON file:
   started, else `DesktopRig`; both are `IPlayerRig`, so shared code uses `WorldRoot.Player`. `src/Xr/Models` is pure (`PureCode.props`).
   Every UI text that may name a key goes through `Wording.Of` exactly once, where it is shown (`Wording.InHeadset` is static: runtime tests reset it). `XrScreen`,
   `XrBoards` and `LazyFollow` place the panels, `HeadsetText` holds the texts that only VR has; the one UI stays `UiRoot`/`UiFlow` (`UiRoot.UseHeadset`).
+  Anything new that covers the whole view in VR goes through `XrComfort.Tick` (it counts the pulses), never directly to `XrShade`; `HeadTrack` decides what is a step and
+  what a tracking jump. Runtime tests of panels wait with `RuntimeWorld.Until` or `Frames`, not `PhysicsFrames`.
   UI and sound (T-299, T-300): pure C# (no Godot types, compiled into `godot/tests` by glob) in `src/Ui/Models/`
   (ports of Unity's `HudModel`/`PanelModels`/`RunScreenModels`/`ScadaView`/`FlashSchedule` without the slice, plus
   `Palette` (the only colours: palette.js tokens, icons.js and flash.js colours, style classes → tokens;
