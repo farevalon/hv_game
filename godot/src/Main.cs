@@ -41,12 +41,15 @@ namespace HvGame
         /// <summary>The UI over the world.</summary>
         public UiRoot Ui => GetNode<UiRoot>("UiLayer/UiRoot");
 
+        /// <summary>How the game ends, with the scene and the exit code: <see cref="Run.Shutdown.Quit"/> (replaced in tests).</summary>
+        public Func<Node, int, System.Threading.Tasks.Task> QuitWith { get; set; } = Run.Shutdown.Quit;
+
         /// <summary>The window's close button ends the game like Quit does: through <see cref="Run.Shutdown"/> (T-367).</summary>
         public override void _Notification(int what)
         {
             if (what == NotificationWMCloseRequest)
             {
-                _ = Run.Shutdown.Quit(this, 0);
+                _ = QuitWith(this, 0);
             }
         }
 
@@ -77,7 +80,7 @@ namespace HvGame
                 GetNode<CanvasLayer>("Hud").Visible = false; // the UI's start screen takes over (a CanvasLayer, not a CanvasItem)
                 if (smoke)
                 {
-                    _ = Run.Shutdown.Quit(this, 0);
+                    _ = QuitWith(this, 0);
                 }
             }
             catch (Exception error)
@@ -86,7 +89,7 @@ namespace HvGame
                 status.Text = $"Could not load the case pool: {error.Message}";
                 if (smoke)
                 {
-                    _ = Run.Shutdown.Quit(this, 1);
+                    _ = QuitWith(this, 1);
                 }
             }
         }
@@ -126,7 +129,7 @@ namespace HvGame
             {
                 _uiWired = true;
                 // Quit; a restart (same seed), a new route (null) or a typed seed: rebuild after the button's input is done.
-                Ui.QuitRequested += () => _ = Run.Shutdown.Quit(this, 0);
+                Ui.QuitRequested += () => _ = QuitWith(this, 0);
                 Ui.RunRequested += next => Callable.From(() => StartRun(next ?? StartModel.NewSeed(new Random()))).CallDeferred();
             }
             var line = StartRun(seed);
@@ -194,7 +197,7 @@ namespace HvGame
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);
             Save(file.Replace(".png", "-pause.png"));
-            _ = Run.Shutdown.Quit(this, 0);
+            _ = QuitWith(this, 0);
         }
 
         private void Save(string file)
