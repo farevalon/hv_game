@@ -11,7 +11,7 @@ namespace HvGame
     {
         /// <summary>
         /// With <c>--look-views</c>, from a camera of its own and without the UI: the worker with equipment and tool
-        /// (<c>-worker-front.png</c>, <c>-worker-side.png</c>, <c>-worker-face.png</c>, <c>-worker-hand.png</c>), the view model (<c>-first-person.png</c>), the kiosk in the
+        /// (<c>-worker-front.png</c>, <c>-worker-side.png</c>, <c>-worker-face.png</c>, <c>-worker-hand.png</c>), the view model (<c>-first-person.png</c>, <c>-tool-*.png</c>, in the middle of a change <c>-tool-change.png</c> and <c>-tool-change-third.png</c>), the kiosk in the
         /// emergency (<c>-kiosk.png</c>), its full view (<c>-scada.png</c>) and C10's casualty (<c>-casualty-*.png</c>).
         /// </summary>
         private async System.Threading.Tasks.Task LookViews(string file, Run.WorldRoot world,
@@ -32,14 +32,35 @@ namespace HvGame
                 player.MakeCurrent();
             }
             var held = game.Held;
-            var worn = new[] { "helmet", "face_shield", "gloves_class0", "arc_suit", "lv_tester" }.Where(i => !game.Equipped.Contains(i)).ToList();
+            var shown = new[] { "hv_detector", "co2_extinguisher", "thermal_camera" }; // T-393
+            var worn = new[] { "helmet", "face_shield", "gloves_class0", "arc_suit", "lv_tester" }.Concat(shown).Where(i => !game.Equipped.Contains(i)).ToList();
             foreach (var item in worn)
             {
                 game.Equipped.Add(item);
             }
-            game.Held = "lv_tester";
-            await frames(5);
             var rig = world.Rig;
+            async System.Threading.Tasks.Task Hold(string tool)
+            {
+                game.Held = tool;
+                do
+                {
+                    await frames(3);
+                }
+                while (rig.Swap.Shown != tool || rig.Swap.Low > 0); // the hand is up again
+            }
+            // The new tool on its way up, in slow motion.
+            async System.Threading.Tasks.Task Change(string tool, string name)
+            {
+                Engine.TimeScale = 0.05;
+                game.Held = tool;
+                while (rig.Swap.Shown != tool || rig.Swap.Low > 0.45)
+                {
+                    await frames(1);
+                }
+                Save(file.Replace(".png", $"-{name}.png"));
+                Engine.TimeScale = 1;
+            }
+            await Hold("lv_tester");
             Vector3 Beside(float x, float y, float z) => rig.ToGlobal(new Vector3(x, y, z));
             await Look(Beside(0.5f, 1.5f, -2.4f), Beside(0, 1, 0), "worker-front");
             await Look(Beside(2.4f, 1.3f, -0.4f), Beside(0, 1, 0), "worker-side");
@@ -50,7 +71,17 @@ namespace HvGame
             actions.View = Player.ViewMode.First;
             await frames(10);
             Save(file.Replace(".png", "-first-person.png"));
+            Ui.Visible = false;
+            foreach (var tool in shown)
+            {
+                await Hold(tool);
+                Save(file.Replace(".png", $"-tool-{tool}.png"));
+            }
+            await Change("lv_tester", "tool-change");
             actions.View = Player.ViewMode.Third;
+            await Hold("lv_tester");
+            await Change("hv_detector", "tool-change-third");
+            Ui.Visible = true;
             foreach (var item in worn)
             {
                 game.Equipped.Remove(item);

@@ -138,6 +138,14 @@ namespace HvGame.Player
             return (points, normals, right);
         }
 
+        private static readonly Quaternion Tilt = Quaternion.CreateFromYawPitchRoll(0.12f, 0.62f, 0);
+
+        /// <summary>The wrist in the frame of <see cref="ViewArm"/>.</summary>
+        public Vector3 ViewWrist => Vector3.Transform(Wrist.At - Grip, Tilt);
+
+        /// <summary>From the wrist to the elbow in the frame of <see cref="ViewArm"/>.</summary>
+        public Vector3 ViewBack => Vector3.Transform(-Forearm, Tilt);
+
         /// <summary>A part of the arm in first person, in the frame of the closed hand (metres, −z forwards).</summary>
         public sealed record ArmPart(string Name, Vector3[] Points, Vector3[] Normals, Vector3[] Right, Vector2[] Uv, float[] Shade, int[] Index);
 
@@ -148,7 +156,7 @@ namespace HvGame.Player
         public List<ArmPart> ViewArm(IEnumerable<WorkerMesh.Refined> parts, Matrix4x4 toModel, IReadOnlyList<RigBone> bind, Func<int, int> boneOf)
         {
             var arm = new List<ArmPart>();
-            var tilt = Quaternion.CreateFromYawPitchRoll(0.12f, 0.62f, 0);
+            var tilt = Tilt;
             foreach (var part in parts.Where(p => p.Name is WorkerShape.Skin or WorkerHands.GloveMaterial))
             {
                 var sleeve = part.Name == WorkerShape.Skin;

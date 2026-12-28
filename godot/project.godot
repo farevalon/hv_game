@@ -28,5 +28,7 @@ texture={
 
 [rendering]
 
+; Sharper ground at a distance. The Compatibility renderer reads it only at the start and has no mipmap bias (T-394).
+textures/default_filters/anisotropic_filtering_level=3
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

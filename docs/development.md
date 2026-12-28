@@ -473,8 +473,17 @@ screenshots.
   `--off=all` then measures one view (`--view=C01`, else the start) with each feature turned off in turn, `--off=msaa,shadows` only
   those, `--off=msaa+shadows` both together (names: `BenchmarkPlan.Features`). A sun with shadows makes the Compatibility
   renderer draw everything twice, so low has none. `--off=live-shadows` shows
-  `GroundShadow` instead: the shadows on the ground, drawn once (prepared for medium, `GraphicsQuality.GroundShadowOnMedium`). Anisotropic filtering stays at the
-  engine's 4x: the Compatibility renderer reads it only at the start.
+  `GroundShadow` instead: the shadows on the ground, drawn once (prepared for medium, `GraphicsQuality.GroundShadowOnMedium`). Anisotropic filtering is 8x (`project.godot`); the
+  Compatibility renderer reads it only at the start.
+- Window and resolution (T-394): `src/Run/GameDisplay.cs` exists only in normal play, never in scripted or headless runs, which keep
+  the 1280 x 720 window. It starts in full screen (F11 or Alt + Enter: window) and sets the window's content scale:
+  panels are laid out for at least 1280 x 720 and drawn at the screen's resolution. **Positions of controls and mouse events, and
+  `InputEventMouse.Relative`, are then in layout units, not pixels** (1.5 pixels each at 1920 x 1080). The 3D picture has its own
+  resolution, `Viewport.Scaling3DScale`: a fixed choice, or chosen by the pure `PictureScale` in steps down to 720 lines (504 on low) so that play
+  stays near 45 frames a second. The Compatibility renderer scales only bilinearly (or nearest): FSR, its sharpness and `texture_mipmap_bias` have no
+  effect there; MSAA works at the 3D resolution. At the end of a run and at quit the log gets one `[Display]` line each
+  (`PlayStats`): window, 3D resolution, quality, mean frame rate, slowest 1 %, worst frame, and the worst one within 0.5 s of a tool change,
+  without dialogs and the first 2 s of play.
 - Textures (T-376): version 3 has its own CC0 sets in `godot/textures/` (credits and processing:
   [Third-party assets](assets.md#godot-version-3)); only the wire mesh and the hazard stripes still come from v1's copy in
   `godot/assets`. Each file has a small committed `.import` with its settings (compressed in video memory, mipmaps). A

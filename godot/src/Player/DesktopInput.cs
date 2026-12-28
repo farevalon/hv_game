@@ -88,14 +88,21 @@ namespace HvGame.Player
             switch (e)
             {
                 case InputEventMouseMotion motion when Captured:
-                    _pointer += motion.Relative;
+                    _pointer += motion.ScreenRelative; // pixels, not the layout units of the content scale (T-394)
                     break;
                 case InputEventMouseMotion motion when Remote:
-                    var (x, y) = _free.Move(motion.Position.X, motion.Position.Y, Now, IsPaused());
+                    var (x, y) = _free.Move(motion.Position.X, motion.Position.Y, Now, IsPaused(),
+                        (motion.ButtonMask & MouseButtonMask.Left) != 0);
                     _pointer += new Vector2((float)x, (float)y);
                     break;
+                case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press when Remote:
+                    if (MouseLook)
+                    {
+                        _free.Press(press.Position.X, press.Position.Y, Now, IsPaused());
+                    }
+                    break;
                 case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
-                    when MouseLook && !Remote && InputBindings.ClickCaptures(Captured, IsPaused()):
+                    when MouseLook && InputBindings.ClickCaptures(Captured, IsPaused()):
                     Input.MouseMode = Input.MouseModeEnum.Captured; // a click on the game in play takes the pointer
                     break;
             }
@@ -107,11 +114,20 @@ namespace HvGame.Player
             Latch(e);
         }
 
+        /// <summary>The release counts wherever the pointer is: a panel under it would keep the event.</summary>
+        public override void _Input(InputEvent e)
+        {
+            if (e is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left })
+            {
+                _free.Release();
+            }
+        }
+
         public override void _Notification(int what)
         {
-            if (what == NotificationWMMouseExit)
+            if (what == NotificationWMWindowFocusOut)
             {
-                _free.Forget(); // the view stops turning, and coming back elsewhere is no movement
+                _free.Release(); // the release may go to another window
             }
         }
 
@@ -123,7 +139,7 @@ namespace HvGame.Player
             return moved;
         }
 
-        /// <summary>The free pointer near an edge of the window, as a stick.</summary>
+        /// <summary>The held free pointer near an edge of the window, as a stick.</summary>
         private Vector2 Edge()
         {
             if (!Remote || Captured)
@@ -154,7 +170,7 @@ namespace HvGame.Player
         {
             if (IsPaused())
             {
-                _free.Forget(); // the dialog's panels keep the mouse events, so the position would be an old one
+                _free.Release(); // a button held through a dialog must be pressed again
             }
             int? slot = null;
             for (var n = 1; n <= 9; n++)

@@ -3,24 +3,32 @@
 using System;
 using Godot;
 using HvGame.Player;
+using HvGame.Run;
 using HvGame.World;
 
 namespace HvGame.Ui
 {
     /// <summary>
     /// The options of the start and the pause screen (T-370; web/index.html "View, sound, guide and flashing"): the view,
-    /// the graphics quality (T-376), sound, Guide me, Reduce flashing and the remote mouse, with the stored choices. A change is reported at once.
+    /// full screen and the 3D resolution (T-394), the graphics quality (T-376), sound, Guide me, Reduce flashing and the remote mouse, with the stored choices. A change is reported at once.
     /// </summary>
     public partial class OptionsBox : VBoxContainer
     {
         /// <summary>Option keys of the change callback.</summary>
-        public const string FirstPerson = "first-person", Sound = "sound", Guide = "guide", ReduceFlash = "reduce-flash", RemoteMouse = "remote-mouse";
+        public const string FirstPerson = "first-person", Sound = "sound", Guide = "guide", ReduceFlash = "reduce-flash", RemoteMouse = "remote-mouse",
+            FullScreen = "full-screen";
+
+        /// <summary>The option key of a 3D resolution is this and its <see cref="PictureResolution"/>.</summary>
+        public const string Resolution = "resolution-";
 
         /// <summary>The option key of a graphics quality is this and its name (<see cref="GraphicsQuality.NameOf"/>).</summary>
         public const string Quality = "quality-";
 
         /// <summary>Icon size in px.</summary>
         private const int IconSize = 20;
+
+        /// <summary>The icons are painted this much larger, so that they stay sharp in a large window.</summary>
+        private const int IconDetail = 2;
 
         /// <summary>Space above and below a row, px: all options fit at 1280 x 720, and a row stays at least 24 px high to hit.</summary>
         private const int RowMargin = 2;
@@ -33,7 +41,7 @@ namespace HvGame.Ui
             ("unchecked", false, false), ("checked", false, true), ("radio_unchecked", true, false), ("radio_checked", true, true),
         };
 
-        private readonly CheckBox _sound;
+        private readonly CheckBox _sound, _fullScreen;
 
         /// <summary>For Godot only.</summary>
         public OptionsBox() : this(new UserSettings(new MemorySettingsStore()), (_, _) => { }) { }
@@ -51,6 +59,7 @@ namespace HvGame.Ui
             AddChild(views);
             Option(StartModel.ThirdPersonLabel, !first, null, view, views);
             Option(StartModel.FirstPersonLabel, first, on => changed(FirstPerson, on), view, views); // off = third person chosen
+            _fullScreen = Option(StartModel.FullScreenLabel, settings.FullScreen, on => changed(FullScreen, on), null, views);
             var qualities = new ButtonGroup();
             var levels = new HFlowContainer { Name = "Quality" };
             levels.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
@@ -66,6 +75,7 @@ namespace HvGame.Ui
                 }
                 Option(StartModel.QualityLabels[(int)level], settings.Quality == level, Chosen, qualities, levels);
             }
+            levels.AddChild(Resolutions(settings.Resolution, changed));
             _sound = Option(StartModel.SoundLabel, settings.Sound, on => changed(Sound, on));
             Option(StartModel.GuideLabel, settings.Guide, on => changed(Guide, on));
             Option(StartModel.ReduceFlashLabel, settings.ReduceFlash, on => changed(ReduceFlash, on));
@@ -81,6 +91,36 @@ namespace HvGame.Ui
             }
         }
 
+        /// <summary>Shows full screen or not after F11.</summary>
+        public void ShowFullScreen(bool on)
+        {
+            if (IsInstanceValid(_fullScreen))
+            {
+                _fullScreen.SetPressedNoSignal(on);
+            }
+        }
+
+        /// <summary>A list that opens: four more buttons would need a row of their own, and the start screen has none left at 1280 x 720.</summary>
+        private static OptionButton Resolutions(PictureResolution chosen, Action<string, bool> changed)
+        {
+            var list = new OptionButton { Name = "Resolution", TooltipText = StartModel.ResolutionHint };
+            foreach (var label in StartModel.ResolutionLabels)
+            {
+                list.AddItem(label);
+            }
+            list.Select((int)chosen);
+            list.AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
+            list.GetPopup().AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
+            foreach (var style in RowStyles)
+            {
+                var box = UiTheme.Box("panel", 1, RowMargin, style == "hover" ? "accent-held" : "text-muted", 1);
+                (box.ContentMarginLeft, box.ContentMarginRight) = (UiTheme.SpaceM / 2f, UiTheme.SpaceM / 2f);
+                list.AddThemeStyleboxOverride(style, box);
+            }
+            list.ItemSelected += i => changed(Resolution + (PictureResolution)i, true);
+            return list;
+        }
+
         /// <summary>
         /// A square or round outline in the text colour, with a tick or a dot when chosen: Godot's own empty box is
         /// near-black, so an option that is off (Reduce flashing) could not be seen on the dark card.
@@ -88,19 +128,22 @@ namespace HvGame.Ui
         private static ImageTexture Icon(bool radio, bool ticked)
         {
             const float mid = IconSize / 2f, half = IconSize / 2f - 2, line = 1;
-            var image = Image.CreateEmpty(IconSize, IconSize, false, Image.Format.Rgba8);
-            for (var y = 0; y < IconSize; y++)
+            const int size = IconSize * IconDetail;
+            var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+            for (var y = 0; y < size; y++)
             {
-                for (var x = 0; x < IconSize; x++)
+                for (var x = 0; x < size; x++)
                 {
-                    var p = new Vector2(x + 0.5f - mid, y + 0.5f - mid);
+                    var p = new Vector2((x + 0.5f) / IconDetail - mid, (y + 0.5f) / IconDetail - mid);
                     var edge = Mathf.Abs((radio ? p.Length() : Mathf.Max(Mathf.Abs(p.X), Mathf.Abs(p.Y))) - half) - line;
                     var mark = !ticked ? 1f : radio ? p.Length() - half / 2
                         : Mathf.Min(ToSegment(p, new Vector2(-4, 0), new Vector2(-1, 3)), ToSegment(p, new Vector2(-1, 3), new Vector2(4, -3))) - line;
-                    image.SetPixel(x, y, UiTheme.Token("text", Mathf.Clamp(0.5f - Mathf.Min(edge, mark), 0, 1)));
+                    image.SetPixel(x, y, UiTheme.Token("text", Mathf.Clamp(0.5f - Mathf.Min(edge, mark) * IconDetail, 0, 1)));
                 }
             }
-            return ImageTexture.CreateFromImage(image);
+            var icon = ImageTexture.CreateFromImage(image);
+            icon.SetSizeOverride(new Vector2I(IconSize, IconSize));
+            return icon;
         }
 
         private static float ToSegment(Vector2 p, Vector2 a, Vector2 b) => p.DistanceTo(Geometry2D.GetClosestPointToSegment(p, a, b));

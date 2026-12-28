@@ -52,51 +52,51 @@ namespace HvGame.GodotTests
             Assert.That(InputBindings.TakesPointer(wasPaused, paused, remote), Is.EqualTo(expected));
 
         [Test]
-        public void TheFreePointersMovementTurnsTheView()
+        public void TheViewTurnsOnlyWhileTheLeftButtonIsHeld() // T-392
         {
             var pointer = new FreePointer();
-            Assert.That(pointer.Move(600, 300, 0, false), Is.EqualTo((0.0, 0.0)), "the first position is no movement");
-            Assert.That(pointer.Move(610, 295, 0.02, false), Is.EqualTo((10.0, -5.0)));
+            Assert.That(pointer.Move(600, 300, 0, false, false), Is.EqualTo((0.0, 0.0)));
+            Assert.That(pointer.Move(1279, 300, 0.1, false, false), Is.EqualTo((0.0, 0.0)), "a free pointer turns nothing");
+            Assert.That(pointer.Edge(1280, 720, 0.1), Is.EqualTo((0.0, 0.0)), "nor does the edge");
+            pointer.Press(600, 300, 1, false);
+            Assert.That(pointer.Move(610, 295, 1.02, false, true), Is.EqualTo((10.0, -5.0)));
+            pointer.Release();
+            Assert.That(pointer.Move(700, 300, 1.1, false, false), Is.EqualTo((0.0, 0.0)));
+            pointer.Press(200, 500, 2, false);
+            Assert.That(pointer.Move(203, 500, 2.02, false, true), Is.EqualTo((3.0, 0.0)), "a new press starts where it is");
         }
 
         [Test]
-        public void AfterADialogTheViewNeitherTurnsNorJumps()
+        public void ADialogEndsTheHold()
         {
             var pointer = new FreePointer();
-            pointer.Move(1270, 300, 0, false);
+            pointer.Press(1270, 300, 0, false);
             Assert.That(pointer.Edge(1280, 720, 0.1).X, Is.GreaterThan(0.9));
-            pointer.Forget(); // a dialog opened; its panel keeps the events
+            pointer.Release(); // a dialog opened
             Assert.That(pointer.Edge(1280, 720, 0.5), Is.EqualTo((0.0, 0.0)));
-            Assert.That(pointer.Move(640, 500, 0.6, false), Is.EqualTo((0.0, 0.0)));
-            Assert.That(pointer.Move(641, 500, 0.62, false), Is.EqualTo((1.0, 0.0)));
+            Assert.That(pointer.Move(640, 500, 0.6, false, true), Is.EqualTo((0.0, 0.0)), "still held: press again");
+            pointer.Press(640, 500, 1, true);
+            Assert.That(pointer.Held, Is.False, "a click in a dialog holds nothing");
         }
 
         [Test]
-        public void MovementInADialogIsForgotten()
+        public void AMissedReleaseEndsTheHold()
         {
             var pointer = new FreePointer();
-            Assert.That(pointer.Move(1270, 300, 0, true), Is.EqualTo((0.0, 0.0)));
-            Assert.That(pointer.Edge(1280, 720, 0.1), Is.EqualTo((0.0, 0.0)));
+            pointer.Press(640, 300, 0, false);
+            Assert.That(pointer.Move(900, 300, 1, false, false), Is.EqualTo((0.0, 0.0)));
+            Assert.That(pointer.Held, Is.False);
         }
 
         [Test]
-        public void APointerThatRestsAtAnEdgeStopsTurning()
+        public void AHeldPointerAtAnEdgeStopsTurningAfterAWhile()
         {
             var pointer = new FreePointer();
-            pointer.Move(1279, 360, 0, false);
+            pointer.Press(1279, 360, 0, false);
             Assert.That(pointer.Edge(1280, 720, FreePointer.EdgeSeconds).X, Is.GreaterThan(0.9));
             Assert.That(pointer.Edge(1280, 720, FreePointer.EdgeSeconds + 0.1), Is.EqualTo((0.0, 0.0)));
-            pointer.Move(1278, 360, 3, false);
-            Assert.That(pointer.Edge(1280, 720, 3.1).X, Is.GreaterThan(0.9), "a small movement goes on");
-        }
-
-        [Test]
-        public void APointerThatComesBackElsewhereDoesNotJump()
-        {
-            var pointer = new FreePointer();
-            pointer.Move(1270, 360, 0, false);
-            Assert.That(pointer.Move(200, 360, 1, false), Is.EqualTo((0.0, 0.0)));
-            Assert.That(pointer.Move(500, 360, 1.05, false), Is.EqualTo((300.0, 0.0)), "a fast movement still counts");
+            pointer.Move(1278, 360, 9, false, true);
+            Assert.That(pointer.Edge(1280, 720, 9.1).X, Is.GreaterThan(0.9), "a small movement goes on");
         }
     }
 }

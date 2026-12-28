@@ -95,6 +95,9 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase(1280, 720)]
+        [TestCase(1280, 960)] // GameDisplay lays out for at least 1280 x 720 (T-394): a 4:3, a tall and a very wide window
+        [TestCase(1280, 1600)]
+        [TestCase(1920, 720)]
         [TestCase(1024, 600)]
         [TestCase(800, 600)]
         [TestCase(640, 480)]
@@ -111,6 +114,9 @@ namespace HvGame.RuntimeTests
             AssertThat(panel.Start.GetGlobalRect().Position.Y).IsGreaterEqual(panel.Scroll.GetGlobalRect().End.Y); // below the scrolling part
             AssertThat(panel.Scroll.ScrollVertical).IsEqual(0);
             AssertControlsReadable(panel);
+            var resolution = RuntimeWorld.All<OptionButton>(panel).Single();
+            AssertThat(resolution.Size.Y).IsGreaterEqual(24);
+            AssertThat(resolution.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
             var remote = RuntimeWorld.All<CheckBox>(panel).Single(o => o.Text == StartModel.RemoteMouseLabel); // the last option
             foreach (var option in RuntimeWorld.All<CheckBox>(panel))
             {
@@ -357,6 +363,7 @@ namespace HvGame.RuntimeTests
                 foreach (var name in new[] { "unchecked", "radio_unchecked", "checked", "radio_checked" })
                 {
                     var image = box.GetThemeIcon(name).GetImage();
+                    image.Resize(20, 20, Image.Interpolation.Bilinear); // painted at twice its size (T-394)
                     var (w, h) = (image.GetWidth(), image.GetHeight());
                     var edge = Enumerable.Range(0, 4).Select(x => image.GetPixel(x, h / 2)).OrderByDescending(c => c.A).First();
                     AssertThat(edge.A).IsGreater(0.9f);

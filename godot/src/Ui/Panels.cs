@@ -167,6 +167,9 @@ namespace HvGame.Ui
         /// <summary>A large card: stations and options fit beside the controls at 1280 x 720.</summary>
         public StartScreen() : base(0.86f, 0.97f) { }
 
+        /// <summary>The options, or null before the first <see cref="Show"/>.</summary>
+        public OptionsBox? Options { get; private set; }
+
         /// <summary>The Start button (focused first).</summary>
         public Button Start { get; private set; } = null!;
 
@@ -206,7 +209,8 @@ namespace HvGame.Ui
             var error = UiTheme.Label("", UiTheme.FontSmall, "zone-vicinity");
             error.Visible = false;
             left.AddChild(error);
-            left.AddChild(new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on)));
+            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));
+            left.AddChild(Options);
             void Apply()
             {
                 if (StartModel.ParseSeed(Seed.Text) is { } seed)
