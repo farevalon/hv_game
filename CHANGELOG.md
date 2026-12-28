@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-28
+
+Version 3: the Godot desktop game with all 12 cases and 4 emergencies, frozen as tag `v3.0.0`
+([Versions](https://farevalon.github.io/hv_game/versions/)). VR follows as version 3.1.0.
+
+### Freeze version 3 (Godot desktop) as tag v3.0.0 (T-303)
+
+- Version numbers, documents and rules say that the desktop game is frozen; VR for Meta Quest 2 and newer starts (T-304 to T-309).
+- Known at the freeze: no full play test by a person, score and clock are shown twice (T-402), no pose of their own for the worker on a ladder.
+
 ### Smooth movement, clear texts, tool pictures, full screen, better looks (T-392–T-401, T-403) ([#95](https://github.com/farevalon/hv_game/pull/95))
 
 #### Changed

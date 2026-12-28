@@ -630,8 +630,8 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 
 ### Known limits (version 3)
 
-- **No full play test yet.** CI plays a whole run with the Windows build on a GitHub server. The maintainer's full play
-  test and the release v3.0.0 are still open.
+- **Frozen without a full play test by a person.** CI plays whole runs with the Windows and Linux builds; the maintainer played shorter rounds.
+- **Score and clock** are shown twice on the screen (T-402).
 - **Worker:** the worker has no pose of their own on a ladder; they stand on it.
 - **C06:** the heat map has no temperature scale.
 - **VR and the safety assistant** are not in the build.
