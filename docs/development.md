@@ -429,14 +429,17 @@ screenshots.
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
 - Light (T-361): `src/World/SceneLight.cs` holds scene.js's light and tone mapping values and converts them for the
   Compatibility renderer: intensity / π, the exposure for the same ACES input, a white point that divides by 1, and
-  0.475 of the sun's energy, because the renderer adds a shadow-casting light after the sRGB encoding (its only
-  approximation: sunlit surfaces are within 21 of 255 of v1's, the walkway being the brightest; shade is exact).
+  0.22 of the sun's energy, because the renderer adds a shadow-casting light after the sRGB encoding (its only
+  approximation: in the model, dark, middle and light texels of the sunlit surfaces are within 13 of 255 of v1's; shade
+  within 2). `WorldRoot` turns the environment's adjustments on at neutral values: only then does the renderer tone-map
+  after the lights are summed; otherwise sunlit textures get twice the contrast and the walkway burns out. The price: the
+  frame holds at most 1 before the tone mapping, shown as 228, so white signs and the yellow route line are softer.
   `SceneLightTests` compute both renderers' colours, `tests/test_godot_lighting.py` compares the values with scene.js.
   Change the values there and not by eye from a screenshot. v1 draws sky, fog, signs, route line and flames outside the
   tone mapping; `SceneLight.Displayed` gives the input that Godot's tone mapping shows as that colour (T-348).
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
-  its editor sees a texture in a 3D view, and CI imports without the editor. The chain link samples without them, as its
-  thin wires would fail the alpha test.
+  its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
+  own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.
 - The aiming help and the cues in the scene (T-369): `src/Player/Aiming.cs` (reach, which hit counts, labels),
   `src/Ui/Models/AimModel.cs` (crosshair and prompt), `src/Run/RouteCues.cs` (beacon, target cone, places of the
   Guide-me markers) and `src/Ui/Models/GuideBadge.cs` are pure; `AimHelp`, `WorldCues`, `AimMark` and `GuideMarkers`

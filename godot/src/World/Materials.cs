@@ -86,11 +86,7 @@ namespace HvGame.World
                 m.Uv1Triplanar = true;
                 m.Uv1WorldTriplanar = true;
                 m.Uv1Scale = new Vector3(repeat, repeat, repeat);
-                // The wires cover 8 % of the chain link: its mipmaps fall below the alpha test and the mesh would vanish
-                // a metre away (scene.js chainLinkMaterial, which raises the alpha instead), so it samples level 0.
-                m.TextureFilter = surface == Surface.ChainLink
-                    ? BaseMaterial3D.TextureFilterEnum.Linear
-                    : BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+                m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
             }
             else if (Surfaces.PlainLinear(surface) is { } grey)
             {
@@ -98,11 +94,6 @@ namespace HvGame.World
             }
             switch (surface)
             {
-                case Surface.ChainLink when albedo != null:
-                    m.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
-                    m.AlphaScissorThreshold = 0.5f;
-                    m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-                    break;
                 case Surface.Galvanised or Surface.Steel:
                     m.Metallic = 0.12f; // scene.js:27-28: metalness 0.12 (no environment map)
                     m.Roughness = 1f;
@@ -125,6 +116,61 @@ namespace HvGame.World
             Cache[look] = m;
             return m;
         }
+
+        private static Material? _chainLink;
+
+        /// <summary>
+        /// The fence's wire mesh (scene.js <c>chainLinkMaterial</c>): a flat wire colour, blended with the texture's
+        /// alpha. Mipmapping averages the thin wires away (8 % of the texels), so the alpha grows with the mip level
+        /// (× (1 + 0.6 × level)): crisp wires up close, a faint grey veil further away. An alpha test would leave
+        /// speckle or nothing. Only the face towards the viewer of the 4 cm panel is drawn, and it casts no shadow, as
+        /// v1's plane. Plain grey if the copy of web/assets is missing.
+        /// </summary>
+        public static Material ChainLink()
+        {
+            var file = Surfaces.AlbedoFile(Surfaces.TextureSet(Surface.ChainLink)!);
+            if (_chainLink != null || !AssetExists(file))
+            {
+                return _chainLink ?? For(new Look(Surface.ChainLink, 0xffffff));
+            }
+            var m = new ShaderMaterial { Shader = new Shader { Code = ChainLinkShader } };
+            m.SetShaderParameter("wire", GD.Load<Texture2D>(AssetsRoot + file));
+            m.SetShaderParameter("wire_colour", Srgb(Surfaces.ChainLinkColour));
+            m.SetShaderParameter("mip_boost", (float)Surfaces.ChainLinkMipBoost);
+            m.SetShaderParameter("tile_m", (float)Surfaces.TileM(Surface.ChainLink));
+            return _chainLink = m;
+        }
+
+        private const string ChainLinkShader = """
+            shader_type spatial;
+            render_mode cull_back;
+
+            uniform sampler2D wire : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+            uniform vec3 wire_colour : source_color;
+            uniform float mip_boost;
+            uniform float tile_m;
+            varying vec3 world_position;
+            varying vec3 world_normal;
+
+            void vertex() {
+                world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+                world_normal = mat3(MODEL_MATRIX) * NORMAL;
+            }
+
+            void fragment() {
+                vec3 facing = abs(world_normal);
+                vec2 uv = (facing.x > facing.z ? world_position.zy : world_position.xy) / tile_m;
+                vec2 texel = uv * vec2(textureSize(wire, 0));
+                vec2 dx = dFdx(texel);
+                vec2 dy = dFdy(texel);
+                float level = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 0.000001)));
+                float edge = step(facing.y, 0.5); // no wire on the panel's top and bottom
+                ALBEDO = wire_colour;
+                ROUGHNESS = 0.7;
+                METALLIC = 0.12;
+                ALPHA = clamp(texture(wire, uv).a * (1.0 + mip_boost * level), 0.0, 1.0) * edge;
+            }
+            """;
 
         /// <summary>
         /// An unshaded colour shown exactly (the route line, scene.js:26 <c>MAT.route</c>; signs; screens): v1's

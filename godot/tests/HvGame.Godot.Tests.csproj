@@ -33,6 +33,7 @@
     <Compile Include="../src/World/SiteDimensions.cs" Link="Game/World/SiteDimensions.cs" />
     <Compile Include="../src/World/Surface.cs" Link="Game/World/Surface.cs" />
     <Compile Include="../src/World/SceneLight.cs" Link="Game/World/SceneLight.cs" />
+    <Compile Include="../src/World/SignArt.cs" Link="Game/World/SignArt.cs" />
     <Compile Include="../src/World/Look.cs" Link="Game/World/Look.cs" />
     <Compile Include="../src/World/PhysicsLayers.cs" Link="Game/World/PhysicsLayers.cs" />
     <Compile Include="../src/World/SitePlan.cs" Link="Game/World/SitePlan.cs" />

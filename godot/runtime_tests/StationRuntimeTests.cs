@@ -21,6 +21,22 @@ namespace HvGame.RuntimeTests
     [RequireGodotRuntime]
     public class StationRuntimeTests
     {
+        /// <summary>T-348: the font is never wider than the pure estimate that sizes the signs' text.</summary>
+        [TestCase]
+        public void SignLinesAreNoWiderThanEstimated()
+        {
+            var font = ThemeDB.FallbackFont;
+            foreach (var line in new[]
+                     {
+                         "DANGER", "24 kV", "KEEP OUT", "CONTROL KIOSK", "Remote switching", "Protection relay", "FIRE ALARM",
+                         "LOCKED OUT", "Test terminal", "block (CT/VT)", "PPE", "L1", "SF6", "T2 HV / LV", "Access board",
+                     })
+            {
+                var width = font.GetStringSize(line, HorizontalAlignment.Left, -1, 52).X / 52;
+                AssertThat((double)width).OverrideFailureMessage($"'{line}' is {width} em wide").IsLessEqual(SignArt.LineWidthEm(line));
+            }
+        }
+
         [TestCase]
         public async Task TheAimReachesC05sBusbarsThroughTheHiddenBody()
         {

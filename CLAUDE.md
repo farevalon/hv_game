@@ -292,7 +292,8 @@ Two halves joined by one JSON file:
   transformer, props; `BackgroundLive()` equals the traces' background), `SiteDimensions` (scene.js sizes, each naming
   its line; change with scene.js and Unity's), `Surface`/`Look` (v1's `MAT` entries as data), `SceneLight` (scene.js's light and
   tone mapping values with their conversion to Godot's units, T-361; change with scene.js, never tune by eye;
-  `Displayed` for what v1 draws outside the tone mapping: sky, fog, signs, route line), and the builders
+  `Displayed` for what v1 draws outside the tone mapping: sky, fog, signs, route line; keep `AdjustmentEnabled` on in
+  `WorldRoot`, it makes the renderer tone-map after the sun is added), `SignArt` (scene.js `sign`'s shapes), and the builders
   `SiteBuilder`, `Shapes`, `Materials` (StandardMaterial3D per look, v1's CC0 sets from `res://assets` with world
   triplanar mapping at the set's tile size, plain grey if the copy is missing), `AimArea` (an Area3D on layer 2
   carrying the rules' `Hit`, non-monitorable: rays find it), `PhysicsLayers` (pure: Solid 1, Aim 2, Player 4,
