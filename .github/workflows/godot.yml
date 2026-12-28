@@ -3,7 +3,8 @@ name: Godot
 # Version 3 (Godot 4.8 .NET, desktop first; docs/godot-v3-plan.md). Godot runs only here, never on the laptop.
 # godot-test: the pure tests, the Godot-runtime tests (gdUnit4Net) and the main scene headless in the editor; godot-export: the Windows build with the
 # size budget (artifact godot-windows, 30 days); godot-smoke-windows: the exported player started headless on
-# Windows. The C# rules tests run in ci.yml's `rules` job. No Android/Quest jobs before T-304 (desktop first).
+# Windows, then its scripted play-through (T-301: start, walk, every station, the report; screenshots and log as the
+# godot-playthrough artifact, 7 days). The C# rules tests run in ci.yml's `rules` job. No Android/Quest jobs before T-304 (desktop first).
 # The jobs are not required checks yet: the maintainer adds them to the branch ruleset after green runs.
 
 on:
@@ -93,6 +94,13 @@ jobs:
         run: godot --headless --path godot --import
       - name: Main scene headless (rules in the Godot runtime)
         run: uv run python scripts/godot.py smoke -- godot --headless --path godot -- --smoke
+      # T-301: the scripted play-through headless (no screenshots), so a broken run shows up before the Windows job.
+      - name: Play-through headless (start, walk, every station, the report)
+        run: uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-headless"
+      - name: UI smoke headless (every panel, flash and sound; T-299, T-300)
+        run: |
+          timeout 300 godot --headless --path godot res://scenes/ui/ui_smoke.tscn 2>&1 | tee ui-smoke.log
+          grep -q "\[UiSmoke\] all panels ok" ui-smoke.log
       # T-294: gdUnit4Net's [RequireGodotRuntime] suites (godot/runtime_tests) in a headless Godot started by the
       # test adapter; GODOT_BIN is the editor binary behind the action's `godot` link.
       - name: Godot-runtime tests (gdUnit4Net, headless)
@@ -170,7 +178,7 @@ jobs:
     name: godot-smoke-windows
     needs: godot-export
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -183,3 +191,20 @@ jobs:
           path: godot-windows
       - name: Start the exported player headless
         run: uv run python scripts/godot.py smoke -- godot-windows/HvGame.console.exe --headless -- --smoke
+      # T-301: the exported player rendered in a window (no --headless; Compatibility renderer, ANGLE on the runner's
+      # software adapter when no OpenGL 3.3 is found) plays the run with the player's input from the start screen to
+      # the report. The job fails on errors or exceptions in the log, less than 0.3 m walked, no report or a missing
+      # screenshot (scripts/godot.py playthrough). Dummy audio: the runner has no sound device.
+      - name: Play-through of the exported player (start, walk, every station, the report)
+        shell: bash
+        run: |
+          uv run python scripts/godot.py playthrough --shots godot-playthrough -- \
+            godot-windows/HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- \
+            --playthrough="$GITHUB_WORKSPACE/godot-playthrough"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: godot-playthrough
+          path: godot-playthrough
+          retention-days: 7
+          if-no-files-found: warn

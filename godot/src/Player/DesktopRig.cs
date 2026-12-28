@@ -11,8 +11,9 @@ namespace HvGame.Player
     /// turned by the pitch and the camera on it, third person by default (pulled in by obstacles, controls.js
     /// <c>updateCamera</c>), V = first person. Each physics frame it reads <see cref="DesktopInput"/>, casts the aim
     /// ray and hands both to <see cref="GameActions"/>, which moves the feet among the run's footprints and calls the
-    /// rules' <c>Game.Update</c>; the rig only shows the pose. The pointer is captured only while playing (Esc pauses
-    /// and frees it, a click takes it back). Camera data never reaches the rules.
+    /// rules' <c>Game.Update</c>; the rig only shows the pose. The pointer is captured only while playing: any open
+    /// dialog (<c>GameActions.Paused</c>) frees it, and only a click with nothing blocking play takes it back (T-346,
+    /// T-338). Camera data never reaches the rules.
     /// </summary>
     public partial class DesktopRig : CharacterBody3D
     {
@@ -60,17 +61,15 @@ namespace HvGame.Player
             rig.AddChild(rig._pivot);
             rig._camera = new Camera3D { Name = "Camera", Current = true, Fov = 70, Near = 0.05f, Far = 200 };
             rig._pivot.AddChild(rig._camera);
-            actions.PauseChanged += paused =>
-                Input.MouseMode = paused ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
             return rig;
         }
 
         public override void _Ready()
         {
             Place();
-            if (!OS.HasFeature("headless") && DisplayServer.GetName() != "headless")
+            if (!_actions.Paused && !OS.HasFeature("headless") && DisplayServer.GetName() != "headless")
             {
-                Input.MouseMode = Input.MouseModeEnum.Captured; // in play from the start, as /play/ after Start
+                Input.MouseMode = Input.MouseModeEnum.Captured; // in play from the start (no UI: tools and tests)
             }
         }
 
@@ -78,7 +77,11 @@ namespace HvGame.Player
         {
             var frame = _input.Read();
             Aimed = Aim();
-            _actions.Step(frame, delta, Aimed?.Hit);
+            _actions.Step(frame, delta, Aimed?.Hit, Aimed?.Screen ?? false);
+            if (InputBindings.ReleasesPointer(DesktopInput.Captured, _actions.Paused))
+            {
+                Input.MouseMode = Input.MouseModeEnum.Visible; // a dialog is open: the panels need the mouse
+            }
             Place();
             _worker.Animate(_actions.Speed, delta);
         }

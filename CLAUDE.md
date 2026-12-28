@@ -16,6 +16,7 @@ uv run hv-game export --unity            # write unity/Assets/StreamingAssets/ca
 uv run hv-game export --godot            # write godot/data/cases.json for version 3 (--check: fail if stale)
 uv run python scripts/godot_assets.py     # copy web/assets/{models,props,textures} to godot/assets (--check)
 uv run python scripts/godot.py smoke -- <cmd>   # CI: run the Godot main scene with --smoke, compare its draw with Python
+uv run python scripts/godot.py playthrough --shots <dir> -- <cmd>   # CI: scripted play-through to the report (T-301)
 uv run python main.py --kanban            # serve only the kanban dashboard at /kanban/ (no export)
 uv run python main.py --app               # v1.1: export, then the FastAPI app (game + safety assistant) on 127.0.0.1
 node scripts/assistant_smoke.mjs <url>    # optional headless check of the assistant panel with a faked API (Playwright)
@@ -250,6 +251,38 @@ Two halves joined by one JSON file:
   only in `.github/workflows/godot.yml`; locally only `dotnet build godot/HvGame.sln` and `dotnet test` from `godot/`.
   Export preset `Windows Desktop` in `export_presets.cfg` (no signing; `export_credentials.cfg` is gitignored).
   No Android/Quest work before T-304.
+  UI and sound (T-299, T-300): pure C# (no Godot types, compiled into `godot/tests` by glob) in `src/Ui/Models/`
+  (ports of Unity's `HudModel`/`PanelModels`/`RunScreenModels`/`ScadaView`/`FlashSchedule` without the slice, plus
+  `Palette` (the only colours: palette.js tokens, icons.js and flash.js colours, style classes → tokens;
+  `tests/test_godot_ui.py` compares them and rejects colour literals in `src/Ui`), `TaskPanelView`, `StartModel`
+  (typed seed, release `v2.0`), `UserSettings` (v1's on/off keys only, `ConfigFileStore` = user://settings.cfg),
+  `Pictograms`, `ElectrocutionOverlay` (flash.js schedule and death fade on the rules' `DeathTime`), and `UiFlow`,
+  the run's UI state from `Game.Emitted`: dialogs, message line (the only place of `say`), question, summary after
+  0.9 s, report) and in `src/Audio/Synth/` (`SoundSynth`/`SoundBank` ported, `SoundCues` = event → sound). Godot nodes:
+  `src/Ui/UiRoot.cs` (all panels built in code, layout relative to the parent Control so they can go on a VR quad;
+  scene `scenes/ui/ui_root.tscn`) and `src/Audio/AudioDirector.cs` (`AudioStreamWav` from the samples, siren, hum and
+  buzz with `humLevel` and a panner bus, M mutes). The world integrates through `UiRoot.Attach(game, seed, release,
+  settings)`, `LastUpdate`, `Listener`, `BlocksPlay` (pass dt 0 to `Game.Update`), `OpenScada()`, `Command(UiKey)`
+  and `RunRequested`; `WorldRoot.Connect(ui)` wires them (T-338). UiRoot reads no keys: Esc, I, T, M (and E, 1-9
+  while a dialog is open) come from the one InputMap layer (`DesktopInput` latches the button actions from the
+  unhandled input events, `GameActions` raises `UiKeyPressed` → `UiFlow.Command`); `GameActions.Paused` is
+  `UiFlow.BlocksPlay` (one pause state; a local Esc toggle only without a UI), `Running` = not paused and not
+  `Finished` (dt 0 and play keys ignored while the report waits); a key that closes a dialog never acts in the world
+  in the same frame; readers of `Game.Dying` also check `Finished`, except the overlay, which runs on the frame dt
+  after a game over. The rig frees the pointer while a dialog is open; only a click with nothing blocking play
+  captures it again. `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
+  Play-through (T-301): `--playthrough=<folder>` (user argument) adds `src/Run/PlaythroughNode.cs`, the Godot driver
+  of the pure `PlaythroughBot` (`src/Run/Playthrough.cs`, linked into `godot/tests`; `PlaythroughTests` plays seeds
+  42, 1 and 7 to a passed report without Godot): start screen, Start clicked, V, W held 1.5 s toward station 1
+  (`[Play] walked <m> m`), then every step with the player's input (InputMap actions through
+  `Viewport.PushInput`, W held with `Input.ActionPress`, mouse clicks at the buttons' centres, the view turned onto each target and accepted only
+  when the rig's aim ray makes `Game.ActionFor` the step), summaries and the report (`[Play] report: ...`); later
+  stations and working spots (`Spots`, traces.mjs `spot`) are reached by placing the feet (`[Play] teleport`). An
+  aim or click that does not work is done directly and logged (`[Play] aim fallback`, `[Play] click fallback`).
+  Screenshots `01-start`, `02-walk`, `03-station`, `04-summary`, `99-report` (`zz-failed` on a failure); exit 0, or 1
+  with `[Play] FAILED`. `scripts/godot.py playthrough [--shots <dir>] -- <cmd>` fails on `ERROR:`/exception lines,
+  less than 0.3 m walked, no report line, missing screenshots or a non-zero exit. CI: headless on Linux in
+  `godot-test` (a 64 × 64 view: clicks fall back there), rendered on Windows (ANGLE on the runner's software adapter) in `godot-smoke-windows` (artifact `godot-playthrough`, 7 days).
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
@@ -276,9 +309,12 @@ Two halves joined by one JSON file:
   AnimationTree; capsule stand-in without the copy). `src/Run/`: `RunPlan` (site + stations + the rules' `Game` for a
   seed and release) and `WorldRoot` (scene.js's sky, fog, sun; event wiring: effects, ladders, emergency `smoke`/
   `overheat`). `Main.cs` builds the world of `--seed=` (default 42) and `--release=` (default `v2.0`; empty = whole
-  pool) and prints `[World] seed ...`; `--screenshot=<file.png>` saves the start view and `-station.png` and quits
-  (godot.yml's `godot-screenshots` artifact, Xvfb + Mesa). Aiming + E/X reach `Game.InteractWith`/`UseHeldTool`;
-  the panels come in PR 3 (T-299).
+  pool) and prints `[World] seed ...`, then runs the UI (`UiLayer/UiRoot` in `main.tscn`) over it: start screen
+  first, a restart, new route or typed seed rebuilds the world (`Main.StartRun`); `--screenshot=<file.png>` starts
+  the run, saves the start view, `-station.png` and `-pause.png` and quits (godot.yml's `godot-screenshots` artifact,
+  Xvfb + Mesa). Aiming + E/X reach `Game.InteractWith`/`UseHeldTool`; E on the kiosk screen opens the SCADA view.
+  `runtime_tests/MainRuntimeTests` load `main.tscn` (seed 42): Esc pauses the rules, I opens the inventory, a game
+  over shows the report.
 
 Invariants that span files:
 

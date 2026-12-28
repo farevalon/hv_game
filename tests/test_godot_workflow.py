@@ -140,3 +140,29 @@ def test_no_android_or_secrets_before_t304():
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "secrets." not in text
     assert "android" not in text.lower().replace("no android/quest jobs before t-304", "")
+
+
+def test_windows_play_through_after_the_smoke_with_screenshots(flow):
+    # T-301: the exported player plays the run to the report; scripts/godot.py checks the log and the screenshots.
+    job = steps(flow, "godot-smoke-windows")
+    commands = runs(flow, "godot-smoke-windows")
+    download = next(i for i, step in enumerate(job) if "download-artifact" in step.get("uses", ""))
+    smoke = next(i for i, run in enumerate(commands) if "--smoke" in run)
+    play = next(i for i, run in enumerate(commands) if "scripts/godot.py playthrough" in run)
+    assert download < smoke < play
+    run = commands[play]
+    assert "--shots godot-playthrough" in run
+    assert "godot-windows/HvGame.console.exe" in run and "--headless" not in run  # rendered, for the screenshots
+    assert '--playthrough="$GITHUB_WORKSPACE/godot-playthrough"' in run
+    assert job[play]["shell"] == "bash"
+    upload = next(i for i, step in enumerate(job) if "upload-artifact" in step.get("uses", ""))
+    assert upload > play
+    assert job[upload]["if"] == "always()"
+    assert job[upload]["with"]["name"] == "godot-playthrough"
+    assert job[upload]["with"]["path"] == "godot-playthrough"
+    assert flow["jobs"]["godot-smoke-windows"]["timeout-minutes"] >= 30
+    # The same run headless on Linux in godot-test (no screenshots), before the Windows job.
+    assert any(
+        "scripts/godot.py playthrough -- godot --headless --path godot -- --playthrough=" in run
+        for run in runs(flow, "godot-test")
+    )

@@ -95,6 +95,8 @@ namespace HvGame.GodotTests
             Assert.That((actions.X, actions.Z), Is.EqualTo((x, z)));
             actions.Step(new ActionFrame { Pause = true, Forward = 1 }, 0.1, null);
             Assert.That(actions.Paused, Is.False);
+            Assert.That(run.Game.RouteTime, Is.EqualTo(time), "the frame of the Esc that resumes does not play yet");
+            actions.Step(new ActionFrame { Forward = 1 }, 0.1, null);
             Assert.That(run.Game.RouteTime, Is.LessThan(time));
             Assert.That(paused, Is.EqualTo(new[] { true, false }));
         }
@@ -121,10 +123,10 @@ namespace HvGame.GodotTests
         {
             var run = Run();
             var actions = new GameActions(run);
-            var asked = 0;
-            actions.InventoryRequested += () => asked++;
+            var keys = new List<UiKey>();
+            actions.UiKeyPressed += (key, _) => keys.Add(key);
             var game = run.Game;
-            // Carry two tools (the inventory panel comes in PR 3), then pick them with 1-9 and Q.
+            // Carry two tools (as the inventory panel does), then pick them with 1-9 and Q.
             var tools = game.Pool.Items.Where(i => i.Kind == "tool").Take(2).Select(i => i.Id).ToList();
             Assert.That(tools, Has.Count.EqualTo(2));
             foreach (var id in tools)
@@ -136,9 +138,115 @@ namespace HvGame.GodotTests
             actions.Step(new ActionFrame { NextTool = true }, 0.016, null);
             Assert.That(game.Held, Is.Not.EqualTo(second), "Q steps to the next carried tool");
             actions.Step(new ActionFrame { Inventory = true }, 0.016, null);
-            Assert.That(asked, Is.EqualTo(1));
+            Assert.That(keys, Is.EqualTo(new[] { UiKey.Inventory }), "I goes to the UI, not to the rules");
             actions.Step(new ActionFrame { Interact = true }, 0.016, null);
             Assert.That(actions.LastAction, Is.Not.Null, "E asks the rules even with nothing aimed at");
+        }
+        [Test]
+        public void PausedIsTheUisBlocksPlayAndStopsClocksFeetAndPlayKeys()
+        {
+            var run = Run();
+            var actions = new GameActions(run);
+            var blocks = true; // the start screen
+            actions.Blocks = () => blocks;
+            var changes = new List<bool>();
+            actions.PauseChanged += changes.Add;
+            var time = run.Game.RouteTime;
+            var (x, z) = (actions.X, actions.Z);
+            actions.Step(new ActionFrame { Forward = 1, Interact = true, Slot = 1, ToggleView = true }, 0.1, null);
+            Assert.That(actions.Paused, Is.True);
+            Assert.That(actions.Running, Is.False);
+            Assert.That(run.Game.RouteTime, Is.EqualTo(time), "dt = 0 while a dialog is open");
+            Assert.That((actions.X, actions.Z), Is.EqualTo((x, z)));
+            Assert.That(actions.LastAction, Is.Null, "E does not reach the rules behind a dialog");
+            Assert.That(actions.View, Is.EqualTo(ViewMode.Third), "V is a play key");
+            blocks = false; // Start
+            actions.Step(new ActionFrame { Forward = 1 }, 0.1, null);
+            Assert.That(actions.Paused, Is.False);
+            Assert.That(run.Game.RouteTime, Is.LessThan(time));
+            Assert.That((actions.X, actions.Z), Is.Not.EqualTo((x, z)));
+            Assert.That(changes, Is.EqualTo(new[] { true, false }), "one pause state, reported when it changes");
+        }
+
+        [Test]
+        public void EscWithAUiOnlyAsksTheUi()
+        {
+            var run = Run();
+            var actions = new GameActions(run) { Blocks = () => false };
+            var keys = new List<(UiKey, int)>();
+            actions.UiKeyPressed += (key, n) => keys.Add((key, n));
+            actions.Step(new ActionFrame { Pause = true, TaskPanel = true, Mute = true }, 0.05, null);
+            Assert.That(actions.Paused, Is.False, "the UI owns the pause: no local toggle when one is attached");
+            Assert.That(keys, Is.EqualTo(new[] { (UiKey.Pause, 0), (UiKey.TaskPanel, 0), (UiKey.Mute, 0) }));
+        }
+
+        [Test]
+        public void EAndNumbersGoToTheUiOnlyWhileADialogIsOpen()
+        {
+            var run = Run();
+            var actions = new GameActions(run);
+            var blocks = false;
+            actions.Blocks = () => blocks;
+            var keys = new List<(UiKey, int)>();
+            actions.UiKeyPressed += (key, n) => keys.Add((key, n));
+            actions.Step(new ActionFrame { Interact = true, Slot = 2 }, 0.016, null);
+            Assert.That(keys, Is.Empty, "in play E and 1-9 are play keys");
+            Assert.That(actions.LastAction, Is.Not.Null);
+            blocks = true;
+            actions.Step(new ActionFrame { Interact = true, Slot = 3 }, 0.016, null);
+            Assert.That(keys, Is.EqualTo(new[] { (UiKey.Interact, 0), (UiKey.Number, 3) }));
+        }
+
+        [Test]
+        public void EOnTheScreenOpensScadaAndTheClosingEDoesNotReopenIt()
+        {
+            var run = Run();
+            var actions = new GameActions(run);
+            var scada = false;
+            actions.Blocks = () => scada;
+            actions.ScadaRequested += () => scada = true;
+            actions.UiKeyPressed += (key, _) =>
+            {
+                if (key == UiKey.Interact)
+                {
+                    scada = false; // the UI closes the view on E
+                }
+            };
+            actions.Step(new ActionFrame { Interact = true }, 0.016, null, aimedScreen: true);
+            Assert.That(scada, Is.True, "E on the kiosk screen opens the SCADA view");
+            Assert.That(actions.LastAction, Is.Null, "no rule is called for the screen");
+            actions.Step(new ActionFrame { Interact = true }, 0.016, null, aimedScreen: true);
+            Assert.That(scada, Is.False, "the E that closes the view does not open it again in the same frame");
+        }
+
+        [Test]
+        public void AFinishedRunPassesDtZeroAndIgnoresPlayKeys()
+        {
+            var run = Run();
+            var actions = new GameActions(run) { Blocks = () => false }; // the report still waits: no dialog
+            run.Game.Finished = true;
+            run.Game.DeathTime = 1; // after a game over the last sequence stays "dying"
+            var time = run.Game.RouteTime;
+            var (x, z) = (actions.X, actions.Z);
+            actions.Step(new ActionFrame { Forward = 1, Interact = true, ToggleView = true }, 0.1, null);
+            Assert.That(actions.Running, Is.False);
+            Assert.That(actions.Paused, Is.False, "finished is not a pause");
+            Assert.That(run.Game.RouteTime, Is.EqualTo(time));
+            Assert.That((actions.X, actions.Z), Is.EqualTo((x, z)));
+            Assert.That(actions.LastAction, Is.Null);
+            Assert.That(actions.View, Is.EqualTo(ViewMode.Third));
+        }
+
+        [Test]
+        public void ThePointerIsFreedBehindADialogAndOnlyAClickInPlayTakesIt()
+        {
+            Assert.That(InputBindings.ReleasesPointer(captured: true, paused: true), Is.True);
+            Assert.That(InputBindings.ReleasesPointer(captured: true, paused: false), Is.False);
+            Assert.That(InputBindings.ReleasesPointer(captured: false, paused: true), Is.False);
+            Assert.That(InputBindings.ClickCaptures(captured: false, paused: true), Is.False);
+            Assert.That(InputBindings.ClickCaptures(captured: false, paused: false), Is.True);
+            Assert.That(InputBindings.Buttons, Does.Contain(InputBindings.Pause).And.Contain(InputBindings.Inventory)
+                .And.Contain(InputBindings.TaskPanel).And.Contain(InputBindings.Slot(9)));
         }
     }
 }

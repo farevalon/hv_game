@@ -6,7 +6,68 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot world: site, desktop player, release v2.0 stations ([#87](https://github.com/farevalon/hv_game/pull/87), not merged yet)
+### Godot playable: panels, sound, flash, UI wiring, CI play-through (T-299, T-300, T-337, T-338, T-301) ([#88](https://github.com/farevalon/hv_game/pull/88), not merged yet)
+
+#### Added
+
+- T-299: the Godot UI. Pure view models in `godot/src/Ui/Models/` (Unity's `HudModel`, `PanelModels`,
+  `RunScreenModels` and `ScadaView` ported without the v2 slice; new `Palette`, `TaskPanelView`, `StartModel`,
+  `UserSettings`, `Pictograms` and `UiFlow`, the run's UI state from the rules' events), and Godot `Control` panels
+  built in code under `UiRoot` (`scenes/ui/ui_root.tscn`): start screen (typed seed, cases, controls, Sound, Guide me,
+  Reduce flashing, Start), HUD, message line (the only place a rules `say` shows), task panel with Guide-me numbers,
+  inventory with PPE/tool pictograms (✓ ON, ✗ UNSUITABLE strike), questions (1–4), SCADA full view, case summary,
+  final report and pause/help with confirmations. Layout is relative to the parent Control, ready for a VR quad.
+  Colours only from palette.js's tokens: `tests/test_godot_ui.py` compares `Palette.cs` with palette.js, icons.js
+  and flash.js, rejects colour literals in `godot/src/Ui` and keeps the controls list equal to help.js; a C# test
+  checks every style's contrast (≥ 4.5:1; the 24 kV SCADA swatch uses dark text). Settings (v1's on/off keys only)
+  in user://settings.cfg.
+- T-300: sound and electrocution. `SoundSynth`/`SoundBank` (audio.js's sounds as samples) ported to
+  `godot/src/Audio/Synth/` with `SoundCues` (event → sound); `AudioDirector` plays them as generated
+  `AudioStreamWav`s (no audio files), runs the siren, the transformer hum and 24 kV buzz with audio.js's `humLevel`
+  and a panner bus, and M mutes (stored). `ElectrocutionOverlay` drives the full-view flash with flash.js's schedule
+  (equal to `tests/parity/flash.json`, ≤ 3 flashes a second, "Reduce flashing" = one steady red fade), the death fade
+  and the thud from the rules' `DeathTime`. 70 pure C# tests in `godot/tests` and a headless UI smoke in
+  `godot.yml` (`scenes/ui/ui_smoke.tscn`: every panel, a flash, the report, a game over).
+
+- T-301: a headless play-through of the Godot build in CI, like `webgl_playthrough.mjs` for Unity. `--playthrough=<dir>`
+  runs `PlaythroughBot` (`godot/src/Run/Playthrough.cs`, pure; Godot driver `PlaythroughNode.cs`): start screen,
+  Start clicked, V, W held toward the first station (distance logged), then every step of every case and the
+  emergency with the player's input (InputMap actions, clicks on the panels' buttons, the aim ray on each target),
+  the summaries and the report; screenshots of start, walk, station, summary and report. `scripts/godot.py
+  playthrough` fails on errors or exceptions in the log, less than 0.3 m walked, no report or a missing screenshot.
+  `godot.yml` runs it headless on Linux (`godot-test`) and rendered on Windows after the export
+  (`godot-smoke-windows`, artifact `godot-playthrough`). Pure tests play seeds 42, 1 and 7 to a passed report.
+
+#### Fixed (review)
+
+- T-300: the electrocution overlay is now the backmost UI layer (`UiLayers`, as hud.js's fader under the message and
+  legend), so the black that stays after a game over no longer covers the report or any panel; after a game over it
+  runs on its own clock (frame dt, as main.js's `death.t`), because the world passes dt = 0 to `Game.Update` once the
+  run is finished and the flash froze at full opacity. Unit tests for the layer order and the world's dt rule; the
+  UI smoke plays a game over to the report.
+- T-337: the report waits as on /play/: `Game.DeathSeconds` + 0.3 s after a game over (the last sequence plays and
+  fades to black) and 2.5 s after a route time-out (the message first), at once after the last case; no dialog opens
+  meanwhile, the task panel hides when the run is finished and the HUD with the report. Tests in `UiFlowTests`.
+
+#### Changed
+
+- T-338: the UI runs over the world. `main.tscn` holds `UiLayer/UiRoot`; `Main` builds the run's world, attaches the
+  UI (`WorldRoot.Connect`: `BlocksPlay`, `LastUpdate`, `Listener`, E on the kiosk screen → `OpenScada`) and rebuilds
+  the world on a restart, a new route or a typed seed. All UI keys (Esc, I, T, M; E and 1–9 while a dialog is open)
+  come through the one InputMap layer: `DesktopInput` latches the button actions from the unhandled input events (a
+  focused control's keys never reach the game), `GameActions` raises `UiKeyPressed` and `UiFlow.Command` acts on it;
+  `UiRoot` no longer reads raw keys. There is one pause state, `GameActions.Paused` = `UiFlow.BlocksPlay`; while a
+  dialog is open, the report waits or the run is finished the rules get dt = 0 and play keys are ignored, and the key
+  that closes a dialog (E on the SCADA view, Esc on the pause screen) does not also act in the world. The pointer is
+  freed while a dialog is open and captured again only by a click in play. `--screenshot` adds a `-pause.png`. Pure
+  tests for the routing and the pause derivation and a gdUnit4 runtime test of `main.tscn` (seed 42: Esc pauses the
+  rules, I opens the inventory, a game over shows the report after the death sequence).
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,672,265,084 tokens (17,148 in / 5,635,053 out / 27,503,442 cache write / 1,639,109,441 cache read), API-equivalent cost $592.65 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
+
+### Godot world: site, desktop player, release v2.0 stations ([#87](https://github.com/farevalon/hv_game/pull/87), merged 2026-12-28)
 
 #### Added
 

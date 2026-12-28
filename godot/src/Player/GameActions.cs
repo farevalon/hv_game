@@ -15,9 +15,16 @@ namespace HvGame.Player
     /// never reaches them. Pure (no Godot types), so tests drive it headless; <c>DesktopRig</c> (and later the XR rig)
     /// read the pose from it.
     /// </summary>
+    /// <remarks>
+    /// T-338: the UI keys (Esc, I, T, M; E and 1-9 while a dialog is open) go out as <see cref="UiKeyPressed"/> to the
+    /// UI, the only owner of the dialogs; <see cref="Paused"/> is derived from the UI's <c>BlocksPlay</c> through
+    /// <see cref="Blocks"/>, so there is one pause state. Without a UI (tests, tools) Esc toggles a local pause.
+    /// </remarks>
     public sealed class GameActions
     {
         private readonly RunPlan _run;
+        private bool _paused;
+        private bool _lastPaused;
 
         /// <summary>The action layer of a run, the player at the run's spawn.</summary>
         public GameActions(RunPlan run)
@@ -98,8 +105,23 @@ namespace HvGame.Player
         /// <summary>On a ladder: movement locked, looking around allowed (controls.js <c>climbing</c>).</summary>
         public bool Climbing { get; private set; }
 
-        /// <summary>Paused (Esc): the rules get dt = 0 and the player does not move (main.js <c>running</c>).</summary>
-        public bool Paused { get; set; }
+        /// <summary>
+        /// The UI's <c>BlocksPlay</c> (a dialog is open: start, pause, inventory, question, SCADA, summary, report), or
+        /// null without a UI, when Esc toggles a local pause.
+        /// </summary>
+        public Func<bool>? Blocks { get; set; }
+
+        /// <summary>
+        /// Paused: the rules get dt = 0 and the player neither moves nor acts (main.js <c>running = started &amp;&amp;
+        /// !ui.open</c>). Derived from <see cref="Blocks"/> when a UI is attached.
+        /// </summary>
+        public bool Paused => Blocks?.Invoke() ?? _paused;
+
+        /// <summary>
+        /// True while the player plays: not <see cref="Paused"/> and the run not finished (after a game over or a
+        /// route time-out the report waits, the world passes dt = 0 and ignores play keys).
+        /// </summary>
+        public bool Running => !Paused && !Game.Finished;
 
         /// <summary>Horizontal speed of the last frame, m/s (the worker's walk animation).</summary>
         public double Speed { get; private set; }
@@ -110,45 +132,42 @@ namespace HvGame.Player
         /// <summary>The last frame's rule result (nearest live part, verdict), or null before the first frame.</summary>
         public UpdateResult? Last { get; private set; }
 
-        /// <summary>The inventory was asked for (I); the panel comes in PR 3.</summary>
-        public event Action? InventoryRequested;
+        /// <summary>A UI key was pressed, with its number for <see cref="UiKey.Number"/> (else 0).</summary>
+        public event Action<UiKey, int>? UiKeyPressed;
 
-        /// <summary>The sound was muted or unmuted (M); sound comes in T-300.</summary>
-        public event Action? MuteToggled;
+        /// <summary>E on the kiosk's SCADA screen (main.js: the full-screen SCADA view opens, no rule is called).</summary>
+        public event Action? ScadaRequested;
 
-        /// <summary>The task panel was swapped (T); the panel comes in PR 3.</summary>
-        public event Action? TaskPanelToggled;
-
-        /// <summary>Paused or resumed (Esc), with the new state.</summary>
+        /// <summary>Paused or resumed, with the new state (checked at the end of each <see cref="Step"/>).</summary>
         public event Action<bool>? PauseChanged;
 
         /// <summary>The player climbed (the station's ladder leans against the structure).</summary>
         public event Action<ClimbInfo>? Climbed;
 
-        /// <summary>The action of the last E or X press, if any (minimal feedback until the panels of PR 3).</summary>
+        /// <summary>The action of the last E or X press, if any.</summary>
         public GameAction? LastAction { get; private set; }
 
         /// <summary>
         /// One physics frame: the buttons pressed, the look, the movement, then <c>Game.Update</c> with the feet and
-        /// <c>bumped</c>. <paramref name="aimed"/> is what the aim ray hits (its <see cref="Hit"/>), or null.
+        /// <c>bumped</c>. <paramref name="aimed"/> is what the aim ray hits (its <see cref="Hit"/>), or null;
+        /// <paramref name="aimedScreen"/> is true when it is the kiosk's SCADA screen.
         /// </summary>
-        public UpdateResult Step(ActionFrame input, double dt, Hit? aimed)
+        public UpdateResult Step(ActionFrame input, double dt, Hit? aimed, bool aimedScreen = false)
         {
             dt = Math.Max(0, Math.Min(dt, PlayerMotion.MaxStepSeconds));
-            if (input.Pause)
-            {
-                Paused = !Paused;
-                PauseChanged?.Invoke(Paused);
-            }
-            var running = !Paused && !Game.Finished;
-            var frozen = Game.Dying; // the electrocution sequence (controls.js frozen)
-            if (input.ToggleView)
+            // A play key acts only if play ran before this frame's UI keys: E that closes the SCADA view must not
+            // open it again, and Esc that closes the pause screen must not also act in the world.
+            var wasRunning = Running;
+            UiKeys(input);
+            var running = wasRunning && Running;
+            var frozen = Game.Dying && !Game.Finished; // the electrocution sequence (controls.js frozen)
+            if (input.ToggleView && running)
             {
                 View = ThirdPersonCamera.Next(View, AllowThirdPerson);
             }
             if (running && !frozen)
             {
-                Buttons(input, aimed);
+                Buttons(input, aimed, aimedScreen);
                 var pointer = input.Pointer;
                 if (pointer.X != 0 || pointer.Y != 0)
                 {
@@ -176,10 +195,53 @@ namespace HvGame.Player
             {
                 Game.CheckEquip();
             }
+            var paused = Paused;
+            if (paused != _lastPaused)
+            {
+                _lastPaused = paused;
+                PauseChanged?.Invoke(paused);
+            }
             return Last;
         }
 
-        private void Buttons(ActionFrame input, Hit? aimed)
+        /// <summary>
+        /// The UI keys of this frame, before any play key: Esc, I, T and M always; E and 1-9 only while a dialog was
+        /// already open (the SCADA view closes on E, a question takes 1-4), so they never act in the world then.
+        /// </summary>
+        private void UiKeys(ActionFrame input)
+        {
+            var blocked = Paused;
+            if (input.Pause)
+            {
+                if (Blocks == null)
+                {
+                    _paused = !_paused;
+                }
+                UiKeyPressed?.Invoke(UiKey.Pause, 0);
+            }
+            if (input.Inventory)
+            {
+                UiKeyPressed?.Invoke(UiKey.Inventory, 0);
+            }
+            if (input.TaskPanel)
+            {
+                UiKeyPressed?.Invoke(UiKey.TaskPanel, 0);
+            }
+            if (input.Mute)
+            {
+                UiKeyPressed?.Invoke(UiKey.Mute, 0);
+            }
+            if (blocked && input.Interact)
+            {
+                UiKeyPressed?.Invoke(UiKey.Interact, 0);
+            }
+            if (blocked && input.Slot is { } number)
+            {
+                UiKeyPressed?.Invoke(UiKey.Number, number);
+            }
+        }
+
+        private void Buttons(ActionFrame input, Hit? aimed, bool aimedScreen)
         {
             if (input.Slot is { } slot)
             {
@@ -193,7 +255,11 @@ namespace HvGame.Player
             {
                 Game.CycleTool(input.Cycle);
             }
-            if (input.Interact)
+            if (input.Interact && aimedScreen)
+            {
+                ScadaRequested?.Invoke(); // main.js: E on the kiosk screen opens the SCADA view
+            }
+            else if (input.Interact)
             {
                 LastAction = Game.InteractWith(aimed, X, Z);
             }
@@ -204,18 +270,6 @@ namespace HvGame.Player
             if (input.ClimbDown)
             {
                 Game.ClimbDown(X, Z); // off the ladder (no-op on the ground)
-            }
-            if (input.Inventory)
-            {
-                InventoryRequested?.Invoke();
-            }
-            if (input.Mute)
-            {
-                MuteToggled?.Invoke();
-            }
-            if (input.TaskPanel)
-            {
-                TaskPanelToggled?.Invoke();
             }
         }
 

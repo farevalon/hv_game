@@ -1,0 +1,86 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+
+namespace HvGame.Ui
+{
+    /// <summary>Where the user settings live: the Godot game keeps them in user://settings.cfg (<c>ConfigFileStore</c>).</summary>
+    public interface ISettingsStore
+    {
+        /// <summary>The stored text of <paramref name="key"/>, or null.</summary>
+        string? Get(string key);
+
+        /// <summary>Store <paramref name="value"/> under <paramref name="key"/> (and save).</summary>
+        void Set(string key, string value);
+    }
+
+    /// <summary>A store in memory (tests, and a fallback when the settings file cannot be written).</summary>
+    public sealed class MemorySettingsStore : ISettingsStore
+    {
+        private readonly Dictionary<string, string> _values = new Dictionary<string, string>();
+
+        /// <inheritdoc/>
+        public string? Get(string key) => _values.TryGetValue(key, out var v) ? v : null;
+
+        /// <inheritdoc/>
+        public void Set(string key, string value) => _values[key] = value;
+    }
+
+    /// <summary>
+    /// The player's choices, stored as v1 stores them in localStorage ("on"/"off" under the same keys): sound
+    /// (audio.js <c>hv-game-sound</c>, M toggles), "Reduce flashing" (flash.js <c>hv-reduce-flashing</c>), the task
+    /// panel (taskpanel.js <c>hv-task-panel</c>, T toggles) and Guide me (<c>hv-guide</c>). Only these keys are saved
+    /// (an allow-list; no run data). Pure: the Godot side passes a <see cref="ISettingsStore"/>.
+    /// </summary>
+    public sealed class UserSettings
+    {
+        /// <summary>The keys written, nothing else.</summary>
+        public static readonly IReadOnlyList<string> Keys = new[]
+        {
+            HvGame.Audio.SoundBank.StorageKey, FlashSchedule.ReduceFlashKey, TaskPanelView.PanelKey, TaskPanelView.GuideKey,
+        };
+
+        private readonly ISettingsStore _store;
+
+        /// <summary>Settings over <paramref name="store"/>.</summary>
+        public UserSettings(ISettingsStore store)
+        {
+            _store = store ?? throw new ArgumentNullException(nameof(store));
+        }
+
+        /// <summary>Sound on unless stored "off" (audio.js <c>chooseSound</c>).</summary>
+        public bool Sound
+        {
+            get => HvGame.Audio.SoundBank.ChooseSound(_store.Get(HvGame.Audio.SoundBank.StorageKey));
+            set => _store.Set(HvGame.Audio.SoundBank.StorageKey, value ? "on" : "off");
+        }
+
+        /// <summary>"Reduce flashing" (flash.js <c>chooseReduceFlash</c>; the desktop has no prefers-reduced-motion: off).</summary>
+        public bool ReduceFlash
+        {
+            get => FlashSchedule.ChooseReduceFlash(_store.Get(FlashSchedule.ReduceFlashKey));
+            set => _store.Set(FlashSchedule.ReduceFlashKey, value ? "on" : "off");
+        }
+
+        /// <summary>Task panel shown (default on).</summary>
+        public bool TaskPanel
+        {
+            get => TaskPanelView.ChoosePanel(_store.Get(TaskPanelView.PanelKey));
+            set => _store.Set(TaskPanelView.PanelKey, value ? "on" : "off");
+        }
+
+        /// <summary>Guide me (default off).</summary>
+        public bool Guide
+        {
+            get => TaskPanelView.ChooseGuide(_store.Get(TaskPanelView.GuideKey));
+            set => _store.Set(TaskPanelView.GuideKey, value ? "on" : "off");
+        }
+
+        /// <summary>M: flip the sound and store it; returns the new state.</summary>
+        public bool ToggleSound() => Sound = !Sound;
+
+        /// <summary>T: flip the task panel and store it; returns the new state.</summary>
+        public bool ToggleTaskPanel() => TaskPanel = !TaskPanel;
+    }
+}

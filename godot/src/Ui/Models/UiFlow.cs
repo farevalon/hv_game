@@ -1,0 +1,406 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HvGame.Player;
+using HvGame.Rules;
+using RulesGame = HvGame.Rules.Game;
+
+namespace HvGame.Ui
+{
+    /// <summary>The panels of version 3; at most one dialog is open at a time.</summary>
+    public enum Dialog
+    {
+        /// <summary>No dialog: play.</summary>
+        None,
+
+        /// <summary>The start screen.</summary>
+        Start,
+
+        /// <summary>Inventory (I).</summary>
+        Inventory,
+
+        /// <summary>A question of a <c>choose</c> step.</summary>
+        Question,
+
+        /// <summary>The kiosk's SCADA screen full view (E on the screen; Esc or E closes).</summary>
+        Scada,
+
+        /// <summary>The case summary after <c>caseDone</c>.</summary>
+        Summary,
+
+        /// <summary>The final report after <c>finished</c>.</summary>
+        Report,
+
+        /// <summary>Pause and help (Esc).</summary>
+        Pause,
+    }
+
+    /// <summary>
+    /// The UI's state for one run (T-299): which dialog is open, the message line, the open question, the summary and
+    /// report, the task panel and Guide-me switches, from the rules' events (<c>Game.Emitted</c>) and the player's keys,
+    /// as main.js and ui.js do. All game changes go through the rules (<c>ToggleItem</c>, <c>Answer</c>,
+    /// <c>CloseQuestion</c>, <c>NextCase</c>); nothing here decides a rule. Pure: the Godot
+    /// <c>UiRoot</c> draws it and forwards keys, and tests drive it with a real <see cref="RulesGame"/>.
+    /// </summary>
+    public sealed class UiFlow : IDisposable
+    {
+        /// <summary>ui.js: the summary shows 0.9 s after <c>caseDone</c> (the success message first).</summary>
+        public const double SummaryDelaySeconds = 0.9;
+
+        /// <summary>main.js: after a route time-out the report shows 2.5 s after <c>finished</c> (the message first).</summary>
+        public const double TimeUpReportDelaySeconds = 2.5;
+
+        /// <summary>
+        /// main.js: after the last electrocution the report shows <c>DEATH_SECONDS</c> + 0.3 s after <c>finished</c>,
+        /// so the sequence plays and fades to black first (the length from the rules, never a copy).
+        /// </summary>
+        public static double GameOverReportDelaySeconds => RulesGame.DeathSeconds + 0.3;
+
+        private readonly RulesGame _game;
+        private readonly UserSettings _settings;
+        private ChooseStep? _question;
+        private int? _picked;
+        private AnswerResult? _answer;
+        private (Case Kase, CaseResult Result)? _pendingSummary;
+        private double _summaryDelay;
+        private HvGame.Rules.Report? _pendingReport;
+        private double _reportDelay;
+
+        /// <summary>The flow of <paramref name="game"/>, seeded <paramref name="seed"/> in <paramref name="release"/>.</summary>
+        public UiFlow(RulesGame game, long seed, string? release, UserSettings settings)
+        {
+            _game = game ?? throw new ArgumentNullException(nameof(game));
+            _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            Seed = seed;
+            Release = release;
+            RunLabel = RunText.Label(seed, release);
+            TaskPanelOn = settings.TaskPanel;
+            Guide = settings.Guide;
+            _game.Emitted += OnEvent;
+            Open(Dialog.Start);
+        }
+
+        /// <summary>The run's rules.</summary>
+        public RulesGame Game => _game;
+
+        /// <summary>The seed.</summary>
+        public long Seed { get; }
+
+        /// <summary>The release, or null.</summary>
+        public string? Release { get; }
+
+        /// <summary>"seed 42, release v2.0".</summary>
+        public string RunLabel { get; }
+
+        /// <summary>The open dialog.</summary>
+        public Dialog Dialog { get; private set; }
+
+        /// <summary>The message line (the only place a rules <c>say</c> shows).</summary>
+        public MessageLog Messages { get; } = new MessageLog();
+
+        /// <summary>The task panel is shown (T toggles; stored).</summary>
+        public bool TaskPanelOn { get; private set; }
+
+        /// <summary>Guide me: numbers on the route and markers above the stations (stored).</summary>
+        public bool Guide { get; private set; }
+
+        /// <summary>The summary shown, or null.</summary>
+        public SummaryModel? Summary { get; private set; }
+
+        /// <summary>The report once the run ended, or null.</summary>
+        public ReportModel? Report { get; private set; }
+
+        /// <summary>
+        /// True while a dialog is open. main.js: <c>running = started &amp;&amp; !ui.open</c>: the world then passes dt = 0 to
+        /// <c>Game.Update</c> (clocks and the death sequence stop behind an overlay) and ignores movement and play keys.
+        /// The rules' own <c>Paused</c> (question, summary) is left to the rules.
+        /// </summary>
+        public bool BlocksPlay => Dialog != Dialog.None;
+
+        /// <summary>Raised when the player asks for a new run: same seed (restart) or a new one (null).</summary>
+        public event Action<long?>? RunRequested;
+
+        /// <summary>Raised when Start is pressed on the start screen.</summary>
+        public event Action? Started;
+
+        /// <summary>The question card now, or null when no question is open.</summary>
+        public QuestionModel? Question => _question == null ? null : QuestionModel.Of(_question, _picked, _answer);
+
+        /// <summary>The inventory now.</summary>
+        public InventoryModel Inventory => InventoryModel.Of(_game);
+
+        /// <summary>The task panel now (with Guide-me numbers when on); <paramref name="position"/> adds the hint.</summary>
+        public TaskPanelView TaskPanelNow(FloorPoint? position = null) => TaskPanelView.Of(TaskPanel.Model(_game, position, Guide));
+
+        /// <summary>The Guide-me labels of the stations (for the world's markers); empty when Guide me is off.</summary>
+        public IReadOnlyList<GuideLabel> GuideLabels => Guide ? TaskPanel.GuideLabels(_game) : new List<GuideLabel>();
+
+        /// <summary>The SCADA view now.</summary>
+        public ScadaView ScadaNow => ScadaView.Of(Scada.Model(_game));
+
+        /// <summary>The pause screen now.</summary>
+        public PauseModel PauseNow => PauseModel.Of(_game, RunLabel);
+
+        /// <summary>The start screen.</summary>
+        public StartModel StartNow => StartModel.Of(_game.Pool, Seed, Release);
+
+        /// <summary>The run has finished and the report waits for its delay (<see cref="GameOverReportDelaySeconds"/>, <see cref="TimeUpReportDelaySeconds"/>).</summary>
+        public bool ReportPending => _pendingReport != null;
+
+        /// <summary>Count down the message line, the summary delay and the report delay.</summary>
+        public void Tick(double dt)
+        {
+            Messages.Tick(dt);
+            if (_pendingReport is { } report)
+            {
+                _reportDelay -= Math.Max(0, dt);
+                if (_reportDelay <= 0)
+                {
+                    ShowReport(report);
+                }
+            }
+            if (_pendingSummary is { } pending)
+            {
+                _summaryDelay -= Math.Max(0, dt);
+                if (_summaryDelay <= 0 && (Dialog == Dialog.None || Dialog == Dialog.Question))
+                {
+                    _pendingSummary = null;
+                    CloseQuestionIfOpen();
+                    Summary = SummaryModel.Of(pending.Kase, pending.Result, _game.CaseIndex >= _game.Cases.Count - 1);
+                    Open(Dialog.Summary);
+                }
+            }
+        }
+
+        /// <summary>Start: close the start screen and play.</summary>
+        public void Start()
+        {
+            if (Dialog != Dialog.Start)
+            {
+                return;
+            }
+            Open(Dialog.None);
+            Started?.Invoke();
+        }
+
+        /// <summary>I: open or close the inventory (only in play or from itself).</summary>
+        public void ToggleInventory()
+        {
+            if (Dialog == Dialog.Inventory)
+            {
+                Open(Dialog.None);
+            }
+            else if (Dialog == Dialog.None && !_game.Finished && !_game.Dying)
+            {
+                Open(Dialog.Inventory);
+            }
+        }
+
+        /// <summary>A card of the inventory was clicked: the rules equip or remove it.</summary>
+        public void PickItem(string id)
+        {
+            if (Dialog == Dialog.Inventory)
+            {
+                _game.ToggleItem(id);
+            }
+        }
+
+        /// <summary>E on the kiosk's screen opens the full view; E or Esc closes it.</summary>
+        public void ToggleScada()
+        {
+            if (Dialog == Dialog.Scada)
+            {
+                Open(Dialog.None);
+            }
+            else if (Dialog == Dialog.None && !_game.Finished)
+            {
+                Open(Dialog.Scada);
+            }
+        }
+
+        /// <summary>Answer the open question with option <paramref name="index"/> (once).</summary>
+        public void AnswerQuestion(int index)
+        {
+            if (Dialog != Dialog.Question || _question == null || _answer != null || index < 0 || index >= _question.Options.Count)
+            {
+                return;
+            }
+            _picked = index;
+            _answer = _game.Answer(index);
+        }
+
+        /// <summary>1-4 while a question is open: the option of the key, if any.</summary>
+        public void AnswerKey(int number)
+        {
+            if (_question != null && QuestionModel.IndexOfKey(number, _question.Options.Count) is { } index)
+            {
+                AnswerQuestion(index);
+            }
+        }
+
+        /// <summary>Continue after the answer: the rules close the question and move on.</summary>
+        public void ContinueQuestion()
+        {
+            if (Dialog == Dialog.Question && _answer != null)
+            {
+                CloseQuestionIfOpen();
+                Open(Dialog.None);
+            }
+        }
+
+        /// <summary>Continue on the summary: the rules start the next case (or end the run).</summary>
+        public void ContinueSummary()
+        {
+            if (Dialog != Dialog.Summary)
+            {
+                return;
+            }
+            Summary = null;
+            Open(Dialog.None);
+            _game.NextCase();
+        }
+
+        /// <summary>Esc: closes inventory and SCADA, opens or closes the pause screen.</summary>
+        public void Escape()
+        {
+            switch (Dialog)
+            {
+                case Dialog.Inventory:
+                case Dialog.Scada:
+                    Open(Dialog.None);
+                    break;
+                case Dialog.Pause:
+                    Open(Dialog.None);
+                    break;
+                case Dialog.None when !_game.Finished:
+                    Open(Dialog.Pause);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// A UI key from the world's one input layer (<c>GameActions.UiKeyPressed</c>, T-338), as main.js's keydown:
+        /// Esc closes inventory, SCADA or pause, or pauses; I opens or closes the inventory (not while dying or
+        /// finished); T switches the task panel and says so; E closes the SCADA view; 1-4 answer the open question.
+        /// <see cref="UiKey.Mute"/> belongs to the sound (<c>UiRoot</c>). Returns true when the key was used.
+        /// </summary>
+        public bool Command(UiKey key, int number = 0)
+        {
+            switch (key)
+            {
+                case UiKey.Number when Dialog == Dialog.Question:
+                    AnswerKey(number);
+                    return true;
+                case UiKey.Pause:
+                    Escape();
+                    return true;
+                case UiKey.TaskPanel when Dialog != Dialog.Start:
+                    ToggleTaskPanel();
+                    Say(TaskPanelOn ? "Task panel on (T)." : "Task panel off (T).");
+                    return true;
+                case UiKey.Inventory when Dialog == Dialog.None || Dialog == Dialog.Inventory:
+                    var open = Dialog;
+                    ToggleInventory();
+                    return Dialog != open;
+                case UiKey.Interact when Dialog == Dialog.Scada:
+                    ToggleScada();
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>T: show or hide the task panel (stored).</summary>
+        public void ToggleTaskPanel() => TaskPanelOn = _settings.ToggleTaskPanel();
+
+        /// <summary>Guide me on or off (stored).</summary>
+        public void SetGuide(bool on)
+        {
+            _settings.Guide = on;
+            Guide = on;
+        }
+
+        /// <summary>Restart this route (same seed) from the pause screen or the report.</summary>
+        public void Restart() => RunRequested?.Invoke(Seed);
+
+        /// <summary>A new random route.</summary>
+        public void NewRoute() => RunRequested?.Invoke(null);
+
+        /// <summary>Say something on the message line from the UI (e.g. "Sound off (M).").</summary>
+        public void Say(string text, string kind = "info", double seconds = 2) =>
+            Messages.Add(text, kind, seconds, StationNumber());
+
+        /// <inheritdoc/>
+        public void Dispose() => _game.Emitted -= OnEvent;
+
+        private void OnEvent(GameEvent e)
+        {
+            switch (e.Name)
+            {
+                case "say":
+                    Messages.Add(e.Args[0] as string ?? "", e.Args.Count > 1 ? e.Args[1] as string : null,
+                        e.Args.Count > 2 && e.Args[2] is double s ? s : (double?)null, StationNumber());
+                    break;
+                case "question":
+                    if (e.Args.Count > 0 && e.Args[0] is ChooseStep step)
+                    {
+                        _question = step;
+                        _picked = null;
+                        _answer = null;
+                        Open(Dialog.Question);
+                    }
+                    break;
+                case "caseDone":
+                    _pendingSummary = (e.Arg<Case>(0), e.Arg<CaseResult>(1));
+                    _summaryDelay = SummaryDelaySeconds;
+                    break;
+                case "finished":
+                    _pendingSummary = null;
+                    _question = null;
+                    Messages.Freeze();
+                    Summary = null;
+                    var report = e.Arg<HvGame.Rules.Report>(0);
+                    // main.js: let the last electrocution play and fade out, or show the time-out message, first.
+                    var delay = report.GameOver ? GameOverReportDelaySeconds : report.TimeUp ? TimeUpReportDelaySeconds : 0;
+                    if (delay > 0)
+                    {
+                        _pendingReport = report;
+                        _reportDelay = delay;
+                        if (Dialog == Dialog.Question || Dialog == Dialog.Summary)
+                        {
+                            Open(Dialog.None);
+                        }
+                    }
+                    else
+                    {
+                        ShowReport(report);
+                    }
+                    break;
+            }
+        }
+
+        private void ShowReport(HvGame.Rules.Report report)
+        {
+            _pendingReport = null;
+            Report = ReportModel.Of(report, RunLabel);
+            Open(Dialog.Report);
+        }
+
+        private void CloseQuestionIfOpen()
+        {
+            if (_question != null && _answer != null)
+            {
+                _question = null;
+                _picked = null;
+                _answer = null;
+                _game.CloseQuestion();
+            }
+        }
+
+        private void Open(Dialog dialog) => Dialog = dialog;
+
+        private int StationNumber() => _game.Finished ? 0 : Math.Min(_game.CaseIndex, _game.Cases.Count - 1) + 1;
+    }
+}
