@@ -9,7 +9,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
 | 1.1.0 | three.js + FastAPI server | browser, desktop | in development (T-313 to T-317): version 1 with the safety assistant (blue flame); served by its own FastAPI app (`main.py --app`, Render), not on GitHub Pages ([design and deployment](deploy-v11.md)) |
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
-| 3 | Godot | desktop, then VR (Quest) | planned ([plan](godot-v3-plan.md), waiting for approval; [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
+| 3 | Godot | desktop, then VR (Quest) | in development: playable from CI builds with the 7 station types of release v2.0 (`godot/`), not released yet; the other stations follow in 3.0.x and VR in 3.1.0 ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop and Meta Quest | backlog (T-284) |
 | 5 | Unreal Engine | desktop and VR | backlog (T-285) |
 
@@ -26,7 +26,7 @@ not in game code. A folder is created when its version's work starts; frozen ver
 |---|---|---|---|
 | 1 (three.js) | browser, desktop (VR via WebXR later) | `web/` (also the dashboard, the exported `cases.json` and the CC0 assets the other clients copy) | no build step; Pages |
 | 2 (Unity WebGL) | browser, desktop | `unity/`; frozen build in `builds/v2.0.0/` | `unity.yml` (frozen) |
-| 3 (Godot) | Windows desktop, then Quest and PC VR | `godot/` (planned, M0) | `godot.yml` (planned) |
+| 3 (Godot) | Windows desktop, then Quest and PC VR | `godot/` | `godot.yml` |
 | 4 (Unity native) | desktop and Meta Quest | `unity_native/` (later) | its own workflow |
 | 5 (Unreal) | desktop and VR | `unreal/` (later) | its own workflow |
 
