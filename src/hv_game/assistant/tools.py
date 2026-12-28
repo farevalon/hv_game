@@ -83,11 +83,23 @@ def run_report_text(context: Context) -> str:
     return "\n".join(lines)
 
 
+EMERGENCY_PREFIX = "Emergency: "
+"""The game titles an emergency ``Emergency: <title>`` (web/js/game.js), the pool by its bare title."""
+
+
 def withheld_case(knowledge: dict, context: Context) -> str:
-    """The id of the station being played (phase play), whose safety-basis excerpts are withheld; else ""."""
-    if context.phase != "play" or not context.current_station:
+    """The id of the station being played (phase play), whose safety-basis excerpts are withheld; else "".
+
+    The context's ``current_case`` (the pool id) wins; without it the title is looked up, with the game's
+    ``Emergency: `` prefix removed, so an older client still gets its station withheld.
+    """
+    if context.phase != "play":
         return ""
-    return knowledge.get("case_ids", {}).get(context.current_station.strip(), "")
+    if context.current_case:
+        return context.current_case
+    title = context.current_station.strip()
+    title = title.removeprefix(EMERGENCY_PREFIX).strip()
+    return knowledge.get("case_ids", {}).get(title, "") if title else ""
 
 
 WITHHELD_NOTE = (

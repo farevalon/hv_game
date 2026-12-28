@@ -107,6 +107,22 @@ test("in play the context never holds the current station's steps, answers or re
   for (const secret of secretsOf(game.cases[1])) if (secret.length > 12) assert.ok(!text.includes(secret), `next station leaks: ${secret}`);
 });
 
+test("in play the context names the current case by id, also during an emergency", () => {
+  const game = makeGame();
+  assert.equal(runContext(game, "play").current_case, "C07");
+  assert.equal(runContext(game, "between_stations").current_case, "");
+  // An emergency run: E04 is inserted after EMERGENCY_AFTER stations; its title reads "Emergency: ...".
+  const cases = ["C07", "C01", "C03"].map((id) => POOL.cases.find((c) => c.id === id));
+  const stations = cases.map((kase, i) => ({ live: [], targets: {}, approach: { x: i * 5, z: 0 } }));
+  const emergency = POOL.emergencies.find((e) => e.id === "E04");
+  const run = new Game({ pool: POOL, cases, stations, seed: 1, start: { x: 0, z: 8 }, emergency, emergencyStation: { live: [], targets: {}, approach: { x: 0, z: -5 } } });
+  run.caseIndex = run.emergencyIndex;
+  const ctx = runContext(run, "play");
+  assert.equal(ctx.current_station, `Emergency: ${emergency.title}`);
+  assert.equal(ctx.current_case, "E04");
+  assert.match(ctx.current_case, /^[CE]\d{2}$/, "matches the server's Context pattern");
+});
+
 test("between stations the finished station is complete, the next one absent; the report has all", () => {
   const game = makeGame();
   game.results[0].completed = true;

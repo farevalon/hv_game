@@ -97,6 +97,27 @@ def test_emergency_sections_are_tagged_by_title(knowledge):
     assert all(not any(i.startswith("C3") for i in c["cases"]) for c in knowledge.data["chunks"])  # C37.2 is no case
 
 
+def test_emergencies_are_withheld_by_case_id_and_prefixed_title(knowledge):
+    """The game titles an emergency "Emergency: <title>" (game.js); runContext sends current_case (T-322 F-A)."""
+    from hv_game.assistant.tools import withheld_case
+
+    title = f"Emergency: {_case_title(knowledge, 'E04')}"  # what flameoffer.js sends as current_station
+    query = "fire smoke 460 V panel CO2 extinguisher"
+    assert "(E04)" in _search(knowledge, Context(phase="between_stations"), query)
+    for context in (
+        Context(phase="play", current_station=title, current_case="E04"),  # the browser's context since T-322
+        Context(phase="play", current_station=title),  # fallback: the title without the prefix
+    ):
+        assert withheld_case(knowledge.data, context) == "E04"
+        play = _search(knowledge, context, query)
+        assert "(E04)" not in play and "withheld until the station is finished" in play
+    assert withheld_case(knowledge.data, Context(phase="report", current_case="E04")) == ""
+    assert withheld_case(knowledge.data, Context(phase="play", current_station="Emergency: nothing")) == ""
+    for bad in ("E4", "X01", "C12; drop", "c12", "E001"):
+        with pytest.raises(ValidationError):
+            Context(phase="play", current_case=bad)
+
+
 def test_pool_value_tool_gives_exact_values(knowledge):
     tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, Context(), SourceList())}
     value = tools["get_pool_value"]

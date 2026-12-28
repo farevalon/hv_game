@@ -153,6 +153,17 @@ def test_answer_local(knowledge, web):
     assert KEY not in response.text
 
 
+def test_play_context_with_current_case_is_accepted(knowledge, web):
+    """The browser's play context names the case by id (T-322); the server's Context accepts it, bounded."""
+    context = {"phase": "play", "current_station": "Emergency: Smoke from a 460 V panel", "current_case": "E04"}
+    ok = make_client(knowledge, web).post("/api/assistant", json={"question": "Why?", "context": context})
+    assert ok.status_code == 200
+    bad = make_client(knowledge, web).post(
+        "/api/assistant", json={"question": "Why?", "context": {**context, "current_case": "E04 or anything"}}
+    )
+    assert bad.status_code == 422
+
+
 def test_access_code_required_remotely(knowledge, web):
     client = make_client(knowledge, web, host="trainer.example.com", client=("203.0.113.5", 1), access_code=CODE)
     status = client.get("/api/assistant/status").json()

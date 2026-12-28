@@ -35,6 +35,38 @@ def test_real_knowledge_has_the_safety_basis_and_pool_values(pool):
     assert data["pool"]["heights"]["live_part_min_height_m"] == 3.0
 
 
+GENERAL_ONLY = {
+    "C01": "1. Approach zones",
+    "C03": "6. Instrument transformers",
+    "C05": "3. PPE and tools",
+    "C07": "4. The five safety rules",
+    "C08": "7. Proving the voltage detector",
+    "C09": "9. Access to restricted electrical areas",
+}
+"""Cases covered only by general sections of docs/safety-basis.md (the standard, not the station's solution): they
+need no tagged chunk, so nothing is withheld while they are played (knowledge.py docstring)."""
+
+
+def test_every_emergency_and_dedicated_case_section_is_tagged(pool):
+    """In play the agent withholds the chunks tagged with the station's id (T-322): every emergency and every case
+    with its own section must have at least one, so a heading that names neither id nor title is caught."""
+    data = kb.knowledge(pool)
+    tagged = {case_id for chunk in data["chunks"] for case_id in chunk["cases"]}
+    ids = {case.id for case in [*pool.cases, *pool.emergencies]}
+    assert set(GENERAL_ONLY) <= ids
+    missing = sorted(ids - set(GENERAL_ONLY) - tagged)
+    assert not missing, f"no safety-basis chunk tagged with {missing}: name the id in its section heading"
+    assert {e.id for e in pool.emergencies} <= tagged
+    by_title = {c["title"]: c["cases"] for c in data["chunks"]}
+    for title, case_id in [
+        ("Emergencies > Feeder protection trip (earth fault, E02)", "E02"),
+        ("Emergencies > SF6 low-pressure alarm (24 kV gas-insulated switchgear, E03)", "E03"),
+        ("Emergencies > Fire or smoke in a 460 V LV panel (E04)", "E04"),
+        ("8. Rescuing a person in contact with a live part (C10)", "C10"),
+    ]:
+        assert case_id in by_title[title], title
+
+
 def test_knowledge_never_holds_case_answers(pool):
     """Steps, questions and explanations reach the agent only through the report of a finished station."""
     text = json.dumps(kb.knowledge(pool)["pool"], ensure_ascii=False)

@@ -236,8 +236,11 @@ Invariants that span files:
   common mistake (Node test); the server's models reject other fields and the system prompt forbids the solution.
   docs/safety-basis.md has per-case sections, so `knowledge.tag_cases` tags each chunk with the pool ids it names
   (or whose title heads it) and in play `search_safety_basis` withholds the current station's chunks with a note
-  (title -> id via `case_ids`). Guaranteed: no excerpt naming the current case; general text naming no case stays
-  searchable, so name the case id in a safety-basis section that holds a station's procedure or wrong answers.
+  (by the context's `current_case` id, which `runContext` sends because an emergency's title reads "Emergency: ...";
+  fallback title -> id via `case_ids`, prefix removed). Guaranteed: no excerpt naming the current case; general text
+  naming no case stays searchable, so name the case id in a safety-basis section that holds a station's procedure or
+  wrong answers (a pytest test requires a tagged chunk for every emergency and every case outside its
+  general-only allow-list).
   The panel opens during play only through the flame (E), otherwise from the case summary and the report; the clocks
   stop while it is open (`ui.open`).
 

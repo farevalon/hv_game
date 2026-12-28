@@ -48,6 +48,8 @@ class Context(_Strict):
 
     phase: Literal["play", "between_stations", "report"] = "between_stations"
     current_station: Short = ""
+    current_case: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^([CE]\d{2})?$")] = ""
+    """The pool id of the station being played (``C12``, ``E04``); the agent withholds its excerpts by this id."""
     failure: Failure | None = None
     run: list[StationResult] = Field(default_factory=list, max_length=8)
 

@@ -40,8 +40,9 @@ flowchart LR
   recommendation (`web/js/flameoffer.js runContext`, checked by a Node test); the server rejects any other field
   (`extra="forbid"`), and the system prompt forbids giving the solution. `docs/safety-basis.md` has sections per
   case (procedures and common wrong answers, e.g. C12 or E04): every chunk is tagged with the case ids it names, or
-  whose title heads it, and during play the search leaves out the chunks of the station being played and tells the
-  model they are withheld until the station is finished. General text that names no case stays searchable.
+  whose title heads it, and during play the search leaves out the chunks of the station being played (named by its
+  case id in the context, also during an emergency) and tells the model they are withheld until the station is
+  finished. General text that names no case stays searchable.
 - Legal, medical and site-specific questions are referred to professionals (112 in an emergency).
 - Prompt rules can be bypassed by a determined user; the assistant is a training aid, not an authority.
 

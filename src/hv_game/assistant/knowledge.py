@@ -13,10 +13,10 @@ What the agent can and cannot see of a case:
   only through the game's report (``get_run_report``).
 - ``docs/safety-basis.md`` itself has per-case sections (procedures and common wrong answers, e.g. for C11, C12 and
   E04). Each chunk is tagged with the pool ids it names (``C12``) or whose title is its heading (``cases``), and
-  in play ``search_safety_basis`` withholds the chunks tagged with the station being played (``case_ids`` maps
-  the game's station title to its id). General text that names no case (e.g. the thermography basics) stays
-  searchable: it is the standard, not the station's solution, so the guarantee is "no excerpt that names the
-  current case", not "nothing related to it".
+  in play ``search_safety_basis`` withholds the chunks tagged with the station being played (the context's
+  ``current_case`` id; ``case_ids`` maps a bare station title to its id as a fallback). General text that names
+  no case (e.g. the thermography basics) stays searchable: it is the standard, not the station's solution, so the
+  guarantee is "no excerpt that names the current case", not "nothing related to it".
 """
 
 from __future__ import annotations

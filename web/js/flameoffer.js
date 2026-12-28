@@ -83,6 +83,8 @@ function clip(text, n) {
  * The run context for the assistant (POST /api/assistant `context`). phase: "play" (via the flame),
  * "between_stations" (case summary) or "report". In play the current station is named and only its mistakes so far
  * are sent (no steps, recommendation or common mistake); between stations the just-finished one is complete.
+ * current_case is the station's pool id (C12, E04): an emergency's title reads "Emergency: ..." in the game, so the
+ * server withholds by id, not by title.
  */
 export function runContext(game, phase, failure = null) {
   const finished = phase === "report" || game.finished ? game.cases.length : phase === "between_stations" ? game.caseIndex + 1 : game.caseIndex;
@@ -107,6 +109,7 @@ export function runContext(game, phase, failure = null) {
   return {
     phase,
     current_station: playing ? clip(game.results[game.caseIndex].title, 160) : "",
+    current_case: playing ? game.results[game.caseIndex].id : "", // the server withholds this case's excerpts by id
     failure,
     run: run.slice(-8),
   };
