@@ -120,6 +120,22 @@ namespace HvGame.RuntimeTests
             AssertThat(Count(Performance.Monitor.ObjectResourceCount)).IsLessEqual(resources);
         }
 
+        /// <summary>T-399: the materials of fire, arc and lamps are drawn before anything happens, and the warm-up goes away.</summary>
+        [TestCase]
+        public async Task TheWarmUpDrawsEveryMaterialAndLeaves()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            var camera = main.World!.Rig.Camera;
+            WarmUp? Now() => camera.GetChildren().OfType<WarmUp>().FirstOrDefault(w => !w.IsQueuedForDeletion());
+            AssertThat(Now()).IsNotNull();
+            AssertThat(Now()!.Count).IsGreater(20);
+            for (var i = 0; i < 600 && Now() != null; i++)
+            {
+                await RuntimeWorld.PhysicsFrames(1);
+            }
+            AssertThat(Now()).IsNull();
+        }
+
         private static void Strike(WorldRoot world)
         {
             var game = world.Run.Game;

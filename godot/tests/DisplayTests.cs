@@ -74,7 +74,7 @@ public class DisplayTests
     public void AFastComputerGetsTheWindowsResolution(bool vsync, bool measures)
     {
         var picture = At(1080);
-        var changes = Play(picture, new Computer(8, 1, 4, vsync, measures), 60);
+        var changes = Play(picture, new Computer(8, 1, 4, vsync, measures), 120);
         Assert.That(picture.Scale, Is.EqualTo(1));
         Assert.That(changes, Has.Count.EqualTo(picture.Steps.Count - 1));
         Assert.That(changes.Zip(changes.Skip(1), (a, b) => b.At - a.At), Is.All.GreaterThanOrEqualTo(PictureScale.RaiseAfterS));
@@ -87,8 +87,8 @@ public class DisplayTests
         var picture = At(1080, last: 1080);
         var changes = Play(picture, new Computer(70, 4, 8, Measures: measures), 60); // about 35 ms at 720 lines
         Assert.That(picture.Scale, Is.EqualTo(picture.Steps[^1]));
-        Assert.That(changes.Zip(changes.Skip(1), (a, b) => b.At - a.At), Is.All.GreaterThanOrEqualTo(PictureScale.LowerAfterS));
-        Assert.That(changes[^1].At, Is.LessThan(20));
+        Assert.That(changes.Zip(changes.Skip(1), (a, b) => b.At - a.At), Is.All.GreaterThanOrEqualTo(PictureScale.LowerAfterS - 0.001));
+        Assert.That(changes[^1].At, Is.LessThan(8), "soon");
     }
 
     [TestCase(true, true)]
@@ -97,14 +97,14 @@ public class DisplayTests
     [TestCase(false, false)]
     public void InBetweenItSettlesAndKeepsTheFrameRate(bool vsync, bool measures)
     {
-        var pc = new Computer(24, 2, 6, vsync, measures); // 26 ms at 1080 lines, 12.7 ms at 720
+        var pc = new Computer(18, 2, 6, vsync, measures); // 20 ms at 1080 lines, 10 ms at 720
         foreach (var last in new int?[] { null, 1080 })
         {
             var picture = At(1080, last: last);
             Play(picture, pc, 120);
             var later = Play(picture, pc, 600);
-            Assert.That(pc.Frame(picture.Scale).Ms, Is.LessThanOrEqualTo(1.03 * 1000 / PictureScale.TargetFps));
-            Assert.That(later, Has.Count.LessThanOrEqualTo(measures ? 0 : 2), "it does not swing"); // unmeasured: one more try
+            Assert.That(pc.Frame(picture.Scale).Ms, Is.LessThanOrEqualTo(1.01 * picture.FrameMs));
+            Assert.That(later, Has.Count.LessThanOrEqualTo(measures ? 0 : 4), "it does not swing"); // unmeasured: two tries, up and down
             Assert.That(Play(picture, pc, 1200), Is.Empty, "a step that failed twice is not tried again");
         }
     }
@@ -112,7 +112,7 @@ public class DisplayTests
     [Test]
     public void AStepThatFailedTwiceIsLeftAlone()
     {
-        var pc = new Computer(24, 2, 6, Measures: false);
+        var pc = new Computer(18, 2, 6, Measures: false);
         var picture = At(1080);
         Play(picture, pc, 600);
         var settled = picture.Scale;
@@ -160,8 +160,52 @@ public class DisplayTests
         var picture = At(1080, last: 1080);
         for (var i = 0; i < 3000; i++)
         {
-            Assert.That(picture.Frame(i % 300 == 200 ? 400 : 16.7, 12.5, true), Is.False);
+            Assert.That(picture.Frame(i % 300 == 200 ? 400 : 16.7, 15.5, true), Is.False);
         }
+    }
+
+    /// <summary>T-399: about every eighth frame late, 53 frames a second on average, is the user's jerky picture.</summary>
+    [TestCase(8, true)]
+    [TestCase(200, false)]
+    public void AFewLateFramesAreTooMany(int oneIn, bool goesDown)
+    {
+        var picture = At(1080, last: 1080);
+        var changed = false;
+        for (var i = 1; i < 600; i++)
+        {
+            changed |= picture.Frame(i % oneIn == 0 ? 33.4 : 16.7, 16, true);
+        }
+        Assert.That(changed, Is.EqualTo(goesDown));
+        Assert.That(picture.Scale < 1, Is.EqualTo(goesDown));
+    }
+
+    [TestCase(60, 16.67)]
+    [TestCase(59.95, 16.68)]
+    [TestCase(75, 13.33)]
+    [TestCase(120, 16.67)]
+    [TestCase(144, 13.89)]
+    [TestCase(30, 33.33)]
+    [TestCase(-1, 16.67)]
+    public void TheFrameTimeFollowsTheScreen(double hertz, double ms) => Assert.That(PictureScale.FrameFor(hertz), Is.EqualTo(ms).Within(0.01));
+
+    [Test]
+    public void TheMomentsExplainASlowFrame()
+    {
+        var moments = new PlayMoments();
+        PlayMoment Frame(double ms = 10, bool play = true, bool dying = false, int lines = 720, int quality = 1, int collections = 0) =>
+            moments.Of(ms, play, dying, lines, quality, collections);
+        Assert.That(Frame(), Is.EqualTo(PlayMoment.Start));
+        Frame(PlayMoments.StartS * 1000);
+        Assert.That(Frame(), Is.EqualTo(PlayMoment.None));
+        Frame(play: false);
+        Frame(play: false, quality: 2);
+        Assert.That(Frame(quality: 2), Is.EqualTo(PlayMoment.Dialog | PlayMoment.Quality));
+        Frame(1000, quality: 2);
+        Assert.That(Frame(quality: 2, lines: 777, collections: 1), Is.EqualTo(PlayMoment.Resolution | PlayMoment.Garbage));
+        Frame(1000, quality: 2, lines: 777, collections: 1);
+        Assert.That(Frame(quality: 2, lines: 777, collections: 1, dying: true), Is.EqualTo(PlayMoment.Death));
+        Assert.That(PlayMoments.Words(PlayMoment.Death | PlayMoment.Resolution), Is.EqualTo("3D resolution changed, death sequence"));
+        Assert.That(PlayMoments.Words(PlayMoment.None), Is.EqualTo("nothing special"));
     }
 
     [Test]
@@ -172,7 +216,7 @@ public class DisplayTests
         {
             for (var i = 0; i < n; i++)
             {
-                stats.Add(ms, play, tool, 720);
+                stats.Add(ms, play, tool, 720, 1000 / 60.0, ms == 60 ? PlayMoment.Death : PlayMoment.None);
             }
         }
         Frames(1, 10, null);
@@ -192,8 +236,8 @@ public class DisplayTests
         Assert.That(stats.WorstAfterToolMs, Is.EqualTo(35));
         Assert.That(stats.SlowestPercentMs, Is.EqualTo(20.25));
         Assert.That(stats.Line("run", 1920, 1080, "automatic", "medium"), Is.EqualTo(
-            "[Display] run: window 1920x1080, 3D 1280x720 (automatic), quality medium; 97.8 fps, 1 % slower than 20.3 ms, worst 60.0 ms, worst after a tool change 35.0 ms (1098 frames)"));
-        stats.Add(10, true, "detector", 864);
+            "[Display] run: window 1920x1080, 3D 1280x720 (automatic), quality medium; 97.8 fps, 0.3 % late, 1 % slower than 20.3 ms, worst 60.0 ms at 13 s (death sequence), worst after a tool change 35.0 ms (1098 frames)"));
+        stats.Add(10, true, "detector", 864, 1000 / 60.0);
         Assert.That(stats.Line("quit", 1920, 1080, "automatic", "medium"), Does.Contain("3D 1280x720 to 1536x864"));
         stats.Reset();
         Assert.That((stats.Frames, stats.WorstMs, stats.SlowestPercentMs), Is.EqualTo((0, 0.0, 0.0)));
@@ -202,12 +246,12 @@ public class DisplayTests
     [Test]
     public void AFrameAllocatesNothing()
     {
-        var (stats, picture) = (new PlayStats(), At(1080));
+        var (stats, picture, moments) = (new PlayStats(), At(1080), new PlayMoments());
         void Frames(int n)
         {
             for (var i = 0; i < n; i++)
             {
-                stats.Add(16, true, "detector", 720);
+                stats.Add(16, true, "detector", 720, 16.7, moments.Of(16, true, false, 720, 1, 0));
                 picture.Frame(16, 20, true);
             }
         }
