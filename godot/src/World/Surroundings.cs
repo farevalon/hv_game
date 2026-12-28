@@ -20,17 +20,17 @@ namespace HvGame.World
         /// <summary>Width of the gravel road from the gate, metres.</summary>
         public const double RoadW = 4.6;
 
-        /// <summary>Side of a square of the grass with its own colour, of a tile of its texture, and of a tile of its patches, metres.</summary>
-        public const double CellM = 5, GrassTileM = 3.2, PatchTileM = 37;
+        /// <summary>Side of a square of the grass with its own colour beside the section, how slowly the squares grow away from it, and side of a tile of the texture, metres.</summary>
+        public const double CellM = 1.8, CellGrowthM = 14, GrassTileM = 3.2;
 
-        /// <summary>Side of the grass texture and of the patches' picture, px.</summary>
-        public const int GrassSize = 512, PatchSize = 128;
+        /// <summary>Side of the grass texture, px.</summary>
+        public const int GrassSize = 512;
 
-        /// <summary>Mean linear brightness of the two textures: the colours below are divided by them.</summary>
-        public const double GrassMean = 0.55, PatchMean = 0.85;
+        /// <summary>Mean linear brightness of the texture: the colours below are divided by it.</summary>
+        public const double GrassMean = 0.55;
 
         /// <summary>The grass's own colour, sRGB: green, and dry in places (`SceneLightTests` compares it with the gravel).</summary>
-        public const uint Grass = 0x647343, DryGrass = 0x7c7650;
+        public const uint Grass = 0x647343, DryGrass = 0x7c7650, FreshGrass = 0x5b7a3a;
 
         /// <summary>Trees stay this far from the middle of the 24 kV line, the 110 kV line and the road, metres.</summary>
         public const double Clear24M = 7, Clear110M = 14, ClearRoadM = 6;
@@ -110,36 +110,70 @@ namespace HvGame.World
         /// <summary>Adds the grass to <paramref name="mesh"/>, with patches of dry grass.</summary>
         public void DrawGrass(SceneryMesh mesh)
         {
+            // The same lines through all fields: no gap where two of them meet. Close to the section they are close together.
+            var (left, right, rim, far) = (_gateX - RoadW / 2, _gateX + RoadW / 2, _half + GravelRimM, SiteDimensions.SurroundingsM / 2);
+            var (xs, zs) = (Lines(-far, -rim, left, right, rim, far), Lines(-far, -rim, rim, far));
             foreach (var f in Fields)
             {
-                var (nx, nz) = ((int)Math.Ceiling((f.X1 - f.X0) / CellM), (int)Math.Ceiling((f.Z1 - f.Z0) / CellM));
+                var (x, z) = (xs.Where(v => v >= f.X0 && v <= f.X1).ToList(), zs.Where(v => v >= f.Z0 && v <= f.Z1).ToList());
                 var first = mesh.Vertices.Count;
-                for (var i = 0; i <= nx; i++)
+                foreach (var atX in x)
                 {
-                    for (var k = 0; k <= nz; k++)
+                    foreach (var atZ in z)
                     {
-                        var (x, z) = (f.X0 + (f.X1 - f.X0) * i / nx, f.Z0 + (f.Z1 - f.Z0) * k / nz);
-                        mesh.Corner(new Vector3((float)x, (float)GrassY, (float)z), Vector3.UnitY, GrassAt(x, z) / (float)(GrassMean * PatchMean),
-                            new Vector2((float)(x / GrassTileM), (float)(z / GrassTileM)));
+                        // The texture is stretched a little here and squeezed there, so that its tiles do not line up.
+                        var (u, v) = (atX + 1.1 * (Noise(atX / 8, atZ / 8, 54) - 0.5), atZ + 1.1 * (Noise(atX / 8, atZ / 8, 55) - 0.5));
+                        mesh.Corner(new Vector3((float)atX, (float)GrassY, (float)atZ), Vector3.UnitY, GrassAt(atX, atZ) / (float)GrassMean,
+                            new Vector2((float)(u / GrassTileM), (float)(v / GrassTileM)));
                     }
                 }
-                for (var i = 0; i < nx; i++)
+                for (var i = 0; i + 1 < x.Count; i++)
                 {
-                    for (var k = 0; k < nz; k++)
+                    for (var k = 0; k + 1 < z.Count; k++)
                     {
-                        var a = first + i * (nz + 1) + k;
-                        mesh.Triangle(a, a + 1, a + nz + 2);
-                        mesh.Triangle(a, a + nz + 2, a + nz + 1);
+                        var a = first + i * z.Count + k;
+                        mesh.Triangle(a, a + 1, a + z.Count + 1);
+                        mesh.Triangle(a, a + z.Count + 1, a + z.Count);
                     }
                 }
             }
         }
 
-        /// <summary>The grass's own colour at a place, linear: dry in patches.</summary>
-        private static Vector3 GrassAt(double x, double z)
+        /// <summary>The lines of the grass mesh along one axis: <paramref name="fixedAt"/> and more between them, wider apart far away.</summary>
+        private List<double> Lines(params double[] fixedAt)
         {
-            var dry = Math.Clamp(1.5 * Noise(x / 19, z / 19, 51) + 0.5 * Noise(x / 7, z / 7, 52) - 0.55, 0, 1);
-            return Vector3.Lerp(SceneryMesh.Colour(Grass), SceneryMesh.Colour(DryGrass), (float)dry) * (float)(0.88 + 0.24 * Noise(x / 31, z / 31, 53));
+            var lines = new List<double>();
+            for (var i = 0; i + 1 < fixedAt.Length; i++)
+            {
+                var (from, to) = (fixedAt[i], fixedAt[i + 1]);
+                double Dense(double v) => Math.Abs(v) < _half ? v / CellM // the integral of 1 / the width of a cell
+                    : Math.Sign(v) * (_half / CellM + CellGrowthM / CellM * Math.Log(1 + (Math.Abs(v) - _half) / CellGrowthM));
+                var (a, b) = (Dense(from), Dense(to));
+                var n = Math.Max(1, (int)Math.Ceiling(b - a));
+                lines.Add(from);
+                for (var k = 1; k < n; k++)
+                {
+                    var d = a + (b - a) * k / n;
+                    var near = _half / CellM;
+                    lines.Add(Math.Abs(d) < near ? d * CellM
+                        : Math.Sign(d) * (_half + CellGrowthM * (Math.Exp((Math.Abs(d) - near) * CellM / CellGrowthM) - 1)));
+                }
+            }
+            lines.Add(fixedAt[^1]);
+            return lines;
+        }
+
+        /// <summary>
+        /// The grass's own colour at a place, linear: large dry patches, fresh green ones, and small darker and lighter ones. The
+        /// mean stays close to <see cref="Grass"/>.
+        /// </summary>
+        public static Vector3 GrassAt(double x, double z)
+        {
+            var dry = Math.Clamp(1.5 * Noise(x / 19, z / 19, 51) + 0.7 * Noise(x / 5, z / 5, 52) - 0.62, 0, 1);
+            var fresh = Math.Clamp(2.2 * Noise(x / 11, z / 11, 56) - 1.2, 0, 1) * (1 - dry);
+            var colour = Vector3.Lerp(SceneryMesh.Colour(Grass), SceneryMesh.Colour(DryGrass), (float)dry);
+            colour = Vector3.Lerp(colour, SceneryMesh.Colour(FreshGrass), (float)(0.7 * fresh));
+            return colour * (float)(0.68 + 0.26 * Noise(x / 31, z / 31, 53) + 0.24 * Noise(x / 4.3, z / 4.3, 57) + 0.16 * Noise(x / 2.1, z / 2.1, 58));
         }
 
         /// <summary>
@@ -202,21 +236,6 @@ namespace HvGame.World
             }
             return Scaled(texels, GrassMean);
             static int Wrap(double v) => ((int)Math.Floor(v) % n + n) % n;
-        }
-
-        /// <summary>Soft lighter and darker patches over the grass, as <see cref="PaintGrass"/>, with a mean of <see cref="PatchMean"/>.</summary>
-        public static byte[] PaintPatches()
-        {
-            const int n = PatchSize;
-            var texels = new Vector3[n * n];
-            for (var i = 0; i < texels.Length; i++)
-            {
-                var (x, y) = ((double)(i % n) / n, (double)(i / n) / n);
-                var v = 0.45 * Noise(x * 6, y * 6, 61, 6) + 0.33 * Noise(x * 14, y * 14, 62, 14) + 0.22 * Noise(x * 40, y * 40, 63, 40);
-                var warm = Noise(x * 9, y * 9, 64, 9) - 0.5;
-                texels[i] = new Vector3((float)(1 + 0.14 * warm), 1, (float)(1 - 0.1 * warm)) * (float)(0.62 + 0.76 * v);
-            }
-            return Scaled(texels, PatchMean);
         }
 
         /// <summary>sRGB bytes of linear colours whose mean becomes <paramref name="mean"/> in every channel.</summary>

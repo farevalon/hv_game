@@ -21,6 +21,8 @@ All notable changes to this project are documented here. The format follows
 - T-395: real-looking levers, padlocks, relay, telephone, sealing ends, tubes and bars in place of coloured blocks, door leaves with
   louvres, locks and rating plates, steel profiles on foot plates, even paint, and kiosk boards that no longer overlap. Rules, colliders
   and aim areas are unchanged, and no station needs more draw calls: plain small parts share one material.
+  The grass has patches and a simpler material that takes the same light from all sides, the gravel's tiles do not line up, shade is a
+  little deeper and zinc mirrors more of the sky.
 
 ### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), merged 2026-12-28)
 

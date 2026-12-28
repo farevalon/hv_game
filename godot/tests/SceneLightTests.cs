@@ -37,7 +37,7 @@ public class SceneLightTests
         new object[] { "gravel", Gravel, Colour(0xb8b2a4, Surface.Gravel), 1.0, Rough(Surface.Gravel), Top, Low },
         new object[] { "housing, front", Cabinet, Colour(0xe6e8ea, Surface.PaintedSteel), 1.0, Rough(Surface.PaintedSteel), South, FromSouth },
         new object[] { "housing, side", Cabinet, Colour(0xe6e8ea, Surface.PaintedSteel), 1.0, Rough(Surface.PaintedSteel), East, FromEast },
-        new object[] { "galvanised steel", Galvanised, Fixed(Surface.Galvanised), 0.7, Rough(Surface.Galvanised), South, FromSouth },
+        new object[] { "galvanised steel", Galvanised, Fixed(Surface.Galvanised), 1 - HvGame.World.Surfaces.ZincMetallic, Rough(Surface.Galvanised), South, FromSouth },
         new object[] { "transformer, front", Weathered, Colour(0x7d8c80, Surface.Weathered), 1.0, Rough(Surface.Weathered), South, FromSouth },
         new object[] { "transformer, side", Weathered, Colour(0x7d8c80, Surface.Weathered), 1.0, Rough(Surface.Weathered), East, FromEast },
     };

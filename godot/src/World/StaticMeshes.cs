@@ -151,10 +151,11 @@ namespace HvGame.World
                 foreach (var c in corners)
                 {
                     var edge = Mathf.Min(half.X - Mathf.Abs(c.Local.X), half.Z - Mathf.Abs(c.Local.Y));
+                    var warp = Weathering.Warp(_surface, c.Point);
                     var shade = Weathering.Shade(_surface, c.Point, edge);
                     _vertices.Add(new Vector3(c.Point.X, c.Point.Y, c.Point.Z));
                     _normals.Add(new Vector3(c.Normal.X, c.Normal.Y, c.Normal.Z));
-                    _uvs.Add(new Vector2(c.Uv.X, c.Uv.Y));
+                    _uvs.Add(new Vector2(c.Uv.X + warp.X, c.Uv.Y + warp.Y));
                     _colours.Add(new Color(shade.X, shade.Y, shade.Z));
                     _tangents.AddRange(new[] { c.Right.X, c.Right.Y, c.Right.Z, 1f });
                 }
