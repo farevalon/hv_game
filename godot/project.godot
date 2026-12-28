@@ -26,6 +26,11 @@ texture={
 "mipmaps/generate": true
 }
 
+[physics]
+
+; The rig draws between the physics frames itself (T-399); the jitter fix would shift the ticks against real time.
+common/physics_jitter_fix=0.0
+
 [rendering]
 
 ; Sharper ground at a distance. The Compatibility renderer reads it only at the start and has no mipmap bias (T-394).

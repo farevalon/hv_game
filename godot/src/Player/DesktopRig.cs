@@ -151,6 +151,9 @@ namespace HvGame.Player
             }
         }
 
+        /// <summary>The camera pivot from which the last aim was taken: exactly over the rules' feet.</summary>
+        public Vector3 AimedFrom { get; private set; }
+
         private readonly SmoothPointer _pointer = new();
         private readonly SmoothPlace _place = new();
 
@@ -173,6 +176,8 @@ namespace HvGame.Player
         public override void _PhysicsProcess(double delta)
         {
             var frame = _input.Read();
+            Place(); // the drawn frames left the camera on its way: the aim starts from the exact pose
+            AimedFrom = _pivot.GlobalPosition;
             Aimed = Aim();
             AimedHit = Aiming.Describe(_actions.Game, HitOf(Aimed), AimedScreen);
             _actions.Step(frame, delta, AimedHit, AimedScreen);

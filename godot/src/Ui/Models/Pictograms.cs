@@ -159,8 +159,8 @@ namespace HvGame.Ui
                 Bar("M27 15Q9 14 10 36V44", "black", 2) + Path("M7.5 43H12.5L11.5 54H8.5Z", "steel") + Disc(43, 21, 5.5, "white") + Line("M43 21L45.5 18.5", "red", 1.8)
                 + Extinguisher("white", Path("M32 31.5Q37 37.5 36.5 40T32 43.6T27.5 40T32 31.5Z", "blue", Thin)) + Shine("M26 48V53"),
             ["grp_ladder"] =
-                // Leaning against a post, seen a little from the side; steel rungs in glass-fibre rails.
-                Bar("M57 2V62", "steelDark", 3, "butt") + Bar("M13 50L34 53M17 39L38 42M21 28L42 31M25 17L46 20", "steel", 2.6)
+                // Leaning against a post, seen a little from the side; rails and rungs of glass fibre, nothing conductive.
+                Bar("M57 2V62", "steelDark", 3, "butt") + Bar("M13 50L34 53M17 39L38 42M21 28L42 31M25 17L46 20", "yellow", 2.6)
                 + Bar("M10 59L30 3M31 61L51 6", "yellow", 5, "butt") + Path("M5 55L14 58L12 63H3ZM26 57L35 60L33 64H24Z", "black")
                 + Turned(20, 21, 30, Rect(18.8, 24, 4.4, 12, 0.5, "white", Thin)),
             ["aluminium_ladder"] =

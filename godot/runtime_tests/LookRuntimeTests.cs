@@ -64,6 +64,23 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public async Task TheAimStartsFromTheExactPoseNotTheDrawnOne()
+        {
+            var (rig, actions) = await Worker();
+            await RuntimeWorld.PhysicsFrames(2);
+            for (var i = 0; i < 5; i++)
+            {
+                actions.Mover.X += 0.06; // a runner's way in one physics frame
+                rig._PhysicsProcess(1 / 60.0);
+                rig._Process(1 / 60.0); // draws on the way there
+                var feet = (actions.X, actions.Z);
+                rig._PhysicsProcess(1 / 60.0);
+                AssertThat((double)rig.AimedFrom.X).IsEqualApprox(feet.X, 0.001);
+                AssertThat((double)rig.AimedFrom.Z).IsEqualApprox(feet.Z, 0.001);
+            }
+        }
+
+        [TestCase]
         public async Task TheViewModelShowsInFirstPersonWithATool()
         {
             var (rig, actions) = await Worker();
