@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fire: heat and burning clothes (T-378, T-379)
+### Fire: heat and burning clothes (T-378, T-379, T-381, T-382)
 
 #### Added
 
@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format follows
 
 - T-381: in the browser game the light of the cabinet fire flickered faster than three times a second. It now sways gently,
   and with "Reduce flashing" the flames and their light stand still.
+- T-382: the safety assistant no longer gives away a station's answers through a similar one. While C11 or E04 (fires), or
+  C06 or C12 (thermography), is played, it withholds the sections of both.
 
 ### Godot: lines, cables and the land outside the fence (T-380)
 

@@ -173,7 +173,44 @@ def test_fire_distances_are_withheld_while_the_fire_case_is_played(knowledge):
     assert '"heat_m": 0.7' in ask(Context(), "get_pool_value", topic="fire")
     assert '"burn_m": 0.15' in ask(Context(phase="play", current_case="C01"), "get_pool_value", topic="fire")
     assert "withheld" in ask(playing, "get_pool_value", topic="fire")
+    assert "withheld" in ask(Context(phase="play", current_case="E04"), "get_pool_value", topic="fire")  # a pair
     assert "stop, drop" in ask(playing, "search_safety_basis", query="own clothes on fire stop drop roll")
+
+
+@pytest.mark.parametrize("case_id", ["C11", "E04"])
+@pytest.mark.parametrize(
+    "query", ["how to fight a cabinet fire", "which extinguisher for burning cabinet", "CO2 distance", "fire alarm 112"]
+)
+def test_the_two_cabinet_fires_withhold_each_other(knowledge, case_id, query):
+    """C11 and E04 share their answers: alarm, isolate upstream, CO2 and its distance (T-382)."""
+    fires = {c["title"] for c in knowledge.data["chunks"] if {"C11", "E04"} & set(c["cases"])}
+    assert _section_titles(knowledge, _search(knowledge, Context(phase="between_stations"), query)) & fires
+    play = _search(knowledge, Context(phase="play", current_case=case_id), query)
+    assert "withheld until the station is finished" in play
+    assert not _section_titles(knowledge, play) & fires
+    if "CO2" not in query:  # who asks for CO2 by name may still see it in the list of references
+        for answer in ("CO2", "carbon dioxide", "upstream", "C11", "E04", "0132"):
+            assert answer not in play, answer
+    aid = _search(knowledge, Context(phase="play", current_case=case_id), "clothes on fire stop drop roll")
+    assert "Burning clothes and burns: first aid" in aid
+
+
+@pytest.mark.parametrize("case_id", ["C06", "C12"])
+@pytest.mark.parametrize("query", ["infrared window door closed", "hot terminal report repair isolated"])
+def test_the_two_thermography_cases_withhold_each_other(knowledge, case_id, query):
+    """C12's sections also give C06's answers: the IR window with the door closed, report and isolate (T-382)."""
+    play = _search(knowledge, Context(phase="play", current_case=case_id), query)
+    assert not any("5. Thermographic" in t for t in _section_titles(knowledge, play))
+    assert "withheld until the station is finished" in play and "C12" not in play and "C06" not in play
+
+
+def test_shared_answers_name_real_cases_and_leave_the_others_alone(knowledge):
+    from hv_game.assistant.knowledge import SHARED_ANSWERS, withheld_with
+
+    ids = set(knowledge.data["case_ids"].values())
+    assert all(group <= ids and len(group) > 1 for group in SHARED_ANSWERS)
+    assert withheld_with("C11") == withheld_with("E04") == {"C11", "E04"}
+    assert withheld_with("C01") == {"C01"} and withheld_with("") == frozenset()
 
 
 def test_run_report_holds_only_what_the_game_sent():

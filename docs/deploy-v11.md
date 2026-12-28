@@ -42,7 +42,8 @@ flowchart LR
   case (procedures and common wrong answers, e.g. C12 or E04): every chunk is tagged with the case ids it names, or
   whose title heads it, and during play the search leaves out the chunks of the station being played (named by its
   case id in the context, also during an emergency) and tells the model they are withheld until the station is
-  finished. General text that names no case stays searchable. By design, the general standard sections (approach
+  finished. Stations that share their answers are withheld together: the cabinet fires C11 and E04, and the
+  thermography cases C06 and C12 (`SHARED_ANSWERS` in `knowledge.py`). General text that names no case stays searchable. By design, the general standard sections (approach
   zones, the five safety rules, live-dead-live, shorting CT secondaries, the "Procedures" line under *Values used in
   the game*) stay searchable while a station that applies them is played: they are the standard a trainee must know,
   not one station's solution. Sections that hold a station's procedure name its id in the heading (e.g. *Working at

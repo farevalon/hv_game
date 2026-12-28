@@ -77,7 +77,7 @@ namespace HvGame.Rules
                 Say($"Too close to the {fire.Label}: the heat can burn you. Step back.", "warning", 4);
                 if (!HeatWarned.Add(index) && HeatCharged.Add(index))
                 {
-                    Penalise("heat", $"Went again closer than {Num(limits.HeatM)} m to the {fire.Label}: its heat can burn you.", index);
+                    Penalise("heat", $"Went closer than {Num(limits.HeatM)} m to the {fire.Label} again: its heat can burn you.", index);
                 }
             }
             if (WarningTimer == 0)

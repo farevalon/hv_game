@@ -404,7 +404,7 @@ export class Game {
       if (!this.heatWarned.has(near.index)) this.heatWarned.add(near.index);
       else if (!this.heatCharged.has(near.index)) {
         this.heatCharged.add(near.index);
-        this.penalise("heat", `Went again closer than ${limits.heat_m} m to the ${near.fire.label}: its heat can burn you.`, near.index);
+        this.penalise("heat", `Went closer than ${limits.heat_m} m to the ${near.fire.label} again: its heat can burn you.`, near.index);
       }
     }
     if (this.warningTimer === 0) {
