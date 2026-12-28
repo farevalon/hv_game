@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format follows
 
 - T-386: the disconnector of C02 hangs together: its cables end in sealing ends below the line connections, and the
   operating rod turns a shaft on the crossbar that moves the blade through an insulated link. Open, the gap stays free.
+- T-386: the same at every other station: cables with sealing ends at C03, C07, C09 and C12, cables inside the open cabinets
+  of C01 and C05, a conduit from C10's main switch to its panel, a metal duct from C11's feeder pillar to its cabinet, and
+  supports for the handles, boards and cabinets that floated. Live parts, targets and colliders are unchanged.
+- T-386: a test fails if a conductor, cable, rod, handle or board of a station ends in the air; CI saves pictures of C02
+  (closed and open), C07, C10 and C12.
 
 ### Fire: heat and burning clothes (T-378, T-379, T-381 to T-383)
 
