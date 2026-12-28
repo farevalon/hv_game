@@ -49,6 +49,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **Feet.** The head's place over the floor is the feet's x/z for the rules, through `GameActions` as on the desktop,
   at most 0.1 m per physics frame and stopped by the same footprints. The head's height never reaches the rules: the
   raised hand stays at its fixed height, so seated and standing players are judged the same.
+- **Tracking that jumps.** Faster than a person (3.5 m/s, and 0.3 m on top for a quick lean) is no step: the play space moves,
+  the feet stay (`HeadTrack`). The same holds for some frames after a new middle of the room.
 - **View.** The game never moves the view on its own. The origin moves only with a teleport, a snap turn, a ladder step
   or a respawn, each behind a short fade. With the head inside an obstacle the view darkens.
 - **Teleport.** The arc stops at solid things. The ring is grey where nobody can stand; it does **not** warn of zones:

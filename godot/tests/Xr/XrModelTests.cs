@@ -44,6 +44,75 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void ATrackingThatJumpsIsNoStep()
+        {
+            var track = new HeadTrack();
+            Assert.That(track.Jumped(0.4, 0.2, Frame), Is.False, "the first pose is no step");
+            Assert.That(track.Jumped(0.4, 1.7, Frame), Is.True);
+            Assert.That(track.Jumped(0.4, 1.7, Frame), Is.False, "once");
+        }
+
+        [TestCase(2.0, 1)] // walks fast
+        [TestCase(3.4, 1)] // runs
+        [TestCase(2.0, 2)] // each second pose is late
+        [TestCase(2.0, 9)] // a hitch of 0.125 s
+        public void AFastWalkIsNoJump(double speed, int every)
+        {
+            var track = new HeadTrack();
+            for (var i = 0; i < 300; i++)
+            {
+                var shown = i / every * every;
+                Assert.That(track.Jumped(shown * speed * Frame, 0, Frame), Is.False, $"frame {i}");
+            }
+        }
+
+        [Test]
+        public void AQuickLeanIsNoJump()
+        {
+            var track = new HeadTrack();
+            for (var i = 0; i < 144; i++) // 0.35 m to and fro, once a second: up to 2.2 m/s
+            {
+                Assert.That(track.Jumped(0.35 * Math.Sin(i * Frame * 2 * Math.PI), 0, Frame), Is.False);
+            }
+        }
+
+        [TestCase(1)]
+        [TestCase(3)]
+        [TestCase(10)]
+        [TestCase(20)]
+        public void ATrackingThatGlidesBackCarriesTheFeetNoFurtherThanAStep(int frames)
+        {
+            var (track, walked, last) = (new HeadTrack(), 0.0, 0.0);
+            track.Jumped(0, 0, Frame);
+            for (var i = 1; i <= frames; i++)
+            {
+                var x = 1.5 * i / frames;
+                walked += track.Jumped(x, 0, Frame) ? 0 : x - last;
+                last = x;
+            }
+            Assert.That(walked, Is.LessThan(HeadTrack.BurstM + HeadTrack.PersonMps * frames * Frame));
+            Assert.That(walked, Is.LessThanOrEqualTo(frames <= 10 ? 0.6 : 1));
+        }
+
+        [Test]
+        public void ANewMiddleOfTheRoomCountsAsAJumpAlsoAFewFramesLater()
+        {
+            var track = new HeadTrack();
+            track.Jumped(0, 0, Frame);
+            track.Settle();
+            Assert.That(track.Jumped(0, 0, Frame), Is.True);
+            Assert.That(track.Jumped(0, 0, Frame), Is.True);
+            Assert.That(track.Jumped(0.2, 0, Frame), Is.True, "a pose that comes later, and near");
+            for (var i = 3; i < HeadTrack.SettleFrames; i++)
+            {
+                track.Jumped(0.2, 0, Frame);
+            }
+            Assert.That(track.Jumped(0.21, 0, Frame), Is.False);
+        }
+
+        private const double Frame = 1 / 72.0;
+
+        [Test]
         public void EachButtonIsOneActionPerPress()
         {
             (XrInput Input, Func<ActionFrame, bool> Is)[] buttons =

@@ -24,6 +24,7 @@ namespace HvGame.Xr
 
         private readonly XrControls _controls = new();
         private readonly XrComfort _comfort = new();
+        private readonly HeadTrack _track = new();
         private readonly List<(double X, double Y, double Z)> _arc = new();
         private GameActions _actions = null!;
         private XROrigin3D _origin = null!;
@@ -171,7 +172,7 @@ namespace HvGame.Xr
         /// <summary>The player set a new middle of the room, or put the headset on: the head belongs over the feet again.</summary>
         public void Recentre()
         {
-            _moved = true;
+            _track.Settle();
             Screen?.Replace();
         }
 
@@ -182,9 +183,9 @@ namespace HvGame.Xr
                 _placed = true; // the first tracked pose
                 Recentre();
             }
-            if (_moved)
+            if (_track.Jumped(_camera.Position.X, _camera.Position.Z, delta) || _moved)
             {
-                PutOrigin();
+                PutOrigin(); // the feet stay where they are
             }
             var commands = _controls.Read(Input?.Invoke() ?? Read(), _actions.Paused);
             Comfort(commands);

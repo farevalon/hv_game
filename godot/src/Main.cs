@@ -51,6 +51,9 @@ namespace HvGame
         /// <summary>How the game ends, with the scene and the exit code: <see cref="Run.Shutdown.Quit"/> (replaced in tests).</summary>
         public Func<Node, int, System.Threading.Tasks.Task> QuitWith { get; set; } = Run.Shutdown.Quit;
 
+        /// <summary>Finds the headset, or null: <see cref="Xr.XrSession.Start"/> (replaced in tests).</summary>
+        public Func<Node, Xr.XrSession?> HeadsetOf { get; set; } = Xr.XrSession.Start;
+
         /// <summary>The window's close button ends the game like Quit does: through <see cref="Run.Shutdown"/> (T-367).</summary>
         public override void _Notification(int what)
         {
@@ -112,7 +115,7 @@ namespace HvGame
         /// </summary>
         private void StartHeadset()
         {
-            _headset = Xr.XrSession.Start(this);
+            _headset = HeadsetOf(this);
             if (_headset == null)
             {
                 return;

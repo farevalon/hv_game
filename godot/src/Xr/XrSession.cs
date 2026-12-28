@@ -35,7 +35,7 @@ namespace HvGame.Xr
             {
                 return null;
             }
-            var session = new XrSession { Name = "XrSession", _xr = xr };
+            var session = Of(xr);
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); // the headset sets the pace
             Engine.PhysicsTicksPerSecond = XrHeadset.PhysicsTicks(0);
             parent.GetViewport().UseXR = true;
@@ -44,6 +44,9 @@ namespace HvGame.Xr
             GD.Print($"[XR] OpenXR on {OS.GetModelName()}, quality {Headset.Quality}");
             return session;
         }
+
+        /// <summary>The session that listens to <paramref name="xr"/>; the tests send its signals themselves.</summary>
+        public static XrSession Of(OpenXRInterface xr) => new() { Name = "XrSession", _xr = xr };
 
         public override void _Ready()
         {

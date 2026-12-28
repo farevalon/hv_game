@@ -27,6 +27,7 @@ namespace HvGame.RuntimeTests
             rig.Input = () => default;
             rig.Camera.Position = new Vector3(0.3f, 1.65f, -0.2f);
             await RuntimeWorld.Add(world);
+            await RuntimeWorld.PhysicsFrames(HeadTrack.SettleFrames + 2); // the first pose has settled
             return (world, rig);
         }
 
@@ -55,6 +56,80 @@ namespace HvGame.RuntimeTests
             AssertThat(Off(rig, actions)).IsLess(0.01);
             AssertThat(System.Math.Abs(actions.X - x) + System.Math.Abs(actions.Z - z)).IsGreater(0.03);
             AssertThat(actions.Elevation).IsEqual(0.0);
+        }
+
+        [TestCase]
+        public async Task ATrackingThatJumpsLeavesTheFeetWhereTheyAre()
+        {
+            var (world, rig) = await Load();
+            var (actions, struck) = (world.Actions, 0);
+            world.Run.Game.On("electrocuted", _ => struck++);
+            for (var a = 0; a < 8; a++)
+            {
+                actions.PlaceAt(world.Run.RouteStations[1]!);
+                rig.Recentre();
+                await RuntimeWorld.PhysicsFrames(HeadTrack.SettleFrames + 4); // the last jump is long over
+                var (x, z) = (actions.X, actions.Z);
+                rig.Camera.Position += new Vector3(1.5f * Mathf.Cos(a * Mathf.Pi / 4), 0, 1.5f * Mathf.Sin(a * Mathf.Pi / 4));
+                await RuntimeWorld.PhysicsFrames(6);
+                AssertThat(System.Math.Abs(actions.X - x) + System.Math.Abs(actions.Z - z)).IsLess(0.01);
+                AssertThat(Off(rig, actions)).IsLess(0.01);
+            }
+            AssertThat(struck).IsEqual(0);
+        }
+
+        /// <summary>The main scene with a headset whose signals the test sends, in play.</summary>
+        private static async Task<(Main Main, OpenXRInterface Xr, XrRig Rig)> Headset()
+        {
+            var xr = new OpenXRInterface();
+            var main = AutoFree(GD.Load<PackedScene>("res://scenes/main.tscn").Instantiate<Main>())!;
+            main.Settings = new UserSettings(new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2")));
+            main.HeadsetOf = parent =>
+            {
+                var session = XrSession.Of(xr);
+                parent.AddChild(session);
+                return session;
+            };
+            await RuntimeWorld.Add(main);
+            var rig = main.World!.Headset!;
+            rig.Input = () => default;
+            rig.Camera.Position = new Vector3(0, 1.65f, 0.1f);
+            main.Ui.Flow!.Start();
+            await RuntimeWorld.PhysicsFrames(HeadTrack.SettleFrames + 4);
+            AssertThat(main.World.Actions.Running).IsTrue();
+            return (main, xr, rig);
+        }
+
+        [TestCase]
+        public async Task TakingTheHeadsetOffPauses()
+        {
+            var (main, xr, _) = await Headset();
+            xr.EmitSignal(OpenXRInterface.SignalName.UserPresenceChanged, true);
+            AssertThat(main.Ui.Flow!.Dialog).IsEqual(Dialog.None);
+            xr.EmitSignal(OpenXRInterface.SignalName.UserPresenceChanged, false);
+            AssertThat(main.Ui.Flow.Dialog).IsEqual(Dialog.Pause);
+            AssertThat(main.World!.Actions.Running).IsFalse();
+            xr.EmitSignal(OpenXRInterface.SignalName.SessionFocussed); // back: the player goes on when ready
+            AssertThat(main.Ui.Flow.Dialog).IsEqual(Dialog.Pause);
+            main.Ui.Command(UiKey.Pause);
+            AssertThat(main.Ui.Flow.Dialog).IsEqual(Dialog.None);
+            xr.EmitSignal(OpenXRInterface.SignalName.SessionVisible); // the system's menu is in front
+            AssertThat(main.Ui.Flow.Dialog).IsEqual(Dialog.Pause);
+        }
+
+        [TestCase]
+        public async Task ANewMiddleOfTheRoomLeavesTheFeetAndTheView()
+        {
+            var (main, xr, rig) = await Headset();
+            var actions = main.World!.Actions;
+            var (x, z, yaw) = (actions.X, actions.Z, actions.Yaw);
+            xr.EmitSignal(OpenXRInterface.SignalName.PoseRecentered);
+            await RuntimeWorld.PhysicsFrames(2); // the new pose comes later than the signal
+            rig.Camera.Transform = new Transform3D(new Basis(Vector3.Up, 1.2f), new Vector3(0.2f, 1.65f, 0));
+            await RuntimeWorld.PhysicsFrames(HeadTrack.SettleFrames + 4);
+            AssertThat(System.Math.Abs(actions.X - x) + System.Math.Abs(actions.Z - z)).IsLess(0.01);
+            AssertThat(Off(rig, actions)).IsLess(0.01);
+            AssertThat(System.Math.IEEERemainder(actions.Yaw - yaw, 2 * System.Math.PI)).IsEqualApprox(0, 0.01);
         }
 
         [TestCase]

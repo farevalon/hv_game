@@ -39,6 +39,26 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void TheShortJumpThatStillCountsAsAStepElectrocutesNobodyAtAStation()
+        {
+            var (run, _, _) = Start();
+            for (var station = 0; station < run.RouteStations.Count; station++)
+            {
+                for (var a = 0; a < 36; a++)
+                {
+                    var (_, actions, events) = Start();
+                    actions.PlaceAt(run.RouteStations[station]!);
+                    var (x, z) = (actions.X + HeadTrack.BurstM * Math.Cos(a * Math.PI / 18), actions.Z + HeadTrack.BurstM * Math.Sin(a * Math.PI / 18));
+                    for (var i = 0; i < 10; i++)
+                    {
+                        actions.Step(new ActionFrame { Body = HeadPose.Step(x - actions.X, z - actions.Z) }, 1 / 72.0, null);
+                    }
+                    Assert.That(events.Select(e => e.Name), Does.Not.Contain("electrocuted"), $"station {station}, {a * 10} degrees");
+                }
+            }
+        }
+
+        [Test]
         public void ATeleportIntoALiveZoneIsAnElectrocution()
         {
             var (run, actions, events) = Start();

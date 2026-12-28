@@ -14,7 +14,7 @@ namespace HvGame.Xr
     {
         /// <summary>
         /// The farthest the feet follow the head in one physics frame, metres (7 m/s at 72 Hz): the mover tests only the end
-        /// of a move, so a jump of the tracking must not carry the body through a cabinet.
+        /// of a move, so a quick step must not carry the body through a cabinet. A jump of the tracking is <see cref="HeadTrack"/>'s.
         /// </summary>
         public const double MaxStepM = 0.1;
 
