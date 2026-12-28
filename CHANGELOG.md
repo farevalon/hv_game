@@ -26,8 +26,8 @@ All notable changes to this project are documented here. The format follows
   `AudioStreamWav`s (no audio files), runs the siren, the transformer hum and 24 kV buzz with audio.js's `humLevel`
   and a panner bus, and M mutes (stored). `ElectrocutionOverlay` drives the full-view flash with flash.js's schedule
   (equal to `tests/parity/flash.json`, ≤ 3 flashes a second, "Reduce flashing" = one steady red fade), the death fade
-  and the thud from the rules' `DeathTime`. 65 pure C# tests in `godot/tests` and a headless UI smoke in
-  `godot.yml` (`scenes/ui/ui_smoke.tscn`: every panel, a flash, the report).
+  and the thud from the rules' `DeathTime`. 70 pure C# tests in `godot/tests` and a headless UI smoke in
+  `godot.yml` (`scenes/ui/ui_smoke.tscn`: every panel, a flash, the report, a game over).
 
 #### Fixed (review)
 
@@ -36,6 +36,9 @@ All notable changes to this project are documented here. The format follows
   runs on its own clock (frame dt, as main.js's `death.t`), because the world passes dt = 0 to `Game.Update` once the
   run is finished and the flash froze at full opacity. Unit tests for the layer order and the world's dt rule; the
   UI smoke plays a game over to the report.
+- T-337: the report waits as on /play/: `Game.DeathSeconds` + 0.3 s after a game over (the last sequence plays and
+  fades to black) and 2.5 s after a route time-out (the message first), at once after the last case; no dialog opens
+  meanwhile, the task panel hides when the run is finished and the HUD with the report. Tests in `UiFlowTests`.
 
 #### Usage
 

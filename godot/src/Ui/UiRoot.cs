@@ -188,8 +188,8 @@ namespace HvGame.Ui
             }
             _message.Show(flow.Messages.Current);
             var inPlay = flow.Dialog != Dialog.Start;
-            _hud.Visible = inPlay;
-            _tasks.Visible = inPlay && flow.TaskPanelOn;
+            _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
+            _tasks.Visible = inPlay && flow.TaskPanelOn && !game.Finished; // and the task panel on finished
             if (inPlay)
             {
                 _hud.Show(HudModel.Of(game, LastUpdate?.Invoke(), HudFormat.RunLabel(flow.Seed, flow.Release)));

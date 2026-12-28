@@ -10,7 +10,8 @@ namespace HvGame.GodotTests
 {
     /// <summary>
     /// T-299: the UI flow on real rules: the start screen first, the question card on the rules' <c>question</c>, the
-    /// summary 0.9 s after <c>caseDone</c>, the report on <c>finished</c>, the message line as the only place of
+    /// summary 0.9 s after <c>caseDone</c>, the report on <c>finished</c> (after the death sequence or the time-out
+    /// message, T-337), the message line as the only place of
     /// <c>say</c>, inventory/pause/SCADA keys, and a whole trace replayed with the flow listening.
     /// </summary>
     public class UiFlowTests
@@ -117,7 +118,8 @@ namespace HvGame.GodotTests
             flow.Tick(1);
             Assert.That(flow.Summary!.Button, Is.EqualTo("See the final report"));
             flow.ContinueSummary(); // NextCase past the last entry: finished
-            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report));
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report), "a completed route shows the report at once");
+            Assert.That(flow.ReportPending, Is.False);
             Assert.That(flow.Report, Is.Not.Null);
             Assert.That(flow.Report!.Run, Is.EqualTo("seed 7, release v2.0"));
             Assert.That(flow.Messages.Frozen, Is.True);
@@ -129,6 +131,56 @@ namespace HvGame.GodotTests
             Assert.That(asked, Is.EqualTo(7));
             flow.NewRoute();
             Assert.That(asked, Is.Null);
+        }
+
+        [Test]
+        public void AfterAGameOverTheReportWaitsForTheDeathSequence()
+        {
+            // main.js: setTimeout(report, DEATH_SECONDS * 1000 + 300) after the last electrocution.
+            Assert.That(UiFlow.GameOverReportDelaySeconds, Is.EqualTo(Game.DeathSeconds + 0.3).Within(1e-12));
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            flow.Start();
+            game.Lives = 1;
+            var part = new LivePart
+            {
+                Label = "busbar", Voltage = "hv24",
+                Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }),
+            };
+            game.Electrocute(part, game.Pool.Voltages["hv24"], 0, 0);
+            Assert.That(game.Finished && game.GameOver, Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the sequence plays first");
+            Assert.That(flow.ReportPending, Is.True);
+            Assert.That(flow.Report, Is.Null);
+            Assert.That(flow.Messages.Frozen, Is.True);
+            flow.Tick(UiFlow.GameOverReportDelaySeconds - 0.05);
+            flow.Escape();
+            flow.ToggleInventory();
+            flow.ToggleScada();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "no pause, inventory or SCADA while the report waits");
+            flow.Tick(0.1);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report));
+            Assert.That(flow.ReportPending, Is.False);
+            Assert.That(flow.Report, Is.Not.Null);
+        }
+
+        [Test]
+        public void AfterARouteTimeOutTheReportWaitsForTheMessage()
+        {
+            // main.js: setTimeout(report, 2500) after a route time-out.
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            flow.Start();
+            game.RouteTime = 0.01;
+            game.Update(0.02, 0, 0);
+            Assert.That(game.Finished && game.TimeUp, Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the time-out message first");
+            Assert.That(flow.Messages.Current!.Text, Does.StartWith("Time is up"));
+            flow.Tick(UiFlow.TimeUpReportDelaySeconds - 0.05);
+            Assert.That(flow.Report, Is.Null);
+            flow.Tick(0.1);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report));
+            Assert.That(flow.Report, Is.Not.Null);
         }
 
         [Test]

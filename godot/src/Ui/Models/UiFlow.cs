@@ -48,6 +48,15 @@ namespace HvGame.Ui
         /// <summary>ui.js: the summary shows 0.9 s after <c>caseDone</c> (the success message first).</summary>
         public const double SummaryDelaySeconds = 0.9;
 
+        /// <summary>main.js: after a route time-out the report shows 2.5 s after <c>finished</c> (the message first).</summary>
+        public const double TimeUpReportDelaySeconds = 2.5;
+
+        /// <summary>
+        /// main.js: after the last electrocution the report shows <c>DEATH_SECONDS</c> + 0.3 s after <c>finished</c>,
+        /// so the sequence plays and fades to black first (the length from the rules, never a copy).
+        /// </summary>
+        public static double GameOverReportDelaySeconds => RulesGame.DeathSeconds + 0.3;
+
         private readonly RulesGame _game;
         private readonly UserSettings _settings;
         private ChooseStep? _question;
@@ -55,6 +64,8 @@ namespace HvGame.Ui
         private AnswerResult? _answer;
         private (Case Kase, CaseResult Result)? _pendingSummary;
         private double _summaryDelay;
+        private HvGame.Rules.Report? _pendingReport;
+        private double _reportDelay;
 
         /// <summary>The flow of <paramref name="game"/>, seeded <paramref name="seed"/> in <paramref name="release"/>.</summary>
         public UiFlow(RulesGame game, long seed, string? release, UserSettings settings)
@@ -134,10 +145,21 @@ namespace HvGame.Ui
         /// <summary>The start screen.</summary>
         public StartModel StartNow => StartModel.Of(_game.Pool, Seed, Release);
 
-        /// <summary>Count down the message line and the summary delay.</summary>
+        /// <summary>The run has finished and the report waits for its delay (<see cref="GameOverReportDelaySeconds"/>, <see cref="TimeUpReportDelaySeconds"/>).</summary>
+        public bool ReportPending => _pendingReport != null;
+
+        /// <summary>Count down the message line, the summary delay and the report delay.</summary>
         public void Tick(double dt)
         {
             Messages.Tick(dt);
+            if (_pendingReport is { } report)
+            {
+                _reportDelay -= Math.Max(0, dt);
+                if (_reportDelay <= 0)
+                {
+                    ShowReport(report);
+                }
+            }
             if (_pendingSummary is { } pending)
             {
                 _summaryDelay -= Math.Max(0, dt);
@@ -191,7 +213,7 @@ namespace HvGame.Ui
             {
                 Open(Dialog.None);
             }
-            else if (Dialog == Dialog.None)
+            else if (Dialog == Dialog.None && !_game.Finished)
             {
                 Open(Dialog.Scada);
             }
@@ -305,11 +327,32 @@ namespace HvGame.Ui
                     _pendingSummary = null;
                     _question = null;
                     Messages.Freeze();
-                    Report = ReportModel.Of(e.Arg<HvGame.Rules.Report>(0), RunLabel);
                     Summary = null;
-                    Open(Dialog.Report);
+                    var report = e.Arg<HvGame.Rules.Report>(0);
+                    // main.js: let the last electrocution play and fade out, or show the time-out message, first.
+                    var delay = report.GameOver ? GameOverReportDelaySeconds : report.TimeUp ? TimeUpReportDelaySeconds : 0;
+                    if (delay > 0)
+                    {
+                        _pendingReport = report;
+                        _reportDelay = delay;
+                        if (Dialog == Dialog.Question || Dialog == Dialog.Summary)
+                        {
+                            Open(Dialog.None);
+                        }
+                    }
+                    else
+                    {
+                        ShowReport(report);
+                    }
                     break;
             }
+        }
+
+        private void ShowReport(HvGame.Rules.Report report)
+        {
+            _pendingReport = null;
+            Report = ReportModel.Of(report, RunLabel);
+            Open(Dialog.Report);
         }
 
         private void CloseQuestionIfOpen()
