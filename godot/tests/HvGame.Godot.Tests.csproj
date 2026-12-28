@@ -34,6 +34,8 @@
     <Compile Include="../src/World/Surface.cs" Link="Game/World/Surface.cs" />
     <Compile Include="../src/World/SceneLight.cs" Link="Game/World/SceneLight.cs" />
     <Compile Include="../src/World/Weathering.cs" Link="Game/World/Weathering.cs" />
+    <Compile Include="../src/World/EquipmentDetails.cs" Link="Game/World/EquipmentDetails.cs" />
+    <Compile Include="../src/Stations/StationDetails.cs" Link="Game/Stations/StationDetails.cs" />
     <Compile Include="../src/World/SkyImage.cs" Link="Game/World/SkyImage.cs" />
     <Compile Include="../src/World/MetricUv.cs" Link="Game/World/MetricUv.cs" />
     <Compile Include="../src/World/ContactShade.cs" Link="Game/World/ContactShade.cs" />

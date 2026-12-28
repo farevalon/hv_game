@@ -468,6 +468,9 @@ screenshots.
   dirt at the foot of steel as vertex colours: `StaticMeshes` divides large faces for it, and the material's colour
   compensates its mean. The mean of a texture is part of the light's tuning: keep it when a file changes, or update
   `Surface.cs` and the texels in `SceneLightTests`.
+- Equipment details (T-376): `EquipmentDetails` and `StationDetails` are door seams, hinges, handles, vents, cable glands, the
+  tank's flange and bolts and the walkway's joints. They are display only: not in the plans' parts, no collider, no aim
+  area, no text. They keep clear of signs, targets and live parts (`GraphicsTests`).
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
   its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
   own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.

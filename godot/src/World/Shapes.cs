@@ -172,6 +172,15 @@ namespace HvGame.World
             };
         }
 
+        /// <summary>A display-only part of the equipment (<see cref="EquipmentDetails"/>), without a collider.</summary>
+        public static Node3D Detail(EquipmentDetails.Box d)
+        {
+            var node = Box("Detail", d.W, d.H, d.D, Materials.For(d.Look));
+            node.Position = new Vector3((float)d.X, (float)d.Y, (float)d.Z);
+            MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // too small to matter
+            return node;
+        }
+
         /// <summary>The soft dark rims on the ground around <paramref name="feet"/> (<see cref="ContactShade"/>), in one mesh.</summary>
         public static MeshInstance3D Contact(System.Collections.Generic.IEnumerable<ContactShade.Foot> feet)
         {

@@ -32,6 +32,10 @@ namespace HvGame.Stations
             {
                 keep.Add(built.Parts[screen.Name]);
             }
+            foreach (var d in StationDetails.For(plan))
+            {
+                built.Root.AddChild(Shapes.Detail(d));
+            }
             var joined = StaticMeshes.Merge(built.Root, node => keep.Contains(node) || node is FireEffect or CasualtyEffect);
             foreach (var ladder in built.Ladders.Values)
             {

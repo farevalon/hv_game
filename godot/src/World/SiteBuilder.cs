@@ -17,6 +17,8 @@ namespace HvGame.World
         /// <summary>Physics layer of the aimable things (targets, live parts, the SCADA screen): areas, not obstacles.</summary>
         public const uint AimLayer = PhysicsLayers.Aim;
 
+        private static readonly Look JointLook = new(Surface.Plain, 0x55524b);
+
         /// <summary>Builds the site under a new node "Site"; <paramref name="tank"/> gets the tank's mesh.</summary>
         public static Node3D Build(SitePlan plan, out MeshInstance3D? tank)
         {
@@ -32,6 +34,13 @@ namespace HvGame.World
                 if (part.Kind is SitePartKind.Ground or SitePartKind.Paving or SitePartKind.Route)
                 {
                     Shapes.MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // flat on the ground
+                }
+                if (part.Surface == Surface.Path)
+                {
+                    foreach (var along in EquipmentDetails.Joints(part.D))
+                    {
+                        node.AddChild(Shapes.Detail(new EquipmentDetails.Box(JointLook, 0, part.H, along, part.W, 0.0004, 0.012)));
+                    }
                 }
                 if (part.HasCollider)
                 {
@@ -50,6 +59,11 @@ namespace HvGame.World
                     tank = Shapes.MeshOf(node);
                     tank.MaterialOverride = (Material)tank.MaterialOverride.Duplicate(); // its own: the overheat glow
                 }
+            }
+            var steel = plan.Tank;
+            foreach (var d in EquipmentDetails.Tank(new Look(steel.Surface, steel.Colour), steel.X, steel.Y, steel.Z, steel.W, steel.H, steel.D, plan.OnTank()))
+            {
+                root.AddChild(Shapes.Detail(d));
             }
             root.AddChild(Shapes.Contact(plan.Feet()));
             foreach (var sign in plan.Signs) // no colliders: the aim and the player meet what carries the sign

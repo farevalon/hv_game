@@ -1,5 +1,6 @@
 using System.Numerics;
 using HvGame.Run;
+using HvGame.Stations;
 using HvGame.World;
 using NUnit.Framework;
 
@@ -147,6 +148,53 @@ public class GraphicsTests
             }
             Assert.That(area, Is.EqualTo(4 * half * half).Within(0.01 * half * half));
             Assert.That(triangles.Count / 3, Is.LessThan(20000), "cheap to draw");
+        }
+    }
+
+    [Test]
+    public void EquipmentDetailsCoverNoSignTargetOrScreen()
+    {
+        var pool = TestRuns.Pool;
+        var stations = 0;
+        foreach (var item in pool.Cases.Concat(pool.Emergencies))
+        {
+            var plan = StationPlan.For(item, pool.Layout.Slots[0]);
+            var details = StationDetails.For(plan);
+            stations += details.Count > 0 ? 1 : 0;
+            foreach (var d in details)
+            {
+                foreach (var p in plan.Parts.Where(p => p.Shape == StationShape.Sign || p.Kind is StationPartKind.Target or StationPartKind.Screen or StationPartKind.Live))
+                {
+                    if (p.Rotation != (0, 0, 0) || p.Shape == StationShape.Rod)
+                    {
+                        continue;
+                    }
+                    var middle = p.Shape is StationShape.Sign or StationShape.Disc or StationShape.Plane ? p.Y : p.Y + p.H / 2;
+                    var over = Math.Abs(d.X - p.X) < (d.W + p.W) / 2 && Math.Abs(d.Y + d.H / 2 - middle) < (d.H + p.H) / 2;
+                    var infront = d.Z + d.D / 2 > p.Z + p.D / 2 - 0.0005 && d.Z - d.D / 2 < p.Z + 0.1;
+                    Assert.That(over && infront, Is.False, $"{item.Id}: detail at ({d.X:0.00}, {d.Y:0.00}, {d.Z:0.000}) over {p.Name}");
+                }
+            }
+        }
+        Assert.That(stations, Is.GreaterThan(8));
+        var open = StationPlan.For(pool.Cases.Single(c => c.Id == "C01"), pool.Layout.Slots[0]);
+        Assert.That(StationDetails.For(open).Any(d => Math.Abs(d.X) < 0.4), Is.False, "the open cabinet has no door");
+    }
+
+    [Test]
+    public void TheTankGetsItsFlangeAndBoltsButNothingOnItsSigns()
+    {
+        var site = RunPlan.ForSeed(TestRuns.Pool, 42, "v2.0").Site;
+        var (tank, taken) = (site.Tank, site.OnTank());
+        var details = EquipmentDetails.Tank(new Look(tank.Surface, tank.Colour), tank.X, tank.Y, tank.Z, tank.W, tank.H, tank.D, taken).ToList();
+        Assert.That(details.Count, Is.GreaterThan(20));
+        foreach (var sign in site.Signs.Where(s => s.Mount == SignMount.Tank))
+        {
+            foreach (var d in details)
+            {
+                Assert.That(Math.Abs(d.Y + d.H / 2 - sign.Y) < (d.H + sign.H) / 2 && Math.Abs(d.X - sign.X) < d.W / 2 + 0.2
+                    && Math.Abs(d.Z - sign.Z) < d.D / 2 + 0.2 && d.H > 0.5, Is.False, "a rib on a sign");
+            }
         }
     }
 
