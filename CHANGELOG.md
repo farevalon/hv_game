@@ -54,7 +54,10 @@ All notable changes to this project are documented here. The format follows
   "Emergency: ..."), so `runContext` now sends the case id (`current_case`, `^[CE]\d{2}$` on the server) and the
   title lookup is only a fallback, prefix removed; the safety-basis headings of E02, E03, E04 and section 8 (C10)
   name their ids, and a test requires a tagged chunk for every emergency and every case outside a general-only
-  allow-list (C01, C03, C05, C07, C08, C09).
+  allow-list (C01, C03, C05, C07, C08). Final review: *Working at height and replacing parts (C02, C09)* is tagged
+  (it holds C09's fuse replacement and C02's climb; its subsections inherit the ids), the title fallback tries the
+  exact title first (C10's pool title starts with "Emergency: "), and the docs say the general standard sections
+  stay searchable by design.
 - T-323: `POST /api/assistant` answers 415 to a Content-Type other than `application/json` and 403 to an
   `Origin` whose host differs from the Host header.
 - T-324: during play "Explain this failure" asks only why ("Why was that wrong? Explain the safety principle

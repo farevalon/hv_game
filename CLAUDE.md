@@ -242,7 +242,9 @@ Invariants that span files:
   fallback title -> id via `case_ids`, prefix removed). Guaranteed: no excerpt naming the current case; general text
   naming no case stays searchable, so name the case id in a safety-basis section that holds a station's procedure or
   wrong answers (a pytest test requires a tagged chunk for every emergency and every case outside its
-  general-only allow-list).
+  general-only allow-list; `###` subsections inherit the ids of their `##` heading). By design the general standard
+  sections (zones, five rules, live-dead-live, CT shorting, the "Procedures" bullet of *Values used in the game*)
+  stay searchable during play.
   The panel opens during play only through the flame (E), otherwise from the case summary and the report; the clocks
   stop while it is open (`ui.open`).
 

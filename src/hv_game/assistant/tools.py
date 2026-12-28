@@ -90,16 +90,18 @@ EMERGENCY_PREFIX = "Emergency: "
 def withheld_case(knowledge: dict, context: Context) -> str:
     """The id of the station being played (phase play), whose safety-basis excerpts are withheld; else "".
 
-    The context's ``current_case`` (the pool id) wins; without it the title is looked up, with the game's
-    ``Emergency: `` prefix removed, so an older client still gets its station withheld.
+    The context's ``current_case`` (the pool id) wins; without it the exact title is looked up first (C10's pool
+    title itself starts with "Emergency: "), then the title with the game's ``Emergency: `` prefix removed, so an
+    older client still gets its station withheld.
     """
     if context.phase != "play":
         return ""
     if context.current_case:
         return context.current_case
+    ids = knowledge.get("case_ids", {})
     title = context.current_station.strip()
-    title = title.removeprefix(EMERGENCY_PREFIX).strip()
-    return knowledge.get("case_ids", {}).get(title, "") if title else ""
+    stripped = title.removeprefix(EMERGENCY_PREFIX).strip()
+    return (ids.get(title) or ids.get(stripped) or "") if title else ""
 
 
 WITHHELD_NOTE = (

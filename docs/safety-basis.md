@@ -567,7 +567,7 @@ preview, text not read).
 - **Game:** C02 opens the outdoor disconnector from the ground operating mechanism, off-load, in arc PPE; never
   climb towards the blades. C04 switches with the door closed, standing to the hinge side, in arc PPE.
 
-## Working at height and replacing parts
+## Working at height and replacing parts (C02, C09)
 
 Basis for letting the player climb the transformer and the switch/portal structures (bushings at about 2.3 m,
 structures up to 5 m) to change parts. Two hazards add up here: the zone rules of section 1 (now in three

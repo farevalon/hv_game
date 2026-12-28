@@ -42,7 +42,11 @@ flowchart LR
   case (procedures and common wrong answers, e.g. C12 or E04): every chunk is tagged with the case ids it names, or
   whose title heads it, and during play the search leaves out the chunks of the station being played (named by its
   case id in the context, also during an emergency) and tells the model they are withheld until the station is
-  finished. General text that names no case stays searchable.
+  finished. General text that names no case stays searchable. By design, the general standard sections (approach
+  zones, the five safety rules, live-dead-live, shorting CT secondaries, the "Procedures" line under *Values used in
+  the game*) stay searchable while a station that applies them is played: they are the standard a trainee must know,
+  not one station's solution. Sections that hold a station's procedure name its id in the heading (e.g. *Working at
+  height and replacing parts (C02, C09)*), and the subsections below inherit it.
 - Legal, medical and site-specific questions are referred to professionals (112 in an emergency).
 - Prompt rules can be bypassed by a determined user; the assistant is a training aid, not an authority.
 

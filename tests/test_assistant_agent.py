@@ -118,6 +118,39 @@ def test_emergencies_are_withheld_by_case_id_and_prefixed_title(knowledge):
             Context(phase="play", current_case=bad)
 
 
+def _section_titles(knowledge, text):
+    """The titles of the chunks a search result cites (each excerpt starts with "[n] <title>")."""
+    import re
+
+    titles = {c["title"] for c in knowledge.data["chunks"]}
+    return {t for t in re.findall(r"^\[\d+\] (.+)$", text, flags=re.MULTILINE) if t in titles}
+
+
+@pytest.mark.parametrize(
+    ("case_id", "query"),
+    [("C09", "replace HV fuse-links tongs"), ("C02", "climb ladder replace cracked porcelain post insulator")],
+)
+def test_working_at_height_is_withheld_while_c02_or_c09_is_played(knowledge, case_id, query):
+    """ "Working at height and replacing parts" holds C09's fuse replacement and C02's climb (T-322 final review)."""
+    tagged = {c["title"] for c in knowledge.data["chunks"] if case_id in c["cases"]}
+    open_ = _search(knowledge, Context(phase="between_stations"), query)
+    assert _section_titles(knowledge, open_) & tagged, "between stations the section is found"
+    play = _search(
+        knowledge, Context(phase="play", current_station=_case_title(knowledge, case_id), current_case=case_id), query
+    )
+    assert not _section_titles(knowledge, play) & tagged and "withheld until the station is finished" in play
+
+
+def test_c10_whose_pool_title_starts_with_emergency_is_withheld_without_current_case(knowledge):
+    from hv_game.assistant.tools import withheld_case
+
+    title = _case_title(knowledge, "C10")
+    assert title.startswith("Emergency: ")  # the pool's own title; game.js adds no prefix (not a drawn emergency)
+    assert withheld_case(knowledge.data, Context(phase="play", current_station=title)) == "C10"
+    play = _search(knowledge, Context(phase="play", current_station=title), "rescue casualty live part let go")
+    assert "(C10)" not in play and "withheld until the station is finished" in play
+
+
 def test_pool_value_tool_gives_exact_values(knowledge):
     tools = {t.name: t for t in make_tools(knowledge.data, knowledge.index, Context(), SourceList())}
     value = tools["get_pool_value"]

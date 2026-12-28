@@ -41,7 +41,6 @@ GENERAL_ONLY = {
     "C05": "3. PPE and tools",
     "C07": "4. The five safety rules",
     "C08": "7. Proving the voltage detector",
-    "C09": "9. Access to restricted electrical areas",
 }
 """Cases covered only by general sections of docs/safety-basis.md (the standard, not the station's solution): they
 need no tagged chunk, so nothing is withheld while they are played (knowledge.py docstring)."""
@@ -65,6 +64,18 @@ def test_every_emergency_and_dedicated_case_section_is_tagged(pool):
         ("8. Rescuing a person in contact with a live part (C10)", "C10"),
     ]:
         assert case_id in by_title[title], title
+    # C09's fuse replacement and C02's climb and insulator replacement live under "Working at height": every
+    # subsection inherits the heading's ids through its title path.
+    height = [c for c in data["chunks"] if c["title"].startswith("Working at height and replacing parts (C02, C09)")]
+    assert {c["section"] for c in height} >= {
+        "Working at height and replacing parts (C02, C09)",
+        "When climbing onto or near HV equipment is allowed",
+        "Ladders, platforms and fall protection",
+        "Typical replaceable parts in a 24 kV distribution substation",
+        "Common fatal mistakes",
+    }
+    for chunk in height:
+        assert {"C02", "C09"} <= set(chunk["cases"]), chunk["title"]
 
 
 def test_knowledge_never_holds_case_answers(pool):
