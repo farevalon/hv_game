@@ -122,20 +122,24 @@ export function clearOfZones(x, z, parts, pool, margin = MARGIN_M) {
 
 export const PATH_STEP_M = 0.25; // the glide path is checked at this spacing...
 const PATH_MARGIN_M = 0.1; // ...with this margin, so the straight line between two samples cannot clip a zone
+// Obstacle footprints grow by half the sample spacing (every point of the line is within step/2 of a sample, in x and
+// in z) plus the margin, so a post thinner than the spacing cannot fall between two samples.
+const obstacleMargin = (step) => step / 2 + PATH_MARGIN_M;
 
 /**
  * True when the flame can glide in a straight line from `from` to `to`: every point sampled along it (every
  * PATH_STEP_M, both ends included) is outside every zone (plus a small margin) and outside every obstacle footprint (boxes with min/max x
- * and z, e.g. main.js's THREE.Box3 obstacles). Otherwise main.js moves it with a fade (Flame.moveTo jump), so it is
+ * and z, e.g. main.js's THREE.Box3 obstacles) grown by half the spacing plus that margin. Otherwise main.js moves it with a fade (Flame.moveTo jump), so it is
  * never seen floating through a zone or a cabinet.
  */
 export function glidePathClear(from, to, parts, pool, obstacles = [], step = PATH_STEP_M) {
   const n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / step));
+  const pad = obstacleMargin(step);
   for (let i = 0; i <= n; i++) {
     const x = from.x + ((to.x - from.x) * i) / n;
     const z = from.z + ((to.z - from.z) * i) / n;
     if (!clearOfZones(x, z, parts, pool, PATH_MARGIN_M)) return false;
-    if (obstacles.some((b) => x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z)) return false;
+    if (obstacles.some((b) => x >= b.min.x - pad && x <= b.max.x + pad && z >= b.min.z - pad && z <= b.max.z + pad)) return false;
   }
   return true;
 }

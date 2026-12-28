@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Game } from "../../web/js/game.js";
 import {
-  newPenalties, offerFor, failureContext, runContext, flameHome, flameSpot, clearOfZones, glidePathClear, ruleText, voltageFor, OFFER_LINES,
+  newPenalties, offerFor, failureContext, runContext, flameHome, flameSpot, clearOfZones, glidePathClear, ruleText, voltageFor, OFFER_LINES, PATH_STEP_M,
 } from "../../web/js/flameoffer.js";
 import {
   AssistantClient, fetchStatus, validateQuestion, addUsage, emptyTotals, totalsText, ACCESS_CODE_STORAGE_KEY, ASK_URL, STATUS_URL,
@@ -244,6 +244,18 @@ test("glide path: a zone or an obstacle on the straight line means a jump", () =
   const cabinet = { min: { x: -0.3, y: 0, z: 1.7 }, max: { x: 0.3, y: 2, z: 2.3 } };
   assert.equal(glidePathClear({ x: -5, z: 2 }, { x: 5, z: 2 }, [], POOL, [cabinet]), false, "through a cabinet");
   assert.equal(glidePathClear({ x: -5, z: 3 }, { x: 5, z: 3 }, [], POOL, [cabinet]), true);
+  // A 4 cm post between two samples (T-332): samples at x = -5 + 0.25 k miss x = 0.1 to 0.14 without a margin.
+  const post = { min: { x: 0.1, y: 0, z: 1.98 }, max: { x: 0.14, y: 2, z: 2.02 } };
+  const n = Math.ceil(10 / PATH_STEP_M);
+  const samples = Array.from({ length: n + 1 }, (_, k) => -5 + (10 * k) / n);
+  assert.ok(samples.every((x) => x < post.min.x || x > post.max.x), "the post lies between two samples");
+  assert.equal(glidePathClear({ x: -5, z: 2 }, { x: 5, z: 2 }, [], POOL, [post]), false, "a thin post blocks the glide");
+  assert.equal(glidePathClear({ x: -5, z: 2.6 }, { x: 5, z: 2.6 }, [], POOL, [post]), true, "passing well beside it");
+  // Any thin post crossing the line is caught, wherever it falls between samples, also on a diagonal path.
+  for (let x0 = -1; x0 < 1; x0 += 0.013) {
+    const thin = { min: { x: x0, y: 0, z: -3 }, max: { x: x0 + 0.01, y: 2, z: 3 } };
+    assert.equal(glidePathClear({ x: -5, z: -2.3 }, { x: 5, z: 2.1 }, [], POOL, [thin]), false, `post at x ${x0.toFixed(3)}`);
+  }
 });
 
 test("a jump fades the flame out, moves it and fades it in; a glide moves it gradually", async () => {

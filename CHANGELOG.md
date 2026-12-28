@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 1.1: RAG safety assistant (T-313–T-317, review fixes T-321–T-329) ([#86](https://github.com/farevalon/hv_game/pull/86), not merged yet)
+### Version 1.1: RAG safety assistant (T-313–T-317, review fixes T-321–T-332) ([#86](https://github.com/farevalon/hv_game/pull/86), not merged yet)
 
 #### Added
 
@@ -50,7 +50,11 @@ All notable changes to this project are documented here. The format follows
 - T-322: in play `search_safety_basis` withholds the safety-basis excerpts of the station being played (chunks are
   tagged with the case ids they name or whose title heads them; the station title maps to its id via the pool) and
   says they are withheld until the station is finished; knowledge.py's docstring and the CLAUDE.md invariant now
-  state what is guaranteed.
+  state what is guaranteed. Re-review: during an emergency nothing was withheld (the game titles it
+  "Emergency: ..."), so `runContext` now sends the case id (`current_case`, `^[CE]\d{2}$` on the server) and the
+  title lookup is only a fallback, prefix removed; the safety-basis headings of E02, E03, E04 and section 8 (C10)
+  name their ids, and a test requires a tagged chunk for every emergency and every case outside a general-only
+  allow-list (C01, C03, C05, C07, C08, C09).
 - T-323: `POST /api/assistant` answers 415 to a Content-Type other than `application/json` and 403 to an
   `Origin` whose host differs from the Host header.
 - T-324: during play "Explain this failure" asks only why ("Why was that wrong? Explain the safety principle
@@ -68,6 +72,16 @@ All notable changes to this project are documented here. The format follows
   the browser reads them, and they would publish the system prompt on GitHub Pages at `/play/data/`.
 - T-329: when the straight glide to an offer spot (or home) would cross a zone or an obstacle
   (`flameoffer.js glidePathClear`, sampled every 0.25 m), the flame fades out, moves and fades in instead of gliding.
+- T-330: timed-out and failed questions are written to `data/assistant_usage.csv` too (the usage meter is written
+  in a `finally`), and the single 502/503 retry starts only within the time budget; the docs say a call still
+  running at the budget's end can finish, and spend, in the background.
+- T-331: a per-visitor cap on wrong access codes (`HVGAME_FAILED_CODES_PER_ADDRESS`, default 10, kept below the
+  global cap) runs before the global one, so one address cannot lock the assistant for everybody; IPv6 visitors
+  count by their /64; requests refused by a lock-out use no rate-limit quota. `docs/deploy-v11.md` states that
+  several addresses can still keep it locked, and the remedy (new access code and a restart; the counters are in
+  memory).
+- T-332: `glidePathClear` grows obstacle footprints by half the sample spacing plus 0.1 m, so a post thinner than
+  the spacing cannot fall between two samples.
 
 #### Usage
 
