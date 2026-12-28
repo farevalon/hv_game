@@ -133,6 +133,7 @@ namespace HvGame.Run
                 TonemapMode = Godot.Environment.ToneMapper.Aces,
                 TonemapExposure = (float)SceneLight.Exposure,
                 TonemapWhite = (float)SceneLight.White,
+                AdjustmentEnabled = true, // neutral values; makes the renderer tone-map after all lights are summed
                 FogEnabled = true,
                 FogMode = Godot.Environment.FogModeEnum.Depth,
                 FogLightColor = Materials.Displayed(SceneLight.Sky),

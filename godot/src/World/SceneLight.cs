@@ -13,8 +13,10 @@ namespace HvGame.World
     /// <item>Both use the same ACES curve, but three.js scales its input by exposure / 0.6 and Godot by
     /// exposure × 1.8, and Godot divides by the curve's value at the white point (<see cref="Exposure"/>,
     /// <see cref="White"/>; its default white of 1 brightens everything by 28 %).</item>
-    /// <item>The Compatibility renderer adds a shadow-casting light in a second step, after tone mapping and the sRGB
-    /// encoding of the rest, which makes the sum too bright: <see cref="SunShare"/>.</item>
+    /// <item>The Compatibility renderer adds a shadow-casting light in a second step, after the sRGB encoding of the
+    /// rest, which makes the sum too bright: <see cref="SunShare"/>. With the environment's adjustments on (at their
+    /// neutral values) it tone-maps that sum once (post.glsl); otherwise it tone-maps both parts first, which doubles the
+    /// contrast of sunlit textures and burns out their light texels (measured on the walkway, T-361).</item>
     /// </list>
     /// </summary>
     public static class SceneLight
@@ -63,10 +65,11 @@ namespace HvGame.World
 
         /// <summary>
         /// The part of the sun's energy that gives v1's sunlit colours although the renderer adds the sun after the
-        /// sRGB encoding: the least-squares fit over the housings, walkway, gravel, galvanised steel and transformer
-        /// (each within 21 of 255; SceneLightTests). Shade does not depend on it.
+        /// sRGB encoding: the least-squares fit over the dark, middle and light texels (5th, 50th and 95th percentile) of
+        /// the walkway, slabs, gravel, housings, galvanised steel and transformer, each within 13 of 255
+        /// (SceneLightTests). Shade does not depend on it.
         /// </summary>
-        public const double SunShare = 0.475;
+        public const double SunShare = 0.22;
 
         /// <summary>Godot's energy of a v1 light of <paramref name="intensity"/>.</summary>
         public static double Energy(double intensity) => intensity / Math.PI;
@@ -104,8 +107,9 @@ namespace HvGame.World
         /// <summary>
         /// The linear RGB that this tone mapping shows as sRGB 0xRRGGBB: v1 draws its sky, fog and unlit displays
         /// (signs, route line, flames) with exactly their colour, outside the tone mapping (scene.background, the fog
-        /// after it, <c>toneMapped: false</c>), while Godot tone-maps every pixel. Components may exceed 1. A fully
-        /// saturated colour is outside the curve's range and comes out slightly paler.
+        /// after it, <c>toneMapped: false</c>), while Godot tone-maps every pixel. Components may exceed 1. The
+        /// frame holds at most 1 before the tone mapping, which shows as 228: white and saturated colours (signs, route
+        /// line) come out that much softer.
         /// </summary>
         public static (double R, double G, double B) Displayed(uint rgb)
         {
