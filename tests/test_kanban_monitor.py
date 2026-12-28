@@ -134,3 +134,30 @@ def test_a_gap_forgets_old_samples_and_a_start_burst_is_not_red(tmp_path):
     monitor.sample(9000)
     latest = monitor.summary(9000)["latest"]
     assert (latest["cpu_avg"], latest["state"]) == (1, "GREEN")
+
+
+def test_the_thread_samples_with_the_boot_clock(tmp_path, monkeypatch):
+    _write(tmp_path, 0, 0)
+    monitor = Monitor(tmp_path, tmp_path / "hwmon")
+    monkeypatch.setattr("hv_game.kanban.monitor.boot_clock", lambda: 5000.0)
+    waits = iter([False, True])
+    monkeypatch.setattr(monitor._stop, "wait", lambda delay: next(waits))
+    monitor._run()
+    assert monitor.summary(5010)["age_seconds"] == 10
+
+
+def test_a_lost_sensor_keeps_the_heat_timer_and_yellow():
+    hot, warm = StateMachine(), StateMachine()
+    hot.update(0, 10, 10, 89, 88)
+    hot.update(30, 10, 10, None, None, blind=True)
+    assert hot.update(61, 10, 10, 89, 88) == "RED"
+    assert warm.update(0, 10, 10, 84, 83) == "YELLOW"
+    assert warm.update(5, 10, 10, None, None, blind=True) == "YELLOW"
+
+
+def test_a_gap_restarts_the_tolerance_times(tmp_path):
+    _write(tmp_path, 0, 0, available=6)
+    monitor = Monitor(tmp_path, tmp_path / "hwmon")
+    monitor.sample(1000)
+    monitor.sample(9000)  # 94 % RAM twice, but nobody watched the hours between
+    assert monitor.summary(9000)["latest"]["state"] == "YELLOW"

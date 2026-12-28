@@ -24,7 +24,7 @@ All notable changes to this project are documented here. The format follows
 
 - T-363: the PC's health badge no longer turns GREEN while a core is within 5 °C of the 92 °C limit, and a temperature
   sensor that fails never counts as cool (the state cannot improve, YELLOW after a minute, the badge says so). One
-  unreadable core no longer hides the others; old samples say UNKNOWN; durations ignore clock changes and sleep.
+  unreadable core no longer hides the others; old samples say UNKNOWN; durations ignore clock changes, and samples from before a sleep are dropped.
 
 #### Usage
 

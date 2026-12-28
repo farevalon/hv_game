@@ -744,7 +744,7 @@ so its load limits are higher: GREEN below 90 % CPU and RAM, YELLOW from 90 %, R
 than 3 minutes, or above 99 % CPU / 95 % RAM at once; back to YELLOW below 90 %, to GREEN below 85 %. While GREEN: six
 agents below 65 % CPU, 75 % RAM and 75 °C, four below 80 % CPU and RAM, else two (RAM 85-90 %: light work only).
 Every temperature limit is left only 5 °C lower. If a temperature sensor stops answering, the state never improves, and it
-is at least YELLOW after a minute; the badge names the lost sensor. Any Linux computer gets these PC limits.
+is at least YELLOW after a minute; the badge shows how many are lost (restart the server if a driver was reloaded). Any Linux computer gets these PC limits.
 `main.py --app` has no monitor. A log named by `HVGAME_HWMON_LOG` wins over the built-in monitor.
 These numbers are the start: while GREEN, add one agent, watch for 3 minutes, and add the next one only if it stayed
 GREEN (YELLOW adds none, RED pauses). The tooltip shows how long the PC has been GREEN; it cannot see when an agent started.
