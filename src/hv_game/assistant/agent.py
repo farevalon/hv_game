@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 import re
 import time
 from dataclasses import dataclass, field
@@ -19,6 +20,8 @@ from hv_game.assistant.models import Answer, AskRequest, Context, ToolCall, Usag
 from hv_game.assistant.search import Bm25
 from hv_game.assistant.tools import SourceList, make_tools
 from hv_game.cases.loader import load_pool
+
+log = logging.getLogger(__name__)
 
 SITUATIONS = {
     "play": "during play: the trainee met the blue flame on the route, usually right after a failure.",
@@ -133,8 +136,8 @@ class UsageMeter:
                 if new:
                     writer.writeheader()
                 writer.writerows(self.rows)
-        except OSError:
-            pass
+        except OSError as error:
+            log.warning("assistant usage log not written: %s", type(error).__name__)
 
 
 def cited_numbers(text: str) -> set[int]:
@@ -249,7 +252,10 @@ def ask(
             reply = invoke_with_retry(llm, messages, budget)
             meter.add(reply)
     finally:  # timed-out and failed questions are recorded too (the calls made so far)
-        meter.write(settings.usage_log)
+        try:
+            meter.write(settings.usage_log)
+        except Exception as error:  # boundary: a failed log write never replaces the answer or the original error
+            log.warning("assistant usage log not written: %s", type(error).__name__)
     text = _text(reply) if reply is not None else ""
     cited = cited_numbers(text)
     for source in sources.items:

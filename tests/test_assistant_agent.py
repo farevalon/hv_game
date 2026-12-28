@@ -410,6 +410,36 @@ def test_usage_is_written_when_the_provider_fails(knowledge, settings):
     assert len(_usage_rows(settings)) == 1  # the first, successful call is recorded
 
 
+def test_a_failing_usage_log_never_replaces_the_answer_or_the_error(knowledge, settings, monkeypatch, caplog):
+    """T-333: the write in ask's finally is guarded; the original TimeoutError (or the answer) wins; it is logged."""
+
+    def broken(self, path):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(agent.UsageMeter, "write", broken)
+    now = [0.0]
+
+    class Slow(FakeToolModel):
+        def invoke(self, messages, *args, **kwargs):
+            now[0] += 25
+            return super().invoke(messages, *args, **kwargs)
+
+    looping = [reply(calls=[("get_pool_value", {"topic": "pass_mark"})]) for _ in range(6)]
+    with caplog.at_level("WARNING", logger="hv_game.assistant.agent"), pytest.raises(TimeoutError):
+        agent.ask(AskRequest(question="Pass?"), Slow(responses=looping), knowledge, settings, clock=lambda: now[0])
+    assert "usage log not written: OSError" in caplog.text
+    answer = agent.ask(AskRequest(question="Hi?"), FakeToolModel(responses=[reply("Hello.")]), knowledge, settings)
+    assert answer.answer == "Hello."
+
+
+def test_usage_meter_write_logs_an_unwritable_path(tmp_path, caplog):
+    meter = agent.UsageMeter("m")
+    meter.add(reply("x"))
+    with caplog.at_level("WARNING", logger="hv_game.assistant.agent"):
+        meter.write(tmp_path)  # a folder, not a file: open() fails
+    assert "usage log not written" in caplog.text
+
+
 def test_provider_failure_after_tool_results_falls_back_to_plain_text(knowledge, settings):
     class Upstream(Exception):
         status_code = 502
