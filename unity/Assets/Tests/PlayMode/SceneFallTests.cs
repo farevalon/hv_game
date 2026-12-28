@@ -63,6 +63,10 @@ namespace HvGame.Tests
             game.Electrocute(part, game.Pool.Voltages[part.Voltage], player.FeetX, player.FeetZ);
             Assert.IsNotNull(view.Fall);
             Assert.IsFalse(view.Burning);
+            var sound = runner.GetComponent<AudioDirector>();
+            CollectionAssert.Contains(sound.Played, "zap");
+            Assert.IsNotNull(sound.Clip(SoundBank.Whoosh), "the sound of burning clothes");
+            Assert.IsTrue(sound.Ambient.All(a => (a.Fans != null) == (a.Kind == AmbientSounds.Transformer)), "only transformers have fans");
 
             var fall = runner.Scene!.Effects.Fall;
             view.FallClock = () => 0.05; // the time is the test's, so that slow machines see the same
