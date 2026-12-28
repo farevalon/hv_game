@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
   repository is on a FAT drive, Git hooks on a `noexec` drive, and a newer Git (one test needs 2.28).
 - T-365: docs/versions.md lists version 3 (Godot) as in development instead of planned; the headings of #77, #89 and
   #90 have their merge dates.
+- T-287: CLAUDE.md names every step and every failing check of `scripts/webgl_playthrough.mjs` (Resume, look and V;
+  a failed look, Boot's warning and the template's load error; magenta on the HUD and moved screenshots).
 
 ### Dashboard health check for the Linux PC (T-363) ([#90](https://github.com/farevalon/hv_game/pull/90), merged 2026-12-28)
 
