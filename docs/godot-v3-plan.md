@@ -16,7 +16,7 @@ Inputs: the [research](godot-v3-research.md) (T-267), the [VR MVP design](godot-
 | Builds | in CI only (`godot.yml`); the laptop runs `dotnet test` and, through `run-capped`, headless Godot tests |
 
 **Desktop first** (maintainer, 2026-12-27): M0–M3 contain no VR or Android work, not even the Quest test build;
-VR starts with M4 after the desktop release v3.0.0.
+VR starts with M4 after the desktop release v3.0.0. The desktop version was frozen on 2026-12-28 and M4 started the same day (maintainer).
 
 Defaults this plan assumes (change any of them when approving):
 

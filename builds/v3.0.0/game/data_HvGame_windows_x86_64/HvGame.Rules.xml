@@ -1,0 +1,2042 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>HvGame.Rules</name>
+    </assembly>
+    <members>
+        <member name="T:HvGame.Rules.Game">
+            <summary>
+            Game rules: route through the selected cases, steps, safety zones, PPE/tools, penalties and the final report.
+            The C# twin of web/js/game.js (version 1): same constants, texts, event names and event order; change both or
+            neither. Pure logic: stations are plain data (<see cref="T:HvGame.Rules.StationData"/>), results go out as events
+            (<see cref="E:HvGame.Rules.Game.Emitted"/>). Split by concern: this file (route, clocks, events), Game.Zones.cs, Game.Steps.cs,
+            Game.Climb.cs, Game.Tools.cs and Game.Report.cs.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Climb(HvGame.Rules.InteractStep)">
+            <summary>
+            Put the player on (<c>climb_to_m</c> &gt; 0) or off (0) the ladder of <paramref name="step"/> at the current
+            station; emits <c>climb</c> with a <see cref="T:HvGame.Rules.ClimbInfo"/>: where the player now stands (the ladder's stand,
+            or its foot).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.ClimbEarly(HvGame.Rules.InteractStep,System.Double,System.Double)">
+            <summary>
+            E on the ladder of a later climb step. Climbing is never blocked by the order: the order rule warns (and
+            charges a repeat), and the player climbs; if the station is still live, the zone rule at the new height
+            decides. The ladder itself must be at hand: the items rule (unsafe items, missing ladder) applies as for
+            any step.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.ClimbDown(System.Double,System.Double)">
+            <summary>
+            Leave the ladder (C, or E on anything but the current step): completes the current climb-down step,
+            otherwise just returns to the ladder's foot.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.Penalty">
+            <summary>Points each kind of mistake costs (game.js <c>PENALTY</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.EmergencyAfter">
+            <summary>The emergency interrupts the route after this many stations (game.js <c>EMERGENCY_AFTER</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.MaxLives">
+            <summary>Electrocution costs one life; none left = game over (game.js <c>MAX_LIVES</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.StationRadius">
+            <summary>Metres from a station's approach point where its steps can be done (game.js <c>STATION_RADIUS</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.DeathSeconds">
+            <summary>Electrocution or burn sequence: input frozen, clocks paused, then respawn (game.js <c>DEATH_SECONDS</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.TouchReachM">
+            <summary>E on an energised live part (or a casualty still in contact) within this distance of the body
+            surface is touching it (game.js <c>TOUCH_REACH_M</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.PushReachM">
+            <summary>X on a casualty still in contact with a held object within this distance of the body surface (a
+            broom handle's length; game.js <c>PUSH_REACH_M</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.ContactM">
+            <summary>
+            A bump into an obstacle with an energised, uncovered live part within this distance of the body surface is
+            touching it (game.js <c>CONTACT_M</c>): colliders are a few centimetres bigger than the conductors they hold.
+            A game tolerance for the collision geometry, not a safety distance.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.WarningInterval">
+            <summary>Seconds between warning sounds in the vicinity zone (game.js <c>WARNING_INTERVAL</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.VerdictRank">
+            <summary>How bad a verdict is; the worst one decides (game.js <c>VERDICT_RANK</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.#ctor(HvGame.Rules.Pool,System.Collections.Generic.IReadOnlyList{HvGame.Rules.Case},System.Collections.Generic.IReadOnlyList{HvGame.Rules.StationData},System.Int64,HvGame.Rules.FloorPoint,System.Collections.Generic.IReadOnlyList{HvGame.Rules.LivePart},HvGame.Rules.Emergency,HvGame.Rules.StationData)">
+            <summary>
+            Create a run. <paramref name="emergency"/> (optional, with its <paramref name="emergencyStation"/>) is
+            inserted into the route at <see cref="P:HvGame.Rules.Game.EmergencyIndex"/> with its own countdown; both clocks come from
+            <c>pool.timing</c>. The stations' live parts get their <see cref="P:HvGame.Rules.LivePart.StationIndex"/>.
+            </summary>
+            <exception cref="T:System.ArgumentException">Cases and stations differ in number, or an emergency has no station.</exception>
+        </member>
+        <member name="P:HvGame.Rules.Game.Pool">
+            <summary>The pool the run comes from.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Items">
+            <summary>Items by id.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Cases">
+            <summary>The route: the drawn cases with the emergency inserted at <see cref="P:HvGame.Rules.Game.EmergencyIndex"/>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Stations">
+            <summary>The stations, in route order like <see cref="P:HvGame.Rules.Game.Cases"/>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Background">
+            <summary>Always-live parts outside the stations (the background transformer).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.EmergencyIndex">
+            <summary>Index of the emergency in the route, or -1 without one (main.js orders its scene stations by it).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.RegularTotal">
+            <summary>Route stations without the emergency.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Seed">
+            <summary>The run's seed.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Start">
+            <summary>Route start (the fence gate).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.RouteTime">
+            <summary>Seconds left on the route clock.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.RouteTimeTotal">
+            <summary>Seconds the route clock started with.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.EmergencyTime">
+            <summary>Seconds left on the emergency countdown.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.EmergencyTimeTotal">
+            <summary>Seconds the emergency countdown started with.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.TimeUp">
+            <summary>The route clock ran out.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Outages">
+            <summary>Emergency time-outs.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.CaseIndex">
+            <summary>Route index of the current case.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.StepIndex">
+            <summary>Index of the current step in the current case.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Equipped">
+            <summary>Ids of the equipped items (PPE worn, tools carried).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Held">
+            <summary>Id of the carried tool in hand (1-9 / mouse wheel select it, X uses it), or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Deenergised">
+            <summary>Route indices of the stations whose deenergisable parts are isolated.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.ActedTargets">
+            <summary>"&lt;caseIndex&gt;:&lt;target&gt;" of completed interact/use steps (insulating covers fitted, C05).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Results">
+            <summary>One result per route station.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Lives">
+            <summary>Lives left.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.GameOver">
+            <summary>The last life was lost.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.UnsafeWarned">
+            <summary>"&lt;caseIndex&gt;:&lt;item id&gt;": a distractor costs points once per station.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.StepFlags">
+            <summary>One penalty per step and kind (order, missing items), or per other key (see FlagPenalty).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.WarningTimer">
+            <summary>Seconds until the next warning sound.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.LastZoneLabel">
+            <summary>Label of the part whose vicinity zone was announced last, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.NoPpeCharged">
+            <summary>"&lt;charged station&gt;:&lt;part station or bg&gt;:&lt;part label&gt;": no-PPE charged once.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Arrived">
+            <summary>Reached the current station's approach area (respawn point after electrocution).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.DeathTime">
+            <summary>Seconds left of the electrocution sequence.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Elevation">
+            <summary>Feet above the ground, metres: above 0 while on a ladder; the zone rule measures from here.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Ladder">
+            <summary>The ladder the player is on, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.OrderWarned">
+            <summary>"case:step:target" keys already warned about once (order rule).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Finished">
+            <summary>The run is over (route done, game over or time up).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Paused">
+            <summary>An overlay (question, case summary) holds the game.</summary>
+        </member>
+        <member name="E:HvGame.Rules.Game.Emitted">
+            <summary>Every event, in order (game.js's <c>emit</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.On(System.String,System.Action{HvGame.Rules.GameEvent})">
+            <summary>Listen to one event name, like game.js's <c>on</c>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Kase">
+            <summary>The current case, or null when finished.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Station">
+            <summary>The current station, or null when finished.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.IsEmergencyAt(System.Int32)">
+            <summary>True if route index <paramref name="index"/> is the emergency.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.InEmergency">
+            <summary>The current case is the emergency (game.js <c>kase?.emergency</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Dying">
+            <summary>True during the electrocution sequence (input frozen, clocks paused, no zone checks).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Step">
+            <summary>The current step, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Score">
+            <summary>Only completed stations score.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Progress">
+            <summary>Station number along the route (emergencies don't count) and whether an emergency is running.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Clock">
+            <summary>Seconds left on the clock that is running now.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.PartName(HvGame.Rules.LivePart,HvGame.Rules.VoltageLevel)">
+            <summary>Name of a live part with its voltage, without repeating the voltage if the label already has it.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.AllowedSeconds(System.Collections.Generic.IEnumerable{HvGame.Rules.Case},System.Double,System.Double)">
+            <summary>Seconds allowed for a list of cases: a base plus a fixed time per step (more steps, more time).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Num(System.Double)">
+            <summary>A number as JavaScript prints it in a template string (1.5, 0.22, 2).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Penalise(System.String,System.String,System.Nullable{System.Int32})">
+            <summary>Charge a penalty to a station's result (default: the current one).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.UnsafeEquipped">
+            <summary>Equipped distractor items (those with <c>unsafe</c>), in equip order.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Missing(System.Collections.Generic.IEnumerable{System.String})">
+            <summary>The ids of <paramref name="ids"/> that are not equipped.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Labels(System.Collections.Generic.IEnumerable{System.String})">
+            <summary>Item labels (the id for an unknown item).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.AtStation(System.Double,System.Double)">
+            <summary>True if (x, z) is within <see cref="F:HvGame.Rules.Game.StationRadius"/> of the current station's approach.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.LiveParts">
+            <summary>Live parts currently energised: the background, then each station's not isolated parts.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Tick(System.Double)">
+            <summary>Run the route clock, or the emergency countdown while an emergency is active. Overlays pass dt = 0.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Outage">
+            <summary>The emergency countdown ran out: the substation trips. No life is lost; safety is never worth skipping.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.NextCase">
+            <summary>Continue after the case summary.</summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.BurnAdvice">
+            <summary>What to do when clothes burn (game.js <c>BURN_ADVICE</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.HeatAt">
+            <summary>Station index of the fire whose heat the player is in (its warning shows once per entry), or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.HeatWarned">
+            <summary>Station indices: the first entry into a fire's heat there only warns.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.HeatCharged">
+            <summary>Station indices: a later entry costs points once per station.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Burning">
+            <summary>The running death sequence is a burn: <see cref="M:HvGame.Rules.Game.Respawn"/> repeats <see cref="F:HvGame.Rules.Game.BurnAdvice"/>.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.FireBurns(System.Int32)">
+            <summary>True while the fire of station <paramref name="index"/> burns: it has one and the step on its
+            <see cref="P:HvGame.Rules.StationFire.Out"/> target is not done.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.NearestFire(System.Double,System.Double)">
+            <summary>The nearest burning fire to the player at (x, z) with the distance from the body surface to the
+            flames' box, or null. No side effects.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.CheckFires(System.Double,System.Double)">
+            <summary>
+            The heat of a fire (<see cref="P:HvGame.Rules.Pool.Fire"/>): within <c>burn_m</c> of the flames the clothes catch fire; within
+            <c>heat_m</c> a warning per entry; the first entry at a station is free, a later one costs points once per station.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.StepBackFrom(System.Int32,HvGame.Rules.StationFire)">
+            <summary>"Step back." from a fire; while the current step puts it out, with that step's working distance from the body
+            surface (min_m and max_m are from the body centre).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Burn(System.Int32,HvGame.Rules.StationFire,System.Double,System.Double)">
+            <summary>
+            The player got into the flames: the clothes catch fire. One life is lost and the same sequence as an
+            electrocution runs (<see cref="F:HvGame.Rules.Game.DeathSeconds"/>, then the respawn); the last life ends the game. Emits
+            <c>burned</c> with a <see cref="T:HvGame.Rules.BurnInfo"/>.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Report">
+            <summary>The final report (game.js <c>report()</c>), also carried by the <c>finished</c> event.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.JsRound(System.Double)">
+            <summary>JavaScript's <c>Math.round</c>: halves round up (towards +infinity), unlike <see cref="M:System.Math.Round(System.Double)"/>.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Hint(System.Double,System.Double)">
+            <summary>Text for the HUD legend's bottom line.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.ToggleItem(System.String)">
+            <summary>
+            Take item <paramref name="id"/> (true) or put it down (false). A distractor (<c>unsafe</c>) is announced
+            and charged once per station.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.ItemName(System.String)">
+            <summary>
+            An item's label for use mid-sentence ("the dry wooden broom"): a leading capital is lowered unless the word
+            is an acronym ("CO2" stays).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.CheckEquip">
+            <summary>Equip steps complete as soon as the items are worn and nothing unsuitable is. Call every frame.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Interact(System.Double,System.Double)">
+            <summary>The player pressed E at (x, z).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.FromBody(System.Double)">
+            <summary>A step's min_m or max_m (from the body centre) as the texts give it: from the body surface, metres.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.TargetDistance(HvGame.Rules.Target,System.Double,System.Double)">
+            <summary>
+            Distance from the player at (x, z) to a step target: to the footprint of its <c>box</c> if the station gives
+            one (an extended object such as a cabinet, so min_m/max_m hold on every side), else to its point. Body
+            centre, as min_m/max_m are. Infinity without a target.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.FacesTarget(HvGame.Rules.Target,System.Double,System.Double)">
+            <summary>True unless the target has a <c>facing</c> and the player at (x, z) is behind its front plane.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.WrongSide(HvGame.Rules.Step,HvGame.Rules.Target,System.Double,System.Double,System.Double)">
+            <summary>
+            True if the player at distance <paramref name="d"/> (within reach, not too close) stands behind the front
+            of a target with a <c>facing</c>: interact and the X/E prompts then say "go round to the front".
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.InteractPrompt(HvGame.Rules.Step,System.Double,System.Double,System.String)">
+            <summary>The prompt for an interact step on <paramref name="key"/> (E or X): move closer, go round to the front, or the step.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.StepBlocked(HvGame.Rules.Step,System.Double)">
+            <summary>
+            The rules every interact or use step checks once the player is within its reach (distance
+            <paramref name="d"/> to the target): not too close, nothing unsuitable equipped, nothing required missing.
+            Emits the feedback and returns true if the step is blocked.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.OutOfOrder(HvGame.Rules.InteractStep)">
+            <summary>The player tried a later step's target. Parts can sit 0.4 m apart, so a first press may be a near-miss: warn, and charge only a repeat.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.LaterStepInReach(System.Double,System.Double,System.Double)">
+            <summary>
+            A later interact step of the current case whose target is within that step's reach and closer than the
+            current target (distance <paramref name="d"/>): pressing E there means the player is doing the steps out of
+            order.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.FlagPenalty(System.String,System.String,System.String)">
+            <summary>Charge a penalty once per key (default: once per step and kind).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Answer(System.Int32)">
+            <summary>Answer the open question. The step completes either way (on <see cref="M:HvGame.Rules.Game.CloseQuestion"/>).</summary>
+            <exception cref="T:System.InvalidOperationException">No question is open (game.js throws too).</exception>
+        </member>
+        <member name="M:HvGame.Rules.Game.CloseQuestion">
+            <summary>Close the question dialog and move on.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.CompleteStep">
+            <summary>
+            Complete the current step: de-energise the station if it is the case's <c>deenergised_by</c> step, emit the
+            effect and the done text, and finish the case after its last step.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.ActionFor(HvGame.Rules.Hit,System.Double,System.Double)">
+            <summary>
+            What E does on an aimed object <paramref name="hit"/> with the player at (x, z) (pure, no side effects):
+            <c>decide</c> (a question step at this station: E opens it whatever is aimed at), <c>step</c> (the current
+            step's target), <c>later</c> (a later step's target at this station: the order rule applies),
+            <c>climb</c> (the ladder of a later climb step), <c>climbDown</c> (on a ladder, anything but the current
+            step), <c>inspect</c> (plain equipment, or anything away from the current station: info only),
+            <c>touch</c> (an energised, uncovered live part, or a casualty's hit box, within <see cref="F:HvGame.Rules.Game.TouchReachM"/>,
+            at any station, unless E there means the current step: an electrocution, see <see cref="M:HvGame.Rules.Game.TouchPart(HvGame.Rules.Hit,System.Double,System.Double)"/>) or
+            <c>none</c>. A casualty still in contact within arm's reach at the current station (<see cref="M:HvGame.Rules.Game.LiveVictim(HvGame.Rules.Hit,System.Double,System.Double,System.Double)"/>)
+            is <c>touch</c> before anything else, even a question (C10).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.InteractWith(HvGame.Rules.Hit,System.Double,System.Double)">
+            <summary>The player pressed E while aiming at <paramref name="hit"/> (see <see cref="M:HvGame.Rules.Game.ActionFor(HvGame.Rules.Hit,System.Double,System.Double)"/>); without a hit, the position-based <see cref="M:HvGame.Rules.Game.Interact(System.Double,System.Double)"/>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.ToolSlots">
+            <summary>
+            Carried tools in slot order: the equipped items of kind <c>tool</c>, in the pool's item order (slot n = key
+            n). PPE never takes a slot.
+            </summary>
+        </member>
+        <member name="P:HvGame.Rules.Game.Effect">
+            <summary>
+            The scene effect of the running emergency (<c>smoke</c> or <c>overheat</c>), passed through unchanged from
+            the pool's <see cref="P:HvGame.Rules.Emergency.Effect"/>; null outside an emergency or without an effect. main.js reads
+            the same field from <c>kase.effect</c>.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Hold(System.String)">
+            <summary>Put tool <paramref name="id"/> (a carried tool, or null = empty hand) in the hand; emits <c>held</c> with the id when it changes.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.NextTool">
+            <summary>
+            Key Q (Quake's next weapon): hold the next carried tool in slot order (the 1-9 order of
+            <see cref="P:HvGame.Rules.Game.ToolSlots"/>, as the wheel), wrapping from the last to the first; an empty hand takes slot 1. No
+            tools carried: no-op (no event).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.SelectSlot(System.Int32)">
+            <summary>Key 1-9: hold the tool in slot <paramref name="n"/> (1-based). An empty slot or no tools gives feedback and keeps the hand.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.CycleTool(System.Double)">
+            <summary>Mouse wheel: the next (<paramref name="direction"/> &gt; 0) or previous carried tool, wrapping round.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.ToolAdvice(HvGame.Rules.UseStep)">
+            <summary>How to get a use step's tool working: take it (I), select it (1-9 / wheel), or press X.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.UsePrompt(HvGame.Rules.UseStep,System.Double,System.Double)">
+            <summary>
+            The E prompt for a use step: go round to the front (within reach, behind a target with a <c>facing</c>),
+            or which tool to take.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.ZoneBlocks(HvGame.Rules.UseStep,System.Double,System.Double)">
+            <summary>True if a use step with <c>outside_zones</c> is tried from inside a zone of any live part at (x, z).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.AimsAtStep(HvGame.Rules.Hit,System.Double,System.Double)">
+            <summary>
+            True if <paramref name="hit"/> means the current interact/use step's target at this station (the target
+            itself, or, within the step's reach, any mesh of the station).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.UseAction(HvGame.Rules.Hit,System.Double,System.Double)">
+            <summary>
+            What X does with the held tool on an aimed object <paramref name="hit"/> with the player at (x, z) (pure, no
+            side effects): <c>use</c> (the current step wants this tool on this target: a use step, or an interact step
+            that requires the held tool), <c>wrongTool</c> (the current use step's target, with another tool),
+            <c>pushFree</c> (a casualty still in contact, within <see cref="F:HvGame.Rules.Game.PushReachM"/>: never rewarded while the
+            supply can be switched off; a conductive item electrocutes), <c>idle</c> (a tool in hand, nothing to use it
+            on), <c>noTool</c> (empty hand) or <c>none</c> (no input now).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.UseHeldTool(HvGame.Rules.Hit,System.Double,System.Double)">
+            <summary>
+            The player pressed X while aiming at <paramref name="hit"/> (see <see cref="M:HvGame.Rules.Game.UseAction(HvGame.Rules.Hit,System.Double,System.Double)"/>). A use step
+            completes with its tool from within [min_m, max_m] of its target and the step's other rules
+            (<see cref="M:HvGame.Rules.Game.StepBlocked(HvGame.Rules.Step,System.Double)"/>); an interact step that requires the held tool works as with E. The wrong tool,
+            an empty hand or nothing to use it on gives feedback; using an unsuitable (distractor) tool on the target is
+            charged once per step. Returns the action.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.IdleAdvice(System.Double,System.Double)">
+            <summary>
+            What to do instead of X with the tool in hand at the current station, or "" elsewhere. The same words for
+            every tool, so that they never tell whether it is the right one for a later step.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.Game.NearestRangeM">
+            <summary>Parts farther than this are not reported as the nearest (game.js <c>update</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.StrikePoint(System.Double,System.Double,HvGame.Rules.Box,System.Double)">
+            <summary>
+            The point of a box closest to the raised hand of a person at (x, z) with the feet
+            <paramref name="elevation"/> m above the ground: where the arc strikes from.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.RespawnPoint">
+            <summary>
+            Where the player restarts after electrocution: the current station's approach once reached, otherwise
+            the previous station's approach (or the route start before the first station).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.VerdictAt(System.Double,System.Double)">
+            <summary>Worst zone verdict at (x, z) with the current equipment. No side effects.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.DistanceTo(System.Double,System.Double,HvGame.Rules.LivePart)">
+            <summary>Distance from the player at (x, z), at the current elevation, to a live part (the Zones rule).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.IsLive(HvGame.Rules.LivePart)">
+            <summary>True while <paramref name="part"/> is energised (the rule of <see cref="M:HvGame.Rules.Game.LiveParts"/>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Covered(HvGame.Rules.LivePart)">
+            <summary>True once insulating covers are on <paramref name="part"/>: the step on its <c>coveredBy</c> target is done.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Touchable(HvGame.Rules.LivePart)">
+            <summary>True if touching <paramref name="part"/> now is contact with a live conductor.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.LivePartOf(HvGame.Rules.Hit)">
+            <summary>
+            The live part <paramref name="hit"/> aims at: <see cref="P:HvGame.Rules.Hit.Live"/> indexes its station's live parts (the
+            background's for a null station); a casualty's hit box (its target) means the casualty. Null otherwise.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.TouchPart(HvGame.Rules.Hit,System.Double,System.Double)">
+            <summary>The energised, uncovered live part <paramref name="hit"/> aims at within <see cref="F:HvGame.Rules.Game.TouchReachM"/>
+            of the body surface at (x, z), or null: E on it is touching it.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.LiveVictim(HvGame.Rules.Hit,System.Double,System.Double,System.Double)">
+            <summary>
+            The energised casualty (a live part with <c>victim</c> and the target it covers) of the current station that
+            <paramref name="hit"/> aims at, within <paramref name="reach"/> metres of the player's body surface at (x, z),
+            or null (game.js <c>liveVictim</c>). While the supply is on, the casualty is part of the circuit.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Update(System.Double,System.Double,System.Double,System.Boolean)">
+            <summary>
+            Check the player's position at (x, z); <paramref name="bumped"/>: an obstacle stopped the movement this
+            frame (contact rule, see <see cref="F:HvGame.Rules.Game.ContactM"/>). Returns the nearest part and the verdict for the HUD.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.NoPpe(HvGame.Rules.LivePart,HvGame.Rules.VoltageLevel)">
+            <summary>Vicinity zone without the level's PPE: a warning, and a penalty once per station and part. No push-back.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Electrocute(HvGame.Rules.LivePart,HvGame.Rules.VoltageLevel,System.Double,System.Double,System.Boolean)">
+            <summary>
+            The player entered a live working zone: electrocution. One life is lost and the electrocution sequence
+            runs (<see cref="F:HvGame.Rules.Game.DeathSeconds"/>, input frozen, clocks paused), then the player respawns; the last life
+            ends the game. <paramref name="touched"/>: by contact (a bump into its collider, or E on it), not by
+            entering the zone at a distance. Emits <c>electrocuted</c> with an <see cref="T:HvGame.Rules.ElectrocutionInfo"/>.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Game.Respawn">
+            <summary>End of the electrocution or burn sequence: restart at the respawn point (the station's steps done so far stay done).</summary>
+        </member>
+        <member name="T:HvGame.Rules.ClimbInfo">
+            <summary>The argument of the <c>climb</c> event: where the player now stands.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ClimbInfo.Elevation">
+            <summary>Feet above the ground, metres (0 = back on the ground).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ClimbInfo.X">
+            <summary>x of the stand (on the ladder) or the ladder's foot, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ClimbInfo.Z">
+            <summary>z of the stand or foot, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ClimbInfo.Station">
+            <summary>Route index of the station.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ClimbInfo.Target">
+            <summary>The ladder's target name.</summary>
+        </member>
+        <member name="T:HvGame.Rules.LadderPosition">
+            <summary>The ladder the player is on: route index of its station and its target name.</summary>
+        </member>
+        <member name="M:HvGame.Rules.LadderPosition.#ctor(System.Int32,System.String)">
+            <summary>Create a ladder position.</summary>
+        </member>
+        <member name="P:HvGame.Rules.LadderPosition.Station">
+            <summary>Route index of the station.</summary>
+        </member>
+        <member name="P:HvGame.Rules.LadderPosition.Target">
+            <summary>The ladder's target name.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Report">
+            <summary>The final report of a run (game.js <c>report()</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Seed">
+            <summary>The run's seed.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Score">
+            <summary>Points of the completed stations.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Max">
+            <summary>100 per route station, the emergency included.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Percent">
+            <summary>Score as a percent of <see cref="P:HvGame.Rules.Report.Max"/>, rounded as JavaScript's <c>Math.round</c>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.PassPercent">
+            <summary>The pass mark, percent (<see cref="P:HvGame.Rules.Pool.PassPercent"/>, the pool's <c>pass_percent</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Passed">
+            <summary>No game over, no time-out, every station and the emergency completed, and
+            <see cref="P:HvGame.Rules.Report.Percent"/> at least <see cref="P:HvGame.Rules.Report.PassPercent"/>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Lives">
+            <summary>Lives left.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.MaxLives">
+            <summary>Lives at the start (<see cref="F:HvGame.Rules.Game.MaxLives"/>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.GameOver">
+            <summary>No lives left.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.TimeUp">
+            <summary>The route clock ran out.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Outages">
+            <summary>Emergency time-outs.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Electrocutions">
+            <summary>Lives lost by electrocution.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Burns">
+            <summary>Lives lost by burning clothes (C11).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.RouteTimeLeft">
+            <summary>Seconds left on the route clock, rounded as JavaScript's <c>Math.round</c>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Completed">
+            <summary>Completed stations.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Report.Cases">
+            <summary>One entry per route station: its result with the case's recommendation and common mistake.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ReportCase">
+            <summary>A station in the report: game.js's <c>{...result, recommendation, common_mistake}</c>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ReportCase.Id">
+            <summary>Case id.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ReportCase.Title">
+            <summary>Title ("Emergency: ..." for the emergency).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ReportCase.Emergency">
+            <summary>True for the emergency.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ReportCase.Points">
+            <summary>Points left.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ReportCase.Completed">
+            <summary>All steps done.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ReportCase.Events">
+            <summary>Penalties and outages, in order.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ReportCase.Recommendation">
+            <summary>The case's recommendation.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ReportCase.CommonMistake">
+            <summary>The case's common mistake.</summary>
+        </member>
+        <member name="T:HvGame.Rules.GameEvent">
+            <summary>
+            One event of the game, with game.js's name (<c>say</c>, <c>sound</c>, <c>caseDone</c>, ...) and arguments in
+            game.js's order, e.g. <c>say</c> = (text, level, seconds). All events go through one ordered stream
+            (<see cref="E:HvGame.Rules.Game.Emitted"/>), so a C# run can be compared with a web run event by event.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.GameEvent.#ctor(System.String,System.Collections.Generic.IReadOnlyList{System.Object})">
+            <summary>Create an event.</summary>
+        </member>
+        <member name="P:HvGame.Rules.GameEvent.Name">
+            <summary>game.js's event name.</summary>
+        </member>
+        <member name="P:HvGame.Rules.GameEvent.Args">
+            <summary>The arguments, in game.js's order.</summary>
+        </member>
+        <member name="M:HvGame.Rules.GameEvent.Arg``1(System.Int32)">
+            <summary>Argument <paramref name="index"/> as <typeparamref name="T"/>.</summary>
+        </member>
+        <member name="M:HvGame.Rules.GameEvent.ToString">
+            <inheritdoc/>
+        </member>
+        <member name="T:HvGame.Rules.OrderedSet">
+            <summary>
+            A set that iterates in insertion order like a JavaScript <c>Set</c> (removing and adding again moves an item to
+            the end), so texts that list equipped items read as in game.js.
+            </summary>
+        </member>
+        <member name="P:HvGame.Rules.OrderedSet.Count">
+            <summary>Number of items.</summary>
+        </member>
+        <member name="M:HvGame.Rules.OrderedSet.Contains(System.String)">
+            <summary>True if the item is in the set.</summary>
+        </member>
+        <member name="M:HvGame.Rules.OrderedSet.Add(System.String)">
+            <summary>Add at the end; false if already present.</summary>
+        </member>
+        <member name="M:HvGame.Rules.OrderedSet.Remove(System.String)">
+            <summary>Remove; false if absent.</summary>
+        </member>
+        <member name="M:HvGame.Rules.OrderedSet.GetEnumerator">
+            <inheritdoc/>
+        </member>
+        <member name="T:HvGame.Rules.ResultEvent">
+            <summary>A penalty or outage entry of a station's result (game.js <c>{kind, text, penalty}</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.ResultEvent.#ctor(System.String,System.String,System.Int32)">
+            <summary>Create an entry.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ResultEvent.Kind">
+            <summary>Key of <see cref="F:HvGame.Rules.Game.Penalty"/>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ResultEvent.Text">
+            <summary>What happened.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ResultEvent.Penalty">
+            <summary>Points the kind costs.</summary>
+        </member>
+        <member name="T:HvGame.Rules.CaseResult">
+            <summary>The result of one station of the route.</summary>
+        </member>
+        <member name="P:HvGame.Rules.CaseResult.Id">
+            <summary>Case id.</summary>
+        </member>
+        <member name="P:HvGame.Rules.CaseResult.Title">
+            <summary>Title; an emergency's starts with "Emergency: ".</summary>
+        </member>
+        <member name="P:HvGame.Rules.CaseResult.Emergency">
+            <summary>True for the emergency.</summary>
+        </member>
+        <member name="P:HvGame.Rules.CaseResult.Points">
+            <summary>Points left, 0 to 100.</summary>
+        </member>
+        <member name="P:HvGame.Rules.CaseResult.Completed">
+            <summary>All steps done (only completed stations score).</summary>
+        </member>
+        <member name="P:HvGame.Rules.CaseResult.Events">
+            <summary>Penalties and outages, in order.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ClockInfo">
+            <summary>The clock that runs now (game.js <c>clock</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ClockInfo.Seconds">
+            <summary>Seconds left.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ClockInfo.Total">
+            <summary>Seconds allowed.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ClockInfo.Emergency">
+            <summary>The emergency countdown (else the route clock).</summary>
+        </member>
+        <member name="T:HvGame.Rules.NearestPart">
+            <summary>The nearest live part within <see cref="F:HvGame.Rules.Game.NearestRangeM"/> (game.js <c>update().nearest</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.NearestPart.Label">
+            <summary>Part name with its voltage.</summary>
+        </member>
+        <member name="P:HvGame.Rules.NearestPart.Distance">
+            <summary>Distance by the zone rule, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.NearestPart.Zone">
+            <summary>Zone the player is in for this part.</summary>
+        </member>
+        <member name="P:HvGame.Rules.NearestPart.Victim">
+            <summary>The part is a casualty in contact.</summary>
+        </member>
+        <member name="T:HvGame.Rules.UpdateResult">
+            <summary>What <see cref="M:HvGame.Rules.Game.Update(System.Double,System.Double,System.Double,System.Boolean)"/> reports for the HUD.</summary>
+        </member>
+        <member name="P:HvGame.Rules.UpdateResult.Nearest">
+            <summary>The nearest live part within range, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.UpdateResult.Verdict">
+            <summary>The worst verdict over all live parts.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ElectrocutionInfo">
+            <summary>The argument of the <c>electrocuted</c> event.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ElectrocutionInfo.Name">
+            <summary>Part name with its voltage.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ElectrocutionInfo.Voltage">
+            <summary>Voltage label.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ElectrocutionInfo.Text">
+            <summary>What happened.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ElectrocutionInfo.Point">
+            <summary>Where the arc strikes from, on the part.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ElectrocutionInfo.Player">
+            <summary>Where the player stood.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ElectrocutionInfo.Lives">
+            <summary>Lives left.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ElectrocutionInfo.GameOver">
+            <summary>That was the last life.</summary>
+        </member>
+        <member name="T:HvGame.Rules.BurnInfo">
+            <summary>The argument of the <c>burned</c> event: the clothes caught fire (C11).</summary>
+        </member>
+        <member name="P:HvGame.Rules.BurnInfo.Name">
+            <summary>What burns (<see cref="P:HvGame.Rules.StationFire.Label"/>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.BurnInfo.Text">
+            <summary>What happened.</summary>
+        </member>
+        <member name="P:HvGame.Rules.BurnInfo.Advice">
+            <summary>What to do when clothes burn (<see cref="F:HvGame.Rules.Game.BurnAdvice"/>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.BurnInfo.Point">
+            <summary>The nearest point of the flames.</summary>
+        </member>
+        <member name="P:HvGame.Rules.BurnInfo.Player">
+            <summary>Where the player stood.</summary>
+        </member>
+        <member name="P:HvGame.Rules.BurnInfo.Lives">
+            <summary>Lives left.</summary>
+        </member>
+        <member name="P:HvGame.Rules.BurnInfo.GameOver">
+            <summary>That was the last life.</summary>
+        </member>
+        <member name="T:HvGame.Rules.GameAction">
+            <summary>
+            What E (<see cref="M:HvGame.Rules.Game.ActionFor(HvGame.Rules.Hit,System.Double,System.Double)"/>) or X (<see cref="M:HvGame.Rules.Game.UseAction(HvGame.Rules.Hit,System.Double,System.Double)"/>) does on an aimed object: game.js's
+            <c>{kind, prompt}</c>, with the later step for <c>later</c>/<c>climb</c> and the part for the casualty kinds.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.GameAction.None">
+            <summary>No input now.</summary>
+        </member>
+        <member name="M:HvGame.Rules.GameAction.#ctor(System.String,System.String,HvGame.Rules.InteractStep,HvGame.Rules.LivePart)">
+            <summary>Create an action.</summary>
+        </member>
+        <member name="P:HvGame.Rules.GameAction.Kind">
+            <summary>game.js's kind, e.g. <c>step</c>, <c>later</c>, <c>inspect</c>, <c>use</c>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.GameAction.Prompt">
+            <summary>The prompt to show ("" for none).</summary>
+        </member>
+        <member name="P:HvGame.Rules.GameAction.Step">
+            <summary>The later step (<c>later</c>, <c>climb</c>), or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.GameAction.Part">
+            <summary>The casualty's live part (C10), or null.</summary>
+        </member>
+        <member name="M:HvGame.Rules.GameAction.ToString">
+            <inheritdoc/>
+        </member>
+        <member name="T:HvGame.Rules.AnswerResult">
+            <summary>The result of answering a question (game.js <c>answer()</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.AnswerResult.Correct">
+            <summary>The chosen option was the right one.</summary>
+        </member>
+        <member name="P:HvGame.Rules.AnswerResult.Explanation">
+            <summary>Why.</summary>
+        </member>
+        <member name="P:HvGame.Rules.AnswerResult.Answer">
+            <summary>The right option's text.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ProgressInfo">
+            <summary>Station number along the route (game.js <c>progress</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ProgressInfo.Number">
+            <summary>Number of the current route station, 1-based (emergencies don't count).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ProgressInfo.Total">
+            <summary>Route stations without the emergency.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ProgressInfo.Emergency">
+            <summary>An emergency is running.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Pool">
+            <summary>The whole case pool plus the shared tables the game needs (schema.py <c>Pool</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Version">
+            <summary>Pool format version.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Voltages">
+            <summary>Voltage levels by key (e.g. <c>hv24</c>), with their approach limits.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Items">
+            <summary>PPE and tools of the inventory.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Layout">
+            <summary>Floor plan.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Timing">
+            <summary>Route and emergency clocks.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.PassPercent">
+            <summary>Pass mark of the final report, percent of the maximum score (1-100; the export always writes it).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Cases">
+            <summary>The cases, in pool order (the order the seeded draw indexes).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Emergencies">
+            <summary>The emergencies, in pool order.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Thermography">
+            <summary>Severity criteria for thermal readings, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Fire">
+            <summary>Heat of an open fire (C11), or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Pool.Releases">
+            <summary>Named subsets of cases and emergencies per game version (e.g. <c>v2.0</c>); empty if none.</summary>
+        </member>
+        <member name="T:HvGame.Rules.VoltageLevel">
+            <summary>A voltage level with its approach limits and the PPE needed near it.</summary>
+        </member>
+        <member name="P:HvGame.Rules.VoltageLevel.Label">
+            <summary>Short label, e.g. "24 kV".</summary>
+        </member>
+        <member name="P:HvGame.Rules.VoltageLevel.Description">
+            <summary>Longer description.</summary>
+        </member>
+        <member name="P:HvGame.Rules.VoltageLevel.DlM">
+            <summary>Outer limit of the live working zone, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.VoltageLevel.DvM">
+            <summary>Outer limit of the vicinity zone, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.VoltageLevel.RequiredPpe">
+            <summary>Item ids needed before entering the vicinity zone.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Item">
+            <summary>A piece of PPE or a tool.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Item.Id">
+            <summary>Item id.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Item.Label">
+            <summary>Display label.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Item.Kind">
+            <summary><c>ppe</c> or <c>tool</c>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Item.Description">
+            <summary>Description.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Item.Unsafe">
+            <summary>Set for a distractor item: why it must not be used.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Item.Electrical">
+            <summary><c>insulating</c>, <c>conductive</c> or null.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Point">
+            <summary>A position on the floor plan, metres from the centre.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Point.X">
+            <summary>x, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Point.Z">
+            <summary>z, metres.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Slot">
+            <summary>A place on the route where a station is built.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Slot.FacingDeg">
+            <summary>Direction the station's front faces, degrees (0 = towards +z).</summary>
+        </member>
+        <member name="T:HvGame.Rules.Layout">
+            <summary>Floor plan of the visible part of the installation.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Layout.AreaM">
+            <summary>Side of the square area, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Layout.MaxStructureHeightM">
+            <summary>Highest structure, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Layout.LivePartMinHeightM">
+            <summary>Minimum height of unprotected live parts above ground, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Layout.Start">
+            <summary>Where the player starts (the fence gate).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Layout.Slots">
+            <summary>Route slots, in route order.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Layout.EmergencySlot">
+            <summary>Where the control kiosk for emergencies stands.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Timing">
+            <summary>Clocks: a base time plus a time per step.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Timing.RouteBaseS">
+            <summary>Route clock base, seconds.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Timing.RoutePerStepS">
+            <summary>Route clock per step of the drawn cases, seconds.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Timing.EmergencyBaseS">
+            <summary>Emergency countdown base, seconds.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Timing.EmergencyPerStepS">
+            <summary>Emergency countdown per emergency step, seconds.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Case">
+            <summary>One danger at one station on the route.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.Id">
+            <summary>Case id, e.g. C01.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.Title">
+            <summary>Title.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.Voltage">
+            <summary>Key into <see cref="P:HvGame.Rules.Pool.Voltages"/>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.Station">
+            <summary>Station template (schema.py <c>Station</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.Briefing">
+            <summary>Briefing text.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.Steps">
+            <summary>Steps, polymorphic by <c>type</c>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.DeenergisedBy">
+            <summary>Step id after which the station's live parts are isolated and earthed, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.Recommendation">
+            <summary>Recommendation for the report.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.CommonMistake">
+            <summary>Common mistake for the report.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.Sources">
+            <summary>Sources.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Case.Thermal">
+            <summary>Thermographic readings at this station, or null.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Emergency">
+            <summary>A timed troubleshooting event that interrupts the route.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Emergency.Alarm">
+            <summary>Alarm text shown when the emergency starts.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Emergency.Effect">
+            <summary>Scene effect (<c>smoke</c> or <c>overheat</c>) or null.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Release">
+            <summary>A named subset of the pool that one game version plays, in its listed order.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Release.Cases">
+            <summary>Case ids, in the order the draw indexes them.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Release.Emergencies">
+            <summary>Emergency ids, in the order the draw indexes them.</summary>
+        </member>
+        <member name="T:HvGame.Rules.PhaseReading">
+            <summary>Temperature of the same point on one phase.</summary>
+        </member>
+        <member name="P:HvGame.Rules.PhaseReading.Label">
+            <summary>Phase label, e.g. L1.</summary>
+        </member>
+        <member name="P:HvGame.Rules.PhaseReading.C">
+            <summary>Surface temperature, degrees Celsius.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ThermalScene">
+            <summary>What the thermographic camera sees at a case's station.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ThermalScene.AmbientC">
+            <summary>Ambient air temperature, degrees Celsius.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ThermalScene.LoadPct">
+            <summary>Load in % of rated.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ThermalScene.Phases">
+            <summary>The same joint on each phase.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ThermalBand">
+            <summary>One severity band for a temperature rise.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ThermalBand.Id">
+            <summary>Band id.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ThermalBand.Label">
+            <summary>Label.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ThermalBand.BelowK">
+            <summary>Upper limit in kelvin, not included, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ThermalBand.UpToK">
+            <summary>Upper limit in kelvin, included, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ThermalBand.Action">
+            <summary>What to do.</summary>
+        </member>
+        <member name="T:HvGame.Rules.FireLimits">
+            <summary>Heat of an open fire at a station (C11), from the body surface to the visible flames.</summary>
+        </member>
+        <member name="P:HvGame.Rules.FireLimits.HeatM">
+            <summary>Within this distance: a warning; from the second entry one penalty per station, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.FireLimits.BurnM">
+            <summary>Within this distance the clothes catch fire: one life lost, metres.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Thermography">
+            <summary>Severity criteria for thermographic readings.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Thermography.Criteria">
+            <summary>Name of the criteria set.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Thermography.Bands">
+            <summary>Bands with ascending upper limits; the last has none.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Thermography.CriticalAboveC">
+            <summary>A joint hotter than this (degrees Celsius) is in the last band.</summary>
+        </member>
+        <member name="T:HvGame.Rules.PoolFormatException">
+            <summary>The pool JSON is unreadable or does not match the schema; the message names the case and step.</summary>
+        </member>
+        <member name="M:HvGame.Rules.PoolFormatException.#ctor(System.String,System.Exception)">
+            <summary>Create the exception.</summary>
+        </member>
+        <member name="T:HvGame.Rules.PoolLoader">
+            <summary>Loads the pool as exported to <c>web/data/cases.json</c> (<c>uv run hv-game export</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.PoolLoader.LoadFile(System.String)">
+            <summary>Read and parse a pool file.</summary>
+            <exception cref="T:HvGame.Rules.PoolFormatException">The file cannot be read or does not match the schema.</exception>
+        </member>
+        <member name="M:HvGame.Rules.PoolLoader.Load(System.String)">
+            <summary>Parse the pool JSON.</summary>
+            <exception cref="T:HvGame.Rules.PoolFormatException">The JSON is invalid or does not match the schema.</exception>
+        </member>
+        <member name="T:HvGame.Rules.PreserveAttribute">
+            <summary>
+            Keeps a type's default constructor, or a property with its getter and setter, through Unity's managed code
+            stripping (IL2CPP, WebGL). Unity's linker honours an attribute named <c>PreserveAttribute</c> defined in any
+            assembly and namespace, so the library needs no reference to the Unity engine. It replaces a link.xml, which Unity does
+            not read inside a package. Newtonsoft fills the pool model's private setters by reflection, which the linker
+            cannot see.
+            </summary>
+        </member>
+        <member name="T:HvGame.Rules.RulesInfo">
+            <summary>Identity of the rules library (the C# twin of web/js/game.js rules, zones and selection).</summary>
+        </member>
+        <member name="F:HvGame.Rules.RulesInfo.Name">
+            <summary>Assembly and asmdef name; Unity references the package by it.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Scada">
+            <summary>
+            View model of the control kiosk's SCADA screen: the C# twin of web/js/scada.js (<c>scadaModel</c>). The switch
+            states of the section's single-line diagram follow the steps (only step targets and the emergency's
+            <c>effect</c>, no case ids), plus the alarm list. Derived from the <see cref="T:HvGame.Rules.Game"/> only; drawing stays in the
+            UI. Change both or neither; parity: the trace snapshots of scripts/traces.mjs and tests/parity/viewmodels.json.
+            </summary>
+            <remarks>
+            Topology (fixed; labels and voltages from the pool):
+            24 kV feeder - Q1 disconnector - Q2 breaker (SF6) - 24 kV busbar - F3 feeder / T1 24 kV/460 V - 460 V busbar -
+            F5 feeder / LV panel (kiosk) / T2 460 V/240 V - 240 V busbar; the work bay of the current case hangs from the
+            busbar of its voltage.
+            </remarks>
+        </member>
+        <member name="F:HvGame.Rules.Scada.MaxAlarms">
+            <summary>Rows on the screen; older logged entries are counted in <see cref="P:HvGame.Rules.ScadaModel.More"/>.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Scada.Model(HvGame.Rules.Game)">
+            <summary>
+            Everything the SCADA screen shows (scada.js <c>scadaModel</c>). A device is <c>Unproven</c> when it lost
+            its supply because a switch above it opened or tripped but nobody proved it dead; only a work bay isolated
+            by its steps (<see cref="P:HvGame.Rules.Game.Deenergised"/>) counts as dead.
+            </summary>
+        </member>
+        <member name="T:HvGame.Rules.ScadaModel">
+            <summary>What the SCADA screen shows (scada.js <c>scadaModel</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaModel.Title">
+            <summary>Screen title with the section's voltages.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaModel.Status">
+            <summary>Route progress and clock.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaModel.Devices">
+            <summary>The single-line diagram's devices, parents before children (scada.js's insertion order).</summary>
+        </member>
+        <member name="M:HvGame.Rules.ScadaModel.Device(System.String)">
+            <summary>The device with id <paramref name="id"/>, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaModel.Bay">
+            <summary>The work bay of the current regular case, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaModel.Alarms">
+            <summary>At most <see cref="F:HvGame.Rules.Scada.MaxAlarms"/> rows: active entries first, then the log (newest first).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaModel.ActiveAlarms">
+            <summary>Active or acknowledged alarms.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaModel.More">
+            <summary>Entries that did not fit.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaModel.Blinking">
+            <summary>Something flashes (the emergency tag or an active alarm row): redraw on the blink clock.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ScadaStatus">
+            <summary>The SCADA status line.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaStatus.Station">
+            <summary>Station number (emergencies don't count).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaStatus.Total">
+            <summary>Route stations.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaStatus.Emergency">
+            <summary>The emergency is running.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaStatus.ClockSeconds">
+            <summary>Seconds left on the running clock, rounded up to whole seconds.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaStatus.Finished">
+            <summary>The run is over.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ScadaDevice">
+            <summary>A device of the single-line diagram.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Id">
+            <summary>Device id, e.g. q2 or bay.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Kind">
+            <summary>source, disconnector, breaker, busbar, feeder, transformer or bay.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Label">
+            <summary>Label on the diagram.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Voltage">
+            <summary>Voltage key of the pool.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.VoltageLabel">
+            <summary>Voltage label.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.State">
+            <summary>"closed", "open", "tripped", or null for a device without a switch.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Energised">
+            <summary>Fed from above.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Unproven">
+            <summary>Lost its supply by a switch above, not proven dead (drawn dashed in its live colour).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.UnprovenBelow">
+            <summary>The same for the part beyond the device's own switch.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Flags">
+            <summary>Flags written beside the device.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Parent">
+            <summary>Id of the device above, or null for the source.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.CaseId">
+            <summary>The bay's case id (bay only).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Earthed">
+            <summary>The bay is earthed (bay only).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaDevice.Isolated">
+            <summary>The bay is isolated by its steps (bay only).</summary>
+        </member>
+        <member name="T:HvGame.Rules.ScadaAlarm">
+            <summary>A row of the alarm list.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaAlarm.Severity">
+            <summary>"trip", "alarm", "warning" or "info".</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaAlarm.State">
+            <summary>"active", "acknowledged", "cleared" or "logged".</summary>
+        </member>
+        <member name="P:HvGame.Rules.ScadaAlarm.Text">
+            <summary>The message.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Selection">
+            <summary>
+            Seeded selection of the cases and the emergency of one run: the C# twin of src/hv_game/cases/generator.py and
+            web/js/random.js (mulberry32 + partial Fisher-Yates). Seed parity: change all three or none.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.Selection.CasesPerRun">
+            <summary>Cases drawn per run (schema.py <c>CASES_PER_RUN</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Selection.EmergencySalt">
+            <summary>XOR salt of the emergency's independent stream (generator.py <c>EMERGENCY_SALT</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Selection.Mulberry32(System.Int64)">
+            <summary>
+            A generator of doubles in [0, 1) identical to the common JavaScript mulberry32. The seed is taken modulo
+            2^32 like Python's <c>seed &amp; 0xFFFFFFFF</c>.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Selection.SelectIndices(System.Int32,System.Int32,System.Int64)">
+            <summary>Pick <paramref name="count"/> distinct indices of <c>0..poolSize-1</c> in route order.</summary>
+            <exception cref="T:System.ArgumentOutOfRangeException">count is not between 1 and poolSize (as generator.py).</exception>
+        </member>
+        <member name="M:HvGame.Rules.Selection.SelectEmergency(System.Int32,System.Int64)">
+            <summary>Index of the emergency drawn for a seed (its own stream, seeded with seed ^ 0x5BD1E995).</summary>
+            <exception cref="T:System.ArgumentOutOfRangeException">The emergency pool is empty (as generator.py).</exception>
+        </member>
+        <member name="M:HvGame.Rules.Selection.ReleaseSubset(HvGame.Rules.Pool,System.String)">
+            <summary>
+            The cases and emergencies a release plays, in its listed order; the whole pool when
+            <paramref name="release"/> is null.
+            </summary>
+            <exception cref="T:System.ArgumentException">The pool defines no such release; "" counts as unknown (T-204).</exception>
+        </member>
+        <member name="M:HvGame.Rules.Selection.SelectRun(HvGame.Rules.Pool,System.Int64,System.String)">
+            <summary>The cases (route order) and the emergency of one run, optionally restricted to a release.</summary>
+            <exception cref="T:System.ArgumentException">Unknown release (see <see cref="M:HvGame.Rules.Selection.ReleaseSubset(HvGame.Rules.Pool,System.String)"/>).</exception>
+        </member>
+        <member name="T:HvGame.Rules.Vec3">
+            <summary>A point in metres (x and z on the floor, y up).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Vec3.#ctor">
+            <summary>Create the origin (for JSON).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Vec3.#ctor(System.Double,System.Double,System.Double)">
+            <summary>Create a point.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Vec3.X">
+            <summary>x, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Vec3.Y">
+            <summary>y (height), metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Vec3.Z">
+            <summary>z, metres.</summary>
+        </member>
+        <member name="T:HvGame.Rules.FloorPoint">
+            <summary>A position on the floor (x, z), metres; also used for a horizontal unit direction.</summary>
+        </member>
+        <member name="M:HvGame.Rules.FloorPoint.#ctor">
+            <summary>Create the origin (for JSON).</summary>
+        </member>
+        <member name="M:HvGame.Rules.FloorPoint.#ctor(System.Double,System.Double)">
+            <summary>Create a floor position.</summary>
+        </member>
+        <member name="P:HvGame.Rules.FloorPoint.X">
+            <summary>x, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.FloorPoint.Z">
+            <summary>z, metres.</summary>
+        </member>
+        <member name="M:HvGame.Rules.FloorPoint.Copy">
+            <summary>A copy (game.js returns <c>{ ...point }</c>).</summary>
+        </member>
+        <member name="T:HvGame.Rules.Box">
+            <summary>An axis-aligned box, metres.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Box.#ctor">
+            <summary>Create an empty box (for JSON).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Box.#ctor(HvGame.Rules.Vec3,HvGame.Rules.Vec3)">
+            <summary>Create a box from its corners.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Box.Min">
+            <summary>Lowest corner.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Box.Max">
+            <summary>Highest corner.</summary>
+        </member>
+        <member name="T:HvGame.Rules.LivePart">
+            <summary>
+            A live part: a conductor the zone rule measures to. Background parts (always live) have no station.
+            </summary>
+        </member>
+        <member name="P:HvGame.Rules.LivePart.Label">
+            <summary>Label, e.g. "busbar" or "24 kV feeder conductors".</summary>
+        </member>
+        <member name="P:HvGame.Rules.LivePart.Voltage">
+            <summary>Key into <see cref="P:HvGame.Rules.Pool.Voltages"/>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.LivePart.Box">
+            <summary>Bounds of the part.</summary>
+        </member>
+        <member name="P:HvGame.Rules.LivePart.Deenergisable">
+            <summary>The part is dead once its station's <c>deenergised_by</c> step is done.</summary>
+        </member>
+        <member name="P:HvGame.Rules.LivePart.Victim">
+            <summary>A casualty in contact with the supply (C10).</summary>
+        </member>
+        <member name="P:HvGame.Rules.LivePart.Target">
+            <summary>The step target this part covers (a casualty), or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.LivePart.CoveredBy">
+            <summary>The step target whose step fits insulating covers over the part (C05); after it the part cannot be touched.</summary>
+        </member>
+        <member name="P:HvGame.Rules.LivePart.StationIndex">
+            <summary>Route index of the part's station, set by the <see cref="T:HvGame.Rules.Game"/>; null for the background.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Target">
+            <summary>
+            A step target: a point and, for an extended object, its footprint <see cref="P:HvGame.Rules.Target.Box"/> (distances go to the box)
+            and the unit direction its front <see cref="P:HvGame.Rules.Target.Facing"/> (steps work only from the front).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Target.#ctor">
+            <summary>Create a target at the origin (for JSON).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Target.#ctor(System.Double,System.Double,System.Double,HvGame.Rules.Box,HvGame.Rules.FloorPoint)">
+            <summary>Create a target point.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Target.X">
+            <summary>x, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Target.Y">
+            <summary>y, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Target.Z">
+            <summary>z, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Target.Box">
+            <summary>Footprint of the object, or null for a point target.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Target.Facing">
+            <summary>Unit (x, z) direction of the object's front, or null if any side works.</summary>
+        </member>
+        <member name="T:HvGame.Rules.StationFire">
+            <summary>An open fire at a station: the box of its visible flames and the step target that puts it out.</summary>
+        </member>
+        <member name="P:HvGame.Rules.StationFire.Label">
+            <summary>What burns, e.g. "burning cabinet".</summary>
+        </member>
+        <member name="P:HvGame.Rules.StationFire.Box">
+            <summary>Bounds of the visible flames.</summary>
+        </member>
+        <member name="P:HvGame.Rules.StationFire.Out">
+            <summary>The step target whose step puts the fire out.</summary>
+        </member>
+        <member name="T:HvGame.Rules.StationData">
+            <summary>One station of the route as the rules see it.</summary>
+        </member>
+        <member name="P:HvGame.Rules.StationData.Live">
+            <summary>Live parts of the station.</summary>
+        </member>
+        <member name="P:HvGame.Rules.StationData.Targets">
+            <summary>Step targets by name.</summary>
+        </member>
+        <member name="P:HvGame.Rules.StationData.Approach">
+            <summary>Where the route reaches the station; its steps work within <see cref="F:HvGame.Rules.Game.StationRadius"/>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.StationData.Stands">
+            <summary>Ladder spots: where the player stands while on the ladder of a target (by target name).</summary>
+        </member>
+        <member name="P:HvGame.Rules.StationData.Fire">
+            <summary>The station's open fire (C11), or null (left out of the JSON, as game.js does).</summary>
+        </member>
+        <member name="T:HvGame.Rules.Hit">
+            <summary>
+            What the player aims at when pressing E or X: a mesh of a station (<see cref="P:HvGame.Rules.Hit.Station"/> = its route index)
+            or of the background (null), maybe a step target, with a label and an info text.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Hit.#ctor">
+            <summary>Create an empty hit (for JSON).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Hit.#ctor(System.Nullable{System.Int32},System.String,System.String,System.String)">
+            <summary>Create a hit.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Hit.Station">
+            <summary>Route index of the station the mesh belongs to, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Hit.Target">
+            <summary>Step target name of the mesh, or null.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Hit.Live">
+            <summary>Index of the aimed live part in its station's <see cref="P:HvGame.Rules.StationData.Live"/> (the background's for
+            a null <see cref="P:HvGame.Rules.Hit.Station"/>), or null if the mesh is not a live part.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Hit.Label">
+            <summary>Label, e.g. "24 kV switchgear bay".</summary>
+        </member>
+        <member name="P:HvGame.Rules.Hit.Info">
+            <summary>What E on plain equipment tells.</summary>
+        </member>
+        <member name="T:HvGame.Rules.StepConverter">
+            <summary>Reads a <see cref="T:HvGame.Rules.Step"/> as the class its <c>type</c> field names; an unknown type fails.</summary>
+        </member>
+        <member name="F:HvGame.Rules.StepConverter.Types">
+            <summary>The step types of schema.py, by their <c>type</c> value.</summary>
+        </member>
+        <member name="P:HvGame.Rules.StepConverter.CanWrite">
+            <inheritdoc />
+        </member>
+        <member name="M:HvGame.Rules.StepConverter.CanConvert(System.Type)">
+            <inheritdoc />
+        </member>
+        <member name="M:HvGame.Rules.StepConverter.ReadJson(Newtonsoft.Json.JsonReader,System.Type,System.Object,Newtonsoft.Json.JsonSerializer)">
+            <inheritdoc />
+        </member>
+        <member name="M:HvGame.Rules.StepConverter.WriteJson(Newtonsoft.Json.JsonWriter,System.Object,Newtonsoft.Json.JsonSerializer)">
+            <inheritdoc />
+        </member>
+        <member name="T:HvGame.Rules.Step">
+            <summary>A step of a case; the concrete class follows the JSON field <c>type</c>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Step.Type">
+            <summary><c>choose</c>, <c>equip</c>, <c>interact</c> or <c>use</c>.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Step.Id">
+            <summary>Step id, unique within its case.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Step.Text">
+            <summary>Task text shown in the task panel.</summary>
+        </member>
+        <member name="T:HvGame.Rules.EquipStep">
+            <summary>The player must have these items equipped.</summary>
+        </member>
+        <member name="P:HvGame.Rules.EquipStep.Items">
+            <summary>Item ids.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ChooseStep">
+            <summary>A decision with one correct option.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ChooseStep.Question">
+            <summary>Question.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ChooseStep.Options">
+            <summary>Options (2 to 4).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ChooseStep.Answer">
+            <summary>Index of the correct option.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ChooseStep.Explanation">
+            <summary>Explanation shown afterwards.</summary>
+        </member>
+        <member name="T:HvGame.Rules.InteractStep">
+            <summary>Press E at a part of the station from within a distance window, holding the needed items.</summary>
+        </member>
+        <member name="P:HvGame.Rules.InteractStep.Target">
+            <summary>Name of the interactive part in the station template.</summary>
+        </member>
+        <member name="P:HvGame.Rules.InteractStep.MinM">
+            <summary>Closest allowed distance to the target, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.InteractStep.MaxM">
+            <summary>Farthest distance from which the action works, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.InteractStep.Requires">
+            <summary>Item ids that must be equipped.</summary>
+        </member>
+        <member name="P:HvGame.Rules.InteractStep.DoneText">
+            <summary>Text shown when done.</summary>
+        </member>
+        <member name="P:HvGame.Rules.InteractStep.ClimbToM">
+            <summary>Climb step: feet height on the station's ladder (0 = back on the ground), or null.</summary>
+        </member>
+        <member name="T:HvGame.Rules.UseStep">
+            <summary>Hold <see cref="P:HvGame.Rules.UseStep.Tool"/> and press X at a part of the station from within a distance window.</summary>
+        </member>
+        <member name="P:HvGame.Rules.UseStep.Tool">
+            <summary>Item id of the tool that must be in hand.</summary>
+        </member>
+        <member name="P:HvGame.Rules.UseStep.Target">
+            <summary>Name of the interactive part in the station template.</summary>
+        </member>
+        <member name="P:HvGame.Rules.UseStep.MinM">
+            <summary>Closest allowed distance to the target, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.UseStep.MaxM">
+            <summary>Farthest distance from which the tool works, metres.</summary>
+        </member>
+        <member name="P:HvGame.Rules.UseStep.Requires">
+            <summary>Other item ids that must be equipped.</summary>
+        </member>
+        <member name="P:HvGame.Rules.UseStep.DoneText">
+            <summary>Text shown when done.</summary>
+        </member>
+        <member name="P:HvGame.Rules.UseStep.OutsideZones">
+            <summary>The tool works only with the player outside every vicinity zone.</summary>
+        </member>
+        <member name="T:HvGame.Rules.TaskPanel">
+            <summary>
+            View model of the task panel (left sidebar) and of "Guide me": the C# twin of web/js/taskpanel.js (its pure
+            parts; the stored on/off choices stay UI code). Derived from the <see cref="T:HvGame.Rules.Game"/> only, no Unity types; change
+            both or neither. Parity: the trace snapshots of scripts/traces.mjs.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.TaskPanel.HiddenEmergencyTitle">
+            <summary>Title of the emergency's route entry until it starts.</summary>
+        </member>
+        <member name="M:HvGame.Rules.TaskPanel.RunLabel(System.Int64,System.String)">
+            <summary>
+            "seed 42" or, with a release, "seed 42, release v2.0": what a player needs to replay the same run
+            (taskpanel.js <c>runLabel</c>).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.TaskPanel.EntryStatus(HvGame.Rules.Game,System.Int32)">
+            <summary>
+            Status of route entry <paramref name="i"/>: "done", "outage" (emergency time-out), "missed" (ended without
+            being completed: game over or time-up), "current" or "todo".
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.TaskPanel.GuideLabels(HvGame.Rules.Game)">
+            <summary>
+            "Guide me" labels, one per route entry in route order (taskpanel.js <c>guideLabels</c>). The emergency kiosk
+            is "hidden" (no number, no text) until the emergency is inserted into the route; from then on it is
+            numbered where it stands and the later stations shift by one. Display only.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.TaskPanel.Progress(System.Collections.Generic.IReadOnlyList{HvGame.Rules.GuideLabel})">
+            <summary>
+            The legend header's "Station n of total" in Guide-me numbering (taskpanel.js <c>guideProgress</c>);
+            the number is null when no entry is current (finished run).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.TaskPanel.Model(HvGame.Rules.Game,HvGame.Rules.FloorPoint,System.Boolean)">
+            <summary>
+            Everything the task panel shows (taskpanel.js <c>taskPanelModel</c>), from <paramref name="game"/> and,
+            for the hint, the player's position. The emergency's title stays hidden until it starts. Needs lists only
+            the items the current step requires (a use step: its tool, then its other items) that are not equipped,
+            never distractors. <paramref name="guide"/> adds the Guide-me numbers to the route.
+            </summary>
+        </member>
+        <member name="T:HvGame.Rules.GuideLabel">
+            <summary>A "Guide me" label of a route entry.</summary>
+        </member>
+        <member name="P:HvGame.Rules.GuideLabel.Index">
+            <summary>Route index.</summary>
+        </member>
+        <member name="P:HvGame.Rules.GuideLabel.Number">
+            <summary>Guide-me number, or null while hidden.</summary>
+        </member>
+        <member name="P:HvGame.Rules.GuideLabel.State">
+            <summary>"current", "done", "missed", "todo" or "hidden".</summary>
+        </member>
+        <member name="P:HvGame.Rules.GuideLabel.Text">
+            <summary>The marker text: the number, a tick or a cross ("" while hidden).</summary>
+        </member>
+        <member name="T:HvGame.Rules.GuideProgress">
+            <summary>"Station n of total" in Guide-me numbering.</summary>
+        </member>
+        <member name="P:HvGame.Rules.GuideProgress.Number">
+            <summary>Number of the current entry, or null (finished run).</summary>
+        </member>
+        <member name="P:HvGame.Rules.GuideProgress.Total">
+            <summary>Entries shown.</summary>
+        </member>
+        <member name="T:HvGame.Rules.TaskPanelModel">
+            <summary>What the task panel shows (taskpanel.js <c>taskPanelModel</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.Lives">
+            <summary>Lives left.</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.MaxLives">
+            <summary>Lives at the start.</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.Score">
+            <summary>Points of the completed stations.</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.RouteSeconds">
+            <summary>Seconds left on the route clock.</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.RouteTotal">
+            <summary>Total seconds of the route clock (for the low-time warning, palette.js <c>clockLow</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.EmergencySeconds">
+            <summary>Seconds left on the emergency countdown, or null unless an emergency runs.</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.EmergencyTotal">
+            <summary>Total seconds of the emergency countdown, or null unless an emergency runs.</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.Finished">
+            <summary>The run is over.</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.Route">
+            <summary>The route entries in route order.</summary>
+        </member>
+        <member name="P:HvGame.Rules.TaskPanelModel.Current">
+            <summary>The current case, or null when finished.</summary>
+        </member>
+        <member name="T:HvGame.Rules.RouteEntry">
+            <summary>A route entry of the task panel.</summary>
+        </member>
+        <member name="P:HvGame.Rules.RouteEntry.Index">
+            <summary>Route index.</summary>
+        </member>
+        <member name="P:HvGame.Rules.RouteEntry.Number">
+            <summary>Station number, null for the emergency.</summary>
+        </member>
+        <member name="P:HvGame.Rules.RouteEntry.Guide">
+            <summary>Guide-me number, or null (guide off, or hidden).</summary>
+        </member>
+        <member name="P:HvGame.Rules.RouteEntry.Title">
+            <summary>Title (hidden for the emergency until it starts).</summary>
+        </member>
+        <member name="P:HvGame.Rules.RouteEntry.Voltage">
+            <summary>Voltage label ("" while hidden).</summary>
+        </member>
+        <member name="P:HvGame.Rules.RouteEntry.Emergency">
+            <summary>The emergency entry.</summary>
+        </member>
+        <member name="P:HvGame.Rules.RouteEntry.Status">
+            <summary>"done", "outage", "missed", "current" or "todo".</summary>
+        </member>
+        <member name="P:HvGame.Rules.RouteEntry.Points">
+            <summary>Points if done, else 0.</summary>
+        </member>
+        <member name="T:HvGame.Rules.CurrentCase">
+            <summary>The current case in the task panel.</summary>
+        </member>
+        <member name="P:HvGame.Rules.CurrentCase.Title">
+            <summary>Case title.</summary>
+        </member>
+        <member name="P:HvGame.Rules.CurrentCase.Voltage">
+            <summary>Voltage label.</summary>
+        </member>
+        <member name="P:HvGame.Rules.CurrentCase.Emergency">
+            <summary>The emergency is running.</summary>
+        </member>
+        <member name="P:HvGame.Rules.CurrentCase.Briefing">
+            <summary>Briefing (the emergency's alarm first).</summary>
+        </member>
+        <member name="P:HvGame.Rules.CurrentCase.StepIndex">
+            <summary>Index of the current step (the step count when all are done).</summary>
+        </member>
+        <member name="P:HvGame.Rules.CurrentCase.Steps">
+            <summary>Every step with "done", "current" or "todo".</summary>
+        </member>
+        <member name="P:HvGame.Rules.CurrentCase.Needs">
+            <summary>Items the current step needs and the player lacks.</summary>
+        </member>
+        <member name="P:HvGame.Rules.CurrentCase.Hint">
+            <summary>The hint for the player's position ("" without a position).</summary>
+        </member>
+        <member name="T:HvGame.Rules.StepEntry">
+            <summary>A step line of the task panel.</summary>
+        </member>
+        <member name="P:HvGame.Rules.StepEntry.Text">
+            <summary>Step text.</summary>
+        </member>
+        <member name="P:HvGame.Rules.StepEntry.Status">
+            <summary>"done", "current" or "todo".</summary>
+        </member>
+        <member name="T:HvGame.Rules.Need">
+            <summary>An item the current step needs.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Need.Id">
+            <summary>Item id.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Need.Label">
+            <summary>Item label.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Thermal">
+            <summary>
+            The pure parts of web/js/thermal.js for C06 and the severity bands: the C06 thermogram data and heat map
+            (<see cref="F:HvGame.Rules.Thermal.Thermogram"/>, <see cref="M:HvGame.Rules.Thermal.HotSpot(HvGame.Rules.Thermogram)"/>, <see cref="M:HvGame.Rules.Thermal.TemperatureAt(System.Double,System.Double,HvGame.Rules.Thermogram)"/>, <see cref="M:HvGame.Rules.Thermal.IronColour(System.Double)"/>), a
+            case's joint reading (<see cref="M:HvGame.Rules.Thermal.JointReading(HvGame.Rules.ThermalScene)"/>) and <see cref="M:HvGame.Rules.Thermal.DeltaClass(System.Double,HvGame.Rules.Thermography,System.Double)"/> with the pool's
+            <c>thermography</c> bands, and the C12 live viewfinder (<see cref="M:HvGame.Rules.Thermal.ViewfinderTemperature(System.Double,System.Double,HvGame.Rules.ViewfinderView)"/>,
+            <see cref="M:HvGame.Rules.Thermal.ViewfinderLabels(System.Collections.Generic.IReadOnlyList{HvGame.Rules.ViewfinderSpot},System.Double,System.Double,System.Func{System.String,System.Double,System.Double})"/>, <see cref="M:HvGame.Rules.Thermal.ViewfinderTexts(HvGame.Rules.ViewfinderView,System.Double,System.Double,System.Func{System.String,System.Double,System.Double})"/>, <see cref="M:HvGame.Rules.Thermal.ViewfinderViewFor(System.Collections.Generic.IReadOnlyList{HvGame.Rules.ViewfinderSpot},System.Double,System.Boolean)"/> and <see cref="M:HvGame.Rules.Thermal.ViewfinderSpotRadius(System.Double)"/>).
+            Drawing stays in the UI. Change both or neither; parity: tests/parity/viewmodels.json.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.Thermal.Thermogram">
+            <summary>
+            thermal.js <c>THERMOGRAM</c>: the C06 panel through the IR window. Its temperatures illustrate the case
+            text ("one terminal shows 78 °C"); they are an example reading, not a normative limit.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.Thermal.Iron">
+            <summary>"Iron" palette stops (position, r, g, b): black, purple, red, orange, yellow, white.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.HotSpot(HvGame.Rules.Thermogram)">
+            <summary>The hottest terminal, and its ΔT to the warmest other terminal (thermal.js <c>hotSpot</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.TemperatureAt(System.Double,System.Double,HvGame.Rules.Thermogram)">
+            <summary>
+            Temperature (°C) at (u, v) of the thermogram: ambient, a little warmer towards the top, plus a warm blob
+            around each terminal (thermal.js <c>temperatureAt</c>).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.IronColour(System.Double)">
+            <summary>Iron-palette colour for x in [0, 1] (clamped) as {r, g, b} (thermal.js <c>ironColour</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.JointReading(HvGame.Rules.ThermalScene)">
+            <summary>The hottest phase of a case's thermal block against the warmest other phase and ambient
+            (thermal.js <c>jointReading</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.DeltaClass(System.Double,HvGame.Rules.Thermography,System.Double)">
+            <summary>
+            Severity band for a temperature rise <paramref name="deltaK"/> over a similar component (thermal.js
+            <c>deltaClass</c>): the first band whose upper limit holds it (<c>below_k</c> excludes the limit,
+            <c>up_to_k</c> includes it), else the last (open) band. A joint at <paramref name="hotC"/> above
+            <c>critical_above_c</c> is in the last band whatever its ΔT.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.Thermal.TagFontPx">
+            <summary>Font size of a phase tag over its blob, px (thermal.js <c>TAG_FONT_PX</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Thermal.ReadoutFontPx">
+            <summary>Font size of the readout row, px (thermal.js <c>READOUT_FONT_PX</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Thermal.TagGapPx">
+            <summary>Gap between two phase tags, px (thermal.js <c>TAG_GAP_PX</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Thermal.ViewfinderCrop">
+            <summary>Fraction of the view width the camera image covers (thermal.js <c>VIEWFINDER_CROP</c>).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Thermal.ViewfinderAspect">
+            <summary>Width / height of the image part of the 480 × 360 viewfinder canvas (thermal.js <c>VIEWFINDER_ASPECT</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.EstimateTextWidth(System.String,System.Double)">
+            <summary>The text width thermal.js estimates where a context cannot measure: 0.6 × font size per character.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.ViewfinderTemperature(System.Double,System.Double,HvGame.Rules.ViewfinderView)">
+            <summary>
+            Temperature (°C) at (u, v) of the viewfinder: ambient (a little warmer at the bottom) plus a blob per spot
+            (thermal.js <c>viewfinderTemperature</c>).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.ViewfinderSpotRadius(System.Double)">
+            <summary>A spot's blob radius in u at <paramref name="distance"/> metres from the eye: 0.18 / d, clamped (thermal.js <c>viewfinderSpotRadius</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.ViewfinderViewFor(System.Collections.Generic.IReadOnlyList{HvGame.Rules.ViewfinderSpot},System.Double,System.Boolean)">
+            <summary>
+            thermal.js <c>viewfinderViewFor</c> (main.js's viewfinder after the projection): the visible <paramref name="spots"/> (already in u, v),
+            the ambient of the station they belong to and whether its reading is saved give the colour scale and the
+            bottom hint.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.ViewfinderLabels(System.Collections.Generic.IReadOnlyList{HvGame.Rules.ViewfinderSpot},System.Double,System.Double,System.Func{System.String,System.Double,System.Double})">
+            <summary>
+            Where the viewfinder writes each phase (thermal.js <c>viewfinderLabels</c>): <c>Tags</c>, the label of each
+            visible spot above its blob (x = centre, y = baseline), pushed apart left to right so no two overlap;
+            <c>Readouts</c>, one fixed slot per spot in the bottom row ordered by label ("L2 95.0 °C", or "L2 --" while
+            out of the image). <paramref name="measure"/>(text, px) gives a text width (default
+            <see cref="M:HvGame.Rules.Thermal.EstimateTextWidth(System.String,System.Double)"/>). Labels are ordered ordinally (thermal.js uses localeCompare; the pool's
+            labels are phase names such as L1-L3, where both agree; tests/js/thermal.test.mjs fails if a pool
+            <c>thermal.phases[].label</c> would sort differently).
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.ViewfinderTexts(HvGame.Rules.ViewfinderView,System.Double,System.Double,System.Func{System.String,System.Double,System.Double})">
+            <summary>
+            Every text thermal.js <c>drawViewfinder</c> writes on a <paramref name="w"/> × <paramref name="h"/> canvas, in
+            its order and at its anchor (x, y; tags and readouts centred, the rest left-aligned): the phase tags, the
+            readout row, "Max …" (or "Background …"), the ΔT between the hottest and the warmest other visible spot,
+            "● Reading saved", the hint, the scale labels and "°C". No classification: the player does that. The heat
+            map itself is <see cref="M:HvGame.Rules.Thermal.ViewfinderTemperature(System.Double,System.Double,HvGame.Rules.ViewfinderView)"/> through <see cref="M:HvGame.Rules.Thermal.IronColour(System.Double)"/>, cell by cell.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermal.Fixed1(System.Double)">
+            <summary>JavaScript's <c>toFixed(1)</c> for the temperatures shown.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Thermogram">
+            <summary>The thermogram's data (thermal.js <c>THERMOGRAM</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermogram.#ctor(System.Double,System.Double,System.Double,System.Collections.Generic.IReadOnlyList{HvGame.Rules.Terminal})">
+            <summary>Create a thermogram.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Thermogram.MinC">
+            <summary>Bottom of the colour scale, °C.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Thermogram.MaxC">
+            <summary>Top of the colour scale, °C.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Thermogram.AmbientC">
+            <summary>Panel surface away from the terminals, °C.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Thermogram.Terminals">
+            <summary>The terminal row seen through the IR window.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Thermogram.Norm(System.Double)">
+            <summary>A temperature as a position on the colour scale (0 = <see cref="P:HvGame.Rules.Thermogram.MinC"/>, 1 = <see cref="P:HvGame.Rules.Thermogram.MaxC"/>).</summary>
+        </member>
+        <member name="T:HvGame.Rules.Terminal">
+            <summary>A terminal of the thermogram: label, position (u, v in [0, 1], v = 0 at the top) and temperature.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Terminal.#ctor(System.String,System.Double,System.Double,System.Double)">
+            <summary>Create a terminal.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Terminal.Label">
+            <summary>Label, e.g. T1.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Terminal.U">
+            <summary>Horizontal position in the image, 0 to 1.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Terminal.V">
+            <summary>Vertical position in the image, 0 (top) to 1.</summary>
+        </member>
+        <member name="P:HvGame.Rules.Terminal.C">
+            <summary>Temperature, °C.</summary>
+        </member>
+        <member name="T:HvGame.Rules.HotSpotReading">
+            <summary>The hottest terminal with its ΔT to the warmest other one (thermal.js <c>hotSpot</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.HotSpotReading.Hot">
+            <summary>The hottest terminal.</summary>
+        </member>
+        <member name="P:HvGame.Rules.HotSpotReading.DeltaK">
+            <summary>Its rise over the warmest other terminal, K.</summary>
+        </member>
+        <member name="P:HvGame.Rules.HotSpotReading.Neighbour">
+            <summary>The warmest other terminal.</summary>
+        </member>
+        <member name="T:HvGame.Rules.JointReadingInfo">
+            <summary>A case's joint reading (thermal.js <c>jointReading</c>).</summary>
+        </member>
+        <member name="P:HvGame.Rules.JointReadingInfo.Hot">
+            <summary>The hottest phase.</summary>
+        </member>
+        <member name="P:HvGame.Rules.JointReadingInfo.Reference">
+            <summary>The warmest other phase.</summary>
+        </member>
+        <member name="P:HvGame.Rules.JointReadingInfo.DeltaK">
+            <summary>Hot minus reference, K.</summary>
+        </member>
+        <member name="P:HvGame.Rules.JointReadingInfo.AboveAmbientK">
+            <summary>Hot minus ambient, K.</summary>
+        </member>
+        <member name="P:HvGame.Rules.JointReadingInfo.AmbientC">
+            <summary>Ambient, °C.</summary>
+        </member>
+        <member name="P:HvGame.Rules.JointReadingInfo.LoadPct">
+            <summary>Load, % of rated.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ViewfinderSpot">
+            <summary>A measured joint in the viewfinder (thermal.js <c>view.spots</c>): label, image position (u, v in [0, 1],
+            v = 0 at the top; outside = off the image), blob radius r in u, and temperature.</summary>
+        </member>
+        <member name="M:HvGame.Rules.ViewfinderSpot.#ctor(System.String,System.Double,System.Double,System.Double,System.Double)">
+            <summary>Create a spot.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderSpot.Label">
+            <summary>Phase label, e.g. L2.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderSpot.U">
+            <summary>Horizontal position, 0 to 1 inside the image.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderSpot.V">
+            <summary>Vertical position, 0 (top) to 1 inside the image.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderSpot.R">
+            <summary>Blob radius in u.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderSpot.C">
+            <summary>Temperature, °C.</summary>
+        </member>
+        <member name="T:HvGame.Rules.ViewfinderView">
+            <summary>What the viewfinder shows (thermal.js <c>drawViewfinder</c>'s <c>view</c>).</summary>
+        </member>
+        <member name="M:HvGame.Rules.ViewfinderView.#ctor(System.Double,System.Double,System.Double,System.Double,System.Collections.Generic.List{HvGame.Rules.ViewfinderSpot},System.Boolean,System.String)">
+            <summary>Create a view.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderView.AmbientC">
+            <summary>Background temperature, °C.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderView.MinC">
+            <summary>Bottom of the colour scale, °C.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderView.MaxC">
+            <summary>Top of the colour scale, °C.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderView.Aspect">
+            <summary>Width / height of the image part.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderView.Spots">
+            <summary>The joints in view.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderView.Saved">
+            <summary>The reading is stored.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderView.Hint">
+            <summary>Bottom line, or null.</summary>
+        </member>
+        <member name="M:HvGame.Rules.ViewfinderView.Norm(System.Double)">
+            <summary>A temperature as a position on the colour scale (0 = <see cref="P:HvGame.Rules.ViewfinderView.MinC"/>, 1 = <see cref="P:HvGame.Rules.ViewfinderView.MaxC"/>).</summary>
+        </member>
+        <member name="T:HvGame.Rules.ViewfinderText">
+            <summary>A text of the viewfinder at its anchor (x, y in px of the canvas) with its width w (0 where not measured).</summary>
+        </member>
+        <member name="M:HvGame.Rules.ViewfinderText.#ctor(System.String,System.Double,System.Double,System.Double,System.String)">
+            <summary>Create a text.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderText.Text">
+            <summary>The text (a tag's text is the phase label).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderText.Label">
+            <summary>The phase a tag or readout belongs to (the text itself for other texts).</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderText.X">
+            <summary>Anchor x: the centre for tags and readouts, the left edge otherwise.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderText.Y">
+            <summary>Baseline y.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderText.W">
+            <summary>Measured width, px (tags and readouts).</summary>
+        </member>
+        <member name="T:HvGame.Rules.ViewfinderLabelLayout">
+            <summary>thermal.js <c>viewfinderLabels</c>: the phase tags over the blobs and the readout row.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderLabelLayout.Tags">
+            <summary>One per visible spot, left to right.</summary>
+        </member>
+        <member name="P:HvGame.Rules.ViewfinderLabelLayout.Readouts">
+            <summary>One per spot, ordered by label.</summary>
+        </member>
+        <member name="T:HvGame.Rules.Zone">
+            <summary>Where a person is relative to a live part.</summary>
+        </member>
+        <member name="F:HvGame.Rules.Zone.Safe">
+            <summary>Outside the vicinity zone.</summary>
+        </member>
+        <member name="F:HvGame.Rules.Zone.Vicinity">
+            <summary>In the vicinity zone (dl_m &lt; distance &lt;= dv_m).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Zone.Live">
+            <summary>In the live working zone (distance &lt;= dl_m).</summary>
+        </member>
+        <member name="T:HvGame.Rules.Verdict">
+            <summary>What the game does about the player's position.</summary>
+        </member>
+        <member name="F:HvGame.Rules.Verdict.Ok">
+            <summary>Nothing to do.</summary>
+        </member>
+        <member name="F:HvGame.Rules.Verdict.Warning">
+            <summary>In the vicinity zone with the level's PPE.</summary>
+        </member>
+        <member name="F:HvGame.Rules.Verdict.ViolationNoPpe">
+            <summary>In the vicinity zone without the level's PPE.</summary>
+        </member>
+        <member name="F:HvGame.Rules.Verdict.ViolationLiveZone">
+            <summary>In the live working zone (never allowed).</summary>
+        </member>
+        <member name="T:HvGame.Rules.Zones">
+            <summary>
+            Approach zones around live parts (EN 50110-1): the C# twin of src/hv_game/safety/zones.py and web/js/zones.js;
+            change all three or none. The zone limits come from the pool's voltage levels, never from here.
+            </summary>
+        </member>
+        <member name="F:HvGame.Rules.Zones.ReachHeightM">
+            <summary>Height a standing person can reach with a hand or tool, metres (as zones.py/zones.js).</summary>
+        </member>
+        <member name="F:HvGame.Rules.Zones.BodyRadiusM">
+            <summary>Horizontal half-width of the body, metres; horizontal distances are measured from its surface.</summary>
+        </member>
+        <member name="M:HvGame.Rules.Zones.Classify(System.Double,HvGame.Rules.VoltageLevel)">
+            <summary>The zone for a distance to a live part of the given voltage level.</summary>
+            <exception cref="T:System.ArgumentOutOfRangeException">The distance is negative (as zones.py).</exception>
+        </member>
+        <member name="M:HvGame.Rules.Zones.Judge(System.Double,HvGame.Rules.VoltageLevel,System.Collections.Generic.IEnumerable{System.String})">
+            <summary>
+            Judge the player's position: the live working zone is never allowed, the vicinity zone needs the level's
+            <c>required_ppe</c>.
+            </summary>
+        </member>
+        <member name="M:HvGame.Rules.Zones.DistanceToBox(System.Double,System.Double,System.ValueTuple{System.Double,System.Double,System.Double},System.ValueTuple{System.Double,System.Double,System.Double},System.Double,System.Double,System.Double)">
+            <summary>
+            Shortest distance from a standing person at (x, z) to an axis-aligned box, metres. The person is a vertical
+            cylinder of radius <paramref name="bodyRadiusM"/> from the feet (at <paramref name="elevationM"/> above the
+            ground: 0 on the floor, the standing height on a ladder) up to reach height, so horizontal distances are
+            measured from the body's surface and vertical ones from the raised hand.
+            </summary>
+            <exception cref="T:System.ArgumentOutOfRangeException">The elevation is negative (as both twins).</exception>
+        </member>
+    </members>
+</doc>
