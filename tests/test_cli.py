@@ -83,6 +83,40 @@ def test_export_unity_check(monkeypatch, tmp_path, capsys):
     assert "out of date" in err and "hv-game export --unity" in err
 
 
+def test_export_godot_writes_the_godot_data_file(monkeypatch, tmp_path, capsys, pool):
+    godot = tmp_path / "godot" / "data" / "cases.json"  # folders do not exist yet
+    monkeypatch.setattr(cli, "GODOT_EXPORT_PATH", godot)
+    assert cli.main(["export", "--godot"]) == 0
+    assert godot.read_text(encoding="utf-8") == pool_to_json(pool)  # the same JSON as the web game
+    assert str(godot) in capsys.readouterr().out
+
+
+def test_export_godot_check(monkeypatch, tmp_path, capsys):
+    godot = tmp_path / "data" / "cases.json"
+    monkeypatch.setattr(cli, "GODOT_EXPORT_PATH", godot)
+    assert cli.main(["export", "--godot", "--check"]) == 1  # missing
+    err = capsys.readouterr().err
+    assert "missing" in err and "hv-game export --godot" in err
+    assert cli.main(["export", "--godot"]) == 0
+    assert cli.main(["export", "--godot", "--check"]) == 0  # current
+    godot.write_text(godot.read_text(encoding="utf-8").replace('"C01"', '"CXX"', 1), encoding="utf-8")
+    assert cli.main(["export", "--godot", "--check"]) == 1  # stale
+    err = capsys.readouterr().err
+    assert "out of date" in err and "hv-game export --godot" in err
+
+
+def test_export_godot_and_unity_exclude_each_other(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["export", "--godot", "--unity"])
+    assert "not allowed with" in capsys.readouterr().err
+
+
+def test_godot_export_path_is_the_res_data_file():
+    from hv_game.cases import loader
+
+    assert loader.GODOT_EXPORT_PATH == loader.ROOT / "godot" / "data" / "cases.json"  # res://data/cases.json
+
+
 def test_invalid_pool_exits_with_message(write_pool, capsys):
     path = write_pool("version: 1")
     assert cli.main(["--pool", str(path), "validate"]) == 1

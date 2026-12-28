@@ -1,4 +1,4 @@
-"""Command line: ``hv-game validate | export [--unity] [--check] | cases --seed N [--release NAME]``."""
+"""Command line: ``hv-game validate | export [--unity | --godot] [--check] | cases --seed N [--release NAME]``."""
 
 from __future__ import annotations
 
@@ -7,7 +7,15 @@ import sys
 from pathlib import Path
 
 from hv_game.cases.generator import select_run
-from hv_game.cases.loader import EXPORT_PATH, POOL_PATH, UNITY_EXPORT_PATH, export_pool, load_pool, pool_to_json
+from hv_game.cases.loader import (
+    EXPORT_PATH,
+    GODOT_EXPORT_PATH,
+    POOL_PATH,
+    UNITY_EXPORT_PATH,
+    export_pool,
+    load_pool,
+    pool_to_json,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -16,14 +24,22 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pool", type=Path, default=POOL_PATH, help="case pool YAML (default: cases/pool.yaml)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("validate", help="check the case pool against the schema")
-    export = sub.add_parser("export", help="write the pool as JSON for the web game (or the Unity game)")
+    export = sub.add_parser("export", help="write the pool as JSON for the web game (or the Unity or Godot game)")
     export.add_argument(
-        "--out", type=Path, help="output file (default: web/data/cases.json, with --unity the StreamingAssets file)"
+        "--out",
+        type=Path,
+        help="output file (default: web/data/cases.json; --unity: the StreamingAssets file, --godot: godot/data)",
     )
-    export.add_argument(
+    target = export.add_mutually_exclusive_group()
+    target.add_argument(
         "--unity",
         action="store_true",
         help="write unity/Assets/StreamingAssets/cases.json instead (same content; the release is picked in-game)",
+    )
+    target.add_argument(
+        "--godot",
+        action="store_true",
+        help="write godot/data/cases.json instead (version 3; same content, gitignored)",
     )
     export.add_argument("--check", action="store_true", help="fail if the output file is missing or out of date")
     cases = sub.add_parser("cases", help="list the cases a seed selects")
@@ -46,12 +62,13 @@ def main(argv: list[str] | None = None) -> int:
         for name, release in pool.releases.items():
             print(f"Release {name}: {len(release.cases)} cases, {len(release.emergencies)} emergencies")
     elif args.command == "export":
-        out = args.out or (UNITY_EXPORT_PATH if args.unity else EXPORT_PATH)
+        flag = "--unity" if args.unity else "--godot" if args.godot else ""
+        out = args.out or {"--unity": UNITY_EXPORT_PATH, "--godot": GODOT_EXPORT_PATH}.get(flag, EXPORT_PATH)
         if args.check:
             current = out.read_text(encoding="utf-8") if out.exists() else None
             if current != pool_to_json(pool):
                 state = "out of date" if current is not None else "missing"
-                command = "hv-game export --unity" if args.unity else "hv-game export"
+                command = f"hv-game export {flag}".rstrip()
                 print(f"{out} is {state}: run `{command}`", file=sys.stderr)
                 return 1
             print(f"{out} is up to date")
