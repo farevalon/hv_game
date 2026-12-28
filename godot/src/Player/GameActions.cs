@@ -26,7 +26,8 @@ namespace HvGame.Player
         private bool _paused;
         private bool _lastPaused;
 
-        // After a respawn: ignore an axis until it was let go once, so a key held through the sequence does not walk back.
+        // After a respawn or a dialog: ignore an axis until it was let go once (a stick: back in the middle), so what was
+        // held through it does not walk on. Run (Shift) is not a direction and counts at once.
         private bool _heldForward, _heldStrafe;
 
         /// <summary>The action layer of a run, the player at the run's spawn.</summary>
@@ -201,7 +202,11 @@ namespace HvGame.Player
                 }
             }
             Speed = 0;
-            if (running && !frozen)
+            if (!running)
+            {
+                _heldForward = _heldStrafe = true; // a dialog is open, whichever it is
+            }
+            else if (!frozen)
             {
                 _heldForward &= input.Forward != 0;
                 _heldStrafe &= input.Strafe != 0;
