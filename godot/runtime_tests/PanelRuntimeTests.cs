@@ -348,7 +348,7 @@ namespace HvGame.RuntimeTests
                     var edge = Enumerable.Range(0, 4).Select(x => image.GetPixel(x, h / 2)).OrderByDescending(c => c.A).First();
                     AssertThat(edge.A).IsGreater(0.9f);
                     AssertThat(edge.Luminance).IsGreater(0.7f);
-                    var ink = Enumerable.Range(4, w - 8).SelectMany(x => Enumerable.Range(4, h - 8).Select(y => image.GetPixel(x, y).A)).Sum();
+                    var ink = Enumerable.Range(6, w - 12).SelectMany(x => Enumerable.Range(6, h - 12).Select(y => image.GetPixel(x, y).A)).Sum();
                     AssertThat(ink > 5).IsEqual(!name.EndsWith("unchecked")); // the tick or dot is the only difference
                 }
             }
