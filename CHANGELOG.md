@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
   typed seed and release, item pictures, SCADA on the kiosk, thermal viewfinder and heat picture. Version 2 in the browser keeps its own.
 - T-417: the casualty of C10, the fire of C11, the worker's fall after an electrocution or burn, the emergencies' smoke and overheating transformer, and the
   land outside the fence.
+- T-426, T-427: the sounds of version 3 (C10's panel, C12's joint, E01's fans, burning clothes), a pause holds fire and smoke, and tests that fail when a safety
+  input of the scene data is lost or more than three flashes fall into any one second.
 - T-416: the desktop game draws the site and every station from the scene data, no longer mirrored; ladders can be climbed, parts move with the steps. A
   missing or wrong `scene.json` is an error on the start screen.
 - T-415: all 13 station types and the site as input for the rules, equal to every recorded run. Values out of range are refused.

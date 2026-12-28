@@ -5,7 +5,7 @@ Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
 (T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
-too. Still missing are worn PPE and the tools in the hand (T-422) and some sounds, such as the hum of single stations and the burning clothes. Light,
+too. Still missing are worn PPE and the tools in the hand (T-422). Light,
 materials and measured speed also differ (T-420, T-421).
 
 ## Start the game
