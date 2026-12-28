@@ -175,7 +175,7 @@ namespace HvGame.Rules
                 var d = TargetDistance(goal, x, z);
                 if (d > use.MaxM)
                 {
-                    return new GameAction("use", $"Move closer ({Num(use.MaxM)} m) — {use.Text}");
+                    return new GameAction("use", $"Move closer ({FromBody(use.MaxM)} m) — {use.Text}");
                 }
                 if (WrongSide(use, goal, x, z, d))
                 {
@@ -218,7 +218,7 @@ namespace HvGame.Rules
                     var d = TargetDistance(goal, x, z); // to the target's footprint if it has one
                     if (d > use.MaxM)
                     {
-                        Say($"Move closer ({Num(use.MaxM)} m): {use.Text}.", "info", 3);
+                        Say($"Move closer ({FromBody(use.MaxM)} m): {use.Text}.", "info", 3);
                     }
                     else if (WrongSide(use, goal, x, z, d))
                     {
