@@ -275,15 +275,22 @@ namespace HvGame.Game
             Burning = burning;
         }
 
-        /// <summary>Where a bone of the worker is, or <paramref name="height"/> metres above the feet without the model.</summary>
+        /// <summary>
+        /// Where a bone of the worker is. In first person the model is hidden and no clip moves its bones: then, and without the model, it is
+        /// <paramref name="height"/> metres above the place where the body is.
+        /// </summary>
         public Vector3 BoneAt(string bone, float height)
         {
-            if (Model != null && !_bones.ContainsKey(bone))
+            if (Model == null)
+            {
+                return transform.position + Vector3.up * (height + Player.Elevation);
+            }
+            if (!_bones.TryGetValue(bone, out var found))
             {
                 var plain = SceneData.CasualtyRig.Plain(bone);
-                _bones[bone] = Model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => SceneData.CasualtyRig.Plain(t.name) == plain) ?? Model.transform;
+                found = _bones[bone] = Model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => SceneData.CasualtyRig.Plain(t.name) == plain) ?? Model.transform;
             }
-            return Model != null && _bones[bone] != Model.transform ? _bones[bone].position : transform.position + Vector3.up * (height + Player.Elevation);
+            return Model.activeInHierarchy && found != Model.transform ? found.position : Model.transform.position + Vector3.up * height;
         }
 
         // Version 3's frame of the player looks along -z, Unity's along +z: z and the turns about up change their sign.

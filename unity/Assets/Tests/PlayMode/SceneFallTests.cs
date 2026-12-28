@@ -15,18 +15,26 @@ namespace HvGame.Tests
     /// <summary>T-417: in the desktop game a worker falls after an electrocution and on fire, and stands again at the respawn.</summary>
     public class SceneFallTests
     {
+        private ViewMode _view;
+
         [SetUp]
-        public void PlayAsDesktop() => DesktopApp.IsDesktopOverride = true;
+        public void PlayAsDesktop()
+        {
+            DesktopApp.IsDesktopOverride = true;
+            _view = DesktopSettings.Current.View; // the run stores the view the tests choose
+        }
 
         [TearDown]
         public void Reset()
         {
+            DesktopSettings.Current.View = _view;
             DesktopApp.IsDesktopOverride = null;
             Boot.QueryOverride = null;
             RunContext.Clear();
         }
 
-        private static IEnumerator StartRun()
+        // In first person the worker is hidden, and Unity does not animate what is hidden: each test says which view it means.
+        private static IEnumerator StartRun(ViewMode mode)
         {
             Boot.QueryOverride = "?seed=42";
             yield return SceneManager.LoadSceneAsync(GameInfo.BootScene, LoadSceneMode.Single);
@@ -42,13 +50,14 @@ namespace HvGame.Tests
             }
             Assert.IsTrue(GameRunner.Current != null && GameRunner.Current.View != null, "the Game scene did not start");
             yield return null;
+            GameRunner.Current!.View!.SetView(mode);
         }
 
         [UnityTest]
         public IEnumerator AfterAnElectrocutionTheWorkerLiesAndStandsAgain()
         {
-            yield return StartRun();
-            var runner = GameRunner.Current;
+            yield return StartRun(ViewMode.Third);
+            var runner = GameRunner.Current!;
             var (game, player, view) = (runner.Game!, runner.Player!, runner.View!);
             var part = game.Stations.First(s => s!.Live.Count > 0)!.Live[0];
             game.Electrocute(part, game.Pool.Voltages[part.Voltage], player.FeetX, player.FeetZ);
@@ -65,11 +74,9 @@ namespace HvGame.Tests
             view.FallClock = () => RulesGame.DeathSeconds;
             yield return null;
             yield return null;
+            Assert.IsNotNull(view.Fall, "the rules' own respawn has not come yet");
             Assert.IsFalse(fall.Arc);
-            if (view.Model != null)
-            {
-                Assert.Less(view.BoneAt("Head", 1.6f).y, 0.6f, "the worker lies");
-            }
+            Assert.Less(HeadAbove(view), 0.4f, "the worker lies"); // 0.10 m at the end of the glb's clip
             var eye = player.Eye!.transform;
             Assert.Less(eye.forward.y, -0.3f, "the camera looks down at them");
             Assert.Greater(eye.position.y, 0.2f);
@@ -79,15 +86,15 @@ namespace HvGame.Tests
             yield return null;
             yield return null;
             Assert.IsNull(view.Fall);
-            Assert.Greater(view.BoneAt("Head", 1.6f).y, 1.2f, "they stand");
+            Assert.Greater(HeadAbove(view), 1.2f, "they stand");
             Assert.AreEqual(0f, Mathf.DeltaAngle(0f, eye.localEulerAngles.z), 0.01f, "no tilt is left");
         }
 
         [UnityTest]
         public IEnumerator BurningClothesAreRolledOut()
         {
-            yield return StartRun();
-            var runner = GameRunner.Current;
+            yield return StartRun(ViewMode.Third);
+            var runner = GameRunner.Current!;
             var (player, view) = (runner.Player!, runner.View!);
             view.Fell(new Vec3(player.FeetX, 1, player.FeetZ + 1), true);
             view.FallClock = () => 0.6;
@@ -100,6 +107,34 @@ namespace HvGame.Tests
             yield return null;
             yield return null;
             Assert.AreEqual(0, fall.Flames);
+            Assert.Less(HeadAbove(view), 0.4f, "the worker lies, rolled once around");
+        }
+
+        [UnityTest]
+        public IEnumerator InFirstPersonTheViewSinksToTheBody()
+        {
+            yield return StartRun(ViewMode.First);
+            var runner = GameRunner.Current!;
+            var (player, view) = (runner.Player!, runner.View!);
+            Assert.IsFalse(view.Model!.activeSelf);
+            var feet = player.transform.position;
+            view.Fell(new Vec3(player.FeetX, 1, player.FeetZ + 1), false);
+            view.FallClock = () => RulesGame.DeathSeconds;
+            yield return null;
+            yield return null;
+            Assert.That(player.Eye!.transform.position.y - feet.y, Is.InRange(0.1f, 0.7f), "near the ground");
+            var torso = view.BoneAt("Torso", 0.3f) - feet; // the smoke rises from here
+            Assert.AreEqual(0.3f, torso.y, 0.05f);
+            Assert.Greater(new Vector2(torso.x, torso.z).magnitude, 0.3f, "where the body was thrown");
+        }
+
+        // The bone itself, not PlayerView's stand-in for a hidden model.
+        private static float HeadAbove(PlayerView view)
+        {
+            var model = view.Model!;
+            Assert.IsTrue(model.activeInHierarchy, "third person: the worker is seen");
+            var head = model.GetComponentsInChildren<Transform>().Single(t => t.name == "Head");
+            return head.position.y - view.transform.position.y;
         }
     }
 }

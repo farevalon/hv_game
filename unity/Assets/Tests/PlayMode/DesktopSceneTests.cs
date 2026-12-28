@@ -16,12 +16,19 @@ namespace HvGame.Tests
     /// </summary>
     public class DesktopSceneTests
     {
+        private ViewMode _view;
+
         [SetUp]
-        public void PlayAsDesktop() => DesktopApp.IsDesktopOverride = true;
+        public void PlayAsDesktop()
+        {
+            DesktopApp.IsDesktopOverride = true;
+            _view = DesktopSettings.Current.View; // the run stores the view a test chooses, and later tests would get it
+        }
 
         [TearDown]
         public void Reset()
         {
+            DesktopSettings.Current.View = _view;
             DesktopApp.IsDesktopOverride = null;
             Boot.QueryOverride = null;
             RunContext.Clear();
