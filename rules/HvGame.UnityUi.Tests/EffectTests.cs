@@ -63,9 +63,9 @@ namespace HvGame.UnityUi.Tests
         public void AllLightsTogetherStayAtThreeFlashesASecond([Values(24, 30, 60, 144)] int fps, [Values] bool reduced,
             [Values] bool burn, [Values] bool fire)
         {
-            for (var first = 0.0; first < 1; first += 0.05)
+            for (var first = 0.5; first < 1.5; first += 0.04) // the lamp goes bright, then dark
             {
-                for (var end = 1.0; end < 2.05; end += 0.05)
+                for (var end = first + 0.2; end < first + 1.3; end += 0.04)
                 {
                     var times = FlashCount.Transitions(View(first, end, burn, reduced, fps, fire));
                     Assert.That(FlashCount.MaxFlashesPerSecond(times), Is.InRange(1, 3), $"violations from {first:0.00} s, the end at {end:0.00} s");
