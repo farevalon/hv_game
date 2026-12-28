@@ -266,6 +266,84 @@ namespace HvGame.GodotTests
             Assert.That(actions.Mover.IsFree(actions.X, actions.Z), Is.True, "the player stepped aside");
         }
 
+        /// <summary>The unsafe ground of the rules: a live working zone, or a vicinity zone without the PPE.</summary>
+        private static bool Unsafe(RulesGame game, double x, double z) =>
+            game.VerdictAt(x, z) is Verdict.ViolationNoPpe or Verdict.ViolationLiveZone;
+
+        [Test]
+        public void TheCasualtyPushesThePlayerToASafeSpotNotTheNearestOne()
+        {
+            var pool = PoolLoader.LoadFile(RepoData.CasesJson);
+            var run = RunPlan.For(pool, new[] { pool.Cases.Single(c => c.Id == "C10") }, null, 1);
+            var actions = new GameActions(run);
+            var game = run.Game;
+            var plan = run.RouteStations[0]!;
+            var (ax, az) = plan.Approach;
+            (actions.Mover.X, actions.Mover.Z) = (ax, az);
+            actions.Step(new ActionFrame(), 0.016, null);
+            game.InteractWith(null, ax, az);
+            game.Answer(((ChooseStep)game.Step!).Answer);
+            game.CloseQuestion();
+
+            // Beside the casualty, in front of the busbars, which stay live after the main switch.
+            var (fx, _, fz) = plan.ToWorld(0.55, 0, 0.3);
+            (actions.Mover.X, actions.Mover.Z) = (fx, fz);
+            var (sx, _, sz) = plan.ToWorld(-2.4, 0, 1.0);
+            game.InteractWith(new Hit(0, "isolator", "isolator"), sx, sz);
+            Assert.That(game.Deenergised, Does.Contain(0));
+
+            var nearest = new FootprintMover(actions.Mover.Limit) { X = fx, Z = fz, Obstacles = run.Obstacles() };
+            Assert.That(nearest.PushOut(), Is.True, "the casualty covers the feet");
+            Assert.That(Unsafe(game, nearest.X, nearest.Z), Is.True, "the nearest free spot is too close to the busbars");
+            Assert.That(actions.Mover.IsFree(actions.X, actions.Z), Is.True);
+            Assert.That(Unsafe(game, actions.X, actions.Z), Is.False, "the player stands outside every violation");
+        }
+
+        [Test]
+        public void ReplacingC09sFusesLeavesThePlayerOnTheLadder()
+        {
+            var pool = PoolLoader.LoadFile(RepoData.CasesJson);
+            var run = RunPlan.For(pool, new[] { pool.Cases.Single(c => c.Id == "C09") }, null, 1);
+            var actions = new GameActions(run);
+            var game = run.Game;
+            var stand = game.Stations[0].Stands!["ladder"];
+            var shown = new List<string>();
+            run.EffectApplied += (_, effects) => shown.AddRange(effects.Select(e => e.Node));
+            var (ax, az) = run.RouteStations[0]!.Approach;
+            (actions.Mover.X, actions.Mover.Z) = (ax, az);
+            actions.Step(new ActionFrame(), 0.016, null);
+            while (game.Step!.Id != "c09-down")
+            {
+                var step = game.Step;
+                switch (step)
+                {
+                    case EquipStep equip:
+                        equip.Items.Where(i => !game.Equipped.Contains(i)).ToList().ForEach(i => game.ToggleItem(i));
+                        game.CheckEquip();
+                        break;
+                    case ChooseStep choose:
+                        game.InteractWith(null, actions.X, actions.Z);
+                        game.Answer(choose.Answer);
+                        game.CloseQuestion();
+                        break;
+                    case InteractStep act:
+                        act.Requires.Where(i => !game.Equipped.Contains(i)).ToList().ForEach(i => game.ToggleItem(i));
+                        if (!actions.Climbing)
+                        {
+                            var spot = Spots.Candidates(game, act.Target, act.MinM, act.MaxM).First(p => actions.Mover.IsFree(p.X, p.Z));
+                            (actions.Mover.X, actions.Mover.Z) = (spot.X, spot.Z);
+                        }
+                        game.InteractWith(new Hit(0, act.Target, act.Target), actions.X, actions.Z);
+                        break;
+                }
+                Assert.That(game.Step, Is.Not.SameAs(step), $"{step.Id} is done");
+            }
+            Assert.That(shown, Does.Contain("Tripped striker"), "the fuse step ran its effect");
+            Assert.That(actions.Climbing, Is.True);
+            Assert.That((actions.X, actions.Z), Is.EqualTo((stand.X, stand.Z)), "the feet stay at the ladder stand");
+            Assert.That(actions.Mover.IsFree(actions.X, actions.Z), Is.False, "although it is over the plinth's footprint");
+        }
+
         [Test]
         public void ThePointerIsFreedBehindADialogAndOnlyAClickInPlayTakesIt()
         {

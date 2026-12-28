@@ -373,6 +373,28 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void EarthingC09sTransformerShowsALeadToEveryFuse()
+        {
+            var pool = Pool;
+            var plan = StationPlan.For(CaseOf(pool, "C09"), pool.Layout.Slots[2]);
+            var leads = plan.Parts.Where(p => p.Group == "Earth leads").ToList();
+            Assert.That(plan.Groups.Single(g => g.Name == "Earth leads").Visible, Is.False, "no leads before the step");
+            var effect = plan.ApplyEffect("earth_point").Single();
+            Assert.That((effect.Node, effect.Visible), Is.EqualTo(("Earth leads", (bool?)true)));
+            var point = plan.Targets.Single(t => t.Name == "earth_point").Point;
+            var fuses = plan.Parts.Where(p => p.Label == "24 kV HV fuse").ToList();
+            Assert.That(leads.Select(p => p.To!.Value.X), Is.EquivalentTo(fuses.Select(f => f.X)), "one lead per phase");
+            foreach (var lead in leads)
+            {
+                Assert.That(lead.Visible, Is.True, "shown with its group");
+                Assert.That(Math.Abs(lead.X - point.X) + Math.Abs(lead.Y - point.Y) + Math.Abs(lead.Z - point.Z), Is.LessThan(0.1),
+                    "from the earth point");
+                Assert.That(fuses.Any(f => Math.Abs(f.X - lead.To!.Value.X) < 1e-9 && Math.Abs(f.Y - lead.To.Value.Y) < 0.05
+                    && Math.Abs(f.Z - lead.To.Value.Z) < 0.1), Is.True, "to the fuse");
+            }
+        }
+
+        [Test]
         public void TheKioskHasTheScadaScreenAndTheEmergencySmoke()
         {
             var pool = Pool;
