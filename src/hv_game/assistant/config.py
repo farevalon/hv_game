@@ -44,8 +44,9 @@ class Settings(BaseSettings):
     access_code: SecretStr | None = Field(default=None, validation_alias=_env("HVGAME_ACCESS_CODE"))
     rate_per_minute: int = Field(default=6, ge=1, validation_alias=_env("HVGAME_RATE_PER_MINUTE"))
     rate_per_day: int = Field(default=60, ge=1, validation_alias=_env("HVGAME_RATE_PER_DAY"))
-    failed_codes_per_hour: int = Field(default=30, ge=1, validation_alias=_env("HVGAME_FAILED_CODES_PER_HOUR"))
-    """Wrong or missing access codes per hour over all visitors; past it every code check waits."""
+    failed_codes_per_hour: int = Field(default=30, ge=2, validation_alias=_env("HVGAME_FAILED_CODES_PER_HOUR"))
+    """Wrong or missing access codes per hour over all visitors; past it every code check waits. At least 2, so the
+    per-visitor cap (at most this - 1) is always below it."""
     failed_codes_per_address: int = Field(default=10, ge=1, validation_alias=_env("HVGAME_FAILED_CODES_PER_ADDRESS"))
     """Wrong codes per hour from one visitor (IPv6 by /64), checked first; kept below ``failed_codes_per_hour``."""
     trusted_proxy_hops: int = Field(default=0, ge=0, le=5, validation_alias=_env("HVGAME_TRUSTED_PROXY_HOPS"))

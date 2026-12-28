@@ -83,10 +83,12 @@ All notable changes to this project are documented here. The format follows
   count by their /64; requests refused by a lock-out use no rate-limit quota. `docs/deploy-v11.md` states that
   several addresses can still keep it locked, and the remedy (new access code and a restart; the counters are in
   memory).
-- T-333: a usage-log write that fails in `ask`'s `finally` is logged and never replaces the answer or the original
-  `TimeoutError`/provider error (`UsageMeter.write` also logs an unwritable path instead of ignoring it).
 - T-332: `glidePathClear` grows obstacle footprints by half the sample spacing plus 0.1 m, so a post thinner than
   the spacing cannot fall between two samples.
+- T-333: a usage-log write that fails in `ask`'s `finally` is logged and never replaces the answer or the original
+  `TimeoutError`/provider error (`UsageMeter.write` also logs an unwritable path instead of ignoring it).
+- T-334: `HVGAME_FAILED_CODES_PER_HOUR` must be at least 2, so the per-visitor cap is always below the global one;
+  `docs/deploy-v11.md` says the rate limit counts by visitor key (an IPv6 address by its /64).
 
 #### Usage
 

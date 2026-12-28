@@ -325,6 +325,13 @@ def test_empty_values_in_env_example_mean_defaults():
     assert settings.access_code is None
 
 
+def test_global_wrong_code_cap_is_at_least_two():
+    """T-334: the per-visitor cap (at most global - 1) must stay at least 1 and below the global cap."""
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, failed_codes_per_hour=1)
+    assert Settings(_env_file=None, failed_codes_per_hour=2).failed_codes_per_hour == 2
+
+
 def test_cited_numbers_reads_single_and_grouped_citations():
     assert agent.cited_numbers("Keep 0.22 m [1, 4] and 1.5 m [2]. Not [x] or [123].") == {1, 2, 4}
 

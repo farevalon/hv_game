@@ -58,7 +58,7 @@ A public server spends the key's credit for anyone who finds it. Three layers:
    constant time. The panel asks for it once and keeps it in the tab's `sessionStorage`. With no code configured the
    assistant answers **only to localhost** (Host header and client address, and never behind a proxy), so a server
    deployed without a code stays closed. Wrong codes are limited twice, per visitor first and then globally:
-   after `HVGAME_FAILED_CODES_PER_ADDRESS` (default 10, always kept below the global cap) wrong or missing codes in
+   after `HVGAME_FAILED_CODES_PER_ADDRESS` (default 10, always kept below the global cap, which must be at least 2) wrong or missing codes in
    an hour from one visitor, that visitor's questions wait; after `HVGAME_FAILED_CODES_PER_HOUR` (default 30) from
    any addresses, every question waits until the oldest one is an hour old, so guessing the code stays slow however
    many addresses are used. A visitor is the client address, an IPv6 address counted by its /64 network (one
@@ -66,13 +66,14 @@ A public server spends the key's credit for anyone who finds it. Three layers:
    quota (layer 2).
 
    **Known risk: locking the assistant on purpose.** One address cannot fill the global window, but somebody with
-   three or more addresses or IPv6 /64s (at the defaults) can keep sending wrong codes and keep the assistant locked for every
-   trainee; the cap is what keeps guessing slow, so it cannot be lifted for them. The game itself keeps working.
+   three or more addresses or IPv6 /64s (at the defaults) can keep sending wrong codes and keep the assistant
+   locked for every trainee; the cap is what keeps guessing slow, so it cannot be lifted for them. The game itself keeps working.
    Remedy: set a new `HVGAME_ACCESS_CODE` (in case the old one was shared or guessed) and restart the service; the
    counters live in memory, so a restart clears the lock-out. If it starts again, block the addresses at the host or
    take the service down until the attack stops.
-2. **Rate limit per visitor** (by the client address the trusted proxy saw, see below; in memory): `HVGAME_RATE_PER_MINUTE` (default 6) and
-   `HVGAME_RATE_PER_DAY` (default 60) questions, plus a 16 KB body and 1000-character question limit. The counts
+2. **Rate limit per visitor** (in memory), counted by visitor key: the client address the trusted proxy saw (see
+   below), an IPv6 address by its /64 network, so all addresses of one IPv6 subscriber share one count:
+   `HVGAME_RATE_PER_MINUTE` (default 6) and `HVGAME_RATE_PER_DAY` (default 60) questions, plus a 16 KB body and 1000-character question limit. The counts
    reset when the server restarts (Render's free plan sleeps when idle), so the limit is a brake, not a guarantee.
    A question must be JSON (`Content-Type: application/json`, else 415) and, when the browser sends an `Origin`,
    come from the server's own pages (else 403), so another site cannot post questions with a visitor's browser.

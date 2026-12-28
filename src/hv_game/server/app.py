@@ -78,7 +78,7 @@ def create_app(
     failures = FailureLimit(settings.failed_codes_per_hour)
     # Below the global cap, so one visitor alone can never fill the global window (and lock everybody out).
     address_failures = AddressFailureLimit(
-        min(settings.failed_codes_per_address, max(1, settings.failed_codes_per_hour - 1))
+        min(settings.failed_codes_per_address, settings.failed_codes_per_hour - 1)  # config: failed_codes_per_hour >= 2
     )
     state: dict = {"knowledge": knowledge}
     app = FastAPI(title="HV Safety Trainer v1.1", docs_url=None, redoc_url=None, openapi_url=None)
