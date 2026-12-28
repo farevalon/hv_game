@@ -114,7 +114,8 @@ The licence was read on each asset's own page on 2026-12-28. All sets together a
 
 Changes made to the sources (allowed by CC0): resized to at most 1024 px and re-encoded; every albedo scaled to the mean
 colour of v1's set for the same surface, so that the light needs no new tuning; large patches flattened in the gravel and
-softened in the walkway, because they would show the tile; the steel sets composed from the smear, scratch and blotch maps.
+softened in the walkway, because they would show the tile
+(T-385: its dark dirt spots too, in all three maps); the steel sets composed from the smear, scratch and blotch maps.
 
 ## Trailer
 

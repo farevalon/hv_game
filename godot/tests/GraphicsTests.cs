@@ -20,6 +20,23 @@ public class GraphicsTests
         }
     }
 
+    /// <summary>T-385: a white band lay between the land and the hills. Now the hills keep their colour down to the horizon.</summary>
+    [Test]
+    public void TheHillsReachTheHorizonWithoutAWhiteBandOrASeam()
+    {
+        static double Bright((double R, double G, double B) c) => 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B;
+        var haze = Bright(SceneLight.Displayed(SceneLight.Haze));
+        for (var u = 0.0; u < 1; u += 0.01)
+        {
+            Assert.That(Bright(SkyImage.Light(SkyImage.Direction(u, 0.499))), Is.LessThan(0.85 * haze), $"at {u}"); // 0.2 degrees up
+        }
+        for (var v = 0.475; v < 0.5; v += 0.001)
+        {
+            var (left, right) = (Bright(SkyImage.Light(SkyImage.Direction(0.4999999, v))), Bright(SkyImage.Light(SkyImage.Direction(0.5000001, v))));
+            Assert.That(left, Is.EqualTo(right).Within(0.01), $"the seam of the azimuth at {v}");
+        }
+    }
+
     [Test]
     public void TheSunIsPaintedWhereTheLightComesFrom()
     {

@@ -18,7 +18,8 @@ namespace HvGame.World
         public static double Mean(Surface surface) => surface switch
         {
             Surface.Gravel => 0.84,
-            Surface.Path or Surface.Concrete => 0.88,
+            Surface.Path => 0.92,
+            Surface.Concrete => 0.88,
             Surface.PaintedSteel => 0.97,
             Surface.Weathered => 0.93,
             Surface.Galvanised or Surface.Steel => 0.97,
@@ -38,7 +39,7 @@ namespace HvGame.World
             var (range, dirt) = surface switch
             {
                 Surface.Gravel => (0.32f, 0f),
-                Surface.Path => (0.24f, 0.32f * MathF.Exp(-MathF.Max(edge, 0) / 0.09f) * (0.5f + patches)),
+                Surface.Path => (0.16f, 0.22f * MathF.Exp(-MathF.Max(edge, 0) / 0.09f) * (0.5f + patches)),
                 Surface.Concrete => (0.24f, 0f),
                 Surface.PaintedSteel => (0.06f, 0.24f * Splash(p, patches)),
                 Surface.Weathered => (0.14f, 0.34f * Splash(p, patches)),

@@ -27,9 +27,13 @@ namespace HvGame.World
             land.Draw(near);
             PowerLines.Feeder().Draw(near);
             view.AddChild(Draw("Near", near, material));
+            var walls = new SceneryMesh();
+            land.DrawWalls(walls);
+            view.AddChild(Draw("Walls", walls, _walls ??= WallMaterial()));
             var plants = _plants ??= PlantMaterial();
             var trees = new SceneryMesh();
             land.DrawTrees(trees);
+            land.DrawEdges(trees);
             view.AddChild(Draw("Trees", trees, plants));
             var far = new SceneryMesh();
             PowerLines.Background().Draw(far);
@@ -45,10 +49,10 @@ namespace HvGame.World
         public void Show(QualityLevel level) => Extras.Visible = level != QualityLevel.Low;
 
         // Painted once: a new route builds the land again, but not its pictures.
-        private static StandardMaterial3D? _grass, _plants;
+        private static StandardMaterial3D? _grass, _plants, _walls;
 
         /// <summary>Drops the pictures (<see cref="Materials.Clear"/>).</summary>
-        public static void Clear() => (_grass, _plants) = (null, null);
+        public static void Clear() => (_grass, _plants, _walls) = (null, null, null);
 
         private static StandardMaterial3D GrassMaterial()
         {
@@ -70,6 +74,16 @@ namespace HvGame.World
                 Roughness = 1,
                 MetallicSpecular = 0,
             };
+        }
+
+        /// <summary>The slabs' concrete as a light plaster. Its own copy without relief: nobody comes closer than 5 m.</summary>
+        private static StandardMaterial3D WallMaterial()
+        {
+            var m = (StandardMaterial3D)Materials.For(Look.Concrete).Duplicate();
+            var c = m.AlbedoColor.SrgbToLinear();
+            m.AlbedoColor = new Color(c.R * Surroundings.WallGain, c.G * Surroundings.WallGain, c.B * Surroundings.WallGain).LinearToSrgb();
+            (m.NormalEnabled, m.NormalTexture, m.RoughnessTexture, m.Roughness) = (false, null, null, 0.95f);
+            return m;
         }
 
         private static StandardMaterial3D PlantMaterial()

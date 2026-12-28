@@ -18,7 +18,8 @@ namespace HvGame.World
 
         // Colours as they are seen on the screen (sRGB 0-255).
         private static readonly (double R, double G, double B) Zenith = (72, 122, 182), Middle = (132, 174, 214),
-            CloudLight = (246, 247, 248), CloudShade = (176, 190, 205), Hills = (120, 142, 154), Trees = (104, 124, 122),
+            CloudLight = (246, 247, 248), CloudShade = (176, 190, 205), FarHills = (150, 172, 192), Hills = (126, 150, 163),
+            NearHills = (118, 138, 128), Fields = (150, 158, 124), Trees = (96, 118, 108),
             Ground = (150, 143, 127), SunGlow = (255, 247, 228);
 
         /// <summary>
@@ -97,18 +98,42 @@ namespace HvGame.World
             var density = Cloud(cx, cz) * (1 - 0.85 * Smooth(0.93, 0.99, sun)); // the sun is free
             if (density > 0)
             {
-                var towardsSun = Cloud(cx + sx * 0.12, cz + sz * 0.12); // thicker on the sun's side: this side is in the shade
-                var lit = Math.Clamp(0.75 + 1.1 * (density - towardsSun) - 0.25 * density, 0, 1);
+                var towardsSun = Cloud(cx + sx * 0.16, cz + sz * 0.16); // thicker on the sun's side: this side is in the shade
+                var lit = Math.Clamp(0.72 + 1.5 * (density - towardsSun) - 0.22 * density, 0, 1);
                 sky = Mix(sky, Mix(CloudShade, CloudLight, lit), density * 0.92 * Smooth(2, 14, up));
             }
             sky = Mix(sky, SunGlow, Smooth(0.9998, 0.99992, sun)); // the disc
 
+            // Three layers of hills, each nearer one lower, darker and greener, then the edge of a wood. They keep their colour down
+            // to the horizon: fading there left a white band between the land and the sky.
             var azimuth = Math.Atan2(d.X, -d.Z);
-            var hills = 1.7 + 0.8 * Math.Sin(3 * azimuth + 0.6) + 0.5 * Math.Sin(7 * azimuth + 2.1) + 0.2 * Math.Sin(17 * azimuth);
-            sky = Mix(sky, Mix(haze, Hills, 0.42 * Smooth(0, 1.6, up)), Smooth(hills + 0.1, hills - 0.1, up));
-            var trees = 0.85 + 0.3 * Math.Sin(5 * azimuth + 1.2) + 0.5 * (Noise(azimuth * 40 + 500, 0.5) - 0.5)
-                + 0.3 * (Noise(azimuth * 130 + 900, 0.5) - 0.5);
-            return Mix(sky, Mix(haze, Trees, 0.6 * Smooth(-0.2, 0.9, up)), Smooth(trees + 0.09, trees - 0.09, up));
+            double Ridge(double middle, double height, double steps, int seed) => middle
+                + height * (Around(azimuth, steps, seed) - 0.5) + 0.35 * height * (Around(azimuth, 3 * steps, seed + 1) - 0.5)
+                + 0.12 * height * (Around(azimuth, 9 * steps, seed + 2) - 0.5);
+            var (far, middle, near) = (Ridge(3.3, 2.6, 9, 11), Ridge(2.2, 1.8, 13, 21), Ridge(1.35, 1.1, 17, 31));
+            sky = Mix(sky, Mix(haze, FarHills, 0.75), Smooth(far + 0.12, far - 0.12, up));
+            sky = Mix(sky, Mix(haze, Hills, 0.55 + 0.3 * Smooth(0, 2, up)), Smooth(middle + 0.1, middle - 0.1, up));
+            // Meadows and fields lie on the near hills.
+            var row = up * 2.4 + 3 * Around(azimuth, 17, 31); // they follow the slope
+            var (first, part) = ((int)Math.Floor(row), row - Math.Floor(row));
+            var patches = Around(azimuth, 60, 60 + first) * (1 - part) + Around(azimuth, 60, 61 + first) * part;
+            var field = Smooth(0.52, 0.58, patches) * Smooth(near, near - 0.35, up);
+            sky = Mix(sky, Mix(haze, Mix(NearHills, Fields, 0.8 * field), 0.72), Smooth(near + 0.09, near - 0.09, up));
+            var trees = 0.6 + 0.5 * (Around(azimuth, 40, 41) - 0.5) + 0.45 * (Around(azimuth, 260, 43) - 0.5);
+            return Mix(sky, Mix(haze, Trees, 0.68), Smooth(trees + 0.09, trees - 0.09, up));
+        }
+
+        private static double Wrapped(double azimuth, double steps) => (azimuth / (2 * Math.PI) + 0.5) * steps;
+
+        /// <summary>Smooth noise around the horizon, 0-1, in a whole number of <paramref name="steps"/>, without a seam.</summary>
+        private static double Around(double azimuth, double steps, int seed)
+        {
+            var t = Wrapped(azimuth, steps);
+            var i = (int)Math.Floor(t);
+            var f = t - i;
+            var n = (int)steps;
+            double At(int k) => Hash((k % n + n) % n, seed);
+            return At(i) + (At(i + 1) - At(i)) * f * f * (3 - 2 * f);
         }
 
         /// <summary>How thick the clouds are at a point of their layer, 0-1.</summary>

@@ -15,7 +15,7 @@ namespace HvGame.World
     public static class PlantPictures
     {
         /// <summary>Size of the texture, px; a cell is a square of <see cref="Cell"/> px.</summary>
-        public const int Width = 1024, Height = 512, Cell = 256;
+        public const int Width = 1024, Height = 768, Cell = 256;
 
         /// <summary>From this alpha on a texel is drawn.</summary>
         public const double Threshold = 0.5;
@@ -23,10 +23,10 @@ namespace HvGame.World
         /// <summary>A part of the texture, 0-1; v grows downwards.</summary>
         public readonly record struct Region(float U0, float V0, float U1, float V1);
 
-        /// <summary>Round trees; two slender conifers; bushes; an uneven piece of hedge; grass.</summary>
+        /// <summary>Round trees; two slender conifers; bushes; uneven pieces of hedge; grass; from above, a ragged edge of grass (inside at the top) and a thin strip of it.</summary>
         public static readonly IReadOnlyList<Region> Trees = new[] { Of(0, 0), Of(1, 0), Of(2, 0) },
-            Conifers = new[] { Half(3, 0), Half(3.5, 0) }, Bushes = new[] { Of(0, 1), Of(1, 1) }, Hedges = new[] { Of(2, 1) },
-            Tufts = new[] { Of(3, 1) };
+            Conifers = new[] { Half(3, 0), Half(3.5, 0) }, Bushes = new[] { Of(0, 1), Of(1, 1) }, Hedges = new[] { Of(2, 1), Of(2, 2) },
+            Tufts = new[] { Of(3, 1), Of(3, 2) }, Fringes = new[] { Low(0, 2), Low(0, 2.5) }, Strips = new[] { Low(1, 2), Low(1, 2.5) };
 
         // sRGB: leaves in the shade of others and in the light, a dry tone, wood. Lighter than they look on the screen.
         private const uint LeafDark = 0x303d24, LeafLight = 0x7a8f4d, LeafDry = 0x8c8650, NeedleDark = 0x2a3b2a, NeedleLight = 0x647b54,
@@ -44,20 +44,27 @@ namespace HvGame.World
             Conifer(canvas, 3 * Cell + Cell / 2, 0, 2);
             Crown(canvas, 0, Cell, 11, new Vector3(0.5f, 0.62f, 0.36f), 9, 0.17f);
             Crown(canvas, Cell, Cell, 12, new Vector3(0.5f, 0.68f, 0.34f), 14, 0.16f);
-            Hedge(canvas, 2 * Cell, Cell);
-            Grass(canvas, 3 * Cell, Cell);
+            for (var i = 0; i < 2; i++)
+            {
+                Hedge(canvas, 2 * Cell, (i + 1) * Cell, 77 + i);
+                Grass(canvas, 3 * Cell, (i + 1) * Cell, 5 + i);
+                Edge(canvas, 0, 2 * Cell + i * Cell / 2, 31 + i, false);
+                Edge(canvas, Cell, 2 * Cell + i * Cell / 2, 33 + i, true);
+            }
             return canvas.WithMips();
         }
 
-        private static Region Of(double column, int row) => At(column, row, 1);
+        private static Region Of(double column, int row) => At(column, row, 1, 1);
 
-        private static Region Half(double column, int row) => At(column, row, 0.5);
+        private static Region Low(double column, double row) => At(column, row, 1, 0.5);
 
-        private static Region At(double column, int row, double width)
+        private static Region Half(double column, int row) => At(column, row, 0.5, 1);
+
+        private static Region At(double column, double row, double width, double height)
         {
             const double edge = 1.0; // px
             return new Region((float)((column * Cell + edge) / Width), (float)((row * Cell + edge) / Height),
-                (float)(((column + width) * Cell - edge) / Width), (float)(((row + 1) * Cell - edge) / Height));
+                (float)(((column + width) * Cell - edge) / Width), (float)(((row + height) * Cell - edge) / Height));
         }
 
         private static void Tree(Canvas canvas, int x, int y, int seed)
@@ -142,9 +149,9 @@ namespace HvGame.World
             }
         }
 
-        private static void Hedge(Canvas canvas, int x, int y)
+        private static void Hedge(Canvas canvas, int x, int y, int seed)
         {
-            var random = new Dice(77);
+            var random = new Dice(seed);
             for (var row = 0; row < 4; row++)
             {
                 // A mound: its sides slope, so that pieces side by side do not end in a line.
@@ -160,9 +167,30 @@ namespace HvGame.World
             }
         }
 
-        private static void Grass(Canvas canvas, int x, int y)
+        /// <summary>
+        /// Grass from above, blades over the gravel: from the top edge downwards, or a strip that is ragged on both sides. As grey
+        /// and as bright as <see cref="Surroundings.PaintGrass"/>, so that it takes on the colour of the grass beside it.
+        /// </summary>
+        private static void Edge(Canvas canvas, int x, int y, int seed, bool strip)
         {
-            var random = new Dice(5);
+            const float low = Cell / 2 - 3;
+            var random = new Dice(seed);
+            for (var i = 0; i < (strip ? 900 : 1700); i++)
+            {
+                var u = (float)random.Next() * Cell;
+                var wave = MathF.Sin(2 * MathF.PI * u / Cell + seed) + 0.7f * MathF.Sin(6 * MathF.PI * u / Cell + 2 * seed); // meets the next piece
+                var from = strip ? 64 + (float)(random.Next() + random.Next() - 1) * (26 + 9 * wave) : (float)random.Next() * (46 + 14 * wave);
+                var turn = strip ? 2 * MathF.PI * (float)random.Next() : MathF.PI * (0.5f + 0.7f * ((float)random.Next() - 0.5f));
+                var end = new Vector2(u, from) + (9 + 26 * (float)random.Next()) * new Vector2(MathF.Cos(turn), MathF.Sin(turn));
+                var light = 0.36f + 0.38f * (float)random.Next();
+                var colour = random.Next() < 0.2 ? new Vector3(1.22f, 1.08f, 1) : new Vector3(0.95f, 1.02f, 0.98f);
+                canvas.Stroke(x, y, new Vector2(u, Math.Clamp(from, 2, low)), end with { Y = Math.Clamp(end.Y, 2, low) }, 1.6f, 0.7f, colour * light);
+            }
+        }
+
+        private static void Grass(Canvas canvas, int x, int y, int seed)
+        {
+            var random = new Dice(seed);
             for (var i = 0; i < 230; i++)
             {
                 var t = i / 230f; // the short blades are in front
@@ -252,21 +280,29 @@ namespace HvGame.World
 
             /// <summary>
             /// The picture and its smaller versions. Averaging the alpha makes leaves vanish with the distance, so each
-            /// level's alpha is raised until as much of it is drawn as of the picture. Empty texels carry the mean colour.
+            /// level's alpha is raised until as much of it is drawn as of the picture. Empty texels carry
+            /// the mean colour of their cell, so that no foreign colour shines through at the edges of the leaves.
             /// </summary>
             public byte[] WithMips()
             {
-                var sum = _texels.Aggregate(Vector4.Zero, (s, t) => s + new Vector4(t.X * t.W, t.Y * t.W, t.Z * t.W, t.W));
-                var mean = new Vector3(sum.X, sum.Y, sum.Z) / sum.W;
+                var columns = _w / Cell;
+                var means = new Vector4[columns * (_h / Cell)];
+                for (var i = 0; i < _texels.Length; i++)
+                {
+                    var t = _texels[i];
+                    means[i / _w / Cell * columns + i % _w / Cell] += new Vector4(t.X * t.W, t.Y * t.W, t.Z * t.W, t.W);
+                }
                 var drawn = _texels.Count(t => t.W >= Threshold) / (double)_texels.Length;
                 var bytes = new List<byte>(_w * _h * 6);
                 var (level, w, h) = (_texels, _w, _h);
                 while (true)
                 {
                     var gain = level == _texels ? 1 : Gain(level, drawn);
-                    foreach (var t in level)
+                    for (var i = 0; i < level.Length; i++)
                     {
-                        var c = t.W > 0.004f ? new Vector3(t.X, t.Y, t.Z) : mean;
+                        var t = level[i];
+                        var mean = means[i / w * _h / h / Cell * columns + i % w * _w / w / Cell];
+                        var c = t.W > 0.004f ? new Vector3(t.X, t.Y, t.Z) : new Vector3(mean.X, mean.Y, mean.Z) / mean.W;
                         bytes.Add(Byte(c.X));
                         bytes.Add(Byte(c.Y));
                         bytes.Add(Byte(c.Z));

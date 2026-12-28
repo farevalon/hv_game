@@ -90,6 +90,39 @@ namespace HvGame.World
             }
         }
 
+        /// <summary>A picture lying on the ground: <paramref name="along"/> it runs from left to right, its lower edge is on the side of <paramref name="towards"/>.</summary>
+        public void Flat(Vector3 centre, Vector3 along, Vector3 towards, PlantPictures.Region picture, Vector3 left, Vector3 right)
+        {
+            var i = Corner(centre - along - towards, Vector3.UnitY, left, new Vector2(picture.U0, picture.V0));
+            Corner(centre + along - towards, Vector3.UnitY, right, new Vector2(picture.U1, picture.V0));
+            Corner(centre + along + towards, Vector3.UnitY, right, new Vector2(picture.U1, picture.V1));
+            Corner(centre - along + towards, Vector3.UnitY, left, new Vector2(picture.U0, picture.V1));
+            Triangle(i, i + 1, i + 2);
+            Triangle(i, i + 2, i + 3);
+        }
+
+        /// <summary>
+        /// A house with a gable roof, its ridge along <paramref name="along"/> (flat, unit length): half length, half width,
+        /// height of the walls and of the roof, metres.
+        /// </summary>
+        public void House(Vector3 foot, Vector3 along, float length, float width, float wall, float roof, Vector3 wallColour, Vector3 roofColour)
+        {
+            var across = Vector3.Cross(Vector3.UnitY, along);
+            Vector3 P(float l, float w, float y) => foot + along * l + across * w + Vector3.UnitY * y;
+            foreach (var s in new[] { -1, 1 })
+            {
+                Quad(P(-length, s * width, 0), P(length, s * width, 0), P(length, s * width, wall), P(-length, s * width, wall), across * s, wallColour);
+                Quad(P(s * length, -width, 0), P(s * length, width, 0), P(s * length, width, wall), P(s * length, -width, wall), along * s, wallColour);
+                var i = Corner(P(s * length, -width, wall), along * s, wallColour);
+                Corner(P(s * length, width, wall), along * s, wallColour);
+                Corner(P(s * length, 0, wall + roof), along * s, wallColour);
+                Triangle(i, i + 1, i + 2);
+                var (eave, over) = (1.12f, length + 0.4f);
+                Quad(P(-over, s * width * eave, wall - 0.12f * roof), P(over, s * width * eave, wall - 0.12f * roof), P(over, 0, wall + roof), P(-over, 0, wall + roof),
+                    Vector3.Normalize(across * (s * roof) + Vector3.UnitY * width), roofColour);
+            }
+        }
+
         /// <summary>
         /// A rod through <paramref name="points"/> with <paramref name="sides"/> sides, open at its ends; <paramref name="width"/>
         /// gives its thickness at each point.

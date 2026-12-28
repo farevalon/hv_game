@@ -73,6 +73,8 @@ public class SurroundingsTests
         Land.DrawGrass(grass);
         Land.Draw(near);
         Land.DrawTrees(trees);
+        Land.DrawEdges(trees);
+        Land.DrawWalls(near);
         Land.DrawBushes(bushes);
         var all = (grass.Triangles.Count + near.Triangles.Count + trees.Triangles.Count + bushes.Triangles.Count) / 3;
         TestContext.Out.WriteLine($"{grass.Triangles.Count / 3} + {near.Triangles.Count / 3} + {trees.Triangles.Count / 3} + {bushes.Triangles.Count / 3} triangles");
@@ -133,6 +135,37 @@ public class SurroundingsTests
         var wire = WireMesh.Paint().Select(p => p / 255.0).ToArray();
         Assert.That(wire.Average(), Is.EqualTo(WireMesh.Cover).Within(0.004), "as light a veil as v1's");
         Assert.That(Spread(wire, WireMesh.Size, WireMesh.Size / WireMesh.Meshes), Is.LessThan(0.3), "every mesh is whole");
+    }
+
+    /// <summary>The ragged edge lies on the gravel beside the grass (never in one plane with it), outside the fence, and leaves the road's tracks free.</summary>
+    [Test]
+    public void TheEdgeOfTheGrassLiesOnTheGravel()
+    {
+        var edges = new SceneryMesh();
+        Land.DrawEdges(edges);
+        foreach (var p in edges.Vertices)
+        {
+            Assert.That(p.Y, Is.InRange(0.005f, (float)Surroundings.GrassY - 0.005f));
+            Assert.That(Math.Max(Math.Abs(p.X), Math.Abs(p.Z)), Is.GreaterThan(Site.Half + 0.5));
+        }
+        Assert.That(edges.Colours.Max(c => Math.Max(c.X, Math.Max(c.Y, c.Z))), Is.LessThan(1));
+    }
+
+    /// <summary>The door and the grille are on the building, not on the site, and nothing on it has the colour of a sign or a live part.</summary>
+    [Test]
+    public void TheBuildingLooksLikeNothingToUse()
+    {
+        var near = new SceneryMesh();
+        Land.Draw(near);
+        for (var i = 0; i < near.Vertices.Count; i++)
+        {
+            Assert.That(Math.Max(Math.Abs(near.Vertices[i].X), Math.Abs(near.Vertices[i].Z)), Is.GreaterThan(Site.Half + Surroundings.GravelRimM));
+            if (near.Vertices[i].Length() < 40)
+            {
+                var c = near.Colours[i];
+                Assert.That(Math.Max(c.X, Math.Max(c.Y, c.Z)) / Math.Min(c.X, Math.Min(c.Y, c.Z)), Is.LessThan(1.4), "grey");
+            }
+        }
     }
 
     /// <summary>Trees keep their leaves in the distance: every mip level draws as much of the pictures as the full size.</summary>
