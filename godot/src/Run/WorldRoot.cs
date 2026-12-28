@@ -81,6 +81,10 @@ namespace HvGame.Run
                 var right = Rig.Camera.GlobalBasis.X;
                 return (Actions.X, Actions.Z, right.X, right.Z);
             };
+            void SetView(ViewMode view) => Actions.View = Actions.AllowThirdPerson ? view : ViewMode.First;
+            SetView(ui.Settings.View); // the stored choice; V and the options change it (T-370)
+            Actions.ViewToggled += view => ui.Settings.View = view;
+            ui.ViewChosen = SetView;
             ui.Aim = () => IsInstanceValid(this) ? (Rig.AimedHit, Rig.AimedScreen, Actions.X, Actions.Z) : null;
             ui.Audio.AddRunAmbient(Run.Game, Run.Site.Tank.Bounds);
             Cues = WorldCues.For(this, ui);

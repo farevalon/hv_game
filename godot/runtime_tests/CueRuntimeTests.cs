@@ -112,6 +112,33 @@ namespace HvGame.RuntimeTests
             AssertThat(audio.AmbientLevels.All(a => a.Volume == 0)).IsTrue();
         }
 
+        /// <summary>T-370: the options on the pause screen act on the running game and are stored.</summary>
+        [TestCase]
+        public async Task ThePauseScreenHasTheOptions()
+        {
+            var main = AutoFree(await Started())!;
+            var ui = main.Ui;
+            var before = (ui.Settings.ReduceFlash, ui.Settings.View, ui.Settings.Sound);
+            (ui.Settings.ReduceFlash, ui.Settings.View, ui.Settings.Sound) = (false, ViewMode.Third, true);
+            main.World!.Actions.View = ViewMode.Third;
+            ui.Audio.SetMuted(false);
+            ui.Command(UiKey.Pause);
+            await Frames();
+            var boxes = RuntimeWorld.All<CheckBox>(ui.PanelOf(Dialog.Pause));
+            CheckBox Box(string text) => boxes.Single(b => b.Text == text);
+            Box(StartModel.ReduceFlashLabel).ButtonPressed = true;
+            AssertThat(ui.Settings.ReduceFlash).IsTrue();
+            Box(StartModel.FirstPersonLabel).ButtonPressed = true;
+            AssertThat(main.World.Actions.View == ViewMode.First && ui.Settings.View == ViewMode.First).IsTrue();
+            Box(StartModel.ThirdPersonLabel).ButtonPressed = true;
+            AssertThat(main.World.Actions.View == ViewMode.Third && ui.Settings.View == ViewMode.Third).IsTrue();
+            ui.Command(UiKey.Mute);
+            AssertThat(Box(StartModel.SoundLabel).ButtonPressed).IsFalse(); // M shows in the open screen
+            AssertThat(RuntimeWorld.All<ZoneLegend>(ui.PanelOf(Dialog.Pause)).Count).IsEqual(1);
+            (ui.Settings.ReduceFlash, ui.Settings.View, ui.Settings.Sound) = before;
+            ui.Audio.SetMuted(!before.Sound);
+        }
+
         [TestCase]
         public async Task LosingTheFocusPausesPlay()
         {

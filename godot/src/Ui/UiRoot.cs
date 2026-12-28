@@ -57,6 +57,7 @@ namespace HvGame.Ui
             _start.StartPressed += () => Flow?.Start();
             _start.SeedEntered += seed => RunRequested?.Invoke(seed);
             _start.OptionChanged += OnOption;
+            _pause.OptionChanged += OnOption;
             _inventory.Picked += id =>
             {
                 Flow?.PickItem(id);
@@ -92,6 +93,9 @@ namespace HvGame.Ui
 
         /// <summary>What the player aims at (the rules' hit, or null), whether it is the SCADA screen, and the feet x/z.</summary>
         public Func<(Hit? Hit, bool Screen, double X, double Z)?>? Aim { get; set; }
+
+        /// <summary>The view was chosen in the options: the world's camera follows.</summary>
+        public Action<ViewMode>? ViewChosen { get; set; }
 
         /// <summary>Play pauses when the window loses the focus (off for scripted runs, whose window may never have it).</summary>
         public bool PauseOnFocusLoss { get; set; } = true;
@@ -189,12 +193,7 @@ namespace HvGame.Ui
             _time += delta;
             flow.Tick(delta);
             var game = flow.Game;
-            // "Reduce flashing" is read when a sequence starts, so a change mid-flash never switches style.
-            // Dying stays true after a game over: the last sequence keeps its style while it fades out on its own clock.
-            if (!game.Dying)
-            {
-                _overlay.Reduced = Settings.ReduceFlash;
-            }
+            _overlay.Choose(Settings.ReduceFlash, game.Dying); // on: at once; off: from the next sequence
             // main.js animateDeath: the death sequence does not run behind an overlay, except after a game over, where
             // the overlay runs on its own clock (the world passes dt = 0 to Game.Update once the run is finished).
             var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver);
@@ -273,7 +272,7 @@ namespace HvGame.Ui
                     _report.Show(flow.Report);
                     break;
                 case Dialog.Pause:
-                    _pause.Show(flow.PauseNow);
+                    _pause.Show(flow.PauseNow, Settings);
                     break;
                 case Dialog.Scada:
                     _scada.Reset();
@@ -297,6 +296,7 @@ namespace HvGame.Ui
                     return false; // the start screen has its own sound switch
                 }
                 Audio.SetMuted(!Audio.Muted);
+                _pause.Options?.ShowSound(!Audio.Muted);
                 flow.Say(Audio.Muted ? "Sound off (M)." : "Sound on (M).");
                 return true;
             }
@@ -309,6 +309,10 @@ namespace HvGame.Ui
             {
                 case "sound":
                     Audio.SetMuted(!on);
+                    break;
+                case OptionsBox.FirstPerson:
+                    Settings.View = on ? ViewMode.First : ViewMode.Third;
+                    ViewChosen?.Invoke(Settings.View);
                     break;
                 case "guide":
                     Flow?.SetGuide(on);

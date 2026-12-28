@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot: aiming help, route cues and ambient sound (T-369)
+### Godot: aiming help, route cues and ambient sound, options while paused (T-369, T-370)
 
 #### Added
 
@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
   Guide-me markers above the stations (also as a strip in the status panel while the task panel is hidden).
 - T-369: the transformer hum and the 24 kV buzz play in every run from Start on; they were built but never started.
 - T-369: the game pauses when its window loses the focus.
+- T-370: the options (view, sound, Guide me, Reduce flashing) and the zone legend are also on the pause screen. Reduce
+  flashing acts at once, even in the middle of an electrocution, and is stored. The view is a stored option too.
 
 #### Fixed
 
