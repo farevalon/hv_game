@@ -90,8 +90,8 @@ thermography:
   critical_above_c: 90   # bolted bare-copper joint in air: 90 °C maximum (IEC 62271-1 Table 14, ex IEC 60694 Table 3)
 
 # Heat of an open fire (C11), from the body surface to the visible flames. Game values, not limits from a standard
-# (docs/safety-basis.md § Values used in the game). heat_m must stay below 0.78 m, the distance to the flames at the
-# extinguish step's min_m: the flames reach 0.22 m in front of the cabinet, which min_m is measured to.
+# (docs/safety-basis.md, Heat near the fire and burning clothes). heat_m must stay below 0.78 m, the distance to the
+# flames at the extinguish step's min_m: the flames reach 0.22 m in front of the cabinet, which min_m is measured to.
 fire:
   heat_m: 0.7    # too close: a warning and one penalty per station
   burn_m: 0.15   # in the flames: the clothes catch fire, one life lost

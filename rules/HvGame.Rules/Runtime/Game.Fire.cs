@@ -8,7 +8,7 @@ namespace HvGame.Rules
     public sealed partial class Game
     {
         /// <summary>What to do when clothes burn (game.js <c>BURN_ADVICE</c>).</summary>
-        public const string BurnAdvice = "If clothes burn: stop, drop to the ground, roll, smother the flames. Then cool small burns with water and call 112.";
+        public const string BurnAdvice = "Do not run: stop, drop, cover your face and roll until the flames are out. Then call 112; cool only small burns, briefly.";
 
         /// <summary>Station index of the fire whose heat the player is in (its warning shows once per entry), or null.</summary>
         public int? HeatAt { get; set; }

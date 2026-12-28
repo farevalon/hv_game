@@ -370,8 +370,11 @@ namespace HvGame.Ui
                     : report.Passed
                         ? "✓ Passed: you worked safely."
                         : $"✗ Not passed (pass mark {report.PassPercent} %): review the recommendations and try again.";
+            var accidents = report.Electrocutions + report.Burns > 0
+                ? $" (electrocuted: {report.Electrocutions}, clothes on fire: {report.Burns})"
+                : ""; // as ui.js
             return new ReportModel(report, title, $"{report.Score} / {report.Max} ({RulesGame.Num(report.Percent)} %)",
-                $"{report.Lives} of {report.MaxLives}", $"{report.Completed} of {report.Cases.Count}", verdict, run,
+                $"{report.Lives} of {report.MaxLives}{accidents}", $"{report.Completed} of {report.Cases.Count}", verdict, run,
                 report.Cases.Select(c => new ReportRow(c)).ToList());
         }
     }

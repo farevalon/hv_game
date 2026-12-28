@@ -2153,7 +2153,8 @@ test("fire: in the flames the clothes catch fire: a life, the advice, the respaw
   const info = events[1][1];
   assert.deepEqual(Object.keys(info), ["name", "text", "advice", "point", "player", "lives", "gameOver"]);
   assert.deepEqual([info.name, info.lives, info.gameOver, info.player], ["burning cabinet", 2, false, { x, z }]);
-  for (const word of [/stop/, /drop to the ground/, /roll/, /smother/, /cool small burns with water/, /112/]) assert.match(info.advice, word);
+  for (const word of [/^Do not run/, /stop, drop/, /cover your face/, /roll/, /only small burns/, /112/]) assert.match(info.advice, word);
+  assert.doesNotMatch(info.advice, /blanket/); // unsuitable for a burning person (DGUV FBFHB-006)
   assert.ok(events[4][1].includes(BURN_ADVICE));
   assert.equal(game.results[0].points, 100 - PENALTY.burned);
   assert.ok(game.dying);

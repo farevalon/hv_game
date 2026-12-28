@@ -344,11 +344,26 @@ For these few seconds you cannot move and the clocks stop.
 
 Afterwards you **restart at the current station's approach point**: the steps you already did stay done. If you had
 not reached the station yet, you restart at the previous station (or at the route start). After the third
-electrocution the sequence ends in the report titled **Game over**.
+lost life the sequence ends in the report titled **Game over**.
 
 Entering a vicinity zone without the required PPE is not an electrocution, and you keep moving. You hear a
 warning, your worker flinches back, and it costs 20 points once for each live part at each station. Step out and
 put the PPE on.
+
+### Fire: heat and burning clothes
+
+While the fire of the cabinet-fire case burns, keep your distance from the flames:
+
+- **Too close (0.7 m or less from the flames):** you hear a warning, your worker flinches back and it costs 5 points once
+  at that station. The place you extinguish from is outside this distance.
+- **In the flames (0.15 m or less):** your clothes catch fire. This costs a life and 40 points, with the same fall and
+  the same restart at the station as an electrocution, but with an orange glow instead of the arc. The glow does not
+  flash; *Reduce flashing* makes it weaker and steady.
+
+The message tells you what to do when your clothes burn: do not run; stop, drop, cover your face and roll until the
+flames are out; then call 112 and cool only small burns, briefly. Once the fire is out you can walk there safely. The
+report counts burns separately from electrocutions. Both distances are game values, not safe distances
+([Safety basis](safety-basis.md)).
 
 ## Penalties and score
 
@@ -359,6 +374,7 @@ the emergency has a maximum of 600.
 | Mistake | Points | Life |
 |---|---|---|
 | Electrocution: entering the live working zone, touching a live LV part or a casualty in contact | −40 | −1 |
+| Clothes on fire: getting into the flames of a burning cabinet | −40 | −1 |
 | Emergency countdown ran out (outage): the emergency's row scores 0 | −100 | |
 | Entering the vicinity zone without the required PPE (once per live part and station) | −20 | |
 | Wrong answer to a question | −15 | |
@@ -366,6 +382,7 @@ the emergency has a maximum of 600.
 | Equipping an unsuitable item (distractor) | −10 | |
 | Doing steps out of order | −5 | |
 | Standing too close for an action | −5 | |
+| Too close to a fire (once per station) | −5 | |
 
 Missing items, out-of-order and too-close penalties count at most once per step. A distractor costs points
 once per item **at each station** (picking it again at a later station costs again), and while you hold one,

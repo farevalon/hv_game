@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fire: heat and burning clothes (T-378, T-379)
+
+#### Added
+
+- T-378: in the cabinet-fire case (C11) the flames are dangerous. Within 0.7 m you get a warning and lose 5 points once per
+  station. Within 0.15 m your clothes catch fire: a life and 40 points lost, then the restart at the station. The
+  message says what to do: do not run; stop, drop, cover your face and roll. Nothing happens once the fire is out.
+- T-378: the report counts burns separately from electrocutions.
+- T-378: the browser game shows an orange glow that never flashes; "Reduce flashing" makes it weaker and steady.
+- T-379: `docs/safety-basis.md` explains the two distances (game values) and the first aid for burning clothes.
+
+#### Changed
+
+- T-378: walking up to the burning cabinet, which only failed the extinguish step before, now also costs the heat penalty.
+
 ### Godot: mouse look (T-377)
 
 #### Added

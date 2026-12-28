@@ -56,7 +56,7 @@ export function ruleText(level, pool) {
 
 /** The pool's rule for open flames, in words. */
 export function fireRuleText(pool) {
-  return pool.fire ? `Open flames: closer than ${pool.fire.heat_m} m is too hot; within ${pool.fire.burn_m} m of the flames clothes catch fire (game values).` : "";
+  return pool.fire ? `Open flames: closer than ${pool.fire.heat_m} m is too hot; within ${pool.fire.burn_m} m of the flames clothes catch fire (game values, not safe distances).` : "";
 }
 
 /**

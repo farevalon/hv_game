@@ -15,8 +15,8 @@ export const PUSH_REACH_M = 1.5; // X on them with a held object (a broom handle
  * 0.05 m inside its box), so the body stops just short of them. Not a safety distance (those live in the pool): a
  * game tolerance for the collision geometry. Sides and backs of a cabinet stay farther away (0.15 m and more). */
 export const CONTACT_M = 0.1;
-/** What to do when clothes burn (docs/safety-basis.md, Cabinet fire): shown when it happens and at the restart. */
-export const BURN_ADVICE = "If clothes burn: stop, drop to the ground, roll, smother the flames. Then cool small burns with water and call 112.";
+/** What to do when clothes burn (docs/safety-basis.md, Heat near the fire and burning clothes; no fire blanket): shown when it happens and at the restart. */
+export const BURN_ADVICE = "Do not run: stop, drop, cover your face and roll until the flames are out. Then call 112; cool only small burns, briefly.";
 const WARNING_INTERVAL = 1.2;
 const VERDICT_RANK = { ok: 0, warning: 1, violation_no_ppe: 2, violation_live_zone: 3 };
 
