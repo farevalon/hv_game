@@ -32,7 +32,7 @@ namespace HvGame.Ui
         public const string CasesHeading = "Your 5 stations";
 
         /// <summary>The heading of the options (web/index.html), on the start and the pause screen.</summary>
-        public const string OptionsHeading = "View, graphics, sound, guide, flashing and mouse";
+        public const string OptionsHeading = "View, graphics, sound, guide and flashing";
 
         /// <summary>The two choices of the view (web/index.html).</summary>
         public const string ThirdPersonLabel = "Third person (see your worker)", FirstPersonLabel = "First person";
