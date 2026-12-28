@@ -1,0 +1,19 @@
+<Project Sdk="Godot.NET.Sdk">
+  <!-- Version 3 (Godot 4.8 .NET). The Godot.NET.Sdk version is pinned in godot/global.json (msbuild-sdks), with
+       the .NET SDK (10.0.x); keep the Sdk attribute without a version (the editor may add one back: discard it). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>HvGame</RootNamespace>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The pure tests are their own project (dotnet test godot/tests), not part of the game assembly. -->
+    <Compile Remove="tests/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The game rules, unchanged and shared with Unity (version 2): netstandard2.1, no engine references. -->
+    <ProjectReference Include="../rules/HvGame.Rules/HvGame.Rules.csproj" />
+  </ItemGroup>
+</Project>

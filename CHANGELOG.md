@@ -32,6 +32,34 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 1,562,080,439 tokens (16,180 in / 5,286,226 out / 26,267,499 cache write / 1,530,510,534 cache read), API-equivalent cost $557.18 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.
 
+### Godot setup: project, .NET 10, data export, CI ([#84](https://github.com/farevalon/hv_game/pull/84), merged 2026-12-28)
+
+#### Added
+
+- T-290: `godot/`, the version 3 Godot 4.8 .NET project (Compatibility renderer, `HvGame.csproj` net10.0 with a
+  `ProjectReference` to the unchanged `rules/HvGame.Rules`, `godot/global.json` pinning SDK 10.0.x and
+  `Godot.NET.Sdk` 4.8.0). The M0 spike scene loads the pool with `PoolLoader` and draws seed 42; `--smoke` prints the
+  draw and quits, and `scripts/godot.py smoke` compares it with the Python draw. `godot/tests` (NUnit) links the
+  rules tests' trace replay and replays `full-marks-seed-42`. Export preset `Windows Desktop` (no signing).
+  Desktop only: no Android/Quest work before T-304.
+- T-292: `hv-game export --godot` (writes `godot/data/cases.json`, `--check` fails when stale) and
+  `scripts/godot_assets.py` (copies v1's models, props and textures to `godot/assets/`, `--check`); both gitignored.
+- T-293: `.github/workflows/godot.yml`: `godot-test` (pure tests, the main scene headless in the editor),
+  `godot-export` (Windows build, size budget 250 MB unpacked via `scripts/godot.py size`, artifact `godot-windows`
+  for 30 days), `godot-smoke-windows` (the exported player started headless on Windows); setup-godot's editor and
+  template cache plus a NuGet cache; path filters and `workflow_dispatch`. First build: 199.0 MB unpacked, 84 MB
+  zipped. Tests: `tests/test_godot.py`, `tests/test_godot_assets.py`, `tests/test_godot_workflow.py`, `tests/test_cli.py`.
+
+#### Changed
+
+- T-291: the rules tests target net10.0 and the root `global.json` pins SDK 10.0.x (the library stays
+  netstandard2.1 for Unity); `scripts/check_tools.py`, `tests/test_rules_dotnet.py`, CLAUDE.md, `docs/tools.md` and
+  `docs/development.md` now ask for the .NET 10 SDK.
+
+#### Usage
+
+**Claude Code usage:** 1 session, 1,566,476,622 tokens (16,230 in / 5,311,500 out / 26,305,621 cache write / 1,534,843,271 cache read), API-equivalent cost $558.74 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#82 (all work since 2026-12-22), so the lines overlap.
+
 ### Version 3 plan (Godot) ([#82](https://github.com/farevalon/hv_game/pull/82), merged 2026-12-27; follow-ups in [#83](https://github.com/farevalon/hv_game/pull/83))
 
 #### Added

@@ -112,7 +112,7 @@ OUTPUTS = {
     "python": "Python 3.12.1",
     "gh": "gh version 2.106.0",
     "node": "v22.11.0",
-    "dotnet": "8.0.428 [D:\\dev-tools\\dotnet\\sdk]",
+    "dotnet": "8.0.428 [D:\\dev-tools\\dotnet\\sdk]\n10.0.405 [D:\\dev-tools\\dotnet\\sdk]",
     "git-lfs": "git-lfs/3.5.1 (GitHub; windows amd64; go 1.21.7; git e237bb3a)",
     "unity": "1.4.0",
 }
@@ -152,7 +152,7 @@ def test_main_python_too_old_fails(capsys):
 def test_main_lists_the_version_2_tools(capsys):
     _, out, calls = _main(capsys)
     rows = {line.split("  ")[0].strip(): line.split() for line in out.splitlines()[1:10] if line.strip()}
-    assert rows["dotnet"][1:4] == ["required", "ok", "8.0.428"]
+    assert rows["dotnet"][1:4] == ["required", "ok", "10.0.405"]
     assert rows["git-lfs"][1:4] == ["required", "ok", "3.5.1"]
     assert rows["unity"][1:4] == ["optional", "ok", "1.4.0"]
     assert "unity editor" in out
@@ -161,10 +161,18 @@ def test_main_lists_the_version_2_tools(capsys):
 
 def test_dotnet_takes_the_newest_listed_sdk():
     tool = next(t for t in check_tools.TOOLS if t.name == "dotnet")
-    listing = "2.1.511 [C:\\Program Files\\dotnet\\sdk]\n8.0.428 [C:\\Program Files\\dotnet\\sdk]\n"
+    listing = "2.1.511 [C:\\Program Files\\dotnet\\sdk]\n10.0.405 [C:\\Program Files\\dotnet\\sdk]\n"
     which, run, _ = _fake({"dotnet": "dotnet"}, {"dotnet": listing})
     result = check_tools.check_tool(tool, which, run)
-    assert result.version == (8, 0, 428) and result.ok
+    assert result.version == (10, 0, 405) and result.ok
+
+
+def test_dotnet_8_alone_is_too_old():
+    # The rules tests and the Godot game target net10.0 (T-291).
+    tool = next(t for t in check_tools.TOOLS if t.name == "dotnet")
+    which, run, _ = _fake({"dotnet": "dotnet"}, {"dotnet": "8.0.428 [D:\\dev-tools\\dotnet\\sdk]\n"})
+    result = check_tools.check_tool(tool, which, run)
+    assert result.version == (8, 0, 428) and not result.ok
 
 
 def test_old_dotnet_first_on_path_is_too_old_with_hint(capsys):
