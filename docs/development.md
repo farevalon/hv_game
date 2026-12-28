@@ -541,7 +541,23 @@ the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps
 |---|---|
 | `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, and the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), then the world rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`) |
 | `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
-| `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke` |
+| `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke`, then the play-through (T-301) of the exported player in a window: `HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- --playthrough=<dir>` through `scripts/godot.py playthrough --shots godot-playthrough`, artifact `godot-playthrough` (screenshots and `log.txt`, 7 days) |
+
+**Play-through (T-301).** Like `scripts/webgl_playthrough.mjs` for the Unity slice, a scripted player plays the
+exported build: `--playthrough=<folder>` makes `Main` add `PlaythroughNode`, which runs `PlaythroughBot` with the
+player's input. It clicks Start, switches to first person (V), holds W for 1.5 s toward the first station and logs
+the distance, walks on to the station, then does every step of the run: E for a decision, the number key for the
+answer and a click on Continue; I and a click on each inventory card; the tool's number key; for interact and use
+steps the view is turned onto the target and E or X is pressed only when the rig's own aim ray makes the rules'
+`ActionFor` the step. Later stations and working spots are reached by placing the feet there (logged as
+`[Play] teleport`); path finding is not what the run tests. A target the aim ray cannot find from any of 12 spots,
+or a click without effect, is done directly and logged as a fallback, so the screenshots and the log show what was
+not verified through the input path. The same run is played headless on Linux in `godot-test` (no screenshots; the headless view is 64 × 64 pixels, so
+there the clicks miss and every button is pressed by the fallback; the Windows run clicks them for real), and
+the bot itself is tested without Godot in `godot/tests/PlaythroughTests.cs`. `scripts/godot.py playthrough` fails
+the job on an `ERROR:` or exception line, a `[Play] FAILED` line, less than 0.3 m walked with W held, no
+`[Play] report` line, a missing screenshot (`01-start`, `02-walk`, `03-station`, `99-report`) or a non-zero exit;
+`HVGAME_GODOT_TIMEOUT_S` (default 600 s) bounds it, and the player quits on its own after 480 s.
 
 The first Windows build (T-290/T-293, with v1's assets) is 199.0 MB unpacked (`HvGame.exe` 104.8 MB, the .NET
 runtime and assemblies in `data_HvGame_windows_x86_64`, `HvGame.pck` 6.5 MB) and an 84 MB zip artifact. These jobs

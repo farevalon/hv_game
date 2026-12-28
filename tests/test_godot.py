@@ -174,3 +174,79 @@ def test_size_budget_default_and_bad_values(monkeypatch, tmp_path):
     assert godot_ci.max_mb({"HVGAME_GODOT_MAX_MB": "300"}) == 300.0
     monkeypatch.setenv("HVGAME_GODOT_MAX_MB", "0")
     assert godot_ci.main(["size", str(tmp_path)]) == godot_ci.USAGE
+
+
+# --- scripts/godot.py playthrough (T-301) ---------------------------------------------------------------------------
+
+PLAY_OK = """[Boot] seed 42: C08 C06 C11 C10 C02 + E04
+[Play] start screen: seed 42, release v2.0
+[Play] walked 3.30 m in 1.5 s with W held, from (0.00, 8.50) to (-2.52, 6.36)
+WARNING: a warning is no failure
+[Play] report: 100% (pass 80%), passed True, 6 of 6 done
+[Play] passed
+"""
+
+
+def _shots(tmp_path, names=godot_ci.REQUIRED_SHOTS):
+    folder = tmp_path / "shots"
+    folder.mkdir(exist_ok=True)
+    for name in names:
+        (folder / name).write_bytes(b"\x89PNG")
+    return folder
+
+
+def test_check_playthrough_accepts_a_full_run(tmp_path):
+    assert godot_ci.check_playthrough(PLAY_OK) == []
+    assert godot_ci.check_playthrough(PLAY_OK, _shots(tmp_path)) == []
+
+
+@pytest.mark.parametrize(
+    ("output", "problem"),
+    [
+        (PLAY_OK + 'ERROR: Condition "!f" is true.\n', "error in the log: ERROR: Condition"),
+        (PLAY_OK + "SCRIPT ERROR: x\n", "error in the log: SCRIPT ERROR"),
+        (PLAY_OK + "Unhandled exception. System.Exception: boom\n", "Unhandled exception"),
+        (PLAY_OK + "[Play] FAILED: C01 step 2/3 did not complete\n", "[Play] FAILED"),
+        (PLAY_OK.replace("walked 3.30 m", "walked 0.12 m"), "walked 0.12 m with W held, less than 0.3 m"),
+        (PLAY_OK.replace("[Play] walked", "[Play] stood"), "no '[Play] walked' line"),
+        (PLAY_OK.replace("[Play] report:", "[Play] no report"), "no '[Play] report' line"),
+    ],
+)
+def test_check_playthrough_reports_errors_no_movement_and_no_report(output, problem):
+    assert any(problem in p for p in godot_ci.check_playthrough(output)), godot_ci.check_playthrough(output)
+
+
+def test_check_playthrough_needs_the_screenshots(tmp_path):
+    shots = _shots(tmp_path, ("01-start.png",))
+    (shots / "02-walk.png").write_bytes(b"")
+    problems = godot_ci.check_playthrough(PLAY_OK, shots)
+    assert any("02-walk.png is missing or empty" in p for p in problems)
+    assert any("99-report.png is missing or empty" in p for p in problems)
+
+
+def test_playthrough_passes_keeps_the_log_and_fails_on_exit_code(tmp_path, capsys):
+    shots = _shots(tmp_path)
+    command = _fake_godot(tmp_path, f"print({PLAY_OK!r})\n")
+    assert godot_ci.main(["playthrough", "--shots", str(shots), "--", *command]) == godot_ci.OK
+    assert "[Play] report:" in (shots / "log.txt").read_text(encoding="utf-8")
+    assert "passed" in capsys.readouterr().out
+    command = _fake_godot(tmp_path, f"print({PLAY_OK!r})\nraise SystemExit(1)\n")
+    assert godot_ci.main(["playthrough", "--", *command]) == godot_ci.FAILED
+    assert "exited with 1" in capsys.readouterr().err
+
+
+def test_playthrough_times_out_and_keeps_the_partial_log(tmp_path, monkeypatch):
+    monkeypatch.setenv("HVGAME_GODOT_TIMEOUT_S", "1")
+    shots = tmp_path / "shots"
+    command = _fake_godot(tmp_path, "import sys, time\nprint('[Play] started', flush=True)\ntime.sleep(10)\n")
+    assert godot_ci.main(["playthrough", "--shots", str(shots), "--", *command]) == godot_ci.TIMEOUT
+    assert (shots / "log.txt").is_file()
+
+
+def test_playthrough_needs_a_command_and_a_good_timeout(monkeypatch, tmp_path):
+    assert godot_ci.main(["playthrough"]) == godot_ci.USAGE
+    assert godot_ci.main(["playthrough", "--", str(tmp_path / "no-such-godot")]) == godot_ci.FAILED
+    monkeypatch.setenv("HVGAME_GODOT_TIMEOUT_S", "0")
+    assert godot_ci.main(["playthrough", "--", "x"]) == godot_ci.USAGE
+    monkeypatch.delenv("HVGAME_GODOT_TIMEOUT_S")
+    assert godot_ci.timeout_s({}, default=godot_ci.DEFAULT_PLAYTHROUGH_TIMEOUT_S) == 600

@@ -41,7 +41,7 @@ namespace HvGame.Player
         /// <summary>Mouse wheel / shoulder buttons: +1 next tool, −1 previous (<c>Game.CycleTool</c>), 0 none.</summary>
         public int Cycle { get; init; }
 
-        /// <summary>I: the inventory panel (PR 3).</summary>
+        /// <summary>I: the inventory panel (a UI key, see <see cref="UiKey"/>).</summary>
         public bool Inventory { get; init; }
 
         /// <summary>V: third ↔ first person.</summary>
@@ -50,13 +50,13 @@ namespace HvGame.Player
         /// <summary>C: climb down a ladder (<c>Game.ClimbDown</c>).</summary>
         public bool ClimbDown { get; init; }
 
-        /// <summary>Esc: pause (the pause screen in PR 3).</summary>
+        /// <summary>Esc: pause and help, or close the open dialog (a UI key).</summary>
         public bool Pause { get; init; }
 
-        /// <summary>M: mute the sound (T-300).</summary>
+        /// <summary>M: mute the sound (a UI key).</summary>
         public bool Mute { get; init; }
 
-        /// <summary>T: swap the task panel and the legend (PR 3).</summary>
+        /// <summary>T: show or hide the task panel (a UI key).</summary>
         public bool TaskPanel { get; init; }
     }
 
@@ -130,9 +130,45 @@ namespace HvGame.Player
 
         /// <summary>
         /// True if a left click takes the pointer (v1's pointer lock on a click): only in play, i.e. not captured yet
-        /// and not paused (Esc resumes; a click on the pause screen must not leave the game paused with the pointer
-        /// captured).
+        /// and nothing blocks play (<c>GameActions.Paused</c>: a dialog of the UI is open; a click on a panel must not
+        /// leave the game paused with the pointer captured). Closing a dialog never captures by itself (T-338).
         /// </summary>
         public static bool ClickCaptures(bool captured, bool paused) => !captured && !paused;
+
+        /// <summary>True if the captured pointer must be freed: a dialog is open (the panels need the mouse).</summary>
+        public static bool ReleasesPointer(bool captured, bool paused) => captured && paused;
+
+        /// <summary>The button actions, read from the input events (a press is never lost between physics frames).</summary>
+        public static IReadOnlyList<string> Buttons { get; } = new[]
+        {
+            Interact, UseTool, NextTool, Inventory, ToggleView, ClimbDown, Pause, Mute, TaskPanel,
+            Slot(1), Slot(2), Slot(3), Slot(4), Slot(5), Slot(6), Slot(7), Slot(8), Slot(9),
+        };
+    }
+
+    /// <summary>
+    /// The keys the UI handles (T-338), raised by <c>GameActions</c> from the one InputMap layer and handled by
+    /// <c>UiRoot.Command</c> / <c>UiFlow.Command</c>: Esc, I, T and M in any state, E and 1–9 only while a dialog
+    /// blocks play (E closes the SCADA view, 1–4 answer a question).
+    /// </summary>
+    public enum UiKey
+    {
+        /// <summary>Esc (Pause): pause and help, or close the inventory, the SCADA view or the pause screen.</summary>
+        Pause,
+
+        /// <summary>I: the inventory.</summary>
+        Inventory,
+
+        /// <summary>T: the task panel on or off.</summary>
+        TaskPanel,
+
+        /// <summary>M: sound on or off.</summary>
+        Mute,
+
+        /// <summary>E while a dialog is open (closes the SCADA view).</summary>
+        Interact,
+
+        /// <summary>1–9 while a dialog is open: the number (answers a question with 1–4).</summary>
+        Number,
     }
 }

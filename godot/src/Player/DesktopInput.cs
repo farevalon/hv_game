@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace HvGame.Player
@@ -8,16 +9,20 @@ namespace HvGame.Player
     /// <summary>
     /// The desktop source of <see cref="ActionFrame"/>s (T-295): registers <see cref="InputBindings"/> with Godot's
     /// InputMap (keyboard, mouse wheel, gamepad) and reads one frame per physics tick. Mouse look counts only while the
-    /// pointer is captured, as v1's pointer lock; the captured pointer is taken by a click in play (not while paused) and
-    /// released by Esc. The wheel steps the tool through the InputMap actions, read from the events.
+    /// pointer is captured, as v1's pointer lock; the captured pointer is taken by a click in play (not while a dialog
+    /// blocks play) and released by the rig while one is open. The wheel and the button actions
+    /// (<see cref="InputBindings.Buttons"/>) are read from the unhandled input events through the InputMap (T-338):
+    /// a press is never lost between physics frames, and keys a focused control uses (the start screen's seed field,
+    /// a focused button's Enter) never reach the game.
     /// </summary>
     public partial class DesktopInput : Node
     {
         private const float StickDeadzone = 0.2f;
         private Vector2 _pointer;
         private int _cycle;
+        private readonly HashSet<string> _pressed = new();
 
-        /// <summary>True while the game is paused (set by the rig from <c>GameActions.Paused</c>).</summary>
+        /// <summary>True while a dialog blocks play (set by the rig from <c>GameActions.Paused</c>).</summary>
         public Func<bool> IsPaused { get; set; } = () => false;
 
         /// <summary>Adds every action of <see cref="InputBindings.All"/> to the InputMap once.</summary>
@@ -85,6 +90,19 @@ namespace HvGame.Player
             {
                 _cycle = step; // the wheel (and the gamepad's previous-tool button) through the InputMap
             }
+            Latch(e);
+        }
+
+        /// <summary>Notes the button actions <paramref name="e"/> presses (no echo) until the next <see cref="Read"/>.</summary>
+        public void Latch(InputEvent e)
+        {
+            foreach (var action in InputBindings.Buttons)
+            {
+                if (e.IsActionPressed(action))
+                {
+                    _pressed.Add(action);
+                }
+            }
         }
 
         /// <summary>This physics frame's actions; the pointer and wheel accumulated since the last call.</summary>
@@ -93,11 +111,12 @@ namespace HvGame.Player
             int? slot = null;
             for (var n = 1; n <= 9; n++)
             {
-                if (Input.IsActionJustPressed(InputBindings.Slot(n)))
+                if (_pressed.Contains(InputBindings.Slot(n)))
                 {
                     slot = n;
                 }
             }
+            bool Pressed(string action) => _pressed.Contains(action);
             var cycle = _cycle;
             var frame = new ActionFrame
             {
@@ -107,20 +126,21 @@ namespace HvGame.Player
                 Pointer = (_pointer.X, _pointer.Y),
                 Stick = (Input.GetAxis(InputBindings.LookLeft, InputBindings.LookRight),
                     Input.GetAxis(InputBindings.LookUp, InputBindings.LookDown)),
-                Interact = Input.IsActionJustPressed(InputBindings.Interact),
-                UseTool = Input.IsActionJustPressed(InputBindings.UseTool),
-                NextTool = Input.IsActionJustPressed(InputBindings.NextTool),
+                Interact = Pressed(InputBindings.Interact),
+                UseTool = Pressed(InputBindings.UseTool),
+                NextTool = Pressed(InputBindings.NextTool),
                 Slot = slot,
                 Cycle = cycle,
-                Inventory = Input.IsActionJustPressed(InputBindings.Inventory),
-                ToggleView = Input.IsActionJustPressed(InputBindings.ToggleView),
-                ClimbDown = Input.IsActionJustPressed(InputBindings.ClimbDown),
-                Pause = Input.IsActionJustPressed(InputBindings.Pause),
-                Mute = Input.IsActionJustPressed(InputBindings.Mute),
-                TaskPanel = Input.IsActionJustPressed(InputBindings.TaskPanel),
+                Inventory = Pressed(InputBindings.Inventory),
+                ToggleView = Pressed(InputBindings.ToggleView),
+                ClimbDown = Pressed(InputBindings.ClimbDown),
+                Pause = Pressed(InputBindings.Pause),
+                Mute = Pressed(InputBindings.Mute),
+                TaskPanel = Pressed(InputBindings.TaskPanel),
             };
             _pointer = Vector2.Zero;
             _cycle = 0;
+            _pressed.Clear();
             return frame;
         }
     }
