@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### C# rules gaps and traces for all cases (T-298) (not merged yet)
+### C# rules gaps and traces for all cases (T-298, T-351–T-354, T-356, T-357) ([#89](https://github.com/farevalon/hv_game/pull/89), not merged yet)
 
 #### Added
 
@@ -43,7 +43,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** 1 session, 169,894,563 tokens (2,298 in / 646,229 out / 3,720,689 cache write / 165,525,347 cache read), API-equivalent cost $66.15 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #85–#87 (all work since 2026-12-28), so the lines overlap.
 
-### Godot world: site, desktop player, release v2.0 stations ([#87](https://github.com/farevalon/hv_game/pull/87), not merged yet)
+### Godot world: site, desktop player, release v2.0 stations ([#87](https://github.com/farevalon/hv_game/pull/87), merged 2026-12-28)
 
 #### Added
 
