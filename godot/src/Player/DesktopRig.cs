@@ -94,8 +94,10 @@ namespace HvGame.Player
             double? hit = null;
             if (view == ViewMode.Third && IsInsideTree())
             {
+                // Direction(pitch) is in the rig's frame and already pitched: turn it by the body's yaw-only basis
+                // (the pivot's basis would pitch it twice).
                 var (dx, dy, dz) = ThirdPersonCamera.Direction(_actions.Pitch);
-                var dir = (_pivot.GlobalBasis * new Vector3((float)dx, (float)dy, (float)dz)).Normalized();
+                var dir = (GlobalBasis * new Vector3((float)dx, (float)dy, (float)dz)).Normalized();
                 var from = _pivot.GlobalPosition;
                 var to = from + dir * (float)ThirdPersonCamera.MaxDistance;
                 var query = PhysicsRayQueryParameters3D.Create(from, to, SiteBuilder.SolidLayer, new() { GetRid() });

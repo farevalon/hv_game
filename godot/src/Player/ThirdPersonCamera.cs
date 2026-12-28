@@ -60,11 +60,24 @@ namespace HvGame.Player
         /// The unit direction from the pivot to the camera in the rig's frame for a pitch (the shoulder offset turned
         /// about x by the pitch): looking up lowers the camera, as in v1.
         /// </summary>
+        /// <remarks>
+        /// Already pitched: turn it only by the rig's yaw (the body's basis), never by the pivot's basis, which holds
+        /// the pitch again (the double pitch of T-295's review).
+        /// </remarks>
         public static (double X, double Y, double Z) Direction(double pitch)
         {
-            double c = Math.Cos(pitch), s = Math.Sin(pitch);
             var max = MaxDistance;
-            return (Side / max, (Up * c - Back * s) / max, (Up * s + Back * c) / max);
+            return PivotToRig(pitch, (Side / max, Up / max, Back / max));
+        }
+
+        /// <summary>
+        /// A vector in the pivot's (pitched) frame, e.g. <see cref="LocalOffset"/>, in the rig's yaw-only frame: turned
+        /// about x by the pitch, as the pivot node's rotation does.
+        /// </summary>
+        public static (double X, double Y, double Z) PivotToRig(double pitch, (double X, double Y, double Z) local)
+        {
+            double c = Math.Cos(pitch), s = Math.Sin(pitch);
+            return (local.X, local.Y * c - local.Z * s, local.Y * s + local.Z * c);
         }
 
         /// <summary>

@@ -73,6 +73,32 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void ThePullInRayPointsAtTheCameraPitchedOnce()
+        {
+            // T-295 review: the camera sits at LocalOffset in the pivot's pitched frame, i.e. at that offset turned
+            // once by the pitch in the rig's frame. Direction(pitch) must point there (the rig turns it by its yaw
+            // only); turning it by the pivot's basis again (the bug) would aim the ray elsewhere.
+            foreach (var pitch in new[] { -1.2, -0.6, 0.0, 0.4, 0.9, 1.2 })
+            {
+                var d = ThirdPersonCamera.Distance(pitch, null);
+                var camera = ThirdPersonCamera.PivotToRig(pitch, ThirdPersonCamera.LocalOffset(ViewMode.Third, pitch, null));
+                var (x, y, z) = ThirdPersonCamera.Direction(pitch);
+                Assert.That(Math.Sqrt(x * x + y * y + z * z), Is.EqualTo(1).Within(1e-12), "a unit direction");
+                Assert.That(camera.X, Is.EqualTo(x * d).Within(1e-12), $"x at pitch {pitch}");
+                Assert.That(camera.Y, Is.EqualTo(y * d).Within(1e-12), $"y at pitch {pitch}");
+                Assert.That(camera.Z, Is.EqualTo(z * d).Within(1e-12), $"z at pitch {pitch}");
+                var twice = ThirdPersonCamera.PivotToRig(pitch, (x, y, z));
+                if (pitch != 0)
+                {
+                    Assert.That(Math.Abs(twice.Y - y) + Math.Abs(twice.Z - z), Is.GreaterThan(1e-3),
+                        "pitching twice moves the ray off the camera");
+                }
+            }
+            // Looking up (positive pitch) lowers the camera, as in v1.
+            Assert.That(ThirdPersonCamera.Direction(0.5).Y, Is.LessThan(ThirdPersonCamera.Direction(0).Y));
+        }
+
+        [Test]
         public void TheWorkerBlendsIdleWalkAndRunBySpeed()
         {
             var blend = new WorkerBlend();
