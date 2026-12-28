@@ -178,7 +178,10 @@ public class GraphicsTests
         }
         Assert.That(stations, Is.GreaterThan(8));
         var open = StationPlan.For(pool.Cases.Single(c => c.Id == "C01"), pool.Layout.Slots[0]);
-        Assert.That(StationDetails.For(open).Any(d => Math.Abs(d.X) < 0.4), Is.False, "the open cabinet has no door");
+        Assert.That(StationDetails.For(open).Any(d => Math.Abs(d.X) < 0.4 && d.Y < 2), Is.False, "the open cabinet has no door");
+        var roofs = StationDetails.For(open).Where(d => d.Large && d.Look == Look.Cabinet).OrderBy(d => d.X).ToList();
+        Assert.That(roofs, Has.Count.EqualTo(3));
+        Assert.That(roofs[1].X - roofs[1].W / 2, Is.GreaterThan(roofs[0].X + roofs[0].W / 2), "roofs in a row do not overlap");
     }
 
     [Test]

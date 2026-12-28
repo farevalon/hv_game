@@ -46,6 +46,7 @@ All notable changes to this project are documented here. The format follows
   roughness maps on medium and high, patches and dirt that hide the repeating tile, and splashed dirt at the foot of steel.
 - T-376: door seams, hinges, handles, vents and cable glands on the cabinets, flange, ribs and bolts on the transformer,
   joints across the walkway. They are only for show and cannot be aimed at.
+- T-376: rounded edges on cabinets and tanks, and roofs that stand out over the cabinet doors and cast a shadow.
 - T-376: insulators with sloped, glazed sheds, a steel foot and an aluminium cap; stranded lines and brushed busbars. Live parts keep
   their orange.
 - T-376: `--benchmark` prints the frame times at the start view and at three stations.

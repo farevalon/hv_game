@@ -16,6 +16,10 @@ namespace HvGame.World
         /// </summary>
         public static Node3D Box(string name, double w, double h, double d, Material material)
         {
+            if (EquipmentDetails.IsRounded(Materials.SurfaceOf(material), w, h, d))
+            {
+                return Rounded(name, w, h, d, material); // the same extent, softer edges
+            }
             var mesh = new MeshInstance3D
             {
                 Name = name,
@@ -84,6 +88,14 @@ namespace HvGame.World
             cap.Position = new Vector3(0, (float)h - 0.03f, 0);
             root.AddChild(cap);
             return root;
+        }
+
+        private static Node3D Rounded(string name, double w, double h, double d, Material material)
+        {
+            var shape = SmoothShapes.RoundedBox(w, h, d, System.Math.Min(EquipmentDetails.EdgeRadiusM, 0.35 * System.Math.Min(w, System.Math.Min(h, d))));
+            var mesh = Smooth(name, shape, material);
+            mesh.Position = new Vector3(0, (float)h / 2, 0);
+            return Wrap(mesh);
         }
 
         /// <summary>A node showing <paramref name="shape"/> about its own origin.</summary>
@@ -188,9 +200,13 @@ namespace HvGame.World
         /// <summary>A display-only part of the equipment (<see cref="EquipmentDetails"/>), without a collider.</summary>
         public static Node3D Detail(EquipmentDetails.Box d)
         {
-            var node = Box("Detail", d.W, d.H, d.D, Materials.For(d.Look));
+            var material = Materials.For(d.Look);
+            var node = d.Large && d.Look.Surface != Surface.Plain ? Rounded("Detail", d.W, d.H, d.D, material) : Box("Detail", d.W, d.H, d.D, material);
             node.Position = new Vector3((float)d.X, (float)d.Y, (float)d.Z);
-            MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // too small to matter
+            if (!d.Large)
+            {
+                MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // too small to matter
+            }
             return node;
         }
 
