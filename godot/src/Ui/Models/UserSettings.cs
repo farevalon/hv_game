@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using HvGame.Player;
+using HvGame.World;
 
 namespace HvGame.Ui
 {
@@ -32,18 +33,21 @@ namespace HvGame.Ui
     /// The player's choices, stored as v1 stores them in localStorage ("on"/"off" under the same keys): sound
     /// (audio.js <c>hv-game-sound</c>, M toggles), "Reduce flashing" (flash.js <c>hv-reduce-flashing</c>), the task
     /// panel (taskpanel.js <c>hv-task-panel</c>, T toggles), Guide me (<c>hv-guide</c>) and the view (controls.js
-    /// <c>hv-game-view</c>, "third" or "first"; V switches). Only these keys are saved (an allow-list; no run data). Pure: the Godot side passes a <see cref="ISettingsStore"/>.
+    /// <c>hv-game-view</c>, "third" or "first"; V switches), and version 3's own graphics quality. Only these keys are saved (an allow-list; no run data). Pure: the Godot side passes a <see cref="ISettingsStore"/>.
     /// </summary>
     public sealed class UserSettings
     {
         /// <summary>controls.js <c>VIEW_STORAGE_KEY</c>.</summary>
         public const string ViewKey = "hv-game-view";
 
+        /// <summary>The graphics quality (T-376; version 3 only).</summary>
+        public const string QualityKey = "hv-game-quality";
+
         /// <summary>The keys written, nothing else.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
             HvGame.Audio.SoundBank.StorageKey, FlashSchedule.ReduceFlashKey, TaskPanelView.PanelKey, TaskPanelView.GuideKey,
-            ViewKey,
+            ViewKey, QualityKey,
         };
 
         private readonly ISettingsStore _store;
@@ -87,6 +91,13 @@ namespace HvGame.Ui
         {
             get => _store.Get(ViewKey) == "first" ? ViewMode.First : ViewMode.Third;
             set => _store.Set(ViewKey, value == ViewMode.First ? "first" : "third");
+        }
+
+        /// <summary>The graphics quality: "low", "medium" (also if nothing valid is stored) or "high".</summary>
+        public QualityLevel Quality
+        {
+            get => GraphicsQuality.Parse(_store.Get(QualityKey));
+            set => _store.Set(QualityKey, GraphicsQuality.NameOf(value));
         }
 
         /// <summary>M: flip the sound and store it; returns the new state.</summary>

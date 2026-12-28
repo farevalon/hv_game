@@ -5,6 +5,7 @@ using Godot;
 using HvGame.Audio;
 using HvGame.Player;
 using HvGame.Rules;
+using HvGame.World;
 
 namespace HvGame.Ui
 {
@@ -108,6 +109,9 @@ namespace HvGame.Ui
 
         /// <summary>The view was chosen in the options: the world's camera follows.</summary>
         public Action<ViewMode>? ViewChosen { get; set; }
+
+        /// <summary>The graphics quality was chosen in the options (the world shows it at once).</summary>
+        public Action<QualityLevel>? QualityChosen { get; set; }
 
         /// <summary>Play pauses when the window loses the focus (off for scripted runs, whose window may never have it).</summary>
         public bool PauseOnFocusLoss { get; set; } = true;
@@ -338,6 +342,10 @@ namespace HvGame.Ui
                 case OptionsBox.FirstPerson:
                     Settings.View = on ? ViewMode.First : ViewMode.Third;
                     ViewChosen?.Invoke(Settings.View);
+                    break;
+                case var quality when quality.StartsWith(OptionsBox.Quality, StringComparison.Ordinal):
+                    Settings.Quality = GraphicsQuality.Parse(quality[OptionsBox.Quality.Length..]);
+                    QualityChosen?.Invoke(Settings.Quality);
                     break;
                 case "guide":
                     Flow?.SetGuide(on);

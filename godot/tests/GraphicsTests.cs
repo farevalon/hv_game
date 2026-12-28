@@ -1,0 +1,120 @@
+using System.Numerics;
+using HvGame.Run;
+using HvGame.World;
+using NUnit.Framework;
+
+namespace HvGame.GodotTests;
+
+/// <summary>T-376: the painted sky, texture coordinates in metres, the shade at the foot of equipment and the quality levels.</summary>
+public class GraphicsTests
+{
+    [Test]
+    public void TheSkyEndsInTheFogsColour()
+    {
+        for (var u = 0.0; u < 1; u += 0.05)
+        {
+            var d = SkyImage.Direction(u, 0.503); // just below the trees on the horizon, where the ground ends
+            var (light, haze) = (SkyImage.Light(d), SceneLight.Displayed(SceneLight.Haze));
+            Assert.That(new[] { light.R, light.G, light.B }, Is.EqualTo(new[] { haze.R, haze.G, haze.B }).Within(1e-9));
+        }
+    }
+
+    [Test]
+    public void TheSunIsPaintedWhereTheLightComesFrom()
+    {
+        const int w = 256, h = 128;
+        var pixels = SkyImage.Paint(w, h);
+        Assert.That(pixels, Has.Length.EqualTo(w * h * 3));
+        var (x, y, z) = SceneLight.ToSun;
+        Assert.That(Math.Sqrt(x * x + y * y + z * z), Is.EqualTo(1).Within(1e-12));
+        var sun = SkyImage.Light((x, y, z));
+        Assert.That(new[] { sun.R, sun.G, sun.B }.Min(), Is.GreaterThan(0.45), "nothing covers the sun");
+        var away = SkyImage.Light((-x, y, -z));
+        Assert.That(sun.R, Is.GreaterThan(away.R));
+        // The picture's axes: a quarter of the width is +x, the top is up.
+        Assert.That(SkyImage.Direction(0.25, 0.5).X, Is.EqualTo(1).Within(1e-9));
+        Assert.That(SkyImage.Direction(0, 0.5).Z, Is.EqualTo(-1).Within(1e-9));
+        Assert.That(SkyImage.Direction(0.3, 0).Y, Is.EqualTo(1).Within(1e-9));
+    }
+
+    [TestCase(0, 1, 0)]
+    [TestCase(0, -1, 0)]
+    [TestCase(1, 0, 0)]
+    [TestCase(-1, 0, 0)]
+    [TestCase(0, 0, 1)]
+    [TestCase(0.6f, 0, 0.8f)]
+    [TestCase(0, 0.8f, 0.6f)] // the sloping cover of the C06 panel or a leaning ladder
+    public void FlatFacesGetTexturesInMetresAndTheRightWayUp(float x, float y, float z)
+    {
+        var n = new Vector3(x, y, z);
+        var right = MetricUv.Right(n);
+        var up = Vector3.Cross(n, right);
+        Assert.That(right.Length(), Is.EqualTo(1).Within(1e-5));
+        Assert.That(Vector3.Dot(right, n), Is.EqualTo(0).Within(1e-5));
+        var p = new Vector3(1.3f, 0.7f, -2.1f);
+        var step = MetricUv.Flat(p + right * 0.5f + up * 0.25f, n) - MetricUv.Flat(p, n);
+        Assert.That(step.X, Is.EqualTo(0.5).Within(1e-5));
+        Assert.That(step.Y, Is.EqualTo(-0.25).Within(1e-5), "v grows downwards");
+        if (y == 0)
+        {
+            Assert.That(up.Y, Is.EqualTo(1).Within(1e-5), "streaks run down the wall");
+        }
+    }
+
+    [Test]
+    public void ARoundBarIsUnrolledAtItsRealSize()
+    {
+        Assert.That(MetricUv.Round(1, 0, 0.1f).X, Is.EqualTo(0.6283).Within(1e-4));
+        Assert.That(MetricUv.Round(0, 2.5f, 0.1f).Y, Is.EqualTo(-2.5).Within(1e-6));
+    }
+
+    [Test]
+    public void TheShadeLiesOnTheGroundAroundTheFootprintAndFadesOut()
+    {
+        var points = ContactShade.Triangles(new[] { new ContactShade.Foot(3, -2, 0.5, 0.4, 0.04) });
+        Assert.That(points, Is.Not.Empty);
+        Assert.That(points.Count % 3, Is.Zero);
+        foreach (var p in points)
+        {
+            Assert.That(p.Y, Is.EqualTo(0.04 + ContactShade.LiftM).Within(1e-9));
+            var (dx, dz) = (Math.Max(Math.Abs(p.X - 3) - 0.5, 0), Math.Max(Math.Abs(p.Z + 2) - 0.4, 0));
+            var distance = Math.Sqrt(dx * dx + dz * dz);
+            Assert.That(distance, Is.LessThanOrEqualTo(ContactShade.ReachM + 1e-9));
+            Assert.That(p.Alpha, Is.InRange(0, 0.6));
+            Assert.That(p.Alpha == 0, Is.EqualTo(distance > ContactShade.ReachM - 1e-9), "dark at the foot, nothing at the rim");
+        }
+        for (var i = 0; i < points.Count; i += 3)
+        {
+            var (a, b, c) = (points[i], points[i + 1], points[i + 2]);
+            var up = (b.Z - a.Z) * (c.X - a.X) - (b.X - a.X) * (c.Z - a.Z);
+            Assert.That(up, Is.LessThanOrEqualTo(1e-12), "clockwise from above, Godot's front");
+        }
+    }
+
+    [Test]
+    public void TheEquipmentOfTheSiteStandsInItsShade()
+    {
+        var site = RunPlan.ForSeed(TestRuns.Pool, 42, "v2.0").Site;
+        var tank = site.Parts.Single(p => p.Name == SitePlan.TankName);
+        Assert.That(site.Feet().Count(f => f.X == tank.X && f.Z == tank.Z && f.HalfW == tank.W / 2), Is.EqualTo(1));
+        Assert.That(site.Feet().Count(), Is.GreaterThan(10), "the posts too");
+    }
+
+    [Test]
+    public void EachQualityLevelCostsMoreThanTheOneBelow()
+    {
+        var (low, medium, high) = (GraphicsQuality.Of(QualityLevel.Low), GraphicsQuality.Of(QualityLevel.Medium), GraphicsQuality.Of(QualityLevel.High));
+        Assert.That(new[] { low.Scale, medium.Scale, high.Scale }, Is.Ordered);
+        Assert.That(low.Scale, Is.LessThan(medium.Scale));
+        Assert.That(new[] { low.Msaa, medium.Msaa, high.Msaa }, Is.EqualTo(new[] { 1, 2, 4 }));
+        static int Samples(GraphicsQuality q) => q.ShadowSamples * q.ShadowSplits;
+        Assert.That(Samples(low), Is.LessThan(Samples(medium)));
+        Assert.That(Samples(medium), Is.LessThan(Samples(high)));
+        Assert.That(new[] { low.Ssao, medium.Ssao }, Has.All.False);
+        foreach (var level in Enum.GetValues<QualityLevel>())
+        {
+            Assert.That(GraphicsQuality.Parse(GraphicsQuality.NameOf(level)), Is.EqualTo(level));
+        }
+        Assert.That(GraphicsQuality.Parse(null), Is.EqualTo(GraphicsQuality.Default));
+    }
+}

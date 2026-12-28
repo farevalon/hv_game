@@ -4,14 +4,13 @@ using NUnit.Framework;
 namespace HvGame.GodotTests;
 
 /// <summary>
-/// T-361: v1's light and Godot's, each computed as its renderer does (three.js 0.170: Lambert / π, exposure / 0.6,
-/// ACES, sRGB; Godot 4.8 Compatibility: scene.glsl, tonemap_inc.glsl and post.glsl), give nearly the same colour on
-/// the dark, middle and light texels of the site's surfaces, so the textures keep v1's contrast and nothing burns out.
+/// T-361, T-376: the light as Godot 4.8's Compatibility renderer computes it (scene.glsl, tonemap_inc.glsl and post.glsl:
+/// the sun is added after the sRGB encoding of the rest) gives nearly the colours of a correct linear sum on the dark,
+/// middle and light texels of the site's surfaces, so the textures keep their contrast and nothing burns out.
 /// </summary>
 public class SceneLightTests
 {
-    private const double SunLength = 16.432; // |(7, 14, 5)|
-    private const double Up = 14 / SunLength, Side = 7 / SunLength, Front = 5 / SunLength; // cosine to the sun
+    private static readonly double Up = SceneLight.ToSun.Y, Side = SceneLight.ToSun.X, Front = SceneLight.ToSun.Z; // cosine to the sun
 
     // sRGB texels of web/assets/textures/<set>/<set>_albedo.jpg: the 5th, 50th and 95th percentile by brightness.
     private static readonly uint[] Concrete = { 0x564f3d, 0x766b57, 0xa39884 };
@@ -26,23 +25,38 @@ public class SceneLightTests
         new object[] { "walkway", Concrete, Fixed(Surface.Path), 1.0, 1.0, Up },
         new object[] { "slab", Concrete, Fixed(Surface.Concrete), 1.0, 1.0, Up },
         new object[] { "gravel", Gravel, Colour(0xb8b2a4), 1.0, 1.0, Up },
-        new object[] { "housing, front", Cabinet, Colour(0xe6e8ea), 0.8, 0.0, Front },
-        new object[] { "housing, side", Cabinet, Colour(0xe6e8ea), 0.8, 0.0, Side },
-        new object[] { "galvanised steel", Galvanised, Fixed(Surface.Galvanised), 0.88, 0.0, Front },
-        new object[] { "transformer", Weathered, Colour(0x7d8c80), 0.7, 0.0, Side },
-        new object[] { "transformer, top", Weathered, Colour(0x7d8c80), 0.7, 1.0, Up },
+        new object[] { "housing, front", Cabinet, Colour(0xe6e8ea), 1.0, 0.0, Front },
+        new object[] { "housing, side", Cabinet, Colour(0xe6e8ea), 1.0, 0.0, Side },
+        new object[] { "galvanised steel", Galvanised, Fixed(Surface.Galvanised), 0.7, 0.0, Front },
+        new object[] { "transformer", Weathered, Colour(0x7d8c80), 1.0, 0.0, Side },
+        new object[] { "transformer, top", Weathered, Colour(0x7d8c80), 1.0, 1.0, Up },
     };
 
     [TestCaseSource(nameof(Surfaces))]
-    public void TexelsLookAsInVersion1(string name, uint[] texels, double[] tint, double diffuse, double normalY, double cosine)
+    public void TexelsLookAsWithACorrectSum(string name, uint[] texels, double[] tint, double diffuse, double normalY, double cosine)
     {
         foreach (var texel in texels)
         {
-            var (shade, v1Sun, godotShade, godotSun) = Light(texel, tint, diffuse, normalY, cosine);
-            Assert.That(Godot(godotShade, null), Is.EqualTo(V1(shade)).Within(2.0), $"{name} {texel:x6} in the shade");
-            var v1 = V1(Sum(shade, v1Sun));
-            Assert.That(Godot(godotShade, godotSun), Is.EqualTo(v1).Within(13.0), $"{name} {texel:x6} in the sun");
+            var (shade, sun) = Light(texel, tint, diffuse, normalY, cosine);
+            var ideal = Ideal(shade, sun);
+            Assert.That(Godot(shade, Scaled(sun, SceneLight.SunShare)), Is.EqualTo(ideal).Within(17.0), $"{name} {texel:x6} in the sun");
+            Assert.That(ideal.Max(), Is.InRange(60, 250), $"{name} {texel:x6}: neither lost in the dark nor burnt out");
+            var dark = Godot(shade, null);
+            Assert.That(dark.Max(), Is.GreaterThan(30), $"{name} {texel:x6} in the shade");
+            Assert.That(ideal.Sum() - dark.Sum(), Is.GreaterThan(3 * 20), $"{name} {texel:x6}: sun and shade differ");
         }
+    }
+
+    [Test]
+    public void TheSunShareIsTheBestFit()
+    {
+        double Error(double share) => Surfaces.Cast<object[]>().Sum(s => ((uint[])s[1]).Sum(texel =>
+        {
+            var (shade, sun) = Light(texel, (double[])s[2], (double)s[3], (double)s[4], (double)s[5]);
+            return Ideal(shade, sun).Zip(Godot(shade, Scaled(sun, share)), (a, b) => (a - b) * (a - b)).Sum();
+        }));
+        var best = Enumerable.Range(10, 50).Select(i => i / 100.0).MinBy(Error);
+        Assert.That(SceneLight.SunShare, Is.EqualTo(best).Within(0.011));
     }
 
     [Test]
@@ -50,11 +64,9 @@ public class SceneLightTests
     {
         // Why WorldRoot turns the adjustments on: without them the light texels of the walkway were 255 (measured in CI
         // on 982214a with a sun share of 0.475), although its mean was not.
-        var (shade, v1Sun, godotShade, godotSun) = Light(Concrete[2], Fixed(Surface.Path), 1, 1, Up);
-        var stronger = godotSun.Select(c => c * 0.475 / SceneLight.SunShare).ToArray();
-        Assert.That(Godot(godotShade, stronger, afterSum: false), Is.EqualTo(new[] { 255.0, 255.0, 255.0 }));
-        Assert.That(Godot(godotShade, godotSun).Max(), Is.LessThan(230));
-        Assert.That(V1(Sum(shade, v1Sun)).Max(), Is.LessThan(230));
+        var (shade, sun) = Light(Concrete[2], Fixed(Surface.Path), 1, 1, Up);
+        Assert.That(Godot(shade, Scaled(sun, 0.475), afterSum: false), Is.EqualTo(new[] { 255.0, 255.0, 255.0 }));
+        Assert.That(Godot(shade, Scaled(sun, SceneLight.SunShare)).Max(), Is.LessThan(252));
     }
 
     [Test]
@@ -63,41 +75,39 @@ public class SceneLightTests
         // Sun energy 1.6, ambient 0xa9b2bd × 1, exposure 1.05, Godot's default white 1.
         var albedo = Times(Colour(0xe6e8ea), SceneLight.Linear(Cabinet[1]), 0.8);
         var lit = Godot(Times(albedo, SceneLight.Linear(0xa9b2bd)),
-            Times(albedo, SceneLight.Linear(SceneLight.Sun), 1.6 * Front), 1.05, 1, afterSum: false);
+            Times(albedo, SceneLight.Linear(0xfff4e0), 1.6 * 5 / 16.432), 1.05, 1, afterSum: false);
         Assert.That(lit, Is.EqualTo(new[] { 255.0, 255.0, 255.0 }));
         // The measured sky of the screenshots of CI run 52298021508: 232, 241, 248 (0xbfd4e6 in v1).
         Assert.That(Godot(Colour(0xbfd4e6), null, 1.05, 1, afterSum: false), Is.EqualTo(new[] { 232.0, 241.0, 248.0 }).Within(1.0));
     }
 
-    /// <summary>T-348: v1's sky, fog and signs bypass the tone mapping; here they go through it and come out nearly the same.</summary>
-    [TestCase(0xbfd4e6u, 2.0)] // sky and fog
+    /// <summary>T-348: signs and displays go through the tone mapping and come out in their colour, white too.
+    /// ACES cannot show a fully saturated yellow: a little blue stays in the triangle and the route line.</summary>
+    [TestCase(SceneLight.Haze, 2.0)]
     [TestCase(0x1d3557u, 2.0)] // information board, the SCADA screen
-    [TestCase(0x000000u, 1.0)] // the warning sign's text
-    [TestCase(0xffffffu, 28.0)] // the warning sign's board: the frame's 1 is shown as 228
-    public void UnlitColoursAreShownAsInVersion1(uint rgb, double within)
+    [TestCase(0x000000u, 2.0)] // the warning sign's text
+    [TestCase(SignArt.Triangle, 2.0, 50.0)]
+    [TestCase(0xffffffu, 2.0)] // the warning sign's board
+    public void UnlitColoursAreShownAsMeant(uint rgb, double within, double blueWithin = 2)
     {
         var c = SceneLight.Displayed(rgb);
         var expected = new[] { (double)(rgb >> 16), (rgb >> 8) & 0xff, rgb & 0xff };
-        Assert.That(Godot(new[] { c.R, c.G, c.B }, null), Is.EqualTo(expected).Within(within));
+        var shown = Godot(new[] { c.R, c.G, c.B }, null);
+        Assert.That(shown.Take(2), Is.EqualTo(expected.Take(2)).Within(within));
+        Assert.That(shown[2], Is.EqualTo(expected[2]).Within(blueWithin));
     }
 
-    private static (double[] Shade, double[] V1Sun, double[] GodotShade, double[] GodotSun) Light(
-        uint texel, double[] tint, double diffuse, double normalY, double cosine)
+    private static (double[] Shade, double[] Sun) Light(uint texel, double[] tint, double diffuse, double normalY, double cosine)
     {
         var albedo = Times(tint, SceneLight.Linear(texel), diffuse);
-        var sun = SceneLight.Linear(SceneLight.Sun);
-        return (Times(albedo, SceneLight.Hemisphere(normalY)),
-            Times(albedo, sun, SceneLight.Energy(SceneLight.SunIntensity) * cosine),
-            Times(albedo, GodotHemisphere(normalY)), Times(albedo, sun, SceneLight.SunEnergy * cosine));
+        var normal = normalY > 0.5 ? (0.0, 1.0, 0.0) : cosine == Side ? (1.0, 0.0, 0.0) : (0.0, 0.0, 1.0);
+        return (Times(albedo, SceneLight.Ambient(normal)), Times(albedo, SceneLight.Linear(SceneLight.Sun), SceneLight.SunStrength * cosine));
     }
 
-    /// <summary>What WorldRoot's ambient light and its two shadowless lights add up to.</summary>
-    private static (double R, double G, double B) GodotHemisphere(double normalY)
-    {
-        var (a, g) = (SceneLight.Ambient, SceneLight.HemisphereGradient);
-        var k = Math.Max(normalY, 0) - Math.Max(-normalY, 0);
-        return (a.R + k * g.R, a.G + k * g.G, a.B + k * g.B);
-    }
+    /// <summary>All light summed before the encoding, as a renderer with a linear frame buffer does.</summary>
+    private static double[] Ideal(double[] shade, double[] sun) => Godot(shade.Zip(sun, (a, b) => a + b).ToArray(), null);
+
+    private static double[] Scaled(double[] v, double k) => v.Select(c => c * k).ToArray();
 
     private static double[] Fixed(Surface surface)
     {
@@ -111,12 +121,8 @@ public class SceneLightTests
         return new[] { c.R, c.G, c.B };
     }
 
-    private static double[] Sum(double[] a, double[] b) => a.Zip(b, (x, y) => x + y).ToArray();
-
     private static double[] Times(double[] albedo, (double R, double G, double B) light, double k = 1) =>
         new[] { albedo[0] * light.R * k, albedo[1] * light.G * k, albedo[2] * light.B * k };
-
-    private static double[] V1(double[] linear) => Bytes(Aces(linear, SceneLight.V1CurveScale).Select(Encode));
 
     /// <summary>
     /// The Compatibility renderer: the shadow-casting sun is added to the encoded rest; then post.glsl tone-maps the sum

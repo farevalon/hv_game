@@ -3,17 +3,21 @@
 using System;
 using Godot;
 using HvGame.Player;
+using HvGame.World;
 
 namespace HvGame.Ui
 {
     /// <summary>
     /// The options of the start and the pause screen (T-370; web/index.html "View, sound, guide and flashing"): the view,
-    /// sound, Guide me and Reduce flashing, with the stored choices. A change is reported at once.
+    /// the graphics quality (T-376), sound, Guide me and Reduce flashing, with the stored choices. A change is reported at once.
     /// </summary>
     public partial class OptionsBox : VBoxContainer
     {
         /// <summary>Option keys of the change callback.</summary>
         public const string FirstPerson = "first-person", Sound = "sound", Guide = "guide", ReduceFlash = "reduce-flash";
+
+        /// <summary>The option key of a graphics quality is this and its name (<see cref="GraphicsQuality.NameOf"/>).</summary>
+        public const string Quality = "quality-";
 
         /// <summary>Icon size in px.</summary>
         private const int IconSize = 20;
@@ -41,6 +45,21 @@ namespace HvGame.Ui
             AddChild(views);
             Option(StartModel.ThirdPersonLabel, !first, null, view, views);
             Option(StartModel.FirstPersonLabel, first, on => changed(FirstPerson, on), view, views); // off = third person chosen
+            var qualities = new ButtonGroup();
+            var levels = new HFlowContainer { Name = "Quality" };
+            levels.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
+            AddChild(levels);
+            foreach (var level in Enum.GetValues<QualityLevel>())
+            {
+                void Chosen(bool on)
+                {
+                    if (on)
+                    {
+                        changed(Quality + GraphicsQuality.NameOf(level), true);
+                    }
+                }
+                Option(StartModel.QualityLabels[(int)level], settings.Quality == level, Chosen, qualities, levels);
+            }
             _sound = Option(StartModel.SoundLabel, settings.Sound, on => changed(Sound, on));
             Option(StartModel.GuideLabel, settings.Guide, on => changed(Guide, on));
             Option(StartModel.ReduceFlashLabel, settings.ReduceFlash, on => changed(ReduceFlash, on));

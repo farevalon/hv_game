@@ -8,9 +8,9 @@ namespace HvGame.World
     /// <summary>
     /// The materials of the site and the stations: one light <see cref="StandardMaterial3D"/> per surface and colour,
     /// cached. Textured surfaces use v1's CC0 sets from <c>res://assets/textures</c> (copied from web/assets, never
-    /// committed) with world triplanar mapping at the set's real tile size (v1's metric UVs, assets.js
-    /// <c>tex.repeat = 1 / tile</c>), albedo and normal maps only (no roughness maps, as Unity's materials). When a
-    /// set is missing (no copy) the surface falls back to its plain grey, as v1 does in Node.
+    /// committed) at the set's real tile size, on meshes with coordinates in metres (<see cref="StaticMeshes"/>), albedo
+    /// and normal maps only. When a set is missing (no copy) the surface falls back to its plain grey, as v1 does in
+    /// Node. The sky (<see cref="SkyImage"/>) is reflected in metal, glazing and paint.
     /// </summary>
     public static class Materials
     {
@@ -18,12 +18,42 @@ namespace HvGame.World
         public const string AssetsRoot = "res://assets/";
 
         private static readonly Dictionary<Look, StandardMaterial3D> Cache = new();
+        private static readonly Dictionary<(uint, bool), StandardMaterial3D> Unlit = new();
+        private static bool _normalMaps = true;
+        private static Sky? _sky;
+
+        /// <summary>True for a material that this class hands out to many meshes, which may be joined.</summary>
+        public static bool IsShared(Material? material) => material is ShaderMaterial shader && shader == _chainLink
+            || material is StandardMaterial3D m && (Cache.ContainsValue(m) || Unlit.ContainsValue(m));
+
+        /// <summary>Turns the relief of the textures on or off (the graphics quality).</summary>
+        public static void UseNormalMaps(bool on)
+        {
+            _normalMaps = on;
+            foreach (var m in Cache.Values)
+            {
+                m.NormalEnabled = on && m.NormalTexture != null;
+            }
+        }
+
+        /// <summary>The painted sky; made once (half a second), all worlds share it.</summary>
+        public static Sky PaintedSky() => _sky ??= new Sky
+        {
+            SkyMaterial = new PanoramaSkyMaterial
+            {
+                Panorama = ImageTexture.CreateFromImage(Image.CreateFromData(SkyImage.Width, SkyImage.Height, false,
+                    Image.Format.Rgb8, SkyImage.Paint())),
+            },
+            ProcessMode = Sky.ProcessModeEnum.Quality, // the sky never changes: its reflections are made once
+        };
 
         /// <summary>Drops the cached materials (<see cref="Run.Shutdown"/>, after the nodes that show them are freed).</summary>
         public static void Clear()
         {
             Cache.Clear();
+            Unlit.Clear();
             _chainLink = null;
+            _sky = null;
         }
 
         /// <summary>An sRGB 0xRRGGBB colour.</summary>
@@ -78,7 +108,7 @@ namespace HvGame.World
                 var normal = Surfaces.NormalFile(set!);
                 if (normal != null && AssetExists(normal))
                 {
-                    m.NormalEnabled = true;
+                    m.NormalEnabled = _normalMaps;
                     m.NormalTexture = GD.Load<Texture2D>(AssetsRoot + normal);
                 }
                 if (Surfaces.LinearTint(surface) is { } tint)
@@ -87,9 +117,7 @@ namespace HvGame.World
                     m.AlbedoColor = FromLinear(tint);
                 }
                 var repeat = (float)(1 / Surfaces.TileM(surface));
-                m.Uv1Triplanar = true;
-                m.Uv1WorldTriplanar = true;
-                m.Uv1Scale = new Vector3(repeat, repeat, repeat);
+                m.Uv1Scale = new Vector3(repeat, repeat, 1);
                 m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
             }
             else if (Surfaces.PlainLinear(surface) is { } grey)
@@ -99,23 +127,28 @@ namespace HvGame.World
             switch (surface)
             {
                 case Surface.Galvanised or Surface.Steel:
-                    m.Metallic = 0.12f; // scene.js:27-28: metalness 0.12 (no environment map)
-                    m.Roughness = 1f;
+                    m.Metallic = 0.3f; // zinc: dull, a little of the sky
+                    m.Roughness = 0.5f;
                     break;
                 case Surface.PaintedSteel:
-                    m.Metallic = 0.2f; // scene.js:29-30
-                    m.Roughness = 0.75f;
+                    m.Metallic = 0f; // paint hides the metal
+                    m.Roughness = 0.4f;
                     break;
                 case Surface.Weathered:
-                    m.Metallic = 0.3f; // scene.js:34
+                    m.Metallic = 0f;
+                    m.Roughness = 0.5f;
                     break;
+            }
+            if (look == Look.Insulator)
+            {
+                m.Roughness = 0.15f; // glazed porcelain
             }
             if (look.Emission != 0)
             {
                 m.EmissionEnabled = true;
                 m.Emission = Srgb(look.Emission);
-                m.Roughness = 0.4f;
-                m.Metallic = look.Emission == 0x3a1400 ? 0.4f : 0f; // scene.js:31 MAT.live metalness 0.4
+                m.Roughness = 0.35f;
+                m.Metallic = look.Emission == 0x3a1400 ? 0.6f : 0f; // bare copper
             }
             Cache[look] = m;
             return m;
@@ -142,6 +175,7 @@ namespace HvGame.World
             m.SetShaderParameter("wire_colour", Srgb(Surfaces.ChainLinkColour));
             m.SetShaderParameter("mip_boost", (float)Surfaces.ChainLinkMipBoost);
             m.SetShaderParameter("tile_m", (float)Surfaces.TileM(Surface.ChainLink));
+            m.RenderPriority = -1; // one mesh around the whole site: before the covers and smoke inside it
             return _chainLink = m;
         }
 
@@ -190,6 +224,20 @@ namespace HvGame.World
             if (alpha < 1f)
             {
                 m.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+            }
+            return m;
+        }
+
+        /// <summary>
+        /// <see cref="Unshaded(uint, float)"/> as one material for all parts of this colour, which must not change it;
+        /// <paramref name="doubleSided"/> for flat shapes whose triangles may turn either way.
+        /// </summary>
+        public static StandardMaterial3D SharedUnshaded(uint colour, bool doubleSided = false)
+        {
+            if (!Unlit.TryGetValue((colour, doubleSided), out var m))
+            {
+                Unlit[(colour, doubleSided)] = m = Unshaded(colour);
+                m.CullMode = doubleSided ? BaseMaterial3D.CullModeEnum.Disabled : BaseMaterial3D.CullModeEnum.Back;
             }
             return m;
         }

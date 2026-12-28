@@ -12,7 +12,7 @@ using HvGame.World;
 namespace HvGame.Run
 {
     /// <summary>
-    /// The 3D world of one run (T-294-T-296): scene.js's sky, fog and lights, the site and the stations built from a
+    /// The 3D world of one run (T-294-T-296): the sky, haze and sun (T-376), the site and the stations built from a
     /// <see cref="RunPlan"/>, and the desktop rig on the run's <see cref="GameActions"/>. It shows the rules' events in
     /// the scene: a done step's station effects, the ladder leaning when the player climbs, and the emergency's
     /// <c>effect</c> (<c>smoke</c> at the kiosk panel, the transformer <c>overheat</c>ing) while it runs.
@@ -21,6 +21,9 @@ namespace HvGame.Run
     {
         private readonly List<BuiltStation?> _stations = new();
         private MeshInstance3D? _tank;
+        private Godot.Environment _environment = null!;
+        private DirectionalLight3D _sun = null!;
+        private QualityLevel _quality = GraphicsQuality.Default;
 
         /// <summary>The run shown.</summary>
         public RunPlan Run { get; private set; } = null!;
@@ -45,17 +48,22 @@ namespace HvGame.Run
         {
             var world = new WorldRoot { Name = "World", Run = run };
             world.AddEnvironment();
-            world.AddChild(SiteBuilder.Build(run.Site, out world._tank));
+            var site = SiteBuilder.Build(run.Site, out world._tank);
+            var joined = StaticMeshes.Merge(site);
+            StaticMeshes.UseMetres(site);
+            world.AddChild(site);
             for (var i = 0; i < run.RouteStations.Count; i++)
             {
                 var plan = run.RouteStations[i];
                 var built = plan != null ? StationBuilder.Build(plan, i) : null;
                 if (built != null)
                 {
+                    joined += StationMeshes.Finish(built);
                     world.AddChild(built.Root);
                 }
                 world._stations.Add(built);
             }
+            GD.Print($"[Graphics] {joined} still meshes joined");
             world.Actions = new GameActions(run);
             world.Rig = DesktopRig.Attach(world.Actions);
             world.AddChild(world.Rig);
@@ -109,11 +117,16 @@ namespace HvGame.Run
             SetView(ui.Settings.View); // the stored choice; V and the options change it (T-370)
             Actions.ViewToggled += view => ui.Settings.View = view;
             ui.ViewChosen = SetView;
+            ui.QualityChosen = SetQuality;
+            _quality = ui.Settings.Quality;
             ui.Aim = () => IsInstanceValid(this) ? (Rig.AimedHit, Rig.AimedScreen, Actions.X, Actions.Z) : null;
             ui.Audio.AddRunAmbient(Run);
             Cues = WorldCues.For(this, ui);
             AddChild(Cues);
         }
+
+        /// <summary>The renderer's settings belong to the window, so they wait until the world is in the tree.</summary>
+        public override void _Ready() => SetQuality(_quality);
 
         private void Wire()
         {
@@ -152,53 +165,54 @@ namespace HvGame.Run
         }
 
         /// <summary>
-        /// scene.js:159-187: sky 0xbfd4e6, linear fog 14-32 m, the hemisphere light and the sun, in Godot's units
-        /// (<see cref="SceneLight"/>). No reflected background: v1 has no environment map.
+        /// The painted sky with its ambient light and reflections, haze from <see cref="SceneLight.FogStart"/> on, and the
+        /// sun, in the renderer's units (<see cref="SceneLight"/>; T-376).
         /// </summary>
         private void AddEnvironment()
         {
-            var env = new Godot.Environment
+            _environment = new Godot.Environment
             {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = Materials.Displayed(SceneLight.Sky),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = Materials.FromLinear(SceneLight.Ambient),
+                BackgroundMode = Godot.Environment.BGMode.Sky,
+                Sky = Materials.PaintedSky(),
+                AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+                AmbientLightSkyContribution = (float)SceneLight.SkyShare,
+                AmbientLightColor = Materials.FromLinear(SceneLight.Fill),
                 AmbientLightEnergy = 1,
-                ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
+                ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
                 TonemapMode = Godot.Environment.ToneMapper.Aces,
                 TonemapExposure = (float)SceneLight.Exposure,
                 TonemapWhite = (float)SceneLight.White,
                 AdjustmentEnabled = true, // neutral values; makes the renderer tone-map after all lights are summed
                 FogEnabled = true,
                 FogMode = Godot.Environment.FogModeEnum.Depth,
-                FogLightColor = Materials.Displayed(SceneLight.Sky),
+                FogLightColor = Materials.Displayed(SceneLight.Haze),
                 FogDepthBegin = (float)SceneLight.FogStart,
                 FogDepthEnd = (float)SceneLight.FogEnd,
+                FogSkyAffect = 0, // the painted sky has its own haze
+                SsaoRadius = 2,
+                SsaoIntensity = 1.5f,
             };
-            AddChild(new WorldEnvironment { Name = "Environment", Environment = env });
-            var sun = new DirectionalLight3D
+            AddChild(new WorldEnvironment { Name = "Environment", Environment = _environment });
+            _sun = new DirectionalLight3D
             {
                 Name = "Sun",
                 LightColor = Materials.Srgb(SceneLight.Sun),
                 LightEnergy = (float)SceneLight.SunEnergy,
                 ShadowEnabled = true,
+                ShadowNormalBias = 1.2f,
+                DirectionalShadowSplit1 = 0.25f,
             };
             var (x, y, z) = SceneLight.SunPosition;
-            sun.Transform = new Transform3D(Basis.Identity, new Vector3((float)x, (float)y, (float)z)).LookingAt(Vector3.Zero, Vector3.Up);
-            AddChild(sun);
-            // The hemisphere light's gradient over the ambient mean: more from above, less from below.
-            foreach (var above in new[] { true, false })
+            _sun.Transform = new Transform3D(Basis.Identity, new Vector3((float)x, (float)y, (float)z)).LookingAt(Vector3.Zero, Vector3.Up);
+            AddChild(_sun);
+        }
+
+        /// <summary>Shows the world in the graphics quality <paramref name="level"/>, at once.</summary>
+        public void SetQuality(QualityLevel level)
+        {
+            if (IsInstanceValid(this) && IsInsideTree())
             {
-                AddChild(new DirectionalLight3D
-                {
-                    Name = above ? "HemisphereSky" : "HemisphereGround",
-                    LightColor = Materials.FromLinear(SceneLight.HemisphereGradient),
-                    LightEnergy = 1,
-                    LightNegative = !above,
-                    LightSpecular = 0,
-                    ShadowEnabled = false,
-                    RotationDegrees = new Vector3(above ? -90 : 90, 0, 0), // a light shines along its -z
-                });
+                Graphics.Apply(level, GetViewport(), _environment, _sun);
             }
         }
     }

@@ -436,16 +436,27 @@ screenshots.
   `--screenshot=<file.png>` (saves the start view, `<file>-station.png` and `<file>-pause.png`, then quits; with
   `--sign-views` also the site's signs from close up, `<file>-sign-*.png`). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
-- Light (T-361): `src/World/SceneLight.cs` holds scene.js's light and tone mapping values and converts them for the
-  Compatibility renderer: intensity / π, the exposure for the same ACES input, a white point that divides by 1, and
-  0.22 of the sun's energy, because the renderer adds a shadow-casting light after the sRGB encoding (its only
-  approximation: in the model, dark, middle and light texels of the sunlit surfaces are within 13 of 255 of v1's; shade
-  within 2). `WorldRoot` turns the environment's adjustments on at neutral values: only then does the renderer tone-map
-  after the lights are summed; otherwise sunlit textures get twice the contrast and the walkway burns out. The price: the
-  frame holds at most 1 before the tone mapping, shown as 228, so white signs and the yellow route line are softer.
-  `SceneLightTests` compute both renderers' colours, `tests/test_godot_lighting.py` compares the values with scene.js.
-  Change the values there and not by eye from a screenshot. v1 draws sky, fog, signs, route line, flames, C06's thermogram and
-  C10's sparks outside the tone mapping; `SceneLight.Displayed` gives the input that Godot's tone mapping shows as that colour (T-348).
+- Light and sky (T-361, T-376): `src/World/SceneLight.cs` holds version 3's own sun, haze and tone mapping, and
+  `src/World/SkyImage.cs` paints the sky once as a panorama (about half a second at the start; no picture file). The
+  renderer takes the reflections and half of the ambient light from it; the other half is an even fill. The horizon has
+  exactly the fog's colour and the fog does not touch the sky, so the ground fades into it. The renderer adds a
+  shadow-casting light after the sRGB encoding of the rest, so only `SunShare` (0.22) of the sun's strength goes in: a
+  fit against a correct linear sum, within 17 of 255 on dark, middle and light texels of the sunlit surfaces.
+  `WorldRoot` turns the environment's adjustments on at neutral values: only then does the renderer tone-map after the
+  lights are summed; otherwise the walkway burns out. The frame holds at most 1, shown as white. `SceneLightTests`
+  compute all this; change the values there and not by eye from a screenshot. Signs, route line, flames, C06's
+  thermogram and C10's sparks must keep their colour: `SceneLight.Displayed` gives the input that the tone mapping
+  shows as that colour (T-348).
+- Drawing speed (T-376): `StaticMeshes` joins the meshes that never change into one per material, for the site and each
+  station (`StationMeshes`), and gives textured ones coordinates in metres (`MetricUv`), so a texture needs one sample
+  instead of the three of triplanar mapping. Colliders, aim areas and named nodes stay. Parts named by a station's
+  effects, ladders, the screen, the fire and the casualty are left alone; **any other part that code moves, hides or
+  recolours later must be in the Godot group `moving`** (`StaticMeshes.Moving`), or it is joined and no longer reacts.
+  The dark rim at the foot of equipment is a few triangles (`ContactShade`), not a screen-space effect.
+- Graphics quality (T-376): `GraphicsQuality` is the table of low, medium (default) and high: 3D resolution, MSAA, shadow
+  map, samples and distance, normal maps, SSAO. `Graphics.Apply` sets the renderer at once. For pictures or
+  measurements add `--quality=<low|medium|high>` to `--screenshot` or `--playthrough`. Anisotropic filtering stays at the
+  engine's 4x: the Compatibility renderer reads it only at the start.
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
   its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
   own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.
@@ -457,7 +468,7 @@ screenshots.
   an `AimArea` (target, live part, screen) or a `SolidBody` (visible solid part, equipment without a target).
 - Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
-  `export_credentials.cfg`, which is gitignored.
+  `export_credentials.cfg`, which is gitignored. The preset `Linux` (T-375) has the same content.
 
 ## Unity UI (version 2)
 
@@ -578,7 +589,7 @@ the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps
 | Job | What it runs |
 |---|---|
 | `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), the play-through headless (below; seed 42 of release v2.0, then seeds 1 and 28 of the whole pool, T-297), the UI smoke (`scenes/ui/ui_smoke.tscn` opens every panel), the Godot-runtime tests (gdUnit4Net, `godot/runtime_tests`, `dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings`), then the world and each station outside release v2.0 rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`, 7 days) |
-| `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days) |
+| `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days); then the same for `Linux`, started with `--smoke`, artifact `godot-linux` (30 days) |
 | `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke`, then the play-through (T-301) of the exported player in a window: `HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- --playthrough=<dir>` through `scripts/godot.py playthrough --shots godot-playthrough`, artifact `godot-playthrough` (screenshots and `log.txt`, 7 days) |
 
 **Play-through (T-301).** Like `scripts/webgl_playthrough.mjs` for the Unity slice, a scripted player plays the

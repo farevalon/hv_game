@@ -56,8 +56,10 @@ namespace HvGame.World
         /// <summary>The gate leaf stands this far outside the fence line, metres (scene.js:412).</summary>
         public const double GateLeafOffsetM = 0.05;
 
-        /// <summary>Side of the ground around the section, metres (scene.js:201).</summary>
-        public const double SurroundingsM = 60.0;
+        /// <summary>
+        /// Side of the ground around the section, metres: beyond the fog's far end (scene.js:201 has 60 with a denser fog).
+        /// </summary>
+        public const double SurroundingsM = 240.0;
 
         /// <summary>Thickness of the ground slabs (top at y = 0), metres. Greybox only.</summary>
         public const double GroundThicknessM = 0.1;

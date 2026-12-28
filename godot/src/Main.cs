@@ -104,7 +104,7 @@ namespace HvGame
         /// <c>--release=&lt;name&gt;</c> (default <see cref="DefaultRelease"/>, <c>--release=</c> for the whole pool) after
         /// the <c>--</c> of the command line; the spike's placeholder ground, sun and camera give way to it. With
         /// <c>--screenshot=&lt;file.png&gt;</c> it starts the run, saves the view after a few frames and quits (CI's look
-        /// at the site; with <c>--sign-views</c> also its signs from close up). Returns the <c>[World]</c> line it prints.
+        /// at the site, in the graphics quality <c>--quality=&lt;low|medium|high&gt;</c>, default medium; with <c>--sign-views</c> also its signs from close up). Returns the <c>[World]</c> line it prints.
         /// </summary>
         private string BuildWorld(Pool pool)
         {
@@ -118,6 +118,10 @@ namespace HvGame
             var scripted = ScriptedRun.Is(args);
             Settings ??= new UserSettings(ScriptedRun.Store(args, () => new ConfigFileStore()));
             Ui.PauseOnFocusLoss = !scripted;
+            if (scripted && Arg("quality") is { } quality)
+            {
+                Settings.Quality = HvGame.World.GraphicsQuality.Parse(quality); // pictures and measurements of another quality
+            }
             if (screenshot)
             {
                 Settings.Guide = true; // the markers above the stations are in the pictures

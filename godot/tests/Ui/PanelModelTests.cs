@@ -2,6 +2,7 @@
 
 using HvGame.Rules;
 using HvGame.Ui;
+using HvGame.World;
 using NUnit.Framework;
 
 namespace HvGame.GodotTests
@@ -236,7 +237,7 @@ namespace HvGame.GodotTests
         }
 
         [Test]
-        public void SettingsAreStoredOnOrOffUnderV1sKeysOnly()
+        public void SettingsAreStoredUnderV1sKeysAndTheQuality()
         {
             var store = new MemorySettingsStore();
             var settings = new UserSettings(store);
@@ -249,9 +250,15 @@ namespace HvGame.GodotTests
             settings.View = HvGame.Player.ViewMode.First;
             Assert.That(store.Get("hv-game-view"), Is.EqualTo("first"));
             Assert.That(new UserSettings(store).View, Is.EqualTo(HvGame.Player.ViewMode.First), "the view is read back");
+            Assert.That(settings.Quality, Is.EqualTo(QualityLevel.Medium), "medium by default");
+            settings.Quality = QualityLevel.High;
+            Assert.That(store.Get("hv-game-quality"), Is.EqualTo("high"));
+            Assert.That(new UserSettings(store).Quality, Is.EqualTo(QualityLevel.High), "the quality is read back");
+            store.Set("hv-game-quality", "ultra");
+            Assert.That(settings.Quality, Is.EqualTo(QualityLevel.Medium), "an unknown name is the default");
             settings.ReduceFlash = true;
             Assert.That(store.Get("hv-reduce-flashing"), Is.EqualTo("on"));
-            Assert.That(UserSettings.Keys, Is.EquivalentTo(new[] { "hv-game-sound", "hv-reduce-flashing", "hv-task-panel", "hv-guide", "hv-game-view" }));
+            Assert.That(UserSettings.Keys, Is.EquivalentTo(new[] { "hv-game-sound", "hv-reduce-flashing", "hv-task-panel", "hv-guide", "hv-game-view", "hv-game-quality" }));
         }
     }
 }

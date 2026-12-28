@@ -380,6 +380,18 @@ namespace HvGame.World
             }
         }
 
+        /// <summary>What stands on the ground, for the soft shade at its foot (<see cref="ContactShade"/>).</summary>
+        public IEnumerable<ContactShade.Foot> Feet()
+        {
+            foreach (var p in _parts)
+            {
+                if (p.Kind == SitePartKind.Structure && p.Y == 0 || p.Solid && p.Shape == SiteShape.Cylinder)
+                {
+                    yield return new ContactShade.Foot(p.X, p.Z, p.W / 2, p.D / 2, p.Name == TankName ? SlabH : 0);
+                }
+            }
+        }
+
         /// <summary>The transformer tank (the part the <c>overheat</c> emergency effect makes glow).</summary>
         public SitePart Tank => _parts.Find(p => p.Name == TankName)!;
 
