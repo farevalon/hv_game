@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
 using HvGame.Player;
+using HvGame.Rules;
 using HvGame.Run;
 using static GdUnit4.Assertions;
 
@@ -72,6 +73,56 @@ namespace HvGame.RuntimeTests
             actions.View = ViewMode.Third;
             await RuntimeWorld.PhysicsFrames(2);
             AssertThat(rig.ViewModel.Visible).IsFalse();
+        }
+
+        [TestCase]
+        public async Task AnElectrocutionShowsTheArcAndThrowsTheWorkerBack()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            main.Ui.Flow!.Start();
+            await RuntimeWorld.PhysicsFrames(5);
+            var world = main.World!;
+            var game = world.Run.Game;
+            var (x, z) = (world.Actions.X, world.Actions.Z);
+            var part = new LivePart
+            {
+                Label = "busbar", Voltage = "hv24",
+                Box = new Box(new Vec3 { X = x - 0.1, Y = 2, Z = z - 1.1 }, new Vec3 { X = x + 0.1, Y = 2.2, Z = z - 0.9 }),
+            };
+            game.Electrocute(part, game.Pool.Voltages["hv24"], x, z);
+            var arcs = 0;
+            var brightest = 0f;
+            for (var i = 0; i < 40; i++)
+            {
+                await RuntimeWorld.PhysicsFrames(1);
+                arcs += world.Effects.Electrocution.Arc.Visible ? 1 : 0;
+                brightest = Mathf.Max(brightest, world.Effects.Electrocution.Light.Visible ? world.Effects.Electrocution.Light.LightEnergy : 0);
+            }
+            AssertThat(arcs).IsGreater(5);
+            AssertThat(brightest).IsGreater(5f);
+            await RuntimeWorld.PhysicsFrames(60);
+            AssertThat(world.Effects.Electrocution.Arc.Visible).IsFalse();
+            AssertThat(world.Effects.Electrocution.Light.Visible).IsFalse();
+            var body = world.Rig.Worker.Body.GlobalPosition;
+            AssertThat((double)(body.Z - z)).IsEqualApprox(ElectrocutionLook.ThrownBackM, 0.05); // away from the part
+            var rig = world.Rig.Worker.Rig!;
+            var head = (rig.InFrame(world) * rig.Skeleton.GetBoneGlobalPose(rig.Bone("Head"))).Origin;
+            AssertThat((double)head.Y).OverrideFailureMessage($"head at {head}").IsLess(0.7); // on the ground
+            await RuntimeWorld.PhysicsFrames(150);
+            AssertThat(game.Dying).IsFalse();
+            AssertThat((double)world.Rig.Worker.Body.Position.Length()).IsLess(0.01);
+        }
+
+        [TestCase]
+        public async Task AnOutageDarkensTheSectionOnce()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            var world = main.World!;
+            var sun = RuntimeWorld.All<DirectionalLight3D>(world).First();
+            var before = sun.LightEnergy;
+            world.Effects.Outage.Start(world);
+            await RuntimeWorld.PhysicsFrames(90);
+            AssertThat((double)sun.LightEnergy).IsEqualApprox(before * OutageDim.Left, 0.01 + before * 0.01);
         }
     }
 }

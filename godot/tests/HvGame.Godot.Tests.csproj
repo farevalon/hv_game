@@ -51,6 +51,7 @@
     <Compile Include="../src/Player/GameActions.cs" Link="Game/Player/GameActions.cs" />
     <Compile Include="../src/Run/RunPlan.cs" Link="Game/Run/RunPlan.cs" />
     <Compile Include="../src/Run/Playthrough.cs" Link="Game/Run/Playthrough.cs" />
+    <Compile Include="../src/Run/ElectrocutionLook.cs" Link="Game/Run/ElectrocutionLook.cs" />
     <Compile Include="../src/Run/RouteCues.cs" Link="Game/Run/RouteCues.cs" />
     <Compile Include="../src/Player/Aiming.cs" Link="Game/Player/Aiming.cs" />
     <Compile Include="../src/World/BoxEdges.cs" Link="Game/World/BoxEdges.cs" />

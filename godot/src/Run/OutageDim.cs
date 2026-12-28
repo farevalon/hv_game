@@ -1,0 +1,83 @@
+#nullable enable
+
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using HvGame.Ui;
+using HvGame.World;
+
+namespace HvGame.Run
+{
+    /// <summary>
+    /// The dark section after an outage (main.js <c>blackout</c>): sun, sky light and ambient light fall to a quarter
+    /// and background and fog turn dark blue, once and slowly, so that it is no flash. It changes whatever the world's
+    /// environment holds at that moment and nothing before.
+    /// </summary>
+    public partial class OutageDim : Node
+    {
+        /// <summary>Share of the light left.</summary>
+        public const double Left = 0.25;
+
+        /// <summary>Length of the change, seconds (v1: at once).</summary>
+        public const double Seconds = 1;
+
+        private readonly List<(Light3D Light, float Energy)> _lights = new();
+        private Environment? _environment;
+        private float _ambient, _backgroundEnergy;
+        private Color _background, _fog;
+        private double _time = -1;
+
+        /// <summary>True once the section goes dark.</summary>
+        public bool Dark => _time >= 0;
+
+        /// <summary>Starts to darken <paramref name="world"/>.</summary>
+        public void Start(Node world)
+        {
+            if (Dark)
+            {
+                return;
+            }
+            _time = 0;
+            _lights.AddRange(world.GetChildren().OfType<Light3D>().Select(l => (l, l.LightEnergy)));
+            _environment = world.GetChildren().OfType<WorldEnvironment>().FirstOrDefault()?.Environment;
+            if (_environment is { } e)
+            {
+                (_ambient, _backgroundEnergy, _background, _fog) =
+                    (e.AmbientLightEnergy, e.BackgroundEnergyMultiplier, e.BackgroundColor, e.FogLightColor);
+            }
+        }
+
+        public override void _Process(double delta)
+        {
+            if (_time < 0 || _time >= Seconds)
+            {
+                return;
+            }
+            _time += delta;
+            var k = (float)FlashSchedule.Smooth(_time / Seconds);
+            var light = Mathf.Lerp(1, (float)Left, k);
+            foreach (var (lamp, energy) in _lights)
+            {
+                if (IsInstanceValid(lamp))
+                {
+                    lamp.LightEnergy = energy * light;
+                }
+            }
+            if (_environment is not { } e)
+            {
+                return;
+            }
+            var night = Materials.Displayed(0x2a3340);
+            e.AmbientLightEnergy = _ambient * light;
+            e.FogLightColor = _fog.Lerp(night, k);
+            if (e.BackgroundMode == Environment.BGMode.Sky)
+            {
+                e.BackgroundEnergyMultiplier = _backgroundEnergy * light;
+            }
+            else
+            {
+                e.BackgroundColor = _background.Lerp(night, k);
+            }
+        }
+    }
+}

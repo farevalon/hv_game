@@ -291,11 +291,17 @@ namespace HvGame.Ui
         /// <summary>The last frame shown (for tests and the play-through).</summary>
         public OverlayFrame Last { get; private set; }
 
-        /// <summary>Show <paramref name="frame"/>.</summary>
-        public void Show(OverlayFrame frame)
+        /// <summary>The last opacity of the red flash on a violation.</summary>
+        public double Violation { get; private set; }
+
+        /// <summary>Show <paramref name="frame"/>, or outside the sequence the red flash of a violation.</summary>
+        public void Show(OverlayFrame frame, double violation = 0)
         {
             Last = frame;
-            _flash.Color = UiTheme.Hex(frame.FlashColour, frame.Flash * frame.FlashAlpha);
+            Violation = frame.Elapsed >= 0 ? 0 : violation;
+            _flash.Color = Violation > 0
+                ? UiTheme.Token(ViolationFlash.Token, Violation)
+                : UiTheme.Hex(frame.FlashColour, frame.Flash * frame.FlashAlpha);
             _black.Color = UiTheme.Hex(Palette.DeathFade, frame.Black);
         }
     }

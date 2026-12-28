@@ -50,7 +50,11 @@ namespace HvGame.Player
         public const double AimSkipMargin = 0.3;
 
         /// <summary>The full camera distance from the pivot: the length of the shoulder offset (about 3.05 m).</summary>
-        public static double MaxDistance => Math.Sqrt(Side * Side + Up * Up + Back * Back);
+        public static double MaxDistance => FullDistance(0);
+
+        /// <summary>The full distance with the camera <paramref name="pullOut"/> metres further back (the electrocution).</summary>
+        public static double FullDistance(double pullOut) =>
+            Math.Sqrt(Side * Side + Up * Up + (Back + pullOut) * (Back + pullOut));
 
         /// <summary>The other view (controls.js:17 <c>nextView</c>); stays first person without third person (VR).</summary>
         public static ViewMode Next(ViewMode view, bool allowThirdPerson = true) =>
@@ -64,10 +68,10 @@ namespace HvGame.Player
         /// Already pitched: turn it only by the rig's yaw (the body's basis), never by the pivot's basis, which holds
         /// the pitch again (the double pitch of T-295's review).
         /// </remarks>
-        public static (double X, double Y, double Z) Direction(double pitch)
+        public static (double X, double Y, double Z) Direction(double pitch, double pullOut = 0)
         {
-            var max = MaxDistance;
-            return PivotToRig(pitch, (Side / max, Up / max, Back / max));
+            var max = FullDistance(pullOut);
+            return PivotToRig(pitch, (Side / max, Up / max, (Back + pullOut) / max));
         }
 
         /// <summary>
@@ -86,15 +90,15 @@ namespace HvGame.Player
         /// never below <see cref="MinDistance"/>, and not below <see cref="MinHeight"/> above the ground when the
         /// direction points down. <paramref name="pivotY"/> is the pivot's height above the ground.
         /// </summary>
-        public static double Distance(double pitch, double? hitDistance, double pivotY = PivotHeight)
+        public static double Distance(double pitch, double? hitDistance, double pivotY = PivotHeight, double pullOut = 0)
         {
-            var distance = MaxDistance;
+            var distance = FullDistance(pullOut);
             if (hitDistance is { } hit)
             {
                 distance = Math.Min(distance, hit - Margin);
             }
             distance = Math.Max(distance, MinDistance);
-            var dirY = Direction(pitch).Y;
+            var dirY = Direction(pitch, pullOut).Y;
             if (dirY < 0 && pivotY + dirY * distance < MinHeight)
             {
                 distance = Math.Max(MinDistance, (pivotY - MinHeight) / -dirY);
@@ -107,14 +111,14 @@ namespace HvGame.Player
         /// else the shoulder offset scaled to <see cref="Distance"/>.
         /// </summary>
         public static (double X, double Y, double Z) LocalOffset(ViewMode view, double pitch, double? hitDistance,
-            double pivotY = PivotHeight)
+            double pivotY = PivotHeight, double pullOut = 0)
         {
             if (view == ViewMode.First)
             {
                 return (0, PlayerMotion.EyeHeight - PivotHeight, 0);
             }
-            var k = Distance(pitch, hitDistance, pivotY) / MaxDistance;
-            return (Side * k, Up * k, Back * k);
+            var k = Distance(pitch, hitDistance, pivotY, pullOut) / FullDistance(pullOut);
+            return (Side * k, Up * k, (Back + pullOut) * k);
         }
 
         /// <summary>

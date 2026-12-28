@@ -72,6 +72,12 @@ namespace HvGame.Ui
             return envelope * (phase < OnSeconds ? 1 : Dim);
         }
 
+        /// <summary>
+        /// The number of the lightning's jagged shape at <paramref name="t"/> (flash.js <c>boltShape</c>): a new one per
+        /// pulse, or one for the whole strike with "Reduce flashing".
+        /// </summary>
+        public static int BoltShape(double t, bool reduced = false) => reduced ? 0 : (int)Math.Floor(Math.Max(t, 0) / PeriodSeconds);
+
         /// <summary>main.js <c>smooth</c>: 0 below 0, 1 above 1, smoothstep between.</summary>
         public static double Smooth(double f) => f <= 0 ? 0 : f >= 1 ? 1 : f * f * (3 - 2 * f);
 

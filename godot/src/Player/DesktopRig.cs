@@ -1,8 +1,10 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using Godot;
 using HvGame.Rules;
+using HvGame.Run;
 using HvGame.World;
 
 namespace HvGame.Player
@@ -45,6 +47,19 @@ namespace HvGame.Player
 
         /// <summary>The arm and tool shown in first person.</summary>
         public ViewModel ViewModel => _view;
+
+        /// <summary>
+        /// The electrocution sequence: seconds since its start (below 0 = none) and "Reduce flashing". The UI's clock once
+        /// it runs (<see cref="Ui.OverlayFrame"/>), so that everything flashes together; the rules' clock without a UI.
+        /// </summary>
+        public Func<(double Elapsed, bool Reduced)>? Electrocution { get; set; }
+
+        /// <summary>The direction of the part that struck, in the rig's frame (radians).</summary>
+        private double _facing;
+
+        /// <summary>The sequence now (<see cref="Electrocution"/>).</summary>
+        public (double Elapsed, bool Reduced) Struck => Electrocution?.Invoke()
+            ?? (_actions.Game.Dying ? Game.DeathSeconds - _actions.Game.DeathTime : -1, false);
 
         /// <summary>What the player aims at within reach (last frame; an <see cref="IAimTarget"/>), or null.</summary>
         public CollisionObject3D? Aimed { get; private set; }
@@ -110,6 +125,9 @@ namespace HvGame.Player
             _view.Dress(look);
             // The short animations stop behind a dialog, but the last ones still end once the run is finished.
             var moveDt = _actions.Paused && !game.Finished ? 0 : delta;
+            var (struck, reduced) = Struck;
+            _worker.Struck = struck >= 0 ? ElectrocutionLook.Body(struck, _facing, reduced) : null;
+            _worker.Facing = _facing;
             _worker.Animate(_actions.Speed, delta, moveDt);
             _view.Animate(_actions.View == ViewMode.First && !game.Dying, _actions.Speed, moveDt);
         }
@@ -120,6 +138,14 @@ namespace HvGame.Player
             game.On("vicinity", _ => _worker.Moves.Play(WorkerMove.Recoil));
             game.On("outage", _ => _worker.Moves.Play(WorkerMove.LookAround));
             game.On("respawn", _ => _worker.Moves.Reset());
+            game.On("electrocuted", e =>
+            {
+                _worker.Moves.Reset(); // nothing runs over the collapse
+                if (e.Args[0] is ElectrocutionInfo info)
+                {
+                    _facing = WorkerMoves.AngleTo(_actions.X, _actions.Z, _actions.Yaw, info.Point.X, info.Point.Z);
+                }
+            });
             game.On("sound", e =>
             {
                 if (e.Args[0] as string == "success")
@@ -151,18 +177,21 @@ namespace HvGame.Player
         {
             Position = new Vector3((float)_actions.X, (float)_actions.Elevation, (float)_actions.Z);
             Rotation = new Vector3(0, (float)_actions.Yaw, 0);
-            _pivot.Rotation = new Vector3((float)_actions.Pitch, 0, 0);
             var view = _actions.View;
+            var (struck, reduced) = Struck;
+            var shock = struck >= 0 ? ElectrocutionLook.Camera(struck, view == ViewMode.First, reduced) : default;
+            var pitch = Math.Clamp(_actions.Pitch + shock.Pitch, -1.4, 1.4);
+            _pivot.Rotation = new Vector3((float)pitch, 0, 0);
             _worker.Visible = view == ViewMode.Third;
             double? hit = null;
             if (view == ViewMode.Third && IsInsideTree())
             {
                 // Direction(pitch) is in the rig's frame and already pitched: turn it by the body's yaw-only basis
                 // (the pivot's basis would pitch it twice).
-                var (dx, dy, dz) = ThirdPersonCamera.Direction(_actions.Pitch);
+                var (dx, dy, dz) = ThirdPersonCamera.Direction(pitch, shock.PullOut);
                 var dir = (GlobalBasis * new Vector3((float)dx, (float)dy, (float)dz)).Normalized();
                 var from = _pivot.GlobalPosition;
-                var to = from + dir * (float)ThirdPersonCamera.MaxDistance;
+                var to = from + dir * (float)ThirdPersonCamera.FullDistance(shock.PullOut);
                 var query = PhysicsRayQueryParameters3D.Create(from, to, PhysicsLayers.CameraRay, new() { GetRid() });
                 var result = GetWorld3D().DirectSpaceState.IntersectRay(query);
                 if (result.Count > 0)
@@ -171,8 +200,9 @@ namespace HvGame.Player
                 }
             }
             var pivotY = _actions.Elevation + ThirdPersonCamera.PivotHeight;
-            var (x, y, z) = ThirdPersonCamera.LocalOffset(view, _actions.Pitch, hit, pivotY);
-            _camera.Position = new Vector3((float)x, (float)y, (float)z);
+            var (x, y, z) = ThirdPersonCamera.LocalOffset(view, pitch, hit, pivotY, shock.PullOut);
+            _camera.Position = new Vector3((float)(x + shock.ShakeX), (float)(y - shock.Drop + shock.ShakeY), (float)z);
+            _camera.Rotation = new Vector3(0, 0, (float)shock.Roll);
         }
 
         private static Hit? HitOf(CollisionObject3D? aimed) => (aimed as IAimTarget)?.Hit;

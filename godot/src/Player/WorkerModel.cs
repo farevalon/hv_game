@@ -2,6 +2,7 @@
 
 using System.Linq;
 using Godot;
+using HvGame.Run;
 using HvGame.World;
 
 namespace HvGame.Player
@@ -25,6 +26,8 @@ namespace HvGame.Player
         private Node3D? _tool;
         private MeshInstance3D? _visor;
         private double _shotLength;
+        private double _collapseLength;
+        private bool _glows;
         private string? _shotClip;
 
         /// <summary>True if the glb loaded (false: the capsule stand-in).</summary>
@@ -35,6 +38,15 @@ namespace HvGame.Player
 
         /// <summary>The short animation running.</summary>
         public WorkerMoves Moves { get; } = new();
+
+        /// <summary>The body in the electrocution sequence, or null outside it.</summary>
+        public ElectrocutionBody? Struck { get; set; }
+
+        /// <summary>The direction of the part that struck, in this node's frame (radians).</summary>
+        public double Facing { get; set; }
+
+        /// <summary>The body with its visual offsets (thrown back by an electrocution).</summary>
+        public Node3D Body => _body;
 
         /// <summary>The tool shown in the hand, or null.</summary>
         public Node3D? Tool => _tool;
@@ -103,7 +115,17 @@ namespace HvGame.Player
         {
             _blend.Update(speed, dt);
             Moves.Tick(moveDt);
-            _body.Position = new Vector3(0, 0, (float)Moves.Back);
+            var struck = Struck;
+            _body.Position = struck is { } s
+                ? new Vector3((float)s.Offset.X, (float)s.Offset.Y, (float)s.Offset.Z)
+                : new Vector3(0, 0, (float)Moves.Back);
+            _body.Rotation = new Vector3(0, struck != null ? (float)Facing : 0, 0);
+            var glow = struck?.Glow ?? 0;
+            if (_rig != null && (glow > 0 || _glows))
+            {
+                _glows = glow > 0;
+                _rig.Glow(Colors.Black.Lerp(Materials.Srgb(0x9fd0ff), (float)glow)); // player.js: the convulsing body
+            }
             if (_turns != null)
             {
                 _turns.Active = Moves.TorsoYaw != 0 || Moves.HeadYaw != 0 || Moves.HeadPitch != 0;
@@ -116,9 +138,13 @@ namespace HvGame.Player
             _tree.Set("parameters/gait/blend_amount", _blend.Running);
             _tree.Set("parameters/walk_speed/scale", WorkerBlend.WalkTimeScale(speed));
             _tree.Set("parameters/run_speed/scale", WorkerBlend.RunTimeScale(speed));
-            Shot(Moves.Clip);
-            _tree.Set("parameters/over/blend_amount", _shotClip != null ? Moves.Weight : 0);
-            _tree.Set("parameters/shot_at/seek_request", Moves.Progress * _shotLength);
+            Shot(struck != null ? WorkerMoves.ClipOf(WorkerMove.Recoil) : Moves.Clip);
+            _tree.Set("parameters/over/blend_amount", struck != null ? 1 : _shotClip != null ? Moves.Weight : 0);
+            _tree.Set("parameters/shot_at/seek_request", struck is { } b && _shotLength > 0
+                ? b.ShockSeconds % _shotLength
+                : Moves.Progress * _shotLength);
+            _tree.Set("parameters/collapse/blend_amount", struck?.Collapse ?? 0);
+            _tree.Set("parameters/collapse_at/seek_request", System.Math.Min(struck?.CollapseSeconds ?? 0, _collapseLength));
         }
 
         /// <summary>Puts <paramref name="clip"/> into the tree's slot for short animations.</summary>
@@ -168,6 +194,11 @@ namespace HvGame.Player
             tree.AddNode("shot", _shot); // over them one short animation, at a time set each frame
             tree.AddNode("shot_at", new AnimationNodeTimeSeek());
             tree.AddNode("over", new AnimationNodeBlend2());
+            var collapse = rig.Clip("Death") ?? idle; // the electrocuted worker falls on the back
+            _collapseLength = player.GetAnimation(collapse).Length;
+            tree.AddNode("fall", new AnimationNodeAnimation { Animation = collapse });
+            tree.AddNode("collapse_at", new AnimationNodeTimeSeek());
+            tree.AddNode("collapse", new AnimationNodeBlend2());
             tree.ConnectNode("walk_speed", 0, "walk");
             tree.ConnectNode("run_speed", 0, "run");
             tree.ConnectNode("gait", 0, "walk_speed");
@@ -177,7 +208,10 @@ namespace HvGame.Player
             tree.ConnectNode("shot_at", 0, "shot");
             tree.ConnectNode("over", 0, "move");
             tree.ConnectNode("over", 1, "shot_at");
-            tree.ConnectNode("output", 0, "over");
+            tree.ConnectNode("collapse_at", 0, "fall");
+            tree.ConnectNode("collapse", 0, "over");
+            tree.ConnectNode("collapse", 1, "collapse_at");
+            tree.ConnectNode("output", 0, "collapse");
             _tree = new AnimationTree { Name = "Blend", TreeRoot = tree };
             player.AddSibling(_tree);
             _tree.AnimPlayer = _tree.GetPathTo(player);
