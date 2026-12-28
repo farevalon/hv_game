@@ -132,6 +132,7 @@ jobs:
           ls -la godot/build/screenshots
           test -s godot/build/screenshots/site.png
           test -s godot/build/screenshots/site-kiosk.png # T-372: the SCADA screen and the alarm lamp
+          test -s godot/build/screenshots/site-surroundings-station.png # T-380: the last view of the lines and the land outside
           test -s godot/build/screenshots/site-outage.png
           test -s godot/build/screenshots/site-fallen-first-person.png # T-372: the last view of the electrocuted worker
           test -s godot/build/screenshots/site-sign-fence-east.png # T-374: the last of the views of the site's signs

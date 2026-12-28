@@ -82,6 +82,13 @@ namespace HvGame
                     await Look(At(1.9f, 1.5f, 2.4f), At(0, 0.2f, 0.9f), $"casualty-{name}");
                 }
             }
+            // T-380: the lines and the land outside the fence: out of the gate, along the line over the portal, from a station.
+            var half = (float)world.Run.Site.Half;
+            var start = world.Run.Spawn;
+            await Look(new Vector3((float)start.X - 1.5f, 1.7f, half - 3), new Vector3((float)start.X - 8, 4, half + 30), "gate-out");
+            await Look(new Vector3(-2.2f, 1.7f, 6), new Vector3(0.8f, 5.2f, -8), "portal");
+            var slot = world.Run.Game.Pool.Layout.Slots[^1];
+            await Look(new Vector3((float)slot.X - 3, 1.7f, (float)slot.Z + 2), new Vector3((float)slot.X, 1.2f, (float)slot.Z - 3), "surroundings-station");
             camera.QueueFree();
         }
 

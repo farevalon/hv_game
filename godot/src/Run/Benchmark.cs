@@ -150,6 +150,9 @@ namespace HvGame.Run
                 case "worker":
                     _world.Rig.Visible = false;
                     break;
+                case "surroundings": // everything outside the fence and the lines (T-380)
+                    _world.Surroundings.Visible = false;
+                    break;
                 case "scale":
                     viewport.Scaling3DScale = 0.7f * (float)q.Scale;
                     break;
@@ -177,6 +180,7 @@ namespace HvGame.Run
                 mesh.Visible = true;
             }
             _world.Rig.Visible = true;
+            _world.Surroundings.Visible = true;
             _world.Rig.SetPhysicsProcess(true);
             _ui.Visible = true;
             _ui.SetProcess(true);

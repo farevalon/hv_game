@@ -37,6 +37,9 @@ namespace HvGame.Run
         /// <summary>The cues in the scene, or null before <see cref="Connect"/>.</summary>
         public WorldCues? Cues { get; private set; }
 
+        /// <summary>The power lines and the land outside the fence, only to look at (T-380).</summary>
+        public SurroundingsView Surroundings { get; private set; } = null!;
+
         /// <summary>The effects of the rules' events in the scene (T-372).</summary>
         public WorldEffects Effects { get; private set; } = null!;
 
@@ -52,6 +55,8 @@ namespace HvGame.Run
             var joined = StaticMeshes.Merge(site);
             StaticMeshes.UseMetres(site);
             world.AddChild(site);
+            world.Surroundings = SurroundingsView.Build();
+            world.AddChild(world.Surroundings);
             for (var i = 0; i < run.RouteStations.Count; i++)
             {
                 var plan = run.RouteStations[i];
@@ -221,6 +226,7 @@ namespace HvGame.Run
             if (IsInstanceValid(this) && IsInsideTree())
             {
                 Graphics.Apply(level, GetViewport(), _environment, _sun);
+                Surroundings.Show(level);
             }
         }
     }

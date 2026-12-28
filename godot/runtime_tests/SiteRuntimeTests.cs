@@ -71,5 +71,25 @@ namespace HvGame.RuntimeTests
             // physics engine the game itself uses (project.godot sets none, so Godot's default for both).
             AssertThat(area.Monitorable).IsFalse();
         }
+
+        /// <summary>T-380: the lines and the land outside the fence are there, cost a few draw calls, and nothing can meet or aim at them.</summary>
+        [TestCase]
+        public async Task TheSurroundingsAreOnlyAPicture()
+        {
+            var view = AutoFree(SurroundingsView.Build())!;
+            await RuntimeWorld.Add(view);
+            AssertThat(RuntimeWorld.All<CollisionObject3D>(view).Any() || RuntimeWorld.All<CollisionShape3D>(view).Any()).IsFalse();
+            var meshes = RuntimeWorld.All<GeometryInstance3D>(view);
+            AssertThat(meshes.Count).IsBetween(2, 6);
+            foreach (var mesh in meshes)
+            {
+                AssertThat(mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off).OverrideFailureMessage($"{mesh.Name} casts a shadow").IsTrue();
+                AssertThat(mesh.GetAabb().Size.X).OverrideFailureMessage($"{mesh.Name} is empty").IsGreater(20);
+            }
+            view.Show(QualityLevel.Low);
+            AssertThat(view.Extras.Visible).IsFalse();
+            view.Show(QualityLevel.Medium);
+            AssertThat(view.Extras.Visible).IsTrue();
+        }
     }
 }
