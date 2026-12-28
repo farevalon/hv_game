@@ -198,7 +198,7 @@ namespace HvGame.Stations
                         node.AddChild(liveArea);
                         break;
                     case StationPartKind.Screen:
-                        var screen = AimArea.Box(part.W, part.H, 0.05);
+                        var screen = AimArea.Box(part.W, part.H, DrawnParts.ScreenAimM);
                         screen.Position = new Vector3(0, -(float)part.H / 2, 0);
                         screen.Screen = true;
                         screen.Hit = new Hit(station, null, "SCADA screen", "The SCADA overview of the installation.");
@@ -220,10 +220,10 @@ namespace HvGame.Stations
                 }
                 var node = built.Parts[t.Name];
                 var part = plan.Parts.First(p => p.Name == t.Name && p.Kind == StationPartKind.Target);
-                var area = AimArea.Box(Math.Max(part.W, 0.06), Math.Max(part.H, 0.06), Math.Max(part.D, 0.06));
+                var area = AimArea.Box(Math.Max(part.W, DrawnParts.AimLeastM), Math.Max(part.H, DrawnParts.AimLeastM), Math.Max(part.D, DrawnParts.AimLeastM));
                 if (part.Shape is StationShape.Disc or StationShape.Plane or StationShape.Sign)
                 {
-                    area.Position = new Vector3(0, -(float)Math.Max(part.H, 0.06) / 2, 0); // centred parts
+                    area.Position = new Vector3(0, -(float)Math.Max(part.H, DrawnParts.AimLeastM) / 2, 0); // centred parts
                 }
                 area.Hit = hit;
                 node.AddChild(area);
@@ -263,8 +263,8 @@ namespace HvGame.Stations
                     node.AddChild(new MeshInstance3D
                     {
                         Name = "Mesh",
-                        Mesh = new QuadMesh { Size = new Vector2(1.5f * (float)part.W, 1.5f * (float)part.W) },
-                        MaterialOverride = Flames.Smoke(part.Look.Colour, 0.6f),
+                        Mesh = new QuadMesh { Size = Vector2.One * (float)(DrawnParts.PuffWide * part.W) },
+                        MaterialOverride = Flames.Smoke(part.Look.Colour, (float)DrawnParts.PuffAlpha),
                         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                         Position = new Vector3(0, (float)part.W / 2, 0),
                     });
@@ -292,8 +292,8 @@ namespace HvGame.Stations
                         {
                             TopRadius = (float)part.W / 2,
                             BottomRadius = (float)part.W / 2,
-                            Height = (float)Math.Max(part.D, 0.002),
-                            RadialSegments = 24,
+                            Height = (float)Math.Max(part.D, DrawnParts.DiscLeastM),
+                            RadialSegments = DrawnParts.DiscSides,
                             Rings = 1,
                         },
                         MaterialOverride = Materials.For(part.Look),
@@ -330,7 +330,7 @@ namespace HvGame.Stations
                             TopRadius = (float)part.W / 2,
                             BottomRadius = (float)part.W / 2,
                             Height = length,
-                            RadialSegments = 6,
+                            RadialSegments = DrawnParts.RodSides,
                             Rings = 1,
                         },
                         MaterialOverride = Materials.For(part.Look),
@@ -367,26 +367,20 @@ namespace HvGame.Stations
         /// </summary>
         private static Node3D Ladder(LadderSpot spot)
         {
-            var length = Math.Sqrt(spot.Height * spot.Height + spot.Run * spot.Run);
+            var length = DrawnParts.LadderLength(spot.Height, spot.Run);
             var holder = new Node3D
             {
                 Name = "Ladder " + spot.Name,
-                Position = new Vector3((float)spot.Stored.X, 0.04f, (float)spot.Stored.Z),
+                Position = new Vector3((float)spot.Stored.X, DrawnParts.LadderStoredY, (float)spot.Stored.Z),
                 Rotation = new Vector3(0, Mathf.Pi / 2, 0),
             };
             var frame = new Node3D { Name = "Frame", Rotation = new Vector3(-Mathf.Pi / 2, 0, 0) }; // lying flat
             holder.AddChild(frame);
-            foreach (var x in new[] { -0.22, 0.22 })
+            foreach (var piece in DrawnParts.Ladder(length))
             {
-                var rail = Shapes.Box("Rail", 0.05, length, 0.07, Materials.For(Look.LadderRail));
-                rail.Position = new Vector3((float)x, 0, 0);
-                frame.AddChild(rail);
-            }
-            for (var y = 0.28; y < length - 0.1; y += 0.28)
-            {
-                var rung = Shapes.Box("Rung", 0.44, 0.035, 0.035, Materials.For(Look.LadderRung));
-                rung.Position = new Vector3(0, (float)y, 0);
-                frame.AddChild(rung);
+                var node = Shapes.Box(piece.Name, piece.W, piece.H, piece.D, Materials.For(piece.Look));
+                node.Position = new Vector3((float)piece.X, (float)piece.Y, 0);
+                frame.AddChild(node);
             }
             return holder;
         }

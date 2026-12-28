@@ -44,7 +44,7 @@ namespace HvGame.World
         private const int Slits = 9;
 
         /// <summary>Houses and barns far beyond the hedge: direction and distance from the middle of the site, half length and half width, metres, and the turn.</summary>
-        private static readonly (double Degrees, double Far, double Length, double Width, double Turn, uint Wall, uint Roof)[] Farm =
+        internal static readonly (double Degrees, double Far, double Length, double Width, double Turn, uint Wall, uint Roof)[] Farm =
         {
             (201, 79, 7, 4.2, 0.4, 0x9d9584, 0x7a4636), (207.5, 84, 9, 5, 1.2, 0x83745f, 0x5f5f5e), (327, 78, 6.5, 4, -0.5, 0xa39b8b, 0x74412f),
         };

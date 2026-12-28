@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes the scene of version 3 as engine-neutral JSON (T-409, docs/scene-data.md): scripts/scene_data.py runs it.
+       Only the game's pure code is compiled in, so it needs no Godot. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../rules/HvGame.Rules/HvGame.Rules.csproj" />
+  </ItemGroup>
+  <Import Project="../PureCode.props" />
+</Project>

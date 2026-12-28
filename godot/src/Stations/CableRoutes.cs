@@ -56,10 +56,10 @@ namespace HvGame.Stations
         /// Where a cable goes up behind a housing: local x, the housing's back, the duct's height, and whether it is a
         /// pipe on a post or a duct at a cabinet. <c>Below</c>: the pipe goes into a housing from below, without a gland.
         /// </summary>
-        private readonly record struct Entry(double X, double Back, double Height, bool Post = false, bool Below = false, string? Voltage = null, bool Outgoing = false);
+        internal readonly record struct Entry(double X, double Back, double Height, bool Post = false, bool Below = false, string? Voltage = null, bool Outgoing = false);
 
         // Every station of the pool. A post carries its cable to the steelwork below the insulators: no bare link is drawn.
-        private static readonly Dictionary<string, Entry[]> Entries = new()
+        internal static readonly Dictionary<string, Entry[]> Entries = new()
         {
             ["cabinet_24kv"] = new[] { new Entry(-0.85, -0.4, 0.45), new Entry(0.85, -0.4, 0.45, Outgoing: true) },
             ["disconnector"] = new[] { new Entry(-0.8, -0.1, 2.45, true), new Entry(0.8, -0.1, 2.45, true, Outgoing: true) },
@@ -161,7 +161,8 @@ namespace HvGame.Stations
         /// <summary>-1 for a station on the west side, 1 on the east side, 0 on the south side.</summary>
         private static int Side(StationPlan s) => Math.Abs(s.Slot.X) < SouthX ? 0 : Math.Sign(s.Slot.X);
 
-        private static double BackLine(StationPlan s) => s.Parts.Where(p => p.IsObstacle && p.Rotation == default)
+        /// <summary>The line behind a station along which its branch runs, local z.</summary>
+        internal static double BackLine(StationPlan s) => s.Parts.Where(p => p.IsObstacle && p.Rotation == default)
             .Min(p => (p.Group != null ? s.GroupAt(p.Group).Z : 0) + p.Z - p.D / 2) - BehindM;
 
         /// <summary>The middle of the line behind a station, world.</summary>

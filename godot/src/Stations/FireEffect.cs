@@ -15,13 +15,8 @@ namespace HvGame.Stations
     /// </summary>
     public partial class FireEffect : Node3D
     {
-        // stations.js:977-996 positions (station frame) and sizes.
-        private static readonly Vector3 FlamesAt = new(0, 0.22f, 0.25f);
-        private static readonly Vector3 SmokeAt = new(0, 0.9f, 0.1f);
-        private static readonly Vector3 LightAt = new(0, 0.6f, 0.6f);
         private const int Puffs = 18;
-        private const float PuffM = 0.54f; // v1's balls of 0.36 m; the outer third of a card is nearly clear
-        private const float Rise = 2.2f, Drift = 0.9f;
+        private const float PuffM = FlameLook.PuffM, Rise = FlameLook.RiseM, Drift = FlameLook.DriftM;
 
         private readonly List<(MeshInstance3D Tongue, float Height)> _tongues = new();
         private MultiMesh _puffs = null!;
@@ -43,7 +38,7 @@ namespace HvGame.Stations
 
         public override void _Ready()
         {
-            _flames = new Node3D { Name = "Flames", Position = FlamesAt };
+            _flames = new Node3D { Name = "Flames", Position = Of(FlameLook.FlamesAt) };
             AddChild(_flames);
             _flame = World.Flames.Material(byPlace: true);
             var card = World.Flames.Card();
@@ -72,7 +67,7 @@ namespace HvGame.Stations
             AddChild(new MultiMeshInstance3D
             {
                 Name = "Smoke",
-                Position = SmokeAt,
+                Position = Of(FlameLook.SmokeAt),
                 Multimesh = _puffs,
                 MaterialOverride = _smoke,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -81,10 +76,10 @@ namespace HvGame.Stations
             _light = new OmniLight3D
             {
                 Name = "Firelight",
-                Position = LightAt,
-                LightColor = Materials.Srgb(0xff7a1a),
+                Position = Of(FlameLook.LightAt),
+                LightColor = Materials.Srgb(FlameLook.LightColour),
                 LightEnergy = (float)SceneLight.Energy(2.5), // stations.js:992 PointLight(0xff7a1a, 2.5, 4, 2)
-                OmniRange = 4,
+                OmniRange = FlameLook.LightRangeM,
                 OmniAttenuation = 2,
             };
             AddChild(_light);
@@ -117,6 +112,8 @@ namespace HvGame.Stations
                 _puffs.SetInstanceColor(i, new Color(1, 1, 1, alpha));
             }
         }
+
+        private static Vector3 Of(System.Numerics.Vector3 p) => new(p.X, p.Y, p.Z);
 
         /// <summary>The fire is out: flames and light off, the smoke thins to grey wisps (stations.js:1001-1007).</summary>
         public void Out()
