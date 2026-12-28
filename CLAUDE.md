@@ -226,8 +226,15 @@ Two halves joined by one JSON file:
   `src/Ui/UiRoot.cs` (all panels built in code, layout relative to the parent Control so they can go on a VR quad;
   scene `scenes/ui/ui_root.tscn`) and `src/Audio/AudioDirector.cs` (`AudioStreamWav` from the samples, siren, hum and
   buzz with `humLevel` and a panner bus, M mutes). The world integrates through `UiRoot.Attach(game, seed, release,
-  settings)`, `LastUpdate`, `Listener`, `BlocksPlay` (pass dt 0 to `Game.Update`), `OpenScada()` and
-  `RunRequested`. `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
+  settings)`, `LastUpdate`, `Listener`, `BlocksPlay` (pass dt 0 to `Game.Update`), `OpenScada()`, `Command(UiKey)`
+  and `RunRequested`; `WorldRoot.Connect(ui)` wires them (T-338). UiRoot reads no keys: Esc, I, T, M (and E, 1-9
+  while a dialog is open) come from the one InputMap layer (`DesktopInput` latches the button actions from the
+  unhandled input events, `GameActions` raises `UiKeyPressed` → `UiFlow.Command`); `GameActions.Paused` is
+  `UiFlow.BlocksPlay` (one pause state; a local Esc toggle only without a UI), `Running` = not paused and not
+  `Finished` (dt 0 and play keys ignored while the report waits); a key that closes a dialog never acts in the world
+  in the same frame; readers of `Game.Dying` also check `Finished`, except the overlay, which runs on the frame dt
+  after a game over. The rig frees the pointer while a dialog is open; only a click with nothing blocking play
+  captures it again. `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
@@ -254,9 +261,12 @@ Two halves joined by one JSON file:
   AnimationTree; capsule stand-in without the copy). `src/Run/`: `RunPlan` (site + stations + the rules' `Game` for a
   seed and release) and `WorldRoot` (scene.js's sky, fog, sun; event wiring: effects, ladders, emergency `smoke`/
   `overheat`). `Main.cs` builds the world of `--seed=` (default 42) and `--release=` (default `v2.0`; empty = whole
-  pool) and prints `[World] seed ...`; `--screenshot=<file.png>` saves the start view and `-station.png` and quits
-  (godot.yml's `godot-screenshots` artifact, Xvfb + Mesa). Aiming + E/X reach `Game.InteractWith`/`UseHeldTool`;
-  the panels come in PR 3 (T-299).
+  pool) and prints `[World] seed ...`, then runs the UI (`UiLayer/UiRoot` in `main.tscn`) over it: start screen
+  first, a restart, new route or typed seed rebuilds the world (`Main.StartRun`); `--screenshot=<file.png>` starts
+  the run, saves the start view, `-station.png` and `-pause.png` and quits (godot.yml's `godot-screenshots` artifact,
+  Xvfb + Mesa). Aiming + E/X reach `Game.InteractWith`/`UseHeldTool`; E on the kiosk screen opens the SCADA view.
+  `runtime_tests/MainRuntimeTests` load `main.tscn` (seed 42): Esc pauses the rules, I opens the inventory, a game
+  over shows the report.
 
 Invariants that span files:
 

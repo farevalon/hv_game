@@ -40,6 +40,20 @@ All notable changes to this project are documented here. The format follows
   fades to black) and 2.5 s after a route time-out (the message first), at once after the last case; no dialog opens
   meanwhile, the task panel hides when the run is finished and the HUD with the report. Tests in `UiFlowTests`.
 
+#### Changed
+
+- T-338: the UI runs over the world. `main.tscn` holds `UiLayer/UiRoot`; `Main` builds the run's world, attaches the
+  UI (`WorldRoot.Connect`: `BlocksPlay`, `LastUpdate`, `Listener`, E on the kiosk screen → `OpenScada`) and rebuilds
+  the world on a restart, a new route or a typed seed. All UI keys (Esc, I, T, M; E and 1–9 while a dialog is open)
+  come through the one InputMap layer: `DesktopInput` latches the button actions from the unhandled input events (a
+  focused control's keys never reach the game), `GameActions` raises `UiKeyPressed` and `UiFlow.Command` acts on it;
+  `UiRoot` no longer reads raw keys. There is one pause state, `GameActions.Paused` = `UiFlow.BlocksPlay`; while a
+  dialog is open, the report waits or the run is finished the rules get dt = 0 and play keys are ignored, and the key
+  that closes a dialog (E on the SCADA view, Esc on the pause screen) does not also act in the world. The pointer is
+  freed while a dialog is open and captured again only by a click in play. `--screenshot` adds a `-pause.png`. Pure
+  tests for the routing and the pause derivation and a gdUnit4 runtime test of `main.tscn` (seed 42: Esc pauses the
+  rules, I opens the inventory, a game over shows the report after the death sequence).
+
 #### Usage
 
 **Claude Code usage:** 1 session, 1,672,265,084 tokens (17,148 in / 5,635,053 out / 27,503,442 cache write / 1,639,109,441 cache read), API-equivalent cost $592.65 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-5; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-22, subagents included; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls). Same window as #28–#84 (all work since 2026-12-22), so the lines overlap.

@@ -84,6 +84,7 @@ GdUnit4 was not set up in PR 1 (#84 uses plain NUnit tests plus a headless `--sm
 | T-298 | After the 5 days (3.0.x): rules gaps in C#: C10 casualty rules and the C12 live viewfinder (twins of game.js and thermal.js), traces for all 12 cases and 4 emergencies (`traces.mjs` beyond release v2.0) | `TraceParityTests` and `ViewModelParityTests` pass for every case |
 | T-299 | UI panels: start screen with seed, inventory (PPE pictograms), questions, message line, task panel and Guide me, SCADA full view, summary, report, pause/help; colours only from palette tokens (checked against `palette.js`) | headless UI tests for each panel; a token test like `test_unity_tokens.py` |
 | T-300 | Sound and electrocution: audio.js's synthesised sounds and hum, the death sequence, the arc flash through `flash.js`'s schedule (at most 3 a second) and "Reduce flashing" | flash schedule equal to `tests/parity/flash.json`; sound mute stored |
+| T-338 | The UI over the world: `UiRoot` in `main.tscn` (start screen, HUD, panels, overlay and sound in one run), the UI keys through the one InputMap layer (`GameActions.UiKeyPressed` → `UiFlow.Command`), one pause state (`GameActions.Paused` = `UiFlow.BlocksPlay`), dt 0 and no play keys while a dialog is open or the run is finished, the pointer freed behind a dialog | pure routing/pause tests; a Godot-runtime test of `main.tscn` (Esc pauses the rules, I opens the inventory, a game over shows the report) |
 
 ### M3. Desktop release v3.0.0 (about 1 day)
 
