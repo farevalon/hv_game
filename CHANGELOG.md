@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot: switches and cables are visibly connected (T-386)
+
+- T-386: the disconnector of C02 hangs together: its cables end in sealing ends below the line connections, and the
+  operating rod turns a shaft on the crossbar that moves the blade through an insulated link. Open, the gap stays free.
+
 ### Fire: heat and burning clothes (T-378, T-379, T-381 to T-383)
 
 #### Added

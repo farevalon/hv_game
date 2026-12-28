@@ -33,6 +33,8 @@ namespace HvGame.Stations
 
         internal Dictionary<string, Node3D> Ladders { get; } = new();
 
+        internal List<(Connections.Link Link, Node3D Node)> Links { get; } = new();
+
         internal FireEffect? Fire { get; set; }
 
         /// <summary>C10's casualty figure, or null.</summary>
@@ -46,6 +48,13 @@ namespace HvGame.Stations
         {
             foreach (var effect in effects)
             {
+                foreach (var (link, piece) in Links)
+                {
+                    if ((link.Until ?? link.After) == effect.Target)
+                    {
+                        piece.Visible = link.After != null; // the drive of a switch follows its blade
+                    }
+                }
                 var node = Groups.TryGetValue(effect.Node, out var g) ? g : Parts.GetValueOrDefault(effect.Node);
                 if (node == null)
                 {
@@ -221,6 +230,7 @@ namespace HvGame.Stations
                 root.AddChild(holder);
                 built.Ladders[ladder.Name] = holder;
             }
+            ConnectionView.Add(built);
             if (plan.Fire)
             {
                 var fire = new FireEffect { Name = "Fire" };
