@@ -273,7 +273,7 @@ Two halves joined by one JSON file:
   in the same frame; readers of `Game.Dying` also check `Finished`, except the overlay, which runs on the frame dt
   after a game over. The rig frees the pointer while a dialog is open and takes it again when play goes on
   (T-377; a click also does). Remote desktop (`RemoteMouse`, guessed by `Likely`, an option on the start screen): the pointer
-  stays free, `FreePointer` turns its positions into movements and is forgotten while a dialog is open; scripted runs never take
+  stays free, `FreePointer` turns dragging with the left button into movements (T-392) and lets go when a dialog opens; scripted runs never take
   the pointer (`DesktopInput.MouseLook`). A direction held through a dialog or a respawn must be let go once, and nobody walks
   while `Game.Paused` (T-388). `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
   Play-through (T-301): `--playthrough=<folder>` (user argument) adds `src/Run/PlaythroughNode.cs`, the Godot driver

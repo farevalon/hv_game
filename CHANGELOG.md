@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Look around by dragging, tool changes, resolution, better looks (T-392–T-395)
+
+#### Changed
+
+- T-392: With the option "Remote desktop mouse" the view turns only while the left button is held; at the window's edge it keeps
+  turning. The free pointer alone turns nothing any more.
+
 ### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), not merged yet)
 
 #### Added

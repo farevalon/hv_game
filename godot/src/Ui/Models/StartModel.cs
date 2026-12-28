@@ -50,7 +50,7 @@ namespace HvGame.Ui
         public const string ReduceFlashLabel = "Reduce flashing: a steady red fade instead of the strobe when electrocuted";
 
         /// <summary>The option for a mouse that comes over remote desktop (T-377; version 3 only).</summary>
-        public const string RemoteMouseLabel = "Remote desktop mouse: the pointer stays free, the edges turn the view";
+        public const string RemoteMouseLabel = "Remote desktop mouse: hold the left button and move to look around";
 
         /// <summary>The disclaimer at the bottom (web/index.html).</summary>
         public const string Disclaimer =

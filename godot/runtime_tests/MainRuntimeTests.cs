@@ -75,12 +75,30 @@ namespace HvGame.RuntimeTests
             view.AddChild(dialog); // keeps the mouse events over it, as every dialog does
             await RuntimeWorld.Add(view);
             view.NotifyMouseEntered(); // no window moves a pointer over a SubViewport
-            void MoveTo(float x, float y) => view.PushInput(
-                new InputEventMouseMotion { Position = new Vector2(x, y), GlobalPosition = new Vector2(x, y) }, true);
+            var held = false;
+            void MoveTo(float x, float y) => view.PushInput(new InputEventMouseMotion
+            {
+                Position = new Vector2(x, y), GlobalPosition = new Vector2(x, y), ButtonMask = held ? MouseButtonMask.Left : 0,
+            }, true);
+            void Button(float x, float y, bool down)
+            {
+                held = down;
+                view.PushInput(new InputEventMouseButton
+                {
+                    Position = new Vector2(x, y), GlobalPosition = new Vector2(x, y), ButtonIndex = MouseButton.Left, Pressed = down,
+                    ButtonMask = down ? MouseButtonMask.Left : 0,
+                }, true);
+            }
 
+            DesktopInput.MouseLook = true;
             MoveTo(600, 300);
+            MoveTo(1279, 360);
+            var free = input.Read();
+            AssertThat(free.Pointer).IsEqual((0.0, 0.0)); // T-392: the free pointer turns nothing
+            AssertThat(free.Stick).IsEqual((0.0, 0.0));
+            Button(600, 300, true);
             MoveTo(610, 295);
-            AssertThat(input.Read().Pointer).IsEqual((10.0, -5.0)); // the free pointer turns the view
+            AssertThat(input.Read().Pointer).IsEqual((10.0, -5.0)); // the held one turns the view
             MoveTo(1279, 360);
             AssertThat(input.Read().Stick.X).IsGreater(0.9); // and near the edge the view keeps turning
 
@@ -88,13 +106,17 @@ namespace HvGame.RuntimeTests
             input.Read(); // the frame in which the dialog opens
             MoveTo(640, 400);
             (paused, dialog.Visible) = (false, false);
+            MoveTo(700, 450);
             var closed = input.Read();
             AssertThat(closed.Stick).IsEqual((0.0, 0.0));
-            AssertThat(closed.Pointer).IsEqual((0.0, 0.0));
-            MoveTo(700, 450);
-            AssertThat(input.Read().Pointer).IsEqual((0.0, 0.0)); // the first position after the dialog is no movement
+            AssertThat(closed.Pointer).IsEqual((0.0, 0.0)); // still held through the dialog: press again
+            Button(700, 450, false);
+            Button(700, 450, true);
             MoveTo(703, 450);
             AssertThat(input.Read().Pointer).IsEqual((3.0, 0.0));
+            Button(703, 450, false);
+            MoveTo(900, 450);
+            AssertThat(input.Read().Pointer).IsEqual((0.0, 0.0));
         }
 
         [TestCase]
