@@ -29,18 +29,19 @@ namespace HvGame.World
     /// <param name="ShadowSplits">Shadow maps along the view, 1 or 2; each pixel samples all of them.</param>
     /// <param name="ShadowDistanceM">Shadows end here, metres.</param>
     /// <param name="NormalMaps">Relief of the textures.</param>
+    /// <param name="RoughnessMaps">Gloss that varies over a surface.</param>
     /// <param name="Ssao">Screen-space shading in corners, on top of the rims every level has.</param>
     public sealed record GraphicsQuality(double Scale, int Msaa, int ShadowMap, int ShadowSamples, int ShadowSplits,
-        double ShadowDistanceM, bool NormalMaps, bool Ssao)
+        double ShadowDistanceM, bool NormalMaps, bool RoughnessMaps, bool Ssao)
     {
         /// <summary>The level of a player who has not chosen.</summary>
         public const QualityLevel Default = QualityLevel.Medium;
 
         private static readonly IReadOnlyDictionary<QualityLevel, GraphicsQuality> Levels = new Dictionary<QualityLevel, GraphicsQuality>
         {
-            [QualityLevel.Low] = new(0.75, 1, 2048, 1, 1, 20, false, false),
-            [QualityLevel.Medium] = new(1, 4, 2048, 5, 1, 26, true, false),
-            [QualityLevel.High] = new(1, 4, 4096, 13, 2, 45, true, true),
+            [QualityLevel.Low] = new(0.75, 1, 2048, 1, 1, 20, false, false, false),
+            [QualityLevel.Medium] = new(1, 4, 2048, 5, 1, 26, true, true, false),
+            [QualityLevel.High] = new(1, 4, 4096, 13, 2, 45, true, true, true),
         };
 
         /// <summary>The settings of <paramref name="level"/>.</summary>

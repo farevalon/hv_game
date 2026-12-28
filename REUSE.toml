@@ -57,6 +57,37 @@ precedence = "override"
 SPDX-FileCopyrightText = "Lennart Demes, ambientCG (ambientcg.com)"
 SPDX-License-Identifier = "CC0-1.0"
 
+# Textures of the Godot version (T-376), processed from CC0 sources (docs/assets.md). The .import files are the project's own.
+[[annotations]]
+path = "godot/textures/Gravel/*.jpg"
+precedence = "override"
+SPDX-FileCopyrightText = "Amal Kumar, Poly Haven (polyhaven.com)"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = "godot/textures/Walkway/*.jpg"
+precedence = "override"
+SPDX-FileCopyrightText = "Rob Tuytel, Poly Haven (polyhaven.com)"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = "godot/textures/Concrete/*.jpg"
+precedence = "override"
+SPDX-FileCopyrightText = "Dimitrios Savva and Rico Cilliers, Poly Haven (polyhaven.com)"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["godot/textures/PaintedSteel/*.jpg", "godot/textures/PaintedSteelOutdoor/*.jpg"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Lennart Demes, ambientCG (ambientcg.com)", "Rob Tuytel, Poly Haven (polyhaven.com)"]
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = "godot/textures/GalvanisedSteel/*.jpg"
+precedence = "override"
+SPDX-FileCopyrightText = "Lennart Demes, ambientCG (ambientcg.com)"
+SPDX-License-Identifier = "CC0-1.0"
+
 # Trailer: the recording is the project's own content; its soundtrack is "Tense Future Loop" by gmason (CC0 1.0,
 # https://opengameart.org/content/tense-future-loop; credits in docs/assets.md).
 [[annotations]]

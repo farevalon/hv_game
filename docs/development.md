@@ -465,11 +465,21 @@ screenshots.
   recolours later must be in the Godot group `moving`** (`StaticMeshes.Moving`), or it is joined and no longer reacts.
   The dark rim at the foot of equipment is a few triangles (`ContactShade`), not a screen-space effect.
 - Graphics quality (T-376): `GraphicsQuality` is the table of low, medium (default) and high: 3D resolution, MSAA, shadow
-  map, samples and distance, normal maps, SSAO. `Graphics.Apply` sets the renderer at once. For pictures or
+  map, samples and distance, normal and roughness maps, SSAO. `Graphics.Apply` sets the renderer at once. For pictures or
   measurements add `--quality=<low|medium|high>` to `--screenshot`,
   `--playthrough` or `--benchmark`, which prints frames a second, average and worst frame time at the start view and at
   three stations (`[Benchmark]` lines, about 6 s each, without vertical sync). Anisotropic filtering stays at the
   engine's 4x: the Compatibility renderer reads it only at the start.
+- Textures (T-376): version 3 has its own CC0 sets in `godot/textures/` (credits and processing:
+  [Third-party assets](assets.md#godot-version-3)); only the wire mesh and the hazard stripes still come from v1's copy in
+  `godot/assets`. Each file has a small committed `.import` with its settings (compressed in video memory, mipmaps). A
+  missing file gives a plain colour, never an error. `Weathering` adds patches, dirt along the walkway's edges and splashed
+  dirt at the foot of steel as vertex colours: `StaticMeshes` divides large faces for it, and the material's colour
+  compensates its mean. The mean of a texture is part of the light's tuning: keep it when a file changes, or update
+  `Surface.cs` and the texels in `SceneLightTests`.
+- Equipment details (T-376): `EquipmentDetails` and `StationDetails` are door seams, hinges, handles, vents, cable glands, the
+  tank's flange and bolts and the walkway's joints. They are display only: not in the plans' parts, no collider, no aim
+  area, no text. They keep clear of signs, targets and live parts (`GraphicsTests`).
 - Textures get mipmaps through `[importer_defaults]` in `project.godot` (T-348): Godot turns them on by itself only when
   its editor sees a texture in a 3D view, and CI imports without the editor. The chain link has its
   own small shader (`Materials.ChainLink`), which raises the blended alpha with the mip level as v1's does.

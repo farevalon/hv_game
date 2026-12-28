@@ -37,7 +37,7 @@ namespace HvGame.World
             var count = 0;
             foreach (var ((material, shadow), meshes) in parts)
             {
-                var tool = new Builder();
+                var tool = new Builder(Materials.SurfaceOf(material));
                 foreach (var (mesh, at) in meshes)
                 {
                     tool.Add(mesh.Mesh, at);
@@ -56,7 +56,7 @@ namespace HvGame.World
             if (node is MeshInstance3D { Mesh: PrimitiveMesh primitive } mesh
                 && mesh.MaterialOverride is StandardMaterial3D { AlbedoTexture: not null })
             {
-                var tool = new Builder();
+                var tool = new Builder(Materials.SurfaceOf(mesh.MaterialOverride));
                 tool.Add(primitive, Transform3D.Identity);
                 mesh.Mesh = tool.Build();
             }
@@ -90,13 +90,17 @@ namespace HvGame.World
             }
         }
 
-        /// <summary>Collects triangles with normals, tangents and coordinates in metres.</summary>
+        /// <summary>Collects triangles with normals, tangents, coordinates in metres and the surface's variation.</summary>
         private sealed class Builder
         {
+            private readonly Surface _surface;
             private readonly List<Vector3> _vertices = new(), _normals = new();
             private readonly List<Vector2> _uvs = new();
+            private readonly List<Color> _colours = new();
             private readonly List<float> _tangents = new();
             private readonly List<int> _indices = new();
+
+            public Builder(Surface surface) => _surface = surface;
 
             public void Add(Mesh mesh, Transform3D at)
             {
@@ -109,47 +113,51 @@ namespace HvGame.World
                 var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
                 var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
                 var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-                var first = _vertices.Count;
                 var basis = at.Basis;
+                var corners = new List<Weathering.Corner>(vertices.Length);
                 for (var i = 0; i < vertices.Length; i++)
                 {
                     var local = i < normals.Length ? normals[i] : Vector3.Back; // flat sign shapes have none: they face +z
-                    var normal = (basis * local).Normalized();
-                    var point = at * vertices[i];
-                    Vector3 right;
-                    System.Numerics.Vector2 uv;
-                    if (mesh is CylinderMesh bar && Mathf.Abs(local.Y) < 0.5f)
-                    {
-                        right = (basis * Vector3.Up.Cross(local)).Normalized();
-                        uv = MetricUv.Round(uvs[i].X, vertices[i].Y + at.Origin.Dot(basis.Y.Normalized()), bar.BottomRadius);
-                    }
-                    else
-                    {
-                        var n = new System.Numerics.Vector3(normal.X, normal.Y, normal.Z);
-                        var r = MetricUv.Right(n);
-                        right = new Vector3(r.X, r.Y, r.Z);
-                        uv = MetricUv.Flat(new System.Numerics.Vector3(point.X, point.Y, point.Z), n);
-                    }
-                    _vertices.Add(point);
-                    _normals.Add(normal);
-                    _uvs.Add(new Vector2(uv.X, uv.Y));
-                    _tangents.AddRange(new[] { right.X, right.Y, right.Z, 1f });
+                    var normal = Pure((basis * local).Normalized());
+                    var point = Pure(at * vertices[i]);
+                    var (right, uv) = mesh is CylinderMesh bar && Mathf.Abs(local.Y) < 0.5f
+                        ? (Pure((basis * Vector3.Up.Cross(local)).Normalized()),
+                            MetricUv.Round(uvs[i].X, vertices[i].Y + at.Origin.Dot(basis.Y.Normalized()), bar.BottomRadius))
+                        : (MetricUv.Right(normal), MetricUv.Flat(point, normal));
+                    corners.Add(new Weathering.Corner(point, normal, right, uv, new System.Numerics.Vector2(vertices[i].X, vertices[i].Z)));
                 }
-                if (indices.Length == 0)
+                IReadOnlyList<int> triangles = indices.Length > 0 ? indices : Enumerable.Range(0, vertices.Length).ToArray();
+                if (_surface == Surface.Gravel)
                 {
-                    indices = Enumerable.Range(0, vertices.Length).ToArray();
+                    triangles = triangles.Chunk(3).Where(t => corners[t[0]].Normal.Y > 0.5f).SelectMany(t => t).ToArray(); // only the top shows
                 }
-                foreach (var index in indices)
+                if (Weathering.Has(_surface))
                 {
-                    _indices.Add(first + index);
+                    triangles = Weathering.Divide(_surface, corners, triangles);
                 }
+                var half = mesh is BoxMesh box ? box.Size / 2 : new Vector3(float.MaxValue, 0, float.MaxValue);
+                var first = _vertices.Count;
+                foreach (var c in corners)
+                {
+                    var edge = Mathf.Min(half.X - Mathf.Abs(c.Local.X), half.Z - Mathf.Abs(c.Local.Y));
+                    var shade = Weathering.Shade(_surface, c.Point, edge);
+                    _vertices.Add(new Vector3(c.Point.X, c.Point.Y, c.Point.Z));
+                    _normals.Add(new Vector3(c.Normal.X, c.Normal.Y, c.Normal.Z));
+                    _uvs.Add(new Vector2(c.Uv.X, c.Uv.Y));
+                    _colours.Add(new Color(shade.X, shade.Y, shade.Z));
+                    _tangents.AddRange(new[] { c.Right.X, c.Right.Y, c.Right.Z, 1f });
+                }
+                _indices.AddRange(triangles.Select(t => first + t));
             }
+
+            private static System.Numerics.Vector3 Pure(Vector3 v) => new(v.X, v.Y, v.Z);
 
             public ArrayMesh Build()
             {
-                if (_vertices.Count == 0)
+                var mesh = new ArrayMesh();
+                if (_indices.Count == 0)
                 {
-                    return new ArrayMesh();
+                    return mesh;
                 }
                 var arrays = new Godot.Collections.Array();
                 arrays.Resize((int)Mesh.ArrayType.Max);
@@ -157,8 +165,8 @@ namespace HvGame.World
                 arrays[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
                 arrays[(int)Mesh.ArrayType.Tangent] = _tangents.ToArray();
                 arrays[(int)Mesh.ArrayType.TexUV] = _uvs.ToArray();
+                arrays[(int)Mesh.ArrayType.Color] = _colours.ToArray();
                 arrays[(int)Mesh.ArrayType.Index] = _indices.ToArray();
-                var mesh = new ArrayMesh();
                 mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
                 return mesh;
             }
