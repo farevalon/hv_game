@@ -119,7 +119,9 @@ jobs:
           timeout 900 dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
       # T-294-T-296: a rendered look at the world (Compatibility renderer on Mesa's software OpenGL under Xvfb):
       # the start view, the first station's approach and the site's signs from close up, as the godot-screenshots artifact.
+      # Also after a failed test: the pictures help to find the cause, and the job stays red.
       - name: Screenshots of the world (Xvfb, software OpenGL)
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
@@ -134,6 +136,7 @@ jobs:
       # T-297: the same look at each station outside release v2.0, the first case of these seeds of the whole pool:
       # C08, C09, C12, C03, C04 and C10.
       - name: Screenshots of the stations outside release v2.0
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           for seed in 1 2 4 9 12 20; do
