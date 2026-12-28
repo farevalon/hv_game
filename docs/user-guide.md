@@ -617,7 +617,9 @@ With the same seed you get the same route as on `/play/?seed=42&release=v2.0`.
 
 The keys are the same as in the [table for `/play/`](#controls), with these differences:
 
-- `T` hides or shows the task panel. No legend replaces it.
+- `T` hides or shows the task panel. No legend replaces it. On top it shows the current step and the key to press, below it
+  the briefing, the steps and the route's stations as numbers. The pause screen lists the whole route with titles and points.
+- Messages appear at the top, between the two panels. The prompt with its key is at the bottom, right of the middle.
 - Switching to another window pauses the game.
 
 A gamepad is bound too, but it is not part of the tests: left stick moves (press it to walk faster), right stick looks, `A`

@@ -7,6 +7,9 @@ namespace HvGame.Ui
     /// <summary>The status panel (hud.js): station, score and lives, the distance meter, the clock, the hand and the run.</summary>
     public partial class HudPanel : PanelContainer
     {
+        /// <summary>From the panel's left edge to the parent's right edge.</summary>
+        public const int Width = 380;
+
         private bool _emergency;
         private readonly Label _header = UiTheme.Label("", UiTheme.FontBody, "text");
         private readonly Label _score = UiTheme.Label("", UiTheme.FontBody, "text", false);
@@ -14,6 +17,8 @@ namespace HvGame.Ui
         private readonly Label _distance = UiTheme.Label("", UiTheme.FontBody); // wraps: a long part name must not widen the panel
         private readonly Label _clock = UiTheme.Label("", UiTheme.FontBody, "text");
         private readonly Label _caption = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
+        private readonly HeldPicture _picture = new HeldPicture();
+        private string? _held;
         private readonly Label _hand = UiTheme.Label("", UiTheme.FontSmall);
         private readonly Label _tools = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
         private readonly Label _run = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
@@ -24,15 +29,20 @@ namespace HvGame.Ui
             Name = "HudPanel";
             AnchorLeft = 1;
             AnchorRight = 1;
-            OffsetLeft = -380;
+            OffsetLeft = -Width;
             OffsetRight = -UiTheme.SpaceM;
             OffsetTop = UiTheme.SpaceM;
             MouseFilter = MouseFilterEnum.Ignore;
             AddThemeStyleboxOverride("panel", UiTheme.Box("panel"));
             var column = new VBoxContainer();
-            foreach (var label in new[] { _header, _score, _zone, _distance, _clock, _caption, _hand, _tools, _run })
+            var hand = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            hand.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+            _hand.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            hand.AddChild(_picture);
+            hand.AddChild(_hand);
+            foreach (var part in new Control[] { _header, _score, _zone, _distance, _clock, _caption, hand, _tools, _run })
             {
-                column.AddChild(label);
+                column.AddChild(part);
             }
             column.AddChild(Guide);
             AddChild(column);
@@ -56,6 +66,11 @@ namespace HvGame.Ui
             UiTheme.Show(_clock, m.Clock?.Text ?? "", m.Clock?.ClassName);
             Text(_caption, m.Clock?.Caption ?? "");
             Text(_hand, m.HandTop.Length > 0 ? $"{m.HandTop}\n{m.HandBottom}" : m.HandBottom);
+            if (m.HeldId != _held)
+            {
+                _held = m.HeldId;
+                _picture.ShowTool(_held);
+            }
             var slots = new System.Text.StringBuilder();
             foreach (var slot in m.Tools.Slots)
             {
@@ -74,86 +89,194 @@ namespace HvGame.Ui
         }
     }
 
-    /// <summary>The message line (hud.js <c>say</c>): the only place a rules <c>say</c> shows, bottom centre.</summary>
-    public partial class MessageLine : Label
+    /// <summary>
+    /// The message line (hud.js <c>say</c>): the only place a rules <c>say</c> shows. At the top between the task panel and the status
+    /// panel, clear of the prompt and of the worker's feet, with the kind as symbol, word and colour (T-398).
+    /// </summary>
+    public partial class MessageLine : Control
     {
-        /// <summary>The line, bottom centre of its parent.</summary>
+        private const float MostText = 620; // about 70 characters: longer lines are hard to read
+
+        private readonly Label _kind = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "text", false));
+        private readonly Label _lead = UiTheme.Bold(UiTheme.Label("", UiTheme.FontBody));
+        private readonly Label _rest = UiTheme.Label("", UiTheme.FontBody);
+        private Message? _shown;
+
+        /// <summary>The line, filling its parent; only <see cref="Box"/> is drawn.</summary>
         public MessageLine()
         {
             Name = "MessageLine";
-            AnchorLeft = 0.2f;
-            AnchorRight = 0.8f;
-            AnchorTop = 1;
-            AnchorBottom = 1;
-            OffsetTop = OffsetBottom = -UiTheme.SpaceL;
-            GrowVertical = GrowDirection.Begin; // as high as its text, upwards from the bottom
-            HorizontalAlignment = HorizontalAlignment.Center;
-            VerticalAlignment = VerticalAlignment.Bottom;
-            AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            SetAnchorsPreset(LayoutPreset.FullRect);
             MouseFilter = MouseFilterEnum.Ignore;
-            AddThemeFontSizeOverride("font_size", UiTheme.FontBody);
             Visible = false;
+            const float middle = (TaskSidebar.Right - HudPanel.Width - UiTheme.SpaceM) / 2f; // of the gap between the two panels
+            Box.AnchorLeft = Box.AnchorRight = 0.5f;
+            Box.OffsetLeft = Box.OffsetRight = middle;
+            Box.OffsetTop = Box.OffsetBottom = UiTheme.SpaceM;
+            Box.GrowHorizontal = GrowDirection.Both;
+            Box.GrowVertical = GrowDirection.End;
+            Box.MouseFilter = MouseFilterEnum.Ignore;
+            _kind.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            var column = UiTheme.Column();
+            foreach (var label in new[] { _kind, _lead, _rest })
+            {
+                label.MouseFilter = MouseFilterEnum.Ignore;
+                column.AddChild(label);
+            }
+            Box.AddChild(column);
+            AddChild(Box);
+            Resized += Fit;
         }
+
+        /// <summary>The box around the message.</summary>
+        public PanelContainer Box { get; } = new PanelContainer { Name = "Box" };
 
         /// <summary>Show <paramref name="message"/>, or hide the line for null.</summary>
         public void Show(Message? message)
         {
             Visible = message != null;
-            if (message == null)
+            if (message == null || ReferenceEquals(message, _shown))
             {
                 return;
             }
-            UiTheme.Show(this, $"{MessageLog.SymbolOf(message.Kind)} {message.Text}", message.ClassName);
+            _shown = message;
+            var (lead, rest) = message.Parts;
+            _kind.Text = message.Heading;
+            _lead.Text = KeyedText.KeepUnits(lead);
+            _rest.Text = KeyedText.KeepUnits(rest);
+            _rest.Visible = rest.Length > 0;
+            UiTheme.Style(_kind, message.ClassName, 1);
+            var fill = Palette.StyleOf(message.ClassName).Fill ?? "fill-info";
+            var box = UiTheme.Box("panel", Palette.PanelAlpha, UiTheme.SpaceM, fill, 2);
+            box.BorderWidthLeft = 8;
+            box.ContentMarginLeft = 8 + UiTheme.SpaceM;
+            Box.AddThemeStyleboxOverride("panel", box);
+            Fit();
+        }
+
+        private void Fit()
+        {
+            if (!IsInsideTree() || _shown == null)
+            {
+                return;
+            }
+            var gap = Size.X - TaskSidebar.Right - HudPanel.Width - 3 * UiTheme.SpaceM;
+            var most = System.Math.Clamp(gap - 8 - 2 * UiTheme.SpaceM, 200, MostText);
+            UiTheme.FitWidth(_lead, most);
+            UiTheme.FitWidth(_rest, most);
         }
     }
 
     /// <summary>
-    /// The task panel (left sidebar, ui.js <c>taskPanelHtml</c>), with the Guide-me numbers when on. It ignores the
-    /// mouse, so the route and the steps follow the current step by themselves (<see cref="TaskScroll"/>), while
-    /// "Needs", the hint and the foot line stay below them, always visible (T-371).
+    /// The task panel (left sidebar; T-398), from the most to the least urgent: a card with the current step, what it needs and the key
+    /// to press; the station with its voltage, the briefing and the steps; the route as a strip of numbers, the next station,
+    /// score and clocks. As high as its texts. It ignores the mouse, so the middle part follows the steps by itself
+    /// (<see cref="TaskScroll"/>) where the window is too low; the card and the foot always stay (T-371).
     /// </summary>
     public partial class TaskSidebar : PanelContainer
     {
-        private readonly VBoxContainer _body = Column();
-        private readonly VBoxContainer _pinned = Column();
-        private readonly System.Collections.Generic.Dictionary<Node, string> _styles = new();
+        /// <summary>The panel's right edge.</summary>
+        public const int Right = 396;
+
+        private readonly VBoxContainer _column = UiTheme.Column(UiTheme.SpaceM);
+        private readonly PanelContainer _card = new PanelContainer { Name = "Now", MouseFilter = MouseFilterEnum.Ignore };
+        private readonly Label _progress = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "accent-current", false));
+        private readonly Label _countdown = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "zone-live", false));
+        private readonly Label _now = UiTheme.Bold(UiTheme.Label("", UiTheme.FontLead));
+        private readonly Label _needs = UiTheme.Label("", UiTheme.FontRead, "zone-vicinity");
+        private readonly HFlowContainer _items = new HFlowContainer { Name = "Items", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        private string _shownItems = "";
+        private readonly KeyLine _action = new KeyLine(UiTheme.FontRead + 1, false);
+        private readonly VBoxContainer _body = UiTheme.Column(UiTheme.SpaceS);
+        private readonly Label _title = UiTheme.Bold(UiTheme.Label("", UiTheme.FontBody - 1));
+        private readonly Label _voltage = UiTheme.Badge("");
+        private readonly Label _briefing = UiTheme.Label("", UiTheme.FontRead);
+        private readonly VBoxContainer _steps = UiTheme.Column(3);
+        private readonly VBoxContainer _foot = UiTheme.Column(UiTheme.SpaceS);
+        private readonly HFlowContainer _strip = new HFlowContainer { Name = "Route", MouseFilter = MouseFilterEnum.Ignore };
+        private readonly Label _next = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
+        private readonly Label _head = UiTheme.Label("", UiTheme.FontSmall, "text", false);
+        private readonly Label _clock = UiTheme.Label("", UiTheme.FontSmall, "text", false);
+        private bool? _emergency;
         private string _key = "";
-        private int _used;
-        private Label? _taskTop;
-        private Label? _taskBottom;
+        private string _route = "";
+        private int _current = -1;
 
         /// <summary>The sidebar, left of its parent.</summary>
         public TaskSidebar()
         {
             Name = "TaskSidebar";
-            AnchorBottom = 1;
-            OffsetLeft = UiTheme.SpaceM;
-            OffsetRight = 360;
-            OffsetTop = UiTheme.SpaceM;
-            OffsetBottom = -150;
+            OffsetLeft = OffsetTop = OffsetBottom = UiTheme.SpaceM;
+            OffsetRight = Right;
             MouseFilter = MouseFilterEnum.Ignore;
             AddThemeStyleboxOverride("panel", UiTheme.Box("panel"));
-            var column = Column();
+
+            var now = UiTheme.Column(UiTheme.SpaceS);
+            now.AddChild(Flow(_progress, _countdown));
+            now.AddChild(_now);
+            now.AddChild(_needs);
+            now.AddChild(_items);
+            now.AddChild(_action);
+            _card.AddChild(now);
+            _column.AddChild(_card);
+
+            var station = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            station.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+            _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            station.AddChild(_title);
+            station.AddChild(_voltage);
+            _body.AddChild(station);
+            _body.AddChild(_briefing);
+            _body.AddChild(_steps);
             Scroll.AddChild(_body);
-            column.AddChild(Scroll);
-            column.AddChild(_pinned);
-            AddChild(column);
+            _column.AddChild(Scroll);
+
+            _strip.AddThemeConstantOverride("h_separation", 5);
+            _strip.AddThemeConstantOverride("v_separation", 4);
+            _foot.AddChild(_strip);
+            _foot.AddChild(_next);
+            _foot.AddChild(Flow(_head, _clock));
+            var toggle = KeyedText.Of(TaskPanelView.Foot);
+            var foot = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            foot.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+            foreach (var key in toggle.Keys)
+            {
+                foot.AddChild(UiTheme.KeyCap(key, UiTheme.FontSmall, outline: true));
+            }
+            foot.AddChild(UiTheme.Label(toggle.Head, UiTheme.FontSmall, "text-muted", false));
+            _foot.AddChild(foot);
+            _column.AddChild(_foot);
+            AddChild(_column);
+            foreach (var label in new[] { _progress, _countdown, _now, _needs, _title, _briefing, _next, _head, _clock })
+            {
+                label.MouseFilter = MouseFilterEnum.Ignore;
+            }
+            _body.MinimumSizeChanged += Fit;
+            _column.MinimumSizeChanged += Fit;
         }
 
-        /// <summary>The scrolling part: the route and the steps.</summary>
+        /// <summary>The middle part: the station, its briefing and the steps.</summary>
         public ScrollContainer Scroll { get; } = new ScrollContainer
         {
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
+            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Ignore,
         };
 
-        /// <summary>The current step's line, or null when no step is current.</summary>
-        public Label? CurrentStep { get; private set; }
+        /// <summary>The current step's line in the list, or null when no step is current.</summary>
+        public Control? CurrentStep => _current >= 0 ? _steps.GetChild<Control>(_current) : null;
 
-        /// <summary>The part below the steps: needs, hint and foot line.</summary>
-        public Control Pinned => _pinned;
+        /// <summary>The card on top: the current step, its needs and the key.</summary>
+        public Control Card => _card;
 
-        /// <summary>Show <paramref name="view"/> (redrawn only when it changed) and keep the current step in view.</summary>
+        /// <summary>The current step in the card.</summary>
+        public Label Now => _now;
+
+        /// <summary>The briefing.</summary>
+        public Label Briefing => _briefing;
+
+        /// <summary>The part below the steps: route, next station, score and clocks.</summary>
+        public Control Foot => _foot;
+
+        /// <summary>Show <paramref name="view"/> (only what changed) and keep the steps in view.</summary>
         public void Show(TaskPanelView view)
         {
             if (view.Key != _key)
@@ -161,123 +284,164 @@ namespace HvGame.Ui
                 _key = view.Key;
                 Redraw(view);
             }
+            Fit(); // the window may have changed
             Follow(); // every frame: the lines get their places only after the containers' layout
         }
 
         private void Redraw(TaskPanelView view)
         {
-            _used = 0;
-            _taskTop = _taskBottom = CurrentStep = null;
-            Add(view.Head, UiTheme.FontBody);
-            if (view.Clock != null)
+            if (view.Emergency != _emergency)
             {
-                Add($"{view.Clock.Text}  {view.Clock.Caption}", UiTheme.FontSmall, view.Clock.ClassName);
+                _emergency = view.Emergency;
+                _card.AddThemeStyleboxOverride("panel", UiTheme.Card(view.Emergency ? "zone-live" : "accent-current"));
+                _progress.AddThemeColorOverride("font_color", UiTheme.Token(view.Emergency ? "zone-live" : "accent-current"));
             }
-            if (view.EmergencyClock != null)
+            _card.Visible = view.Now.Length > 0;
+            Text(_progress, view.Emergency ? $"⚠ {view.Progress}" : view.Progress);
+            Text(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
+            Text(_now, view.Now);
+            Text(_needs, view.NeedsBesideHint);
+            ShowItems(view.NeedIds);
+            _action.Show(view.Action);
+            _action.Visible = view.Hint.Length > 0;
+            Text(_title, view.Title);
+            Text(_voltage, view.Voltage);
+            Text(_briefing, view.Briefing);
+            ShowSteps(view);
+            ShowRoute(view);
+            Text(_head, view.Head);
+            UiTheme.Show(_clock, view.Clock == null ? "" : $"{view.Clock.Text}  {view.Clock.Caption}", view.Clock?.ClassName);
+        }
+
+        /// <summary>The pictures of the items the text above or below names, to find them in the inventory.</summary>
+        private void ShowItems(System.Collections.Generic.IReadOnlyList<string> ids)
+        {
+            var items = string.Join("|", ids);
+            if (items == _shownItems)
             {
-                Add($"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}", UiTheme.FontSmall, view.EmergencyClock.ClassName);
+                return;
             }
-            Add("Route", UiTheme.FontBody, null, "accent-held");
-            foreach (var line in view.Route)
+            _shownItems = items;
+            UiTheme.Clear(_items);
+            foreach (var id in ids)
             {
-                Add(line.ToString(), UiTheme.FontSmall, line.ClassName);
+                var picture = new PictogramView(34) { MouseFilter = MouseFilterEnum.Ignore };
+                picture.Set(id);
+                _items.AddChild(picture);
             }
-            if (view.TaskHeading.Length > 0)
+            _items.Visible = ids.Count > 0;
+        }
+
+        /// <summary>One row per step, used again: new labels would lose the layout the scrolling needs.</summary>
+        private void ShowSteps(TaskPanelView view)
+        {
+            _current = view.CurrentIndex;
+            for (var i = 0; i < view.Steps.Count; i++)
             {
-                _taskTop = Add(view.TaskHeading, UiTheme.FontBody, null, view.Emergency ? "zone-live" : "accent-held");
-                Add(view.TaskTitle, UiTheme.FontSmall);
-                _taskBottom = Add(view.Briefing, UiTheme.FontSmall, null, "text-muted");
-                foreach (var step in view.Steps)
+                if (i == _steps.GetChildCount())
                 {
-                    _taskBottom = Add(step.ToString(), UiTheme.FontSmall, step.ClassName);
-                    if (step.Status == "current")
+                    var made = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+                    made.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+                    foreach (var wraps in new[] { false, true }) // the mark, and the text beside it also in its second line
                     {
-                        CurrentStep = _taskBottom;
+                        var label = UiTheme.Label("", UiTheme.FontSmall, "text-muted", wraps);
+                        label.MouseFilter = MouseFilterEnum.Ignore;
+                        label.CustomMinimumSize = new Vector2(wraps ? 0 : 16, 0);
+                        label.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+                        label.SizeFlagsHorizontal = wraps ? SizeFlags.ExpandFill : SizeFlags.Fill;
+                        made.AddChild(label);
                     }
+                    _steps.AddChild(made);
                 }
+                var row = _steps.GetChild(i);
+                UiTheme.Show(row.GetChild<Label>(0), view.Steps[i].Mark, view.Steps[i].ClassName);
+                UiTheme.Show(row.GetChild<Label>(1), KeyedText.KeepUnits(view.Steps[i].Text), view.Steps[i].ClassName);
             }
-            Trim(_body);
-            _used = 0;
-            if (view.Needs.Length > 0)
+            while (_steps.GetChildCount() > view.Steps.Count)
             {
-                Add(view.Needs, UiTheme.FontSmall, null, "zone-vicinity", _pinned);
+                var extra = _steps.GetChild(-1);
+                _steps.RemoveChild(extra);
+                extra.QueueFree();
             }
-            if (view.Hint.Length > 0)
+        }
+
+        private void ShowRoute(TaskPanelView view)
+        {
+            var next = view.Next;
+            Text(_next, next == null ? "" : $"Next: {next.Number} {next.Title}{(next.Voltage.Length > 0 ? " · " + next.Voltage : "")}");
+            var route = "";
+            foreach (var entry in view.Route)
             {
-                Add(view.Hint, UiTheme.FontSmall, null, "text-muted", _pinned);
+                route += $"{entry.Chip}|{entry.Status};";
             }
-            Add(TaskPanelView.Foot, UiTheme.FontSmall, null, "text-muted", _pinned);
-            Trim(_pinned);
+            if (route == _route)
+            {
+                return;
+            }
+            _route = route;
+            UiTheme.Clear(_strip);
+            _strip.AddChild(UiTheme.Label("Route", UiTheme.FontSmall, "text-muted", false));
+            foreach (var entry in view.Route)
+            {
+                var badge = GuideBadge.Of(entry.Status is "outage" ? "missed" : entry.Status); // the colours of the markers above the stations
+                var chip = UiTheme.Bold(UiTheme.Label(entry.Chip, UiTheme.FontSmall, badge.Text, false));
+                var box = UiTheme.Box(badge.Fill, 1, 0, badge.Ring, entry.Status == "current" ? 2 : 1);
+                (box.ContentMarginLeft, box.ContentMarginRight) = (UiTheme.SpaceS, UiTheme.SpaceS);
+                chip.AddThemeStyleboxOverride("normal", box);
+                chip.CustomMinimumSize = new Vector2(26, 0);
+                chip.HorizontalAlignment = HorizontalAlignment.Center;
+                chip.MouseFilter = MouseFilterEnum.Ignore;
+                _strip.AddChild(chip);
+            }
+        }
+
+        private void Fit()
+        {
+            if (IsInsideTree())
+            {
+                UiTheme.FitHeight(Scroll, _body, _column, GetParentAreaSize().Y - 4 * UiTheme.SpaceM);
+            }
         }
 
         private void Follow()
         {
-            if (_taskTop == null || _taskBottom == null)
+            var offset = 0;
+            if (_current > 0) // at the first step the briefing has the place; the card shows the step itself
             {
-                Scroll.ScrollVertical = 0;
-                return;
+                var step = _steps.GetChild<Control>(_current);
+                var shown = _steps.GetChild<Control>(Mathf.Min(_current + 1, _steps.GetChildCount() - 1));
+                var top = _steps.Position.Y;
+                offset = Mathf.CeilToInt(TaskScroll.Offset(Scroll.Size.Y, _body.Size.Y, top + step.Position.Y, top + shown.Position.Y + shown.Size.Y));
             }
-            var step = CurrentStep ?? _taskTop;
-            Scroll.ScrollVertical = (int)TaskScroll.Offset(Scroll.Size.Y, _body.Size.Y, _taskTop.Position.Y,
-                Bottom(_taskBottom), step.Position.Y, Bottom(step));
+            if (Scroll.ScrollVertical != offset)
+            {
+                Scroll.ScrollVertical = offset;
+            }
         }
 
-        private static float Bottom(Control line) => line.Position.Y + line.Size.Y;
-
-        private static VBoxContainer Column()
+        private static HFlowContainer Flow(params Label[] labels)
         {
-            var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-            column.AddThemeConstantOverride("separation", 4);
-            return column;
+            var row = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
+            row.AddThemeConstantOverride("v_separation", 0);
+            foreach (var label in labels)
+            {
+                row.AddChild(label);
+            }
+            return row;
         }
 
-        /// <summary>
-        /// The next line of <paramref name="into"/> (the body by default). Lines are used again, not made anew: the clock
-        /// changes the panel every second, and new labels would lose the layout the scrolling needs.
-        /// </summary>
-        private Label Add(string text, int size, string? classes = null, string token = "text", VBoxContainer? into = null)
+        /// <summary>The text with its units kept together; an empty label takes no place.</summary>
+        private static void Text(Label label, string text)
         {
-            into ??= _body;
-            Label label;
-            if (_used < into.GetChildCount())
-            {
-                label = into.GetChild<Label>(_used);
-            }
-            else
-            {
-                label = UiTheme.Label("", size);
-                label.MouseFilter = MouseFilterEnum.Ignore;
-                into.AddChild(label);
-            }
-            _used++;
+            text = KeyedText.KeepUnits(text);
             if (label.Text != text)
             {
                 label.Text = text;
             }
-            var style = $"{size}|{classes}|{(classes == null ? token : "")}";
-            if (_styles.TryGetValue(label, out var last) && last == style)
+            if (label.Visible != text.Length > 0)
             {
-                return label; // the clock changes once a second: only its own line is laid out again
-            }
-            _styles[label] = style;
-            label.AddThemeFontSizeOverride("font_size", size);
-            UiTheme.Style(label, classes);
-            if (classes == null)
-            {
-                label.AddThemeColorOverride("font_color", UiTheme.Token(token));
-            }
-            return label;
-        }
-
-        /// <summary>Remove the lines the last drawing did not use.</summary>
-        private void Trim(VBoxContainer from)
-        {
-            while (from.GetChildCount() > _used)
-            {
-                var extra = from.GetChild(from.GetChildCount() - 1);
-                from.RemoveChild(extra);
-                _styles.Remove(extra);
-                extra.QueueFree();
+                label.Visible = text.Length > 0;
             }
         }
     }

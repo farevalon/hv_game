@@ -440,7 +440,8 @@ screenshots.
   `--sign-views` also the site's signs from close up, `<file>-sign-*.png`; with `--fall-views` also an electrocuted
   worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person`, or in a run with a ladder only
   `-fall-ladder`; with `--burn-views`, in a run with C11, the worker whose clothes catch fire: `-heat`, `-burning`,
-  `-rolling`, `-burn-out` and `-burning-first-person`; with `--connection-views` how the switches and cables of C02 (closed and open), C07, C10 and C12 hang together (`-connect-*`); with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
+  `-rolling`, `-burn-out` and `-burning-first-person`; with `--connection-views` how the switches and cables of C02 (closed and open), C07, C10 and C12 hang together (`-connect-*`);
+  with `--text-views` the task panel, messages, a question and a summary at 1920 x 1080 (`-text-*`); with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
   the darkness after an outage). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
 - Electrocution (T-372): `src/Run/ElectrocutionLook.cs` gives the arc, the body and the camera as functions of the

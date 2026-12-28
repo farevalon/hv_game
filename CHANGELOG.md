@@ -25,6 +25,10 @@ All notable changes to this project are documented here. The format follows
   and aim areas are unchanged, and no station needs more draw calls: plain small parts share one material.
   The grass has patches and a simpler material that takes the same light from all sides, the gravel's tiles do not line up, shade is a
   little deeper and zinc mirrors more of the sky.
+- T-398: clearer texts. The task panel shows the current step and its key first, then the briefing and the steps; the route is a
+  strip of numbers, and the pause screen has the whole list. Messages say INFO, DONE, WARNING or DANGER, stay long enough to read
+  and, like the prompt, leave the aimed object free. Questions and summaries have key caps, headings and cards as high as their
+  texts, and the status panel shows a picture of the tool in hand.
 
 ### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), merged 2026-12-28)
 

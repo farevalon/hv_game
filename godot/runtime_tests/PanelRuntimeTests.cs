@@ -210,7 +210,7 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase(720)]
-        [TestCase(480)]
+        [TestCase(600)] // GameDisplay never lays out for less than 720 (T-394)
         public async Task TheCurrentStepStaysInTheTaskPanel(int height)
         {
             var game = Run(); // seed 42 has C07 with its seven steps
@@ -228,8 +228,12 @@ namespace HvGame.RuntimeTests
                     await Layout(1);
                 }
                 AssertThat(sidebar.CurrentStep).IsNotNull();
-                AssertInside(sidebar.CurrentStep!, sidebar.Scroll.GetGlobalRect(), $"step {step + 1} at {height} px");
-                AssertInside(sidebar.Pinned, sidebar.GetGlobalRect(), "needs and hint");
+                if (step > 0) // at first the briefing has the place, and the card shows the step
+                {
+                    AssertInside(sidebar.CurrentStep!, sidebar.Scroll.GetGlobalRect(), $"step {step + 1} at {height} px");
+                }
+                AssertInside(sidebar.Card, sidebar.GetGlobalRect(), "the card with the current step");
+                AssertInside(sidebar, new Rect2(0, 0, 1280, height), "the panel");
             }
         }
 
@@ -314,6 +318,8 @@ namespace HvGame.RuntimeTests
             Task Press() => click ? ClickIn(view, at) : PressIn(view, "ui_accept");
             await Press();
             AssertThat(ui.Flow.Dialog).IsEqual(Dialog.Report);
+            await Layout();
+            at = RuntimeWorld.All<Button>(ui.PanelOf(Dialog.Report)).First().GetGlobalRect().GetCenter(); // the worst place for the second click
             await Press();
             AssertThat(requested).IsEqual(0);
             AssertThat(ui.PanelOf(Dialog.Report).Visible).IsTrue();
@@ -413,14 +419,102 @@ namespace HvGame.RuntimeTests
             var (_, ui, _) = await Ui();
             ui.Flow!.Say("Short.");
             await Layout();
-            var one = ui.Message.GetGlobalRect();
-            AssertThat(one.Size.Y).IsLess(50);
+            var one = ui.Message.Box.GetGlobalRect();
+            AssertThat(one.Size.Y).IsLess(90);
             ui.Flow.Say(string.Concat(Enumerable.Repeat("A long message that needs more than one line. ", 5)));
             await Layout();
-            var more = ui.Message.GetGlobalRect();
+            var more = ui.Message.Box.GetGlobalRect();
             AssertThat(more.Size.Y).IsGreater(one.Size.Y + 20);
-            AssertThat(Mathf.Abs(more.End.Y - one.End.Y)).IsLess(1); // it grows upwards
-            AssertInside(ui.Message, new Rect2(0, 0, 1280, 720), "the message");
+            AssertThat(Mathf.Abs(more.Position.Y - one.Position.Y)).IsLess(1); // it grows downwards from the top
+            AssertInside(ui.Message.Box, new Rect2(0, 0, 1280, 720), "the message");
+        }
+
+        // GameDisplay lays out for at least 1280 x 720: full HD is 1280 x 720 drawn larger; without it (scripted runs) the real size counts.
+        [TestCase(1280, 720)]
+        [TestCase(1280, 960)]
+        [TestCase(1920, 1080)]
+        public async Task TheLongestInstructionsFitBesideEachOther(int width, int height) // T-398
+        {
+            var pool = RuntimeWorld.Pool();
+            var window = new Rect2(0, 0, width, height);
+            foreach (var kase in new Case[]
+            {
+                pool.Cases.OrderByDescending(c => c.Briefing.Length).First(), pool.Cases.OrderByDescending(c => c.Steps.Count).First(),
+                pool.Cases.OrderByDescending(c => c.Steps.Max(s => s.Text.Length)).First(),
+            })
+            {
+                var station = new StationData { Approach = new FloorPoint(0, 0) };
+                var game = new Game(pool, new[] { kase }, new[] { station }, 1, new FloorPoint(0, 0));
+                var ui = new UiRoot { PauseOnFocusLoss = false };
+                var view = await View(ui, width, height);
+                ui.Attach(game, 1, null, new UserSettings(new MemorySettingsStore()));
+                ui.Flow!.Start();
+                ui.Flow.Say(string.Concat(Enumerable.Repeat("A long warning of the rules, as long as the longest. ", 5)), "warning");
+                for (game.StepIndex = 0; game.StepIndex < kase.Steps.Count; game.StepIndex++)
+                {
+                    await Layout(6);
+                    var where = $"{kase.Id} step {game.StepIndex + 1} at {width} x {height}";
+                    var panel = ui.Tasks.GetGlobalRect();
+                    AssertInside(ui.Tasks, window, $"{where}: the panel");
+                    AssertInside(ui.Tasks.Card, panel, $"{where}: the card");
+                    AssertInside(ui.Tasks.Now, panel, $"{where}: the current step");
+                    AssertInside(ui.Tasks.Foot, panel, $"{where}: the foot");
+                    AssertInside(ui.Message.Box, window, $"{where}: the message");
+                    AssertThat(ui.Message.Box.GetGlobalRect().Intersects(panel)).OverrideFailureMessage($"{where}: message on panel").IsFalse();
+                    if (game.StepIndex == 0)
+                    {
+                        AssertInside(ui.Tasks.Briefing, ui.Tasks.Scroll.GetGlobalRect(), $"{where}: the briefing");
+                    }
+                    else
+                    {
+                        AssertInside(ui.Tasks.CurrentStep!, ui.Tasks.Scroll.GetGlobalRect(), $"{where}: the step in the list");
+                    }
+                }
+                view.RemoveChild(ui);
+                ui.Free();
+            }
+        }
+
+        [TestCase(1280, 720)]
+        [TestCase(1920, 1080)]
+        public async Task ThePromptLeavesTheAimedObjectFree(int width, int height) // T-398
+        {
+            var game = Run();
+            var help = new AimHelp();
+            await View(help, width, height);
+            game.StepIndex = game.Kase!.Steps.ToList().FindIndex(s => s is InteractStep);
+            var step = (InteractStep)game.Step!;
+            help.Show(AimModel.Of(game, false, new Hit { Target = step.Target, Label = step.Target }, false, 90, 90));
+            await Layout();
+            AssertInside(help.Box, new Rect2(0, 0, width, height), "the prompt");
+            AssertThat(help.Box.GetGlobalRect().Position.Y).IsGreater(height * 0.75f); // the crosshair is at half the height
+        }
+
+        [TestCase(1280, 720)]
+        [TestCase(1280, 960)]
+        [TestCase(1920, 1080)]
+        public async Task TheLongestQuestionFits(int width, int height) // T-398
+        {
+            var choices = RuntimeWorld.Pool().Cases.Concat<Case>(RuntimeWorld.Pool().Emergencies).SelectMany(c => c.Steps).OfType<ChooseStep>().ToList();
+            var panel = new QuestionPanel();
+            await View(panel, width, height);
+            foreach (var choice in new[]
+            {
+                choices.OrderByDescending(c => c.Question.Length + c.Options.Sum(o => o.Length)).First(),
+                choices.OrderByDescending(c => c.Options.Max(o => o.Length)).First(),
+            })
+            {
+                panel.Show(QuestionModel.Of(choice));
+                await Layout(6);
+                AssertInside(panel, new Rect2(0, 0, width, height), "the card");
+                var rows = RuntimeWorld.All<AnswerRow>(panel).ToList();
+                AssertThat(rows.Count).IsEqual(choice.Options.Count);
+                foreach (var row in rows)
+                {
+                    AssertInside(row, panel.Scroll.GetGlobalRect(), "an answer"); // nothing to scroll
+                    AssertInside(row.Words, row.GetGlobalRect(), "its text");
+                }
+            }
         }
     }
 }

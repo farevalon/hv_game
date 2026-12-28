@@ -162,6 +162,18 @@ jobs:
           test -s godot/build/screenshots/pool-20-connect-C10.png
           test -s godot/build/screenshots/pool-4-connect-C12-back.png
           uv run python scripts/godot.py exit-log --runs 6 godot/build/screenshots/log-pool.txt
+      # T-398: the texts in full HD: seed 2 of the whole pool starts with C09, the longest briefing.
+      - name: Screenshots of the texts at 1920 x 1080
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p godot/build/screenshots
+          timeout 300 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --rendering-driver opengl3 \
+            -- --release= --seed=2 --text-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/full-hd.png" 2>&1 | tee godot/build/screenshots/log-text.txt
+          for name in danger warning question answer summary; do
+            test -s "godot/build/screenshots/full-hd-text-$name.png"
+          done
+          uv run python scripts/godot.py exit-log godot/build/screenshots/log-text.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -11,7 +11,7 @@ namespace HvGame.Ui
         /// <summary>The electrocution flash and the black death fade.</summary>
         ElectrocutionOverlay,
 
-        /// <summary>The crosshair and the prompt below it.</summary>
+        /// <summary>The crosshair and the prompt at the bottom.</summary>
         Aim,
 
         /// <summary>The task panel (left sidebar).</summary>

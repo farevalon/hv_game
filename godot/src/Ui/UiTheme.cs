@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using Godot;
 
 namespace HvGame.Ui
@@ -17,8 +18,17 @@ namespace HvGame.Ui
         /// <summary>Body text.</summary>
         public const int FontBody = 18;
 
+        /// <summary>The current step, a question: what is read first.</summary>
+        public const int FontLead = 21;
+
+        /// <summary>Longer texts to read, such as the briefing.</summary>
+        public const int FontRead = 15;
+
         /// <summary>Small text.</summary>
         public const int FontSmall = 14;
+
+        /// <summary>The theme's type of bold labels (<see cref="Bold"/>).</summary>
+        private const string BoldType = "BoldLabel";
 
         /// <summary>Spacing (tokens.uss <c>--space-s/m/l</c>).</summary>
         public const int SpaceS = 6;
@@ -51,13 +61,115 @@ namespace HvGame.Ui
                 ContentMarginTop = padding,
                 ContentMarginBottom = padding,
             };
-            box.SetCornerRadiusAll(6);
+            box.SetCornerRadiusAll(Radius);
             if (border != null && borderWidth > 0)
             {
                 box.BorderColor = Token(border);
                 box.SetBorderWidthAll(borderWidth);
             }
             return box;
+        }
+
+        private const int Radius = 8;
+
+        /// <summary>
+        /// A box with a slim bar in <paramref name="accent"/> on the left: the current step, a message, a section of a dialog. It is a
+        /// little lighter than the panel; every text token keeps 4.5:1 on it (<c>InstructionTests</c>).
+        /// </summary>
+        public static StyleBoxFlat Card(string accent)
+        {
+            var box = Box("text", Palette.CardAlpha, SpaceM);
+            box.BorderColor = Token(accent);
+            box.BorderWidthLeft = 4;
+            box.SetCornerRadiusAll(4);
+            return box;
+        }
+
+        /// <summary>The theme of the whole UI: Godot's own font also in bold, for <see cref="Bold"/>.</summary>
+        public static Theme Create()
+        {
+            var theme = new Theme();
+            theme.SetTypeVariation(BoldType, "Label");
+            theme.SetFont("font", BoldType, new FontVariation { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.7f });
+            return theme;
+        }
+
+        /// <summary>Makes <paramref name="label"/> bold (under a parent with the theme of <see cref="Create"/>).</summary>
+        public static Label Bold(Label label)
+        {
+            label.ThemeTypeVariation = BoldType;
+            return label;
+        }
+
+        /// <summary>
+        /// A key as on the keyboard: dark letter on a light cap with a darker lower edge. <paramref name="outline"/> is the quiet
+        /// form for lists, no higher than its text.
+        /// </summary>
+        public static Label KeyCap(string key, int size = FontBody, bool outline = false)
+        {
+            var label = Bold(Label(key, size, outline ? "text" : "panel", false));
+            var box = outline ? Box("panel", 0, 0, "text-muted", 1) : Box("text", 1, 0);
+            (box.ContentMarginLeft, box.ContentMarginRight) = (outline ? 5 : 8, outline ? 5 : 8);
+            box.SetCornerRadiusAll(4);
+            if (!outline)
+            {
+                box.BorderColor = Token("text-muted");
+                box.BorderWidthBottom = 3;
+                box.ContentMarginBottom = 3;
+            }
+            label.AddThemeStyleboxOverride("normal", box);
+            label.CustomMinimumSize = new Vector2(size + 12, 0);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
+            label.MouseFilter = Control.MouseFilterEnum.Ignore;
+            return label;
+        }
+
+        /// <summary>A small outlined tag, e.g. the voltage beside a station's title: "24 kV" never wraps.</summary>
+        public static Label Badge(string text)
+        {
+            var label = Bold(Label(text, FontSmall, "text", false));
+            var box = Box("panel", 1, 0, "accent-held", 1);
+            (box.ContentMarginLeft, box.ContentMarginRight) = (SpaceS, SpaceS);
+            label.AddThemeStyleboxOverride("normal", box);
+            label.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
+            label.MouseFilter = Control.MouseFilterEnum.Ignore;
+            return label;
+        }
+
+        /// <summary>A box of children one below the other.</summary>
+        public static VBoxContainer Column(int separation = SpaceS)
+        {
+            var column = new VBoxContainer
+            {
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            column.AddThemeConstantOverride("separation", separation);
+            return column;
+        }
+
+        /// <summary>
+        /// Makes a wrapping label as wide as its text, but at most <paramref name="most"/>: such a label has no width of its own.
+        /// Only for a label in the tree, when its text or the space changed.
+        /// </summary>
+        public static void FitWidth(Label label, float most)
+        {
+            var width = label.GetThemeFont("font").GetStringSize(label.Text, Godot.HorizontalAlignment.Left, -1, label.GetThemeFontSize("font_size")).X;
+            label.CustomMinimumSize = new Vector2(Math.Min(MathF.Ceiling(width) + 2, Math.Max(1, most)), 0);
+        }
+
+        /// <summary>
+        /// Gives <paramref name="scroll"/> the height of its content <paramref name="body"/>, but leaves the others of
+        /// <paramref name="column"/> their place within <paramref name="most"/>: only what does not fit scrolls.
+        /// </summary>
+        public static void FitHeight(ScrollContainer scroll, Control body, Control column, float most)
+        {
+            var others = column.GetCombinedMinimumSize().Y - scroll.GetCombinedMinimumSize().Y;
+            var height = Math.Clamp(most - others, 1, Math.Max(1, body.GetCombinedMinimumSize().Y));
+            if (!Mathf.IsEqualApprox(scroll.CustomMinimumSize.Y, height))
+            {
+                scroll.CustomMinimumSize = new Vector2(0, height);
+            }
         }
 
         /// <summary>A label in token <paramref name="token"/>, wrapping, at <paramref name="size"/>.</summary>

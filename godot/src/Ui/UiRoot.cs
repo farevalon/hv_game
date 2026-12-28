@@ -55,6 +55,7 @@ namespace HvGame.Ui
         public UiRoot()
         {
             Name = "UiRoot";
+            Theme = UiTheme.Create();
             SetAnchorsPreset(LayoutPreset.FullRect);
             MouseFilter = MouseFilterEnum.Ignore;
             _backdrop.SetAnchorsPreset(LayoutPreset.FullRect);

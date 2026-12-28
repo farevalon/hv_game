@@ -5,36 +5,32 @@ using NUnit.Framework;
 
 namespace HvGame.GodotTests
 {
-    /// <summary>T-371: the task panel's scrolling keeps the current step visible, as ui.js scrolls the task into view.</summary>
+    /// <summary>T-371, T-398: the task panel's scrolling follows the steps and keeps the briefing as long as possible.</summary>
     public class TaskScrollTests
     {
         [Test]
         public void APanelThatFitsDoesNotScroll() =>
-            Assert.That(TaskScroll.Offset(500, 480, 250, 470, 300, 320), Is.Zero);
+            Assert.That(TaskScroll.Offset(500, 480, 450, 470), Is.Zero);
 
         [Test]
-        public void ATaskThatFitsStartsAtTheTop() =>
-            Assert.That(TaskScroll.Offset(300, 700, 300, 500, 400, 420), Is.EqualTo(292));
+        public void TheBriefingStaysWhileTheNextStepFits() =>
+            Assert.That(TaskScroll.Offset(300, 700, 200, 290), Is.Zero);
 
         [Test]
-        public void ATallTaskShowsItsEndUnlessTheStepIsAbove()
+        public void TheCurrentStepIsAlwaysInside([Values(60, 150, 250, 400)] double view)
         {
-            Assert.That(TaskScroll.Offset(200, 700, 300, 690, 600, 620), Is.EqualTo(498), "the end of the task (ui.js)");
-            Assert.That(TaskScroll.Offset(200, 700, 300, 690, 400, 420), Is.EqualTo(392), "the current step first");
-        }
-
-        [Test]
-        public void TheStepIsAlwaysInside([Values(60, 150, 250, 400)] double view)
-        {
-            // Seven steps of 24 px (one of two lines) after a route of 300 px.
-            const double taskTop = 300, first = 400, content = 600;
+            // Seven steps of 24 px (one of two lines) after a briefing of 200 px.
+            const double first = 200, content = 420;
+            double Top(int i) => first + 25 * i + (i > 3 ? 25 : 0);
+            double Bottom(int i) => Top(i) + (i == 3 ? 46 : 21);
+            var last = 0.0;
             for (var i = 0; i < 7; i++)
             {
-                var (top, bottom) = (first + 25 * i, first + 25 * i + (i == 3 ? 46 : 21));
-                var offset = TaskScroll.Offset(view, content, taskTop, first + 25 * 7, top, bottom);
-                Assert.That(offset, Is.InRange(0, content - view));
-                Assert.That(top, Is.GreaterThanOrEqualTo(offset), $"step {i + 1} is not cut at the top");
-                Assert.That(bottom, Is.LessThanOrEqualTo(offset + view), $"step {i + 1} is not cut at the bottom");
+                var offset = TaskScroll.Offset(view, content, Top(i), Bottom(i < 6 ? i + 1 : i));
+                Assert.That(offset, Is.InRange(last, content - view), "it never scrolls back within a station");
+                last = offset;
+                Assert.That(Top(i), Is.GreaterThanOrEqualTo(offset), $"step {i + 1} is not cut at the top");
+                Assert.That(Bottom(i), Is.LessThanOrEqualTo(offset + view), $"step {i + 1} is not cut at the bottom");
             }
         }
     }

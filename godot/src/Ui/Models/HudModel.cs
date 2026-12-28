@@ -131,8 +131,9 @@ namespace HvGame.Ui
         internal HudModel(
             string header, bool emergency, string score, string hearts, string livesText, string caseTitle, string step,
             string runLabel, ZoneView zone, string distance, string partLabel, ClockView? clock, string handTop,
-            string handBottom, ToolBarView tools)
+            string handBottom, ToolBarView tools, string? heldId)
         {
+            HeldId = heldId;
             Header = header;
             Emergency = emergency;
             Score = score;
@@ -195,6 +196,9 @@ namespace HvGame.Ui
         /// <summary>The tool bar.</summary>
         public ToolBarView Tools { get; }
 
+        /// <summary>The held tool's item id for its picture (also above slot 9), or null.</summary>
+        public string? HeldId { get; }
+
         /// <summary>
         /// The HUD of <paramref name="game"/> now: header, score, lives and the current step from
         /// <see cref="TaskPanel.Model"/>, the distance meter from <paramref name="update"/> (the runner's
@@ -240,7 +244,8 @@ namespace HvGame.Ui
                 HudFormat.ClockOf(clock.Seconds, clock.Total, clock.Emergency),
                 handTop,
                 handBottom,
-                HudFormat.ToolBar(slots, held, Label));
+                HudFormat.ToolBar(slots, held, Label),
+                held);
         }
     }
 

@@ -260,6 +260,10 @@ namespace HvGame
                 await Seconds(1.5);
                 Save(file.Replace(".png", "-outage.png"));
             }
+            if (OS.GetCmdlineUserArgs().Contains("--text-views"))
+            {
+                await TextViews(file, world, Frames);
+            }
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);
             Save(file.Replace(".png", "-pause.png"));
