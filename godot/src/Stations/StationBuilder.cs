@@ -134,12 +134,13 @@ namespace HvGame.Stations
                 (part.Group != null ? built.Groups[part.Group] : root).AddChild(node);
                 built.Parts.TryAdd(part.Name, node);
                 node.Visible = part.Visible;
+                if (part.IsObstacle)
+                {
+                    // A hidden solid (C05's full-size panel body) pulls the camera in but lets the aim through.
+                    node.AddChild(Shapes.Collider("Collider", part.W, part.H, part.D, part.ColliderLayer));
+                }
                 switch (part.Kind)
                 {
-                    case StationPartKind.Solid:
-                        // A hidden solid (C05's full-size panel body) pulls the camera in but lets the aim through.
-                        node.AddChild(Shapes.Collider("Collider", part.W, part.H, part.D, part.ColliderLayer));
-                        break;
                     case StationPartKind.Live:
                         var liveArea = AimArea.Box(part.W, part.H, part.D);
                         liveArea.Hit = new Hit(station, null, part.Label ?? part.Name) { Live = live++ };
@@ -169,7 +170,7 @@ namespace HvGame.Stations
                 var node = built.Parts[t.Name];
                 var part = plan.Parts.First(p => p.Name == t.Name && p.Kind == StationPartKind.Target);
                 var area = AimArea.Box(Math.Max(part.W, 0.06), Math.Max(part.H, 0.06), Math.Max(part.D, 0.06));
-                if (part.Shape is StationShape.Disc or StationShape.Plane)
+                if (part.Shape is StationShape.Disc or StationShape.Plane or StationShape.Sign)
                 {
                     area.Position = new Vector3(0, -(float)Math.Max(part.H, 0.06) / 2, 0); // centred parts
                 }

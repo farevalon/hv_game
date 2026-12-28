@@ -37,6 +37,7 @@
     <Compile Include="../src/World/SitePlan.cs" Link="Game/World/SitePlan.cs" />
     <Compile Include="../src/Stations/StationPlan.cs" Link="Game/Stations/StationPlan.cs" />
     <Compile Include="../src/Stations/StationTemplates.cs" Link="Game/Stations/StationTemplates.cs" />
+    <Compile Include="../src/Stations/PoolStationTemplates.cs" Link="Game/Stations/PoolStationTemplates.cs" />
     <Compile Include="../src/Player/PlayerMotion.cs" Link="Game/Player/PlayerMotion.cs" />
     <Compile Include="../src/Player/ThirdPersonCamera.cs" Link="Game/Player/ThirdPersonCamera.cs" />
     <Compile Include="../src/Player/FootprintMover.cs" Link="Game/Player/FootprintMover.cs" />

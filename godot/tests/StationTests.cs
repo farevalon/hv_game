@@ -23,6 +23,12 @@ namespace HvGame.GodotTests
             "cabinet_24kv", "control_room", "switchgear_bay", "disconnector", "lv_panel_460", "ir_panel", "fire_cabinet",
         };
 
+        /// <summary>The station templates outside release v2.0 (T-297).</summary>
+        private static readonly string[] PoolTemplates =
+        {
+            "switchgear_ppe", "tester_bay", "ct_vt", "operating_area",
+        };
+
         private static Pool Pool => PoolLoader.LoadFile(RepoData.CasesJson);
 
         private static Case CaseOf(Pool pool, string id) =>
@@ -58,7 +64,7 @@ namespace HvGame.GodotTests
         [Test]
         public void TheReleaseTemplatesAreBuilt()
         {
-            Assert.That(StationPlan.Templates, Is.EquivalentTo(ReleaseTemplates));
+            Assert.That(StationPlan.Templates, Is.EquivalentTo(ReleaseTemplates.Concat(PoolTemplates)));
             var pool = Pool;
             var release = pool.Releases!["v2.0"];
             foreach (var id in release.Cases.Concat(release.Emergencies))
@@ -204,14 +210,14 @@ namespace HvGame.GodotTests
             // T-296 review: C05's hidden full-size panel body stays an obstacle (footprint) and pulls the camera in,
             // but its collider must not stop the aim ray at its front face before the busbars (v1 never raycasts it).
             var pool = Pool;
-            foreach (var template in ReleaseTemplates)
+            foreach (var template in StationPlan.Templates)
             {
                 var kase = pool.Cases.Cast<Case>().Concat(pool.Emergencies).First(c => c.Station == template);
                 var plan = StationPlan.For(kase, kase is Emergency ? pool.Layout.EmergencySlot : pool.Layout.Slots[0]);
                 foreach (var part in plan.Parts)
                 {
-                    var expected = part.Kind != StationPartKind.Solid ? PhysicsLayers.None
-                        : part.Visible ? PhysicsLayers.Solid : PhysicsLayers.CameraOnly;
+                    var expected = part.Kind != StationPartKind.Solid && !part.Blocks ? PhysicsLayers.None
+                        : part.Visible && !part.Blocks ? PhysicsLayers.Solid : PhysicsLayers.CameraOnly;
                     Assert.That(part.ColliderLayer, Is.EqualTo(expected), $"{template}: {part.Name}");
                     Assert.That(part.ColliderLayer & PhysicsLayers.Aim, Is.Zero, "aim areas are not colliders");
                 }
@@ -238,11 +244,12 @@ namespace HvGame.GodotTests
             }
         }
 
-        [Test]
-        public void TheDisconnectorLadderStandsWhereC02Climbs()
+        [TestCase("C02")]
+        [TestCase("C09")]
+        public void TheLadderStandsWhereTheCaseClimbs(string id)
         {
             var pool = Pool;
-            var kase = CaseOf(pool, "C02");
+            var kase = CaseOf(pool, id);
             var plan = StationPlan.For(kase, pool.Layout.Slots[2]);
             var ladder = plan.Ladders.Single();
             Assert.That(ladder.Name, Is.EqualTo("ladder"));
@@ -251,6 +258,27 @@ namespace HvGame.GodotTests
             Assert.That(plan.Data().Stands!.ContainsKey("ladder"), Is.True);
             var target = plan.Targets.Single(t => t.Name == "ladder");
             Assert.That(target.Point.Y, Is.EqualTo(StationPlan.LadderTargetY));
+        }
+
+        [Test]
+        public void C04sLockerIsATargetThatBlocksThePlayer()
+        {
+            var pool = Pool;
+            var plan = StationPlan.For(CaseOf(pool, "C04"), pool.Layout.Slots[2]);
+            var locker = plan.Parts.Single(p => p.Name == "locker");
+            Assert.That(locker.Kind, Is.EqualTo(StationPartKind.Target));
+            Assert.That(plan.Obstacles().Count(), Is.EqualTo(3), "two panels and the locker (stations.js s.obstacles)");
+            Assert.That(plan.Obstacles(), Has.Some.Matches<Box>(b => b.Min.X == plan.WorldBox(locker).Min.X));
+        }
+
+        [Test]
+        public void ShortingC03sSecondariesShowsTheLinksAndTakesTheMeterOff()
+        {
+            var pool = Pool;
+            var plan = StationPlan.For(CaseOf(pool, "C03"), pool.Layout.Slots[2]);
+            Assert.That(plan.Parts.Single(p => p.Name == "Shorting links").Visible, Is.False);
+            Assert.That(plan.ApplyEffect("terminal_box").Select(e => (e.Node, e.Visible)),
+                Is.EquivalentTo(new (string, bool?)[] { ("Shorting links", true), ("Meter", false) }));
         }
 
         [Test]
@@ -268,9 +296,9 @@ namespace HvGame.GodotTests
         public void UnbuiltTemplatesSayWhichTaskBuildsThem()
         {
             var pool = Pool;
-            var c03 = CaseOf(pool, "C03");
-            var error = Assert.Throws<NotSupportedException>(() => StationPlan.For(c03, pool.Layout.Slots[0]));
-            Assert.That(error!.Message, Does.Contain("ct_vt").And.Contain("T-297"));
+            var c12 = CaseOf(pool, "C12");
+            var error = Assert.Throws<NotSupportedException>(() => StationPlan.For(c12, pool.Layout.Slots[0]));
+            Assert.That(error!.Message, Does.Contain("ir_disconnector").And.Contain("T-297"));
         }
     }
 }

@@ -120,18 +120,24 @@ namespace HvGame.Stations
         /// <summary>A live part's <c>coveredBy</c> step target (C05's insulating covers), else null.</summary>
         public string? CoveredBy { get; internal set; }
 
+        /// <summary>True for a target mesh that also blocks the player (stations.js pushes it to <c>s.obstacles</c>: C04's locker).</summary>
+        public bool Blocks { get; internal set; }
+
+        /// <summary>True if the part's footprint stops the player.</summary>
+        public bool IsObstacle => Kind == StationPartKind.Solid || Blocks;
+
         /// <summary>Shown at build time (stations.js sets <c>visible = false</c> on hidden parts).</summary>
         public bool Visible { get; internal set; } = true;
 
         /// <summary>
         /// The physics layer of the part's collider: <see cref="PhysicsLayers.Solid"/> for a visible solid part,
         /// <see cref="PhysicsLayers.CameraOnly"/> for a hidden one (C05's open-panel body: it must not stop the aim
-        /// ray before the busbars; v1 never raycasts it), none for the other kinds (targets, live parts and the screen
-        /// get aim areas instead).
+        /// ray before the busbars; v1 never raycasts it) and for a target that blocks (its aim area answers the ray),
+        /// none for the other parts (targets, live parts and the screen get aim areas instead).
         /// </summary>
         public uint ColliderLayer =>
-            Kind != StationPartKind.Solid ? PhysicsLayers.None
-            : Visible ? PhysicsLayers.Solid
+            !IsObstacle ? PhysicsLayers.None
+            : Visible && !Blocks ? PhysicsLayers.Solid
             : PhysicsLayers.CameraOnly;
 
         /// <summary>The text of a sign.</summary>
@@ -294,7 +300,7 @@ namespace HvGame.Stations
         private readonly Dictionary<string, (double X, double Y, double Z)> _groupAt =
             new Dictionary<string, (double X, double Y, double Z)>();
 
-        // The station templates of release v2.0 (docs/godot-v3-plan.md); the others follow in T-297.
+        // Every station of schema.py: release v2.0's in StationTemplates (T-296), the others in PoolStationTemplates (T-297).
         private static readonly Dictionary<string, Action<StationPlan>> Builders =
             new Dictionary<string, Action<StationPlan>>
             {
@@ -305,6 +311,10 @@ namespace HvGame.Stations
                 ["switchgear_bay"] = StationTemplates.SwitchgearBay,
                 ["fire_cabinet"] = StationTemplates.FireCabinet,
                 ["control_room"] = StationTemplates.ControlRoom,
+                ["switchgear_ppe"] = PoolStationTemplates.SwitchgearPpe,
+                ["tester_bay"] = PoolStationTemplates.TesterBay,
+                ["ct_vt"] = PoolStationTemplates.CtVt,
+                ["operating_area"] = PoolStationTemplates.OperatingArea,
             };
 
         private StationPlan(Case kase, Slot slot)
@@ -418,7 +428,7 @@ namespace HvGame.Stations
         }
 
         /// <summary>The footprints that stop the player now (the solid parts, a moved barrier at its new place).</summary>
-        public IEnumerable<Box> Obstacles() => _parts.Where(p => p.Kind == StationPartKind.Solid).Select(WorldBox);
+        public IEnumerable<Box> Obstacles() => _parts.Where(p => p.IsObstacle).Select(WorldBox);
 
         /// <summary>
         /// Runs the effects of the step on <paramref name="target"/> on the plan's state (group positions) and returns
@@ -511,6 +521,9 @@ namespace HvGame.Stations
             return t;
         }
 
+        /// <summary>The one part named <paramref name="name"/>, to set more on it while building.</summary>
+        internal StationPart PartNamed(string name) => _parts.Single(p => p.Name == name);
+
         /// <summary>An empty target (stations.js' <c>new THREE.Object3D()</c>) at a point.</summary>
         internal StationTarget TargetPoint(string name, double x, double y, double z)
         {
@@ -529,10 +542,10 @@ namespace HvGame.Stations
             sign.Rotation = (0, rotY, 0);
         }
 
-        /// <summary>stations.js:40 <c>infoBoard</c>: a 0.6 × 0.4 m text board centred at (x, y, z).</summary>
-        internal void InfoBoard(string text, double x, double y, double z, double rotY = 0)
+        /// <summary>stations.js:40 <c>infoBoard</c>: a text board (0.6 × 0.4 m unless scaled) centred at (x, y, z).</summary>
+        internal void InfoBoard(string text, double x, double y, double z, double rotY = 0, double w = 0.6, double h = 0.4)
         {
-            var board = Add("Board " + text.Replace('\n', ' '), StationPartKind.Detail, Look.Thermogram, 0.6, 0.4, 0.01,
+            var board = Add("Board " + text.Replace('\n', ' '), StationPartKind.Detail, Look.Thermogram, w, h, 0.01,
                 x, y, z, StationShape.Sign);
             board.Text = text;
             board.Rotation = (0, rotY, 0);

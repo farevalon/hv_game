@@ -91,7 +91,7 @@ namespace HvGame.Stations
         /// body. Open: a hollow cabinet with three live busbars 0.08 m behind the front; the invisible full-size body
         /// stays the obstacle (and is not aimable).
         /// </summary>
-        private static void LvPanel(StationPlan s, string label, double x, bool open = true, double width = 1.6)
+        internal static void LvPanel(StationPlan s, string label, double x, bool open = true, double width = 1.6)
         {
             var body = s.Add($"{label} panel", Solid, Look.Cabinet, width, 2.0, 0.5, x, 0, -0.25);
             if (open)
