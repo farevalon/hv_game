@@ -181,6 +181,62 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void AKeyHeldThroughTheSequenceDoesNotWalkAfterTheRespawn() // T-388
+        {
+            var run = Run();
+            var actions = new GameActions(run);
+            var respawned = false;
+            run.Game.On("respawn", _ => respawned = true);
+            var c01 = run.RouteStations[1]!;
+            var approach = run.Game.Stations[1].Approach;
+            (actions.Mover.X, actions.Mover.Z) = (approach.X, approach.Z);
+            Face(actions, c01.Slot.X, c01.Slot.Z);
+            var walk = new ActionFrame { Forward = 1 };
+            for (var i = 0; i < 400 && !respawned; i++)
+            {
+                actions.Step(walk, 0.05, null);
+            }
+            Assert.That(respawned, Is.True);
+            var (x, z) = (actions.X, actions.Z);
+            for (var i = 0; i < 40; i++)
+            {
+                actions.Step(walk, 0.05, null);
+            }
+            Assert.That((actions.X, actions.Z), Is.EqualTo((x, z)), "W is still held");
+            Assert.That(run.Game.Dying, Is.False);
+            actions.Step(new ActionFrame { Forward = 1, Strafe = 1 }, 0.05, null);
+            Assert.That((actions.X, actions.Z), Is.Not.EqualTo((x, z)), "another key, pressed after the respawn, walks");
+            (x, z) = (actions.X, actions.Z);
+            actions.Step(new ActionFrame(), 0.05, null);
+            actions.Step(walk, 0.05, null);
+            Assert.That((actions.X, actions.Z), Is.Not.EqualTo((x, z)), "W pressed again walks");
+        }
+
+        [Test]
+        public void NobodyWalksBetweenTheLastStepAndTheNextStation() // T-388
+        {
+            var run = Run();
+            var actions = new GameActions(run) { Blocks = () => false }; // the summary is not open yet
+            var game = run.Game;
+            var walk = new ActionFrame { Forward = 1 };
+            while (true)
+            {
+                (actions.Mover.X, actions.Mover.Z) = (run.Spawn.X, run.Spawn.Z);
+                actions.Yaw = run.Spawn.Yaw;
+                actions.Step(walk, 0.05, null);
+                Assert.That(actions.Speed, Is.GreaterThan(0), $"station {game.CaseIndex}: the controls are back");
+                game.Outage(); // ends the entry: caseDone
+                actions.Step(walk, 0.05, null);
+                Assert.That(actions.Speed, Is.Zero, $"station {game.CaseIndex}: waiting for the summary");
+                game.NextCase(); // the summary's button; also into the emergency
+                if (game.Finished)
+                {
+                    break; // the report follows
+                }
+            }
+        }
+
+        [Test]
         public void EAndNumbersGoToTheUiOnlyWhileADialogIsOpen()
         {
             var run = Run();

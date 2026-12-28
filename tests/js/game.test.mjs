@@ -428,7 +428,9 @@ test("the emergency follows the route stations and has its own countdown", () =>
   const expected = pool.timing.emergency_base_s + pool.timing.emergency_per_step_s * emergency.steps.length;
   assert.equal(game.emergencyTimeTotal, expected);
   finishCurrentCase(game);
+  assert.equal(game.paused, true); // main.js: nobody walks until the summary's button
   game.nextCase();
+  assert.equal(game.paused, false); // the controls come back, also into the emergency
   assert.ok(events.some(([name]) => name === "emergency"));
   assert.equal(game.clock.emergency, true);
   const routeBefore = game.routeTime;

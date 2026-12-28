@@ -485,7 +485,7 @@ async function main() {
       controls.pitch = 0;
       player.reset();
       Object.assign(controls.effect, { shake: 0, roll: 0, drop: 0, pullOut: 0, pitch: 0 });
-      controls.frozen = false;
+      controls.unfreeze(); // a key held through it must not walk back into the danger
       death = null;
       fadeIn = FADE_S;
     })
@@ -736,6 +736,7 @@ async function main() {
     const dt = Math.min(clock.getDelta(), 0.1);
     if (death) animateDeath(dt);
     else if (fadeIn > 0) hud.fade((fadeIn = Math.max(0, fadeIn - dt)) / FADE_S);
+    controls.halted = game.paused; // from a station's last step to the next one: the summary opens 0.9 s later
     controls.update(dt);
     player.update(dt, controls.speed);
     lightning.update(dt);

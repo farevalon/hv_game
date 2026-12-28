@@ -183,3 +183,42 @@ test("no dialog lets the worker walk on, and a held key does not act when it clo
   assert.match(main, /ui\.onShow = \(\) => controls\.stop\(\);/);
   assert.match(main, /if \(e\.repeat\) return;/);
 });
+
+test("a key held through an electrocution or burn does not walk after the respawn (T-388)", () => {
+  const { controls } = setup();
+  const key = (type, repeat = false) => (handlers[type] ?? []).forEach((fn) => fn({ code: "KeyW", key: "w", repeat }));
+  const walked = () => {
+    const { x, z } = controls.position;
+    for (let i = 0; i < 30; i++) controls.update(1 / 60);
+    return Math.hypot(controls.position.x - x, controls.position.z - z);
+  };
+  controls.enabled = true;
+  for (const during of [false, true]) {
+    controls.teleport(0, 0);
+    if (!during) key("keydown");
+    controls.frozen = true;
+    if (during) key("keydown"); // pressed while the worker lies on the ground
+    assert.equal(walked(), 0);
+    controls.unfreeze();
+    key("keydown", true);
+    assert.equal(walked(), 0, "still held");
+    key("keyup");
+    key("keydown");
+    assert.ok(walked() > 0.5, "pressed again");
+    key("keyup");
+  }
+  // Between a station's last step and its summary.
+  controls.teleport(0, 0);
+  key("keydown");
+  controls.halted = true;
+  assert.equal(walked(), 0);
+  controls.halted = false;
+  assert.ok(walked() > 0.5, "the controls come back");
+});
+
+test("main.js: the respawn forgets the keys, and nobody walks while the rules are paused (T-388)", () => {
+  const main = readFileSync(new URL("../../web/js/main.js", import.meta.url), "utf8");
+  const respawn = main.slice(main.indexOf('.on("respawn"'), main.indexOf('.on("climb"'));
+  assert.match(respawn, /controls\.unfreeze\(\);/);
+  assert.match(main, /controls\.halted = game\.paused;[^\n]*\n\s*controls\.update\(dt\);/);
+});
