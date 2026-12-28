@@ -19,8 +19,8 @@ plays release `v2.0` of the case pool: cases C01, C02, C05, C06, C07, C11 and em
   overlays* (screen space, flat screen only, with a VR fallback noted per screen): start, briefing, settings,
   pause, help, inventory, question, summary, report, SCADA full-screen, task panel.
 - **Reference resolution 1366 × 768**, scaled down to 1024 × 576 (the smallest supported flat-screen size).
-  Mobile (version 3, T-177) is kept possible, not designed: landscape only, tap targets of at least 44 px, safe
-  areas.
+  Mobile (T-177, a [later version](future-features.md#mobile-and-touch)) is kept possible, not designed: landscape
+  only, tap targets of at least 44 px, safe areas.
 - **Colour is never the only signal**: every zone and state has a colour from the Okabe-Ito palette *and* a
   pattern or symbol *and* text.
 
@@ -741,9 +741,9 @@ HUD and UI icons (`UI_ICON_IDS`):
 | `view_third` | third-person view is on | status panel, top right | same; Settings |
 | `sound_on` | sound on | status panel | same; Settings |
 | `sound_off` | sound off (greyed) | status panel | same; Settings |
-| `pause` | pause | not drawn | Pause title, mobile pause button (v3) |
-| `inventory` | inventory | not drawn | Inventory title, mobile button (v3) |
-| `interact` | act on the aimed object | not drawn | aim prompt in VR and on touch (v3) |
+| `pause` | pause | not drawn | Pause title, mobile pause button (later) |
+| `inventory` | inventory | not drawn | Inventory title, mobile button (later) |
+| `interact` | act on the aimed object | not drawn | aim prompt in VR and on touch (later) |
 | `lives` | a life (heart) | task panel header | task panel, legend, briefing |
 | `clock` | route clock | task panel header | task panel, HUD clock, briefing |
 | `warning` | warning (triangle) | not drawn | vicinity zone mark, warning messages |
@@ -844,7 +844,7 @@ for 1024 × 576), one controller per screen, and one `UiRouter` that shows one o
 - The crosshair is replaced by the controller ray; the death flash must respect VR comfort (no camera shake or
   roll in VR, only the fade).
 
-## Mobile notes (version 3, T-177)
+## Mobile notes (later version, T-177)
 
 Not designed yet; this page keeps it possible:
 
