@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine.UIElements;
 
 namespace HvGame.Game
@@ -12,7 +13,8 @@ namespace HvGame.Game
     /// releases it on Esc itself); not while dying, after the run or over another panel. While open play stops
     /// (<see cref="Open"/>: the clocks pause). It shows the run, the current task, goal and step with the stopped clocks
     /// (<see cref="PauseModel"/>), Resume, Restart this route and New random route (both behind a confirmation whose
-    /// No is focused first; Yes reloads Boot with <see cref="RunOptions.QueryFor"/>), the "Reduce flashing" checkbox
+    /// No is focused first; Yes reloads Boot with <see cref="RunOptions.QueryFor"/>), in the desktop player also Quit
+    /// (asks the same way), the "Reduce flashing" checkbox
     /// (<see cref="ElectrocutionPanel.ReduceFlash"/>) and how to play (<see cref="HowToPlay.Controls"/>).
     /// Focus (decision 12): Resume first, Tab in reading order; Esc (UI Cancel, gamepad B) closes the confirmation, or
     /// else resumes, never in the frame that opened it. Styles in UI/Pause/Pause.uss. Registered in
@@ -60,6 +62,9 @@ namespace HvGame.Game
         /// <summary>New random route (asks first).</summary>
         public Button? NewRouteButton { get; private set; }
 
+        /// <summary>Quit (asks first); only in the desktop player, else null.</summary>
+        public Button? QuitButton { get; private set; }
+
         /// <summary>The confirmation's Yes.</summary>
         public Button? YesButton { get; private set; }
 
@@ -96,6 +101,9 @@ namespace HvGame.Game
             ResumeButton = OverlayParts.Button(_actions, "pause-resume", "Resume", Resume);
             RestartButton = OverlayParts.Button(_actions, "pause-restart", "Restart this route", () => Ask("restart"));
             NewRouteButton = OverlayParts.Button(_actions, "pause-new", "New random route", () => Ask("new"));
+            QuitButton = DesktopApp.IsDesktop
+                ? OverlayParts.Button(_actions, "pause-quit", "Quit", () => Ask("quit"))
+                : null;
             _confirm = OverlayParts.Box(main, "pause-confirm", "pause-confirm");
             _confirmText = OverlayParts.Text(_confirm, "pause-confirm-text", "pause-line");
             var answers = OverlayParts.Box(_confirm, "pause-confirm-answers", "pause-actions");
@@ -110,7 +118,7 @@ namespace HvGame.Game
             var help = OverlayParts.Box(columns, "pause-help", "pause-help");
             OverlayParts.Text(help, "pause-help-heading", "pause-help-heading", "How to play");
             var lines = new List<string>();
-            foreach (var control in HowToPlay.Controls)
+            foreach (var control in DesktopApp.IsDesktop ? HowToPlay.Controls.Concat(DesktopApp.Controls) : HowToPlay.Controls)
             {
                 var row = OverlayParts.Box(help, "", "pause-key-row");
                 foreach (var key in control.Keys)
@@ -206,17 +214,23 @@ namespace HvGame.Game
             UnityEngine.Debug.Log(ResumeLine);
         }
 
-        /// <summary>Asks before a restart (<c>restart</c>) or a new random route (<c>new</c>); No is focused.</summary>
+        /// <summary>
+        /// Asks before a restart (<c>restart</c>), a new random route (<c>new</c>) or the end of the program
+        /// (<c>quit</c>); No is focused.
+        /// </summary>
         public void Ask(string kind)
         {
             if (!Open || _confirmText == null || YesButton == null)
             {
                 return;
             }
-            var restart = kind == "restart";
-            _confirmKind = restart ? "restart" : "new";
-            _confirmText.text = restart ? PauseModel.RestartQuestion : PauseModel.NewRouteQuestion;
-            YesButton.text = restart ? "Yes, restart this route" : "Yes, new random route";
+            _confirmKind = kind == "restart" || kind == "quit" ? kind : "new";
+            (_confirmText.text, YesButton.text) = _confirmKind switch
+            {
+                "restart" => (PauseModel.RestartQuestion, "Yes, restart this route"),
+                "quit" => (PauseModel.QuitQuestion, "Yes, quit"),
+                _ => (PauseModel.NewRouteQuestion, "Yes, new random route"),
+            };
             OverlayParts.Show(_actions, false);
             OverlayParts.Show(_confirm, true);
             NoButton?.Focus(); // the safe answer first
@@ -225,7 +239,7 @@ namespace HvGame.Game
         /// <summary>Closes the confirmation and focuses the button that asked.</summary>
         public void CancelConfirm()
         {
-            var from = _confirmKind == "new" ? NewRouteButton : RestartButton;
+            var from = _confirmKind == "new" ? NewRouteButton : _confirmKind == "quit" ? QuitButton : RestartButton;
             var was = _confirmKind != null;
             _confirmKind = null;
             OverlayParts.Show(_confirm, false);
@@ -236,13 +250,18 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>Yes: reloads Boot with the same seed (restart) or a new random seed (new route).</summary>
+        /// <summary>Yes: reloads Boot with the same seed (restart) or a new random seed (new route), or ends the program.</summary>
         public void ConfirmYes()
         {
             var runner = _runner;
             var game = runner?.Game;
             if (!Open || _confirmKind == null || runner == null || game == null)
             {
+                return;
+            }
+            if (_confirmKind == "quit")
+            {
+                DesktopApp.Quit();
                 return;
             }
             var options = runner.Run?.Options ?? new RunOptions(game.Seed, RunOptions.DefaultRelease, true, false);

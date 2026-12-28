@@ -950,6 +950,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "ToggleFullScreen",
+                    "type": "Button",
+                    "id": "7afb0289-1add-453a-bf7f-8fb5e52614b1",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -1456,6 +1465,17 @@
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
                     "action": "Answer4",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b193eed7-4403-4eaf-bf88-43dca9af3d09",
+                    "path": "<Keyboard>/f11",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "ToggleFullScreen",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

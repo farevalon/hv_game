@@ -7,13 +7,15 @@ namespace HvGame.Game
 {
     /// <summary>
     /// The seed and release of a run, read from the page address (<c>?seed=&amp;release=</c>) like /play/ does
-    /// (web/js/main.js). No rules here: the draw itself is <c>HvGame.Rules.Selection.SelectRun</c>.
+    /// (web/js/main.js), or from the desktop player's command line (<c>--seed= --release=</c>, version 4), which draws
+    /// from <see cref="DefaultRelease"/> without a release and from the whole pool with an empty one, as version 3.
+    /// No rules here: the draw itself is <c>HvGame.Rules.Selection.SelectRun</c>.
     /// </summary>
     public sealed class RunOptions
     {
         /// <summary>
-        /// The release version 2.0 plays when the address names none (the only place this value lives; T-199 switches
-        /// it to the whole pool).
+        /// The release the desktop player draws from when none is named; the web build shows it only as the release
+        /// that would be drawn (the only place this value lives; T-199 switches it to the whole pool).
         /// </summary>
         public const string DefaultRelease = "v2.0";
 
@@ -27,18 +29,22 @@ namespace HvGame.Game
         /// <param name="releaseFromAddress">
         /// Whether the address named the release; false plays <see cref="SliceRoute"/> instead of the draw.
         /// </param>
-        public RunOptions(long seed, string release, bool seedFromAddress, bool releaseFromAddress = true)
+        /// <param name="desktop">Whether the desktop player reads them (<see cref="Desktop"/>).</param>
+        public RunOptions(long seed, string release, bool seedFromAddress, bool releaseFromAddress = true, bool desktop = false)
         {
             Seed = seed;
             Release = release;
             SeedFromAddress = seedFromAddress;
             ReleaseFromAddress = releaseFromAddress;
+            Desktop = desktop;
         }
 
         /// <summary>The run's seed.</summary>
         public long Seed { get; }
 
-        /// <summary>The release subset to draw from (never null or empty; unknown names are reported by Boot).</summary>
+        /// <summary>
+        /// The release subset to draw from (unknown names are reported by Boot); "" only for <see cref="WholePool"/>.
+        /// </summary>
         public string Release { get; }
 
         /// <summary>True when the seed came from <c>?seed=</c>, false when it was drawn at random.</summary>
@@ -47,11 +53,20 @@ namespace HvGame.Game
         /// <summary>True when <c>?release=</c> named a release (drawn with the seed), false for the default.</summary>
         public bool ReleaseFromAddress { get; }
 
+        /// <summary>True for the native desktop player (version 4, T-412), which never plays the slice.</summary>
+        public bool Desktop { get; }
+
         /// <summary>
         /// True when the run plays the fixed <see cref="SliceRoute"/> (version 2.0.0: no release in the address);
         /// the seed is still read and shown.
         /// </summary>
-        public bool PlaysSlice => !ReleaseFromAddress;
+        public bool PlaysSlice => !ReleaseFromAddress && !Desktop;
+
+        /// <summary>True when the desktop player draws from the whole pool (an empty <c>--release=</c>).</summary>
+        public bool WholePool => Desktop && ReleaseFromAddress && Release.Length == 0;
+
+        /// <summary>What the run is drawn from, for labels and the log: the slice's name, "whole pool" or "release R".</summary>
+        public string SourceName => PlaysSlice ? SliceRoute.Name : WholePool ? "whole pool" : $"release {Release}";
 
         /// <summary>
         /// The query that plays this run again with <paramref name="seed"/> (T-96: Restart, Replay, New random route):
@@ -68,14 +83,15 @@ namespace HvGame.Game
         /// integer of the value (JavaScript <c>parseInt</c>) if it is &gt;= 0, else <paramref name="newSeed"/>. An absent
         /// or empty <c>release</c> means <see cref="DefaultRelease"/> and plays the slice (<see cref="PlaysSlice"/>); any
         /// other value is kept as written and drawn, so an unknown name reaches the selection and is reported, never
-        /// replaced.
+        /// replaced. With <paramref name="desktop"/> an absent release draws from <see cref="DefaultRelease"/> and an
+        /// empty one from the whole pool (<see cref="WholePool"/>).
         /// </summary>
-        public static RunOptions FromUrl(string? url, Func<long> newSeed)
+        public static RunOptions FromUrl(string? url, Func<long> newSeed, bool desktop = false)
         {
             var query = ParseQuery(url);
             var seed = query.TryGetValue("seed", out var seedText) ? ParseSeed(seedText) : null;
-            var named = query.TryGetValue("release", out var releaseText) && releaseText.Length > 0;
-            return new RunOptions(seed ?? newSeed(), named ? releaseText : DefaultRelease, seed.HasValue, named);
+            var named = query.TryGetValue("release", out var releaseText) && (desktop || releaseText.Length > 0);
+            return new RunOptions(seed ?? newSeed(), named ? releaseText! : DefaultRelease, seed.HasValue, named, desktop);
         }
 
         /// <summary>The first value of each query parameter, decoded like <c>URLSearchParams</c> (+ is a space).</summary>

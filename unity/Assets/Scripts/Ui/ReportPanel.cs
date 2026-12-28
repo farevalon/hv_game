@@ -50,6 +50,9 @@ namespace HvGame.Game
         /// <summary>Copy seed.</summary>
         public Button? CopyButton { get; private set; }
 
+        /// <summary>Quit; only in the desktop player, else null (T-411).</summary>
+        public Button? QuitButton { get; private set; }
+
         /// <summary>The verdict line shown.</summary>
         public string VerdictText => _verdict?.text ?? "";
 
@@ -88,6 +91,7 @@ namespace HvGame.Game
             ReplayButton = OverlayParts.Button(actions, "report-replay", "Replay this route", Replay);
             NewRouteButton = OverlayParts.Button(actions, "report-new", "New random route", NewRoute);
             CopyButton = OverlayParts.Button(actions, "report-copy", "Copy seed", CopySeed);
+            QuitButton = DesktopApp.IsDesktop ? OverlayParts.Button(actions, "report-quit", "Quit", () => DesktopApp.Quit()) : null;
             _copyStatus = OverlayParts.Text(card, "report-copy-status", "report-copy-status");
             container.Add(_root); // add, never clear
 
