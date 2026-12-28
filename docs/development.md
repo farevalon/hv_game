@@ -77,6 +77,9 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   with it. One deliberate difference: the signs in the middle of the three plain fence sides stand 5 cm instead of 3 cm in
   front of the fence line, because v1's fence post shows through their text.
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
+- Pictures of tools and PPE in version 3 (T-396): `godot/src/Ui/Models/Pictograms.cs` holds one SVG drawing per pool item; a new item
+  needs one (`PictogramTests`). A sheet of all, to look at (from `godot/`):
+  `HVGAME_ICON_SHEET=/tmp/icons.svg dotnet test tests --filter ContactSheet`.
 - Icon preview (developer page, not linked from the game): `web/icons-preview.html` draws every icon of
   `web/js/icons.js` on light and dark backgrounds, to check them by eye. Open it at
   `http://localhost:8000/icons-preview.html` while `uv run python main.py` runs; on GitHub Pages it is

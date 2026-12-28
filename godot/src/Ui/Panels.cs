@@ -349,7 +349,7 @@ namespace HvGame.Ui
         {
             var border = card.Unsuitable ? "zone-live" : card.On ? "zone-safe" : "text-muted";
             AddThemeStyleboxOverride("normal", UiTheme.Box("panel", 1, UiTheme.SpaceS, border, card.On || card.Unsuitable ? 3 : 1));
-            _icon.Set(card.Id, card.Unsuitable, true);
+            _icon.Set(card.Id, card.Unsuitable);
             _mark.Text = card.Unsuitable ? card.Warning : card.State;
             UiTheme.Style(_mark, card.Unsuitable ? "inventory--unsuitable" : card.On ? "inventory--on" : "inventory--off");
             _reason.Text = card.Reason;

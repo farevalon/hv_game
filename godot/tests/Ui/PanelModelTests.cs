@@ -76,22 +76,8 @@ namespace HvGame.GodotTests
             Assert.That(model.TabCaption(InventoryModel.Ppe), Is.EqualTo("PPE (1 on)"));
             foreach (var card in model.PpeCards.Concat(model.ToolCards))
             {
-                Assert.That(Pictograms.Items.ContainsKey(card.Id), Is.True, $"a pictogram for {card.Id}");
+                Assert.That(Pictograms.Has(card.Id), Is.True, $"a pictogram for {card.Id}");
             }
-        }
-
-        [Test]
-        public void PictogramsUseIconColoursAndAFallback()
-        {
-            foreach (var (id, p) in Pictograms.Items)
-            {
-                Assert.That(Palette.Icon.ContainsKey(p.Main), Is.True, id);
-                Assert.That(Palette.Icon.ContainsKey(p.Accent), Is.True, id);
-                Assert.That(p.Shape, Is.Not.EqualTo(PictogramShape.Unknown), id);
-            }
-            Assert.That(Pictograms.For("no_such_item").Shape, Is.EqualTo(PictogramShape.Unknown));
-            Assert.That(Pictograms.For(null).Mark, Is.EqualTo("?"));
-            Assert.That(Palette.Token(Pictograms.StrikeToken), Is.EqualTo("#D55E00"));
         }
 
         [Test]
