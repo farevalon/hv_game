@@ -12,7 +12,7 @@ namespace HvGame.Game
     /// <summary>
     /// The world of a run on the scene data (T-416): the site and the stations where they are now, in the order of
     /// <c>Game.Cases</c>, and what the rules' events change in them. In the pool's axes. No GameObjects, so
-    /// <c>dotnet test rules</c> plays whole runs on it; <c>SceneBuilder</c> shows it.
+    /// <c>dotnet test rules</c> plays whole runs on it; <c>SceneView</c> shows it.
     /// </summary>
     public sealed class SceneRun
     {

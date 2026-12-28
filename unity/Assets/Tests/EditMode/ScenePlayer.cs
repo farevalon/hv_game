@@ -26,13 +26,14 @@ namespace HvGame.Tests
         private readonly FootprintMover _mover;
         private readonly List<(SceneBody Body, AimCandidate What)> _bodies;
 
-        public ScenePlayer(RunPlan plan, Func<Point3, Point3, IEnumerable<AimCandidate>> cast, Action<int>? changed = null)
+        /// <param name="limit">The movement limit, or null for the game's; a wider one shows whether the fence stops the player.</param>
+        public ScenePlayer(RunPlan plan, Func<Point3, Point3, IEnumerable<AimCandidate>> cast, Action<int>? changed = null, double? limit = null)
         {
             _plan = plan;
             _cast = cast;
             _game = plan.Game;
             var scene = plan.Scene!;
-            _mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { X = plan.Spawn.X, Z = plan.Spawn.Z, Obstacles = scene.Obstacles() };
+            _mover = new FootprintMover(limit ?? PlayerMotion.Limit(plan.Layout.AreaM)) { X = plan.Spawn.X, Z = plan.Spawn.Z, Obstacles = scene.Obstacles() };
             Heading = plan.Axes.Heading(plan.Spawn.Yaw);
             _bodies = SceneBody.Of(scene.Site).Select(b => (b, SceneAiming.Of(b, null)))
                 .Concat(scene.Stations.SelectMany((s, i) => SceneBody.Of(s).Select(b => (b, SceneAiming.Of(b, i))))).ToList();
@@ -53,7 +54,11 @@ namespace HvGame.Tests
                         (_mover.X, _mover.Z) = (info.X, info.Z);
                         break;
                     case "electrocuted":
-                        Assert.Fail($"electrocuted at {_game.Kase?.Id}");
+                        if (!MayBeStruck)
+                        {
+                            Assert.Fail($"electrocuted at {_game.Kase?.Id}");
+                        }
+                        Struck = e.Arg<ElectrocutionInfo>(0);
                         break;
                 }
             };
@@ -65,6 +70,46 @@ namespace HvGame.Tests
 
         /// <summary>The heading in Unity's axes, as the player's transform has it.</summary>
         public float Heading { get; set; }
+
+        /// <summary>The test wants an electrocution; else one fails it.</summary>
+        public bool MayBeStruck { get; set; }
+
+        /// <summary>The last electrocution.</summary>
+        public ElectrocutionInfo? Struck { get; private set; }
+
+        /// <summary>An obstacle stopped the last step.</summary>
+        public bool Bumped => _mover.Bumped;
+
+        public void Place(double x, double z) => (_mover.X, _mover.Z) = (x, z);
+
+        /// <summary>Free places around (x, z), the nearest first, outside every live working zone.</summary>
+        public IEnumerable<FloorPoint> FreeAround(double x, double z) =>
+            from r in Enumerable.Range(1, 30)
+            from k in Enumerable.Range(0, 36)
+            let at = new FloorPoint(x + 0.05 * r * Math.Cos(k * Math.PI / 18), z + 0.05 * r * Math.Sin(k * Math.PI / 18))
+            where _mover.IsFree(at.X, at.Z) && _game.VerdictAt(at.X, at.Z) != Verdict.ViolationLiveZone
+            select at;
+
+        /// <summary>
+        /// Walks towards (x, z) of the pool as <c>GameRunner</c> lets a player walk: the rules see the feet and whether an obstacle stopped them.
+        /// Ends with an electrocution or after <paramref name="seconds"/>.
+        /// </summary>
+        public void WalkTowards(double x, double z, double seconds)
+        {
+            Struck = null;
+            for (var t = 0.0; t < seconds && Struck == null; t += 0.02)
+            {
+                Heading = _plan.Axes.Heading((float)Math.Atan2(x - X, z - Z));
+                Walk(0.02f);
+                _game.Update(0.02, X, Z, _mover.Bumped);
+            }
+        }
+
+        /// <summary>Looks at a place of the pool and presses E.</summary>
+        public void PressEAt(Point3 at) => _game.InteractWith(Aiming.HitFor(_game, Look(SceneAxes.Point(at))), X, Z);
+
+        /// <summary>What E would do on a place of the pool.</summary>
+        public GameAction ActionAt(Point3 at) => _game.ActionFor(Aiming.HitFor(_game, Look(SceneAxes.Point(at))), X, Z);
 
         public void Walk(float seconds)
         {

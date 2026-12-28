@@ -17,6 +17,10 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The pure files of the Unity game (no UnityEngine) that a run on the scene data needs, so whole runs are played here. -->
+    <Compile Include="../../unity/Assets/Scripts/Audio/AmbientSounds.cs" Link="Game/AmbientSounds.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/SoundBank.cs" Link="Game/SoundBank.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/SoundCues.cs" Link="Game/SoundCues.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/SoundSynth.cs" Link="Game/SoundSynth.cs" />
     <Compile Include="../../unity/Assets/Scripts/Interaction/Aiming.cs" Link="Game/Aiming.cs" />
     <Compile Include="../../unity/Assets/Scripts/Interaction/SceneAiming.cs" Link="Game/SceneAiming.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Game/FootprintMover.cs" />
@@ -38,19 +42,11 @@
     <Compile Include="../../unity/Assets/Scripts/Stations/StationTemplates.cs" Link="Game/StationTemplates.cs" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Version 3's pure classes and its reader of Worker.glb: the ports are compared with them. -->
-    <Compile Include="../../godot/src/Player/FootprintMover.cs" Link="Godot/FootprintMover.cs" />
-    <Compile Include="../../godot/src/Run/BurnLook.cs" Link="Godot/BurnLook.cs" />
-    <Compile Include="../../godot/src/Run/ElectrocutionLook.cs" Link="Godot/ElectrocutionLook.cs" />
-    <Compile Include="../../godot/src/Run/FallPlan.cs" Link="Godot/FallPlan.cs" />
-    <Compile Include="../../godot/src/Ui/Models/FlashSchedule.cs" Link="Godot/FlashSchedule.cs" />
-    <Compile Include="../../godot/src/World/FlameLook.cs" Link="Godot/FlameLook.cs" />
-    <Compile Include="../../godot/src/World/PlantPictures.cs" Link="Godot/PlantPictures.cs" />
-    <Compile Include="../../godot/src/World/SceneryMesh.cs" Link="Godot/SceneryMesh.cs" />
-    <Compile Include="../../godot/src/Player/WorkerMesh.cs" Link="Godot/WorkerMesh.cs" />
-    <Compile Include="../../godot/src/Stations/CasualtyFigure.cs" Link="Godot/CasualtyFigure.cs" />
-    <Compile Include="../../godot/src/Stations/CasualtyRig.cs" Link="Godot/CasualtyRig.cs" />
+    <!-- Version 3's code without Godot types, in an assembly of its own (its names and Unity's namespace HvGame.Game do not mix),
+         and its readers of Worker.glb and of flashes: the ports are compared with them. -->
+    <ProjectReference Include="../../godot/scene_export/HvGame.SceneExport.csproj" />
     <Compile Include="../../godot/tests/WorkerGlb.cs" Link="Godot/WorkerGlb.cs" />
+    <Compile Include="../../godot/tests/Ui/FlashCount.cs" Link="Godot/FlashCount.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../HvGame.Rules.Tests/Traces.cs" Link="Shared/Traces.cs" />

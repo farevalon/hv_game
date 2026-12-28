@@ -36,6 +36,9 @@ namespace HvGame.Game
             "warning", "violation", "success", "click", "siren", "zap", "switching", "thud", "outage",
         };
 
+        /// <summary>Clothes catch fire: only in a run on the scene data, as version 2 has no fire (T-378; not in audio.js).</summary>
+        public const string Whoosh = "whoosh";
+
         /// <summary>audio.js <c>chooseSound</c>: sound on unless the stored choice is "off".</summary>
         public static bool ChooseSound(string? stored) => stored != "off";
 
@@ -66,6 +69,7 @@ namespace HvGame.Game
                 "outage" => SoundSynth.Mix(0, sampleRate,
                     (SoundSynth.Crack(0.6, 0.4, random, sampleRate), 0),
                     (SoundSynth.Thud(0.5, random, sampleRate), 0.12)),
+                Whoosh => SoundSynth.Whoosh(0.9, 0.5, random, sampleRate),
                 _ => throw new ArgumentException($"unknown sound '{name}'", nameof(name)),
             };
         }

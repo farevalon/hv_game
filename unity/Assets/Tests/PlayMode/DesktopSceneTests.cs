@@ -127,6 +127,13 @@ namespace HvGame.Tests
             ui.Key(UiKey.Pause);
             Assert.AreEqual(Dialog.Pause, ui.Flow.Dialog);
             yield return null;
+            var effects = Object.FindAnyObjectByType<SceneEffects>();
+            Assert.IsNotNull(effects);
+            Assert.Greater(effects.Seconds, 0, "they run in play");
+            var held = effects.Seconds;
+            yield return new WaitForSeconds(0.2f);
+            Assert.AreEqual(held, effects.Seconds, "a pause holds fire and smoke");
+            yield return null;
             var pause = ui.PanelOf(Dialog.Pause);
             Assert.AreEqual(HowToPlay.DesktopControls.Count, pause.Q("controls").Query<VisualElement>(className: "dt-control").ToList().Count);
             Assert.IsNotNull(pause.Q("zone-legend"));

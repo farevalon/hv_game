@@ -116,5 +116,17 @@ namespace HvGame.SceneData.Tests
             }
             return count;
         }
+
+        /// <summary>The most flashes in any one second, counted as version 3's tests do: changes of a tenth or more, each opposite to the last, two to a flash.</summary>
+        public static int MostInASecond(Func<double, double> level, double seconds)
+        {
+            var values = new List<double>();
+            const int Every = 5; // samples of the count for each of the brightness
+            for (var i = 0; i * Every * GodotTests.FlashCount.Step < seconds; i++)
+            {
+                values.AddRange(Enumerable.Repeat(level(i * Every * GodotTests.FlashCount.Step), Every));
+            }
+            return GodotTests.FlashCount.MaxFlashesPerSecond(GodotTests.FlashCount.Transitions(values));
+        }
     }
 }

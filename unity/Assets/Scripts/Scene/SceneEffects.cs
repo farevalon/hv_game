@@ -128,7 +128,10 @@ namespace HvGame.Game
 
         private static readonly Color Cloud = SceneLooks.Colour("#f2f6fa");
 
-        private void Update() => Show(Time.deltaTime, ElectrocutionPanel.ReduceFlash);
+        /// <summary>Seconds that the effects have run: a pause or an open panel holds fire, smoke and sparks, as it holds the rules.</summary>
+        public double Seconds => _time;
+
+        private void Update() => Show(GameRunner.Current is { Running: false } ? 0 : Time.deltaTime, ElectrocutionPanel.ReduceFlash);
 
         private void LateUpdate()
         {

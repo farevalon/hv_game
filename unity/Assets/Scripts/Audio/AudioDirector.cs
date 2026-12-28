@@ -17,7 +17,9 @@ namespace HvGame.Game
     /// siren every 2.5 s until it ends, an outage its crack and thud (and the installation falls silent), and the
     /// body's thud 1.15 s into the death sequence. The ambient noise is audio.js's <c>Ambient</c>: the transformer hum
     /// and a buzz near every group of 24 kV parts, each a looping 2D source whose volume follows
-    /// <see cref="SoundBank.HumLevel"/> of the distance from the body surface and whose pan follows the view.
+    /// <see cref="SoundBank.HumLevel"/> of the distance from the body surface and whose pan follows the view. Which sounds there are is in
+    /// <see cref="SoundCues"/> and <see cref="AmbientSounds"/>; a run on the scene data has version 3's as well (T-417): C10's panel, C12's
+    /// joint, E01's fans and burning clothes.
     /// M (the <c>ToggleSound</c> action) mutes; the choice is kept in PlayerPrefs under
     /// <see cref="SoundBank.StorageKey"/> as v1 keeps it in localStorage. Browsers start audio only after a user
     /// gesture: the ambient loops start on the first button press or pointer lock (<see cref="StartAmbient"/>), and a
@@ -29,9 +31,6 @@ namespace HvGame.Game
         /// <summary>Smoothing time of the ambient volume and pan, seconds (audio.js <c>setTargetAtTime(..., 0.1)</c>).</summary>
         public const float AmbientSmoothingSeconds = 0.1f;
 
-        /// <summary>audio.js <c>setStrain</c>: the transformer hums louder under overtemperature (E01, effect overheat).</summary>
-        public const float StrainFactor = 1.8f;
-
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         private readonly List<AmbientSource> _ambient = new List<AmbientSource>();
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
@@ -40,9 +39,10 @@ namespace HvGame.Game
         private PlayerActions? _actions;
         private AudioSource? _oneShots;
         private AudioSource? _siren;
-        private float _strain = 1f;
+        private bool _strain;
         private bool _silenced;
         private double? _deathClock;
+        private double _thudAt = SoundBank.ThudAtSeconds;
 
         /// <summary>Whether sound is off (M).</summary>
         public bool Muted { get; private set; }
@@ -76,6 +76,10 @@ namespace HvGame.Game
             foreach (var name in SoundBank.Names)
             {
                 _clips[name] = MakeClip(name, SoundBank.Render(name));
+            }
+            if (runner.Plan?.Scene != null)
+            {
+                _clips[SoundBank.Whoosh] = MakeClip(SoundBank.Whoosh, SoundBank.Render(SoundBank.Whoosh));
             }
             _clips["siren-loop"] = MakeClip("siren-loop", SoundBank.Siren(SoundBank.SirenPeriodSeconds));
             var listenerHost = runner.Player != null ? runner.Player.Eye.gameObject : runner.gameObject;
@@ -123,54 +127,39 @@ namespace HvGame.Game
             return source;
         }
 
-        // main.js: the transformer hum, a buzz over all background 24 kV parts, and one over each station's.
+        // Of a run on the scene data the transformers also get their fans, and the hum is recorded as loud as it gets under strain, because an
+        // AudioSource stops at volume 1. Version 2 sounds as it did.
         private void AddAmbientSources(GameRunner runner)
         {
-            var game = runner.Game;
-            var plan = runner.Plan;
-            if (game == null || plan == null || !game.Pool.Voltages.TryGetValue("hv24", out var hv))
+            if (runner.Plan == null)
             {
                 return;
             }
-            if (plan.TransformerTank is { } tank)
+            var desktop = runner.Plan.Scene != null;
+            foreach (var sound in AmbientSounds.For(runner.Plan))
             {
-                AddAmbient("transformer", tank, hv, () => true);
-            }
-            if (game.Background.Count > 0)
-            {
-                AddAmbient("buzz", Union(game.Background.Select(p => p.Box)), hv, () => true);
-            }
-            for (var i = 0; i < game.Stations.Count; i++)
-            {
-                var index = i;
-                var parts = game.Stations[i].Live.Where(p => p.Voltage == "hv24").ToList();
-                if (parts.Count == 0)
-                {
-                    continue;
-                }
-                AddAmbient("buzz", Union(parts.Select(p => p.Box)), hv,
-                    () => parts.Any(p => !(p.Deenergisable && game.Deenergised.Contains(index))));
+                var transformer = sound.Kind == AmbientSounds.Transformer;
+                var number = _ambient.Count;
+                var random = new System.Random(number + 1);
+                var loudest = transformer && desktop ? (float)AmbientSounds.StrainFactor : 1f;
+                var source = Loop(transformer ? "hum" : "buzz", number, transformer ? SoundSynth.Hum() : SoundSynth.Buzz(random), loudest);
+                var fans = transformer && desktop ? Loop("fans", number, SoundSynth.Fans(random), loudest) : null;
+                _ambient.Add(new AmbientSource(sound, source, fans, loudest));
             }
         }
 
-        private void AddAmbient(string kind, Box box, VoltageLevel level, Func<bool> isLive)
+        private AudioSource Loop(string name, int number, float[] samples, float loudest)
         {
-            var source = NewSource($"Ambient {kind} {_ambient.Count}");
-            source.clip = kind == "transformer"
-                ? MakeClip("hum", SoundSynth.Hum())
-                : MakeClip("buzz", SoundSynth.Buzz(new System.Random(_ambient.Count + 1)));
+            for (var i = 0; loudest != 1 && i < samples.Length; i++)
+            {
+                samples[i] *= loudest;
+            }
+            var source = NewSource($"Ambient {name} {number}");
+            source.clip = MakeClip(name, samples);
             source.loop = true;
             source.volume = 0f;
             source.mute = Muted;
-            _ambient.Add(new AmbientSource(kind, box, level, isLive, source));
-        }
-
-        private static Box Union(IEnumerable<Box> boxes)
-        {
-            var list = boxes.ToList();
-            return new Box(
-                new Vec3 { X = list.Min(b => b.Min.X), Y = list.Min(b => b.Min.Y), Z = list.Min(b => b.Min.Z) },
-                new Vec3 { X = list.Max(b => b.Max.X), Y = list.Max(b => b.Max.Y), Z = list.Max(b => b.Max.Z) });
+            return source;
         }
 
         private void OnInventoryPicked(string id) => Play("click");
@@ -191,48 +180,33 @@ namespace HvGame.Game
 
         private void Subscribe(GameEventHub events)
         {
-            _subscriptions.Add(events.On(GameEventNames.Sound, e => Play(e.Arg<string>(0))));
-            _subscriptions.Add(events.On(GameEventNames.Held, _ => Play("click")));
-            _subscriptions.Add(events.On(GameEventNames.Climb, _ => Play("click")));
+            foreach (var name in SoundCues.Events)
+            {
+                _subscriptions.Add(events.On(name, e => Follow(SoundCues.For(e))));
+            }
             InventoryPanel.Picked += OnInventoryPicked; // T-270: v1 clicks on every card (main.js:592)
             _subscriptions.Add(new Unsubscribe(() => InventoryPanel.Picked -= OnInventoryPicked));
-            _subscriptions.Add(events.On(GameEventNames.Effect, e =>
-            {
-                if (e.Args.Count > 1 && e.Args[1] is string target && SoundBank.SwitchingTargets.Contains(target))
-                {
-                    Play("switching");
-                }
-            }));
-            _subscriptions.Add(events.On(GameEventNames.Emergency, e =>
-            {
-                _siren?.Play();
-                if (e.Arg<Case>(0) is Emergency emergency && emergency.Effect == "overheat")
-                {
-                    _strain = StrainFactor;
-                }
-            }));
-            _subscriptions.Add(events.On(GameEventNames.Outage, _ =>
-            {
-                StopEmergency();
-                _silenced = true; // the installation is de-energised: every hum and buzz stops
-                Play("outage");
-            }));
-            _subscriptions.Add(events.On(GameEventNames.CaseDone, e =>
-            {
-                if (e.Arg<Case>(0) is Emergency)
-                {
-                    StopEmergency();
-                }
-            }));
-            _subscriptions.Add(events.On(GameEventNames.Finished, _ => StopEmergency()));
-            _subscriptions.Add(events.On(GameEventNames.Electrocuted, _ => _deathClock = 0));
+            _subscriptions.Add(events.On(GameEventNames.Electrocuted, _ => (_deathClock, _thudAt) = (0, SoundBank.ThudAtSeconds)));
+            _subscriptions.Add(events.On(GameEventNames.Burned, _ => (_deathClock, _thudAt) = (0, BurnLook.GroundAt)));
             _subscriptions.Add(events.On(GameEventNames.Respawn, _ => _deathClock = null));
         }
 
-        private void StopEmergency()
+        private void Follow(SoundCue cue)
         {
-            _siren?.Stop();
-            _strain = 1f;
+            foreach (var name in cue.Play)
+            {
+                Play(name);
+            }
+            if (cue.Siren == true)
+            {
+                _siren?.Play();
+            }
+            else if (cue.Siren == false)
+            {
+                _siren?.Stop();
+            }
+            _strain = cue.Strain ?? _strain;
+            _silenced |= cue.Silence; // the installation is de-energised: every hum and buzz stops
         }
 
         /// <summary>Plays the named sound of <see cref="SoundBank.Names"/> once (an unknown name is logged).</summary>
@@ -258,6 +232,7 @@ namespace HvGame.Game
             foreach (var a in _ambient)
             {
                 a.Source.Play();
+                a.Fans?.Play();
             }
         }
 
@@ -294,6 +269,10 @@ namespace HvGame.Game
             foreach (var a in _ambient)
             {
                 a.Source.mute = Muted;
+                if (a.Fans != null)
+                {
+                    a.Fans.mute = Muted;
+                }
             }
         }
 
@@ -314,7 +293,7 @@ namespace HvGame.Game
                 // main.js animateDeath: the clock stops while an overlay is open.
                 var next = clock + (runner.Running ? Time.deltaTime : 0);
                 _deathClock = next;
-                if (clock < SoundBank.ThudAtSeconds && next >= SoundBank.ThudAtSeconds)
+                if (clock < _thudAt && next >= _thudAt)
                 {
                     Play("thud");
                     _deathClock = null;
@@ -335,18 +314,14 @@ namespace HvGame.Game
             {
                 var distance = Zones.DistanceToBox(x, z, (a.Box.Min.X, a.Box.Min.Y, a.Box.Min.Z),
                     (a.Box.Max.X, a.Box.Max.Y, a.Box.Max.Z));
-                var transformer = a.Kind == "transformer";
-                var live = !_silenced && a.IsLive();
-                var level = live
-                    ? SoundBank.HumLevel(distance, Zones.Classify(distance, a.Level), transformer ? 8 : 5)
-                      * (transformer ? _strain : 1)
-                    : 0;
-                // audio.js allows gains up to 1.8 under strain; an AudioSource stops at 1.
-                a.Source.volume += (Mathf.Min((float)level, 1f) - a.Source.volume) * k;
-                var cx = (a.Box.Min.X + a.Box.Max.X) / 2 - x;
-                var cz = (a.Box.Min.Z + a.Box.Max.Z) / 2 - z;
-                var pan = (float)SoundBank.Pan(cx, cz, right.X, right.Z);
-                a.Source.panStereo += (pan - a.Source.panStereo) * k;
+                var level = (float)AmbientSounds.Gain(a.Sound, distance, !_silenced && a.IsLive(), _strain) / a.Loudest;
+                a.Source.volume += (Mathf.Min(level, 1f) - a.Source.volume) * k;
+                a.Source.panStereo += ((float)AmbientSounds.Pan(a.Sound, x, z, right) - a.Source.panStereo) * k;
+                if (a.Fans != null)
+                {
+                    a.Fans.volume = _strain ? a.Source.volume : 0;
+                    a.Fans.panStereo = a.Source.panStereo;
+                }
             }
         }
 
@@ -362,7 +337,7 @@ namespace HvGame.Game
                 subscription.Dispose();
             }
             _subscriptions.Clear();
-            foreach (var clip in _clips.Values.Concat(_ambient.Select(a => a.Source.clip)))
+            foreach (var clip in _clips.Values.Concat(_ambient.SelectMany(a => new[] { a.Source, a.Fans }).Where(s => s != null).Select(s => s!.clip)))
             {
                 if (clip != null)
                 {
@@ -371,29 +346,34 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>One ambient source of audio.js's <c>Ambient</c>: its kind, box, level, live check and source.</summary>
+        /// <summary>One ambient source of audio.js's <c>Ambient</c>: the sound and its sources.</summary>
         public sealed class AmbientSource
         {
-            internal AmbientSource(string kind, Box box, VoltageLevel level, Func<bool> isLive, AudioSource source)
+            internal AmbientSource(AmbientSound sound, AudioSource source, AudioSource? fans, float loudest)
             {
-                Kind = kind;
-                Box = box;
-                Level = level;
-                IsLive = isLive;
+                Sound = sound;
                 Source = source;
+                Fans = fans;
+                Loudest = loudest;
             }
 
+            /// <summary>What sounds and where.</summary>
+            public AmbientSound Sound { get; }
+
             /// <summary>"transformer" (hum) or "buzz" (buzz and corona crackle).</summary>
-            public string Kind { get; }
+            public string Kind => Sound.Kind;
 
             /// <summary>The world box the distance is measured to.</summary>
-            public Box Box { get; }
-
-            /// <summary>The voltage level (its zones boost the volume).</summary>
-            public VoltageLevel Level { get; }
+            public Box Box => Sound.Box;
 
             /// <summary>False once the parts are de-energised.</summary>
-            public Func<bool> IsLive { get; }
+            public Func<bool> IsLive => Sound.IsLive;
+
+            /// <summary>The gain at volume 1.</summary>
+            public float Loudest { get; }
+
+            /// <summary>The cooling fans of a transformer, heard only under strain (E01), or null.</summary>
+            public AudioSource? Fans { get; }
 
             /// <summary>The looping 2D source.</summary>
             public AudioSource Source { get; }
