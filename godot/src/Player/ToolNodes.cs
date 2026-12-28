@@ -7,23 +7,75 @@ using HvGame.World;
 
 namespace HvGame.Player
 {
-    /// <summary>Builds the nodes of <see cref="ToolPart"/>s and <see cref="ToolMesh"/>es.</summary>
+    /// <summary>
+    /// The meshes of the tools and their one material, made once for both views and all runs (T-393) and dropped by
+    /// <see cref="Run.Shutdown"/> through <see cref="WorkerMeshes.Clear"/>. A change of the tool only shows another mesh.
+    /// </summary>
     public static class ToolNodes
     {
-        /// <summary>A node with all <paramref name="parts"/> as one mesh.</summary>
-        public static MeshInstance3D Build(string name, IEnumerable<ToolPart> parts, bool shadows) => new()
+        private static readonly Dictionary<string, (ArrayMesh Mesh, double Drop)> Tools = new();
+        private static StandardMaterial3D? _material;
+
+        /// <summary>The material of every tool: colours from the points, gloss and metal from a picture with one texel per <see cref="ToolFinish"/>.</summary>
+        public static StandardMaterial3D Material => _material ??= Made();
+
+        /// <summary>The mesh of tool <paramref name="id"/> and how far the first-person hand goes down to change it.</summary>
+        public static (ArrayMesh Mesh, double Drop) Tool(string id)
         {
-            Name = name,
-            Mesh = MeshOf(ToolMesh.Of(parts)),
-            MaterialOverride = new StandardMaterial3D
+            if (!HandTools.Known.Contains(id))
+            {
+                id = ""; // all without a model of their own look the same
+            }
+            if (!Tools.TryGetValue(id, out var tool))
+            {
+                var mesh = ToolMesh.Of(HandTools.Of(id));
+                Tools[id] = tool = (MeshOf(mesh), HandTools.ViewDrop(id, mesh));
+            }
+            return tool;
+        }
+
+        /// <summary>The plain arm of the first-person view without the copy of web/assets.</summary>
+        public static ArrayMesh PlainArm(WorkerLook look)
+        {
+            var id = $"arm {look.SuitColour:x} {look.GloveColour:x}";
+            if (!Tools.TryGetValue(id, out var arm))
+            {
+                Tools[id] = arm = (MeshOf(ToolMesh.Of(HandTools.Hand(look.GloveColour).Prepend(HandTools.Sleeve(look.SuitColour)))), 0);
+            }
+            return arm.Mesh;
+        }
+
+        /// <summary>Lets go of everything.</summary>
+        public static void Clear()
+        {
+            Tools.Clear();
+            _material = null;
+        }
+
+        private static StandardMaterial3D Made()
+        {
+            var finishes = System.Enum.GetValues<ToolFinish>();
+            var gloss = Image.CreateEmpty(finishes.Length, 1, false, Image.Format.Rgb8);
+            foreach (var finish in finishes)
+            {
+                var (roughness, metallic) = HandTools.Gloss(finish);
+                gloss.SetPixel((int)finish, 0, new Color(1, (float)roughness, (float)metallic));
+            }
+            var picture = ImageTexture.CreateFromImage(gloss);
+            return new StandardMaterial3D
             {
                 VertexColorUseAsAlbedo = true,
                 VertexColorIsSrgb = true,
-                Roughness = 0.45f,
-                MetallicSpecular = 0.4f,
-            },
-            CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
-        };
+                Roughness = 1,
+                RoughnessTexture = picture,
+                RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Green,
+                Metallic = 1,
+                MetallicTexture = picture,
+                MetallicTextureChannel = BaseMaterial3D.TextureChannel.Blue,
+                MetallicSpecular = 0.45f,
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+            };
+        }
 
         /// <summary>The clear, bent face shield for a head whose bone is at <paramref name="head"/> in the model's frame.</summary>
         public static MeshInstance3D Visor(System.Numerics.Vector3 head)
@@ -51,31 +103,61 @@ namespace HvGame.Player
             arrays[(int)Mesh.ArrayType.Vertex] = mesh.Points.Select(Godot).ToArray();
             arrays[(int)Mesh.ArrayType.Normal] = mesh.Normals.Select(Godot).ToArray();
             arrays[(int)Mesh.ArrayType.Color] = mesh.Colours.Select(c => Materials.Srgb(c)).ToArray();
+            var count = System.Enum.GetValues<ToolFinish>().Length;
+            arrays[(int)Mesh.ArrayType.TexUV] = mesh.Colours.Select(c => new Vector2(((int)HandTools.Finish(c) + 0.5f) / count, 0.5f)).ToArray();
             arrays[(int)Mesh.ArrayType.Index] = mesh.Triangles.ToArray();
             var built = new ArrayMesh();
             built.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             return built;
         }
+    }
 
-        /// <summary>One part in <paramref name="material"/>.</summary>
-        public static MeshInstance3D Build(ToolPart part, Material material, bool shadows)
+    /// <summary>
+    /// Draws every tool and all that can be put on once, too small to see, in the first frames of a run (T-393): the renderer builds its programs
+    /// behind the start screen and not at the first change of a tool. It then removes itself. Add it to the camera.
+    /// </summary>
+    public partial class ToolWarmUp : Node3D
+    {
+        private const int Frames = 4;
+        private int _frame;
+
+        /// <summary>Everything a change can show, in front of the camera.</summary>
+        public ToolWarmUp()
         {
-            float a = (float)part.A, b = (float)part.B, c = (float)part.C;
-            Mesh mesh = part.Shape switch
+            Name = "Warm-up";
+            Position = new Vector3(0, 0, -1);
+            Scale = Vector3.One * 1e-4f;
+            foreach (var id in HandTools.Known)
             {
-                ToolShape.Box => new BoxMesh { Size = new Vector3(a, b, c) },
-                ToolShape.Cylinder => new CylinderMesh { TopRadius = a, BottomRadius = b, Height = c, RadialSegments = 12, Rings = 1 },
-                _ => new TorusMesh { InnerRadius = a - b, OuterRadius = a + b, Rings = 16, RingSegments = 6 },
-            };
-            var turn = part.Shape == ToolShape.Ring ? Mathf.Pi / 2 : 0; // Godot's ring lies flat, v1's stands
-            return new MeshInstance3D
+                Add(ToolNodes.Tool(id).Mesh, ToolNodes.Material);
+            }
+            var materials = new HashSet<Material>();
+            foreach (var look in WorkerLook.Arms)
             {
-                Mesh = mesh,
-                MaterialOverride = material,
-                Position = new Vector3((float)part.X, (float)part.Y, (float)part.Z),
-                Rotation = new Vector3((float)part.RotX + turn, 0, (float)part.RotZ),
-                CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
-            };
+                if (WorkerMeshes.Arm == null)
+                {
+                    Add(ToolNodes.PlainArm(look), ToolNodes.Material);
+                    continue;
+                }
+                materials.Add(WorkerMeshes.SleeveOf(look));
+                materials.Add(WorkerMeshes.GloveOf(look));
+            }
+            foreach (var material in materials)
+            {
+                Add(WorkerMeshes.Arm!, material);
+            }
+            AddChild(ToolNodes.Visor(System.Numerics.Vector3.Zero));
+        }
+
+        private void Add(Mesh mesh, Material material) =>
+            AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+
+        public override void _Process(double delta)
+        {
+            if (++_frame > Frames)
+            {
+                QueueFree();
+            }
         }
     }
 
@@ -86,10 +168,11 @@ namespace HvGame.Player
     public partial class ViewModel : Node3D
     {
         private readonly Node3D _grip = new() { Name = "Grip" };
-        private MeshInstance3D? _arm;
-        private bool _relief;
-        private Node3D? _tool;
+        private readonly MeshInstance3D _arm = new() { Name = "Arm", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        private readonly MeshInstance3D _cuff = new() { Name = "Cuff", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        private readonly MeshInstance3D _tool = new() { Name = "Tool", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         private WorkerLook? _look;
+        private double _drop;
         private double _kick;
         private double _time;
 
@@ -99,7 +182,16 @@ namespace HvGame.Player
             Visible = false;
             Scale = Vector3.One * (float)HandTools.ViewScale;
             AddChild(_grip);
+            _grip.AddChild(_arm);
+            _grip.AddChild(_cuff);
+            _grip.AddChild(_tool);
         }
+
+        /// <summary>The mesh shown in the hand.</summary>
+        public Mesh? ToolShown => _look?.Tool == null ? null : _tool.Mesh;
+
+        /// <summary>The camera draws everything once at the start: the worker, an earlier child of the rig, has made the arm by now.</summary>
+        public override void _Ready() => GetParent().CallDeferred(Node.MethodName.AddChild, new ToolWarmUp());
 
         /// <summary>Shows the arm and tool of <paramref name="look"/>.</summary>
         public void Dress(WorkerLook look)
@@ -108,73 +200,46 @@ namespace HvGame.Player
             {
                 return;
             }
+            var before = _look;
             _look = look;
-            _arm?.QueueFree();
-            _tool?.QueueFree();
-            _arm = null;
-            _tool = null;
             if (look.Tool is not { } id)
             {
                 return;
             }
-            _arm = Arm(look);
-            _relief = Materials.HasNormalMaps;
-            _tool = ToolNodes.Build(id, HandTools.Of(id), false);
-            var (y, turn) = HandTools.ViewPose(id);
-            _tool.Position = new Vector3(0, (float)y, 0);
-            _tool.Rotation = new Vector3((float)turn, 0, 0);
-            _grip.AddChild(_arm);
-            _grip.AddChild(_tool);
-        }
-
-        /// <summary>The worker's own arm in the suit and glove worn; plain boxes without the copy of web/assets.</summary>
-        private static MeshInstance3D Arm(WorkerLook look)
-        {
+            if (before?.Tool != id)
+            {
+                (_tool.Mesh, _drop) = ToolNodes.Tool(id);
+                _tool.MaterialOverride = ToolNodes.Material;
+                var (y, turn) = HandTools.ViewPose(id);
+                _tool.Position = new Vector3(0, (float)y, 0);
+                _tool.Rotation = new Vector3((float)turn, 0, 0);
+            }
             if (WorkerMeshes.Arm is not { } mesh)
             {
-                return ToolNodes.Build("Arm", HandTools.Hand(look.GloveColour).Prepend(HandTools.Sleeve(look.SuitColour)), false);
-            }
-            var arm = new MeshInstance3D { Name = "Arm", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            foreach (var (surface, colour, finish) in new[]
-            {
-                (0, look.SuitColour, WorkerFinish.Cloth), (1, look.GloveColour, look.Finish(WorkerHands.GloveMaterial, false)),
-            })
-            {
-                var material = new StandardMaterial3D { AlbedoColor = Materials.Srgb(colour) };
-                WorkerMeshes.Finish(material, finish, true, Materials.HasNormalMaps);
-                arm.SetSurfaceOverrideMaterial(surface, material);
-            }
-            return arm;
-        }
-
-        /// <summary>Shows or hides the relief of the sleeve and the glove, as <see cref="WorkerRig.FollowQuality"/>.</summary>
-        private void FollowQuality()
-        {
-            if (_arm == null || _relief == Materials.HasNormalMaps)
-            {
+                (_arm.Mesh, _arm.MaterialOverride, _cuff.Visible) = (ToolNodes.PlainArm(look), ToolNodes.Material, false);
                 return;
             }
-            _relief = Materials.HasNormalMaps;
-            for (var i = 0; i < _arm.GetSurfaceOverrideMaterialCount(); i++)
-            {
-                if (_arm.GetSurfaceOverrideMaterial(i) is StandardMaterial3D material)
-                {
-                    material.NormalEnabled = _relief && material.NormalTexture != null;
-                }
-            }
+            // The worker's own arm in the suit and glove worn; the cuff belongs to a glove.
+            var glove = WorkerMeshes.GloveOf(look);
+            _arm.Mesh = mesh;
+            _arm.SetSurfaceOverrideMaterial(0, WorkerMeshes.SleeveOf(look));
+            _arm.SetSurfaceOverrideMaterial(1, glove);
+            _cuff.Mesh = WorkerMeshes.Cuff;
+            _cuff.MaterialOverride = glove;
+            _cuff.Visible = look.Gloves != WorkerGloves.Bare;
         }
 
         /// <summary>Thrusts the tool forward for a use.</summary>
         public void Kick(WorkerMove move) => _kick = move == WorkerMove.Spray ? 1.8 : 0.5;
 
-        /// <summary>One frame: <paramref name="shown"/> in first person and alive.</summary>
-        public void Animate(bool shown, double speed, double dt)
+        /// <summary>One frame: <paramref name="shown"/> in first person and alive, lowered by the share <paramref name="low"/> for a change of the tool.</summary>
+        public void Animate(bool shown, double speed, double dt, double low)
         {
             _time += dt;
             _kick = System.Math.Max(0, _kick - dt);
-            Visible = shown && _tool != null;
-            FollowQuality();
-            var (x, y, z, turn) = HandTools.ViewSway(_time, speed, _kick);
+            Visible = shown && _look?.Tool != null;
+            WorkerMeshes.FollowQuality();
+            var (x, y, z, turn) = HandTools.ViewSway(_time, speed, _kick, low, _drop);
             Position = new Vector3((float)x, (float)y, (float)z);
             _grip.Rotation = new Vector3((float)turn, 0, 0);
         }

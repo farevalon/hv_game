@@ -263,7 +263,7 @@ namespace HvGame.GodotTests
             var before = plan.Obstacles().ToList();
             Assert.That(before.Count(b => b.Min.Z > slot.Z + 1.5), Is.Zero, "the barrier is parked behind the cabinets");
             var effects = plan.ApplyEffect("barrier");
-            Assert.That(effects.Select(e => e.Node), Is.EquivalentTo(new[] { "Barrier", "Barrier sign" }));
+            Assert.That(effects.Select(e => e.Node), Is.EquivalentTo(new[] { "Barrier", "Barrier sign", "Barrier sign stave" }));
             var after = plan.Obstacles().ToList();
             Assert.That(after, Has.Count.EqualTo(before.Count));
             Assert.That(after.Count(b => b.Min.Z > slot.Z + 1.9 && b.Max.Z < slot.Z + 2.1), Is.EqualTo(3),

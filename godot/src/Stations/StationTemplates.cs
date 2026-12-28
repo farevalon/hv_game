@@ -35,14 +35,29 @@ namespace HvGame.Stations
             s.Add("Barrier rail", Solid, Look.Hazard, 1.2, 0.1, 0.06, 0, 0.9, 0).Group = "Barrier";
             s.Add("Barrier post left", Solid, Look.Red, 0.06, 1.0, 0.06, -0.55, 0, 0).Group = "Barrier";
             s.Add("Barrier post right", Solid, Look.Red, 0.06, 1.0, 0.06, 0.55, 0, 0).Group = "Barrier";
-            // stations.js:160-162: a "DANGER KEEP OUT" sign is hung on the barrier when it is placed.
+            // stations.js:160-162: a "DANGER KEEP OUT" sign is hung on the barrier when it is placed, on a stave at its rail.
             var warn = s.Add("Barrier sign", Detail, Look.Yellow, 0.3, 0.4, 0.01, 0, 1.25, 0.04, StationShape.Sign);
             warn.Text = "DANGER\nKEEP OUT";
             warn.Warning = true;
             warn.Group = "Barrier";
             warn.Visible = false;
+            var stave = s.Add("Barrier sign stave", Detail, Look.Steel, 0.04, 0.48, 0.005, 0, 0.92, 0.0325);
+            stave.Group = "Barrier";
+            stave.Visible = false;
             s.Effect("barrier", "Barrier").MoveTo = (0, 0, 2.0);
             s.Effect("barrier", "Barrier sign").Visible = true;
+            s.Effect("barrier", stave.Name).Visible = true;
+        }
+
+        /// <summary>The player's padlock and tag on the hasp of a target "lock".</summary>
+        internal const string Padlock = "Padlock and tag";
+
+        /// <summary>Hangs <see cref="Padlock"/> on the hasp (bottom y, height h) once the step "lock" is done: a picture, not aimable.</summary>
+        private static void LockAndTag(this StationPlan s, double x, double y, double h, double z)
+        {
+            const double height = 0.16;
+            s.Add(Padlock, Detail, Look.Red, 0.068, height, 0.034, x, y + 0.8 * h - height, z + 0.002).Visible = false;
+            s.Effect("lock", Padlock).Visible = true;
         }
 
         /// <summary>C02, a 24 kV disconnector with a cracked insulator and a ladder: stations.js:168 <c>disconnector</c>.</summary>
@@ -69,6 +84,7 @@ namespace HvGame.Stations
             s.Effect("handle", "handle").RotateZ = 1.2;
             // C02: lock, test, earth, then the GRP ladder against the crossbar to replace the cracked insulator (x 0.6).
             s.TargetBox("lock", Look.Yellow, 0.08, 0.1, 0.05, 0.92, 0.7, 0.17).Label = "mechanism lock";
+            s.LockAndTag(0.92, 0.7, 0.1, 0.17);
             s.TargetPoint("test_point", -0.3, 2.9, 0.12); // under the blade: detector on its stick
             s.TargetBox("earth_point", Look.EarthLead, 0.1, 0.1, 0.05, -0.8, 0.35, 0.13).Label = "earth point";
             // stations.js:124 earthLeads: green-yellow leads from the earth point to both line connections, shown
@@ -143,7 +159,7 @@ namespace HvGame.Stations
         {
             LvPanel(s, "240 V", 0, open: false, width: 1.0);
             s.TargetBox("ir_window", Look.CabinetDark, 0.2, 0.2, 0.005, 0, 1.4, 0.005, StationShape.Disc);
-            s.InfoBoard("IR window", 0, 1.65, 0.005);
+            s.InfoBoard("IR window", 0, 1.65, 0.005, w: 0.4, h: 0.2); // smaller than v1's, which hides half of the window (T-395)
             // The thermographic image over the panel front (in-scene, VR-ready), shown after the scan.
             s.Add("Thermogram", Detail, Look.Thermogram, 0.96, 1.6, 0.001, 0, 1.0, 0.03, StationShape.Plane).Visible = false;
             var scan = s.Effect("ir_window", "Thermogram");
@@ -165,6 +181,7 @@ namespace HvGame.Stations
             s.Add("Drive cabinet", Solid, Look.Cabinet, 1.1, 1.0, 0.3, -0.6, 0.6, -0.05);
             s.TargetBox("isolator", Look.Red, 0.08, 0.3, 0.08, -1.0, 1.1, 0.14);
             s.TargetBox("lock", Look.Yellow, 0.08, 0.08, 0.05, -0.6, 1.2, 0.14);
+            s.LockAndTag(-0.6, 1.2, 0.08, 0.14);
             s.TargetBox("earth_switch", Look.Earthed, 0.08, 0.25, 0.08, -0.2, 0.9, 0.14);
             s.Add("Test point post", Detail, Look.Steel, 0.06, 1.3, 0.06, -1.6, 0, 0.3);
             s.TargetBox("test_point", Look.Yellow, 0.12, 0.12, 0.12, -1.6, 1.3, 0.3);
@@ -212,7 +229,7 @@ namespace HvGame.Stations
             isolator.Facing = (-1, 0);
             s.InfoBoard("Feeder pillar\nAUX supply", -2.585, 1.45, 0.6, -Math.PI / 2);
             s.Add("Cable cover strip", Detail, Look.CabinetDark, 1.67, 0.02, 0.12, -1.39, 0, 0.35);
-            s.Effect("isolator", "isolator").RotateZ = 1.2;
+            s.Effect("isolator", "isolator").RotateX = 1.2; // it faces -x: it turns on the pillar's side
 
             // Windsock: wind from +z (the walkway) towards -z; the sock droops downwind from the pole top.
             s.Add("Windsock pole", Detail, Look.Galvanised, 0.05, 3.5, 0.05, 2.2, 0, -0.6);
@@ -226,29 +243,35 @@ namespace HvGame.Stations
         /// <summary>The emergency control kiosk (E01, E04): stations.js:837 <c>control_room</c>.</summary>
         internal static void ControlRoom(StationPlan s)
         {
+            const double BoardW = 0.46, BoardH = 0.16; // smaller than v1's 0.6 x 0.4 m, which overlap (T-395)
             s.Add("Control panel wall", Solid, Look.Cabinet, 2.6, 2.4, 0.3, 0.4, 0, -0.35);
-            s.Add("Canopy", Detail, Look.Steel, 2.7, 0.1, 1.2, 0.4, 2.6, 0);
-            s.InfoBoard("CONTROL KIOSK", 0.4, 2.2, -0.19);
+            s.Add("Canopy", Detail, Look.Steel, 2.7, 0.1, 1.2, 0.4, 2.4, 0);
+            foreach (var x in new[] { -0.82, 1.62 })
+            {
+                s.Add("Canopy bracket, upright", Detail, Look.Steel, 0.06, 0.45, 0.05, x, 1.95, -0.175);
+                s.Add("Canopy bracket, arm", Detail, Look.Steel, 0.06, 0.06, 0.72, x, 2.34, 0.21);
+            }
+            s.InfoBoard("CONTROL KIOSK", 0.4, 2.2, -0.19, w: 0.9, h: 0.2);
             s.Add("SCADA bezel", Detail, Look.CabinetDark, 1.48, 0.68, 0.02, 0.4, 0.51, -0.2);
             // The 1.4 m x 0.6 m screen plane centred at (0.4, 0.85, -0.178); E on it opens the SCADA view (PR 3).
             s.Add("SCADA screen", Screen, Look.Screen, 1.4, 0.6, 0.005, 0.4, 0.85, -0.178, StationShape.Plane);
             s.Add("Alarm lamp", Detail, Look.CabinetDark, 0.5, 0.3, 0.05, -0.6, 1.6, -0.18);
             s.TargetBox("annunciator", Look.CabinetDark, 0.5, 0.35, 0.04, -0.6, 1.2, -0.18);
             s.TargetBox("fan_control", Look.Workwear, 0.12, 0.2, 0.06, -0.1, 1.2, -0.17);
-            s.InfoBoard("Cooling", -0.1, 1.55, -0.19);
+            s.InfoBoard("Cooling", -0.1, 1.55, -0.19, w: BoardW, h: BoardH);
             s.TargetBox("relay", Look.CabinetDark, 0.3, 0.3, 0.06, 0.4, 1.3, -0.17);
-            s.InfoBoard("Protection relay", 0.4, 1.75, -0.19);
+            s.InfoBoard("Protection relay", 0.4, 1.75, -0.19, w: BoardW, h: BoardH);
             s.TargetBox("breaker_control", Look.Red, 0.12, 0.2, 0.06, 0.9, 1.2, -0.17);
-            s.InfoBoard("Remote switching", 0.9, 1.55, -0.19);
+            s.InfoBoard("Remote switching", 0.9, 1.55, -0.19, w: BoardW, h: BoardH);
             s.TargetBox("phone", Look.Yellow, 0.15, 0.25, 0.08, 1.4, 1.3, -0.16);
-            s.InfoBoard("Phone / 112", 1.4, 1.75, -0.19);
+            s.InfoBoard("Phone / 112", 1.4, 1.75, -0.19, w: BoardW, h: BoardH);
 
             s.Add("24 kV gas-insulated panel", Solid, Look.Cabinet, 0.7, 2.0, 0.8, -1.4, 0, -0.2);
             s.HvSign("24 kV\nSF6", -1.4, 1.65, 0.21);
             s.TargetBox("gas_gauge", Look.CabinetDark, 0.16, 0.16, 0.005, -1.4, 1.2, 0.205, StationShape.Disc);
             s.Add("Ventilation post", Solid, Look.Steel, 0.05, 1.3, 0.05, -1.0, 0, 0.6);
             s.TargetBox("ventilation", Look.Workwear, 0.15, 0.15, 0.06, -1.0, 1.2, 0.6);
-            s.InfoBoard("Ventilation", -1.0, 1.55, 0.64);
+            s.InfoBoard("Ventilation", -1.0, 1.55, 0.64, w: BoardW, h: BoardH);
 
             s.Add("460 V panel, door closed", Solid, Look.Cabinet, 1.0, 2.0, 0.5, -2.4, 0, -0.25);
             s.HvSign("460 V", -2.4, 1.2, 0.01);

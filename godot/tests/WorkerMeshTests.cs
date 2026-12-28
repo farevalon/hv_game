@@ -279,6 +279,127 @@ namespace HvGame.GodotTests
             }
         }
 
+        [TestCaseSource(typeof(HandTools), nameof(HandTools.Known))]
+        public void TheToolChangesOutOfSight(string id)
+        {
+            var mesh = ToolMesh.Of(HandTools.Of(id));
+            var (up, turn) = HandTools.ViewPose(id);
+            var (x, y, z, grip) = HandTools.ViewSway(0, 0, 0, 1, HandTools.ViewDrop(id, mesh));
+            var place = Matrix4x4.CreateRotationX((float)turn) * Matrix4x4.CreateTranslation(0, (float)up, 0) * Matrix4x4.CreateRotationX((float)grip)
+                * Matrix4x4.CreateScale((float)HandTools.ViewScale) * Matrix4x4.CreateTranslation((float)x, (float)y, (float)z);
+            var half = MathF.Tan(35 * MathF.PI / 180);
+            foreach (var p in mesh.Points.Select(p => Vector3.Transform(p, place)).Where(p => p.Z < -0.05f))
+            {
+                Assert.That(p.Y / -p.Z, Is.LessThan(-half), $"{id} at {p}");
+            }
+            Assert.That(HandTools.ViewSway(3, 2, 0.1, 0, 5), Is.EqualTo(HandTools.ViewSway(3, 2, 0.1)), "up again: as if nothing had been");
+        }
+
+        [Test]
+        public void TheHandGoesDownAndComesUpWithTheNewTool()
+        {
+            var swap = new ToolSwap();
+            Assert.That(swap.Update("a", 0.01), Is.EqualTo("a"));
+            Assert.That(swap.Low, Is.EqualTo(0), "a run starts with the hand ready");
+            const double dt = 1 / 60.0;
+            var (low, seconds) = (0.0, 0.0);
+            while (swap.Update("b", dt) != "b")
+            {
+                Assert.That(swap.Low, Is.GreaterThan(low));
+                (low, seconds) = (swap.Low, seconds + dt);
+            }
+            Assert.That(swap.Low, Is.EqualTo(1), "it changes at the lowest point");
+            while (swap.Low > 0)
+            {
+                swap.Update("b", dt);
+                seconds += dt;
+            }
+            Assert.That(seconds, Is.EqualTo(0.25).Within(0.04));
+            // A fast wheel: every frame another tool; the hand never jumps and ends with the last one.
+            low = 0;
+            for (var i = 0; i < 60; i++)
+            {
+                swap.Update(i < 30 ? $"t{i}" : "last", dt);
+                Assert.That(Math.Abs(swap.Low - low), Is.LessThan(0.26));
+                low = swap.Low;
+            }
+            Assert.That((swap.Shown, swap.Low), Is.EqualTo(("last", 0.0)));
+            // Put away, then taken from the empty hand: it only comes up.
+            for (var i = 0; i < 20; i++)
+            {
+                swap.Update(null, dt);
+            }
+            Assert.That(swap.Shown, Is.Null);
+            Assert.That(swap.Update("c", dt), Is.EqualTo("c"));
+            Assert.That(swap.Low, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TheEquipmentTeachesNothingWrong()
+        {
+            // The insulating helmet (EN 50365) has no openings: only the sticker in front lies on the shell.
+            var head = WorkerKit.Add("Worker_Head", Meshes["Worker_Head"].After, Glb.Unit).Single(p => p.Name == WorkerKit.Name);
+            var shell = head.Points.Select(p => p * Glb.Unit).Where(p => p.Z > 1.68f).ToList();
+            Assert.That(shell, Is.Not.Empty);
+            Assert.That(shell.All(p => MathF.Abs(p.X) < 0.02f && p.Y < -0.1f), Is.True);
+            // The GRP ladder is non-conductive in every part.
+            Assert.That(HandTools.Of("grp_ladder").Select(p => HandTools.Finish(p.Colour)), Has.None.EqualTo(ToolFinish.Metal));
+            Assert.That(HandTools.Of("aluminium_ladder").Select(p => HandTools.Finish(p.Colour)), Has.Some.EqualTo(ToolFinish.Metal));
+            // Bare metal only at the very end: the screwdriver's tip and both probes of the tester.
+            static double Bare(string id, Func<ToolPart, bool> probe)
+            {
+                double Top(bool metal) => HandTools.Of(id).Where(p => p.Shape != ToolShape.Tube && probe(p) && HandTools.Finish(p.Colour) == ToolFinish.Metal == metal)
+                    .Max(p => p.Y + (p.Shape == ToolShape.Box ? p.B : p.C) / 2);
+                return Top(true) - Top(false);
+            }
+            Assert.That(Bare("insulated_tools", _ => true), Is.InRange(0.005, 0.015));
+            Assert.That(Bare("lv_tester", p => p.X > -0.03), Is.InRange(0.001, 0.0041));
+            Assert.That(Bare("lv_tester", p => p.X < -0.03), Is.InRange(0.001, 0.0041));
+            // The earthing lead stays away from the hand on the pole.
+            var set = ToolMesh.Of(HandTools.Of("earthing_set"));
+            var lead = HandTools.Of("earthing_set").First(p => p.Shape == ToolShape.Tube).Colour;
+            Assert.That(set.Points.Where((_, i) => set.Colours[i] == lead).Where(p => p.Y < 0.3f).Min(p => new Vector2(p.X, p.Z).Length()), Is.GreaterThan(0.15));
+        }
+
+        [Test]
+        public void TheKitLiesOnTheWorkerInEveryPose()
+        {
+            foreach (var (mesh, (_, after)) in Meshes)
+            {
+                var kit = WorkerKit.Add(mesh, after, Glb.Unit);
+                Assert.That(kit.Count - after.Count, Is.EqualTo(mesh is "Worker_Body" or "Worker_Head" ? 1 : 0), $"{mesh}: draw calls");
+                Assert.That(kit.Sum(p => p.Index.Length) - after.Sum(p => p.Index.Length), Is.LessThan(3 * 2500), mesh);
+                foreach (var (name, pose) in Poses())
+                {
+                    foreach (var part in kit)
+                    {
+                        // What was added: everything of the kit, and the end of a part of the clothes.
+                        var first = after.FirstOrDefault(p => p.Name == part.Name)?.Points.Length ?? 0;
+                        if (first == part.Points.Length)
+                        {
+                            continue;
+                        }
+                        var rest = Posed(part.Points, part.Joints, part.Weights, Glb.Bones.Select(b => (b.At, b.Turn)).ToList());
+                        var now = Posed(part.Points, part.Joints, part.Weights, pose);
+                        for (var t = after.FirstOrDefault(p => p.Name == part.Name)?.Index.Length ?? 0; t < part.Index.Length; t += 3)
+                        {
+                            for (var i = 0; i < 3; i++)
+                            {
+                                var (a, b) = (part.Index[t + i], part.Index[t + (i + 1) % 3]);
+                                Assert.That(a, Is.GreaterThanOrEqualTo(first));
+                                Assert.That(Vector3.Distance(now[a], now[b]), Is.LessThan(2 * Vector3.Distance(rest[a], rest[b]) + 0.012f), $"{name}: {mesh} {part.Name} is torn");
+                            }
+                            var (p, q, r) = (part.Index[t], part.Index[t + 1], part.Index[t + 2]);
+                            var face = Vector3.Cross(part.Points[q] - part.Points[p], part.Points[r] - part.Points[p]);
+                            Assert.That(Vector3.Dot(face, part.Normals[p] + part.Normals[q] + part.Normals[r]), Is.GreaterThanOrEqualTo(0), "seen from outside");
+                        }
+                    }
+                }
+            }
+            var body = WorkerKit.Add("Worker_Body", Meshes["Worker_Body"].After, Glb.Unit).Single(p => p.Name == WorkerKit.Name);
+            Assert.That(body.Colours, Has.Length.EqualTo(body.Points.Length));
+        }
+
         [Test]
         public void TheVisorCoversTheFaceWithoutTouchingIt()
         {

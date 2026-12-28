@@ -40,6 +40,15 @@ namespace HvGame.Ui
         /// <summary>The choices of the graphics quality, from <c>QualityLevel.Low</c> on (T-376; version 1 has none).</summary>
         public static readonly string[] QualityLabels = { "Graphics: low (fastest)", "Medium", "High" };
 
+        /// <summary>Full screen or a window (T-394; version 3 only).</summary>
+        public const string FullScreenLabel = "Full screen (F11)";
+
+        /// <summary>The choices of the 3D picture's resolution, from <c>PictureResolution.Automatic</c> on (T-394).</summary>
+        public static readonly string[] ResolutionLabels = { "3D: automatic", "3D: 100 %", "3D: 80 %", "3D: 67 %" };
+
+        /// <summary>What they mean, as the control's tooltip.</summary>
+        public const string ResolutionHint = "Resolution of the 3D picture. Automatic keeps it smooth. Texts are always sharp.";
+
         /// <summary>The "Sound" check box (web/index.html).</summary>
         public const string SoundLabel = "Sound (alarms, electrocution, transformer hum and HV buzz)";
 
@@ -50,7 +59,7 @@ namespace HvGame.Ui
         public const string ReduceFlashLabel = "Reduce flashing: a steady red fade instead of the strobe when electrocuted";
 
         /// <summary>The option for a mouse that comes over remote desktop (T-377; version 3 only).</summary>
-        public const string RemoteMouseLabel = "Remote desktop mouse: the pointer stays free, the edges turn the view";
+        public const string RemoteMouseLabel = "Remote desktop mouse: hold the left button and move to look around";
 
         /// <summary>The disclaimer at the bottom (web/index.html).</summary>
         public const string Disclaimer =

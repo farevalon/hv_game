@@ -20,7 +20,7 @@ namespace HvGame.World
 
         private const int CornerSteps = 3;
 
-        private static readonly (double Distance, double Alpha)[] Rings = { (0, 0.5), (0.05, 0.31), (0.14, 0.12), (ReachM, 0) };
+        private static readonly (double Distance, double Alpha)[] Rings = { (0, 0.6), (0.05, 0.42), (0.14, 0.17), (ReachM, 0) };
 
         /// <summary>A point of the rim: position and darkness.</summary>
         public readonly record struct Point(double X, double Y, double Z, double Alpha);

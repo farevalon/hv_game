@@ -93,5 +93,39 @@ namespace HvGame.Rules.Tests
             Assert.That(game.ActionFor(new Hit(null, null, "busbar") { Live = 0 }, Front(0.3), 0).Kind, Is.EqualTo("touch"));
             Assert.That(game.ActionFor(new Hit(null, null, "busbar") { Live = 1 }, Front(0.3), 0).Kind, Is.EqualTo("inspect")); // no such part
         }
+
+        [Test]
+        public void ALiveBackgroundPartElectrocutesLikeAStationsZoneLostLifeRespawnAndTouch()
+        {
+            var (plain, kase, _) = MakeGame();
+            var part = new LivePart { Label = "invented terminal", Voltage = "hv24", Box = B(3, 2.3, -0.1, 3.4, 2.5, 0.1) }; // at a raised hand's height
+            var game = new Game(GamePool, new[] { kase }, new[] { plain.Stations[0] }, 1, new FloorPoint(0, 8), background: new[] { part });
+            var events = new Recorder(game);
+            foreach (var id in GamePool.Voltages["hv24"].RequiredPpe)
+            {
+                game.Equipped.Add(id); // PPE does not help in the live zone
+            }
+            game.Update(0.1, 2.6, 0); // 0.15 m from the body surface, 0.05 m above the hand: inside 0.22 m
+            var info = events.Named("electrocuted").Single().Arg<ElectrocutionInfo>(0);
+            Assert.That(info.Name, Is.EqualTo("24 kV invented terminal"));
+            Assert.That(info.Text, Does.StartWith("you came within 0.22 m of the 24 kV invented terminal"));
+            Assert.That(game.Lives, Is.EqualTo(2));
+            Assert.That(game.Results[0].Points, Is.EqualTo(100 - Game.Penalty["live_zone"])); // charged to the current station
+            Assert.That(game.Dying, Is.True);
+            game.Update(Game.DeathSeconds + 0.1, 2.6, 0);
+            Assert.That(game.Dying, Is.False);
+            Assert.That(events.Named("respawn").Single().Args, Is.EqualTo(new object[] { 0.0, 0.0 })); // the approach: 2.6 m is within its radius
+            game.StepIndex = 1; // past the question, which E would open wherever the player aims
+            // E on it from outside its live zone but within reach: a touch, with the same end.
+            var hit = new Hit(null, null, "terminal") { Live = 0 };
+            Assert.That(game.ActionFor(hit, 1.9, 0).Kind, Is.EqualTo("inspect")); // 0.85 m away: beyond arm's reach
+            var touch = game.ActionFor(hit, 2.4, 0);
+            Assert.That((touch.Kind, touch.Prompt), Is.EqualTo(("touch", "E: touch the 24 kV invented terminal (LIVE)")));
+            game.InteractWith(hit, 2.4, 0);
+            Assert.That(events.Named("electrocuted").Last().Arg<ElectrocutionInfo>(0).Text, Does.StartWith("you touched the live 24 kV invented terminal."));
+            Assert.That(game.Lives, Is.EqualTo(1));
+            game.Update(Game.DeathSeconds + 0.1, 2.4, 0);
+            Assert.That(events.Named("respawn").Count(), Is.EqualTo(2));
+        }
     }
 }

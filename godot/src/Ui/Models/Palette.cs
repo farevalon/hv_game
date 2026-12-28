@@ -38,6 +38,9 @@ namespace HvGame.Ui
         /// <summary>Opacity of the panel colour behind an open dialog (style.css <c>--bg</c>).</summary>
         public const double BackdropAlpha = 0.72;
 
+        /// <summary>Opacity of the text colour over the panel that sets a card (the current step, a section) apart.</summary>
+        public const double CardAlpha = 0.03;
+
         /// <summary>palette.js <c>FILL_ALPHA</c>: opacity of the message line and prompt fills.</summary>
         public const double FillAlpha = 0.95;
 

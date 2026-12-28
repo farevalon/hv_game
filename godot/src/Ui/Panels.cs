@@ -46,8 +46,7 @@ namespace HvGame.Ui
             AnchorBottom = 1 - AnchorTop;
             OffsetLeft = OffsetRight = OffsetTop = OffsetBottom = 0;
             AddThemeStyleboxOverride("panel", UiTheme.Box("panel", 1, UiTheme.SpaceL, "text-muted", 1));
-            var column = new VBoxContainer();
-            column.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+            var column = _column;
             AddChild(column);
             Header.AddThemeConstantOverride("separation", UiTheme.SpaceM);
             column.AddChild(Header);
@@ -58,6 +57,67 @@ namespace HvGame.Ui
             Body.AddThemeConstantOverride("separation", UiTheme.SpaceM);
             Scroll.AddChild(Body);
             Visible = false;
+        }
+
+        private readonly VBoxContainer _column = UiTheme.Column(UiTheme.SpaceM);
+        private float _share; // of the parent's height at most, for a card as high as its texts; 0 = the anchors' height
+
+        /// <summary>Makes the card only as high as its content, at most the share of the parent's height it was made with.</summary>
+        protected void AsHighAsContent()
+        {
+            _share = AnchorBottom - AnchorTop;
+            AnchorTop = AnchorBottom = 0.5f;
+            GrowVertical = GrowDirection.Both;
+            Body.MinimumSizeChanged += Fit;
+            _column.MinimumSizeChanged += Fit;
+            VisibilityChanged += Fit; // a hidden card reports no changes
+        }
+
+        public override void _EnterTree()
+        {
+            if (_share > 0 && GetParentControl() is { } parent)
+            {
+                parent.Resized += Fit;
+            }
+        }
+
+        public override void _ExitTree()
+        {
+            if (_share > 0 && GetParentControl() is { } parent)
+            {
+                parent.Resized -= Fit;
+            }
+        }
+
+        private void Fit()
+        {
+            if (IsInsideTree())
+            {
+                UiTheme.FitHeight(Scroll, Body, _column, GetParentAreaSize().Y * _share - 2 * UiTheme.SpaceL);
+            }
+        }
+
+        /// <summary>A bold line of the body: a title or what counts most.</summary>
+        protected Label Title(string text, int size, string token = "text")
+        {
+            var label = UiTheme.Bold(UiTheme.Label(KeyedText.KeepUnits(text), size, token));
+            Body.AddChild(label);
+            return label;
+        }
+
+        /// <summary>A part of the body with its heading, set apart by a bar in <paramref name="accent"/>.</summary>
+        protected void Section(string heading, IEnumerable<string> lines, string accent = "accent-held", int size = UiTheme.FontBody)
+        {
+            var card = new PanelContainer();
+            card.AddThemeStyleboxOverride("panel", UiTheme.Card(accent));
+            var column = UiTheme.Column(4);
+            column.AddChild(UiTheme.Bold(UiTheme.Label(heading, UiTheme.FontSmall, "accent-held")));
+            foreach (var line in lines)
+            {
+                column.AddChild(UiTheme.Label(KeyedText.KeepUnits(line), size));
+            }
+            card.AddChild(column);
+            Body.AddChild(card);
         }
 
         /// <summary>Empty the card before it is drawn again.</summary>
@@ -75,7 +135,7 @@ namespace HvGame.Ui
         /// </summary>
         protected Label FocusLine(string text, int size, string token = "text")
         {
-            var label = UiTheme.Label(text, size, token);
+            var label = UiTheme.Bold(UiTheme.Label(KeyedText.KeepUnits(text), size, token));
             label.FocusMode = FocusModeEnum.All;
             label.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
             InHeader(label);
@@ -104,6 +164,13 @@ namespace HvGame.Ui
             Header.Visible = true;
         }
 
+        /// <summary>A quiet line in the footer: how to go on.</summary>
+        protected void InFooter(string text)
+        {
+            Footer.Visible = true;
+            Footer.AddChild(UiTheme.Label(text, UiTheme.FontSmall, "text-muted", false));
+        }
+
         /// <summary>The buttons of the footer.</summary>
         protected void Actions(params Button[] buttons)
         {
@@ -127,19 +194,22 @@ namespace HvGame.Ui
             return row;
         }
 
-        /// <summary>The controls list of help.js as "key caps  text" lines, in the body or in <paramref name="into"/>.</summary>
+        /// <summary>The controls list of help.js as lines of key caps and text, in the body or in <paramref name="into"/>.</summary>
         protected void Controls(Container? into = null)
         {
             into ??= Body;
-            into.AddChild(UiTheme.Label("Controls", UiTheme.FontBody, "accent-held"));
+            into.AddChild(UiTheme.Bold(UiTheme.Label("Controls", UiTheme.FontBody, "accent-held")));
             // The texts take the width the keys leave: a wrapping label has no width of its own (as the report, T-360).
             var grid = new GridContainer { Name = "Controls", Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
             grid.AddThemeConstantOverride("v_separation", 0);
             foreach (var c in HowToPlay.Controls)
             {
-                var keys = UiTheme.Label(string.Join("  ", c.Keys.Select(k => $"[{k}]")), UiTheme.FontSmall, "accent-current", false);
-                keys.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+                var keys = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin };
+                foreach (var key in c.Keys)
+                {
+                    keys.AddChild(UiTheme.KeyCap(key, UiTheme.FontSmall, outline: true));
+                }
                 grid.AddChild(keys);
                 var text = UiTheme.Label(c.Text, UiTheme.FontSmall);
                 text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -167,6 +237,9 @@ namespace HvGame.Ui
         /// <summary>A large card: stations and options fit beside the controls at 1280 x 720.</summary>
         public StartScreen() : base(0.86f, 0.97f) { }
 
+        /// <summary>The options, or null before the first <see cref="Show"/>.</summary>
+        public OptionsBox? Options { get; private set; }
+
         /// <summary>The Start button (focused first).</summary>
         public Button Start { get; private set; } = null!;
 
@@ -177,7 +250,7 @@ namespace HvGame.Ui
         public void Show(StartModel model, UserSettings settings)
         {
             Clear();
-            Line(StartModel.Title, UiTheme.FontTitle);
+            Title(StartModel.Title, UiTheme.FontTitle);
             Line(StartModel.Intro);
             // The stations with the options and the controls side by side, or one above the other in a narrow card.
             var columns = new HFlowContainer { Name = "Columns" };
@@ -185,10 +258,10 @@ namespace HvGame.Ui
             columns.AddThemeConstantOverride("v_separation", UiTheme.SpaceM);
             Body.AddChild(columns);
             var left = Column(columns, 3); // most of the spare width: the options take one line each
-            left.AddChild(UiTheme.Label($"{StartModel.CasesHeading} ({model.Run})", UiTheme.FontBody, "accent-held"));
+            left.AddChild(UiTheme.Bold(UiTheme.Label($"{StartModel.CasesHeading} ({model.Run})", UiTheme.FontBody, "accent-held")));
             for (var i = 0; i < model.Cases.Count; i++)
             {
-                left.AddChild(UiTheme.Label($"{i + 1}. {model.Cases[i]}"));
+                left.AddChild(UiTheme.Label(KeyedText.KeepUnits($"{i + 1}. {model.Cases[i]}")));
             }
             var seedRow = new HFlowContainer();
             seedRow.AddChild(UiTheme.Label("Seed", UiTheme.FontBody, "text", false));
@@ -206,7 +279,8 @@ namespace HvGame.Ui
             var error = UiTheme.Label("", UiTheme.FontSmall, "zone-vicinity");
             error.Visible = false;
             left.AddChild(error);
-            left.AddChild(new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on)));
+            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));
+            left.AddChild(Options);
             void Apply()
             {
                 if (StartModel.ParseSeed(Seed.Text) is { } seed)
@@ -287,7 +361,7 @@ namespace HvGame.Ui
             FocusLine($"{InventoryModel.Title}  ·  {InventoryModel.Hint}", UiTheme.FontBody, "accent-held");
             foreach (var kind in new[] { InventoryModel.Ppe, InventoryModel.Tool })
             {
-                _captions[kind] = Line("", UiTheme.FontBody, "accent-current");
+                _captions[kind] = Title("", UiTheme.FontBody, "accent-current");
                 var grid = new GridContainer { Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
                 grid.AddThemeConstantOverride("v_separation", UiTheme.SpaceM);
@@ -345,7 +419,7 @@ namespace HvGame.Ui
         {
             var border = card.Unsuitable ? "zone-live" : card.On ? "zone-safe" : "text-muted";
             AddThemeStyleboxOverride("normal", UiTheme.Box("panel", 1, UiTheme.SpaceS, border, card.On || card.Unsuitable ? 3 : 1));
-            _icon.Set(card.Id, card.Unsuitable, true);
+            _icon.Set(card.Id, card.Unsuitable);
             _mark.Text = card.Unsuitable ? card.Warning : card.State;
             UiTheme.Style(_mark, card.Unsuitable ? "inventory--unsuitable" : card.On ? "inventory--on" : "inventory--off");
             _reason.Text = card.Reason;
@@ -362,33 +436,30 @@ namespace HvGame.Ui
         /// <summary>Continue was pressed.</summary>
         public event Action? Continued;
 
+        /// <summary>A card as high as the question and its answers.</summary>
+        public QuestionPanel() : base(0.62f, 0.9f)
+        {
+            AsHighAsContent();
+        }
+
         /// <summary>Show <paramref name="model"/>.</summary>
         public void Show(QuestionModel model)
         {
             Clear();
+            InHeader(UiTheme.Bold(UiTheme.Label("Question", UiTheme.FontSmall, "accent-held")));
             // The question takes the focus, not an option: Space or Enter, still held from play, must not answer.
-            FocusLine(model.Question, UiTheme.FontBody + 2);
+            FocusLine(model.Question, UiTheme.FontLead);
             foreach (var option in model.Options)
             {
-                var mark = option.State == "right" ? "✓ " : option.State == "wrong" ? "✗ " : "";
-                var button = UiTheme.Button($"{option.Index + 1}  {mark}{option.Text}");
-                button.Disabled = model.Answered;
-                button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                if (option.State.Length > 0)
-                {
-                    var style = Palette.StyleOf("question-option--" + option.State);
-                    var box = UiTheme.Box(style.Fill ?? "panel", 1, UiTheme.SpaceM, style.Fill == null ? "text-muted" : "text", 2);
-                    button.AddThemeStyleboxOverride("disabled", box);
-                    button.AddThemeColorOverride("font_disabled_color", UiTheme.Token(style.Text));
-                }
+                var button = new AnswerRow(option) { Disabled = model.Answered };
                 var index = option.Index;
                 button.Pressed += () => Answered?.Invoke(index);
                 Body.AddChild(button);
             }
             if (model.Answered)
             {
-                var feedback = Line(model.Feedback);
-                UiTheme.Style(feedback, model.FeedbackClass);
+                var feedback = Line(KeyedText.KeepUnits(model.Feedback));
+                UiTheme.Style(feedback, model.FeedbackClass, 1);
                 var go = UiTheme.Button("Continue", primary: true);
                 go.Pressed += () => Continued?.Invoke();
                 Actions(go);
@@ -396,10 +467,55 @@ namespace HvGame.Ui
             }
             else
             {
-                Line("Press 1-4 or click an answer.", UiTheme.FontSmall, "text-muted");
+                InFooter("Press 1-4 or click an answer.");
             }
             Visible = true;
         }
+    }
+
+    /// <summary>One answer of the question card: its key as a cap, the mark once answered, and the text. As high as its text.</summary>
+    public partial class AnswerRow : Button
+    {
+        /// <summary>For Godot only.</summary>
+        public AnswerRow() { }
+
+        /// <summary>The row of <paramref name="option"/>.</summary>
+        public AnswerRow(QuestionOption option)
+        {
+            FocusMode = FocusModeEnum.All;
+            // Pointed at: a blue frame. Focus (Tab): a thicker yellow one. Pressed: filled.
+            AddThemeStyleboxOverride("normal", UiTheme.Box("panel", 1, UiTheme.SpaceM, "text-muted", 1));
+            AddThemeStyleboxOverride("hover", UiTheme.Box("panel", 1, UiTheme.SpaceM, "accent-held", 2));
+            AddThemeStyleboxOverride("pressed", UiTheme.Box("fill-info", 1, UiTheme.SpaceM, "accent-held", 2));
+            AddThemeStyleboxOverride("focus", UiTheme.Box("panel", 0, UiTheme.SpaceM, "accent-current", 3));
+            var style = Palette.StyleOf(option.State.Length > 0 ? "question-option--" + option.State : null);
+            AddThemeStyleboxOverride("disabled",
+                UiTheme.Box(style.Fill ?? "panel", 1, UiTheme.SpaceM, style.Fill == null ? "text-muted" : "text", style.Fill == null ? 1 : 2));
+            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+            row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, UiTheme.SpaceM);
+            row.AddChild(UiTheme.KeyCap(option.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            if (option.Mark.Length > 0)
+            {
+                var mark = UiTheme.Bold(UiTheme.Label(option.Mark, UiTheme.FontBody, style.Text, false));
+                mark.MouseFilter = MouseFilterEnum.Ignore;
+                row.AddChild(mark);
+            }
+            Words = UiTheme.Label(KeyedText.KeepUnits(option.Text), UiTheme.FontBody, style.Text);
+            Words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            Words.MouseFilter = MouseFilterEnum.Ignore;
+            row.AddChild(Words);
+            // A button does not grow with its children (as ItemCard).
+            row.MinimumSizeChanged += () => CustomMinimumSize =
+                new Vector2(0, Math.Max(Lowest, row.GetCombinedMinimumSize().Y + 2 * UiTheme.SpaceM));
+            CustomMinimumSize = new Vector2(0, Lowest);
+            AddChild(row);
+        }
+
+        private const float Lowest = 48;
+
+        /// <summary>The answer's text.</summary>
+        public Label Words { get; } = null!;
     }
 
     /// <summary>The kiosk's SCADA screen full view (scadadraw.js as text rows): devices, states and the alarm list.</summary>
@@ -512,21 +628,30 @@ namespace HvGame.Ui
         /// <summary>Continue was pressed.</summary>
         public event Action? Continued;
 
+        /// <summary>A card as high as its texts.</summary>
+        public SummaryPanel() : base(0.66f, 0.92f)
+        {
+            AsHighAsContent();
+        }
+
         /// <summary>Show <paramref name="model"/>.</summary>
         public void Show(SummaryModel model)
         {
             Clear();
-            Line(model.Title, UiTheme.FontTitle - 6);
-            var score = Line(model.Score, UiTheme.FontTitle);
-            UiTheme.Style(score, model.Outage ? "report-verdict--failed" : null);
-            foreach (var e in model.Events)
+            InHeader(UiTheme.Bold(UiTheme.Label(KeyedText.KeepUnits(model.Title), UiTheme.FontLead)));
+            var score = UiTheme.Bold(UiTheme.Label(model.Score, UiTheme.FontTitle));
+            UiTheme.Style(score, model.Outage ? "report-verdict--failed" : null, 1);
+            InHeader(score);
+            if (model.Events.Count == 1 && model.Events[0] == SummaryModel.NoMistakes)
             {
-                Line(e, UiTheme.FontBody, model.Events.Count == 1 && e == SummaryModel.NoMistakes ? "zone-safe" : "text");
+                Title($"✓ {SummaryModel.NoMistakes}", UiTheme.FontBody, "zone-safe");
             }
-            Line("Recommendation", UiTheme.FontBody, "accent-held");
-            Line(model.Recommendation);
-            Line("Common mistake", UiTheme.FontBody, "accent-held");
-            Line(model.CommonMistake);
+            else
+            {
+                Section("Mistakes", model.Events, "zone-vicinity");
+            }
+            Section("Recommendation", new[] { model.Recommendation });
+            Section("Common mistake", new[] { model.CommonMistake });
             Line(model.Sources, UiTheme.FontSmall, "text-muted");
             var go = UiTheme.Button(model.Button, primary: true);
             go.Pressed += () => Continued?.Invoke();
@@ -554,7 +679,7 @@ namespace HvGame.Ui
             Clear();
             // Not a button: a second Enter on "See the final report" must not restart the route.
             FocusLine(model.Title, UiTheme.FontTitle);
-            var verdict = Line(model.Verdict, UiTheme.FontBody + 2);
+            var verdict = Title(model.Verdict, UiTheme.FontLead);
             UiTheme.Style(verdict, model.Report.Passed && !model.Report.GameOver && !model.Report.TimeUp ? "report-verdict--passed" : "report-verdict--failed", 1);
             Line($"Score {model.Score} · Lives {model.Lives} · Completed {model.Completed}");
             // The two text columns share the width the numbers leave: a wrapping label has no width of its own, so
@@ -564,7 +689,7 @@ namespace HvGame.Ui
             grid.AddThemeConstantOverride("v_separation", UiTheme.SpaceM);
             foreach (var head in new[] { "Station", "Points", "Mistakes", "Recommendation" })
             {
-                grid.AddChild(UiTheme.Label(head, UiTheme.FontSmall, "accent-held", false));
+                grid.AddChild(UiTheme.Bold(UiTheme.Label(head, UiTheme.FontSmall, "accent-held", false)));
             }
             foreach (var row in model.Rows)
             {
@@ -633,7 +758,7 @@ namespace HvGame.Ui
         {
             Clear();
             // The buttons stay in view above the scrolling part, as ui.js .pause-top.
-            InHeader(UiTheme.Label($"Paused {model.Run}", UiTheme.FontTitle));
+            InHeader(UiTheme.Bold(UiTheme.Label($"Paused {model.Run}", UiTheme.FontTitle)));
             InHeader(UiTheme.Label("The clocks are stopped while this screen is open.", UiTheme.FontSmall, "text-muted"));
             var resume = UiTheme.Button("Resume", primary: true);
             resume.Pressed += () => Resume?.Invoke();
@@ -662,14 +787,10 @@ namespace HvGame.Ui
                 confirm.Visible = !actions.Visible;
                 (actions.Visible ? resume : no).GrabFocus();
             };
-            Line("Current task and goal", UiTheme.FontBody, "accent-held");
-            foreach (var text in new[] { model.Station, model.Title, model.Goal, model.Step, model.Progress, model.Clocks })
-            {
-                if (text.Length > 0)
-                {
-                    Line(text);
-                }
-            }
+            Section("Current task and goal",
+                new[] { model.Station, model.Title, model.Goal, model.Step, model.Progress, model.Clocks }.Where(t => t.Length > 0),
+                "accent-current", UiTheme.FontRead + 1);
+            Section("Route", model.Route, "accent-held", UiTheme.FontRead);
             Controls();
             Body.AddChild(new ZoneLegend());
             Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));

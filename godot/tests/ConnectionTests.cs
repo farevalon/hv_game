@@ -74,16 +74,23 @@ public class ConnectionTests
                 ? p => ToBox(p, link.From, link.To)
                 : p => Math.Max(0, ToSegment(p, link.From, link.To) - link.Width / 2)));
         }
-        // The pipes and ducts of the trench, in the station's frame.
+        things.AddRange(CableSolids(s).Select(c => new Thing(c.Name, c, c.Distance)));
+        return things;
+    }
+
+    /// <summary>The pipes and ducts of the trench, in the station's frame.</summary>
+    private static List<Solid> CableSolids(StationPlan s)
+    {
+        var solids = new List<Solid>();
         foreach (var piece in CableRoutes.For(SitePlan.For(Pool.Layout, Pool.Layout.Slots), new[] { s }).Pieces.Where(p => p.Name is "Cable pipe" or "Cable duct" or "Gland"))
         {
             var (dx, dz) = (piece.X - s.Slot.X, piece.Z - s.Slot.Z);
             var (cos, sin) = (Math.Cos(s.Yaw), Math.Sin(s.Yaw));
-            var at = new Vector3((float)(dx * cos - dz * sin), (float)piece.Y, (float)(dx * sin + dz * cos));
-            var half = new Vector3((float)(Math.Abs(cos) * piece.W + Math.Abs(sin) * piece.D) / 2, 0, (float)(Math.Abs(sin) * piece.W + Math.Abs(cos) * piece.D) / 2);
-            things.Add(new(piece.Name, piece, p => ToBox(p, at - half, at + half + new Vector3(0, (float)piece.H, 0))));
+            var at = new Vector3((float)(dx * cos - dz * sin), (float)(piece.Y + piece.H / 2), (float)(dx * sin + dz * cos));
+            solids.Add(new Solid(piece.Name, at, Quaternion.Identity,
+                new Vector3((float)(Math.Abs(cos) * piece.W + Math.Abs(sin) * piece.D), (float)piece.H, (float)(Math.Abs(sin) * piece.W + Math.Abs(cos) * piece.D)) / 2));
         }
-        return things;
+        return solids;
     }
 
     private static IEnumerable<Vector3> Grid(Vector3 min, Vector3 max, int n = 8) =>
@@ -227,6 +234,108 @@ public class ConnectionTests
             var near = things.Where(t => t.Source != part && (t.Source as StationPart)?.Shape != StationShape.Sign).OrderBy(t => Gap(Grid(min, max), t)).First();
             Assert.That(Gap(Grid(min, max), near), Is.LessThan(JoinedM), $"{id} {part.Name} {part.Text} floats beside {near.Name}");
         }
+    }
+
+    /// <summary>Where the drawn parts of a station are after some of its steps: what is shown, moved and turned.</summary>
+    private sealed class Drawn
+    {
+        private readonly StationPlan _plan;
+        private readonly Dictionary<string, bool> _visible = new();
+        private readonly Dictionary<string, double> _turned = new(), _tipped = new();
+        private readonly Dictionary<string, (double X, double Y, double Z)> _moved = new();
+        private readonly HashSet<string> _done = new();
+
+        public Drawn(StationPlan plan) => _plan = plan;
+
+        public void Do(string target)
+        {
+            _done.Add(target);
+            foreach (var e in _plan.ApplyEffect(target))
+            {
+                _visible[e.Node] = e.Visible ?? _visible.GetValueOrDefault(e.Node, Before(e.Node));
+                if (e.RotateZ is { } turn)
+                {
+                    _turned[e.Node] = turn;
+                }
+                if (e.RotateX is { } tip)
+                {
+                    _tipped[e.Node] = tip;
+                }
+                if (e.MoveTo is { } to)
+                {
+                    _moved[e.Node] = to;
+                }
+            }
+        }
+
+        private bool Before(string node) => _plan.Groups.SingleOrDefault(g => g.Name == node)?.Visible ?? _plan.Parts.First(p => p.Name == node).Visible;
+
+        private bool Shows(string node, bool before) => _visible.GetValueOrDefault(node, before);
+
+        /// <summary>Every drawn thing of the station itself as a solid: parts, connections and the details of its housings.</summary>
+        public List<Solid> Solids()
+        {
+            var solids = new List<Solid>();
+            foreach (var p in _plan.Parts)
+            {
+                if (!Shows(p.Name, p.Visible) || p.Group is { } name && !Shows(name, _plan.Groups.Single(g => g.Name == name).Visible) || p.Shape == StationShape.Sphere || p.Name == "Thermogram")
+                {
+                    continue; // smoke, and the infrared camera's picture, which is a display and not an object
+                }
+                var flat = p.Shape is StationShape.Disc or StationShape.Plane or StationShape.Sign;
+                var at = Of((p.X, p.Y, p.Z));
+                var (rx, ry, rz) = p.Rotation;
+                var turn = Turn(_tipped.GetValueOrDefault(p.Name, rx), ry, _turned.GetValueOrDefault(p.Name, rz)); // as three.js' and Godot's Euler XYZ
+                if (p.Group is { } group)
+                {
+                    var spin = Turn(0, 0, _turned.GetValueOrDefault(group));
+                    (at, turn) = (Of(_moved.GetValueOrDefault(group, _plan.GroupAt(group))) + Vector3.Transform(at, spin), spin * turn);
+                }
+                if (p.To is { } to)
+                {
+                    solids.Add(Solid.Bar(p.Name, at, Of(to), p.W));
+                    continue;
+                }
+                var half = new Vector3((float)p.W, (float)p.H, (float)p.D) / 2;
+                solids.Add(new Solid(p.Name, at + Vector3.Transform(new Vector3(0, flat ? 0 : half.Y, 0), turn), turn, half));
+            }
+            foreach (var link in Connections.For(_plan).Where(l => (l.Until == null || !_done.Contains(l.Until)) && (l.After == null || _done.Contains(l.After))))
+            {
+                solids.Add(link.Shape == LinkShape.Box
+                    ? new Solid(link.Name, (link.From + link.To) / 2, Quaternion.Identity, (link.To - link.From) / 2)
+                    : Solid.Bar(link.Name, link.From, link.To, link.Width));
+            }
+            foreach (var d in StationDetails.For(_plan))
+            {
+                var half = new Vector3((float)d.W, (float)d.H, (float)d.D) / 2;
+                solids.Add(new Solid($"detail {d.Form}", new Vector3((float)d.X, (float)d.Y + half.Y, (float)d.Z), Quaternion.Identity, half));
+            }
+            return solids;
+        }
+
+        private static Vector3 Of((double X, double Y, double Z) p) => new((float)p.X, (float)p.Y, (float)p.Z);
+
+        private static Quaternion Turn(double x, double y, double z) => Quaternion.CreateFromAxisAngle(Vector3.UnitX, (float)x)
+            * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)y) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)z);
+    }
+
+    /// <summary>
+    /// T-403: the kiosk's roof hung 20 cm above its wall. Every drawn part reaches the ground through parts it touches: before the
+    /// first step, and after each step in turn.
+    /// </summary>
+    [TestCaseSource(nameof(Ids))]
+    public void NoPartFloats(string id)
+    {
+        var s = Station(id);
+        var drawn = new Drawn(s);
+        var cables = CableSolids(s);
+        var floating = new List<string>(Solid.Floating(drawn.Solids().Concat(cables), JoinedM).Select(f => $"at first: {f}"));
+        foreach (var target in s.Case.Steps.Select(step => (step as InteractStep)?.Target ?? (step as UseStep)?.Target).OfType<string>())
+        {
+            drawn.Do(target);
+            floating.AddRange(Solid.Floating(drawn.Solids().Concat(cables), JoinedM).Select(f => $"after {target}: {f}"));
+        }
+        Assert.That(floating, Is.Empty, $"{id}\n{string.Join("\n", floating)}");
     }
 
     [Test]

@@ -2,7 +2,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using HvGame.Player;
+using HvGame.Run;
 using HvGame.World;
 
 namespace HvGame.Ui
@@ -46,11 +48,14 @@ namespace HvGame.Ui
         /// <summary>The mouse for remote desktop (T-377; version 3 only).</summary>
         public const string RemoteMouseKey = "hv-game-remote-mouse";
 
+        /// <summary>Full screen, the 3D picture's resolution, and the lines the automatic one last ran well with (T-394; version 3 only).</summary>
+        public const string FullScreenKey = "hv-game-full-screen", ResolutionKey = "hv-game-3d-resolution", AutomaticLinesKey = "hv-game-3d-lines";
+
         /// <summary>The keys written, nothing else.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
             HvGame.Audio.SoundBank.StorageKey, FlashSchedule.ReduceFlashKey, TaskPanelView.PanelKey, TaskPanelView.GuideKey,
-            ViewKey, QualityKey, RemoteMouseKey,
+            ViewKey, QualityKey, RemoteMouseKey, FullScreenKey, ResolutionKey, AutomaticLinesKey,
         };
 
         private readonly ISettingsStore _store;
@@ -101,6 +106,29 @@ namespace HvGame.Ui
         {
             get => GraphicsQuality.Parse(_store.Get(QualityKey));
             set => _store.Set(QualityKey, GraphicsQuality.NameOf(value));
+        }
+
+        /// <summary>Full screen (default) or a window.</summary>
+        public bool FullScreen
+        {
+            get => _store.Get(FullScreenKey) != "off";
+            set => _store.Set(FullScreenKey, value ? "on" : "off");
+        }
+
+        private static readonly string[] Resolutions = { "auto", "100", "80", "67" };
+
+        /// <summary>The resolution of the 3D picture (automatic if nothing valid is stored).</summary>
+        public PictureResolution Resolution
+        {
+            get => (PictureResolution)Math.Max(0, Array.IndexOf(Resolutions, _store.Get(ResolutionKey)));
+            set => _store.Set(ResolutionKey, Resolutions[(int)value]);
+        }
+
+        /// <summary>The picture lines the automatic resolution used last, or null.</summary>
+        public int? AutomaticLines
+        {
+            get => int.TryParse(_store.Get(AutomaticLinesKey), NumberStyles.None, CultureInfo.InvariantCulture, out var lines) ? lines : null;
+            set => _store.Set(AutomaticLinesKey, (value ?? 0).ToString(CultureInfo.InvariantCulture));
         }
 
         /// <summary>True if this computer seems to be used over remote desktop (<see cref="HvGame.Player.RemoteMouse.Likely"/>).</summary>

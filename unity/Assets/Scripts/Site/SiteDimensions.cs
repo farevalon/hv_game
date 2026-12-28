@@ -65,16 +65,16 @@ namespace HvGame.Game
         public const double BushingZ = 0.0;
 
         /// <summary>Bushing insulator radius, height and base, metres (scene.js:223).</summary>
-        public const double BushingInsulatorR = 0.06, BushingInsulatorH = 0.5, BushingInsulatorY = 1.8;
+        public const double BushingInsulatorR = 0.06, BushingInsulatorH = 0.9, BushingInsulatorY = 1.8;
 
         /// <summary>
-        /// Bushing terminal size and base height, metres (scene.js:224). At 2.3 m it is below the pool's
+        /// Bushing terminal size and base height, metres (scene.js:224). At 2.7 m (T-397) it is above H, about 2.5 m, but below the pool's
         /// <c>live_part_min_height_m</c>: the documented exception (CLAUDE.md, pool.yaml comment on the layout).
         /// </summary>
-        public const double TerminalSize = 0.12, TerminalH = 0.2, TerminalY = 2.3;
+        public const double TerminalSize = 0.12, TerminalH = 0.2, TerminalY = 2.7;
 
         /// <summary>Dropper size, base height and z offset from the bushing, metres (scene.js:227).</summary>
-        public const double DropperSize = 0.03, DropperH = 2.0, DropperY = 2.5, DropperDz = -0.02;
+        public const double DropperSize = 0.03, DropperH = 1.6, DropperY = 2.9, DropperDz = -0.02;
 
         /// <summary>Portal: z, mast x, mast section and height, metres (scene.js:233-235).</summary>
         public const double PortalZ = -1.4, MastX = 2.6, MastSize = 0.25, MastH = 5.0;

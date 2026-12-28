@@ -115,7 +115,7 @@ Two halves joined by one JSON file:
   builders' trigger markers, `Aiming` (pure) maps the hit to the rules' `Hit`, `AimPanel` (a registered panel) tints
   the aimed object, shows `Game.ActionFor`'s prompt and calls `InteractWith`/`UseHeldTool` on E/X. `Assets/Scenes/Game.unity` holds only `GameRunner` (`Assets/Scripts/Run/`: takes the
   run from `RunContext`, builds site and stations from the pure `RunPlan`, spawns the player, calls `Game.Update`
-  each frame, re-raises rule events on `GameEventHub`) and one PanelRenderer (`UI/Screens/Game.uxml`, empty
+  each frame, re-raises rule events on `GameEventHub`, whose names `tests/test_unity_events.py` compares with the rules) and one PanelRenderer (`UI/Screens/Game.uxml`, empty
   containers); panels register in code in `GamePanelRegistry` with one line each, never by editing Game.unity.
   While a panel is open `PlayerActionGate` (`Run/`, applied in `GameRunner.GatePlayer`) turns the Player map's play
   actions off (tool keys, Interact, UseHeldTool, ClimbDown, ToggleView, Pause; not Inventory or the UI map); a panel
@@ -170,7 +170,7 @@ Two halves joined by one JSON file:
   `findAimed`. Camera data never reaches `Game`.
   `Assets/Scripts/Site/` (T-87): `SitePlan` is the greybox site as data from the pool's `layout` (ground, fence 2.0 m
   with the gate at `layout.start`, the route line start → approaches → start, the unfenced transformer with its
-  bushings at 2.3 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
+  bushings at 2.7 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
   traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
   sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up. `ShapeMeshes` (pure)
   generates v1's shapes at real size with UVs in metres (T-276: the rounded housing of tank and cabinet-coloured
@@ -273,7 +273,7 @@ Two halves joined by one JSON file:
   in the same frame; readers of `Game.Dying` also check `Finished`, except the overlay, which runs on the frame dt
   after a game over. The rig frees the pointer while a dialog is open and takes it again when play goes on
   (T-377; a click also does). Remote desktop (`RemoteMouse`, guessed by `Likely`, an option on the start screen): the pointer
-  stays free, `FreePointer` turns its positions into movements and is forgotten while a dialog is open; scripted runs never take
+  stays free, `FreePointer` turns dragging with the left button into movements (T-392) and lets go when a dialog opens; scripted runs never take
   the pointer (`DesktopInput.MouseLook`). A direction held through a dialog or a respawn must be let go once, and nobody walks
   while `Game.Paused` (T-388). `scenes/ui/ui_smoke.tscn` (`UiSmoke`) opens every panel headless in CI (`[UiSmoke] all panels ok`).
   Play-through (T-301): `--playthrough=<folder>` (user argument) adds `src/Run/PlaythroughNode.cs`, the Godot driver
@@ -299,6 +299,13 @@ Two halves joined by one JSON file:
   `GuideBadge` are pure; `AimHelp`, `WorldCues`, `AimMark`, `GuideMarkers` draw them. Dialogs (T-371): fixed header and footer
   around a scrolling part, `TaskScroll` keeps the current step in view, `UiFlow` writes the messages main.js writes itself
   (opening, tool in hand, emergency), `UiFlow.GuardSeconds` ignores a double press on the report and in confirmations.
+  Display and speed (T-394, T-399): `src/Run/GameDisplay.cs` (full screen, F11/Alt+Enter; `[Display] run:/quit:` log lines) with the pure
+  `PictureScale` (3D resolution steps: evenness at the screen's refresh rate before sharpness), `PlayStats` (late frames, worst frame and its
+  situation) and `PanelLayout`; `WarmUp` draws every material once with and without a lamp behind the start screen, so no shader is built
+  in play. Tools (T-393): `ToolNodes`/`WorkerKit` caches and `ToolSwap` (lower/raise; display only); static caches are cleared in `Shutdown`.
+  Pictures and texts (T-396, T-398): `Pictograms` (one SVG per item) drawn by `PictogramView`, `HeldPicture`; `KeyedText` splits rule texts into
+  keys and words, `TaskScroll`, bold font in `UiTheme.Create` (no static Godot resources). `--text-views` makes the full HD text pictures in CI.
+  `ConnectionTests` (`NoPartFloats`, `NothingOfTheSiteFloats`; a Node twin for the browser): every drawn part must reach the ground through parts it touches.
   The world (T-294-T-296): pure plan code (no Godot types, compiled into `godot/tests` as links listed in its csproj;
   keep the list in step) next to the Godot node builders. Pool x/z = Godot world x/z, y up, the same handedness as
   three.js, so v1's formulas (yaw = `rotation.y`, forward = (−sin, −cos), `facing_deg` turns) carry over unchanged.
@@ -330,7 +337,8 @@ Two halves joined by one JSON file:
   `DesktopInput`), `GameActions` (the one layer that calls the rules for the player: look, `FootprintMover` (controls.js
   `tryMove`/`pushOut` over the plans' footprints, so `Bumped` is what game.js's contact rule expects), E/X/Q/1-9/wheel/C,
   `Game.Update(dt, x, z, bumped)`, pause = dt 0; tests drive it headless), `PlayerMotion`/`ThirdPersonCamera`/
-  `WorkerBlend` (controls.js and player.js maths), `DesktopRig` (CharacterBody3D, third person pulled in by a ray along
+  `WorkerBlend` (controls.js and player.js maths), `Smooth` (T-399: the drawn pose between physics frames, spread remote
+  pointer, soft start and stop; the rules get the exact feet), `DesktopRig` (CharacterBody3D, third person pulled in by a ray along
   `ThirdPersonCamera.Direction(pitch)` turned by the rig's yaw only, V first person, pointer captured only in play,
   never by a click while paused; the wheel goes through the InputMap actions `cycle_next`/`previous_tool`) and `WorkerModel` (Worker.glb at 1.8 m, idle/walk/run
   AnimationTree; capsule stand-in without the copy). `src/Run/`: `RunPlan` (site + stations + the rules' `Game` for a
@@ -394,8 +402,9 @@ Invariants that span files:
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
   must keep unprotected live parts ≥ `live_part_min_height_m` (3.0 m) and structures ≤ 5 m. Deliberate exception: the
-  central background transformer is unfenced (expert-only site); its bushing terminals at 2.3 m on the rear edge of
-  the cover are an open hazard a raised hand behind the tank can reach. Keep the route and every station approach
+  central background transformer is unfenced (expert-only site); its bushing terminals are at 2.7 m
+  (T-397), below the stations' 3.0 m but above the standard's H of 2.5 m: nobody on the ground reaches their live working zone;
+  behind the tank one is in the vicinity zone, and E on a terminal is still a touch. Keep the route and every station approach
   outside its zones (a Node test checks the route clearance).
 - **Only the perimeter fence**: it makes the whole section the closed electrical operating area (C09, station
   `operating_area`). Stations must not add fences and must stay inside the fence line at every slot; the kiosk stands

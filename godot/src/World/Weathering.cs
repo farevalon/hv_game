@@ -17,7 +17,7 @@ namespace HvGame.World
         /// <summary>The share of the texture's colour that <see cref="Shade"/> leaves on average, away from dirt.</summary>
         public static double Mean(Surface surface) => surface switch
         {
-            Surface.Gravel => 0.84,
+            Surface.Gravel => 0.81,
             Surface.Path => 0.92,
             Surface.Concrete => 0.88,
             Surface.PaintedSteel => 0.97,
@@ -38,17 +38,28 @@ namespace HvGame.World
             var patches = 0.65f * Noise(p / 2.9f) + 0.35f * Noise(p / 0.85f + new Vector3(31, 7, 13)); // mean 0.5
             var (range, dirt) = surface switch
             {
-                Surface.Gravel => (0.32f, 0f),
+                Surface.Gravel => (0.38f, 0f),
                 Surface.Path => (0.16f, 0.22f * MathF.Exp(-MathF.Max(edge, 0) / 0.09f) * (0.5f + patches)),
                 Surface.Concrete => (0.24f, 0f),
-                Surface.PaintedSteel => (0.06f, 0.24f * Splash(p, patches)),
+                Surface.PaintedSteel => (0.05f, 0.24f * Splash(p, patches)),
                 Surface.Weathered => (0.14f, 0.34f * Splash(p, patches)),
                 Surface.Galvanised or Surface.Steel => (0.06f, 0.12f * Splash(p, patches)), // zinc: blotches would look like concrete
                 _ => (0f, 0f),
             };
+            if (surface == Surface.Gravel)
+            {
+                patches = 0.6f * patches + 0.4f * Noise(p / 7.3f + new Vector3(5, 3, 17)); // also large ones: raked, trodden, washed out
+            }
             var clean = 1 - range * (1 - patches);
             return new Vector3(clean * (1 - dirt), clean * (1 - 1.12f * dirt), clean * (1 - 1.4f * dirt)); // brown
         }
+
+        /// <summary>
+        /// How far the texture is moved at a place on the ground, metres: slowly changing, so that its tiles do not line up. It
+        /// stretches by a fifth at most.
+        /// </summary>
+        public static Vector2 Warp(Surface surface, Vector3 p) => surface != Surface.Gravel ? Vector2.Zero
+            : 0.7f * new Vector2(Noise(p / 6 + new Vector3(71, 0, 3)) - 0.5f, Noise(p / 6 + new Vector3(13, 0, 41)) - 0.5f);
 
         private static float Splash(Vector3 p, float patches) => MathF.Exp(-MathF.Max(p.Y, 0) / 0.2f) * (0.5f + patches);
 

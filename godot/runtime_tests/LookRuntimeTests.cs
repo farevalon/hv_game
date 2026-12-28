@@ -7,6 +7,7 @@ using Godot;
 using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Run;
+using HvGame.World;
 using static GdUnit4.Assertions;
 
 namespace HvGame.RuntimeTests
@@ -45,7 +46,7 @@ namespace HvGame.RuntimeTests
                 actions.Game.Equipped.Add(id);
             }
             actions.Game.Held = "lv_tester";
-            await RuntimeWorld.PhysicsFrames(5);
+            await RuntimeWorld.PhysicsFrames(20); // the hand has come up
             AssertThat(worker.Visor!.Visible).IsTrue();
             if (worker.Rig!.HandsSplit) // not headless: meshes cannot be read back
             {
@@ -53,13 +54,31 @@ namespace HvGame.RuntimeTests
             }
             // In the rig's frame: the shield in front of the face, the tool at the hip on the right, upright.
             Vector3 Local(Node3D n) => rig.ToLocal(n.GlobalPosition);
-            var visor = Local(worker.Visor);
-            AssertThat(visor.Y > 1.3f && visor.Y < 1.9f && visor.Z < 0).OverrideFailureMessage($"visor {visor}").IsTrue();
+            // The middle of the shield itself: its node sits at the head's joint, which sways by millimetres around 0.
+            var visor = rig.ToLocal(worker.Visor.GlobalTransform * worker.Visor.Mesh.GetAabb().GetCenter());
+            AssertThat(visor.Y > 1.4f && visor.Y < 1.7f && visor.Z < -0.05f).OverrideFailureMessage($"visor {visor}").IsTrue();
             var tool = Local(worker.Tool!);
             AssertThat(tool.X > 0.1f && tool.Y > 0.5f && tool.Y < 1.2f).OverrideFailureMessage($"tool {tool}").IsTrue();
             AssertThat(tool.Z < -0.2f).OverrideFailureMessage($"tool {tool}: the forearm forwards").IsTrue();
             AssertThat((double)worker.Tool!.GlobalBasis.Y.Normalized().Dot(Vector3.Up)).IsGreater(0.8);
             AssertThat((double)worker.Tool.GlobalBasis.Scale.X).IsEqualApprox(1, 0.05); // metres on the scaled skeleton
+        }
+
+        [TestCase]
+        public async Task TheAimStartsFromTheExactPoseNotTheDrawnOne()
+        {
+            var (rig, actions) = await Worker();
+            await RuntimeWorld.PhysicsFrames(2);
+            for (var i = 0; i < 5; i++)
+            {
+                actions.Mover.X += 0.06; // a runner's way in one physics frame
+                rig._PhysicsProcess(1 / 60.0);
+                rig._Process(1 / 60.0); // draws on the way there
+                var feet = (actions.X, actions.Z);
+                rig._PhysicsProcess(1 / 60.0);
+                AssertThat((double)rig.AimedFrom.X).IsEqualApprox(feet.X, 0.001);
+                AssertThat((double)rig.AimedFrom.Z).IsEqualApprox(feet.Z, 0.001);
+            }
         }
 
         [TestCase]
@@ -77,6 +96,62 @@ namespace HvGame.RuntimeTests
             actions.View = ViewMode.Third;
             await RuntimeWorld.PhysicsFrames(2);
             AssertThat(rig.ViewModel.Visible).IsFalse();
+        }
+
+        /// <summary>T-393: after the first frames even the first change of the tool makes no mesh, no material and no node.</summary>
+        [TestCase]
+        public async Task AChangeOfTheToolMakesNothingNew()
+        {
+            var (rig, actions) = await Worker();
+            var tools = new[] { "hv_detector", "lv_tester", "wooden_broom" };
+            foreach (var id in tools)
+            {
+                actions.Game.Equipped.Add(id);
+            }
+            await RuntimeWorld.PhysicsFrames(30);
+            AssertThat(rig.Camera.GetChildren().OfType<ToolWarmUp>().Any()).IsFalse(); // it has drawn everything and is gone
+            async Task Round()
+            {
+                foreach (var id in tools)
+                {
+                    actions.Game.Held = id;
+                    await RuntimeWorld.PhysicsFrames(1);
+                    AssertThat(actions.Game.Held).IsEqual(id); // the rules do not wait
+                    await RuntimeWorld.PhysicsFrames(20);
+                    AssertThat(rig.Swap.Shown).IsEqual(id);
+                    AssertThat(rig.Swap.Low).IsEqual(0.0);
+                    AssertThat(ReferenceEquals(rig.Worker.Tool!.Mesh, ToolNodes.Tool(id).Mesh) && ReferenceEquals(rig.ViewModel.ToolShown, rig.Worker.Tool.Mesh)).IsTrue();
+                    AssertThat(ReferenceEquals(rig.Worker.Tool.MaterialOverride, ToolNodes.Material)).IsTrue();
+                }
+            }
+            double Count(Performance.Monitor what) => Performance.GetMonitor(what);
+            var (resources, nodes) = (Count(Performance.Monitor.ObjectResourceCount), Count(Performance.Monitor.ObjectNodeCount));
+            await Round();
+            AssertThat(Count(Performance.Monitor.ObjectResourceCount)).IsLessEqual(resources);
+            AssertThat(Count(Performance.Monitor.ObjectNodeCount)).IsLessEqual(nodes);
+            // Nor do other clothes: every sleeve and glove was made before.
+            foreach (var id in new[] { "arc_suit", "gloves_class0" })
+            {
+                actions.Game.Equipped.Add(id);
+                await RuntimeWorld.PhysicsFrames(3);
+            }
+            AssertThat(Count(Performance.Monitor.ObjectResourceCount)).IsLessEqual(resources);
+        }
+
+        /// <summary>T-399: the materials of fire, arc and lamps are drawn before anything happens, and the warm-up goes away.</summary>
+        [TestCase]
+        public async Task TheWarmUpDrawsEveryMaterialAndLeaves()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            var camera = main.World!.Rig.Camera;
+            WarmUp? Now() => camera.GetChildren().OfType<WarmUp>().FirstOrDefault(w => !w.IsQueuedForDeletion());
+            AssertThat(Now()).IsNotNull();
+            AssertThat(Now()!.Count).IsGreater(20);
+            for (var i = 0; i < 600 && Now() != null; i++)
+            {
+                await RuntimeWorld.PhysicsFrames(1);
+            }
+            AssertThat(Now()).IsNull();
         }
 
         private static void Strike(WorldRoot world)
@@ -273,6 +348,7 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.PhysicsFrames(30);
             AssertThat(kiosk.Drawn).IsEqual(1); // the start screen holds the clocks
             AssertThat(kiosk.LampLit).IsFalse();
+            AssertThat(((StandardMaterial3D)kiosk.LampOn).EmissionTexture != null && Materials.IsPainted(kiosk.LampOff)).IsTrue(); // only the lens lights up
             var game = main.World!.Run.Game;
             game.CaseIndex = game.EmergencyIndex - 1;
             game.NextCase();

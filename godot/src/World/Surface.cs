@@ -89,6 +89,9 @@ namespace HvGame.World
             _ => 0.8,
         };
 
+        /// <summary>How much galvanised steel mirrors the sky like bare metal.</summary>
+        public const double ZincMetallic = 0.36;
+
         /// <summary>Real size of one texture tile, metres.</summary>
         public static double TileM(Surface surface) => surface switch
         {

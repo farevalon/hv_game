@@ -77,6 +77,9 @@ node --test tests/js/game.test.mjs                       # JS logic only (needs 
   with it. One deliberate difference: the signs in the middle of the three plain fence sides stand 5 cm instead of 3 cm in
   front of the fence line, because v1's fence post shows through their text.
 - What tests cannot check (rendering, feel, the full route) is covered by a playtest of the tester agent.
+- Pictures of tools and PPE in version 3 (T-396): `godot/src/Ui/Models/Pictograms.cs` holds one SVG drawing per pool item; a new item
+  needs one (`PictogramTests`). A sheet of all, to look at (from `godot/`):
+  `HVGAME_ICON_SHEET=/tmp/icons.svg dotnet test tests --filter ContactSheet`.
 - Icon preview (developer page, not linked from the game): `web/icons-preview.html` draws every icon of
   `web/js/icons.js` on light and dark backgrounds, to check them by eye. Open it at
   `http://localhost:8000/icons-preview.html` while `uv run python main.py` runs; on GitHub Pages it is
@@ -437,7 +440,8 @@ screenshots.
   `--sign-views` also the site's signs from close up, `<file>-sign-*.png`; with `--fall-views` also an electrocuted
   worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person`, or in a run with a ladder only
   `-fall-ladder`; with `--burn-views`, in a run with C11, the worker whose clothes catch fire: `-heat`, `-burning`,
-  `-rolling`, `-burn-out` and `-burning-first-person`; with `--connection-views` how the switches and cables of C02 (closed and open), C07, C10 and C12 hang together (`-connect-*`); with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
+  `-rolling`, `-burn-out` and `-burning-first-person`; with `--connection-views` how the switches and cables of C02 (closed and open), C07, C10 and C12 hang together (`-connect-*`);
+  with `--text-views` the task panel, messages, a question and a summary at 1920 x 1080 (`-text-*`); with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
   the darkness after an outage). CI runs the last one under
   Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
 - Electrocution (T-372): `src/Run/ElectrocutionLook.cs` gives the arc, the body and the camera as functions of the
@@ -473,8 +477,20 @@ screenshots.
   `--off=all` then measures one view (`--view=C01`, else the start) with each feature turned off in turn, `--off=msaa,shadows` only
   those, `--off=msaa+shadows` both together (names: `BenchmarkPlan.Features`). A sun with shadows makes the Compatibility
   renderer draw everything twice, so low has none. `--off=live-shadows` shows
-  `GroundShadow` instead: the shadows on the ground, drawn once (prepared for medium, `GraphicsQuality.GroundShadowOnMedium`). Anisotropic filtering stays at the
-  engine's 4x: the Compatibility renderer reads it only at the start.
+  `GroundShadow` instead: the shadows on the ground, drawn once (prepared for medium, `GraphicsQuality.GroundShadowOnMedium`). Anisotropic filtering is 8x (`project.godot`); the
+  Compatibility renderer reads it only at the start.
+- Window and resolution (T-394): `src/Run/GameDisplay.cs` exists only in normal play, never in scripted or headless runs, which keep
+  the 1280 x 720 window. It starts in full screen (F11 or Alt + Enter: window) and sets the window's content scale:
+  panels are laid out for 1280 x 720 (less in a smaller window, `PanelLayout`: texts never shrink) and drawn at the screen's
+  resolution. Only the option and F11 set the window's mode; if the desktop changes it, the option follows. **Positions of controls and mouse events, and
+  `InputEventMouse.Relative`, are then in layout units, not pixels** (1.5 pixels each at 1920 x 1080). The 3D picture has its own
+  resolution, `Viewport.Scaling3DScale`: a fixed choice, or chosen by the pure `PictureScale` in steps down to 720 lines (504 on low) so that play
+  holds the screen's refresh rate (T-399): it goes down when more than 5 % of the frames are late (over 1.5 refreshes), and up only with
+  clear room. `src/Run/WarmUp.cs` draws every material once with and once without a lamp behind the start screen, as the renderer builds a
+  program in the frame that first needs it. The Compatibility renderer scales only bilinearly (or nearest): FSR, its sharpness and `texture_mipmap_bias` have no
+  effect there; MSAA works at the 3D resolution. At the end of a run and at quit the log gets one `[Display]` line each
+  (`PlayStats`): window, 3D resolution, quality, mean frame rate, late frames, slowest 1 %, worst frame with its time and situation, and the worst one within 0.5 s of a tool change,
+  without dialogs and the first 2 s of play.
 - Textures (T-376): version 3 has its own CC0 sets in `godot/textures/` (credits and processing:
   [Third-party assets](assets.md#godot-version-3)); only the wire mesh and the hazard stripes still come from v1's copy in
   `godot/assets`. Each file has a small committed `.import` with its settings (compressed in video memory, mipmaps). A

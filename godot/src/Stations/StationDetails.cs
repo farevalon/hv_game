@@ -29,6 +29,10 @@ namespace HvGame.Stations
                 {
                     boxes.AddRange(EquipmentDetails.Tank(p.Look, p.X, p.Y, p.Z, p.W, p.H, p.D, taken));
                 }
+                else if (p.Look == Look.Galvanised && p.Y == 0 && p.H >= 2)
+                {
+                    boxes.AddRange(EquipmentDetails.PostFoot(p.X, 0, p.Z, p.W, p.D));
+                }
                 else if (p.Look.Surface == Surface.PaintedSteel && p.H >= 0.8)
                 {
                     var door = p.W <= 1.5;
@@ -40,8 +44,8 @@ namespace HvGame.Stations
                     {
                         continue;
                     }
-                    var parts = EquipmentDetails.Cabinet(p.X, p.Y, p.Z, p.W, p.H, p.D, door, taken);
-                    boxes.AddRange(parts.Where(b => !own || b.Look == EquipmentDetails.Gap || b.Y < p.Y));
+                    var parts = EquipmentDetails.Cabinet(p.Look, p.X, p.Y, p.Z, p.W, p.H, p.D, door, taken);
+                    boxes.AddRange(parts.Where(b => !own || b.Look == EquipmentDetails.Gap || b.Look == p.Look || b.Y < p.Y));
                 }
             }
             return boxes;

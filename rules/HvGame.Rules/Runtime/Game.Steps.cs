@@ -153,7 +153,9 @@ namespace HvGame.Rules
                 }
                 else
                 {
-                    Say("Move closer to the highlighted part.", "info", 2);
+                    var away = Math.Ceiling((d - Zones.BodyRadiusM) * 10 - 1e-6) / 10; // rounded up: never "1 m away" for more than 1 m
+                    Say(goal != null ? $"Too far: the part for this step is {Num(away)} m away, come within {FromBody(interact.MaxM)} m. {interact.Text}."
+                        : "Move closer to the highlighted part.", "info", goal != null ? 4 : 2);
                 }
                 return;
             }
@@ -168,6 +170,10 @@ namespace HvGame.Rules
             }
             CompleteStep();
         }
+
+        /// <summary>A step's min_m or max_m (from the body centre) as the texts give it: from the body surface, metres.</summary>
+        internal static string FromBody(double m) =>
+            Num(Math.Max(0, Math.Floor((m - Zones.BodyRadiusM) * 100 + 0.5) / 100)); // Math.round
 
         /// <summary>
         /// Distance from the player at (x, z) to a step target: to the footprint of its <c>box</c> if the station gives
@@ -213,7 +219,7 @@ namespace HvGame.Rules
             var d = TargetDistance(goal, x, z);
             if (d > MaxOf(step))
             {
-                return $"Move closer ({Num(MaxOf(step))} m) — {step.Text}";
+                return $"Move closer ({FromBody(MaxOf(step))} m) — {step.Text}";
             }
             if (WrongSide(step, goal, x, z, d))
             {

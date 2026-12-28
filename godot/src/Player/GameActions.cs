@@ -151,6 +151,11 @@ namespace HvGame.Player
         /// <summary>Horizontal speed of the last frame, m/s (the worker's walk animation).</summary>
         public double Speed { get; private set; }
 
+        /// <summary>How far a stick (or the edge of the window) turned the view in the last physics frame, radians.</summary>
+        public (double Yaw, double Pitch) TurnedByStick { get; private set; }
+
+        private double _forward, _strafe; // the direction walked, ramped (Smooth.Ramp)
+
         /// <summary>True if an obstacle stopped the body in the last frame.</summary>
         public bool Bumped => Mover.Bumped;
 
@@ -191,6 +196,7 @@ namespace HvGame.Player
                 View = ThirdPersonCamera.Next(View, AllowThirdPerson);
                 ViewToggled?.Invoke(View);
             }
+            TurnedByStick = (0, 0);
             if (running && !frozen)
             {
                 Buttons(input, aimed, aimedScreen);
@@ -198,7 +204,9 @@ namespace HvGame.Player
                 var stick = input.Stick;
                 if (stick.X != 0 || stick.Y != 0)
                 {
+                    var (yaw, pitch) = (Yaw, Pitch);
                     (Yaw, Pitch) = PlayerMotion.Look(Yaw, Pitch, stick.X, stick.Y, false, dt);
+                    TurnedByStick = (Math.IEEERemainder(Yaw - yaw, 2 * Math.PI), Pitch - pitch);
                 }
             }
             Speed = 0;
@@ -214,12 +222,15 @@ namespace HvGame.Player
             // Game.Paused: from a station's last step to the next one (the summary opens 0.9 s after it) nobody walks.
             if (running && !frozen && !Climbing && !Game.Paused)
             {
-                var (dx, dz) = PlayerMotion.Step(_heldForward ? 0 : input.Forward, _heldStrafe ? 0 : input.Strafe, Yaw, input.Run, dt);
+                _forward = Smooth.Ramp(_forward, _heldForward ? 0 : input.Forward, dt);
+                _strafe = Smooth.Ramp(_strafe, _heldStrafe ? 0 : input.Strafe, dt);
+                var (dx, dz) = PlayerMotion.Step(_forward, _strafe, Yaw, input.Run, dt);
                 var moved = Mover.Move(dx, dz);
                 Speed = dt > 0 ? moved / dt : 0;
             }
             else
             {
+                _forward = _strafe = 0;
                 Mover.Move(0, 0); // clears Bumped
             }
             Last = Game.Update(running ? dt : 0, X, Z, running && Bumped); // a bump can be contact

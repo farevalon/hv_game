@@ -26,10 +26,11 @@ namespace HvGame.Player
         private PeopleShade? _shade;
         private WorkerArms? _arms;
         private readonly System.Collections.Generic.Dictionary<string, int> _boneIndex = new();
-        private WorkerLook? _look;
+        private WorkerLook? _look, _clothes;
         private Node3D? _hand, _wrist;
-        private Node3D? _tool;
+        private readonly MeshInstance3D _tool = new() { Name = "Tool", Visible = false };
         private MeshInstance3D? _visor;
+        private string? _held;
         private double _shotLength;
         private double _collapseLength;
         private bool _glows;
@@ -54,7 +55,7 @@ namespace HvGame.Player
         public Node3D Body => _body;
 
         /// <summary>The tool shown in the hand, or null.</summary>
-        public Node3D? Tool => _tool;
+        public MeshInstance3D? Tool => _tool.Visible ? _tool : null;
 
         /// <summary>The face shield, or null (stand-in).</summary>
         public MeshInstance3D? Visor => _visor;
@@ -86,6 +87,15 @@ namespace HvGame.Player
             }
         }
 
+        /// <summary>The tool's node, if it never came into a hand (no model).</summary>
+        public override void _ExitTree()
+        {
+            if (_tool.GetParent() == null)
+            {
+                _tool.Free();
+            }
+        }
+
         /// <summary>Where <paramref name="bone"/> is now in the world (the stand-in: <paramref name="height"/> up its middle).</summary>
         public Vector3 BoneAt(string bone, float height)
         {
@@ -105,27 +115,33 @@ namespace HvGame.Player
             {
                 return;
             }
-            var tool = _look?.Tool;
             _look = look;
             if (_rig == null)
             {
                 return; // the stand-in, or not in the tree yet
             }
-            _rig.Paint(look.Paint, look.Finish);
-            if (_visor != null)
+            var clothes = look with { Tool = null };
+            if (clothes != _clothes)
             {
-                _visor.Visible = look.Visor;
-            }
-            if (_hand != null && (look.Tool != tool || (_tool == null && look.Tool != null)))
-            {
-                _tool?.QueueFree();
-                _tool = look.Tool is { } id ? ToolNodes.Build(id, HandTools.Of(id), true) : null;
-                Hold(look.Tool);
-                if (_tool != null)
+                _clothes = clothes;
+                _rig.Paint(look.Paint, look.Finish);
+                if (_visor != null)
                 {
-                    _tool.Rotation = new Vector3((float)HandTools.Lean(look.Tool!), 0, 0);
-                    _hand.AddChild(_tool);
+                    _visor.Visible = look.Visor;
                 }
+            }
+            if (_hand == null || look.Tool == _held)
+            {
+                return;
+            }
+            _held = look.Tool;
+            _tool.Visible = _held != null;
+            Hold(_held);
+            if (_held != null)
+            {
+                _tool.Mesh = ToolNodes.Tool(_held).Mesh;
+                _tool.MaterialOverride = ToolNodes.Material;
+                _tool.Rotation = new Vector3((float)HandTools.Lean(_held), 0, 0);
             }
         }
 
@@ -159,9 +175,9 @@ namespace HvGame.Player
 
         /// <summary>
         /// One frame at <paramref name="speed"/> m/s (player.js <c>updateModel</c>), moved by <paramref name="right"/> and
-        /// <paramref name="ahead"/> metres; <paramref name="moveDt"/> is 0 while a dialog holds the run.
+        /// <paramref name="ahead"/> metres; <paramref name="moveDt"/> is 0 while a dialog holds the run. The hand with the tool hangs down by the share <paramref name="low"/>.
         /// </summary>
-        public void Animate(double speed, double dt, double moveDt, double right = 0, double ahead = 0)
+        public void Animate(double speed, double dt, double moveDt, double right = 0, double ahead = 0, double low = 0)
         {
             _blend.Update(speed, dt);
             Moves.Tick(moveDt);
@@ -176,8 +192,10 @@ namespace HvGame.Player
             }
             if (_life != null)
             {
-                _life.Arm = struck != null ? 0 : 1 - Moves.Weight;
+                _life.Arm = struck != null ? 0 : (1 - Moves.Weight) * (1 - low);
             }
+            // Hanging at the side the old tool makes way for the new one: small for the moment of the change.
+            _tool.Scale = Vector3.One * (float)(1 - 0.97 * System.Math.Clamp((low - 0.6) / 0.4, 0, 1));
             _rig?.FollowQuality();
             _shade?.Follow();
             _body.Basis = new Basis(Vector3.Up, (float)(struck?.Yaw ?? Motion.Legs)) * new Basis(Vector3.Back, (float)(struck?.Roll ?? 0));
@@ -327,8 +345,10 @@ namespace HvGame.Player
             };
             _wrist = rig.Holder("Wrist.R", this);
             _wrist?.AddChild(_hand);
+            _hand.AddChild(_tool);
             if (_hand.GetParent() == null)
             {
+                _hand.RemoveChild(_tool);
                 _hand.Free();
                 _hand = null;
             }

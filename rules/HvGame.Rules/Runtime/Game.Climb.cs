@@ -43,7 +43,7 @@ namespace HvGame.Rules
             var goal = TargetNamed(step.Target);
             if (TargetDistance(goal, x, z) > step.MaxM)
             {
-                Say($"Move closer ({Num(step.MaxM)} m) to the ladder.", "info", 2);
+                Say($"Move closer ({FromBody(step.MaxM)} m) to the ladder.", "info", 2);
                 return;
             }
             var unsafeItems = UnsafeEquipped();

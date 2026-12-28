@@ -6,7 +6,51 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), not merged yet)
+### Smooth movement, clear texts, tool pictures, full screen, better looks (T-392–T-401, T-403) ([#95](https://github.com/farevalon/hv_game/pull/95))
+
+#### Changed
+
+- T-392: With the option "Remote desktop mouse" the view turns only while the left button is held; at the window's edge it keeps
+  turning. The free pointer alone turns nothing any more.
+- T-403: the roof of the control kiosk rests on its wall and two steel brackets instead of floating 20 cm above it (browser and
+  Godot; the Unity code too).
+  A test in both games now finds every part that does not reach the ground through what it touches. In the browser rails, brackets, clamps
+  and strips hold cabinets, fuses, handles, busbars and boards of ten station types; the barrier's sign hangs on a stave.
+  In version 3 the switch of the burning cabinet's feeder pillar turns on the pillar's side instead of off it.
+- T-399: smooth walking and looking: the body is drawn between the physics frames, a remote desktop's bursts of pointer
+  positions are spread over 0.1 s, and walking starts and stops softly. The rules still get the exact position.
+- T-394: version 3 starts in full screen at the screen's resolution (F11: window), with sharp texts and panels. The 3D picture's
+  resolution adapts to the computer, or stays at a fixed choice. The log names resolution and frame times of each run.
+- T-399: the automatic 3D resolution aims at the screen's refresh rate and counts late frames, so the picture moves evenly instead of
+  being as sharp as possible. The programs for arcs, flames and lamps are built behind the start screen, not at the first accident. The
+  log names the share of late frames and when and in which situation the slowest one was.
+- T-393: a tool change no longer builds meshes or materials: they are made once and drawn once behind the start screen. The hand
+  lowers the old tool and raises the new one in 0.25 s, in both views; the rules have the new tool at once. The worker has a belt
+  with pouch, pockets with badge and radio, a chin strap and laced boots; the tools show displays, leads, labels, hoses and joints,
+  larger in first person, and gloves have a rolled cuff.
+- T-396: every tool and PPE item has its own picture in the inventory, a vector drawing of what the worker wears or holds,
+  rendered at the screen's pixels.
+- T-397: the terminals of the central transformer are at 2.7 m instead of 2.3 m, in the browser game and in versions 2 and 3 of the code. You can
+  walk behind the tank without being electrocuted; without the full 24 kV PPE the warning and the penalty stay.
+- T-395: real-looking levers, padlocks, relay, telephone, sealing ends, tubes and bars in place of coloured blocks, door leaves with
+  louvres, locks and rating plates, steel profiles on foot plates, even paint, and kiosk boards that no longer overlap. Rules, colliders
+  and aim areas are unchanged, and no station needs more draw calls: plain small parts share one material.
+  The grass has patches and a simpler material that takes the same light from all sides, the gravel's tiles do not line up, shade is a
+  little deeper and zinc mirrors more of the sky.
+  The lock of the switch drives is an empty hasp until "lock and tag" is done; then your padlock and tag hang on it.
+- T-401: the alarm light of the control kiosk is a sounder beacon: a dark housing with a round, stepped red lens. Only the lens lights
+  up, with the same blinking and the same steady light with "Reduce flashing" as before.
+- T-398: clearer texts. The task panel shows the current step and its key first, then the briefing and the steps; the route is a
+  strip of numbers, and the pause screen has the whole list. Messages say INFO, DONE, WARNING or DANGER, stay long enough to read
+  and, like the prompt, leave the aimed object free. Questions and summaries have key caps, headings and cards as high as their
+  texts, and the status panel shows a picture of the tool in hand.
+- T-400: hints say what to do. `X` with a tool that is not needed yet names the current step instead of "Nothing to use ... here",
+  `E` too far from the part gives its distance and the step, and the heat warning at the extinguishing step gives the working
+  distance of 1 to 2 m. No penalty or value changed.
+
+**Claude Code usage:** 1 session, 354,489,428 tokens (3,630 in / 3,038,710 out / 23,737,216 cache write / 327,709,872 cache read), API-equivalent cost $250.93 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-28, subagents included; excludes sessions on other machines). The figure covers the whole day, so it contains the sections below dated 2026-12-28. **App LLM usage:** none (the game makes no LLM calls).
+
+### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), merged 2026-12-28)
 
 #### Added
 

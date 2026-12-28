@@ -75,9 +75,10 @@ namespace HvGame.Rules
                 HeatAt = index;
                 Emit("heat", fire.Label);
                 var charged = !HeatWarned.Add(index) && HeatCharged.Add(index);
+                var back = StepBackFrom(index, fire);
                 Say(charged
-                    ? $"Too close to the {fire.Label} again: the heat can burn you. Step back. This costs {Penalty["heat"]} points."
-                    : $"Too close to the {fire.Label}: the heat can burn you. Step back.", "warning", 4);
+                    ? $"Too close to the {fire.Label} again: the heat can burn you. {back} This costs {Penalty["heat"]} points."
+                    : $"Too close to the {fire.Label}: the heat can burn you. {back}", "warning", 4);
                 if (charged)
                 {
                     Penalise("heat", $"Went closer than {Num(limits.HeatM)} m to the {fire.Label} again: its heat can burn you.", index);
@@ -89,6 +90,13 @@ namespace HvGame.Rules
                 WarningTimer = WarningInterval;
             }
         }
+
+        /// <summary>"Step back." from a fire; while the current step puts it out, with that step's working distance from the body
+        /// surface (min_m and max_m are from the body centre).</summary>
+        private string StepBackFrom(int index, StationFire fire) =>
+            index == CaseIndex && Step is UseStep step && step.Target == fire.Out
+                ? $"Step back: work from {FromBody(step.MinM)} to {FromBody(step.MaxM)} m."
+                : "Step back.";
 
         /// <summary>
         /// The player got into the flames: the clothes catch fire. One life is lost and the same sequence as an

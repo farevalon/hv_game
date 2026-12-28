@@ -23,7 +23,7 @@ namespace HvGame.World
         /// </summary>
         public static int Merge(Node3D root, Func<Node, bool>? keep = null)
         {
-            var parts = new Dictionary<(Material Material, GeometryInstance3D.ShadowCastingSetting Shadow), List<(MeshInstance3D Mesh, Transform3D At)>>();
+            var parts = new Dictionary<(Material Material, GeometryInstance3D.ShadowCastingSetting Shadow), List<(MeshInstance3D Mesh, Transform3D At, Vector2? Uv)>>();
             foreach (var child in root.GetChildren())
             {
                 Collect(child, Transform3D.Identity, keep, parts);
@@ -38,9 +38,9 @@ namespace HvGame.World
             foreach (var ((material, shadow), meshes) in parts)
             {
                 var tool = new Builder(Materials.SurfaceOf(material));
-                foreach (var (mesh, at) in meshes)
+                foreach (var (mesh, at, uv) in meshes)
                 {
-                    tool.Add(mesh.Mesh, at);
+                    tool.Add(mesh.Mesh, at, Materials.IsPainted(material), uv);
                     mesh.GetParent().RemoveChild(mesh);
                     mesh.Free();
                     count++;
@@ -53,7 +53,7 @@ namespace HvGame.World
         /// <summary>Gives the primitive meshes below <paramref name="node"/> that show a texture coordinates in metres.</summary>
         public static void UseMetres(Node node)
         {
-            if (node is MeshInstance3D { MaterialOverride: StandardMaterial3D m } mesh && (m.AlbedoTexture != null || m.NormalTexture != null)
+            if (node is MeshInstance3D { MaterialOverride: StandardMaterial3D m } mesh && !Materials.IsPainted(m) && (m.AlbedoTexture != null || m.NormalTexture != null)
                 && (mesh.Mesh is PrimitiveMesh || mesh.Mesh is ArrayMesh shape && shape.GetSurfaceCount() > 0 && (shape.SurfaceGetFormat(0) & Mesh.ArrayFormat.FormatColor) == 0))
             {
                 var tool = new Builder(Materials.SurfaceOf(mesh.MaterialOverride));
@@ -67,7 +67,7 @@ namespace HvGame.World
         }
 
         private static void Collect(Node node, Transform3D parent, Func<Node, bool>? keep,
-            Dictionary<(Material, GeometryInstance3D.ShadowCastingSetting), List<(MeshInstance3D, Transform3D)>> parts)
+            Dictionary<(Material, GeometryInstance3D.ShadowCastingSetting), List<(MeshInstance3D, Transform3D, Vector2?)>> parts)
         {
             if (node.IsInGroup(Moving) || (keep?.Invoke(node) ?? false) || node is not Node3D { Visible: true } n)
             {
@@ -81,12 +81,13 @@ namespace HvGame.World
             if (node is MeshInstance3D mesh && node.GetChildCount() == 0 && mesh.Mesh is PrimitiveMesh or ArrayMesh
                 && mesh.Mesh.GetSurfaceCount() == 1 && Materials.IsShared(mesh.MaterialOverride))
             {
-                var key = (mesh.MaterialOverride, mesh.CastShadow);
+                var painted = Materials.PaintedAs(mesh.MaterialOverride); // plain colours share one material
+                var key = (painted?.Material ?? mesh.MaterialOverride, mesh.CastShadow);
                 if (!parts.TryGetValue(key, out var list))
                 {
-                    parts[key] = list = new List<(MeshInstance3D, Transform3D)>();
+                    parts[key] = list = new List<(MeshInstance3D, Transform3D, Vector2?)>();
                 }
-                list.Add((mesh, at));
+                list.Add((mesh, at, painted?.Uv));
             }
         }
 
@@ -102,7 +103,8 @@ namespace HvGame.World
 
             public Builder(Surface surface) => _surface = surface;
 
-            public void Add(Mesh mesh, Transform3D at)
+            /// <summary><paramref name="keepUv"/>: the mesh's coordinates stay; <paramref name="one"/> replaces them all.</summary>
+            public void Add(Mesh mesh, Transform3D at, bool keepUv = false, Vector2? one = null)
             {
                 var arrays = mesh is PrimitiveMesh primitive ? primitive.GetMeshArrays() : mesh.SurfaceGetArrays(0);
                 if (arrays.Count == 0)
@@ -129,6 +131,10 @@ namespace HvGame.World
                         ? (Pure((basis * Vector3.Up.Cross(local)).Normalized()),
                             MetricUv.Round(uvs[i].X, vertices[i].Y + at.Origin.Dot(basis.Y.Normalized()), bar.BottomRadius))
                         : (MetricUv.Right(normal), MetricUv.Flat(point, normal));
+                    if (keepUv)
+                    {
+                        uv = one is { } place ? new System.Numerics.Vector2(place.X, place.Y) : new System.Numerics.Vector2(uvs[i].X, uvs[i].Y);
+                    }
                     corners.Add(new Weathering.Corner(point, normal, right, uv, new System.Numerics.Vector2(vertices[i].X, vertices[i].Z)));
                 }
                 IReadOnlyList<int> triangles = indices.Length > 0 ? indices : Enumerable.Range(0, vertices.Length).ToArray();
@@ -145,10 +151,11 @@ namespace HvGame.World
                 foreach (var c in corners)
                 {
                     var edge = Mathf.Min(half.X - Mathf.Abs(c.Local.X), half.Z - Mathf.Abs(c.Local.Y));
+                    var warp = Weathering.Warp(_surface, c.Point);
                     var shade = Weathering.Shade(_surface, c.Point, edge);
                     _vertices.Add(new Vector3(c.Point.X, c.Point.Y, c.Point.Z));
                     _normals.Add(new Vector3(c.Normal.X, c.Normal.Y, c.Normal.Z));
-                    _uvs.Add(new Vector2(c.Uv.X, c.Uv.Y));
+                    _uvs.Add(new Vector2(c.Uv.X + warp.X, c.Uv.Y + warp.Y));
                     _colours.Add(new Color(shade.X, shade.Y, shade.Z));
                     _tangents.AddRange(new[] { c.Right.X, c.Right.Y, c.Right.Z, 1f });
                 }

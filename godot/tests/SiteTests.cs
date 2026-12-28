@@ -1,7 +1,9 @@
 #nullable enable
 
+using System.Numerics;
 using HvGame.Rules;
 using HvGame.Rules.Tests;
+using HvGame.Stations;
 using HvGame.World;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -11,7 +13,7 @@ namespace HvGame.GodotTests
     /// <summary>
     /// T-294: the site plan from the pool layout. Its background live parts equal what /play/ hands to game.js (the
     /// traces' <c>background</c>), the fence closes the section except the gate at the start, the route runs from
-    /// the start to each approach and back, and the documented exception (bushings at 2.3 m) is the only low live part.
+    /// the start to each approach and back, and the documented exception (bushings at 2.7 m) is the only low live part.
     /// </summary>
     public class SiteTests
     {
@@ -118,8 +120,57 @@ namespace HvGame.GodotTests
             }
             foreach (var t in live.Where(p => p.Label == "transformer bushing"))
             {
-                Assert.That(t.Box.Min.Y, Is.EqualTo(2.3).Within(1e-9), "documented exception: terminals at 2.3 m");
+                Assert.That(t.Box.Min.Y, Is.EqualTo(2.7).Within(1e-9), "documented exception: terminals at 2.7 m");
             }
+        }
+
+        /// <summary>T-397: a person (body radius 0.25 m, raised hand at 2.25 m) can stand anywhere around the tank; behind it the warning without PPE stays.</summary>
+        [Test]
+        public void NobodyOnTheGroundReachesTheTransformersLiveWorkingZone()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            var (live, solid) = (plan.BackgroundLive(), plan.Obstacles().ToList());
+            var hv = TestRuns.Pool.Voltages["hv24"];
+            var (places, behind) = (0, 0);
+            for (var i = -100; i <= 100; i++)
+            {
+                for (var k = -80; k <= 100; k++)
+                {
+                    var (x, z) = (i / 25.0, k / 25.0);
+                    if (solid.Any(b => Math.Sqrt(Math.Pow(x - Math.Clamp(x, b.Min.X, b.Max.X), 2) + Math.Pow(z - Math.Clamp(z, b.Min.Z, b.Max.Z), 2)) < 0.25))
+                    {
+                        continue;
+                    }
+                    places++;
+                    var distance = live.Min(p => Zones.DistanceToBox(x, z, (p.Box.Min.X, p.Box.Min.Y, p.Box.Min.Z), (p.Box.Max.X, p.Box.Max.Y, p.Box.Max.Z)));
+                    Assert.That(Zones.Classify(distance, hv), Is.Not.EqualTo(Zone.Live), $"({x}, {z})");
+                    if (Math.Abs(x) <= 1 && z is < -0.3 and > -1)
+                    {
+                        behind++;
+                        Assert.That(Zones.Judge(distance, hv, Array.Empty<string>()), Is.EqualTo(Verdict.ViolationNoPpe), $"({x}, {z})");
+                        Assert.That(Zones.Judge(distance, hv, hv.RequiredPpe), Is.EqualTo(Verdict.Warning), $"({x}, {z}) with the PPE");
+                    }
+                }
+            }
+            Assert.That((places > 10000, behind > 100), Is.EqualTo((true, true)));
+        }
+
+        /// <summary>T-403: fence, gate, signs, transformer, portal, their cables and the tank's details all reach the ground through what they touch.</summary>
+        [Test]
+        public void NothingOfTheSiteFloats()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            // Signs are boards of 1 cm (Shapes.Sign), on the gate with a back plate behind (SiteBuilder).
+            static Solid Box(string name, double x, double y, double z, double w, double h, double d, double yawDeg = 0) => new(name,
+                new Vector3((float)x, (float)(y + h / 2), (float)z), Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(yawDeg * Math.PI / 180)),
+                new Vector3((float)w, (float)h, (float)d) / 2);
+            var solids = plan.Parts.Select(p => Box(p.Name, p.X, p.Y, p.Z, p.W, p.H, p.D, p.YawDeg))
+                .Concat(plan.Signs.Select(s => Box("sign " + s.Text, s.X, s.Y - s.H / 2, s.Z, s.W, s.H, s.Mount == SignMount.GateLeaf ? 0.018 : 0.01, s.YawDeg)))
+                .Concat(CableRoutes.For(plan, Array.Empty<StationPlan?>()).Pieces.Select(p => Box(p.Name, p.X, p.Y, p.Z, p.W, p.H, p.D)))
+                .Concat(EquipmentDetails.Tank(new Look(plan.Tank.Surface, plan.Tank.Colour), plan.Tank.X, plan.Tank.Y, plan.Tank.Z, plan.Tank.W, plan.Tank.H, plan.Tank.D, plan.OnTank())
+                    .Select(d => Box($"detail {d.Form}", d.X, d.Y, d.Z, d.W, d.H, d.D)));
+            var floating = Solid.Floating(solids, 0.012);
+            Assert.That(floating, Is.Empty, string.Join("\n", floating));
         }
 
         [Test]

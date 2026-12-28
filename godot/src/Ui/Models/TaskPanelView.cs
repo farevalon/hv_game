@@ -10,8 +10,12 @@ namespace HvGame.Ui
     /// <summary>One line of the task panel: a status mark, the text, a right-hand extra and the style class.</summary>
     public sealed class TaskLine
     {
-        internal TaskLine(string mark, string text, string extra, string status, bool emergency = false)
+        internal TaskLine(string mark, string text, string extra, string status, bool emergency = false, string number = "",
+            string title = "", string voltage = "")
         {
+            Number = number;
+            Title = title;
+            Voltage = voltage;
             Mark = mark;
             Text = text;
             Extra = extra;
@@ -24,6 +28,18 @@ namespace HvGame.Ui
 
         /// <summary>"3 Switch off the feeder 24 kV" (the Guide-me number when on), or a step's text.</summary>
         public string Text { get; }
+
+        /// <summary>A route entry's number ("!" for the emergency), or "".</summary>
+        public string Number { get; }
+
+        /// <summary>A route entry's title, or "".</summary>
+        public string Title { get; }
+
+        /// <summary>A route entry's voltage ("24 kV"), or "".</summary>
+        public string Voltage { get; }
+
+        /// <summary>A route entry in the strip: its number, with the mark once it is over ("1 ✓").</summary>
+        public string Chip => Status is "current" or "todo" ? Number : $"{Number} {Mark}";
 
         /// <summary>The points, "outage", "not completed" or "".</summary>
         public string Extra { get; }
@@ -65,8 +81,9 @@ namespace HvGame.Ui
 
         private TaskPanelView(string head, IReadOnlyList<TaskLine> route, string taskHeading, string taskTitle,
             string briefing, IReadOnlyList<TaskLine> steps, string needs, string hint, bool emergency, ClockView? clock,
-            ClockView? emergencyClock)
+            ClockView? emergencyClock, CurrentCase? current)
         {
+            _current = current;
             Head = head;
             Route = route;
             TaskHeading = taskHeading;
@@ -79,6 +96,64 @@ namespace HvGame.Ui
             Clock = clock;
             EmergencyClock = emergencyClock;
         }
+
+        private readonly CurrentCase? _current;
+
+        // Worked out only when the panel is drawn again, not for the view of every frame (T-376).
+
+        /// <summary>The current station's title, or "".</summary>
+        public string Title => _current?.Title ?? "";
+
+        /// <summary>The current station's voltage for its badge, or "".</summary>
+        public string Voltage => _current?.Voltage ?? "";
+
+        /// <summary>"Current task · step 2 of 5", "Emergency · step 1 of 4", without the step when all are done, or "".</summary>
+        public string Progress
+        {
+            get
+            {
+                var at = CurrentIndex;
+                return at < 0 ? TaskHeading : $"{TaskHeading} · step {at + 1} of {Steps.Count}";
+            }
+        }
+
+        /// <summary>What to do now: the current step's text, or that all are done.</summary>
+        public string Now => _current == null ? "" : CurrentIndex is >= 0 and var at ? Steps[at].Text : AllDone;
+
+        /// <summary>The current step's index in <see cref="Steps"/>, or -1.</summary>
+        public int CurrentIndex
+        {
+            get
+            {
+                for (var i = 0; i < Steps.Count; i++)
+                {
+                    if (Steps[i].Status == "current")
+                    {
+                        return i;
+                    }
+                }
+                return -1;
+            }
+        }
+
+        /// <summary>The hint with its keys: how to do the current step.</summary>
+        public KeyedText Action => KeyedText.Of(Hint);
+
+        /// <summary><see cref="Needs"/>, or "" when the hint already names every item ("Press I and equip: ...").</summary>
+        public string NeedsBesideHint =>
+            _current != null && _current.Needs.All(n => Hint.Contains(n.Label, StringComparison.Ordinal)) ? "" : Needs;
+
+        /// <summary>
+        /// The items the panel names as still needed, for their pictures. Only what the rules' text says anyway (never a distractor):
+        /// a step that lets the player choose has none.
+        /// </summary>
+        public IReadOnlyList<string> NeedIds => _current?.Needs.Select(n => n.Id).ToList() ?? new List<string>();
+
+        /// <summary>The route entry after the current one, or null at the last.</summary>
+        public TaskLine? Next => Route.SkipWhile(r => r.Status != "current").Skip(1).FirstOrDefault();
+
+        /// <summary>PauseModel's words when no step is left.</summary>
+        public const string AllDone = "All steps of this station are done.";
 
         /// <summary>"♥♥♡  Score 85".</summary>
         public string Head { get; }
@@ -138,7 +213,7 @@ namespace HvGame.Ui
                 var label = r.Guide?.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     ?? (r.Emergency ? "!" : r.Number?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "");
                 var text = $"{label} {r.Title}{(r.Voltage.Length > 0 ? " " + r.Voltage : "")}";
-                return new TaskLine(MarkOf(r.Status), text, extra, r.Status, r.Emergency);
+                return new TaskLine(MarkOf(r.Status), text, extra, r.Status, r.Emergency, label, r.Title, r.Voltage);
             }).ToList();
             var c = m.Current;
             var steps = c == null
@@ -159,7 +234,8 @@ namespace HvGame.Ui
                 HintOf(c),
                 c?.Emergency ?? false,
                 clock,
-                emergencyClock);
+                emergencyClock,
+                c);
         }
 
         /// <summary>

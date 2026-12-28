@@ -52,8 +52,9 @@ preview; the table body was not visible).
 - Barrier and obstacle distances (from memory, **Low**): solid barrier B1 ≥ N, wire mesh B2 ≥ N + 100 mm,
   obstacles (rails, chains) O ≥ N + 300 mm (min 600 mm). Use them only for visual design, not for scoring.
 - **Game:** a 5 m tower with live parts at ≥ 3.0 m, insulator bases at ≥ 2.25 m, a fence of 2.0 m around the
-  yard; these meet the requirements above. The exception is the unfenced central transformer: its bushing
-  terminals at 2.3 m are below H, a deliberate hazard (see the game choice under *Values used in the game*).
+  yard; these meet the requirements above. The unfenced central transformer is lower: its bushing terminals at 2.7 m
+  are above H but below the game's 3.0 m, and its insulators start on the tank's cover at 1.8 m, below the 2.25 m
+  of the table (see the game choice under *Values used in the game*).
 
 ## 3. PPE and tools
 
@@ -639,7 +640,7 @@ preview, text not read).
 
 ## Working at height and replacing parts (C02, C09)
 
-Basis for letting the player climb the transformer and the switch/portal structures (bushings at about 2.3 m,
+Basis for letting the player climb the transformer and the switch/portal structures (bushings at about 2.3 m and above,
 structures up to 5 m) to change parts. Two hazards add up here: the zone rules of section 1 (now in three
 dimensions) and falling. In a real substation, climbing is never a way to *get closer to live parts*. It is
 only allowed on equipment that has been made dead for the work.
@@ -763,11 +764,11 @@ gloves for handling; safety footwear.
   **≥ 2.25 m**. Yard fence **2.0 m**.
 - **Game choice, not a design example:** the central 24 kV transformer has no fence. The game treats the site as
   for skilled persons only, and the trainee's own distance-keeping is the only protection. Its bushing terminals
-  at 2.3 m are below the ≈ 2.5 m height for unprotected live parts (§ 2), so they are an open hazard. A raised
-  hand (2.25 m) behind the tank reaches their live working zone (0.22 m), and that electrocutes the player. The
-  whole fenced site is already the closed electrical operating area, so a real installation would need a
-  protective barrier, an obstacle or an enclosure around the transformer, or its live parts raised to
-  H ≥ 2.5 m (EN 61936-1 7.2.4).
+  are at 2.7 m, above the ≈ 2.5 m height for unprotected live parts (§ 2, EN 61936-1 7.2.4), though below the 3.0 m of
+  the stations. A raised hand (2.25 m) stays 0.45 m away, outside the live working zone (0.22 m), so nobody is electrocuted
+  by standing there (only `E` on a terminal, a deliberate touch, still does that). Behind the tank the player is in the vicinity zone (1.5 m): without the 24 kV
+  PPE the game warns and takes points. The insulators start at 1.8 m, below the 2.25 m of § 2, so a real
+  installation would still need a higher base, a barrier, an obstacle or an enclosure.
 - **PPE, LV panel:** arc-rated clothing APC 1 (APC 2 if specified), arc face shield, insulating gloves
   **Class 0**, EN 50365 helmet, safety footwear, IEC 60900 tools, two-pole detector IEC 61243-3.
 - **PPE, 24 kV switching:** arc-rated clothing APC 2, arc face shield, helmet, safety footwear, insulating

@@ -22,7 +22,7 @@ namespace HvGame.World
             var land = new Surroundings(site.Half, site.Gate.X);
             var grass = new SceneryMesh();
             land.DrawGrass(grass);
-            view.AddChild(Draw("Grass", grass, _grass ??= GrassMaterial(), Surroundings.PatchTileM));
+            view.AddChild(Draw("Grass", grass, _grass ??= GrassMaterial()));
             var near = new SceneryMesh();
             land.Draw(near);
             PowerLines.Feeder().Draw(near);
@@ -66,10 +66,9 @@ namespace HvGame.World
             {
                 VertexColorUseAsAlbedo = true,
                 AlbedoTexture = Picture(Surroundings.GrassSize, Surroundings.PaintGrass()),
-                DetailEnabled = true, // the patches: larger and turned, so the blades' tile does not show
-                DetailBlendMode = BaseMaterial3D.BlendModeEnum.Mul,
-                DetailUVLayer = BaseMaterial3D.DetailUV.UV2,
-                DetailAlbedo = Picture(Surroundings.PatchSize, Surroundings.PaintPatches()),
+                // No detail layer: it switches normal mapping on, for which this mesh has no tangents. In the pictures of T-395
+                // the grass, unlike gravel and bushes, was dark when seen towards the sun; this is the likely cause. The even diffuse light looks the same from all sides.
+                DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Lambert,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
                 Roughness = 1,
                 MetallicSpecular = 0,
@@ -101,8 +100,7 @@ namespace HvGame.World
             };
         }
 
-        /// <summary><paramref name="patchM"/>: a second place in the texture for the ground, turned, with tiles of this size.</summary>
-        private static MeshInstance3D Draw(string name, SceneryMesh shape, Material material, double patchM = 0)
+        private static MeshInstance3D Draw(string name, SceneryMesh shape, Material material)
         {
             static Vector3 Of(System.Numerics.Vector3 p) => new(p.X, p.Y, p.Z);
             var arrays = new Godot.Collections.Array();
@@ -111,10 +109,6 @@ namespace HvGame.World
             arrays[(int)Mesh.ArrayType.Normal] = shape.Normals.Select(Of).ToArray();
             arrays[(int)Mesh.ArrayType.Color] = shape.Colours.Select(c => new Color(c.X, c.Y, c.Z)).ToArray();
             arrays[(int)Mesh.ArrayType.TexUV] = shape.Uvs.Select(uv => new Vector2(uv.X, uv.Y)).ToArray();
-            if (patchM > 0)
-            {
-                arrays[(int)Mesh.ArrayType.TexUV2] = shape.Vertices.Select(v => new Vector2(v.X, v.Z).Rotated(0.47f) / (float)patchM).ToArray();
-            }
             arrays[(int)Mesh.ArrayType.Index] = shape.Triangles.ToArray();
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);

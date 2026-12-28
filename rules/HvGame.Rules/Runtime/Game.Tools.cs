@@ -175,7 +175,7 @@ namespace HvGame.Rules
                 var d = TargetDistance(goal, x, z);
                 if (d > use.MaxM)
                 {
-                    return new GameAction("use", $"Move closer ({Num(use.MaxM)} m) — {use.Text}");
+                    return new GameAction("use", $"Move closer ({FromBody(use.MaxM)} m) — {use.Text}");
                 }
                 if (WrongSide(use, goal, x, z, d))
                 {
@@ -218,7 +218,7 @@ namespace HvGame.Rules
                     var d = TargetDistance(goal, x, z); // to the target's footprint if it has one
                     if (d > use.MaxM)
                     {
-                        Say($"Move closer ({Num(use.MaxM)} m): {use.Text}.", "info", 3);
+                        Say($"Move closer ({FromBody(use.MaxM)} m): {use.Text}.", "info", 3);
                     }
                     else if (WrongSide(use, goal, x, z, d))
                     {
@@ -280,10 +280,29 @@ namespace HvGame.Rules
                     Say("Nothing in hand: select a tool with 1-9 or the mouse wheel (press I to take tools).", "info", 3);
                     break;
                 case "idle":
-                    Say($"Nothing to use the {label} on here.", "info", 2);
+                {
+                    var now = IdleAdvice(x, z);
+                    Say(now.Length > 0 ? now : $"Nothing to use the {label} on here.", "info", now.Length > 0 ? 4 : 2);
                     break;
+                }
             }
             return action;
+        }
+
+        /// <summary>
+        /// What to do instead of X with the tool in hand at the current station, or "" elsewhere. The same words for
+        /// every tool, so that they never tell whether it is the right one for a later step.
+        /// </summary>
+        public string IdleAdvice(double x, double z)
+        {
+            var step = Step;
+            if (step == null || !AtStation(x, z))
+            {
+                return "";
+            }
+            return step is ChooseStep
+                ? "First decide: press E to answer the question."
+                : $"{(step is UseStep ? "Not here" : "Not yet")}. Now: {step.Text}.";
         }
     }
 }

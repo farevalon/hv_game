@@ -7,12 +7,15 @@ namespace HvGame.World
     /// <summary>Sets the renderer to a <see cref="GraphicsQuality"/> (T-376), at any time.</summary>
     public static class Graphics
     {
+        /// <summary>The 3D picture's scale in normal play (<c>GameDisplay</c>); without it the quality's own.</summary>
+        public static System.Func<double>? ScaleOf { get; set; }
+
         /// <summary>Applies <paramref name="level"/> to the window, the world's environment and its sun.</summary>
         public static void Apply(QualityLevel level, Viewport viewport, Environment environment, DirectionalLight3D sun)
         {
             var q = GraphicsQuality.Of(level);
             viewport.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear;
-            viewport.Scaling3DScale = (float)q.Scale;
+            viewport.Scaling3DScale = (float)(ScaleOf?.Invoke() ?? q.Scale);
             viewport.Msaa3D = q.Msaa switch { 1 => Viewport.Msaa.Disabled, 2 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
             viewport.MeshLodThreshold = (float)q.LodPixels;
             RenderingServer.DirectionalShadowAtlasSetSize(q.ShadowMap, false);

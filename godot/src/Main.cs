@@ -142,6 +142,10 @@ namespace HvGame
                 Ui.QuitRequested += () => _ = QuitWith(this, 0);
                 Ui.RunRequested += next => Callable.From(() => StartRun(next ?? StartModel.NewSeed(new Random()))).CallDeferred();
             }
+            if (!scripted && !args.Contains("--smoke") && DisplayServer.GetName() != "headless")
+            {
+                AddChild(new Run.GameDisplay(Settings, Ui, () => World)); // before the world, which asks for the 3D scale
+            }
             var line = StartRun(seed);
             if (args.Contains("--playthrough") || Arg("playthrough") != null)
             {
@@ -255,6 +259,10 @@ namespace HvGame
                 world.Effects.Outage.Start(world); // last: it stays dark
                 await Seconds(1.5);
                 Save(file.Replace(".png", "-outage.png"));
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--text-views"))
+            {
+                await TextViews(file, world, Frames);
             }
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);

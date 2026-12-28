@@ -129,7 +129,7 @@ body) is under it, a white outline marks it and a prompt appears under the cross
 
 - **E: *the step*** (teal): this is the current step's part. `E` does the step, with the usual rules (distance,
   PPE, tools, order). If you are too far away for that step, the prompt says **Move closer** and the needed
-  distance.
+  distance from your body.
 - **E: decide**: at a decision step, `E` opens the question, whatever you aim at.
 - **E: use the *part***: a part used by a later step of this station. Using it now is out of order (first a
   warning, then −5).
@@ -153,7 +153,8 @@ person, in your own gloved (or bare) hand at the bottom right of the view.
 padlock on the lock, or the HV detector at the test point), `X` does the step with the same rules as `E`. Some
 steps can only be done with `X` and one particular tool, from a distance window: the prompt then says which tool to
 select. The wrong tool does not work and says why; using an unsuitable tool (such as the water extinguisher) on the
-part costs points. With an empty hand, or nothing to use the tool on, `X` only gives a hint.
+part costs points. With an empty hand, or nothing to use the tool on, `X` only
+gives a hint: at a station it names the current step, with the same words for every tool.
 
 Example: the burning 240 V cabinet. Raise the alarm at the red call point and switch off the supply at the feeder
 pillar first. Then take the **CO2 fire extinguisher** (I), select it (1-9 or the wheel), stand 1 to 2 m in front of
@@ -308,8 +309,9 @@ The whole section is a **closed electrical operating area**: a 2.0 m chain-link 
 signs ("Danger: high voltage", "Authorised (skilled) persons only") surrounds it, and the route starts just inside its
 gate, which stays closed and locked behind you. The fence keeps you inside; it is the only fence. The case *Access to a closed electrical operating area* asks
 who may enter the area, why its gate stays locked, and what protects you at its unfenced transformer bay. Inside it there are **no guards** to pull
-you back, and the central transformer is not fenced. Its bushings sit on the cover at 2.3 m. Behind the tank, towards the portal, a raised hand reaches
-them. You have **3 lives**, shown as hearts in the task panel. You are **electrocuted** (−1 life and the 40-point
+you back, and the central transformer is not fenced. The live terminals of its bushings are at 2.7 m. You can walk
+behind the tank without being electrocuted, but there you are in their vicinity zone and need the full 24 kV PPE. Pressing `E` on a terminal
+still counts as touching it, as at every live part. You have **3 lives**, shown as hearts in the task panel. You are **electrocuted** (−1 life and the 40-point
 penalty below) when you:
 
 - enter the live working zone of a 24 kV part (0.22 m or closer, measured from your body and your raised hand);
@@ -388,7 +390,7 @@ Missing items, out-of-order and too-close penalties count at most once per step.
 once per item **at each station** (picking it again at a later station costs again), and while you hold one,
 actions are blocked (no extra penalty) until you put the item away (`I`). Pressing `E` counts as
 out of order only when you stand within reach of a part used by a **later** step of the same task and closer to it
-than to the highlighted part; otherwise you are just told to move closer.
+than to the highlighted part; otherwise the message gives the distance to the part and the current step.
 Each electrocution counts. A vicinity zone without PPE counts once for each part at each station. Both are charged
 to the station the live part belongs to: walking into a zone of a station you have **already completed** still lowers that station's
 points.
@@ -596,11 +598,16 @@ The start screen lists the five stations, the controls and the options: the view
 
 - **Graphics:** *Medium* is the default. Choose *Low* if the picture is not smooth, or *High* if your PC has a graphics
   card. The change is visible at once. The quality changes only the look, never the rules or distances.
+- **Full screen:** the game starts in full screen. F11 switches to a window and back, also during play.
+- **3D: automatic** lowers the resolution of the 3D picture a little when the game is not smooth, and raises it again when it
+  can. You can also fix it at 100 %, 80 % or 67 %. Texts and panels are always drawn at the full resolution.
 
 - The game always opens with seed 42. For another route, type a number into **Seed** and click **Use this seed**.
 - Click **Start**. The mouse then looks around at once, also after you close a panel.
 - **Playing over remote desktop** (VNC, AnyDesk, Windows Remote Desktop): tick **Remote desktop mouse**. The pointer
-  stays free; moving it turns the view, and near the edge of the window the view keeps turning. The game ticks it by
+  stays free. **Hold the left button** and move to look around; at the edge of the window the view keeps turning while
+  you hold it. Let go, and the view stays. If it keeps turning after you let go outside the remote viewer, click once in
+  the game. The game ticks the option by
   itself when it finds no mouse (Linux) or a Remote Desktop session (Windows).
 - **Restart this route** and **New random route** are on the pause screen and in the report. The report also has
   **Copy seed**.
@@ -612,7 +619,9 @@ With the same seed you get the same route as on `/play/?seed=42&release=v2.0`.
 
 The keys are the same as in the [table for `/play/`](#controls), with these differences:
 
-- `T` hides or shows the task panel. No legend replaces it.
+- `T` hides or shows the task panel. No legend replaces it. On top it shows the current step and the key to press, below it
+  the briefing, the steps and the route's stations as numbers. The pause screen lists the whole route with titles and points.
+- Messages appear at the top, between the two panels. The prompt with its key is at the bottom, right of the middle.
 - Switching to another window pauses the game.
 
 A gamepad is bound too, but it is not part of the tests: left stick moves (press it to walk faster), right stick looks, `A`
@@ -685,8 +694,7 @@ The emergency countdown ran out: the substation tripped (outage). The emergency 
 and the route continues.
 
 **I was electrocuted without touching anything.**
-You came too close to a live part, often one overhead: distances are also measured from your raised hand. Behind
-the transformer this means its bushings. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
+You came too close to a live part, often one overhead: distances are also measured from your raised hand. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
 colour and keep it green or, with full PPE, amber.
 
 **I was electrocuted when I walked up to a panel.**

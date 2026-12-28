@@ -150,8 +150,10 @@ namespace HvGame.Ui
             _ => "",
         };
 
-        private PauseModel(string run, string station, string title, string goal, string step, string progress, string clocks)
+        private PauseModel(string run, string station, string title, string goal, string step, string progress, string clocks,
+            IReadOnlyList<string> route)
         {
+            Route = route;
             Run = run;
             Station = station;
             Title = title;
@@ -160,6 +162,9 @@ namespace HvGame.Ui
             Progress = progress;
             Clocks = clocks;
         }
+
+        /// <summary>Every route entry with mark, title, voltage and points: the task panel has only the numbers (T-398).</summary>
+        public IReadOnlyList<string> Route { get; }
 
         /// <summary>"(seed 7, release v2.0)".</summary>
         public string Run { get; }
@@ -200,7 +205,7 @@ namespace HvGame.Ui
             var goal = c == null ? "" : $"Goal: {c.Briefing}";
             var stepIndex = c == null ? -1 : c.Steps.ToList().FindIndex(s => s.Status == "current");
             var step = c == null ? ""
-                : stepIndex < 0 ? "All steps of this station are done."
+                : stepIndex < 0 ? TaskPanelView.AllDone
                 : $"Step {stepIndex + 1} of {c.Steps.Count}: {c.Steps[stepIndex].Text}";
             var done = m.Route.Count(r => r.Status == "done");
             var outage = m.Route.Count(r => r.Status == "outage");
@@ -212,7 +217,8 @@ namespace HvGame.Ui
             {
                 clocks += $" · Emergency countdown {HudFormat.FormatClock(seconds)} (stopped)";
             }
-            return new PauseModel(run.Length > 0 ? $"({run})" : "", station, title, goal, step, progress, clocks);
+            return new PauseModel(run.Length > 0 ? $"({run})" : "", station, title, goal, step, progress, clocks,
+                TaskPanelView.Of(m).Route.Select(r => r.ToString()).ToList());
         }
     }
 

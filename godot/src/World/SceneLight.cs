@@ -33,7 +33,7 @@ namespace HvGame.World
         public const uint Sun = 0xfff1da;
 
         /// <summary>The sun's strength: the light on a white face that looks at it.</summary>
-        public const double SunStrength = 0.95;
+        public const double SunStrength = 1.0;
 
         /// <summary>
         /// Where the sun stands: 48 degrees high and more to the side than scene.js's (7, 14, 5), so that shadows are
@@ -62,7 +62,7 @@ namespace HvGame.World
         public const double SkyShare = 0.4;
 
         /// <summary>The even part of the ambient light, linear RGB.</summary>
-        public static readonly (double R, double G, double B) Fill = (0.3, 0.3, 0.3);
+        public static readonly (double R, double G, double B) Fill = (0.26, 0.26, 0.26);
 
         /// <summary>The ambient light on a face with normal <paramref name="n"/>, linear RGB.</summary>
         public static (double R, double G, double B) Ambient((double X, double Y, double Z) n)
@@ -92,7 +92,7 @@ namespace HvGame.World
         /// sun after the sRGB encoding: the least-squares fit over the dark, middle and light texels of the site's
         /// surfaces (SceneLightTests). Shade does not depend on it.
         /// </summary>
-        public const double SunShare = 0.22;
+        public const double SunShare = 0.24;
 
         /// <summary>Godot's energy of a three.js light of <paramref name="intensity"/> (which divides by π).</summary>
         public static double Energy(double intensity) => intensity / Math.PI;

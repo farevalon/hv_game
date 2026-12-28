@@ -8,7 +8,7 @@ namespace HvGame.Stations
 {
     /// <summary>
     /// Adds the <see cref="CableRoutes"/> to the site (T-380): plain meshes in the site's own materials, so that
-    /// <see cref="StaticMeshes"/> draws them together with the site. No colliders, no aim areas, no shadows.
+    /// <see cref="StaticMeshes"/> draws them together with the site. No colliders, no aim areas; only the steel casts shadows.
     /// </summary>
     public static class CableView
     {
@@ -24,7 +24,10 @@ namespace HvGame.Stations
                 var material = Materials.For(p.Look);
                 var node = p.Round ? Shapes.Bar(p.Name, p.W, p.H, p.D, material) : Shapes.Box(p.Name, p.W, p.H, p.D, material);
                 node.Position = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
-                Shapes.MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                if (p.Look != Look.Steel) // the pipes and ducts join the steel feet of the site's insulators, which cast shadows
+                {
+                    Shapes.MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                }
                 root.AddChild(node);
             }
             return root;

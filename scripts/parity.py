@@ -57,7 +57,7 @@ POSITIONS = [
     ("feet above a plinth: measured down from the feet", 0.0, 0.0, (-1.0, 0.0, -1.0), (1.0, 1.0, 1.0), 1.5),
     ("diagonal gap to a corner", 2.0, 2.0, (-1.0, 0.0, -1.0), (1.0, 2.5, 1.0), 0.0),
     ("far away", 5.0, -4.0, (-1.0, 3.0, -1.0), (1.0, 3.2, 1.0), 0.0),
-    ("bushing at 2.3 m, close behind the tank", 0.0, -0.36, (-0.2, 2.3, -0.1), (0.2, 2.6, 0.1), 0.0),
+    ("live part at 2.3 m, close to it", 0.0, -0.36, (-0.2, 2.3, -0.1), (0.2, 2.6, 0.1), 0.0),
 ]
 NEGATIVE_ELEVATIONS = [-0.1, -1.0]
 

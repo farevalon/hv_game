@@ -131,8 +131,9 @@ namespace HvGame.Rules.Tests
             // No tool step here: the isolator is worked with E; X gives feedback and changes nothing.
             Assert.That(game.UseAction(HitAt("isolator"), isolator.X, isolator.Z).Kind, Is.EqualTo("idle"));
             game.UseHeldTool(HitAt("isolator"), isolator.X, isolator.Z);
-            Assert.That(events.LastSay, Is.EqualTo($"Nothing to use the {game.ItemName("hv_detector")} on here."));
-            Assert.That(events.LastSay, Does.Contain("Nothing to use the HV voltage detector on here"));
+            Assert.That(events.LastSay, Is.EqualTo($"Not yet. Now: {game.Step!.Text}."));
+            game.UseHeldTool(null, 0, 8); // away from the station
+            Assert.That(events.LastSay, Does.StartWith("Nothing to use the HV voltage detector on here"));
             Assert.That(game.Step.Id, Is.EqualTo("c07-disconnect"));
             game.InteractWith(HitAt("isolator"), isolator.X, isolator.Z); // E still does the step
             var lockTarget = game.Station.Targets["lock"];
@@ -187,10 +188,10 @@ namespace HvGame.Rules.Tests
             game.CycleTool(1);
             Assert.That(game.Held, Is.EqualTo(use.Tool));
             Assert.That(game.UseAction(fire, 0, inside).Prompt, Is.EqualTo($"X: {use.Text}"));
-            Assert.That(game.UseAction(fire, 0, tooFar).Prompt, Does.StartWith($"Move closer ({Game.Num(use.MaxM)} m)"));
+            Assert.That(game.UseAction(fire, 0, tooFar).Prompt, Does.StartWith($"Move closer ({Game.Num(use.MaxM - Zones.BodyRadiusM)} m)"));
             game.UseHeldTool(fire, 0, tooFar); // too far: nothing happens
             Assert.That(game.Step.Id, Is.EqualTo("cx-spray"));
-            Assert.That(events.LastSay, Is.EqualTo($"Move closer ({Game.Num(use.MaxM)} m): {use.Text}."));
+            Assert.That(events.LastSay, Is.EqualTo($"Move closer ({Game.Num(use.MaxM - Zones.BodyRadiusM)} m): {use.Text}."));
             game.UseHeldTool(fire, 0, inside); // the water extinguisher is still carried: blocked, no new charge
             Assert.That(events.LastSay, Does.StartWith("Remove unsuitable items first"));
             game.ToggleItem("water_extinguisher");
@@ -423,7 +424,10 @@ namespace HvGame.Rules.Tests
             var hit = new Hit(game.EmergencyIndex, step.Target, step.Target);
             var action = game.UseAction(hit, target.X, target.Z + inside);
             Assert.That((action.Kind, action.Prompt), Is.EqualTo(("use", $"X: {step.Text}")));
-            Assert.That(game.UseAction(hit, target.X, target.Z + step.MaxM + 0.25).Prompt, Is.EqualTo($"Move closer ({Game.Num(step.MaxM)} m) — {step.Text}"));
+            Assert.That(game.UseAction(hit, target.X, target.Z + step.MaxM + 0.25).Prompt, Is.EqualTo($"Move closer (1.5 m) — {step.Text}"));
+            // Both distances from the body surface, as the step's own "from 1 to 1.5 m away" (T-400).
+            game.UseHeldTool(hit, target.X, target.Z + step.MaxM + 0.25);
+            Assert.That(events.LastSay, Is.EqualTo($"Too far: the part for this step is 1.8 m away, come within 1.5 m. {step.Text}."));
             game.UseHeldTool(hit, target.X, target.Z + inside);
             Assert.That(events.Named("effect").Last().Args, Is.EqualTo(new object?[] { game.EmergencyIndex, step.Target }));
             Assert.That(game.StepIndex, Is.EqualTo(emergency.Steps.ToList().IndexOf(step) + 1));

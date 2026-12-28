@@ -47,6 +47,7 @@ namespace HvGame.Run
                 await Wait(tree);
                 Materials.Clear(); // the static caches of Godot resources
                 Player.WorkerMeshes.Clear();
+                Ui.PictogramView.Clear();
                 // Each pass releases the resources that only garbage referenced, and only then can the next pass release what
                 // those referenced (scene, mesh, material, texture): go on until the count stops falling.
                 var (left, same) = (double.MaxValue, 0);

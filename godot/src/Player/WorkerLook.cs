@@ -58,6 +58,9 @@ namespace HvGame.Player
 
         /// <summary>Hair and moustache.</summary>
         Hair,
+
+        /// <summary>Belt, radio, badge, chin strap (<see cref="WorkerKit"/>).</summary>
+        Kit,
     }
 
     /// <summary>
@@ -84,6 +87,12 @@ namespace HvGame.Player
         /// <summary>The gloves' colour (player.js <c>COLOURS.gloves</c>), or the skin's.</summary>
         public uint GloveColour => Gloves switch { WorkerGloves.Insulating => 0xc62828, WorkerGloves.Leather => 0x8d5a2b, _ => Skin };
 
+        /// <summary>Every suit with every glove: all that the first-person arm can show.</summary>
+        public static IEnumerable<WorkerLook> Arms =>
+            from suit in Enum.GetValues<WorkerSuit>()
+            from gloves in Enum.GetValues<WorkerGloves>()
+            select new WorkerLook(suit, false, false, gloves, false, null);
+
         /// <summary>The arc-rated suit and the fleece cover the arms; the workwear has short sleeves.</summary>
         public bool LongSleeves => Suit != WorkerSuit.Work;
 
@@ -99,6 +108,7 @@ namespace HvGame.Player
         /// <summary>What the material <paramref name="name"/> of Worker.glb is made of without protective equipment.</summary>
         public static WorkerFinish FinishOf(string name, bool onHead) => (name, onHead) switch
         {
+            (WorkerKit.Name, _) => WorkerFinish.Kit,
             (WorkerShape.Helmet, true) => WorkerFinish.Plastic,
             (WorkerShape.Skin, true) => WorkerFinish.Face,
             (_, true) => WorkerFinish.Hair,

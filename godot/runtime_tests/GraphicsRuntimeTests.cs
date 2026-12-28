@@ -122,6 +122,47 @@ namespace HvGame.RuntimeTests
             AssertThat(Materials.CopyCount).IsEqual(before);
         }
 
+        /// <summary>True if the picture has the look's colour at <paramref name="uv"/>, to one step of 255 (Image rounds down).</summary>
+        private static bool Shows(Image picture, Vector2 uv, Look look)
+        {
+            var (shown, wanted) = (picture.GetPixel((int)(uv.X * PaintBox.Side), (int)(uv.Y * PaintBox.Side)), Materials.Srgb(look.Colour));
+            const float step = 1.1f / 255;
+            return Mathf.Abs(shown.R - wanted.R) < step && Mathf.Abs(shown.G - wanted.G) < step && Mathf.Abs(shown.B - wanted.B) < step;
+        }
+
+        [TestCase]
+        public void PlainColoursShareOneMaterialAndKeepTheirColour()
+        {
+            var root = AutoFree(new Node3D())!;
+            foreach (var look in new[] { Look.Red, Look.Yellow, PaintBox.Zinc, EquipmentDetails.Black })
+            {
+                root.AddChild(Shapes.Box("Part", 1, 1, 1, Materials.For(look)));
+                var (material, uv) = Materials.Painted(look)!.Value;
+                AssertThat(Shows(Materials.PaintedColours!, uv, look)).OverrideFailureMessage($"{look}: not in the picture").IsTrue();
+                if (DisplayServer.GetName() != "headless") // the headless renderer ignores ImageTexture.Update: it gives back the first, black picture
+                {
+                    AssertThat(Shows(((ImageTexture)material.AlbedoTexture).GetImage(), uv, look)).OverrideFailureMessage($"{look}: not in the texture").IsTrue();
+                }
+            }
+            AssertThat(StaticMeshes.Merge(root)).IsEqual(4);
+            AssertThat(root.GetNode("Merged").GetChildCount()).IsEqual(1);
+            AssertThat(Materials.Painted(Look.Live) == null && Materials.Painted(Look.Cabinet) == null).IsTrue();
+        }
+
+        [TestCase]
+        public void AControlIsOneMeshThatStillFillsItsPart()
+        {
+            var plan = StationPlan.For(RuntimeWorld.Pool().Cases.First(c => c.Id == "C07"), RuntimeWorld.Pool().Layout.Slots[0]);
+            var built = StationBuilder.Build(plan, 0);
+            var root = AutoFree(built.Root)!;
+            foreach (var name in new[] { "isolator", "lock", "earth_switch" })
+            {
+                AssertThat(RuntimeWorld.All<MeshInstance3D>(built.Parts[name]).Count).OverrideFailureMessage(name).IsEqual(1);
+            }
+            StationMeshes.Finish(built);
+            GD.Print($"[Meshes] C07: {RuntimeWorld.All<MeshInstance3D>(root).Count(m => m.Name != "Contact shade")} drawn");
+        }
+
         [TestCase]
         public void AMeshInTheMovingGroupStaysWhereItIs()
         {
