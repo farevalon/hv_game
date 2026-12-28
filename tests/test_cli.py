@@ -331,6 +331,22 @@ def test_health_json_reads_the_monitor_log(handler_class, tmp_path, monkeypatch)
     assert json.loads(_get(handler_class, "/kanban/health.json")[2])["available"] is False
 
 
+@pytest.mark.parametrize("handler_class", [entry.KanbanHandler, entry.Handler])
+def test_health_json_prefers_the_log_over_the_built_in_monitor(handler_class, tmp_path, monkeypatch):
+    class FakeMonitor:
+        def summary(self):
+            return {"available": True, "host": "PC"}
+
+    log = tmp_path / "load.csv"
+    log.write_text("time,cpu,cpu_avg,ram,state\n12:00:00,20,30,50,GREEN\n")
+    monkeypatch.setattr(entry.Handler, "monitor", FakeMonitor())
+    monkeypatch.delenv("HVGAME_HWMON_LOG", raising=False)
+    assert json.loads(_get(handler_class, "/kanban/health.json")[2])["host"] == "PC"
+    monkeypatch.setenv("HVGAME_HWMON_LOG", str(log))
+    data = json.loads(_get(handler_class, "/kanban/health.json")[2])
+    assert "host" not in data and data["latest"]["cpu"] == 20
+
+
 def test_health_json_answers_only_to_localhost():
     status, _, _ = _get(entry.KanbanHandler, "/kanban/health.json", headers={"Host": "evil.example"})
     assert status == 403

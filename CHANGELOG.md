@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### PC setup guide and status docs (T-287, T-288, T-364, T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
+### PC setup guide, status docs and health check fixes (T-287, T-288, T-363–T-365) ([#91](https://github.com/farevalon/hv_game/pull/91), not merged yet)
 
 #### Changed
 
@@ -19,6 +19,12 @@ All notable changes to this project are documented here. The format follows
   no longer calls the pointer lock emulated.
 - T-288: docs/versions.md and the comparison method (T-286) record the round portal masts of version 2 as a
   maintainer decision (2026-12-24), which version 3 follows; the collider stays v1's 0.25 m square box.
+
+#### Fixed (review)
+
+- T-363: the PC's health badge no longer turns GREEN while a core is within 5 °C of the 92 °C limit, and a temperature
+  sensor that fails never counts as cool (the state cannot improve, YELLOW after a minute, the badge says so). One
+  unreadable core no longer hides the others; old samples say UNKNOWN; durations ignore clock changes and sleep.
 
 #### Usage
 

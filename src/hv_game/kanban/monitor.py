@@ -22,6 +22,10 @@ LOAD_RED_SECONDS = 180
 """CPU above 97 % or RAM above 93 % must last longer than this to be RED."""
 TEMP_RED_SECONDS = 60
 """The average temperature must stay at 88 deg C or more for longer than this to be RED."""
+RECOVERY_C = 5
+"""Every temperature limit is left only this many deg C lower."""
+SETTLED_SAMPLES = 6
+"""Before this many samples (30 s) a short burst must not count as a 2-minute CPU average above the hard limit."""
 RAMP_SECONDS = 180
 """Watch a GREEN computer this long after adding an agent before adding the next one (user rule)."""
 
@@ -51,25 +55,37 @@ def ram_percent(meminfo: str) -> float:
     return 100 * (1 - values["MemAvailable"] / values["MemTotal"])
 
 
-def core_temperatures(hwmon: Path) -> list[float]:
-    """Each core's temperature in deg C (Intel ``coretemp``), else AMD's ``k10temp`` sensors; empty without either."""
+def core_temperatures(hwmon: Path) -> dict[tuple[str, int, str], float]:
+    """Each core's temperature in deg C by (chip, core number, label): Intel ``coretemp``, else AMD ``k10temp``.
+
+    A sensor that cannot be read is left out; the others still count. Empty without a known chip.
+    """
     for driver, prefix in (("coretemp", "Core "), ("k10temp", "T")):
-        found = []
-        for chip in sorted(hwmon.glob("hwmon*")):
+        found = {}
+        for chip in hwmon.glob("hwmon*"):
             try:
                 if (chip / "name").read_text().strip() != driver:
                     continue
-                for label in chip.glob("temp*_label"):
+            except OSError:
+                continue
+            for label in chip.glob("temp*_label"):
+                try:
                     name = label.read_text().strip()
-                    if name.startswith(prefix):
-                        value = int(label.with_name(label.name.replace("_label", "_input")).read_text()) / 1000
-                        number = name.removeprefix("Core ")
-                        found.append((chip.name, int(number) if number.isdigit() else 0, name, value))
-            except (OSError, ValueError):
-                continue  # a sensor can disappear or refuse a read; the others still count
+                    if not name.startswith(prefix):
+                        continue
+                    value = int(label.with_name(label.name.replace("_label", "_input")).read_text()) / 1000
+                except (OSError, ValueError):
+                    continue
+                number = name.removeprefix("Core ")
+                found[chip.name, int(number) if number.isdigit() else 0, name] = value
         if found:
-            return [value for *_, value in sorted(found)]
-    return []
+            return dict(sorted(found.items()))
+    return {}
+
+
+def boot_clock() -> float:
+    """Seconds since the start of the computer, sleep included: setting the wall clock never changes durations."""
+    return time.clock_gettime(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
 
 
 class StateMachine:
@@ -77,24 +93,41 @@ class StateMachine:
 
     def __init__(self) -> None:
         self.state = "GREEN"
+        self.forget_times()
+
+    def forget_times(self) -> None:
+        """Restart the tolerance times (after a gap in the samples); the state stays."""
         self._load_since: float | None = None
         self._temp_since: float | None = None
+        self._blind_since: float | None = None
 
-    def update(self, now: float, cpu: float, ram: float, temp: float | None, temp_avg: float | None) -> str:
-        """The state for the averages ``cpu`` and ``temp_avg``, the RAM use and the hottest core at ``now`` (s)."""
+    def update(
+        self, now: float, cpu: float, ram: float, temp: float | None, temp_avg: float | None, blind: bool = False
+    ) -> str:
+        """The state for the averages ``cpu`` and ``temp_avg``, the RAM use and the hottest core at ``now`` (s).
+
+        ``blind``: a temperature sensor that worked before gives no value. An unknown temperature is not a low one, so
+        the state never improves then, and is at least YELLOW after ``TEMP_RED_SECONDS``.
+        """
         hottest, heat = temp or 0.0, temp_avg or 0.0
         overloaded = cpu > 97 or ram > 93
         self._load_since = (self._load_since if self._load_since is not None else now) if overloaded else None
-        self._temp_since = (self._temp_since if self._temp_since is not None else now) if heat >= 88 else None
+        if heat >= 88:
+            self._temp_since = self._temp_since if self._temp_since is not None else now
+        elif not blind:
+            self._temp_since = None
+        self._blind_since = (self._blind_since if self._blind_since is not None else now) if blind else None
         load_red = self._load_since is not None and now - self._load_since > LOAD_RED_SECONDS
         temp_red = self._temp_since is not None and now - self._temp_since > TEMP_RED_SECONDS
+        long_blind = self._blind_since is not None and now - self._blind_since > TEMP_RED_SECONDS
+        too_hot_to_recover = hottest >= HARD_TEMP_C - RECOVERY_C or heat >= 88 - RECOVERY_C
         if cpu > 99 or ram > 95 or hottest >= HARD_TEMP_C or load_red or temp_red:
             self.state = "RED"
-        elif self.state == "RED" and (cpu >= 90 or ram >= 90 or heat >= 83):
+        elif self.state == "RED" and (blind or cpu >= 90 or ram >= 90 or too_hot_to_recover):
             pass  # not recovered yet
-        elif cpu >= 90 or ram >= 90 or heat >= 83:
+        elif cpu >= 90 or ram >= 90 or heat >= 83 or long_blind:
             self.state = "YELLOW"
-        elif self.state != "GREEN" and (cpu >= 85 or ram >= 85 or heat >= 78):
+        elif self.state != "GREEN" and (blind or cpu >= 85 or ram >= 85 or heat >= 83 - RECOVERY_C):
             self.state = "YELLOW"
         else:
             self.state = "GREEN"
@@ -107,9 +140,10 @@ class Monitor:
     def __init__(self, proc: Path = Path("/proc"), hwmon: Path = Path("/sys/class/hwmon")) -> None:
         self._proc, self._hwmon = proc, hwmon
         self._machine = StateMachine()
-        self._recent: deque[tuple[float, list[float]]] = deque(maxlen=AVERAGE_SAMPLES)
+        self._recent: deque[tuple[float, dict[tuple[str, int, str], float]]] = deque(maxlen=AVERAGE_SAMPLES)
         self._history: deque[dict] = deque(maxlen=HISTORY)
-        self._last = 0.0
+        self._sensors: set[tuple[str, int, str]] = set()
+        self._last: float | None = None
         self._green_since: float | None = None
         self._error = ""
         self._lock = threading.Lock()
@@ -134,12 +168,15 @@ class Monitor:
         while not self._stop.wait(delay):
             delay = SAMPLE_SECONDS
             try:
-                self.sample(time.time())
+                self.sample(boot_clock())
             except (OSError, ValueError, KeyError, IndexError) as error:
                 self._error = str(error)  # shown until a sample works; old samples go stale
 
     def sample(self, now: float) -> None:
-        """Take one sample at ``now`` (seconds since the epoch)."""
+        """Take one sample at ``now`` (seconds of ``boot_clock``)."""
+        if self._last is not None and now - self._last > STALE_SECONDS:  # e.g. sleep: old samples say nothing now
+            self._recent.clear()
+            self._machine.forget_times()
         busy, total = cpu_times((self._proc / "stat").read_text())
         ram = ram_percent((self._proc / "meminfo").read_text())
         cores = core_temperatures(self._hwmon)
@@ -148,18 +185,27 @@ class Monitor:
         self._times = busy, total
         self._recent.append((cpu, cores))
         cpu_avg = sum(value for value, _ in self._recent) / len(self._recent)
-        row: dict = {"time": time.strftime("%H:%M:%S", time.localtime(now)), "cpu": cpu, "cpu_avg": cpu_avg, "ram": ram}
+        row: dict = {"time": time.strftime("%H:%M:%S"), "cpu": cpu, "cpu_avg": cpu_avg, "ram": ram}
+        self._sensors |= cores.keys()
+        lost = len(self._sensors - cores.keys())
         if cores:
-            same = [values for _, values in self._recent if len(values) == len(cores)]
-            averages = [sum(column) / len(same) for column in zip(*same, strict=True)]
-            row.update(temp=max(cores), temp_avg=max(averages), cores_avg=averages)
+            averages = []
+            for core in cores:
+                values = [sample[core] for _, sample in self._recent if core in sample]
+                averages.append(sum(values) / len(values))
+            row.update(temp=max(cores.values()), temp_avg=max(averages), cores_avg=averages)
+        if lost:
+            row["sensors_lost"] = lost
         row = {k: [round(c, 1) for c in v] if isinstance(v, list) else v for k, v in row.items()}
         row = {k: round(v, 1) if isinstance(v, float) else v for k, v in row.items()}
-        row["state"] = self._machine.update(now, cpu_avg, ram, row.get("temp"), row.get("temp_avg"))
+        cpu_load = cpu_avg if len(self._recent) >= SETTLED_SAMPLES else min(cpu_avg, 97)
+        row["state"] = self._machine.update(now, cpu_load, ram, row.get("temp"), row.get("temp_avg"), lost > 0)
         with self._lock:
             if row["state"] != "GREEN":
                 self._green_since = None
-            elif self._green_since is None or now - self._last > STALE_SECONDS:  # a gap (sleep) was not watched
+            elif (
+                self._green_since is None or self._last is None or now - self._last > STALE_SECONDS
+            ):  # a gap (sleep) was not watched
                 self._green_since = now
             self._history.append(row)
             self._last = now
@@ -169,13 +215,14 @@ class Monitor:
         with self._lock:
             history, last, green_since = list(self._history), self._last, self._green_since
         base = {"available": bool(history), "host": "PC", "limits": PC_LIMITS}
-        if not history:
+        if not history or last is None:
             return base | {"reason": self._error or "the built-in monitor is taking its first sample"}
-        age = max((time.time() if now is None else now) - last, 0)
+        age = max((boot_clock() if now is None else now) - last, 0)
+        stale = age > STALE_SECONDS
         return base | {
-            "latest": history[-1],
+            "latest": history[-1] | {"state": "UNKNOWN"} if stale else history[-1],
             "history": history,
-            "stale": age > STALE_SECONDS,
+            "stale": stale,
             "age_seconds": round(age),
             "green_seconds": 0 if green_since is None else round(last - green_since),
             "ramp_seconds": RAMP_SECONDS,

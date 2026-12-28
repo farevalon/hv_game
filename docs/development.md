@@ -713,30 +713,6 @@ column headers keep the counts), then the cards (group by stage or by agent; loc
 often before committing, so the board of the `main` checkout lags until their pull requests merge. The local
 server therefore also serves `/kanban/live.json`, computed on every request by `src/hv_game/kanban/live.py`:
 
-**Computer health (local only).** "No healthy hardware, no development". On Linux the local server samples CPU, RAM and
-core temperatures itself every 5 s (`hv_game.kanban.monitor`, in memory, nothing to set up) and the badge says "PC". The
-temperature limits and tolerance times are the laptop's, described below. The PC has twice the laptop's cores and RAM,
-so its load limits are higher: GREEN below 90 % CPU and RAM, YELLOW from 90 %, RED above 97 % CPU or 93 % RAM for more
-than 3 minutes, or above 99 % CPU / 95 % RAM at once; back to YELLOW below 90 %, to GREEN below 85 %. While GREEN: six
-agents below 65 % CPU, 75 % RAM and 75 °C, four below 80 % CPU and RAM, else two (RAM 85-90 %: light work only).
-`main.py --app` has no monitor. A log named by `HVGAME_HWMON_LOG` wins over the built-in monitor.
-These numbers are the start: while GREEN, add one agent, watch for 3 minutes, and add the next one only if it stayed
-GREEN (YELLOW adds none, RED pauses). The tooltip shows how long the PC has been GREEN; it cannot see when an agent started.
-
-On the Windows laptop a load monitor outside the repository samples
-CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before
-`uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json`
-(`hv_game.kanban.health`), refreshed every 5 s (the monitor samples every 5 s). Levels (CPU is a rolling average of about 2 minutes; with Turbo Boost off the
-temperature rule protects the hardware, so the CPU limits are relaxed): GREEN (CPU below 80 % and RAM below 85 %: work
-may start; three agents below 50 % CPU, 70 % RAM and 75 °C, two below 65 % CPU and 75 % RAM, else one, and with RAM
-80-85 % only light work: no browser tests or Unity builds), YELLOW (CPU 80-90 % or RAM 85-90 %: start nothing new), RED
-(CPU or RAM above 90 % for more than 3 minutes, or CPU above 95 % / RAM above 93 % at once: pause agents after their
-current command). Recovery needs a margin: RED to YELLOW below 85 % CPU and RAM, YELLOW to GREEN below 75 % CPU and
-80 % RAM. Full RAM does not harm the hardware, it only swaps; heat does, hence the strict temperature rule. With Core Temp logging to
-`D:\Tools\CoreTemp`, the monitor adds the hottest core's temperature (cores must never reach 95 °C: YELLOW from 83 °C
-average, RED from 88 °C average for over a minute or 92 °C on any core at once) and the badge shows it. The badge shows the monitor's own state; without the
-variable, or with a log older than two minutes, it says the monitor is off. The route answers to localhost only.
-
 - base: the checkout's working-tree `kanban/board.json`;
 - overlays: the working-tree board of every worktree (`git worktree list --porcelain`, uncommitted changes
   included; a detached worktree is named after its folder) and the committed board of every local branch
@@ -760,6 +736,32 @@ no `live.json`, so `/kanban/` there shows the committed board without the toggle
 (a failed review) keeps showing its higher status while an older local branch that is not checked out still
 holds it; delete merged
 branches to clear that.
+
+**Computer health (local only).** "No healthy hardware, no development". On Linux the local server samples CPU, RAM and
+core temperatures itself every 5 s (`hv_game.kanban.monitor`, in memory, nothing to set up) and the badge says "PC". The
+temperature limits and tolerance times are the laptop's, described below. The PC has twice the laptop's cores and RAM,
+so its load limits are higher: GREEN below 90 % CPU and RAM, YELLOW from 90 %, RED above 97 % CPU or 93 % RAM for more
+than 3 minutes, or above 99 % CPU / 95 % RAM at once; back to YELLOW below 90 %, to GREEN below 85 %. While GREEN: six
+agents below 65 % CPU, 75 % RAM and 75 °C, four below 80 % CPU and RAM, else two (RAM 85-90 %: light work only).
+Every temperature limit is left only 5 °C lower. If a temperature sensor stops answering, the state never improves, and it
+is at least YELLOW after a minute; the badge names the lost sensor. Any Linux computer gets these PC limits.
+`main.py --app` has no monitor. A log named by `HVGAME_HWMON_LOG` wins over the built-in monitor.
+These numbers are the start: while GREEN, add one agent, watch for 3 minutes, and add the next one only if it stayed
+GREEN (YELLOW adds none, RED pauses). The tooltip shows how long the PC has been GREEN; it cannot see when an agent started.
+
+On the Windows laptop a load monitor outside the repository samples
+CPU and RAM and appends `time,cpu,cpu_avg,ram,state` rows to a CSV; set `HVGAME_HWMON_LOG` to that file before
+`uv run python main.py --kanban`, and the dashboard header shows a badge from `/kanban/health.json`
+(`hv_game.kanban.health`), refreshed every 5 s (the monitor samples every 5 s). Levels (CPU is a rolling average of about 2 minutes; with Turbo Boost off the
+temperature rule protects the hardware, so the CPU limits are relaxed): GREEN (CPU below 80 % and RAM below 85 %: work
+may start; three agents below 50 % CPU, 70 % RAM and 75 °C, two below 65 % CPU and 75 % RAM, else one, and with RAM
+80-85 % only light work: no browser tests or Unity builds), YELLOW (CPU 80-90 % or RAM 85-90 %: start nothing new), RED
+(CPU or RAM above 90 % for more than 3 minutes, or CPU above 95 % / RAM above 93 % at once: pause agents after their
+current command). Recovery needs a margin: RED to YELLOW below 85 % CPU and RAM, YELLOW to GREEN below 75 % CPU and
+80 % RAM. Full RAM does not harm the hardware, it only swaps; heat does, hence the strict temperature rule. With Core Temp logging to
+`D:\Tools\CoreTemp`, the monitor adds the hottest core's temperature (cores must never reach 95 °C: YELLOW from 83 °C
+average, RED from 88 °C average for over a minute or 92 °C on any core at once) and the badge shows it. The badge shows the monitor's own state; without the
+variable, or with a log older than two minutes, it says the monitor is off. The route answers to localhost only.
 
 `scripts/kanban.py sync` mirrors the tasks to GitHub
 Issues with `KANBAN_GITHUB_TOKEN` from `.env`; the token is never published. Syncing is outward-facing, so it
