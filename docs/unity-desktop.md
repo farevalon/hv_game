@@ -4,8 +4,8 @@ The native desktop version is built from the same project as version 2, `unity/`
 Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
-(T-416). Special effects are missing: the casualty of C10 and the flames of C11 (T-417). The kiosk's alarm lamp
-blinks (T-418).
+(T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
+too. What still differs is light, materials and measured speed (T-420, T-421).
 
 ## Start the game
 
