@@ -192,7 +192,7 @@ namespace HvGame.Tests
         public void InsulatorProfileHasV1Sheds()
         {
             // scene.js:102: one shed every ~9 cm between the 4 cm caps, at least two (JS Math.round).
-            Assert.AreEqual(5, ShapeMeshes.ShedCount(0.5), "bushing insulator");
+            Assert.AreEqual(9, ShapeMeshes.ShedCount(0.9), "bushing insulator");
             Assert.AreEqual(3, ShapeMeshes.ShedCount(0.35), "insulator string");
             Assert.AreEqual(2, ShapeMeshes.ShedCount(0.1));
             foreach (var (r, h) in new[] { (0.06, 0.5), (0.04, 0.35) })

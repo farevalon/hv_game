@@ -11,7 +11,7 @@ namespace HvGame.GodotTests
     /// <summary>
     /// T-294: the site plan from the pool layout. Its background live parts equal what /play/ hands to game.js (the
     /// traces' <c>background</c>), the fence closes the section except the gate at the start, the route runs from
-    /// the start to each approach and back, and the documented exception (bushings at 2.3 m) is the only low live part.
+    /// the start to each approach and back, and the documented exception (bushings at 2.7 m) is the only low live part.
     /// </summary>
     public class SiteTests
     {
@@ -118,8 +118,39 @@ namespace HvGame.GodotTests
             }
             foreach (var t in live.Where(p => p.Label == "transformer bushing"))
             {
-                Assert.That(t.Box.Min.Y, Is.EqualTo(2.3).Within(1e-9), "documented exception: terminals at 2.3 m");
+                Assert.That(t.Box.Min.Y, Is.EqualTo(2.7).Within(1e-9), "documented exception: terminals at 2.7 m");
             }
+        }
+
+        /// <summary>T-397: a person (body radius 0.25 m, raised hand at 2.25 m) can stand anywhere around the tank; behind it the warning without PPE stays.</summary>
+        [Test]
+        public void NobodyOnTheGroundReachesTheTransformersLiveWorkingZone()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            var (live, solid) = (plan.BackgroundLive(), plan.Obstacles().ToList());
+            var hv = TestRuns.Pool.Voltages["hv24"];
+            var (places, behind) = (0, 0);
+            for (var i = -100; i <= 100; i++)
+            {
+                for (var k = -80; k <= 100; k++)
+                {
+                    var (x, z) = (i / 25.0, k / 25.0);
+                    if (solid.Any(b => Math.Sqrt(Math.Pow(x - Math.Clamp(x, b.Min.X, b.Max.X), 2) + Math.Pow(z - Math.Clamp(z, b.Min.Z, b.Max.Z), 2)) < 0.25))
+                    {
+                        continue;
+                    }
+                    places++;
+                    var distance = live.Min(p => Zones.DistanceToBox(x, z, (p.Box.Min.X, p.Box.Min.Y, p.Box.Min.Z), (p.Box.Max.X, p.Box.Max.Y, p.Box.Max.Z)));
+                    Assert.That(Zones.Classify(distance, hv), Is.Not.EqualTo(Zone.Live), $"({x}, {z})");
+                    if (Math.Abs(x) <= 1 && z is < -0.3 and > -1)
+                    {
+                        behind++;
+                        Assert.That(Zones.Judge(distance, hv, Array.Empty<string>()), Is.EqualTo(Verdict.ViolationNoPpe), $"({x}, {z})");
+                        Assert.That(Zones.Judge(distance, hv, hv.RequiredPpe), Is.EqualTo(Verdict.Warning), $"({x}, {z}) with the PPE");
+                    }
+                }
+            }
+            Assert.That((places > 10000, behind > 100), Is.EqualTo((true, true)));
         }
 
         [Test]
