@@ -151,7 +151,9 @@ public class ConnectionTests
             var (min, max) = BoxOf(s, live);
             foreach (var t in links.Where(t => ((Link)t.Source).Look != Look.Insulator && ((Link)t.Source).Look != Connections.Cable))
             {
-                Assert.That(Gap(Grid(min, max), t), Is.GreaterThan(0.1), $"{id} {t.Name} at {live.Name}");
+                // Nearer than the live working zone would be a flashover at 24 kV; low voltage has none (contact only).
+                var clear = Pool.Voltages[s.Case.Voltage].DlM is > 0 and var zone ? zone : 0.1;
+                Assert.That(Gap(Grid(min, max, 20), t), Is.GreaterThan(clear), $"{id} {t.Name} at {live.Name}");
             }
         }
         Assert.That(links.Select(t => ((Link)t.Source).Look).Except(new[] { Look.Insulator, Connections.Cable, Look.Steel }), Is.Empty, "no bare conductor, no safety colour");

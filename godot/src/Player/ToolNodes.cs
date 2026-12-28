@@ -86,7 +86,8 @@ namespace HvGame.Player
     public partial class ViewModel : Node3D
     {
         private readonly Node3D _grip = new() { Name = "Grip" };
-        private Node3D? _arm;
+        private MeshInstance3D? _arm;
+        private bool _relief;
         private Node3D? _tool;
         private WorkerLook? _look;
         private double _kick;
@@ -110,12 +111,14 @@ namespace HvGame.Player
             _look = look;
             _arm?.QueueFree();
             _tool?.QueueFree();
-            _arm = _tool = null;
+            _arm = null;
+            _tool = null;
             if (look.Tool is not { } id)
             {
                 return;
             }
             _arm = Arm(look);
+            _relief = Materials.HasNormalMaps;
             _tool = ToolNodes.Build(id, HandTools.Of(id), false);
             var (y, turn) = HandTools.ViewPose(id);
             _tool.Position = new Vector3(0, (float)y, 0);
@@ -144,6 +147,23 @@ namespace HvGame.Player
             return arm;
         }
 
+        /// <summary>Shows or hides the relief of the sleeve and the glove, as <see cref="WorkerRig.FollowQuality"/>.</summary>
+        private void FollowQuality()
+        {
+            if (_arm == null || _relief == Materials.HasNormalMaps)
+            {
+                return;
+            }
+            _relief = Materials.HasNormalMaps;
+            for (var i = 0; i < _arm.GetSurfaceOverrideMaterialCount(); i++)
+            {
+                if (_arm.GetSurfaceOverrideMaterial(i) is StandardMaterial3D material)
+                {
+                    material.NormalEnabled = _relief && material.NormalTexture != null;
+                }
+            }
+        }
+
         /// <summary>Thrusts the tool forward for a use.</summary>
         public void Kick(WorkerMove move) => _kick = move == WorkerMove.Spray ? 1.8 : 0.5;
 
@@ -153,6 +173,7 @@ namespace HvGame.Player
             _time += dt;
             _kick = System.Math.Max(0, _kick - dt);
             Visible = shown && _tool != null;
+            FollowQuality();
             var (x, y, z, turn) = HandTools.ViewSway(_time, speed, _kick);
             Position = new Vector3((float)x, (float)y, (float)z);
             _grip.Rotation = new Vector3((float)turn, 0, 0);

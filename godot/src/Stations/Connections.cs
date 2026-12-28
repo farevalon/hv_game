@@ -256,18 +256,18 @@ namespace HvGame.Stations
         {
             foreach (var x in new[] { -1.3, 1.3 })
             {
-                Box("Frame arm", Look.Steel, x - 0.035, x + 0.035, 2.5, 2.57, -1.24, -0.08);
+                Box("Frame arm", Look.Steel, x - 0.035, x + 0.035, 2.5, 2.57, -1.29, -0.08);
             }
             Box("Frame", Look.Steel, -1.335, 1.335, 2.56, 2.63, -0.96, -0.9);
-            Box("Frame", Look.Steel, -1.335, 1.335, 2.56, 2.63, -1.24, -1.17);
-            Rod("24 kV cable", Cable, 0.06, P(-1.3, 2.47, -0.125), P(-1.3, 2.47, -1.1), P(-1.2, 2.53, -1.19), P(0.7, 2.53, -1.19));
+            Box("Frame", Look.Steel, -1.335, 1.335, 2.56, 2.63, -1.29, -1.22);
+            Rod("24 kV cable", Cable, 0.06, P(-1.3, 2.47, -0.125), P(-1.3, 2.47, -1.15), P(-1.2, 2.53, -1.24), P(0.7, 2.53, -1.24));
             Rod("24 kV cable", Cable, 0.06, P(1.3, 2.47, -0.125), P(1.3, 2.47, -0.84), P(1.2, 2.53, -0.93), P(-0.7, 2.53, -0.93));
             foreach (var x in new[] { -0.7, 0, 0.7 })
             {
                 Seal(P(x, 2.63, -0.93), P(x, 3.19, -0.93));
-                Box("Support", Look.Steel, x - 0.03, x + 0.03, 2.62, 3.4, -1.235, -1.175);
-                Seal(P(x, 3.38, -1.2), P(x, 3.91, -0.95));
-                Rod("24 kV cable", Cable, CableM, P(x, 2.53, -1.15), P(x, 3.36, -1.155), P(x, 3.4, -1.19));
+                Box("Support", Look.Steel, x - 0.03, x + 0.03, 2.62, 3.4, -1.285, -1.225); // 0.23 m behind the line: outside the live working zone
+                Seal(P(x, 3.38, -1.25), P(x, 3.91, -0.95));
+                Rod("24 kV cable", Cable, CableM, P(x, 2.53, -1.2), P(x, 3.36, -1.205), P(x, 3.4, -1.24));
                 Rod("Insulated link", Look.Insulator, 0.025, P(x + 0.12, 2.72, 0.17), P(x + 0.035, 3.18, 0.17));
             }
             Box("Gear", Look.Steel, -1.21, -1.09, 2.48, 2.76, 0.1, 0.2);

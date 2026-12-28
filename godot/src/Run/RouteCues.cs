@@ -50,6 +50,38 @@ namespace HvGame.Run
         /// <summary>How far the current station's marker is above its place at <paramref name="time"/>, metres (guide.js).</summary>
         public static double GuideBob(double time) => Math.Sin(time * 3) * 0.08;
 
+        /// <summary>A marker is gone this near its station, where the steps begin, and whole from the second distance on, metres.</summary>
+        public const double GuideGoneM = RulesGame.StationRadius, GuideWholeM = GuideGoneM + 1.5;
+
+        /// <summary>Opacity of another station's marker in front of the station the player works at.</summary>
+        public const double GuideCovering = 0.25;
+
+        private const double GuideHalfWidthM = 2; // half of a wide station
+
+        /// <summary>
+        /// How much of a marker shows, 0..1: it fades out where the player comes to its station, so that it never covers what is
+        /// to be seen there. The <paramref name="current"/> one goes only by the player's way to the approach (it stays until the
+        /// player arrives), the others also by the distance from the eye to their place.
+        /// </summary>
+        public static double GuideShare(bool current, double playerToApproach, double eyeToStation)
+        {
+            var near = current ? playerToApproach : Math.Min(playerToApproach, eyeToStation);
+            return Math.Clamp((near - GuideGoneM) / (GuideWholeM - GuideGoneM), 0, 1);
+        }
+
+        /// <summary>
+        /// The share of <paramref name="marker"/> that stays when it lies over the station below <paramref name="station"/> (its
+        /// marker's place), seen from <paramref name="eye"/>: <see cref="GuideCovering"/> over it, 1 beside or above it.
+        /// </summary>
+        public static double GuideBeside((double X, double Y, double Z) eye, (double X, double Y, double Z) marker, (double X, double Y, double Z) station)
+        {
+            var (mx, mz, sx, sz) = (marker.X - eye.X, marker.Z - eye.Z, station.X - eye.X, station.Z - eye.Z);
+            var (m, s) = (Math.Max(0.1, Math.Sqrt(mx * mx + mz * mz)), Math.Max(0.1, Math.Sqrt(sx * sx + sz * sz)));
+            var aside = Math.Abs(Math.Atan2(mx * sz - mz * sx, mx * sx + mz * sz)) - Math.Atan2(GuideHalfWidthM, s) - Math.Atan2(GuideSizeM / 2, m);
+            var above = Math.Atan2(marker.Y - GuideSizeM / 2 - eye.Y, m) - Math.Atan2(station.Y - GuideLiftM - eye.Y, s);
+            return GuideCovering + (1 - GuideCovering) * Math.Clamp(Math.Max(aside, above) / 0.1, 0, 1); // over 6 degrees
+        }
+
         /// <summary>The Guide-me markers' places in route order; a station that is not built gets one at its approach.</summary>
         public static IReadOnlyList<(double X, double Y, double Z)> GuideSpots(RunPlan run) =>
             run.RouteStations.Select((plan, i) => plan != null
