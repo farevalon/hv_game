@@ -69,7 +69,7 @@ namespace HvGame.Stations
             ["ir_panel"] = new[] { new Entry(0, -0.5, 0.45) },
             ["switchgear_bay"] = new[] { new Entry(1.2, -0.375, 2.6, true), new Entry(-1.2, -0.375, 2.6, true, Outgoing: true) },
             ["tester_bay"] = new[] { new Entry(0.3, -0.5, 0.45) },
-            // T2's switch cabinet, and T2's low-voltage side.
+            // T3's switch cabinet, and T3's low-voltage side.
             ["operating_area"] = new[] { new Entry(-1.6, -0.35, 0.45), new Entry(0.5, -1.8, 0.7, Voltage: "lv240", Outgoing: true) },
             // The main switch on its post, and from there the panel.
             ["victim"] = new[] { new Entry(-2.4, 0.17, 0.95, true), new Entry(0, -0.5, 0.45, Outgoing: true) },

@@ -80,7 +80,7 @@ namespace HvGame.Stations
                 s.LiveBox("24 kV transformer terminal", 0.1, 0.15, 0.1, x, 3.1, -1.1);
             }
             s.HvSign("DANGER\n24 kV", 0, 1.5, -0.59);
-            s.InfoBoard("Auxiliary\ntransformer T2", 0, 0.5, -0.39);
+            s.InfoBoard("Auxiliary\ntransformer T3", 0, 0.5, -0.39);
             s.Add("Access board post", Detail, Look.Steel, 0.06, 1.0, 0.06, 1.9, 0, 1.0);
             s.TargetBox("permit_board", Look.Thermogram, 0.6, 0.4, 0.01, 1.9, 1.3, 1.04, StationShape.Sign);
             s.PartNamed("permit_board").Text = "Access board\nsign in here";
@@ -95,8 +95,8 @@ namespace HvGame.Stations
             s.TargetPoint("fuses", 0, 3.15, -0.45);
             s.Effect("fuses", "Tripped striker").Visible = false;
             s.Add("HV switch and LV breaker drive", Solid, Look.Cabinet, 0.5, 1.2, 0.3, -1.6, 0, -0.2);
-            s.TargetBox("isolator", Look.Red, 0.08, 0.25, 0.08, -1.6, 0.95, -0.01).Label = "HV switch and LV breaker of T2";
-            s.InfoBoard("T2 HV / LV", -1.6, 1.45, -0.04);
+            s.TargetBox("isolator", Look.Red, 0.08, 0.25, 0.08, -1.6, 0.95, -0.01).Label = "HV switch and LV breaker of T3";
+            s.InfoBoard("T3 HV / LV", -1.6, 1.45, -0.04);
             s.TargetPoint("test_point", 0, 2.8, -0.35);
             s.TargetBox("earth_point", Look.EarthLead, 0.1, 0.1, 0.05, 0.7, 0.35, -0.38).Label = "earth point";
             s.Group("Earth leads", 0, 0, 0, visible: false);

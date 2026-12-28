@@ -310,7 +310,7 @@ const BUILDERS = {
       liveBox(s, "24 kV transformer terminal", 0.1, 0.15, 0.1, x, 3.1, -1.1);
     }
     hvSign(s, "DANGER\n24 kV", 0, 1.5, -0.59);
-    infoBoard(s, "Auxiliary\ntransformer T2", 0, 0.5, -0.39);
+    infoBoard(s, "Auxiliary\ntransformer T3", 0, 0.5, -0.39);
     add(s, box(0.06, 1.0, 0.06, MAT.steel, 1.9, 0, 1.0));
     target(s, "permit_board", infoBoard(s, "Access board\nsign in here", 1.9, 1.3, 1.04));
     // C09: open HV fuse bases on a bracket in front of the bushings (fuse-links at 3.02-3.32 m, >= 3.0 m), the HV/LV
@@ -325,8 +325,8 @@ const BUILDERS = {
     s.effects.fuses = () => (striker.visible = false);
     add(s, box(0.5, 1.2, 0.3, MAT.cabinet, -1.6, 0, -0.2), { obstacle: true }); // HV switch / LV breaker drive
     const isolator = target(s, "isolator", box(0.08, 0.25, 0.08, MAT.red, -1.6, 0.95, -0.01));
-    isolator.userData.label = "HV switch and LV breaker of T2";
-    infoBoard(s, "T2 HV / LV", -1.6, 1.45, -0.04);
+    isolator.userData.label = "HV switch and LV breaker of T3";
+    infoBoard(s, "T3 HV / LV", -1.6, 1.45, -0.04);
     target(s, "test_point", new THREE.Object3D()).position.set(0, 2.8, -0.35);
     const earth = target(s, "earth_point", box(0.1, 0.1, 0.05, EARTH_LEAD, 0.7, 0.35, -0.38));
     earth.userData.label = "earth point";

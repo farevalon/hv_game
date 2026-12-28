@@ -936,7 +936,7 @@ test("C09: the transformer's fuses are replaced from the ladder after the rules 
   assert.equal(game.elevation, 0);
 });
 
-test("C09: climbing early while T2 is still live: order rule, then electrocution at the climbed height", () => {
+test("C09: climbing early while T3 is still live: order rule, then electrocution at the climbed height", () => {
   const { game, events, at } = makeClimbGame("C09");
   while (game.step.id !== "c09-isolate") playStep(game, at); // signed in and PPE on, nothing isolated yet
   game.toggleItem("grp_ladder");
