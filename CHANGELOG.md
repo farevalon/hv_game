@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format follows
   the engine still runs, then quit (`Shutdown.cs`). No error line is tolerated, and a .NET crash line fails too.
 - T-367: a lost run no longer passes: `scripts/godot.py playthrough` needs a report that is passed, with every station
   done, no game over and no time-out, and the `[Play] passed` line; the player itself exits with 1 otherwise.
+- T-350: `SiteRuntimeTests` no longer claims to record the physics engine: its line never reached the CI log, and the
+  project setting it printed does not name the engine when `project.godot` leaves it at the default.
 
 ### Godot display fixes (T-360, T-361, T-362, first part of T-348)
 
