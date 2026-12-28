@@ -55,7 +55,8 @@ namespace HvGame.SceneData
             }
             if (type == typeof(int) && reader.TokenType == JsonToken.Integer)
             {
-                return Convert.ToInt32(reader.Value, CultureInfo.InvariantCulture);
+                var number = Number(reader);
+                return number >= int.MinValue && number <= int.MaxValue ? (object)(int)number : throw Wrong(reader, "a smaller number");
             }
             if (type == typeof(bool) && reader.TokenType == JsonToken.Boolean
                 || type == typeof(string) && reader.TokenType == JsonToken.String)
@@ -91,13 +92,31 @@ namespace HvGame.SceneData
             {
                 numbers.Add(Number(reader));
             }
-            return numbers.Count == count ? make(numbers.ToArray())
-                : throw new JsonSerializationException($"{what} expected, not {numbers.Count}", path, 0, 0, null);
+            if (numbers.Count != count)
+            {
+                throw new JsonSerializationException($"{what} expected, not {numbers.Count}", path, 0, 0, null);
+            }
+            if (type == typeof(Turn) && Math.Abs(numbers.Sum(n => n * n) - 1) > 1e-4)
+            {
+                throw new JsonSerializationException("a turn is a quaternion of length 1", path, 0, 0, null);
+            }
+            if (type == typeof(Extent) && Enumerable.Range(0, 3).Any(i => numbers[i] > numbers[i + 3]))
+            {
+                throw new JsonSerializationException("the lowest corner of a box comes first", path, 0, 0, null);
+            }
+            return make(numbers.ToArray());
         }
 
-        private static double Number(JsonReader reader) => reader.TokenType == JsonToken.Integer || reader.TokenType == JsonToken.Float
-            ? Convert.ToDouble(reader.Value, CultureInfo.InvariantCulture)
-            : throw Wrong(reader, "a number");
+        private static double Number(JsonReader reader)
+        {
+            if (reader.TokenType != JsonToken.Integer && reader.TokenType != JsonToken.Float)
+            {
+                throw Wrong(reader, "a number");
+            }
+            // Newtonsoft gives an integer of more than 19 digits as a BigInteger, which Convert does not take.
+            var number = reader.Value is System.Numerics.BigInteger big ? (double)big : Convert.ToDouble(reader.Value, CultureInfo.InvariantCulture);
+            return double.IsNaN(number) || double.IsInfinity(number) ? throw Wrong(reader, "a finite number") : number;
+        }
 
         private static JsonSerializationException Wrong(JsonReader reader, string expected) =>
             new JsonSerializationException($"{expected} expected, not {reader.Value ?? reader.TokenType}", reader.Path, 0, 0, null);
