@@ -150,6 +150,27 @@ namespace HvGame.Player
         public sealed record ArmPart(string Name, Vector3[] Points, Vector3[] Normals, Vector3[] Right, Vector2[] Uv, float[] Shade, int[] Index);
 
         /// <summary>
+        /// A part of <see cref="ViewArm"/> for a hand of its own (the headset): upright again, the fist around the y axis with the thumb on
+        /// top, −z from the wrist to the knuckles; mirrored for the <paramref name="left"/> hand.
+        /// </summary>
+        public static ArmPart HandOf(ArmPart part, bool left)
+        {
+            var back = Quaternion.Conjugate(Tilt);
+            Vector3 Turn(Vector3 v)
+            {
+                v = Vector3.Transform(v, back);
+                return left ? v with { X = -v.X } : v;
+            }
+            return part with
+            {
+                Points = part.Points.Select(Turn).ToArray(),
+                Normals = part.Normals.Select(Turn).ToArray(),
+                Right = part.Right.Select(Turn).ToArray(),
+                Index = left ? part.Index.Chunk(3).SelectMany(t => new[] { t[0], t[2], t[1] }).ToArray() : part.Index,
+            };
+        }
+
+        /// <summary>
         /// The right forearm (a sleeve) and hand of the first-person view, from the rounded parts of the body: the elbow is
         /// turned down, and the forearm runs on far enough behind the hand that its end is out of the picture.
         /// </summary>

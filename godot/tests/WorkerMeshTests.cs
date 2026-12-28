@@ -241,6 +241,26 @@ namespace HvGame.GodotTests
             Assert.That(arm[0].Points.OrderByDescending(p => p.Z).First().Y, Is.LessThan(-0.02), "from below");
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AHandOfItsOwnIsUprightAndMirroredForTheLeft(bool left)
+        {
+            var hold = new WorkerHold(Glb.Pose("Idle", 0), true);
+            var arm = hold.ViewArm(Meshes["Worker_Body"].After, Glb.ToModel, Glb.Bones, j => j);
+            var hand = WorkerHold.HandOf(arm[1], left);
+            Assert.That(hand.Points.Max(p => p.Length()), Is.LessThan(0.2), "around the grip");
+            var wrist = hand.Points.OrderByDescending(p => p.Z).Take(20).Aggregate(Vector3.Zero, (sum, p) => sum + p / 20);
+            Assert.That(wrist.Z, Is.GreaterThan(0.06), "the wrist is behind");
+            Assert.That(MathF.Abs(wrist.Y), Is.LessThan(0.05), "and not below: the view's tilt is undone");
+            // The back of the hand is outside: right of the right hand's grip, left of the left one's.
+            var outside = hand.Points.Average(p => p.X);
+            Assert.That(left ? -outside : outside, Is.GreaterThan(0.002));
+            static double Front(WorkerHold.ArmPart part) => part.Index.Chunk(3).Average(t => Vector3.Dot(
+                Vector3.Cross(part.Points[t[1]] - part.Points[t[0]], part.Points[t[2]] - part.Points[t[0]]),
+                part.Normals[t[0]] + part.Normals[t[1]] + part.Normals[t[2]]) >= 0 ? 1.0 : 0);
+            Assert.That(Front(hand), Is.EqualTo(Front(arm[1])).Within(0.001), "the same side of the triangles is the front");
+        }
+
         [TestCaseSource(typeof(HandTools), nameof(HandTools.Known))]
         public void TheWorkingEndIsInTheFirstPersonViewAndTheCrosshairFree(string id)
         {

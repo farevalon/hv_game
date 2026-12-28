@@ -206,6 +206,22 @@ namespace HvGame.RuntimeTests
             AssertThat(RuntimeWorld.All<Label>(failure).Exists(l => l.Text == failure.Text && l.IsVisibleInTree())).IsTrue();
         }
 
+        [TestCase]
+        public async Task TheHandsWearTheGlovesAndHoldTheTool()
+        {
+            var (world, rig) = await Load();
+            var game = world.Run.Game;
+            AssertThat(rig.Hands.Tool == null).IsTrue();
+            AssertThat(rig.Hands.Right.Look!.Gloves == WorkerGloves.Bare).IsTrue();
+            game.ToggleItem("hv_detector");
+            game.ToggleItem("gloves_class0");
+            await RuntimeWorld.PhysicsFrames(3);
+            var (left, right, tool) = rig.Hands;
+            AssertThat(tool == ToolNodes.Tool("hv_detector").Mesh).IsTrue();
+            AssertThat(left.Look!.Gloves == WorkerGloves.Insulating && right.Look!.Gloves == WorkerGloves.Insulating).IsTrue();
+            AssertThat(left.Shape != null && right.Shape != null).IsTrue();
+        }
+
         [AfterTest]
         public void TheOtherTestsAreOnTheDesktop() => Wording.InHeadset = false;
 

@@ -45,6 +45,17 @@ namespace HvGame.Player
             return arm.Mesh;
         }
 
+        /// <summary>The plain hand alone, for the headset.</summary>
+        public static ArrayMesh PlainHand(WorkerLook look)
+        {
+            var id = $"hand {look.GloveColour:x}";
+            if (!Tools.TryGetValue(id, out var hand))
+            {
+                Tools[id] = hand = (MeshOf(ToolMesh.Of(HandTools.Hand(look.GloveColour))), 0);
+            }
+            return hand.Mesh;
+        }
+
         /// <summary>Lets go of everything.</summary>
         public static void Clear()
         {

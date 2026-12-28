@@ -1,6 +1,6 @@
 # Version 3.1 (Godot): the VR app for Meta Quest
 
-Status: in development (T-304, T-305). The desktop game stays frozen as version 3.0.0. The app has not run on a
+Status: in development (T-304 to T-306). The desktop game stays frozen as version 3.0.0. The app has not run on a
 headset yet: what CI and the tests cannot show is listed [below](#what-only-the-headset-can-show).
 
 One standalone app for **Quest 2, 3, 3S and Pro**; the Quest 2 sets the minimum (72 pictures a second). The original
@@ -64,6 +64,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   a fire and the death fade fill the whole view.
 - **Tools by hand.** Point the right hand at a tool on the left hand's board and press the trigger. The trigger never
   reaches through that board.
+- **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose. The
+  tool in hand is in the right one and points where the ray does.
 - **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle and the dark
   edges; no window, resolution, view or mouse. The seed is typed with buttons.
 - **A failed start.** If the case pool cannot be loaded, a board in front of the player says so (`XrFailure`).
@@ -85,7 +87,8 @@ referenced unchanged (checked 2026-12-28).
 ## What only the headset can show
 
 - that the app starts in VR and the .NET runtime loads the rules (the gate of T-304; if not: T-310);
-- the controllers' poses, buttons and the tool's place in the hand;
+- the controllers' poses and buttons, and whether glove and tool lie right in the hand;
 - pause and return when the headset is taken off and put on;
-- the frame rate (T-308), and whether text on the hand's board can be read;
+- the frame rate (T-308), and whether the texts on the boards can be read;
+- whether the boards stand and follow comfortably;
 - comfort: fade times, the dark edges, the turn angle.

@@ -30,7 +30,9 @@ namespace HvGame.Xr
         private XRCamera3D _camera = null!;
         private XRController3D _left = null!, _leftAim = null!, _right = null!, _rightAim = null!;
         private WorkerModel _worker = null!;
-        private MeshInstance3D _tool = null!, _glove = null!, _laser = null!, _ring = null!;
+        private MeshInstance3D _tool = null!, _laser = null!, _ring = null!;
+        private XrGlove _leftGlove = null!, _rightGlove = null!;
+        private string? _held;
         private MultiMesh _dots = null!;
         private MultiMeshInstance3D _dotsNode = null!;
         private StandardMaterial3D _canGo = null!, _cannot = null!;
@@ -59,6 +61,9 @@ namespace HvGame.Xr
 
         /// <summary>The left hand's ray, which throws the teleport's arc.</summary>
         public Node3D Thrower => _leftAim;
+
+        /// <summary>The hands, and the tool in the right one (null: empty).</summary>
+        public (XrGlove Left, XrGlove Right, Mesh? Tool) Hands => (_leftGlove, _rightGlove, _held == null ? null : _tool.Mesh);
 
         /// <summary>Where a teleport would go now, or null.</summary>
         public (double X, double Z)? Spot => _spot;
@@ -134,9 +139,8 @@ namespace HvGame.Xr
                 return m;
             }
             var accent = Convert.ToUInt32(Palette.Token("accent-held")[1..], 16);
-            var glove = Shape("Glove", new BoxMesh { Size = new Vector3(0.05f, 0.05f, 0.11f) }, Materials.SharedUnshaded(Dim));
-            _left.AddChild(glove);
-            _right.AddChild(_glove = (MeshInstance3D)glove.Duplicate());
+            _left.AddChild(_leftGlove = XrGlove.Of(left: true));
+            _right.AddChild(_rightGlove = XrGlove.Of(left: false));
             _right.AddChild(_tool = Shape("Tool", new ArrayMesh(), ToolNodes.Material));
             _rightAim.AddChild(_laser = Shape("Laser", new BoxMesh { Size = new Vector3(LaserM, LaserM, 1) }, Glow(accent, 110)));
             _canGo = Materials.Unshaded(accent);
@@ -158,7 +162,11 @@ namespace HvGame.Xr
             _camera.AddChild(_shade = new XrShade());
         }
 
-        public override void _Ready() => PutOrigin();
+        public override void _Ready()
+        {
+            PutOrigin();
+            _camera.CallDeferred(Node.MethodName.AddChild, new ToolWarmUp()); // behind the start screen, as on the desktop
+        }
 
         /// <summary>The player set a new middle of the room, or put the headset on: the head belongs over the feet again.</summary>
         public void Recentre()
@@ -206,11 +214,13 @@ namespace HvGame.Xr
             _worker.Rotation = new Vector3(0, (float)_actions.Yaw, 0);
             var look = WorkerLook.Of(_actions.Game.Equipped.Contains, _actions.Game.Held);
             _tool.Visible = look.Tool != null;
-            _glove.Visible = look.Tool == null;
-            if (look.Tool is { } tool)
+            _leftGlove.Dress(look);
+            _rightGlove.Dress(look);
+            if (look.Tool is { } tool && tool != _held)
             {
                 _tool.Mesh = ToolNodes.Tool(tool).Mesh;
             }
+            _held = look.Tool;
             _commands = commands;
         }
 
@@ -225,7 +235,11 @@ namespace HvGame.Xr
                 Tracked(_right) ? _right.GlobalTransform : null, open);
             var board = Screen?.Point(_rightAim.GlobalTransform, _commands.Press, TakeScroll());
             var length = board ?? _onHand?.Distance ?? (open ? 2 : Aimed != null ? _aimedM : 0.6f);
-            _tool.GlobalBasis = _rightAim.GlobalBasis; // it points where the ray does
+            (_left.Visible, _right.Visible) = (Tracked(_left), Tracked(_right));
+            // It points where the ray does, leaning forwards as in the desktop's first person.
+            var (up, turn) = HandTools.ViewPose(_held ?? "");
+            _tool.GlobalBasis = _rightAim.GlobalBasis * new Basis(Vector3.Right, (float)turn);
+            _tool.GlobalPosition = _right.GlobalPosition + _rightAim.GlobalBasis.Y * (float)up;
             _laser.Visible = Tracked(_rightAim);
             _laser.Scale = new Vector3(1, 1, length);
             _laser.Position = new Vector3(0, 0, -length / 2);
