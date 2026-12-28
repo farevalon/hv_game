@@ -25,8 +25,9 @@ import sys
 from pathlib import Path
 
 from hv_game.cases.loader import EXPORT_PATH, ROOT, UNITY_EXPORT_PATH, export_pool, load_pool
-from hv_game.kanban.health import health_from_env
+from hv_game.kanban.health import LOG_ENV, health_from_env
 from hv_game.kanban.live import live_board
+from hv_game.kanban.monitor import Monitor
 from hv_game.server.security import host_name
 
 WEB_DIR = ROOT / "web"
@@ -59,7 +60,7 @@ BOARD = ROOT / "kanban" / "board.json"
 LIVE_ROUTE = "/kanban/live.json"
 """The board merged across local branches and worktrees; only the local server has it (not GitHub Pages)."""
 HEALTH_ROUTE = "/kanban/health.json"
-"""Laptop load (CPU, RAM) from the local monitor log, see ``hv_game.kanban.health``; local server only."""
+"""This computer's load: the log of ``hv_game.kanban.health`` or ``hv_game.kanban.monitor``; local server only."""
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 """Host names the live board answers to; any other Host header (DNS rebinding) gets 403."""
 
@@ -92,6 +93,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     """
 
     live_root: Path = ROOT
+    monitor: Monitor | None = None
+    """The built-in load monitor while ``serve`` runs on Linux; a log named by ``HVGAME_HWMON_LOG`` wins over it."""
 
     def translate_path(self, path: str) -> str:
         route = _route(path)
@@ -123,7 +126,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().send_head()
 
     def send_live(self, make_body=None):
-        """Send the merged board (or ``make_body()``, e.g. the laptop health) as JSON, 500 with a message on errors.
+        """Send the merged board (or ``make_body()``, e.g. the computer's health) as JSON, 500 with a message on errors.
 
         Only for a Host header of ``LOCAL_HOSTS``: a page on another site whose name resolves to 127.0.0.1 (DNS
         rebinding) gets 403 instead of the data.
@@ -148,9 +151,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return body, status
 
     def health_body(self) -> tuple[bytes, int]:
-        """The laptop health summary as JSON bytes and the status code."""
+        """The computer's health summary as JSON bytes and the status code."""
         try:
-            return json.dumps(health_from_env()).encode(), 200
+            use_log = self.monitor is None or os.environ.get(LOG_ENV)
+            return json.dumps(health_from_env() if use_log else self.monitor.summary()).encode(), 200
         except OSError as error:
             return json.dumps({"available": False, "reason": str(error)}).encode(), 200
 
@@ -244,10 +248,15 @@ def serve(port: int, directory: Path = WEB_DIR, kanban_only: bool = False) -> in
         else:
             unity = f"  ·  Unity: {url}/unity/" if (UNITY_BUILD / "index.html").is_file() else ""
             print(f"HV safety trainer: {url}/  ·  kanban: {url}/kanban/{unity}  (Ctrl+C to stop)")
+        Handler.monitor = Monitor.start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             print("\nstopped")
+        finally:
+            if Handler.monitor:
+                Handler.monitor.stop()
+            Handler.monitor = None
     return 0
 
 
