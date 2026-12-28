@@ -114,6 +114,7 @@ namespace HvGame.World
                 SiteShape.Insulator => Shapes.Insulator(part.Name, part.W / 2, part.H, material),
                 SiteShape.Cylinder => Shapes.Cylinder(part.Name, part.W, part.H, material),
                 _ when part.Round => Shapes.Bar(part.Name, part.W, part.H, part.D, material),
+                _ when part.Kind == SitePartKind.Live => Shapes.Live(part.Name, part.W, part.H, part.D, material),
                 _ => Shapes.Box(part.Name, part.W, part.H, part.D, material),
             };
         }

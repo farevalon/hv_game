@@ -251,6 +251,9 @@ namespace HvGame.Stations
             Node3D node;
             switch (part.Shape)
             {
+                case var _ when PartShapes.For(part) is { } pieces:
+                    node = Shapes.Assembly(part.Name, pieces.Select(p => (p.Shape, p.At, p.Turn, p.Look)));
+                    break;
                 case StationShape.Sphere when part.Look == Look.Smoke: // a soft puff instead of v1's ball
                     node = new Node3D();
                     node.AddChild(new MeshInstance3D
@@ -335,10 +338,10 @@ namespace HvGame.Stations
                     rod.Quaternion = new Quaternion(Vector3.Up, dir);
                     rod.Position = (end - from) / 2;
                     break;
-                case StationShape.Box when part.Kind == StationPartKind.Live && part.Look == Look.Live:
+                case StationShape.Box when part.Kind == StationPartKind.Live && part.Visible:
                     node = part.IsWire
                         ? Shapes.Bar(part.Name, part.W, part.H, part.D, Materials.Conductor(part.Look, stranded: true))
-                        : Shapes.Box(part.Name, part.W, part.H, part.D, Materials.Conductor(part.Look, stranded: false));
+                        : Shapes.Live(part.Name, part.W, part.H, part.D, part.Look == Look.Live ? Materials.Conductor(part.Look, stranded: false) : Materials.For(part.Look));
                     break;
                 default:
                     node = Shapes.Box(part.Name, part.W, part.H, part.D, Materials.For(part.Look));

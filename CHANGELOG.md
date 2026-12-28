@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Better looking stations, ground and light (T-395, no pull request yet)
+
+- T-395: real-looking levers, padlocks, relay, telephone, sealing ends, tubes and bars in place of coloured blocks, door leaves with
+  louvres, locks and rating plates, steel profiles on foot plates, even paint, and kiosk boards that no longer overlap. Rules, colliders
+  and aim areas are unchanged, and no station needs more draw calls: plain small parts share one material.
+
 ### Playable and better looking: people, background, power lines, fire, mouse (T-372, T-376–T-389) ([#94](https://github.com/farevalon/hv_game/pull/94), not merged yet)
 
 #### Added

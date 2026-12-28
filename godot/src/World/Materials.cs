@@ -24,9 +24,70 @@ namespace HvGame.World
         private static readonly List<StandardMaterial3D> Copies = new();
         private static bool _normalMaps = true, _roughnessMaps = true;
         private static Sky? _sky;
+        private static PaintBox _paints = new();
+        private static StandardMaterial3D? _painted;
+        private static Image? _paintColours, _paintGloss;
+
+        /// <summary>
+        /// The material for all plain small parts (T-395, <see cref="PaintBox"/>) and the place of <paramref name="look"/> in its
+        /// picture; null for a look with a material of its own.
+        /// </summary>
+        public static (StandardMaterial3D Material, Vector2 Uv)? Painted(Look look)
+        {
+            if (!_paints.TryCell(look, out var cell, out var added))
+            {
+                return null;
+            }
+            if (_painted == null)
+            {
+                _paintColours = Image.CreateEmpty(PaintBox.Side, PaintBox.Side, false, Image.Format.Rgb8);
+                _paintGloss = Image.CreateEmpty(PaintBox.Side, PaintBox.Side, false, Image.Format.Rgb8);
+                _painted = new StandardMaterial3D
+                {
+                    ResourceName = nameof(Surface.Plain),
+                    MetallicSpecular = (float)SceneLight.Specular,
+                    AlbedoTexture = ImageTexture.CreateFromImage(_paintColours),
+                    RoughnessTexture = ImageTexture.CreateFromImage(_paintGloss),
+                    RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Red,
+                    Roughness = 1, // both multiply the picture
+                    MetallicTextureChannel = BaseMaterial3D.TextureChannel.Green,
+                    Metallic = 1,
+                    TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+                    TextureRepeat = false,
+                };
+                _painted.MetallicTexture = _painted.RoughnessTexture;
+            }
+            if (added)
+            {
+                var (x, y) = (cell % PaintBox.Side, cell / PaintBox.Side);
+                var (roughness, metallic) = PaintBox.Gloss(look);
+                _paintColours!.SetPixel(x, y, Srgb(look.Colour));
+                _paintGloss!.SetPixel(x, y, new Color((float)roughness, (float)metallic, 0));
+                ((ImageTexture)_painted.AlbedoTexture).Update(_paintColours);
+                ((ImageTexture)_painted.RoughnessTexture).Update(_paintGloss);
+            }
+            var uv = PaintBox.Uv(cell);
+            return (_painted, new Vector2(uv.X, uv.Y));
+        }
+
+        /// <summary>The same for a material of <see cref="For(Look)"/>; null for the picture's own material and all others.</summary>
+        public static (StandardMaterial3D Material, Vector2 Uv)? PaintedAs(Material? material)
+        {
+            foreach (var (look, own) in Cache)
+            {
+                if (own == material)
+                {
+                    return Painted(look);
+                }
+            }
+            return null;
+        }
+
+        /// <summary>True for the material of <see cref="Painted"/>, whose meshes keep their texture coordinates.</summary>
+        public static bool IsPainted(Material? material) => material != null && material == _painted;
 
         /// <summary>True for a material that this class hands out to many meshes, which may be joined.</summary>
-        public static bool IsShared(Material? material) => material is ShaderMaterial shader && shader == _chainLink
+        public static bool IsShared(Material? material) => material is ShaderMaterial shader && shader == _chainLink || IsPainted(material)
             || material is StandardMaterial3D m && (Cache.ContainsValue(m) || Unlit.ContainsValue(m) || Conductors.ContainsValue(m));
 
         /// <summary>True while the textures' relief is shown.</summary>
@@ -104,6 +165,7 @@ namespace HvGame.World
             RoughnessMaps.Clear();
             _chainLink = null;
             _sky = null;
+            (_paints, _painted, _paintColours, _paintGloss) = (new PaintBox(), null, null, null);
             SurroundingsView.Clear();
         }
 

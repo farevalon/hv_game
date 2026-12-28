@@ -143,7 +143,7 @@ namespace HvGame.Stations
         {
             LvPanel(s, "240 V", 0, open: false, width: 1.0);
             s.TargetBox("ir_window", Look.CabinetDark, 0.2, 0.2, 0.005, 0, 1.4, 0.005, StationShape.Disc);
-            s.InfoBoard("IR window", 0, 1.65, 0.005);
+            s.InfoBoard("IR window", 0, 1.65, 0.005, w: 0.4, h: 0.2); // smaller than v1's, which hides half of the window (T-395)
             // The thermographic image over the panel front (in-scene, VR-ready), shown after the scan.
             s.Add("Thermogram", Detail, Look.Thermogram, 0.96, 1.6, 0.001, 0, 1.0, 0.03, StationShape.Plane).Visible = false;
             var scan = s.Effect("ir_window", "Thermogram");
@@ -226,29 +226,30 @@ namespace HvGame.Stations
         /// <summary>The emergency control kiosk (E01, E04): stations.js:837 <c>control_room</c>.</summary>
         internal static void ControlRoom(StationPlan s)
         {
+            const double BoardW = 0.46, BoardH = 0.16; // smaller than v1's 0.6 x 0.4 m, which overlap (T-395)
             s.Add("Control panel wall", Solid, Look.Cabinet, 2.6, 2.4, 0.3, 0.4, 0, -0.35);
             s.Add("Canopy", Detail, Look.Steel, 2.7, 0.1, 1.2, 0.4, 2.6, 0);
-            s.InfoBoard("CONTROL KIOSK", 0.4, 2.2, -0.19);
+            s.InfoBoard("CONTROL KIOSK", 0.4, 2.2, -0.19, w: 0.9, h: 0.2);
             s.Add("SCADA bezel", Detail, Look.CabinetDark, 1.48, 0.68, 0.02, 0.4, 0.51, -0.2);
             // The 1.4 m x 0.6 m screen plane centred at (0.4, 0.85, -0.178); E on it opens the SCADA view (PR 3).
             s.Add("SCADA screen", Screen, Look.Screen, 1.4, 0.6, 0.005, 0.4, 0.85, -0.178, StationShape.Plane);
             s.Add("Alarm lamp", Detail, Look.CabinetDark, 0.5, 0.3, 0.05, -0.6, 1.6, -0.18);
             s.TargetBox("annunciator", Look.CabinetDark, 0.5, 0.35, 0.04, -0.6, 1.2, -0.18);
             s.TargetBox("fan_control", Look.Workwear, 0.12, 0.2, 0.06, -0.1, 1.2, -0.17);
-            s.InfoBoard("Cooling", -0.1, 1.55, -0.19);
+            s.InfoBoard("Cooling", -0.1, 1.55, -0.19, w: BoardW, h: BoardH);
             s.TargetBox("relay", Look.CabinetDark, 0.3, 0.3, 0.06, 0.4, 1.3, -0.17);
-            s.InfoBoard("Protection relay", 0.4, 1.75, -0.19);
+            s.InfoBoard("Protection relay", 0.4, 1.75, -0.19, w: BoardW, h: BoardH);
             s.TargetBox("breaker_control", Look.Red, 0.12, 0.2, 0.06, 0.9, 1.2, -0.17);
-            s.InfoBoard("Remote switching", 0.9, 1.55, -0.19);
+            s.InfoBoard("Remote switching", 0.9, 1.55, -0.19, w: BoardW, h: BoardH);
             s.TargetBox("phone", Look.Yellow, 0.15, 0.25, 0.08, 1.4, 1.3, -0.16);
-            s.InfoBoard("Phone / 112", 1.4, 1.75, -0.19);
+            s.InfoBoard("Phone / 112", 1.4, 1.75, -0.19, w: BoardW, h: BoardH);
 
             s.Add("24 kV gas-insulated panel", Solid, Look.Cabinet, 0.7, 2.0, 0.8, -1.4, 0, -0.2);
             s.HvSign("24 kV\nSF6", -1.4, 1.65, 0.21);
             s.TargetBox("gas_gauge", Look.CabinetDark, 0.16, 0.16, 0.005, -1.4, 1.2, 0.205, StationShape.Disc);
             s.Add("Ventilation post", Solid, Look.Steel, 0.05, 1.3, 0.05, -1.0, 0, 0.6);
             s.TargetBox("ventilation", Look.Workwear, 0.15, 0.15, 0.06, -1.0, 1.2, 0.6);
-            s.InfoBoard("Ventilation", -1.0, 1.55, 0.64);
+            s.InfoBoard("Ventilation", -1.0, 1.55, 0.64, w: BoardW, h: BoardH);
 
             s.Add("460 V panel, door closed", Solid, Look.Cabinet, 1.0, 2.0, 0.5, -2.4, 0, -0.25);
             s.HvSign("460 V", -2.4, 1.2, 0.01);

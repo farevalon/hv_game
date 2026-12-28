@@ -65,14 +65,125 @@ namespace HvGame.World
             var row = segments + 1;
             for (var i = 0; i + 1 < outline.Count; i++)
             {
-                for (var s = 0; s < segments; s++)
+                for (var s = 0; s < segments && outline[i] != outline[i + 1]; s++) // two equal points: a hard edge
                 {
                     var a = i * row + s;
-                    shape.Triangles.AddRange(new[] { a, a + row, a + 1, a + 1, a + row, a + row + 1 });
+                    if (outline[i].R > 0)
+                    {
+                        shape.Triangles.AddRange(new[] { a, a + row, a + 1 });
+                    }
+                    if (outline[i + 1].R > 0)
+                    {
+                        shape.Triangles.AddRange(new[] { a + 1, a + row, a + row + 1 });
+                    }
                 }
             }
             return shape;
         }
+
+        /// <summary>
+        /// A round bar of this length along y around the origin, with closed ends and <paramref name="bevel"/> at the rims;
+        /// <paramref name="waist"/> below 1 narrows its middle (a clamp).
+        /// </summary>
+        public static SmoothShapes Round(double diameter, double length, double bevel = 0.002, int segments = 12, double waist = 1)
+        {
+            var (r, h) = (diameter / 2, length / 2);
+            var b = Math.Min(bevel, 0.4 * Math.Min(r, h));
+            var outline = new List<(double, double)> { (0, -h), (r - b, -h), (r - b, -h), (r, b - h), (r, b - h) };
+            if (waist < 1)
+            {
+                outline.AddRange(new[] { (r, -0.3 * h), (r, -0.3 * h), (r * waist, -0.2 * h), (r * waist, -0.2 * h), (r * waist, 0.2 * h), (r * waist, 0.2 * h), (r, 0.3 * h), (r, 0.3 * h) });
+            }
+            outline.AddRange(new[] { (r, h - b), (r, h - b), (r - b, h), (r - b, h), (0, h) });
+            return Turned(outline, segments);
+        }
+
+        /// <summary>
+        /// A sheet lying on a front, seen from +z only: size w × h, standing out by <paramref name="d"/>, with slanted edges
+        /// that catch the light. Its extent is centred on the origin.
+        /// </summary>
+        public static SmoothShapes Panel(double w, double h, double d, double bevel)
+        {
+            var (x, y, z) = ((float)w / 2, (float)h / 2, (float)d / 2);
+            var b = (float)Math.Min(bevel, 0.3 * Math.Min(w, h));
+            Vector3[] outer = { new(-x, -y, -z), new(x, -y, -z), new(x, y, -z), new(-x, y, -z) };
+            Vector3[] inner = { new(b - x, b - y, z), new(x - b, b - y, z), new(x - b, y - b, z), new(b - x, y - b, z) };
+            var shape = new SmoothShapes();
+            shape.Face(inner[0], inner[1], inner[2], inner[3], Vector3.UnitZ);
+            foreach (var (i, side) in new[] { (0, -Vector3.UnitY), (1, Vector3.UnitX), (2, Vector3.UnitY), (3, -Vector3.UnitX) })
+            {
+                var j = (i + 1) % 4;
+                shape.Face(outer[i], outer[j], inner[j], inner[i], Vector3.Normalize(side + Vector3.UnitZ));
+            }
+            return shape;
+        }
+
+        /// <summary>A box with sharp edges around the origin: twelve triangles.</summary>
+        public static SmoothShapes Block(double w, double h, double d)
+        {
+            var half = new Vector3((float)w, (float)h, (float)d) / 2;
+            var shape = new SmoothShapes();
+            foreach (var n in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
+            {
+                var right = MetricUv.Right(n);
+                var (r, u) = (right * half, Vector3.Cross(n, right) * half);
+                shape.Face(n * half - r - u, n * half + r - u, n * half + r + u, n * half - r + u, n);
+            }
+            return shape;
+        }
+
+        /// <summary>A pressed louvre around the origin: the sheet slopes outwards from its top edge and is open below, seen from +z.</summary>
+        public static SmoothShapes Louvre(double w, double h, double d)
+        {
+            var (x, y, z) = ((float)w / 2, (float)h / 2, (float)d / 2);
+            var shape = new SmoothShapes();
+            shape.Face(new(-x, -y, z), new(x, -y, z), new(x, y, -z), new(-x, y, -z), Vector3.Normalize(new Vector3(0, (float)d, (float)h)));
+            foreach (var side in new[] { -1, 1 })
+            {
+                shape.Face(new(side * x, -y, -z), new(side * x, -y, z), new(side * x, y, -z), new(side * x, y, -z), Vector3.UnitX * side);
+            }
+            return shape;
+        }
+
+        /// <summary>Adds a flat face; the corners in any turning order, <paramref name="n"/> points outside.</summary>
+        private void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
+        {
+            var first = Vertices.Count;
+            var right = MetricUv.Right(n);
+            foreach (var p in new[] { a, b, c, d })
+            {
+                Vertices.Add(new Vertex(p, n, right, MetricUv.Flat(p, n)));
+            }
+            var front = Vector3.Dot(Vector3.Cross(b - a, c - a), n) < 0;
+            Triangles.AddRange(front ? new[] { first, first + 1, first + 2 } : new[] { first, first + 2, first + 1 });
+            if (c != d)
+            {
+                Triangles.AddRange(front ? new[] { first, first + 2, first + 3 } : new[] { first, first + 3, first + 2 });
+            }
+        }
+
+        /// <summary>Adds <paramref name="other"/>, turned by <paramref name="turn"/> and moved; returns this.</summary>
+        public SmoothShapes With(SmoothShapes other, Vector3 at, Quaternion? turn = null, Vector2? uv = null)
+        {
+            var (first, q) = (Vertices.Count, turn ?? Quaternion.Identity);
+            foreach (var v in other.Vertices)
+            {
+                Vertices.Add(new Vertex(Vector3.Transform(v.Point, q) + at, Vector3.Transform(v.Normal, q), Vector3.Transform(v.Right, q), uv ?? v.Uv));
+            }
+            foreach (var t in other.Triangles)
+            {
+                Triangles.Add(first + t);
+            }
+            return this;
+        }
+
+        /// <summary>No triangles yet, to add others to (<see cref="With"/>).</summary>
+        public static SmoothShapes Empty() => new();
+
+        /// <summary>A quarter turn that lays a bar standing along y along x or z.</summary>
+        public static Quaternion Along(bool x) => x
+            ? Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2)
+            : Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
 
         /// <summary>A box of this size around the origin whose edges are rounded with <paramref name="radius"/>.</summary>
         public static SmoothShapes RoundedBox(double w, double h, double d, double radius)
