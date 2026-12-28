@@ -22,24 +22,57 @@ namespace HvGame.Stations
     /// </summary>
     public sealed class CasualtyRig
     {
+        /// <summary>Height of the knuckles of the hand between the cheek and the floor, metres.</summary>
+        public const float CheekHandM = 0.055f;
+
         private const float CurlStuck = 1.2f, CurlRelaxed = 0.3f;
 
         private static readonly string[] Needed =
         {
-            "Hips", "Neck", "Head", "WristR", "Middle2R", "UpperArmR", "UpperArmL", "LowerArmR", "LowerArmL",
+            "Hips", "Neck", "Head", "WristR", "WristL", "Middle2R", "UpperArmR", "UpperArmL", "LowerArmR", "LowerArmL",
             "UpperLegR", "UpperLegL", "LowerLegR", "LowerLegL", "FootR", "FootL",
         };
 
         /// <summary>
-        /// Height that rests the lowest point of the posed mesh on the floor, metres. v1 measures it in the browser;
-        /// here it is a constant, checked against the mesh by a test.
+        /// Height that rests the body (standing: the shoes) on the floor, metres: a constant, checked against the mesh by a
+        /// test. v1 rests the lowest point of the whole mesh, a little finger, so that the body hovers.
         /// </summary>
         private static readonly Dictionary<CasualtyState, float> Lifts = new()
         {
             [CasualtyState.Stuck] = -0.0627f,
-            [CasualtyState.Down] = 0.0571f,
-            [CasualtyState.Airway] = 0.0571f,
-            [CasualtyState.Recovery] = 0.1362f,
+            [CasualtyState.Down] = 0.0021f,
+            [CasualtyState.Airway] = 0.0021f,
+            [CasualtyState.Recovery] = -0.0338f,
+        };
+
+        /// <summary>
+        /// Heights of the joints of a lying body above the floor, metres: elbow, wrist, knee and ankle, right then left, with
+        /// the directions of <see cref="CasualtyFigure"/> kept as seen from above. NaN: the hand's place decides.
+        /// </summary>
+        private static readonly Dictionary<CasualtyState, float[]> Heights = new()
+        {
+            [CasualtyState.Down] = new[] { 0.055f, 0.035f, 0.44f, 0.07f, 0.055f, 0.035f, 0.4f, 0.07f },
+            [CasualtyState.Airway] = new[] { 0.055f, 0.035f, 0.44f, 0.07f, 0.055f, 0.035f, 0.4f, 0.07f },
+            [CasualtyState.Recovery] = new[] { float.NaN, float.NaN, 0.08f, 0.06f, 0.05f, 0.035f, 0.08f, 0.06f },
+        };
+
+        /// <summary>
+        /// How far the hips lie from the panel: closer than v1's, with bent knees, so that the head keeps clear of the feet of
+        /// a player at the approach (2.2 m; the front shoe reaches 0.46 m ahead).
+        /// </summary>
+        private static readonly Dictionary<CasualtyState, float> HipsZ = new()
+        {
+            [CasualtyState.Down] = 0.2f,
+            [CasualtyState.Airway] = 0.2f,
+            [CasualtyState.Recovery] = 0.25f,
+        };
+
+        /// <summary>Direction of the neck, and the head's turn on it: nod (+ = back, the chin lifted) and to the side, radians.</summary>
+        private static readonly Dictionary<CasualtyState, (Vector3 Neck, float Back, float Side)> Heads = new()
+        {
+            [CasualtyState.Down] = (new Vector3(0.12f, 0.2f, 1), -0.1f, 0.7f), // limp, rolled to one side
+            [CasualtyState.Airway] = (new Vector3(0, 0.75f, 1), 0.95f, 0), // face up, the head tilted back
+            [CasualtyState.Recovery] = (new Vector3(0.1f, -0.1f, 1), 0.3f, 0),
         };
 
         private readonly IReadOnlyList<RigBone> _bones;
@@ -48,7 +81,7 @@ namespace HvGame.Stations
         private readonly Quaternion[] _restTurn, _turn;
         private readonly List<(int Bone, float Share)> _fingers = new();
         private readonly Dictionary<CasualtyState, Pose> _poses = new();
-        private readonly float _upper, _fore, _palm, _shin;
+        private readonly float _upper, _fore, _palm, _thigh, _shin;
         private readonly Dictionary<string, Quaternion> _ankle = new();
         private CasualtyState _state = CasualtyState.Stuck;
         private Pose _from, _shown;
@@ -70,8 +103,8 @@ namespace HvGame.Stations
             _restTurn = bones.Select(b => b.Parent < 0 ? b.Turn : Quaternion.Conjugate(bones[b.Parent].Turn) * b.Turn).ToArray();
             (_at, _turn) = ((Vector3[])_restAt.Clone(), (Quaternion[])_restTurn.Clone());
             float Span(string a, string b) => Vector3.Distance(bones[_index[a]].At, bones[_index[b]].At);
-            (_upper, _fore, _palm, _shin) =
-                (Span("UpperArmR", "LowerArmR"), Span("LowerArmR", "WristR"), Span("WristR", "Middle2R"), Span("LowerLegR", "FootR"));
+            (_upper, _fore, _palm, _thigh, _shin) =
+                (Span("UpperArmR", "LowerArmR"), Span("LowerArmR", "WristR"), Span("WristR", "Middle2R"), Span("UpperLegR", "LowerLegR"), Span("LowerLegR", "FootR"));
             foreach (var side in new[] { "R", "L" })
             {
                 _ankle[side] = Quaternion.Conjugate(bones[_index["LowerLeg" + side]].Turn) * bones[_index["Foot" + side]].Turn;
@@ -152,10 +185,29 @@ namespace HvGame.Stations
                     Turns = (Quaternion[])joints.Turns.Clone(),
                     Lift = Lifts[state],
                     Wrist = _restTurn[_index["WristR"]],
+                    WristL = _restTurn[_index["WristL"]],
                     Curl = state == CasualtyState.Stuck ? CurlStuck : CurlRelaxed,
                 };
                 _poses[state] = pose;
+                if (Heads.TryGetValue(state, out var head))
+                {
+                    pose.Turns[(int)CasualtyJoint.Head] = Between(Vector3.UnitZ, Vector3.Normalize(head.Neck));
+                    pose.Head = Quaternion.CreateFromAxisAngle(Vector3.UnitY, head.Side) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -head.Back);
+                }
+                if (HipsZ.TryGetValue(state, out var z))
+                {
+                    pose.Hips.Z = z;
+                }
+                if (state == CasualtyState.Recovery)
+                {
+                    pose.Turns[(int)CasualtyJoint.ThighL] = Between(Vector3.UnitZ, Unit(-0.6f, 0, -0.8f)); // the lower leg bent a little too
+                    pose.Turns[(int)CasualtyJoint.ShinL] = Between(Vector3.UnitZ, Unit(0.45f, 0, -0.9f));
+                }
                 Retarget(pose);
+                if (Heights.TryGetValue(state, out var heights))
+                {
+                    Lay(pose, heights);
+                }
                 Hands(pose, state);
             }
             return pose;
@@ -179,8 +231,39 @@ namespace HvGame.Stations
             }
             else if (state == CasualtyState.Recovery)
             {
-                Hand(pose, Global("Head").At + new Vector3(-0.02f, -0.2f, 0.2f), Unit(0.4f, 0, 1), Unit(0, -1, 0), Unit(-0.3f, 0.2f, -1));
+                Hand(pose, Global("Head").At with { Y = CheekHandM } + new Vector3(-0.08f, 0, 0.14f), Unit(0.4f, 0, 1), Unit(0, -1, 0), Unit(-0.3f, 0.2f, -1));
             }
+        }
+
+        /// <summary>Lays the limbs on the floor (<see cref="Heights"/>), the hands flat with the palms up.</summary>
+        private void Lay(Pose pose, float[] heights)
+        {
+            var i = 0;
+            foreach (var (joint, bone, length) in new[]
+            {
+                (CasualtyJoint.UpperR, "UpperArmR", _upper), (CasualtyJoint.ForeR, "LowerArmR", _fore),
+                (CasualtyJoint.ThighR, "UpperLegR", _thigh), (CasualtyJoint.ShinR, "LowerLegR", _shin),
+                (CasualtyJoint.UpperL, "UpperArmL", _upper), (CasualtyJoint.ForeL, "LowerArmL", _fore),
+                (CasualtyJoint.ThighL, "UpperLegL", _thigh), (CasualtyJoint.ShinL, "LowerLegL", _shin),
+            })
+            {
+                var height = heights[i++];
+                if (float.IsNaN(height))
+                {
+                    continue;
+                }
+                var along = Vector3.Transform(Vector3.UnitZ, pose.Turns[(int)joint]);
+                var level = Vector3.Normalize(along with { Y = 0 });
+                var y = Math.Clamp((height - Global(bone).At.Y) / length, -0.99f, 0.99f);
+                pose.Turns[(int)joint] = Between(Vector3.UnitZ, level * MathF.Sqrt(1 - y * y) + new Vector3(0, y, 0));
+                Retarget(pose); // the next joint starts at the end of this one
+            }
+            foreach (var side in new[] { "R", "L" })
+            {
+                var fingers = Vector3.Transform(Vector3.UnitY, Global("LowerArm" + side).Turn) with { Y = 0 };
+                Palm("Wrist" + side, Vector3.Normalize(fingers), Vector3.UnitY);
+            }
+            (pose.Wrist, pose.WristL) = (_turn[_index["WristR"]], _turn[_index["WristL"]]);
         }
 
         private void Retarget(Pose pose)
@@ -192,6 +275,7 @@ namespace HvGame.Stations
             Place = Vector3.Zero;
             Place = pose.Hips - Global("Hips").At + pose.Shift + new Vector3(0, pose.Lift, 0);
             _turn[_index["WristR"]] = pose.Wrist;
+            _turn[_index["WristL"]] = pose.WristL;
             Vector3 Direction(CasualtyJoint joint) => Vector3.Transform(Vector3.UnitZ, pose.Turns[(int)joint]);
             foreach (var (side, upper, fore, thigh, shin) in new[]
             {
@@ -212,6 +296,7 @@ namespace HvGame.Stations
                 _turn[foot] = Quaternion.Conjugate(parent.Turn) * leg.Turn * _ankle[side];
             }
             Aim("Neck", Direction(CasualtyJoint.Head));
+            _turn[_index["Head"]] = _restTurn[_index["Head"]] * pose.Head;
             foreach (var (bone, share) in _fingers) // towards the palm side (−z in the model's hands)
             {
                 _turn[bone] = _restTurn[bone] * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -pose.Curl * share);
@@ -249,13 +334,17 @@ namespace HvGame.Stations
             Aim("LowerArmR", fore);
             pose.Turns[(int)CasualtyJoint.UpperR] = Between(Vector3.UnitZ, upper);
             pose.Turns[(int)CasualtyJoint.ForeR] = Between(Vector3.UnitZ, fore);
-            // Fingers along the hand's +y, the palm on its −z side.
+            Palm("WristR", fingers, palm);
+            pose.Wrist = _turn[_index["WristR"]];
+        }
+
+        /// <summary>Turns a hand: the fingers along its +y, the palm on its −z side.</summary>
+        private void Palm(string wrist, Vector3 fingers, Vector3 palm)
+        {
             var z = Vector3.Normalize(-palm + fingers * Vector3.Dot(palm, fingers));
             var x = Vector3.Cross(fingers, z);
-            var wrist = _index["WristR"];
-            SetGlobalTurn(wrist, Quaternion.CreateFromRotationMatrix(new Matrix4x4(
+            SetGlobalTurn(_index[wrist], Quaternion.CreateFromRotationMatrix(new Matrix4x4(
                 x.X, x.Y, x.Z, 0, fingers.X, fingers.Y, fingers.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1)));
-            pose.Wrist = _turn[wrist];
         }
 
         /// <summary>Finger joints (not the palm bones Index1 etc.): knuckle, middle and end joint; less for the thumb.</summary>
@@ -292,7 +381,7 @@ namespace HvGame.Stations
         {
             public Vector3 Hips, Shift;
             public Quaternion[] Turns = Array.Empty<Quaternion>();
-            public Quaternion Wrist;
+            public Quaternion Wrist, WristL, Head = Quaternion.Identity;
             public float Lift, Curl;
 
             public Pose Towards(Pose to, float k) => new()
@@ -301,6 +390,8 @@ namespace HvGame.Stations
                 Shift = Vector3.Lerp(Shift, to.Shift, k),
                 Turns = Turns.Select((q, i) => Quaternion.Slerp(q, to.Turns[i], k)).ToArray(),
                 Wrist = Quaternion.Slerp(Wrist, to.Wrist, k),
+                WristL = Quaternion.Slerp(WristL, to.WristL, k),
+                Head = Quaternion.Slerp(Head, to.Head, k),
                 Lift = Lift + (to.Lift - Lift) * k,
                 Curl = Curl + (to.Curl - Curl) * k,
             };
