@@ -6,13 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity for the desktop: weather and free choice of the station (T-435, T-446)
+### Unity for the desktop: weather, free choice of the station and light gray panels (T-435, T-446, T-447)
 
 - T-446: the start screen has the weather ("Random" or one of six kinds) and "Guided route" or "Free choice of station". The panels name the weather with its advice; in
   free choice they say that a station must be chosen, and the yellow line, beacon and markers show only with Guide me. C12's viewfinder gives only differences in extreme
   heat and snow. `--weather=` and `--order=` for scripted runs.
 - T-435 (first version): each weather has its own sky, light and haze. Rain falls on dark, wet ground with puddles; snow falls on a thin white cover with cleared walkways and
   working places; after the thunderstorm its dark front stands behind the site; heat bleaches gravel and grass. Nothing falls under the kiosk's canopy.
+- T-447: light gray panels with dark text in the desktop game: task panel, status, messages, prompt, question, inventory, summary, report, pause and
+  start screen. A state is a filled tag with its symbol and word, the current step is marked in yellow, and a test measures the contrast of every colour.
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 

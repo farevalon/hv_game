@@ -30,7 +30,7 @@ namespace HvGame.Game
             name = "desktop-start";
             AddToClassList("dt-layer");
             AddToClassList("dt-center");
-            new VisualElement().In(this, "dt-layer dt-fill-panel");
+            new VisualElement().In(this, "dt-layer dt-start");
             var card = new VisualElement().In(this, "dt-dialog");
             card.style.width = Length.Percent(94);
             card.style.height = Length.Percent(96);
@@ -42,7 +42,7 @@ namespace HvGame.Game
             var left = Dt.Box("dt-grow dt-grow--wide dt-space").In(columns);
             _run.In(left);
             Dt.Edge(_run, "accent-current");
-            _problem = Dt.Text("", Dt.Body, "text", bold: true).In(left, "dt-gap");
+            _problem = Dt.Text("", Dt.Body, "on-fill", bold: true).In(left, "dt-tag dt-gap");
             _problem.name = "start-problem";
             Dt.Fill(_problem, "fill-danger");
             var seeds = Dt.Box("dt-flow dt-gap").In(left);

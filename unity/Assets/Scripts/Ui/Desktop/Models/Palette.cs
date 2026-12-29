@@ -9,8 +9,9 @@ namespace HvGame.Game
     /// <summary>
     /// The one source of the UI colours of the desktop version (T-418), as in the Godot version: the Okabe-Ito tokens of web/js/palette.js
     /// (<c>PALETTE</c>, docs/unity-ui.md Palette), its panel and fill opacities, the flash colours of flash.js and the
-    /// pictogram colours of icons.js. tests/test_unity_desktop_ui.py compares every value here with the Godot version, so the
-    /// panels use only <see cref="Token"/> and <see cref="StyleOf"/>, never a colour literal. Pure:
+    /// pictogram colours of icons.js. tests/test_unity_desktop_ui.py compares these values with the Godot version. The panels
+    /// themselves are light gray (T-447): <see cref="Light"/> has the same names with values for dark text, and
+    /// <see cref="Styles"/> are the light panels'. They use only names of tokens, never a colour literal. Pure:
     /// the panels take a token as a USS class (<c>Dt</c>) or as a colour from <c>PictogramView.InkOf</c>.
     /// </summary>
     public static class Palette
@@ -30,6 +31,36 @@ namespace HvGame.Game
             ["fill-danger"] = "#B34700",
             ["text"] = "#FFFFFF",
             ["text-muted"] = "#B0BEC5",
+        };
+
+        /// <summary>
+        /// The tokens inside the light gray panels (T-447; UI/Desktop/Light.uss has the same values): every name of
+        /// <see cref="Tokens"/>, darker in the same family of colours, so that it can be read on gray, and the names that only a light
+        /// panel needs. field: cards, answers, inputs, keys. raised: buttons. tint: under the pointer, and the prompt of an action.
+        /// edge: frames. on-fill: text on the dark fills. mark-warning and mark-current: orange and yellow, only as a fill below
+        /// dark text. <see cref="Tokens"/> stay for what lies on the scene: the signs, the flash, the viewfinder.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string> Light = new Dictionary<string, string>
+        {
+            ["panel"] = "#D8DADC",
+            ["zone-safe"] = "#005A40",
+            ["zone-vicinity"] = "#7A4300",
+            ["zone-live"] = "#9E2A00",
+            ["zone-none"] = "#4A545E",
+            ["accent-current"] = "#5C4A00",
+            ["accent-held"] = "#004B78",
+            ["fill-info"] = "#006BA8",
+            ["fill-success"] = "#006B4E",
+            ["fill-danger"] = "#A83A00",
+            ["text"] = "#14191F",
+            ["text-muted"] = "#424C56",
+            ["field"] = "#EFF1F2",
+            ["raised"] = "#C4C8CC",
+            ["tint"] = "#D2E4F0",
+            ["edge"] = "#616C76",
+            ["on-fill"] = "#FFFFFF",
+            ["mark-warning"] = "#F0A31A",
+            ["mark-current"] = "#F0E442",
         };
 
         /// <summary>palette.js <c>PANEL_ALPHA</c>: opacity of the HUD, task panel and dialog backgrounds.</summary>
@@ -129,48 +160,51 @@ namespace HvGame.Game
         /// <summary>
         /// The style classes the view models name (<c>message--info</c>, <c>zone-live</c>, <c>clock-low</c>,
         /// <c>question-feedback--ok</c>, <c>scada-alarm--trip</c>, <c>scada-swatch--hv24</c>, ...) → fill and text
-        /// tokens, as unity/Assets/UI/*.uss (white on the dark fills, the panel colour on orange and yellow).
+        /// tokens of <see cref="Light"/>: white on the dark fills, dark text on orange and yellow, which are never a text colour.
         /// </summary>
         public static readonly IReadOnlyDictionary<string, Style> Styles = new Dictionary<string, Style>
         {
-            ["message--info"] = new Style("fill-info", "text"),
-            ["message--success"] = new Style("fill-success", "text"),
-            ["message--warning"] = new Style("zone-vicinity", "panel"),
-            ["message--danger"] = new Style("fill-danger", "text"),
+            ["message--info"] = new Style("fill-info", "on-fill"),
+            ["message--success"] = new Style("fill-success", "on-fill"),
+            ["message--warning"] = new Style("mark-warning", "text"),
+            ["message--danger"] = new Style("fill-danger", "on-fill"),
             ["aim-prompt"] = new Style("panel", "text"),
-            ["aim-prompt--action"] = new Style("fill-info", "text"),
+            ["aim-prompt--action"] = new Style("tint", "text"),
             ["zone-safe"] = new Style(null, "zone-safe"),
-            ["zone-vicinity"] = new Style(null, "zone-vicinity"),
-            ["zone-live"] = new Style(null, "zone-live"),
+            ["zone-vicinity"] = new Style("mark-warning", "text"),
+            ["zone-live"] = new Style("fill-danger", "on-fill"),
             ["zone-none"] = new Style(null, "text-muted"),
             ["clock-normal"] = new Style(null, "text"),
-            ["clock-low"] = new Style(null, "zone-vicinity"),
-            ["clock-emergency"] = new Style(null, "zone-live"),
-            ["question-feedback--ok"] = new Style("fill-success", "text"),
-            ["question-feedback--bad"] = new Style("fill-danger", "text"),
-            ["question-option--right"] = new Style("fill-success", "text"),
-            ["question-option--wrong"] = new Style("fill-danger", "text"),
+            ["clock-low"] = new Style("mark-warning", "text"),
+            ["clock-emergency"] = new Style("fill-danger", "on-fill"),
+            ["question-feedback--ok"] = new Style("fill-success", "on-fill"),
+            ["question-feedback--bad"] = new Style("fill-danger", "on-fill"),
+            ["question-option--right"] = new Style("fill-success", "on-fill"),
+            ["question-option--wrong"] = new Style("fill-danger", "on-fill"),
             ["question-option--other"] = new Style(null, "text-muted"),
-            // Scada.uss: the alarm row's left bar (the fill here) by severity, white text on the panel beside it.
+            // Scada.uss: the alarm row's left bar (the fill here) by severity, the text on the panel beside it.
             ["scada-alarm--trip"] = new Style("zone-live", "text"),
             ["scada-alarm--alarm"] = new Style("zone-live", "text"),
             ["scada-alarm--warning"] = new Style("zone-vicinity", "text"),
             ["scada-alarm--info"] = new Style("fill-info", "text"),
-            ["scada-swatch--hv24"] = new Style("zone-live", "panel"), // white on vermillion is 3.9:1
+            ["scada-swatch--hv24"] = new Style("zone-live", "panel"),
             ["scada-swatch--lv460"] = new Style("zone-vicinity", "panel"),
             ["scada-swatch--lv240"] = new Style("accent-current", "panel"),
             ["scada-swatch--dead"] = new Style("zone-none", "panel"),
             ["scada-swatch--unproven"] = new Style("panel", "text"),
-            ["report-verdict--passed"] = new Style("fill-success", "text"),
-            ["report-verdict--failed"] = new Style("fill-danger", "text"),
+            ["report-verdict--passed"] = new Style("fill-success", "on-fill"),
+            ["report-verdict--failed"] = new Style("fill-danger", "on-fill"),
             ["task--done"] = new Style(null, "zone-safe"),
-            ["task--current"] = new Style(null, "accent-current"),
-            ["task--next"] = new Style(null, "accent-current"), // free choice with Guide me: the suggested station
+            ["task--current"] = new Style("mark-current", "text"),
+            ["task--next"] = new Style("mark-current", "text"), // free choice with Guide me: the suggested station
             ["task--outage"] = new Style(null, "zone-live"),
             ["task--missed"] = new Style(null, "zone-live"),
             ["task--todo"] = new Style(null, "text-muted"),
-            ["inventory--on"] = new Style(null, "zone-safe"),
-            ["inventory--unsuitable"] = new Style(null, "zone-live"),
+            ["inventory--on"] = new Style("fill-success", "on-fill"),
+            ["inventory--unsuitable"] = new Style("fill-danger", "on-fill"),
+            // The head of the current step's card, and of the status panel in an emergency.
+            ["now--task"] = new Style("mark-current", "text"),
+            ["now--emergency"] = new Style("fill-danger", "on-fill"),
             ["inventory--off"] = new Style(null, "text"),
         };
 
@@ -190,6 +224,17 @@ namespace HvGame.Game
             }
             return style;
         }
+
+        /// <summary>The frame or bar beside a style: its fill, or for a pale fill the dark token that belongs to it.</summary>
+        public static string EdgeOf(Style style) => style.Fill switch
+        {
+            null => style.Text,
+            "mark-warning" => "zone-vicinity",
+            "mark-current" => "accent-current",
+            "tint" => "fill-info",
+            "panel" => "edge",
+            _ => style.Fill,
+        };
 
         /// <summary>The red, green and blue of "#RRGGBB" in 0..1 (for contrast checks; Unity uses Color.FromHtml).</summary>
         public static (double R, double G, double B) Rgb(string hex)

@@ -177,19 +177,17 @@ namespace HvGame.UnityUi.Tests
         [Test]
         public void TextsOnACardAreReadable()
         {
-            static int Part(string hex, int at) => int.Parse(hex.AsSpan(1 + 2 * at, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            var (panel, text) = (Palette.Token("panel"), Palette.Token("text"));
-            var card = "#" + string.Concat(Enumerable.Range(0, 3).Select(i =>
-                ((int)Math.Round(Part(panel, i) + (Part(text, i) - Part(panel, i)) * Palette.CardAlpha)).ToString("x2", CultureInfo.InvariantCulture)));
             foreach (var token in new[] { "text", "text-muted", "accent-current", "accent-held", "zone-live", "zone-vicinity" })
             {
-                Assert.That(Palette.Contrast(card, Palette.Token(token)), Is.GreaterThanOrEqualTo(4.5), token);
+                Assert.That(Palette.Contrast(Palette.Light["field"], Palette.Light[token]), Is.GreaterThanOrEqualTo(4.5), token);
             }
-            Assert.That(Palette.Contrast(text, panel), Is.GreaterThanOrEqualTo(4.5), "a key cap");
             foreach (var status in new[] { "current", "done", "missed", "todo" })
             {
                 var badge = GuideBadge.Of(status);
                 Assert.That(Palette.Contrast(Palette.Token(badge.Fill), Palette.Token(badge.Text)), Is.GreaterThanOrEqualTo(4.5), status);
+                var chip = GuideBadge.OnPanel(status);
+                Assert.That(Palette.Contrast(Palette.Light[chip.Fill], Palette.Light[chip.Text]), Is.GreaterThanOrEqualTo(4.5), status);
+                Assert.That(Palette.Contrast(Palette.Light["panel"], Palette.Light[chip.Ring]), Is.GreaterThanOrEqualTo(3), status);
             }
         }
 

@@ -35,7 +35,7 @@ The browser build of the same project still plays C01 and E04 only, when its add
 
 ## Screens and help
 
-The desktop has the panels of the Godot version. Version 2 in the browser keeps its own.
+The desktop has the panels of the Godot version, in light gray. Version 2 in the browser keeps its own.
 
 | Key | Panel |
 |---|---|
@@ -58,6 +58,43 @@ The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Model
 `dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes. In a run on the
 scene data that is `SceneWorld`. It puts its own pictures just before the kiosk's screen, the lens of its alarm lamp and C06's window. They use a copy
 of `Resources/Scene/Glow`, so they shine without light.
+
+### Colours of the panels
+
+The panels are light gray with dark text (T-447). They are opaque, so that no gravel or sky moves behind the letters; a remote desktop also
+compresses a still area better.
+
+- `Palette.Light` and `UI/Desktop/Light.uss` hold the values. They have the names of the shared tokens, but their own values. `tokens.uss`,
+  version 2 and the Godot game keep theirs.
+- Four grays: `panel` `#D8DADC`, `field` `#EFF1F2` (cards, answers, inputs, keys), `raised` `#C4C8CC` (buttons), `edge` `#616C76` (frames). `tint`
+  `#D2E4F0` is the part under the pointer and the prompt of an action.
+- Orange and yellow cannot be read as text on gray. They are only fills with dark words on them, and the bar beside them has the dark token of the
+  same meaning (`Palette.EdgeOf`). Every state keeps its symbol and word.
+- The focus is a thick dark frame. A disabled button is flat, with gray words.
+- What lies on the scene keeps the shared tokens: the signs above the stations, the crosshair, the flashes. The SCADA diagram and the camera's
+  picture stay dark, in a light frame.
+
+| Token | On the scene | In a panel | Use in a panel | on `panel` | on `field` | on `tint` |
+|---|---|---|---|---|---|---|
+| `text` | `#FFFFFF` | `#14191F` | words, the focus frame | 12.6 | 15.6 | 13.5 |
+| `text-muted` | `#B0BEC5` | `#424C56` | captions, steps to do, the scroll bar | 6.2 | 7.7 | 6.7 |
+| `zone-safe` | `#009E73` | `#005A40` | SAFE, done | 5.9 | 7.3 | 6.3 |
+| `zone-vicinity` | `#E69F00` | `#7A4300` | needs, bar of a warning | 5.7 | 7.0 | 6.1 |
+| `zone-live` | `#D55E00` | `#9E2A00` | missed, countdown | 5.4 | 6.7 | 5.8 |
+| `zone-none` | `#9E9E9E` | `#4A545E` | not used now: "none in range" is `text-muted` | 5.5 | 6.8 | 5.9 |
+| `accent-current` | `#F0E442` | `#5C4A00` | heading of the run, bar of the current step | 6.2 | 7.6 | 6.6 |
+| `accent-held` | `#56B4E9` | `#004B78` | headings, frame under the pointer | 6.6 | 8.1 | 7.1 |
+
+| Fill | Value | Use | Words on it | Contrast | Fill on `panel` |
+|---|---|---|---|---|---|
+| `fill-info` | `#006BA8` | information, main button, frame of the prompt | `on-fill` `#FFFFFF` | 5.7 | 4.1 |
+| `fill-success` | `#006B4E` | done, right, ON, passed | `on-fill` `#FFFFFF` | 6.5 | 4.7 |
+| `fill-danger` | `#A83A00` | danger, wrong, unsuitable, live working zone, emergency | `on-fill` `#FFFFFF` | 6.4 | 4.6 |
+| `mark-warning` | `#F0A31A` | warning, vicinity zone, low clock | `text` `#14191F` | 8.4 | 1.5 |
+| `mark-current` | `#F0E442` | current step and station | `text` `#14191F` | 13.4 | 1.1 |
+
+`tests/test_unity_desktop_ui.py` measures every pair: at least 4.5 for words, 3 for frames, bars, the focus and the scroll bar. The orange and
+yellow fills are below 3 on the panel; the words on them and the dark bar carry the state.
 
 ## Resolution, quality and speed
 
