@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Weather in the Godot game: snow on the equipment, shimmering air, sounds and the worker's mood (T-459, T-470) (link follows)
+### Weather in the Godot game: snow on the equipment, shimmering air, sounds and the worker's mood (T-459, T-470) ([#107](https://github.com/farevalon/hv_game/pull/107))
 
 - Snow lies on level tops of steel, on fence rails, the portal, the kiosk's canopy and the upper edges of signs. Live parts, insulators, screens, everything under a roof and the warm transformers stay bare.
   Where the work goes on it is wiped off within 3 seconds. It changes no rule and no distance.
@@ -27,7 +27,7 @@ All notable changes to this project are documented here. The format follows
 - Rain and storm dip softly while he hums or mumbles, so that he is heard; every warning stays at least 6 dB(A) above both together.
 - All sounds are made by code; there are no recordings. Design: `docs/worker-mood.md`.
 
-**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** about 180,470,000 tokens, API-equivalent cost about $103.59: the day's total at this point (709,657,026 tokens, $439.66) less the figure in the section of #103, so other work of the evening is included (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; source: ccusage@20.1.4). **App LLM usage:** none (the game makes no LLM calls).
 
 ### Task board: merged tasks without an open issue are done ([#106](https://github.com/farevalon/hv_game/pull/106))
 
