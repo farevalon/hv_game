@@ -104,6 +104,7 @@ namespace HvGame.Tests
 
             // The extinguisher hangs from the hand and sprays from its horn, before the knees.
             Assert.IsNull(worker.Nozzle);
+            game.Equipped.Add("co2_extinguisher"); // only what is taken along is shown in the hand
             game.Held = "co2_extinguisher";
             yield return Seconds(0.4f);
             var nozzle = player.InverseTransformPoint(worker.Nozzle!.Value);
