@@ -165,7 +165,7 @@ namespace HvGame.GodotTests
             var gaps = began.Zip(began.Skip(1), (a, b) => b - a).ToList();
             Assert.Multiple(() =>
             {
-                Assert.That(began[0], Is.InRange(MoodVoice.FirstS, MoodVoice.FirstS + MoodVoice.FirstMoreS + 0.1));
+                Assert.That(began[0], Is.InRange(MoodVoice.FirstS, MoodVoice.FirstS + MoodVoice.FirstMoreS + MoodVoice.LeadS + 0.1));
                 Assert.That(gaps.Min(), Is.GreaterThan(40));
                 Assert.That(gaps.Max() - gaps.Min(), Is.GreaterThan(10), "irregular");
                 Assert.That(played.Zip(played.Skip(1)).All(p => p.First != p.Second), "never the same twice in a row");

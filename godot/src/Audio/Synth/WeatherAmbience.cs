@@ -44,11 +44,14 @@ namespace HvGame.Audio
         /// <summary>Rain thins out and comes back in this time, as it does for the eye (<c>Precipitation.FadeS</c>), seconds.</summary>
         public const double FadeS = 3;
 
+        /// <summary>While the worker hums or mumbles (T-470) the weather is at most this share of his voice, 3 dB(A) below: it dips in the first time before he begins, and comes back in the second, seconds.</summary>
+        public const double VoiceShare = 0.7, DipS = 0.3, BackS = 0.6;
+
         private static readonly HashSet<string> Cues = new HashSet<string> { "warning", "violation", "zap", "outage", "whoosh" };
 
         private readonly string _weather;
         private readonly Dictionary<string, double> _gains = new Dictionary<string, double>();
-        private double _falls = -1, _roof, _heard, _cue, _warns = 1, _beside = 1, _stepsBeside = 1;
+        private double _falls = -1, _roof, _heard, _cue, _warns = 1, _beside = 1, _stepsBeside = 1, _voice, _under = 1, _deep = 1;
 
         /// <summary>The weather with the pool's id <paramref name="weather"/>; null is a run without weather.</summary>
         public WeatherAmbience(string? weather)
@@ -85,8 +88,8 @@ namespace HvGame.Audio
         /// <summary>How loud this weather is at its strongest, 0 without a sound; for the storm and the ash fall that of their own loops.</summary>
         public double Level { get; }
 
-        /// <summary>What the sounds that warn leave of this weather now, 0-1; also of the storm's wind and rain and of the ash fall. Thunder never makes way.</summary>
-        public double Share => _warns * _beside;
+        /// <summary>What the sounds that warn and the worker's voice leave of this weather now, 0-1; also of the storm's wind and rain and of the ash fall. Thunder never makes way.</summary>
+        public double Share => _warns * Math.Min(_beside, _under);
 
         /// <summary>What they leave of the worker's steps.</summary>
         public double StepShare => _warns * _stepsBeside;
@@ -102,9 +105,11 @@ namespace HvGame.Audio
 
         /// <summary>
         /// One frame. <paramref name="stopped"/>: the rain has stopped for the work at this station; <paramref name="roof"/>: 0 in the open, 1 under
-        /// the canopy; <paramref name="hushed"/>: start screen, pause or report; <paramref name="sources"/>: hum and buzz with their gains now.
+        /// the canopy; <paramref name="hushed"/>: start screen, pause or report; <paramref name="sources"/>: hum and buzz with their gains now;
+        /// <paramref name="voice"/>: the worker's voice comes or is there; <paramref name="storm"/>: how much of the storm is heard now, 0-1.
         /// </summary>
-        public void Tick(double dt, bool stopped, double roof, bool hushed, bool siren, IEnumerable<(string Kind, double Gain)> sources)
+        public void Tick(double dt, bool stopped, double roof, bool hushed, bool siren, IEnumerable<(string Kind, double Gain)> sources,
+            bool voice = false, double storm = 1)
         {
             dt = Math.Max(0, dt);
             var falls = stopped ? 0 : 1;
@@ -117,6 +122,13 @@ namespace HvGame.Audio
             var near = sources.ToList();
             _beside += (MakeWay(near, Level, WeatherShare) - _beside) * Towards(dt, 0.1); // walking in is slow enough by itself
             _stepsBeside += (MakeWay(near, StepLevel, StepsShare) - _stepsBeside) * Towards(dt, 0.1);
+            _voice = Math.Max(0, Math.Min(1, _voice + (voice ? dt / DipS : -dt / BackS)));
+            if (voice || _voice <= 0) // on the way back it keeps what it had
+            {
+                var now = _weather == "heavy_rain" ? _falls * Math.Sqrt((1 - _roof) * RainLevel * RainLevel + _roof * RoofLevel * RoofLevel) : Level * storm;
+                _deep = Math.Min(1, VoiceShare * MoodSounds.Ear / Math.Max(1e-9, now));
+            }
+            _under = Math.Pow(_deep, _voice * _voice * (3 - 2 * _voice));
             foreach (var loop in Loops)
             {
                 _gains[loop] = _heard < 0.002 ? 0 : _heard * Share * loop switch

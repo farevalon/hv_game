@@ -23,13 +23,16 @@ namespace HvGame.Audio
         /// <summary>Breaking off takes this long, so that it does not click, seconds.</summary>
         public const double BreakS = 0.06;
 
+        /// <summary>The weather begins to dip this long before he begins: a little more than <see cref="WeatherAmbience.DipS"/>, seconds.</summary>
+        public const double LeadS = WeatherAmbience.DipS + 0.05;
+
         /// <summary>The weather without a voice.</summary>
         public const string Ash = "volcanic_ash";
 
         private readonly double[] _lengths;
         private readonly Random _random;
         private readonly List<int> _bag = new List<int>();
-        private double _wait, _calm, _left;
+        private double _wait, _calm, _left, _lead;
         private int _last = -1;
 
         /// <summary>The voice of <paramref name="mood"/> in <paramref name="weather"/>; <paramref name="random"/> is never the run's seed.</summary>
@@ -56,6 +59,9 @@ namespace HvGame.Audio
         /// <summary>It began in this frame.</summary>
         public bool Began { get; private set; }
 
+        /// <summary>He is about to begin or is heard: the weather makes room for him.</summary>
+        public bool Coming => Playing != null || _lead > 0;
+
         /// <summary>Its volume, 1, and going to 0 when he breaks off.</summary>
         public double Level { get; private set; }
 
@@ -80,8 +86,10 @@ namespace HvGame.Audio
                 return;
             }
             _wait -= hush == Hush.Dialog ? 0 : dt; // only play counts
-            if (_wait <= 0 && _calm >= CalmS)
+            _lead = _wait <= LeadS && _calm >= CalmS ? _lead + dt : 0;
+            if (_wait <= 0 && _lead >= LeadS)
             {
+                _lead = 0;
                 (Playing, Level, Began) = (Next(), 1, true);
                 _left = _lengths[Playing!.Value];
             }

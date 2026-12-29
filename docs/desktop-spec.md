@@ -144,7 +144,7 @@ warning, violation, success and click. In the thunderstorm thunder that rolls wi
 normal and haze: none. Very quiet steps in every weather, in time with the feet (gravel, paving, wet, snow, ash, ladder). What warns is at least 6 dB(A) louder than rain, snow, heat and ash, always A-weighted: warnings everywhere, hum and buzz in the vicinity zone, towards which all weather fades. The storm's wind and rain drop below a warning within a few hundredths of a second, see [Weather](weather.md).
 M mutes everything; a pause silences the weather.
 
-**The worker's mood** (quiet, cheerful, grumpy) shows only in heavy rain, thunderstorm, extreme heat, snow and ash: gestures, humming or unintelligible mumbling, no bubble and no text. He is silent and
+**The worker's mood** (quiet, cheerful, grumpy) shows only in heavy rain, thunderstorm, extreme heat, snow and ash: gestures, humming or unintelligible mumbling, no bubble and no text. The weather dips softly while he hums or mumbles. He is silent and
 still near danger. It is for the eye and the ear only and never comes from the seed. See [The worker's mood](worker-mood.md).
 
 ## 10. Graphics and speed

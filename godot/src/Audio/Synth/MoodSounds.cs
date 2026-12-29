@@ -8,15 +8,18 @@ namespace HvGame.Audio
 {
     /// <summary>
     /// The humming of a cheerful worker (T-470, docs/worker-mood.md): short tunes of our own, synthesised, without any recording. The grumpy one's
-    /// voice is <see cref="Mumbling"/>. Both are as loud as <see cref="Loudest"/>, which is below every warning of <see cref="SoundBank"/>. Pure: no Godot.
+    /// voice is <see cref="Mumbling"/>. Both are as loud as <see cref="Ear"/>, which is below every warning of <see cref="SoundBank"/>. Pure: no Godot.
     /// </summary>
     public static class MoodSounds
     {
         /// <summary>
-        /// The loudness of every one of these sounds, as the root mean square of its loudest 50 ms: half of the quietest warning (0.031), a little
-        /// above heavy rain.
+        /// How loud every one of these voices is to the ear in its loudest moment (A-weighted, as in <see cref="WeatherAmbience"/>): 10 dB below the
+        /// quietest warning (0.028), and with the rain that makes room for him and a step still more than 6 dB.
         /// </summary>
-        public const double Loudest = 0.015;
+        public const double Ear = 0.009;
+
+        // The root mean square of the loudest 50 ms that gives Ear, for each tune: measured, and held by a test.
+        private static readonly double[] Loudness = { 0.0230, 0.0237, 0.0229, 0.0265 };
 
         /// <summary>One note of a tune: semitones above the lowest one, and its length in beats.</summary>
         public readonly record struct Note(int Step, double Beats);
@@ -65,18 +68,18 @@ namespace HvGame.Audio
                 }
                 data[i] = nose.Process((tone + (random.NextDouble() * 2 - 1) * 0.04) * level);
             }
-            return Level(data, sampleRate);
+            return Level(data, sampleRate, Loudness[index]);
         }
 
         /// <summary>The pitch of a note <paramref name="step"/> semitones above the lowest one, Hz.</summary>
         public static double Hertz(int step) => 130.8 * Math.Pow(2, step / 12.0);
 
-        // The loudest 50 ms go to Loudest, and both ends are silent, so that nothing clicks.
-        internal static float[] Level(double[] data, int sampleRate)
+        // The loudest 50 ms go to that level, and both ends are silent, so that nothing clicks.
+        internal static float[] Level(double[] data, int sampleRate, double loudest)
         {
             var loud = Math.Sqrt(data.Chunk(sampleRate / 20).Max(part => part.Sum(v => v * v)) / (sampleRate / 20));
             var edge = 0.01 * sampleRate;
-            return data.Select((v, i) => (float)(v / loud * Loudest * Math.Min(1, Math.Min(i, data.Length - 1 - i) / edge))).ToArray();
+            return data.Select((v, i) => (float)(v / loud * loudest * Math.Min(1, Math.Min(i, data.Length - 1 - i) / edge))).ToArray();
         }
 
         /// <summary>A resonance whose pitch may change with every sample.</summary>

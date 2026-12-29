@@ -64,7 +64,9 @@ All are made by code (`godot/src/Audio/Synth`): no recording, no speech program 
   list, with rude words. Chosen by the maintainer by ear, 2026-12-29.
 - **Tunes** (`MoodSounds.cs`, 4, about 2.5 s): written for this game and hummed with closed lips.
 - **How often:** the first after 8 to 18 s of play, then 40 to 75 s of rest, never the same twice in a row.
-- **How loud:** a little louder than steady rain, half as loud as the quietest warning tone. After a warning the weather only gets quieter, the voice stops. M mutes them, a pause ends them.
+- **How loud:** measured as the ear hears it (A-weighted), every voice is equally loud, 10 dB(A) below the quietest warning tone. The weather makes room for him: rain and storm dip in the 0.3 s before
+  he begins until he is 3 dB(A) above them, and come back in 0.6 s after he ends. With that rain and a step together he stays more than 6 dB(A) below every warning. After a warning he stops at once and
+  the weather gives way as always. M mutes him, a pause ends him.
 
 ## For Unity and Unreal
 

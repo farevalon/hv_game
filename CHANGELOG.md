@@ -24,6 +24,7 @@ All notable changes to this project are documented here. The format follows
 - He falls silent and stands still near live parts, fire, on a ladder, in an emergency, in the thunderstorm, at the casualty and while a panel is open. In ash he makes no sound at all.
 - New list "Worker's mood" beside the weather on the start screen, saved, random by default. It changes no rule, point, clock or draw. `--mood=<id>` sets it for one start.
 - A cheerful worker gives a real thumbs-up after a finished station: the fist in front of the chest, the thumb up.
+- Rain and storm dip softly while he hums or mumbles, so that he is heard; every warning stays at least 6 dB(A) above both together.
 - All sounds are made by code; there are no recordings. Design: `docs/worker-mood.md`.
 
 **Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).

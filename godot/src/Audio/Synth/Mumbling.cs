@@ -14,6 +14,9 @@ namespace HvGame.Audio
     /// </summary>
     public static class Mumbling
     {
+        // The root mean square of the loudest 50 ms that gives MoodSounds.Ear, for each mumble: a deep voice needs more. Measured, and held by a test.
+        private static readonly double[] Loudness = { 0.0359, 0.0360, 0.0359, 0.0345, 0.0372, 0.0364, 0.0304, 0.0364 };
+
         /// <summary>How many there are.</summary>
         public const int Count = 8;
 
@@ -158,7 +161,7 @@ namespace HvGame.Audio
         /// <summary>How long mumble <paramref name="index"/> is.</summary>
         public static double Seconds(int index) => Moments(index)[^1].At + 0.05;
 
-        /// <summary>Mumble <paramref name="index"/> (0 to <see cref="Count"/> - 1), as loud as <see cref="MoodSounds.Loudest"/>.</summary>
+        /// <summary>Mumble <paramref name="index"/> (0 to <see cref="Count"/> - 1), as loud as <see cref="MoodSounds.Ear"/>.</summary>
         public static float[] Render(int index, int sampleRate = SoundSynth.SampleRate)
         {
             var moments = Moments(index);
@@ -197,7 +200,7 @@ namespace HvGame.Audio
                     + 0.35 * mouth[3].Process(source, 240, 120); // the nose hums along
                 data[i] = body.Process(lips.Process(sum));
             }
-            return MoodSounds.Level(data, sampleRate);
+            return MoodSounds.Level(data, sampleRate, Loudness[index]);
         }
     }
 }

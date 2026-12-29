@@ -357,7 +357,7 @@ namespace HvGame.Ui
             {
                 Audio.UpdateListener(l.X, l.Z, l.RightX, l.RightZ, delta);
             }
-            Audio.Weather(listener is { } at ? (at.X, at.Z) : null, game.WeatherStopped, flow.WeatherHushed, delta);
+            Audio.Weather(listener is { } at ? (at.X, at.Z) : null, game.WeatherStopped, flow.WeatherHushed, delta, Mood?.Voice.Coming == true);
             if (listener is { } feet)
             {
                 Mood?.Speak(feet.X, feet.Z, flow.BlocksPlay, delta);
