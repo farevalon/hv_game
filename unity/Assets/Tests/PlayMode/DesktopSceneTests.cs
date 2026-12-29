@@ -388,7 +388,40 @@ namespace HvGame.Tests
             Assert.IsNull(start.ReloadQuery);
             start.Seed.value = "35";
             Submit(start.Q<Button>("start-seed-play"));
-            Assert.AreEqual("?seed=35", start.ReloadQuery);
+            Assert.AreEqual("?seed=35&order=guided", start.ReloadQuery);
+        }
+
+        [UnityTest]
+        public IEnumerator TheWeatherIsChosenAndNamedOnTheStartScreen()
+        {
+            yield return LoadBoot("?seed=7&weather=snow&order=free");
+            var start = Object.FindAnyObjectByType<StartScreen>().Root.Q<DesktopStart>();
+            Assert.AreEqual("Weather: Snow", start.Q<Label>("start-weather-name").text);
+            Assert.AreEqual(7, start.Q("start-weathers").Query<OptionsBox.Option>().ToList().Count, "random and six kinds");
+            Assert.IsTrue(start.Q<OptionsBox.Option>("weather-snow").On);
+            Assert.IsTrue(start.Q<OptionsBox.Option>("order-free").On);
+            Submit(start.Q("weather-heavy_rain"));
+            Assert.AreEqual("?seed=7&weather=heavy_rain&order=free", start.ReloadQuery);
+        }
+
+        [UnityTest]
+        public IEnumerator InFreeChoiceTheYellowLineNeedsGuideMe()
+        {
+            yield return LoadBoot("?seed=7&weather=snow&order=free");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            Assert.AreEqual("snow", runner.Game.Weather.Id);
+            Assert.IsFalse(runner.Game.Started);
+            var ui = Ui(runner);
+            ui.Flow.SetGuide(false);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(runner.Scene.RouteLine.activeSelf);
+            ui.Flow.SetGuide(true);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(runner.Scene.RouteLine.activeSelf);
+            ui.Flow.SetGuide(false);
         }
 
         private static void Submit(VisualElement button)

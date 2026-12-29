@@ -280,7 +280,7 @@ namespace HvGame.Game
             {
                 Row(row.Title, row.Points, row.Mistakes.ToString(CultureInfo.InvariantCulture), row.Recommendation, "text", false);
             }
-            Dt.Text($"Run: {model.Run}", Dt.Small, "text-muted").In(Scroll);
+            Dt.Text($"Run: {model.Run}{(model.Conditions.Length > 0 ? " · " + model.Conditions : "")}", Dt.Small, "text-muted").In(Scroll);
             Dt.Button("report-restart", "Restart this route", _restart, primary: true).In(Footer);
             Dt.Button("report-new", "New random route", _newRoute).In(Footer);
             Dt.Button("report-copy", "Copy seed", () => UnityEngine.GUIUtility.systemCopyBuffer = model.CopyText(null)).In(Footer);
@@ -342,6 +342,7 @@ namespace HvGame.Game
             Line(task, model.Step, Dt.Read, "text", true);
             Line(task, model.Progress, Dt.Small, "text", false);
             Line(task, model.Clocks, Dt.Small, "text-muted", false);
+            Line(task, model.Weather, Dt.Small, "text", false);
 
             var columns = Dt.Box("dt-columns").In(Scroll);
             var left = Dt.Box("dt-grow dt-space").In(columns);

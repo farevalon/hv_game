@@ -59,6 +59,12 @@ namespace HvGame.Game
         /// <summary>The drawn emergency, or null.</summary>
         public Emergency? Emergency { get; private set; }
 
+        /// <summary>The run's weather (the desktop, T-446), or null.</summary>
+        public Weather? Weather { get; private set; }
+
+        /// <summary>The player chooses the order of the stations (the desktop, T-446).</summary>
+        public bool FreeOrder { get; private set; }
+
         /// <summary>
         /// A preview of the run for the start screen (route, emergency index, clocks) with placeholder stations; the
         /// Game scene's <see cref="GameRunner"/> plays a new game with the built stations (<see cref="RunPlan"/>).
@@ -87,7 +93,7 @@ namespace HvGame.Game
         /// <summary>
         /// Parse the pool and set up the run for <paramref name="options"/>: the <see cref="SliceRoute"/> when the address
         /// names no release, else the seed's draw from the release (desktop: also from the whole pool). An unknown release, a bad pool or a slice id the
-        /// pool lacks gives a result with that status instead of throwing. <paramref name="sceneJson"/> is scene.json for a run on the
+        /// pool lacks, an unknown weather or order gives a result with that status instead of throwing. <paramref name="sceneJson"/> is scene.json for a run on the
         /// scene data; a wrong one, or one of another pool, is a load error.
         /// </summary>
         public static BootResult Create(string json, RunOptions options, string? sceneJson = null)
@@ -142,24 +148,32 @@ namespace HvGame.Game
             }
             IReadOnlyList<Case> cases;
             Emergency emergency;
+            Weather? weather = null;
+            var freeOrder = false;
             try
             {
+                if (options.Desktop)
+                {
+                    weather = RunChoice.WeatherFor(pool, options.Seed, options.Weather);
+                    freeOrder = RunChoice.IsFree(options.Order);
+                }
                 (cases, emergency) = Selection.SelectRun(pool, options.Seed, options.WholePool ? null : options.Release);
             }
             catch (Exception error) when (error is ArgumentException || error is PoolFormatException)
             {
                 return LoadFailed(options, error.Message);
             }
-            return Ready(pool, scene, options, cases, emergency, known, slice: false);
+            return Ready(pool, scene, options, cases, emergency, known, slice: false, weather, freeOrder);
         }
 
         private static BootResult Ready(
-            Pool pool, SceneFile? scene, RunOptions options, IReadOnlyList<Case> cases, Emergency emergency, IReadOnlyList<string> known, bool slice)
+            Pool pool, SceneFile? scene, RunOptions options, IReadOnlyList<Case> cases, Emergency emergency, IReadOnlyList<string> known, bool slice,
+            Weather? weather = null, bool freeOrder = false)
         {
             // Placeholder stations (no live parts, no targets): a preview; RunPlan gives the Game scene the built ones.
             var start = new FloorPoint(pool.Layout.Start.X, pool.Layout.Start.Z);
             var stations = cases.Select(_ => Placeholder(start)).ToList();
-            var game = new RulesGame(pool, cases, stations, options.Seed, start, null, emergency, Placeholder(start));
+            var game = new RulesGame(pool, cases, stations, options.Seed, start, null, emergency, Placeholder(start), weather, freeOrder);
             return new BootResult(BootStatus.Ready, options, "")
             {
                 Pool = pool,
@@ -169,6 +183,8 @@ namespace HvGame.Game
                 Game = game,
                 KnownReleases = known,
                 Slice = slice,
+                Weather = weather,
+                FreeOrder = freeOrder,
                 Unbuilt = cases.Append<Case>(emergency).Where(c => scene == null && !StationPlan.Templates.Contains(c.Station))
                     .Select(c => c.Id).ToList(),
             };

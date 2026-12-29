@@ -27,6 +27,9 @@ namespace HvGame.Game
         /// <summary>What the thermographic camera can measure now (C12), with places in the Unity scene.</summary>
         IReadOnlyList<ThermalSource> Thermal { get; }
 
+        /// <summary>Shows or hides the yellow line on the ground.</summary>
+        void ShowWay(bool on);
+
         /// <summary>Shows what the steps have changed; called each frame.</summary>
         void Refresh();
     }
@@ -73,6 +76,11 @@ namespace HvGame.Game
 
         /// <inheritdoc/>
         public void Refresh()
+        {
+        }
+
+        /// <inheritdoc/>
+        public void ShowWay(bool on)
         {
         }
 

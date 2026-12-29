@@ -234,11 +234,13 @@ namespace HvGame.UnityUi.Tests
             }
         }
 
-        private static PureDriver Driver(long seed, string? release, bool blind = false, bool stuck = false)
+        private static PureDriver Driver(long seed, string? release, bool blind = false, bool stuck = false,
+            string? weather = null, bool freeOrder = false)
         {
             var pool = RepoData.Pool;
             var (cases, emergency) = Selection.SelectRun(pool, seed, release);
-            return new PureDriver(RunPlan.For(pool, cases, emergency, seed, Scene.Value), $"seed {seed}") { Blind = blind, ContinueIsStuck = stuck };
+            return new PureDriver(RunPlan.For(pool, cases, emergency, seed, Scene.Value,
+                weather == null ? null : Selection.RunWeather(pool, seed, weather), freeOrder), $"seed {seed}") { Blind = blind, ContinueIsStuck = stuck };
         }
 
         /// <summary>The seeds of the whole pool's traces: between them every case and every emergency.</summary>
@@ -259,9 +261,19 @@ namespace HvGame.UnityUi.Tests
         [TestCase(3, null)]
         [TestCase(28, null)]
         [TestCase(30, null)]
-        public void TheBotPlaysARunToAPassedReport(long seed, string? release)
+        [TestCase(42, "v2.0", "haze", true)] // T-446: each weather, guided and in free choice, as in version 3
+        [TestCase(1, "v2.0", "normal", true)]
+        [TestCase(8, "v2.0", "heavy_rain", true)]
+        [TestCase(6, "v2.0", "thunderstorm", true)]
+        [TestCase(3, "v2.0", "extreme_heat", true)]
+        [TestCase(7, "v2.0", "snow", true)]
+        [TestCase(7, "v2.0", "snow", false)]
+        [TestCase(28, null, "heavy_rain", false)]
+        [TestCase(30, null, "snow", true)]
+        [TestCase(1, null, "extreme_heat", true)]
+        public void TheBotPlaysARunToAPassedReport(long seed, string? release, string? weather = null, bool freeOrder = false)
         {
-            var driver = Driver(seed, release);
+            var driver = Driver(seed, release, weather: weather, freeOrder: freeOrder);
             var bot = new PlaythroughBot();
             var report = bot.Play(driver).GetAwaiter().GetResult();
             var lines = string.Join("\n", driver.Lines);
@@ -276,6 +288,15 @@ namespace HvGame.UnityUi.Tests
             Assert.That(driver.Lines, Has.Some.StartsWith("[Play] reached station 1"), "on foot");
             var shots = new[] { "01-start", "02-walk", "03-station", "03a-question", "03b-inventory", "04-summary", "05-emergency", "06-scada", "99-report" };
             Assert.That(driver.Shots, Is.SupersetOf(shots).And.Unique, lines);
+            Assert.That(report.Weather, Is.EqualTo(weather));
+            Assert.That(game.WeatherAsked, Has.Count.EqualTo(game.WeatherQuestions), "every question of the weather was asked and answered");
+            if (freeOrder)
+            {
+                var regular = game.Cases.Where(c => c is not Emergency).Select(c => c.Title).ToList();
+                var played = driver.Flow.Report!.Rows.Select(r => r.Title).Where(regular.Contains).ToList();
+                Assert.That(played, Is.EqualTo(regular.Take(1).Concat(regular.Skip(1).Reverse())), "the report has the stations as played");
+                Assert.That(driver.Shots, Has.Member("08-free-choice"));
+            }
         }
 
         /// <summary>Without an aim the run still ends, and says how often it had no aim.</summary>

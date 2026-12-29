@@ -29,6 +29,7 @@ namespace HvGame.UnityUi.Tests
         }
 
         [TestCase("current")]
+        [TestCase("next")]
         [TestCase("done")]
         [TestCase("missed")]
         [TestCase("todo")]

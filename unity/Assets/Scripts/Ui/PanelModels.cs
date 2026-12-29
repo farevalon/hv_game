@@ -211,8 +211,8 @@ namespace HvGame.Game
         public double Seconds { get; }
 
         /// <summary>
-        /// 1-based station number when it was said (<c>Game.CaseIndex</c> + 1, the emergency counting as its route
-        /// position); 0 once the run is finished, so the log line names no station.
+        /// Station number when it was said (the desktop: <c>Game.StationNumber</c>; version 2: <c>Game.CaseIndex</c> + 1, the emergency
+        /// counting as its route position); 0 where no station has the word, so the log line names none.
         /// </summary>
         public int Station { get; }
 

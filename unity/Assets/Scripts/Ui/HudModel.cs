@@ -230,14 +230,14 @@ namespace HvGame.Game
             var heldSlot = held == null ? 0 : slots.ToList().IndexOf(held) + 1;
             var (handTop, handBottom) = HudFormat.HandLines(held == null ? null : Label(held), heldSlot);
             return new HudModel(
-                progress.Emergency ? "⚠ EMERGENCY" : $"Station {progress.Number} of {progress.Total}",
+                progress.Emergency ? "⚠ EMERGENCY" : !game.Started && !game.Finished ? "Choose a station" : $"Station {progress.Number} of {progress.Total}",
                 progress.Emergency,
                 $"Score {panel.Score}",
                 HudFormat.Hearts(panel.Lives, panel.MaxLives),
                 $"Lives {panel.Lives}/{panel.MaxLives}",
                 current?.Title ?? "",
                 step,
-                runLabel,
+                panel.Weather is { } weather ? $"{runLabel} · {weather.Label}" : runLabel,
                 zone,
                 nearest != null ? HudFormat.Distance(nearest.Distance) : "",
                 nearest != null ? HudFormat.Truncate(nearest.Label, HudFormat.PartLabelChars) : "",

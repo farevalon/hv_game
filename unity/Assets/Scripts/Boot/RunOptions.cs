@@ -39,6 +39,19 @@ namespace HvGame.Game
             Desktop = desktop;
         }
 
+        /// <summary>The desktop's weather id as it was asked for; null or "" lets the seed draw it (T-446).</summary>
+        public string? Weather { get; private set; }
+
+        /// <summary>The desktop's order of the stations, <c>guided</c> or <c>free</c>, as it was asked for, or null.</summary>
+        public string? Order { get; private set; }
+
+        /// <summary>The same run in <paramref name="order"/> if none was asked for: the stored choice.</summary>
+        public RunOptions WithOrder(string order) => new RunOptions(Seed, Release, SeedFromAddress, ReleaseFromAddress, Desktop)
+        {
+            Weather = Weather,
+            Order = Order ?? order,
+        };
+
         /// <summary>The run's seed.</summary>
         public long Seed { get; }
 
@@ -71,9 +84,24 @@ namespace HvGame.Game
         /// <summary>
         /// The query that plays this run again with <paramref name="seed"/> (T-96: Restart, Replay, New random route):
         /// <c>?seed=N</c>, plus <c>&amp;release=R</c> when the address named the release, so the slice stays the slice.
+        /// The desktop keeps weather and order too; a given <paramref name="release"/>, <paramref name="weather"/> or <paramref name="order"/>
+        /// replaces the one of this run ("": the whole pool, a random weather).
         /// </summary>
-        public string QueryFor(long seed) =>
-            ReleaseFromAddress ? $"?seed={seed}&release={Uri.EscapeDataString(Release)}" : $"?seed={seed}";
+        public string QueryFor(long seed, string? release = null, string? weather = null, string? order = null)
+        {
+            var query = $"?seed={seed}";
+            void Add(string name, string? value)
+            {
+                if (value != null)
+                {
+                    query += $"&{name}={Uri.EscapeDataString(value)}";
+                }
+            }
+            Add("release", release ?? (ReleaseFromAddress ? Release : null));
+            Add("weather", weather ?? Weather);
+            Add("order", order ?? Order);
+            return query;
+        }
 
         private static readonly Random Seeds = new Random();
 
@@ -86,14 +114,20 @@ namespace HvGame.Game
         /// or empty <c>release</c> means <see cref="DefaultRelease"/> and plays the slice (<see cref="PlaysSlice"/>); any
         /// other value is kept as written and drawn, so an unknown name reaches the selection and is reported, never
         /// replaced. With <paramref name="desktop"/> an absent release draws from <see cref="DefaultRelease"/> and an
-        /// empty one from the whole pool (<see cref="WholePool"/>).
+        /// empty one from the whole pool (<see cref="WholePool"/>), and <c>weather</c> and <c>order</c> are kept as written; the browser
+        /// version has neither.
         /// </summary>
         public static RunOptions FromUrl(string? url, Func<long> newSeed, bool desktop = false)
         {
             var query = ParseQuery(url);
             var seed = query.TryGetValue("seed", out var seedText) ? ParseSeed(seedText) : null;
             var named = query.TryGetValue("release", out var releaseText) && (desktop || releaseText.Length > 0);
-            return new RunOptions(seed ?? newSeed(), named ? releaseText! : DefaultRelease, seed.HasValue, named, desktop);
+            string? Desktop(string name) => desktop && query.TryGetValue(name, out var text) ? text : null;
+            return new RunOptions(seed ?? newSeed(), named ? releaseText! : DefaultRelease, seed.HasValue, named, desktop)
+            {
+                Weather = Desktop("weather"),
+                Order = Desktop("order"),
+            };
         }
 
         /// <summary>The first value of each query parameter, decoded like <c>URLSearchParams</c> (+ is a space).</summary>

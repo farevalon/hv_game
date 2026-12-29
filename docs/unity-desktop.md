@@ -24,6 +24,8 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 |---|---|
 | `--seed=42` | the run of this seed; without it a random one |
 | `--release=v2.0` | the stations of a release; `v2.0` is the default, an empty `--release=` draws from the whole pool |
+| `--weather=snow` | the weather (`normal`, `haze`, `heavy_rain`, `thunderstorm`, `extreme_heat`, `snow`); without it, or empty, the one the seed draws; `--shots` and `--benchmark` without it have `normal` |
+| `--order=free` | `free`: the player chooses the stations; `guided`: the route; without it the choice stored by the start screen (`guided` at first) |
 | `--quality=low` | this quality (`low`, `medium`, `high`) for one start, without storing it |
 | `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits |
 | `F11` | full screen at the screen's resolution, or a window |

@@ -246,7 +246,7 @@ namespace HvGame.Game
 
         /// <summary>True if the prompt is an action to take now (main.js shows it emphasised).</summary>
         public static bool Emphasised(GameAction action) =>
-            action.Kind is "step" or "decide" or "use" or "pushFree";
+            action.Kind is "step" or "decide" or "start" or "use" or "pushFree";
 
         private static Case? CaseAt(RulesGame game, int? station) =>
             station is { } i && i >= 0 && i < game.Cases.Count ? game.Cases[i] : null;

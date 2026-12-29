@@ -490,6 +490,16 @@ def test_main_playthrough(monkeypatch, tmp_path):
     assert calls == [(player, tmp_path, 7, "", unity.DEFAULT_PLAY_TIMEOUT_S), (player, None, 42, "v2.0", 5)]
 
 
+def test_weather_and_order_reach_the_player(monkeypatch, tmp_path):
+    calls = []
+    for name in ("smoke", "shots", "playthrough"):
+        monkeypatch.setattr(unity, f"command_{name}", lambda player, *_: calls.append(player[1:]) or unity.OK)
+    assert unity.main(["smoke", "p", "--weather=snow"], {}) == unity.OK
+    assert unity.main(["shots", "p", str(tmp_path), "--weather="], {}) == unity.OK
+    assert unity.main(["playthrough", "p", "--weather", "haze", "--order", "free"], {}) == unity.OK
+    assert calls == [["--weather=snow"], ["--weather="], ["--weather=haze", "--order=free"]]
+
+
 def test_playthrough_waits_for_lines_the_game_logs():
     scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts"
     node = (scripts / "Desktop" / "DesktopPlaythrough.cs").read_text(encoding="utf-8")

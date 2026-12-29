@@ -43,6 +43,9 @@ namespace HvGame.Tests
         [TestCase("?seed=7", "-batchmode", "-logFile", "-", "--smoke", "--seed=7", "-screen-width", "1280")]
         [TestCase("", "seed=7", "--seeds=7")]
         [TestCase("?seed=7", "--release", "--seed=7")]
+        [TestCase("?seed=7&weather=snow&order=free", "--seed=7", "--weather=snow", "--order=free")]
+        [TestCase("?seed=7&weather=normal", "--seed=7", "--shots=a")]
+        [TestCase("?seed=7&weather=", "--seed=7", "--shots=a", "--weather=")]
         public void CommandLine(string expected, params string[] args)
         {
             Assert.AreEqual(expected, Boot.CommandLineQuery(new[] { "HvSafetyTrainer.x86_64" }.Concat(args).ToArray()));
@@ -77,6 +80,19 @@ namespace HvGame.Tests
             var again = RunOptions.FromUrl(first.QueryFor(9), () => 1, desktop: true);
             Assert.AreEqual(9, again.Seed);
             Assert.AreEqual(first.SourceName, again.SourceName);
+        }
+
+        [Test]
+        public void WeatherAndOrderReachTheRunAndUnknownOnesAreErrors()
+        {
+            var result = Create("--seed=8", "--order=free");
+            Assert.AreEqual(BootStatus.Ready, result.Status, result.Message);
+            Assert.AreEqual("heavy_rain", result.Weather.Id, "the seed's draw");
+            Assert.IsTrue(result.FreeOrder);
+            Assert.AreEqual("snow", Create("--seed=8", "--weather=snow").Weather.Id);
+            Assert.IsFalse(Create("--seed=8").FreeOrder);
+            Assert.AreEqual(BootStatus.LoadError, Create("--weather=fog").Status);
+            StringAssert.Contains("guided, free", Create("--order=any").Message);
         }
 
         [Test]

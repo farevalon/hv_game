@@ -25,9 +25,18 @@ namespace HvGame.Game
         /// <summary>Size of a Guide-me marker, its gap above the station and its lowest height, metres (guide.js).</summary>
         public const double GuideSizeM = 1.0, GuideLiftM = 0.7, GuideMinHeightM = 2.6;
 
-        /// <summary>The beacon's centre: the current station's approach while the player is not there, else null.</summary>
-        public static (double X, double Y, double Z)? Beacon(RulesGame game, double x, double z) =>
-            game.Kase != null && game.Station is { } station && !game.AtStation(x, z)
+        /// <summary>
+        /// True if the scene shows the way: always on the guided route, in free choice only with Guide me (T-446). The yellow line
+        /// and the beacon follow it.
+        /// </summary>
+        public static bool ShowsWay(RulesGame game, bool guide) => !game.FreeOrder || guide;
+
+        /// <summary>
+        /// The beacon's centre: the current station's approach (in free choice the suggested one's) while the player is not there, else
+        /// null. An emergency always has it: the rules' hint names the blue beacon, and it is no choice.
+        /// </summary>
+        public static (double X, double Y, double Z)? Beacon(RulesGame game, double x, double z, bool guide = false) =>
+            (ShowsWay(game, guide) || game.InEmergency) && game.Kase != null && game.Station is { } station && !game.AtStation(x, z)
                 ? (station.Approach.X, 0.03, station.Approach.Z)
                 : null;
 

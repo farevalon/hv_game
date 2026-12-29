@@ -15,7 +15,7 @@ namespace HvGame.Game
     internal sealed class TaskSidebar : VisualElement
     {
         private readonly VisualElement _card;
-        private readonly Label _progress, _countdown, _now, _needs, _title, _voltage, _briefing, _next, _head, _clock;
+        private readonly Label _progress, _countdown, _now, _needs, _title, _voltage, _briefing, _weather, _next, _free, _head, _clock;
         private readonly VisualElement _items, _view, _body, _steps, _strip;
         private readonly KeyLine _action = new KeyLine(Dt.Read, false);
         private string _key = "", _shownItems = "", _route = "";
@@ -47,11 +47,15 @@ namespace HvGame.Game
             _title.name = "task-title";
             _voltage = Dt.Text("", Dt.Small, bold: true, wrap: false).In(station, "dt-badge");
             _briefing = Dt.Text("", Dt.Read).In(_body, "dt-gap");
+            _weather = Dt.Text("", Dt.Small, "text-muted").In(_body, "dt-gap");
+            _weather.name = "task-weather";
             _steps = Dt.Box(name: "task-steps").In(_body);
 
             var foot = Dt.Box("dt-fixed", "task-foot").In(this);
             _strip = Dt.Box("dt-flow", "task-route").In(foot);
             _next = Dt.Text("", Dt.Small, "text-muted").In(foot, "dt-gap");
+            _free = Dt.Text("", Dt.Small, "text-muted").In(foot, "dt-gap");
+            _free.name = "task-free";
             var state = Dt.Box("dt-flow dt-gap").In(foot);
             _head = Dt.Text("", Dt.Small, wrap: false).In(state, "dt-space");
             _clock = Dt.Text("", Dt.Small, wrap: false).In(state);
@@ -95,6 +99,8 @@ namespace HvGame.Game
             Dt.Set(_title, view.Title);
             Dt.Set(_voltage, view.Voltage);
             Dt.Set(_briefing, view.Briefing);
+            Dt.Set(_weather, view.Weather is { } weather ? $"{weather.Heading}. {weather.Advice}" : "");
+            Dt.Set(_free, view.FreeText);
             ShowSteps(view);
             ShowRoute(view);
             Dt.Set(_head, view.Head);
@@ -198,7 +204,7 @@ namespace HvGame.Game
             var badge = GuideBadge.Of(state);
             var chip = Dt.Text(text, Dt.Small, badge.Text, bold: true, wrap: false);
             chip.AddToClassList("dt-chip");
-            chip.EnableInClassList("dt-chip--current", state == "current");
+            chip.EnableInClassList("dt-chip--current", state is "current" or "next");
             Dt.Fill(chip, badge.Fill);
             Dt.Edge(chip, badge.Ring);
             return chip;

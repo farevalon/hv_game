@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity for the desktop: weather and free choice of the station (T-435, T-446)
+
+- T-446: the start screen has the weather ("Random" or one of six kinds) and "Guided route" or "Free choice of station". The panels name the weather with its advice; in
+  free choice they say that a station must be chosen, and the yellow line, beacon and markers show only with Guide me. C12's viewfinder gives only differences in extreme
+  heat and snow. `--weather=` and `--order=` for scripted runs.
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity for the desktop: light, worker, picture quality, automatic play-through (T-419 to T-422, T-429, T-437, T-441) ([#102](https://github.com/farevalon/hv_game/pull/102))
 
 - T-421: textures with relief and gloss, sky with clouds, sun and shadows, haze and version 3's tone curve; metal mirrors the sky, and the section goes dark after an

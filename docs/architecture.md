@@ -304,6 +304,11 @@ Two options of the rules (`Game` in game.js and C#). Both are off unless a versi
 
 **Weather** (`weather`, T-433): see [Weather](weather.md).
 
+**In the Unity desktop game (T-446)**: the start screen has the weather ("Random" or one of the pool's) and "Guided route" (the default) or
+"Free choice of station"; a change sets the run up again with the same seed. The order is stored, the weather is not. In free choice the yellow line, the beacon and the
+markers show only with Guide me; the emergency keeps its beacon. `Ui/Desktop/Models/RunChoice.cs` holds the names and the weather's texts,
+`RunOptions` carries both in the address (desktop only).
+
 **Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
 
 - E at any open station makes it the current one: the station of the aimed object, or the nearest one if nothing is aimed at. The

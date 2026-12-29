@@ -25,7 +25,7 @@ namespace HvGame.UnityUi.Tests
             Assert.That(releases[releases.Count - 1], Is.EqualTo(("", $"All {TestRuns.Pool.Cases.Count} cases")));
             foreach (var (name, _) in releases)
             {
-                var options = RunOptions.FromUrl(StartModel.QueryFor(35, name), () => 1, desktop: true);
+                var options = RunOptions.FromUrl(RunOptions.FromUrl("?release=v2.0", () => 1, desktop: true).QueryFor(35, name), () => 1, desktop: true);
                 Assert.That((options.Seed, options.Release, options.WholePool), Is.EqualTo((35L, name, name.Length == 0)));
                 Assert.That(StartModel.Of(TestRuns.Pool, 35, options.WholePool ? null : options.Release).Cases, Has.Count.EqualTo(5));
             }

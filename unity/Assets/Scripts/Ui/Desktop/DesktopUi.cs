@@ -332,15 +332,16 @@ namespace HvGame.Game
             }
             Message!.Show(flow.MessageShown);
             ShowPrompt(dt);
-            _signs!.Tick(game, guide, player.FeetX, player.FeetZ, camera, play);
-            _viewfinder!.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null);
+            _signs!.Tick(game, guide, player.FeetX, player.FeetZ, camera, play, flow.Guide);
+            _viewfinder!.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null,
+                ViewfinderModel.OnlyDifferences(game));
 
             var bright = _blink.Tick(Time.unscaledTimeAsDouble, play > 0 && _violation.Level > 0, settings.ReduceFlash, game.Dying);
             _world!.Refresh();
             _kiosk!.Tick(game, dt, bright, _alarm);
             if (flow.Dialog == Dialog.Scada)
             {
-                _scada!.Show(Scada.Model(game), bright);
+                _scada!.Show(Scada.Model(game), bright, !game.Started);
             }
             SwitchKeys(player, flow);
         }
@@ -432,7 +433,7 @@ namespace HvGame.Game
                     _inventory!.Show(flow.Inventory);
                     break;
                 case Dialog.Scada:
-                    _scada!.Show(Scada.Model(flow.Game), true);
+                    _scada!.Show(Scada.Model(flow.Game), true, !flow.Game.Started);
                     break;
                 case Dialog.Summary when flow.Summary != null:
                     _summary!.Show(flow.Summary);

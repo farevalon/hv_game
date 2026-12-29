@@ -175,3 +175,10 @@ jobs:
           uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 1 --release=
           uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 28 --release=
           uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 2 --release=
+
+      # T-446: a wet day in free choice (seed 8 draws heavy rain, a question on the way), and snow on the guided route.
+      - name: Play-through of the Linux game with a weather and free choice
+        timeout-minutes: 11
+        run: |
+          uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 8 --weather heavy_rain --order free
+          uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 7 --weather snow --order guided

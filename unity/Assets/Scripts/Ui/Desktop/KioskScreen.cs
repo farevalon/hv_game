@@ -90,7 +90,7 @@ namespace HvGame.Game
                 return;
             }
             (_next, _bright) = (Interval, bright);
-            Diagram.Show(Scada.Model(game), bright);
+            Diagram.Show(Scada.Model(game), bright, !game.Started);
         }
 
         /// <inheritdoc/>

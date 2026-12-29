@@ -29,6 +29,7 @@ namespace HvGame.Game
         private static readonly Dictionary<string, GuideBadge> States = new Dictionary<string, GuideBadge>
         {
             ["current"] = new GuideBadge("accent-current", "text", "panel", 1),
+            ["next"] = new GuideBadge("accent-current", "text", "panel", 1), // free choice: the suggested station
             ["done"] = new GuideBadge("fill-success", "zone-safe", "text", 0.92),
             ["missed"] = new GuideBadge("fill-danger", "zone-live", "text", 0.92),
             ["todo"] = new GuideBadge("panel", "zone-none", "text", 0.55),
@@ -54,7 +55,7 @@ namespace HvGame.Game
         /// <summary>Opacity of the whole marker.</summary>
         public double Opacity { get; }
 
-        /// <summary>The badge of a label's state ("current", "done", "missed", else "todo").</summary>
+        /// <summary>The badge of a label's state ("current", "next", "done", "missed", else "todo").</summary>
         public static GuideBadge Of(string state) => States.TryGetValue(state, out var badge) ? badge : States["todo"];
 
         /// <summary>True if the state's sign (tick, cross) is part of the picture, so no text goes on top.</summary>

@@ -219,6 +219,18 @@ namespace HvGame.UnityUi.Tests
             game.Held = ViewfinderModel.Tool;
             var lines = ViewfinderModel.Lines(ViewfinderModel.Of(game, Array.Empty<ThermalSource>(), Straight)!);
             Assert.That(lines[0].Text, Is.EqualTo("Background 20 °C"));
+            var differences = ViewfinderModel.Differences(ViewfinderModel.Of(game, Array.Empty<ThermalSource>(), Straight)!);
+            Assert.That(differences.Select(l => l.Text), Has.Member("No joint in view").And.None.Contains("°C"));
+        }
+
+        [Test]
+        public void InHeatAndSnowTheViewfinderGivesOnlyTheDifference()
+        {
+            var game = TestRuns.Plain();
+            game.Held = ViewfinderModel.Tool;
+            var lines = ViewfinderModel.Differences(ViewfinderModel.Of(game, Joints(), Straight)!);
+            Assert.That(lines.Select(l => l.Text), Has.Member("Hottest: L2").And.Member("L2: at least 66 K hotter than L1 and L3").And.None.Contains("°C"));
+            Assert.That(lines.Single(l => l.Row).Text, Does.Contain("66 K"));
         }
     }
 }

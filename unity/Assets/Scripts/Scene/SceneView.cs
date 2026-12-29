@@ -48,6 +48,9 @@ namespace HvGame.Game
         /// <summary>Sky, sun and haze.</summary>
         public SceneAtmosphere Atmosphere { get; private set; } = null!;
 
+        /// <summary>The yellow line on the ground.</summary>
+        public GameObject RouteLine { get; private set; } = null!;
+
         /// <summary>The props of the site that were found, in the file's order.</summary>
         public IReadOnlyList<GameObject> Props => _props;
 
@@ -103,6 +106,9 @@ namespace HvGame.Game
             var shapes = new ShapeBook(run.File);
             var site = Holder("Site", transform);
             _site.Add(Show(SceneDrawing.Of(run.File, run.Site), shapes, site));
+            var line = Show(SceneDrawing.RouteLine(run.Site), shapes, site);
+            _site.Add(line);
+            RouteLine = line.Object;
             var emergency = run.Game.EmergencyIndex;
             var cases = run.Game.Cases.Where((_, i) => i != emergency).Select(c => c.Id).ToList();
             Draw(SceneDrawing.Trench(run.File, cases, emergency >= 0 ? run.Game.Cases[emergency].Id : null), Holder("Trench covers", site));

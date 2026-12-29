@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HvGame.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -53,8 +54,11 @@ namespace HvGame.Game
         /// <summary>The texts shown.</summary>
         public IReadOnlyList<ViewfinderLine> Lines { get; private set; } = Array.Empty<ViewfinderLine>();
 
-        /// <summary>Shows <paramref name="view"/>, or hides the viewfinder for null.</summary>
-        public void Show(ViewfinderView? view)
+        /// <summary>
+        /// Shows <paramref name="view"/>, or hides the viewfinder for null; <paramref name="differences"/>: without temperatures
+        /// (<see cref="ViewfinderModel.OnlyDifferences"/>).
+        /// </summary>
+        public void Show(ViewfinderView? view, bool differences = false)
         {
             Dt.Show(this, view != null);
             if (view == null)
@@ -62,8 +66,8 @@ namespace HvGame.Game
                 return;
             }
             Fill(_map, ViewfinderModel.HeatMap(view));
-            Dt.Show(_band, view.Spots.Count > 0);
-            Lines = ViewfinderModel.Lines(view);
+            Lines = differences ? ViewfinderModel.Differences(view) : ViewfinderModel.Lines(view);
+            Dt.Show(_band, Lines.Any(l => l.Row));
             for (var i = 0; i < Lines.Count; i++)
             {
                 var line = Lines[i];

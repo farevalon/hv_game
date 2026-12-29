@@ -128,11 +128,24 @@ namespace HvGame.SceneData
             return all;
         }
 
-        /// <summary>What is drawn of the site in every run; the trench covers are extra (<see cref="Trench"/>), and the props are model files.</summary>
+        /// <summary>The yellow line on the ground. On its own: a run without the guided route hides it (T-446).</summary>
+        public static SceneDrawing RouteLine(SiteScene site)
+        {
+            var line = new SceneDrawing("Route line", () => ScenePose.Origin) { OnGround = true };
+            foreach (var part in site.Parts.Where(IsRoute))
+            {
+                line.Add(part, part.Local);
+            }
+            return line;
+        }
+
+        private static bool IsRoute(PlacedPart part) => part.Source is SceneSitePart { Kind: SceneSitePartKind.Route };
+
+        /// <summary>What is drawn of the site in every run but the <see cref="RouteLine"/>; the trench covers are extra (<see cref="Trench"/>), and the props are model files.</summary>
         public static SceneDrawing Of(SceneFile scene, SiteScene site)
         {
             var all = new SceneDrawing("Site", () => ScenePose.Origin) { OnGround = true };
-            foreach (var part in site.Parts)
+            foreach (var part in site.Parts.Where(p => !IsRoute(p)))
             {
                 all.Add(part, part.Local);
             }

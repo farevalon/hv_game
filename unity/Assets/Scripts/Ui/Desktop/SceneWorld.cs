@@ -23,6 +23,7 @@ namespace HvGame.Game
         private readonly GameObject _root;
         private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
         private readonly GameObject? _thermogram;
+        private readonly GameObject _line;
 
         /// <summary>The world of <paramref name="view"/>.</summary>
         public SceneWorld(GameRunner runner, SceneView view)
@@ -30,6 +31,7 @@ namespace HvGame.Game
             _links = new SceneLinks(view.Run);
             _effects = runner.Events.On(GameEventNames.Effect, e =>
                 _links.OnEffect(Convert.ToInt32(e.Args[0], CultureInfo.InvariantCulture), e.Arg<string>(1)));
+            _line = view.RouteLine;
             _root = new GameObject("Panel pictures");
             _root.transform.SetParent(view.transform, false);
             ScadaScreen = Picture(_links.Screen);
@@ -66,6 +68,15 @@ namespace HvGame.Game
             var bounds = new Bounds();
             bounds.SetMinMax(V(box.Low), V(box.High));
             return bounds;
+        }
+
+        /// <inheritdoc/>
+        public void ShowWay(bool on)
+        {
+            if (_line.activeSelf != on)
+            {
+                _line.SetActive(on);
+            }
         }
 
         /// <inheritdoc/>
