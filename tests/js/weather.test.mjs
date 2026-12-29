@@ -125,5 +125,6 @@ test("no line of advice names the right answer of a weather question, and texts 
     const c12 = POOL.cases.find((c) => c.id === "C12");
     const text = (kase) => JSON.stringify(kase.steps);
     assert.ok(/ambient 20/.test(text(c12)) && !/ambient 20/.test(text(caseInWeather(c12, kind(id)))), id);
+    assert.ok(!/ambient 20/.test(text(play(id, "C12").game.cases[0])), `${id}: the game plays the changed texts`);
   }
 });
