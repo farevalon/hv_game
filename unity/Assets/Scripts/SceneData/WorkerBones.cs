@@ -22,6 +22,9 @@ namespace HvGame.SceneData
         /// <summary>The turn for Unity of a bone in the pool's axes.</summary>
         public static Quaternion ToUnity(Quaternion q) => Quaternion.Normalize(Mirrored(q * Quaternion.Conjugate(HalfTurn)));
 
+        /// <summary>A bone's turn in its parent's frame, from version 3's axes to Unity's; the same call converts back.</summary>
+        public static Quaternion Local(Quaternion q) => new Quaternion(q.X, -q.Y, -q.Z, q.W);
+
         /// <summary>A turn of the file for the calculation.</summary>
         internal static Quaternion Of(Turn q) => Quaternion.Normalize(new Quaternion((float)q.X, (float)q.Y, (float)q.Z, (float)q.W));
 

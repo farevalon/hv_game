@@ -102,6 +102,22 @@ namespace HvGame.SceneData
             return mesh;
         }
 
+        /// <summary>The triangles of a box with rounded edges, for shapes that are not in the file.</summary>
+        public static ShapeMesh OfRoundedBox(Point3 size, double radius)
+        {
+            var mesh = new ShapeMesh();
+            mesh.RoundedBox(size, radius);
+            return mesh;
+        }
+
+        /// <summary>The triangles of an outline of (radius, height), bottom to top, turned about the vertical.</summary>
+        public static ShapeMesh OfTurned(IReadOnlyList<Point2> outline, int sides)
+        {
+            var mesh = new ShapeMesh();
+            mesh.Turned(outline, sides);
+            return mesh;
+        }
+
         /// <summary>
         /// Adds <paramref name="other"/> at a place and turn. The texture of flat faces runs on from piece to piece: its place is
         /// measured from the origin of this mesh.

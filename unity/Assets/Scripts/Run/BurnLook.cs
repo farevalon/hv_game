@@ -37,6 +37,9 @@ namespace HvGame.Game
         public static double Level(double t) => t < 0 ? 0
             : FlashSchedule.Smooth(t / 0.3) * (1 - FlashSchedule.Smooth((t - GroundAt) / (OutAt - GroundAt)));
 
+        /// <summary>How far the hands lie over the face at <paramref name="t"/>, 0..1.</summary>
+        public static double Fold(double t) => FlashSchedule.Smooth((t - 0.7) / 0.3);
+
         /// <summary>The body at <paramref name="t"/>, falling as <paramref name="plan"/> says (away from the flames).</summary>
         public static FallenBody Body(double t, FallPlan plan)
         {
