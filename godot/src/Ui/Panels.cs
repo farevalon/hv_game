@@ -235,6 +235,9 @@ namespace HvGame.Ui
         /// <summary>The order of the stations was chosen: true for free choice (T-442).</summary>
         public event Action<bool>? OrderChosen;
 
+        /// <summary>A weather was chosen: its id, or null for the one the seed draws (T-434).</summary>
+        public event Action<string?>? WeatherChosen;
+
         /// <summary>Quit was pressed.</summary>
         public event Action? Quit;
 
@@ -275,6 +278,10 @@ namespace HvGame.Ui
             (guided.TooltipText, free.TooltipText) = (StartModel.GuidedHint, StartModel.FreeHint);
             orders.AddChild(guided);
             orders.AddChild(free);
+            if (model.Weathers.Count > 1)
+            {
+                orders.AddChild(WeatherList(model, settings.WeatherAsked, comfort != null));
+            }
             left.AddChild(orders);
             var seedRow = new HFlowContainer();
             seedRow.AddChild(UiTheme.Label("Seed", UiTheme.FontBody, "text", false));
@@ -331,6 +338,24 @@ namespace HvGame.Ui
             Line(StartModel.Disclaimer, UiTheme.FontSmall, "text-muted");
             Visible = true;
             UiTheme.FocusSoon(Start);
+        }
+
+        /// <summary>
+        /// The choice of the weather beside the order (no row is left at 1280 x 720): a list, or in a headset, where a list cannot
+        /// open, a button that goes to the next one.
+        /// </summary>
+        private Control WeatherList(StartModel model, string? asked, bool headset)
+        {
+            var now = model.WeatherIndex(asked);
+            void Choose(int i) => WeatherChosen?.Invoke(model.Weathers[i].Id);
+            if (!headset)
+            {
+                return OptionsBox.List("Weather", StartModel.WeatherHint, model.Weathers.Select(w => w.Text), now, Choose);
+            }
+            var next = UiTheme.Button(model.Weathers[now].Text);
+            next.Name = "Weather";
+            next.Pressed += () => Choose((now + 1) % model.Weathers.Count);
+            return next;
         }
 
         /// <summary>The digits as buttons: a headset has no keyboard. Random also uses the new seed.</summary>

@@ -199,6 +199,14 @@ def test_ci_plays_a_wet_day_in_free_choice(flow):
     assert "godot-playthrough/rain-free" in "".join(runs(flow, "godot-smoke-windows"))
 
 
+def test_ci_shows_every_weather(flow):
+    # T-434: the same view in each weather, and a shader error fails the step.
+    run = next(run for run in runs(flow, "godot-test") if "--weather=$weather" in run)
+    shown = re.search(r"for weather in ([\w ]+);", run).group(1).split()
+    assert shown == [weather.id for weather in load_pool(POOL_PATH).weather]
+    assert "SHADER" in run and f"--runs {len(shown)} " in run
+
+
 def test_ci_plays_and_shows_the_stations_outside_release_v20(flow):
     # T-297: whole-pool seeds cover every case the v2.0 play-through cannot draw; the pictures show each as first case.
     pool = load_pool(POOL_PATH)

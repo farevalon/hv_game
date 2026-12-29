@@ -11,6 +11,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)src/World/SiteDimensions.cs" Link="Game/World/SiteDimensions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/Surface.cs" Link="Game/World/Surface.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/SceneLight.cs" Link="Game/World/SceneLight.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/WeatherLook.cs" Link="Game/World/WeatherLook.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/GroundCover.cs" Link="Game/World/GroundCover.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Run/BenchmarkPlan.cs" Link="Game/Run/BenchmarkPlan.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/SmoothShapes.cs" Link="Game/World/SmoothShapes.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/PaintBox.cs" Link="Game/World/PaintBox.cs" />

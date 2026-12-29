@@ -149,7 +149,10 @@ namespace HvGame.RuntimeTests
             AssertThat(panel.Start.GetGlobalRect().Position.Y).IsGreaterEqual(panel.Scroll.GetGlobalRect().End.Y); // below the scrolling part
             AssertThat(panel.Scroll.ScrollVertical).IsEqual(0);
             AssertControlsReadable(panel);
-            var resolution = RuntimeWorld.All<OptionButton>(panel).Single();
+            var resolution = RuntimeWorld.All<OptionButton>(panel).Single(o => o.Name == "Resolution");
+            var weather = RuntimeWorld.All<OptionButton>(panel).Single(o => o.Name == "Weather");
+            AssertThat(weather.ItemCount).IsEqual(pool.Weather.Count + 1);
+            AssertThat(weather.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
             AssertThat(resolution.Size.Y).IsGreaterEqual(24);
             AssertThat(resolution.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
             var remote = RuntimeWorld.All<CheckBox>(panel).Single(o => o.Text == StartModel.RemoteMouseLabel); // the last option
@@ -167,6 +170,7 @@ namespace HvGame.RuntimeTests
             await Layout();
             if (width == 1280)
             {
+                AssertInside(weather, panel.Scroll.GetGlobalRect(), "the choice of the weather");
                 var last = RuntimeWorld.All<Label>(panel).First(l => l.Text == HowToPlay.Controls[^1].Text);
                 AssertInside(last, panel.Scroll.GetGlobalRect(), "the last line of the controls list");
                 foreach (var option in RuntimeWorld.All<CheckBox>(panel))

@@ -3,7 +3,7 @@
 Design for T-432 to T-435. Facts and sources: [Safety basis, Weather and outdoor work](safety-basis.md#weather-and-outdoor-work).
 **Decided (maintainer, 2026-12-29): option B in two steps**, with the thunderstorm interruption and a vehicle at the gate as the safe place in step 2.
 The weather question counts like any other question; heavy rain, snow and the thunderstorm are drawn less often than the rest.
-**Built (T-433): the rules of step 1**, see *What is built*. No version shows a weather yet: that is T-434 (Godot) and T-435 (Unity).
+**Built (T-433): the rules of step 1**, see *What is built*. The Godot game shows it (T-434, see *The look in the Godot game*); Unity follows with T-435.
 
 **In short:** normal weather, haze and heat can be shown at once, with hints. Rain and snow need one question at the
 stations they affect. **An active thunderstorm must not appear before the game can stop the work**, because the whole
@@ -102,6 +102,12 @@ open: tools, covers, gloves, an open panel, a broom. The safety distances are th
 
 **Assistant.** The headings of the weather sections in the safety basis name every case with such a question, so the assistant gets none of these excerpts while
 the station is played.
+
+**The look in the Godot game (T-434).** Every weather has its own sky, haze, sun and ground, as data in `godot/src/World/WeatherLook.cs`. Haze: a milky sky, and
+the land outside the fence fades. Heavy rain: dark low clouds, falling rain with splashes, wet ground with puddles. Thunderstorm: the storm has passed, its dark front stands
+behind the site, the ground is wet, and there is no lightning or thunder. Extreme heat: hard light, a dusty horizon, straw-coloured grass. Snow: light flakes and a thin
+cover on the open ground; the walkways and working places are cleared. Rain and snow thin out within 3 seconds on `weatherStopped`. All of it is only for the eye.
+Still to come: sounds, snow on the equipment and shimmering air. The start screen offers "Weather: random" and the six kinds; a choice holds until the game is closed.
 
 **For the display (T-434, T-435).** Show `label` and `weatherAdvice`, let rain or snow stop on `weatherStopped` and return at the next station.
 C12's viewfinder writes "Background 20 °C" and the temperature of each phase. In snow and extreme heat show no absolute values (none is sourced

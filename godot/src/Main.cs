@@ -32,7 +32,6 @@ namespace HvGame
 
         private Pool? _pool;
         private string? _release;
-        private string? _weather; // null: the one each seed draws
         private bool _uiWired;
 
         /// <summary>The world of the current run, or null before the pool loaded.</summary>
@@ -154,7 +153,7 @@ namespace HvGame
             Ui.PauseOnFocusLoss = !scripted;
             Player.DesktopInput.MouseLook = !scripted;
             Settings.RemoteLikely = !scripted && _headset == null && Player.LinuxDesktop.IsRemote();
-            _weather = RunChoice.WeatherId(args);
+            Settings.WeatherAsked = RunChoice.WeatherId(args);
             Settings.OrderAsked = RunChoice.FreeOrder(args);
             if (scripted && Arg("quality") is { } quality)
             {
@@ -208,7 +207,7 @@ namespace HvGame
                 RemoveChild(World);
                 World.QueueFree();
             }
-            var run = Run.RunPlan.ForSeed(pool, seed, release, Selection.RunWeather(pool, seed, _weather), Settings!.FreeOrder);
+            var run = Run.RunPlan.ForSeed(pool, seed, release, Selection.RunWeather(pool, seed, Settings!.WeatherAsked), Settings.FreeOrder);
             var world = Run.WorldRoot.Build(run, _headset != null);
             World = world;
             // The UI first, then the world into the tree: the rig's _Ready already sees the start screen blocking play.

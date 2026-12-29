@@ -77,6 +77,14 @@ namespace HvGame.Ui
                     RunRequested?.Invoke(flow.Seed); // the rules take the order at the start of a run
                 }
             };
+            _start.WeatherChosen += id =>
+            {
+                Settings.WeatherAsked = id;
+                if (Flow is { } flow)
+                {
+                    RunRequested?.Invoke(flow.Seed); // the same stations in another weather
+                }
+            };
             _pause.OptionChanged += OnOption;
             _inventory.Picked += id =>
             {

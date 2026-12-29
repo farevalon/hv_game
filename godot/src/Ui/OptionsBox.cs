@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using Godot;
 using HvGame.Player;
 using HvGame.Run;
@@ -135,14 +136,18 @@ namespace HvGame.Ui
         }
 
         /// <summary>A list that opens: four more buttons would need a row of their own, and the start screen has none left at 1280 x 720.</summary>
-        private static OptionButton Resolutions(PictureResolution chosen, Action<string, bool> changed)
+        private static OptionButton Resolutions(PictureResolution chosen, Action<string, bool> changed) =>
+            List("Resolution", StartModel.ResolutionHint, StartModel.ResolutionLabels, (int)chosen, i => changed(Resolution + (PictureResolution)i, true));
+
+        /// <summary>A small list that opens, with the place in <paramref name="labels"/> that is <paramref name="chosen"/>.</summary>
+        public static OptionButton List(string name, string hint, IEnumerable<string> labels, int chosen, Action<int> picked)
         {
-            var list = new OptionButton { Name = "Resolution", TooltipText = StartModel.ResolutionHint };
-            foreach (var label in StartModel.ResolutionLabels)
+            var list = new OptionButton { Name = name, TooltipText = hint };
+            foreach (var label in labels)
             {
                 list.AddItem(label);
             }
-            list.Select((int)chosen);
+            list.Select(chosen);
             list.AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
             list.GetPopup().AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
             foreach (var style in RowStyles)
@@ -151,7 +156,7 @@ namespace HvGame.Ui
                 (box.ContentMarginLeft, box.ContentMarginRight) = (UiTheme.SpaceM / 2f, UiTheme.SpaceM / 2f);
                 list.AddThemeStyleboxOverride(style, box);
             }
-            list.ItemSelected += i => changed(Resolution + (PictureResolution)i, true);
+            list.ItemSelected += i => picked((int)i);
             return list;
         }
 

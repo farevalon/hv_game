@@ -6,9 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Weather and a free choice of the station in the Godot game (T-434, T-442)
+
+- T-434: each weather can be seen: milky haze, heavy rain with splashes and puddles, the dark front of a storm that has passed over wet ground, a hot day with a dusty horizon and dry
+  grass, and snow on the open ground with cleared walkways and working places. Rain and snow stop when the work may go on and come back at the next station. The start screen has
+  "Weather: random" and the six kinds; a choice holds until you close the game, and `--weather=<id>` does the same for scripted runs. The rules' weather texts and questions show in all
+  panels. Sounds, snow on equipment and shimmering air follow.
+- T-442: "Guided route" or "Free choice of station" on the start screen. In free choice the yellow line and the markers show only with Guide me.
+
+**Claude Code usage:** usage line follows.
+
 ### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440)
 
-No version shows a weather or offers the free order yet: the pictures and sounds follow with T-434 (Godot) and T-435 (Unity). In the browser two changes show: the Guide-me markers of T-440, and the text of T-438 that says at another station which one is current.
+The Godot game shows them (T-434, T-442, above); Unity follows with T-435. In the browser two changes show: the Guide-me markers of T-440, and the text of T-438 that says at another station which one is current.
 
 - T-432: a researched section on weather and outdoor work in the safety basis, with sources and confidence levels, and the design in `docs/weather.md`.
 - T-433: one weather per run, drawn from the seed: normal, haze, heavy rain, after a thunderstorm, extreme heat or snow. The cases and the emergency of every known seed stay the

@@ -306,7 +306,10 @@ Two options of the rules (`Game` in game.js and C#). Both are off unless a versi
 
 **In the Godot game (T-434, T-442)**: the seed draws the weather, `--weather=<id>` replaces it. The start screen has "Guided route" (the default) and
 "Free choice of station"; a change builds the run again with the same seed, because the rules take the order at the start. In free choice the yellow line, the beacon and the markers show only
-with Guide me; the emergency keeps its beacon. `src/Ui/Models/RunChoice.cs` holds the arguments and the weather's texts.
+with Guide me; the emergency keeps its beacon. `src/Ui/Models/RunChoice.cs` holds the arguments and the weather's texts. `src/World/WeatherLook.cs` (pure) is the look of each weather; its defaults are the normal day. `SkyImage` paints the sky from it,
+`WeatherGround` replaces the ground's materials with one shader (wet, puddles, snow; shares in the pure `GroundCover`) for this run only, and `Precipitation` is one mesh of cards
+per kind that the graphics card moves around the camera (`GraphicsQuality.Drops`). Under a closed sky the sun casts no shadows. The choice on the start screen is
+`UserSettings.WeatherAsked`, never stored.
 
 **Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
 

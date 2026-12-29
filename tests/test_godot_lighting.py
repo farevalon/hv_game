@@ -76,14 +76,15 @@ def test_signs_follow_scene_js() -> None:
 
 def test_the_world_uses_the_converted_light() -> None:
     world = (GODOT / "src" / "Run" / "WorldRoot.cs").read_text(encoding="utf-8")
-    assert "LightEnergy = (float)SceneLight.SunEnergy" in world
+    # Per weather (T-434); C# tests check that a normal day keeps SceneLight's values.
+    assert "LightEnergy = (float)Look.SunEnergy" in world
     assert "TonemapExposure = (float)SceneLight.Exposure" in world
     assert "AdjustmentEnabled = true" in world, "else each light is tone-mapped before the sum (burnt-out walkway)"
     assert "TonemapWhite = (float)SceneLight.White" in world
-    assert "AmbientLightColor = Materials.FromLinear(SceneLight.Fill)" in world
+    assert "AmbientLightColor = Materials.FromLinear(Look.Fill)" in world
     assert "AmbientLightSkyContribution = (float)SceneLight.SkyShare" in world
     assert "ReflectedLightSource = Godot.Environment.ReflectionSource.Sky" in world
-    assert "FogLightColor = Materials.Displayed(SceneLight.Haze)" in world
+    assert "FogLightColor = Materials.Displayed(Look.Haze)" in world
     assert "FogSkyAffect = 0" in world, "the haze is painted into the sky"
 
 

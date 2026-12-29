@@ -93,6 +93,12 @@ namespace HvGame.Ui
         /// <summary>The order the command line asks for (<see cref="RunChoice.FreeOrder"/>), never stored: it holds until the player chooses.</summary>
         public bool? OrderAsked { get; set; }
 
+        /// <summary>
+        /// The id of the weather chosen on the start screen or by the command line (<see cref="RunChoice.WeatherId"/>), null for the one each
+        /// seed draws. Never stored: the next start of the game draws again.
+        /// </summary>
+        public string? WeatherAsked { get; set; }
+
         /// <summary>"Reduce flashing" (flash.js <c>chooseReduceFlash</c>; the desktop has no prefers-reduced-motion: off).</summary>
         public bool ReduceFlash
         {

@@ -7,6 +7,7 @@ using Godot;
 using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Ui;
+using HvGame.World;
 using static GdUnit4.Assertions;
 
 namespace HvGame.RuntimeTests
@@ -152,6 +153,46 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.Press(InputBindings.Interact);
             AssertThat(await RuntimeWorld.Until(() => game.Started, 60)).IsTrue();
             AssertThat(game.CaseIndex).IsEqual(1);
+        }
+
+        [TestCase]
+        public async Task TheChosenWeatherIsBuiltAndStopsAndComesBack() // T-434
+        {
+            var main = AutoFree(await LoadMain())!;
+            OptionButton Choice() => RuntimeWorld.All<OptionButton>(main.Ui.PanelOf(Dialog.Start)).Single(o => o.Name == "Weather" && !o.IsQueuedForDeletion());
+            AssertThat(Choice().Selected).IsEqual(0); // random
+            AssertThat(main.World!.Precipitation == null).IsTrue(); // seed 42 draws haze
+            AssertThat(main.World.WetGround == null).IsTrue();
+            async Task Choose(string id)
+            {
+                var index = main.World!.Run.Game.Pool.Weather.FindIndex(w => w.Id == id) + 1;
+                Choice().EmitSignal(OptionButton.SignalName.ItemSelected, index);
+                AssertThat(await RuntimeWorld.Until(() => main.World.Run.Game.Weather!.Id == id)).IsTrue();
+                await RuntimeWorld.Frames(3);
+                AssertThat(main.World.Run.Game.Seed).IsEqual(Main.Seed);
+                AssertThat(main.World.Look.Id).IsEqual(id);
+            }
+            await Choose("snow");
+            AssertThat(Choice().Selected).IsGreater(0); // the list shows the choice again
+            AssertThat(main.World.Precipitation!.Name.ToString()).IsEqual("Snow");
+            await Choose("heavy_rain");
+            var (rain, game) = (main.World.Precipitation!, main.World.Run.Game);
+            AssertThat(rain.Count).IsEqual(GraphicsQuality.Of(main.Settings!.Quality).Drops);
+            AssertThat(RuntimeWorld.All<CollisionObject3D>(rain).Count).IsEqual(0);
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(main.World).Any(m => Materials.SurfaceOf(m.MaterialOverride) == Surface.Gravel)).IsFalse(); // all wet
+            AssertThat(rain.Amount).IsEqual(1);
+            game.WeatherStoppedAt.Add(game.CaseIndex); // what the rules do on weatherStopped
+            await RuntimeWorld.Frames(5);
+            AssertThat(rain.Amount).IsLess(1).IsGreater(0.5); // it thins out, not at once
+            rain._Process(Precipitation.FadeS);
+            AssertThat(rain.Visible).IsFalse();
+            game.WeatherStoppedAt.Clear(); // the next station
+            rain._Process(Precipitation.FadeS);
+            AssertThat(rain.Visible).IsTrue();
+            AssertThat(rain.Amount).IsEqual(1);
+            await Choose("normal");
+            AssertThat(main.World.Precipitation == null).IsTrue();
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(main.World).Any(m => Materials.SurfaceOf(m.MaterialOverride) == Surface.Gravel)).IsTrue(); // the shared ground is as before
         }
 
         [TestCase]
