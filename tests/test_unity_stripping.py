@@ -390,3 +390,11 @@ def test_the_browser_build_leaves_out_the_lit_shader() -> None:
     lit = {k for k, v in URP_SHADERS.items() if v == "Lit"}.pop()
     users = {m.stem for m in ASSETS.rglob("*.mat") if lit in m.read_text(encoding="utf-8")}
     assert users == set(LIT_MATERIALS), "only the scene data's materials use Lit"
+
+
+def test_the_tests_name_the_games_quality_level() -> None:
+    """Outside the namespace HvGame.Game, ``QualityLevel`` with ``using UnityEngine`` is ambiguous (CS0104, only Unity finds it)."""
+    for file in ASSETS.rglob("*.cs"):
+        code = file.read_text(encoding="utf-8-sig")
+        if re.search(r"(?<!\.)\bQualityLevel\b", code) and re.search(r"^using UnityEngine;", code, re.M):
+            assert re.search(r"^namespace HvGame\.Game\b", code, re.M) or "using QualityLevel = " in code, file.name

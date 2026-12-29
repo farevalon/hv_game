@@ -9,6 +9,7 @@ using HvGame.Rules;
 using HvGame.SceneData;
 using NUnit.Framework;
 using UnityEngine;
+using QualityLevel = HvGame.Game.QualityLevel;
 
 namespace HvGame.Tests
 {
