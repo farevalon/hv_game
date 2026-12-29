@@ -92,6 +92,7 @@ namespace HvGame.Game
                     label.style.translate = new Translate(Length.Percent(mark.Align == ScadaAlign.Right ? -100 : 0), Length.Percent(-50));
                     label.style.fontSize = Size(mark.Width);
                     label.style.unityFontStyleAndWeight = mark.Bold ? FontStyle.Bold : FontStyle.Normal;
+                    label.style.letterSpacing = mark.Bold ? BoldSpacing : 0;
                     label.style.color = InkOf(mark);
                 }
             }
@@ -107,12 +108,14 @@ namespace HvGame.Game
         {
             _ruler.style.fontSize = Size(size);
             _ruler.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
+            _ruler.style.letterSpacing = bold ? BoldSpacing : 0;
             // The style of this frame is not resolved yet: scale from the size the label has.
             var now = _ruler.resolvedStyle.fontSize;
             var width = _ruler.MeasureTextSize(text, 0, MeasureMode.Undefined, 0, MeasureMode.Undefined).x;
             return now > 0 ? width * Size(size) / now * (bold ? BoldWider : 1) : text.Length * size * 0.55;
         }
 
+        private const float BoldSpacing = -5; // as .dt-bold
         private const double BoldWider = 1.06; // on the safe side, should the ruler still be regular
 
         private static float Size(double size) => Mathf.Max(1, (float)size);

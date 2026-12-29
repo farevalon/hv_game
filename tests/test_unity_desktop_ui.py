@@ -165,6 +165,26 @@ def test_the_scada_view_shows_the_picture_once_without_scrolling():
     assert "ScadaScreen" not in text and "Scroll" not in text
 
 
+def test_bold_words_have_their_weight_in_their_own_colour():
+    # Unity's bold is made from the regular font: the outline gives the weight, and in another colour it would be a rim.
+    assert "letter-spacing: -5px" in rule(".dt-bold") and "letter-spacing: -5px" in rule(".dt-button")
+    for token in re.findall(r'\["([a-z-]+)"\]', constants(MODELS / "Palette.cs")["Light"]):
+        assert f"-unity-text-outline-color: var(--{token});" in rule(f".dt-bold.dt-ink-{token}")
+    for part, ink in (
+        (".dt-button", "text"),
+        (".dt-button--primary", "on-fill"),
+        (".dt-button:disabled", "text-muted"),
+    ):
+        assert re.search(rf"(?<![-\w])color: var\(--{ink}\);", rule(part))
+        assert f"-unity-text-outline-color: var(--{ink});" in rule(part)
+
+
+def test_the_player_measures_the_graphics_card():
+    # Off, a release player never knows its time, and the automatic 3D resolution rises only by guessing (T-435).
+    settings = (ROOT / "unity" / "ProjectSettings" / "ProjectSettings.asset").read_text(encoding="utf-8")
+    assert "\n  enableFrameTimingStats: 1\n" in settings
+
+
 def test_every_token_has_its_ink_fill_and_edge():
     uss = USS.read_text(encoding="utf-8")
     for token in re.findall(r'\["([a-z-]+)"\]', constants(MODELS / "Palette.cs")["Light"]):

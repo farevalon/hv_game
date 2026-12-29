@@ -98,7 +98,7 @@ namespace HvGame.Game
             Dt.Set(_title, view.Title);
             Dt.Set(_voltage, view.Voltage);
             Dt.Set(_briefing, view.Briefing);
-            Dt.Set(_weather, view.Weather is { } weather ? $"{weather.Heading}. {weather.Advice}" : "");
+            Dt.Set(_weather, view.Weather?.PanelText ?? "");
             Dt.Set(_free, view.FreeText);
             ShowSteps(view);
             ShowRoute(view);

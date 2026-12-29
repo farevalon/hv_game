@@ -274,7 +274,14 @@ def test_material_smoothness_is_one_minus_v1_roughness() -> None:
 # variant is stripped from the player build).
 SCENE_MATERIALS = {"Translucent": {"_SPECULAR_COLOR", "_SURFACE_TYPE_TRANSPARENT"}}
 # T-421: what shines in exactly its colours, and the sky, with the project's own shaders.
-OWN_MATERIALS = {"Glow": "Display", "Letters": "Display", "Sky": "Sky", "Falling": "Falling", "Puddle": "Puddle", "Volcano": "Volcano"}
+OWN_MATERIALS = {
+    "Glow": "Display",
+    "Letters": "Display",
+    "Sky": "Sky",
+    "Falling": "Falling",
+    "Puddle": "Puddle",
+    "Volcano": "Volcano",
+}
 # T-421: what light falls on, with Unity's Lit shader: every combination of maps that a graphics level uses.
 LIT_MATERIALS = {
     "Surface": {"_DETAIL_MULX2"},

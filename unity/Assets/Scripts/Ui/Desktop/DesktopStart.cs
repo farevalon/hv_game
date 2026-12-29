@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -17,7 +18,6 @@ namespace HvGame.Game
         private readonly VisualElement _run = Dt.Box("dt-card", "start-run");
         private readonly VisualElement _releases = Dt.Box("dt-flow", "start-releases");
         private readonly VisualElement _orders = Dt.Box("dt-flow", "start-orders");
-        private readonly VisualElement _weathers = Dt.Box("dt-flow", "start-weathers");
         private readonly VisualElement _weather = Dt.Box("dt-gap--m", "start-weather");
         private readonly Label _problem;
         private readonly Button _start;
@@ -57,7 +57,6 @@ namespace HvGame.Game
             Dt.Button("start-seed-play", "Use this seed", PlaySeed).In(seeds);
             Dt.Button("start-new", "New random route", () => Reload(RunOptions.NewSeed())).In(seeds);
             _releases.In(left, "dt-gap");
-            _weathers.In(left, "dt-gap");
             _orders.In(left, "dt-gap");
             _options = new OptionsBox(DesktopSettings.Current, DesktopSettings.Apply).In(left);
             var right = Dt.Box("dt-grow").In(columns);
@@ -160,7 +159,6 @@ namespace HvGame.Game
         // The rules take weather and order at the start of a run, so a choice sets the run up again with the same seed.
         private void ShowConditions(BootResult result)
         {
-            _weathers.Clear();
             _orders.Clear();
             if (result.Status != BootStatus.Ready)
             {
@@ -168,12 +166,6 @@ namespace HvGame.Game
             }
             var seed = result.Options!.Seed;
             var asked = result.Options.Weather ?? "";
-            Dt.Text(StartModel.WeatherLabel, Dt.Small, bold: true, wrap: false).In(_weathers, "dt-space");
-            foreach (var (id, text) in RunChoice.Weathers(result.Pool!))
-            {
-                var weather = id;
-                new OptionsBox.Option(text, round: true, () => Reload(seed, weather: weather)) { name = "weather-" + id, On = id == asked }.In(_weathers);
-            }
             void Order(string order, string text, string hint) =>
                 new OptionsBox.Option(text, round: true, () =>
                 {
@@ -182,6 +174,9 @@ namespace HvGame.Game
                 }) { name = "order-" + order, On = (order == RunChoice.Free) == result.FreeOrder, tooltip = hint }.In(_orders);
             Order(RunChoice.Guided, StartModel.GuidedLabel, StartModel.GuidedHint);
             Order(RunChoice.Free, StartModel.FreeLabel, StartModel.FreeHint);
+            var weathers = RunChoice.Weathers(result.Pool!);
+            var chosen = Math.Max(0, weathers.ToList().FindIndex(w => w.Id == asked));
+            new DropList("weather", StartModel.WeatherLabel + ": ", StartModel.WeatherHint, weathers, chosen, i => Reload(seed, weather: weathers[i].Id)).In(_orders);
         }
 
         private void PlaySeed()

@@ -80,9 +80,13 @@ namespace HvGame.UnityUi.Tests
             Assert.That(start.Weather!.Heading, Is.EqualTo($"Weather: {label}"));
             Assert.That(start.Weather.ShortAdvice, Is.Not.Empty.And.EndsWith("."));
             Assert.That(start.Weather.ShortAdvice, Has.Length.LessThanOrEqualTo(WeatherView.ShortChars));
-            Assert.That(game.WeatherAdvice, Does.StartWith(start.Weather.ShortAdvice));
-            Assert.That(flow.TaskPanelNow().Weather!.Advice, Is.EqualTo(game.WeatherAdvice));
-            Assert.That(flow.PauseNow.Weather, Does.Contain(label).And.Contain(game.WeatherAdvice));
+            Assert.That(start.Weather.Advice, Does.StartWith(start.Weather.ShortAdvice));
+            var panel = flow.TaskPanelNow().Weather!;
+            Assert.That(game.WeatherAdvice, Does.EndWith(panel.Advice.Substring(1)), "the rules' text, at most without the name in front");
+            Assert.That(panel.PanelText, Does.StartWith($"Weather: {label}. ").And.EndsWith("."));
+            Assert.That(panel.PanelText.Split($"{label}: "), Has.Length.EqualTo(1), "named once");
+            Assert.That(panel.PanelText, Has.Length.LessThanOrEqualTo(200), "about four lines");
+            Assert.That(flow.PauseNow.Weather, Is.EqualTo($"Weather: {label}. {panel.Advice}"), "all of it");
             Assert.That(HudModel.Of(game, null, "Seed 1").RunLabel, Is.EqualTo($"Seed 1 · {label}"));
             Assert.That(RunChoice.Conditions(game), Is.EqualTo($"Weather: {label}"));
             Assert.That(ReportModel.Of(game.Report(), "seed 1", conditions: RunChoice.Conditions(game)).Conditions, Is.EqualTo($"Weather: {label}"));

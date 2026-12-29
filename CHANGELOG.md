@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
   working places; after the thunderstorm its dark front stands behind the site; heat bleaches gravel and grass. Nothing falls under the kiosk's canopy.
 - T-435, after the first pictures: heat is dusty and pale instead of yellow, puddles show wet gravel and the sky instead of looking like shadows, rain has more, thinner and fainter
   streaks.
+- The weather and the 3D resolution are lists to open on the start screen, and all zones and options show there at 1280 x 720. Bold titles and buttons are heavier and closer, the task panel
+  names the weather once, and the automatic 3D resolution knows the graphics card's time.
 - T-452: the quiet volcano of the Godot game stands behind the 110 kV towers in every weather.
 - T-447: light gray panels with dark text in the desktop game: task panel, status, messages, prompt, question, inventory, summary, report, pause and
   start screen. A state is a filled tag with its symbol and word, the current step is marked in yellow, and a test measures the contrast of every colour.

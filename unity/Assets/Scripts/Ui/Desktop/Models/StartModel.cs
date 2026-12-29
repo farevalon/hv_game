@@ -69,6 +69,9 @@ namespace HvGame.Game
         /// <summary>Before the choice of the weather.</summary>
         public const string WeatherLabel = "Weather";
 
+        /// <summary>What it does, as the list's tooltip.</summary>
+        public const string WeatherHint = "Random draws the weather with the stations. Another choice holds until you close the game.";
+
         /// <summary>The disclaimer at the bottom (web/index.html).</summary>
         public const string Disclaimer =
             "Training aid only: it does not replace site rules, the standards or instruction by a qualified person.";

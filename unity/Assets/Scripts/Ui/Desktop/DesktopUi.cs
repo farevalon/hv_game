@@ -198,6 +198,11 @@ namespace HvGame.Game
             {
                 return;
             }
+            if (key == UiKey.Pause && DropList.TakesEscape())
+            {
+                _changedFrame = Time.frameCount;
+                return;
+            }
             var (dialog, confirm) = (Flow.Dialog, Flow.PauseConfirm);
             Flow.Command(key, number);
             if (Flow.Dialog != dialog || Flow.PauseConfirm != confirm)

@@ -396,9 +396,23 @@ namespace HvGame.Tests
         {
             yield return LoadBoot("?seed=7&weather=snow&order=free");
             var start = Object.FindAnyObjectByType<StartScreen>().Root.Q<DesktopStart>();
+            var result = Object.FindAnyObjectByType<Boot>().Result;
             Assert.AreEqual("Weather: Snow", start.Q<Label>("start-weather-name").text);
-            Assert.AreEqual(7, start.Q("start-weathers").Query<OptionsBox.Option>().ToList().Count, "random and six kinds");
+            var list = start.Q<DropList>("weather");
+            Assert.AreEqual("Weather: Snow", list.Shown);
+            Submit(list);
+            Assert.IsTrue(list.IsOpen);
+            Assert.AreEqual(1 + result.Pool.Weather.Count, start.Q("weather-list").Query<OptionsBox.Option>().ToList().Count, "random and the pool's kinds");
             Assert.IsTrue(start.Q<OptionsBox.Option>("weather-snow").On);
+            yield return null;
+            yield return null;
+            var (window, box) = (start.worldBound, start.Q("weather-list").worldBound);
+            Assert.That((box.yMin >= window.yMin, box.yMax <= window.yMax, box.xMin >= window.xMin, box.xMax <= window.xMax), Is.EqualTo((true, true, true, true)));
+            Assert.IsTrue(DropList.TakesEscape());
+            Assert.IsFalse(list.IsOpen);
+            yield return null;
+            Assert.IsFalse(DropList.TakesEscape(), "nothing is open");
+            Submit(list);
             Assert.IsTrue(start.Q<OptionsBox.Option>("order-free").On);
             Submit(start.Q("weather-heavy_rain"));
             Assert.AreEqual("?seed=7&weather=heavy_rain&order=free", start.ReloadQuery);

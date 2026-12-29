@@ -16,6 +16,8 @@ namespace HvGame.Game
         /// <summary>Text sizes, as classes: 32, 21, 18, 15 and 14 at 1280 x 720.</summary>
         public const string Title = "dt-title", Lead = "dt-lead", Body = "dt-body", Read = "dt-read", Small = "dt-small";
 
+        private const int HalfLineChars = 26; // of a control, beside its keys
+
         private static readonly string[] Tokens = Palette.Light.Keys.ToArray();
 
         /// <summary>A text in the colour of <paramref name="token"/>.</summary>
@@ -149,9 +151,11 @@ namespace HvGame.Game
         {
             var list = Box(name: "controls");
             Text("Controls", Body, "accent-held", bold: true).In(list, "dt-gap");
+            var lines = Box("dt-flow").In(list);
             foreach (var control in HowToPlay.DesktopControls)
             {
-                var row = Box("dt-row dt-control").In(list);
+                // Short ones two in a line: the zones below them show without scrolling at 1280 x 720.
+                var row = Box(control.Text.Length <= HalfLineChars ? "dt-row dt-control dt-control--half" : "dt-row dt-control dt-control--line").In(lines);
                 foreach (var key in control.Keys)
                 {
                     Key(key, Small, outline: true).In(row);

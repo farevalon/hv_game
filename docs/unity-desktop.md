@@ -131,6 +131,10 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 | the dark section after an outage | `OutageLight`, started by `SceneAtmosphere.Outage` |
 | tone mapping | `ToneMap`, `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
 
+- **Lists (T-435):** weather and 3D resolution are a `DropList`: its list lies over the whole dialog in the panels' own colours (`ListPlace` keeps it in the window); arrows, Enter, Esc or a
+  click elsewhere. Unity's `DropdownField` would open outside `Light.uss`. Bold words get their weight from an outline in their own colour and `letter-spacing: -5px` (hundredths of the size).
+- **Automatic 3D resolution (T-435):** the project measures the graphics card (`enableFrameTimingStats`); a step up then needs 8 s of even play instead of 20 s, one of four steps at a time, and
+  the size reached is the next start's first. The log line `[Display] graphics card:` says whether the driver gives a time.
 - **Volcano (T-452):** `Volcano` (pure, version 3's, compared by test) paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers, without
   light, collider or aim. It is quiet in the six kinds of weather. The eruption is ready only as data: `Atmosphere.VolcanicAsh`, `Volcano.LavaAt`, `Glow`, `Fountain` and the heat picture; T-457 draws it.
 - **Weather (T-435):** `Atmosphere.Of` has one set of values per weather of the pool: sky, clouds, sun, ambient light, haze, wetness, puddles, snow

@@ -38,6 +38,8 @@ namespace HvGame.Game
         private QualityLevel? _asked;
         private (int Width, int Height) _size;
         private long _last;
+        private double _gpuMs;
+        private int _gpuFrames;
 
         /// <summary>The one of the running program, or null.</summary>
         public static DesktopDisplay? Current { get; private set; }
@@ -186,13 +188,18 @@ namespace HvGame.Game
             _ui ??= runner!.Panels.Panels.OfType<DesktopUi>().FirstOrDefault();
             var playing = runner!.Running && _ui?.Flow is { BlocksPlay: false } && !game.Finished;
             var moments = _moments.Of(ms, playing, game.Dying, Lines, (int)Quality, GC.CollectionCount(GC.MaxGeneration));
+            var gpu = GpuMs();
+            if (playing && gpu > 0 && gpu < 1000)
+            {
+                (_gpuMs, _gpuFrames) = (_gpuMs + gpu, _gpuFrames + 1);
+            }
             _run.Add(ms, playing, game.Held, Lines, _picture.FrameMs, moments);
             _session.Add(ms, playing, game.Held, Lines, _picture.FrameMs, moments);
             if (game.Finished)
             {
                 EndRun();
             }
-            if (Automatic && _picture.Frame(ms, GpuMs(), playing && !game.Dying))
+            if (Automatic && _picture.Frame(ms, gpu, playing && !game.Dying))
             {
                 ApplyScale();
                 if (_asked == null) // what suits a quality asked for once would be wrong for the stored one
@@ -214,8 +221,12 @@ namespace HvGame.Game
             if (_run.Frames > 0)
             {
                 Debug.Log(Line(_run, "run"));
+                // Without it the automatic resolution needs 20 s of even play for a step up instead of 8 s.
+                Debug.Log(_gpuFrames == 0 ? "[Display] graphics card: this driver gives no time"
+                    : FormattableString.Invariant($"[Display] graphics card: {_gpuMs / _gpuFrames:0.0} ms a frame ({_gpuFrames} frames), {Lines} lines at the end"));
             }
             _run.Reset();
+            (_gpuMs, _gpuFrames) = (0, 0);
             _moments.Reset();
         }
 

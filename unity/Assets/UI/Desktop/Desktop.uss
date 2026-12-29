@@ -6,19 +6,39 @@
 /* Texts: a size, never smaller than 14 at 1280 x 720. */
 .dt-text { margin: 0; padding: 1px 0; flex-shrink: 1; white-space: normal; }
 .dt-nowrap { white-space: nowrap; flex-shrink: 0; }
-.dt-bold { -unity-font-style: bold; }
+.dt-bold { -unity-font-style: bold; letter-spacing: -5px; }
 .dt-title { font-size: 32px; }
 .dt-lead { font-size: 21px; }
 .dt-body { font-size: 18px; }
 .dt-read { font-size: 15px; }
 .dt-small { font-size: 14px; }
 
-/* Unity makes bold from the regular font and sets the letters 7 % of the size further apart; a real bold needs about 2 %. */
-.dt-bold.dt-title { letter-spacing: -1.4px; }
-.dt-bold.dt-lead { letter-spacing: -1px; }
-.dt-bold.dt-body { letter-spacing: -0.8px; }
-.dt-bold.dt-read { letter-spacing: -0.7px; }
-.dt-bold.dt-small { letter-spacing: -0.6px; }
+/* Unity makes bold from the regular font, too light and with the letters 7 % of the size further apart. letter-spacing counts in hundredths of the size
+   (-5px: 2 % stay, as in a real bold), and an outline in the colour of the words gives them their weight. */
+.dt-bold.dt-title { -unity-text-outline-width: 1px; }
+.dt-bold.dt-lead { -unity-text-outline-width: 0.7px; }
+.dt-bold.dt-body { -unity-text-outline-width: 0.6px; }
+.dt-bold.dt-read { -unity-text-outline-width: 0.5px; }
+.dt-bold.dt-small { -unity-text-outline-width: 0.45px; }
+.dt-bold.dt-ink-zone-safe { -unity-text-outline-color: var(--zone-safe); }
+.dt-bold.dt-ink-zone-vicinity { -unity-text-outline-color: var(--zone-vicinity); }
+.dt-bold.dt-ink-zone-live { -unity-text-outline-color: var(--zone-live); }
+.dt-bold.dt-ink-zone-none { -unity-text-outline-color: var(--zone-none); }
+.dt-bold.dt-ink-accent-current { -unity-text-outline-color: var(--accent-current); }
+.dt-bold.dt-ink-accent-held { -unity-text-outline-color: var(--accent-held); }
+.dt-bold.dt-ink-fill-info { -unity-text-outline-color: var(--fill-info); }
+.dt-bold.dt-ink-fill-success { -unity-text-outline-color: var(--fill-success); }
+.dt-bold.dt-ink-fill-danger { -unity-text-outline-color: var(--fill-danger); }
+.dt-bold.dt-ink-text { -unity-text-outline-color: var(--text); }
+.dt-bold.dt-ink-text-muted { -unity-text-outline-color: var(--text-muted); }
+.dt-bold.dt-ink-panel { -unity-text-outline-color: var(--panel); }
+.dt-bold.dt-ink-field { -unity-text-outline-color: var(--field); }
+.dt-bold.dt-ink-raised { -unity-text-outline-color: var(--raised); }
+.dt-bold.dt-ink-tint { -unity-text-outline-color: var(--tint); }
+.dt-bold.dt-ink-edge { -unity-text-outline-color: var(--edge); }
+.dt-bold.dt-ink-on-fill { -unity-text-outline-color: var(--on-fill); }
+.dt-bold.dt-ink-mark-warning { -unity-text-outline-color: var(--mark-warning); }
+.dt-bold.dt-ink-mark-current { -unity-text-outline-color: var(--mark-current); }
 
 /* Layout. */
 .dt-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
@@ -50,6 +70,7 @@
     background-color: var(--field); color: var(--text); border-radius: 4px; border-width: 1px; border-bottom-width: 3px;
     border-color: var(--text-muted); padding: 1px 7px; margin: 0 6px 0 0; min-width: 24px; -unity-text-align: middle-center; -unity-font-style: bold;
     white-space: nowrap; flex-shrink: 0;
+    letter-spacing: -5px; -unity-text-outline-width: 0.45px; -unity-text-outline-color: var(--text);
 }
 .dt-key--outline { border-bottom-width: 1px; }
 
@@ -111,20 +132,22 @@
 .dt-dialog-foot { flex-shrink: 0; flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 .dt-columns { flex-direction: row; }
 .dt-control { margin-bottom: 4px; }
+.dt-control--half { width: 49%; }
+.dt-control--line { width: 98%; }
 .dt-step { margin-bottom: 1px; padding: 1px 4px; border-radius: 3px; }
 
 .dt-button {
     min-height: 44px; min-width: 120px; padding: 4px 18px; margin: 0 12px 0 0; font-size: 18px; -unity-font-style: bold;
     color: var(--text); background-color: var(--raised); border-width: 2px; border-color: var(--edge); border-radius: 6px;
-    -unity-text-align: middle-center; letter-spacing: -0.8px;
+    -unity-text-align: middle-center; letter-spacing: -5px; -unity-text-outline-width: 0.6px; -unity-text-outline-color: var(--text);
 }
-.dt-button--primary { color: var(--on-fill); background-color: var(--fill-info); border-color: var(--fill-info); }
+.dt-button--primary { color: var(--on-fill); -unity-text-outline-color: var(--on-fill); background-color: var(--fill-info); border-color: var(--fill-info); }
 .dt-button:hover { background-color: var(--tint); border-color: var(--accent-held); }
 .dt-button--primary:hover { background-color: var(--accent-held); }
 /* The focus is a thick dark frame everywhere; the padding gives way, so that nothing moves. */
 .dt-button:focus { border-width: 4px; padding: 2px 16px; border-color: var(--text); }
 /* Flat, without a fill: it cannot be pressed now, but it can be read. */
-.dt-button:disabled { opacity: 1; color: var(--text-muted); background-color: var(--panel); border-color: var(--edge); }
+.dt-button:disabled { opacity: 1; color: var(--text-muted); -unity-text-outline-color: var(--text-muted); background-color: var(--panel); border-color: var(--edge); }
 
 /* An option: a drawn box or circle with its mark, so that it is seen when it is off. */
 .dt-option {
@@ -141,6 +164,18 @@
 .dt-option-box--round { border-radius: 9px; }
 .dt-option-mark { width: 10px; height: 10px; background-color: var(--accent-held); border-radius: 1px; }
 .dt-option-box--round .dt-option-mark { border-radius: 5px; }
+
+/* A field that opens a list (DropList). The list lies over the dialog and is a .dt-panel, which gives it the light colours. */
+.dt-list-field {
+    flex-direction: row; align-items: center; min-height: 28px; min-width: 150px; margin: 0; padding: 2px 10px; background-color: var(--field);
+    border-width: 2px; border-color: var(--edge); border-radius: 4px; flex-shrink: 0;
+}
+.dt-list-field:hover { background-color: var(--tint); border-color: var(--accent-held); }
+.dt-list-field:focus { border-color: var(--text); }
+.dt-list-field > .dt-text { flex-basis: auto; }
+.dt-list-arrow { width: 10px; height: 6px; margin-left: 10px; color: var(--text); flex-shrink: 0; }
+.dt-list { position: absolute; padding: 3px; border-color: var(--edge); }
+.dt-list-row { min-height: 30px; margin: 0; padding: 2px 12px 2px 4px; flex-shrink: 0; }
 
 .dt-field { width: 180px; min-height: 40px; margin: 0 12px 0 0; }
 .dt-field > .unity-base-text-field__input {
@@ -182,7 +217,7 @@
 }
 .dt-viewfinder-spot { border-width: 1px; border-color: var(--text); opacity: 0.8; }
 .dt-viewfinder-band { background-color: var(--panel); opacity: 0.6; }
-.dt-viewfinder-text { -unity-text-outline-width: 1px; -unity-text-outline-color: var(--panel); }
+.dt-bold.dt-viewfinder-text { -unity-text-outline-width: 1px; -unity-text-outline-color: var(--panel); }
 
 /* The colours over the whole view: a violation, and the heat of a fire at the edge. */
 .dt-wash { opacity: 0; }
