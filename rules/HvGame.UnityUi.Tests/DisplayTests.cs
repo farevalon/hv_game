@@ -61,6 +61,45 @@ namespace HvGame.UnityUi.Tests
             }
         }
 
+        /// <summary>A driver without a clock: one frame at full size, measured before play, says where to begin.</summary>
+        [TestCase(2.7, 60, null, 1080)] // the maintainer's card: 370 fps
+        [TestCase(8.3, 60, null, 1080)]
+        [TestCase(8.5, 60, null, 972)]
+        [TestCase(12, 60, null, 864)]
+        [TestCase(8, 144, null, 972)] // 72 fps on a fast screen
+        [TestCase(40, 60, null, 720)] // as before: the lowest step, then up by guesses
+        [TestCase(40, 60, 864, 864)] // never down
+        [TestCase(0, 60, null, 720)]
+        [TestCase(double.NaN, 60, null, 720)]
+        public void WithoutTheGpusTimeAMeasuredFrameSaysWhereToBegin(double fullMs, double hertz, int? last, double lines)
+        {
+            var picture = new PictureScale();
+            picture.Start(1080, 1, last, hertz);
+            var before = picture.Scale;
+            var changed = picture.Begin(fullMs);
+            Assert.That(picture.Scale * 1080, Is.EqualTo(lines).Within(0.1));
+            Assert.That(changed, Is.EqualTo(picture.Scale != before));
+        }
+
+        [Test]
+        public void ABeginningThatWasTooSharpIsTakenBackAndNotTriedAgainSoon()
+        {
+            var picture = new PictureScale();
+            picture.Start(1080, 1, null);
+            Assert.That(picture.Begin(3), Is.True);
+            var t = 0.0;
+            for (; picture.Scale == 1 && t < 10; t += 1 / 30.0)
+            {
+                picture.Frame(1000 / 30.0, 0, true); // every frame is late
+            }
+            Assert.That(t, Is.LessThan(4));
+            for (; t < 50; t += 1 / 60.0)
+            {
+                picture.Frame(1000 / 60.0, 0, true);
+                Assert.That(picture.Scale, Is.LessThan(1));
+            }
+        }
+
         [Test]
         public void ThePictureHas720LinesToFullResolution()
         {

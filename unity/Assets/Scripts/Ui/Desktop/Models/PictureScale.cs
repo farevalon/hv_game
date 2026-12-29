@@ -33,6 +33,9 @@ namespace HvGame.Game
         /// <summary>Shares of late frames: uneven, bad (one second is enough to go down), and clean.</summary>
         public const double Uneven = 0.05, Bad = 0.25, Clean = 0.02;
 
+        /// <summary>A step chosen from one measured frame (<see cref="Begin"/>) may need this share of a refresh: well below the limit.</summary>
+        public const double SpareShare = 0.5;
+
         // Without vertical sync no frame waits for the screen: the mean says what is too slow.
         private const double SlowShare = 1.1;
 
@@ -98,6 +101,31 @@ namespace HvGame.Game
             (_lines, _good, _since, _blocked, _raised) = (windowLines, 0, 0, 0, false);
             _uneven = 0;
             Forget(SettleS);
+        }
+
+        /// <summary>
+        /// For a driver that does not tell the GPU's time, where the way up needs <see cref="GuessAfterS"/> for each step: a whole frame at full
+        /// resolution, drawn without waiting for the screen, took <paramref name="fullMs"/>. Goes at once to the sharpest step that stays well below
+        /// the limit, never down, and treats it as a step up: if it is too much after all, <see cref="Frame"/> takes it back. Returns true if
+        /// <see cref="Scale"/> changed. Only here: version 3's renderer measures the GPU's time itself.
+        /// </summary>
+        public bool Begin(double fullMs)
+        {
+            if (!(fullMs > 0))
+            {
+                return false;
+            }
+            var step = 0;
+            while (step < _index && fullMs * _steps[step] * _steps[step] > SpareShare * _refresh)
+            {
+                step++;
+            }
+            if (step >= _index)
+            {
+                return false;
+            }
+            Change(step, true);
+            return true;
         }
 
         /// <summary>
