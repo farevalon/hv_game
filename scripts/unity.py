@@ -557,6 +557,7 @@ def shots_command(player: Sequence[str], log: Path, folder: Path, seed: int, rel
 
 
 SHOT_SIZE = (1920, 1080)
+HEAT_SHOT_SIZE = (1209, 1080)  # heat-*: the shape of the thermographic camera's picture (ViewfinderModel)
 SHOT_LINE = re.compile(r"^\[Shots\] (\S+\.png)\s*$", re.M)
 
 
@@ -569,7 +570,7 @@ def check_shots(output: str, folder: Path, seed: int, release: str) -> list[str]
     for name in names:
         file = folder / name
         size = png_size(file) if file.is_file() else None
-        if size != SHOT_SIZE:
+        if size != (HEAT_SHOT_SIZE if name.startswith("heat-") else SHOT_SIZE):
             problems.append(f"{name}: {'missing or no PNG' if size is None else f'{size[0]} x {size[1]}'}")
     return problems
 

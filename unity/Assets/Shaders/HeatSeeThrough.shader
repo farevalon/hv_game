@@ -31,6 +31,7 @@ Shader "HvGame/HeatSeeThrough"
             #pragma vertex Vertex
             #pragma fragment Fragment
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             #include "Heat.hlsl"
 
             TEXTURE2D(_BaseMap);
@@ -74,18 +75,26 @@ Shader "HvGame/HeatSeeThrough"
                 return frac((q.x + q.y) * q.z);
             }
 
+            // The opacity that looks here as `opacity` does in version 3, which mixes colours as they are seen; this renderer mixes light. `over` and
+            // `behind` are the brightness of both as seen.
+            float SeenOpacity(float opacity, float over, float behind)
+            {
+                float3 light = SRGBToLinear(float3(over, behind, lerp(behind, over, opacity)));
+                return (light.y - light.z) / (light.y - light.x);
+            }
+
             // The grey veil of heavy rain with its streaks, the cold flakes of snow; `uv` begins at the top.
             half4 Falling(float2 uv)
             {
                 float clock = _HeatFalling.x;
                 float veil = _HeatFalling.y;
                 float streak = SAMPLE_TEXTURE2D_LOD(_HeatPatches, sampler_HeatPatches, float2(uv.x * 5.0, uv.y * 0.35 - clock * 0.5), 0).r - 0.5;
-                float3 grey = lerp(HeatColour(HeatShare(0.6 * streak)), (0.17 + 0.07 * streak).xxx, 0.8);
+                float3 grey = SRGBToLinear(lerp(LinearToSRGB(HeatColour(HeatShare(0.6 * streak))), (0.17 + 0.07 * streak).xxx, 0.8)); // colours as seen
                 float2 grid = uv * float2(34.0, 30.0) + float2(0.4 * sin(clock * 0.6), -clock * 5.0);
                 float2 cell = floor(grid);
                 float2 off = frac(grid) - 0.3 - 0.4 * float2(FlakeHash(cell + 3.7), FlakeHash(cell + 9.1));
                 float flake = _HeatFalling.z * step(0.86, FlakeHash(cell)) * (1.0 - smoothstep(0.06, 0.16, length(off)));
-                return half4(lerp(grey, HeatColour(HeatShare(-4.0)), step(veil, 0.001)), max(0.93 * veil, 0.75 * flake));
+                return half4(lerp(grey, HeatColour(HeatShare(-4.0)), step(veil, 0.001)), max(SeenOpacity(0.93 * veil, 0.2, 0.7), 0.75 * flake));
             }
 
             Varyings Vertex(Attributes input)
