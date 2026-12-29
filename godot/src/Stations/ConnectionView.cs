@@ -25,6 +25,7 @@ namespace HvGame.Stations
                         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // as the small parts of the housings
                     }
                 }
+                HeatView.Mark(node, HeatTable.Of(link), HeatTable.CoatOf(link.Look));
                 built.Root.AddChild(node);
                 if (link.Changes)
                 {

@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### The thermographic camera shows the whole site in the Godot game (T-444)
+
+- T-444: with the camera in hand the viewfinder shows every component in its real outline and temperature: transformer, switchgear, conductors, insulators, cables, fence, people, fire and the land. Differences of
+  1 to 3 K near the air temperature can be told apart. The picture writes "Shows heat, not voltage" and no temperature, and shows no fault before the station's own reading does; the readings of C06 and C12
+  stay as they were. Heavy rain hides the picture, snow leaves cold flecks in it, and the transformer gets hotter only during its oil alarm.
+
+**Claude Code usage:** usage line follows.
+
 ### Light gray panels in the Godot game (T-453)
 
 - T-453: all panels are light gray with dark text, with the same colours as the Unity desktop game (T-447): task panel, status, messages, prompt, question, inventory, summary,

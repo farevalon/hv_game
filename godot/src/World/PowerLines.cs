@@ -172,14 +172,29 @@ namespace HvGame.World
         /// <summary>Adds the line to <paramref name="mesh"/>.</summary>
         public void Draw(SceneryMesh mesh)
         {
+            DrawStill(mesh);
+            foreach (var wire in _wires)
+            {
+                mesh.Rod(wire.Points, p => Thickness(p, wire.Live ? 0.03 : 0.02), SceneryMesh.Colour(wire.Live ? _phase : WireColour));
+            }
+        }
+
+        /// <summary>Adds only the conductors, which the load current warms.</summary>
+        public void DrawPhases(SceneryMesh mesh)
+        {
+            foreach (var wire in _wires.Where(w => w.Live))
+            {
+                mesh.Rod(wire.Points, p => Thickness(p, 0.03), SceneryMesh.Colour(_phase));
+            }
+        }
+
+        /// <summary>Adds the towers and insulators.</summary>
+        public void DrawStill(SceneryMesh mesh)
+        {
             var steel = SceneryMesh.Colour(SteelColour);
             foreach (var tower in _towers)
             {
                 DrawTower(mesh, tower, steel);
-            }
-            foreach (var wire in _wires)
-            {
-                mesh.Rod(wire.Points, p => Thickness(p, wire.Live ? 0.03 : 0.02), SceneryMesh.Colour(wire.Live ? _phase : WireColour));
             }
             foreach (var s in _strings)
             {

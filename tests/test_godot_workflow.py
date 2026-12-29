@@ -204,6 +204,7 @@ def test_ci_shows_every_weather(flow):
     run = next(run for run in runs(flow, "godot-test") if "--weather=$weather" in run)
     shown = re.search(r"for weather in ([\w ]+);", run).group(1).split()
     assert shown == [weather.id for weather in load_pool(POOL_PATH).weather]
+    assert run.count("--heat-views") == 2  # T-444: the thermographic camera in each of them
     assert "--eruption" in run  # one more run: the look of the later weather "volcanic ash" (T-451)
     assert "SHADER" in run and f"--runs {len(shown) + 1} " in run
 
@@ -229,12 +230,23 @@ def test_ci_shows_the_looks_of_t372(flow):
     for flag, case in (("--fall-views", "C09"), ("--look-views", "C10")):
         seed = int(re.search(rf'"\$seed" = (\d+) \]; then views="{flag}[ "]', stations).group(1))
         assert select_run(pool, seed, None)[0][0].id == case
-    seed = int(re.search(r'"\$seed" = (\d+) \]; then views="--burn-views"', stations).group(1))  # T-378
+    seed = int(re.search(r'"\$seed" = (\d+) \]; then views="--burn-views[ "]', stations).group(1))  # T-378
     assert "C11" in [case.id for case in select_run(pool, seed, None)[0]]
     code = (ROOT / "godot" / "src" / "MainViews.cs").read_text(encoding="utf-8")
     code += (ROOT / "godot" / "src" / "Main.cs").read_text(encoding="utf-8")
     for name in ("kiosk", "fallen-first-person", "fall-ladder", "outage", "burning-first-person"):
         assert f'"{name}"' in code or f'"-{name}.png"' in code, name
+
+
+def test_ci_shows_the_heat_of_stations_people_and_fire(flow):
+    # T-444: the thermographic camera's picture of C12, C11, C10 and C02 in runs of the whole pool.
+    stations = next(r for r in runs(flow, "godot-test") if "$views" in r)
+    pool = load_pool(POOL_PATH)
+    seeds = [int(s) for s in re.findall(r'"\$seed" = (\d+) \]; then views="[^"]*--heat-views', stations)]
+    shown = re.findall(r"\b(\d+)-heat-(C\d+)", stations)
+    assert {case for _, case in shown} == {"C12", "C11", "C10", "C02"}
+    for seed, case in shown:
+        assert int(seed) in seeds and case in [c.id for c in select_run(pool, int(seed), None)[0]]
 
 
 def test_ci_shows_how_the_switches_are_connected(flow):

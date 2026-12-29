@@ -34,6 +34,7 @@ namespace HvGame.World
                 var node = Make(part);
                 node.Position = new Vector3((float)part.X, (float)part.Y, (float)part.Z);
                 node.RotationDegrees = new Vector3(0, (float)part.YawDeg, 0);
+                HeatView.Mark(node, HeatTable.Of(plan, part), HeatTable.CoatOf(new Look(part.Surface, part.Colour)));
                 (part.Kind == SitePartKind.Route ? line : root).AddChild(node);
                 if (part.Kind is SitePartKind.Ground or SitePartKind.Paving or SitePartKind.Route)
                 {
@@ -69,14 +70,19 @@ namespace HvGame.World
             var steel = plan.Tank;
             foreach (var d in !EquipmentDetails.Shown ? System.Array.Empty<EquipmentDetails.Box>() : EquipmentDetails.Tank(new Look(steel.Surface, steel.Colour), steel.X, steel.Y, steel.Z, steel.W, steel.H, steel.D, plan.OnTank()))
             {
-                root.AddChild(Shapes.Detail(d));
+                var detail = Shapes.Detail(d);
+                HeatView.Mark(detail, HeatTable.OnTank(steel, d.Y, d.Look.Surface == Surface.Plain && d.Look != EquipmentDetails.Gap), HeatTable.CoatOf(d.Look));
+                root.AddChild(detail);
             }
-            root.AddChild(Shapes.Contact(plan.Feet()));
+            var shade = Shapes.Contact(plan.Feet());
+            HeatView.Mark(shade, default);
+            root.AddChild(shade);
             foreach (var sign in plan.Signs) // no colliders: the aim and the player meet what carries the sign
             {
                 var node = Shapes.Sign(sign.Text, sign.W, sign.H, sign.Warning);
                 node.Position = new Vector3((float)sign.X, (float)sign.Y, (float)sign.Z);
                 node.RotationDegrees = new Vector3(0, (float)sign.YawDeg, 0);
+                HeatView.Mark(node, HeatTable.Of(plan, sign));
                 if (sign.Mount == SignMount.GateLeaf)
                 {
                     node.AddChild(new MeshInstance3D // seen from inside: bare metal, not a blank white board
@@ -98,6 +104,7 @@ namespace HvGame.World
                 }
                 model.Position = new Vector3((float)prop.X, 0, (float)prop.Z);
                 model.RotationDegrees = new Vector3(0, (float)prop.YawDeg, 0);
+                HeatView.Mark(model, new HeatMark(HeatKind.Unloaded));
                 root.AddChild(model);
             }
             return root;

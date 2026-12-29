@@ -63,6 +63,9 @@ namespace HvGame.Run
         /// <summary>The volcano on the horizon, behind the towers (T-451).</summary>
         public VolcanoView Volcano { get; private set; } = null!;
 
+        /// <summary>What the thermographic camera shows of the whole site (T-444).</summary>
+        public HeatView Heat { get; private set; } = null!;
+
         /// <summary>The effects of the rules' events in the scene (T-372).</summary>
         public WorldEffects Effects { get; private set; } = null!;
 
@@ -77,8 +80,11 @@ namespace HvGame.Run
         {
             var world = new WorldRoot { Name = "World", Run = run, Look = look ?? WeatherLook.Of(run.Game.Weather?.Id) };
             world.AddEnvironment();
+            world.Heat = HeatView.For(look?.Id ?? run.Game.Weather?.Id);
+            world.Heat.Falls = () => !run.Game.WeatherStopped;
             var site = SiteBuilder.Build(run.Site, out world._tank);
             CableView.Add(site, CableRoutes.For(run.Site, run.RouteStations));
+            world.Heat.Bake(site); // before the meshes are joined
             var joined = StaticMeshes.Merge(site);
             world.RouteLine = site.GetNode<Node3D>(SiteBuilder.RouteLine);
             joined += StaticMeshes.Merge(world.RouteLine);
@@ -86,13 +92,14 @@ namespace HvGame.Run
             world.AddChild(site);
             world.Surroundings = SurroundingsView.Build(run.Site);
             world.AddChild(world.Surroundings);
+            world.Heat.AddLand(run.Site, world.Surroundings, world.Look);
             for (var i = 0; i < run.RouteStations.Count; i++)
             {
                 var plan = run.RouteStations[i];
                 var built = plan != null ? StationBuilder.Build(plan, i) : null;
                 if (built != null)
                 {
-                    joined += StationMeshes.Finish(built);
+                    joined += StationMeshes.Finish(built, world.Heat);
                     world.AddChild(built.Root);
                 }
                 world._stations.Add(built);
@@ -113,6 +120,7 @@ namespace HvGame.Run
             world.Wire();
             world.Effects = WorldEffects.For(world);
             world.AddChild(world.Effects);
+            world.AddChild(world.Heat);
             return world;
         }
 
@@ -162,9 +170,15 @@ namespace HvGame.Run
                 }
                 var (pose, fov, aspect) = Player.Looks;
                 (double, double, double) V(Vector3 v) => (v.X, v.Y, v.Z);
-                return ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(pose.Origin),
+                var view = ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(pose.Origin),
                     V(pose.Basis.X), V(pose.Basis.Y), V(-pose.Basis.Z), fov, aspect));
+                if (view != null)
+                {
+                    Heat.Look(pose, fov, aspect, ViewfinderModel.OwnScale(view));
+                }
+                return view;
             };
+            ui.HeatPicture = () => IsInstanceValid(this) && IsInsideTree() && Heat.Picture is { } picture ? (picture, Heat.Veiled) : null;
             void SetView(ViewMode view) => Actions.View = Actions.AllowThirdPerson ? view : ViewMode.First;
             SetView(ui.Settings.View); // the stored choice; V and the options change it (T-370)
             Actions.ViewToggled += view => ui.Settings.View = view;
@@ -183,7 +197,11 @@ namespace HvGame.Run
         }
 
         /// <summary>The renderer's settings belong to the window, so they wait until the world is in the tree.</summary>
-        public override void _Ready() => SetQuality(_quality);
+        public override void _Ready()
+        {
+            Heat.AddLiving(_stations.OfType<BuiltStation>());
+            SetQuality(_quality);
+        }
 
         /// <summary>The ground of the weather, and what falls until it stops at a station (T-434).</summary>
         private void AddWeather(Node3D site)
@@ -230,6 +248,7 @@ namespace HvGame.Run
         {
             var kiosk = Run.Game.EmergencyIndex >= 0 ? _stations[Run.Game.EmergencyIndex] : null;
             kiosk?.SetEmergencySmoke(on && effect == "smoke");
+            Heat.Overheated = on && effect == "overheat";
             if (_tank?.MaterialOverride is StandardMaterial3D tank)
             {
                 var glow = on && effect == "overheat";
@@ -298,6 +317,7 @@ namespace HvGame.Run
                     XrSession.Apply(level, GetViewport(), _environment);
                 }
                 Surroundings.Show(level);
+                Heat.Show(level);
                 Precipitation?.Show(GraphicsQuality.Of(level).Drops);
                 Volcano.Show(GraphicsQuality.Of(level).Drops / 100);
                 WetGround?.UseMaps(Materials.HasNormalMaps, Materials.HasRoughnessMaps);

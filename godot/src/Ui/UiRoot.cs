@@ -125,6 +125,9 @@ namespace HvGame.Ui
         /// <summary>What the thermographic camera in hand shows (<see cref="ViewfinderModel.Of"/>), or null without it.</summary>
         public Func<ViewfinderView?>? Viewfinder { get; set; }
 
+        /// <summary>The camera's picture of the whole site (T-444) and whether falling rain hides it, or null without a world.</summary>
+        public Func<(Texture2D Picture, bool Veiled)?>? HeatPicture { get; set; }
+
         /// <summary>What the player aims at (the rules' hit, or null), whether it is the SCADA screen, and the feet x/z.</summary>
         public Func<(Hit? Hit, bool Screen, double X, double Z)?>? Aim { get; set; }
 
@@ -296,7 +299,7 @@ namespace HvGame.Ui
             }
             _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
             _message.Show(flow.MessageShown);
-            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null, ViewfinderModel.OnlyDifferences(game)); // main.js:789
+            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null, ViewfinderModel.OnlyDifferences(game), HeatPicture?.Invoke()); // main.js:789
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
             _tasks.Visible = inPlay && flow.TaskPanelOn && !game.Finished; // and the task panel on finished

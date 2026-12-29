@@ -297,6 +297,10 @@ namespace HvGame
             {
                 await ConnectionViews(file, world, Frames);
             }
+            if (OS.GetCmdlineUserArgs().Contains("--heat-views"))
+            {
+                await HeatViews(file, world, Frames);
+            }
             if (looks)
             {
                 world.Effects.Outage.Start(world); // last: it stays dark
@@ -331,7 +335,7 @@ namespace HvGame
                 ("fence-east", s => s.Mount == HvGame.World.SignMount.Fence && s.X > half - 1 && s.X < half),
             };
             var player = GetViewport().GetCamera3D();
-            var camera = new Camera3D { Fov = 50 };
+            var camera = HvGame.World.HeatView.Leave(new Camera3D { Fov = 50 });
             AddChild(camera);
             Ui.Visible = false;
             camera.MakeCurrent();

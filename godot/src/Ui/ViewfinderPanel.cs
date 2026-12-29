@@ -28,6 +28,8 @@ namespace HvGame.Ui
         private ImageTexture? _heat;
         private ViewfinderView? _view;
         private bool _differences;
+        private (Texture2D Picture, bool Veiled)? _site;
+        private ImageTexture? _joints;
 
         /// <summary>The panel, hidden until <see cref="Show(ViewfinderView, bool)"/> gets a view.</summary>
         public ViewfinderPanel()
@@ -42,9 +44,11 @@ namespace HvGame.Ui
             AddChild(frame);
         }
 
-        /// <summary>Shows <paramref name="view"/>, or hides the viewfinder for null; <paramref name="differences"/>: without temperatures (<see cref="ViewfinderModel.OnlyDifferences"/>).</summary>
-        public void Show(ViewfinderView? view, bool differences = false)
+        /// <summary>Shows <paramref name="view"/>, or hides the viewfinder for null; <paramref name="differences"/>: without temperatures (<see cref="ViewfinderModel.OnlyDifferences"/>); <paramref name="site"/>: the picture
+        /// of the whole site (T-444), without which the joints lie on an even background.</summary>
+        public void Show(ViewfinderView? view, bool differences = false, (Texture2D Picture, bool Veiled)? site = null)
         {
+            _site = site;
             _differences = differences;
             _view = view;
             Visible = view != null;
@@ -57,21 +61,33 @@ namespace HvGame.Ui
             Size = new Vector2(height * ViewfinderModel.Width / ViewfinderModel.Height, height);
             Position = Alone ? (parent - Size) / 2 : new Vector2(parent.X - Size.X - UiTheme.SpaceM - Frame, Math.Max(Frame, parent.Y - AboveMessages - height));
             var (w, h) = ViewfinderModel.Cells;
-            var image = Image.CreateFromData(w, h, false, Image.Format.Rgb8, ViewfinderModel.HeatMap(view));
-            if (_heat == null)
+            if (site == null)
             {
-                _heat = ImageTexture.CreateFromImage(image);
+                Paint(ref _heat, Image.CreateFromData(w, h, false, Image.Format.Rgb8, ViewfinderModel.HeatMap(view)));
             }
-            else
+            else if (ViewfinderModel.ShowsJoint(view))
             {
-                _heat.Update(image);
+                Paint(ref _joints, Image.CreateFromData(w, h, false, Image.Format.Rgba8, ViewfinderModel.Joints(view)));
             }
             QueueRedraw();
         }
 
+        private static void Paint(ref ImageTexture? texture, Image image)
+        {
+            if (texture == null)
+            {
+                texture = ImageTexture.CreateFromImage(image);
+            }
+            else
+            {
+                texture.Update(image);
+            }
+            image.Dispose();
+        }
+
         public override void _Draw()
         {
-            if (_view == null || _heat == null)
+            if (_view == null || (_site == null && _heat == null))
             {
                 return;
             }
@@ -82,9 +98,18 @@ namespace HvGame.Ui
             var k = Size.Y / h;
             DrawSetTransform(Vector2.Zero, 0, new Vector2(k, k)); // canvas pixels of hud.js from here on
             DrawRect(new Rect2(0, 0, w, h), UiTheme.Token("panel"));
-            DrawTextureRect(_heat, new Rect2(0, 0, imageW, h), false);
-            DrawRect(new Rect2(imageW / 2 - 14, h / 2f - 14, 28, 28), UiTheme.Token("text", 0.8), false, 2); // spot meter
-            var lines = _differences ? ViewfinderModel.Differences(_view, Measure) : ViewfinderModel.Lines(_view, Measure);
+            DrawTextureRect(_site?.Picture ?? _heat, new Rect2(0, 0, imageW, h), false);
+            var measures = _site == null || ViewfinderModel.ShowsJoint(_view);
+            if (_site != null && measures)
+            {
+                DrawTextureRect(_joints, new Rect2(0, 0, imageW, h), false);
+            }
+            if (measures)
+            {
+                DrawRect(new Rect2(imageW / 2 - 14, h / 2f - 14, 28, 28), UiTheme.Token("text", 0.8), false, 2); // spot meter
+            }
+            var lines = !measures ? ViewfinderModel.SiteLines(_view, _site?.Veiled == true)
+                : _differences ? ViewfinderModel.Differences(_view, Measure) : ViewfinderModel.Lines(_view, Measure);
             if (lines.Any(l => l.Row))
             {
                 DrawRect(new Rect2(0, h - 36 - Thermal.ReadoutFontPx - 4, imageW, Thermal.ReadoutFontPx + 10), UiTheme.Token("panel", 0.6));

@@ -312,6 +312,22 @@ namespace HvGame.Player
             }
         }
 
+        /// <summary>Adds a copy of each mesh in the same pose that only the thermographic camera sees (T-444).</summary>
+        public void AddTwins(Func<WorkerFinish, Material> look)
+        {
+            foreach (var mesh in All<MeshInstance3D>(Root).Where(m => m.Mesh != null).ToList())
+            {
+                var twin = HeatView.Shown(mesh.Mesh, null);
+                (twin.Transform, twin.Skin, twin.Skeleton) = (mesh.Transform, mesh.Skin, mesh.Skeleton); // the path counts from the same parent
+                for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    var own = mesh.GetSurfaceOverrideMaterial(i);
+                    twin.SetSurfaceOverrideMaterial(i, look(_paint.FirstOrDefault(p => p.Material == own)?.Finish ?? WorkerFinish.Cloth));
+                }
+                mesh.GetParent().AddChild(twin);
+            }
+        }
+
         /// <summary>The skeleton's bone of each joint of the body's mesh.</summary>
         public Func<int, int> BoneOfJoint()
         {

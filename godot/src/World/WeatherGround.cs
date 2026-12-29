@@ -58,7 +58,7 @@ namespace HvGame.World
 
         private void Walk(Node node)
         {
-            if (node is MeshInstance3D mesh)
+            if (node is MeshInstance3D { Layers: not HeatView.Layer } mesh)
             {
                 GroundKind? kind = Materials.SurfaceOf(mesh.MaterialOverride) switch
                 {

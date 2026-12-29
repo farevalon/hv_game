@@ -33,8 +33,9 @@ namespace HvGame.World
     /// <param name="RoughnessMaps">Gloss that varies over a surface.</param>
     /// <param name="Ssao">Screen-space shading in corners, on top of the rims every level has.</param>
     /// <param name="Drops">Raindrops or snowflakes around the camera, in a weather that has them.</param>
+    /// <param name="HeatRows">Rows of the thermographic camera's picture, drawn only while the camera is in hand.</param>
     public sealed record GraphicsQuality(double Scale, int Msaa, bool Shadows, int ShadowMap, int ShadowSamples, int ShadowSplits,
-        double ShadowDistanceM, bool NormalMaps, bool RoughnessMaps, bool Ssao, int Drops)
+        double ShadowDistanceM, bool NormalMaps, bool RoughnessMaps, bool Ssao, int Drops, int HeatRows)
     {
         /// <summary>Models may be this many pixels off their full shape (Godot's mesh LOD threshold): coarser people on low.</summary>
         public double LodPixels => Scale < 1 ? 5 : 1;
@@ -49,9 +50,9 @@ namespace HvGame.World
 
         private static readonly IReadOnlyDictionary<QualityLevel, GraphicsQuality> Levels = new Dictionary<QualityLevel, GraphicsQuality>
         {
-            [QualityLevel.Low] = new(0.7, 1, false, 2048, 1, 1, 20, false, false, false, 2200),
-            [QualityLevel.Medium] = new(1, 2, true, 2048, 5, 1, 26, true, false, false, 5000),
-            [QualityLevel.High] = new(1, 4, true, 4096, 13, 2, 45, true, true, true, 9000),
+            [QualityLevel.Low] = new(0.7, 1, false, 2048, 1, 1, 20, false, false, false, 2200, 180),
+            [QualityLevel.Medium] = new(1, 2, true, 2048, 5, 1, 26, true, false, false, 5000, 270),
+            [QualityLevel.High] = new(1, 4, true, 4096, 13, 2, 45, true, true, true, 9000, 360),
         };
 
         /// <summary>The settings of <paramref name="level"/>.</summary>
