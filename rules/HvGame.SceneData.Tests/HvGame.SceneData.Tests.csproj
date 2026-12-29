@@ -34,6 +34,8 @@
     <Compile Include="../../unity/Assets/Scripts/Run/SceneRun.cs" Link="Game/SceneRun.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/WorldAxes.cs" Link="Game/WorldAxes.cs" />
     <Compile Include="../../unity/Assets/Tests/EditMode/ScenePlayer.cs" Link="Game/ScenePlayer.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Scene/SceneQuality.cs" Link="Game/SceneQuality.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Ui/Desktop/Models/GraphicsChoice.cs" Link="Game/GraphicsChoice.cs" />
     <Compile Include="../../unity/Assets/Scripts/Shots/ShotPlan.cs" Link="Game/ShotPlan.cs" />
     <Compile Include="../../unity/Assets/Scripts/Site/PartMesh.cs" Link="Game/PartMesh.cs" />
     <Compile Include="../../unity/Assets/Scripts/Site/SiteDimensions.cs" Link="Game/SiteDimensions.cs" />
