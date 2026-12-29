@@ -169,6 +169,7 @@ namespace HvGame.World
                 Set("eaves", new Vector4(min.X - 0.5f, min.Z - 0.5f, max.X + 0.5f, max.Z + 0.5f));
                 Set("eaves_y", max.Y + Surroundings.RoofThickM);
                 Set("eaves_m", (float)(cover.Ash > 0 ? GroundCover.EavesAshM : GroundCover.EavesSnowM));
+                Set("eaves_tone", new Vector2((float)GroundCover.EavesTone.Upper, (float)GroundCover.EavesTone.Lower));
             }
             var (r, g, b) = cover.Ash > 0 ? GroundCover.AshColour : GroundCover.SnowColour; // never both
             Set("cover_colour", new Vector3((float)r, (float)g, (float)b));
@@ -242,6 +243,7 @@ namespace HvGame.World
             uniform vec4 eaves = vec4(0.0); // the roof of the building outside: its area, height, and how far the cover hangs over its edge
             uniform float eaves_y = 0.0;
             uniform float eaves_m = 0.0;
+            uniform vec2 eaves_tone = vec2(1.0);
             uniform vec3 cover_colour = vec3(0.6); // of the snow or the ash
             uniform vec3 clear[8];
             uniform float edge_m = 0.6;
@@ -307,11 +309,14 @@ namespace HvGame.World
                 // The patches' picture repeats every tile: far away on the meadow that would show as rows, so a larger, turned one shifts them there.
                 float outside = smoothstep(11.0, 14.0, max(abs(at.x), abs(at.z)));
                 float wide = outside * (texture(patches, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at.xz / (tile_m * 3.3)).r - 0.5);
-                // The building's roof: covered as a whole, with an uneven rim over its edge.
+                // The building's roof: covered as a whole, with a calm rim in long waves over its edge, shaded towards its lower end.
                 float roof = 0.0;
+                float tone = 1.0;
                 if (eaves_m > 0.0 && at.x > eaves.x && at.z > eaves.y && at.x < eaves.z && at.z < eaves.w) {
-                    float hang = eaves_m * (0.55 + 0.9 * texture(patches, vec2((at.x + at.z) / 2.3, 0.37)).r);
-                    roof = 1.0 - smoothstep(hang - 0.02, hang, eaves_y - at.y);
+                    float hang = eaves_m * (0.65 + 0.35 * textureLod(patches, vec2((at.x + at.z) / 9.0, 0.37), 3.0).r);
+                    float below = eaves_y - at.y;
+                    roof = 1.0 - smoothstep(hang - 0.012, hang, below);
+                    tone = mix(1.0, mix(eaves_tone.x, eaves_tone.y, smoothstep(0.2, 1.0, below / hang)), roof);
                 }
 
                 // Snow: thin, so that the ground shows through in patches; walkways and working places are cleared.
@@ -322,7 +327,7 @@ namespace HvGame.World
                     float edge = 1.0 - here;
                     cover = smoothstep(edge - 0.12, edge + 0.16, place) * smoothstep(0.35, 0.8, up) * (1.0 - cleared_at(at.xz, small));
                     cover = max(card > 0.5 ? 0.92 * leaves : cover, roof);
-                    base = mix(base, cover_colour * (0.93 + 0.07 * small), cover * 0.96);
+                    base = mix(base, cover_colour * tone * (0.93 + 0.07 * small), cover * 0.96);
                     rough = mix(rough, 0.9, cover);
                 }
 
@@ -332,7 +337,7 @@ namespace HvGame.World
                 if (dust > 0.0) {
                     film = dust * (0.78 + 0.3 * large + 0.14 * (small - 0.5) + 0.2 * wide) * smoothstep(0.3, 0.85, up) * (1.0 - cleared_at(at.xz, small));
                     film = max(card > 0.5 ? dust * 0.95 * leaves : film, roof * dust);
-                    base = mix(base, cover_colour * (0.93 + 0.14 * small), min(film, 0.9));
+                    base = mix(base, cover_colour * tone * (0.93 + 0.14 * small), min(film, 0.9));
                     rough = mix(rough, 0.9, film);
                 }
 
