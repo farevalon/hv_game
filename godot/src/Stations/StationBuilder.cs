@@ -102,6 +102,7 @@ namespace HvGame.Stations
                 if (effect.Special == StationPlan.ShowThermogram && node.GetNodeOrNull<MeshInstance3D>("Mesh") is { } plane)
                 {
                     plane.MaterialOverride = StationBuilder.ThermogramMaterial();
+                    plane.AddChild(HeatView.Shown(plane.Mesh, StationBuilder.ThermogramMaterial(own: true))); // the same reading through the camera
                 }
             }
         }
@@ -183,6 +184,7 @@ namespace HvGame.Stations
                     node.AddToGroup(StaticMeshes.Moving); // it blinks
                 }
                 node.Visible = part.Visible;
+                HeatView.Mark(node, HeatTable.Of(plan, part), HeatTable.CoatOf(part.Look));
                 if (part.IsObstacle)
                 {
                     // A hidden solid (C05's full-size panel body) pulls the camera in but lets the aim through.
@@ -380,6 +382,7 @@ namespace HvGame.Stations
             {
                 var node = Shapes.Box(piece.Name, piece.W, piece.H, piece.D, Materials.For(piece.Look));
                 node.Position = new Vector3((float)piece.X, (float)piece.Y, 0);
+                HeatView.Mark(node, HeatTable.Material(piece.Look), HeatTable.CoatOf(piece.Look));
                 frame.AddChild(node);
             }
             return holder;
@@ -388,9 +391,9 @@ namespace HvGame.Stations
         /// <summary>
         /// The C06 thermogram (stations.js:252 <c>drawThermogram</c>, simplified): the rules' heat map
         /// (<see cref="Thermal.TemperatureAt"/>) in the iron palette (<see cref="Thermal.IronColour"/>), unshaded and, as a display,
-        /// in exactly these colours (v1: <c>toneMapped: false</c>).
+        /// in exactly these colours (v1: <c>toneMapped: false</c>); <paramref name="own"/>: for the camera's own picture, which has no tone mapping.
         /// </summary>
-        internal static StandardMaterial3D ThermogramMaterial()
+        internal static StandardMaterial3D ThermogramMaterial(bool own = false)
         {
             const int w = 96, h = 160;
             var image = Image.CreateEmpty(w, h, false, Image.Format.Rgb8);
@@ -401,7 +404,7 @@ namespace HvGame.Stations
                 {
                     var c = Thermal.TemperatureAt((x + 0.5) / w, (y + 0.5) / h);
                     var rgb = Thermal.IronColour(t.Norm(c));
-                    image.SetPixel(x, y, Materials.Displayed((uint)(rgb[0] << 16 | rgb[1] << 8 | rgb[2])));
+                    image.SetPixel(x, y, own ? Color.Color8((byte)rgb[0], (byte)rgb[1], (byte)rgb[2]) : Materials.Displayed((uint)(rgb[0] << 16 | rgb[1] << 8 | rgb[2])));
                 }
             }
             return new StandardMaterial3D

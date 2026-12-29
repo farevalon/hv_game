@@ -107,7 +107,7 @@ namespace HvGame.Xr
             actions.View = ViewMode.First;
             var rig = new XrRig { Name = "XrRig", _actions = actions };
             rig.AddChild(rig._origin = new XROrigin3D { Name = "Origin", Current = true });
-            rig._origin.AddChild(rig._camera = new XRCamera3D { Name = "Head", Current = true, Near = 0.05f, Far = 260 });
+            rig._origin.AddChild(rig._camera = HvGame.World.HeatView.Leave(new XRCamera3D { Name = "Head", Current = true, Near = 0.05f, Far = 260 }));
             XRController3D Hand(string name, string tracker, string pose)
             {
                 var hand = new XRController3D { Name = name, Tracker = tracker, Pose = pose };

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Godot;
 using HvGame.Player;
 using HvGame.Stations;
+using HvGame.Ui;
 using HvGame.World;
 
 namespace HvGame.Run
@@ -57,10 +58,27 @@ namespace HvGame.Run
                 world.Actions.PlaceAt(plan!);
                 await run.View(plan!.Case.Id, SettleS);
             }
+            run.HoldCamera(true); // the thermographic camera draws a second picture (T-444)
+            await run.View("camera in hand", SettleS);
+            run.HoldCamera(false);
             if (combinations.Count > 0)
             {
                 await run.Compare(combinations, view);
             }
+        }
+
+        private void HoldCamera(bool on)
+        {
+            var game = _world.Run.Game;
+            if (on)
+            {
+                game.Equipped.Add(ViewfinderModel.Tool);
+            }
+            else
+            {
+                game.Equipped.Remove(ViewfinderModel.Tool);
+            }
+            game.Held = on ? ViewfinderModel.Tool : null;
         }
 
         private async Task Compare(IReadOnlyList<IReadOnlyList<string>> combinations, string? view)
@@ -86,6 +104,11 @@ namespace HvGame.Run
                     {
                         Go(view);
                     }
+                }
+                if (off.Contains("heat"))
+                {
+                    HoldCamera(true);
+                    await View($"{name}, camera in hand", ShortSettleS); // what the next line compares with
                 }
                 foreach (var feature in off)
                 {
@@ -175,6 +198,9 @@ namespace HvGame.Run
                         storm.Van.Visible = false;
                     }
                     break;
+                case "heat": // the thermographic camera's picture of the site (T-444)
+                    _world.Heat.Enabled = false;
+                    break;
                 case "scale":
                     viewport.Scaling3DScale = 0.7f * (float)q.Scale;
                     break;
@@ -191,6 +217,11 @@ namespace HvGame.Run
         private void Restore()
         {
             EquipmentDetails.Shown = true;
+            if (!_world.Heat.Enabled)
+            {
+                _world.Heat.Enabled = true;
+                HoldCamera(false);
+            }
             _world.SetQuality(_quality);
             var environment = _world.Environment;
             environment.ReflectedLightSource = Godot.Environment.ReflectionSource.Sky;

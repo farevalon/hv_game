@@ -131,7 +131,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
           mkdir -p godot/build/screenshots
-          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
             -- --sign-views --look-views --fall-views --connection-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
           grep -E "^\[World\] seed" godot/build/screenshots/log.txt
           ls -la godot/build/screenshots
@@ -153,10 +153,10 @@ jobs:
           for seed in 1 2 4 9 12 20; do
             views=""
             if [ "$seed" = 2 ]; then views="--fall-views"; fi # T-372: C09's ladder
-            if [ "$seed" = 9 ]; then views="--burn-views"; fi # T-378: C11's fire
-            if [ "$seed" = 20 ]; then views="--look-views --connection-views"; fi # T-372: C10's casualty; T-386: C10, C02
-            if [ "$seed" = 4 ]; then views="--connection-views"; fi # T-386: C12
-            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+            if [ "$seed" = 9 ]; then views="--burn-views --heat-views"; fi # T-378: C11's fire; T-444: its heat
+            if [ "$seed" = 20 ]; then views="--look-views --connection-views --heat-views"; fi # T-372: C10's casualty; T-386: C10, C02
+            if [ "$seed" = 4 ]; then views="--connection-views --heat-views"; fi # T-386, T-444: C12
+            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
               -- --release= --seed=$seed $views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
             test -s "godot/build/screenshots/pool-$seed-station.png"
           done
@@ -166,6 +166,8 @@ jobs:
           test -s godot/build/screenshots/pool-20-connect-C02-open.png
           test -s godot/build/screenshots/pool-20-connect-C10.png
           test -s godot/build/screenshots/pool-4-connect-C12-back.png
+          for id in 4-heat-C12 9-heat-C11 20-heat-C10 20-heat-C02 4-heat-screen-transformer; do test -s "godot/build/screenshots/pool-$id.png"; done # T-444
+          if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-pool.txt; then exit 1; fi
           uv run python scripts/godot.py exit-log --runs 6 godot/build/screenshots/log-pool.txt
       # T-434: the same view of the site and of the first station in each weather. A shader that does not compile is an ERROR line.
       - name: Screenshots of every weather
@@ -174,14 +176,15 @@ jobs:
         run: |
           mkdir -p godot/build/screenshots
           for weather in normal haze heavy_rain thunderstorm extreme_heat snow; do
-            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
-              -- --seed=42 --weather=$weather --volcano-view --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/weather-$weather.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
+            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
+              -- --seed=42 --weather=$weather --volcano-view --heat-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/weather-$weather.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
             test -s "godot/build/screenshots/weather-$weather-station.png"
             test -s "godot/build/screenshots/weather-$weather-volcano.png" # T-451
+            test -s "godot/build/screenshots/weather-$weather-heat-transformer.png" # T-444
           done
           # The eruption of the later weather "volcanic ash" (T-456).
-          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
-            -- --seed=42 --weather=normal --eruption --volcano-view --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/eruption.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
+            -- --seed=42 --weather=normal --eruption --volcano-view --heat-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/eruption.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
           test -s godot/build/screenshots/eruption-volcano-near.png
           if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-weather.txt; then exit 1; fi
           uv run python scripts/godot.py exit-log --runs 7 godot/build/screenshots/log-weather.txt
@@ -191,7 +194,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p godot/build/screenshots
-          timeout 300 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --rendering-driver opengl3 \
+          timeout 300 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
             -- --release= --seed=2 --text-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/full-hd.png" 2>&1 | tee godot/build/screenshots/log-text.txt
           for name in danger warning question answer summary; do
             test -s "godot/build/screenshots/full-hd-text-$name.png"
