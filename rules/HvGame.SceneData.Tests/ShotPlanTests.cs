@@ -41,6 +41,26 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>T-422: the pictures of the worker name items of the pool, and the cameras are before and beside them.</summary>
+        [Test]
+        public void TheWorkerIsSeenWithEquipmentAndTools()
+        {
+            var plan = Plan(0);
+            var shots = ShotPlan.Of(plan).Where(s => s.Worker != null).ToList();
+            var items = plan.Game.Pool.Items.Select(i => i.Id).ToHashSet();
+            Assert.That(shots.SelectMany(s => s.Worker!.Worn.Append(s.Worker.Held)).OfType<string>().Distinct(), Is.SubsetOf(items));
+            var stick = shots.First(s => s.Name == "worker-stick-front").Worker!;
+            Assert.That((stick.Held, stick.Worn), Is.EqualTo(("hv_detector", plan.Game.Pool.Voltages["hv24"].RequiredPpe)));
+            Assert.That(shots.Count(s => s.First), Is.EqualTo(4));
+            Assert.That(shots.Count(s => s.Worker!.Burns != null), Is.EqualTo(1));
+            Assert.That(BurnLook.Fold(shots.Last().Worker!.Burns!.Value), Is.EqualTo(1), "the hands are over the face");
+            foreach (var shot in shots.Where(s => s.Name.EndsWith("-front")))
+            {
+                var (dx, dz) = (shot.Free!.Value.From.X - shot.X, shot.Free.Value.From.Z - shot.Z);
+                Assert.That((dx * Math.Sin(shot.Yaw) + dz * Math.Cos(shot.Yaw)) / Math.Sqrt(dx * dx + dz * dz), Is.EqualTo(1).Within(1e-6), shot.Name);
+            }
+        }
+
         [Test]
         public void ThePlayerLooksAtTheStationAsInVersion3()
         {

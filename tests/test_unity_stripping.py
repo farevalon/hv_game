@@ -327,7 +327,7 @@ def test_worker_materials_have_their_keywords() -> None:
 
 def test_only_a_run_on_the_scene_data_dresses_the_worker() -> None:
     runner = (ASSETS / "Scripts" / "Run" / "GameRunner.cs").read_text(encoding="utf-8")
-    assert re.search(r"if \(plan\.Scene != null\)\s*\{\s*WorkerView\.Attach\(", runner), (
+    assert re.search(r"if \(plan\.Scene != null\)\s*\{[^}]*WorkerView\.Attach\(", runner), (
         "version 2's worker stays as it is"
     )
     assert runner.count("WorkerView.Attach") == 1

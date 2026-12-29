@@ -21,19 +21,8 @@ namespace HvGame.Game
     [DefaultExecutionOrder(50)]
     public sealed class WorkerView : MonoBehaviour
     {
-        private sealed class Part
-        {
-            public Part(SkinnedMeshRenderer skin, WorkerMeshes.Rounded mesh, bool onHead) => (Skin, Mesh, OnHead) = (skin, mesh, onHead);
-
-            public SkinnedMeshRenderer Skin { get; }
-
-            public WorkerMeshes.Rounded Mesh { get; }
-
-            public bool OnHead { get; }
-        }
-
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
-        private readonly List<Part> _parts = new List<Part>();
+        private IReadOnlyList<WorkerMeshes.Part> _parts = Array.Empty<WorkerMeshes.Part>();
         private readonly WorkerBlend _blend = new WorkerBlend();
         private readonly ToolSwap _swap = new ToolSwap();
         private readonly Dictionary<string, WorkerClip> _clips = new Dictionary<string, WorkerClip>();
@@ -69,6 +58,27 @@ namespace HvGame.Game
         /// <summary>The face shield (null without the model).</summary>
         public MeshRenderer? Visor { get; private set; }
 
+        /// <summary>
+        /// Where the extinguisher in the hand sprays from, or null without one. In first person the drawn tool is small and near the eye: the place is
+        /// where one of real size would be seen at the same point of the picture.
+        /// </summary>
+        public Vector3? Nozzle
+        {
+            get
+            {
+                if (HandTools.Nozzle(_look?.Tool) is not { } nozzle)
+                {
+                    return null;
+                }
+                if (Hand.Tool != null)
+                {
+                    var eye = _view.Player.Eye!.transform.position;
+                    return eye + (Hand.OfTool(Unity(nozzle)) - eye) / (float)HandTools.ViewScale;
+                }
+                return Tool != null && Tool.gameObject.activeInHierarchy ? Tool.transform.TransformPoint(Unity(nozzle)) : (Vector3?)null;
+            }
+        }
+
         /// <summary>What the worker wears and holds now.</summary>
         public WorkerLook? Look => _look;
 
@@ -94,46 +104,14 @@ namespace HvGame.Game
 
         private void Build()
         {
-            var own = new Dictionary<(string, bool), uint>();
-            _materials = new WorkerMaterials((name, head) => own.TryGetValue((name, head), out var rgb) ? rgb : 0xffffff);
+            _materials = new WorkerMaterials(WorkerMaterials.OfModel());
             (Mesh Arm, Mesh Cuff)? arm = null;
-            if (_view.ModelFromGlb && _view.Model is { } model && Resources.Load<GameObject>(PlayerView.WorkerResource) is { } prefab && prefab != null)
+            if (_view.ModelFromGlb && _view.Model is { } model)
             {
-                foreach (var name in WorkerMeshes.Names)
-                {
-                    // The colours of the file: PlayerView has replaced its materials by then.
-                    foreach (var m in WorkerMeshes.SkinsOf(prefab, name).SelectMany(s => s.sharedMaterials).Where(m => m != null))
-                    {
-                        if (SiteBuilder.BaseColourOf(m) is { } c)
-                        {
-                            Color32 b = c;
-                            own[(m.name, name.Contains("Head"))] = (uint)(b.r << 16 | b.g << 8 | b.b);
-                        }
-                    }
-                }
-                Replace(model);
+                _parts = WorkerMeshes.PutOn(model);
                 arm = Skeleton(model);
             }
             Hand = HandView.Under(_view.Player.Eye!.transform, _materials, arm);
-        }
-
-        // The rounded meshes in place of the model's.
-        private void Replace(GameObject model)
-        {
-            foreach (var pair in WorkerMeshes.Worker())
-            {
-                var skins = WorkerMeshes.SkinsOf(model, pair.Key);
-                if (skins.Count == 0)
-                {
-                    continue;
-                }
-                skins[0].sharedMesh = pair.Value.Mesh;
-                foreach (var other in skins.Skip(1))
-                {
-                    other.enabled = false; // its part is in the first one's mesh now
-                }
-                _parts.Add(new Part(skins[0], pair.Value, pair.Key.Contains("Head")));
-            }
         }
 
         // Finds the bones, reads the poses that are needed from the clips and hangs the tool and the face shield on.
@@ -386,7 +364,7 @@ namespace HvGame.Game
                 _materials.Dress(look);
                 foreach (var part in _parts)
                 {
-                    part.Skin.sharedMaterials = part.Mesh.Parts.Select(p => _materials.Part(p.Name, part.OnHead)).ToArray();
+                    part.Show(_materials);
                 }
                 if (Visor != null)
                 {

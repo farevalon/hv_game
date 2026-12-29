@@ -102,6 +102,14 @@ namespace HvGame.Tests
             Assert.Less(Quaternion.Angle(before, Bone(view, "Abdomen").localRotation), 5f);
             Assert.Greater(Bone(view, "Head").position.y - player.position.y, 1.2f, "they stand");
 
+            // The extinguisher hangs from the hand and sprays from its horn, before the knees.
+            Assert.IsNull(worker.Nozzle);
+            game.Held = "co2_extinguisher";
+            yield return Seconds(0.4f);
+            var nozzle = player.InverseTransformPoint(worker.Nozzle!.Value);
+            Assert.That(nozzle.y, Is.InRange(0.3f, 0.8f), $"{nozzle}");
+            Assert.Greater(nozzle.z, 0.1f, $"{nozzle}");
+
             game.Held = null;
             yield return Seconds(0.4f);
             Assert.IsFalse(worker.Tool.gameObject.activeSelf);

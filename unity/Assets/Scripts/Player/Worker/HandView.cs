@@ -28,6 +28,9 @@ namespace HvGame.Game
         /// <summary>The tool shown.</summary>
         public Mesh? Tool => gameObject.activeSelf ? _tool.GetComponent<MeshFilter>().sharedMesh : null;
 
+        /// <summary>A point of the tool in the world.</summary>
+        internal Vector3 OfTool(Vector3 point) => _tool.transform.TransformPoint(point);
+
         /// <summary>The rolled edge of a glove is seen.</summary>
         public bool Cuff => _cuff.gameObject.activeSelf;
 

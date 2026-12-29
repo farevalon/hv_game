@@ -35,12 +35,37 @@ namespace HvGame.Game
         private readonly Dictionary<(uint, WorkerFinish), Material> _arms = new Dictionary<(uint, WorkerFinish), Material>();
         private readonly Dictionary<string, Texture2D> _pictures = new Dictionary<string, Texture2D>();
         private readonly Func<string, bool, uint> _own;
+        private readonly Func<string, bool, uint?>? _paint;
+        private readonly bool _closedEyes;
         private Material? _tool, _visor;
         private WorkerLook? _look;
         private (double Soot, double Glow) _tint;
 
-        /// <summary>For a worker whose model has the colours <paramref name="own"/> (name of the material, on the head).</summary>
-        public WorkerMaterials(Func<string, bool, uint> own) => _own = own;
+        /// <summary>
+        /// For a worker whose model has the colours <paramref name="own"/> (name of the material, on the head). <paramref name="paint"/> are
+        /// the colours of somebody without a <see cref="WorkerLook"/> (null = the model's own): the casualty, whose eyes are closed.
+        /// </summary>
+        public WorkerMaterials(Func<string, bool, uint> own, Func<string, bool, uint?>? paint = null, bool closedEyes = false) =>
+            (_own, _paint, _closedEyes) = (own, paint, closedEyes);
+
+        /// <summary>The colours in the imported file, for the constructor.</summary>
+        public static Func<string, bool, uint> OfModel()
+        {
+            var own = new Dictionary<(string, bool), uint>();
+            var prefab = Resources.Load<GameObject>(PlayerView.WorkerResource);
+            foreach (var name in prefab != null ? WorkerMeshes.Names : Array.Empty<string>())
+            {
+                foreach (var m in WorkerMeshes.SkinsOf(prefab!, name).SelectMany(s => s.sharedMaterials).Where(m => m != null))
+                {
+                    if (SiteBuilder.BaseColourOf(m) is { } c)
+                    {
+                        Color32 b = c;
+                        own[(m.name, name.Contains("Head"))] = (uint)(b.r << 16 | b.g << 8 | b.b);
+                    }
+                }
+            }
+            return (name, head) => own.TryGetValue((name, head), out var rgb) ? rgb : 0xffffff;
+        }
 
         /// <summary>A colour 0xRRGGBB.</summary>
         public static Color Srgb(uint rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
@@ -160,14 +185,14 @@ namespace HvGame.Game
 
         private void Tint(string name, bool onHead, WorkerFinish finish, Material material)
         {
-            var rgb = name == WorkerKit.Name ? 0xffffffu : _look?.Paint(name, onHead) ?? _own(name, onHead);
+            var rgb = name == WorkerKit.Name ? 0xffffffu : (_look != null ? _look.Paint(name, onHead) : _paint?.Invoke(name, onHead)) ?? _own(name, onHead);
             var clean = Srgb(rgb);
             var clothes = !onHead && finish != WorkerFinish.Skin && name != WorkerHands.GloveMaterial;
             if (finish == WorkerFinish.Face || finish == WorkerFinish.Reflective)
             {
                 // The picture is laid over the colour once; the material only darkens it.
                 material.mainTexture = finish == WorkerFinish.Face
-                    ? Picture($"face {rgb:x6}", WorkerPaint.Size, WorkerPaint.Size, false, () => WorkerPaint.Over(WorkerPaint.Face(false), rgb))
+                    ? Picture($"face {rgb:x6}", WorkerPaint.Size, WorkerPaint.Size, false, () => WorkerPaint.Over(WorkerPaint.Face(_closedEyes), rgb))
                     : Picture($"band {rgb:x6}", WorkerPaint.BandWidth, 1, false, () => WorkerPaint.Over(WorkerPaint.Band(), rgb));
                 clean = Color.white;
             }

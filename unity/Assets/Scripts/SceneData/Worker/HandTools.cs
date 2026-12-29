@@ -294,6 +294,14 @@ namespace HvGame.SceneData
         /// <summary>The tool's turn about x in the hand of the third-person worker: the long poles lean forwards.</summary>
         public static double Lean(string id) => id is "hv_detector" or "earthing_set" or "fuse_tongs" ? -0.3 : 0;
 
+        /// <summary>Where an extinguisher sprays from, in the tool's frame, or null for another tool.</summary>
+        public static System.Numerics.Vector3? Nozzle(string? id) => id switch
+        {
+            "co2_extinguisher" => new System.Numerics.Vector3(0, -0.371f, -0.154f), // the wide end of the horn
+            "water_extinguisher" => new System.Numerics.Vector3(0, -0.37f, -0.094f),
+            _ => null,
+        };
+
         /// <summary>The tool in the hand of the view model: its offset upwards and its turn about x, so that its working end is in view.</summary>
         public static (double Y, double RotX) ViewPose(string id) => id switch
         {

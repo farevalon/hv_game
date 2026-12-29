@@ -7,10 +7,25 @@ using HvGame.SceneData;
 
 namespace HvGame.Game
 {
+    /// <summary>What the worker of a picture wears and holds (T-422).</summary>
+    public sealed class ShotWorker
+    {
+        internal ShotWorker(IReadOnlyList<string> worn, string? held, double? burns = null) => (Worn, Held, Burns) = (worn, held, burns);
+
+        /// <summary>The items of equipment.</summary>
+        public IReadOnlyList<string> Worn { get; }
+
+        /// <summary>The tool in the hand, or null.</summary>
+        public string? Held { get; }
+
+        /// <summary>Seconds since the clothes caught fire, or null.</summary>
+        public double? Burns { get; }
+    }
+
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null)
         {
             Name = name;
             X = x;
@@ -19,6 +34,7 @@ namespace HvGame.Game
             LookDown = lookDown;
             First = first;
             Free = free;
+            Worker = worker;
         }
 
         /// <summary>The file's name without <c>.png</c>.</summary>
@@ -41,6 +57,9 @@ namespace HvGame.Game
 
         /// <summary>Where the picture is taken from and what it looks at, or null for the player's own view.</summary>
         public (Point3 From, Point3 To)? Free { get; }
+
+        /// <summary>The worker's equipment, or null: as at the start of a run.</summary>
+        public ShotWorker? Worker { get; }
     }
 
     /// <summary>
@@ -87,7 +106,34 @@ namespace HvGame.Game
             var last = layout.Slots.Last().At;
             Free("surroundings-station", new Point3(last.X - 4, 1.7, last.Z - 3.2), new Point3(last.X + 1.5, 1.3, last.Z - 0.8));
             Free("overview", new Point3(half - 0.8, 4.5, half - 0.8), new Point3(-1.5, 0.8, -1.5));
+            shots.AddRange(Workers(plan));
             return shots;
+        }
+
+        // The worker at the start, facing the site: the equipment for 24 kV and for low voltage, and one tool of every kind (T-422). The last
+        // picture shows the hands over the face while burning clothes are rolled out; no flash, one moment.
+        private static IEnumerable<Shot> Workers(RunPlan plan)
+        {
+            var levels = plan.Game.Pool.Voltages.Values.OrderByDescending(v => v.DlM).ToList();
+            var (hv, lv) = (levels.First().RequiredPpe, levels.Last().RequiredPpe);
+            var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
+            var yaw = PlayerMotion.YawTowards(0, -1);
+            var chest = new Point3(x, 1.15, z);
+            var (front, side) = (new Point3(x, 1.4, z - 2.9), new Point3(x + 2.9, 1.4, z));
+            Shot From(string name, Point3 from, ShotWorker worker) => new Shot($"worker-{name}", x, z, yaw, 0, free: (from, chest), worker: worker);
+            foreach (var (name, tool, worn) in new[]
+            {
+                ("stick", "hv_detector", hv), ("tester", "lv_tester", lv), ("extinguisher", "co2_extinguisher", new List<string>()),
+                ("camera", "thermal_camera", new List<string> { "leather_gloves" }),
+            })
+            {
+                var worker = new ShotWorker(worn, tool);
+                yield return From($"{name}-front", front, worker);
+                yield return From($"{name}-side", side, worker);
+                yield return new Shot($"worker-{name}-first", x, z, yaw, 0, true, worker: worker);
+            }
+            yield return new Shot("worker-burning", x, z, yaw, 0, free: (new Point3(x + 1.7, 2.1, z - 1.7), new Point3(x, 0.2, z + 0.4)),
+                worker: new ShotWorker(Array.Empty<string>(), null, 1.2));
         }
 
         // At the approach, looking at the station (version 3's GameActions.PlaceAt).
