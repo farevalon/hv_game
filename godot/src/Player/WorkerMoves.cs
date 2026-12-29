@@ -104,6 +104,19 @@ namespace HvGame.Player
             }
         }
 
+        /// <summary>A station is done: <paramref name="move"/>, or none; then the nod for its last step, begun in the same moment, stops too.</summary>
+        public void Finish(WorkerMove? move)
+        {
+            if (move is { } m)
+            {
+                Play(m);
+            }
+            else if (Current == WorkerMove.Nod)
+            {
+                Reset();
+            }
+        }
+
         /// <summary>Back to the neutral pose (respawn, a new run).</summary>
         public void Reset()
         {

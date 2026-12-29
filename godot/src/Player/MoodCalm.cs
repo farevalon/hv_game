@@ -68,6 +68,12 @@ namespace HvGame.Player
             game.Emitted += Heard;
         }
 
+        /// <summary>
+        /// He has nothing to be pleased about at the current station: it has the casualty, or he had an accident before he finished it. Unlike
+        /// <see cref="Now"/> it can be asked when the station is done, where the rules already wait for the summary.
+        /// </summary>
+        public bool Solemn => _game.Kase?.Id == CasualtyCase || _accidentAt == _game.CaseIndex;
+
         /// <summary>What he does now, with the feet at (<paramref name="x"/>, <paramref name="z"/>); <paramref name="dialog"/>: a panel is open.</summary>
         public Hush Now(double x, double z, bool dialog, double dt)
         {
@@ -117,12 +123,12 @@ namespace HvGame.Player
             return false;
         }
 
-        // In the free order he may walk past the casualty of a station that is still to come.
+        // On the way to another station he may pass the casualty, who still lies there when C10 is finished.
         private bool CasualtyNear(double x, double z)
         {
             for (var i = 0; i < _game.Cases.Count; i++)
             {
-                if (_game.Cases[i].Id == CasualtyCase && !_game.Results[i].Completed)
+                if (_game.Cases[i].Id == CasualtyCase)
                 {
                     var approach = _game.Stations[i].Approach;
                     return Math.Sqrt((x - approach.X) * (x - approach.X) + (z - approach.Z) * (z - approach.Z)) <= RulesGame.StationRadius;

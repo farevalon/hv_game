@@ -24,12 +24,15 @@ Scripted runs (pictures, play-throughs, measurements) have no mood unless they n
 | After a mistake | nothing | nothing | shakes the head or waves it off |
 | While standing | looks around | the weather's gestures | also shakes the head, or a dismissive wave of the open hand, downwards |
 
+**No thumbs-up where nothing went well.** In every mood he makes no move after C10, where the unconscious person still lies beside him, nor after a station at which he
+had an electrocution or burn. After an emergency he only nods, in every mood. Without a mood (normal weather, haze) he waves as before, except at C10: there he waves in no weather.
+
 He grumbles at the weather, never at people, rules or protective equipment, and there is no rude gesture.
 
 | Weather | Gesture in every mood |
 |---|---|
 | Heavy rain, thunderstorm | looks up at the sky; in rain the shoulders are up |
-| Extreme heat | wipes the forehead; drinks from a small bottle. Not under a face shield |
+| Extreme heat | wipes the forehead; drinks from a small bottle. Not under a face shield, and never with insulating gloves on |
 | Snow | rubs the hands; walks with the eyes on the ground |
 | Volcanic ash | brushes the sleeve; walks with the eyes on the ground |
 
@@ -46,7 +49,7 @@ He concentrates then. A sound breaks off within 0.06 s, a gesture within 0.15 s.
 - while a question, another panel or the pause screen is open. That includes the wait in the van, where the question is open all the time
 - in an emergency, from the alarm to its end
 - in a thunderstorm, from the first thunder to the all-clear
-- at C10 as a whole, and near its casualty
+- at C10 as a whole, and near its casualty, also when C10 is finished
 - after an electrocution or burn, until the next station
 - for 4 s after a warning tone
 

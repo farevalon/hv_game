@@ -225,7 +225,7 @@ namespace HvGame.Player
             var walks = _actions.Speed > 0.1;
             var mood = Mood?.Invoke();
             mood?.Move(_actions.X, _actions.Z, _actions.Paused, delta, walks, _worker.Stride,
-                look.Tool == null && game.Held == null && _worker.Moves.Current == null, !look.Visor && !look.DustMask);
+                look.Tool == null && game.Held == null && _worker.Moves.Current == null, look.HandToFace);
             _worker.Mood = mood?.Body;
             _worker.Animate(_actions.Speed, delta, moveDt, walks ? dx * cos - dz * sin : 0, walks ? -dx * sin - dz * cos : 0, _swap.Low);
             _view.Animate(_actions.View == ViewMode.First && !game.Dying && !Hidden, _actions.Speed, moveDt, _swap.Low);
@@ -263,7 +263,7 @@ namespace HvGame.Player
             {
                 if (e.Args[1] is CaseResult { Completed: true })
                 {
-                    _worker.Moves.Play(Mood?.Invoke()?.Body.AfterStation ?? WorkerMove.ThumbsUp);
+                    _worker.Moves.Finish(MoodRun.AfterStation(game, Mood?.Invoke()));
                 }
             });
             game.On("effect", e =>
