@@ -122,7 +122,7 @@ weather:
     wet: true
     cases:
       C04: {advice: "Heavy rain: a rain jacket worn over the arc-rated clothing must be arc-rated too."}
-      C06: {advice: "Heavy rain: keep the camera and the infrared window dry, and let no rain fall between them, because the camera would read the drops."}
+      C06: {advice: "Heavy rain: keep the camera and the infrared window dry, and let no rain fall between them."}
       C10: {advice: "Heavy rain: take extra care. A wet object does not insulate."}
     questions:
       - cases: [C02, C09]
@@ -195,7 +195,7 @@ weather:
   - id: thunderstorm
     label: "After a thunderstorm"
     weight: 1
-    advice: "The thunderstorm has passed. All work outdoors had to wait until 30 minutes after the last thunder: until then the danger stays high. Everything is still wet, and a wet object does not insulate."
+    advice: "The thunderstorm has passed. All work outdoors had to wait until 30 minutes after the last thunder: until then the danger stays high. The ground is still wet: use only dry tools and equipment, because a wet object does not insulate."
     wet: true
 
   - id: extreme_heat
@@ -237,7 +237,7 @@ weather:
     wet: true
     cases:
       C04: {advice: "Snow: warm clothing worn over the arc-rated clothing must be arc-rated too."}
-      C06: {advice: "Snow: keep the camera and the infrared window dry, and let no snow fall between them, because the camera would read the flakes."}
+      C06: {advice: "Snow: keep the camera and the infrared window dry, and let no snow fall between them."}
       C10: {advice: "Snow: take extra care. A wet object does not insulate."}
       C12:
         advice: "Light, dry snow: a thermographic reading is still possible. In heavy snow it is not reliable."
