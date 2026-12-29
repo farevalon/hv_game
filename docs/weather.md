@@ -3,7 +3,7 @@
 Design for T-432 to T-435. Facts and sources: [Safety basis, Weather and outdoor work](safety-basis.md#weather-and-outdoor-work).
 **Decided (maintainer, 2026-12-29): option B in two steps**, with the thunderstorm interruption and a vehicle at the gate as the safe place in step 2.
 The weather question counts like any other question; heavy rain, snow and the thunderstorm are drawn less often than the rest.
-**Built: the rules of both steps** (T-433, T-448), see below. No version shows a weather yet: that is T-434 and T-449 (Godot), T-435 and T-450 (Unity).
+**Built: the rules of both steps** (T-433, T-448) and the volcanic eruption (T-455), see below. No version shows a weather yet: that is T-434, T-449 and T-456 (Godot), T-435, T-450 and T-457 (Unity).
 
 **In short:** normal weather, haze and heat can be shown at once, with hints. Rain and snow need one question at the
 stations they affect. **An active thunderstorm stops the work**, because the whole route is outdoors: as soon as thunder
@@ -18,6 +18,7 @@ is heard, the player waits in the van at the gate.
 | Heavy rain | rain, wet ground, puddles, sound; visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
 | Snow | light, dry flakes; a thin cover, walkways and working places cleared | ladders, testers, thermography, warm clothing under or over the arc suit |
 | Extreme heat | hard light, shimmer above the ground, sound | hint and question: PPE stays on in the zone; cool down outside it |
+| Volcanic eruption | the erupting volcano, a hazy sky, light dry ash fall, a grey film | ladders, open terminals, testers, ash on live insulators, mask and goggles under the face shield |
 | Thunderstorm | dark sky before it and wet ground after it, without lightning or thunder | with lightning or thunder: stop, leave, wait 30 minutes after the last thunder |
 
 For every weather: lightning counts as a flash (at most 3 a second, one soft fade with "Reduce flashing") and must
@@ -56,7 +57,7 @@ They contradict snow and extreme heat, so C12 gives only the difference there (a
 ## What is built (step 1, T-433)
 
 **Draw.** One weather per run, from the list `weather` in `cases/pool.yaml`, by whole-number weights: normal 4, haze 2, extreme heat 2, heavy
-rain 1, thunderstorm 1, snow 1 (of 11). It has its own stream (`seed ^ 0x9E3779B9`), so the cases and the emergency of a seed never change.
+rain 1, thunderstorm 1, snow 1, volcanic eruption 1 (of 12). It has its own stream (`seed ^ 0x9E3779B9`), so the cases and the emergency of a seed never change.
 Twins: `run_weather` (generator.py), `runWeather` (random.js), `Selection.RunWeather` (C#), checked with `tests/parity/seeds.json`. A given id replaces the
 draw; an unknown id is an error. `uv run hv-game cases --seed 8 --weather` (or `--weather snow`) shows it.
 
@@ -90,12 +91,12 @@ nothing changes: same texts, events, report and traces.
    always. `Game.weatherStopped` is true at this station only; at the next one it rains or snows again.
 3. `Game.weatherAdvice` is the line to show here and now; the task panel model has it with `id`, `label`, `short` (its first sentence) and `stopped`. The first sentence of every advice stands alone, and none repeats the label. The report has the weather's id.
 
-**Questions.** Heavy rain: C02, C03, C05, C07, C08, C09, C12. Snow: C02, C03, C05, C07, C08, C09. Extreme heat: once, at the first station played out of
+**Questions.** Heavy rain: C02, C03, C05, C07, C08, C09, C12. Snow: C02, C03, C05, C07, C08, C09. Ash fall: C02, C03, C05, C07, C08, C09. Extreme heat: once, at the first station played out of
 C02, C04, C05, C07 and C09, the stations that need arc-rated clothing (21 of the 792 possible routes of the full pool have none of them, so they have no question; release v2.0 always has one). C12 in snow has an advice line instead, because light, dry snow still allows a reading. Emergencies have no question.
 
 **Thunderstorm.** Its optional block `storm` makes it active, see the next section.
 
-**What stays insulated.** The insulators and bushings of outdoor equipment are built for rain and snow and keep insulating. The texts speak only of what is loose or
+**What stays insulated.** The insulators and bushings of outdoor equipment are built for rain and snow and keep insulating; only damp ash on them is an exception. The texts speak only of what is loose or
 open: tools, covers, gloves, an open panel, a broom. The safety distances are the same in every weather.
 
 **C10 in rain, in snow and after a storm (`Game.wet`).** X with the broom no longer says that it insulates: it may be wet and is not reliable then. The points stay the same.
@@ -149,17 +150,17 @@ apart, the thunder 12 s later at first, then 7 s, in the van 9 s and 14 s. With 
 shows (electrocution, violation, alarm lamp) and for a second after it, the storm holds still, so together there are never more than three flashes a second. No bolt touches the ground, a
 person or the plant.
 
-## Proposal: volcanic ash (T-454)
+## Volcanic eruption with ash fall (T-454, T-455)
 
-Not built: rules T-455, display T-456 and T-457. Facts: the sections *Volcanic ash* of the
+Built as rules; the pictures follow with T-456 (Godot) and T-457 (Unity). Facts: the sections *Volcanic ash* of the
 [safety basis](safety-basis.md#volcanic-ash-insulators-bushings-and-equipment-c02-c03-c05-c07-c08-c09-c12).
 
-**In short:** show a light, **dry** ash fall. Dry ash does not conduct, so the outdoor insulators still insulate. Damp ash does conduct: dew, fog or
-drizzle can make an ash-covered insulator flash over. This is the exception to *What stays insulated*, and it is worth one question.
+**The eruption is the weather** (maintainer, 2026-12-29): the volcano on the horizon is quiet in every other weather and erupts only in this one (id `volcanic_ash`). A light, **dry**
+ash fall reaches the site, lava and stones never do. Dry ash does not conduct, so the outdoor insulators still insulate. Damp ash does conduct: dew, fog
+or drizzle can make an ash-covered insulator flash over. This is the exception to *What stays insulated*, and it is worth one question.
 
-**It stops like snow.** At an affected station the question comes first, then the ash fall stops there, everything is cleaned and checked, and
-the work is authorised again. It needs no new rule: `stop_text` does it. Ash really does fall in episodes. Only the falling stops: the
-grey film stays on the site, except on the paths and at the current station.
+**It stops like snow.** At an affected station the question comes first, then the ash fall stops there, everything is cleaned and checked, and the work is authorised again
+(`stop_text`, no new rule). Only the falling stops: the grey film stays on the site, except on the paths and at the current station.
 
 | Station | Volcanic ash, light and dry |
 |---|---|
@@ -180,71 +181,15 @@ grey film stays on the site, except on the paths and at the current station.
 | E03 SF6 low pressure | fits |
 | E04 smoke from a panel | fits, as C11 |
 
-**Entry for `cases/pool.yaml`,** at the end of the list `weather`:
-
-```yaml
-  - id: volcanic_ash
-    label: "Volcanic ash"
-    weight: 1
-    advice: "Volcanic ash: protect your lungs and eyes with a dust mask and goggles. The ground can be slippery. Check at every station whether the work and your tools allow it."
-    stop_text: "You wait until no more ash falls. The ground, tools and equipment, including the insulators, are cleaned, dry and checked, and the work is authorised again."
-    cases:
-      C04: {advice: "Volcanic ash: under the face shield, wear only a dust mask and goggles that your employer has approved for this work."}
-      C06: {advice: "Volcanic ash: keep the camera and the infrared window free of ash. Do not rub it off: ash scratches."}
-      C10: {advice: "Volcanic ash: watch your step, because even a thin layer of ash is slippery."}
-      C12: {advice: "Volcanic ash: ash in the air and on the parts can falsify a reading, so compare the phases at the same point."}
-    questions:
-      - cases: [C02, C09]
-        step:
-          type: choose
-          id: ash-ladder
-          text: "Decide whether the ash fall allows this work"
-          question: "Dry volcanic ash is falling, and this work needs a ladder and insulating tools. May you start now?"
-          options:
-            - "Yes: dry ash does not conduct, so nothing changes"
-            - "No: wait until no more ash falls, then clean and check the ladder, the ground and the tools"
-            - "Yes, if a colleague holds the ladder"
-          answer: 1
-          explanation: "Dry ash does not conduct, but even a thin layer is slippery, and a ladder is not used with dirt on it. Insulating tools must be clean and checked before use, and they do not stay clean while ash falls."
-        sources: ["docs/safety-basis.md § Volcanic ash: people, ladders and tools (C02, C03, C04, C05, C07, C08, C09)", "DGUV-I 208-016 5.2", "USGS, Response Plan for System Operators", "OSHA 1910.269(j)(2)"]
-      - cases: [C03, C05, C08]
-        step:
-          type: choose
-          id: ash-open-terminals
-          text: "Decide whether the ash fall allows this work"
-          question: "Volcanic ash is falling, and here you would work at open terminals. May you start now?"
-          options:
-            - "No: wait until no more ash falls and the place is clean"
-            - "Yes: at low voltage the ash does not matter"
-            - "Yes, if you blow the ash off the terminals from time to time"
-          answer: 0
-          explanation: "Ash gets into everything that is open. It scratches, blocks contacts and cooling, and can cause a short circuit as soon as it gets damp. Keep the equipment closed while ash falls. Ash near live parts is removed only with a method made for it, by trained people."
-        sources: ["docs/safety-basis.md § Volcanic ash: insulators, bushings and equipment (C02, C03, C05, C07, C08, C09, C12)", "docs/safety-basis.md § Volcanic ash: stopping, cleaning and starting again (C02, C03, C05, C07, C08, C09, C12)", "USGS, Equipment & Communications", "EN 50110-1:2013 6.1.3"]
-      - cases: [C07]
-        step:
-          type: choose
-          id: ash-damp-insulators
-          text: "Decide whether the ash on the insulators allows this work"
-          question: "Dry volcanic ash lies on the insulators of the neighbouring bay, which stays live. Drizzle is forecast. May you start now?"
-          options:
-            - "Yes: outdoor insulators are built for rain"
-            - "Yes: the drizzle will wash the ash off"
-            - "No: the insulators must be checked and cleaned first, because damp ash can conduct"
-          answer: 2
-          explanation: "Clean outdoor insulators keep insulating in rain. Ash is the exception: dry ash does not conduct, but dew, fog or drizzle makes it conductive, and the insulator can flash over. Heavy rain can wash ash off, drizzle does not. Trained people clean the insulators, switched off or with a method for live work."
-        sources: ["docs/safety-basis.md § Volcanic ash: insulators, bushings and equipment (C02, C03, C05, C07, C08, C09, C12)", "USGS and GNS posters for power transmission and distribution", "Nagai and Nakada 2022 (Aso 2016)"]
-```
-
 - **Not `wet`:** the ash is dry, so C10's broom keeps its text. Never combine ash with rain, puddles or fog in the picture.
 - **No question at C12:** no source gives a limit for thermography in ash. Its noise and its difference between the phases stay valid.
-- **For T-455:** a seventh weight (12 instead of 11 in total) changes which weather a seed draws, not its cases or emergency. The fixtures have to be written again.
 - **For the display:** a grey film under 1 mm, a hazy, pale yellow to grey sky, dim light without hard shadows, fine particles that fall straight, quiet. The
-  whole site stays in view; signs, zone lines and live parts stay clear. With about 1 km of visibility the volcano would be hidden: show at most a pale
-  shadow of it while ash falls, and the clear outline in the other kinds of weather. **No lightning in the ash column** before step 2: seen lightning means stop.
+  whole site stays in view; signs, zone lines and live parts stay clear. The erupting volcano stays recognisable through the haze. That is artistic licence: with
+  about 1 km of visibility it would be hidden. **No lightning in the ash column:** seen lightning means stop, and this weather has no such rule.
 
 **To confirm by the maintainer:**
 
-1. One source (USGS, power plants) wants the equipment **isolated and earthed before anyone enters** a site with ash on the ground. The proposal allows the
+1. One source (USGS, power plants) wants the equipment **isolated and earthed before anyone enters** a site with ash on the ground. The game allows the
    route in a light, dry fall, because other pages by the same authors describe live cleaning. Is that acceptable for this site?
 2. A dust mask and goggles under the arc face shield: which are approved in practice?
 3. Is a flashover of a wet, ash-covered 24 kV insulator at normal voltage realistic? Our estimate leaves no margin, but no test at 24 kV was found.

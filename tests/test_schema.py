@@ -1,5 +1,6 @@
 """The case pool is valid, and the schema rejects broken content with readable errors."""
 
+import json
 import re
 
 import pytest
@@ -318,6 +319,7 @@ WEATHER_CASES = {  # docs/weather.md, "What would teach something wrong": the st
     "heavy_rain": ["C02", "C03", "C05", "C07", "C08", "C09", "C12"],
     "snow": ["C02", "C03", "C05", "C07", "C08", "C09"],
     "extreme_heat": ["C02", "C04", "C05", "C07", "C09"],
+    "volcanic_ash": ["C02", "C03", "C05", "C07", "C08", "C09"],
 }
 
 
@@ -325,8 +327,8 @@ def test_weather_asks_where_the_work_must_wait(pool):
     asked = {w.id: sorted(i for q in w.questions for i in q.cases) for w in pool.weather if w.questions}
     assert asked == WEATHER_CASES
     by_id = {w.id: w for w in pool.weather}
-    assert list(by_id) == ["normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow"]
-    assert {w.id for w in pool.weather if w.stop_text} == {"heavy_rain", "snow"}
+    assert list(by_id) == ["normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow", "volcanic_ash"]
+    assert {w.id for w in pool.weather if w.stop_text} == {"heavy_rain", "snow", "volcanic_ash"}
     assert {w.id for w in pool.weather if w.wet} == {"heavy_rain", "thunderstorm", "snow"}
     assert {w.id: w.questions_per_run for w in pool.weather if w.questions_per_run} == {"extreme_heat": 1}
     assert [w.id for w in pool.weather if w.storm] == ["thunderstorm"]
@@ -338,6 +340,16 @@ def test_no_advice_repeats_its_label_and_each_starts_with_a_short_sentence(pool)
             assert not advice.lower().startswith(weather.label.lower()), advice
             first = re.split(r"(?<=[.!?]) ", advice)[0]
             assert len(first) <= 100, first
+
+
+def test_the_eruption_stays_far_away_and_its_ash_is_dry(pool):
+    """docs/safety-basis.md, Volcanic ash: dry ash does not conduct, damp ash does; no lightning, no lava."""
+    ash = next(w for w in pool.weather if w.id == "volcanic_ash")
+    assert "eruption" in ash.label and "ash" in ash.label and ":" not in ash.label  # shown as "Weather: <label>"
+    assert "far away" in ash.advice and not ash.wet and ash.storm is None
+    texts = json.dumps(ash.model_dump(), ensure_ascii=False).lower()
+    assert not re.search(r"lava|lightning|stones", texts)
+    assert "damp ash can conduct" in texts and "clean outdoor insulators keep insulating in rain" in texts
 
 
 def test_the_storm_says_when_to_stop_and_when_to_go_on(pool):

@@ -509,7 +509,8 @@
   "heavy_rain": 1,
   "thunderstorm": 1,
   "extreme_heat": 2,
-  "snow": 1
+  "snow": 1,
+  "volcanic_ash": 1
  },
  "weathers": [
   {
@@ -518,11 +519,11 @@
   },
   {
    "seed": 2,
-   "weather": "haze"
+   "weather": "heavy_rain"
   },
   {
    "seed": 3,
-   "weather": "extreme_heat"
+   "weather": "snow"
   },
   {
    "seed": 4,
@@ -538,7 +539,7 @@
   },
   {
    "seed": 7,
-   "weather": "snow"
+   "weather": "volcanic_ash"
   },
   {
    "seed": 8,
@@ -546,7 +547,7 @@
   },
   {
    "seed": 9,
-   "weather": "haze"
+   "weather": "heavy_rain"
   },
   {
    "seed": 10,
@@ -586,7 +587,7 @@
   },
   {
    "seed": 19,
-   "weather": "normal"
+   "weather": "haze"
   },
   {
    "seed": 20,
@@ -598,7 +599,7 @@
   },
   {
    "seed": 22,
-   "weather": "extreme_heat"
+   "weather": "snow"
   },
   {
    "seed": 23,
@@ -642,11 +643,11 @@
   },
   {
    "seed": 0,
-   "weather": "normal"
+   "weather": "haze"
   },
   {
    "seed": 4294967295,
-   "weather": "snow"
+   "weather": "volcanic_ash"
   }
  ],
  "unknown_weathers": [

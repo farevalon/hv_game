@@ -360,6 +360,58 @@ weather:
           answer: 1
           explanation: "Two-pole testers are made for dry and humid conditions, not for rain (IEC 61243-3). Snow is precipitation too and melts on the tester, so wait."
         sources: ["docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "IEC 61243-3:2014, scope", "EN 50110-1:2013 B.3.1"]
+  # The volcano on the horizon erupts only in this weather and is quiet in all others. The ash is light and dry, so not `wet`;
+  # clean insulators keep insulating in rain, ash on them is the one exception (docs/weather.md, Volcanic eruption).
+  - id: volcanic_ash
+    label: "Volcanic eruption, ash fall"
+    weight: 1
+    advice: "Protect your lungs and eyes with a dust mask and goggles. The volcano is far away: only its ash reaches the site. The ground can be slippery. Check at every station whether the work and your tools allow it."
+    stop_text: "You wait until no more ash falls. The ground, tools and equipment, including the insulators, are clean, dry and checked, and the work is authorised again."
+    cases:
+      C04: {advice: "Under the face shield, wear only a mask and goggles that your employer has approved for this work."}
+      C06: {advice: "Keep the camera and the infrared window free of ash. Do not rub it off: ash scratches."}
+      C10: {advice: "Watch your step, because even a thin layer of ash is slippery."}
+      C12: {advice: "Ash in the air and on the parts can falsify a reading, so compare the phases at the same point."}
+    questions:
+      - cases: [C02, C09]
+        step:
+          type: choose
+          id: ash-ladder
+          text: "Decide whether the ash fall allows this work"
+          question: "Dry volcanic ash is falling, and this work needs a ladder and insulating tools. May you start now?"
+          options:
+            - "Yes: dry ash does not conduct, so nothing changes"
+            - "No: wait until no more ash falls, then clean and check the ladder, the ground and the tools"
+            - "Yes, if a colleague holds the ladder"
+          answer: 1
+          explanation: "Dry ash does not conduct, but even a thin layer is slippery, and a ladder is not used with dirt on it. Insulating tools must be clean and checked before use, and they do not stay clean while ash falls."
+        sources: ["docs/safety-basis.md § Volcanic ash: people, ladders and tools (C02, C03, C04, C05, C07, C08, C09)", "DGUV-I 208-016 5.2", "USGS, Response Plan for System Operators", "OSHA 1910.269(j)(2)"]
+      - cases: [C03, C05, C08]
+        step:
+          type: choose
+          id: ash-open-terminals
+          text: "Decide whether the ash fall allows this work"
+          question: "Volcanic ash is falling, and here you would work at open terminals. May you start now?"
+          options:
+            - "No: wait until no more ash falls and the place is clean"
+            - "Yes: at low voltage the ash does not matter"
+            - "Yes, if you blow the ash off the terminals from time to time"
+          answer: 0
+          explanation: "Ash gets into everything that is open. It scratches, clogs grilles and fans, and can cause a short circuit on bare terminals as soon as it gets damp. Keep the equipment closed while ash falls. Ash near live parts is removed only with a method made for it, by trained people."
+        sources: ["docs/safety-basis.md § Volcanic ash: insulators, bushings and equipment (C02, C03, C05, C07, C08, C09, C12)", "docs/safety-basis.md § Volcanic ash: stopping, cleaning and starting again (C02, C03, C05, C07, C08, C09, C12)", "USGS, Equipment & Communications", "EN 50110-1:2013 6.1.3"]
+      - cases: [C07]
+        step:
+          type: choose
+          id: ash-damp-insulators
+          text: "Decide whether the ash on the insulators allows this work"
+          question: "Dry volcanic ash lies on the insulators of the neighbouring bay, which stays live. Drizzle is forecast. May you start now?"
+          options:
+            - "Yes: outdoor insulators are built for rain"
+            - "Yes: the drizzle will wash the ash off"
+            - "No: the insulators must be checked first, and cleaned if needed, because damp ash can conduct"
+          answer: 2
+          explanation: "Clean outdoor insulators keep insulating in rain. Ash is the exception: dry ash does not conduct, but dew, fog or drizzle makes it conductive, and the insulator can flash over. Heavy rain can wash ash off, drizzle does not. Trained people clean the insulators, switched off or with a method for live work."
+        sources: ["docs/safety-basis.md § Volcanic ash: insulators, bushings and equipment (C02, C03, C05, C07, C08, C09, C12)", "USGS and GNS posters for power transmission and distribution", "Nagai and Nakada 2022 (Aso 2016)"]
 
 # Release subsets: a game version can play part of the pool. The seeded draw then runs on the listed ids in their
 # listed order (src/hv_game/cases/generator.py release_subset; web/js/random.js). v2.0 = first Unity release.

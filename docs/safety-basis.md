@@ -1170,8 +1170,8 @@ leakage current, then crackling, and at worst a flashover. Heavy rain and strong
 
 - Lightning is common in ash columns, mostly near the vent. In the drifting plume it can strike far away: over **100 km** downwind at Calbuco, 2015
   (Van Eaton et al. 2020, read, citing a paper of 2016). Electrically it is like that of a thunderstorm (same source). **High**
-- So the distance of the volcano says nothing about safety below the plume. The rule of *Thunderstorm* stays: lightning seen or thunder
-  heard means stop, and 30 minutes after the last thunder. No special rule for ash was found. **Medium** (applied)
+- So the distance of the volcano says nothing about safety below the plume. The rule of *Thunderstorm* applies unchanged: lightning seen
+  or thunder heard means stop. No special rule for ash was found. **Medium** (applied)
 
 ### Volcanic ash: what a light fall looks like
 
@@ -1184,7 +1184,7 @@ leakage current, then crackling, and at worst a flashover. Heavy rain and strong
 | Deposit | **Under 1 mm**: a grey film on flat surfaces, sheds and the tops of housings, little on upright ones. From about 1 mm road markings disappear, some earlier | USGS *Roads* (read) | **High** |
 | Growth during a run | None visible. At 100 g/m² an hour, half an hour gives about 0.05 mm (at 1000 kg/m³) | Our arithmetic, rate assumed | **Low** |
 | Visibility | About **1 km** in a light fall 140 km from Ruapehu, 1996; **30 to 50 m** in stirred-up fine ash 235 km from Cordón Caulle, 2011. A 20 m site stays in view in both | HVAC poster (read) | **High** (cases) |
-| Volcano | With 1 km of visibility it is **hidden or only a shadow** while ash falls; a clear outline is artistic licence. No lava, no glow near the site | Derived | **Medium** |
+| Volcano | With 1 km of visibility it is **hidden or only a shadow** while ash falls; a clear outline is artistic licence. The game shows the eruption through the haze, so that players see where the ash comes from (maintainer). No lava, no glow near the site | Derived; choice | **Medium** |
 | Sound | Unusual quiet; perhaps a smell of sulphur | USGS (read) | **High** |
 | Air temperature | Not special: ash is cool at a distance. Suggested 15 °C, load rise × 1, sky only about 10 K below the air | IVHHN (read, cool); values estimated | **Low** (values) |
 

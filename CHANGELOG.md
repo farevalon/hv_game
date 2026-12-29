@@ -6,12 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440, T-448)
+### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440, T-448, T-454, T-455)
 
 No version shows a weather or offers the free order yet: the pictures and sounds follow with T-434 (Godot) and T-435 (Unity). In the browser two changes show: the Guide-me markers of T-440, and the text of T-438 that says at another station which one is current.
 
 - T-432: a researched section on weather and outdoor work in the safety basis, with sources and confidence levels, and the design in `docs/weather.md`.
-- T-433: one weather per run, drawn from the seed: normal, haze, heavy rain, a thunderstorm, extreme heat or snow. The cases and the emergency of every known seed stay the
+- T-433: one weather per run, drawn from the seed: normal, haze, heavy rain, a thunderstorm, extreme heat, snow or an ash fall. The cases and the emergency of every known seed stay the
   same. In heavy rain and snow the stations whose work must wait first ask whether it may be done now, and the work goes on once it is dry. In extreme heat the question about arc-rated
   clothing comes once per run. Single texts change where they would contradict the weather: C12 gives only the temperature difference in heat and snow, and in the wet C10's broom is no
   longer called insulating. `hv-game cases --seed 8 --weather` shows the draw.
@@ -23,6 +23,8 @@ No version shows a weather or offers the free order yet: the pictures and sounds
 - T-448: the thunderstorm is active now. After a finished station thunder is heard; the player goes to the closed van at the gate, answers a question and goes on 30 minutes after the
   last thunder. Work during the storm is explained and costs points once, waiting under the kiosk's canopy is explained, and the clocks stand still. Nobody and nothing is struck. The
   storm never comes before the emergency, C10 or C11. The advice of every weather starts with a short sentence that stands alone and no longer repeats the label.
+- T-454, T-455: a seventh weather, a volcanic eruption far away with a light, dry ash fall on the site, with researched facts and sources. Ladders, open terminals, testers and the work
+  beside a live bay get a question first; single stations get a hint. The cases and the emergency of every seed stay the same, but some seeds now draw another weather.
 
 **Claude Code usage:** usage line follows.
 
