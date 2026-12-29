@@ -168,6 +168,13 @@ namespace HvGame.Run
                         falling.Visible = false;
                     }
                     break;
+                case "storm": // the storm's clouds, lightning and van (T-449); start with --weather=thunderstorm --storm-near
+                    if (_world.Storm is { } storm)
+                    {
+                        storm.Sky.Visible = false;
+                        storm.Van.Visible = false;
+                    }
+                    break;
                 case "scale":
                     viewport.Scaling3DScale = 0.7f * (float)q.Scale;
                     break;
@@ -196,6 +203,10 @@ namespace HvGame.Run
             }
             _world.Rig.Visible = true;
             _world.Surroundings.Visible = true;
+            if (_world.Storm is { } storm)
+            {
+                (storm.Sky.Visible, storm.Van.Visible) = (true, true);
+            }
             _world.Precipitation?.SetProcess(true); // shows itself again
             _world.Rig.SetPhysicsProcess(true);
             _ui.Visible = true;
