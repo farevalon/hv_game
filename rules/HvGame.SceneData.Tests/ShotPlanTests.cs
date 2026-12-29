@@ -20,6 +20,7 @@ namespace HvGame.SceneData.Tests
             var names = ShotPlan.Of(plan).Select(s => s.Name).ToList();
             Assert.That(names, Is.Unique);
             Assert.That(names.Take(4), Is.EqualTo(new[] { "start", "start-first", "station-1-c01", "station-1-c01-first" }));
+            Assert.That(names.Count(n => n.StartsWith("heat-")), Is.EqualTo(plan.Game.Cases.Count + 8), "T-445: every station, every free view, the oil alarm");
             Assert.That(names.Count(n => n.StartsWith("station-")), Is.EqualTo(2 * plan.Game.Cases.Count));
             Assert.That(names, Is.SupersetOf(new[] { "transformer", "gate-out", "portal", "surroundings-station" }));
         }

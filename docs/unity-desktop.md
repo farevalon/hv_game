@@ -157,6 +157,20 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   The Editor sets the keywords from the slots, so every map in such an asset needs a texture (`NeutralNormal`, `NeutralGrey`) and a glow
   needs the emission flag; `tests/test_unity_stripping.py` checks it.
 
+### The thermographic camera's picture
+
+With the thermographic camera in hand (first person or third), its viewfinder shows the heat of the whole site as in version 3 (T-445, `Scripts/Scene/HeatView.cs`):
+
+- A second, small camera sees only layer 20. Every drawn thing has a twin there, a mesh of the same shape that carries its temperature. All other cameras leave the layer
+  out. Twins have no colliders, lights or shadows, and they are made from the scene's data, never by going through the scene.
+- What is how warm stands in `SceneData/HeatTable.cs` (equal to version 3's, `HeatTests` compares every kind in every weather) and, per piece, in the field `heat` of
+  `scene.json` ([Scene data](scene-data.md)). It is for the eye, not a safety value: the picture carries no temperatures, and it says "Shows heat, not voltage".
+- C12's measured joints lie over it with their readings, and its scale becomes the station's own. A joint behind something solid has no reading. While heavy rain falls there is
+  only a gray veil with "Heavy rain: no clear picture".
+- The camera draws only in frames in which somebody looks through it, with 180, 270 or 360 rows by the graphics level.
+- `Shaders/Heat.shader` and `Shaders/HeatSeeThrough.shader` have no keywords, so the player always has them. `scripts/unity.py shots` also saves the pictures `heat-*.png`: every
+  station, the free views, and the transformer in the oil alarm.
+
 ## Builds and checks
 
 `.github/workflows/unity-desktop.yml` builds both programs in one job with the Editor image `windows-mono`. It is separate from `unity.yml`, which

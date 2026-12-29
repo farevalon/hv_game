@@ -281,6 +281,8 @@ OWN_MATERIALS = {
     "Falling": "Falling",
     "Puddle": "Puddle",
     "Volcano": "Volcano",
+    "Heat": "Heat",
+    "HeatSeeThrough": "HeatSeeThrough",
 }
 # T-421: what light falls on, with Unity's Lit shader: every combination of maps that a graphics level uses.
 LIT_MATERIALS = {

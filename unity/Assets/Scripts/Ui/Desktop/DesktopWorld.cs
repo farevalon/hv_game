@@ -27,6 +27,9 @@ namespace HvGame.Game
         /// <summary>What the thermographic camera can measure now (C12), with places in the Unity scene.</summary>
         IReadOnlyList<ThermalSource> Thermal { get; }
 
+        /// <summary>The thermographic camera's picture of the whole site (T-445), or null in a world without one.</summary>
+        HeatView? Heat { get; }
+
         /// <summary>Shows or hides the yellow line on the ground.</summary>
         void ShowWay(bool on);
 
@@ -73,6 +76,9 @@ namespace HvGame.Game
 
         /// <inheritdoc/>
         public IReadOnlyList<ThermalSource> Thermal => Array.Empty<ThermalSource>(); // these builders have no C12
+
+        /// <inheritdoc/>
+        public HeatView? Heat => null;
 
         /// <inheritdoc/>
         public void Refresh()

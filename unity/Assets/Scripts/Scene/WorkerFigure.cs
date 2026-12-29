@@ -75,6 +75,9 @@ namespace HvGame.Game
             }
         }
 
+        /// <summary>Its renderers with what each of their materials is made of, once it is painted.</summary>
+        internal IReadOnlyList<(SkinnedMeshRenderer Skin, WorkerFinish[] Finishes)> Finishes { get; private set; } = Array.Empty<(SkinnedMeshRenderer, WorkerFinish[])>();
+
         /// <summary>The model.</summary>
         public GameObject Model { get; }
 
@@ -118,6 +121,7 @@ namespace HvGame.Game
                 {
                     part.Show(_finished);
                 }
+                Finishes = parts.Select(p => (p.Skin, p.Finishes.ToArray())).ToList();
                 return;
             }
             foreach (var skin in Model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -140,6 +144,7 @@ namespace HvGame.Game
                 }
                 skin.sharedMaterials = materials;
             }
+            Finishes = Model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(s => (s, Enumerable.Repeat(WorkerFinish.Cloth, s.sharedMaterials.Length).ToArray())).ToList();
         }
 
         /// <summary>Puts the bones where <paramref name="rig"/> has them.</summary>

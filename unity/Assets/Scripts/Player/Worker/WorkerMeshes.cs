@@ -48,6 +48,9 @@ namespace HvGame.Game
             /// <summary>Its renderer.</summary>
             public SkinnedMeshRenderer Skin { get; }
 
+            /// <summary>What each of its materials is made of on a person without protective equipment.</summary>
+            public IEnumerable<WorkerFinish> Finishes => _mesh.Parts.Select(p => WorkerLook.FinishOf(p.Name, _mesh.OnHead));
+
             /// <summary>Puts the materials on.</summary>
             public void Show(WorkerMaterials materials) => Skin.sharedMaterials = _mesh.Parts.Select(p => materials.Part(p.Name, _mesh.OnHead)).ToArray();
         }

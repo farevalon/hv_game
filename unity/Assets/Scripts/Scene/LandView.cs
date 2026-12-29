@@ -29,11 +29,14 @@ namespace HvGame.Game
         /// <summary>The plants and the grass have their pictures.</summary>
         public bool Painted => _painted;
 
+        /// <summary>The picture of the plants, or null until it is painted.</summary>
+        internal Texture2D? Leaves { get; private set; }
+
         /// <summary>The land of a scene under a new object "Land", in the weather <paramref name="air"/> with the snow of <paramref name="ground"/>.</summary>
-        internal static LandView Build(SceneFile scene, SceneLooks looks, Transform parent, Atmosphere? air = null, WeatherGround? ground = null)
+        internal static LandView Build(SceneFile scene, SceneLooks looks, Transform parent, Atmosphere? air = null, WeatherGround? ground = null, HeatView? heat = null)
         {
             var view = SceneView.Holder("Land", parent).gameObject.AddComponent<LandView>();
-            view.Make(scene, looks, air ?? Atmosphere.Normal(scene.Light), ground);
+            view.Make(scene, looks, air ?? Atmosphere.Normal(scene.Light), ground, heat);
             return view;
         }
 
@@ -66,6 +69,7 @@ namespace HvGame.Game
                     renderer.enabled = true;
                 }
             }
+            Leaves = leaves;
             if (_grass != null && _patches != null)
             {
                 // The mesh has metres. The patches lie on the very same triangles, so nothing flickers.
@@ -79,7 +83,7 @@ namespace HvGame.Game
             }
         }
 
-        private void Make(SceneFile scene, SceneLooks looks, Atmosphere air, WeatherGround? ground)
+        private void Make(SceneFile scene, SceneLooks looks, Atmosphere air, WeatherGround? ground, HeatView? heat)
         {
             var land = new Land(scene);
             var colours = scene.Surroundings.Grass.Colours;
@@ -124,6 +128,7 @@ namespace HvGame.Game
             {
                 renderer.enabled = false; // until the picture is there
             }
+            heat?.AddLand(land, _field.GetComponent<MeshFilter>().sharedMesh, _cut.Select(r => r.GetComponent<MeshFilter>().sharedMesh), scene.Light.ToSun);
         }
 
         private void Update()

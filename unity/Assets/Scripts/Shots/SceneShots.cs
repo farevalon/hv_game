@@ -31,6 +31,7 @@ namespace HvGame.Game
         private const float StepSeconds = 60f;
         private const int FramesPerShot = 10;
         private const float ToolSeconds = 0.6f; // longer than the change of a tool
+        private const float AlarmSeconds = 3.5f; // the tank is as hot as it gets
 
         private string _folder = "";
         private Camera? _camera;
@@ -95,12 +96,13 @@ namespace HvGame.Game
                 _free = shot.Free;
                 _camera.fieldOfView = _free != null ? ShotPlan.FreeFovDeg : eyeFov;
                 Dress(runner.Game!, view, shot);
-                var ready = Time.time + (shot.Worker != null ? ToolSeconds : 0);
+                var ready = Time.time + (shot.Alarm ? AlarmSeconds : shot.Worker != null ? ToolSeconds : 0);
+                runner.Scene.Effects.Emergency.Overheats = shot.Alarm;
                 for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
                 {
                     yield return null;
                 }
-                var problem = runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name);
+                var problem = runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name, shot.Heat ? runner.Scene.Heat : null);
                 if (problem != null)
                 {
                     DesktopSettings.Current.View = stored;
@@ -147,12 +149,13 @@ namespace HvGame.Game
         }
 
         // Null, or what went wrong.
-        private string? Save(Camera camera, string name)
+        private string? Save(Camera camera, string name, HeatView? heat)
         {
-            var target = CameraPicture.New(ShotPlan.Width, ShotPlan.Height);
+            var width = heat == null ? ShotPlan.Width : ShotPlan.Height * ViewfinderModel.ImageWidth / ViewfinderModel.Height;
+            var target = CameraPicture.New(width, ShotPlan.Height);
             try
             {
-                var problem = CameraPicture.Draw(camera, target)
+                var problem = (heat == null ? CameraPicture.Draw(camera, target) : heat.DrawNow(camera.transform, ShotPlan.FreeFovDeg, target))
                     ? CameraPicture.Save(target, Path.Combine(_folder, $"{name}.png"))
                     : "the renderer cannot draw into a picture";
                 if (problem == null)

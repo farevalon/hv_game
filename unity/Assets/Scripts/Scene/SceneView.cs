@@ -52,6 +52,9 @@ namespace HvGame.Game
         /// <summary>The volcano on the horizon.</summary>
         public VolcanoView Volcano { get; private set; } = null!;
 
+        /// <summary>The thermographic camera's picture of it all.</summary>
+        public HeatView Heat { get; private set; } = null!;
+
         /// <summary>The rain or snow in the air, or null.</summary>
         public FallingView? Falling { get; private set; }
 
@@ -114,6 +117,8 @@ namespace HvGame.Game
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Font.textureRebuilt += OnFontRebuilt;
             var shapes = new ShapeBook(run.File);
+            Heat = HeatView.Build(run.File, run.Game.Weather?.Id, _looks, shapes, transform);
+            Heat.Falls = () => !run.Game.WeatherStopped;
             var site = Holder("Site", transform);
             _site.Add(Show(SceneDrawing.Of(run.File, run.Site), shapes, site));
             var line = Show(SceneDrawing.RouteLine(run.Site), shapes, site);
@@ -124,13 +129,15 @@ namespace HvGame.Game
             var trench = SceneDrawing.Trench(run.File, cases, emergency >= 0 ? run.Game.Cases[emergency].Id : null);
             Draw(trench, Holder("Trench covers", site));
             _ground.Add(run.File, trench, ScenePose.Origin);
+            Heat.Add(trench.Values, HeatKind.Concrete);
             foreach (var body in SceneBody.Of(run.Site))
             {
                 Place(Add(body, SceneAiming.Of(body, null), site));
             }
             BuildProps(site);
-            Land = LandView.Build(run.File, _looks, transform, air, _ground);
+            Heat.Land = Land = LandView.Build(run.File, _looks, transform, air, _ground, Heat);
             Effects = SceneEffects.Build(run, _looks, _cards, transform);
+            Heat.Overheats = () => Effects.Emergency.Overheats;
             for (var i = 0; i < run.Stations.Count; i++)
             {
                 var station = run.Stations[i];
@@ -139,9 +146,10 @@ namespace HvGame.Game
                 _bodies.Add(SceneBody.Of(station).Select(b => Add(b, SceneAiming.Of(b, i), root)).ToList());
                 Refresh(i);
             }
+            Heat.AddLiving(Effects, run.Stations.Count); // the kiosk's smoke came with its station
             WriteSigns();
             Atmosphere = SceneAtmosphere.Build(air, run, _looks, transform);
-            Volcano = VolcanoView.Build(Atmosphere, _looks, transform);
+            Heat.Volcano = Volcano = VolcanoView.Build(Atmosphere, _looks, transform);
             _ground.Draw(transform);
             Falling = FallingView.Build(this, air, roof, _looks, transform);
         }
@@ -179,6 +187,7 @@ namespace HvGame.Game
                 text.sharedMaterial = _font != null ? _looks.Letters(sign.Ink, _font.material.mainTexture) : null; // see CopyLetters
                 Put(text.transform, at);
             }
+            Heat.Add(drawing, root);
             PieceCount += drawing.Pieces;
             Place(shown);
             return shown;
@@ -305,6 +314,7 @@ namespace HvGame.Game
                 {
                     Put(place.transform, prop.Pose);
                     _props.Add(place);
+                    Heat.Add(place, HeatKind.Unloaded);
                 }
             }
         }

@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
 - The weather and the 3D resolution are lists to open on the start screen, and all zones and options show there at 1280 x 720. Bold titles and buttons are heavier and closer, the task panel
   names the weather once, and the automatic 3D resolution knows the graphics card's time. Where the driver does not tell it,
   a few pictures at full size, drawn beside the window as a run begins, say how sharp the 3D picture can start.
+- T-445: the thermographic camera shows the heat of the whole site as in the Godot game: plant, buildings, land, people, fire and smoke, in every weather. Heavy rain hides everything; a joint behind
+  something solid has no reading. `scene.json` has format 2 with a temperature kind for every drawn piece. A run can also draw the weather "volcanic ash", for which the world is built.
 - T-452: the quiet volcano of the Godot game stands behind the 110 kV towers in every weather.
 - T-447: light gray panels with dark text in the desktop game: task panel, status, messages, prompt, question, inventory, summary, report, pause and
   start screen. A state is a filled tag with its symbol and word, the current step is marked in yellow, and a test measures the contrast of every colour.

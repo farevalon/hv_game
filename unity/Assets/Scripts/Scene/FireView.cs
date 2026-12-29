@@ -50,6 +50,12 @@ namespace HvGame.Game
         /// <summary>The flames that are seen.</summary>
         public int Flames => _flames.Count(f => f.Card.Shown);
 
+        /// <summary>The cards of its flames and of its smoke.</summary>
+        internal (IEnumerable<SceneCards.Card> Flames, IReadOnlyList<SceneCards.Card> Smoke) Cards => (_flames.Select(f => f.Card), _smoke);
+
+        /// <summary>The height of the smoke's source in the world, and how far it rises, metres.</summary>
+        internal (float From, float Rise) SmokeRise => (_smoke[0].Renderer.transform.parent.position.y, (float)_fire.Smoke.RiseM);
+
         /// <summary>The strength of its light.</summary>
         public float Light => _light.enabled ? _light.intensity : 0;
 

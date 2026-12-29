@@ -29,6 +29,9 @@ namespace HvGame.Game
         /// <summary>The asset of the volcano on the horizon.</summary>
         public const string VolcanoResource = "Scene/Volcano";
 
+        /// <summary>The assets of the thermographic camera's picture: what is solid, and what one looks through.</summary>
+        public const string HeatResource = "Scene/Heat", HeatSeeThroughResource = "Scene/HeatSeeThrough";
+
         /// <summary>The asset of rain and snow in the air.</summary>
         public const string FallingResource = "Scene/Falling";
 

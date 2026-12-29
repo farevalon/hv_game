@@ -16,7 +16,7 @@ namespace HvGame.Game
     public sealed class SceneQuality
     {
         private SceneQuality(string name, double scale, int msaa, bool shadows, int shadowMap, int softShadows, int shadowSplits,
-            double shadowDistanceM, bool ambientOcclusion, bool normalMaps, bool roughnessMaps, int reflections, int drops)
+            double shadowDistanceM, bool ambientOcclusion, bool normalMaps, bool roughnessMaps, int reflections, int drops, int heatRows)
         {
             Name = name;
             Scale = scale;
@@ -31,6 +31,7 @@ namespace HvGame.Game
             RoughnessMaps = roughnessMaps;
             Reflections = reflections;
             Drops = drops;
+            HeatRows = heatRows;
         }
 
         /// <summary>The project's quality level.</summary>
@@ -72,14 +73,17 @@ namespace HvGame.Game
         /// <summary>Raindrops or snowflakes around the camera, in a weather that has them (version 3's numbers).</summary>
         public int Drops { get; }
 
+        /// <summary>Rows of the thermographic camera's picture, drawn only while the camera is in hand (version 3's numbers).</summary>
+        public int HeatRows { get; }
+
         private static readonly IReadOnlyDictionary<QualityLevel, SceneQuality> Levels = new Dictionary<QualityLevel, SceneQuality>
         {
             [QualityLevel.Low] = new SceneQuality("Desktop low", scale: 0.7, msaa: 1, shadows: false, shadowMap: 1024, softShadows: 1, shadowSplits: 1,
-                shadowDistanceM: 20, ambientOcclusion: false, normalMaps: false, roughnessMaps: false, reflections: 64, drops: 2200),
+                shadowDistanceM: 20, ambientOcclusion: false, normalMaps: false, roughnessMaps: false, reflections: 64, drops: 2200, heatRows: 180),
             [QualityLevel.Medium] = new SceneQuality("Desktop medium", scale: 1, msaa: 2, shadows: true, shadowMap: 2048, softShadows: 2, shadowSplits: 1,
-                shadowDistanceM: 26, ambientOcclusion: false, normalMaps: true, roughnessMaps: false, reflections: 128, drops: 5000),
+                shadowDistanceM: 26, ambientOcclusion: false, normalMaps: true, roughnessMaps: false, reflections: 128, drops: 5000, heatRows: 270),
             [QualityLevel.High] = new SceneQuality("Desktop high", scale: 1, msaa: 4, shadows: true, shadowMap: 4096, softShadows: 3, shadowSplits: 2,
-                shadowDistanceM: 45, ambientOcclusion: true, normalMaps: true, roughnessMaps: true, reflections: 256, drops: 9000),
+                shadowDistanceM: 45, ambientOcclusion: true, normalMaps: true, roughnessMaps: true, reflections: 256, drops: 9000, heatRows: 360),
         };
 
         /// <summary>What <paramref name="level"/> turns on.</summary>

@@ -24,7 +24,8 @@ namespace HvGame.Tests
         private static readonly Lazy<Pool> ThePool = new Lazy<Pool>(() => PoolLoader.Load(File.ReadAllText(Path.Combine(Data, "cases.json"))));
         private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
 
-        internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display", "HvGame/Volcano" };
+        internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display", "HvGame/Volcano",
+            "HvGame/Heat", "HvGame/HeatSeeThrough" };
 
         private GameObject? _root;
 
@@ -166,7 +167,7 @@ namespace HvGame.Tests
         [Test]
         public void TheGamesOwnShadersCompile()
         {
-            foreach (var name in new[] { "Glow", "Sky", "Falling", "Puddle", "Volcano" })
+            foreach (var name in new[] { "Glow", "Sky", "Falling", "Puddle", "Volcano", "Heat", "HeatSeeThrough" })
             {
                 var shader = Resources.Load<Material>($"Scene/{name}").shader;
                 StringAssert.StartsWith("HvGame/", shader.name);

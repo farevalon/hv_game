@@ -339,8 +339,12 @@ namespace HvGame.Game
             Message!.Show(flow.MessageShown);
             ShowPrompt(dt);
             _signs!.Tick(game, guide, player.FeetX, player.FeetZ, camera, play, flow.Guide);
-            _viewfinder!.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null,
-                ViewfinderModel.OnlyDifferences(game));
+            var seen = flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null;
+            if (seen != null)
+            {
+                _world!.Heat?.Look(camera.transform, camera.fieldOfView, camera.aspect, ViewfinderModel.OwnScale(seen));
+            }
+            _viewfinder!.Show(seen, ViewfinderModel.OnlyDifferences(game), _world!.Heat);
 
             var bright = _blink.Tick(Time.unscaledTimeAsDouble, play > 0 && _violation.Level > 0, settings.ReduceFlash, game.Dying);
             _world!.Refresh();

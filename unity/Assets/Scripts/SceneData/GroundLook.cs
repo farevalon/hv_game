@@ -105,6 +105,12 @@ namespace HvGame.SceneData
 
         private static readonly Lazy<double[]> Patches = new Lazy<double[]>(PaintPatches);
 
+        /// <summary>The soft patches as a picture of <see cref="PatchSide"/> x <see cref="PatchSide"/> bytes that repeats, for the thermographic camera's shimmer.</summary>
+        public static byte[] PatchPicture() => Array.ConvertAll(Patches.Value, v => (byte)Math.Round(255 * v));
+
+        /// <summary>Side of <see cref="PatchPicture"/>, pixels.</summary>
+        public const int PatchSide = PatchPixels;
+
         /// <summary>How wet it is, the share under puddles and the share under snow of a kind of ground.</summary>
         public static (double Wet, double Puddles, double Snow) On(Atmosphere air, GroundKind kind)
         {

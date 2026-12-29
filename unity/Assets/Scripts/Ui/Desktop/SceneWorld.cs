@@ -32,6 +32,7 @@ namespace HvGame.Game
             _effects = runner.Events.On(GameEventNames.Effect, e =>
                 _links.OnEffect(Convert.ToInt32(e.Args[0], CultureInfo.InvariantCulture), e.Arg<string>(1)));
             _line = view.RouteLine;
+            Heat = view.Heat;
             _root = new GameObject("Panel pictures");
             _root.transform.SetParent(view.transform, false);
             ScadaScreen = Picture(_links.Screen);
@@ -42,6 +43,7 @@ namespace HvGame.Game
                 Paint(picture, GlowMaterial.Of(texture, Color.white));
                 _made.Add(texture);
                 _thermogram = picture.gameObject;
+                view.Heat.AddPicture(picture, texture);
             }
             Refresh();
         }
@@ -51,6 +53,9 @@ namespace HvGame.Game
 
         /// <inheritdoc/>
         public GameObject? LampLight { get; }
+
+        /// <inheritdoc/>
+        public HeatView? Heat { get; }
 
         /// <summary>C06's heat picture, or null in a run without that station.</summary>
         public GameObject? Thermogram => _thermogram;

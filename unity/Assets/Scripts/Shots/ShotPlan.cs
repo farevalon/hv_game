@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false)
         {
             Name = name;
             X = x;
@@ -35,6 +35,7 @@ namespace HvGame.Game
             First = first;
             Free = free;
             Worker = worker;
+            (Heat, Alarm) = (heat, alarm);
         }
 
         /// <summary>The file's name without <c>.png</c>.</summary>
@@ -51,6 +52,12 @@ namespace HvGame.Game
 
         /// <summary>How far the player looks down, radians.</summary>
         public double LookDown { get; }
+
+        /// <summary>What the thermographic camera shows there (<see cref="HeatView"/>), not the site itself.</summary>
+        public bool Heat { get; }
+
+        /// <summary>With the oil alarm of E01: the transformer is hot.</summary>
+        public bool Alarm { get; }
 
         /// <summary>First person, else third.</summary>
         public bool First { get; }
@@ -94,10 +101,10 @@ namespace HvGame.Game
                 shots.Add(AtStation($"{name}-first", station, true));
             }
             // The player waits at the first station, as in version 3.
-            void Free(string name, Point3 from, Point3 to)
+            void Free(string name, Point3 from, Point3 to, bool heat = false, bool alarm = false)
             {
                 var first = AtStation(name, run.Stations[0], false);
-                shots.Add(new Shot(name, first.X, first.Z, first.Yaw, first.LookDown, free: (from, to)));
+                shots.Add(new Shot(name, first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), heat: heat, alarm: alarm));
             }
             Free("transformer", new Point3(3.4, 1.7, 4.6), new Point3(0, 1.7, 0.4));
             Free("transformer-back", new Point3(-3.2, 1.7, -3.6), new Point3(0, 2.0, 0.4));
@@ -107,6 +114,19 @@ namespace HvGame.Game
             var last = layout.Slots.Last().At;
             Free("surroundings-station", new Point3(last.X - 4, 1.7, last.Z - 3.2), new Point3(last.X + 1.5, 1.3, last.Z - 0.8));
             Free("overview", new Point3(half - 0.8, 4.5, half - 0.8), new Point3(-1.5, 0.8, -1.5));
+            // T-445: the same places in the thermographic camera's picture.
+            number = 0;
+            foreach (var station in run.Stations)
+            {
+                var there = AtStation($"heat-{++number}-{station.Case.Id.ToLowerInvariant()}", station, true);
+                shots.Add(new Shot(there.Name, there.X, there.Z, there.Yaw, there.LookDown, true, heat: true));
+            }
+            foreach (var shot in shots.Where(s => s.Free != null).ToList())
+            {
+                Free($"heat-{shot.Name}", shot.Free!.Value.From, shot.Free.Value.To, true);
+            }
+            var tank = shots.First(s => s.Name == "transformer").Free!.Value;
+            Free("heat-alarm", tank.From, tank.To, true, true);
             shots.AddRange(Workers(plan));
             return shots;
         }

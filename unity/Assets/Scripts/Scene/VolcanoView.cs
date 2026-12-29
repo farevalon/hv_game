@@ -22,7 +22,7 @@ namespace HvGame.Game
         private static readonly int GoneId = Shader.PropertyToID("_Gone"), StrengthId = Shader.PropertyToID("_Strength");
 
         // Runs in the same weather share the picture.
-        private static (string Name, Task<byte[]> Task)? _painting;
+        private static (string Name, Task<(byte[] Picture, byte[]? Heat)> Task)? _painting;
 
         private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
         private Atmosphere _air = null!;
@@ -31,8 +31,14 @@ namespace HvGame.Game
         private MeshRenderer _cone = null!;
         private float _seen;
 
+        /// <summary>The weather it is painted for.</summary>
+        internal Atmosphere Air => _air;
+
         /// <summary>It has its picture.</summary>
         public bool Painted { get; private set; }
+
+        /// <summary>Its screen with its picture and, in an eruption, how hot each place is; null until it is painted.</summary>
+        internal (Mesh Screen, Texture Picture, Texture? Heat)? Seen { get; private set; }
 
         /// <summary>The volcano in the weather of <paramref name="sky"/>.</summary>
         internal static VolcanoView Build(SceneAtmosphere sky, SceneLooks looks, Transform parent)
@@ -54,7 +60,7 @@ namespace HvGame.Game
             }
             if (_painting is not { } painting || painting.Name != air.Name || painting.Task.IsFaulted)
             {
-                _painting = (air.Name, Task.Run(() => TopLast(Volcano.Paint(air).Picture)));
+                _painting = (air.Name, Task.Run(() => Pictures(air)));
             }
             return view;
         }
@@ -97,7 +103,7 @@ namespace HvGame.Game
                 return;
             }
             Painted = true;
-            byte[] pixels;
+            (byte[] Picture, byte[]? Heat) pixels;
             try
             {
                 pixels = _painting!.Value.Task.GetAwaiter().GetResult();
@@ -108,9 +114,18 @@ namespace HvGame.Game
                 return;
             }
             var picture = new Texture2D(Volcano.Width, Volcano.Height, TextureFormat.RGBA32, true) { name = "Volcano", wrapMode = TextureWrapMode.Clamp };
-            picture.SetPixelData(pixels, 0);
+            picture.SetPixelData(pixels.Picture, 0);
             picture.Apply(true, true);
             _made.Add(picture);
+            Texture2D? heat = null;
+            if (pixels.Heat != null)
+            {
+                heat = new Texture2D(Volcano.Width, Volcano.Height, TextureFormat.R8, true, true) { name = "Lava", wrapMode = TextureWrapMode.Clamp };
+                heat.SetPixelData(pixels.Heat, 0);
+                heat.Apply(true, true);
+                _made.Add(heat);
+            }
+            Seen = (_cone.GetComponent<MeshFilter>().sharedMesh, picture, heat);
             if (_material != null)
             {
                 _material.mainTexture = picture;
@@ -118,10 +133,17 @@ namespace HvGame.Game
             }
         }
 
+        // Without an eruption nothing on it is hot.
+        private static (byte[] Picture, byte[]? Heat) Pictures(Atmosphere air)
+        {
+            var (picture, heat) = Volcano.Paint(air);
+            return (TopLast(picture), air.Erupts ? TopLast(heat) : null);
+        }
+
         // Unity's pictures begin with the lowest row.
         private static byte[] TopLast(byte[] picture)
         {
-            const int row = 4 * Volcano.Width;
+            var row = picture.Length / Volcano.Height;
             var turned = new byte[picture.Length];
             for (var y = 0; y < Volcano.Height; y++)
             {
