@@ -72,6 +72,8 @@ test("nothing starts by itself: gear on, clocks running, no step before E at a s
   assert.equal(said(), game.hint(-50, 0));
   assert.equal(game.interactWith(hit(3), at(0), 0).kind, "inspect"); // aimed at from too far away
   assert.equal(said(), "Housing: A housing. This is station 3. Go closer and press E to start it.");
+  game.interactWith(hit(0), -50, 0); // the suggested station is not started either
+  assert.equal(said(), "Housing: A housing. This is station 1. Go closer and press E to start it.");
   assert.equal(game.useAction(hit(0), at(0), 0).kind, "idle");
   assert.deepEqual([taskPanelModel(game).current, taskPanelModel(game).free.text], [null, "Choose a station: go there, aim at it and press E."]);
   assert.equal(taskPanelModel(game).route[0].status, "next");

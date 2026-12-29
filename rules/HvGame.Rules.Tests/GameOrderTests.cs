@@ -93,6 +93,8 @@ namespace HvGame.Rules.Tests
             Assert.That(events.LastSay, Is.EqualTo("Choose a station: go there, aim at it and press E. Still open: 1, 2, 3, 4, 5."));
             game.InteractWith(Aim(3), At(0), 0);
             Assert.That(events.LastSay, Is.EqualTo("Housing: A housing. This is station 3. Go closer and press E to start it."));
+            game.InteractWith(Aim(0), -50, 0);
+            Assert.That(events.LastSay, Is.EqualTo("Housing: A housing. This is station 1. Go closer and press E to start it."), "the suggested one");
             Assert.That(TaskPanel.Model(game).Current, Is.Null);
             Assert.That(TaskPanel.EntryStatus(game, 0), Is.EqualTo("next"));
         }
