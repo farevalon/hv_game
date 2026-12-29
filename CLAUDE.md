@@ -502,7 +502,8 @@ this section for the project's specifics:
   (`... plan <id> --description "..." --done "..."`); executors take planned tasks.
   Transitions: a researcher task moves research → review. The reviewer moves a task review → testing if it
   changes user-visible behaviour, else review → done; a failed review goes back to in_progress. The tester moves
-  testing → done, or back to in_progress with a new bug task. The dashboard groups by stage or by agent.
+  testing → done, or back to in_progress with a new bug task. A task is done when it is
+  merged and has no open issue; what is only unproven is collected in its own task (maintainer decision 2026-12-29). The dashboard groups by stage or by agent.
   `uv run python scripts/kanban.py` prints it; `... move <id> <column>` moves a task; `... render` writes
   `docs/kanban.md`. The board is shown on the docs Kanban page and the dashboard `web/kanban/` (`/kanban/`).
   Live view: agents move tasks on their own branches and worktrees, so locally (`main.py`, `main.py --kanban`)
