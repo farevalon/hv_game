@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot desktop 3.0.1: the transformer shows electrocution by vicinity, calmer lights, remote desktop (T-428, T-430, T-431, T-436)
+### Godot desktop 3.0.1: the transformer shows electrocution by vicinity, calmer lights, remote desktop (T-428, T-430, T-431, T-436) ([#100](https://github.com/farevalon/hv_game/pull/100))
 
 - T-430: the terminals of the central transformer are back at 2.3 m (T-397 had raised them to 2.7 m), in the browser game and in the Godot and Unity versions of the
   code. Directly behind the tank you are electrocuted without touching anything, because at 24 kV coming closer than 0.22 m is enough; near its back without the
