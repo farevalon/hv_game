@@ -5,6 +5,8 @@ The WebGL player logged "Can't add component because class 'CapsuleCollider' doe
 CreatePrimitive adds its collider in native code, which the stripper cannot see.
 """
 
+import hashlib
+import json
 import re
 import subprocess
 import xml.etree.ElementTree as ET
@@ -275,23 +277,61 @@ SCENE_MATERIALS = {
     "Translucent": {"_SURFACE_TYPE_TRANSPARENT"},
     "Letters": {"_EMISSION", "_SURFACE_TYPE_TRANSPARENT"},
 }
+# T-421: what light falls on, with Unity's Lit shader: every combination of maps that a graphics level uses.
+LIT_MATERIALS = {
+    "Surface": {"_DETAIL_MULX2"},
+    "SurfaceRelief": {"_DETAIL_MULX2", "_NORMALMAP"},
+    "SurfaceGloss": {"_DETAIL_MULX2", "_NORMALMAP", "_METALLICSPECGLOSSMAP"},
+    "Plain": set(),
+    "Shining": {"_EMISSION"},
+    "ShiningRelief": {"_EMISSION", "_NORMALMAP"},
+}
+SCENE = ASSETS / "Resources" / "Scene"
 
 
 def test_scene_materials_have_their_keywords() -> None:
-    folder = ASSETS / "Resources" / "Scene"
-    code = (ASSETS / "Scripts" / "Scene" / "SceneLooks.cs").read_text(encoding="utf-8")
-    assert set(re.findall(r'"Scene/(\w+)"', code)) == set(SCENE_MATERIALS) == {m.stem for m in folder.glob("*.mat")}
-    assert set(re.findall(r'"Materials/(\w+)"', code)) == {m.stem for m in _materials()}
+    folder = ASSETS / "Scripts" / "Scene"
+    code = "".join((folder / f"{n}.cs").read_text(encoding="utf-8") for n in ("SceneLooks", "SceneSurfaces"))
+    both = SCENE_MATERIALS | LIT_MATERIALS
+    assert set(re.findall(r'"Scene/(\w+)"', code)) == set(both) == {m.stem for m in SCENE.glob("*.mat")}
+    assert set(re.findall(r'"Materials/(\w+)"', code)) <= {m.stem for m in _materials()}
     all_guids = [_guid(m) for m in ASSETS.rglob("*.meta")]
-    for name, keywords in SCENE_MATERIALS.items():
-        mat = folder / f"{name}.mat"
+    for name, keywords in both.items():
+        mat = SCENE / f"{name}.mat"
         text = mat.read_text(encoding="utf-8")
         assert all_guids.count(_guid(mat.with_name(mat.name + ".meta"))) == 1
         assert f"  m_Name: {name}\n" in text
         shader = re.search(r"^  m_Shader: \{fileID: 4800000, guid: ([0-9a-f]{32}), type: 3\}$", text, re.M)
-        assert shader and URP_SHADERS.get(shader.group(1)) == "Simple Lit", name
-        found = re.search(r"m_ValidKeywords:((?:\n  - \w+)*)", text)
-        assert found and set(re.findall(r"\w+", found.group(1))) == keywords, name
+        assert shader and URP_SHADERS.get(shader.group(1)) == ("Lit" if name in LIT_MATERIALS else "Simple Lit"), name
+        found = re.search(r"m_ValidKeywords:(?: \[\]|((?:\n  - \w+)+))", text)
+        assert found and set(re.findall(r"\w+", found.group(1) or "")) == keywords, name
         clear = "_SURFACE_TYPE_TRANSPARENT" in keywords
         for line in ("- _Surface: 1\n", "- _ZWrite: 0\n", "m_CustomRenderQueue: 3000\n"):
             assert (line in text) == clear, f"{name}: {line}"
+
+
+def test_desktop_textures_are_version_3s_and_tiny_in_the_browser() -> None:
+    scene = json.loads((ROOT / "tests" / "parity" / "scene.json").read_text(encoding="utf-8"))
+    files = {f for look in scene["looks"].values() for f in look.get("textures", {}).values()}
+    ours = {Path(f).name: ROOT / f for f in files if f.startswith("godot/")}
+    assert ours and set(ours) == {p.name for p in (SCENE / "Textures").glob("*.jpg")}
+    for name, source in ours.items():
+        copy = SCENE / "Textures" / name
+        data = copy.read_bytes()
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        pointer = re.search(rb"^oid sha256:(\w+)$", data, re.M) if data.startswith(b"version https://git-lfs") else None
+        assert (pointer.group(1).decode() if pointer else hashlib.sha256(data).hexdigest()) == digest, name
+        meta = copy.with_name(name + ".meta").read_text(encoding="utf-8")
+        web = meta.split("buildTarget: WebGL")[1]
+        assert "maxTextureSize: 32\n" in web and "overridden: 1\n" in web, f"{name}: version 2 does not use it"
+        assert (f"  textureType: {1 if '_normal' in name else 0}\n") in meta, name
+        assert (f"    sRGBTexture: {1 if '_albedo' in name else 0}\n") in meta, name
+        assert ("  isReadable: 1\n" in meta) == ("_rough" in name), f"{name}: the game packs the roughness"
+
+
+def test_the_browser_build_leaves_out_the_lit_shader() -> None:
+    code = (ASSETS / "Editor" / "WebShaders.cs").read_text(encoding="utf-8")
+    assert '"Universal Render Pipeline/Lit"' in code and "BuildTarget.WebGL" in code
+    lit = {k for k, v in URP_SHADERS.items() if v == "Lit"}.pop()
+    users = {m.stem for m in ASSETS.rglob("*.mat") if lit in m.read_text(encoding="utf-8")}
+    assert users == set(LIT_MATERIALS), "only the scene data's materials use Lit"

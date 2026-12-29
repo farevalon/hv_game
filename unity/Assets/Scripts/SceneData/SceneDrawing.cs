@@ -42,6 +42,9 @@ namespace HvGame.SceneData
         /// <summary>The signs in it that have a text, with their boards' places.</summary>
         public IReadOnlyList<(SceneSign Sign, ScenePose At)> Signs => _signs;
 
+        /// <summary>It stands on the ground and never moves: the site, and the fixed parts of a station.</summary>
+        public bool OnGround { get; private set; }
+
         /// <summary>The number of pieces.</summary>
         public int Pieces => _pieces.Count;
 
@@ -74,7 +77,7 @@ namespace HvGame.SceneData
             // Its picture comes with the thermal views (T-418); an empty white board would say something wrong.
             var pictures = new HashSet<string>(station.Station.Effects.SelectMany(e => e.Changes)
                 .Where(c => c.Special == SceneSpecial.Thermogram && c.Part != null).Select(c => c.Part!));
-            var fixedParts = new SceneDrawing("Fixed", () => station.Pose);
+            var fixedParts = new SceneDrawing("Fixed", () => station.Pose) { OnGround = true };
             fixedParts.Add(station.Station.Details, ScenePose.Origin);
             foreach (var piece in station.Station.Cables.Pieces)
             {
@@ -128,7 +131,7 @@ namespace HvGame.SceneData
         /// <summary>What is drawn of the site in every run; the trench covers are extra (<see cref="Trench"/>), and the props are model files.</summary>
         public static SceneDrawing Of(SceneFile scene, SiteScene site)
         {
-            var all = new SceneDrawing("Site", () => ScenePose.Origin);
+            var all = new SceneDrawing("Site", () => ScenePose.Origin) { OnGround = true };
             foreach (var part in site.Parts)
             {
                 all.Add(part, part.Local);

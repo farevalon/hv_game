@@ -22,6 +22,9 @@ namespace HvGame.Game
         // The size the letters are drawn at in the picture of the font, pixels.
         private const int LetterPixels = 64;
 
+        // The dirt lies this far before the surface: less would flicker in the distance.
+        private const double DirtLiftM = 0.002;
+
         private readonly List<Shown> _site = new List<Shown>();
         private readonly List<List<Shown>> _stations = new List<List<Shown>>();
         private readonly List<List<Body>> _bodies = new List<List<Body>>();
@@ -31,6 +34,7 @@ namespace HvGame.Game
         private SceneLooks _looks = null!;
         private SceneCards _cards = null!;
         private Font? _font;
+        private RenderTexture? _letters;
 
         /// <summary>The run it shows.</summary>
         public SceneRun Run { get; private set; } = null!;
@@ -127,7 +131,12 @@ namespace HvGame.Game
         private Shown Show(SceneDrawing drawing, ShapeBook shapes, Transform parent)
         {
             var root = Holder(drawing.Name, parent);
-            var shown = new Shown(drawing, root.gameObject, Draw(drawing.Meshes(shapes), root));
+            var meshes = drawing.Meshes(shapes);
+            var shown = new Shown(drawing, root.gameObject, Draw(meshes, root));
+            if (drawing.OnGround)
+            {
+                Soil(meshes, root);
+            }
             // The file's puffs are one in the other; the game lets smoke of their look rise from there.
             var puffs = drawing.Puffs(shapes).ToList();
             if (puffs.Count > 0)
@@ -141,7 +150,7 @@ namespace HvGame.Game
                 _signs.Add((sign, mesh));
                 var text = Renderer("Text", root, mesh);
                 text.shadowCastingMode = ShadowCastingMode.Off;
-                text.sharedMaterial = _font != null ? _looks.Letters(sign.Ink, _font.material.mainTexture) : null;
+                text.sharedMaterial = _font != null ? _looks.Letters(sign.Ink, _font.material.mainTexture) : null; // see CopyLetters
                 Put(text.transform, at);
             }
             PieceCount += drawing.Pieces;
@@ -158,6 +167,27 @@ namespace HvGame.Game
             renderer.shadowCastingMode = _looks.CastsShadow(m.Key) ? ShadowCastingMode.On : ShadowCastingMode.Off;
             return (m.Key, renderer);
         }).ToList();
+
+        // Rain splashes dirt at the foot of steel.
+        private void Soil(Dictionary<string, ShapeMesh> meshes, Transform parent)
+        {
+            foreach (var skins in meshes.Select(m => (Dirt: _looks.DirtOn(m.Key), Mesh: m.Value)).Where(m => m.Dirt != null).GroupBy(m => m.Dirt!, m => m.Mesh))
+            {
+                var all = new ShapeMesh();
+                foreach (var mesh in skins)
+                {
+                    all.Add(mesh.Foot(SurfacePictures.DirtTopM, DirtLiftM), ScenePose.Origin);
+                }
+                if (all.Triangles.Count > 0)
+                {
+                    var made = ToMesh("Dirt", all.InUnity());
+                    _meshes.Add(made);
+                    var renderer = Renderer("Dirt", parent, made);
+                    renderer.sharedMaterial = skins.Key;
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                }
+            }
+        }
 
         internal static MeshRenderer Renderer(string name, Transform parent, Mesh mesh)
         {
@@ -266,6 +296,31 @@ namespace HvGame.Game
             {
                 Fill(mesh, SignText.Letters(sign, LetterPixels, Letter).InUnity());
             }
+            CopyLetters();
+        }
+
+        // Unity's picture of the font has no smaller sizes, so distant letters break up. The signs use a copy that has them.
+        private void CopyLetters()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+            {
+                return;
+            }
+            var font = _font!.material.mainTexture;
+            SiteBuilder.DestroyNow(_letters);
+            _letters = new RenderTexture(font.width, font.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
+            {
+                name = "Letters",
+                useMipMap = true,
+                autoGenerateMips = true,
+                filterMode = FilterMode.Trilinear,
+                anisoLevel = 8,
+            };
+            Graphics.Blit(font, _letters);
+            foreach (var ink in _signs.Select(s => s.Sign.Ink).Distinct())
+            {
+                _looks.Letters(ink, font)!.mainTexture = _letters;
+            }
         }
 
         private Glyph? Letter(char letter)
@@ -300,10 +355,8 @@ namespace HvGame.Game
             {
                 SiteBuilder.DestroyNow(mesh);
             }
-            foreach (var material in _looks != null ? _looks.Made : Enumerable.Empty<Material>())
-            {
-                SiteBuilder.DestroyNow(material);
-            }
+            _looks?.Dispose();
+            SiteBuilder.DestroyNow(_letters);
             _cards.Dispose();
         }
 

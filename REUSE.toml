@@ -59,31 +59,35 @@ SPDX-License-Identifier = "CC0-1.0"
 
 # Textures of the Godot version (T-376), processed from CC0 sources (docs/assets.md). The .import files are the project's own.
 [[annotations]]
-path = "godot/textures/Gravel/*.jpg"
+path = ["godot/textures/Gravel/*.jpg", "unity/Assets/Resources/Scene/Textures/Gravel_*.jpg"]
 precedence = "override"
 SPDX-FileCopyrightText = "Amal Kumar, Poly Haven (polyhaven.com)"
 SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
-path = "godot/textures/Walkway/*.jpg"
+path = ["godot/textures/Walkway/*.jpg", "unity/Assets/Resources/Scene/Textures/Walkway_*.jpg"]
 precedence = "override"
 SPDX-FileCopyrightText = "Rob Tuytel, Poly Haven (polyhaven.com)"
 SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
-path = "godot/textures/Concrete/*.jpg"
+path = ["godot/textures/Concrete/*.jpg", "unity/Assets/Resources/Scene/Textures/Concrete_*.jpg"]
 precedence = "override"
 SPDX-FileCopyrightText = "Dimitrios Savva and Rico Cilliers, Poly Haven (polyhaven.com)"
 SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
-path = ["godot/textures/PaintedSteel/*.jpg", "godot/textures/PaintedSteelOutdoor/*.jpg"]
+path = [
+    "godot/textures/PaintedSteel/*.jpg",
+    "godot/textures/PaintedSteelOutdoor/*.jpg",
+    "unity/Assets/Resources/Scene/Textures/PaintedSteel*.jpg",
+]
 precedence = "override"
 SPDX-FileCopyrightText = ["Lennart Demes, ambientCG (ambientcg.com)", "Rob Tuytel, Poly Haven (polyhaven.com)"]
 SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
-path = "godot/textures/GalvanisedSteel/*.jpg"
+path = ["godot/textures/GalvanisedSteel/*.jpg", "unity/Assets/Resources/Scene/Textures/GalvanisedSteel_*.jpg"]
 precedence = "override"
 SPDX-FileCopyrightText = "Lennart Demes, ambientCG (ambientcg.com)"
 SPDX-License-Identifier = "CC0-1.0"
