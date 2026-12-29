@@ -158,7 +158,7 @@ test("a wet broom is not called insulating: rain, snow and after the storm, at t
   for (const { id } of POOL.weather) {
     const { text, points } = push(id);
     assert.equal(points, dry.points, id);
-    if (["heavy_rain", "thunderstorm", "snow"].includes(id)) assert.match(text, /gets wet in this weather and does not insulate reliably\. The main switch is within reach: switch it off first\.$/, id);
+    if (["heavy_rain", "thunderstorm", "snow"].includes(id)) assert.match(text, /In this weather the broom may be wet and then does not insulate reliably\. The main switch is within reach: switch it off first\.$/, id);
     else assert.equal(text, dry.text, id);
   }
 });

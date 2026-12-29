@@ -95,7 +95,7 @@ C02, C04, C05, C07 and C09, the stations that need arc-rated clothing (21 of the
 
 **Thunderstorm.** Drawn as "After a thunderstorm": no lightning, no thunder; the advice says why the work had to wait and that everything is still wet.
 
-**C10 in rain, in snow and after a storm (`wet`).** X with the broom no longer says that it insulates: it gets wet and is not reliable. The points stay the same.
+**C10 in rain, in snow and after a storm (`wet`).** X with the broom no longer says that it insulates: it may be wet and is not reliable then. The points stay the same.
 
 **Assistant.** The headings of the weather sections in the safety basis name every case with such a question, so the assistant gets none of these excerpts while
 the station is played.

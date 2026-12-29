@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440)
 
-No version shows a weather or offers the free order yet: the pictures and sounds follow with T-434 (Godot) and T-435 (Unity). In the browser only the change of T-440 is visible.
+No version shows a weather or offers the free order yet: the pictures and sounds follow with T-434 (Godot) and T-435 (Unity). In the browser two changes show: the Guide-me markers of T-440, and the text of T-438 that says at another station which one is current.
 
 - T-432: a researched section on weather and outdoor work in the safety basis, with sources and confidence levels, and the design in `docs/weather.md`.
 - T-433: one weather per run, drawn from the seed: normal, haze, heavy rain, after a thunderstorm, extreme heat or snow. The cases and the emergency of every known seed stay the

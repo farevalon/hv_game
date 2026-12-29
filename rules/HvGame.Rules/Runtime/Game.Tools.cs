@@ -270,7 +270,7 @@ namespace HvGame.Rules
                     {
                         var wet = Weather is { Wet: true } && !WeatherStopped;
                         var text = item?.Electrical == "insulating"
-                            ? wet ? $"The {label} gets wet in this weather and does not insulate reliably. The main switch is within reach: switch it off first." : $"The {label} insulates, but pushing a casualty free with it is a last resort, only if the supply cannot be switched off. The main switch is within reach: switch it off first."
+                            ? wet ? $"In this weather the broom may be wet and then does not insulate reliably. The main switch is within reach: switch it off first." : $"The {label} insulates, but pushing a casualty free with it is a last resort, only if the supply cannot be switched off. The main switch is within reach: switch it off first."
                             : $"The {label} is not a rescue object: never push a casualty with it. Switch off at the main switch first.";
                         Say(text, "warning", 6);
                         FlagPenalty("order", $"Tried to push the casualty free with the {label} while the supply could be switched off", $"{Kase!.Id}:pushFree");
