@@ -372,6 +372,7 @@ def test_worker_materials_have_their_keywords() -> None:
         assert f"m_Shader: {{fileID: 4800000, guid: {WORKER_SHADER}, type: 3}}" in text
         found = re.search(r"m_ValidKeywords:((?:\n  - \w+)*)", text)
         assert found and set(re.findall(r"\w+", found.group(1))) == keywords, name
+        assert _lit_keywords(text, set(all_guids)) == keywords, f"{name}: the Editor would clear a keyword"
     stripper = (ASSETS / "Editor" / "WebWorkerShaders.cs").read_text(encoding="utf-8")
     assert '"Universal Render Pipeline/Particles/Lit"' in stripper and "BuildTarget.WebGL" in stripper
 
