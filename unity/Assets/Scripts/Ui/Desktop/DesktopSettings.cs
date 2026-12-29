@@ -29,13 +29,25 @@ namespace HvGame.Game
     internal static class DesktopSettings
     {
         private static UserSettings? _current;
+        private static ISettingsStore? _store;
 
         /// <summary>The settings.</summary>
-        public static UserSettings Current => _current ??= new UserSettings(new PlayerPrefsStore()) { RemoteLikely = IsRemote() };
+        public static UserSettings Current => _current ??= new UserSettings(Store)
+        {
+            RemoteLikely = ScriptedRun.ValueOf(Args, ScriptedRun.PlaythroughOption) == null && IsRemote(), // a play-through asks nothing of this computer
+        };
+
+        /// <summary>
+        /// Where every setting of the game is kept, in the browser too: PlayerPrefs, but a scripted run stores nothing. Nothing else in the game
+        /// reads or writes PlayerPrefs.
+        /// </summary>
+        public static ISettingsStore Store => _store ??= ScriptedRun.Store(Args, new PlayerPrefsStore());
+
+        private static string[] Args => DesktopApp.IsDesktop ? System.Environment.GetCommandLineArgs() : System.Array.Empty<string>();
 
         // Domain reload is off: read PlayerPrefs again in a new play session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => _current = null;
+        private static void ResetStatics() => (_current, _store) = (null, null);
 
         /// <summary>Hands the stored graphics choice to the renderer when a scene has loaded.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -47,20 +59,54 @@ namespace HvGame.Game
             }
         }
 
+        // Asks only this computer, once: files under /proc and the Windows session. Nothing goes over the network.
         private static bool IsRemote()
         {
-            const string devices = "/proc/bus/input/devices";
-            string? list = null;
+            var likely = RemoteMouse.Likely(Text("/proc/bus/input/devices"), WindowsSessionIsRemote(),
+                System.Environment.GetEnvironmentVariable("XRDP_SESSION"), ProcessNames());
+            Debug.Log($"[Settings] remote desktop: {(likely ? "likely" : "not recognised")}");
+            return likely;
+        }
+
+        private static string? Text(string file)
+        {
             try
             {
-                list = System.IO.File.Exists(devices) ? System.IO.File.ReadAllText(devices) : null;
+                return System.IO.File.Exists(file) ? System.IO.File.ReadAllText(file) : null;
             }
             catch (System.Exception error) when (error is System.IO.IOException || error is System.UnauthorizedAccessException)
             {
-                Debug.LogWarning($"[Settings] could not read {devices}: {error.Message}"); // the normal mouse is used
+                return null; // not readable, or the process has just ended: it counts as unknown
             }
-            return RemoteMouse.Likely(list, System.Environment.GetEnvironmentVariable("SESSIONNAME"));
         }
+
+        private static System.Collections.Generic.List<string> ProcessNames()
+        {
+            var names = new System.Collections.Generic.List<string>();
+            if (Application.platform != RuntimePlatform.LinuxPlayer)
+            {
+                return names;
+            }
+            foreach (var folder in System.IO.Directory.GetDirectories("/proc"))
+            {
+                if (char.IsDigit(System.IO.Path.GetFileName(folder)[0]) && Text(folder + "/comm") is { } name)
+                {
+                    names.Add(name);
+                }
+            }
+            return names;
+        }
+
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        private const int RemoteSession = 0x1000; // SM_REMOTESESSION
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int index);
+
+        private static bool WindowsSessionIsRemote() => GetSystemMetrics(RemoteSession) != 0;
+#else
+        private static bool WindowsSessionIsRemote() => false;
+#endif
 
         /// <summary>
         /// Acts on a change of <paramref name="option"/> (<see cref="OptionsBox"/>) that needs no run: the graphics and the

@@ -18,6 +18,7 @@ namespace HvGame.Game
         private readonly List<Transform> _bones = new List<Transform>();
         private readonly List<int> _parentsFirst;
         private readonly Dictionary<Color32, Material> _materials = new Dictionary<Color32, Material>();
+        private WorkerMaterials? _finished;
 
         private WorkerFigure(Transform figure, GameObject model)
         {
@@ -104,11 +105,21 @@ namespace HvGame.Game
         }
 
         /// <summary>
-        /// Paints the model in flat colours: <paramref name="colour"/> gets the name of a material and whether it is on the head, and
+        /// Paints the model, rounded and in the materials of the player's worker (T-422), or in flat colours if its meshes cannot be read: <paramref name="colour"/> gets the name of a material and whether it is on the head, and
         /// gives null for the model's own colour. The eyes are closed: they get the colour of the skin.
         /// </summary>
         public void Paint(Func<string, bool, uint?> colour)
         {
+            var parts = WorkerMeshes.PutOn(Model);
+            if (parts.Count > 0)
+            {
+                _finished = new WorkerMaterials(WorkerMaterials.OfModel(), colour, true);
+                foreach (var part in parts)
+                {
+                    part.Show(_finished);
+                }
+                return;
+            }
             foreach (var skin in Model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var head = skin.name.Contains("Head") || skin.transform.parent.name.Contains("Head");
@@ -155,6 +166,7 @@ namespace HvGame.Game
         /// <summary>Destroys its materials.</summary>
         public void Dispose()
         {
+            _finished?.Dispose();
             foreach (var material in _materials.Values)
             {
                 SiteBuilder.DestroyNow(material);

@@ -64,6 +64,37 @@ def test_every_class_of_the_views_is_styled():
                 assert name in styled, f"{path.name}: {name}"
 
 
+def rule(selector: str) -> str:
+    found = re.findall(rf"^{re.escape(selector)} \{{(.*?)\}}", USS.read_text(encoding="utf-8"), re.S | re.M)
+    assert len(found) == 1, selector
+    return found[0]
+
+
+def test_button_labels_are_in_the_middle():
+    # Dt.Button takes Unity's own classes off, and with them the alignment (T-437).
+    assert "button.ClearClassList()" in (DESKTOP / "Dt.cs").read_text(encoding="utf-8")
+    assert "-unity-text-align: middle-center;" in rule(".dt-button")
+
+
+def test_scroll_bars_are_thin_without_arrows_and_in_the_palette():
+    bar = ".dt-dialog-scroll .unity-"
+    for arrow in ("low", "high"):
+        assert "display: none" in rule(f"{bar}scroller__{arrow}-button")
+    assert "background-color: var(--text-muted)" in rule(f"{bar}base-slider__dragger")
+    assert "background-color: var(--backdrop)" in rule(f"{bar}base-slider__tracker")
+    for part in ("scroller--vertical", "scroller__slider", "base-slider__dragger", "base-slider__tracker"):
+        assert re.search(r"(?<![\w-])width: 8px;", rule(bar + part)), part
+    for path in FILES:  # every scrolling part has the class
+        for line in path.read_text(encoding="utf-8").splitlines():
+            assert "new ScrollView(" not in line or '"dt-dialog-scroll"' in line, f"{path.name}: {line.strip()}"
+
+
+def test_the_scada_view_shows_the_picture_once_without_scrolling():
+    text = (DESKTOP / "DesktopScada.cs").read_text(encoding="utf-8")
+    assert "Fill(Diagram);" in text
+    assert "ScadaScreen" not in text and "Scroll" not in text
+
+
 def test_every_token_has_its_ink_fill_and_edge():
     uss = USS.read_text(encoding="utf-8")
     for token in re.findall(r'\["([a-z-]+)"\]', constants(MODELS / "Palette.cs")["Tokens"]):

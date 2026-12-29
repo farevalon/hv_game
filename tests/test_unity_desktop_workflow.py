@@ -6,6 +6,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from hv_game.cases.generator import select_run
+from hv_game.cases.loader import POOL_PATH, load_pool
+
 ROOT = Path(__file__).parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 TEXT = (WORKFLOWS / "unity-desktop.yml").read_text(encoding="utf-8")
@@ -110,6 +113,22 @@ def test_the_linux_player_is_started_with_the_release_and_the_whole_pool(steps):
     assert len(runs) == 2
     assert all("unity/Builds/Linux/HvSafetyTrainer.x86_64" in run for run in runs)
     assert "--release" not in runs[0] and runs[1].endswith("--release=")
+
+
+def test_the_linux_player_plays_every_case_to_its_report(steps):
+    # T-419: seed 42 of the release, then seeds of the whole pool; together they show all 12 cases and 4 emergencies.
+    at = index(steps, "scripts/unity.py playthrough")
+    assert at > index(steps, "scripts/unity.py smoke")
+    run = steps[at]["run"]
+    assert "--shots" not in run  # no graphics card on the runner
+    pool = load_pool(POOL_PATH)
+    plays = re.findall(r"playthrough \S+ --seed (\d+)( --release=)?$", run, re.M)
+    assert plays[0] == ("42", "") and len(plays) == 4 and all(whole for _, whole in plays[1:])
+    drawn = [select_run(pool, int(seed), None if whole else "v2.0") for seed, whole in plays]
+    assert {case.id for cases, _ in drawn for case in cases} == {case.id for case in pool.cases}
+    assert {emergency.id for _, emergency in drawn} == {emergency.id for emergency in pool.emergencies}
+    limit = int(re.search(r"^DEFAULT_PLAY_TIMEOUT_S = (\d+)", (ROOT / "scripts/unity.py").read_text("utf-8"), re.M)[1])
+    assert len(plays) * limit < steps[at]["timeout-minutes"] * 60 <= 25 * 60  # a run that hangs is named, not cut off
 
 
 def test_secrets_are_never_printed():

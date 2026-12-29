@@ -156,7 +156,6 @@ namespace HvGame.Game
             if (plan.Scene != null)
             {
                 Scene = SceneView.Build(plan.Scene, world);
-                SceneLighting.Apply(world, plan.Scene.File.Light);
             }
             else
             {
@@ -171,8 +170,20 @@ namespace HvGame.Game
             Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Layout.AreaM, axes: plan.Axes, obstacles: plan.Scene?.Obstacles());
             View = PlayerView.Attach(Player); // third person with v1's worker by default, V toggles (T-265)
             Scene?.Effects.Follow(View);
-            Player.Eye.clearFlags = CameraClearFlags.SolidColor;
-            Player.Eye.backgroundColor = plan.Scene != null ? SceneLooks.Colour(plan.Scene.File.Light.Haze) : Sky;
+            if (plan.Scene != null)
+            {
+                Player.Eye.fieldOfView = SceneFovDeg;
+                WorkerView.Attach(View, plan.Game, Events, () => Running); // clothes, equipment and tools (T-422)
+            }
+            if (Scene != null)
+            {
+                Scene.Atmosphere.Show(Player.Eye);
+            }
+            else
+            {
+                Player.Eye.clearFlags = CameraClearFlags.SolidColor;
+                Player.Eye.backgroundColor = Sky;
+            }
             Debug.Log(SpawnLine(Player.FeetX, Player.FeetZ, Player.Yaw));
             _logged = (Player.FeetX, Player.FeetZ, Time.unscaledTime);
             _lookLogged = (Player.Yaw, Time.unscaledTime);
@@ -261,6 +272,9 @@ namespace HvGame.Game
             Debug.Log(PositionLine(player.FeetX, player.FeetZ));
         }
 
+        /// <summary>The camera's opening angle from top to bottom in a run on the scene data, degrees, as in versions 1 and 3; version 2 keeps Unity's 60.</summary>
+        public const float SceneFovDeg = 70f;
+
         // scene.js createScene: the sky colour, fog and lights live in SceneLighting (T-266).
         private static readonly Color Sky = SceneLighting.Sky;
 
@@ -314,6 +328,10 @@ namespace HvGame.Game
             {
                 SetSmoke(false);
                 SetOverheat(false);
+                if (Scene != null)
+                {
+                    Scene.Atmosphere.Outage(); // the section goes dark (T-421)
+                }
             }));
             _subscriptions.Add(Events.On(GameEventNames.CaseDone, e =>
             {

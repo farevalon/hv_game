@@ -143,6 +143,7 @@ namespace HvGame.Editor
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Off;
             PlayerSettings.stripEngineCode = true;
+            PlayerSettings.enableFrameTimingStats = false; // only the desktop measures the GPU's time
             PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.High);
             PlayerSettings.SetIl2CppCodeGeneration(target, Il2CppCodeGeneration.OptimizeSize);
 #if UNITY_WEBGL
@@ -165,6 +166,7 @@ namespace HvGame.Editor
             PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Minimal);
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.resizableWindow = true;
+            PlayerSettings.enableFrameTimingStats = true; // the GPU's time for the automatic resolution (DesktopDisplay)
             SavePlayerSettings();
         }
 

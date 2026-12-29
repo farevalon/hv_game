@@ -3,10 +3,13 @@
 The real batchmode run takes minutes and needs a licensed Editor, so it is opt-in: HVGAME_UNITY_TESTS=1.
 """
 
+import functools
 import importlib.util
 import itertools
 import json
 import os
+import re
+import struct
 import sys
 import textwrap
 from pathlib import Path
@@ -281,6 +284,236 @@ def test_smoke_runs_the_player(tmp_path, monkeypatch, capsys, log, exit_code, sl
 def test_smoke_needs_a_player(tmp_path):
     assert unity.main(["smoke", str(tmp_path / "none")], env={}) == unity.FAILED
     assert unity.main(["smoke", "x"], env={"HVGAME_UNITY_SMOKE_S": "0"}) == unity.USAGE
+
+
+FAKE_PICTURES = """
+import os, struct, sys
+args = sys.argv[1:]
+assert ("-batchmode" in args) != ("-screen-fullscreen" in args) and "-nographics" not in args
+folder = next(a for a in args if a.startswith("--shots="))[8:]
+png = b"\\x89PNG\\r\\n\\x1a\\n" + struct.pack(">I4sII", 13, b"IHDR", int(os.environ["WIDTH"]), 1080)
+open(os.path.join(folder, "start.png"), "wb").write(png)
+open(args[args.index("-logFile") + 1], "w").write(os.environ["PLAYER_LOG"])
+"""
+
+
+@pytest.mark.parametrize(
+    ("window", "width", "shots", "want"),
+    [
+        (False, "1920", "[Shots] start.png\n[Shots] passed", unity.OK),
+        (True, "1920", "[Shots] start.png\n[Shots] passed", unity.OK),
+        (False, "1280", "[Shots] start.png\n[Shots] passed", unity.FAILED),
+        (False, "1920", "[Shots] start.png\n[Shots] portal.png\n[Shots] passed", unity.FAILED),
+        (False, "1920", "[Shots] passed", unity.FAILED),
+        (False, "1920", "[Shots] start.png\n[Shots] FAILED: no graphics device", unity.FAILED),
+    ],
+)
+def test_shots_checks_every_picture(tmp_path, monkeypatch, window, width, shots, want):
+    player = tmp_path / "player.py"
+    player.write_text(FAKE_PICTURES, encoding="utf-8")
+    monkeypatch.setenv("PLAYER_LOG", GOOD_RUN.replace("[Smoke] passed", shots))
+    monkeypatch.setenv("WIDTH", width)
+    folder = tmp_path / "new" / "shots"
+    assert unity.command_shots([sys.executable, str(player)], folder, 42, "v2.0", window, 60) == want
+
+
+def test_shots_waits_for_lines_the_game_logs():
+    scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts" / "Shots"
+    source = (scripts / "SceneShots.cs").read_text(encoding="utf-8")
+    assert 'PassedLine = "[Shots] passed"' in source and 'FailedPrefix = "[Shots] FAILED: "' in source
+    assert 'Option = "--shots="' in source and '$"[Shots] {name}.png"' in source
+    plan = (scripts / "ShotPlan.cs").read_text(encoding="utf-8")
+    assert "Width = {}, Height = {}".format(*unity.SHOT_SIZE) in plan
+
+
+GOOD_PLAY = GOOD_RUN.replace(
+    "[Smoke] passed",
+    """[Play] walked 3.30 m in 1.5 s with W held, from (0.00, 8.50) to (-2.52, 6.36)
+[Play] click fallback: summary-continue: the panels have no size; pressed the button directly
+[Play] input: 28 steps, 14 by aim and E/X, 0 aim fallbacks, 19 teleports
+[Play] report: 100% (pass 80%), passed True, 6 of 6 done, lives 3/3, outages 0, game over False, time up False
+[Play] click fallbacks: 1
+[Play] passed""",
+)
+
+CLICKED = GOOD_PLAY.replace("click fallbacks: 1", "click fallbacks: 0")
+
+FAKE_BOT = """
+import os, struct, sys, time
+args = sys.argv[1:]
+assert "-batchmode" in args and "--seed=42" in args and "--release=v2.0" in args
+folder = next(a for a in args if a.startswith("--playthrough="))[14:]
+assert ("-nographics" in args) == (not os.environ["PICTURES"])
+png = b"\\x89PNG\\r\\n\\x1a\\n" + struct.pack(">I4sII", 13, b"IHDR", int(os.environ["WIDTH"]), 720)
+for name in os.environ["PICTURES"].split():
+    open(os.path.join(folder, name), "wb").write(png)
+open(args[args.index("-logFile") + 1], "w").write(os.environ["PLAYER_LOG"])
+time.sleep(float(os.environ["PLAYER_SLEEP"]))
+sys.exit(int(os.environ["PLAYER_EXIT"]))
+"""
+
+
+@pytest.fixture
+def bot(tmp_path, monkeypatch):
+    player = tmp_path / "player.py"
+    player.write_text(FAKE_BOT, encoding="utf-8")
+
+    def play(log=GOOD_PLAY, pictures=(), width=1280, exit_code=0, sleep=0, shots=None, timeout=60):
+        monkeypatch.setenv("PLAYER_LOG", log)
+        monkeypatch.setenv("PICTURES", " ".join(pictures))
+        monkeypatch.setenv("WIDTH", str(width))
+        monkeypatch.setenv("PLAYER_EXIT", str(exit_code))
+        monkeypatch.setenv("PLAYER_SLEEP", str(sleep))
+        return unity.command_playthrough([sys.executable, str(player)], shots, 42, "v2.0", timeout)
+
+    return play
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "problem"),
+    [
+        ("walked 3.30 m", "walked 0.29 m", "walked 0.29 m with W held"),
+        ("[Play] walked", "[Play] stood", "no '[Play] walked' line"),
+        ("passed True", "passed False", "not passed"),
+        ("6 of 6 done", "5 of 6 done", "5 of 6"),
+        ("lives 3/3", "lives 2/3", "not one of all lives and no outage"),
+        ("outages 0", "outages 1", "not one of all lives and no outage"),
+        (", 0 aim fallbacks", ", 40 aim fallbacks", "40 aim fallbacks"),
+        ("[Play] input:", "[Play] in:", "counts the aim fallbacks"),
+        ("[Play] click fallbacks:", "[Play] clicks:", "counts the click fallbacks"),
+        ("game over False", "game over True", "game over"),
+        ("[Play] report", "[Play] summary", "no '[Play] report' line"),
+        ("[Play] passed", "[Play] stopped", "no '[Play] passed' line"),
+        ("[Play] passed", "[Play] FAILED: no button\n[Play] passed", "[Play] FAILED: no button"),
+        ("[Play] walked", "NullReferenceException: x\n[Play] walked", "NullReferenceException"),
+        ("[Boot] seed 42", "[Boot] seed 41", "differs from Python's"),
+    ],
+)
+def test_playthrough_finds_problems_in_the_log(bot, capsys, old, new, problem):
+    assert old in GOOD_PLAY
+    assert bot(GOOD_PLAY.replace(old, new)) == unity.FAILED
+    assert problem in capsys.readouterr().err
+
+
+def test_playthrough_without_pictures(bot, capsys):
+    assert bot() == unity.OK
+    assert "unity playthrough: passed (seed 42, release v2.0)" in capsys.readouterr().out
+    assert bot(exit_code=1) == unity.FAILED
+    assert bot(sleep=30, timeout=1) == unity.TIMEOUT
+
+
+def test_playthrough_checks_the_pictures(bot, tmp_path, capsys):
+    shots = tmp_path / "new" / "shots"
+    every = unity.PLAY_SHOTS
+    assert len(every) == 8
+    assert bot(shots=shots, pictures=every) == unity.FAILED  # with a graphics card every click must reach its button
+    assert "1 click fallbacks" in capsys.readouterr().err
+    bot = functools.partial(bot, CLICKED)
+    assert bot(shots=shots, pictures=every) == unity.OK
+    assert bot(shots=shots, pictures=every, width=640) == unity.FAILED
+    assert "01-start.png: 640 x 720" in capsys.readouterr().err
+    assert bot(shots=shots, pictures=every[1:]) == unity.FAILED  # the last run's picture does not count
+    assert "01-start.png: missing" in capsys.readouterr().err
+    named = CLICKED + "[Play] picture 07-task-panel.png\n"
+    assert bot.func(named, shots=shots, pictures=every) == unity.FAILED  # said to be saved, but not there
+    assert "07-task-panel.png: missing" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("passed", ["[Smoke] passed", "[Shots] passed", "[Play] passed"])
+def test_an_error_the_game_logs_fails_every_scripted_run(tmp_path, passed):
+    # Unity writes the text of Debug.LogError as it is; ScriptedErrors.cs repeats it with the prefix.
+    text = "[Scene] material Resources/Scene/Surface is missing"
+    good = {"[Play] passed": CLICKED}.get(passed, GOOD_RUN.replace("[Smoke] passed", f"[Shots] a.png\n{passed}"))
+
+    def check(log):
+        if passed == "[Smoke] passed":
+            return unity.check_smoke(log, 42, "v2.0")
+        if passed == "[Shots] passed":
+            header = struct.pack(">I4sII", 13, b"IHDR", *unity.SHOT_SIZE)
+            (tmp_path / "a.png").write_bytes(b"\x89PNG\r\n\x1a\n" + header)
+            return unity.check_shots(log, tmp_path, 42, "v2.0")
+        return unity.check_playthrough(log, None, 42, "v2.0")
+
+    assert check(good) == []
+    log = good.replace(passed, f"{text}\n[Error] {text}\n{passed}")
+    assert check(log) == [f"error in the log: [Error] {text}"]
+
+
+def test_the_game_marks_its_errors_in_scripted_runs():
+    scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts"
+    assert 'ErrorPrefix = "[Error] "' in (scripts / "Run" / "ScriptedRun.cs").read_text(encoding="utf-8")
+    source = (scripts / "Desktop" / "ScriptedErrors.cs").read_text(encoding="utf-8")
+    assert "logMessageReceivedThreaded += Mark" in source and "ScriptedRun.Is(" in source
+    assert "Debug.Log(ScriptedRun.ErrorLine(text))" in source
+    assert all(f"type == LogType.{kind}" in source for kind in ("Error", "Assert", "Exception"))
+
+
+def test_a_scripted_player_gets_a_copy_of_the_preferences(tmp_path):
+    settings = (SCRIPTS.parent / "unity/ProjectSettings/ProjectSettings.asset").read_text(encoding="utf-8")
+    assert f"productName: {unity.PRODUCT}\n" in settings
+    prefs = tmp_path / ".config" / "unity3d" / "Someone" / unity.PRODUCT / "prefs"
+    prefs.parent.mkdir(parents=True)
+    prefs.write_text("mine", encoding="utf-8")
+    env = unity.own_preferences(tmp_path / "copy", {"HOME": str(tmp_path), "A": "b"}, "linux")
+    assert env == {"HOME": str(tmp_path), "A": "b", "XDG_CONFIG_HOME": str(tmp_path / "copy")}
+    copy = tmp_path / "copy" / "unity3d" / "Someone" / unity.PRODUCT / "prefs"
+    copy.write_text(copy.read_text(encoding="utf-8") + " changed", encoding="utf-8")
+    assert (copy.read_text(encoding="utf-8"), prefs.read_text(encoding="utf-8")) == ("mine changed", "mine")
+    assert unity.own_preferences(tmp_path / "new", {"A": "b"}, "win32") == {"A": "b"}
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the preferences are files only on Linux")
+def test_every_scripted_run_uses_the_copy(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    code = "import os; print('at', os.environ['XDG_CONFIG_HOME'])"
+    assert unity.run_player("x", [], lambda log: [sys.executable, "-c", code], 60, lambda output: [], "") == unity.OK
+    out = capsys.readouterr().out
+    assert "\nat " in f"\n{out}" and f"at {tmp_path}\n" not in out
+
+
+def test_only_the_settings_store_uses_the_players_preferences():
+    # Any other access would go past the store of a scripted run.
+    scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts"
+    users = [p.name for p in scripts.rglob("*.cs") if re.search(r"\bPlayerPrefs\.", p.read_text(encoding="utf-8"))]
+    assert users == ["DesktopSettings.cs"]
+    display = (scripts / "Ui" / "Desktop" / "DesktopDisplay.cs").read_text(encoding="utf-8")
+    assert re.search(r"if \(_asked == null\)[^\n]*\n\s*\{\n\s*DesktopSettings\.Current\.AutomaticLines = ", display)
+    assert display.count("AutomaticLines = ") == 1
+
+
+def test_main_playthrough(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(unity, "command_playthrough", lambda *args: calls.append(args) or unity.OK)
+    assert unity.main(["playthrough", "p", "--seed", "7", "--release=", "--shots", str(tmp_path)], {}) == unity.OK
+    assert unity.main(["playthrough", "p"], {"HVGAME_UNITY_PLAY_S": "5"}) == unity.OK
+    player = [str(Path("p").resolve())]
+    assert calls == [(player, tmp_path, 7, "", unity.DEFAULT_PLAY_TIMEOUT_S), (player, None, 42, "v2.0", 5)]
+
+
+def test_playthrough_waits_for_lines_the_game_logs():
+    scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts"
+    node = (scripts / "Desktop" / "DesktopPlaythrough.cs").read_text(encoding="utf-8")
+    assert 'PassedLine = "[Play] passed"' in node and 'FailedPrefix = "[Play] FAILED: "' in node
+    assert "Width = {}, Height = {}".format(*unity.PLAY_SHOT_SIZE) in node and '$"[Play] picture {name}.png{' in node
+    limit = float(node.split("LimitSeconds = ")[1].split("f;")[0])
+    assert limit < unity.DEFAULT_PLAY_TIMEOUT_S
+    assert 'PlaythroughOption = "--playthrough"' in (scripts / "Run" / "ScriptedRun.cs").read_text(encoding="utf-8")
+    pure = (scripts / "Run" / "Playthrough.cs").read_text(encoding="utf-8")
+    assert "[Play] walked {" in pure and "[Play] report: {" in pure
+    for name in unity.REQUIRED_SHOTS:
+        assert f'"{name.removesuffix(".png")}"' in pure, name
+
+
+def test_every_scripted_run_is_known_as_one():
+    # Such a run stores no settings and looks the same everywhere (ScriptedRun.Is).
+    scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts"
+    known = (scripts / "Run" / "ScriptedRun.cs").read_text(encoding="utf-8")
+    for file in ("Desktop/DesktopApp.cs", "Ui/Desktop/DesktopBenchmark.cs", "Shots/SceneShots.cs"):
+        source = (scripts / file).read_text(encoding="utf-8")
+        options = re.findall(r'const string (?:Smoke)?Option = "(--\w+)=?"', source)
+        assert options and all(f'"{option}"' in known for option in options), file
+    for user in ("DesktopSettings.cs", "DesktopDisplay.cs"):
+        assert "ScriptedRun." in (scripts / "Ui" / "Desktop" / user).read_text(encoding="utf-8")
 
 
 def test_smoke_waits_for_lines_the_game_logs():

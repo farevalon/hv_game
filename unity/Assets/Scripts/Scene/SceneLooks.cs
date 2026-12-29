@@ -9,11 +9,10 @@ namespace HvGame.Game
 {
     /// <summary>
     /// One material per look of scene.json (T-416): a copy of a material asset, never made from a shader by name, which would be
-    /// stripped from the build. The textured surfaces use version 1's sets in <c>Resources/Materials</c>; glow, transparency
-    /// and letters have assets of their own in <c>Resources/Scene</c>. Not shown yet: metal, roughness maps, reliefs, the finer textures of
-    /// version 3 (T-421).
+    /// stripped from the build. What light falls on is made by <see cref="SceneSurfaces"/> (T-421); displays, transparency and letters have
+    /// assets of their own in <c>Resources/Scene</c>.
     /// </summary>
-    public sealed class SceneLooks
+    public sealed class SceneLooks : IDisposable
     {
         /// <summary>The asset for looks that glow or are drawn without light.</summary>
         public const string GlowResource = "Scene/Glow";
@@ -29,14 +28,26 @@ namespace HvGame.Game
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
         private static readonly int SpecularId = Shader.PropertyToID("_SpecColor");
 
+        private static readonly int AlphaToMaskId = Shader.PropertyToID("_AlphaToMask");
+        private static readonly int InkSeenId = Shader.PropertyToID("_InkSeen");
+        private static readonly int BehindSeenId = Shader.PropertyToID("_BehindSeen");
+
+        private const float Sheen = 0.04f; // what paint and plastic mirror
+
         private readonly SceneFile _scene;
         private readonly Dictionary<string, Material?> _materials = new Dictionary<string, Material?>();
         private readonly List<Material> _own = new List<Material>();
 
-        /// <summary>The looks of a scene.</summary>
-        public SceneLooks(SceneFile scene) => _scene = scene;
+        private readonly SceneSurfaces _surfaces;
 
-        /// <summary>Every material made so far; whoever built with them destroys them.</summary>
+        /// <summary>The looks of a scene.</summary>
+        public SceneLooks(SceneFile scene)
+        {
+            _scene = scene;
+            _surfaces = new SceneSurfaces(Copy);
+        }
+
+        /// <summary>Every material made so far.</summary>
         public IEnumerable<Material> Made
         {
             get
@@ -55,6 +66,16 @@ namespace HvGame.Game
             }
         }
 
+        /// <summary>Destroys the materials and their painted pictures.</summary>
+        public void Dispose()
+        {
+            foreach (var material in Made)
+            {
+                SiteBuilder.DestroyNow(material);
+            }
+            _surfaces.Dispose();
+        }
+
         /// <summary>The material of a look, or null (with an error in the log) if its asset is missing.</summary>
         public Material? For(string look)
         {
@@ -71,7 +92,44 @@ namespace HvGame.Game
             m.color = Color.black;
             m.mainTexture = picture;
             m.SetColor(EmissionId, Colour(ink));
+            // Dark letters stand on light boards, light ones on dark boards.
+            var seen = Colour(ink).grayscale;
+            m.SetFloat(InkSeenId, seen);
+            m.SetFloat(BehindSeenId, seen < 0.5f ? 0.9f : 0.3f);
         });
+
+        /// <summary>The dirt at the foot of what has this look, or null if it stays clean.</summary>
+        public Material? DirtOn(string look)
+        {
+            var strength = SurfacePictures.DirtOn(_scene.Looks[look].Surface);
+            var name = $"Dirt {strength}";
+            if (strength > 0 && !_materials.ContainsKey(name))
+            {
+                _materials[name] = _surfaces.Dirt(name, strength);
+            }
+            return strength > 0 ? _materials[name] : null;
+        }
+
+        /// <summary>A shade on the ground: black, as dark as the picture is opaque.</summary>
+        public Material? Shade(string name, Texture picture)
+        {
+            var material = Own(name, TranslucentResource);
+            if (material != null)
+            {
+                material.color = Color.black;
+                material.mainTexture = picture;
+                SceneSurfaces.Dull(material);
+                material.renderQueue -= 10; // below everything else that is see-through
+            }
+            return material;
+        }
+
+        /// <summary>
+        /// The opacity for something in <paramref name="colour"/> that looks as in version 3 (<see cref="ToneMap.Opacity"/>), in front of the site.
+        /// The darkest part of the colour decides: that is where a bright background would shine through most.
+        /// </summary>
+        public static float SeeThrough(float opacity, Color colour) =>
+            (float)ToneMap.Opacity(opacity, Mathf.Min(colour.r, Mathf.Min(colour.g, colour.b)), SceneSurfaces.GravelSeen);
 
         /// <summary>The colour of a look, with its opacity.</summary>
         public Color ColourOf(string look) => Base(_scene.Looks[look]);
@@ -88,8 +146,8 @@ namespace HvGame.Game
                 material.mainTexture = picture;
                 material.mainTextureScale = Vector2.one;
                 material.color = new Color(Mathf.LinearToGammaSpace(colour.X), Mathf.LinearToGammaSpace(colour.Y), Mathf.LinearToGammaSpace(colour.Z));
-                material.SetFloat(SmoothnessId, 0);
-                material.SetColor(SpecularId, Color.clear);
+                SceneSurfaces.Dull(material);
+                material.SetFloat(AlphaToMaskId, cutOut ? 1 : 0); // with samples at edges, leaves and grass are cut out smoothly
             }
             return material;
         }
@@ -128,22 +186,8 @@ namespace HvGame.Game
         }
 
         /// <summary>A light that throws no shadow is not blocked: signs drawn without light, and what one can see through.</summary>
-        public bool CastsShadow(string look) => !_scene.Looks[look].Unlit && _scene.Looks[look].Alpha == null;
-
-        /// <summary>The asset of a look under <c>Assets/Resources</c>.</summary>
-        public static string Resource(SceneLook look) => look.Surface switch
-        {
-            SceneSurface.Gravel => "Materials/Gravel",
-            SceneSurface.Path or SceneSurface.Concrete => "Materials/Concrete",
-            SceneSurface.Galvanised or SceneSurface.Steel => "Materials/GalvanisedSteel",
-            SceneSurface.PaintedSteel => "Materials/PaintedSteel_Cabinet",
-            SceneSurface.Weathered => "Materials/PaintedSteel_Weathered",
-            SceneSurface.HazardStripes => "Materials/HazardStripes",
-            SceneSurface.ChainLink => "Materials/Fence_ChainLink",
-            _ when look.Unlit || look.Emission != null => GlowResource,
-            _ when look.Alpha != null => TranslucentResource,
-            _ => SiteBuilder.GreyboxResource,
-        };
+        public bool CastsShadow(string look) =>
+            !_scene.Looks[look].Unlit && _scene.Looks[look].Alpha == null && _scene.Looks[look].Surface != SceneSurface.ChainLink;
 
         /// <summary>A colour <c>#rrggbb</c> of the file (sRGB).</summary>
         public static Color Colour(string hex) => new Color32(Convert.ToByte(hex.Substring(1, 2), 16),
@@ -156,32 +200,36 @@ namespace HvGame.Game
             {
                 return Color.black;
             }
-            // The fence's texture has the colour of the wire already.
-            var tint = look.Surface == SceneSurface.ChainLink || look.Tint == null ? new Point3(1, 1, 1) : look.Tint;
+            var tint = look.Tint ?? new Point3(1, 1, 1);
+            if (look.Textures == null)
+            {
+                tint = new Point3(ToneMap.Dark(tint.X), ToneMap.Dark(tint.Y), ToneMap.Dark(tint.Z));
+            }
             return new Color(Mathf.LinearToGammaSpace((float)tint.X), Mathf.LinearToGammaSpace((float)tint.Y),
                 Mathf.LinearToGammaSpace((float)tint.Z), (float)(look.Alpha ?? 1));
         }
 
-        private static Material? Make(string name, SceneLook look) => Copy(name, Resource(look), material =>
+        private Material? Make(string name, SceneLook look)
         {
-            material.color = Base(look);
-            if (look.TileM is { } tile)
+            if (look.Surface == SceneSurface.ChainLink)
             {
-                material.mainTextureScale = Vector2.one * (float)(1 / tile); // the meshes have metres
+                return _surfaces.Fence(name, look, Base(look));
             }
-            if (look.Unlit || look.Emission != null)
+            if (look.Unlit)
             {
-                material.SetColor(EmissionId, Colour(look.Unlit ? look.Colour : look.Emission!));
+                return Copy(name, GlowResource, m => Shine(m, Colour(look.Colour)));
             }
-            if (look.Roughness is { } roughness)
+            return look.Alpha == null ? _surfaces.Lit(name, look, Base(look)) : Copy(name, TranslucentResource, m =>
             {
+                var colour = Base(look);
+                colour.a = SeeThrough(colour.a, colour);
+                m.color = colour;
                 // Simple Lit reads the smoothness from the alpha of the specular colour (as SiteBuilder.MaterialFor).
-                material.SetFloat(SmoothnessId, (float)(1 - roughness));
-                var specular = material.GetColor(SpecularId);
-                specular.a = (float)(1 - roughness);
-                material.SetColor(SpecularId, specular);
-            }
-        });
+                var smoothness = (float)(1 - (look.Roughness ?? 1));
+                m.SetFloat(SmoothnessId, smoothness);
+                m.SetColor(SpecularId, new Color(Sheen, Sheen, Sheen, smoothness));
+            });
+        }
 
         private Material? Special(string key, string resource, Action<Material> set)
         {

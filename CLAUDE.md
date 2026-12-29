@@ -38,6 +38,8 @@ uv run python scripts/unity.py test       # Unity edit-mode tests, batchmode (--
 uv run python scripts/unity.py size       # size check (40 MB budget) of unity/Builds/WebGL, e.g. the CI artifact
 uv run python scripts/unity.py build --target windows|linux   # version 4: desktop player (heavy, CI builds it)
 uv run python scripts/unity.py smoke <player> --seed 42      # headless start of a desktop player, its draw compared with Python
+uv run python scripts/unity.py shots <player> <folder>        # pictures of the desktop game on the graphics card, no window
+uv run python scripts/unity.py playthrough <player> --shots <folder> --seed 42   # scripted play to the report (without --shots: headless)
 uv run python scripts/unity.py build      # local WebGL build: heavy, optional, never on the laptop (CI builds it)
 ```
 
@@ -154,7 +156,7 @@ Two halves joined by one JSON file:
   `DesktopSmoke`. A desktop player draws from release v2.0 (`--release=` empty: whole pool, `--seed=`), WebGL plays the slice. A new Unity package needs
   a row in `THIRD_PARTY_NOTICES.md` (pytest). `Assets/Scripts/SceneData/`
   (`HvGame.SceneData`, no UnityEngine, C# 9): `SceneLoader` (strict; a field added to `scene_data.py` is added here too), `StationScene` (any case at any slot;
-  `Data()` equals the traces, `ApplyEffect`), `SiteScene`, and `SceneAxes`, the only conversion to Unity's axes. Never mix it with `StationTemplates`/`SitePlan`, which
+  `Data()` equals the traces, `ApplyEffect`), `SiteScene`, and `SceneAxes`, the only conversion to Unity's axes; `Worker/` is version 3's worker, worn PPE and tools as pure code, drawn by `Player/Worker/WorkerView` and `HandView`. Never mix it with `StationTemplates`/`SitePlan`, which
   show the mirror image. `rules/HvGame.SceneData` compiles the same files, `rules/HvGame.SceneData.Tests` tests them in `dotnet test rules`. Desktop runs use `SceneRun` (pure, the
   pool's axes) and `Scripts/Scene/SceneView` (GameObjects, one mesh per look and moving group); the player's public position and heading are the pool's, and what stops
   the player are footprints (`FootprintMover`), colliders serve only aim and camera (layer 8: camera only). Its materials for glow, transparency and letters are assets
@@ -162,11 +164,14 @@ Two halves joined by one JSON file:
   panels. `DesktopUi` (one panel, `GamePanelRegistry.Desktop`) shows what `Models/UiFlow` decides; `Models/` is free of UnityEngine and tested by
   `rules/HvGame.UnityUi.Tests`; `Palette` and `Pictograms` equal Godot's (`tests/test_unity_desktop_ui.py`). Styles are `dt-*` classes in `UI/Desktop/Desktop.uss`,
   colours as token classes. World places come only from `IDesktopWorld` in Unity's axes (`SceneWorld` over the pure `SceneLinks`; it draws the kiosk screen, the lit lamp
-  lens and C06's picture). Settings: `DesktopSettings.Current` (PlayerPrefs), graphics through `GraphicsChoice.Target`, `CursorLock.Free` reads the remote desktop
+  lens and C06's picture). Settings: `DesktopSettings.Current` (PlayerPrefs), graphics through `GraphicsChoice.Target`
+  (`DesktopDisplay` is the renderer's side; `PictureScale`, `PlayStats` and `FrameTimes` equal Godot's, change both; `MaterialWarmUp`; `--benchmark`, `--quality=`), `CursorLock.Free` reads the remote desktop
   setting (never set it), `UiFlow.WatchPlay` opens the pause screen when play stops by itself, `AlarmBlink` and `ViolationFlash` depend on each other (at most 3 flashes a second),
+  the look of these runs is `SceneQuality` (cost table, equal to `URP-Desktop-*.asset`), `SceneSurfaces` (Lit; every keyword combination needs an asset in
+  `Resources/Scene`), `SceneAtmosphere` over the pure `Atmosphere`/`SkyPicture` and `ToneMap` (= `Shaders/ToneMap.hlsl`, `DesktopVolume.asset`); exact colours go through `HvGame/Display`,
   `Player/HeldMove`: a direction held through a dialog or a respawn must be let go once. `Scripts/Scene/SceneEffects` (T-417) runs what moves or
   glows by itself: `CasualtyView`, `FireView`, `FallView`, `EmergencyView`; `LandView` draws the land. For the eye only: no rules, no colliders. The pure maths is in
-  `Scripts/SceneData` and `Scripts/Run` (`FallPlan`, `ElectrocutionLook`, `BurnLook`); `rules/HvGame.SceneData.Tests` compares it with Godot's originals, change both. No Asset Store files, licence files or credentials in the repository.
+  `Scripts/SceneData` and `Scripts/Run` (`FallPlan`, `ElectrocutionLook`, `BurnLook`); `rules/HvGame.SceneData.Tests` compares it with Godot's originals, change both. Lit assets in `Resources/Scene` and `Resources/Worker` need a texture in the slot of every keyword (`NeutralNormal`, `NeutralGrey`) and `m_LightmapFlags: 10` for a glow, else the Editor clears the keyword. Opacities taken from Godot go through `ToneMap.Opacity` (`SceneLooks.SeeThrough`), since Unity mixes light; `SkyMirror` is what surfaces mirror, `SceneAtmosphere.Outage` the dark section; pictures are drawn in half floats (`CameraPicture`). Materials with URP Particles/Lit (worker, tools) ignore `mainTextureScale`/`Offset`: put the tiling into the UVs (`WorkerPaint.OnPicture`). No Asset Store files, licence files or credentials in the repository.
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
   (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
   page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`

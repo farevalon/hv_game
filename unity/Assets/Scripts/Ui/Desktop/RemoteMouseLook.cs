@@ -16,6 +16,9 @@ namespace HvGame.Game
         private GameRunner? _runner;
         private InputAction? _point, _click;
 
+        /// <summary>The view was turned with it in this run.</summary>
+        public bool Looked { get; private set; }
+
         /// <summary>Adds it to <paramref name="runner"/>'s object.</summary>
         public static RemoteMouseLook AddTo(GameRunner runner)
         {
@@ -56,6 +59,7 @@ namespace HvGame.Game
             var (x, y) = _pointer.Move(at.x, at.y, now, blocked, down);
             if (x != 0 || y != 0)
             {
+                Looked = true;
                 player.Turn(new Vector2((float)x, (float)y), true, Time.deltaTime);
             }
             var (edgeX, edgeY) = _pointer.Edge(Screen.width, Screen.height, now);

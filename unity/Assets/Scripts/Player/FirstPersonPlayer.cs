@@ -157,7 +157,7 @@ namespace HvGame.Game
         /// <summary>Puts the feet at (x, z), clamped to the limit, facing <paramref name="yaw"/> (respawn, start).</summary>
         public void Teleport(float x, float z, float yaw) => Teleport(x, z, yaw, 0f);
 
-        private void Teleport(float x, float z, float yaw, float pitch)
+        internal void Teleport(float x, float z, float yaw, float pitch)
         {
             x = PlayerMotion.Clamp(x, Limit);
             z = PlayerMotion.Clamp(z, Limit);

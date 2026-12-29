@@ -5,6 +5,8 @@ The WebGL player logged "Can't add component because class 'CapsuleCollider' doe
 CreatePrimitive adds its collider in native code, which the stripper cannot see.
 """
 
+import hashlib
+import json
 import re
 import subprocess
 import xml.etree.ElementTree as ET
@@ -270,28 +272,164 @@ def test_material_smoothness_is_one_minus_v1_roughness() -> None:
 
 # T-416: glow, transparency and letters of the desktop's scene data, each with its keywords in an asset (else the
 # variant is stripped from the player build).
-SCENE_MATERIALS = {
-    "Glow": {"_EMISSION"},
-    "Translucent": {"_SURFACE_TYPE_TRANSPARENT"},
-    "Letters": {"_EMISSION", "_SURFACE_TYPE_TRANSPARENT"},
+SCENE_MATERIALS = {"Translucent": {"_SPECULAR_COLOR", "_SURFACE_TYPE_TRANSPARENT"}}
+# T-421: what shines in exactly its colours, and the sky, with the project's own shaders.
+OWN_MATERIALS = {"Glow": "Display", "Letters": "Display", "Sky": "Sky"}
+# T-421: what light falls on, with Unity's Lit shader: every combination of maps that a graphics level uses.
+LIT_MATERIALS = {
+    "Surface": {"_DETAIL_MULX2"},
+    "SurfaceRelief": {"_DETAIL_MULX2", "_NORMALMAP"},
+    "SurfaceGloss": {"_DETAIL_MULX2", "_NORMALMAP", "_METALLICSPECGLOSSMAP"},
+    "Plain": set(),
+    "Shining": {"_EMISSION"},
+    "ShiningRelief": {"_EMISSION", "_NORMALMAP"},
 }
+SCENE = ASSETS / "Resources" / "Scene"
 
 
 def test_scene_materials_have_their_keywords() -> None:
-    folder = ASSETS / "Resources" / "Scene"
-    code = (ASSETS / "Scripts" / "Scene" / "SceneLooks.cs").read_text(encoding="utf-8")
-    assert set(re.findall(r'"Scene/(\w+)"', code)) == set(SCENE_MATERIALS) == {m.stem for m in folder.glob("*.mat")}
-    assert set(re.findall(r'"Materials/(\w+)"', code)) == {m.stem for m in _materials()}
+    folder = ASSETS / "Scripts" / "Scene"
+    code = "".join(
+        (folder / f"{n}.cs").read_text(encoding="utf-8") for n in ("SceneLooks", "SceneSurfaces", "SceneAtmosphere")
+    )
+    both = SCENE_MATERIALS | LIT_MATERIALS
+    assert (
+        set(re.findall(r'"Scene/(\w+)"', code))
+        == set(both) | set(OWN_MATERIALS)
+        == {m.stem for m in SCENE.glob("*.mat")}
+    )
+    assert set(re.findall(r'"Materials/(\w+)"', code)) <= {m.stem for m in _materials()}
     all_guids = [_guid(m) for m in ASSETS.rglob("*.meta")]
-    for name, keywords in SCENE_MATERIALS.items():
-        mat = folder / f"{name}.mat"
+    for name, keywords in both.items():
+        mat = SCENE / f"{name}.mat"
         text = mat.read_text(encoding="utf-8")
         assert all_guids.count(_guid(mat.with_name(mat.name + ".meta"))) == 1
         assert f"  m_Name: {name}\n" in text
         shader = re.search(r"^  m_Shader: \{fileID: 4800000, guid: ([0-9a-f]{32}), type: 3\}$", text, re.M)
-        assert shader and URP_SHADERS.get(shader.group(1)) == "Simple Lit", name
-        found = re.search(r"m_ValidKeywords:((?:\n  - \w+)*)", text)
-        assert found and set(re.findall(r"\w+", found.group(1))) == keywords, name
+        assert shader and URP_SHADERS.get(shader.group(1)) == ("Lit" if name in LIT_MATERIALS else "Simple Lit"), name
+        found = re.search(r"m_ValidKeywords:(?: \[\]|((?:\n  - \w+)+))", text)
+        assert found and set(re.findall(r"\w+", found.group(1) or "")) == keywords, name
         clear = "_SURFACE_TYPE_TRANSPARENT" in keywords
         for line in ("- _Surface: 1\n", "- _ZWrite: 0\n", "m_CustomRenderQueue: 3000\n"):
             assert (line in text) == clear, f"{name}: {line}"
+
+
+def _lit_keywords(text: str, guids: set[str]) -> set[str]:
+    """What URP's validation in the Editor leaves of a Lit material: it sets the keywords from the slots and values,
+    not from the list in the file (URP 17.7: BaseShaderGUI, LitGUI and LitDetailGUI, ``SetMaterialKeywords``)."""
+
+    def filled(slot: str) -> bool:
+        found = re.search(rf"- {slot}:\n\s+m_Texture: \{{fileID: \d+, guid: (\w+), type: 3\}}", text)
+        return found is not None and found.group(1) in guids
+
+    keywords = set()
+    if filled("_BumpMap"):
+        keywords.add("_NORMALMAP")
+    if filled("_MetallicGlossMap"):
+        keywords.add("_METALLICSPECGLOSSMAP")
+    if filled("_DetailAlbedoMap") or filled("_DetailNormalMap"):
+        keywords.add("_DETAIL_MULX2" if _float(text, "_DetailAlbedoMapScale") == 1 else "_DETAIL_SCALED")
+    flags = int(re.search(r"m_LightmapFlags: (\d+)", text).group(1))
+    if flags & 8:  # MaterialGlobalIlluminationFlags.RealtimeDirectEmission
+        keywords.add("_EMISSION")
+    return keywords
+
+
+def test_the_editor_keeps_the_keywords_of_the_lit_materials() -> None:
+    guids = {_guid(m) for m in (SCENE / "Textures").glob("*.meta")}
+    for name, keywords in LIT_MATERIALS.items():
+        text = (SCENE / f"{name}.mat").read_text(encoding="utf-8")
+        assert _lit_keywords(text, guids) == keywords, f"{name}: a keyword without its texture or flag is lost"
+        black = "- _EmissionColor: {r: 0, g: 0, b: 0, a: 1}" in text
+        assert black == ("_EMISSION" not in keywords), name
+    # The check finds what CI found: a keyword in the list, and nothing in the slot.
+    relief = (SCENE / "SurfaceRelief.mat").read_text(encoding="utf-8")
+    empty = re.sub(r"(- _BumpMap:\n\s+m_Texture: )\{[^}]*\}", r"\1{fileID: 0}", relief)
+    assert "_NORMALMAP" in empty and "_NORMALMAP" not in _lit_keywords(empty, guids)
+
+
+# T-422: the worker and the tools of the desktop version. Their colours are in the points of the meshes, which of URP's
+# lit shaders only "Particles/Lit" shows.
+WORKER_SHADER = "b7839dad95683814aa64166edc107ae2"
+WORKER_MATERIALS = {
+    "Cloth": {"_EMISSION", "_NORMALMAP"},
+    "Smooth": {"_EMISSION"},
+    "Tool": {"_METALLICSPECGLOSSMAP"},
+}
+
+
+def test_worker_materials_have_their_keywords() -> None:
+    folder = ASSETS / "Resources" / "Worker"
+    code = (ASSETS / "Scripts" / "Player" / "Worker" / "WorkerMaterials.cs").read_text(encoding="utf-8")
+    assert set(re.findall(r'"Worker/(\w+)"', code)) == set(WORKER_MATERIALS) == {m.stem for m in folder.glob("*.mat")}
+    assert "Shader.Find" not in code
+    all_guids = [_guid(m) for m in ASSETS.rglob("*.meta")]
+    for name, keywords in WORKER_MATERIALS.items():
+        mat = folder / f"{name}.mat"
+        text = mat.read_text(encoding="utf-8")
+        assert all_guids.count(_guid(mat.with_name(mat.name + ".meta"))) == 1
+        assert f"  m_Name: {name}\n" in text
+        assert f"m_Shader: {{fileID: 4800000, guid: {WORKER_SHADER}, type: 3}}" in text
+        found = re.search(r"m_ValidKeywords:((?:\n  - \w+)*)", text)
+        assert found and set(re.findall(r"\w+", found.group(1))) == keywords, name
+        assert _lit_keywords(text, set(all_guids)) == keywords, f"{name}: the Editor would clear a keyword"
+    stripper = (ASSETS / "Editor" / "WebWorkerShaders.cs").read_text(encoding="utf-8")
+    assert '"Universal Render Pipeline/Particles/Lit"' in stripper and "BuildTarget.WebGL" in stripper
+
+
+def test_only_a_run_on_the_scene_data_dresses_the_worker() -> None:
+    runner = (ASSETS / "Scripts" / "Run" / "GameRunner.cs").read_text(encoding="utf-8")
+    assert re.search(r"if \(plan\.Scene != null\)\s*\{[^{}]*WorkerView\.Attach\(", runner), (
+        "version 2's worker stays as it is"
+    )
+    assert runner.count("WorkerView.Attach") == 1
+
+
+def test_own_shaders_are_assets_with_materials() -> None:
+    for name, shader in OWN_MATERIALS.items():
+        text = (SCENE / f"{name}.mat").read_text(encoding="utf-8")
+        source = ASSETS / "Shaders" / f"{shader}.shader"
+        assert f"guid: {_guid(source.with_name(source.name + '.meta'))}, type: 3" in text, name
+        assert f'Shader "HvGame/{shader}"' in source.read_text(encoding="utf-8")
+    glow, letters = ((SCENE / f"{n}.mat").read_text(encoding="utf-8") for n in ("Glow", "Letters"))
+    assert _float(glow, "_ZWrite") == 1 and _float(glow, "_DstBlend") == 0
+    assert (
+        _float(letters, "_ZWrite") == 0
+        and _float(letters, "_DstBlend") == 10
+        and "m_CustomRenderQueue: 3000" in letters
+    )
+
+
+def test_desktop_textures_are_version_3s_and_tiny_in_the_browser() -> None:
+    scene = json.loads((ROOT / "tests" / "parity" / "scene.json").read_text(encoding="utf-8"))
+    files = {f for look in scene["looks"].values() for f in look.get("textures", {}).values()}
+    ours = {Path(f).name: ROOT / f for f in files if f.startswith("godot/")}
+    assert ours and set(ours) == {p.name for p in (SCENE / "Textures").glob("*.jpg")}
+    for name, source in ours.items():
+        copy = SCENE / "Textures" / name
+        data = copy.read_bytes()
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        pointer = re.search(rb"^oid sha256:(\w+)$", data, re.M) if data.startswith(b"version https://git-lfs") else None
+        assert (pointer.group(1).decode() if pointer else hashlib.sha256(data).hexdigest()) == digest, name
+        meta = copy.with_name(name + ".meta").read_text(encoding="utf-8")
+        web = meta.split("buildTarget: WebGL")[1]
+        assert "maxTextureSize: 32\n" in web and "overridden: 1\n" in web, f"{name}: version 2 does not use it"
+        assert (f"  textureType: {1 if '_normal' in name else 0}\n") in meta, name
+        assert (f"    sRGBTexture: {1 if '_albedo' in name else 0}\n") in meta, name
+        assert ("  isReadable: 1\n" in meta) == ("_rough" in name), f"{name}: the game packs the roughness"
+
+
+def test_the_browser_build_leaves_out_the_lit_shader() -> None:
+    code = (ASSETS / "Editor" / "WebShaders.cs").read_text(encoding="utf-8")
+    assert '"Universal Render Pipeline/Lit"' in code and "BuildTarget.WebGL" in code
+    lit = {k for k, v in URP_SHADERS.items() if v == "Lit"}.pop()
+    users = {m.stem for m in ASSETS.rglob("*.mat") if lit in m.read_text(encoding="utf-8")}
+    assert users == set(LIT_MATERIALS), "only the scene data's materials use Lit"
+
+
+def test_the_tests_name_the_games_quality_level() -> None:
+    """Outside HvGame.Game, ``QualityLevel`` with ``using UnityEngine`` is ambiguous (CS0104, only Unity finds it)."""
+    for file in ASSETS.rglob("*.cs"):
+        code = file.read_text(encoding="utf-8-sig")
+        if re.search(r"(?<!\.)\bQualityLevel\b", code) and re.search(r"^using UnityEngine;", code, re.M):
+            assert re.search(r"^namespace HvGame\.Game\b", code, re.M) or "using QualityLevel = " in code, file.name

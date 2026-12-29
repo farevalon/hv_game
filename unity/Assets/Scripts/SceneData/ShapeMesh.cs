@@ -102,6 +102,22 @@ namespace HvGame.SceneData
             return mesh;
         }
 
+        /// <summary>The triangles of a box with rounded edges, for shapes that are not in the file.</summary>
+        public static ShapeMesh OfRoundedBox(Point3 size, double radius)
+        {
+            var mesh = new ShapeMesh();
+            mesh.RoundedBox(size, radius);
+            return mesh;
+        }
+
+        /// <summary>The triangles of an outline of (radius, height), bottom to top, turned about the vertical.</summary>
+        public static ShapeMesh OfTurned(IReadOnlyList<Point2> outline, int sides)
+        {
+            var mesh = new ShapeMesh();
+            mesh.Turned(outline, sides);
+            return mesh;
+        }
+
         /// <summary>
         /// Adds <paramref name="other"/> at a place and turn. The texture of flat faces runs on from piece to piece: its place is
         /// measured from the origin of this mesh.
@@ -135,6 +151,50 @@ namespace HvGame.SceneData
             }
             mesh._triangles.AddRange(_triangles);
             return mesh;
+        }
+
+        /// <summary>
+        /// A skin over the foot of everything upright: up to <paramref name="top"/> metres above the ground of this mesh, <paramref name="lift"/>
+        /// metres before the surface. V runs from 0 on the ground to 1 at the top; U stays in metres.
+        /// </summary>
+        public ShapeMesh Foot(double top, double lift)
+        {
+            var skin = new ShapeMesh();
+            var cut = new List<Corner>();
+            for (var t = 0; t < _triangles.Count; t += 3)
+            {
+                var three = new[] { _corners[_triangles[t]], _corners[_triangles[t + 1]], _corners[_triangles[t + 2]] };
+                var upright = Math.Abs(three[0].Normal.Y + three[1].Normal.Y + three[2].Normal.Y) < 1.5;
+                if (!upright || Math.Min(three[0].At.Y, Math.Min(three[1].At.Y, three[2].At.Y)) >= top)
+                {
+                    continue;
+                }
+                cut.Clear();
+                for (var i = 0; i < 3; i++)
+                {
+                    var (a, b) = (three[i], three[(i + 1) % 3]);
+                    if (a.At.Y <= top)
+                    {
+                        cut.Add(a);
+                    }
+                    if (a.At.Y <= top != b.At.Y <= top)
+                    {
+                        var k = (top - a.At.Y) / (b.At.Y - a.At.Y);
+                        cut.Add(new Corner(a.At + Scaled(Minus(b.At, a.At), k), Unit(a.Normal + Scaled(Minus(b.Normal, a.Normal), k)), a.Right, a.Up,
+                            a.U + (b.U - a.U) * k, 0));
+                    }
+                }
+                var first = skin._corners.Count;
+                foreach (var c in cut)
+                {
+                    skin._corners.Add(new Corner(c.At + Scaled(c.Normal, lift), c.Normal, c.Right, c.Up, c.U, c.At.Y / top));
+                }
+                for (var i = 2; i < cut.Count; i++)
+                {
+                    skin._triangles.AddRange(new[] { first, first + i - 1, first + i });
+                }
+            }
+            return skin;
         }
 
         /// <summary>
