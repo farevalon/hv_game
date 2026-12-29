@@ -41,7 +41,7 @@ namespace HvGame.Rules
                     return Weather.StopText!;
                 }
                 var kase = Kase;
-                return kase != null && Weather.Cases.TryGetValue(kase.Id, out var change) && change.Advice != null
+                return Started && kase != null && Weather.Cases.TryGetValue(kase.Id, out var change) && change.Advice != null
                     ? change.Advice
                     : Weather.Advice;
             }
@@ -78,6 +78,16 @@ namespace HvGame.Rules
             }
             WeatherAsked.Add(CaseIndex);
             _route[CaseIndex] = kase!.WithSteps(kase.Steps.Prepend(question).ToList());
+        }
+
+        /// <summary>Free order: the player leaves the current station before its first step: a question it got goes away
+        /// again, so that the one question of a hot day is asked at the station that is really played.</summary>
+        private void WithdrawWeatherQuestion()
+        {
+            if (Started && WeatherAsked.Remove(CaseIndex))
+            {
+                _route[CaseIndex] = Kase!.WithSteps(Kase.Steps.Skip(1).ToList());
+            }
         }
 
         /// <summary>The weather question is answered: the player waited, so the rain or snow stops here (event

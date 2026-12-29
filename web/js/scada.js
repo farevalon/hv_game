@@ -42,7 +42,7 @@ function emergencyState(game) {
   if (index === undefined || index < 0) return null;
   const kase = game.cases[index];
   const result = game.results[index];
-  const started = game.caseIndex >= index && !(game.finished && game.caseIndex < index);
+  const started = game.reached(index);
   const outage = result.events.some((e) => e.kind === "outage");
   const completed = result.completed;
   return {
@@ -114,7 +114,7 @@ export function scadaModel(game) {
 
   // Work bay: the current regular case, on the busbar of its voltage.
   let bay = null;
-  const current = game.finished ? null : game.cases[game.caseIndex];
+  const current = game.finished || !game.started ? null : game.cases[game.caseIndex]; // free order: no bay while choosing
   if (current && !current.emergency && BAY_BUS[current.voltage]) {
     const done = doneTargets(game, game.caseIndex);
     const isOpen = [...done].some((t) => OPEN_TARGETS.has(t));

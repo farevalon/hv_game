@@ -39,14 +39,14 @@ namespace HvGame.Game
         /// <summary>The run of <paramref name="cases"/> (route order) and <paramref name="emergency"/>.</summary>
         /// <exception cref="ArgumentException">The scene does not belong to this pool.</exception>
         internal static SceneRun For(SceneFile file, Pool pool, IReadOnlyList<Case> cases, Emergency? emergency, long seed,
-            Weather? weather = null)
+            Weather? weather = null, bool freeOrder = false)
         {
             var layout = pool.Layout;
             var site = new SiteScene(file);
             var stations = cases.Select((kase, i) => StationScene.For(file, kase, layout.Slots[i])).ToList();
             var kiosk = emergency != null ? StationScene.For(file, emergency, layout.EmergencySlot) : null;
             var game = new RulesGame(pool, cases, stations.Select(s => s.Data()).ToList(), seed,
-                new FloorPoint(layout.Start.X, layout.Start.Z), site.BackgroundLive(), emergency, kiosk?.Data(), weather);
+                new FloorPoint(layout.Start.X, layout.Start.Z), site.BackgroundLive(), emergency, kiosk?.Data(), weather, freeOrder);
             if (kiosk != null)
             {
                 stations.Insert(game.EmergencyIndex, kiosk);

@@ -120,6 +120,10 @@ namespace HvGame.Rules.Tests
                     {
                         panel["weather"] = new JObject { ["id"] = w.Id, ["label"] = w.Label, ["advice"] = w.Advice, ["stopped"] = w.Stopped };
                     }
+                    if (m.Free is { } f)
+                    {
+                        panel["free"] = new JObject { ["started"] = f.Started, ["locked"] = f.Locked, ["number"] = f.Number, ["open"] = new JArray(f.Open), ["text"] = f.Text };
+                    }
                     return panel;
                 case RouteEntry r:
                     return new JObject

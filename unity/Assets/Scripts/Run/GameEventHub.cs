@@ -67,11 +67,14 @@ namespace HvGame.Game
         /// <summary>The rain or snow stopped at a station: route index. Only in a run with a weather.</summary>
         public const string WeatherStopped = "weatherStopped";
 
+        /// <summary>The player started a station: route index. Only in a run in free order.</summary>
+        public const string StationStarted = "stationStarted";
+
         /// <summary>Every name above.</summary>
         public static readonly IReadOnlyList<string> All = new[]
         {
             Say, Sound, Alarm, Vicinity, Electrocuted, Respawn, Lives, CaseDone, Finished, Question, Emergency, Outage,
-            Held, Effect, Climb, Heat, Burned, WeatherStopped,
+            Held, Effect, Climb, Heat, Burned, WeatherStopped, StationStarted,
         };
     }
 

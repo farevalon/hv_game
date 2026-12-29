@@ -67,9 +67,11 @@ export function strikePoint(x, z, box, elevation = 0) {
  * EMERGENCY_AFTER stations with its own countdown. timing: pool.timing (route and emergency clocks).
  * weather (optional): the run's kind of pool.weather (random.js runWeather). Only a version that can show it passes one;
  * without it nothing in this file changes. See askAboutWeather.
+ * freeOrder (optional): the player chooses the station to start with and where to go next, see startAt; without it the
+ * stations come in the order of `cases`.
  */
 export class Game {
-  constructor({ pool, cases, stations, background = [], seed, start, emergency = null, emergencyStation = null, weather = null }) {
+  constructor({ pool, cases, stations, background = [], seed, start, emergency = null, emergencyStation = null, weather = null, freeOrder = false }) {
     this.pool = pool;
     this.items = Object.fromEntries(pool.items.map((item) => [item.id, item]));
     const timing = pool.timing ?? { route_base_s: 0, route_per_step_s: 0, emergency_base_s: 0, emergency_per_step_s: 0 };
@@ -132,8 +134,11 @@ export class Game {
     this.paused = false;
     this.weatherAsked = new Set(); // indices of the stations that got a weather question
     this.weatherStoppedAt = new Set(); // indices of the stations where the rain or snow stopped after it
+    this.freeOrder = freeOrder;
+    this.started = !freeOrder; // free order: false while the player chooses; caseIndex is then only the suggested station
+    this.played = []; // free order: indices of the finished stations (and the emergency), in the order played
     this.listeners = {};
-    this.askAboutWeather();
+    if (this.started) this.askAboutWeather();
   }
 
   on(event, fn) {
@@ -162,8 +167,72 @@ export class Game {
    * previous station's approach (or the route start before the first station). */
   respawnPoint() {
     if (this.arrived && this.station) return { ...this.station.approach };
-    const previous = this.stations[this.caseIndex - 1];
+    const previous = this.stations[this.freeOrder ? this.played.at(-1) : this.caseIndex - 1];
     return previous ? { ...previous.approach } : { ...this.start };
+  }
+
+  // ---- order of the stations ------------------------------------------------------------------------------------
+  /** True if route entry `i` is behind the player: finished, or the emergency timed out. */
+  passed(i) {
+    return this.freeOrder ? this.played.includes(i) : i < this.caseIndex;
+  }
+
+  /** True from the moment route entry `i` is the current one (the emergency: from its alarm). */
+  reached(i) {
+    return this.passed(i) || i === this.caseIndex;
+  }
+
+  /** Station number of route entry `i` as on the task panel: its place among the stations (emergencies don't count). */
+  stationNumber(i) {
+    return this.cases.slice(0, i + 1).filter((kase) => !kase.emergency).length;
+  }
+
+  /** Free order: indices of the stations that are not finished yet, in route order. */
+  get openStations() {
+    return this.cases.flatMap((kase, i) => (kase.emergency || this.passed(i) ? [] : [i]));
+  }
+
+  /** Free order: true while the player cannot go on elsewhere: a step of the current station is done, or an emergency
+   * runs. An installation is never left half isolated. */
+  get stationLocked() {
+    return this.started && (this.stepIndex > 0 || Boolean(this.kase?.emergency));
+  }
+
+  /** True if the current station (or emergency) is the last one of the run. */
+  get lastStation() {
+    return this.freeOrder ? this.played.length === this.cases.length - 1 : this.caseIndex === this.cases.length - 1;
+  }
+
+  /** Free order: the station that E would start with the player at (x, z), or null: the station of the aimed object
+   * `hit`; without one the nearest open station, if none is started. The player must be at the station. */
+  startAt(hit, x, z) {
+    if (!this.freeOrder || this.stationLocked) return null;
+    const away = (i) => Math.hypot(x - this.stations[i].approach.x, z - this.stations[i].approach.z);
+    let open = this.openStations.filter((i) => !(this.started && i === this.caseIndex) && away(i) <= STATION_RADIUS);
+    if (hit) open = open.filter((i) => i === hit.station);
+    else if (this.started) return null;
+    return open.length ? open.reduce((a, b) => (away(b) < away(a) ? b : a)) : null;
+  }
+
+  /** Free order: station `i` becomes the current one (see startAt); emits "stationStarted" with its index. */
+  startStation(i) {
+    this.withdrawWeatherQuestion();
+    this.caseIndex = i;
+    this.stepIndex = 0;
+    this.started = true;
+    this.arrived = true;
+    this.askAboutWeather();
+    this.emit("stationStarted", i);
+    this.emit("say", `Station ${this.stationNumber(i)} started: ${this.kase.title}. Now: ${this.step.text}.`, "info", 5);
+  }
+
+  /** What E on the equipment of a station that cannot be started now adds to its description: which one is current. */
+  otherStationNote(hit) {
+    const i = hit.station;
+    if (i === null || i === undefined || !this.started || this.reached(i) || this.cases[i].emergency) return "";
+    if (this.kase.emergency) return " First the emergency: go to the control kiosk.";
+    const first = this.freeOrder ? "Finish it first." : "Go there first.";
+    return ` This is station ${this.stationNumber(i)}. Station ${this.stationNumber(this.caseIndex)} is the current one: ${this.kase.title}. ${first}`;
   }
 
   // ---- weather -----------------------------------------------------------------------------------------------
@@ -177,6 +246,13 @@ export class Game {
     this.cases[this.caseIndex] = { ...kase, steps: [question, ...kase.steps] };
   }
 
+  /** Free order: the player leaves the current station before its first step: a question it got goes away again, so that
+   * the one question of a hot day is asked at the station that is really played. */
+  withdrawWeatherQuestion() {
+    if (!this.started || !this.weatherAsked.delete(this.caseIndex)) return;
+    this.cases[this.caseIndex] = { ...this.kase, steps: this.kase.steps.slice(1) };
+  }
+
   /** True at a station where the rain or snow has stopped; at the next station it is back. */
   get weatherStopped() {
     return this.weatherStoppedAt.has(this.caseIndex);
@@ -187,7 +263,7 @@ export class Game {
   get weatherAdvice() {
     if (!this.weather) return "";
     if (this.weatherStopped) return this.weather.stop_text;
-    return this.weather.cases[this.kase?.id]?.advice ?? this.weather.advice;
+    return (this.started ? this.weather.cases[this.kase?.id]?.advice : null) ?? this.weather.advice;
   }
 
   /** The weather question is answered: the player waited, so the rain or snow stops here (emits "weatherStopped" with
@@ -200,7 +276,7 @@ export class Game {
   }
 
   get step() {
-    return this.kase?.steps[this.stepIndex] ?? null;
+    return this.started ? this.kase?.steps[this.stepIndex] ?? null : null;
   }
 
   /** Only completed stations score. */
@@ -208,10 +284,13 @@ export class Game {
     return this.results.reduce((sum, r) => sum + (r.completed ? r.points : 0), 0);
   }
 
-  /** Station number along the route (emergencies don't count) and whether an emergency is running. */
+  /** Station number along the route (emergencies don't count) and whether an emergency is running. In free order it is the
+   * current (or suggested) station's own number; at the emergency and the end, how many are finished + 1. */
   get progress() {
-    const done = this.cases.slice(0, this.caseIndex).filter((kase) => !kase.emergency).length;
-    return { number: Math.min(done + 1, this.regularTotal), total: this.regularTotal, emergency: Boolean(this.kase?.emergency) };
+    const emergency = Boolean(this.kase?.emergency);
+    const done = this.cases.filter((kase, i) => !kase.emergency && this.passed(i)).length;
+    const number = this.freeOrder && this.kase && !emergency ? this.stationNumber(this.caseIndex) : Math.min(done + 1, this.regularTotal);
+    return { number, total: this.regularTotal, emergency };
   }
 
   /** Charge a penalty to a station's result (default: the current one). */
@@ -397,7 +476,7 @@ export class Game {
       return { nearest, verdict: worst.verdict };
     }
     if (this.paused || this.finished) return { nearest, verdict: worst.verdict };
-    if (this.atStation(x, z)) this.arrived = true;
+    if (this.started && this.atStation(x, z)) this.arrived = true;
 
     if (worst.verdict === "ok") {
       this.lastZoneLabel = null;
@@ -623,6 +702,7 @@ export class Game {
   /** The player pressed E at (x, z). */
   interact(x, z) {
     const step = this.step;
+    if (!this.started && !this.paused && !this.dying && !this.finished) this.emit("say", this.hint(x, z), "info", 4);
     if (!step || this.paused || this.dying) return;
     if (!this.atStation(x, z)) {
       this.emit("say", this.hint(x, z), "info", 3);
@@ -775,7 +855,7 @@ export class Game {
    * `hit` aims at, within `reach` metres of the player's body surface at (x, z), or null. While the supply is on,
    * the casualty is part of the circuit. */
   liveVictim(hit, x, z, reach = TOUCH_REACH_M) {
-    if (!hit?.target || hit.station !== this.caseIndex || this.deenergised.has(this.caseIndex)) return null;
+    if (!this.started || !hit?.target || hit.station !== this.caseIndex || this.deenergised.has(this.caseIndex)) return null;
     const part = this.station?.live.find((p) => p.victim && p.target === hit.target);
     return part && this.distanceTo(x, z, part) <= reach ? part : null;
   }
@@ -873,7 +953,8 @@ export class Game {
    * "climbDown" (on a ladder, anything but the current step), "inspect" (plain equipment, or anything away from the
    * current station: info only), "touch" (with `part`: a casualty still in contact within arm's reach, see
    * liveVictim, or any energised, uncovered live part within TOUCH_REACH_M, see touchPart, unless E there means the
-   * current step: touching it is an electrocution), or "none".
+   * current step: touching it is an electrocution), "start" (free order, with `station`: E starts that station, see
+   * startAt), or "none".
    */
   actionFor(hit, x, z) {
     const action = this.groundAction(hit, x, z);
@@ -892,6 +973,12 @@ export class Game {
     // A casualty still in contact within arm's reach: E means grabbing them (before any question at the station).
     const victim = here ? this.liveVictim(hit, x, z) : null;
     if (victim) return { kind: "touch", prompt: "E: pull the casualty free by hand", part: victim };
+    const start = this.startAt(hit, x, z);
+    if (start !== null) {
+      const part = this.livePartOf(hit);
+      if (part?.victim && this.touchPart(hit, x, z)) return { kind: "touch", prompt: "E: pull the casualty free by hand", part };
+      return { kind: "start", prompt: `E: start station ${this.stationNumber(start)} — ${this.cases[start].title}`, station: start };
+    }
     if (here && step?.type === "choose") return { kind: "decide", prompt: `E: decide — ${step.text}` };
     if (!hit) return { kind: "none", prompt: "" };
     if (here && hit.station === this.caseIndex && hit.target) {
@@ -924,6 +1011,8 @@ export class Game {
     const action = this.actionFor(hit, x, z);
     if (action.kind === "decide" || action.kind === "step" || (action.kind === "none" && !hit)) {
       this.interact(x, z);
+    } else if (action.kind === "start") {
+      this.startStation(action.station);
     } else if (action.kind === "touch") {
       this.electrocute({ part: action.part, level: this.pool.voltages[action.part.voltage], touched: true }, x, z);
     } else if (action.kind === "later") {
@@ -933,7 +1022,7 @@ export class Game {
     } else if (action.kind === "climbDown") {
       this.climbDown(x, z);
     } else if (action.kind === "inspect") {
-      this.emit("say", `${hit.label[0].toUpperCase()}${hit.label.slice(1)}: ${hit.info}`, "info", 6);
+      this.emit("say", `${hit.label[0].toUpperCase()}${hit.label.slice(1)}: ${hit.info}${this.otherStationNote(hit)}`, "info", 6);
     }
     return action;
   }
@@ -1064,10 +1153,21 @@ export class Game {
     }
   }
 
+  /** Free order: the entry after the one just finished: the emergency once EMERGENCY_AFTER stations are finished, else the
+   * first open station as a suggestion (the player starts any), or the end of the route. */
+  chooseNext() {
+    this.played.push(this.caseIndex);
+    const open = this.openStations;
+    const alarm = this.emergencyIndex >= 0 && !this.passed(this.emergencyIndex)
+      && this.regularTotal - open.length >= Math.min(EMERGENCY_AFTER, this.regularTotal);
+    this.started = alarm || !open.length;
+    return alarm ? this.emergencyIndex : open[0] ?? this.cases.length;
+  }
+
   /** Continue after the case summary. */
   nextCase() {
     this.paused = false;
-    this.caseIndex += 1;
+    this.caseIndex = this.freeOrder ? this.chooseNext() : this.caseIndex + 1;
     this.stepIndex = 0;
     this.arrived = false;
     if (this.caseIndex >= this.cases.length) {
@@ -1075,7 +1175,7 @@ export class Game {
       this.emit("finished", this.report());
     } else if (this.kase.emergency) {
       this.emit("emergency", this.kase, this.emergencyTime);
-    } else {
+    } else if (this.started) {
       this.askAboutWeather();
     }
   }
@@ -1083,12 +1183,15 @@ export class Game {
   /**
    * The final report. percent = rounded share of the maximum; passed = no game over, no time-out, every station and
    * the emergency completed and percent >= passPercent (pool.pass_percent, the one source of the pass mark).
+   * `cases` is in the order played (free order: then the entries that were not finished, in route order).
    */
   report() {
     const max = this.cases.length * 100;
     const percent = Math.round((100 * this.score) / max);
     const completed = this.results.filter((r) => r.completed).length;
     const passPercent = this.pool.pass_percent;
+    const order = this.cases.map((_, i) => i);
+    if (this.freeOrder) order.sort((a, b) => (this.passed(b) ? 1 : 0) - (this.passed(a) ? 1 : 0) || (this.passed(a) ? this.played.indexOf(a) - this.played.indexOf(b) : a - b));
     const count = (kind) => this.results.reduce((n, r) => n + r.events.filter((e) => e.kind === kind).length, 0);
     return {
       seed: this.seed,
@@ -1107,10 +1210,10 @@ export class Game {
       burns: count("burned"),
       routeTimeLeft: Math.round(this.routeTime),
       completed,
-      cases: this.cases.map((kase, i) => ({
+      cases: order.map((i) => ({
         ...this.results[i],
-        recommendation: kase.recommendation,
-        common_mistake: kase.common_mistake,
+        recommendation: this.cases[i].recommendation,
+        common_mistake: this.cases[i].common_mistake,
       })),
     };
   }
@@ -1118,6 +1221,7 @@ export class Game {
   /** Text for the HUD legend's bottom line. */
   hint(x, z) {
     if (this.finished) return "Route complete.";
+    if (!this.started) return `Choose a station: go there, aim at it and press E. Still open: ${this.openStations.map((i) => this.stationNumber(i)).join(", ")}.`;
     const step = this.step;
     if (!step) return "";
     const ladder = this.elevation > 0
@@ -1131,7 +1235,8 @@ export class Game {
     if (!this.atStation(x, z)) {
       return this.kase.emergency
         ? "EMERGENCY: go to the control kiosk (blue beacon)."
-        : `Follow the yellow line to station ${this.progress.number}.`;
+        : this.freeOrder ? `Go back to station ${this.progress.number}: ${this.kase.title}.`
+          : `Follow the yellow line to station ${this.progress.number}.`;
     }
     if (step.type === "equip") {
       const unsafe = this.unsafeEquipped();

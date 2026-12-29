@@ -61,7 +61,7 @@ namespace HvGame.SceneData.Tests
             data.RemoveAt(trace.EmergencyIndex);
             var start = new FloorPoint(Scene.Layout.Start.A, Scene.Layout.Start.B);
             var game = new RulesGame(GamePool, cases, data, trace.Seed, start, new SiteScene(Scene).BackgroundLive(), emergency, kiosk,
-                trace.Weather(GamePool));
+                trace.Weather(GamePool), trace.FreeOrder);
             var moved = 0;
             game.Emitted += e =>
             {

@@ -12,7 +12,7 @@ namespace HvGame.Rules
     /// The C# twin of web/js/game.js (version 1): same constants, texts, event names and event order; change both or
     /// neither. Pure logic: stations are plain data (<see cref="StationData"/>), results go out as events
     /// (<see cref="Emitted"/>). Split by concern: this file (route, clocks, events), Game.Zones.cs, Game.Steps.cs,
-    /// Game.Climb.cs, Game.Tools.cs, Game.Fire.cs, Game.Weather.cs and Game.Report.cs.
+    /// Game.Climb.cs, Game.Tools.cs, Game.Fire.cs, Game.Order.cs, Game.Weather.cs and Game.Report.cs.
     /// </summary>
     public sealed partial class Game
     {
@@ -78,6 +78,7 @@ namespace HvGame.Rules
         /// inserted into the route at <see cref="EmergencyIndex"/> with its own countdown; both clocks come from
         /// <c>pool.timing</c>. The stations' live parts get their <see cref="LivePart.StationIndex"/>.
         /// <paramref name="weather"/> (optional) is the run's weather, see Game.Weather.cs.
+        /// <paramref name="freeOrder"/>: the player chooses the order of the stations, see Game.Order.cs.
         /// </summary>
         /// <exception cref="ArgumentException">Cases and stations differ in number, or an emergency has no station.</exception>
         public Game(
@@ -89,7 +90,8 @@ namespace HvGame.Rules
             IReadOnlyList<LivePart>? background = null,
             Emergency? emergency = null,
             StationData? emergencyStation = null,
-            Weather? weather = null)
+            Weather? weather = null,
+            bool freeOrder = false)
         {
             if (cases.Count != stations.Count)
             {
@@ -139,7 +141,12 @@ namespace HvGame.Rules
                 Emergency = i == EmergencyIndex,
             }).ToList();
             Start = start.Copy();
-            AskAboutWeather();
+            FreeOrder = freeOrder;
+            Started = !freeOrder;
+            if (Started)
+            {
+                AskAboutWeather();
+            }
         }
 
         // ---- state (public like game.js's fields; tests and the scene read them) --------------------------------
@@ -302,26 +309,30 @@ namespace HvGame.Rules
         /// <summary>True during the electrocution sequence (input frozen, clocks paused, no zone checks).</summary>
         public bool Dying => DeathTime > 0;
 
-        /// <summary>The current step, or null.</summary>
+        /// <summary>The current step, or null (also while the player chooses a station in free order).</summary>
         public Step? Step
         {
             get
             {
                 var kase = Kase;
-                return kase != null && StepIndex >= 0 && StepIndex < kase.Steps.Count ? kase.Steps[StepIndex] : null;
+                return Started && kase != null && StepIndex >= 0 && StepIndex < kase.Steps.Count ? kase.Steps[StepIndex] : null;
             }
         }
 
         /// <summary>Only completed stations score.</summary>
         public int Score => Results.Sum(r => r.Completed ? r.Points : 0);
 
-        /// <summary>Station number along the route (emergencies don't count) and whether an emergency is running.</summary>
+        /// <summary>
+        /// Station number along the route (emergencies don't count) and whether an emergency is running. In free order it
+        /// is the current (or suggested) station's own number; at the emergency and the end, how many are finished + 1.
+        /// </summary>
         public ProgressInfo Progress
         {
             get
             {
-                var done = Enumerable.Range(0, Math.Min(CaseIndex, Cases.Count)).Count(i => !IsEmergencyAt(i));
-                return new ProgressInfo(Math.Min(done + 1, RegularTotal), RegularTotal, InEmergency);
+                var done = Enumerable.Range(0, Cases.Count).Count(i => !IsEmergencyAt(i) && Passed(i));
+                var number = FreeOrder && Kase != null && !InEmergency ? StationNumber(CaseIndex) : Math.Min(done + 1, RegularTotal);
+                return new ProgressInfo(number, RegularTotal, InEmergency);
             }
         }
 
@@ -443,7 +454,7 @@ namespace HvGame.Rules
         public void NextCase()
         {
             Paused = false;
-            CaseIndex += 1;
+            CaseIndex = FreeOrder ? ChooseNext() : CaseIndex + 1;
             StepIndex = 0;
             Arrived = false;
             if (CaseIndex >= Cases.Count)
@@ -455,7 +466,7 @@ namespace HvGame.Rules
             {
                 Emit("emergency", Kase, EmergencyTime);
             }
-            else
+            else if (Started)
             {
                 AskAboutWeather();
             }

@@ -44,6 +44,9 @@ namespace HvGame.Rules.Tests
         public Weather? Weather(Pool pool) =>
             Json.Value<string?>("weather") is { } id ? Selection.RunWeather(pool, Seed, id) : null;
 
+        /// <summary>The player chooses the order of the stations (T-438).</summary>
+        public bool FreeOrder => Json.Value<bool?>("freeOrder") ?? false;
+
         /// <summary>Route index of the emergency.</summary>
         public int EmergencyIndex => Json.Value<int>("emergencyIndex");
 
@@ -78,7 +81,7 @@ namespace HvGame.Rules.Tests
             stations.RemoveAt(EmergencyIndex);
             return new Game(
                 pool, cases, stations, Seed, Json["start"]!.ToObject<FloorPoint>()!,
-                Json["background"]!.ToObject<List<LivePart>>(), emergency, emergencyStation, Weather(pool));
+                Json["background"]!.ToObject<List<LivePart>>(), emergency, emergencyStation, Weather(pool), FreeOrder);
         }
     }
 
@@ -200,6 +203,10 @@ namespace HvGame.Rules.Tests
             if (game.Weather != null)
             {
                 state["weatherStopped"] = game.WeatherStopped;
+            }
+            if (game.FreeOrder)
+            {
+                state["started"] = game.Started;
             }
             return state;
         }
