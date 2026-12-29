@@ -35,7 +35,7 @@ namespace HvGame.Game
         public const int Width = 1280, Height = 720;
 
         /// <summary>The whole run at most, seconds of real time.</summary>
-        public const float LimitSeconds = 480f;
+        public const float LimitSeconds = 240f;
 
         private const float FramesPerSecond = 60f;
 

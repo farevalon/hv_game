@@ -31,10 +31,13 @@ every station, the transformer and the land outside, to compare with version 3's
 
 ``playthrough`` (T-419) starts it with ``-batchmode --playthrough=FOLDER`` (``DesktopPlaythrough.cs``), which plays the
 run of ``--seed`` and ``--release`` with the player's own input to a passed report. It fails like ``smoke``, on less
-than 0.3 m walked with W held and on a report that is not passed and complete. With ``--shots FOLDER`` (needs a GPU,
-opens no window) it also fails on a missing picture or one that is not 1280 x 720; without, it runs with
-``-nographics``. The fallbacks (aim, click, teleport) are in the log. Time limit: ``HVGAME_UNITY_PLAY_S`` (default
-600 s).
+than 0.3 m walked with W held, on an aim fallback and on a report that is not passed and complete with all lives and
+no outage. With ``--shots FOLDER`` (needs a GPU, opens no window) it also fails on a click fallback and on a missing
+picture or one that is not 1280 x 720; without, it runs with ``-nographics``, where the panels have no size and every
+click is a fallback. Time limit: ``HVGAME_UNITY_PLAY_S`` (default 300 s).
+
+All three fail on anything the player logs as an error, and leave the person's preferences alone (on Windows the
+engine still stores the window's size).
 
 It exports the case pool to ``unity/Assets/StreamingAssets/cases.json`` first (``hv-game export --unity``), then runs
 ``Unity -batchmode -nographics -projectPath unity -buildTarget WebGL -runTests -testPlatform <p>`` once per platform,
@@ -84,7 +87,7 @@ DEFAULT_BUILD_TIMEOUT_S = 5400  # the first WebGL build compiles IL2CPP and the 
 DEFAULT_MAX_MB = 40.0
 MB = 1_000_000
 DEFAULT_SMOKE_TIMEOUT_S = 240
-DEFAULT_PLAY_TIMEOUT_S = 600  # above DesktopPlaythrough.LimitSeconds, so that the player says what failed
+DEFAULT_PLAY_TIMEOUT_S = 300  # above DesktopPlaythrough.LimitSeconds, so that the player says what failed
 
 OK, FAILED, USAGE, NO_EDITOR, LOCKED, TIMEOUT, UNITY_ERROR, BUILD_FAILED, TOO_LARGE = range(9)
 
@@ -257,12 +260,14 @@ def kill_tree(process: subprocess.Popen) -> None:
         process.wait(timeout=120)
 
 
-def run_unity(command: Sequence[str], timeout: float, output: IO[bytes] | None = None) -> int:
+def run_unity(
+    command: Sequence[str], timeout: float, output: IO[bytes] | None = None, env: Mapping[str, str] | None = None
+) -> int:
     """Run the Editor or a player (its log goes to ``-logFile``, anything else to ``output``); return its exit code,
     or raise on a time-out."""
     sink = subprocess.DEVNULL if output is None else output
     extra = {} if os.name == "nt" else {"start_new_session": True}
-    process = subprocess.Popen(list(command), stdin=subprocess.DEVNULL, stdout=sink, stderr=sink, **extra)
+    process = subprocess.Popen(list(command), stdin=subprocess.DEVNULL, stdout=sink, stderr=sink, env=env, **extra)
     try:
         return process.wait(timeout=timeout)
     except KeyboardInterrupt:  # Ctrl+C: do not leave a headless Editor (and its children) running
@@ -484,11 +489,12 @@ def check_size(build_dir: Path, max_mb: float) -> int:
 
 BOOT_LINE = re.compile(r"^\[Boot\] seed (?P<seed>\d+), (?P<source>[^:]+): (?P<ids>[A-Z0-9 ]+?)\s*$", re.M)
 SMOKE_ERROR = re.compile(
-    r"^(?:.*\b\w*Exception\b.*|.*Could not start the game.*|\[(?:Smoke|Shots|Play)\] FAILED.*"
+    r"^(?:\[Error\] .*|.*\b\w*Exception\b.*|.*Could not start the game.*|\[(?:Smoke|Shots|Play)\] FAILED.*"
     r"|.*(?:Caught fatal signal|Native Crash Reporting|Crash!!!|Segmentation fault|Aborted \(core).*)$",
     re.M,
 )
-"""An exception in any line, Boot's or the check's own failure, or a crash of the player."""
+"""Anything the game logged as an error (``ScriptedRun.ErrorLine`` marks it in every scripted run), an exception in any
+line, Boot's or the check's own failure, or a crash of the player."""
 
 
 def check_smoke(output: str, seed: int, release: str, passed: str = "[Smoke] passed") -> list[str]:
@@ -582,6 +588,10 @@ def command_shots(player: Sequence[str], folder: Path, seed: int, release: str, 
 
 
 PLAY_SHOT_LINE = re.compile(r"^\[Play\] picture (\S+\.png)", re.M)
+INPUT_LINE = re.compile(r"^\[Play\] input: \d+ steps, \d+ by aim and E/X, (\d+) aim fallbacks, ", re.M)
+CLICK_LINE = re.compile(r"^\[Play\] click fallbacks: (\d+)\s*$", re.M)
+REPORT_CLEAN = re.compile(r"^\[Play\] report: .*\blives (?P<lives>\d+)/(?P<of>\d+), outages (?P<outages>\d+)\b", re.M)
+"""The lines of ``PlaythroughBot.Play`` and ``DesktopPlaythrough`` that say how the run was played."""
 PLAY_SHOTS = tuple(name for name in REQUIRED_SHOTS if name != "07-task-panel.png")
 """Version 3's pictures that every run has: the task panel is only drawn at a station with a seventh step (C07)."""
 
@@ -603,6 +613,18 @@ def check_playthrough(output: str, shots: Path | None, seed: int, release: str) 
     elif float(walked["m"]) < MIN_WALK_M:
         problems.append(f"walked {walked['m']} m with W held, less than {MIN_WALK_M} m")
     problems += check_report(output)
+    clean = REPORT_CLEAN.search(output)
+    if clean is None or clean["lives"] != clean["of"] or clean["outages"] != "0":
+        problems.append(f"the report is not one of all lives and no outage: {clean[0] if clean else 'no such line'}")
+    for what, counted, wanted in (
+        ("aim fallbacks", INPUT_LINE, True),
+        ("click fallbacks", CLICK_LINE, shots is not None),  # without a graphics card the panels have no size
+    ):
+        count = counted.search(output)
+        if count is None:
+            problems.append(f"no '[Play]' line that counts the {what}")
+        elif wanted and count[1] != "0":
+            problems.append(f"{count[1]} {what}: the player's own input did not do it")
     if shots is not None:
         logged = PLAY_SHOT_LINE.findall(output)
         for name in dict.fromkeys([*PLAY_SHOTS, *logged]):
@@ -630,6 +652,27 @@ def command_playthrough(player: Sequence[str], shots: Path | None, seed: int, re
     )
 
 
+PRODUCT = "HV Safety Trainer"
+"""``productName`` in ProjectSettings.asset: the folder of the player's preferences."""
+
+
+def own_preferences(config: Path, env: Mapping[str, str], platform: str = sys.platform) -> dict[str, str]:
+    """The environment of a scripted player: on Linux it gets a copy of the person's preferences in ``config``.
+
+    The engine itself writes the window's size and mode there, also with ``-batchmode``, and the next normal start would
+    take them. On Windows they are in the registry, which cannot be moved: there a scripted run still leaves its size.
+    """
+    if not platform.startswith("linux"):
+        return dict(env)
+    home = Path(env.get("XDG_CONFIG_HOME") or Path(env.get("HOME", "~")).expanduser() / ".config")
+    for prefs in home.glob(f"unity3d/*/{PRODUCT}/prefs"):
+        copy = config / prefs.relative_to(home)
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(prefs, copy)
+    config.mkdir(parents=True, exist_ok=True)
+    return {**env, "XDG_CONFIG_HOME": str(config)}
+
+
 def run_player(
     name: str,
     player: Sequence[str],
@@ -645,7 +688,7 @@ def run_player(
         code: int | None = None
         try:
             with console.open("wb") as sink:
-                code = run_unity(command(log), timeout, sink)
+                code = run_unity(command(log), timeout, sink, own_preferences(Path(folder) / "config", os.environ))
         except OSError as error:
             print(f"error: cannot start {player[0]}: {error}", file=sys.stderr)
             return FAILED

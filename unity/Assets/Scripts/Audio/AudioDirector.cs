@@ -94,7 +94,7 @@ namespace HvGame.Game
             AddAmbientSources(runner);
             try
             {
-                Muted = !SoundBank.ChooseSound(PlayerPrefs.GetString(SoundBank.StorageKey, "on"));
+                Muted = !SoundBank.ChooseSound(DesktopSettings.Store.Get(SoundBank.StorageKey));
             }
             catch (Exception e) // storage is optional, as in main.js: sound stays on
             {
@@ -243,8 +243,7 @@ namespace HvGame.Game
             ApplyMute();
             try
             {
-                PlayerPrefs.SetString(SoundBank.StorageKey, muted ? "off" : "on");
-                PlayerPrefs.Save();
+                DesktopSettings.Store.Set(SoundBank.StorageKey, muted ? "off" : "on");
             }
             catch (Exception e) // storage blocked: the choice lasts for this run only
             {

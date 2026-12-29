@@ -25,6 +25,15 @@ namespace HvGame.Game
         public static string? ValueOf(IEnumerable<string> args, string option) =>
             args.Where(a => IsOption(a, option)).Select(a => a.Substring(Math.Min(a.Length, option.Length + 1))).FirstOrDefault();
 
+        /// <summary>Start of the log line that <see cref="ErrorLine"/> makes of an error; scripts/unity.py fails on it.</summary>
+        public const string ErrorPrefix = "[Error] ";
+
+        /// <summary>
+        /// The line of a logged error for the script that reads the log: Unity writes an error's text as it is, and without the prefix no line
+        /// tells it from a message. The first line of the text is enough; the whole text stands above it.
+        /// </summary>
+        public static string ErrorLine(string text) => ErrorPrefix + text.Trim().Split('\n')[0].TrimEnd();
+
         /// <summary>
         /// Where the settings of this start live: the person's own store; in a scripted run a <see cref="PassingStore"/> over it, and in a
         /// play-through over nothing, so that it is the same on every computer.

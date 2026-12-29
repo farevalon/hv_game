@@ -41,17 +41,16 @@ namespace HvGame.Game
         private static bool? _reduceFlash;
 
         /// <summary>
-        /// "Reduce flashing" (PlayerPrefs <see cref="FlashSchedule.ReduceFlashKey"/>, "on"/"off"; default off). Read
-        /// from PlayerPrefs once and cached (Tick reads it every frame); the pause screen's checkbox sets it (T-96).
+        /// "Reduce flashing" (<see cref="FlashSchedule.ReduceFlashKey"/> in <see cref="DesktopSettings.Store"/>, "on"/"off"; default off). Read
+        /// from there once and cached (Tick reads it every frame); the pause screen's checkbox sets it (T-96).
         /// </summary>
         public static bool ReduceFlash
         {
-            get => _reduceFlash ??= FlashSchedule.ChooseReduceFlash(PlayerPrefs.GetString(FlashSchedule.ReduceFlashKey, ""));
+            get => _reduceFlash ??= FlashSchedule.ChooseReduceFlash(DesktopSettings.Store.Get(FlashSchedule.ReduceFlashKey));
             set
             {
                 _reduceFlash = value;
-                PlayerPrefs.SetString(FlashSchedule.ReduceFlashKey, value ? "on" : "off");
-                PlayerPrefs.Save();
+                DesktopSettings.Store.Set(FlashSchedule.ReduceFlashKey, value ? "on" : "off");
             }
         }
 

@@ -27,6 +27,11 @@ namespace HvGame.UnityUi.Tests
             Assert.That(ScriptedRun.ValueOf(new[] { "game", "--shots=x" }, ScriptedRun.PlaythroughOption), Is.Null);
         }
 
+        [TestCase("[Scene] material x is missing", "[Error] [Scene] material x is missing")]
+        [TestCase("\nfirst\r\nsecond\n", "[Error] first")]
+        [TestCase("", "[Error] ")]
+        public void AnErrorBecomesOneLineWithThePrefix(string text, string line) => Assert.That(ScriptedRun.ErrorLine(text), Is.EqualTo(line));
+
         [Test]
         public void NothingOfAScriptedRunIsStored()
         {

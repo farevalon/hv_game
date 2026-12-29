@@ -29,19 +29,25 @@ namespace HvGame.Game
     internal static class DesktopSettings
     {
         private static UserSettings? _current;
+        private static ISettingsStore? _store;
 
         /// <summary>The settings.</summary>
-        public static UserSettings Current => _current ??= Load(DesktopApp.IsDesktop ? System.Environment.GetCommandLineArgs() : System.Array.Empty<string>());
-
-        // A scripted run stores nothing, and a play-through also asks nothing of this computer.
-        private static UserSettings Load(string[] args) => new UserSettings(ScriptedRun.Store(args, new PlayerPrefsStore()))
+        public static UserSettings Current => _current ??= new UserSettings(Store)
         {
-            RemoteLikely = ScriptedRun.ValueOf(args, ScriptedRun.PlaythroughOption) == null && IsRemote(),
+            RemoteLikely = ScriptedRun.ValueOf(Args, ScriptedRun.PlaythroughOption) == null && IsRemote(), // a play-through asks nothing of this computer
         };
+
+        /// <summary>
+        /// Where every setting of the game is kept, in the browser too: PlayerPrefs, but a scripted run stores nothing. Nothing else in the game
+        /// reads or writes PlayerPrefs.
+        /// </summary>
+        public static ISettingsStore Store => _store ??= ScriptedRun.Store(Args, new PlayerPrefsStore());
+
+        private static string[] Args => DesktopApp.IsDesktop ? System.Environment.GetCommandLineArgs() : System.Array.Empty<string>();
 
         // Domain reload is off: read PlayerPrefs again in a new play session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => _current = null;
+        private static void ResetStatics() => (_current, _store) = (null, null);
 
         /// <summary>Hands the stored graphics choice to the renderer when a scene has loaded.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

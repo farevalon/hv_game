@@ -132,15 +132,19 @@ uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x8
 ```
 
 `playthrough` plays a whole run by itself (`--playthrough=<folder>`): the start screen, a walk with W held, every step of every station, the
-summaries and the report. It passes when the report is passed and complete. The decisions are in `Scripts/Run/Playthrough.cs`, which the tests
+summaries and the report. It passes when the report is passed and complete, with all lives, no outage and no aim fallback. The decisions are in `Scripts/Run/Playthrough.cs`, which the tests
 under `rules/` play on seven seeds without Unity, with every case and emergency. `Scripts/Desktop/DesktopPlaythrough.cs` carries them out: a
 keyboard and a mouse of its own send events to the game's actions and panels, and the game's own aim ray must find each target. What does not
 work that way is done directly and written to the log: `[Play] aim fallback`, `[Play] click fallback` and `[Play] teleport` (between the
 stations and to a working spot). Every frame counts as 1/60 s, however long it takes, so the run is the same on every computer.
 
 With `--shots` the graphics card draws 1280 x 720 pictures with the panels, without a window; the names are version 3's. CI has no graphics card.
-There the panels have no size, so every click is a fallback, and only a run with `--shots` proves the buttons. The run is silent, never
-takes the pointer and stores no settings.
+There the panels have no size, so every click is a fallback, and only a run with `--shots` proves the buttons: it fails on a click fallback. The
+run is silent, never takes the pointer and stores no settings.
+
+`smoke`, `shots` and `playthrough` also fail on every error that the game or Unity logs, for example a missing material: in such a run
+`Scripts/Desktop/ScriptedErrors.cs` repeats it as a line `[Error] ...`. On Linux the player gets a copy of your preferences, so that no scripted
+run changes the window size of your next start.
 
 ## What may be committed
 

@@ -195,7 +195,10 @@ namespace HvGame.Game
             if (Automatic && _picture.Frame(ms, GpuMs(), playing && !game.Dying))
             {
                 ApplyScale();
-                DesktopSettings.Current.AutomaticLines = Lines; // the next start begins with it
+                if (_asked == null) // what suits a quality asked for once would be wrong for the stored one
+                {
+                    DesktopSettings.Current.AutomaticLines = Lines; // the next start begins with it
+                }
             }
         }
 
