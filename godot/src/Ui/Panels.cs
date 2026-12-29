@@ -232,6 +232,9 @@ namespace HvGame.Ui
         /// <summary>An option changed (<see cref="OptionsBox"/>).</summary>
         public event Action<string, bool>? OptionChanged;
 
+        /// <summary>The order of the stations was chosen: true for free choice (T-442).</summary>
+        public event Action<bool>? OrderChosen;
+
         /// <summary>Quit was pressed.</summary>
         public event Action? Quit;
 
@@ -264,6 +267,15 @@ namespace HvGame.Ui
             {
                 left.AddChild(UiTheme.Label(KeyedText.KeepUnits($"{i + 1}. {model.Cases[i]}")));
             }
+            var orders = new HFlowContainer { Name = "Order" };
+            orders.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
+            var order = new ButtonGroup();
+            var guided = OptionsBox.Tick(StartModel.GuidedLabel, !model.FreeOrder, null, order);
+            var free = OptionsBox.Tick(StartModel.FreeLabel, model.FreeOrder, on => OrderChosen?.Invoke(on), order); // off = guided chosen
+            (guided.TooltipText, free.TooltipText) = (StartModel.GuidedHint, StartModel.FreeHint);
+            orders.AddChild(guided);
+            orders.AddChild(free);
+            left.AddChild(orders);
             var seedRow = new HFlowContainer();
             seedRow.AddChild(UiTheme.Label("Seed", UiTheme.FontBody, "text", false));
             Seed = new LineEdit { Text = model.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture), CustomMinimumSize = new Vector2(180, 44), MaxLength = 10 };
@@ -302,7 +314,13 @@ namespace HvGame.Ui
             }
             use.Pressed += Apply;
             Seed.TextSubmitted += _ => Apply();
-            Controls(Column(columns, 1));
+            var right = Column(columns, 1);
+            if (model.Weather is { } weather) // beside the stations, where the controls leave room: the options stay above the fold
+            {
+                right.AddChild(UiTheme.Bold(UiTheme.Label(weather.Heading, UiTheme.FontBody, "accent-current")));
+                right.AddChild(UiTheme.Label(KeyedText.KeepUnits(weather.ShortAdvice), UiTheme.FontSmall));
+            }
+            Controls(right);
             Body.AddChild(new ZoneLegend());
             Line($"Clock: you have {model.Time} for the route (more steps, more time).", UiTheme.FontSmall);
             Start = UiTheme.Button("Start", primary: true);
@@ -593,10 +611,10 @@ namespace HvGame.Ui
         };
 
         /// <summary>Show <paramref name="model"/> as diagram and in words; <paramref name="blinkOn"/> is the blink's bright half.</summary>
-        public void Show(ScadaModel model, bool blinkOn)
+        public void Show(ScadaModel model, bool blinkOn, bool choosing = false)
         {
-            Diagram.Show(model, blinkOn);
-            Show(ScadaView.Of(model), blinkOn);
+            Diagram.Show(model, blinkOn, choosing);
+            Show(ScadaView.Of(model, choosing), blinkOn);
         }
 
         /// <summary>Show <paramref name="view"/>; <paramref name="blinkOn"/> is the active alarms' blink phase.</summary>
@@ -745,7 +763,7 @@ namespace HvGame.Ui
                 }
             }
             Body.AddChild(grid);
-            Line($"Run: {model.Run}", UiTheme.FontSmall, "text-muted");
+            Line($"Run: {model.Run}{(model.Conditions.Length > 0 ? " · " + model.Conditions : "")}", UiTheme.FontSmall, "text-muted");
             var again = UiTheme.Button("Restart this route", primary: true);
             again.Pressed += () => Restart?.Invoke();
             var next = UiTheme.Button("New random route");
@@ -829,7 +847,7 @@ namespace HvGame.Ui
                 (actions.Visible ? resume : no).GrabFocus();
             };
             Section("Current task and goal",
-                new[] { model.Station, model.Title, model.Goal, model.Step, model.Progress, model.Clocks }.Where(t => t.Length > 0),
+                new[] { model.Station, model.Title, model.Goal, model.Step, model.Progress, model.Clocks, model.Weather }.Where(t => t.Length > 0),
                 "accent-current", UiTheme.FontRead + 1);
             Section("Route", model.Route, "accent-held", UiTheme.FontRead);
             Controls();

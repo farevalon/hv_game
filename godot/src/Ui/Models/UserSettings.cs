@@ -51,11 +51,14 @@ namespace HvGame.Ui
         /// <summary>Full screen, the 3D picture's resolution, and the lines the automatic one last ran well with (T-394; version 3 only).</summary>
         public const string FullScreenKey = "hv-game-full-screen", ResolutionKey = "hv-game-3d-resolution", AutomaticLinesKey = "hv-game-3d-lines";
 
+        /// <summary>The order of the stations: <see cref="RunChoice.Guided"/> or <see cref="RunChoice.Free"/> (T-442; version 3 only).</summary>
+        public const string OrderKey = "hv-game-order";
+
         /// <summary>The keys written, nothing else.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
             HvGame.Audio.SoundBank.StorageKey, FlashSchedule.ReduceFlashKey, TaskPanelView.PanelKey, TaskPanelView.GuideKey,
-            ViewKey, QualityKey, RemoteMouseKey, FullScreenKey, ResolutionKey, AutomaticLinesKey,
+            ViewKey, QualityKey, RemoteMouseKey, FullScreenKey, ResolutionKey, AutomaticLinesKey, OrderKey,
         };
 
         private readonly ISettingsStore _store;
@@ -72,6 +75,23 @@ namespace HvGame.Ui
             get => HvGame.Audio.SoundBank.ChooseSound(_store.Get(HvGame.Audio.SoundBank.StorageKey));
             set => _store.Set(HvGame.Audio.SoundBank.StorageKey, value ? "on" : "off");
         }
+
+        /// <summary>
+        /// The player chooses the order of the stations. Off by default: the guided route is what players and instructors know, and a
+        /// first run needs no decision and no knowledge of the site.
+        /// </summary>
+        public bool FreeOrder
+        {
+            get => OrderAsked ?? _store.Get(OrderKey) == RunChoice.Free;
+            set
+            {
+                OrderAsked = null;
+                _store.Set(OrderKey, value ? RunChoice.Free : RunChoice.Guided);
+            }
+        }
+
+        /// <summary>The order the command line asks for (<see cref="RunChoice.FreeOrder"/>), never stored: it holds until the player chooses.</summary>
+        public bool? OrderAsked { get; set; }
 
         /// <summary>"Reduce flashing" (flash.js <c>chooseReduceFlash</c>; the desktop has no prefers-reduced-motion: off).</summary>
         public bool ReduceFlash

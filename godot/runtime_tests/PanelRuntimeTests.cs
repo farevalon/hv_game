@@ -136,7 +136,9 @@ namespace HvGame.RuntimeTests
         [TestCase(640, 480)]
         public async Task StartIsVisibleWithoutScrolling(int width, int height)
         {
-            using var flow = Flow(Run());
+            var pool = Run().Pool;
+            var longest = pool.Weather.OrderByDescending(w => w.Advice.Length).First(); // the weather stands above the controls (T-434)
+            using var flow = Flow(HvGame.Run.RunPlan.ForSeed(pool, 42, "v2.0", longest).Game);
             var panel = new StartScreen();
             await View(panel, width, height);
             panel.Show(flow.StartNow, new UserSettings(new MemorySettingsStore()));

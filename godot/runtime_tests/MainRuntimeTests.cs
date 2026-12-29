@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Linq;
 using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
@@ -120,6 +121,37 @@ namespace HvGame.RuntimeTests
             Button(470, 300, false);
             MoveTo(900, 450);
             AssertThat(input.Read().Pointer).IsEqual((0.0, 0.0));
+        }
+
+        [TestCase]
+        public async Task FreeChoiceIsAskedOnTheStartScreenAndHidesTheWay() // T-442
+        {
+            var main = AutoFree(await LoadMain())!;
+            AssertThat(main.World!.Run.Game.Weather!.Id).IsEqual("haze"); // the draw of seed 42
+            AssertThat(main.World.Run.Game.FreeOrder).IsFalse();
+            CheckBox Option(string text) => RuntimeWorld.All<CheckBox>(main.Ui.PanelOf(Dialog.Start)).First(b => b.Text == text);
+            AssertThat(Option(StartModel.GuidedLabel).ButtonPressed).IsTrue();
+            Option(StartModel.FreeLabel).ButtonPressed = true;
+            AssertThat(await RuntimeWorld.Until(() => main.World.Run.Game.FreeOrder)).IsTrue(); // built again with the same seed
+            var (world, game) = (main.World, main.World.Run.Game);
+            AssertThat(game.Seed).IsEqual(Main.Seed);
+            AssertThat(main.Settings!.FreeOrder).IsTrue();
+            AssertThat(await RuntimeWorld.Until(() => Option(StartModel.FreeLabel).ButtonPressed)).IsTrue();
+            main.Ui.Flow!.Start();
+            await RuntimeWorld.Frames(3);
+            AssertThat(world.RouteLine.Visible).IsFalse();
+            AssertThat(world.Cues!.Beacon.Visible).IsFalse();
+            main.Ui.Flow.SetGuide(true);
+            await RuntimeWorld.Frames(3);
+            AssertThat(world.RouteLine.Visible).IsTrue();
+            AssertThat(world.Cues.Beacon.Visible).IsTrue();
+            var approach = game.Stations[1].Approach;
+            (world.Actions.Mover.X, world.Actions.Mover.Z) = (approach.X, approach.Z);
+            world.Actions.Pitch = -1.2;
+            await RuntimeWorld.Frames(3);
+            await RuntimeWorld.Press(InputBindings.Interact);
+            AssertThat(await RuntimeWorld.Until(() => game.Started, 60)).IsTrue();
+            AssertThat(game.CaseIndex).IsEqual(1);
         }
 
         [TestCase]

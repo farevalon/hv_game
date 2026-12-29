@@ -184,11 +184,19 @@ namespace HvGame.Ui
 
         private CheckBox Option(string text, bool on, Action<bool>? changed, ButtonGroup? group = null, Container? into = null)
         {
+            var box = Tick(text, on, changed, group, wrap: into == null); // else its text sets the width of a narrow card
+            (into ?? this).AddChild(box);
+            return box;
+        }
+
+        /// <summary>A check box, or with a <paramref name="group"/> a radio button, in the look of the options.</summary>
+        public static CheckBox Tick(string text, bool on, Action<bool>? changed, ButtonGroup? group = null, bool wrap = false)
+        {
             var box = new CheckBox { Text = text, ButtonGroup = group, ButtonPressed = on };
             box.AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
-            if (into == null)
+            if (wrap)
             {
-                box.AutowrapMode = TextServer.AutowrapMode.WordSmart; // else its text sets the width of a narrow card
+                box.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             }
             box.AddThemeColorOverride("font_color", UiTheme.Token("text"));
             foreach (var style in RowStyles)
@@ -206,7 +214,6 @@ namespace HvGame.Ui
             {
                 box.Toggled += value => changed(value);
             }
-            (into ?? this).AddChild(box);
             return box;
         }
     }

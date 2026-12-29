@@ -104,6 +104,11 @@ jobs:
           for seed in 1 28; do
             uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --release= --seed=$seed --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-pool-$seed"
           done
+      # T-434, T-442: a wet day in free choice (seed 8 draws heavy rain), and snow on the guided route.
+      - name: Play-through headless with a weather and free choice
+        run: |
+          uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --seed=8 --weather=heavy_rain --order=free --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-rain-free"
+          uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --seed=7 --weather=snow --order=guided --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-snow"
       - name: UI smoke headless (every panel, flash and sound; T-299, T-300)
         shell: bash # with pipefail: tee does not hide the exit code
         run: |
@@ -247,7 +252,7 @@ jobs:
     name: godot-smoke-windows
     needs: godot-export
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -270,6 +275,13 @@ jobs:
           uv run python scripts/godot.py playthrough --shots godot-playthrough -- \
             godot-windows/HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- \
             --playthrough="$GITHUB_WORKSPACE/godot-playthrough"
+      # T-434, T-442: the same in heavy rain with the stations in free choice (pictures in the folder rain-free).
+      - name: Play-through of the exported player in heavy rain and free choice
+        shell: bash
+        run: |
+          uv run python scripts/godot.py playthrough --shots godot-playthrough/rain-free -- \
+            godot-windows/HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- \
+            --seed=8 --weather=heavy_rain --order=free --playthrough="$GITHUB_WORKSPACE/godot-playthrough/rain-free"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

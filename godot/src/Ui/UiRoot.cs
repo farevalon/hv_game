@@ -69,6 +69,14 @@ namespace HvGame.Ui
             _start.StartPressed += () => Flow?.Start();
             _start.SeedEntered += seed => RunRequested?.Invoke(seed);
             _start.OptionChanged += OnOption;
+            _start.OrderChosen += free =>
+            {
+                Settings.FreeOrder = free;
+                if (Flow is { } flow)
+                {
+                    RunRequested?.Invoke(flow.Seed); // the rules take the order at the start of a run
+                }
+            };
             _pause.OptionChanged += OnOption;
             _inventory.Picked += id =>
             {
@@ -280,7 +288,7 @@ namespace HvGame.Ui
             }
             _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
             _message.Show(flow.MessageShown);
-            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null); // main.js:789
+            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null, ViewfinderModel.OnlyDifferences(game)); // main.js:789
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
             _tasks.Visible = inPlay && flow.TaskPanelOn && !game.Finished; // and the task panel on finished
@@ -303,7 +311,7 @@ namespace HvGame.Ui
             _backdrop.Visible = dialog != Dialog.None;
             if (dialog == Dialog.Scada && _shown == Dialog.Scada)
             {
-                _scada.Show(Scada.Model(flow.Game), AlarmBright);
+                _scada.Show(Scada.Model(flow.Game), AlarmBright, !flow.Game.Started);
             }
             if (dialog == Dialog.Pause && _shown == Dialog.Pause)
             {
@@ -353,7 +361,7 @@ namespace HvGame.Ui
                     break;
                 case Dialog.Scada:
                     _scada.Reset();
-                    _scada.Show(Scada.Model(flow.Game), true);
+                    _scada.Show(Scada.Model(flow.Game), true, !flow.Game.Started);
                     break;
             }
         }

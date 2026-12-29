@@ -22,7 +22,11 @@ namespace HvGame.Ui
     /// <param name="Px">Font size.</param>
     /// <param name="Centred">True for the phase tags and the readout row.</param>
     /// <param name="Token">Colour token (<see cref="Palette"/>).</param>
-    public readonly record struct ViewfinderLine(string Text, double X, double Y, int Px, bool Centred, string Token);
+    public readonly record struct ViewfinderLine(string Text, double X, double Y, int Px, bool Centred, string Token)
+    {
+        /// <summary>One of the readout row, which has a dark band behind it.</summary>
+        public bool Row { get; init; }
+    }
 
     /// <summary>
     /// C12's live viewfinder of the thermographic camera in hand (main.js:165 <c>viewfinderView</c>, thermal.js
@@ -141,8 +145,41 @@ namespace HvGame.Ui
             return Thermal.ViewfinderTexts(view, Width, Height, measure).Select((t, i) =>
             {
                 var (px, centred, token) = i < looks.Count ? looks[i] : (14, false, "text"); // the scale
-                return new ViewfinderLine(t.Text, t.X, t.Y, px, centred, token);
+                return new ViewfinderLine(t.Text, t.X, t.Y, px, centred, token) { Row = i >= visible && i < visible + view.Spots.Count };
             }).ToList();
+        }
+
+        /// <summary>
+        /// True in extreme heat and in snow: no source gives temperatures of the equipment on such days (docs/weather.md), so the
+        /// viewfinder shows no absolute value, only differences.
+        /// </summary>
+        public static bool OnlyDifferences(Game game) => game.Weather?.Id is "extreme_heat" or "snow";
+
+        /// <summary>
+        /// The texts of <see cref="Lines"/> without any temperature: the phase tags, the hottest joint, how much hotter it is at least, and
+        /// a scale from cold to hot. The words are those of the pool's reading on such a day.
+        /// </summary>
+        public static IReadOnlyList<ViewfinderLine> Differences(ViewfinderView view, Func<string, double, double>? measure = null)
+        {
+            var spots = view.Spots.Where(s => s.U >= 0 && s.U <= 1 && s.V >= 0 && s.V <= 1).OrderByDescending(s => s.C).ToList();
+            var lines = Thermal.ViewfinderLabels(view.Spots, ImageWidth, Height, measure).Tags
+                .Select(t => new ViewfinderLine(t.Text, t.X, t.Y, Thermal.TagFontPx, true, "text")).ToList();
+            var by = spots.Count > 1 ? (int)Math.Floor(spots[0].C - spots[1].C + 1e-9) : 0;
+            string Hotter(string than) => $"{spots[0].Label}: at least {by} K hotter than {than}";
+            lines.Add(new ViewfinderLine(spots.Count == 0 ? "No joint in view" : by > 0 ? $"Hottest: {spots[0].Label}" : "No clear difference", 10, 28, 20, false, "text"));
+            if (by > 0)
+            {
+                var others = string.Join(" and ", spots.Skip(1).Select(s => s.Label).OrderBy(l => l, StringComparer.Ordinal));
+                lines.Add(new ViewfinderLine(Hotter(others), ImageWidth / 2.0, Height - 36, Thermal.ReadoutFontPx, true, "text") { Row = true });
+            }
+            if (view.Saved)
+            {
+                lines.Add(new ViewfinderLine("● Reading saved", 10, 52, 17, false, "accent-current"));
+            }
+            lines.Add(new ViewfinderLine(view.Hint ?? "", 10, Height - 10, 15, false, "text"));
+            lines.Add(new ViewfinderLine("hot", ImageWidth + 8, 20, 14, false, "text"));
+            lines.Add(new ViewfinderLine("cold", ImageWidth + 8, Height - 12, 14, false, "text"));
+            return lines;
         }
     }
 }

@@ -202,6 +202,8 @@ namespace HvGame.Ui
         private readonly VBoxContainer _steps = UiTheme.Column(3);
         private readonly VBoxContainer _foot = UiTheme.Column(UiTheme.SpaceS);
         private readonly HFlowContainer _strip = new HFlowContainer { Name = "Route", MouseFilter = MouseFilterEnum.Ignore };
+        private readonly Label _weather = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
+        private readonly Label _free = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
         private readonly Label _next = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
         private readonly Label _head = UiTheme.Label("", UiTheme.FontSmall, "text", false);
         private readonly Label _clock = UiTheme.Label("", UiTheme.FontSmall, "text", false);
@@ -236,6 +238,7 @@ namespace HvGame.Ui
             station.AddChild(_voltage);
             _body.AddChild(station);
             _body.AddChild(_briefing);
+            _body.AddChild(_weather);
             _body.AddChild(_steps);
             Scroll.AddChild(_body);
             _column.AddChild(Scroll);
@@ -244,13 +247,14 @@ namespace HvGame.Ui
             _strip.AddThemeConstantOverride("v_separation", 4);
             _foot.AddChild(_strip);
             _foot.AddChild(_next);
+            _foot.AddChild(_free);
             _foot.AddChild(Flow(_head, _clock));
             _toggle.AddThemeConstantOverride("separation", UiTheme.SpaceS);
             Reword();
             _foot.AddChild(_toggle);
             _column.AddChild(_foot);
             AddChild(_column);
-            foreach (var label in new[] { _progress, _countdown, _now, _needs, _title, _briefing, _next, _head, _clock })
+            foreach (var label in new[] { _progress, _countdown, _now, _needs, _title, _briefing, _weather, _next, _free, _head, _clock })
             {
                 label.MouseFilter = MouseFilterEnum.Ignore;
             }
@@ -314,7 +318,7 @@ namespace HvGame.Ui
             _card.Visible = view.Now.Length > 0;
             Text(_progress, view.Emergency ? $"⚠ {view.Progress}" : view.Progress);
             Text(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
-            Text(_now, view.Now);
+            Text(_now, Wording.Of(view.Now));
             Text(_needs, view.NeedsBesideHint);
             ShowItems(view.NeedIds);
             _action.Show(view.Action);
@@ -322,6 +326,8 @@ namespace HvGame.Ui
             Text(_title, view.Title);
             Text(_voltage, view.Voltage);
             Text(_briefing, view.Briefing);
+            Text(_weather, view.Weather is { } weather ? $"{weather.Heading}. {weather.Advice}" : "");
+            Text(_free, view.FreeText);
             ShowSteps(view);
             ShowRoute(view);
             Text(_head, view.Head);

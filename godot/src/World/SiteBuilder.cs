@@ -17,18 +17,24 @@ namespace HvGame.World
         /// <summary>Physics layer of the aimable things (targets, live parts, the SCADA screen): areas, not obstacles.</summary>
         public const uint AimLayer = PhysicsLayers.Aim;
 
+        /// <summary>The node of the yellow line.</summary>
+        public const string RouteLine = "Route line";
+
         /// <summary>Builds the site under a new node "Site"; <paramref name="tank"/> gets the tank's mesh.</summary>
         public static Node3D Build(SitePlan plan, out MeshInstance3D? tank)
         {
             tank = null;
             var root = new Node3D { Name = "Site" };
+            var line = new Node3D { Name = RouteLine };
+            line.AddToGroup(StaticMeshes.Moving); // it can be hidden: joined on its own
+            root.AddChild(line);
             var live = 0; // index in the rules' background list (BackgroundLive keeps the parts' order)
             foreach (var part in plan.Parts)
             {
                 var node = Make(part);
                 node.Position = new Vector3((float)part.X, (float)part.Y, (float)part.Z);
                 node.RotationDegrees = new Vector3(0, (float)part.YawDeg, 0);
-                root.AddChild(node);
+                (part.Kind == SitePartKind.Route ? line : root).AddChild(node);
                 if (part.Kind is SitePartKind.Ground or SitePartKind.Paving or SitePartKind.Route)
                 {
                     Shapes.MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // flat on the ground

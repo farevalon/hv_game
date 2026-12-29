@@ -58,7 +58,9 @@ namespace HvGame.Run
             var game = _world.Run.Game;
             var (x, z) = (_world.Actions.X, _world.Actions.Z);
             Mark.Show(AimModel.Aims(game, _ui.BlocksPlay) ? _world.Player.Aimed : null);
-            Place(Beacon, RouteCues.Beacon(game, x, z));
+            var guide = _ui.Flow?.Guide == true;
+            _world.RouteLine.Visible = RouteCues.ShowsWay(game, guide);
+            Place(Beacon, RouteCues.Beacon(game, x, z, guide));
             Place(Cone, RouteCues.Cone(game, x, z, _time));
             Guide.Show(_ui.Flow?.GuideMarks ?? Array.Empty<HvGame.Rules.GuideLabel>(), _time, _share);
         }

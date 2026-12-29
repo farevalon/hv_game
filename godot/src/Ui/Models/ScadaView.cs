@@ -167,8 +167,8 @@ namespace HvGame.Ui
             .Concat(Rows.Select(r => $"{r.Depth}|{r.SwatchClass}|{r.Text}"))
             .Concat(Alarms.Select(a => $"{a.Head}|{a.Text}")));
 
-        /// <summary>The view of <paramref name="model"/>.</summary>
-        public static ScadaView Of(ScadaModel model)
+        /// <summary>The view of <paramref name="model"/>; <paramref name="choosing"/>: the player chooses a station, none is started (T-442).</summary>
+        public static ScadaView Of(ScadaModel model, bool choosing = false)
         {
             if (model == null)
             {
@@ -182,12 +182,12 @@ namespace HvGame.Ui
                 depth[device.Id] = d;
                 rows.Add(new ScadaRowView(device, d));
             }
-            return new ScadaView(model.Title, StatusOf(model.Status), rows, model.Alarms.Select(a => new ScadaAlarmView(a)).ToList(),
+            return new ScadaView(model.Title, StatusOf(model.Status, choosing), rows, model.Alarms.Select(a => new ScadaAlarmView(a)).ToList(),
                 model.ActiveAlarms, model.More, model.Blinking);
         }
 
         /// <summary>The status line of <paramref name="status"/>.</summary>
-        public static string StatusOf(ScadaStatus status)
+        public static string StatusOf(ScadaStatus status, bool choosing = false)
         {
             if (status.Finished)
             {
@@ -195,7 +195,7 @@ namespace HvGame.Ui
             }
             var seconds = status.ClockSeconds;
             var clock = double.IsNaN(seconds) || double.IsInfinity(seconds) ? "–" : HudFormat.FormatClock(seconds);
-            return status.Emergency ? $"EMERGENCY · {clock}" : $"Station {status.Station} of {status.Total} · {clock}";
+            return status.Emergency ? $"EMERGENCY · {clock}" : choosing ? $"No station started · {clock}" : $"Station {status.Station} of {status.Total} · {clock}";
         }
 
         /// <summary>■ closed, □ open or tripped, "" without a switch.</summary>

@@ -45,6 +45,9 @@ namespace HvGame.Run
         /// <summary>The cues in the scene, or null before <see cref="Connect"/>.</summary>
         public WorldCues? Cues { get; private set; }
 
+        /// <summary>The yellow line on the ground, hidden in free choice without Guide me (T-442).</summary>
+        public Node3D RouteLine { get; private set; } = null!;
+
         /// <summary>The power lines and the land outside the fence, only to look at (T-380).</summary>
         public SurroundingsView Surroundings { get; private set; } = null!;
 
@@ -65,6 +68,8 @@ namespace HvGame.Run
             var site = SiteBuilder.Build(run.Site, out world._tank);
             CableView.Add(site, CableRoutes.For(run.Site, run.RouteStations));
             var joined = StaticMeshes.Merge(site);
+            world.RouteLine = site.GetNode<Node3D>(SiteBuilder.RouteLine);
+            joined += StaticMeshes.Merge(world.RouteLine);
             StaticMeshes.UseMetres(site);
             world.AddChild(site);
             world.Surroundings = SurroundingsView.Build(run.Site);

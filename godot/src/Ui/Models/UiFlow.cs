@@ -161,7 +161,7 @@ namespace HvGame.Ui
             Guide && Dialog != Dialog.Start && !_game.Finished ? GuideLabels : Array.Empty<GuideLabel>();
 
         /// <summary>The SCADA view now.</summary>
-        public ScadaView ScadaNow => ScadaView.Of(Scada.Model(_game));
+        public ScadaView ScadaNow => ScadaView.Of(Scada.Model(_game), !_game.Started);
 
         /// <summary>The pause screen now.</summary>
         public PauseModel PauseNow => PauseModel.Of(_game, RunLabel);
@@ -173,7 +173,7 @@ namespace HvGame.Ui
         public bool SwitchKeys => Dialog != Dialog.Start && Dialog != Dialog.Question && !_game.Finished;
 
         /// <summary>The start screen.</summary>
-        public StartModel StartNow => StartModel.Of(_game.Pool, Seed, Release);
+        public StartModel StartNow => StartModel.Of(_game.Pool, Seed, Release, _game);
 
         /// <summary>The run has finished and the report waits for its delay (<see cref="GameOverReportDelaySeconds"/>, <see cref="TimeUpReportDelaySeconds"/>).</summary>
         public bool ReportPending => _pendingReport != null;
@@ -198,7 +198,7 @@ namespace HvGame.Ui
                 {
                     _pendingSummary = null;
                     CloseQuestionIfOpen();
-                    Summary = SummaryModel.Of(pending.Kase, pending.Result, _game.CaseIndex >= _game.Cases.Count - 1);
+                    Summary = SummaryModel.Of(pending.Kase, pending.Result, _game.LastStation, _game.FreeOrder);
                     Open(Dialog.Summary);
                 }
             }
@@ -212,7 +212,9 @@ namespace HvGame.Ui
                 return;
             }
             Open(Dialog.None);
-            Say("Follow the yellow line to station 1. Watch the distance meter (top right).", "info", 6); // main.js ui.start
+            Say(_game.FreeOrder
+                ? "Choose your first station: go there, aim at it and press E. Watch the distance meter (top right)."
+                : "Follow the yellow line to station 1. Watch the distance meter (top right).", "info", 6); // main.js ui.start
             Started?.Invoke();
         }
 
@@ -499,7 +501,7 @@ namespace HvGame.Ui
         private void ShowReport(HvGame.Rules.Report report)
         {
             _pendingReport = null;
-            Report = ReportModel.Of(report, RunLabel);
+            Report = ReportModel.Of(report, RunLabel, RunChoice.Conditions(_game));
             Open(Dialog.Report);
         }
 
@@ -521,6 +523,8 @@ namespace HvGame.Ui
             _guard = dialog == Dialog.Report ? GuardSeconds : 0;
         }
 
-        private int StationNumber() => _game.Finished ? 0 : Math.Min(_game.CaseIndex, _game.Cases.Count - 1) + 1;
+        // The number on the task panel; 0 in the emergency (the kiosk has none), while the player chooses and after the run.
+        private int StationNumber() =>
+            _game.Finished || !_game.Started || _game.InEmergency || _game.Kase == null ? 0 : _game.StationNumber(_game.CaseIndex);
     }
 }

@@ -165,6 +165,7 @@ namespace HvGame.Ui
             ["report-verdict--failed"] = new Style("fill-danger", "text"),
             ["task--done"] = new Style(null, "zone-safe"),
             ["task--current"] = new Style(null, "accent-current"),
+            ["task--next"] = new Style(null, "accent-current"), // free choice with Guide me: the suggested station
             ["task--outage"] = new Style(null, "zone-live"),
             ["task--missed"] = new Style(null, "zone-live"),
             ["task--todo"] = new Style(null, "text-muted"),
