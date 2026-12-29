@@ -17,9 +17,9 @@ namespace HvGame.Game
         /// <summary>Its volume while ash falls, and where the fall has stopped; far below the wind of a storm.</summary>
         public const double FallGain = 0.13, StillGain = 0.05;
 
-        /// <summary>The volume in this frame, going towards what <paramref name="falls"/> asks for; 0 without ash.</summary>
+        /// <summary>The volume in this frame, going towards what <paramref name="falls"/> asks for; quickly to 0 without ash and in a pause.</summary>
         public static double Gain(double now, bool ash, bool falls, double dt) =>
-            now + ((!ash ? 0 : falls ? FallGain : StillGain) - now) * (1 - Math.Exp(-Math.Max(0, dt) / 0.8));
+            now + ((!ash ? 0 : falls ? FallGain : StillGain) - now) * (1 - Math.Exp(-Math.Max(0, dt) / (ash ? 0.8 : 0.12)));
 
         /// <summary>Air that hardly moves: noise without anything bright, deep or sudden in it.</summary>
         public static float[] Air(int seed = 1, int sampleRate = SoundSynth.SampleRate) => StormSounds.Loop(AirS, seed, sampleRate, rate =>
