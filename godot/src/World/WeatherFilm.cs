@@ -164,7 +164,7 @@ namespace HvGame.World
             const float TOLERANT = {SnowPlan.TolerantM:0.0###};
             const vec2 UP = vec2({SnowPlan.UpFrom:0.0###}, {SnowPlan.UpFull:0.0###});
             const float WARM = {SnowPlan.Warm:0.0};
-            const vec2 RIM = vec2({SnowPlan.RimFromM:0.0###}, {SnowPlan.RimToM:0.0###});
+            const vec2 HANGS = vec2({SnowPlan.RimFromM:0.0###}, {SnowPlan.RimToM:0.0###});
             uniform sampler2D highest : filter_nearest, repeat_disable;
             uniform float rim = 1.0;
 
@@ -176,7 +176,7 @@ namespace HvGame.World
                 float roof = max(abs(on.x), abs(on.y)) < HALF ? textureLod(highest, (on + HALF) / (2.0 * HALF), 0.0).r : 0.0;
                 float lies = smoothstep(UP.x, UP.y, up + 0.12 * (place - 0.5)) * step(roof - TOLERANT, at.y);
                 // Over the edge of a wide top hangs a thin uneven rim, soft at its lower end.
-                float hang = mix(RIM.x, RIM.y, texture(patches, vec2((at.x + at.z) / 1.1, 0.37)).r);
+                float hang = mix(HANGS.x, HANGS.y, texture(patches, vec2((at.x + at.z) / 1.1, 0.37)).r);
                 float below = roof - at.y;
                 float hangs = rim * step(0.05, roof) * step(roof, 0.5 * WARM) * step(-0.01, below) * (1.0 - smoothstep(hang - 0.012, hang, below)) * step(-0.1, up);
                 ALBEDO = COLOUR * (0.96 + 0.04 * place);

@@ -126,6 +126,9 @@ namespace HvGame.World
         /// <summary>Snow lies on the housings: their tops show the air's temperature (T-459, <see cref="SnowPlan"/>).</summary>
         public bool Covered { get; init; }
 
+        /// <summary>The same weather at a station from which the snow has been wiped: its housings show their own temperature again.</summary>
+        public HeatWeather Swept => this with { Covered = false };
+
         /// <summary>Between these distances the air softens the picture, metres (game values).</summary>
         public (double From, double To) Air { get; init; } = (50, 400);
 
