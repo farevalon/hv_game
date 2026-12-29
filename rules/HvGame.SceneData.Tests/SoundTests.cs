@@ -135,7 +135,7 @@ namespace HvGame.SceneData.Tests
                     }
                     here.Tick(1 / 60.0, stopped, roof, hushed, siren, near);
                     there.Tick(1 / 60.0, stopped, roof, hushed, siren, near);
-                    Assert.That((here.Share, here.StormShare, here.AshShare), Is.EqualTo((there.Share, there.StormShare, there.AshShare)), $"{id} {i}");
+                    Assert.That((here.Level, here.Share, here.StepShare), Is.EqualTo((there.Level, there.Share, there.StepShare)), $"{id} {i}");
                     foreach (var loop in here.Loops)
                     {
                         Assert.That(here.Gain(loop), Is.EqualTo(there.Gain(loop)), $"{id} {loop} {i}");

@@ -23,7 +23,21 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.Frames(5);
             AssertThat(main.Ui.Audio.WeatherLevels.Any()).IsFalse(); // before Start
             main.Ui.Flow!.Start();
+            // Play must run for a frame without a direction first: one held through a dialog, and be it in the frame of Start, has to be let go (T-388).
+            await RuntimeWorld.Frames(3);
             return main;
+        }
+
+        /// <summary>Holds "forward" for 1.5 s from the gate, about four steps, and stands still again.</summary>
+        private static async Task Walk(Main main)
+        {
+            var actions = main.World!.Actions;
+            var (x, z) = (actions.X, actions.Z);
+            Input.ActionPress(InputBindings.Forward);
+            await RuntimeWorld.PhysicsFrames(90);
+            Input.ActionRelease(InputBindings.Forward);
+            await RuntimeWorld.Frames(20);
+            AssertThat(System.Math.Sqrt((actions.X - x) * (actions.X - x) + (actions.Z - z) * (actions.Z - z))).IsGreater(1.5); // he has really walked
         }
 
         [TestCase]
@@ -31,13 +45,10 @@ namespace HvGame.RuntimeTests
         {
             var main = AutoFree(await In("heavy_rain"))!;
             var audio = main.Ui.Audio;
-            AssertThat(await RuntimeWorld.Until(() => audio.WeatherLevels.Any(l => l.Name == "Weather " + WeatherSounds.Rain && l.Volume > 0.05))).IsTrue();
+            AssertThat(await RuntimeWorld.Until(() => audio.WeatherLevels.Any(l => l.Name == "Weather " + WeatherSounds.Rain && l.Volume > 0.01))).IsTrue();
             AssertThat(audio.Stepped.Count).IsEqual(0); // nobody has walked
-            Input.ActionPress(InputBindings.Forward);
-            await RuntimeWorld.PhysicsFrames(120); // two seconds: about five steps
-            Input.ActionRelease(InputBindings.Forward);
-            await RuntimeWorld.PhysicsFrames(30);
-            AssertThat(audio.Stepped.Count).IsBetween(2, 8);
+            await Walk(main);
+            AssertThat(audio.Stepped.Count).IsBetween(2, 7);
             AssertThat(string.Join(",", audio.Stepped.Distinct())).IsEqual(StepSounds.Wet);
             var steps = audio.Stepped.Count;
             await RuntimeWorld.PhysicsFrames(60);
@@ -63,10 +74,8 @@ namespace HvGame.RuntimeTests
         public async Task ANormalDayHasOnlySteps()
         {
             var main = AutoFree(await In("normal"))!;
-            Input.ActionPress(InputBindings.Forward);
-            await RuntimeWorld.PhysicsFrames(90);
-            Input.ActionRelease(InputBindings.Forward);
-            AssertThat(main.Ui.Audio.Stepped.Count).IsGreater(0);
+            await Walk(main);
+            AssertThat(main.Ui.Audio.Stepped.Count).IsBetween(2, 7);
             AssertThat(main.Ui.Audio.WeatherLevels.Any()).IsFalse();
         }
     }

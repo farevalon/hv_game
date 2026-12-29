@@ -151,7 +151,7 @@ namespace HvGame.Audio
             }
             _air ??= NewPlayer("Air", Stream(AshSounds.Air(), loop: true));
             _airNow = AshSounds.Gain(_airNow, ash, falls, dt);
-            Run(_air, _airNow * (_weather?.AshShare ?? 1));
+            Run(_air, _airNow * (_weather?.Share ?? 1));
         }
 
         private readonly Dictionary<string, AudioStreamPlayer> _loops = new Dictionary<string, AudioStreamPlayer>();
@@ -209,7 +209,7 @@ namespace HvGame.Audio
             }
             var player = _shoes[_step % 2];
             player.Stream = clips[_step % clips.Length];
-            player.VolumeDb = Db(StepSounds.Gain(ground) * _weather!.Share);
+            player.VolumeDb = Db(StepSounds.Gain(ground) * _weather!.StepShare);
             player.Play();
             Stepped.Add(ground);
             _step++;
@@ -243,10 +243,10 @@ namespace HvGame.Audio
                 _roll = NewPlayer("Thunder", _thunder[0]!);
             }
             var (wind, rain) = StormSounds.Volumes(storm, hushed);
-            var k = 1 - Math.Exp(-Math.Max(0, dt) / 0.4);
+            var k = 1 - Math.Exp(-Math.Max(0, dt) / (hushed ? 0.12 : 0.4));
             _windNow += (wind - _windNow) * k;
             _rainNow += (rain - _rainNow) * k;
-            var share = _weather?.StormShare ?? 1;
+            var share = _weather?.Share ?? 1;
             Run(_wind, _windNow * share);
             Run(_rain!, _rainNow * share);
             _roll!.StreamPaused = hushed; // a pause stops the thunder, too; it rolls on afterwards

@@ -20,7 +20,7 @@ namespace HvGame.Game
         /// <summary>The loudest 50 ms of every clip (root mean square); <see cref="Gain"/> makes it quiet.</summary>
         public const double Rms = 0.1;
 
-        /// <summary>The volume of a step: its loudest 50 ms are at 0.003 to 0.005, far below the warning's 0.031.</summary>
+        /// <summary>The volume of a step: to the ear its loudest moment is at 0.003 to 0.0055, far below the warning's 0.028.</summary>
         public static double Gain(string ground) => ground switch
         {
             Ash => 0.03,

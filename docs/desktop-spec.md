@@ -141,7 +141,7 @@ thunder some seconds later. A cloud brightens by less than a tenth of full brigh
 Hum of the transformer and buzz of 24 kV parts by distance and direction, its fans when it overheats, siren, switching, arc, fall, extinguisher, outage, and short tones for
 warning, violation, success and click. In the thunderstorm thunder that rolls without a crack, wind and rain, softer in the van; in the ash fall one soft breath of air and
 **no rumble**, because thunder means "stop work". Heavy rain: even rain, duller under the canopy, dripping water after it has stopped; snow: a very quiet wind; extreme heat: a quiet dry wind and a few far insects;
-normal and haze: none. Very quiet steps in every weather, in time with the feet (gravel, paving, wet, snow, ash, ladder). What warns is at least 6 dB louder than rain, snow, heat and ash, and the storm's wind and rain give way to it, see [Weather](weather.md).
+normal and haze: none. Very quiet steps in every weather, in time with the feet (gravel, paving, wet, snow, ash, ladder). What warns is at least 6 dB(A) louder than rain, snow, heat and ash, always A-weighted: warnings everywhere, hum and buzz in the vicinity zone, towards which all weather fades. The storm's wind and rain drop below a warning within a few hundredths of a second, see [Weather](weather.md).
 M mutes everything; a pause silences the weather.
 
 ## 10. Graphics and speed

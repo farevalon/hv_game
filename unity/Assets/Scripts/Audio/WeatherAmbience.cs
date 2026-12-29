@@ -8,43 +8,47 @@ namespace HvGame.Game
     /// <summary>
     /// How loud the weather is (T-471): the loops of <see cref="WeatherSounds"/> in heavy rain, snow and extreme heat, and for every weather
     /// how far it makes way for the sounds that warn. A normal day, haze, the thunderstorm and the ash fall have no loop here (the last two
-    /// have <see cref="StormSounds"/> and <see cref="AshSounds"/>). Levels are root mean squares of what is heard.
+    /// have <see cref="StormSounds"/> and <see cref="AshSounds"/>). Every level is what the ear hears: the root mean square with
+    /// A-weighting, as <c>EarLevel</c> of version 3's tests measures it.
     /// Version 3's numbers; it makes no garbage, because it runs every frame. Pure.
     /// </summary>
     public sealed class WeatherAmbience
     {
         /// <summary>
-        /// The loudest weather here, steady rain: with a step on top still 6 dB below the quietest warning, the beep at 660 Hz
-        /// (0.031 in its loudest 50 ms). Tested with the rendered sounds.
+        /// Steady rain: with a step and the worker's voice on top still 6 dB below the quietest warning, the beep at 660 Hz (0.028 in its loudest
+        /// moment). Tested with the rendered sounds.
         /// </summary>
-        public const double RainLevel = 0.012;
+        public const double RainLevel = 0.0104;
 
         /// <summary>Rain on the roof overhead, and the light winds.</summary>
-        public const double RoofLevel = 0.009, SnowWindLevel = 0.003, DryWindLevel = 0.003;
+        public const double RoofLevel = 0.008, SnowWindLevel = 0.0032, DryWindLevel = 0.0035;
 
         /// <summary>The highest sample of the dripping and of the far insects.</summary>
         public const double DripPeak = 0.03, InsectPeak = 0.006;
 
-        /// <summary>The loudness of the hum and of the 24 kV buzz at gain 1 (<see cref="SoundSynth.Hum"/>, <see cref="SoundSynth.Buzz"/>).</summary>
-        public const double HumRms = 0.097, BuzzRms = 0.015;
+        /// <summary>The storm's wind and rain together and the ash fall, at their strongest, and the loudest step.</summary>
+        public const double StormLevel = 0.045, AshLevel = 0.0099, StepLevel = 0.0055;
 
-        /// <summary>Weather is at most this share of a hum or buzz from <see cref="NearGain"/> on, the gain in the vicinity zone (7 dB below).</summary>
-        public const double BelowHum = 0.45, NearGain = 0.5;
+        /// <summary>The hum and the 24 kV buzz at gain 1 (<see cref="SoundSynth.Hum"/>, <see cref="SoundSynth.Buzz"/>). The hum is deep: the ear hears a fifth of it.</summary>
+        public const double HumLevel = 0.018, BuzzLevel = 0.0058;
+
+        /// <summary>
+        /// Near a hum or buzz the weather is at most this share of it, and a step at most that: together 6 dB below. It holds from the gain
+        /// <see cref="NearGain"/> on, a little before the vicinity zone begins; from <see cref="FarGain"/> on the weather fades towards it.
+        /// </summary>
+        public const double WeatherShare = 0.4, StepsShare = 0.25, NearGain = 0.4, FarGain = 0.05;
 
         /// <summary>What a warning, a violation or an electrocution leaves of the weather, for <see cref="CueS"/>; and the emergency's siren.</summary>
-        public const double BelowCue = 0.3, BelowSiren = 0.6, CueS = 0.7;
+        public const double BelowCue = 0.25, BelowSiren = 0.6, CueS = 0.7;
 
         /// <summary>Rain thins out and comes back in this time, as it does for the eye, seconds.</summary>
         public const double FadeS = 3;
-
-        /// <summary>The storm's and the ash fall's loudness when both their loops are full, for <see cref="MakeWay"/>.</summary>
-        public const double StormLevel = 0.05, AshLevel = 0.012;
 
         private static readonly HashSet<string> Cues = new HashSet<string> { "warning", "violation", "zap", "outage", "whoosh" };
 
         private readonly string _weather;
         private readonly Dictionary<string, double> _gains = new Dictionary<string, double>();
-        private double _falls = -1, _roof, _heard, _cue;
+        private double _falls = -1, _roof, _heard, _cue, _warns = 1, _beside = 1, _stepsBeside = 1;
 
         /// <summary>The weather with the pool's id <paramref name="weather"/>; null is a run without weather.</summary>
         public WeatherAmbience(string? weather)
@@ -61,6 +65,15 @@ namespace HvGame.Game
             {
                 _gains[loop] = 0;
             }
+            Level = _weather switch
+            {
+                "heavy_rain" => RainLevel,
+                "snow" => SnowWindLevel,
+                "extreme_heat" => DryWindLevel,
+                "thunderstorm" => StormLevel,
+                "volcanic_ash" => AshLevel,
+                _ => 0,
+            };
         }
 
         /// <summary>The loops this weather has.</summary>
@@ -69,14 +82,14 @@ namespace HvGame.Game
         /// <summary>The volume of <paramref name="loop"/> now.</summary>
         public double Gain(string loop) => _gains.TryGetValue(loop, out var gain) ? gain : 0;
 
-        /// <summary>What the warning sounds leave of all weather now, for a weather of the level <see cref="RainLevel"/>: 0-1. Steps use it, too.</summary>
-        public double Share { get; private set; } = 1;
+        /// <summary>How loud this weather is at its strongest, 0 without a sound; for the storm and the ash fall that of their own loops.</summary>
+        public double Level { get; }
 
-        /// <summary>The same for the thunderstorm's wind and rain, and for the ash fall. Thunder never makes way.</summary>
-        public double StormShare { get; private set; } = 1;
+        /// <summary>What the sounds that warn leave of this weather now, 0-1; also of the storm's wind and rain and of the ash fall. Thunder never makes way.</summary>
+        public double Share => _warns * _beside;
 
-        /// <inheritdoc cref="StormShare"/>
-        public double AshShare { get; private set; } = 1;
+        /// <summary>What they leave of the worker's steps.</summary>
+        public double StepShare => _warns * _stepsBeside;
 
         /// <summary>The named sound <paramref name="name"/> of <see cref="SoundBank"/> has started.</summary>
         public void Heard(string name)
@@ -100,42 +113,39 @@ namespace HvGame.Game
             _heard += ((hushed ? 0 : 1) - _heard) * Towards(dt, hushed ? 0.12 : 0.5);
             _cue = Math.Max(0, _cue - dt);
             var warns = (_cue > 0 ? BelowCue : 1) * (siren ? BelowSiren : 1);
-            double Way(double now, double level)
-            {
-                var target = warns * MakeWay(sources, level);
-                return now + (target - now) * Towards(dt, target < now ? 0.02 : 0.6); // away at once, back slowly
-            }
-            (Share, StormShare, AshShare) = (Way(Share, RainLevel), Way(StormShare, StormLevel), Way(AshShare, AshLevel));
+            _warns += (warns - _warns) * Towards(dt, warns < _warns ? 0.02 : 0.6); // away at once, back slowly
+            _beside += (MakeWay(sources, Level, WeatherShare) - _beside) * Towards(dt, 0.1); // walking in is slow enough by itself
+            _stepsBeside += (MakeWay(sources, StepLevel, StepsShare) - _stepsBeside) * Towards(dt, 0.1);
             for (var i = 0; i < Loops.Count; i++)
             {
                 var loop = Loops[i];
                 _gains[loop] = _heard < 0.002 ? 0 : _heard * Share * loop switch
                 {
-                    WeatherSounds.Rain => _falls * Math.Sqrt(1 - _roof) * RainLevel / WeatherSounds.Rms,
-                    WeatherSounds.Roof => _falls * Math.Sqrt(_roof) * RoofLevel / WeatherSounds.Rms,
+                    WeatherSounds.Rain => _falls * Math.Sqrt(1 - _roof) * RainLevel / WeatherSounds.Heard(WeatherSounds.Rain),
+                    WeatherSounds.Roof => _falls * Math.Sqrt(_roof) * RoofLevel / WeatherSounds.Heard(WeatherSounds.Roof),
                     WeatherSounds.Drips => (1 - _falls) * DripPeak / WeatherSounds.Peak,
-                    WeatherSounds.SnowWind => SnowWindLevel / WeatherSounds.Rms,
-                    WeatherSounds.DryWind => DryWindLevel / WeatherSounds.Rms,
+                    WeatherSounds.SnowWind => SnowWindLevel / WeatherSounds.Heard(WeatherSounds.SnowWind),
+                    WeatherSounds.DryWind => DryWindLevel / WeatherSounds.Heard(WeatherSounds.DryWind),
                     _ => InsectPeak / WeatherSounds.Peak,
                 };
             }
         }
 
         /// <summary>
-        /// The share of a weather of <paramref name="level"/> that lets the hum and buzz of <paramref name="sources"/> win: all of it far away, at
-        /// most <see cref="BelowHum"/> of the source from <see cref="NearGain"/> on, and evenly in between.
+        /// The share of a sound of <paramref name="level"/> that lets the hum and buzz of <paramref name="sources"/> win: all of it far away, at
+        /// most <paramref name="most"/> of the source from <see cref="NearGain"/> on, and an even fade in between.
         /// </summary>
-        public static double MakeWay(IReadOnlyList<(string Kind, double Gain)> sources, double level)
+        public static double MakeWay(IReadOnlyList<(string Kind, double Gain)> sources, double level, double most)
         {
             var share = 1.0;
             for (var i = 0; i < sources.Count; i++)
             {
                 var (kind, gain) = sources[i];
-                var most = BelowHum * gain * (kind == AmbientSounds.Transformer ? HumRms : BuzzRms) / level;
-                var t = Math.Max(0, Math.Min(1, (gain - 0.1) / (NearGain - 0.1)));
-                if (most < 1 && t > 0)
+                var t = Math.Max(0, Math.Min(1, (gain - FarGain) / (NearGain - FarGain)));
+                var allowed = level > 0 && t > 0 ? most * gain * (kind == AmbientSounds.Transformer ? HumLevel : BuzzLevel) / level : 1;
+                if (allowed < 1)
                 {
-                    share = Math.Min(share, Math.Pow(most, t * t * (3 - 2 * t)));
+                    share = Math.Min(share, Math.Pow(allowed, t * t * (3 - 2 * t)));
                 }
             }
             return share;

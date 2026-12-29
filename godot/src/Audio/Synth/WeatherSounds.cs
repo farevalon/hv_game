@@ -21,6 +21,16 @@ namespace HvGame.Audio
         /// <summary>The loudness (root mean square) every loop is rendered at; the volume makes it quiet.</summary>
         public const double Rms = 0.1;
 
+        /// <summary>How loud the ear hears the even loops at volume 1 (A-weighted): the duller ones less than <see cref="Rms"/>.</summary>
+        public static double Heard(string name) => name switch
+        {
+            Rain => 0.104,
+            Roof => 0.090,
+            SnowWind => 0.106,
+            DryWind => 0.118,
+            _ => throw new ArgumentException($"no even loop: '{name}'", nameof(name)),
+        };
+
         /// <summary>The highest sample of the two loops that are mostly silence: they are set by their peak instead.</summary>
         public const double Peak = 0.5;
 

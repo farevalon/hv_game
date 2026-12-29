@@ -318,7 +318,7 @@ namespace HvGame.Game
             var ground = rung ? StepSounds.Ladder : _ground.At(x, z, wet);
             var shoe = _shoes[_stepped.Count % _shoes.Length];
             shoe.clip = _steps[ground][_stepped.Count % StepSounds.Variants];
-            shoe.volume = (float)(StepSounds.Gain(ground) * _weather!.Share);
+            shoe.volume = (float)(StepSounds.Gain(ground) * _weather!.StepShare);
             shoe.Play();
             _stepped.Add(ground);
         }
@@ -331,7 +331,7 @@ namespace HvGame.Game
                 return;
             }
             _airNow = AshSounds.Gain(_airNow, heard, falls, dt);
-            Hear(_air, _airNow * (_weather?.AshShare ?? 1));
+            Hear(_air, _airNow * (_weather?.Share ?? 1));
         }
 
         // A loop at this volume; it stands still while nobody can hear it.
@@ -363,10 +363,10 @@ namespace HvGame.Game
                 return;
             }
             var (wind, rain) = StormSounds.Volumes(storm, hushed);
-            var k = 1 - Math.Exp(-Math.Max(0, dt) / 0.4);
+            var k = 1 - Math.Exp(-Math.Max(0, dt) / (hushed ? 0.12 : 0.4));
             _windNow += (wind - _windNow) * k;
             _rainNow += (rain - _rainNow) * k;
-            var share = _weather?.StormShare ?? 1;
+            var share = _weather?.Share ?? 1;
             Hear(_wind, _windNow * share);
             Hear(_rain, _rainNow * share);
             if (hushed) // a pause stops the thunder, too; it rolls on afterwards
