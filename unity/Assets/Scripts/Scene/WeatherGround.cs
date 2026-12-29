@@ -112,7 +112,7 @@ namespace HvGame.Game
         {
             var (_, _, snow, ash) = GroundLook.On(_air, kind);
             return snow > 0 ? Dry($"Snow on {kind}", GroundLook.SnowColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.SnowAt(x, z, snow, Array.Empty<Point2>(), null))
-                : ash > 0 ? Dry($"Ash on {kind}", GroundLook.AshColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.AshAt(x, z, ash, Array.Empty<Point2>(), null), true) : null;
+                : ash > 0 ? Dry($"Ash on {kind}", GroundLook.AshColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.AshOutside(x, z, ash)) : null;
         }
 
         /// <summary>Destroys the meshes and pictures.</summary>

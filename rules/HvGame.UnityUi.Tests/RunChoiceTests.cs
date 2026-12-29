@@ -85,7 +85,8 @@ namespace HvGame.UnityUi.Tests
             Assert.That(game.WeatherAdvice, Does.EndWith(panel.Advice.Substring(1)), "the rules' text, at most without the name in front");
             Assert.That(panel.PanelText, Does.StartWith($"Weather: {label}. ").And.EndsWith("."));
             Assert.That(panel.PanelText.Split($"{label}: "), Has.Length.EqualTo(1), "named once");
-            Assert.That(panel.PanelText, Has.Length.LessThanOrEqualTo(200), "about four lines");
+            Assert.That(panel.PanelText, Is.EqualTo($"Weather: {label}. {TaskPanel.FirstSentence(panel.Advice)}"), "one sentence, as in version 3");
+            Assert.That(panel.PanelText, Has.Length.LessThanOrEqualTo(160), "about three lines");
             Assert.That(flow.PauseNow.Weather, Is.EqualTo($"Weather: {label}. {panel.Advice}"), "all of it");
             Assert.That(HudModel.Of(game, null, "Seed 1").RunLabel, Is.EqualTo($"Seed 1 · {label}"));
             Assert.That(RunChoice.Conditions(game), Is.EqualTo($"Weather: {label}"));

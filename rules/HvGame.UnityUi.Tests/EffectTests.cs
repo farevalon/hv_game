@@ -301,6 +301,12 @@ namespace HvGame.UnityUi.Tests
             Assert.That(over[middle * 4 + 3], Is.EqualTo(255));
             Assert.That(over.Skip(middle * 4).Take(3), Is.EqualTo(map.Skip(middle * 3).Take(3)), "the reading's colour is the old one");
             Assert.That(over[3], Is.Zero, "the corner shows the site");
+            var (overAgain, mapAgain) = (Enumerable.Repeat((byte)7, over.Length).ToArray(), Enumerable.Repeat((byte)7, map.Length).ToArray());
+            Assert.That(ViewfinderModel.Joints(joint, overAgain), Is.SameAs(overAgain).And.EqualTo(over), "nothing of the frame before stays");
+            Assert.That(ViewfinderModel.HeatMap(joint, mapAgain), Is.SameAs(mapAgain).And.EqualTo(map));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            ViewfinderModel.Joints(joint, overAgain);
+            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(1000), "no garbage in every frame");
             // A camera with this field of view sees just the image that the joints are projected into.
             var fov = ViewfinderModel.HeatFovDeg(70, 16.0 / 9) * Math.PI / 360;
             Assert.That(ViewfinderModel.Project((0, 1.65 + Math.Tan(fov) * 5, 5), Straight)!.Value.V, Is.Zero.Within(1e-9));

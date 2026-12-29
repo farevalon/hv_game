@@ -103,7 +103,7 @@ namespace HvGame.Game
         }
 
         // A pause holds it, as it holds fire and smoke.
-        private void Update() => Show(GameRunner.Current is { Running: false } && GoesOn?.Invoke() != true ? 0 : Time.deltaTime, !_view.Run.Game.WeatherStopped, _view.Atmosphere.Share * Light);
+        private void Update() => Show(GoesOn?.Invoke() == true ? Time.deltaTime : SceneView.PlaySeconds, !_view.Run.Game.WeatherStopped, _view.Atmosphere.Share * Light);
 
         /// <summary>It is over, at once: behind a black view.</summary>
         internal void Dry()

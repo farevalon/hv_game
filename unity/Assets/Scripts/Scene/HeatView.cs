@@ -428,7 +428,7 @@ namespace HvGame.Game
 
         private void Update()
         {
-            Tick(Time.deltaTime);
+            Tick(SceneView.PlaySeconds);
             if (_frames < FirstFrames)
             {
                 _frames++;

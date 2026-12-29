@@ -148,6 +148,11 @@ namespace HvGame.UnityUi.Tests
                 Assert.That(BenchmarkPlan.Combinations(off), Is.EqualTo(V3.BenchmarkPlan.Combinations(off)), off);
             }
             Assert.That(BenchmarkPlan.Combinations("all").Select(c => c.Single()), Is.EqualTo(BenchmarkPlan.Features));
+            Assert.That(BenchmarkPlan.SizeOf(new[] { "game", "-batchmode", "--benchmark" }), Is.EqualTo((1920, 1080)), "Unity's own screen would be 640 x 480");
+            Assert.That(BenchmarkPlan.SizeOf(new[] { "-screen-width", "2560", "-screen-height", "1440" }), Is.EqualTo((2560, 1440)));
+            Assert.That(() => BenchmarkPlan.SizeOf(new[] { "-screen-width", "wide" }), Throws.ArgumentException);
+            Assert.That(BenchmarkPlan.SizeWarning((1920, 1080), (1920, 1080)), Is.Null);
+            Assert.That(BenchmarkPlan.SizeWarning((1920, 1080), (640, 480)), Does.Contain("640x480").And.Contain("1920x1080"));
             Assert.That(() => BenchmarkPlan.Combinations("ash,rain"), Throws.ArgumentException.With.Message.Contains("--off=rain"));
         }
 

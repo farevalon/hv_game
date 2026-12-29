@@ -107,6 +107,12 @@ namespace HvGame.Game
         }
 
         /// <summary>
+        /// The opacity of a marker while the view is <paramref name="dark"/> (0-1), at the half-hour jump of a storm (T-450): the numbers are drawn over
+        /// the black, so they go with the picture under it.
+        /// </summary>
+        public static double UnderBlack(double opacity, double dark) => opacity * (1 - Math.Clamp(dark, 0, 1));
+
+        /// <summary>
         /// The share of <paramref name="marker"/> that stays when it lies over the station below <paramref name="station"/> (its
         /// marker's place), seen from <paramref name="eye"/>: <see cref="GuideCovering"/> over it, 1 beside or above it.
         /// </summary>

@@ -347,7 +347,7 @@ namespace HvGame.Game
             }
             Message!.Show(flow.MessageShown);
             ShowPrompt(dt);
-            _signs!.Tick(game, guide, flow.StormMark, player.FeetX, player.FeetZ, camera, play, flow.Guide);
+            _signs!.Tick(game, guide, flow.StormMark, player.FeetX, player.FeetZ, camera, play, flow.Guide, _world!.Storm?.Dark ?? 0);
             var seen = flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null;
             if (seen != null)
             {

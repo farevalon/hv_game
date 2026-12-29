@@ -89,7 +89,7 @@ namespace HvGame.Game
             }
         }
 
-        private void Update() => Step(Time.deltaTime);
+        private void Update() => Step(SceneView.PlaySeconds);
 
         private Material? Make(string name, SceneLooks looks)
         {

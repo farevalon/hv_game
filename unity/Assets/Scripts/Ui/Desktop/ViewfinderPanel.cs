@@ -20,6 +20,8 @@ namespace HvGame.Game
 
         private readonly VisualElement _site, _heat, _spot, _band, _scale, _texts;
         private readonly Texture2D _map, _joints, _colours;
+        private readonly byte[] _rgb = new byte[ViewfinderModel.Cells.X * ViewfinderModel.Cells.Y * 3]; // written again every frame
+        private readonly byte[] _rgba = new byte[ViewfinderModel.Cells.X * ViewfinderModel.Cells.Y * 4], _row = new byte[ViewfinderModel.Cells.X * 4];
         private RenderTexture? _picture;
 
         /// <summary>The hidden viewfinder.</summary>
@@ -81,7 +83,7 @@ namespace HvGame.Game
             if (measures)
             {
                 var texture = picture == null ? _map : _joints;
-                Fill(texture, picture == null ? ViewfinderModel.HeatMap(view) : ViewfinderModel.Joints(view));
+                Fill(texture, picture == null ? ViewfinderModel.HeatMap(view, _rgb) : ViewfinderModel.Joints(view, _rgba), _row);
                 _heat.style.backgroundImage = new StyleBackground(texture);
             }
             Lines = !measures ? ViewfinderModel.SiteLines(view, site!.Veiled) : differences ? ViewfinderModel.Differences(view) : ViewfinderModel.Lines(view);
@@ -136,16 +138,21 @@ namespace HvGame.Game
             filterMode = FilterMode.Bilinear,
         };
 
-        /// <summary>Writes the pixels row by row from the top; a texture's first row is the lowest.</summary>
-        internal static void Fill(Texture2D texture, byte[] pixels)
+        /// <summary>
+        /// Writes the pixels, given row by row from the top; a texture's first row is the lowest, so they are turned over in place. <paramref name="spare"/>: room
+        /// for a row, for who writes every frame.
+        /// </summary>
+        internal static void Fill(Texture2D texture, byte[] pixels, byte[]? spare = null)
         {
             var row = pixels.Length / texture.height;
-            var turned = new byte[pixels.Length];
-            for (var y = 0; y < texture.height; y++)
+            spare ??= new byte[row];
+            for (int top = 0, low = texture.height - 1; top < low; top++, low--)
             {
-                Array.Copy(pixels, y * row, turned, (texture.height - 1 - y) * row, row);
+                Array.Copy(pixels, top * row, spare, 0, row);
+                Array.Copy(pixels, low * row, pixels, top * row, row);
+                Array.Copy(spare, 0, pixels, low * row, row);
             }
-            texture.SetPixelData(turned, 0);
+            texture.SetPixelData(pixels, 0);
             texture.Apply(false);
         }
     }

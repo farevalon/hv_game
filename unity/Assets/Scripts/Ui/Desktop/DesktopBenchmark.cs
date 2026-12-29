@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Debug = UnityEngine.Debug;
 
 namespace HvGame.Game
@@ -14,7 +15,8 @@ namespace HvGame.Game
     /// <c>--benchmark</c> (T-420): the frame times at the start view and at three stations, without vertical sync and at full resolution, as
     /// version 3's log lines (<c>[Benchmark] start: 95.2 fps, average 10.5 ms, ...</c>); then the program ends. <c>--quality=low</c> measures another
     /// level than the stored one, <c>--seed=</c> another run. With <c>--off=</c> (<see cref="BenchmarkPlan"/>) also one view (<c>--view=C01</c>, else the start)
-    /// with features turned off.
+    /// with features turned off. Without a window (<c>-batchmode</c>) it draws into a picture of the size asked for (<see cref="BenchmarkPlan.SizeOf"/>); the panels are not
+    /// in it.
     /// </summary>
     internal sealed class DesktopBenchmark : MonoBehaviour
     {
@@ -26,14 +28,20 @@ namespace HvGame.Game
 
         private const double SettleS = 2, MeasureS = 4, WaitS = 60;
 
+        private const int FramesAhead = 2; // the graphics card may lag behind by as many, as with a window
+
         private readonly List<double> _times = new List<double>(4096);
+        private readonly Queue<AsyncGPUReadbackRequest> _drawn = new Queue<AsyncGPUReadbackRequest>();
+        private RenderTexture? _picture, _pulse;
 
         private IEnumerator Start()
         {
             var args = Environment.GetCommandLineArgs();
             IReadOnlyList<IReadOnlyList<string>> combinations;
+            (int Width, int Height) size;
             try
             {
+                size = BenchmarkPlan.SizeOf(args);
                 combinations = BenchmarkPlan.Combinations(ScriptedRun.ValueOf(args, BenchmarkPlan.OffOption));
             }
             catch (ArgumentException error)
@@ -66,7 +74,19 @@ namespace HvGame.Game
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             var quality = DesktopDisplay.Current != null ? GraphicsQuality.NameOf(DesktopDisplay.Current.Quality) : "";
-            Debug.Log($"[Benchmark] quality {quality}, {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}");
+            var eye = runner.Player.Eye!;
+            if (Application.isBatchMode && CameraPicture.CanDraw)
+            {
+                _picture = CameraPicture.NewLight(size.Width, size.Height);
+                _pulse = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGB32);
+                _pulse.Create();
+                eye.targetTexture = _picture;
+            }
+            Debug.Log($"[Benchmark] quality {quality}, {eye.pixelWidth}x{eye.pixelHeight}{(_picture != null ? (SystemInfo.supportsAsyncGPUReadback ? " without a window" : " without a window, not in step with the graphics card") : "")}, {SystemInfo.graphicsDeviceName}");
+            if (BenchmarkPlan.SizeWarning(size, (eye.pixelWidth, eye.pixelHeight)) is { } warning)
+            {
+                Debug.LogWarning(warning);
+            }
             var (startX, startZ, startYaw) = (runner.Player.FeetX, runner.Player.FeetZ, runner.Player.Yaw);
             yield return View("start");
             for (var i = 0; i < Math.Min(Stations, runner.Game.Stations.Count); i++)
@@ -95,6 +115,12 @@ namespace HvGame.Game
                     Go(runner.Player, runner.Game, there);
                 }
                 yield return Compare(runner.Scene, runner.Game, combinations, name);
+            }
+            if (_picture != null)
+            {
+                eye.targetTexture = null;
+                CameraPicture.Free(_picture);
+                CameraPicture.Free(_pulse!);
             }
             DesktopApp.Quit();
         }
@@ -167,8 +193,24 @@ namespace HvGame.Game
             while (all.Elapsed.TotalSeconds < seconds)
             {
                 yield return null;
+                Keep();
                 _times.Add(frame.Elapsed.TotalMilliseconds);
                 frame.Restart();
+            }
+        }
+
+        // Without a window nothing waits for the graphics card, and the frames would only be handed over faster than it draws them. So this waits until it has
+        // read a pixel that was asked for after the frame before the last.
+        private void Keep()
+        {
+            if (_pulse == null || !SystemInfo.supportsAsyncGPUReadback)
+            {
+                return;
+            }
+            _drawn.Enqueue(AsyncGPUReadback.Request(_pulse));
+            while (_drawn.Count > FramesAhead)
+            {
+                _drawn.Dequeue().WaitForCompletion();
             }
         }
 

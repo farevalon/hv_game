@@ -106,6 +106,11 @@ namespace HvGame.Game
                 for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
                 {
                     yield return null;
+                    if (runner.Scene.Storm != null)
+                    {
+                        runner.Scene.Storm.Van.Step(Time.deltaTime); // the run stands still, but lamps go on and the tank gets hot
+                    }
+                    runner.Scene.Heat.Tick(Time.deltaTime);
                 }
                 var problem = runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name, shot.Heat ? runner.Scene.Heat : null);
                 if (problem != null)

@@ -68,7 +68,7 @@ namespace HvGame.Game
             }
         }
 
-        private void Update() => Step(Time.deltaTime);
+        private void Update() => Step(Lived ? Time.deltaTime : SceneView.PlaySeconds); // in the van the question is open and the storm goes on
 
         // Lamps and windows always glow, if only in black: another shader variant would be built when they go on.
         private Material? MaterialOf(VanFinish finish, SceneLooks looks, Texture paint)

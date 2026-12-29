@@ -91,6 +91,22 @@ namespace HvGame.SceneData.Tests
             Assert.That(new[] { Of(0.02), Of(0.5), Of(0.98) }, Is.EqualTo(new double[] { 134, 150, 169 }).Within(6));
         }
 
+        /// <summary>The meadow is wide and seen flat: patches that repeat every 1.2 m would show there as tiles.</summary>
+        [Test]
+        public void TheFilmOutsideShowsNoTiles()
+        {
+            var (most, sum) = (0.0, 0.0);
+            for (var i = 0; i < 1600; i++)
+            {
+                var (x, z) = (i % 40 * 0.4, i / 40 * 0.4);
+                var near = Enumerable.Range(0, 7).Select(k => GroundLook.AshOutside(x + 0.2 * k, z, 0.7)).ToList();
+                most = Math.Max(most, near.Max() - near.Min());
+                sum += near[0];
+            }
+            Assert.That(most, Is.LessThan(0.25), "within one repeat of the small patches (the patches of the site: more than 0.35)");
+            Assert.That(sum / 1600, Is.EqualTo(0.7 * GroundLook.AshHides * 0.93).Within(0.03), "as thick as in version 3");
+        }
+
         [Test]
         public void EquipmentIsCleanWhereGodotsIs()
         {

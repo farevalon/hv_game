@@ -172,7 +172,7 @@ warning, violation, success and click. In the thunderstorm thunder that rolls wi
 | Free choice of station | ✅ T-442 | ✅ T-446 | ⬜ T-16 |
 | Light gray panels | ✅ T-453 | ✅ T-447 | ⬜ T-19 |
 | Quiet volcano | ✅ T-451 | ✅ T-452 | ⬜ T-18 |
-| Eruption with ash fall | ✅ T-456, rules T-455 | ✅ T-457; last corrections in the pictures | ⬜ T-20 |
+| Eruption with ash fall | ✅ T-456, rules T-455 | ✅ T-457 | ⬜ T-20 |
 | Active thunderstorm | ✅ T-449, rules T-448 | ✅ T-450 | ⬜ T-15 |
 | Heat map of everything | ✅ T-444 | ✅ T-445 | ⬜ T-17 |
 

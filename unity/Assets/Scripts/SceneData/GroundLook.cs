@@ -183,6 +183,16 @@ namespace HvGame.SceneData
             return Math.Min(AshHides * film * (0.62 + 0.18 * large + 0.46 * small), 0.9) * (1 - Cleared(x, z, small, clear));
         }
 
+        /// <summary>
+        /// The film on the meadow outside, 0-1: version 3's even one. The small patches repeat every 1.2 m; seen flat over the wide meadow, the strong ones of
+        /// <see cref="AshAt"/> made a pattern of tiles (T-457).
+        /// </summary>
+        public static double AshOutside(double x, double z, double film)
+        {
+            var (large, small) = At(x, z);
+            return Math.Min(AshHides * film * (0.78 + 0.3 * large + 0.14 * (small - 0.5)), 0.9);
+        }
+
         /// <summary>The lightest patch of ash over <see cref="AshColour"/>.</summary>
         public const double AshLightest = 1.22;
 

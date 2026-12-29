@@ -24,6 +24,30 @@ namespace HvGame.Game
         /// </summary>
         public static readonly IReadOnlyList<string> Features = new[] { "surroundings", "volcano", "weather", "ash", "storm", Heat };
 
+        /// <summary>
+        /// The size to measure at, pixels: Unity's own <c>-screen-width</c> and <c>-screen-height</c>, else full HD. Without a window (<c>-batchmode</c>) Unity ignores them
+        /// and has a screen of 640 x 480, so the benchmark draws into a picture of this size.
+        /// </summary>
+        public static (int Width, int Height) SizeOf(IReadOnlyList<string> args)
+        {
+            int Of(string option, int other)
+            {
+                for (var i = 0; i + 1 < args.Count; i++)
+                {
+                    if (args[i] == option)
+                    {
+                        return int.TryParse(args[i + 1], out var pixels) && pixels > 0 ? pixels : throw new ArgumentException($"{option} {args[i + 1]}: not a size");
+                    }
+                }
+                return other;
+            }
+            return (Of("-screen-width", 1920), Of("-screen-height", 1080));
+        }
+
+        /// <summary>The warning that the picture has another size than the one asked for, or null.</summary>
+        public static string? SizeWarning((int Width, int Height) asked, (int Width, int Height) drawn) => asked == drawn ? null
+            : $"[Benchmark] WARNING: drawn at {drawn.Width}x{drawn.Height}, not at {asked.Width}x{asked.Height} as asked for";
+
         /// <summary>The combinations named by <paramref name="off"/>, each a list of features; an unknown name is an error.</summary>
         public static IReadOnlyList<IReadOnlyList<string>> Combinations(string? off)
         {

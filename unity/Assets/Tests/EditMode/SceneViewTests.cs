@@ -205,7 +205,7 @@ namespace HvGame.Tests
                 }
                 Assert.IsEmpty(ground.GetComponentsInChildren<Collider>());
             }
-            Assert.AreEqual(air.Falls != Falling.Nothing, view.Falling != null);
+            Assert.AreEqual(air.Falls != Falling.Nothing || view.Storm != null, view.Falling != null); // a storm brings its rain later
             if (view.Falling is { } falling && view.Storm == null)
             {
                 Assert.AreEqual(SceneQuality.Current.Drops, falling.Count);

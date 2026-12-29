@@ -112,7 +112,7 @@ namespace HvGame.Game
                 Paint();
             }
             _seen = Mathf.MoveTowards(_seen, 1, Time.deltaTime / FadeSeconds);
-            Clock += Time.deltaTime;
+            Clock += SceneView.PlaySeconds; // the picture comes also in a pause
         }
 
         // The column and the fountain stand on the cone's round screen.

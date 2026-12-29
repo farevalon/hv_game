@@ -134,14 +134,22 @@ def test_the_linux_player_plays_every_case_to_its_report(steps):
 def test_the_linux_player_plays_a_wet_day_in_free_choice(steps):
     # T-446: with a question of the weather on the way, and another weather on the guided route.
     step = next(s for s in steps if "--order free" in s.get("run", ""))
-    plays = re.findall(r"playthrough \S+ --seed (\d+) --weather (\w+) --order (\w+)$", step["run"], re.M)
-    assert [order for _, _, order in plays] == ["free", "guided"]
+    plays = re.findall(r"^--seed (\d+)( --release=)? --weather (\w+) --order (\w+)$", step["run"], re.M)
+    assert [(weather, order) for _, _, weather, order in plays] == [
+        ("heavy_rain", "free"),
+        ("snow", "guided"),
+        ("thunderstorm", "guided"),  # T-450: the van, in both orders
+        ("thunderstorm", "free"),
+        ("volcanic_ash", "guided"),  # T-457
+    ]
     pool = load_pool(POOL_PATH)
-    weather = next(w for w in pool.weather if w.id == plays[0][1])
-    cases = {case.id for case in select_run(pool, int(plays[0][0]), "v2.0")[0]}
-    assert any(cases & set(question.cases) for question in weather.questions)
+    for seed, whole, name, _ in (plays[0], plays[4]):
+        weather = next(w for w in pool.weather if w.id == name)
+        cases = {case.id for case in select_run(pool, int(seed), None if whole else "v2.0")[0]}
+        assert any(cases & set(question.cases) for question in weather.questions)
+    at_once = int(re.search(r"xargs -P (\d+)", step["run"])[1])
     limit = int(re.search(r"^DEFAULT_PLAY_TIMEOUT_S = (\d+)", (ROOT / "scripts/unity.py").read_text("utf-8"), re.M)[1])
-    assert len(plays) * limit < step["timeout-minutes"] * 60
+    assert -(-len(plays) // at_once) * limit < step["timeout-minutes"] * 60 <= 15 * 60
 
 
 def test_secrets_are_never_printed():

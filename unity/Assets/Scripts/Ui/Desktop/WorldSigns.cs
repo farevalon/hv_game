@@ -74,8 +74,8 @@ namespace HvGame.Game
             _markers[index].Disc.style.display == DisplayStyle.None ? null : _markers[index].Text.text;
 
         /// <summary>Each frame: the feet at (x, z) in the rules' axes, seen by <paramref name="camera"/>; <paramref name="guide"/>: Guide me is on;
-        /// <paramref name="van"/>: the sign over the van while a storm is near, also without Guide me.</summary>
-        public void Tick(HvGame.Rules.Game game, IReadOnlyList<GuideLabel> labels, GuideLabel? van, double x, double z, Camera camera, float dt, bool guide)
+        /// <paramref name="van"/>: the sign over the van while a storm is near, also without Guide me; <paramref name="dark"/>: how black the view is (<see cref="RouteCues.UnderBlack"/>).</summary>
+        public void Tick(HvGame.Rules.Game game, IReadOnlyList<GuideLabel> labels, GuideLabel? van, double x, double z, Camera camera, float dt, bool guide, double dark = 0)
         {
             _time += dt;
             var storm = game.StormGoal;
@@ -101,7 +101,7 @@ namespace HvGame.Game
             {
                 var label = _shown[i] is { } there && there.State != "hidden" ? there : null;
                 var current = label?.State is "current" or "next";
-                var share = label == null || !(width > 0) ? 0 : Share(game, i, current, x, z, camera);
+                var share = label == null || !(width > 0) ? 0 : RouteCues.UnderBlack(Share(game, i, current, x, z, camera), dark);
                 var at = _spots[i] + Vector3.up * (current ? (float)RouteCues.GuideBob(_time) : 0f);
                 var seen = camera.WorldToViewportPoint(at); // x and y as shares of the view from the bottom left, z the depth
                 var (disc, text) = _markers[i];

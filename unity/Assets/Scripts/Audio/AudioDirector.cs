@@ -247,17 +247,24 @@ namespace HvGame.Game
                 return;
             }
             _airNow = AshSounds.Gain(_airNow, true, falls, dt);
-            _air.volume = (float)_airNow;
-            if (_airNow > 0.002 != _air.isPlaying)
+            Hear(_air, _airNow);
+        }
+
+        // A loop at this volume; it stands still while nobody can hear it.
+        private static void Hear(AudioSource source, double volume)
+        {
+            source.volume = (float)volume;
+            if (volume > 0.002 == source.isPlaying)
             {
-                if (_airNow > 0.002)
-                {
-                    _air.Play();
-                }
-                else
-                {
-                    _air.Stop();
-                }
+                return;
+            }
+            if (source.isPlaying)
+            {
+                source.Stop();
+            }
+            else
+            {
+                source.Play();
             }
         }
 
@@ -275,21 +282,8 @@ namespace HvGame.Game
             var k = 1 - Math.Exp(-Math.Max(0, dt) / 0.4);
             _windNow += ((hushed ? 0 : storm.Wind * StormSounds.WindGain * heard) - _windNow) * k;
             _rainNow += ((hushed ? 0 : storm.Rain * StormSounds.RainGain * heard) - _rainNow) * k;
-            foreach (var (source, volume) in new[] { (_wind, _windNow), (_rain, _rainNow) })
-            {
-                source.volume = (float)volume;
-                if (volume > 0.002 != source.isPlaying)
-                {
-                    if (source.isPlaying)
-                    {
-                        source.Stop();
-                    }
-                    else
-                    {
-                        source.Play();
-                    }
-                }
-            }
+            Hear(_wind, _windNow);
+            Hear(_rain, _rainNow);
             if (storm.Thunder is { } loud)
             {
                 _played.Add("thunder");

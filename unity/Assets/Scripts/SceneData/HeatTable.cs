@@ -177,7 +177,7 @@ namespace HvGame.SceneData
         Metal,
     }
 
-    /// <summary>One weather's row of docs/safety-basis.md, "The camera's picture in the six kinds of weather" (version 3's <c>HeatWeather</c>).</summary>
+    /// <summary>One weather's row of docs/safety-basis.md, "The camera's picture in the each kind of weather" (version 3's <c>HeatWeather</c>).</summary>
     public sealed class HeatWeather
     {
         private HeatWeather(double airC, double bare, double transformer, double plus, double ground, double wet, double skyK) =>

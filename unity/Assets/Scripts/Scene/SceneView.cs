@@ -93,6 +93,9 @@ namespace HvGame.Game
         public IEnumerable<(SceneDrawing Drawing, GameObject Object)> Drawn(int? station) =>
             (station is { } i ? _stations[i] : _site).Select(s => (s.Drawing, s.Object));
 
+        /// <summary>The seconds of this frame for what moves in the scene: none while the play stands still, as fire and smoke do.</summary>
+        internal static float PlaySeconds => GameRunner.Current is { Running: false } ? 0 : Time.deltaTime;
+
         /// <summary>
         /// For the benchmark: draws a feature of <see cref="BenchmarkPlan"/> or not. "heat" only stops the picture; who holds the camera is the caller's matter.
         /// </summary>

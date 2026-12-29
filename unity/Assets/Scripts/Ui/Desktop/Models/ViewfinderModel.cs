@@ -210,10 +210,12 @@ namespace HvGame.Game
         }
 
         /// <summary>The heat map as RGB bytes, <see cref="Cells"/> pixels, row by row from the top.</summary>
-        public static byte[] HeatMap(ViewfinderView view)
+        public static byte[] HeatMap(ViewfinderView view) => HeatMap(view, new byte[Cells.X * Cells.Y * 3]);
+
+        /// <summary><see cref="HeatMap(ViewfinderView)"/> into <paramref name="rgb"/>, which it returns: drawn every frame, so nothing is thrown away.</summary>
+        public static byte[] HeatMap(ViewfinderView view, byte[] rgb)
         {
             var (w, h) = Cells;
-            var rgb = new byte[w * h * 3];
             for (var y = 0; y < h; y++)
             {
                 for (var x = 0; x < w; x++)
@@ -229,10 +231,12 @@ namespace HvGame.Game
         /// The measured joints alone as RGBA bytes, <see cref="Cells"/> pixels: clear where they warm the picture by nothing, opaque from
         /// <see cref="JointK"/> kelvin on. It lies over the picture of the whole site, which then has the same scale (<see cref="OwnScale"/>).
         /// </summary>
-        public static byte[] Joints(ViewfinderView view)
+        public static byte[] Joints(ViewfinderView view) => Joints(view, new byte[Cells.X * Cells.Y * 4]);
+
+        /// <summary><see cref="Joints(ViewfinderView)"/> into <paramref name="rgba"/>, which it returns.</summary>
+        public static byte[] Joints(ViewfinderView view, byte[] rgba)
         {
             var (w, h) = Cells;
-            var rgba = new byte[w * h * 4];
             var none = Thermal.ViewfinderViewFor(new List<ViewfinderSpot>(), view.AmbientC, false);
             for (var y = 0; y < h; y++)
             {
