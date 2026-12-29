@@ -29,7 +29,8 @@ namespace HvGame.Game
         private SceneAtmosphere _sky = null!;
         private Material? _material;
         private MeshRenderer _cone = null!;
-        private float _seen;
+        private float _seen, _light = 1;
+        private double _gone;
 
         /// <summary>The weather it is painted for.</summary>
         internal Atmosphere Air => _air;
@@ -40,11 +41,11 @@ namespace HvGame.Game
         /// <summary>Its screen with its picture and, in an eruption, how hot each place is; null until it is painted.</summary>
         internal (Mesh Screen, Texture Picture, Texture? Heat)? Seen { get; private set; }
 
-        /// <summary>The volcano in the weather of <paramref name="sky"/>.</summary>
-        internal static VolcanoView Build(SceneAtmosphere sky, SceneLooks looks, Transform parent)
+        /// <summary>The volcano painted for the weather <paramref name="air"/>, in the light of <paramref name="sky"/>.</summary>
+        internal static VolcanoView Build(SceneAtmosphere sky, Atmosphere air, SceneLooks looks, Transform parent)
         {
             var view = SceneView.Holder("Volcano", parent).gameObject.AddComponent<VolcanoView>();
-            var air = view._air = sky.Air;
+            (view._air, view._gone) = (air, air.VolcanoGone);
             view._sky = sky;
             var mesh = Screen();
             view._made.Add(mesh);
@@ -73,6 +74,9 @@ namespace HvGame.Game
             Show();
         }
 
+        /// <summary>A storm before it (T-450): the share that its clouds hide, and the light on it as a share of what it is painted with.</summary>
+        internal void Weather(double gone, double light) => (_gone, _light) = (gone, (float)light);
+
         private void Update()
         {
             if (!Painted)
@@ -91,8 +95,8 @@ namespace HvGame.Game
         {
             if (_material != null)
             {
-                _material.SetFloat(GoneId, 1 - _seen * (float)(1 - _air.VolcanoGone));
-                _material.SetFloat(StrengthId, _sky.Share);
+                _material.SetFloat(GoneId, 1 - _seen * (float)(1 - _gone));
+                _material.SetFloat(StrengthId, _sky.Share * _light);
             }
         }
 

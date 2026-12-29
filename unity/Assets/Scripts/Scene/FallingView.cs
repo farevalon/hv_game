@@ -22,12 +22,23 @@ namespace HvGame.Game
 
         private static readonly int KindId = Shader.PropertyToID("_Kind"), ClockId = Shader.PropertyToID("_Clock"), AmountId = Shader.PropertyToID("_Amount"),
             StrengthId = Shader.PropertyToID("_Strength"), ColourId = Shader.PropertyToID("_Colour"), RoofAtId = Shader.PropertyToID("_RoofAt"),
-            RoofSizeId = Shader.PropertyToID("_RoofSize");
+            RoofSizeId = Shader.PropertyToID("_RoofSize"), FallId = Shader.PropertyToID("_Fall");
+
+        private static readonly Vector4 StormFall = new Vector4(1.9f, -9.4f, -3.1f); // the wind comes from the north
 
         private readonly List<(Material? Material, MeshFilter Filter, MeshRenderer Renderer, double PerDrop)> _layers =
             new List<(Material?, MeshFilter, MeshRenderer, double)>();
         private SceneView _view = null!;
         private float _clock = 100; // the air is full from the first picture on
+
+        /// <summary>How hard it falls while it does, 0-1: a storm's rain grows (T-450).</summary>
+        internal System.Func<double>? Strength { get; set; }
+
+        /// <summary>It goes on although a dialog is open: the question in the van.</summary>
+        internal System.Func<bool>? GoesOn { get; set; }
+
+        /// <summary>The light on the drops as a share of the day's: less below a storm's clouds.</summary>
+        internal float Light { get; set; } = 1;
 
         /// <summary>How much falls now, 0-1.</summary>
         public float Amount { get; private set; } = 1;
@@ -36,7 +47,7 @@ namespace HvGame.Game
         public int Count { get; private set; }
 
         /// <summary>What falls in a run's weather, or null.</summary>
-        internal static FallingView? Build(SceneView view, Atmosphere air, GroundRoof? roof, SceneLooks looks, Transform parent)
+        internal static FallingView? Build(SceneView view, Atmosphere air, GroundRoof? roof, SceneLooks looks, Transform parent, bool storm = false)
         {
             if (air.Falls == Falling.Nothing)
             {
@@ -54,9 +65,17 @@ namespace HvGame.Game
             {
                 falling.Layer("Flakes", 1, "#f8fafc", 1, roof, looks);
             }
+            if (storm)
+            {
+                falling.Amount = 0;
+                foreach (var (material, _, _, _) in falling._layers)
+                {
+                    material?.SetVector(FallId, StormFall);
+                }
+            }
             SceneQuality.Changed += falling.Follow;
             falling.Follow();
-            falling.Show(0, true, 1);
+            falling.Show(0, !storm, 1);
             return falling;
         }
 
@@ -64,7 +83,7 @@ namespace HvGame.Game
         public void Show(float dt, bool falls, float light)
         {
             _clock += dt;
-            Amount = Mathf.MoveTowards(Amount, falls ? 1 : 0, dt / FadeSeconds);
+            Amount = Mathf.MoveTowards(Amount, falls ? (float)(Strength?.Invoke() ?? 1) : 0, dt / FadeSeconds);
             foreach (var (material, _, renderer, _) in _layers)
             {
                 renderer.enabled = Amount > 0 && material != null;
@@ -78,7 +97,14 @@ namespace HvGame.Game
         }
 
         // A pause holds it, as it holds fire and smoke.
-        private void Update() => Show(GameRunner.Current is { Running: false } ? 0 : Time.deltaTime, !_view.Run.Game.WeatherStopped, _view.Atmosphere.Share);
+        private void Update() => Show(GameRunner.Current is { Running: false } && GoesOn?.Invoke() != true ? 0 : Time.deltaTime, !_view.Run.Game.WeatherStopped, _view.Atmosphere.Share * Light);
+
+        /// <summary>It is over, at once: behind a black view.</summary>
+        internal void Dry()
+        {
+            (Strength, Amount) = (() => 0, 0);
+            Show(0, false, 1);
+        }
 
         private void Layer(string name, int kind, string colour, double perDrop, GroundRoof? roof, SceneLooks looks)
         {

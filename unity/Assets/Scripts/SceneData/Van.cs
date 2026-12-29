@@ -82,6 +82,7 @@ namespace HvGame.SceneData
             return new Van(across ? x : z, across ? z : x, max.Y - min.Y)
             {
                 Foot = ((min.X + max.X) / 2, min.Y, (min.Z + max.Z) / 2), YawDeg = shelter.FacingDeg, HalfX = x / 2, HalfZ = z / 2,
+                Ground = new Extent(new Point3(min.X + 0.08, min.Y, min.Z + 0.08), new Point3(max.X - 0.08, max.Y, max.Z - 0.08)),
             };
         }
 
@@ -96,6 +97,9 @@ namespace HvGame.SceneData
 
         /// <inheritdoc cref="HalfX"/>
         public double HalfZ { get; private set; }
+
+        /// <summary>What darkens the ground: a little smaller than its box, as its body is rounded.</summary>
+        public Extent Ground { get; private set; } = null!;
 
         /// <summary>The mesh of each finish.</summary>
         public IReadOnlyDictionary<VanFinish, LandMesh> Meshes => _meshes;

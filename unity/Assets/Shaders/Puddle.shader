@@ -6,6 +6,7 @@ Shader "HvGame/Puddle"
     {
         [MainTexture] _BaseMap("Water in alpha", 2D) = "white" {}
         _Mirror("Share of the sky seen straight down", Float) = 0.2
+        _Amount("How far they have filled, 0-1", Float) = 1
         _Through("Share of the ground's light that comes through", Float) = 0.72
     }
 
@@ -33,6 +34,7 @@ Shader "HvGame/Puddle"
                 float4 _BaseMap_ST;
                 float _Mirror;
                 float _Through;
+                float _Amount;
             CBUFFER_END
 
             struct Attributes
@@ -63,7 +65,7 @@ Shader "HvGame/Puddle"
 
             half4 Fragment(Varyings input) : SV_Target
             {
-                float water = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a;
+                float water = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _Amount;
                 float3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 float rim = 4.0 * water * (1.0 - water); // its thin edge is lighter
                 float mirrored = _Mirror + (1.0 - _Mirror) * pow(1.0 - saturate(view.y), 5.0);

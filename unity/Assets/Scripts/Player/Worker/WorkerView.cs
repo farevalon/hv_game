@@ -287,7 +287,7 @@ namespace HvGame.Game
                     Tool.transform.localScale = Vector3.one * (float)WorkerPose.ToolSize(_swap.Low) / Tool.transform.parent.lossyScale.x;
                 }
             }
-            Hand.Show(_view.View == ViewMode.First && !_game.Dying, _speed, moveDt, _swap.Low, _view.Player.Eye!.fieldOfView);
+            Hand.Show(_view.View == ViewMode.First && !_view.Hidden && !_game.Dying, _speed, moveDt, _swap.Low, _view.Player.Eye!.fieldOfView);
         }
 
         // The steps since the last frame, in the worker's own directions.

@@ -29,6 +29,9 @@ namespace HvGame.Game
         /// <summary>The asset of the volcano on the horizon.</summary>
         public const string VolcanoResource = "Scene/Volcano";
 
+        /// <summary>The asset of the lines of lightning between clouds.</summary>
+        public const string LightningResource = "Scene/Lightning";
+
         /// <summary>The assets of the thermographic camera's picture: what is solid, and what one looks through.</summary>
         public const string HeatResource = "Scene/Heat", HeatSeeThroughResource = "Scene/HeatSeeThrough";
 
@@ -87,6 +90,9 @@ namespace HvGame.Game
             }
             _surfaces.Dispose();
         }
+
+        /// <summary>How wet the ground is, as a share of the weather's look (<see cref="SceneSurfaces.Soak"/>).</summary>
+        public void Soak(double share) => _surfaces.Soak(share);
 
         /// <summary>The material of a look, or null (with an error in the log) if its asset is missing.</summary>
         public Material? For(string look)

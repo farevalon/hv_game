@@ -170,6 +170,10 @@ namespace HvGame.Game
             Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Layout.AreaM, axes: plan.Axes, obstacles: plan.Scene?.Obstacles());
             View = PlayerView.Attach(Player); // third person with v1's worker by default, V toggles (T-265)
             Scene?.Effects.Follow(View);
+            if (Scene != null && Scene.Storm != null)
+            {
+                Scene.Storm.Follow(View);
+            }
             if (plan.Scene != null)
             {
                 Player.Eye.fieldOfView = SceneFovDeg;

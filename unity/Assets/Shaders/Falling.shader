@@ -10,6 +10,7 @@ Shader "HvGame/Falling"
         _Clock("Seconds", Float) = 0
         _Amount("How much falls, 0-1", Float) = 1
         _Strength("Share of the light", Float) = 1
+        _Fall("The way of the rain in a second", Vector) = (0.9, -9, 1.3, 0)
         _RoofAt("Roof: middle x and z, cosine and sine (the pool's axes)", Vector) = (0, 0, 1, 0)
         _RoofSize("Roof: half width, half depth, height", Vector) = (0, 0, 0, 0)
     }
@@ -34,6 +35,7 @@ Shader "HvGame/Falling"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Colour;
+                float4 _Fall;
                 float4 _RoofAt;
                 float4 _RoofSize;
                 float _Kind;
@@ -91,7 +93,7 @@ Shader "HvGame/Falling"
             float3 Rain(Attributes input, float3 eye, out float seen)
             {
                 const float3 box = float3(16.0, 9.0, 16.0);
-                const float3 fall = float3(0.9, -9.0, 1.3);
+                float3 fall = _Fall.xyz;
                 float3 p = input.place.xyz * box + fall * (0.86 + 0.28 * input.own.x) * _Clock;
                 p.xz = Around(p.xz, eye.xz, box.xz);
                 p.y = Wrapped(p, box).y;

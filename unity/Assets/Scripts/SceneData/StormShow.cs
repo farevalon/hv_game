@@ -196,6 +196,42 @@ namespace HvGame.SceneData
             Between(12, (52, 14), (81, 18)),
         };
 
+        /// <summary>
+        /// The lines as strips of the unit sphere: the corners are directions, the picture's place holds -1 to 1 across the strip and how strong it is there. Thin at
+        /// the ends, the branches thinner. Empty without a line.
+        /// </summary>
+        public LandMesh Ribbons()
+        {
+            const double half = 0.55; // degrees: the soft shine; the core is a tenth of it
+            var mesh = new LandMesh();
+            for (var n = 0; n < Lines.Count; n++)
+            {
+                var points = Lines[n].Select(p => LandMesh.Of(Towards(p.AzimuthDeg, p.UpDeg))).ToList();
+                for (var i = 0; i < points.Count; i++)
+                {
+                    var along = points[Math.Min(i + 1, points.Count - 1)] - points[Math.Max(i - 1, 0)];
+                    var side = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(points[i], along)) * (float)(half * Math.PI / 180 * (n == 0 ? 1 : 0.6));
+                    var t = i / (points.Count - 1.0);
+                    var share = (n == 0 ? 1 : 0.55) * SkyPicture.Smooth(0, 0.12, t) * (n == 0 ? 1 - SkyPicture.Smooth(0.8, 1, t) : 1 - t);
+                    var left = mesh.Corner(points[i] - side, -points[i], new System.Numerics.Vector2(-1, (float)share));
+                    var right = mesh.Corner(points[i] + side, -points[i], new System.Numerics.Vector2(1, (float)share));
+                    if (i > 0)
+                    {
+                        mesh.Triangle(left - 2, right - 2, right);
+                        mesh.Triangle(left - 2, right, left);
+                    }
+                }
+            }
+            return mesh;
+        }
+
+        /// <summary>The unit vector to an azimuth (from north to east) and elevation, degrees, in the pool's axes.</summary>
+        public static Point3 Towards(double azimuthDeg, double upDeg)
+        {
+            var (azimuth, up) = (azimuthDeg * Math.PI / 180, upDeg * Math.PI / 180);
+            return new Point3(Math.Sin(azimuth) * Math.Cos(up), Math.Sin(up), -Math.Cos(azimuth) * Math.Cos(up));
+        }
+
         /// <summary>The place of lightning number <paramref name="n"/>.</summary>
         public static StormStrike Of(int n) => All[Math.Max(n, 0) % All.Count];
 

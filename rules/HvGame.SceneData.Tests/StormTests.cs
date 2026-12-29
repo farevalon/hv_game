@@ -54,6 +54,29 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>The drawn strips lie on the unit sphere, stay in the clouds and fade at their ends.</summary>
+        [Test]
+        public void TheLinesOfLightningAreThinStrips()
+        {
+            foreach (var strike in StormStrike.All)
+            {
+                var strips = strike.Ribbons();
+                Assert.That(strips.Points, Has.Count.EqualTo(2 * strike.Lines.Sum(l => l.Count)));
+                Assert.That(strips.Triangles, Has.Count.EqualTo(6 * strike.Lines.Sum(l => l.Count - 1)));
+                if (strike.Lines.Count == 0)
+                {
+                    continue; // a glow only
+                }
+                Assert.That(strips.Points.Select(p => (double)p.Length()), Is.All.InRange(0.999, 1.001));
+                Assert.That(strips.Points.Select(p => Math.Asin(p.Y) * 180 / Math.PI), Is.All.GreaterThan(StormStrike.LowestDeg - 0.6));
+                Assert.That(strips.Uvs.Select(uv => uv.Y), Is.All.InRange(0, 1));
+                Assert.That((strips.Uvs[0].Y, strips.Uvs.Max(uv => uv.Y)), Is.EqualTo((0f, 1f)));
+                var way = StormStrike.Towards(strike.AzimuthDeg, strike.UpDeg);
+                var middle = System.Numerics.Vector3.Normalize(strips.Points.Aggregate((a, b) => a + b));
+                Assert.That(System.Numerics.Vector3.Dot(middle, LandMesh.Of(new Point3(way.X, way.Y, -way.Z))), Is.GreaterThan(0.97), "in Unity's axes");
+            }
+        }
+
         /// <summary>
         /// WCAG 2.3.1 counts a change of a tenth of the full brightness: on this version's curve too the clouds stay below it everywhere in
         /// the storm's sky (<see cref="CloudShare"/> goes into the count of all lights), and are yet clearly lighter than before.

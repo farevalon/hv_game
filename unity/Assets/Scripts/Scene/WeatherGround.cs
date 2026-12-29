@@ -19,13 +19,14 @@ namespace HvGame.Game
         private const double LiftM = 0.001;
         private const int Below = 20; // before the shade at the foot of equipment, which lies on snow too
 
-        private static readonly int Mirror = Shader.PropertyToID("_Mirror");
+        private static readonly int Mirror = Shader.PropertyToID("_Mirror"), Amount = Shader.PropertyToID("_Amount");
 
         private readonly Atmosphere _air;
         private readonly SceneLooks _looks;
         private readonly IReadOnlyList<Point2> _clear;
         private readonly GroundRoof? _roof;
         private readonly Dictionary<GroundKind, ShapeMesh> _skins = new Dictionary<GroundKind, ShapeMesh>();
+        private readonly List<Material> _puddles = new List<Material>();
         private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
 
         /// <summary>The ground of a run; <paramref name="clear"/> are the places kept free of snow.</summary>
@@ -89,6 +90,18 @@ namespace HvGame.Game
             }
         }
 
+        /// <summary>How far the puddles of a coming storm have filled (T-450): 0 none, 1 as in the look of the weather.</summary>
+        public void Soak(double share)
+        {
+            foreach (var puddle in _puddles)
+            {
+                if (puddle != null)
+                {
+                    puddle.SetFloat(Amount, (float)share);
+                }
+            }
+        }
+
         /// <summary>The snow on the land outside for a share of it, or null on a day without snow.</summary>
         public Material? OnLand(GroundKind kind)
         {
@@ -124,6 +137,7 @@ namespace HvGame.Game
             if (material != null)
             {
                 material.SetFloat(Mirror, (float)_air.Mirror);
+                _puddles.Add(material);
             }
             return material;
         }

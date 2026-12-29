@@ -44,6 +44,7 @@ namespace HvGame.Game
         private readonly Func<string, string, Action<Material>, Material?> _copy;
 
         private readonly Atmosphere? _air;
+        private double _soaked = 1; // how far the ground has the wetness of _air
 
         /// <summary>Makes materials with <paramref name="copy"/>: a name, the asset, and what to set. <paramref name="air"/> is the weather.</summary>
         public SceneSurfaces(Func<string, string, Action<Material>, Material?> copy, Atmosphere? air = null)
@@ -84,7 +85,7 @@ namespace HvGame.Game
         /// <summary>The material of a lit look in <paramref name="colour"/> (sRGB).</summary>
         public Material? Lit(string name, SceneLook look, Color colour) => _copy(name, Resource(look, SceneQuality.Current), material =>
         {
-            material.color = _air != null && GroundOf(look.Surface) is { } ground ? Tinted(colour, GroundLook.Tint(_air, ground)) : colour;
+            material.color = colour;
             if (look.Emission != null)
             {
                 material.SetColor(Emission, SceneLooks.Colour(look.Emission).linear); // an HDR property: Unity does not convert it
@@ -101,10 +102,26 @@ namespace HvGame.Game
             {
                 Texture(material, look, textures);
             }
-            var made = new Made(material, look);
+            var made = new Made(material, look, colour);
             _made.Add(made);
             Set(made);
         });
+
+        /// <summary>How far the rain of a coming storm has soaked the ground (T-450): 0 dry, 1 as wet as in the look of the weather.</summary>
+        public void Soak(double share)
+        {
+            if (_soaked != share)
+            {
+                _soaked = share;
+                foreach (var made in _made)
+                {
+                    if (made.Material != null && GroundOf(made.Look.Surface) != null)
+                    {
+                        Set(made);
+                    }
+                }
+            }
+        }
 
         /// <summary>The fence: painted wires that one sees through. Its smaller pictures are denser, so that it stays a grey veil in the distance.</summary>
         public Material? Fence(string name, SceneLook look, Color colour) => _copy(name, SceneLooks.TranslucentResource, material =>
@@ -288,15 +305,24 @@ namespace HvGame.Game
             }
             Use("_NORMALMAP", resource == Relief || resource == Gloss || resource == ShiningRelief);
             Use("_METALLICSPECGLOSSMAP", resource == Gloss);
-            // With the map the number only scales it.
-            material.SetFloat(Smoothness, resource == Gloss ? 1 : (float)(1 - Wetted(look, look.Roughness ?? 1)));
+            if (_air != null && GroundOf(look.Surface) is { } ground)
+            {
+                var wet = GroundLook.Tint(_air, ground);
+                float Part(double tint) => (float)(1 + (tint - 1) * _soaked);
+                material.color = Tinted(made.Colour, new Point3(Part(wet.X), Part(wet.Y), Part(wet.Z)));
+            }
+            // With the map, which is painted wet, the number only scales it.
+            var (dry, now) = (1 - (look.Roughness ?? 1), 1 - Wetted(look, look.Roughness ?? 1));
+            var soaked = dry + (now - dry) * _soaked;
+            material.SetFloat(Smoothness, (float)(resource != Gloss ? soaked : now > 0 ? soaked / now : 1));
             material.SetFloat(Metallic, (float)(look.Metallic ?? 0));
         }
 
         private readonly struct Made
         {
-            public Made(Material material, SceneLook look)
+            public Made(Material material, SceneLook look, Color colour)
             {
+                Colour = colour;
                 Material = material;
                 Look = look;
             }
@@ -304,6 +330,9 @@ namespace HvGame.Game
             public Material Material { get; }
 
             public SceneLook Look { get; }
+
+            /// <summary>Its colour when it is dry.</summary>
+            public Color Colour { get; }
         }
     }
 }

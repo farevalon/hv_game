@@ -174,13 +174,7 @@ namespace HvGame.Game
 
         private MeshRenderer Draw(string name, LandMesh shape, Material? material)
         {
-            static Vector3 Of(System.Numerics.Vector3 p) => new Vector3(p.X, p.Y, p.Z);
-            var mesh = new Mesh { name = name, indexFormat = shape.Points.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            mesh.SetVertices(shape.Points.Select(Of).ToList());
-            mesh.SetNormals(shape.Normals.Select(Of).ToList());
-            mesh.SetUVs(0, shape.Uvs.Select(uv => new Vector2(uv.X, uv.Y)).ToList());
-            mesh.SetTriangles(shape.Triangles, 0);
-            mesh.RecalculateBounds();
+            var mesh = SceneView.ToMesh(name, shape);
             _made.Add(mesh);
             var renderer = SceneView.Renderer(name, transform, mesh);
             renderer.sharedMaterial = material;

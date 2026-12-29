@@ -279,6 +279,7 @@ OWN_MATERIALS = {
     "Letters": "Display",
     "Sky": "Sky",
     "Falling": "Falling",
+    "Lightning": "Lightning",
     "Puddle": "Puddle",
     "Volcano": "Volcano",
     "Heat": "Heat",

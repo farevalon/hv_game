@@ -58,6 +58,9 @@ namespace HvGame.Game
         /// <summary>The rain or snow in the air, or null.</summary>
         public FallingView? Falling { get; private set; }
 
+        /// <summary>The thunderstorm with the van, or null in a run without one.</summary>
+        public StormView? Storm { get; private set; }
+
         /// <summary>The yellow line on the ground.</summary>
         public GameObject RouteLine { get; private set; } = null!;
 
@@ -109,7 +112,8 @@ namespace HvGame.Game
         private void Make(SceneRun run)
         {
             Run = run;
-            var air = SceneData.Atmosphere.Of(run.Game.Weather?.Id, run.File.Light);
+            var air = SceneData.Atmosphere.Of(run.Game.Weather?.Id, run.File.Light); // of a storm: the look after it
+            var storm = run.Game.StormPhase is { } phase && phase != "passed";
             var roof = GroundRoof.Of(run.Stations);
             _looks = new SceneLooks(run.File, air);
             _ground = new WeatherGround(air, _looks, WeatherGround.ClearSpots(run), roof);
@@ -148,10 +152,23 @@ namespace HvGame.Game
             }
             Heat.AddLiving(Effects, run.Stations.Count); // the kiosk's smoke came with its station
             WriteSigns();
-            Atmosphere = SceneAtmosphere.Build(air, run, _looks, transform);
-            Heat.Volcano = Volcano = VolcanoView.Build(Atmosphere, _looks, transform);
+            Atmosphere = SceneAtmosphere.Build(storm ? SceneData.Atmosphere.Storm("distant", run.File.Light) : air, run, _looks, transform);
+            Heat.Volcano = Volcano = VolcanoView.Build(Atmosphere, air, _looks, transform);
             _ground.Draw(transform);
-            Falling = FallingView.Build(this, air, roof, _looks, transform);
+            Falling = FallingView.Build(this, storm ? SceneData.Atmosphere.Storm("near", run.File.Light) : air, roof, _looks, transform, storm);
+            if (run.Game.Shelter is { } shelter)
+            {
+                var body = SceneBody.Of(shelter);
+                Place(Add(body, SceneAiming.Of(body, null), site));
+                Storm = StormView.Build(this, shelter, _looks, transform);
+            }
+        }
+
+        /// <summary>How wet the ground is, as a share of the weather's look (T-450).</summary>
+        internal void Soak(double share)
+        {
+            _looks.Soak(share);
+            _ground.Soak(share);
         }
 
         internal static Transform Holder(string name, Transform parent)
@@ -237,6 +254,18 @@ namespace HvGame.Game
             var mesh = new Mesh { name = name };
             Fill(mesh, shape);
             mesh.RecalculateTangents(); // for the normal maps
+            return mesh;
+        }
+
+        internal static Mesh ToMesh(string name, LandMesh shape)
+        {
+            static Vector3 Of(System.Numerics.Vector3 p) => new Vector3(p.X, p.Y, p.Z);
+            var mesh = new Mesh { name = name, indexFormat = shape.Points.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            mesh.SetVertices(shape.Points.Select(Of).ToList());
+            mesh.SetNormals(shape.Normals.Select(Of).ToList());
+            mesh.SetUVs(0, shape.Uvs.Select(uv => new Vector2(uv.X, uv.Y)).ToList());
+            mesh.SetTriangles(shape.Triangles, 0);
+            mesh.RecalculateBounds();
             return mesh;
         }
 

@@ -22,22 +22,29 @@ namespace HvGame.Game
 
         private static readonly int ToneMapped = Shader.PropertyToID("_HvToneMapped");
 
-        // Painting takes a thread half a second; runs in the same weather share the picture.
-        private static (string Name, Task<byte[]> Task)? _painting;
+        /// <summary>How much more light arrives at the peak of a lightning: just to be felt on the ground, far below a flash.</summary>
+        public const float AmbientLift = 0.06f, MirrorLift = 0.18f;
 
-        private static readonly int Strength = Shader.PropertyToID("_Strength");
-        private static (string Name, int Side, Task<IReadOnlyList<float[]>> Task)? _mirroring;
+        private static readonly int Strength = Shader.PropertyToID("_Strength"), NearSky = Shader.PropertyToID("_NearSky"), NearId = Shader.PropertyToID("_Near"),
+            Flash = Shader.PropertyToID("_Flash"), Towards = Shader.PropertyToID("_Towards"),
+            Most = Shader.PropertyToID("_Most");
+
+        // By weather: runs in the same one share what was painted.
+        private static readonly Dictionary<string, Painting> Kept = new Dictionary<string, Painting>();
 
         private readonly List<Object> _made = new List<Object>();
+        private readonly Dictionary<string, Texture2D> _skies = new Dictionary<string, Texture2D>();
+        private readonly Dictionary<string, Cubemap> _mirrors = new Dictionary<string, Cubemap>();
         private Material? _sky;
-        private Texture2D? _panorama;
-        private Cubemap? _mirror;
-        private SkyPicture _picture = null!;
-        private SphericalHarmonicsL2 _ambient;
+        private SphericalHarmonicsL2 _ambient, _nearAmbient;
         private double _outage = -1;
         private Light _sun = null!;
-        private Atmosphere? _shown; // whose sky is seen
-        private Task? _mirrored; // the pictures in _mirror
+        private Atmosphere? _shown, _mirrored; // whose sky is seen, and mirrored
+        private Atmosphere? _near, _after; // of a storm that comes
+        private readonly HashSet<Task> _failed = new HashSet<Task>();
+        private bool _prepared; // the light of the near storm is known
+        private float _nearShare = 1; // the light of the near storm's sky as a share of the far one's
+        private (float Near, float Light) _storm;
         private Camera? _camera;
 
         /// <summary>The weather that is shown.</summary>
@@ -47,10 +54,13 @@ namespace HvGame.Game
         public Light Sun => _sun;
 
         /// <summary>The sky has its picture.</summary>
-        public bool Painted => _panorama != null;
+        public bool Painted => _shown != null;
 
         /// <summary>What metal and gloss mirror is there.</summary>
-        public bool Mirrors => _mirror != null && _mirror.width == SceneQuality.Current.Reflections;
+        public bool Mirrors => _mirrored != null && _mirrors.TryGetValue(_mirrored.Name, out var mirror) && mirror.width == SceneQuality.Current.Reflections;
+
+        /// <summary>The skies of a storm that comes are painted too.</summary>
+        public bool Ready => _near == null || (_skies.ContainsKey(_near.Name) && _skies.ContainsKey(_after!.Name));
 
         /// <summary>The section is dark after an outage.</summary>
         public bool Dark => _outage >= 0;
@@ -64,6 +74,15 @@ namespace HvGame.Game
             made._sun.type = LightType.Directional;
             made._sun.shadowStrength = 1;
             made.Rims(run, looks);
+            var light = run.File.Light;
+            if (run.Game.StormPhase is { } phase && phase != "passed")
+            {
+                (made._near, made._after) = (Atmosphere.Storm("near", light), Atmosphere.Storm("passed", light));
+            }
+            foreach (var other in Kept.Where(k => k.Value.Failed || (k.Key != air.Name && k.Key != made._near?.Name && k.Key != made._after?.Name)).Select(k => k.Key).ToList())
+            {
+                Kept.Remove(other);
+            }
             made.Use(air);
             SceneQuality.Changed += made.Follow;
             return made;
@@ -73,22 +92,60 @@ namespace HvGame.Game
         public void Use(Atmosphere air)
         {
             Air = air;
-            var picture = _picture = new SkyPicture(air);
             _sun.color = Of(air.Sun);
             _sun.transform.rotation = Quaternion.LookRotation(-SceneView.ToUnity(SceneAxes.Point(air.ToSun)));
             RenderSettings.sun = _sun;
             RenderSettings.ambientMode = AmbientMode.Custom;
-            _ambient = Probe(picture);
+            _ambient = Probe(For(air).Ambient.GetAwaiter().GetResult().Probe);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = (float)air.HazeFromM;
             RenderSettings.fogEndDistance = (float)air.HazeFullM;
-            if (_painting is not { } painting || painting.Name != air.Name || painting.Task.IsFaulted)
-            {
-                _painting = (air.Name, Task.Run(() => picture.Paint()));
-            }
+            _storm = (0, 0);
             Follow();
+            ShowSky(false); // at once, if it is there
+            ShowMirror(false);
             Lighten();
+        }
+
+        /// <summary>
+        /// A storm (T-450) between the far one's look (<paramref name="near"/> 0) and the near one's (1), with lightning of the brightness <paramref name="light"/>
+        /// in the clouds at <paramref name="towards"/>, a unit vector in the pool's axes. Before <see cref="Ready"/> it stays far.
+        /// </summary>
+        public void Darken(double near, double light, Point3 towards)
+        {
+            if (_near == null || Air == _after)
+            {
+                return;
+            }
+            var now = (Ready ? (float)near : 0, (float)light);
+            if (now == _storm)
+            {
+                return;
+            }
+            if (!_prepared && Ready)
+            {
+                _prepared = true;
+                static double Grey(Point3 up) => 0.2126 * up.X + 0.7152 * up.Y + 0.0722 * up.Z;
+                var (probe, up) = For(_near).Ambient.GetAwaiter().GetResult();
+                _nearAmbient = Probe(probe);
+                _nearShare = (float)(Grey(up) / Grey(For(Air).Ambient.GetAwaiter().GetResult().Up));
+            }
+            _storm = now;
+            if (_sky != null)
+            {
+                _sky.SetVector(Towards, SceneView.ToUnity(SceneAxes.Point(towards)));
+            }
+            Lighten();
+        }
+
+        /// <summary>The storm has passed: the clearing sky, at once.</summary>
+        public void Clear()
+        {
+            if (_after != null)
+            {
+                Use(_after);
+            }
         }
 
         /// <summary>Darkens the section after an outage, once and slowly (<see cref="OutageLight"/>).</summary>
@@ -106,7 +163,7 @@ namespace HvGame.Game
         {
             _camera = camera;
             camera.clearFlags = Painted ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
-            camera.backgroundColor = Behind(Air.Haze, Share);
+            camera.backgroundColor = RenderSettings.fogColor;
             camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             Shader.SetGlobalFloat(ToneMapped, 1);
         }
@@ -114,28 +171,77 @@ namespace HvGame.Game
         /// <summary>Waits for the pictures of the sky and shows them; the game waits in <see cref="Update"/>.</summary>
         public void Finish()
         {
-            ShowSky();
-            ShowMirror();
+            foreach (var air in Awaited)
+            {
+                TakeSky(air, true);
+            }
+            ShowSky(true);
+            ShowMirror(true);
         }
+
+        private IEnumerable<Atmosphere> Awaited => new[] { Air, _near, _after }.OfType<Atmosphere>();
 
         /// <summary>The share of the daylight that is left: 1, less after an outage.</summary>
         public float Share => Dark ? (float)OutageLight.At(_outage) : 1;
 
-        private void ShowSky()
+        private static Painting For(Atmosphere air)
         {
-            if (_shown == Air)
+            if (!Kept.TryGetValue(air.Name, out var painting))
             {
-                return;
+                painting = Kept[air.Name] = new Painting(air);
             }
-            _shown = Air;
-            byte[] pixels;
+            return painting;
+        }
+
+        // The result of a thread, or null while it is not there or if it failed.
+        private T? Take<T>(Task<T> task, bool wait, string what)
+            where T : class
+        {
+            if ((!wait && !task.IsCompleted) || _failed.Contains(task))
+            {
+                return null;
+            }
             try
             {
-                pixels = _painting!.Value.Task.GetAwaiter().GetResult();
+                return task.GetAwaiter().GetResult();
             }
             catch (System.Exception error)
             {
-                Debug.LogError($"[Scene] the picture of the sky failed: {error.Message}");
+                _failed.Add(task);
+                Debug.LogError($"[Scene] {what} failed: {error.Message}");
+                return null;
+            }
+        }
+
+        // The sky of a weather on the graphics card; true if this took a picture there now.
+        private bool TakeSky(Atmosphere air, bool wait)
+        {
+            if (_skies.ContainsKey(air.Name) || Take(For(air).Sky, wait, "the picture of the sky") is not { } pixels)
+            {
+                return false;
+            }
+            var panorama = new Texture2D(SkyPicture.Width, SkyPicture.Height, TextureFormat.RGBA32, false)
+            {
+                name = $"Sky {air.Name}",
+                wrapModeU = TextureWrapMode.Repeat,
+                wrapModeV = TextureWrapMode.Clamp,
+            };
+            panorama.SetPixelData(pixels, 0);
+            panorama.Apply(false, true);
+            _made.Add(panorama);
+            _skies[air.Name] = panorama;
+            if (air == _near && _sky != null)
+            {
+                _sky.SetTexture(NearSky, panorama);
+            }
+            return true;
+        }
+
+        private void ShowSky(bool wait)
+        {
+            TakeSky(Air, wait);
+            if (_shown == Air || !_skies.TryGetValue(Air.Name, out var panorama))
+            {
                 return;
             }
             if (_sky == null)
@@ -144,24 +250,19 @@ namespace HvGame.Game
                 if (asset == null)
                 {
                     Debug.LogError($"[Scene] material Resources/{SkyResource} is missing: the sky stays plain");
+                    _shown = Air;
                     return;
                 }
                 _sky = new Material(asset) { name = "Sky" };
+                _sky.SetFloat(Most, (float)StormShow.CloudLight);
                 _made.Add(_sky);
-            }
-            if (_panorama == null)
-            {
-                _panorama = new Texture2D(SkyPicture.Width, SkyPicture.Height, TextureFormat.RGBA32, false)
+                if (_near != null && _skies.TryGetValue(_near.Name, out var near))
                 {
-                    name = "Sky",
-                    wrapModeU = TextureWrapMode.Repeat,
-                    wrapModeV = TextureWrapMode.Clamp,
-                };
-                _made.Add(_panorama);
+                    _sky.SetTexture(NearSky, near);
+                }
             }
-            _panorama.SetPixelData(pixels, 0);
-            _panorama.Apply(false, false);
-            _sky.mainTexture = _panorama;
+            _shown = Air;
+            _sky.mainTexture = panorama;
             RenderSettings.skybox = _sky;
             Lighten();
             if (_camera != null)
@@ -170,69 +271,70 @@ namespace HvGame.Game
             }
         }
 
-        // Paints what surfaces mirror, unless a run in the same weather and quality did.
-        private void Mirror()
+        // What surfaces mirror in a weather, on the graphics card.
+        private bool TakeMirror(Atmosphere air, bool wait)
         {
             var side = SceneQuality.Current.Reflections;
-            if (_mirroring is not { } mirroring || mirroring.Name != Air.Name || mirroring.Side != side || mirroring.Task.IsFaulted)
+            if ((_mirrors.TryGetValue(air.Name, out var there) && there.width == side)
+                || Take(For(air).Mirrored(side), wait, "what surfaces mirror") is not { } levels)
             {
-                var picture = _picture;
-                _mirroring = (Air.Name, side, Task.Run(() => SkyMirror.Paint(picture, side)));
+                return false;
             }
-        }
-
-        private void ShowMirror()
-        {
-            var (_, side, task) = _mirroring!.Value;
-            if (_mirrored == task)
+            if (there != null)
             {
-                return;
+                _made.Remove(there);
+                SiteBuilder.DestroyNow(there);
             }
-            _mirrored = task;
-            IReadOnlyList<float[]> levels;
-            try
-            {
-                levels = task.GetAwaiter().GetResult();
-            }
-            catch (System.Exception error)
-            {
-                Debug.LogError($"[Scene] what surfaces mirror failed: {error.Message}");
-                return;
-            }
-            if (_mirror == null || _mirror.width != side)
-            {
-                if (_mirror != null)
-                {
-                    _made.Remove(_mirror);
-                    SiteBuilder.DestroyNow(_mirror);
-                }
-                _mirror = new Cubemap(side, TextureFormat.RGBAHalf, true) { name = "Mirrored sky", filterMode = FilterMode.Trilinear };
-                _made.Add(_mirror);
-            }
+            var mirror = new Cubemap(side, TextureFormat.RGBAHalf, true) { name = $"Mirrored sky {air.Name}", filterMode = FilterMode.Trilinear };
             for (var level = 0; level < levels.Count; level++)
             {
                 var pixels = System.Array.ConvertAll(levels[level], Mathf.FloatToHalf);
                 for (var face = 0; face < 6; face++)
                 {
-                    _mirror.SetPixelData(pixels, level, (CubemapFace)face, face * pixels.Length / 6);
+                    mirror.SetPixelData(pixels, level, (CubemapFace)face, face * pixels.Length / 6);
                 }
             }
-            _mirror.Apply(false, false);
-            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
-            RenderSettings.customReflectionTexture = _mirror;
+            mirror.Apply(false, true);
+            _made.Add(mirror);
+            _mirrors[air.Name] = mirror;
+            if (_mirrored == air)
+            {
+                _mirrored = null; // it is another picture now
+            }
+            return true;
+        }
+
+        private void ShowMirror(bool wait)
+        {
+            TakeMirror(Air, wait);
+            if (_mirrored != Air && _mirrors.TryGetValue(Air.Name, out var mirror))
+            {
+                _mirrored = Air;
+                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture = mirror;
+            }
         }
 
         // All the light of the sky and the sun, less after an outage. Lamps, fire and signs keep theirs.
+        // A lightning changes only the clouds and, hardly to be seen, the light of the sky.
         private void Lighten()
         {
             var share = Share;
-            _sun.intensity = (float)Air.SunStrength * share;
-            RenderSettings.ambientProbe = _ambient * share;
-            RenderSettings.reflectionIntensity = share;
-            RenderSettings.fogColor = Behind(Air.Haze, share); // with the sky, so that the horizon stays closed
+            var (near, light) = _storm;
+            float Between(double far, double close) => Mathf.Lerp((float)far, (float)close, near);
+            var there = near > 0 ? _near! : Air;
+            _sun.color = Color.Lerp(Of(Air.Sun).linear, Of(there.Sun).linear, near).gamma;
+            _sun.intensity = Between(Air.SunStrength, there.SunStrength) * share;
+            RenderSettings.ambientProbe = (near > 0 ? _ambient * (1 - near) + _nearAmbient * near : _ambient) * (share * (1 + AmbientLift * light));
+            RenderSettings.reflectionIntensity = Mathf.Min(share * Between(1, _nearShare) * (1 + MirrorLift * light), 1);
+            RenderSettings.fogStartDistance = Between(Air.HazeFromM, there.HazeFromM);
+            RenderSettings.fogEndDistance = Between(Air.HazeFullM, there.HazeFullM);
+            RenderSettings.fogColor = Behind(Air.Haze, there.Haze, near, share); // with the sky, so that the horizon stays closed
             if (_sky != null)
             {
                 _sky.SetFloat(Strength, share);
+                _sky.SetFloat(NearId, near);
+                _sky.SetFloat(Flash, light);
             }
             if (_camera != null)
             {
@@ -242,13 +344,17 @@ namespace HvGame.Game
 
         private void Update()
         {
-            if (_painting!.Value.Task.IsCompleted)
+            ShowSky(false);
+            ShowMirror(false);
+            var waits = (_shown != Air && !_failed.Contains(For(Air).Sky)) || (_mirrored != Air && !_failed.Contains(For(Air).Mirrored(SceneQuality.Current.Reflections)));
+            foreach (var air in Awaited) // the pictures of a storm that comes: one a frame
             {
-                ShowSky();
-            }
-            if (_mirroring!.Value.Task.IsCompleted)
-            {
-                ShowMirror();
+                if (TakeSky(air, false) || (air != _near && TakeMirror(air, false)))
+                {
+                    waits = true;
+                    break;
+                }
+                waits |= !_failed.Contains(For(air).Sky) && (!_skies.ContainsKey(air.Name) || (air != _near && !_mirrors.ContainsKey(air.Name)));
             }
             var changing = Dark && _outage < OutageLight.Seconds;
             if (changing)
@@ -256,7 +362,7 @@ namespace HvGame.Game
                 _outage += Time.deltaTime;
                 Lighten();
             }
-            enabled = changing || _shown != Air || _mirrored != _mirroring.Value.Task;
+            enabled = changing || waits;
         }
 
         private void Follow()
@@ -264,7 +370,14 @@ namespace HvGame.Game
             if (_sun != null)
             {
                 _sun.shadows = SceneQuality.Current.Shadows && Air.Shadows ? LightShadows.Soft : LightShadows.None;
-                Mirror();
+                foreach (var air in Awaited.Where(a => a != _near))
+                {
+                    _ = For(air).Mirrored(SceneQuality.Current.Reflections);
+                }
+                if (_near != null)
+                {
+                    _ = For(_near);
+                }
                 enabled = true; // Update waits for the pictures
             }
         }
@@ -280,7 +393,8 @@ namespace HvGame.Game
 
         private void Rims(SceneRun run, SceneLooks looks)
         {
-            var rims = ContactRim.Mesh(run.Site.Obstacles().Values.Concat(run.Stations.SelectMany(s => s.Obstacles().Values)));
+            var rims = ContactRim.Mesh(run.Site.Obstacles().Values.Concat(run.Stations.SelectMany(s => s.Obstacles().Values))
+                .Concat(run.Game.Shelter is { } van ? new[] { Van.Of(van).Ground } : new Extent[0]));
             var mesh = new Mesh { name = "Contact shade" };
             mesh.SetVertices(rims.Points.Select(p => new Vector3(p.X, p.Y, p.Z)).ToList());
             mesh.SetNormals(rims.Normals.Select(p => new Vector3(p.X, p.Y, p.Z)).ToList());
@@ -300,9 +414,9 @@ namespace HvGame.Game
         }
 
         // Unity's probe: the even part first, then y, z and x of its own axes. Its values are linear.
-        private static SphericalHarmonicsL2 Probe(SkyPicture picture)
+        private static SphericalHarmonicsL2 Probe((Point3 Even, Point3 X, Point3 Y, Point3 Z) painted)
         {
-            var (even, x, y, z) = picture.AmbientProbe();
+            var (even, x, y, z) = painted;
             var probe = new SphericalHarmonicsL2();
             void Set(int coefficient, Point3 value, float sign)
             {
@@ -319,12 +433,46 @@ namespace HvGame.Game
 
         private static Color Of(Point3 colour) => new Color((float)colour.X, (float)colour.Y, (float)colour.Z);
 
-        // The light that is shown as a colour; Unity makes these settings linear again.
-        private static Color Behind(Point3 seen, float share)
+        // The light that is shown as a colour, or as something between two; Unity makes these settings linear again.
+        private static Color Behind(Point3 far, Point3 near, float t, float share)
         {
-            var linear = Of(seen).linear;
-            var light = ToneMap.Light(new Point3(linear.r, linear.g, linear.b));
-            return (Of(light) * share).gamma;
+            static Color Light(Point3 seen)
+            {
+                var linear = Of(seen).linear;
+                return Of(ToneMap.Light(new Point3(linear.r, linear.g, linear.b)));
+            }
+            return (Color.Lerp(Light(far), Light(near), t) * share).gamma;
+        }
+
+        // What threads paint of one weather; each takes about half a second.
+        private sealed class Painting
+        {
+            private readonly SkyPicture _picture;
+            private (int Side, Task<IReadOnlyList<float[]>> Task)? _mirror;
+
+            public Painting(Atmosphere air)
+            {
+                var picture = _picture = new SkyPicture(air);
+                Ambient = Task.Run(() => (picture.AmbientProbe(), picture.Ambient(new Point3(0, 1, 0))));
+                Sky = Task.Run(() => picture.Paint());
+            }
+
+            /// <summary>The light of this sky, and what of it falls on level ground.</summary>
+            public Task<((Point3 Even, Point3 X, Point3 Y, Point3 Z) Probe, Point3 Up)> Ambient { get; }
+
+            public Task<byte[]> Sky { get; }
+
+            public bool Failed => Sky.IsFaulted || Ambient.IsFaulted || (_mirror?.Task.IsFaulted ?? false);
+
+            public Task<IReadOnlyList<float[]>> Mirrored(int side)
+            {
+                if (_mirror is not { } mirror || mirror.Side != side)
+                {
+                    var picture = _picture;
+                    _mirror = mirror = (side, Task.Run(() => SkyMirror.Paint(picture, side)));
+                }
+                return mirror.Task;
+            }
         }
     }
 }

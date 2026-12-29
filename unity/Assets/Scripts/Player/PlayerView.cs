@@ -116,6 +116,30 @@ namespace HvGame.Game
 
         private readonly string?[] _clipNames = new string?[3];
 
+        private bool _hidden;
+
+        /// <summary>The player is somewhere they cannot be seen: in the van during a storm (T-450). Neither the worker nor the hand shows.</summary>
+        public bool Hidden
+        {
+            get => _hidden;
+            set
+            {
+                if (_hidden != value)
+                {
+                    _hidden = value;
+                    ShowModel();
+                }
+            }
+        }
+
+        private void ShowModel()
+        {
+            if (Model != null)
+            {
+                Model.SetActive(View == ViewMode.Third && !_hidden);
+            }
+        }
+
         /// <summary>True while the worker model is shown (third person).</summary>
         public bool ModelVisible => Model != null && Model.activeSelf;
 
@@ -145,10 +169,7 @@ namespace HvGame.Game
             var next = view == ViewMode.Third && AllowThirdPerson ? ViewMode.Third : ViewMode.First;
             var changed = next != View;
             View = next;
-            if (Model != null)
-            {
-                Model.SetActive(View == ViewMode.Third);
-            }
+            ShowModel();
             Place();
             if (changed)
             {
@@ -227,7 +248,7 @@ namespace HvGame.Game
             {
                 _actions.ToggleView.performed += OnToggleView;
             }
-            Model.SetActive(View == ViewMode.Third);
+            ShowModel();
             Place();
             if (GameRunner.Current is { } runner)
             {
