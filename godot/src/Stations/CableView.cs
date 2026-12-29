@@ -28,6 +28,7 @@ namespace HvGame.Stations
                 {
                     Shapes.MeshOf(node).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 }
+                HeatView.Mark(node, HeatTable.Of(p), HeatTable.CoatOf(p.Look));
                 root.AddChild(node);
             }
             return root;

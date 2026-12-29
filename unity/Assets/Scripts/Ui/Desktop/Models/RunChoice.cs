@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HvGame.Rules;
+using Newtonsoft.Json.Linq;
 using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.Game
@@ -29,6 +30,21 @@ namespace HvGame.Game
         /// <summary>The weathers to choose from on the start screen: random as "", then the pool's.</summary>
         public static IReadOnlyList<(string Id, string Text)> Weathers(Pool pool) =>
             pool.Weather.Select(w => (w.Id, w.Label)).Prepend(("", "Random")).ToList();
+
+        /// <summary>
+        /// A thunderstorm that has already passed: until the world has the van and the storm's sky and rain (T-450), nobody could take shelter.
+        /// </summary>
+        public static Weather? Settled(Weather? weather)
+        {
+            if (weather?.Storm == null)
+            {
+                return weather;
+            }
+            var data = JObject.FromObject(weather);
+            data["label"] = weather.Storm.PassedLabel;
+            data.Remove("storm");
+            return data.ToObject<Weather>();
+        }
 
         /// <summary>The weather of a run; <paramref name="id"/> "" or null: the one <paramref name="seed"/> draws.</summary>
         /// <exception cref="ArgumentException">The pool has no such weather.</exception>

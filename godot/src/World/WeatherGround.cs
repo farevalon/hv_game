@@ -56,9 +56,20 @@ namespace HvGame.World
             }
         }
 
+        /// <summary>How far the rain of a coming storm has soaked the ground (T-449): 0 dry, 1 as wet and with the puddles of its look.</summary>
+        public void Soak(double share)
+        {
+            foreach (var ((_, kind), m) in _made)
+            {
+                var cover = GroundCover.On(_look, kind);
+                m.SetShaderParameter("wet", (float)(cover.Wet * share));
+                m.SetShaderParameter("puddles", (float)(cover.Puddles * share));
+            }
+        }
+
         private void Walk(Node node)
         {
-            if (node is MeshInstance3D mesh)
+            if (node is MeshInstance3D { Layers: not HeatView.Layer } mesh)
             {
                 GroundKind? kind = Materials.SurfaceOf(mesh.MaterialOverride) switch
                 {
@@ -218,16 +229,20 @@ namespace HvGame.World
                 float flat_ground = smoothstep(0.97, 0.995, up);
 
                 // Wet: darker and glossy; puddles lie in the hollows, smooth as glass.
+                // Seen from above the wet ground shows through the water; only at a flat angle, so farther away, it mirrors.
                 float puddle = puddles > 0.0 ? smoothstep(1.0 - puddles, 1.0 - puddles + 0.07, large + 0.06 * (small - 0.5)) * flat_ground : 0.0;
                 base *= mix(1.0, 0.56, wet);
                 rough = mix(rough, 0.42, wet * 0.8);
                 rough = mix(rough, 0.06, puddle);
                 float shine = mix(specular, 0.36, max(wet * 0.5, puddle));
-                // Water mirrors the sky: as a metal with little light of its own, so that the renderer's picture of the sky (and an
+                float down = clamp(dot(normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), VIEW), 0.0, 1.0);
+                float mirrors = smoothstep(0.35, 0.85, 1.0 - down);
+                // At a flat angle water mirrors the sky: as a metal with little light of its own, so that the renderer's picture of the sky (and an
                 // outage) decides how bright it is. Its thin edge is lighter: no hole in the ground.
                 float rim = 4.0 * puddle * (1.0 - puddle);
-                base = mix(base, vec3(mirror * (1.0 + 0.5 * rim)), puddle);
-                float metal = 0.85 * puddle;
+                vec3 through = base * 0.85 + vec3(0.12 * mirror); // the ground under the water and a little sky
+                base = mix(base, mix(through, vec3(mirror), mirrors) * (1.0 + 0.5 * rim), puddle);
+                float metal = 0.85 * puddle * mirrors;
 
                 // Snow: thin, so that the ground shows through in patches; walkways and working places are cleared.
                 float cover = 0.0;

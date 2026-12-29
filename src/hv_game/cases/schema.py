@@ -93,6 +93,37 @@ class Slot(Point):
     facing_deg: float = Field(description="Direction the station's front faces, degrees (0 = towards +z).")
 
 
+class Point3(Point):
+    """A corner of a box, metres; y is the height above the ground."""
+
+    y: float = Field(ge=0, le=5)
+
+
+class Footprint(_Model):
+    """A rectangle on the ground."""
+
+    min: Point
+    max: Point
+
+
+class Box(_Model):
+    """An axis-aligned box."""
+
+    min: Point3
+    max: Point3
+
+
+class Shelter(_Model):
+    """A closed metal vehicle: where people wait out a thunderstorm. It stands there only in a run with a storm."""
+
+    label: str
+    info: str
+    box: Box
+    facing_deg: float = Field(description="Direction its door faces, degrees (0 = towards +z).")
+    approach: Point = Field(description="Where the way to it ends, in front of the door.")
+    reach_m: float = Field(gt=0, le=2, description="E works from this distance of the body centre to the box.")
+
+
 class Layout(_Model):
     """Floor plan of the visible part of the installation."""
 
@@ -102,6 +133,8 @@ class Layout(_Model):
     start: Point
     slots: list[Slot] = Field(min_length=CASES_PER_RUN, max_length=CASES_PER_RUN)
     emergency_slot: Slot = Field(description="Where the control kiosk for emergencies stands (off the route).")
+    canopy: Footprint | None = Field(default=None, description="Floor under the kiosk's canopy (needed by a storm).")
+    shelter: Shelter | None = Field(default=None, description="The safe place in a thunderstorm (needed by a storm).")
 
 
 class Timing(_Model):
@@ -324,6 +357,65 @@ class WeatherQuestion(_Model):
     sources: list[str] = Field(min_length=1, description="Sections of docs/safety-basis.md, then the rules they quote.")
 
 
+class StormQuestion(_Model):
+    """A question asked in the shelter; one per run, drawn by ``generator.select_storm_question``."""
+
+    step: ChooseStep
+    sources: list[str] = Field(min_length=1, description="Sections of docs/safety-basis.md, then the rules they quote.")
+
+
+class StormStroke(_Model):
+    """A flash in the clouds and its thunder, seconds after the start of the phase."""
+
+    flash_s: float = Field(ge=0)
+    thunder_s: float
+
+    @model_validator(mode="after")
+    def _later(self) -> StormStroke:
+        if self.thunder_s <= self.flash_s:
+            raise ValueError("the thunder comes after its flash")
+        return self
+
+
+MIN_STROKE_GAP_S = 10
+
+
+class StormLight(_Model):
+    """When the display shows lightning and plays thunder (web/js/storm.js): no rule depends on it."""
+
+    first_delay_s: float = Field(gt=10, description="Delay of the first thunder, heard at 0 s without a flash.")
+    near: list[StormStroke] = Field(min_length=1, description="Until the player is in the shelter: coming nearer.")
+    every_s: float = Field(ge=MIN_STROKE_GAP_S, description="After the last of ``near``: one like it, this far apart.")
+    away: list[StormStroke] = Field(min_length=1, description="In the shelter: moving away, then silence.")
+
+    @model_validator(mode="after")
+    def _course(self) -> StormLight:
+        for strokes in (self.near, self.away):
+            if any(b.flash_s - a.flash_s < MIN_STROKE_GAP_S for a, b in pairwise(strokes)):
+                raise ValueError(f"flashes must be at least {MIN_STROKE_GAP_S} s apart")
+        near = [self.first_delay_s, *(s.thunder_s - s.flash_s for s in self.near)]
+        away = [near[-1], *(s.thunder_s - s.flash_s for s in self.away)]
+        if near != sorted(near, reverse=True) or away != sorted(away):
+            raise ValueError("the storm comes nearer first (shorter delays), then moves away (longer delays)")
+        return self
+
+
+class Storm(_Model):
+    """An active thunderstorm: it stops the route once, between two stations, until the player has waited it out."""
+
+    not_before: list[str] = Field(default_factory=list, description="Case ids that must not be the next station.")
+    warn_text: str = Field(description="When the thunder is heard.")
+    go_text: str = Field(description="Where to go now: task, hint and advice until the player is in the shelter.")
+    work_text: str = Field(description="E at a station during the storm; a repeat costs points once.")
+    canopy_text: str = Field(description="Waiting under the kiosk's canopy.")
+    later_text: str = Field(description="E at a station of ``not_before`` that is still open; free of charge.")
+    over_text: str = Field(description="When the work may go on.")
+    passed_label: str = Field(description="The weather's label from then on.")
+    passed_advice: str = Field(description="The weather's advice from then on.")
+    questions: list[StormQuestion] = Field(min_length=1)
+    light: StormLight
+
+
 class Weather(_Model):
     """One weather a run can have; ``generator.run_weather`` draws it from the seed by ``weight``."""
 
@@ -345,6 +437,7 @@ class Weather(_Model):
     )
     cases: dict[str, WeatherCase] = Field(default_factory=dict, description="Changes by case id.")
     questions: list[WeatherQuestion] = Field(default_factory=list)
+    storm: Storm | None = Field(default=None, description="An active thunderstorm that interrupts the route once.")
 
 
 class Release(_Model):
@@ -434,19 +527,26 @@ class Pool(_Model):
         return self
 
 
+def _weather_steps(weather: Weather) -> list[ChooseStep]:
+    return [question.step for question in [*weather.questions, *(weather.storm.questions if weather.storm else [])]]
+
+
 def _weather(pool: Pool) -> None:
     # Every case and step a weather names exists, and a case gets at most one question per weather.
     cases = {case.id: case for case in pool.cases}
     taken = {step.id for case in [*pool.cases, *pool.emergencies] for step in case.steps}
     _unique("weather", [weather.id for weather in pool.weather])
-    _unique("weather question", [question.step.id for weather in pool.weather for question in weather.questions])
+    _unique("weather question", [step.id for weather in pool.weather for step in _weather_steps(weather)])
     for weather in pool.weather:
         asked = [case_id for question in weather.questions for case_id in question.cases]
-        unknown = sorted({*asked, *weather.cases} - set(cases))
+        not_before = weather.storm.not_before if weather.storm else []
+        unknown = sorted({*asked, *weather.cases, *not_before} - set(cases))
         if unknown:
             raise ValueError(f"weather {weather.id}: unknown case ids {', '.join(unknown)}")
         _unique(f"weather {weather.id} question case", asked)
-        reused = sorted({question.step.id for question in weather.questions} & taken)
+        if weather.storm and not (pool.layout.shelter and pool.layout.canopy):
+            raise ValueError(f"weather {weather.id}: a storm needs the layout's shelter and canopy")
+        reused = sorted({step.id for step in _weather_steps(weather)} & taken)
         if reused:
             raise ValueError(f"weather {weather.id}: a case already has the step ids {', '.join(reused)}")
         for case_id, change in weather.cases.items():

@@ -77,7 +77,8 @@ export function failureContext(game, caseIndex, event) {
   const level = voltageFor(event.text, game.pool, kase);
   let explanation = "";
   if (event.kind === "wrong_answer") {
-    const step = kase.steps.find((s) => s.type === "choose" && event.text.startsWith(s.question));
+    const asked = [...kase.steps, ...(game.stormQuestion ? [game.stormQuestion] : [])];
+    const step = asked.find((s) => s.type === "choose" && event.text.startsWith(s.question));
     explanation = step?.explanation ?? "";
   }
   return {

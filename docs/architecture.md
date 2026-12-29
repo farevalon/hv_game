@@ -302,7 +302,12 @@ flowchart LR
 
 Two options of the rules (`Game` in game.js and C#). Both are off unless a version passes them; the browser versions do not.
 
-**Weather** (`weather`, T-433): see [Weather](weather.md).
+**Weather** (`weather`, T-433, T-448): see [Weather](weather.md). A thunderstorm interrupts the route once in `nextCase`: `stormPhase` is `near`, `started` is false and `step` is null
+in both orders, until E at the van (`actionFor` gives `shelter`; `storm` at a station) opens the question. Displays draw `game.shelter` with an aim mark `{station: null, target: "shelter"}` and
+handle the events `storm`, `sheltered` and `stormPassed`; `storm.js` / `StormLight` times lightning and thunder and is no rule.
+
+In the Godot game (T-449) `StormShow` (pure) is the storm's look over time and `UiRoot` advances it after the other flashes, so that the lightning waits for them. The world's `StormWeather`
+reads it: `StormSky` (clouds, lightning), rain, wet ground, light and haze, `VanView`, and `UseLook` for the sky after the storm, behind a black view. `StormSounds` are the sounds.
 
 **In the Unity desktop game (T-446)**: the start screen has the weather ("Random" or one of the pool's) and "Guided route" (the default) or
 "Free choice of station"; a change sets the run up again with the same seed. The order is stored, the weather is not. In free choice the yellow line, the beacon and the
@@ -320,6 +325,14 @@ The volcano (T-451) is scenery: `src/World/Volcano.cs` (pure) holds its shape an
 (no light, no collider). In the six kinds of weather it is quiet: a mountain with snow, forest and a dark, cold crater. The eruption (lava, glow, fountain, a tall dark column of ash; three draw calls)
 belongs to the weather "volcanic ash", which the rules do not know yet (T-455). Its look is ready as `WeatherLook.VolcanicAsh`: a look with a `VolcanoPlume` erupts, one without is quiet. `--volcano-view` with
 `--screenshot=` takes the pictures, with `--eruption` those of the eruption.
+
+**The thermographic camera's picture of the site (T-444)**: `HeatView` is a second, small view of the same world, drawn only in frames in which somebody looks through the camera.
+Its own camera sees one layer (`HeatView.Layer`), on which every part has a twin of its shape that carries its temperature; every other camera is made with `HeatView.Leave`. The builders call
+`HeatView.Mark` for each part, and `Bake` makes the twins before `StaticMeshes` joins the meshes. `HeatTable` (pure) is the one table of the values
+([Safety basis](safety-basis.md), "Values for the camera's picture of the whole site"), with a row per weather; a housing or live part without a row fails a test. `HeatScale` stretches the
+iron palette near the air temperature. The picture is for the eye only and gives nothing away: equal parts of the phases are equal, switching off changes nothing, a closed door shows its own surface, and no
+temperature is written. C06's reading and C12's joints keep the rules' values: with one of C12's joints in the image the whole picture takes the station's even scale, and `ViewfinderModel.Joints` lies over it.
+While heavy rain falls, also a storm's, the picture is a grey veil and C12's joints have no reading (`ViewfinderModel.Rains`): it appears when the rain has stopped at the station. C06's picture on its IR window is the station's own, taken through the window with the door closed. A joint behind the transformer, the van or another station has no reading either (`RunPlan.Covers`). `--heat-views` with `--screenshot=` takes the pictures, `--benchmark --off=heat` measures the cost.
 
 **Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
 

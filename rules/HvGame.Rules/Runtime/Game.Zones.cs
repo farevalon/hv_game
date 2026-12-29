@@ -169,6 +169,10 @@ namespace HvGame.Rules
             {
                 Arrived = true;
             }
+            if (StormPhase == "near")
+            {
+                CheckCanopy(dt, x, z);
+            }
 
             if (worst.Verdict == Verdict.Ok)
             {

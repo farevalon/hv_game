@@ -236,10 +236,12 @@ namespace HvGame
             var seed = world.Run.Game.Seed;
             try
             {
+                Ui.ShowStorm("near", 120); // a run with a storm is measured in its worst weather (T-449)
                 await HvGame.Run.Benchmark.Measure(this, Ui, world, Settings!.Quality, Arg("off"), Arg("view"), () =>
                 {
                     StartRun(seed);
                     Ui.Flow?.Start();
+                    Ui.ShowStorm("near", 120);
                     return World!;
                 });
                 _ = QuitWith(this, 0);
@@ -276,6 +278,10 @@ namespace HvGame
             {
                 await VolcanoView(file, world, Frames);
             }
+            if (OS.GetCmdlineUserArgs().Contains("--storm-views"))
+            {
+                await StormViews(file, world, Frames);
+            }
             if (OS.GetCmdlineUserArgs().Contains("--sign-views"))
             {
                 await SignViews(file, world, Frames);
@@ -296,6 +302,10 @@ namespace HvGame
             if (OS.GetCmdlineUserArgs().Contains("--connection-views"))
             {
                 await ConnectionViews(file, world, Frames);
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--heat-views"))
+            {
+                await HeatViews(file, world, Frames);
             }
             if (looks)
             {
@@ -331,7 +341,7 @@ namespace HvGame
                 ("fence-east", s => s.Mount == HvGame.World.SignMount.Fence && s.X > half - 1 && s.X < half),
             };
             var player = GetViewport().GetCamera3D();
-            var camera = new Camera3D { Fov = 50 };
+            var camera = HvGame.World.HeatView.Leave(new Camera3D { Fov = 50 });
             AddChild(camera);
             Ui.Visible = false;
             camera.MakeCurrent();

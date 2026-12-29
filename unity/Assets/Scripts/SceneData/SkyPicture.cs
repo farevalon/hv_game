@@ -158,18 +158,19 @@ namespace HvGame.SceneData
             return At(i) + (At(i + 1) - At(i)) * f * f * (3 - 2 * f);
         }
 
-        // The front of the storm that has passed: a dark bank with a torn upper edge, lighter towards its foot, where the rain it takes
+        // The front of a storm that comes or has passed: a dark bank with a torn upper edge, lighter towards its foot, where the rain it takes
         // away hangs down in shafts.
-        private static Point3 StormFront(Point3 d, double up, double k, out double share)
+        private Point3 StormFront(Point3 d, double up, double k, out double share)
         {
             var flat = Math.Max(Math.Sqrt(d.X * d.X + d.Z * d.Z), 1e-9);
             var facing = (d.X * FrontX + d.Z * FrontZ) / flat; // 1 in its middle, 0 at its ends
             var torn = Layers(d.X * 2.3 + 40, d.Z * 2.3 + d.Y * 3.1 + 12) - 0.5;
-            share = Smooth(-0.1, 0.45, facing + 0.7 * torn) * Smooth(8, -8, up - 34 * Math.Max(facing + 0.25, 0) - 45 * torn);
-            var folds = Layers(d.X * k * 1.1 + 3.3, d.Z * k * 1.1 + 8.1) - 0.5;
-            var top = Mix(FrontTop, FrontLight, Limit(0.35 + 1.6 * folds, 0, 1));
+            share = Smooth(-0.1, 0.45, facing + 0.7 * torn) * Smooth(8, -8, up - _air.FrontRise * (Math.Max(facing + 0.25, 0) + 45.0 / 34 * torn));
+            // Two sizes of folds, so that no part of it is one flat colour; the shafts of rain hang only below its base.
+            var folds = 1.5 * (Layers(d.X * k * 1.1 + 3.3, d.Z * k * 1.1 + 8.1) - 0.5) + 1.1 * (Layers(d.X * k * 3.1 + 21.7, d.Z * k * 3.1 + 5.9) - 0.5);
+            var top = Mix(FrontTop, FrontLight, 0.5 + 0.5 * Math.Tanh(2.2 * folds - 0.25));
             var shafts = 0.5 + 0.9 * (Around(Math.Atan2(d.X, -d.Z), 46, 71) - 0.5);
-            return Mix(FrontFoot, top, Limit(Smooth(2, 15, up) + 0.35 * (0.5 - shafts), 0, 1));
+            return Mix(FrontFoot, top, Limit(Smooth(2, 15, up) + 0.35 * (0.5 - shafts) * Smooth(26, 9, up), 0, 1));
         }
 
         private double Cloud(double x, double y) => Smooth(_air.Clouds.From, _air.Clouds.Full, Layers(x, y));

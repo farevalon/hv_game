@@ -67,6 +67,9 @@ namespace HvGame.SceneData
         /// <summary>The dark cloud front of a storm that has passed, 0-1.</summary>
         public double Front { get; private set; }
 
+        /// <summary>How high the front stands in its middle, degrees above the horizon (without its torn edge).</summary>
+        public double FrontRise { get; private set; } = 34;
+
         /// <summary>The bright sky around the sun, and its disc.</summary>
         public Point3 SunGlow { get; private set; } = Seen(255, 247, 228);
 
@@ -148,7 +151,7 @@ namespace HvGame.SceneData
         private static Point3 One => new Point3(1, 1, 1);
 
         /// <summary>The weathers that have a look of their own, by the pool's ids.</summary>
-        public static readonly IReadOnlyList<string> Ids = new[] { "normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow" };
+        public static readonly IReadOnlyList<string> Ids = new[] { "normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow", "volcanic_ash" };
 
         /// <summary>The look of the weather <paramref name="id"/>, the fair day for null.</summary>
         /// <exception cref="ArgumentException">A weather of the pool without a look.</exception>
@@ -204,6 +207,8 @@ namespace HvGame.SceneData
                     (air.Snow, air.Falls) = (0.85, Falling.Snow);
                     (air.VolcanoHaze, air.VolcanoGone, air.VolcanoLight, air.VolcanoSnow) = (0.4, 0.1, 0.92, 0.3);
                     break;
+                case "volcanic_ash":
+                    return VolcanicAsh(light);
                 default:
                     throw new ArgumentException($"the weather {id} has no look (Atmosphere)");
             }
@@ -211,8 +216,8 @@ namespace HvGame.SceneData
         }
 
         /// <summary>
-        /// The eruption: glowing crater, lava and a tall dark column in gray-brown air. Prepared as data: no weather of the pool yet (T-455), so not one of
-        /// <see cref="Ids"/>. T-457 draws it and adds the falling ash.
+        /// The eruption: glowing crater, lava and a tall dark column in gray-brown air. T-457 draws the glow and the column
+        /// and adds the falling ash.
         /// </summary>
         public static Atmosphere VolcanicAsh(SceneLight light)
         {

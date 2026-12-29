@@ -1060,6 +1060,134 @@ station's text; the others are for the colours and should not be written on the 
 - **Trip during a storm:** weather is a likely cause, but not a known one: no reclosing on a guess (see *Feeder
   protection trip*). **Medium** (derived)
 
+### Volcanic ash: insulators, bushings and equipment (C02, C03, C05, C07, C08, C09, C12)
+
+T-454. "Read" and "excerpt" as above. The review of Wardman et al. (2012), their flashover paper (IEEE, 2014), Magill et al.
+(2013) and Blake et al. (2018) could not be opened: what stands here comes from the USGS and GNS pages and posters by the same
+authors, an INMR article by Wardman and Gutman, and abstracts.
+
+**The exception to "outdoor insulators keep insulating".** A **clean** outdoor insulator is built for rain and snow. Ash is
+pollution: **dry ash does not conduct, damp ash does.** Dew, fog, drizzle or light rain on an ash-covered insulator starts a
+leakage current, then crackling, and at worst a flashover. Heavy rain and strong wind clean the insulator again.
+
+| Fact | Condition | Source | Confidence |
+|---|---|---|---|
+| Dry ash is an insulator: resistivity above **1.56 × 10⁷ Ωm**. Wet ash: under 100 Ωm in one series, 100 to 1000 Ωm for loose fresh ash | Ash from several volcanoes | USGS *Conductivity*; INMR (both read) | **High** (order of magnitude) |
+| Dew, fog, drizzle or light rain wets the ash and starts the leakage current. Heavy rain washes it off, strong wind takes away dry ash that has not cemented. INMR gives examples: over 10 mm/h, over 40 km/h | Station and line insulators | GNS poster 2013, USGS poster 2020, INMR (read) | **High** (rule), **Medium** (figures) |
+| Critical thickness of **wet** ash: **1 mm** over at least 40 % of the creepage distance (USGS); under 3 mm over more than 50 % (GNS); about 1 mm on top **and** bottom, up to 3 mm on top only without a severe loss (INMR, tests); "about 5 mm" as an older estimate (INMR) | Fully or mostly covered, damp | All read | **Medium**: they disagree. Use 1 mm, the most careful |
+| Flashover strength when completely covered with wet ash: about **30 kV per metre of creepage distance** for ceramic, 35 kV/m for polymer | Estimate by the authors | USGS *Insulator Flashover* (read) | **Medium** |
+| Fine ash (under 0.5 mm) sticks and cements more readily. Whether grain size changes the conductivity is disputed | | Posters, INMR (read) | **High** / **Low** |
+| Real case: at most **3 mm** of fine, damp, acid ash 6 km from the crater shut down a substation about 15 minutes after the eruption: 29,000 households. It recovered when the ash dried, failed again **when rain began**, and recovered after more rain and washing by hand | Aso, Japan, 8 October 2016 | Nagai and Nakada 2022 (read) | **High** |
+| Counter-example: more than 3 mm at several substations without a wide outage (coarser ash, dry weather, resilient insulators, cleaning). Still 54 leakage and 29 flashover incidents, **mostly in light rain**, largely over after heavy rain | Shinmoedake, Japan, 2011 | Same; preprint of 2026 citing Magill et al. (both read); abstract of Magill et al. | **High** |
+| Distribution insulators: ash in the ribs, wetted by light rain, lowers the insulation resistance, raises the leakage current and causes **corona**. Strain insulators, fused cut-outs and surge arresters are affected, solid-core pin insulators hardly | Tests up to 7 kV with Sakurajima ash | Kawabata et al. 1994, abstract and conclusions (read, Japanese) | **High** |
+
+- **At 24 kV.** No test on a 24 kV insulator was found; only photos of ash-covered 33 kV insulators (INMR). Estimate: 24 kV between phases is
+  13.9 kV to earth. An insulator with 480 mm of creepage distance (20 mm per kV, the usual figure for medium pollution, **from memory**)
+  would withstand about 0.48 m × 30 kV/m = 14.4 kV when covered with wet ash. So **nothing is left as a margin**: a flashover at
+  normal voltage is plausible, not certain. **Low** (our arithmetic)
+- **What this changes for people.** DL and DV stay the same: no source changes them for ash. The danger is a flashover with
+  an arc, and an earth fault that raises the voltage of the frame and the ground. So keep away from ash-covered insulators once
+  they are damp or crackle, and report it. **Medium** (derived)
+- **Other equipment:**
+
+| Part | Effect of ash | Source | Confidence |
+|---|---|---|---|
+| Transformer | Cooling air is hindered; radiator fins and bushings are cleaned by hand, then with high pressure, switched off. Water can clog fins further (written for generators and air conditioning) | USGS *Response Plan*; USGS HVAC poster (read) | **High** (cleaning) / **Medium** (less cooling) |
+| Fans, filters | Filters clog within hours in light ash (0.1-0.5 mg/m³ PM10) and at least hourly in thick ash | HVAC poster (read) | **High** |
+| Open panels, electronics | Blocks grilles and fans; **wet** ash can short-circuit bare terminals. Modern electronics are rarely damaged | USGS *Equipment* (read) | **High** |
+| Disconnector contacts | Hard to clean, because ash sticks in the contact grease | USGS *Response Plan*, naming a utility in Ecuador (read) | **High** (report) |
+| Surfaces, windows, moving parts | Ash is abrasive: volcanic glass has a Mohs hardness of 5 to 6, feldspar 6 to 6.5. Blow at most at **210 kPa (30 psi)**, do not rub | USGS *Density & Hardness*, *Response Plan* (read) | **High** |
+| Closed switchgear, SF6 bay housings | Nothing specific found. Outdoor bushings behave like the insulators above | | **Low** |
+| Gravel | Ash may lower its resistivity and with it the permitted step and touch voltages. USGS contradicts itself: "reported" after Mount St. Helens 1980, elsewhere "not observed, but theoretically possible". No replacement needed while the mix stays above 3,000 Ωm | USGS *Substations*, *Transmission*; both posters (read) | **Medium** (direction) / **Low** (size) |
+| Structures, lines | Damage typically above **100 mm**; trees fall onto lines above 10 mm. Bulk density dry 500-1500, wet 1000-2000 kg/m³ | Posters, USGS (read) | **High**; no matter for a light fall (1 mm is about 1 kg/m²) |
+
+### Volcanic ash: people, ladders and tools (C02, C03, C04, C05, C07, C08, C09)
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Well-fitting certified dust mask: **FFP2**, N95 or P2; change it when clogged; a beard spoils the fit | Ash in the air, or stirred up by work | IVHHN text at USGS; three USGS posters (read) | **High** |
+| Fitted goggles without side vents, no contact lenses, long sleeves, sturdy shoes, gloves | Same | IVHHN briefing note and guide (read) | **High** |
+| Ash irritates airways and eyes and can scratch the cornea; skin irritation is less common, mostly from acid ash. People with lung disease avoid it | Same | IVHHN guide (read) | **High** |
+| Horizontal surfaces, **ladders** named, can become very slippery; thin layers are slippery **wet or dry** | Any ash fall | USGS *Response Plan*; IVHHN guide (read) | **High** |
+| A ladder is not used with dirt on it | Portable ladders | DGUV-I 208-016 5.2 (read, see *Heavy rain and snow*) | **High** |
+| Live-line tools are **wiped clean and inspected before use each day**; one that stays contaminated is taken out of service. Insulating equipment is cleaned of foreign substances as needed; gloves get an air test | US rule, any dirt | OSHA 1910.269(j)(2), 1910.137(c)(2) (read) | **High** (US) |
+
+- **FFP2 or FFP3?** The volcanic sources say FFP2 or its equivalent. With much crystalline silica the employer's risk assessment
+  may ask for FFP3; no German text on volcanic ash was found. **Medium**
+- **A damp cloth** does not filter better: the newer IVHHN text says so, an older IVHHN guide says the opposite. Use the newer. **Medium**
+- **Mask under the arc face shield.** A dust mask or goggles never replace the face shield. There is no arc test standard for dust
+  masks. NFPA 70E 130.7(C)(12), Exception 2, permits PPE that is not arc-rated against a second hazard, such as airborne contaminants, if the
+  risk assessment finds the arc protection adequate (quoted by e-Hazard, read; the standard itself not opened). No German or European rule was found. So: only what the
+  employer has approved for this use. **Medium**
+- **Detectors, sticks, covers, gloves with ash:** no test was found. Dry ash does not conduct, but it holds moisture, scratches
+  and hides damage; a film of damp ash on a stick is a leakage path. So wipe, inspect, and keep them in the bag until needed. While ash falls
+  they do not stay clean. **Medium** (derived)
+- **Visibility:** the rule of EN 50110-1 6.1.3 applies as in fog: no work where the live parts and the team cannot be seen. **High**
+
+### Volcanic ash: stopping, cleaning and starting again (C02, C03, C05, C07, C08, C09, C12)
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Work is restricted in adverse conditions. Ash is not in the list of examples (lightning, heavy rain, fog, high winds), but the list is open | All work on installations | EN 50110-1:2013 6.1.3 (read, see *General rule for bad weather*) | **High** (rule) / **Medium** (applied to ash) |
+| "Be aware of increased electrocution hazard if ash covers the ground. **Isolate and earth energized equipment before entering site.**" | Power plants after an ash fall | USGS poster for power plants 2020 (read) | **High** (that it says so). **The strictest rule found** |
+| Cleaning **switched off**: all equipment dead and earthed; by hand, also under the sheds, then high pressure; dry everything before switching on | Substations | USGS *Response Plan*, adapted from IEEE 957-2005 (read; IEEE 957 not read) | **High** |
+| Cleaning **live** is possible with a method of its own: compressed air up to 210 kPa, insulated sticks with brush or cloth, water jet | Trained crews | Same | **High** |
+| In Germany, hosing down outdoor insulators counts as **live working**, and cleaning of 1 to 36 kV installations is named too | Trained crews with the employer's order | DGUV Regel 103-011 (2006), lists (read) | **High** |
+| Wash from the bottom up, with deionised water if possible. Clean-up water on ash-covered insulators has itself caused a flashover | Ruapehu, New Zealand, 1996 | USGS *Removal from Insulators*, *Historical Examples* (read) | **High** |
+| Remove ash early, while it is dry: once damp it cements. Cleaning has started at **1 mm**; wherever substations were cleaned, flashover was avoided | | USGS *Adherence*, *Substations* (read) | **High** |
+| Wind stirs ash up again for days to weeks: keep inspecting | | INMR, posters (read) | **High** |
+
+- **Who decides:** the person responsible for the installation stops the work; whoever does the work stops when it is no
+  longer safe (see *General rule for bad weather*). The operator decides on cleaning live, or a planned outage. **High**
+- **What waits while ash falls:** ladders, opening panels, work at open terminals, anything that needs clean insulating tools. Closed doors stay
+  closed. **What waits for longer:** everything near ash-covered live insulators as soon as it gets damp. **Medium** (derived)
+- **Before starting again** (derived from EN 50110-1 6.3.7 and the rows above): no more ash falling and good visibility; ground and ladder clean; insulators
+  inspected and, if needed, cleaned and dry; tools wiped, inspected, detector tested; panels free of ash before opening;
+  authorisation given again, and absence of voltage verified again unless the place is still earthed. **Medium**
+- **Before switching on:** insulators and contacts clean and dry, fans and filters free, tools and earthing removed. **Medium** (derived)
+
+### Volcanic ash and thermography (C06, C12)
+
+- **In the air:** dust absorbs and scatters infrared and adds its own radiation (review of 2025, dust section read, industrial
+  dust). No limit for ash was found. Over a few metres in a light fall the error is probably small. **Medium** (effect) / **Low** (size)
+- **On the parts:** the camera reads the surface of the ash, not the metal. A thin mineral layer probably looks dull and even
+  (high emissivity), so shiny parts show up better, and a thick one insulates. No measurement found. **Low**
+- Compare the same point on the three phases, as always; unequal ash falsifies the comparison. **Low** (derived)
+- **Noise:** damp ash causes corona and crackling (Kawabata), so in ash the noise is no proof of a loose joint. **High**
+- **Window and lens:** ash scratches. Blow or brush it off, never rub. **Medium** (derived from its hardness)
+
+### Volcanic ash: rescue, fire and alarms (C01, C10, C11, E01, E02, E03, E04)
+
+- **Open cabinet:** ash that gets in is one more reason to stop and report at once. **Medium** (derived)
+- **Rescue:** no source on ash. The order stays the same; the ground is slippery. Dry ash does not make a dry wooden object
+  conduct, a damp one is unreliable as always. **Medium** (derived)
+- **Fire:** fighting the fire stays the same. Smoke is dark, rises and comes from one place; ash falls everywhere. **Low** (judgement)
+- **Transformer alarm:** ash on radiators, fans and filters is a plausible second reason beside the load. **Medium**
+- **Earth fault trip:** an ash-covered insulator is a likely cause in damp weather, never a known one: no reclosing on a guess. **Medium** (derived)
+- **SF6 alarm:** room ventilation still has the priority; it draws in ash, so filters are checked afterwards. **Low** (judgement)
+
+### Volcanic ash: lightning in the ash column (C02, C03, C05, C07, C08, C09, C12)
+
+- Lightning is common in ash columns, mostly near the vent. In the drifting plume it can strike far away: over **100 km** downwind at Calbuco, 2015
+  (Van Eaton et al. 2020, read, citing a paper of 2016). Electrically it is like that of a thunderstorm (same source). **High**
+- So the distance of the volcano says nothing about safety below the plume. The rule of *Thunderstorm* applies unchanged: lightning seen
+  or thunder heard means stop. No special rule for ash was found. **Medium** (applied)
+
+### Volcanic ash: what a light fall looks like
+
+| Property | Value for the picture | Basis | Confidence |
+|---|---|---|---|
+| Sky | Hazy and "dusty", sometimes **pale yellow**, grey where it is denser; no blue | USGS *During ash fall* (read) | **High** |
+| Light | Dimmed, soft or no shadows, the sun at most a pale disc. Complete darkness belongs to heavy falls | Same; details estimated | **Medium** |
+| Particles | Under 2 mm, from talcum-like powder to grit; angular; they fall straight and do not melt or float like snowflakes | IVHHN, USGS (read); movement estimated | **High** / **Low** |
+| Colour | Light grey to black. Suggested: mid grey with a slight brown tint, matt | IVHHN (read); choice | **High** (range) |
+| Deposit | **Under 1 mm**: a grey film on flat surfaces, sheds and the tops of housings, little on upright ones. From about 1 mm road markings disappear, some earlier | USGS *Roads* (read) | **High** |
+| Growth during a run | None visible. At 100 g/m² an hour, half an hour gives about 0.05 mm (at 1000 kg/m³) | Our arithmetic, rate assumed | **Low** |
+| Visibility | About **1 km** in a light fall 140 km from Ruapehu, 1996; **30 to 50 m** in stirred-up fine ash 235 km from Cordón Caulle, 2011. A 20 m site stays in view in both | HVAC poster (read) | **High** (cases) |
+| Volcano | With 1 km of visibility it is **hidden or only a shadow** while ash falls; a clear outline is artistic licence. The game shows the eruption through the haze, so that players see where the ash comes from (maintainer). No lava, no glow near the site | Derived; choice | **Medium** |
+| Sound | Unusual quiet; perhaps a smell of sulphur | USGS (read) | **High** |
+| Air temperature | Not special: ash is cool at a distance. Suggested 15 °C, load rise × 1, sky only about 10 K below the air | IVHHN (read, cool); values estimated | **Low** (values) |
+
 ## Values used in the game
 
 - **24 kV:** fail at **0.22 m** (DL). Warn at **1.5 m** (conservative; EN 50110-1 DV 1.22 m). Visitors and
@@ -1314,3 +1442,28 @@ station's text; the others are for the colours and should not be written on the 
 - Excerpts only, for weather: ASTM E1934-99a, IEC 60903 use guidance on a vendor page
   (<https://www.powerandcables.com/iec60903-gloves/>), pollution flashover (course notes and papers), ice shedding
   (Hubbell). Cited, not read: DIN VDE 0682-552, IEC 60815-1, IEC 60832-1, IEC 60855-1
+- Volcanic ash, USGS (<https://volcanoes.usgs.gov/volcanic_ash/>): pages `insulator_flashover.html`, `conductivity.html`, `adherence.html`,
+  `ash_removal_from_insulators.html`, `response_plan_power.html`, `substations_switchyards.html`, `transmission_distribution.html`,
+  `historical_examples_power.html`, `equipment_communications.html`, `density_hardness.html`, `roads_highways.html`, `during_ash_fall.html`,
+  `protecting_against_ash.html` (IVHHN text on masks)
+- Volcanic ash posters (2020), power transmission and distribution:
+  <https://volcanoes.usgs.gov/vsc/file_mngr/file-251/Power-Transmission.pdf>; power plants:
+  <https://volcanoes.usgs.gov/vsc/file_mngr/file-250/Power-Plant.pdf>; generators and HVAC:
+  <https://volcanoes.usgs.gov/vsc/file_mngr/file-249/HVAC.pdf>; GNS Science, *Advice for Power Transmission and Distribution System Operators* (2013):
+  <https://www.gns.cri.nz/assets/Our-Science/Subfiles/Natural-Hazards-and-Risks/Subfiles/Volcanoes/Ash-Impact-Posters/Advice_for_Power_Systems_Operators.pdf>
+- J. Wardman, I. Gutman, *Effect of Volcanic Ash on Outdoor Insulators*, INMR: <https://www.inmr.com/?p=50506>
+- M. Nagai, S. Nakada, impact of ash from the 2016 Aso eruption on the electric infrastructure, *J. Disaster Research* 17 (2022) 829-838:
+  <https://www.jstage.jst.go.jp/article/jdr/17/5/17_829/_article/-char/en>
+- Preprint on tephra and electricity in Japan (2026), sections on Shinmoedake and Aso:
+  <https://egusphere.copernicus.org/preprints/2026/egusphere-2026-5468/egusphere-2026-5468.pdf>
+- S. Kawabata et al., influence of Sakurajima ash on distribution lines, Kagoshima University (1994, Japanese):
+  <https://ir.kagoshima-u.ac.jp/record/4627/files/AN00040363_v36_p65-71.pdf>
+- IVHHN, *Health impacts of volcanic ash*: <https://www.ivhhn.org/information/health-impacts-volcanic-ash>; briefing note on clean-up (2021):
+  <https://paho.org/sites/default/files/2021-04/IVHHN%20briefing%20note%20clean-up%20health%20and%20safety_FINAL.pdf>
+- OSHA 29 CFR 1910.137: <https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.137>; e-Hazard on respirators and arc flash (2020):
+  <https://e-hazard.com/can-i-wear-an-n95-or-other-respirator-in-an-arc-flash-exposure>
+- A. Van Eaton et al., lightning at Bogoslof, *Bull. Volcanology* 82 (2020) 24: <https://par.nsf.gov/servlets/purl/10171500>; review of interference in
+  infrared thermography (2025): <https://arxiv.org/pdf/2502.17525>
+- DGUV Regel 103-011 (2006), copy read for the lists of live work: <https://publikationen.dguv.de/widgets/pdf/download/article/999>
+- Not opened, for volcanic ash (abstract or citation only): Wardman et al. 2012 (doi 10.1007/s00445-012-0664-3) and 2014 (doi
+  10.1109/TDEI.2014.6832265), Magill et al. 2013 (doi 10.5047/eps.2013.05.010), Blake et al. 2018 (doi 10.1007/s11069-018-3205-3), IEEE 957, IEC TS 60815

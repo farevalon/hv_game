@@ -182,13 +182,26 @@ def tag_cases(chunks: list[dict], titles: dict[str, str]) -> list[dict]:
     return chunks
 
 
+def storm_sections(pool: Pool) -> set[str]:
+    """Sections of the safety basis that answer a question asked during a thunderstorm. It comes while any station may
+    be the open one, so these sections count as naming every case."""
+    prefix = "docs/safety-basis.md § "
+    questions = [question for weather in pool.weather if weather.storm for question in weather.storm.questions]
+    return {source.removeprefix(prefix) for q in questions for source in q.sources if source.startswith(prefix)}
+
+
 def knowledge(pool: Pool, basis: Path = SAFETY_BASIS) -> dict:
     """The agent's knowledge base: safety-basis chunks tagged with the cases they name, the pool values and the
     station titles' ids (to withhold the station being played)."""
     titles = case_ids(pool)
+    chunks = tag_cases(chunk_markdown(basis.read_text(encoding="utf-8")), titles)
+    storm = storm_sections(pool)
+    for chunk in chunks:
+        if chunk["section"] in storm:
+            chunk["cases"] = sorted(set(titles.values()))
     return {
         "source": "docs/safety-basis.md",
-        "chunks": tag_cases(chunk_markdown(basis.read_text(encoding="utf-8")), titles),
+        "chunks": chunks,
         "pool": pool_values(pool),
         "case_ids": titles,
     }

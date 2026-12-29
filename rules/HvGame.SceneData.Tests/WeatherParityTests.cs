@@ -13,8 +13,7 @@ namespace HvGame.SceneData.Tests
     /// <summary>T-435, T-452: every value of the weathers and the volcano equals version 3's.</summary>
     public class WeatherParityTests
     {
-        private static IEnumerable<TestCaseData> Looks() => Atmosphere.Ids.Select(id => (id, Atmosphere.Of(id, SceneFixtures.Scene.Light), WeatherLook.Of(id)))
-            .Append(("volcanic_ash", Atmosphere.VolcanicAsh(SceneFixtures.Scene.Light), WeatherLook.VolcanicAsh))
+        private static IEnumerable<TestCaseData> Looks() => Atmosphere.Ids.Select(id => (id, Atmosphere.Of(id, SceneFixtures.Scene.Light), id == "volcanic_ash" ? WeatherLook.VolcanicAsh : WeatherLook.Of(id)))
             .Select(l => new TestCaseData(l.Item2, l.Item3).SetArgDisplayNames(l.Item1));
 
         [TestCaseSource(nameof(Looks))]
@@ -38,8 +37,8 @@ namespace HvGame.SceneData.Tests
             Same(ours.Dry, theirs.Dry, "dry ground");
             Same(ours.DryGrass, theirs.DryGrass, "dry grass");
             Same(ours.DryPlants, theirs.DryPlants, "dry plants");
-            Assert.That((ours.Clouds, ours.HillsHidden, ours.Hills.Share, ours.Glow, ours.Disc, ours.Front, ours.Shadows),
-                Is.EqualTo((theirs.Clouds, theirs.HillsHidden, theirs.Hills.Share, theirs.Glow, theirs.Disc, theirs.Front, theirs.Shadows)));
+            Assert.That((ours.Clouds, ours.HillsHidden, ours.Hills.Share, ours.Glow, ours.Disc, ours.Front, ours.FrontRise, ours.Shadows),
+                Is.EqualTo((theirs.Clouds, theirs.HillsHidden, theirs.Hills.Share, theirs.Glow, theirs.Disc, theirs.Front, theirs.FrontRise, theirs.Shadows)));
             Assert.That((ours.HazeFromM, ours.HazeFullM, ours.SunStrength), Is.EqualTo((theirs.FogStart, theirs.FogEnd, theirs.SunStrength)));
             Assert.That((ours.Wetness, ours.Puddles, ours.Mirror, ours.Snow, ours.Falls.ToString()),
                 Is.EqualTo((theirs.Wet, theirs.Puddles, theirs.Mirror, theirs.Snow, theirs.Falls.ToString())));

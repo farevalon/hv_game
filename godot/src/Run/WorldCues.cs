@@ -19,6 +19,7 @@ namespace HvGame.Run
         private UiRoot _ui = null!;
         private double _time;
         private IReadOnlyList<(double X, double Y, double Z)> _spots = Array.Empty<(double, double, double)>();
+        private readonly List<HvGame.Rules.GuideLabel?> _marks = new();
         private Func<int, bool, double> _share = null!; // made once, not in every frame
 
         /// <summary>The outline of the aimed object.</summary>
@@ -29,6 +30,9 @@ namespace HvGame.Run
 
         /// <summary>The cone above the current step's target.</summary>
         public MeshInstance3D Cone { get; private set; } = null!;
+
+        /// <summary>The yellow line to the van while a thunderstorm stops the work (T-449), instead of the route's.</summary>
+        public Node3D? StormLine { get; private set; }
 
         /// <summary>The Guide-me markers.</summary>
         public GuideMarkers Guide { get; private set; } = null!;
@@ -42,7 +46,9 @@ namespace HvGame.Run
             cues.Mark = AimMark.Create(Materials.Unshaded(colour));
             cues.Beacon = Cylinder("Beacon", RouteCues.BeaconRadiusM, RouteCues.BeaconRadiusM, RouteCues.BeaconHeightM, see);
             cues.Cone = Cylinder("Cone", RouteCues.ConeRadiusM, 0, RouteCues.ConeHeightM, see); // the tip points down
-            cues._spots = RouteCues.GuideSpots(world.Run);
+            cues._spots = world.Run.Game.Shelter is { } van
+                ? new List<(double, double, double)>(RouteCues.GuideSpots(world.Run)) { RouteCues.ShelterSpot(van) }
+                : RouteCues.GuideSpots(world.Run);
             cues.Guide = GuideMarkers.At(cues._spots);
             cues._share = cues.Share;
             foreach (var node in new Node3D[] { cues.Mark, cues.Beacon, cues.Cone, cues.Guide })
@@ -59,10 +65,53 @@ namespace HvGame.Run
             var (x, z) = (_world.Actions.X, _world.Actions.Z);
             Mark.Show(AimModel.Aims(game, _ui.BlocksPlay) ? _world.Player.Aimed : null);
             var guide = _ui.Flow?.Guide == true;
-            _world.RouteLine.Visible = RouteCues.ShowsWay(game, guide);
+            var storm = game.StormGoal;
+            _world.RouteLine.Visible = storm == null && RouteCues.ShowsWay(game, guide);
+            if (storm != null && StormLine == null)
+            {
+                AddChild(StormLine = Line(storm));
+            }
+            if (StormLine != null)
+            {
+                StormLine.Visible = storm != null;
+            }
             Place(Beacon, RouteCues.Beacon(game, x, z, guide));
             Place(Cone, RouteCues.Cone(game, x, z, _time));
-            Guide.Show(_ui.Flow?.GuideMarks ?? Array.Empty<HvGame.Rules.GuideLabel>(), _time, _share);
+            Guide.Show(Marks(storm != null), _time, _share);
+        }
+
+        /// <summary>The stations' labels and, in a thunderstorm also without Guide me, the "!" over the van.</summary>
+        private IReadOnlyList<HvGame.Rules.GuideLabel?> Marks(bool storm)
+        {
+            var marks = _ui.Flow?.GuideMarks ?? Array.Empty<HvGame.Rules.GuideLabel>();
+            if (!storm || _ui.Flow?.StormMark is not { } van)
+            {
+                return marks;
+            }
+            _marks.Clear();
+            for (var i = 0; i < _spots.Count - 1; i++)
+            {
+                _marks.Add(i < marks.Count ? marks[i] : null);
+            }
+            _marks.Add(van);
+            return _marks;
+        }
+
+        private static Node3D Line(HvGame.Rules.StormGoal goal)
+        {
+            var line = new Node3D { Name = "Storm line" };
+            foreach (var (x, y, z, yaw, length) in RouteCues.StormLine(goal))
+            {
+                line.AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3((float)SiteDimensions.RouteWidthM, (float)SiteDimensions.RouteLiftM, (float)length) },
+                    MaterialOverride = Materials.SharedUnshaded(SitePlan.RouteColour),
+                    Position = new Vector3((float)x, (float)y, (float)z),
+                    RotationDegrees = new Vector3(0, (float)yaw, 0),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                });
+            }
+            return line;
         }
 
         /// <summary>How much of marker <paramref name="i"/> shows from where the player and the camera are.</summary>
@@ -70,10 +119,11 @@ namespace HvGame.Run
         {
             var game = _world.Run.Game;
             var (x, z) = (_world.Actions.X, _world.Actions.Z);
-            var (spot, approach) = (_spots[i], game.Stations[i].Approach);
+            var van = i == game.Stations.Count;
+            var (spot, approach) = (_spots[i], van ? (game.Shelter!.Approach.X, game.Shelter.Approach.Z) : (game.Stations[i].Approach.X, game.Stations[i].Approach.Z));
             var at = GetViewport().GetCamera3D()?.GlobalPosition ?? new Vector3((float)x, 1.6f, (float)z);
             static double Far(double dx, double dz) => Math.Sqrt(dx * dx + dz * dz);
-            var share = RouteCues.GuideShare(current, Far(x - approach.X, z - approach.Z), Far(at.X - spot.X, at.Z - spot.Z));
+            var share = RouteCues.GuideShare(current, Far(x - approach.Item1, z - approach.Item2), Far(at.X - spot.X, at.Z - spot.Z));
             return current || game.Finished || !game.AtStation(x, z) ? share
                 : share * RouteCues.GuideBeside((at.X, at.Y, at.Z), spot, _spots[game.CaseIndex]);
         }

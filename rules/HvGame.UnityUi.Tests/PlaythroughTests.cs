@@ -240,7 +240,7 @@ namespace HvGame.UnityUi.Tests
             var pool = RepoData.Pool;
             var (cases, emergency) = Selection.SelectRun(pool, seed, release);
             return new PureDriver(RunPlan.For(pool, cases, emergency, seed, Scene.Value,
-                weather == null ? null : Selection.RunWeather(pool, seed, weather), freeOrder), $"seed {seed}") { Blind = blind, ContinueIsStuck = stuck };
+                weather == null ? null : RunChoice.Settled(Selection.RunWeather(pool, seed, weather)), freeOrder), $"seed {seed}") { Blind = blind, ContinueIsStuck = stuck };
         }
 
         /// <summary>The seeds of the whole pool's traces: between them every case and every emergency.</summary>
@@ -271,6 +271,9 @@ namespace HvGame.UnityUi.Tests
         [TestCase(28, null, "heavy_rain", false)]
         [TestCase(30, null, "snow", true)]
         [TestCase(1, null, "extreme_heat", true)]
+        [TestCase(6, "v2.0", "thunderstorm", false)]
+        [TestCase(5, "v2.0", "volcanic_ash", true)]
+        [TestCase(3, null, "volcanic_ash", false)]
         public void TheBotPlaysARunToAPassedReport(long seed, string? release, string? weather = null, bool freeOrder = false)
         {
             var driver = Driver(seed, release, weather: weather, freeOrder: freeOrder);

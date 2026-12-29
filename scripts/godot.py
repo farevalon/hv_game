@@ -67,6 +67,8 @@ REQUIRED_SHOTS = (
     "07-task-panel.png",
     "99-report.png",
 )
+# A run in a thunderstorm shows these too (T-449).
+STORM_SHOTS = ("09-storm.png", "10-van.png", "11-in-the-van.png", "12-after-the-storm.png")
 SHOT_SIZE = (1280, 720)
 """Pixels of every screenshot: project.godot's window size (T-362)."""
 WALK_LINE = re.compile(r"^\[Play\] walked (?P<m>\d+(?:\.\d+)?) m", re.M)
@@ -203,6 +205,13 @@ def check_report(output: str) -> list[str]:
     return [f"the run was lost or incomplete ({', '.join(problems)}): {line['text']}"] if problems else []
 
 
+def check_storm(output: str) -> list[str]:
+    """T-449: a run in a thunderstorm must have walked to the van and waited in it; empty for every other weather."""
+    if "[Play] conditions: weather thunderstorm" not in output or "[Play] thunderstorm: waited in " in output:
+        return []
+    return ["no '[Play] thunderstorm: waited' line (the player did not wait in the van)"]
+
+
 def check_playthrough(output: str, shots: Path | None = None) -> list[str]:
     """What is wrong with a play-through's output (and its screenshots in ``shots``); empty when it passed."""
     problems = [f"error in the log: {line.strip()}" for line in ERROR_LINE.findall(output)]
@@ -212,11 +221,12 @@ def check_playthrough(output: str, shots: Path | None = None) -> list[str]:
         problems.append("no '[Play] walked' line (the run did not get to the walk)")
     elif float(walked["m"]) < MIN_WALK_M:
         problems.append(f"walked {walked['m']} m with W held, less than {MIN_WALK_M} m")
-    problems += check_report(output)
+    problems += check_report(output) + check_storm(output)
     if PASSED_LINE.search(output) is None:
         problems.append("no '[Play] passed' line (the play-through did not finish)")
     if shots is not None:
-        for name in REQUIRED_SHOTS:
+        storm = STORM_SHOTS if "[Play] conditions: weather thunderstorm" in output else ()
+        for name in (*REQUIRED_SHOTS, *storm):
             file = shots / name
             if not file.is_file() or file.stat().st_size == 0:
                 problems.append(f"screenshot {name} is missing or empty in {shots}")

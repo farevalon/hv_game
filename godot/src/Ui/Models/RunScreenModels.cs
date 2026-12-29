@@ -205,7 +205,7 @@ namespace HvGame.Ui
             var view = TaskPanelView.Of(m);
             var station = entry == null ? view.TaskHeading : entry.Emergency ? "Emergency" : $"Station {entry.Number} of {stations}";
             var title = c == null
-                ? view.Choosing ? view.Now : "No station is open: the route is finished."
+                ? view.Choosing || view.Storm ? view.Now : "No station is open: the route is finished."
                 : c.Voltage.Length > 0 ? $"{c.Title} · {c.Voltage}" : c.Title;
             var goal = c == null ? "" : $"Goal: {c.Briefing}";
             var stepIndex = c == null ? -1 : c.Steps.ToList().FindIndex(s => s.Status == "current");

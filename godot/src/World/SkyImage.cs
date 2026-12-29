@@ -107,7 +107,7 @@ namespace HvGame.World
             }
             if (look.Front > 0)
             {
-                sky = Mix(sky, StormFront(d, up, k, out var share), look.Front * share);
+                sky = Mix(sky, StormFront(d, up, k, look.FrontRise, out var share), look.Front * share);
                 haze = Mix(haze, FrontFoot, look.Front * share); // the hills below it lie in its shade
             }
             if (look.Disc)
@@ -150,19 +150,20 @@ namespace HvGame.World
         }
 
         /// <summary>
-        /// The front of the storm that has passed: a dark bank with a torn upper edge, lighter towards its foot, where the rain
+        /// The front of a storm that comes or has passed: a dark bank with a torn upper edge, lighter towards its foot, where the rain
         /// it takes away hangs down in shafts.
         /// </summary>
-        private static (double R, double G, double B) StormFront((double X, double Y, double Z) d, double up, double k, out double share)
+        private static (double R, double G, double B) StormFront((double X, double Y, double Z) d, double up, double k, double rise, out double share)
         {
             var flat = Math.Max(Math.Sqrt(d.X * d.X + d.Z * d.Z), 1e-9);
             var facing = (d.X * FrontAt.X + d.Z * FrontAt.Z) / flat; // 1 in its middle, 0 at its ends
             var torn = Sum(d.X * 2.3 + 40, d.Z * 2.3 + d.Y * 3.1 + 12) - 0.5;
-            share = Smooth(-0.1, 0.45, facing + 0.7 * torn) * Smooth(8, -8, up - 34 * Math.Max(facing + 0.25, 0) - 45 * torn);
-            var folds = Sum(d.X * k * 1.1 + 3.3, d.Z * k * 1.1 + 8.1) - 0.5;
-            var top = Mix(FrontTop, (104, 114, 128), Math.Clamp(0.35 + 1.6 * folds, 0, 1));
+            share = Smooth(-0.1, 0.45, facing + 0.7 * torn) * Smooth(8, -8, up - rise * (Math.Max(facing + 0.25, 0) + 45.0 / 34 * torn));
+            // Two sizes of folds, so that no part of it is one flat colour; the shafts of rain hang only below its base.
+            var folds = 1.5 * (Sum(d.X * k * 1.1 + 3.3, d.Z * k * 1.1 + 8.1) - 0.5) + 1.1 * (Sum(d.X * k * 3.1 + 21.7, d.Z * k * 3.1 + 5.9) - 0.5);
+            var top = Mix(FrontTop, (104, 114, 128), 0.5 + 0.5 * Math.Tanh(2.2 * folds - 0.25));
             var shafts = 0.5 + 0.9 * (Around(Math.Atan2(d.X, -d.Z), 46, 71) - 0.5);
-            return Mix(FrontFoot, top, Math.Clamp(Smooth(2, 15, up) + 0.35 * (0.5 - shafts), 0, 1));
+            return Mix(FrontFoot, top, Math.Clamp(Smooth(2, 15, up) + 0.35 * (0.5 - shafts) * Smooth(26, 9, up), 0, 1));
         }
 
         /// <summary>How thick the clouds are at a point of their layer, 0-1.</summary>

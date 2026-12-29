@@ -118,7 +118,21 @@ namespace HvGame.Rules.Tests
                     };
                     if (m.Weather is { } w)
                     {
-                        panel["weather"] = new JObject { ["id"] = w.Id, ["label"] = w.Label, ["advice"] = w.Advice, ["stopped"] = w.Stopped };
+                        panel["weather"] = new JObject { ["id"] = w.Id, ["label"] = w.Label, ["advice"] = w.Advice, ["short"] = w.Short, ["stopped"] = w.Stopped };
+                    }
+                    if (m.Storm is { } storm)
+                    {
+                        panel["storm"] = new JObject
+                        {
+                            ["phase"] = storm.Phase,
+                            ["goal"] = storm.Goal is { } goal
+                                ? new JObject
+                                {
+                                    ["x"] = goal.X, ["z"] = goal.Z, ["label"] = goal.Label, ["text"] = goal.Text, ["path"] = new JArray(goal.Path.Select(Ser)),
+                                    ["guide"] = new JObject { ["state"] = storm.Guide!.State, ["text"] = storm.Guide.Text },
+                                }
+                                : null,
+                        };
                     }
                     if (m.Free is { } f)
                     {

@@ -29,7 +29,7 @@ namespace HvGame.UnityUi.Tests
             return flow;
         }
 
-        private static readonly string[] Weathers = { "normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow" };
+        private static readonly string[] Weathers = { "normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow", "volcanic_ash" };
 
         [TestCase("--seed=1", null)]
         [TestCase("--shots=a", "normal")]

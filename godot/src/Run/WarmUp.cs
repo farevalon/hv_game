@@ -43,6 +43,8 @@ namespace HvGame.Run
             {
                 switch (node)
                 {
+                    case SubViewport: // the thermographic camera's picture draws its own veil once itself
+                        return;
                     case MeshInstance3D { Mesh: { } mesh } one:
                         for (var i = 0; i < mesh.GetSurfaceCount(); i++)
                         {

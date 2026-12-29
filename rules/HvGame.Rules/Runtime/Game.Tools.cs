@@ -268,7 +268,7 @@ namespace HvGame.Rules
                     }
                     else
                     {
-                        var wet = Weather is { Wet: true } && !WeatherStopped;
+                        var wet = Wet;
                         var text = item?.Electrical == "insulating"
                             ? wet ? $"In this weather the broom may be wet and then does not insulate reliably. The main switch is within reach: switch it off first." : $"The {label} insulates, but pushing a casualty free with it is a last resort, only if the supply cannot be switched off. The main switch is within reach: switch it off first."
                             : $"The {label} is not a rescue object: never push a casualty with it. Switch off at the main switch first.";
@@ -296,6 +296,10 @@ namespace HvGame.Rules
         /// </summary>
         public string IdleAdvice(double x, double z)
         {
+            if (StormActive)
+            {
+                return Weather!.Storm!.GoText;
+            }
             var step = Step;
             if (step == null || !AtStation(x, z))
             {

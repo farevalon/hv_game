@@ -18,7 +18,7 @@ namespace HvGame.GodotTests
     public class PlaythroughTests
     {
         /// <summary>A driver without Godot: frames are <c>GameActions.Step</c> calls, clicks are the panels' calls.</summary>
-        private sealed class PureDriver : IPlayDriver
+        internal sealed class PureDriver : IPlayDriver
         {
             private readonly HashSet<string> _held = new();
             private readonly HashSet<string> _pressed = new();
@@ -92,6 +92,12 @@ namespace HvGame.GodotTests
             public async Task<bool> Aim(string target)
             {
                 var game = Flow.Game;
+                if (target == Game.ShelterTarget)
+                {
+                    _aimed = new Hit(null, target, target);
+                    await Frames(1);
+                    return game.ActionFor(_aimed, Actions.X, Actions.Z).Kind == "shelter";
+                }
                 _aimed = new Hit(game.CaseIndex, target, target);
                 await Frames(1);
                 var goal = game.Station!.Targets[target];
@@ -99,7 +105,14 @@ namespace HvGame.GodotTests
                     && game.ActionFor(_aimed, Actions.X, Actions.Z).Kind == "step";
             }
 
-            public Task Shot(string name) => Task.CompletedTask;
+            /// <summary>Looks at the run where CI takes a picture.</summary>
+            public Action<string, PureDriver>? Look { get; init; }
+
+            public Task Shot(string name)
+            {
+                Look?.Invoke(name, this);
+                return Task.CompletedTask;
+            }
 
             public void Log(string line) => Lines.Add(line);
 
@@ -126,11 +139,12 @@ namespace HvGame.GodotTests
             }
         }
 
-        private static (PlaythroughBot Bot, PureDriver Driver, Report Report) PlaySeed(long seed, string? release, string? weather = null, bool freeOrder = false)
+        internal static (PlaythroughBot Bot, PureDriver Driver, Report Report) PlaySeed(long seed, string? release, string? weather = null, bool freeOrder = false,
+            Action<string, PureDriver>? look = null)
         {
             var pool = PoolLoader.LoadFile(RepoData.CasesJson);
             var run = RunPlan.ForSeed(pool, seed, release, weather == null ? null : Selection.RunWeather(pool, seed, weather), freeOrder);
-            var driver = new PureDriver(run, release);
+            var driver = new PureDriver(run, release) { Look = look };
             var bot = new PlaythroughBot();
             var report = bot.Play(driver).GetAwaiter().GetResult();
             return (bot, driver, report);
@@ -158,6 +172,10 @@ namespace HvGame.GodotTests
         [TestCase(1, "v2.0", "normal", true)]
         [TestCase(8, "v2.0", "heavy_rain", true)]
         [TestCase(6, "v2.0", "thunderstorm", true)]
+        [TestCase(6, "v2.0", "thunderstorm", false)] // T-449: to the van, guided and in free choice
+        [TestCase(42, "v2.0", "thunderstorm", false)]
+        [TestCase(28, null, "thunderstorm", false)]
+        [TestCase(30, null, "thunderstorm", true)]
         [TestCase(3, "v2.0", "extreme_heat", true)]
         [TestCase(7, "v2.0", "snow", true)]
         [TestCase(7, "v2.0", "snow", false)]
@@ -178,6 +196,8 @@ namespace HvGame.GodotTests
             Assert.That(driver.Lines, Has.Some.StartsWith("[Play] walked "));
             var game = driver.Flow.Game;
             Assert.That(report.Weather, Is.EqualTo(weather));
+            Assert.That(bot.Sheltered, Is.EqualTo(weather == "thunderstorm"), lines);
+            Assert.That(driver.Lines, Has.None.Contains("not reached on foot"), "the yellow line to the van is free");
             Assert.That(game.WeatherAsked, Has.Count.EqualTo(game.WeatherQuestions), "every question of the weather was asked and answered");
             if (freeOrder)
             {

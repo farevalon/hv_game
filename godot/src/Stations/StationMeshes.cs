@@ -16,8 +16,8 @@ namespace HvGame.Stations
     /// </summary>
     public static class StationMeshes
     {
-        /// <summary>Joins the still parts of <paramref name="built"/> and returns how many; call it once, after the build.</summary>
-        public static int Finish(BuiltStation built)
+        /// <summary>Joins the still parts of <paramref name="built"/> and returns how many; call it once, after the build. <paramref name="heat"/> gets their temperatures first.</summary>
+        public static int Finish(BuiltStation built, HeatView? heat = null)
         {
             var plan = built.Plan;
             var changed = plan.Effects.Select(e => e.Node).ToHashSet();
@@ -34,8 +34,12 @@ namespace HvGame.Stations
             }
             foreach (var d in EquipmentDetails.Shown ? StationDetails.For(plan) : new List<EquipmentDetails.Box>())
             {
-                built.Root.AddChild(Shapes.Detail(d));
+                var detail = Shapes.Detail(d);
+                HeatView.Mark(detail, HeatTable.Of(plan, d), HeatTable.CoatOf(d.Look));
+                built.Root.AddChild(detail);
             }
+            var frames = built.Ladders.Values.Select(l => l.GetChild(0)).ToHashSet(); // they lean on their own
+            heat?.Bake(built.Root, node => keep.Contains(node) || frames.Contains(node));
             var joined = StaticMeshes.Merge(built.Root, node => keep.Contains(node) || node is FireEffect or CasualtyEffect);
             foreach (var ladder in built.Ladders.Values)
             {

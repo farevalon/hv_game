@@ -16,7 +16,7 @@ namespace HvGame.Run
         /// <summary>Everything that can be turned off. "details" needs a new world, so it comes last.</summary>
         public static readonly IReadOnlyList<string> Features = new[]
         {
-            "msaa", "shadows", "live-shadows", "normal", "roughness", "reflections", "post", "sky", "fence", "worker", "surroundings", "volcano", "weather", "scale", "logic", "ui", "details",
+            "msaa", "shadows", "live-shadows", "normal", "roughness", "reflections", "post", "sky", "fence", "worker", "surroundings", "volcano", "weather", "storm", "heat", "scale", "logic", "ui", "details",
         };
 
         /// <summary>The combinations named by <paramref name="off"/>, each a list of features; an unknown name is an error.</summary>

@@ -1,5 +1,6 @@
 // Game rules: route through the selected cases, steps, safety zones, PPE/tools, penalties and the final report.
 // Pure logic (no three.js, no DOM): stations are plain data, results are reported through events.
+import { selectStormQuestion } from "./random.js";
 import { BODY_RADIUS_M, distanceToBox, judge, classify, REACH_HEIGHT_M } from "./zones.js";
 
 export const PENALTY = { live_zone: 40, no_ppe: 20, wrong_answer: 15, missing_items: 10, unsafe_item: 10, order: 5, too_close: 5, heat: 5, burned: 40, outage: 100 };
@@ -15,6 +16,8 @@ export const PUSH_REACH_M = 1.5; // X on them with a held object (a broom handle
  * 0.05 m inside its box), so the body stops just short of them. Not a safety distance (those live in the pool): a
  * game tolerance for the collision geometry. Sides and backs of a cabinet stay farther away (0.15 m and more). */
 export const CONTACT_M = 0.1;
+export const SHELTER_TARGET = "shelter"; // hit.target of the van in a run with a thunderstorm (hit.station is null)
+export const CANOPY_SECONDS = 2; // under the kiosk's canopy this long during the storm: the player means to wait there
 /** What to do when clothes burn (docs/safety-basis.md, Burning clothes and burns; no fire blanket): shown when it happens and at the restart. */
 export const BURN_ADVICE = "Do not run: stop, drop, cover your face and roll until the flames are out. Then call 112 and get the burns treated.";
 const WARNING_INTERVAL = 1.2;
@@ -137,6 +140,15 @@ export class Game {
     this.freeOrder = freeOrder;
     this.started = !freeOrder; // free order: false while the player chooses; caseIndex is then only the suggested station
     this.played = []; // free order: indices of the finished stations (and the emergency), in the order played
+    const storm = weather?.storm ?? null;
+    /** The safe place of a run with a thunderstorm (pool layout.shelter), else null. Displays draw it and give it a collider. */
+    this.shelter = storm ? pool.layout.shelter : null;
+    /** null without a storm; "distant" (nothing to see or hear yet), "near" (thunder: go to the shelter), "sheltered" (in it,
+     * the question is open) or "passed". */
+    this.stormPhase = !storm ? null : this.cases.some((_, i) => this.stormFits(i)) ? "distant" : "passed";
+    this.stormQuestion = storm ? storm.questions[selectStormQuestion(storm.questions.length, seed)].step : null;
+    this.canopyTime = 0; // seconds under the canopy without a break
+    this.stormWarned = false; // E at an open station during the storm: the first one only warns
     this.listeners = {};
     if (this.started) this.askAboutWeather();
   }
@@ -206,7 +218,7 @@ export class Game {
   /** Free order: the station that E would start with the player at (x, z), or null: the station of the aimed object
    * `hit`; without one the nearest open station, if none is started. The player must be at the station. */
   startAt(hit, x, z) {
-    if (!this.freeOrder || this.stationLocked) return null;
+    if (!this.freeOrder || this.stationLocked || this.stormActive) return null;
     const away = (i) => Math.hypot(x - this.stations[i].approach.x, z - this.stations[i].approach.z);
     let open = this.openStations.filter((i) => !(this.started && i === this.caseIndex) && away(i) <= STATION_RADIUS);
     if (hit) open = open.filter((i) => i === hit.station);
@@ -231,6 +243,7 @@ export class Game {
   otherStationNote(hit) {
     const i = hit.station;
     if (i === null || i === undefined || !this.kase || this.passed(i) || (this.started && i === this.caseIndex) || this.cases[i].emergency) return "";
+    if (this.stormActive) return ` ${this.weather.storm.go_text}`;
     if (this.freeOrder && !this.stationLocked) return ` This is station ${this.stationNumber(i)}. Go closer and press E to start it.`;
     if (this.kase.emergency) return " First the emergency: go to the control kiosk.";
     const first = this.freeOrder ? "Finish it first." : "Go there first.";
@@ -265,6 +278,8 @@ export class Game {
   get weatherAdvice() {
     if (!this.weather) return "";
     if (this.weatherStopped) return this.weather.stop_text;
+    if (this.stormActive) return this.weather.storm.go_text;
+    if (this.stormPhase === "passed") return this.weather.storm.passed_advice;
     return (this.started ? this.weather.cases[this.kase?.id]?.advice : null) ?? this.weather.advice;
   }
 
@@ -277,7 +292,143 @@ export class Game {
     this.emit("say", this.weather.stop_text, "success", 6);
   }
 
+  /** The weather's label here and now ("" without a weather): after a thunderstorm its own. */
+  get weatherLabel() {
+    return (this.stormPhase === "passed" ? this.weather.storm.passed_label : this.weather?.label) ?? "";
+  }
+
+  /** Loose objects may be wet now (C10's broom): not before the storm, nor where the rain has stopped. */
+  get wet() {
+    return Boolean(this.weather?.wet) && !this.weatherStopped && this.stormPhase !== "distant";
+  }
+
+  // ---- thunderstorm ------------------------------------------------------------------------------------------
+  /** True from the first thunder until the player leaves the shelter: no station can be started or worked at, no clock runs. */
+  get stormActive() {
+    return this.stormPhase === "near" || this.stormPhase === "sheltered";
+  }
+
+  /** True if the storm may come before route entry `i`: after a finished station, not before the emergency and (fixed order,
+   * where the next station is known) not before a case of `not_before`. The first such gap gets the storm. */
+  stormFits(i) {
+    const kase = this.cases[i];
+    return i > 0 && Boolean(kase) && !kase.emergency && (this.freeOrder || !this.weather.storm.not_before.includes(kase.id));
+  }
+
+  /** Continuing after a finished station: does the storm come now? In free order at the first chance. */
+  stormComes() {
+    return this.stormPhase === "distant" && this.elevation === 0 && (this.freeOrder || this.stormFits(this.caseIndex));
+  }
+
+  /** Thunder is heard (emits "storm"): the next station is not started, the clocks stand still. */
+  startStorm() {
+    this.stormPhase = "near";
+    this.started = false;
+    this.canopyTime = 0;
+    this.emit("storm");
+    this.emit("say", this.weather.storm.warn_text, "danger", 8);
+  }
+
+  /** Where to go in the storm, for the yellow line, the beacon, the task panel and "Guide me", or null: {x, z (in front of the
+   * shelter's door), label, text, path: [{x, z}] from the last finished station along the route's own line, by the shorter way}. */
+  get stormGoal() {
+    if (this.stormPhase !== "near" || this.finished) return null;
+    const { approach, label } = this.shelter;
+    const last = this.freeOrder ? this.played.at(-1) : this.caseIndex - 1;
+    const point = ({ x, z }) => ({ x, z });
+    const to = [point(this.start), point(approach)];
+    const at = (i) => point(this.stations[i].approach);
+    let path = [at(last), ...to];
+    if (!this.cases[last].emergency) {
+      const regular = this.cases.flatMap((kase, i) => (kase.emergency ? [] : [i]));
+      const n = regular.indexOf(last);
+      const length = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.z - points[i].z), 0);
+      const back = [...regular.slice(0, n + 1).reverse().map(at), ...to];
+      const on = [...regular.slice(n).map(at), ...to];
+      path = length(on) < length(back) ? on : back;
+    }
+    return { x: approach.x, z: approach.z, label, text: this.weather.storm.go_text, path };
+  }
+
+  /** True if the player at (x, z) can get into the shelter from here. */
+  atShelter(x, z) {
+    return this.targetDistance(this.shelter, x, z) <= this.shelter.reach_m;
+  }
+
+  /** What E does during the storm: "shelter" (get in), "storm" (work at a station, see stormWork), or as always a touch
+   * or an inspection. A live part within reach is a touch at every station, also now. */
+  stormAction(hit, x, z) {
+    const part = this.livePartOf(hit);
+    if (part?.victim && this.touchPart(hit, x, z)) return { kind: "touch", prompt: "E: pull the casualty free by hand", part };
+    const station = hit?.station ?? null;
+    const near = this.atShelter(x, z);
+    if (hit?.target === SHELTER_TARGET || (near && station === null)) {
+      return { kind: "shelter", prompt: `${near ? "E: get" : "Move closer — get"} into the ${this.shelter.label}` };
+    }
+    if (!hit) return { kind: "none", prompt: "" };
+    if (part && this.touchPart(hit, x, z)) return { kind: "touch", prompt: `E: touch the ${partName(part, this.pool.voltages[part.voltage])} (LIVE)`, part };
+    if (station !== null) {
+      const { approach } = this.stations[station];
+      if (Math.hypot(x - approach.x, z - approach.z) <= STATION_RADIUS) return { kind: "storm", prompt: `E: work at the ${hit.label}`, station };
+    }
+    return { kind: "inspect", prompt: `E: inspect the ${hit.label}` };
+  }
+
+  /** E at station `i` during the storm: why not now. The first E at an open station only warns, a repeat costs points once per run;
+   * no life is lost. At a finished station it costs nothing. The kiosk only explains that its canopy is no shelter. */
+  stormWork(i) {
+    const { canopy_text, later_text, work_text, not_before } = this.weather.storm;
+    const kase = this.cases[i];
+    if (kase.emergency) {
+      this.emit("say", canopy_text, "warning", 6);
+      return;
+    }
+    if (not_before.includes(kase.id) && !this.passed(i)) {
+      this.emit("say", later_text, "warning", 5);
+      return;
+    }
+    const open = !this.passed(i);
+    const charged = open && this.stormWarned && !this.stepFlags.has("storm");
+    this.stormWarned ||= open;
+    this.emit("say", charged ? `${work_text} This costs ${PENALTY.order} points.` : work_text, "danger", 6);
+    if (!charged) return;
+    this.stepFlags.add("storm");
+    this.penalise("order", `Tried to work in the thunderstorm: ${kase.title}`, i);
+    this.emit("sound", "violation");
+  }
+
+  /** Waiting under the canopy during the storm: once per visit, after CANOPY_SECONDS, why it is no safe place. */
+  checkCanopy(dt, x, z) {
+    const { min, max } = this.pool.layout.canopy;
+    if (x < min.x || x > max.x || z < min.z || z > max.z) {
+      this.canopyTime = 0;
+      return;
+    }
+    const before = this.canopyTime;
+    this.canopyTime += Math.max(dt, 0);
+    if (before < CANOPY_SECONDS && this.canopyTime >= CANOPY_SECONDS) this.emit("say", this.weather.storm.canopy_text, "warning", 6);
+  }
+
+  /** The player gets into the shelter (emits "sheltered"): the question of this run opens. */
+  enterShelter() {
+    this.stormPhase = "sheltered";
+    this.paused = true;
+    this.emit("sheltered");
+    this.emit("question", this.stormQuestion);
+  }
+
+  /** The question is answered: 30 minutes after the last thunder (emits "stormPassed") the work goes on. */
+  leaveShelter() {
+    this.stormPhase = "passed";
+    this.started = !this.freeOrder;
+    this.emit("stormPassed");
+    this.emit("say", this.weather.storm.over_text, "success", 8);
+    this.emit("sound", "success");
+    if (this.started) this.askAboutWeather();
+  }
+
   get step() {
+    if (this.stormPhase === "sheltered") return this.stormQuestion;
     return this.started ? this.kase?.steps[this.stepIndex] ?? null : null;
   }
 
@@ -479,6 +630,7 @@ export class Game {
     }
     if (this.paused || this.finished) return { nearest, verdict: worst.verdict };
     if (this.started && this.atStation(x, z)) this.arrived = true;
+    if (this.stormPhase === "near") this.checkCanopy(dt, x, z);
 
     if (worst.verdict === "ok") {
       this.lastZoneLabel = null;
@@ -657,7 +809,7 @@ export class Game {
   // ---- clocks ----------------------------------------------------------------------------------------------
   /** Run the route clock, or the emergency countdown while an emergency is active. Overlays pass dt = 0. */
   tick(dt) {
-    if (this.paused || this.finished || this.dying || dt <= 0) return;
+    if (this.paused || this.finished || this.dying || this.stormActive || dt <= 0) return;
     if (this.kase?.emergency) {
       this.emergencyTime = Math.max(0, this.emergencyTime - dt);
       if (this.emergencyTime === 0) this.outage();
@@ -909,7 +1061,7 @@ export class Game {
         this.electrocute({ part, level: this.pool.voltages[part.voltage] }, x, z);
         if (!this.finished) this.emit("say", `The ${label} conducts: it put you in the casualty's circuit. Switch off at the main switch first.`, "danger", 7);
       } else {
-        const wet = this.weather?.wet && !this.weatherStopped;
+        const wet = this.wet;
         const text = item?.electrical === "insulating"
           ? wet ? `In this weather the broom may be wet and then does not insulate reliably. The main switch is within reach: switch it off first.` : `The ${label} insulates, but pushing a casualty free with it is a last resort, only if the supply cannot be switched off. The main switch is within reach: switch it off first.`
           : `The ${label} is not a rescue object: never push a casualty with it. Switch off at the main switch first.`;
@@ -928,6 +1080,7 @@ export class Game {
   /** What to do instead of X with the tool in hand at the current station, or "" elsewhere. The same words for every
    * tool, so that they never tell whether it is the right one for a later step. */
   idleAdvice(x, z) {
+    if (this.stormActive) return this.weather.storm.go_text;
     const step = this.step;
     if (!step || !this.atStation(x, z)) return "";
     if (step.type === "choose") return "First decide: press E to answer the question.";
@@ -957,7 +1110,7 @@ export class Game {
    * current station: info only), "touch" (with `part`: a casualty still in contact within arm's reach, see
    * liveVictim, or any energised, uncovered live part within TOUCH_REACH_M, see touchPart, unless E there means the
    * current step: touching it is an electrocution), "start" (free order, with `station`: E starts that station, see
-   * startAt), or "none".
+   * startAt), "shelter" and "storm" (with `station`; only during a thunderstorm, see stormAction), or "none".
    */
   actionFor(hit, x, z) {
     const action = this.groundAction(hit, x, z);
@@ -971,6 +1124,7 @@ export class Game {
 
   groundAction(hit, x, z) {
     if (this.finished || this.paused || this.dying) return { kind: "none", prompt: "" };
+    if (this.stormActive) return this.stormAction(hit, x, z);
     const step = this.step;
     const here = this.atStation(x, z);
     // A casualty still in contact within arm's reach: E means grabbing them (before any question at the station).
@@ -1016,6 +1170,11 @@ export class Game {
       this.interact(x, z);
     } else if (action.kind === "start") {
       this.startStation(action.station);
+    } else if (action.kind === "shelter") {
+      if (this.atShelter(x, z)) this.enterShelter();
+      else this.emit("say", `Move closer to the ${this.shelter.label}.`, "info", 3);
+    } else if (action.kind === "storm") {
+      this.stormWork(action.station);
     } else if (action.kind === "touch") {
       this.electrocute({ part: action.part, level: this.pool.voltages[action.part.voltage], touched: true }, x, z);
     } else if (action.kind === "later") {
@@ -1125,6 +1284,10 @@ export class Game {
   }
 
   completeStep() {
+    if (this.stormPhase === "sheltered") {
+      this.leaveShelter();
+      return;
+    }
     const step = this.step;
     const kase = this.kase;
     const acted = step.type === "interact" || step.type === "use";
@@ -1178,6 +1341,8 @@ export class Game {
       this.emit("finished", this.report());
     } else if (this.kase.emergency) {
       this.emit("emergency", this.kase, this.emergencyTime);
+    } else if (this.stormComes()) {
+      this.startStorm();
     } else if (this.started) {
       this.askAboutWeather();
     }
@@ -1224,6 +1389,7 @@ export class Game {
   /** Text for the HUD legend's bottom line. */
   hint(x, z) {
     if (this.finished) return "Route complete.";
+    if (this.stormActive) return this.weather.storm.go_text;
     if (!this.started) return `Choose a station: go there, aim at it and press E. Still open: ${this.openStations.map((i) => this.stationNumber(i)).join(", ")}.`;
     const step = this.step;
     if (!step) return "";

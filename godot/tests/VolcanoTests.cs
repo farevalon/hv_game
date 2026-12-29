@@ -78,6 +78,13 @@ public class VolcanoTests
     }
 
     [Test]
+    public void ItStaysQuietInEveryPhaseOfTheStorm([Values("distant", "near", "sheltered", "passed")] string phase)
+    {
+        var look = WeatherLook.Storm(phase);
+        Assert.That((look.Erupts, look.Plume, look.VolcanoGlow), Is.EqualTo((false, (VolcanoPlume?)null, 0.0)));
+    }
+
+    [Test]
     public void TheEruptionShowsThroughTheAshyAir()
     {
         var look = WeatherLook.VolcanicAsh;

@@ -190,7 +190,9 @@ def test_ci_plays_a_wet_day_in_free_choice(flow):
     pool = load_pool(POOL_PATH)
     for job in ("godot-test", "godot-smoke-windows"):
         plays = [line for run in runs(flow, job) for line in run.replace("\\\n", " ").splitlines()]
-        free = [line for line in plays if "--playthrough=" in line and "--order=free" in line]
+        free = [
+            line for line in plays if "--playthrough=" in line and "--order=free" in line and "thunderstorm" not in line
+        ]
         assert len(free) == 1, job
         seed = int(re.search(r"--seed=(\d+)", free[0]).group(1))
         weather = next(w for w in pool.weather if f"--weather={w.id} " in free[0])
@@ -199,11 +201,25 @@ def test_ci_plays_a_wet_day_in_free_choice(flow):
     assert "godot-playthrough/rain-free" in "".join(runs(flow, "godot-smoke-windows"))
 
 
+def test_ci_plays_and_shows_the_thunderstorm(flow):
+    # T-449: both orders headless, the guided one also rendered; the views save exactly the pictures the step checks.
+    linux = next(run for run in runs(flow, "godot-test") if "--weather=thunderstorm" in run and "--playthrough=" in run)
+    assert "for order in guided free" in linux and "--order=$order" in linux
+    windows = next(run for run in runs(flow, "godot-smoke-windows") if "--weather=thunderstorm" in run)
+    assert "--order=guided" in windows and "--shots godot-playthrough/storm" in windows
+    views = next(run for run in runs(flow, "godot-test") if "--storm-views" in run)
+    checked = re.search(r"for name in ([\w -]+);", views).group(1).split()
+    code = (ROOT / "godot" / "src" / "StormViews.cs").read_text(encoding="utf-8")
+    assert re.findall(r'await Look\("([\w-]+)"', code) == checked
+    assert "SHADER" in views
+
+
 def test_ci_shows_every_weather(flow):
     # T-434: the same view in each weather, and a shader error fails the step.
     run = next(run for run in runs(flow, "godot-test") if "--weather=$weather" in run)
     shown = re.search(r"for weather in ([\w ]+);", run).group(1).split()
     assert shown == [weather.id for weather in load_pool(POOL_PATH).weather]
+    assert run.count("--heat-views") == 2  # T-444: the thermographic camera in each of them
     assert "--eruption" in run  # one more run: the look of the later weather "volcanic ash" (T-451)
     assert "SHADER" in run and f"--runs {len(shown) + 1} " in run
 
@@ -229,12 +245,23 @@ def test_ci_shows_the_looks_of_t372(flow):
     for flag, case in (("--fall-views", "C09"), ("--look-views", "C10")):
         seed = int(re.search(rf'"\$seed" = (\d+) \]; then views="{flag}[ "]', stations).group(1))
         assert select_run(pool, seed, None)[0][0].id == case
-    seed = int(re.search(r'"\$seed" = (\d+) \]; then views="--burn-views"', stations).group(1))  # T-378
+    seed = int(re.search(r'"\$seed" = (\d+) \]; then views="--burn-views[ "]', stations).group(1))  # T-378
     assert "C11" in [case.id for case in select_run(pool, seed, None)[0]]
     code = (ROOT / "godot" / "src" / "MainViews.cs").read_text(encoding="utf-8")
     code += (ROOT / "godot" / "src" / "Main.cs").read_text(encoding="utf-8")
     for name in ("kiosk", "fallen-first-person", "fall-ladder", "outage", "burning-first-person"):
         assert f'"{name}"' in code or f'"-{name}.png"' in code, name
+
+
+def test_ci_shows_the_heat_of_stations_people_and_fire(flow):
+    # T-444: the thermographic camera's picture of C12, C11, C10 and C02 in runs of the whole pool.
+    stations = next(r for r in runs(flow, "godot-test") if "$views" in r)
+    pool = load_pool(POOL_PATH)
+    seeds = [int(s) for s in re.findall(r'"\$seed" = (\d+) \]; then views="[^"]*--heat-views', stations)]
+    shown = re.findall(r"\b(\d+)-heat-(C\d+)", stations)
+    assert {case for _, case in shown} == {"C12", "C11", "C10", "C02"}
+    for seed, case in shown:
+        assert int(seed) in seeds and case in [c.id for c in select_run(pool, int(seed), None)[0]]
 
 
 def test_ci_shows_how_the_switches_are_connected(flow):

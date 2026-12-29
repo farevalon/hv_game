@@ -16,9 +16,11 @@ namespace HvGame.World
         private const int Pieces = 24; // of the round screen
 
         private readonly List<ShaderMaterial> _materials = new();
-        private ShaderMaterial? _fountain;
+        private ShaderMaterial _cone = null!;
+        private ShaderMaterial? _column, _fountain;
         private MeshInstance3D? _drops;
-        private double _clock;
+        private double _clock, _thick;
+        private float _shade = 1;
 
         /// <summary>For Godot only.</summary>
         public VolcanoView() { }
@@ -34,13 +36,12 @@ namespace HvGame.World
         {
             var view = new VolcanoView { Name = "Volcano" };
             var (picture, heat) = Painted(look);
-            var cone = Make(ConeShader, -10); // behind everything see-through; its front rim hides the foot of plume and fountain
-            cone.SetShaderParameter("picture", picture);
-            cone.SetShaderParameter("heat", heat);
-            cone.SetShaderParameter("gone", (float)look.VolcanoGone);
-            view._materials.Add(cone);
-            var half = Volcano.HalfM;
-            view.AddChild(Draw("Cone", Screen(-half, half, 0, Volcano.TopM, (x, y) => new Vector2((float)((x / half + 1) / 2), (float)(1 - y / Volcano.TopM))), cone));
+            view._cone = Make(ConeShader, -10); // behind everything see-through; its front rim hides the foot of plume and fountain
+            view._cone.SetShaderParameter("picture", picture);
+            view._cone.SetShaderParameter("heat", heat);
+            view._cone.SetShaderParameter("gone", (float)look.VolcanoGone);
+            view._materials.Add(view._cone);
+            view.AddChild(Draw("Cone", Picture(), view._cone));
             if (look.Plume is { } plume)
             {
                 view.Erupt(look, plume);
@@ -57,20 +58,36 @@ namespace HvGame.World
             return view;
         }
 
+        /// <summary>
+        /// A storm comes nearer (T-449): the share by which the cone and an eruption's column vanish in the clouds, and the light on them, 1 as
+        /// painted.
+        /// </summary>
+        public void Weather(double gone, double light)
+        {
+            _cone.SetShaderParameter("gone", (float)gone);
+            _column?.SetShaderParameter("thick", (float)(_thick * (1 - gone)));
+            _shade = (float)light;
+        }
+
+        /// <summary>The part of the round screen that shows the mountain.</summary>
+        public static ArrayMesh Picture() => Screen(-Volcano.HalfM, Volcano.HalfM, 0, Volcano.TopM,
+            (x, y) => new Vector2((float)((x / Volcano.HalfM + 1) / 2), (float)(1 - y / Volcano.TopM)));
+
         /// <summary>Adds the column of ash and the fountain of lava.</summary>
         private void Erupt(WeatherLook look, VolcanoPlume p)
         {
-            var column = Make(PlumeShader, -12);
+            _column = Make(PlumeShader, -12);
             var (light, shade) = Volcano.PlumeColours(look);
-            column.SetShaderParameter("bright", Materials.Displayed(light));
-            column.SetShaderParameter("shade", Materials.Displayed(shade));
-            column.SetShaderParameter("size", new Vector3((float)p.HighM, (float)p.DriftM, (float)p.WideM));
-            column.SetShaderParameter("thick", (float)(p.Thick * (1 - look.VolcanoGone)));
+            _column.SetShaderParameter("bright", Materials.Displayed(light));
+            _column.SetShaderParameter("shade", Materials.Displayed(shade));
+            _column.SetShaderParameter("size", new Vector3((float)p.HighM, (float)p.DriftM, (float)p.WideM));
+            _thick = p.Thick;
+            _column.SetShaderParameter("thick", (float)(p.Thick * (1 - look.VolcanoGone)));
             _fountain = Make(FountainShader, -11);
-            _materials.AddRange(new[] { column, _fountain });
+            _materials.AddRange(new[] { _column, _fountain });
             // The plume's corners say where they are, in metres from the rim's middle.
             AddChild(Draw("Plume", Screen(-12 - p.WideM / 2, p.DriftM + 1.4 * p.WideM, Volcano.RimM - 6, Volcano.RimM + 1.15 * p.HighM,
-                (x, y) => new Vector2((float)x, (float)(y - Volcano.RimM))), column));
+                (x, y) => new Vector2((float)x, (float)(y - Volcano.RimM))), _column));
             _drops = Draw("Fountain", new ArrayMesh(), _fountain);
             var foot = Of(Volcano.At(0, Volcano.RimM - 5));
             _drops.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad((float)Volcano.WestDeg)), foot); // its x to the right
@@ -99,7 +116,7 @@ namespace HvGame.World
             {
                 m.SetShaderParameter("clock", (float)(_clock % 3600));
                 m.SetShaderParameter("glow", glow);
-                m.SetShaderParameter("light", Light());
+                m.SetShaderParameter("light", Light() * _shade);
             }
             _fountain?.SetShaderParameter("burst", burst);
             if (_drops != null)
@@ -148,7 +165,7 @@ namespace HvGame.World
         public static void Clear() => _painted = null;
 
         /// <summary>The pictures of <paramref name="look"/>: painted again only when the weather changes.</summary>
-        private static (ImageTexture Picture, ImageTexture Heat) Painted(WeatherLook look)
+        public static (ImageTexture Picture, ImageTexture Heat) Painted(WeatherLook look)
         {
             if (_painted is not { } p || p.Look != look)
             {

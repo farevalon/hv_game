@@ -37,6 +37,23 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
+### The active thunderstorm in the Godot game (T-449)
+
+- T-449: the thunderstorm interrupts the route. It starts as a dark bank on the horizon. After a finished station thunder is heard, the sky turns dark, wind and rain come, and the clouds
+  light up. The yellow line, the beacon, a "!" and all panels lead to a closed white van at the gate. After its question it is half an hour later: the sun returns over wet ground.
+  Lightning stays between the clouds and is so soft that it is no flash; "Reduce flashing" leaves one slow glow. The heat picture of the thermographic camera is hidden while it pours.
+- The report, the task panel and the pause screen say "After a thunderstorm" once it has passed.
+
+**Claude Code usage:** usage line follows.
+
+### The thermographic camera shows the whole site in the Godot game (T-444)
+
+- T-444: with the camera in hand the viewfinder shows every component in its real outline and temperature: transformer, switchgear, conductors, insulators, cables, fence, people, fire and the land. Differences of
+  1 to 3 K near the air temperature can be told apart. The picture writes "Shows heat, not voltage" and no temperature, and shows no fault before the station's own reading does; the readings of C06 and C12
+  stay as they were. Heavy rain hides the picture and C12's reading until it has stopped, a joint behind the transformer or the van has none, snow leaves cold flecks in it, and the transformer gets hotter only during its oil alarm.
+
+**Claude Code usage:** usage line follows.
+
 ### Light gray panels in the Godot game (T-453)
 
 - T-453: all panels are light gray with dark text, with the same colours as the Unity desktop game (T-447): task panel, status, messages, prompt, question, inventory, summary,
@@ -51,7 +68,7 @@ All notable changes to this project are documented here. The format follows
   grass, and snow on the open ground with cleared walkways and working places. Rain and snow stop when the work may go on and come back at the next station. The start screen has
   "Weather: random" and the six kinds; a choice holds until you close the game, and `--weather=<id>` does the same for scripted runs. The rules' weather texts and questions show in all
   panels. Sounds, snow on equipment and shimmering air follow.
-- T-434, after the first pictures: puddles mirror the sky and have a lighter edge instead of looking like holes; dusty trees and pale gravel in the heat instead of yellow ones; more and
+- T-434, after the first pictures: puddles mirror the sky at a flat angle, show the wet gravel through the water when seen from above, and have a lighter edge instead of looking like holes; dusty trees and pale gravel in the heat instead of yellow ones; more and
   thinner streaks of rain; the task panel names the weather once and shows a long advice in short (the pause screen shows all of it).
 - T-451: a volcano on the horizon behind the 110 kV towers, with snow, forest and a dark crater. It is quiet, far away, and changes nothing in the substation. Its eruption (glowing crater, lava streams
   that end high on the cone, a small fountain, a tall column of ash) is prepared for a later weather "volcanic ash"; its glow is soft, and steady without a fountain with "Reduce flashing".
@@ -59,12 +76,12 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** usage line follows.
 
-### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440)
+### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440, T-448, T-454, T-455)
 
 The Godot game shows them (T-434, T-442, above); Unity follows with T-435. In the browser two changes show: the Guide-me markers of T-440, and the text of T-438 that says at another station which one is current.
 
 - T-432: a researched section on weather and outdoor work in the safety basis, with sources and confidence levels, and the design in `docs/weather.md`.
-- T-433: one weather per run, drawn from the seed: normal, haze, heavy rain, after a thunderstorm, extreme heat or snow. The cases and the emergency of every known seed stay the
+- T-433: one weather per run, drawn from the seed: normal, haze, heavy rain, a thunderstorm, extreme heat, snow or an ash fall. The cases and the emergency of every known seed stay the
   same. In heavy rain and snow the stations whose work must wait first ask whether it may be done now, and the work goes on once it is dry. In extreme heat the question about arc-rated
   clothing comes once per run. Single texts change where they would contradict the weather: C12 gives only the temperature difference in heat and snow, and in the wet C10's broom is no
   longer called insulating. `hv-game cases --seed 8 --weather` shows the draw.
@@ -72,6 +89,12 @@ The Godot game shows them (T-434, T-442, above); Unity follows with T-435. In th
   after two finished stations, and the report lists the stations in the order played. E on the equipment of another station now says which station it is and what to do.
 - T-439: in the free order the safety assistant gets only the finished stations, never one that is still open.
 - T-440: the kiosk's Guide-me marker is "!" and has no number any more. Until now the stations after the emergency moved up by one on the markers, but not in the task panel and the messages.
+
+- T-448: the thunderstorm is active now. After a finished station thunder is heard; the player goes to the closed van at the gate, answers a question and goes on 30 minutes after the
+  last thunder. Work during the storm is explained and costs points only when repeated, waiting under the kiosk's canopy is explained, and the clocks stand still. Nobody and nothing is struck. The
+  storm never comes before the emergency, C10 or C11. The advice of every weather starts with a short sentence that stands alone and no longer repeats the label.
+- T-454, T-455: a seventh weather, a volcanic eruption far away with a light, dry ash fall on the site, with researched facts and sources. Ladders, open terminals, testers and the work
+  beside a live bay get a question first; single stations get a hint. The cases and the emergency of every seed stay the same, but some seeds now draw another weather.
 
 **Claude Code usage:** usage line follows.
 
