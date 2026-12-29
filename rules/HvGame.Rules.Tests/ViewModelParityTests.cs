@@ -25,6 +25,25 @@ namespace HvGame.Rules.Tests
         }
 
         [Test]
+        public void LightningAndThunderMatchStormJs([Values("normal", "reduced", "busy")] string run)
+        {
+            var fixture = (JObject)Fixture["stormLight"]!;
+            var light = new StormLight(GamePool.Weather.Single(w => w.Storm != null).Storm!.Light);
+            int Frame(string phase) => (int)fixture["phases"]![phase]!;
+            var busy = fixture["busyFor"]!.ToObject<int[]>()!;
+            var expected = fixture[run]!.ToDictionary(row => (int)row[0]!);
+            Assert.That(expected, Is.Not.Empty);
+            for (var i = 0; i < Frame("end"); i++)
+            {
+                var phase = i < Frame("near") ? "distant" : i < Frame("sheltered") ? "near" : i < Frame("passed") ? "sheltered" : "passed";
+                var frame = light.Tick((double)fixture["dt"]!, phase, run == "reduced", run == "busy" && i >= busy[0] && i < busy[1]);
+                var row = expected.TryGetValue(i, out var found) ? found : null;
+                Assert.That(frame.Light, Is.EqualTo((double?)row?[1] ?? 0).Within(TraceJson.Tolerance), $"light in frame {i}");
+                Assert.That(frame.Thunder, Is.EqualTo((double?)row?[2]).Within(TraceJson.Tolerance), $"thunder in frame {i}");
+            }
+        }
+
+        [Test]
         public void TheThermogramAndHotSpotMatchThermalJs()
         {
             TraceJson.AssertSame(Fixture["thermogram"], TraceJson.Ser(Thermal.Thermogram), "THERMOGRAM");

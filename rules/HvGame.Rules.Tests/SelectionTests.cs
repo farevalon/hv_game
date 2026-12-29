@@ -28,6 +28,7 @@ namespace HvGame.Rules.Tests
             Assert.That(Selection.EmergencySalt, Is.EqualTo((uint)Fixture["emergency_salt"]!));
             Assert.That(Pool.Cases, Has.Count.EqualTo((int)Fixture["pool_size"]!));
             Assert.That(Selection.WeatherSalt, Is.EqualTo((uint)Fixture["weather_salt"]!));
+            Assert.That(Selection.StormSalt, Is.EqualTo((uint)Fixture["storm_salt"]!));
             Assert.That(Pool.Weather.ToDictionary(w => w.Id, w => w.Weight), Is.EqualTo(Fixture["weather_weights"]!.ToObject<Dictionary<string, int>>()));
         }
 
@@ -106,6 +107,16 @@ namespace HvGame.Rules.Tests
         {
             Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => Selection.SelectEmergency(0, 42))!.Message,
                 Does.Contain("empty"));
+        }
+
+        [Test]
+        public void TheStormQuestionOfASeed()
+        {
+            foreach (var row in Fixture["select_storm_question"]!)
+            {
+                Assert.That(Selection.SelectStormQuestion((int)row["count"]!, (long)row["seed"]!), Is.EqualTo((int)row["index"]!), row.ToString());
+            }
+            Assert.Throws<ArgumentException>(() => Selection.SelectStormQuestion(0, 1));
         }
 
         [Test]

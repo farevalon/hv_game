@@ -40,6 +40,14 @@ namespace HvGame.Rules
                 {
                     return Weather.StopText!;
                 }
+                if (StormActive)
+                {
+                    return Weather.Storm!.GoText;
+                }
+                if (StormPhase == "passed")
+                {
+                    return Weather.Storm!.PassedAdvice;
+                }
                 var kase = Kase;
                 return Started && kase != null && Weather.Cases.TryGetValue(kase.Id, out var change) && change.Advice != null
                     ? change.Advice

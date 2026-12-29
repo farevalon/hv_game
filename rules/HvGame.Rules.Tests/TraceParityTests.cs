@@ -62,6 +62,24 @@ namespace HvGame.Rules.Tests
             Assert.That(says.Any(s => s.StartsWith("ELECTROCUTED (460 V): you touched the 460 V casualty", StringComparison.Ordinal)), Is.True);
         }
 
+        [Test]
+        public void TheStormTracesAskEveryQuestionAndShowEveryPhaseInBothOrders()
+        {
+            var storm = GamePool.Weather.Single(w => w.Storm != null);
+            var traces = Trace.Names().Select(Trace.Load).Where(t => t.Json.Value<string>("weather") == storm.Id).ToList();
+            Assert.That(traces.Select(t => t.FreeOrder).Distinct(), Is.EquivalentTo(new[] { true, false }));
+            Assert.That(traces.Select(t => Selection.SelectStormQuestion(storm.Storm!.Questions.Count, t.Seed)).Distinct().Count(), Is.EqualTo(storm.Storm!.Questions.Count));
+            var says = traces.SelectMany(t => t.Ops).SelectMany(op => op["events"]!).Where(e => (string?)e[0] == "say").Select(e => (string)e[1]!).ToList();
+            foreach (var text in new[] { storm.Storm.WarnText, storm.Storm.GoText, storm.Storm.WorkText, storm.Storm.CanopyText, storm.Storm.LaterText, storm.Storm.OverText })
+            {
+                Assert.That(says, Does.Contain(text));
+            }
+            foreach (var trace in traces)
+            {
+                Assert.That(trace.Ops.Select(op => op["state"]!.Value<string>("storm")).Distinct(), Is.EqualTo(new[] { "distant", "near", "sheltered", "passed" }), trace.Json.Value<string>("scenario"));
+            }
+        }
+
         [TestCaseSource(nameof(Scenarios))]
         public void TheCSharpGameReplaysTheTrace(string name)
         {

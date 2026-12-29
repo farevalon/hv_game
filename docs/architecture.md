@@ -302,7 +302,9 @@ flowchart LR
 
 Two options of the rules (`Game` in game.js and C#). Both are off unless a version passes them; the browser versions do not.
 
-**Weather** (`weather`, T-433): see [Weather](weather.md).
+**Weather** (`weather`, T-433, T-448): see [Weather](weather.md). A thunderstorm interrupts the route once in `nextCase`: `stormPhase` is `near`, `started` is false and `step` is null
+in both orders, until E at the van (`actionFor` gives `shelter`; `storm` at a station) opens the question. Displays draw `game.shelter` with an aim mark `{station: null, target: "shelter"}` and
+handle the events `storm`, `sheltered` and `stormPassed`; `storm.js` / `StormLight` times lightning and thunder and is no rule.
 
 **In the Godot game (T-434, T-442)**: the seed draws the weather, `--weather=<id>` replaces it. The start screen has "Guided route" (the default) and
 "Free choice of station"; a change builds the run again with the same seed, because the rules take the order at the start. In free choice the yellow line, the beacon and the markers show only

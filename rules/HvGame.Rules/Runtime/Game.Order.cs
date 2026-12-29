@@ -47,7 +47,7 @@ namespace HvGame.Rules
         /// </summary>
         public int? StartAt(Hit? hit, double x, double z)
         {
-            if (!FreeOrder || StationLocked || (hit == null && Started))
+            if (!FreeOrder || StationLocked || StormActive || (hit == null && Started))
             {
                 return null;
             }
@@ -88,6 +88,10 @@ namespace HvGame.Rules
             if (!(hit.Station is { } i) || Kase == null || Passed(i) || (Started && i == CaseIndex) || IsEmergencyAt(i))
             {
                 return "";
+            }
+            if (StormActive)
+            {
+                return $" {Weather!.Storm!.GoText}";
             }
             if (FreeOrder && !StationLocked)
             {

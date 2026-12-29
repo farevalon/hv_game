@@ -25,12 +25,14 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from hv_game.cases.generator import (  # noqa: E402
     EMERGENCY_SALT,
+    STORM_SALT,
     WEATHER_SALT,
     mulberry32,
     run_weather,
     select_emergency,
     select_indices,
     select_run,
+    select_storm_question,
     select_weather,
 )
 from hv_game.cases.loader import load_pool  # noqa: E402
@@ -119,6 +121,12 @@ def seeds_fixture() -> dict:
         "weather_weights": {weather.id: weather.weight for weather in pool.weather},
         "weathers": [{"seed": seed, "weather": run_weather(pool, seed).id} for seed in WEATHER_SEEDS],
         "unknown_weathers": UNKNOWN_WEATHERS,
+        "storm_salt": STORM_SALT,
+        "select_storm_question": [
+            {"count": count, "seed": seed, "index": select_storm_question(count, seed)}
+            for count in (1, 3, 5)
+            for seed in WEATHER_SEEDS
+        ],
     }
 
 
