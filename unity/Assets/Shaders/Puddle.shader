@@ -6,6 +6,7 @@ Shader "HvGame/Puddle"
     {
         [MainTexture] _BaseMap("Water in alpha", 2D) = "white" {}
         _Mirror("Share of the sky seen straight down", Float) = 0.2
+        _Most("Share of the sky seen at a flat angle", Float) = 1
         _Amount("How far they have filled, 0-1", Float) = 1
         _Through("Share of the ground's light that comes through", Float) = 0.72
     }
@@ -33,6 +34,7 @@ Shader "HvGame/Puddle"
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 float _Mirror;
+                float _Most;
                 float _Through;
                 float _Amount;
             CBUFFER_END
@@ -68,7 +70,7 @@ Shader "HvGame/Puddle"
                 float water = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _Amount;
                 float3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 float rim = 4.0 * water * (1.0 - water); // its thin edge is lighter
-                float mirrored = _Mirror + (1.0 - _Mirror) * pow(1.0 - saturate(view.y), 5.0);
+                float mirrored = _Mirror + (_Most - _Mirror) * pow(1.0 - saturate(view.y), 5.0);
                 mirrored = saturate(mirrored * (1.0 + 0.5 * rim)) * water;
                 float3 sky = GlossyEnvironmentReflection(half3(reflect(-view, float3(0.0, 1.0, 0.0))), 0.1h, 1.0h);
                 // What stays of the ground behind it is (1 - mirrored) of what the water lets through.

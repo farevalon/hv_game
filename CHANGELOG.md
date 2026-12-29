@@ -21,7 +21,8 @@ All notable changes to this project are documented here. The format follows
 - T-445: the thermographic camera shows the heat of the whole site as in the Godot game: plant, buildings, land, people, fire and smoke, in every weather. Heavy rain hides everything; a joint behind
   something solid has no reading. `scene.json` has format 2 with a temperature kind for every drawn piece. A run can also draw the weather "volcanic ash", for which the world is built.
 - T-450: the active thunderstorm of the Godot game: a dark front on the horizon, then after a finished station thunder, wind, rain and soft lightning in the clouds. The yellow line, beacon, "!" and all panels
-  lead to the closed van at the gate, and in it they say to wait there; after its question the sun is back over wet ground. Lightning waits while another flash shows, and "Reduce flashing" leaves one slow glow.
+  lead to the closed van at the gate, and in it they say to wait there; after its question the sun is back over wet ground. Lightning waits while another flash shows, and "Reduce flashing" leaves one slow glow. After the first
+  pictures: puddles and metal mirror the clouds that are there, and wet gravel is as dark as in the Godot game.
 - T-452: the quiet volcano of the Godot game stands behind the 110 kV towers in every weather.
 - T-447: light gray panels with dark text in the desktop game: task panel, status, messages, prompt, question, inventory, summary, report, pause and
   start screen. A state is a filled tag with its symbol and word, the current step is marked in yellow, and a test measures the contrast of every colour.

@@ -8,6 +8,25 @@ using System.Threading.Tasks;
 namespace HvGame.SceneData
 {
     /// <summary>
+    /// What wet ground and metal mirror while a storm comes over the site (T-450): pictures in a few steps between its far and its near sky, and the
+    /// strength that makes the light between two of them change evenly. Pure.
+    /// </summary>
+    public static class StormMirror
+    {
+        /// <summary>The pictures after the far sky's own; the last is the near sky's.</summary>
+        public const int Steps = 4;
+
+        /// <summary>The picture (0 the far sky's) and its strength for a storm that has come <paramref name="near"/> (0-1); the near sky has
+        /// <paramref name="nearShare"/> of the far one's light.</summary>
+        public static (int Step, double Strength) Of(double near, double nearShare)
+        {
+            var step = (int)Math.Floor(Math.Max(0, Math.Min(1, near)) * Steps + 1e-6);
+            double Light(double share) => 1 + (nearShare - 1) * share;
+            return (step, Light(near) / Light((double)step / Steps));
+        }
+    }
+
+    /// <summary>
     /// The sky of an <see cref="Atmosphere"/> as the six pictures that metal and gloss mirror (T-421), with a smaller and softer one for every step of
     /// roughness. They hold the light that is shown as the sky's colour (<see cref="ToneMap"/>), so a perfect mirror shows the sky itself. Pure.
     /// </summary>
@@ -45,6 +64,21 @@ namespace HvGame.SceneData
                 sharp.Add(Half(sharp[sharp.Count - 1], s));
             }
             return sharp.Select((picture, level) => level == 0 ? picture : Soften(sharp, side, level)).ToList();
+        }
+
+        /// <summary>The pictures between two skies of the same size: <paramref name="share"/> 0 is the first, 1 the second.</summary>
+        public static IReadOnlyList<float[]> Between(IReadOnlyList<float[]> from, IReadOnlyList<float[]> to, double share)
+        {
+            var part = (float)share;
+            return from.Select((picture, level) =>
+            {
+                var (other, mixed) = (to[level], new float[picture.Length]);
+                for (var i = 0; i < mixed.Length; i++)
+                {
+                    mixed[i] = picture[i] + (other[i] - picture[i]) * part;
+                }
+                return mixed;
+            }).ToList();
         }
 
         /// <summary>The direction of a place on a face, in Unity's axes: u to the right and v down, -1 to 1.</summary>

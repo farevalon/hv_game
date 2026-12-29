@@ -57,6 +57,9 @@ namespace HvGame.SceneData
         /// <summary>Where the picture has faded into the painted hills, and where it is solid, metres.</summary>
         public const double FadeM = 5, SolidM = 11;
 
+        /// <summary>How full a column of pure ash is: it has no holes, one of steam has.</summary>
+        public const double Solid = 0.5;
+
         /// <summary>The lava ends above this share of the height.</summary>
         public const double LavaEnds = 0.45;
 

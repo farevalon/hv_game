@@ -22,7 +22,7 @@ namespace HvGame.UnityUi.Tests
         /// violations reported in every frame from <paramref name="first"/> on, the alarm lamp (0.15 of the view), heat and C11's
         /// fire, and an electrocution or burn at <paramref name="end"/>. The lamp's clock starts at 0.
         /// </summary>
-        private static List<double> View(double first, double end, bool burn, bool reduced, int fps, bool fire, double storm = double.NaN)
+        private static List<double> View(double first, double end, bool burn, bool reduced, int fps, bool fire, double storm = double.NaN, double volcano = double.NaN)
         {
             StormShow? show = null;
             if (!double.IsNaN(storm))
@@ -68,6 +68,10 @@ namespace HvGame.UnityUi.Tests
                     show.Tick(dt, "near", reduced, StormShow.Waits(violation.Level, heat, dying, false));
                     v += CloudShare * show.Light;
                 }
+                if (!double.IsNaN(volcano))
+                {
+                    v += VolcanoShare * (Volcano.Glow(volcano + t, reduced) + Volcano.Fountain(volcano + t, reduced));
+                }
                 while (values.Count <= (i + 1) / (FlashCount.Step * fps))
                 {
                     values.Add(v);
@@ -104,6 +108,23 @@ namespace HvGame.UnityUi.Tests
                 for (var end = first + 0.2; end < first + 1.3; end += 0.1)
                 {
                     var times = FlashCount.Transitions(View(first, end, burn, reduced, fps, false, lightning));
+                    Assert.That(FlashCount.MaxFlashesPerSecond(times), Is.InRange(1, 3), $"violations from {first:0.00} s, the end at {end:0.00} s");
+                }
+            }
+        }
+
+        /// <summary>The volcano's glow and fountain as a part of the view: far more than the distant mountain ever covers.</summary>
+        private const double VolcanoShare = 0.25;
+
+        /// <summary>T-457: the same while the volcano erupts, <paramref name="at"/> seconds after the start: its glow swells too slowly to count.</summary>
+        [Test]
+        public void TheEruptionAddsNoFourthFlash([Values(24, 60, 144)] int fps, [Values] bool reduced, [Values] bool burn, [Values(0, 3.5, 7, 9, 12)] double at)
+        {
+            for (var first = 0.5; first < 1.5; first += 0.1)
+            {
+                for (var end = first + 0.2; end < first + 1.3; end += 0.1)
+                {
+                    var times = FlashCount.Transitions(View(first, end, burn, reduced, fps, true, double.NaN, at));
                     Assert.That(FlashCount.MaxFlashesPerSecond(times), Is.InRange(1, 3), $"violations from {first:0.00} s, the end at {end:0.00} s");
                 }
             }

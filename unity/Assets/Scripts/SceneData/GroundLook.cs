@@ -13,7 +13,7 @@ namespace HvGame.SceneData
         /// <summary>The gravel of the section.</summary>
         Gravel,
 
-        /// <summary>The walkway: kept free of snow.</summary>
+        /// <summary>The walkway: kept free of snow and ash.</summary>
         Walkway,
 
         /// <summary>Slabs and plinths.</summary>
@@ -75,8 +75,8 @@ namespace HvGame.SceneData
     }
 
     /// <summary>
-    /// Where the ground is wet or white in an <see cref="Atmosphere"/> (T-435): shares and formulas of version 3's <c>GroundCover</c> and its shader, as
-    /// pictures that lie on the ground. A look only: the ground's height and every footprint stay, and snow never covers walkways and working
+    /// Where the ground is wet, white or gray in an <see cref="Atmosphere"/> (T-435): shares and formulas of version 3's <c>GroundCover</c> and its shader, as
+    /// pictures that lie on the ground. A look only: the ground's height and every footprint stay, and neither snow nor ash covers walkways and working
     /// places (docs/weather.md). Pure, in the pool's axes.
     /// </summary>
     public static class GroundLook
@@ -87,7 +87,7 @@ namespace HvGame.SceneData
         /// <summary>Their pixels: three centimetres each.</summary>
         public const int SitePixels = 1024, LandPixels = 512;
 
-        /// <summary>Snow is cleared this far around each working place, metres; its edge is <see cref="EdgeM"/> wide.</summary>
+        /// <summary>Snow and ash are cleared this far around each working place, metres; its edge is <see cref="EdgeM"/> wide.</summary>
         public const double ClearM = 1.3, EdgeM = 0.6;
 
         /// <summary>
@@ -96,8 +96,23 @@ namespace HvGame.SceneData
         /// </summary>
         public static readonly Point3 SnowColour = new Point3(0.78, 0.82, 0.87);
 
-        /// <summary>What wet ground keeps of its light, and its roughness.</summary>
-        public const double WetShare = 0.56, WetRoughness = 0.42;
+        /// <summary>
+        /// The ash's own colour, linear: gray, lighter than the gravel, so that the site shows as version 3's does; the yellow light gives it its slight brown
+        /// tint.
+        /// </summary>
+        public static readonly Point3 AshColour = new Point3(0.48, 0.47, 0.46);
+
+        /// <summary>How much of a surface the thickest film hides: less than 1 mm, so the ground and the paint stay recognisable.</summary>
+        public const double AshHides = 0.8;
+
+        /// <summary>
+        /// What soaked ground keeps of its light, and its roughness. Version 3's shader takes 0.56, but its curve lets dark ground sink nearly to black, which
+        /// this renderer's does not: gravel shows 18 of 255 there below a near storm and 60 after it.
+        /// </summary>
+        public const double WetShare = 0.08, WetRoughness = 0.42;
+
+        // Walls and leaves are lighter, there the two agree.
+        private const double WetShareAbove = 0.56;
 
         // The patches repeat every 8 m, the small ones 13 times in 16 m: whole numbers of both fit in either picture.
         private const int PatchPixels = 128;
@@ -111,26 +126,27 @@ namespace HvGame.SceneData
         /// <summary>Side of <see cref="PatchPicture"/>, pixels.</summary>
         public const int PatchSide = PatchPixels;
 
-        /// <summary>How wet it is, the share under puddles and the share under snow of a kind of ground.</summary>
-        public static (double Wet, double Puddles, double Snow) On(Atmosphere air, GroundKind kind)
+        /// <summary>How wet it is, the share under puddles, the share under snow and the film of ash of a kind of ground.</summary>
+        public static (double Wet, double Puddles, double Snow, double Ash) On(Atmosphere air, GroundKind kind)
         {
-            var (wet, puddles, snow) = kind switch
+            var (wet, puddles, snow, ash) = kind switch
             {
-                GroundKind.Gravel => (1.0, 1.0, 1.0),
-                GroundKind.Walkway => (1, 0.7, 0.1), // cleared: only remains
-                GroundKind.Slab => (0.9, 0, 0.45),
-                GroundKind.Grass => (0.6, 0.15, 1.05),
-                GroundKind.Walls => (0.4, 0, 0.9),
-                GroundKind.Plants => (0.5, 0, 0.6),
+                GroundKind.Gravel => (1.0, 1.0, 1.0, 1.0),
+                GroundKind.Walkway => (1, 0.7, 0.1, 0.08), // cleared: only remains
+                GroundKind.Slab => (0.9, 0, 0.45, 0.8),
+                GroundKind.Grass => (0.6, 0.15, 1.05, 0.7),
+                GroundKind.Walls => (0.4, 0, 0.9, 0.9),
+                GroundKind.Plants => (0.5, 0, 0.6, 0.6),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
             };
-            return (air.Wetness * wet, air.Puddles * puddles, Math.Min(air.Snow * snow, 1));
+            return (air.Wetness * wet, air.Puddles * puddles, Math.Min(air.Snow * snow, 1), air.Ash * ash);
         }
 
         /// <summary>The factor on the colour of a kind of ground, linear: darker when wet, bleached in the heat.</summary>
         public static Point3 Tint(Atmosphere air, GroundKind kind)
         {
-            var wet = 1 + (WetShare - 1) * On(air, kind).Wet;
+            var share = On(air, kind).Wet;
+            var wet = kind is GroundKind.Walls or GroundKind.Plants ? 1 + (WetShareAbove - 1) * share : Math.Pow(WetShare, share);
             var dry = kind switch
             {
                 GroundKind.Grass => air.DryGrass,
@@ -152,13 +168,30 @@ namespace HvGame.SceneData
                 return 0;
             }
             var (large, small) = At(x, z);
+            return Smooth(1 - share - 0.12, 1 - share + 0.16, 0.6 * large + 0.4 * small) * (1 - Cleared(x, z, small, clear)) * 0.96;
+        }
+
+        /// <summary>How much of a place the ash hides, 0-1: an even film, a little thicker in the hollows. <paramref name="clear"/> are the working places.</summary>
+        public static double AshAt(double x, double z, double film, IReadOnlyList<Point2> clear, GroundRoof? roof)
+        {
+            if (film <= 0 || (roof?.Covers(x, 0, z) ?? false))
+            {
+                return 0;
+            }
+            var (large, small) = At(x, z);
+            return Math.Min(AshHides * film * (0.78 + 0.3 * large + 0.14 * (small - 0.5)), 0.9) * (1 - Cleared(x, z, small, clear));
+        }
+
+        // 1 on the working places, which are cleared.
+        private static double Cleared(double x, double z, double small, IReadOnlyList<Point2> clear)
+        {
             var cleared = 0.0;
             foreach (var spot in clear)
             {
                 var away = Math.Sqrt((x - spot.A) * (x - spot.A) + (z - spot.B) * (z - spot.B)) + 0.5 * (small - 0.5);
                 cleared = Math.Max(cleared, 1 - Smooth(ClearM, ClearM + EdgeM, away));
             }
-            return Smooth(1 - share - 0.12, 1 - share + 0.16, 0.6 * large + 0.4 * small) * (1 - cleared) * 0.96;
+            return cleared;
         }
 
         /// <summary>How much of a place lies under a puddle, 0-1.</summary>

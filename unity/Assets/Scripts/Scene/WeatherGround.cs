@@ -19,7 +19,7 @@ namespace HvGame.Game
         private const double LiftM = 0.001;
         private const int Below = 20; // before the shade at the foot of equipment, which lies on snow too
 
-        private static readonly int Mirror = Shader.PropertyToID("_Mirror"), Amount = Shader.PropertyToID("_Amount");
+        private static readonly int Mirror = Shader.PropertyToID("_Mirror"), Most = Shader.PropertyToID("_Most"), Through = Shader.PropertyToID("_Through"), Amount = Shader.PropertyToID("_Amount");
 
         private readonly Atmosphere _air;
         private readonly SceneLooks _looks;
@@ -136,7 +136,10 @@ namespace HvGame.Game
             var material = Cover(name, SceneLooks.PuddleResource, GroundLook.SitePixels, GroundLook.SiteM, opacity);
             if (material != null)
             {
-                material.SetFloat(Mirror, (float)_air.Mirror);
+                var (down, most, through) = _air.Water;
+                material.SetFloat(Mirror, (float)down);
+                material.SetFloat(Most, (float)most);
+                material.SetFloat(Through, (float)through);
                 _puddles.Add(material);
             }
             return material;

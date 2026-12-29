@@ -20,6 +20,58 @@ namespace HvGame.SceneData.Tests
 
         private static Shelter Van => SceneFixtures.GamePool.Layout.Shelter!;
 
+        /// <summary>What wet ground mirrors follows the storm: its far, bright sky first and in the end its dark clouds, without a jump of its brightness.</summary>
+        [Test]
+        public void TheMirroredSkyFollowsTheStorm()
+        {
+            var light = SceneFixtures.Scene.Light;
+            const int side = 16;
+            IReadOnlyList<float[]> Of(string phase) => SkyMirror.Paint(new SkyPicture(Atmosphere.Storm(phase, light)), side);
+            var (far, near) = (Of("distant"), Of("near"));
+            static double Mean(IReadOnlyList<float[]> sky) => sky[^1].Where((_, i) => i % 4 == 1).Average();
+            var share = Mean(near) / Mean(far);
+            Assert.That(share, Is.LessThan(0.5), "the clouds are dark");
+            Assert.That(SkyMirror.Between(far, near, 0)[0], Is.EqualTo(far[0]));
+            Assert.That(SkyMirror.Between(far, near, 1)[0], Is.EqualTo(near[0]).Within(1e-6));
+            Assert.That(StormMirror.Of(0, share), Is.EqualTo((0, 1.0)));
+            Assert.That(StormMirror.Of(1, share), Is.EqualTo((StormMirror.Steps, 1.0)), "the near sky itself");
+            for (var t = 0.0; t <= 1; t += 0.01)
+            {
+                var (step, strength) = StormMirror.Of(t, share);
+                Assert.That(strength, Is.InRange(0.3, 1.0));
+                Assert.That(strength * Mean(SkyMirror.Between(far, near, (double)step / StormMirror.Steps)), Is.EqualTo(Mean(far) * (1 + (share - 1) * t)).Within(1e-4), $"{t:0.00}");
+            }
+        }
+
+        /// <summary>
+        /// Level gravel and a puddle beside it seen from a man's height a few metres away. Version 3's picture <c>storm-near</c> shows them at 18-20 and 11-16 of 255, and
+        /// the gravel at 124 before the storm and 60 after it; this renderer's curve is flatter, so they only have to be close.
+        /// </summary>
+        [Test]
+        public void WetGroundIsDarkBelowTheStorm()
+        {
+            const double gravel = 0.22, down = 0.42; // measured in the picture of the far storm; the sine of the angle at which one looks
+            static double Linear(double v) => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+            static double Seen(double light) => 255 * Math.Pow(ToneMap.Shown(light), 1 / 2.2);
+            (double Gravel, double Puddle) Of(string phase)
+            {
+                var air = Atmosphere.Storm(phase, SceneFixtures.Scene.Light);
+                var picture = new SkyPicture(air);
+                var sky = Enumerable.Range(0, 16).Average(i => ToneMap.Light(Linear(picture.Colour(
+                    new Point3(Math.Cos(i * Math.PI / 8) * Math.Sqrt(1 - down * down), down, Math.Sin(i * Math.PI / 8) * Math.Sqrt(1 - down * down))).Y)));
+                var ground = gravel * GroundLook.Tint(air, GroundKind.Gravel).Y * (picture.Ambient(new Point3(0, 1, 0)).Y + air.SunStrength * air.ToSun.Y);
+                var (straight, most, through) = air.Water;
+                var mirrored = straight + (most - straight) * Math.Pow(1 - down, 5);
+                return (Seen(ground + 0.05 * sky), Seen(sky * mirrored + (1 - mirrored) * through * ground));
+            }
+            var (far, near, after) = (Of("distant"), Of("near"), Of("passed"));
+            TestContext.Out.WriteLine($"{far} {near} {after}");
+            Assert.That(near.Gravel, Is.InRange(18, 45));
+            Assert.That(near.Puddle, Is.InRange(11, 42).And.LessThan(near.Gravel + 2));
+            Assert.That(after.Gravel, Is.InRange(50, 80));
+            Assert.That(far.Gravel, Is.GreaterThan(3 * near.Gravel), "dry before");
+        }
+
         /// <summary>A whole storm at a frame rate, with a violation in between, next to version 3's.</summary>
         [Test]
         public void TheShowIsGodots([Values(24, 60, 144)] int fps, [Values] bool reduced)

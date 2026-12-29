@@ -16,6 +16,9 @@ namespace HvGame.SceneData
 
         /// <summary>Light, dry flakes.</summary>
         Snow,
+
+        /// <summary>Fine, dry volcanic ash.</summary>
+        Ash,
     }
 
     /// <summary>
@@ -112,6 +115,9 @@ namespace HvGame.SceneData
         /// <summary>The share of the open ground under a thin cover of snow, 0-1.</summary>
         public double Snow { get; private set; }
 
+        /// <summary>The gray film of volcanic ash on the ground and on what lies flat, 0-1 (under 1 mm: everything stays recognisable).</summary>
+        public double Ash { get; private set; }
+
         /// <summary>What falls.</summary>
         public Falling Falls { get; private set; }
 
@@ -126,6 +132,12 @@ namespace HvGame.SceneData
 
         /// <summary>How much of the sky a puddle mirrors when one looks straight down, 0-1.</summary>
         public double Mirror { get; private set; } = 0.2;
+
+        /// <summary>
+        /// The puddles as this renderer draws them: the share of the sky they mirror straight down and at most, and the share of the ground's light that comes
+        /// through the water. Below a storm's clouds and after it they are nearly black, as version 3 shows them there.
+        /// </summary>
+        public (double Down, double Most, double Through) Water => Name.StartsWith(StormId, StringComparison.Ordinal) ? (0.04, 0.6, 0.35) : (Mirror, 1, 0.72);
 
         /// <summary>The volcano on the horizon (T-452): the share the haze covers.</summary>
         public double VolcanoHaze { get; private set; } = 0.3;
@@ -216,8 +228,8 @@ namespace HvGame.SceneData
         }
 
         /// <summary>
-        /// The eruption: glowing crater, lava and a tall dark column in pale yellow-gray air. T-457 draws the glow and the column
-        /// and adds the falling ash and its gray film on the ground.
+        /// The eruption: glowing crater, lava and a tall dark column in pale yellow-gray air. On the site only fine, dry ash: it falls slowly and
+        /// lies as a gray film.
         /// </summary>
         public static Atmosphere VolcanicAsh(SceneLight light)
         {
@@ -229,6 +241,7 @@ namespace HvGame.SceneData
             air.Light("#f0dcbb", 0.36, new Point3(0.42, 0.412, 0.392), "#e8d3a8", 0.4, disc: false, shadows: false);
             (air.HazeFromM, air.HazeFullM) = (14, 80);
             (air.VolcanoHaze, air.VolcanoLight, air.VolcanoSnow, air.VolcanoGlow) = (0.3, 0.55, 0.95, 1);
+            (air.Ash, air.Falls) = (1, Falling.Ash);
             air.Plume = new VolcanoPlume(highM: 72, driftM: 62, wideM: 42, thick: 0.96, ash: 0.95);
             return air;
         }

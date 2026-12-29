@@ -44,7 +44,8 @@ namespace HvGame.SceneData.Tests
                 Is.EqualTo((theirs.Clouds, theirs.HillsHidden, theirs.Hills.Share, theirs.Glow, theirs.Disc, theirs.Front, theirs.FrontRise, theirs.Shadows)));
             Assert.That((ours.HazeFromM, ours.HazeFullM, ours.SunStrength), Is.EqualTo((theirs.FogStart, theirs.FogEnd, theirs.SunStrength)));
             Assert.That((ours.Wetness, ours.Puddles, ours.Mirror, ours.Snow, ours.Falls.ToString()),
-                Is.EqualTo((theirs.Wet, theirs.Puddles, theirs.Mirror, theirs.Snow, theirs.Falls == HvGame.World.Falling.Ash ? "Nothing" : theirs.Falls.ToString()))); // T-457 lets the ash fall
+                Is.EqualTo((theirs.Wet, theirs.Puddles, theirs.Mirror, theirs.Snow, theirs.Falls.ToString())));
+            Assert.That(ours.Ash, Is.EqualTo(theirs.Ash));
             Assert.That((ours.VolcanoHaze, ours.VolcanoGone, ours.VolcanoLight, ours.VolcanoSnow, ours.VolcanoGlow, ours.Erupts),
                 Is.EqualTo((theirs.VolcanoHaze, theirs.VolcanoGone, theirs.VolcanoLight, theirs.VolcanoSnow, theirs.VolcanoGlow, theirs.Erupts)));
             Assert.That((ours.Plume?.HighM, ours.Plume?.DriftM, ours.Plume?.WideM, ours.Plume?.Thick, ours.Plume?.Ash),

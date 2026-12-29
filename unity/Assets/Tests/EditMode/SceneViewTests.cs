@@ -246,12 +246,14 @@ namespace HvGame.Tests
             }
             storm.Tick(reduced);
             Assert.AreEqual((float)Atmosphere.Storm("distant", light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            StringAssert.EndsWith(Atmosphere.Storm("distant", light).Name, RenderSettings.customReflectionTexture.name);
             view.Falling!.Show(60, true, 1);
             Assert.AreEqual(0, view.Falling.Amount, "dry");
             storm.Van.Step(5);
             Assert.AreEqual((0f, 0f), storm.Van.Lit);
             Go("near", 100);
             Assert.AreEqual((float)Atmosphere.Storm("near", light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            StringAssert.EndsWith($"storm {StormMirror.Steps}", RenderSettings.customReflectionTexture.name, "puddles mirror the dark clouds");
             Assert.AreEqual(!reduced, lines > 0, "lines of lightning, but none with Reduce flashing");
             view.Falling.Show(60, true, 1);
             Assert.AreEqual(1, view.Falling.Amount, 1e-4f, "it pours");
