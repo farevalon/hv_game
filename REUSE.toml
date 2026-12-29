@@ -104,10 +104,10 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Unity Technologies (Unity runtime)"]
 SPDX-License-Identifier = "LicenseRef-Proprietary"
 
-# The frozen version 3.0.0 Windows build (builds/v3.0.0/game): the project's code built with Godot, with the .NET runtime and Newtonsoft.Json (all MIT; their
-# licence texts are in builds/v3.0.0/licences) and the CC0 assets credited in docs/assets.md.
+# The frozen Windows builds of versions 3.0.0 and 3.0.1 (builds/v3.0.x/game): the project's code built with Godot, with the .NET runtime and Newtonsoft.Json (all MIT; their
+# licence texts are in builds/v3.0.x/licences) and the CC0 assets credited in docs/assets.md.
 [[annotations]]
-path = ["builds/v3.0.0/game/**", "builds/v3.0.0/licences/**"]
+path = ["builds/v3.0.0/game/**", "builds/v3.0.0/licences/**", "builds/v3.0.1/game/**", "builds/v3.0.1/licences/**"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Godot Engine contributors", ".NET Foundation and Contributors", "James Newton-King"]
 SPDX-License-Identifier = "LicenseRef-Proprietary AND MIT AND CC0-1.0"
