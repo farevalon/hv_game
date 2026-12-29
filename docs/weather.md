@@ -116,7 +116,7 @@ The start screen offers "Weather: random" and the seven kinds; a choice holds un
 - Shown it is about 225 to 230 of 255 on tops and 205 on the ground, lighter than the sky and at least 60 lighter than galvanised steel (`SceneLightTests`).
 - Bare: live parts, insulators, screens, handles, ladders and tools; everything under a roof (a map of the highest roof over each 0.1 m of the site); the transformers with radiators and bushings, whose warmth melts it.
 - A station is wiped within 3 seconds, by the same rule as the ash: when its snowfall stops after the question, or when it becomes the current one without a question.
-- Outside the fence snow and ash lie on the upper and lit leaves of bushes and trees (by the place in the plant's picture) and on the building's roof with an uneven rim; the grass at the edge of the road is covered like the meadow.
+- Outside the fence snow and ash lie on the upper and lit leaves of bushes and trees (by the place in the plant's picture) and on the building's roof with a calm rim (5 to 8 cm of snow, in long waves, shaded at its lower edge); the grass at the edge of the road is covered like the meadow.
 - It has no height, so distances, footprints and rules stay as they are. In the thermographic picture the snowy top of a housing has the air's temperature; as the station is wiped clean it shows its own again.
 
 **Shimmering air (T-459).** `HeatShimmer` (pure) and `ShimmerView`: in extreme heat the picture sways by at most 0.0016 of its height (under 2 of 1080 lines) where the view passes through

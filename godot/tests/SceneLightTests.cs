@@ -254,6 +254,34 @@ public class SceneLightTests
         Assert.That(tops[2] - tops[0], Is.InRange(4, 20), "a cool white");
     }
 
+    /// <summary>
+    /// T-459: the roof of the building outside was black in every weather, because its linear colour was made linear once more. The picture of a normal day
+    /// (CI, 52595687184) shows exactly that; now its side is the gray that was meant, also in snow and ash.
+    /// </summary>
+    [Test]
+    public void TheRoofOutsideIsGrayAndNotBlack()
+    {
+        double[] Side(uint rgb, bool corrected, WeatherLook look)
+        {
+            var c = SceneryMesh.Colour(rgb);
+            c = corrected ? Surroundings.ForTheRenderer(c) : c;
+            var taken = new[] { Decode(c.X), Decode(c.Y), Decode(c.Z) }; // the renderer takes it as sRGB
+            var (shade, _) = Light(0xffffff, taken, 1, 0.9, (-1, 0, 0), (-0.98, 0.05, 0.19), new Lighting(look.SunStrength, SceneLight.SkyShare, look.Fill, SceneLight.Specular), look);
+            return Godot(shade, null);
+        }
+        Assert.That(Side(Surroundings.Roof, false, WeatherLook.Normal), Is.EqualTo(new double[] { 31, 37, 39 }).Within(6.0), "measured");
+        Assert.That(Side(Surroundings.RoofEdge, false, WeatherLook.Normal), Is.EqualTo(new double[] { 10, 15, 18 }).Within(4.0), "measured");
+        foreach (var id in WeatherLook.Ids)
+        {
+            var (cover, edge) = (Side(Surroundings.Roof, true, WeatherLook.Of(id)), Side(Surroundings.RoofEdge, true, WeatherLook.Of(id)));
+            TestContext.Out.WriteLine($"{id}: roof {string.Join(" ", cover)}, below it {string.Join(" ", edge)}");
+            Assert.That(Grey(cover), Is.InRange(65, 150), id);
+            Assert.That(Grey(edge), Is.InRange(45, 120), id);
+        }
+        var other = SceneryMesh.Colour(Surroundings.Grass);
+        Assert.That(Surroundings.ForTheRenderer(other), Is.EqualTo(other), "nothing else changes");
+    }
+
     private static double Grey(double[] c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
     /// <summary>Every weather is lit so that equipment can be told apart: not lost in the dark, not burnt out, in sun and shade.</summary>

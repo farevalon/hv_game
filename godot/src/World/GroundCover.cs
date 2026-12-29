@@ -65,8 +65,11 @@ namespace HvGame.World
         /// </summary>
         public static readonly (double R, double G, double B) SnowColour = (0.84, 0.862, 0.89), SnowOnTops = (0.975, 0.985, 1);
 
-        /// <summary>How far snow and ash reach down over the edge of the building's roof outside the fence, metres.</summary>
-        public const double EavesSnowM = 0.13, EavesAshM = 0.07;
+        /// <summary>How far snow and ash reach down at most over the edge of the building's roof outside the fence, metres.</summary>
+        public const double EavesSnowM = 0.075, EavesAshM = 0.045;
+
+        /// <summary>The factor on the cover's colour at the upper and the lower end of that rim: its lower edge lies in its own shade, so it stands out from the sky.</summary>
+        public static readonly (double Upper, double Lower) EavesTone = (1.15, 0.72);
 
         /// <summary>Wetness, the share under puddles, the share under snow, the film of ash, and the factor on the colour.</summary>
         public readonly record struct Cover(double Wet, double Puddles, double Snow, double Ash, (double R, double G, double B) Tint);

@@ -30,6 +30,10 @@ namespace HvGame.World
             var near = new SceneryMesh();
             land.Draw(near);
             PowerLines.Feeder().Draw(near);
+            for (var i = 0; i < near.Colours.Count; i++)
+            {
+                near.Colours[i] = Surroundings.ForTheRenderer(near.Colours[i]);
+            }
             view.AddChild(Draw("Near", near, material));
             var walls = new SceneryMesh();
             land.DrawWalls(walls);
