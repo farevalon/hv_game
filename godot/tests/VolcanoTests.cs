@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace HvGame.GodotTests;
 
-/// <summary>T-451: the active volcano on the horizon, which never reaches the substation.</summary>
+/// <summary>T-451: the volcano on the horizon: quiet, except in the weather of volcanic ash; it never reaches the substation.</summary>
 public class VolcanoTests
 {
     private static double Degrees(double x, double z) => Math.Atan2(-x, -z) * 180 / Math.PI; // from north to the west
@@ -69,19 +69,38 @@ public class VolcanoTests
     }
 
     [Test]
-    public void ItGlowsInTheDarkAndFadesInTheHaze()
+    public void ItIsQuietInTheKindsOfWeatherOfToday([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id)
     {
-        double Glow(string id) => WeatherLook.Of(id).VolcanoGlow;
-        Assert.That(Glow("thunderstorm"), Is.EqualTo(WeatherLook.Ids.Max(Glow)));
-        Assert.That(Glow("heavy_rain"), Is.GreaterThan(Glow("normal")));
-        Assert.That(Glow("haze"), Is.LessThan(0.5 * Glow("normal")));
-        foreach (var id in WeatherLook.Ids)
-        {
-            var look = WeatherLook.Of(id);
-            Assert.That(look.Plume, Is.EqualTo(new VolcanoPlume()), "ash over the site belongs to a weather of its own");
-            Assert.That(Volcano.PlumeColours(look).Light, Is.Not.EqualTo(Volcano.PlumeColours(look).Shade));
-        }
-        Assert.That(new VolcanoPlume().DriftM, Is.Positive, "with the wind to the right, away from the site");
+        var look = WeatherLook.Of(id);
+        Assert.That((look.Erupts, look.Plume, look.VolcanoGlow), Is.EqualTo((false, (VolcanoPlume?)null, 0.0)));
+        Assert.That(Volcano.Paint(look, 256, 80).Heat, Is.All.Zero, "no lava");
+        Assert.Throws<ArgumentException>(() => Volcano.PlumeColours(look));
+    }
+
+    [Test]
+    public void ItStaysQuietInEveryPhaseOfTheStorm([Values("distant", "near", "sheltered", "passed")] string phase)
+    {
+        var look = WeatherLook.Storm(phase);
+        Assert.That((look.Erupts, look.Plume, look.VolcanoGlow), Is.EqualTo((false, (VolcanoPlume?)null, 0.0)));
+    }
+
+    [Test]
+    public void TheEruptionShowsThroughTheAshyAir()
+    {
+        var look = WeatherLook.VolcanicAsh;
+        Assert.That(look.Erupts, Is.True);
+        Assert.That(look.VolcanoGone, Is.Zero, "not only a pale shadow");
+        Assert.That(look.VolcanoHaze, Is.LessThan(0.5 * WeatherLook.Of("haze").VolcanoHaze));
+        Assert.That(look.VolcanoGlow, Is.GreaterThan(0.9));
+        var plume = look.Plume!;
+        Assert.That(plume.HighM, Is.GreaterThan(1.3 * Volcano.RimM), "taller than the mountain");
+        Assert.That(plume.DriftM, Is.Positive, "with the wind");
+        Assert.That(Math.Sqrt(Math.Pow(Volcano.DistanceM + 14, 2) + Math.Pow(Volcano.RimM + 1.15 * plume.HighM, 2)), Is.LessThan(260), "before the far plane");
+        var (light, shade) = Volcano.PlumeColours(look);
+        double Grey(uint c) => ((c >> 16) + (c >> 8 & 255) + (c & 255)) / 3.0;
+        Assert.That(Grey(shade), Is.LessThan(Grey(light)));
+        Assert.That(Grey(shade), Is.LessThan(Grey(look.Haze) - 25), "darker than the air around it");
+        Assert.That(look.Falls, Is.EqualTo(Falling.Nothing), "the falling ash is T-456");
     }
 
     [Test]
@@ -91,7 +110,7 @@ public class VolcanoTests
         var snowy = 0;
         foreach (var from in new[] { WeatherLook.Normal.VolcanoSnow, WeatherLook.Of("snow").VolcanoSnow })
         {
-            var (picture, heat) = Volcano.Paint(WeatherLook.Normal with { VolcanoSnow = from }, w, h);
+            var (picture, heat) = Volcano.Paint(WeatherLook.Normal with { VolcanoSnow = from, Plume = WeatherLook.VolcanicAsh.Plume }, w, h);
             int Alpha(int x, int y) => picture[4 * (y * w + x) + 3];
             Assert.That(Enumerable.Range(0, w).Select(x => Alpha(x, 0)), Is.All.Zero, "sky above the top");
             Assert.That(Enumerable.Range(0, w).Select(x => Alpha(x, h - 1)), Is.All.Zero, "the painted hills lie before its foot");

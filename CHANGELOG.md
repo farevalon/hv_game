@@ -22,8 +22,8 @@ All notable changes to this project are documented here. The format follows
   panels. Sounds, snow on equipment and shimmering air follow.
 - T-434, after the first pictures: puddles mirror the sky and have a lighter edge instead of looking like holes; dusty trees and pale gravel in the heat instead of yellow ones; more and
   thinner streaks of rain; the task panel names the weather once and shows a long advice in short (the pause screen shows all of it).
-- T-451: an active volcano on the horizon behind the 110 kV towers: glowing crater, two lava streams that end high on the cone, a small fountain of lava now and then and a plume that drifts away.
-  It is far away in every weather and changes nothing in the substation; its glow is soft, and steady without a fountain with "Reduce flashing".
+- T-451: a volcano on the horizon behind the 110 kV towers, with snow, forest and a dark crater. It is quiet, far away, and changes nothing in the substation. Its eruption (glowing crater, lava streams
+  that end high on the cone, a small fountain, a tall column of ash) is prepared for a later weather "volcanic ash"; its glow is soft, and steady without a fountain with "Reduce flashing".
 - T-442: "Guided route" or "Free choice of station" on the start screen. In free choice the yellow line and the markers show only with Guide me.
 
 **Claude Code usage:** usage line follows.
