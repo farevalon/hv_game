@@ -1,6 +1,6 @@
 # Version 3.1 (Godot): the VR app for Meta Quest
 
-Status: in development (T-304 to T-306). The desktop game stays frozen as version 3.0.0, with corrections only (3.0.1). The app has not run on a
+Status: in development (T-304 to T-306). The desktop game stays frozen as version 3.0.0, with corrections in 3.0.1 and the weather in 3.2.0. The app has not run on a
 headset yet: what CI and the tests cannot show is listed [below](#what-only-the-headset-can-show).
 
 One standalone app for **Quest 2, 3, 3S and Pro**; the Quest 2 sets the minimum (72 pictures a second). The original
