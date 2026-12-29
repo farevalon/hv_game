@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Task board: merged tasks without an open issue are done ([#106](https://github.com/farevalon/hv_game/pull/106))
+
+- About 75 merged tasks still stood in testing, review or in progress; they are done now. Four with a known gap are back in the backlog (T-296, T-384, T-435, T-441).
+- New tasks for what nobody has tried yet: a play round (T-460), a Quest headset (T-461), Unity's speed (T-462) and a comparison with Godot (T-463).
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Version 3.2.0 of the Godot desktop game with its Windows build ([#104](https://github.com/farevalon/hv_game/pull/104))
 
 - The version number is 3.2.0 in the project, the export preset and the documents.
