@@ -165,9 +165,32 @@ namespace HvGame
                 await frames(5);
                 Save(file.Replace(".png", $"-{name}.png"));
             }
+            if (world.Ash != null)
+            {
+                await AshStation(file, world, camera, frames);
+            }
             Ui.Visible = true;
             player.MakeCurrent();
             camera.QueueFree();
+        }
+
+        /// <summary>The first station with a question while ash falls (<c>-ash-falls.png</c>) and after the fall stopped and it was cleaned (<c>-ash-stopped.png</c>), T-456.</summary>
+        private async System.Threading.Tasks.Task AshStation(string file, Run.WorldRoot world, Camera3D camera, Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var game = world.Run.Game;
+            var (now, asked) = (game.CaseIndex, game.WeatherAsked.Min());
+            var approach = world.Run.RouteStations[asked]!.Approach;
+            var length = Math.Sqrt(approach.X * approach.X + approach.Z * approach.Z);
+            var (x, z) = (approach.X / length, approach.Z / length); // away from the middle, towards the station
+            game.CaseIndex = asked;
+            camera.Fov = 65;
+            camera.LookAtFromPosition(new Vector3((float)(approach.X - 1.2 * x), 1.9f, (float)(approach.Z - 1.2 * z)), new Vector3((float)(approach.X + 3 * x), 1.1f, (float)(approach.Z + 3 * z)));
+            await frames(5);
+            Save(file.Replace(".png", "-ash-falls.png"));
+            game.WeatherStoppedAt.Add(asked); // what the rules do on weatherStopped
+            await Seconds(Math.Max(HvGame.World.Precipitation.FadeS, HvGame.World.AshPlan.WipeS) + 0.5);
+            Save(file.Replace(".png", "-ash-stopped.png"));
+            game.CaseIndex = now;
         }
 
         /// <summary>

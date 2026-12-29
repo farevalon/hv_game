@@ -190,7 +190,7 @@ jobs:
             test -s "godot/build/screenshots/weather-$weather-volcano.png" # T-451
             test -s "godot/build/screenshots/weather-$weather-heat-transformer.png" # T-444
           done
-          for view in volcano-near ground ash-tops ash-worker; do test -s "godot/build/screenshots/weather-volcanic_ash-$view.png"; done # T-456
+          for view in volcano-near ground ash-tops ash-worker ash-falls ash-stopped; do test -s "godot/build/screenshots/weather-volcanic_ash-$view.png"; done # T-456
           if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-weather.txt; then exit 1; fi
           uv run python scripts/godot.py exit-log --runs 7 godot/build/screenshots/log-weather.txt
       # T-449: the phases of the thunderstorm and the van.

@@ -3,7 +3,7 @@
 Design for T-432 to T-435. Facts and sources: [Safety basis, Weather and outdoor work](safety-basis.md#weather-and-outdoor-work).
 **Decided (maintainer, 2026-12-29): option B in two steps**, with the thunderstorm interruption and a vehicle at the gate as the safe place in step 2.
 The weather question counts like any other question; heavy rain, snow and the thunderstorm are drawn less often than the rest.
-**Built: the rules of both steps** (T-433, T-448) and the volcanic eruption (T-455), see below. The Godot game shows the weather (T-434) and the active storm (T-449), see *The look in the Godot game*; the eruption follows with T-456. Unity: T-435, T-450 and T-457.
+**Built: the rules of both steps** (T-433, T-448) and the volcanic eruption (T-455), see below. The Godot game shows the weather (T-434) and the active storm (T-449), see *The look in the Godot game*; the eruption with its ash fall (T-456) too. Unity: T-435, T-450 and T-457.
 
 **In short:** normal weather, haze and heat can be shown at once, with hints. Rain and snow need one question at the
 stations they affect. **An active thunderstorm stops the work**, because the whole route is outdoors: as soon as thunder
@@ -106,9 +106,9 @@ the station is played.
 
 **The look in the Godot game (T-434).** Every weather has its own sky, haze, sun and ground, as data in `godot/src/World/WeatherLook.cs`. Haze: a milky sky, and
 the land outside the fence fades. Heavy rain: dark low clouds, falling rain with splashes, wet ground with puddles. Thunderstorm: active, see
-*The storm in the Godot game* below; after it the dark front stands behind the site and the ground is wet. Extreme heat: hard light, a dusty horizon, straw-coloured grass. Snow: light flakes and a thin
+*The storm in the Godot game* below; after it the dark front stands behind the site and the ground is wet. Extreme heat: hard light, a dusty horizon, straw-coloured grass. Volcanic eruption: see *The ash fall in the Godot game*. Snow: light flakes and a thin
 cover on the open ground; the walkways and working places are cleared. Rain and snow thin out within 3 seconds on `weatherStopped`. All of it is only for the eye.
-Still to come: sounds, snow on the equipment and shimmering air. The start screen offers "Weather: random" and the six kinds; a choice holds until the game is closed.
+Still to come: snow on the equipment and shimmering air. The start screen offers "Weather: random" and the seven kinds; a choice holds until the game is closed.
 
 **For the display (T-434, T-435).** Show `label` and the advice from the task panel model, let rain, snow or ash stop on `weatherStopped` and return at the next station.
 C12's viewfinder writes "Background 20 °C" and the temperature of each phase. In snow and extreme heat show no absolute values (none is sourced
@@ -177,7 +177,7 @@ person or the plant.
 
 ## Volcanic eruption with ash fall (T-454, T-455)
 
-Built as rules; the pictures follow with T-456 (Godot) and T-457 (Unity). Facts: the sections *Volcanic ash* of the
+Built as rules and in the Godot game (T-456, below); Unity follows with T-457. Facts: the sections *Volcanic ash* of the
 [safety basis](safety-basis.md#volcanic-ash-insulators-bushings-and-equipment-c02-c03-c05-c07-c08-c09-c12).
 
 **The eruption is the weather** (maintainer, 2026-12-29): the volcano on the horizon is quiet in every other weather and erupts only in this one (id `volcanic_ash`). A light, **dry**
@@ -216,6 +216,16 @@ or drizzle can make an ash-covered insulator flash over. This is the exception t
 falling, with a dust mask and goggles, and keeps the safety distances. This is less strict than one source: a USGS poster for power plants wants energised equipment
 **isolated and earthed before anyone enters** a site with ash on the ground (safety basis, *Volcanic ash: stopping, cleaning and starting again*). Other pages by the same authors describe
 cleaning live by trained crews. The decision covers only walking on the route in a light, dry fall. It does not cover work at open live parts or on ladders (the questions above), nor damp ash.
+
+**The ash fall in the Godot game (T-456).**
+
+- **Sky:** pale yellow-gray, dim, no hard shadows. The column rises over the volcano and drifts as a dark band over the site. Its glow swells slowly, is steady with "Reduce flashing", and has no lightning.
+- **Ash:** small dark grains fall slowly and nearly straight. A film that lets the ground show through lies on gravel, grass, equipment tops, the fence rail and the upper edges of signs. Paths, the yellow line,
+  sign faces, zones and texts stay clear. Upright surfaces carry none.
+- **Cleaning:** on `weatherStopped` the fall thins out and that station's equipment is wiped clean within 3 seconds. A station without a question is clean when it becomes the current one. Finished stations stay clean.
+- **Sound:** almost none, one soft breath of air. A far rumble is left out on purpose, because thunder means "stop work" in this game.
+- **Worker:** dust mask and goggles from the start, but not under the arc face shield, because what may be worn there is open (question 1 below).
+- Scripted runs and CI: `--weather=volcanic_ash`; `--volcano-view` with `--screenshot=` also shows equipment, mask, and a station before and after the fall stops; `--benchmark --off=ash` measures the film.
 
 **To confirm by the maintainer:**
 
