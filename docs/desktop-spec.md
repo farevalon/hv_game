@@ -152,7 +152,7 @@ warning, violation, success and click. In the thunderstorm thunder that rolls wi
 | Raindrops or flakes | 2200 | 5000 | 9000 |
 
 - Texts are always at full resolution. "3D: automatic" lowers only the 3D picture, never below 720 lines, and raises it again.
-- 60 pictures a second with at most 5 % late, no stop above 0.1 s in play, in every weather at high quality on a middle-class card (test card: GTX 1660 SUPER).
+- 60 pictures a second with at most 5 % late, no stop above 0.1 s in play, in every weather at high quality on a middle-class card.
 - Everything is drawn once behind the start screen, so that nothing is prepared during play. The player never sees a black or gray object.
 - Each run writes resolution, quality, speed and its worst moment into the log.
 
