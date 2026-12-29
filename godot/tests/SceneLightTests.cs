@@ -278,6 +278,22 @@ public class SceneLightTests
     }
 
     /// <summary>
+    /// Nobody takes the ash for snow (T-456), in the colours the screen shows: snow is bluish and brighter, ash warm and darker, where both lie
+    /// thick, and the sky differs in the same way. Pictures from the graphics card (2026-12-29): ash 155 146 130, snow bluish white.
+    /// </summary>
+    [Test]
+    public void AshIsNotTakenForSnow()
+    {
+        var (ash, snow) = (Shown("gravel", WeatherLook.Of("volcanic_ash"), GroundKind.Gravel), Shown("gravel", WeatherLook.Of("snow"), GroundKind.Gravel, true));
+        TestContext.Out.WriteLine($"ash {string.Join(" ", ash)}, snow {string.Join(" ", snow)}");
+        Assert.That(ash[0] - ash[2], Is.GreaterThan(5), "ash is warm");
+        Assert.That(snow[2] - snow[0], Is.GreaterThan(10), "snow is bluish");
+        Assert.That(Grey(snow) - Grey(ash), Is.GreaterThan(8), "snow is brighter");
+        var (dusty, wintry) = (SkyImage.Light(SkyImage.Direction(0.3, 0.4), WeatherLook.Of("volcanic_ash")), SkyImage.Light(SkyImage.Direction(0.3, 0.4), WeatherLook.Of("snow")));
+        Assert.That(dusty.B / dusty.R, Is.LessThan(0.9 * wintry.B / wintry.R), "a yellower sky");
+    }
+
+    /// <summary>
     /// scene.glsl: ambient light and the sky's reflection (Lazarov's approximation, blurred like the ambient light), and the
     /// sun's diffuse light and highlight (GGX), all in linear light.
     /// </summary>

@@ -6,94 +6,96 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity for the desktop: weather, free choice of the station and light gray panels (T-435, T-446, T-447)
+### Unity for the desktop: weather, an active thunderstorm, a volcano, free choice of the station, the heat picture and light panels
 
-- T-446: the start screen has the weather ("Random" or one of six kinds) and "Guided route" or "Free choice of station". The panels name the weather with its advice; in
-  free choice they say that a station must be chosen, and the yellow line, beacon and markers show only with Guide me. C12's viewfinder gives only differences in extreme
-  heat and snow. `--weather=` and `--order=` for scripted runs.
-- T-435 (first version): each weather has its own sky, light and haze. Rain falls on dark, wet ground with puddles; snow falls on a thin white cover with cleared walkways and
-  working places; after the thunderstorm its dark front stands behind the site; heat bleaches gravel and grass. Nothing falls under the kiosk's canopy.
-- T-435, after the first pictures: heat is dusty and pale instead of yellow, puddles show wet gravel and the sky instead of looking like shadows, rain has more, thinner and fainter
-  streaks.
-- The weather and the 3D resolution are lists to open on the start screen, and all zones and options show there at 1280 x 720. Bold titles and buttons are heavier and closer, the task panel
-  names the weather once, and the automatic 3D resolution knows the graphics card's time. Where the driver does not tell it,
-  a few pictures at full size, drawn beside the window as a run begins, say how sharp the 3D picture can start.
-- T-445: the thermographic camera shows the heat of the whole site as in the Godot game: plant, buildings, land, people, fire and smoke, in every weather. Heavy rain hides everything; a joint behind
-  something solid has no reading. `scene.json` has format 2 with a temperature kind for every drawn piece. A run can also draw the weather "volcanic ash", for which the world is built.
-- T-450: the active thunderstorm of the Godot game: a dark front on the horizon, then after a finished station thunder, wind, rain and soft lightning in the clouds. The yellow line, beacon, "!" and all panels
-  lead to the closed van at the gate, and in it they say to wait there; after its question the sun is back over wet ground. Lightning waits while another flash shows, and "Reduce flashing" leaves one slow glow. After the first
-  pictures: puddles and metal mirror the clouds that are there, and wet gravel is as dark as in the Godot game.
-- T-452: the quiet volcano of the Godot game stands behind the 110 kV towers in every weather.
-- T-457: in the weather "volcanic ash" it erupts as in the Godot game: glowing lava, a small fountain now and then, and a column of ash without lightning. Fine ash falls and lies as a light gray film on ground and
+The features of the Godot desktop game 3.2.0, carried to Unity (`docs/desktop-spec.md`).
+
+#### Weather in the Unity game (T-435)
+
+- T-435: each weather has its own sky, light and haze. Rain falls on dark, wet ground with puddles; snow falls on a thin white cover with cleared walkways and working places; after the thunderstorm its dark front
+  stands behind the site; heat is dusty and pale and bleaches gravel and grass. Nothing falls under the kiosk's canopy. `--weather=` for scripted runs.
+- The 3D resolution knows the graphics card's time. Where the driver does not tell it, a few pictures at full size, drawn beside the window as a run begins, say how sharp the 3D picture can start.
+- `--benchmark --off=weather,ash,storm,heat` measures what each costs, with the names of the Godot game; `--view=C01` measures at a station.
+
+#### Free choice of the station and the weather's texts in the Unity game (T-446)
+
+- T-446: the start screen has lists for the weather ("Random" or one of the kinds) and the 3D resolution, and "Guided route" or "Free choice of station"; all zones and options show there at 1280 x 720. The panels name
+  the weather with its advice; in free choice they say that a station must be chosen, and the yellow line, beacon and markers show only with Guide me. C12's viewfinder gives only differences in extreme heat and
+  snow. `--order=` for scripted runs.
+
+#### Light gray panels in the Unity game (T-447)
+
+- T-447: light gray panels with dark text: task panel, status, messages, prompt, question, inventory, summary, report, pause and start screen. A state is a filled tag with its symbol and word, the current step is
+  marked in yellow, titles and buttons are bolder, and a test measures the contrast of every colour.
+
+#### The thermographic camera shows the whole site in the Unity game (T-445)
+
+- T-445: plant, buildings, land, people, fire and smoke show their heat in every weather, as in the Godot game. Heavy rain hides everything; a joint behind something solid has no reading. `scene.json` has format 2 with
+  a temperature kind for every drawn piece.
+
+#### The active thunderstorm in the Unity game (T-450)
+
+- T-450: a dark front on the horizon, then after a finished station thunder, wind, rain and soft lightning in the clouds. The yellow line, beacon, "!" and all panels lead to the closed van at the gate, and in it they say
+  to wait there; after its question the sun is back over wet ground. Puddles and metal mirror the clouds that are there, and wet gravel is dark. Lightning waits while another flash shows, and "Reduce flashing" leaves
+  one slow glow.
+
+#### The volcano and its eruption with ash fall in the Unity game (T-452, T-457)
+
+- T-452: the quiet volcano stands behind the 110 kV towers in every weather.
+- T-457: in the weather "Volcanic eruption, ash fall" it erupts: glowing lava, a small fountain now and then, and a column of ash without lightning. Fine ash falls and lies as a light gray, patchy film on ground and
   equipment; signs, yellow line and live parts stay clear, and a station is wiped clean when its question is answered. The worker wears a dust mask and goggles, not under the arc face shield.
-- T-447: light gray panels with dark text in the desktop game: task panel, status, messages, prompt, question, inventory, summary, report, pause and
-  start screen. A state is a filled tag with its symbol and word, the current step is marked in yellow, and a test measures the contrast of every colour.
 
-**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
 
-### Unity for the desktop: light, worker, picture quality, automatic play-through (T-419 to T-422, T-429, T-437, T-441) ([#102](https://github.com/farevalon/hv_game/pull/102))
+### Godot desktop 3.2.0: weather, an active thunderstorm, a volcano, free choice of the station, the heat picture and light panels ([#103](https://github.com/farevalon/hv_game/pull/103))
 
-- T-421: textures with relief and gloss, sky with clouds, sun and shadows, haze and version 3's tone curve; metal mirrors the sky, and the section goes dark after an
-  outage. Sign letters, fence, covers and smoke look as in Godot. The shader variants for relief, gloss and glow stay in the build.
-- T-422: the worker wears the equipment and holds the tools, in third and first person; the hand closes around the handle, and both views show the same gloves.
-- T-420: graphics low, medium or high, an automatic 3D resolution, a speed line in the log, and the remote desktop mouse recognised by itself.
-- T-437: centred button labels, the SCADA view as one picture, thin scroll bars, a start screen that fits 1280 x 720, and a look hint that goes with the first look.
-- T-441: softer dark rims at posts and other thin feet.
-- T-419: `scripts/unity.py playthrough` plays a whole run with the player's own keys, mouse and aim to a passed report; `shots` takes pictures of the site, every
-  station and the worker without a window. The camera now has version 3's angle of 70 degrees.
-- T-429: a test fails if the red flash of a violation is lost or late, or if more than three flashes fall into a second.
+The version number in the project follows with the release. The specification for Unity and Unreal is in `docs/desktop-spec.md`.
 
-**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
-
-### The volcanic eruption with ash fall in the Godot game (T-456)
+#### The volcanic eruption with ash fall in the Godot game (T-456)
 
 - T-456: in the weather "Volcanic eruption, ash fall" the volcano erupts and its dark column drifts over the site. Fine dry ash falls slowly from a pale yellow-gray sky and leaves a gray film on the ground, on
   equipment tops and on the upper edges of signs; paths, the yellow line, signs and texts stay clear. After the question the fall stops at that station and its equipment is cleaned. The worker wears a dust
   mask and goggles, but not under the arc face shield. It is quiet: no rumble, because thunder means "stop work" in this game. The glow is slow, and steady with "Reduce flashing".
 - `--weather=volcanic_ash` replaces `--eruption`; `--benchmark --off=ash` measures the film.
+- The pictures of the game in CI have a job of their own in eight parts, `godot-pictures`, with artifacts `godot-screenshots-<part>`.
 
-**Claude Code usage:** usage line follows.
-
-### The active thunderstorm in the Godot game (T-449)
+#### The active thunderstorm in the Godot game (T-449)
 
 - T-449: the thunderstorm interrupts the route. It starts as a dark bank on the horizon. After a finished station thunder is heard, the sky turns dark, wind and rain come, and the clouds
   light up. The yellow line, the beacon, a "!" and all panels lead to a closed white van at the gate. After its question it is half an hour later: the sun returns over wet ground.
+  While the player waits, the game shows the van from outside with lit windows, and all panels say to wait there. Thunder, wind and rain are heard.
   Lightning stays between the clouds and is so soft that it is no flash; "Reduce flashing" leaves one slow glow. The heat picture of the thermographic camera is hidden while it pours.
 - The report, the task panel and the pause screen say "After a thunderstorm" once it has passed.
 
-**Claude Code usage:** usage line follows.
-
-### The thermographic camera shows the whole site in the Godot game (T-444)
+#### The thermographic camera shows the whole site in the Godot game (T-444)
 
 - T-444: with the camera in hand the viewfinder shows every component in its real outline and temperature: transformer, switchgear, conductors, insulators, cables, fence, people, fire and the land. Differences of
   1 to 3 K near the air temperature can be told apart. The picture writes "Shows heat, not voltage" and no temperature, and shows no fault before the station's own reading does; the readings of C06 and C12
   stay as they were. Heavy rain hides the picture and C12's reading until it has stopped, a joint behind the transformer or the van has none, snow leaves cold flecks in it, and the transformer gets hotter only during its oil alarm.
 
-**Claude Code usage:** usage line follows.
+#### Specification from Godot to Unity and Unreal (T-458)
 
-### Light gray panels in the Godot game (T-453)
+- T-458: `docs/desktop-spec.md` lists every feature of the Godot desktop game with its values and sources, the state in Unity and Unreal, the order of work and when a feature is finished.
+
+#### Light gray panels in the Godot game (T-453)
 
 - T-453: all panels are light gray with dark text, with the same colours as the Unity desktop game (T-447): task panel, status, messages, prompt, question, inventory, summary,
   report, pause and start screen, on the desktop and in a headset. A state is a filled tag with its symbol and word, the current step is marked in yellow, the focus is a thick dark
   frame. The SCADA diagram and the camera's picture stay dark in a light frame. A test measures the contrast of every colour.
 
-**Claude Code usage:** usage line follows.
-
-### Weather and a free choice of the station in the Godot game (T-434, T-442)
+#### Weather and a free choice of the station in the Godot game (T-434, T-442)
 
 - T-434: each weather can be seen: milky haze, heavy rain with splashes and puddles, the dark front of a storm that has passed over wet ground, a hot day with a dusty horizon and dry
   grass, and snow on the open ground with cleared walkways and working places. Rain and snow stop when the work may go on and come back at the next station. The start screen has
   "Weather: random" and every kind; a choice holds until you close the game, and `--weather=<id>` does the same for scripted runs. The rules' weather texts and questions show in all
-  panels. Sounds, snow on equipment and shimmering air follow.
+  panels. Heavy rain, snow and extreme heat have no sound yet: that, snow on equipment and shimmering air follow with T-459. The thunderstorm (T-449) and the ash fall (T-456) have theirs.
 - T-434, after the first pictures: puddles mirror the sky at a flat angle, show the wet gravel through the water when seen from above, and have a lighter edge instead of looking like holes; dusty trees and pale gravel in the heat instead of yellow ones; more and
   thinner streaks of rain; the task panel names the weather once and shows a long advice in short (the pause screen shows all of it).
 - T-451: a volcano on the horizon behind the 110 kV towers, with snow, forest and a dark crater. It is quiet, far away, and changes nothing in the substation. Its eruption (glowing crater, lava streams
   that end high on the cone, a small fountain, a tall column of ash) belongs to the weather "volcanic ash" (T-456); its glow is soft, and steady without a fountain with "Reduce flashing".
 - T-442: "Guided route" or "Free choice of station" on the start screen. In free choice the yellow line and the markers show only with Guide me.
 
-**Claude Code usage:** usage line follows.
-
-### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440, T-448, T-454, T-455)
+#### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440, T-448, T-454, T-455)
 
 The Godot game shows them (T-434, T-442, above); Unity follows with T-435. In the browser two changes show: the Guide-me markers of T-440, and the text of T-438 that says at another station which one is current.
 
@@ -113,7 +115,21 @@ The Godot game shows them (T-434, T-442, above); Unity follows with T-435. In th
 - T-454, T-455: a seventh weather, a volcanic eruption far away with a light, dry ash fall on the site, with researched facts and sources. Ladders, open terminals, testers and the work
   beside a live bay get a question first; single stations get a hint. The cases and the emergency of every seed stay the same, but some seeds now draw another weather.
 
-**Claude Code usage:** usage line follows.
+**Claude Code usage:** 1 session, 529,187,812 tokens (4,994 in / 3,685,326 out / 31,626,792 cache write / 493,870,700 cache read), API-equivalent cost $336.07 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-29, subagents included; excludes sessions on other machines). The figure covers the whole day in this project, so it also holds #100 to #102 and the work on Unity and Unreal. **App LLM usage:** none (the game makes no LLM calls).
+
+### Unity for the desktop: light, worker, picture quality, automatic play-through (T-419 to T-422, T-429, T-437, T-441) ([#102](https://github.com/farevalon/hv_game/pull/102))
+
+- T-421: textures with relief and gloss, sky with clouds, sun and shadows, haze and version 3's tone curve; metal mirrors the sky, and the section goes dark after an
+  outage. Sign letters, fence, covers and smoke look as in Godot. The shader variants for relief, gloss and glow stay in the build.
+- T-422: the worker wears the equipment and holds the tools, in third and first person; the hand closes around the handle, and both views show the same gloves.
+- T-420: graphics low, medium or high, an automatic 3D resolution, a speed line in the log, and the remote desktop mouse recognised by itself.
+- T-437: centred button labels, the SCADA view as one picture, thin scroll bars, a start screen that fits 1280 x 720, and a look hint that goes with the first look.
+- T-441: softer dark rims at posts and other thin feet.
+- T-419: `scripts/unity.py playthrough` plays a whole run with the player's own keys, mouse and aim to a passed report; `shots` takes pictures of the site, every
+  station and the worker without a window. The camera now has version 3's angle of 70 degrees.
+- T-429: a test fails if the red flash of a violation is lost or late, or if more than three flashes fall into a second.
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Windows build of Godot 3.0.1 in the repository
 
@@ -1811,6 +1827,7 @@ holds.
   re-added from older branches; new tasks on branches (higher numbers) still show. `live.removed` counts them.
   Against the real repository the dashboard went from 62 tasks "ahead" to the 4 really in flight.
 
+
 ### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
 
 #### Changed
@@ -1904,6 +1921,7 @@ holds.
 - CPU % limits relaxed now that Turbo Boost is off and the temperature rule protects the hardware (user decision):
   YELLOW from 80 %, RED above 90 % for 3 minutes or 95 % at once; up to three agents when CPU < 50 %, RAM < 70 % and
   the cores < 75 °C. Temperature and RAM limits unchanged.
+
 
 ### Laptop health: temperature in the monitor and the dashboard badge ([#43](https://github.com/farevalon/hv_game/pull/43), merged 2026-12-23)
 

@@ -1,7 +1,8 @@
 name: Godot
 
 # Version 3 (Godot 4.8 .NET, desktop first; docs/godot-v3-plan.md). Godot runs only here, never on the laptop.
-# godot-test: the pure tests, the Godot-runtime tests (gdUnit4Net) and the main scene headless in the editor; godot-export: the Windows and Linux
+# godot-test: the pure tests, the Godot-runtime tests (gdUnit4Net) and the main scene headless in the editor; godot-pictures: pictures of the
+# rendered game in several parts (artifacts godot-screenshots-<part>, 7 days); godot-export: the Windows and Linux
 # builds with the size budget (artifacts godot-windows and godot-linux, 30 days); godot-smoke-windows: the exported player started headless on
 # Windows, then its scripted play-through (T-301: start, walk, every station, the report; screenshots and log as the
 # godot-playthrough artifact, 7 days). The C# rules tests run in ci.yml's `rules` job. No Android/Quest jobs before T-304 (desktop first).
@@ -54,7 +55,7 @@ jobs:
   godot-test:
     name: godot-test
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -130,98 +131,141 @@ jobs:
         run: |
           export GODOT_BIN="$(readlink -f "$(command -v godot)")"
           timeout 900 dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
-      # T-294-T-296: a rendered look at the world (Compatibility renderer on Mesa's software OpenGL under Xvfb):
-      # the start view, the first station's approach and the site's signs from close up, as the godot-screenshots artifact.
-      # Also after a failed test: the pictures help to find the cause, and the job stays red.
-      - name: Screenshots of the world (Xvfb, software OpenGL)
-        if: ${{ !cancelled() }}
-        shell: bash
+
+  # The pictures of the rendered game (Compatibility renderer on Mesa's software OpenGL under Xvfb), as the artifacts godot-screenshots-<part>.
+  # Slow, so they are split into parts of about 10 minutes that run beside godot-test. Each line of `runs` is one run of the game: the picture's name, the
+  # screen and the user arguments. Every run must end by itself within 10 minutes, without an ERROR line (a shader that does not compile is one) or a
+  # crash, and save its start, station and pause picture; `files` are the views that must be there as well. A failed run does not stop the others.
+  godot-pictures:
+    name: godot-pictures (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # T-294-T-296: the site. T-372: SCADA screen, alarm lamp, electrocuted worker; T-374: the last sign; T-380: the last view of the land outside;
+          # T-386: cables and drives of the switches; T-393: tools and a change of the tool.
+          - part: world
+            runs: |
+              site 1280x720 --sign-views --look-views --fall-views --connection-views
+            files: >-
+              site-kiosk site-tool-change-third site-surroundings-station site-connect-C07 site-outage site-fallen-first-person
+              site-sign-fence-east
+          # T-297: the stations outside release v2.0, each the first case of its seed of the whole pool: C08, C12, C09, C03, C04 and C10.
+          # T-372: C09's ladder, C10's casualty; T-378: C11's fire; T-386: C02, C10 and C12; T-444: the thermographic camera at C12, C11, C10 and C02.
+          - part: stations-1
+            runs: |
+              pool-1 1280x720 --release= --seed=1
+              pool-4 1280x720 --release= --seed=4 --connection-views --heat-views
+            files: pool-4-connect-C12-back pool-4-heat-C12 pool-4-heat-screen-transformer
+          - part: stations-2
+            runs: |
+              pool-2 1280x720 --release= --seed=2 --fall-views
+              pool-9 1280x720 --release= --seed=9 --burn-views --heat-views
+            files: pool-2-fall-ladder pool-9-burning-first-person pool-9-heat-C11
+          - part: stations-3
+            runs: |
+              pool-12 1280x720 --release= --seed=12
+              pool-20 1280x720 --release= --seed=20 --look-views --connection-views --heat-views
+            files: pool-20-casualty-recovery pool-20-connect-C02-open pool-20-connect-C10 pool-20-heat-C10 pool-20-heat-C02
+          # T-434, T-451: the same view of the site, the first station and the volcano in each weather. T-444: the camera's picture only where the weather
+          # changes it: behind the veil of heavy rain, and with the erupting volcano. T-456: the ash.
+          - part: weather-1
+            runs: |
+              weather-normal 1280x720 --seed=42 --weather=normal --volcano-view
+              weather-heavy_rain 1280x720 --seed=42 --weather=heavy_rain --volcano-view --heat-views
+            files: weather-normal-volcano weather-heavy_rain-volcano weather-heavy_rain-heat-transformer
+          - part: weather-2
+            runs: |
+              weather-haze 1280x720 --seed=42 --weather=haze --volcano-view
+              weather-thunderstorm 1280x720 --seed=42 --weather=thunderstorm --volcano-view
+              weather-extreme_heat 1280x720 --seed=42 --weather=extreme_heat --volcano-view
+            files: weather-haze-volcano weather-thunderstorm-volcano weather-extreme_heat-volcano
+          - part: weather-3
+            runs: |
+              weather-snow 1280x720 --seed=42 --weather=snow --volcano-view
+              weather-volcanic_ash 1280x720 --seed=42 --weather=volcanic_ash --volcano-view --heat-views
+            files: >-
+              weather-snow-volcano weather-volcanic_ash-volcano weather-volcanic_ash-heat-transformer weather-volcanic_ash-volcano-near
+              weather-volcanic_ash-ground weather-volcanic_ash-ash-tops weather-volcanic_ash-ash-worker weather-volcanic_ash-ash-falls
+              weather-volcanic_ash-ash-stopped
+          # T-449: the phases of the thunderstorm and the van. T-398: the texts in full HD: seed 2 of the whole pool starts with C09, the longest briefing.
+          - part: storm-texts
+            runs: |
+              storm 1280x720 --seed=42 --weather=thunderstorm --storm-views
+              full-hd 1920x1080 --release= --seed=2 --text-views
+            files: >-
+              storm-storm-far storm-storm-near storm-storm-glow storm-storm-van storm-storm-van-front storm-storm-passed
+              full-hd-text-danger full-hd-text-warning full-hd-text-question full-hd-text-answer full-hd-text-summary
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: godot/global.json
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: .nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('godot/**/*.csproj', 'godot/global.json', 'rules/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: uv sync --locked
+      - run: uv run hv-game export --godot # godot/data/cases.json (res://data/cases.json)
+      - run: uv run python scripts/godot_assets.py # web/assets -> godot/assets
+      - name: Set up Godot (.NET)
+        uses: chickensoft-games/setup-godot@v2.5.0
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: true
+          include-templates: false
+          cache: true
+          path: .godot-engine
+          downloads-path: .godot-downloads
+          bin-path: .godot-bin
+      - name: Set up the software OpenGL screen
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
+      - name: Build the game assembly
+        working-directory: godot
+        run: dotnet build HvGame.sln
+      - name: Import the project
+        run: godot --headless --path godot --import
+      - name: Take the pictures
+        shell: bash # with pipefail: tee does not hide the exit code
+        env:
+          RUNS: ${{ matrix.runs }}
+          FILES: ${{ matrix.files }}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
-          mkdir -p godot/build/screenshots
-          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
-            -- --sign-views --look-views --fall-views --connection-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/site.png" 2>&1 | tee godot/build/screenshots/log.txt
-          grep -E "^\[World\] seed" godot/build/screenshots/log.txt
-          ls -la godot/build/screenshots
-          test -s godot/build/screenshots/site.png
-          test -s godot/build/screenshots/site-kiosk.png # T-372: the SCADA screen and the alarm lamp
-          test -s godot/build/screenshots/site-tool-change-third.png # T-393: the tools in first person and a change of the tool
-          test -s godot/build/screenshots/site-surroundings-station.png # T-380: the last view of the lines and the land outside
-          test -s godot/build/screenshots/site-connect-C07.png # T-386: cables and drives of the switches
-          test -s godot/build/screenshots/site-outage.png
-          test -s godot/build/screenshots/site-fallen-first-person.png # T-372: the last view of the electrocuted worker
-          test -s godot/build/screenshots/site-sign-fence-east.png # T-374: the last of the views of the site's signs
-          uv run python scripts/godot.py exit-log godot/build/screenshots/log.txt
-      # T-297: the same look at each station outside release v2.0, the first case of these seeds of the whole pool:
-      # C08, C09, C12, C03, C04 and C10.
-      - name: Screenshots of the stations outside release v2.0
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          for seed in 1 2 4 9 12 20; do
-            views=""
-            if [ "$seed" = 2 ]; then views="--fall-views"; fi # T-372: C09's ladder
-            if [ "$seed" = 9 ]; then views="--burn-views --heat-views"; fi # T-378: C11's fire; T-444: its heat
-            if [ "$seed" = 20 ]; then views="--look-views --connection-views --heat-views"; fi # T-372: C10's casualty; T-386: C10, C02
-            if [ "$seed" = 4 ]; then views="--connection-views --heat-views"; fi # T-386, T-444: C12
-            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
-              -- --release= --seed=$seed $views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/pool-$seed.png" 2>&1 | tee -a godot/build/screenshots/log-pool.txt
-            test -s "godot/build/screenshots/pool-$seed-station.png"
+          out=godot/build/screenshots
+          mkdir -p "$out"
+          failed=0
+          fail() { echo "::error::$1"; failed=1; }
+          while read -r name screen args; do
+            [ -n "$name" ] || continue
+            log="$out/log-$name.txt"
+            began=$SECONDS
+            # $args is split into words on purpose; the game must not read the list of runs from stdin
+            xvfb-run -a -s "-screen 0 ${screen}x24" timeout -k 15 600 godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
+              -- $args --screenshot="$GITHUB_WORKSPACE/$out/$name.png" < /dev/null 2>&1 | tee "$log" || fail "$name: the run failed or took longer than 10 minutes"
+            echo "$name took $((SECONDS - began)) s"
+            grep -qE "^\[World\] seed" "$log" || fail "$name: no world was built"
+            if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" "$log"; then fail "$name: ERROR lines in the log"; fi
+            uv run python scripts/godot.py exit-log "$log" || fail "$name: the game did not close cleanly"
+            for view in "" -station -pause; do
+              test -s "$out/$name$view.png" || fail "$name$view.png is missing"
+            done
+          done <<< "$RUNS"
+          for file in $FILES; do
+            test -s "$out/$file.png" || fail "$file.png is missing"
           done
-          test -s godot/build/screenshots/pool-2-fall-ladder.png
-          test -s godot/build/screenshots/pool-9-burning-first-person.png
-          test -s godot/build/screenshots/pool-20-casualty-recovery.png
-          test -s godot/build/screenshots/pool-20-connect-C02-open.png
-          test -s godot/build/screenshots/pool-20-connect-C10.png
-          test -s godot/build/screenshots/pool-4-connect-C12-back.png
-          for id in 4-heat-C12 9-heat-C11 20-heat-C10 20-heat-C02 4-heat-screen-transformer; do test -s "godot/build/screenshots/pool-$id.png"; done # T-444
-          if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-pool.txt; then exit 1; fi
-          uv run python scripts/godot.py exit-log --runs 6 godot/build/screenshots/log-pool.txt
-      # T-434: the same view of the site and of the first station in each weather. A shader that does not compile is an ERROR line.
-      - name: Screenshots of every weather
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          mkdir -p godot/build/screenshots
-          for weather in normal haze heavy_rain thunderstorm extreme_heat snow volcanic_ash; do
-            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
-              -- --seed=42 --weather=$weather --volcano-view --heat-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/weather-$weather.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
-            test -s "godot/build/screenshots/weather-$weather-station.png"
-            test -s "godot/build/screenshots/weather-$weather-volcano.png" # T-451
-            test -s "godot/build/screenshots/weather-$weather-heat-transformer.png" # T-444
-          done
-          for view in volcano-near ground ash-tops ash-worker ash-falls ash-stopped; do test -s "godot/build/screenshots/weather-volcanic_ash-$view.png"; done # T-456
-          if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-weather.txt; then exit 1; fi
-          uv run python scripts/godot.py exit-log --runs 7 godot/build/screenshots/log-weather.txt
-      # T-449: the phases of the thunderstorm and the van.
-      - name: Screenshots of the thunderstorm
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          mkdir -p godot/build/screenshots
-          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
-            -- --seed=42 --weather=thunderstorm --storm-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/storm.png" 2>&1 | tee godot/build/screenshots/log-storm.txt
-          for name in far near glow van van-front passed; do
-            test -s "godot/build/screenshots/storm-storm-$name.png"
-          done
-          if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-storm.txt; then exit 1; fi
-          uv run python scripts/godot.py exit-log godot/build/screenshots/log-storm.txt
-      # T-398: the texts in full HD: seed 2 of the whole pool starts with C09, the longest briefing.
-      - name: Screenshots of the texts at 1920 x 1080
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          mkdir -p godot/build/screenshots
-          timeout 300 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
-            -- --release= --seed=2 --text-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/full-hd.png" 2>&1 | tee godot/build/screenshots/log-text.txt
-          for name in danger warning question answer summary; do
-            test -s "godot/build/screenshots/full-hd-text-$name.png"
-          done
-          uv run python scripts/godot.py exit-log godot/build/screenshots/log-text.txt
+          ls -la "$out"
+          exit "$failed"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: godot-screenshots
+          name: godot-screenshots-${{ matrix.part }}
           path: godot/build/screenshots
           retention-days: 7
           if-no-files-found: warn
