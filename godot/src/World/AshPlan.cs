@@ -20,6 +20,19 @@ namespace HvGame.World
         /// <summary>The film goes in this time, seconds.</summary>
         public const double WipeS = 3;
 
+        /// <summary>The first station of the run with a question about <paramref name="game"/>'s weather, or null: which one is known before anybody goes there.</summary>
+        public static int? FirstAsked(Game game)
+        {
+            for (var i = 0; i < game.Cases.Count; i++)
+            {
+                if (game.Cases[i] is not Emergency && Game.WeatherQuestion(game.Cases[i], game.Weather) != null)
+                {
+                    return i;
+                }
+            }
+            return null;
+        }
+
         /// <summary>True if station <paramref name="index"/> of the route is clean now.</summary>
         public static bool Clean(Game game, int index)
         {

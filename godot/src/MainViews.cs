@@ -178,11 +178,17 @@ namespace HvGame
         private async System.Threading.Tasks.Task AshStation(string file, Run.WorldRoot world, Camera3D camera, Func<int, System.Threading.Tasks.Task> frames)
         {
             var game = world.Run.Game;
-            var (now, asked) = (game.CaseIndex, game.WeatherAsked.Min());
+            if (HvGame.World.AshPlan.FirstAsked(game) is not { } asked)
+            {
+                GD.Print("[Screenshot] no station of this run has a question about the ash: no pictures of one");
+                return;
+            }
+            var now = game.CaseIndex;
             var approach = world.Run.RouteStations[asked]!.Approach;
             var length = Math.Sqrt(approach.X * approach.X + approach.Z * approach.Z);
             var (x, z) = (approach.X / length, approach.Z / length); // away from the middle, towards the station
             game.CaseIndex = asked;
+            var added = game.WeatherAsked.Add(asked); // as the rules do when the station begins
             camera.Fov = 65;
             camera.LookAtFromPosition(new Vector3((float)(approach.X - 1.2 * x), 1.9f, (float)(approach.Z - 1.2 * z)), new Vector3((float)(approach.X + 3 * x), 1.1f, (float)(approach.Z + 3 * z)));
             await frames(5);
@@ -191,6 +197,10 @@ namespace HvGame
             await Seconds(Math.Max(HvGame.World.Precipitation.FadeS, HvGame.World.AshPlan.WipeS) + 0.5);
             Save(file.Replace(".png", "-ash-stopped.png"));
             game.CaseIndex = now;
+            if (added)
+            {
+                game.WeatherAsked.Remove(asked);
+            }
         }
 
         /// <summary>

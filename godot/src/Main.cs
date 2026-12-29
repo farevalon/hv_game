@@ -252,8 +252,24 @@ namespace HvGame
             }
         }
 
-        /// <summary>Saves the view of the start, of the first station's approach, then of the pause screen over it, and quits.</summary>
+        /// <summary>Takes the pictures and quits; an exception ends the program with exit code 1 instead of leaving it open.</summary>
         private async System.Threading.Tasks.Task Screenshot(string file, Run.WorldRoot world)
+        {
+            var exit = 0;
+            try
+            {
+                await Pictures(file, world);
+            }
+            catch (Exception error)
+            {
+                GD.PrintErr($"[Screenshot] failed: {error}");
+                exit = 1;
+            }
+            _ = QuitWith(this, exit);
+        }
+
+        /// <summary>Saves the view of the start, of the first station's approach, then of the pause screen over it.</summary>
+        private async System.Threading.Tasks.Task Pictures(string file, Run.WorldRoot world)
         {
             async System.Threading.Tasks.Task Frames(int n)
             {
@@ -319,7 +335,6 @@ namespace HvGame
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);
             Save(file.Replace(".png", "-pause.png"));
-            _ = QuitWith(this, 0);
         }
 
         /// <summary>

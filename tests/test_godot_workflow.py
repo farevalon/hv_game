@@ -220,7 +220,10 @@ def test_ci_shows_every_weather(flow):
     shown = re.search(r"for weather in ([\w ]+);", run).group(1).split()
     assert shown == [weather.id for weather in load_pool(POOL_PATH).weather]
     assert run.count("--heat-views") == 1  # T-444: the thermographic camera in each of them
-    assert "for view in volcano-near ground ash-tops ash-worker ash-falls ash-stopped;" in run and "weather-volcanic_ash-$view.png" in run  # T-456
+    assert (
+        "for view in volcano-near ground ash-tops ash-worker ash-falls ash-stopped;" in run
+        and "weather-volcanic_ash-$view.png" in run
+    )  # T-456
     assert "--seed=3 --weather=volcanic_ash" in "".join(runs(flow, "godot-test"))
     assert "SHADER" in run and f"--runs {len(shown)} " in run
 
