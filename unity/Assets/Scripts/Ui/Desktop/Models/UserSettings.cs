@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using HvGame.SceneData;
 
 namespace HvGame.Game
 {
@@ -51,11 +52,14 @@ namespace HvGame.Game
         /// <summary>The order of the stations: <see cref="RunChoice.Guided"/> or <see cref="RunChoice.Free"/> (T-446; desktop only).</summary>
         public const string OrderKey = "hv-game-order";
 
+        /// <summary>The worker's mood: one of <see cref="MoodChoice.Ids"/> (T-471; desktop only).</summary>
+        public const string MoodKey = "hv-game-mood";
+
         /// <summary>The keys written, nothing else.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
             SoundBank.StorageKey, FlashSchedule.ReduceFlashKey, TaskPanelView.PanelKey, TaskPanelView.GuideKey,
-            ViewKey, QualityKey, RemoteMouseKey, FullScreenKey, ResolutionKey, AutomaticLinesKey, OrderKey,
+            ViewKey, QualityKey, RemoteMouseKey, FullScreenKey, ResolutionKey, AutomaticLinesKey, OrderKey, MoodKey,
         };
 
         private readonly ISettingsStore _store;
@@ -82,6 +86,20 @@ namespace HvGame.Game
             get => _store.Get(OrderKey) == RunChoice.Free;
             set => _store.Set(OrderKey, value ? RunChoice.Free : RunChoice.Guided);
         }
+
+        /// <summary>The worker's mood (<see cref="MoodChoice"/>): what the command line asks for until the player chooses, else the stored one, else random.</summary>
+        public string Mood
+        {
+            get => MoodAsked ?? MoodChoice.Parse(_store.Get(MoodKey));
+            set
+            {
+                MoodAsked = null;
+                _store.Set(MoodKey, MoodChoice.Parse(value));
+            }
+        }
+
+        /// <summary>The mood the command line asks for (<see cref="RunChoice.MoodAsked"/>), never stored.</summary>
+        public string? MoodAsked { get; set; }
 
         /// <summary>"Reduce flashing" (flash.js <c>chooseReduceFlash</c>; the desktop has no prefers-reduced-motion: off).</summary>
         public bool ReduceFlash

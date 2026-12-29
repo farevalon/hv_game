@@ -277,6 +277,17 @@ namespace HvGame.Game
             return tool;
         }
 
+        /// <summary>The small bottle he drinks from (<see cref="MoodBody.Bottle"/>).</summary>
+        public static Mesh Bottle()
+        {
+            const string id = "bottle";
+            if (!Tools.TryGetValue(id, out var bottle) || bottle.Mesh == null)
+            {
+                Tools[id] = bottle = (Of("Bottle", ToolMesh.Of(MoodBody.BottleParts)), 0);
+            }
+            return bottle.Mesh;
+        }
+
         /// <summary>The plain arm of the first-person view, without the model.</summary>
         public static Mesh PlainArm(WorkerLook look)
         {

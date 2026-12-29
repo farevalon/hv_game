@@ -34,6 +34,7 @@ namespace HvGame.Game
         /// <summary>The settings.</summary>
         public static UserSettings Current => _current ??= new UserSettings(Store)
         {
+            MoodAsked = AskedMood(),
             RemoteLikely = ScriptedRun.ValueOf(Args, ScriptedRun.PlaythroughOption) == null && IsRemote(), // a play-through asks nothing of this computer
         };
 
@@ -45,9 +46,38 @@ namespace HvGame.Game
 
         private static string[] Args => DesktopApp.IsDesktop ? System.Environment.GetCommandLineArgs() : System.Array.Empty<string>();
 
+        private static readonly MoodDraw Moods = new MoodDraw();
+
+        /// <summary>The worker's mood for the route of <paramref name="seed"/> (T-471); it has nothing to do with the seed's draw.</summary>
+        public static HvGame.SceneData.WorkerMood? MoodFor(long seed) => Moods.For(seed, () => RunChoice.MoodFor(Args, Current.Mood, new System.Random()));
+
+        /// <summary>The player chose a mood on the start screen.</summary>
+        public static void ChooseMood(string id)
+        {
+            Current.Mood = id;
+            Moods.Forget();
+        }
+
+        // An unknown name is an error on the start screen (Boot).
+        private static string? AskedMood()
+        {
+            try
+            {
+                return RunChoice.MoodAsked(Args);
+            }
+            catch (System.ArgumentException)
+            {
+                return null;
+            }
+        }
+
         // Domain reload is off: read PlayerPrefs again in a new play session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => (_current, _store) = (null, null);
+        private static void ResetStatics()
+        {
+            (_current, _store) = (null, null);
+            Moods.Forget();
+        }
 
         /// <summary>Hands the stored graphics choice to the renderer when a scene has loaded.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

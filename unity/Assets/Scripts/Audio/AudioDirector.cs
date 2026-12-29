@@ -59,6 +59,9 @@ namespace HvGame.Game
         private readonly StepClock _clock = new StepClock();
         private WeatherAmbience? _weather;
         private StepGround? _ground;
+        private AudioSource? _mouth;
+        private AudioClip[] _voice = Array.Empty<AudioClip>();
+        private HvGame.SceneData.WorkerMood? _voiceOf;
 
         /// <summary>Whether sound is off (M).</summary>
         public bool Muted { get; private set; }
@@ -285,9 +288,9 @@ namespace HvGame.Game
 
         /// <summary>
         /// The rain, wind and insects of this frame (T-471, <see cref="WeatherAmbience"/>) for a player at (<paramref name="x"/>, <paramref name="z"/>) in the
-        /// pool's axes; also what all weather leaves to the sounds that warn.
+        /// pool's axes; also what all weather leaves to the sounds that warn and to the worker's <paramref name="voice"/>.
         /// </summary>
-        public void Weather(double x, double z, bool stopped, bool hushed, float dt)
+        public void Weather(double x, double z, bool stopped, bool hushed, float dt, bool voice = false)
         {
             if (_weather == null)
             {
@@ -298,7 +301,8 @@ namespace HvGame.Game
             {
                 _near.Add((a.Kind, a.Source.volume * a.Loudest));
             }
-            _weather.Tick(dt, stopped, _ground!.Roofed(x, z), hushed, SirenOn, _near);
+            _weather.Tick(dt, stopped, _ground!.Roofed(x, z), hushed, SirenOn, _near, voice,
+                Math.Max(_windNow / StormSounds.WindGain, _rainNow / StormSounds.RainGain));
             foreach (var loop in _loops)
             {
                 Hear(loop.Value, _weather.Gain(loop.Key));
@@ -321,6 +325,52 @@ namespace HvGame.Game
             shoe.volume = (float)(StepSounds.Gain(ground) * _weather!.StepShare);
             shoe.Play();
             _stepped.Add(ground);
+        }
+
+        /// <summary>Makes the sounds of <paramref name="voice"/> before the play (T-471), and ends one that still plays.</summary>
+        public void Prepare(MoodVoice voice)
+        {
+            if (_mouth != null)
+            {
+                _mouth.Stop();
+            }
+            if (!voice.HasVoice || voice.Mood is not { } mood || mood == _voiceOf)
+            {
+                return;
+            }
+            _voiceOf = mood;
+            var clips = Enumerable.Range(0, voice.Count).AsParallel().AsOrdered().Select(i => MoodVoice.Render(mood, i)).ToList();
+            _voice = clips.Select((c, i) => MakeClip($"{HvGame.SceneData.MoodChoice.IdOf(mood)} {i}", c)).ToArray();
+            _mouth ??= NewSource("Worker's voice");
+            _mouth.mute = Muted;
+        }
+
+        /// <summary>The worker hums or mumbles now: for tests.</summary>
+        public bool Speaks => _mouth != null && _mouth.isPlaying;
+
+        /// <summary>This frame of <paramref name="voice"/>, whose sounds <see cref="Prepare"/> has made.</summary>
+        public void Speak(MoodVoice voice)
+        {
+            if (_mouth == null)
+            {
+                return;
+            }
+            if (voice.Began && voice.Playing is { } sound)
+            {
+                (_mouth.clip, _mouth.volume) = (_voice[sound], 1);
+                _mouth.Play();
+            }
+            else if (_mouth.isPlaying)
+            {
+                if (voice.Playing == null)
+                {
+                    _mouth.Stop();
+                }
+                else
+                {
+                    _mouth.volume = (float)voice.Level;
+                }
+            }
         }
 
         /// <summary>The quiet of an ash fall in this frame (T-457, <see cref="AshSounds"/>): none unless <paramref name="heard"/>, quieter where it no longer <paramref name="falls"/>.</summary>
@@ -435,7 +485,7 @@ namespace HvGame.Game
             {
                 _siren.mute = Muted;
             }
-            foreach (var source in new[] { _wind, _rain, _roll, _air }.Concat(_loops.Values).Concat(_shoes))
+            foreach (var source in new[] { _wind, _rain, _roll, _air, _mouth }.Concat(_loops.Values).Concat(_shoes))
             {
                 if (source != null)
                 {

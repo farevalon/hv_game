@@ -174,7 +174,7 @@ still near danger. It is for the eye and the ear only and never comes from the s
 | Screens and sounds | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | All cases playable to the report | ✅ | ✅ | ⬜ T-8 |
 | Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds, snow on equipment, shimmer T-471 | ⬜ T-14 |
-| The worker's mood | ✅ T-470 | 🔨 T-471 | ⬜ |
+| The worker's mood | ✅ T-470 | ✅ T-471 | ⬜ |
 | Weather as a dropdown | ✅ | ✅ T-435 | ⬜ T-14 |
 | Free choice of station | ✅ T-442 | ✅ T-446 | ⬜ T-16 |
 | Light gray panels | ✅ T-453 | ✅ T-447 | ⬜ T-19 |

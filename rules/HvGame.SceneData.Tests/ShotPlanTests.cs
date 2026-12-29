@@ -48,6 +48,19 @@ namespace HvGame.SceneData.Tests
             Assert.That(ShotPlan.Of(Plan(0, "haze")).Select(s => s.Fall), Is.All.Null);
         }
 
+        /// <summary>T-471: every weather's gestures from the front and the side; without such a weather nobody has a mood.</summary>
+        [TestCase("heavy_rain", 3)]
+        [TestCase("snow", 2)]
+        [TestCase("extreme_heat", 2)]
+        [TestCase("volcanic_ash", 1)]
+        [TestCase("haze", 0)]
+        public void TheMoodIsSeenFromTwoSides(string weather, int moments)
+        {
+            var moods = ShotPlan.Of(Plan(0, weather)).Where(s => s.Mood != null).ToList();
+            Assert.That(moods, Has.Count.EqualTo(2 * moments));
+            Assert.That(moods.All(s => s.Name.StartsWith("mood-") && (s.Mood!.Gesture is not { } g || MoodBody.Of(s.Mood.Mood, weather).Contains(g))));
+        }
+
         /// <summary>T-471: the shimmering air, and the same view without it.</summary>
         [Test]
         public void TheShimmerIsSeenWithAndWithout()
@@ -67,7 +80,7 @@ namespace HvGame.SceneData.Tests
 
         /// <summary>The player stands free and safe at every view, so no picture shows a warning, a fall or a body in a wall.</summary>
         [Test]
-        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId, Atmosphere.SnowId, Atmosphere.HeatId)] string? weather)
+        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId, Atmosphere.SnowId, Atmosphere.HeatId, "heavy_rain")] string? weather)
         {
             var plan = Plan(start, weather);
             var mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { Obstacles = plan.Scene!.Obstacles() };

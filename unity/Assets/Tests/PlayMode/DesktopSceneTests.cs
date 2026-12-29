@@ -412,6 +412,14 @@ namespace HvGame.Tests
             Assert.IsFalse(list.IsOpen);
             yield return null;
             Assert.IsFalse(DropList.TakesEscape(), "nothing is open");
+            var mood = start.Q<DropList>("mood");
+            var before = DesktopSettings.Current.Mood;
+            Submit(mood);
+            Submit(start.Q("mood-grumpy"));
+            Assert.AreEqual("Worker's mood: grumpy", mood.Shown);
+            Assert.AreEqual("grumpy", DesktopSettings.Current.Mood);
+            Assert.IsNull(start.ReloadQuery, "the mood changes nothing of the run");
+            DesktopSettings.ChooseMood(before);
             Submit(list);
             Assert.IsTrue(start.Q<OptionsBox.Option>("order-free").On);
             Submit(start.Q("weather-heavy_rain"));

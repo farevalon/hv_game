@@ -332,9 +332,14 @@ namespace HvGame.Game
             if (_audio != null)
             {
                 _audio.Ash(!flow.WeatherHushed, !game.WeatherStopped, dt);
-                _audio.Weather(player.FeetX, player.FeetZ, game.WeatherStopped, flow.WeatherHushed, dt);
+                _audio.Weather(player.FeetX, player.FeetZ, game.WeatherStopped, flow.WeatherHushed, dt, runner.Mood?.Voice.Coming == true);
+                runner.Mood?.Speak(player.FeetX, player.FeetZ, flow.BlocksPlay, dt);
                 _audio.Steps(player.FeetX, player.FeetZ, game.Elevation, runner.Worker != null ? runner.Worker.Ankles : null, _world!.Storm?.Wet ?? 0,
                     !flow.BlocksPlay && !game.Dying && !game.Finished, dt);
+                if (runner.Mood is { } mood)
+                {
+                    _audio.Speak(mood.Voice);
+                }
             }
             _wash!.Show(violation, glow, _world!.Storm?.Dark ?? 0);
 

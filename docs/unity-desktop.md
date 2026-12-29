@@ -25,6 +25,7 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 | `--seed=42` | the run of this seed; without it a random one |
 | `--release=v2.0` | the stations of a release; `v2.0` is the default, an empty `--release=` draws from the whole pool |
 | `--weather=snow` | the weather (`normal`, `haze`, `heavy_rain`, `thunderstorm`, `extreme_heat`, `snow`, `volcanic_ash`); without it, or empty, the one the seed draws; `--shots` and `--benchmark` without it have `normal` |
+| `--mood=grumpy` | the worker's mood for this start: `random`, `quiet`, `cheerful`, `grumpy`; without it the one of the start screen; `--shots` and `--benchmark` without it have none |
 | `--order=free` | `free`: the player chooses the stations; `guided`: the route; without it the choice stored by the start screen (`guided` at first) |
 | `--quality=low` | this quality (`low`, `medium`, `high`) for one start, without storing it |
 | `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits; with `-batchmode` it needs no window and draws at 1920 x 1080 (or `-screen-width`, `-screen-height`) without the panels, and the log names the real size; `--off=ash,heat` also measures the start (or `--view=C01`) with features turned off one by one: `surroundings`, `volcano`, `weather` (what falls), `ash` (the film), `storm` (van and lightning), `heat` (the thermographic camera's picture), `ash+weather` together, or `all` |
@@ -162,6 +163,11 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   and `Steps` each frame. A step sounds when a drawn ankle comes down (`WorkerView.Ankles`); in first person the worker is not animated, so there the way walked counts. The WebGL slice has none of it.
 - **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3. A thin post gets a weaker rim than a
   cabinet (`Strength`), and posts that stand inside one another get one rim together.
+  `SceneAtmosphere.Shade` makes the rims again after every effect, so C01's barrier leaves none where it stood (T-441).
+- **The worker's mood** ([design](worker-mood.md), T-471): `WorkerMood`, `MoodCalm`, `MoodBody` and `WorkerThumb` in `SceneData/Worker` and `MoodVoice`, `MoodSounds`, `Mumbling` and `MoodRun` in `Scripts/Audio` are version 3's,
+  compared frame by frame and sample by sample in `MoodTests`. `WorkerGestures` puts shoulders, head, arms and the thumbs-up on the bones at the end of `WorkerPose`; `WorkerView` adds the springy walk and the bottle.
+  `GameRunner.Mood` holds it, `AudioDirector.Prepare` makes its sounds before the play, and `WeatherAmbience` lets the weather dip while he hums or mumbles. The draw is `DesktopSettings.MoodFor`, never the seed's.
+- **Single stops** (T-462): a sky or volcano picture that holds the game up for 15 ms or more writes a `[Scene] ... ms` line, so that a stop in `--benchmark` has a name.
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
   shown as it is defined.
 - **Opacity:** Godot mixes colours as they are seen, Unity mixes light. `ToneMap.Opacity` turns an opacity of Godot's into one that looks the

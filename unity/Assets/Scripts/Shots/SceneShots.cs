@@ -99,6 +99,7 @@ namespace HvGame.Game
                 _free = shot.Free;
                 _camera.fieldOfView = _free != null ? shot.Fov : eyeFov;
                 Dress(runner.Game!, view, shot);
+                Feel(runner, shot.Mood);
                 Move(ui, runner.Scene, shot.Storm);
                 Settle(runner.Game!, runner.Scene, shot.Fall);
                 runner.Scene.Draw("shimmer", shot.Shimmer);
@@ -125,6 +126,43 @@ namespace HvGame.Game
             DesktopSettings.Current.View = stored;
             Debug.Log(PassedLine);
             DesktopApp.Quit();
+        }
+
+        // The worker's mood at its moment, which he holds; without one he is as in every other picture.
+        private static void Feel(GameRunner runner, ShotMood? shot)
+        {
+            const double step = 0.02;
+            if (runner.Worker is not { } worker || (shot == null && !worker.Still))
+            {
+                return;
+            }
+            runner.SetMood(shot?.Mood);
+            worker.Still = shot != null;
+            worker.Moves.Reset();
+            if (shot == null || runner.Mood is not { } mood)
+            {
+                return;
+            }
+            for (var t = 0.0; t < 1.5; t += step) // the posture comes slowly
+            {
+                mood.Body.Tick(step, Hush.None, false, null, true);
+            }
+            if (shot.Gesture is { } gesture)
+            {
+                mood.Body.Show(gesture);
+                while (mood.Body.Progress < shot.At)
+                {
+                    mood.Body.Tick(step, Hush.None, false, null, true);
+                }
+            }
+            if (shot.Thumb)
+            {
+                worker.Moves.Play(mood.Body.AfterStation);
+                while (worker.Moves.Thumb < 1 && worker.Moves.Current != null)
+                {
+                    worker.Moves.Tick(step);
+                }
+            }
         }
 
         // Moves an ash fall or snowfall to its moment: version 3's AshViews. The rules' clocks stand still, and the player quits afterwards.

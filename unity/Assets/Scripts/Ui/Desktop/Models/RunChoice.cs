@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HvGame.Rules;
+using HvGame.SceneData;
 using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.Game
@@ -51,11 +52,46 @@ namespace HvGame.Game
             _ => throw new ArgumentException($"unknown order '{order}' (known: {Guided}, {Free})"),
         };
 
+        /// <summary>The mood that <c>--mood=&lt;id&gt;</c> asks for (T-471), or null.</summary>
+        /// <exception cref="ArgumentException">Another name.</exception>
+        public static string? MoodAsked(IEnumerable<string> args)
+        {
+            var id = ScriptedRun.ValueOf(args, "--mood");
+            return id == null || MoodChoice.Ids.Contains(id) ? id : throw new ArgumentException($"unknown mood '{id}' (known: {string.Join(", ", MoodChoice.Ids)})");
+        }
+
+        /// <summary>
+        /// The mood of a new route with the setting <paramref name="id"/>: none in a scripted run that does not name one, so that pictures and
+        /// play-throughs stay comparable. <paramref name="random"/> is never the run's seed.
+        /// </summary>
+        public static WorkerMood? MoodFor(IReadOnlyCollection<string> args, string id, Random random) =>
+            ScriptedRun.Is(args) && MoodAsked(args) == null ? (WorkerMood?)null : MoodChoice.Draw(id, random);
+
         /// <summary>The run's weather and, in free choice, that the player chose the order, as one line for the report ("" for neither).</summary>
         public static string Conditions(RulesGame game) => string.Join(" · ", new[]
         {
             game.Weather != null ? WeatherView.HeadingOf(game.WeatherLabel) : "", game.FreeOrder ? StartModel.FreeLabel : "",
         }.Where(t => t.Length > 0));
+    }
+
+    /// <summary>Keeps the drawn mood for a route: a restart has the same one, a new route draws again (T-471). Pure.</summary>
+    public sealed class MoodDraw
+    {
+        private long? _of;
+        private WorkerMood? _mood;
+
+        /// <summary>The mood of the route of <paramref name="seed"/>, from <paramref name="draw"/> if it is a new one.</summary>
+        public WorkerMood? For(long seed, Func<WorkerMood?> draw)
+        {
+            if (_of != seed)
+            {
+                (_of, _mood) = (seed, draw());
+            }
+            return _mood;
+        }
+
+        /// <summary>Another choice: the next route draws again, also the same one.</summary>
+        public void Forget() => _of = null;
     }
 
     /// <summary>The run's weather as the panels show it.</summary>

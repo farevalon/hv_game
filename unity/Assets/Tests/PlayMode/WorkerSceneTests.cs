@@ -29,10 +29,10 @@ namespace HvGame.Tests
             RunContext.Clear();
         }
 
-        private static IEnumerator StartRun(bool desktop, ViewMode mode)
+        private static IEnumerator StartRun(bool desktop, ViewMode mode, string more = "")
         {
             DesktopApp.IsDesktopOverride = desktop;
-            Boot.QueryOverride = "?seed=42";
+            Boot.QueryOverride = "?seed=42" + more;
             yield return SceneManager.LoadSceneAsync(GameInfo.BootScene, LoadSceneMode.Single);
             for (var waited = 0f; (Boot.Current == null || !Boot.Current.Done) && waited < 20f; waited += Time.unscaledDeltaTime)
             {
@@ -161,6 +161,45 @@ namespace HvGame.Tests
             view.Revive();
             yield return Seconds(0.3f);
             Assert.Greater(Off("L"), 0.4f);
+        }
+
+        /// <summary>T-471: in the heat he drinks from a bottle, and a cheerful one holds the thumb up; the wrist is where the plan says.</summary>
+        [UnityTest]
+        public IEnumerator TheMoodMovesTheArmsAndShowsTheBottle()
+        {
+            yield return StartRun(true, ViewMode.Third, "&weather=extreme_heat");
+            var runner = GameRunner.Current!;
+            var (player, view, worker) = (runner.Player!.transform, runner.View!, runner.Worker!);
+            Vector3 Wrist()
+            {
+                var at = player.InverseTransformPoint(Bone(view, "WristR").position);
+                return new Vector3(at.x, at.y, -at.z); // the plan looks along -z
+            }
+            float Off(System.Numerics.Vector3 to) => Vector3.Distance(Wrist(), new Vector3(to.X, to.Y, to.Z));
+            worker.Still = true;
+            runner.SetMood(WorkerMood.Quiet);
+            var body = runner.Mood!.Body;
+            body.Show(MoodGesture.Drink);
+            while (body.Progress < 0.5)
+            {
+                body.Tick(0.02, Hush.None, false, null, true);
+            }
+            yield return null;
+            yield return null;
+            Assert.IsTrue(worker.Drinks);
+            Assert.Less(Off(MoodBody.Hands(MoodGesture.Drink, body.Progress).Right!.Value.Wrist), 0.06f, $"{Wrist()}");
+
+            runner.SetMood(WorkerMood.Cheerful);
+            worker.Moves.Play(runner.Mood!.Body.AfterStation);
+            for (var i = 0; i < 25; i++)
+            {
+                worker.Moves.Tick(0.02);
+            }
+            yield return null;
+            yield return null;
+            Assert.IsFalse(worker.Drinks);
+            Assert.Less(Off(WorkerThumb.Wrist), 0.06f, $"{Wrist()}");
+            worker.Still = false;
         }
 
         [UnityTest]

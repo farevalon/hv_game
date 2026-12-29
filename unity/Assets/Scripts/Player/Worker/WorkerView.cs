@@ -29,12 +29,15 @@ namespace HvGame.Game
         private PlayerView _view = null!;
         private HvGame.Rules.Game _game = null!;
         private Func<bool> _running = () => true;
+        private Func<MoodRun?> _mood = () => null;
+        private MeshRenderer? _bottle;
+        private int _abdomen = -1;
         private WorkerMaterials _materials = null!;
         private WorkerPose? _pose;
         private WorkerLook? _look;
         private WorkerHold? _raised, _carried;
         private (double X, double Z)? _stood;
-        private float _speed;
+        private float _speed, _bounce;
 
         // The skeleton: what the clips gave each bone, and what this component made of it. A bone that no clip has touched since still has the
         // second: the next frame then starts from the first again, else a turn would add up.
@@ -90,6 +93,16 @@ namespace HvGame.Game
         public (double Left, double Right)? Ankles => _feet is { } feet && _view.ModelVisible
             ? (transform.InverseTransformPoint(feet.Left.position).y, transform.InverseTransformPoint(feet.Right.position).y) : ((double, double)?)null;
 
+        /// <summary>How far the drawn left foot is ahead of the right one, metres (T-471); null if he is not drawn walking.</summary>
+        public double? Stride => _feet is { } feet && _view.ModelVisible && _blend.Idle < 0.5f && _blend.Run < 0.5f
+            ? transform.InverseTransformPoint(feet.Left.position).z - transform.InverseTransformPoint(feet.Right.position).z : (double?)null;
+
+        /// <summary>For the pictures: mood and short animations hold their moment.</summary>
+        internal bool Still { get; set; }
+
+        /// <summary>The bottle he drinks from is seen.</summary>
+        public bool Drinks => _bottle != null && _bottle.gameObject.activeSelf;
+
         /// <summary>What the worker wears and holds now.</summary>
         public WorkerLook? Look => _look;
 
@@ -101,12 +114,13 @@ namespace HvGame.Game
 
         /// <summary>
         /// Dresses the worker of <paramref name="view"/> for <paramref name="game"/>; <paramref name="running"/> is false while a dialog
-        /// holds the run.
+        /// holds the run; <paramref name="mood"/>: the worker's mood (T-471), or null.
         /// </summary>
-        public static WorkerView Attach(PlayerView view, HvGame.Rules.Game game, GameEventHub events, Func<bool> running)
+        public static WorkerView Attach(PlayerView view, HvGame.Rules.Game game, GameEventHub events, Func<bool> running, Func<MoodRun?>? mood = null)
         {
             var worker = view.gameObject.AddComponent<WorkerView>();
             (worker._view, worker._game, worker._running) = (view, game, running);
+            worker._mood = mood ?? worker._mood;
             worker.Build();
             worker.Wire(events);
             worker.Show(0);
@@ -170,6 +184,7 @@ namespace HvGame.Game
             Rest();
             Clip(WorkerBlend.IdleClip)?.SampleAnimation(player, 0);
             var idle = _bones.Select(b => Bone(b, transform.InverseTransformPoint(b.position), Quaternion.Inverse(transform.rotation) * b.rotation)).ToList();
+            var idleTurns = _bones.Select(b => WorkerBones.Local(new Turn(b.localRotation.x, b.localRotation.y, b.localRotation.z, b.localRotation.w))).ToList();
             Rest();
             for (var i = 0; i < _bones.Length; i++)
             {
@@ -184,6 +199,7 @@ namespace HvGame.Game
             {
                 _feet = (_bones[left], _bones[right]);
             }
+            _abdomen = Index("Abdomen");
             if (Index("Head") is var head && head >= 0)
             {
                 Visor = Hang("Face shield", _bones[head], Of(WorkerBones.ToUnity(bind[head].Turn)), Vector3.zero, _materials.Visor);
@@ -199,6 +215,7 @@ namespace HvGame.Game
             try
             {
                 (_raised, _carried) = (new WorkerHold(idle, true), new WorkerHold(idle, false));
+                _pose.Gestures = new WorkerGestures(idle, idleTurns);
             }
             catch (ArgumentException error)
             {
@@ -259,7 +276,7 @@ namespace HvGame.Game
             {
                 if (e.Args[1] is CaseResult { Completed: true })
                 {
-                    Moves.Play(WorkerMove.ThumbsUp);
+                    Moves.Play(_mood()?.Body.AfterStation ?? WorkerMove.ThumbsUp);
                 }
             });
             On(GameEventNames.Effect, e =>
@@ -284,11 +301,15 @@ namespace HvGame.Game
             var look = WorkerLook.Of(_game.Equipped.Contains, _game.Held, InAsh);
             var shown = _swap.Update(look.Tool, dt); // also behind a dialog: the rules have the new tool already
             Dress(shown == look.Tool ? look : look with { Tool = shown });
-            var moveDt = _running() || _game.Finished ? dt : 0; // the last animations still end once the run is finished
+            var moveDt = !Still && (_running() || _game.Finished) ? dt : 0; // the last animations still end once the run is finished
             var fallen = _view.Fall is { } plan && _view.FallSeconds is var seconds && seconds >= 0
                 ? (_view.Burning ? BurnLook.Body(seconds, plan) : ElectrocutionLook.Body(seconds, plan, ElectrocutionPanel.ReduceFlash)) : (FallenBody?)null;
             Walk(dt, fallen != null);
             Moves.Tick(moveDt);
+            var mood = _mood();
+            mood?.Move(_view.Player.FeetX, _view.Player.FeetZ, !_running() && !Still, Still ? 0 : dt, _speed > 0.1f, Stride,
+                look.Tool == null && _game.Held == null && Moves.Current == null, !look.Visor && !look.DustMask);
+            var body = fallen == null ? mood?.Body : null;
             _materials.Burn(fallen?.Soot ?? 0, fallen?.Glow ?? 0);
             if (_view.Model is { activeInHierarchy: true } model)
             {
@@ -300,6 +321,13 @@ namespace HvGame.Game
                 if (_pose != null)
                 {
                     _pose.Arm = fallen != null ? 0 : (1 - Moves.Weight) * (1 - _swap.Low);
+                    if (_pose.Gestures is { } gestures)
+                    {
+                        gestures.Mood = body;
+                        gestures.Thumb = (fallen == null ? Moves.Thumb : 0, gestures.Thumb.Share > 0 ? gestures.Thumb.Left : _look?.Tool != null); // the same hand to the end
+                    }
+                    Drink(body, _pose);
+                    _bounce = (float)(body?.Bounce ?? 0);
                     _pose.Fold = fallen != null && _view.Burning ? BurnLook.Fold(_view.FallSeconds) : 0;
                     Pose(_pose);
                 }
@@ -309,6 +337,36 @@ namespace HvGame.Game
                 }
             }
             Hand.Show(_view.View == ViewMode.First && !_view.Hidden && !_game.Dying, _speed, moveDt, _swap.Low, _view.Player.Eye!.fieldOfView);
+        }
+
+        // The bottle in the closed hand while he drinks. Broken off, it is gone before the arm is down.
+        private void Drink(MoodBody? mood, WorkerPose pose)
+        {
+            var (mouth, along, seen) = mood?.Gesture == MoodGesture.Drink ? MoodBody.Bottle(mood.Progress) : default;
+            seen &= mood?.Weight > 0.9;
+            if (seen && _bottle == null)
+            {
+                _bottle = Hang("Bottle", _view.Model!.transform, Quaternion.identity, Vector3.zero, _materials.Tool);
+                _bottle.GetComponent<MeshFilter>().sharedMesh = WorkerMeshes.Bottle();
+                _bottle.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            if (_bottle == null)
+            {
+                return;
+            }
+            if (seen != Drinks)
+            {
+                _bottle.gameObject.SetActive(seen);
+                if (_look?.Tool == null)
+                {
+                    pose.Hold = seen ? _raised : null; // only the fingers: the arm is the gesture's
+                }
+            }
+            if (seen)
+            {
+                _bottle.transform.SetPositionAndRotation(transform.TransformPoint(Unity(mouth)), transform.rotation * Quaternion.FromToRotation(Vector3.down, Unity(along)));
+                pose.Arm = 0;
+            }
         }
 
         // The steps since the last frame, in the worker's own directions.
@@ -357,6 +415,11 @@ namespace HvGame.Game
                 {
                     var (clipTurn, clipAt) = clip!.At(i, Moves.Progress);
                     (turn, at) = (Quaternion.Slerp(turn, clipTurn, share), Vector3.Lerp(at, clipAt, share));
+                }
+                if (i == _abdomen && _bounce > 0)
+                {
+                    var pelvis = _bones[i].parent;
+                    at += Quaternion.Inverse(pelvis.rotation) * transform.up * (_bounce / pelvis.lossyScale.x); // the springy walk
                 }
                 _local[i] = WorkerBones.Local(new Turn(turn.x, turn.y, turn.z, turn.w));
                 if (!at.Equals(_wroteAt[i]))
