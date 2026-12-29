@@ -229,6 +229,125 @@ on live parts. **Medium** (judgement from the rules above)
   retighten to torque, re-scan under load". Tightening live, opening the disconnector under load or
   approaching closer fails the step.
 
+### Surface temperatures of equipment in normal service
+
+Basis for the thermographic camera's picture of everything in view (T-443). It describes healthy equipment, not a
+finding. "Rise" is kelvin above the air temperature. "Read" means we read the text or the table, "extract" means only a
+search result or a summary. **Limits are not typical values:** a standard's limit is the most a part may reach at
+rated current on a hot day; healthy equipment at part load stays far below it. No source we found lists typical
+values for a whole substation, so most typical values below are **estimates**.
+
+**Limits (rated current, design):**
+
+| Part | Rise limit | Source | Confidence |
+|---|---|---|---|
+| Transformer top oil / average winding | 60 K / 65 K | IEC 60076-2:2011 Table 1 | **Medium** (from memory, table not read) |
+| Bolted joint, bare copper or aluminium, in air | 50 K (90 °C) | IEC 62271-1:2007 Table 3, item 2 (identical Indian edition, read) | **High** (2007); 2017 edition not read |
+| Open contact, bare copper, in air (disconnector blade) | 35 K (75 °C); silver-coated 65 K | Same, item 1 | **High** (2007) |
+| HV switchgear enclosure: touched in normal operation / need not be touched | 30 K / 40 K | Same, item 9 | **High** (2007) |
+| LV assembly, outside: metal / insulating surface | 30 K / 40 K (10 K more if it need not be touched) | IEC 61439-1 table, reproduced by ABB (1SDC007110G0203, Table 7.1, read) | **High** (reproduction) |
+| LV assembly: terminals for external insulated conductors | 70 K | Same | **High** (reproduction) |
+
+**Measured or derived typical values:**
+
+- **Oil transformer.** A 500 kVA, 20/0.4 kV oil transformer with its full losses, in air of 24.5 °C, ended at **77 °C top oil
+  and 65 °C bottom oil** (rise 52 K and 40 K), measured by thermography on the tank (Abdali et al. 2023, Tables 4 and
+  6, read). At 60 % load the top-oil formula of IEC 60076-7 (exponent 0.8, load loss 4 to 10 times the no-load
+  loss, our assumptions) gives a factor of 0.50 to 0.56: about **28 K at the top and 21 K at the bottom**. **High**
+  (measurement), **Medium** (conversion)
+- **Radiators** follow the oil: warm at the top, cooler at the bottom, all alike. A cold one means that no oil flows
+  through it (Fluke, *transformer infrared inspection*, summary read). **Medium**
+- **Bare conductors and joints.** Heating grows with about the square of the current, so 60 % load gives
+  0.36 to 0.44 of the full-load rise: at most about 20 K for a joint at its limit of 50 K. Sound parts are
+  designed below it and outdoor air cools them: **5 to 10 K**. A good joint is as warm as the conductor beside it or
+  only slightly warmer. **Medium** (derived), **Low** (exact value)
+- **Insulated cable.** A 2500 mm² XLPE cable in air at 2900 A had a surface of 50 to 51.5 °C (simulation fitted to an
+  experiment, COMSOL paper, read); in a room of about 20 °C, our assumption, that is 30 K, and at 60 % load about
+  **11 K**. **Low** (one very large cable)
+- **Closed enclosures.** The heat source is inside and the door shows little of it. "If you find an abnormally high
+  temperature on the outside surface", the inside is usually much hotter (Fluke, extract). A few kelvin on the
+  door is an estimate. **Low**
+- **Insulators, instrument transformers, arresters** carry little or no load current, so they stay within a few
+  kelvin of the air. Fluke describes an arrester part 10 K warmer than the rest as a sign of a fault (extract).
+  No table of normal values was found (the Chinese guide DL/T 664 is paywalled). **Low**
+- **People.** Skin about 32 °C, clothing and hair about 29 °C in air of 20 °C (University of New South Wales, summary
+  read). Thick protective clothing is cooler outside (estimate). **Medium**
+- **Fire.** The steady part of a small open flame is about **800 K** above the air, the visible tip about 320 K
+  (McCaffrey, NBSIR 79-1910, gas burner of 14 to 58 kW, read). In Sandia's cabinet fire tests the room air outside the
+  plume stayed mostly below 150 °C (NUREG/CR-4527, extract). **High** (flame), **Low** (smoke from a cabinet)
+- **Clear sky:** about **-50 to -60 °C** (Testo pocket guide, read). Under thick cloud it is much closer to the air
+  temperature; "10 K below the air" is an estimate. **High** (clear) / **Low** (cloud)
+
+**After switching off.** Heat stays for a while and nothing jumps to cold.
+
+- In the transformer test above the top oil needed about 5.5 hours for the first 63 % of its rise (read from its
+  Table 4). Cooling is about as slow, so the tank is still clearly warm hours later. IEC 60076-7 is usually
+  quoted with 3 to 3.5 hours (extract). **Medium**
+- Bare bars and conductors 10 to 20 mm thick: about **20 to 30 minutes** for 63 % in calm air (our calculation,
+  10 W/m²K), so close to air temperature after 1 to 1.5 hours, sooner in wind. Cables and closed panels: one to several
+  hours. **Low** (estimate)
+
+### What a thermographic picture must not teach
+
+| Wrong idea | Fact | Source | In the game's picture |
+|---|---|---|---|
+| "Cool means dead" | The camera shows temperature, **never voltage**. A live part without load has no heat from current. A warm part can be switched off and still cooling. Only the test with a voltage detector proves the absence of voltage (section 4) | Physics; EN 50110-1 6.2 | No colour, mark or text may say live or dead. Switching off changes nothing at once: keep the picture as it was for the whole run. One line in the viewfinder: "Shows heat, not voltage" |
+| "The camera looks into the cabinet" | It sees surfaces only. Metal is opaque to it | FLIR (summary read); Fluke (extract) | A closed door is one even, slightly warm surface. No warm spot in the shape of what is behind it |
+| "A pane of glass is no obstacle" | Ordinary glass blocks thermal radiation: the camera reads the glass and reflections in it | Testo pocket guide, *Measurements on glass* (read) | Panes, screens and clear face shields are opaque, at their own temperature |
+| "The number is always right" | Bare shiny metal emits little and mirrors its surroundings, so it reads false, outdoors mostly **too cold** because it mirrors the sky. Testo's example is a galvanized gutter that looks colder than the wall at the same temperature | Testo (read); FLIR table (read): polished aluminium 0.04-0.06, oxidized copper 0.6-0.8, paint 0.92-0.94, glazed porcelain 0.92 | Draw bare metal a little cooler and with a slight shimmer that depends on the angle; painted, ceramic and plastic surfaces even. No false hot spot |
+| "The blue sky is part of the scene" | A clear sky reads far below zero | Testo (read) | Always the darkest colour, below the scale, without a number |
+| "Every warm part is faulty" | Transformers, loaded conductors, contactors and lamps are warm in normal service. Compare like with like under the same load | FLIR and Fluke (section above) | Equal parts have equal colours; no automatic alarm and no "hottest point" mark outside a station's own reading |
+
+- A picture of the whole site must not show a station's fault before the station does: draw every part with its
+  healthy value until the station's own reading takes over. **High** (game rule, not a source)
+- No reading in the picture allows anyone to go closer. The distances of section 1 stay. **High**
+
+### Values for the camera's picture of the whole site
+
+Rise over the air temperature at about **60 % load**, dry and calm, without strong sun. "Look": **even** = high
+emissivity (about 0.9), show the full rise; **dull** = weathered metal (about 0.6 to 0.8), show about 0.7 of the rise; **shiny** =
+bare or galvanized metal (about 0.1 to 0.3), show about the air temperature with a slight shimmer, slightly colder
+under an open sky. The emissivities come from the FLIR and Testo tables (read), the simple factors are game values.
+
+| Component | Rise (K) | Plausible range (K) | Look | Note | Basis |
+|---|---|---|---|---|---|
+| Transformer tank, bottom | 21 | 15-30 | even | even change up to the top | derived |
+| Transformer tank, top and cover | 28 | 20-40 | even | warmest large surface on the site | derived |
+| Radiators, top / bottom | 26 / 18 | 15-40 | even | all alike, warm at the top | derived / estimate |
+| Transformer bushing (porcelain), foot / top | 12 / 6 | 3-20 | even | warmed by the oil below | estimate |
+| Bushing terminal | 9 | 5-20 | dull | three phases alike | estimate |
+| Bare conductor, busbar, dropper | 6 | 3-15 | dull | three phases alike | estimate |
+| Good bolted joint | 8 | 4-20 | even | read on oxide or bolt head; three phases alike | estimate, below the 50 K limit |
+| Disconnector blade / contact | 7 / 9 | 4-14 | dull | three phases alike | estimate |
+| Porcelain or polymer insulator | 0.5 | 0-1 | even | almost air temperature | estimate |
+| Current transformer housing | 3 | 1-5 | even | carries the load current | estimate |
+| Voltage transformer housing | 2 | 1-3 | even | does not depend on the load | estimate |
+| Surge arrester | 0.5 | 0-2 | even | same over its whole length | estimate |
+| Closed MV switchgear, SF6 bay housing | 2 | 1-5 | even | front only, no pattern of the inside | estimate |
+| Closed LV panel, door / top and vents | 3 / 5 | 1-10 | even | same | estimate |
+| Behind an open LV panel: back plate, wiring duct | 6 | 3-10 | even | only with the door open | estimate |
+| Behind an open LV panel: breakers, terminals | 15 | 8-30 | even | equal parts alike | estimate, below the 70 K limit |
+| Behind an open LV panel: contactor coil | 25 | 15-40 | even | also without load current | estimate |
+| Insulated power cable | 8 | 4-15 | even | constant along its length | estimate |
+| Control kiosk, outside | 1 | 0-3 | even | | estimate |
+| Screen / indicator lamp / floodlight housing | 10 / 5 / 20 | 5-40 | even | screen content is invisible | estimate |
+| Part without load current or switched off for hours | 0 | 0-1 | as its material | **not a proof of being dead** | physics |
+| Steel structure (painted / galvanized) | 0 / 0 | 0-2 | even / shiny | | physics |
+| Fence | 0 | -2-0 | shiny | | estimate |
+| Gravel, concrete | 1 | -2-5 | even | sun: see the weather values | estimate |
+| Sky, clear | -70 | -80 to -60 | darkest colour | no number | Testo (read) |
+| Skin / clothing | 12 / 9 | 10-14 / 3-9 | even | at 20 °C air; skin is 32 °C, not a fixed rise | read |
+| Arc-rated suit, helmet, face shield | 4 | 2-8 | even | the face is not visible behind the shield | estimate |
+| Flames of a cabinet fire | 800 | 300-900 | brightest colour | above the scale, no number | read |
+| Hot smoke, near the fire / drifting | 80 / 15 | 5-150 | soft edges | thin smoke lets warm shapes through, thick smoke does not | estimate |
+| Cabinet around a fire | 60 | 20-200 | even | grows over minutes, hottest at the top | estimate |
+
+- **Scale:** from 10 K below to about 40 K above the air temperature, everything outside in the darkest or brightest colour. A
+  scale up to a flame would make all equipment look alike. A station's own reading keeps its own scale. **Medium**
+  (judgement)
+- **Weakest values:** closed fronts, cables, bushings, everything behind an open panel, lamps and smoke. They are
+  plausible, not measured: show colours without numbers outside a station's own reading.
+
 ## 6. Instrument transformers
 
 - **CT:** never open-circuit an energised secondary. Dangerous voltages appear and the core saturates.
@@ -827,6 +946,24 @@ BG ETEM comparison we read).
 - **Insulating gloves.** IEC 60903:2014 has "Precautions in use" (A.5, heading read only). A vendor page repeating the
   guidance says gloves that got wet must be thoroughly dried (excerpt). **Low.** Nothing usable was found on
   insulating mats in rain; IEC 60832-1 and IEC 60855-1 gave no wet-use rule in the parts we could see.
+- **Fixed outdoor insulators and bushings keep insulating in rain and snow.** They are designed and tested for it,
+  unlike loose tools and objects, which count as insulating only when dry or marked for use in precipitation:
+
+| Fact | Source | Confidence |
+|---|---|---|
+| Outdoor switchgear must withstand its power-frequency test voltage for 1 minute **dry and also wet**, under artificial rain. At a rated voltage of 24 kV that is **50 kV** to earth and between phases | IEC 62271-1:2007 6.2.2, 6.2.6.1 and Table 1a (identical Indian edition, read); rain test in IEC 60060-1:2025 4.4 (contents read) | **High** (2007); 2017 edition not read |
+| Rain, condensation and an ice coating of 1 to 20 mm belong to the normal service conditions of outdoor switchgear | IEC 62271-1:2007 2.1.2 e) and g) (read) | **High** (2007) |
+| Outdoor post insulators, line insulators and bushings have a wet test of their own | IEC 60168 4.8, IEC 60383-1:2023 clause 13, IEC 60137:2017 8.2 (contents read, values not seen) | **High** (that it exists) |
+| The leakage path over the sheds (creepage distance) is chosen for the pollution at the site | IEC TS 60815-1:2025, scope (preview read) | **High** |
+
+- **Limits of that statement.** The wet test is made on **clean** insulators (IEC 62271-1:2007 6.2.3, read). It does not cover
+  a cracked or broken insulator, or heavy pollution: normal service conditions end at pollution level II, medium
+  (2.1.2 d), read), and a moistened dirt layer can flash over (see *Haze and fog*). Ice or wet snow that **bridges
+  the sheds** with a conductive water film, mostly while melting, can lead to a flashover (Taheri, doctoral thesis, Université du Québec à
+  Chicoutimi, 2013, abstract and 2.4.3 read); IEC TS 60815-1 leaves ice and snow out. **High**
+- **It changes no safety distance.** The insulator keeps the voltage from the frame, not from a person: the bare
+  terminal and conductor on it are as live as in dry weather, and an insulator is never a place to touch. DL and
+  DV stay the same. **High**
 - **Snow on the ground takes away height.** Someone standing on it is higher, and so is the raised hand. With the
   game's numbers (hand at 2.25 m, DL 0.22 m): the transformer terminals at 2.3 m are only 0.05 m above the hand, so
   directly below them it is inside the live working zone **without any snow**; 0.05 m of trodden snow already lifts it level with them.
@@ -885,6 +1022,30 @@ BG ETEM comparison we read).
 - Rain or fog can itself make insulators crackle, so the noise is even less proof of a loose joint. **Low**
 - An IR window with the door closed protects from rain, but the door is never opened in rain to see better.
   **Medium** (follows from section 5)
+
+**The camera's picture in the six kinds of weather** (T-443). Game values built on the rows above; add them to the table
+*Values for the camera's picture of the whole site*. Only the air temperature of normal weather (20 °C) is used by a
+station's text; the others are for the colours and should not be written on the screen.
+
+| Weather | Air (°C) | Load rise, outdoor bare parts | Load rise, transformer | Change of surfaces without load | Sky | View |
+|---|---|---|---|---|---|---|
+| Normal | 20 | x 1 | x 1 | ground +1 K | darkest colour | clear |
+| Haze | 12 | x 1 | x 1 | 0 K | about 10 K below the air | nearly clear over a few metres; soften distant edges |
+| Heavy rain | 12 | x 0.5 | x 0.8 | -1 K (wet, evaporation) | about 5 K below the air | **no usable picture outdoors**: a grey, even veil with streaks near the air temperature; large warm shapes at most as a shadow |
+| After a thunderstorm | 18 | x 0.8 | x 0.9 | -2 K on wet surfaces and puddles | about 10 K below the air | clear; wet surfaces look even and cool (water has a high emissivity) |
+| Extreme heat, sun | 35 | x 1, plus 5 K | x 1, plus 5 K | gravel +18 K, concrete +15 K, light painted metal +8 K, dark painted metal +15 K, sunny side only; shade +2 K | darkest colour | clear; reflections of the sun on shiny metal move with the player |
+| Snow | -2 | x 0.7 | x 0.9 | snow surfaces at the air temperature, never above 0 °C; a warm tank melts its snow | about 5 K below the air | light, dry snow: usable, with cold flecks. Heavy snow: veil as in rain |
+
+- **Sun.** Phoenix, summer afternoon, air 41.8 °C: concrete 57.4 °C, gravel 60.4 °C, powder-coated metal 47.7 °C in the
+  sun; 41.3, 44.3 and 40.4 °C in the shade (Dzyuban et al., Tables 2 and 3, summary read). A grey enclosure gets
+  about 8 K, a dark one 15 to 20 K (web article naming IEEE C37.24, standard not read). In sun the ground
+  can be warmer than healthy live parts, so the hottest colour is not the most loaded part. **Medium** / **Low**
+- **Rain and snow** "have high emissivity and are impervious to infrared radiation", and a wet surface cools by
+  evaporation (Testo pocket guide, *Weather*, read), which agrees with the FLIR row above. **High** (vendor). The factors 0.5,
+  0.8 and 0.7 are estimates. **Low**
+- **Fog:** dense mist weakens the measurement (Testo, read). FLIR sees no advantage over the eye below about 300 m of
+  visibility, a large one in lighter fog (summary read). **Medium**
+- The air temperatures are **game values**, not from a source. **Low**
 
 ### Weather, rescue, fire and the transformer (C10, C11, E01, E02, E04)
 
@@ -1115,6 +1276,41 @@ BG ETEM comparison we read).
 - FLIR i5 user manual 17.6.1 and 17.6.2 (wind, rain and snow):
   <https://www.manualslib.com/manual/972353/Flir-Flir-I5.html?page=123> and page 124
 - Schneider Electric FAQ FA133122 (ambient temperature of transformers): <https://www.se.com/uk/en/faqs/FA133122>
+- IS/IEC 62271-1:2007 (identical to IEC 62271-1:2007, replaced by the 2017 edition; 2.1.2, 6.2 and Tables 1a and 3 read):
+  <https://law.resource.org/pub/in/bis/S05/is.iec.62271.1.2007.pdf>
+- ABB, *Guidelines to the construction of a low-voltage assembly complying with the Standards IEC 61439 Part 1 and Part 2*,
+  Table 7.1: <https://library.e.abb.com/public/851c5f31e1c142e89adc271788b45bbb/1SDC007110G0203.pdf>
+- A. Abdali et al., thermal analysis of a 500 kVA distribution transformer, validated with fibre-optic sensors and
+  thermography, *Int. J. Electrical Power and Energy Systems* 153 (2023) 109346:
+  <https://vbn.aau.dk/ws/files/552064697/1-s2.0-S0142061523004039-main.pdf>
+- Testo, *Pocket Guide Thermography* (sections 2.1, 2.2, *Measurements on glass*, *Measurements on metal*, 3.2):
+  <https://static-int.testo.com/media/1d/b7/21fc65abbea1/Pocket-Guide-Thermography-EN.pdf>; FLIR manual with emissivity
+  tables: <https://docs.rs-online.com/8512/A700000009060822.pdf>
+- FLIR, *Can Thermal Imaging See Through Walls?*:
+  <https://www.flir.com/discover/home-outdoor/can-thermal-imaging-see-through-walls/>, and *… Through Fog and Rain?*:
+  <https://www.flir.com/discover/rd-science/can-thermal-imaging-see-through-fog-and-rain/> (summaries read)
+- Fluke, *What causes a transformer to overheat?*:
+  <https://www.fluke.com/en-us/learn/blog/thermal-imaging/transformer-infrared-inspection>; *Using thermal imaging cameras
+  for electrical inspections*: <https://www.fluke.com/en-us/learn/blog/thermal-imaging/electrical-systems>; *How to
+  diagnose high-voltage surge arresters* (extract):
+  <https://fluke.com/en/learn/blog/power-quality/diagnose-high-voltage-surge-arresters>
+- COMSOL conference paper on the temperature of a 2500 mm² XLPE cable: <https://ws-bos.comsol.com/paper/download/45531/Sun.pdf>
+- B. McCaffrey, *Purely Buoyant Diffusion Flames*, NBSIR 79-1910:
+  <https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nbsir79-1910.pdf>; NUREG/CR-4527 Vol. 2 (extract):
+  <https://www.nrc.gov/reading-rm/doc-collections/nuregs/contract/cr4527/vol2/>
+- University of New South Wales, *Thermal radiation and how clothes work*:
+  <https://animations.physics.unsw.edu.au/jw/thermal-radiation.htm>
+- Dzyuban et al., surface temperatures at bus stops in Phoenix: <https://pmc.ncbi.nlm.nih.gov/articles/PMC8807448/>;
+  sun on enclosures, web article naming IEEE C37.24:
+  <https://industrialmonitordirect.com/blogs/knowledgebase/outdoor-switchgear-solar-temperature-rise-ieee-c3724-calculation>
+- Wet tests and pollution, previews: IEC 60060-1:2025
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec60060-1%7Bed4.0%7Db.pdf>, IEC 60168
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec60168%7Bed4.2%7Db.pdf>, IEC 60383-1:2023
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec60383-1%7Bed5.0%7Db.pdf>, IEC 60137:2017
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec60137%7Bed7.0%7Db.pdf>, IEC TS 60815-1:2025
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iects60815-1%7Bed2.0%7Den.pdf>
+- S. Taheri, doctoral thesis on flashover of ice-covered station insulators (2013):
+  <https://constellation.uqac.ca/2786/1/030620915.pdf>
 - Excerpts only, for weather: ASTM E1934-99a, IEC 60903 use guidance on a vendor page
   (<https://www.powerandcables.com/iec60903-gloves/>), pollution flashover (course notes and papers), ice shedding
   (Hubbell). Cited, not read: DIN VDE 0682-552, IEC 60815-1, IEC 60832-1, IEC 60855-1

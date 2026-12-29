@@ -95,6 +95,9 @@ C02, C04, C05, C07 and C09, the stations that need arc-rated clothing (21 of the
 
 **Thunderstorm.** Drawn as "After a thunderstorm": no lightning, no thunder; the advice says why the work had to wait and that everything is still wet.
 
+**What stays insulated.** The insulators and bushings of outdoor equipment are built for rain and snow and keep insulating. The texts speak only of what is loose or
+open: tools, covers, gloves, an open panel, a broom. The safety distances are the same in every weather.
+
 **C10 in rain, in snow and after a storm (`wet`).** X with the broom no longer says that it insulates: it may be wet and is not reliable then. The points stay the same.
 
 **Assistant.** The headings of the weather sections in the safety basis name every case with such a question, so the assistant gets none of these excerpts while
