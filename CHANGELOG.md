@@ -10,9 +10,11 @@ All notable changes to this project are documented here. The format follows
 
 - Snow lies on level tops of steel, on fence rails, the portal, the kiosk's canopy and the upper edges of signs. Live parts, insulators, screens, everything under a roof and the warm transformers stay bare.
   Where the work goes on it is wiped off within 3 seconds. It changes no rule and no distance.
+- Snow is clearly whiter than steel and sky, on tops and on the ground, and hangs over the edges of roofs and housings in a thin rim. Snow and ash lie on the upper leaves of plants instead of in stripes,
+  on the roof of the building outside, and no longer leave straight green strips on the meadow.
 - In extreme heat the air shimmers gently far away and low over the ground, from 12 m on; equipment, live parts and signs stand still. It is off with "Reduce flashing", in low quality and in a headset.
 - `--benchmark --off=snow` and `--off=shimmer` measure them; CI takes pictures of both.
-- T-459: heavy rain is heard, duller under the kiosk's canopy; when it stops for the work, water drips, and at the next station the rain comes back. Snow has a very quiet wind, extreme heat a dry wind and a few
+- Heavy rain is heard, duller under the kiosk's canopy; when it stops for the work, water drips, and at the next station the rain comes back. Snow has a very quiet wind, extreme heat a dry wind and a few
   insects far away. Normal weather and haze stay without a weather sound.
 - The worker's steps are heard in every weather, very quietly and in time with his feet: gravel, paving, wet ground, snow, ash and the rungs of a ladder.
 - Sounds that warn always win: all weather gets quieter close to 24 kV and to the transformer, after a warning and under the siren. A test measures the levels.

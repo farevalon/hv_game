@@ -17,9 +17,12 @@ namespace HvGame.World
         private readonly Vector3[] _spots;
         private readonly Dictionary<(Material, GroundKind), ShaderMaterial> _made = new();
 
-        private WeatherGround(WeatherLook look, IReadOnlyList<(double X, double Z)> clear)
+        private readonly Surroundings.Box _building;
+
+        private WeatherGround(WeatherLook look, IReadOnlyList<(double X, double Z)> clear, Surroundings.Box building)
         {
             _look = look;
+            _building = building;
             _spots = new Vector3[GroundCover.MostSpots]; // the third number is the cleared radius: 0 for an unused one
             for (var i = 0; i < clear.Count; i++)
             {
@@ -34,7 +37,7 @@ namespace HvGame.World
             {
                 return null;
             }
-            var ground = new WeatherGround(look, clear);
+            var ground = new WeatherGround(look, clear, land.Building);
             foreach (var root in roots)
             {
                 ground.Walk(root);
@@ -75,6 +78,11 @@ namespace HvGame.World
                 var cover = GroundCover.On(_look, kind);
                 m.SetShaderParameter("ash", on ? (float)(cover.Ash * GroundCover.AshHides) : 0f);
                 m.SetShaderParameter("snow", on ? (float)cover.Snow : 0f);
+                if (kind == GroundKind.Plants)
+                {
+                    var grass = GroundCover.On(_look, GroundKind.Grass);
+                    m.SetShaderParameter("lying", on ? new Vector2((float)grass.Snow, (float)(grass.Ash * GroundCover.AshHides)) : Vector2.Zero);
+                }
             }
         }
 
@@ -149,7 +157,19 @@ namespace HvGame.World
             Set("puddles", (float)cover.Puddles);
             Set("snow", (float)cover.Snow);
             Set("ash", (float)(cover.Ash * GroundCover.AshHides));
-            Set("any_side", kind == GroundKind.Plants ? 1f : 0f); // leaves have no top
+            Set("pictures", kind == GroundKind.Plants ? (float)PlantPictures.Height / PlantPictures.Cell : 0f);
+            if (kind == GroundKind.Plants)
+            {
+                var grass = GroundCover.On(_look, GroundKind.Grass);
+                Set("lying", new Vector2((float)grass.Snow, (float)(grass.Ash * GroundCover.AshHides)));
+            }
+            if (kind == GroundKind.Land)
+            {
+                var (min, max) = (_building.Min, _building.Max);
+                Set("eaves", new Vector4(min.X - 0.5f, min.Z - 0.5f, max.X + 0.5f, max.Z + 0.5f));
+                Set("eaves_y", max.Y + Surroundings.RoofThickM);
+                Set("eaves_m", (float)(cover.Ash > 0 ? GroundCover.EavesAshM : GroundCover.EavesSnowM));
+            }
             var (r, g, b) = cover.Ash > 0 ? GroundCover.AshColour : GroundCover.SnowColour; // never both
             Set("cover_colour", new Vector3((float)r, (float)g, (float)b));
             Set("clear", _spots);
@@ -217,7 +237,11 @@ namespace HvGame.World
             uniform float mirror = 0.2;
             uniform float snow = 0.0;
             uniform float ash = 0.0;
-            uniform float any_side = 0.0;
+            uniform float pictures = 0.0; // rows of plant pictures in the texture; 0: no plants
+            uniform vec2 lying = vec2(0.0); // snow and ash on grass that lies on the ground, as on the meadow
+            uniform vec4 eaves = vec4(0.0); // the roof of the building outside: its area, height, and how far the cover hangs over its edge
+            uniform float eaves_y = 0.0;
+            uniform float eaves_m = 0.0;
             uniform vec3 cover_colour = vec3(0.6); // of the snow or the ash
             uniform vec3 clear[8];
             uniform float edge_m = 0.6;
@@ -269,20 +293,45 @@ namespace HvGame.World
                 base = mix(base, mix(through, vec3(mirror), mirrors) * (1.0 + 0.5 * rim), puddle);
                 float metal = 0.85 * puddle * mirrors;
 
+                // Upright pictures of plants carry snow and ash on their upper and lit leaves, by the place in the picture: the place on the ground
+                // is the same all the way up and would draw stripes. The lying pictures of grass belong to the meadow.
+                float card = pictures > 0.0 && up < 0.985 ? 1.0 : 0.0;
+                bool lies = pictures > 0.0 && card < 0.5;
+                float leaves = 0.0;
+                if (card > 0.5) {
+                    const vec3 GREY = vec3(0.3, 0.6, 0.1);
+                    float lit = dot(texture(picture, UV).rgb, GREY) / max(dot(textureLod(picture, UV, 4.0).rgb, GREY), 0.02);
+                    float high = 1.0 - fract(UV.y * pictures);
+                    leaves = smoothstep(0.38, 0.66, 0.42 * high + 0.3 * texture(patches, UV * vec2(9.0, 7.0)).r + 0.3 * clamp(lit - 0.5, 0.0, 1.0));
+                }
+                // The patches' picture repeats every tile: far away on the meadow that would show as rows, so a larger, turned one shifts them there.
+                float outside = smoothstep(11.0, 14.0, max(abs(at.x), abs(at.z)));
+                float wide = outside * (texture(patches, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at.xz / (tile_m * 3.3)).r - 0.5);
+                // The building's roof: covered as a whole, with an uneven rim over its edge.
+                float roof = 0.0;
+                if (eaves_m > 0.0 && at.x > eaves.x && at.z > eaves.y && at.x < eaves.z && at.z < eaves.w) {
+                    float hang = eaves_m * (0.55 + 0.9 * texture(patches, vec2((at.x + at.z) / 2.3, 0.37)).r);
+                    roof = 1.0 - smoothstep(hang - 0.02, hang, eaves_y - at.y);
+                }
+
                 // Snow: thin, so that the ground shows through in patches; walkways and working places are cleared.
                 float cover = 0.0;
-                if (snow > 0.0) {
-                    float place = 0.6 * large + 0.4 * small;
-                    float edge = 1.0 - snow;
-                    cover = smoothstep(edge - 0.12, edge + 0.16, place) * max(smoothstep(0.35, 0.8, up), any_side * 0.75) * (1.0 - cleared_at(at.xz, small));
+                float here = lies ? lying.x : snow;
+                if (here > 0.0) {
+                    float place = 0.6 * large + 0.4 * small + 0.5 * wide;
+                    float edge = 1.0 - here;
+                    cover = smoothstep(edge - 0.12, edge + 0.16, place) * smoothstep(0.35, 0.8, up) * (1.0 - cleared_at(at.xz, small));
+                    cover = max(card > 0.5 ? 0.92 * leaves : cover, roof);
                     base = mix(base, cover_colour * (0.93 + 0.07 * small), cover * 0.96);
                     rough = mix(rough, 0.9, cover);
                 }
 
                 // Ash: an even gray film, a little thicker in the hollows, matt and dry; little on what stands upright.
                 float film = 0.0;
-                if (ash > 0.0) {
-                    film = ash * (0.78 + 0.3 * large + 0.14 * (small - 0.5)) * max(smoothstep(0.3, 0.85, up), any_side * 0.6) * (1.0 - cleared_at(at.xz, small));
+                float dust = lies ? lying.y : ash;
+                if (dust > 0.0) {
+                    film = dust * (0.78 + 0.3 * large + 0.14 * (small - 0.5) + 0.2 * wide) * smoothstep(0.3, 0.85, up) * (1.0 - cleared_at(at.xz, small));
+                    film = max(card > 0.5 ? dust * 0.95 * leaves : film, roof * dust);
                     base = mix(base, cover_colour * (0.93 + 0.14 * small), min(film, 0.9));
                     rough = mix(rough, 0.9, film);
                 }

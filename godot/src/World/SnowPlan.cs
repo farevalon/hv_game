@@ -16,7 +16,7 @@ namespace HvGame.World
     public static class SnowPlan
     {
         /// <summary>How much of a top the snow hides where it lies.</summary>
-        public const double Hides = 0.94;
+        public const double Hides = 0.97;
 
         /// <summary>Snow lies on what looks up at least this steeply (the vertical part of the normal), and fully from the second value on.</summary>
         public const double UpFrom = 0.6, UpFull = 0.88;
@@ -32,6 +32,9 @@ namespace HvGame.World
 
         /// <summary>The map's height above warm equipment: no snow at any height.</summary>
         public const float Warm = 1000;
+
+        /// <summary>A thin uneven rim of snow hangs over the edge of tops wider than 0.15 m: its least and greatest height, metres. Never on signs.</summary>
+        public const double RimFromM = 0.012, RimToM = 0.05;
 
         /// <summary>Narrower parts than this keep no snow off, metres.</summary>
         private const double RoofFromM = 0.15;
@@ -89,6 +92,20 @@ namespace HvGame.World
         private static bool IsWarm(HeatMark mark) => mark.Kind is HeatKind.Tank or HeatKind.Radiator or HeatKind.Bushing or HeatKind.BushingTerminal;
 
         private static int Cell(double at) => Math.Clamp((int)Math.Floor((at + HalfM) / CellM), 0, Cells - 1);
+
+        /// <summary>
+        /// How far (<paramref name="x"/>, <paramref name="y"/>, <paramref name="z"/>) on an upright face lies below the top over it, metres (the shader's formula); null if
+        /// that top carries no snow or the face reaches above it.
+        /// </summary>
+        public static double? BelowTop(float[] highest, double x, double y, double z)
+        {
+            if (Math.Abs(x) >= HalfM || Math.Abs(z) >= HalfM)
+            {
+                return null;
+            }
+            var top = highest[Cell(z) * Cells + Cell(x)];
+            return top <= 0 || top >= Warm || y > top + 0.01 ? null : top - y;
+        }
 
         /// <summary>True if the sky is seen from (<paramref name="x"/>, <paramref name="y"/>, <paramref name="z"/>) (the shader's formula).</summary>
         public static bool Open(float[] highest, double x, double y, double z) =>

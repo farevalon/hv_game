@@ -101,7 +101,7 @@ Details and reasons: [Weather](weather.md).
 | Heavy rain | low and dark, no shadows | rain, splashes, wet ground, puddles | question at some stations; then the rain stops there |
 | Thunderstorm | dark bank far away, then a dark sky with rain, afterwards sun | dry, then wet with puddles | section 7 |
 | Extreme heat | hard light, dusty horizon | pale gravel, straw grass, dusty trees; **not yellow** | hints |
-| Snow | bright gray, no shadows | flakes, thin snow on the ground and on level steel tops and sign edges (94 % cover); walkways and working places cleared; bare: live parts, insulators, screens, under roofs, warm transformers | question at some stations; then the snow stops there and the equipment is wiped clean within 3 s |
+| Snow | bright gray, no shadows | flakes, thin snow on the ground and on level steel tops and sign edges (97 % cover, shown about 228 of 255, a rim of 1 to 5 cm over wide edges; the ground about 205); walkways and working places cleared; bare: live parts, insulators, screens, under roofs, warm transformers | question at some stations; then the snow stops there and the equipment is wiped clean within 3 s |
 | **Volcanic eruption: ash fall** | pale yellow-gray, dim, no hard shadows, a dark ash column that drifts over the site | small dark grains fall slowly; a light gray film (on the screen about 155 146 130), lighter than gravel, warmer and darker than snow; ways, yellow line, signs and texts stay clear | question at some stations: wait, clean, check; then the fall stops there and the equipment is wiped clean within 3 s |
 
 - Puddles show wet gravel and a little sky. They are neither black holes nor shadows.

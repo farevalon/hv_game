@@ -99,6 +99,27 @@ public class SnowTests
         Assert.That(canopies, Is.GreaterThan(5));
     }
 
+    /// <summary>The rim over the edge: on wide open tops, thin, and none where a warm or no top is.</summary>
+    [Test]
+    public void AThinRimHangsOverTheEdgesOfWideTops()
+    {
+        Assert.That(SnowPlan.RimFromM, Is.GreaterThan(0));
+        Assert.That(SnowPlan.RimToM, Is.LessThanOrEqualTo(0.05), "names and signs stay free");
+        foreach (var run in Runs().Take(8))
+        {
+            var map = SnowPlan.Highest(run.Site, run.RouteStations);
+            var tank = run.Site.Tank.Bounds;
+            Assert.That(SnowPlan.BelowTop(map, run.Site.Tank.X, tank.Max.Y - 0.01, tank.Max.Z - 0.03), Is.Null, "the warm tank");
+            if (GroundCover.RoofOf(run.RouteStations) is { } roof)
+            {
+                var plan = run.RouteStations.OfType<StationPlan>().First(s => s.Parts.Any(p => p.Name == GroundCover.RoofPart));
+                var top = plan.WorldBox(plan.Parts.First(p => p.Name == GroundCover.RoofPart)).Max.Y;
+                Assert.That(SnowPlan.BelowTop(map, roof.X, top - 0.02, roof.Z), Is.EqualTo(0.02).Within(0.001), "the canopy's edge");
+                Assert.That(SnowPlan.BelowTop(map, roof.X, 1.5, roof.Z), Is.GreaterThan(SnowPlan.RimToM), "under it");
+            }
+        }
+    }
+
     [Test]
     public void TheCameraSeesTheSnowOnAHousingAsColdAsTheAir()
     {

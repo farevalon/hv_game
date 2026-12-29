@@ -90,6 +90,9 @@ namespace HvGame.World
             }
         }
 
+        /// <summary>The roof's top over the walls' top, metres.</summary>
+        public const float RoofThickM = 0.22f;
+
         /// <summary>A box of scenery.</summary>
         public readonly record struct Box(Vector3 Min, Vector3 Max);
 
@@ -323,7 +326,7 @@ namespace HvGame.World
             mesh.Box(min, max with { Y = PlinthM }, SceneryMesh.Colour(Plinth));
             var (low, high) = (min with { Y = max.Y } - new Vector3(0.35f, 0, 0.35f), max + new Vector3(0.35f, 0.16f, 0.35f));
             mesh.Box(low, high, SceneryMesh.Colour(RoofEdge));
-            mesh.Box(low with { Y = high.Y } - new Vector3(0.04f, 0, 0.04f), high + new Vector3(0.04f, 0.06f, 0.04f), SceneryMesh.Colour(Roof)); // the cover's edge
+            mesh.Box(low with { Y = high.Y } - new Vector3(0.04f, 0, 0.04f), high with { Y = max.Y + RoofThickM } + new Vector3(0.04f, 0, 0.04f), SceneryMesh.Colour(Roof)); // the cover's edge
             mesh.Quad(low, low with { X = high.X }, high with { Y = low.Y }, low with { Z = high.Z }, -Vector3.UnitY, SceneryMesh.Colour(RoofEdge, 0.7));
             var x = min.X;
             Leaf(mesh, x, new Vector2(2.0f, 3.0f), PlinthM - 0.2f, 2.3f, 0.35f);  // the door, with a louvre at its foot

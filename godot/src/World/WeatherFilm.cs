@@ -17,7 +17,7 @@ namespace HvGame.World
     /// </summary>
     public partial class WeatherFilm : Node
     {
-        private readonly List<(int Station, ShaderMaterial Material)> _stations = new();
+        private readonly List<(int Station, ShaderMaterial[] Materials)> _stations = new();
         private readonly List<GeometryInstance3D> _covered = new();
         private float[] _amounts = System.Array.Empty<float>();
         private Game _game = null!;
@@ -42,7 +42,9 @@ namespace HvGame.World
             var film = new WeatherFilm { Name = snow ? "Snow cover" : "Ash film", _game = run.Game, _amounts = new float[stations.Count], _snow = snow };
             var shader = new Shader { Code = snow ? SnowCode : AshCode };
             var sky = snow ? Highest(run) : null;
-            ShaderMaterial Material()
+            // The second one is for signs: no rim hangs over their faces.
+            ShaderMaterial[] Pair() => new[] { Material(1), Material(0) };
+            ShaderMaterial Material(float rim)
             {
                 var m = new ShaderMaterial { Shader = shader, RenderPriority = -1 }; // before smoke and glass
                 m.SetShaderParameter("thick", (float)(snow ? SnowPlan.Hides : look.Ash * AshPlan.EquipmentHides));
@@ -51,15 +53,16 @@ namespace HvGame.World
                 if (sky != null)
                 {
                     m.SetShaderParameter("highest", sky);
+                    m.SetShaderParameter("rim", rim);
                 }
                 return m;
             }
-            film.Cover(site, Material());
+            film.Cover(site, Pair());
             for (var i = 0; i < stations.Count; i++)
             {
                 if (stations[i] is { } station)
                 {
-                    var own = Material();
+                    var own = Pair();
                     film._stations.Add((i, own));
                     film.Cover(station.Root, own);
                 }
@@ -106,18 +109,21 @@ namespace HvGame.World
 
         private void Step(double delta)
         {
-            foreach (var (i, material) in _stations)
+            foreach (var (i, materials) in _stations)
             {
                 var next = Mathf.MoveToward(_amounts[i], AshPlan.Clean(_game, i) ? 0f : 1f, (float)(delta / AshPlan.WipeS));
                 if (next != _amounts[i])
                 {
                     _amounts[i] = next;
-                    material.SetShaderParameter("amount", next);
+                    foreach (var material in materials)
+                    {
+                        material.SetShaderParameter("amount", next);
+                    }
                 }
             }
         }
 
-        private void Cover(Node node, ShaderMaterial material)
+        private void Cover(Node node, ShaderMaterial[] materials)
         {
             // People and fire carry none; the yellow line and the ground are not equipment.
             if (node is CasualtyEffect or FireEffect || node.Name == SiteBuilder.RouteLine)
@@ -127,13 +133,14 @@ namespace HvGame.World
             if (node is MeshInstance3D { Layers: not HeatView.Layer, MaterialOverride: StandardMaterial3D { Transparency: BaseMaterial3D.TransparencyEnum.Disabled } own } mesh
                 && (_snow ? SnowPlan.Holds(Materials.SurfaceOf(own)) || Materials.IsSignBoard(own) : own.ShadingMode != BaseMaterial3D.ShadingModeEnum.Unshaded))
             {
+                var material = materials[Materials.IsSignBoard(own) ? 1 : 0];
                 mesh.MaterialOverlay = material;
                 _covered.Add(mesh);
                 _materials[mesh] = material;
             }
             foreach (var child in node.GetChildren())
             {
-                Cover(child, material);
+                Cover(child, materials);
             }
         }
 
@@ -152,21 +159,30 @@ namespace HvGame.World
 
         // Snow lies thicker and has an uneven edge; under a roof and on warm transformers there is none (SnowPlan.Open).
         private static readonly string SnowCode = Head + string.Create(CultureInfo.InvariantCulture, $"""
-            const vec3 COLOUR = {Colour(GroundCover.SnowColour)};
+            const vec3 COLOUR = {Colour(GroundCover.SnowOnTops)};
             const float HALF = {SnowPlan.HalfM:0.0###};
             const float TOLERANT = {SnowPlan.TolerantM:0.0###};
             const vec2 UP = vec2({SnowPlan.UpFrom:0.0###}, {SnowPlan.UpFull:0.0###});
+            const float WARM = {SnowPlan.Warm:0.0};
+            const vec2 RIM = vec2({SnowPlan.RimFromM:0.0###}, {SnowPlan.RimToM:0.0###});
             uniform sampler2D highest : filter_nearest, repeat_disable;
+            uniform float rim = 1.0;
 
             """) + Shared + """
 
             void fragment() {
                 float place = texture(patches, at.xz / 1.3).r;
-                float roof = max(abs(at.x), abs(at.z)) < HALF ? textureLod(highest, (at.xz + HALF) / (2.0 * HALF), 0.0).r : 0.0;
-                ALBEDO = COLOUR * (0.93 + 0.07 * place);
+                vec2 on = at.xz - 0.03 * side; // a little inside the edge
+                float roof = max(abs(on.x), abs(on.y)) < HALF ? textureLod(highest, (on + HALF) / (2.0 * HALF), 0.0).r : 0.0;
+                float lies = smoothstep(UP.x, UP.y, up + 0.12 * (place - 0.5)) * step(roof - TOLERANT, at.y);
+                // Over the edge of a wide top hangs a thin uneven rim, soft at its lower end.
+                float hang = mix(RIM.x, RIM.y, texture(patches, vec2((at.x + at.z) / 1.1, 0.37)).r);
+                float below = roof - at.y;
+                float hangs = rim * step(0.05, roof) * step(roof, 0.5 * WARM) * step(-0.01, below) * (1.0 - smoothstep(hang - 0.012, hang, below)) * step(-0.1, up);
+                ALBEDO = COLOUR * (0.96 + 0.04 * place);
                 ROUGHNESS = 0.9;
                 SPECULAR = 0.2;
-                ALPHA = thick * amount * smoothstep(UP.x, UP.y, up + 0.12 * (place - 0.5)) * step(low, at.y) * step(roof - TOLERANT, at.y);
+                ALPHA = thick * amount * max(lies, hangs) * step(low, at.y);
             }
             """;
 
@@ -184,11 +200,14 @@ namespace HvGame.World
             uniform sampler2D patches : hint_default_white, filter_linear_mipmap, repeat_enable;
             varying vec3 at;
             varying float up;
+            varying vec2 side; // where the face looks, seen from above
 
             void vertex() {
                 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
                 vec3 n = mat3(MODEL_MATRIX) * NORMAL;
-                up = n.y / max(length(n), 1e-4); // flat sign shapes may have none
+                n /= max(length(n), 1e-4); // flat sign shapes may have none
+                up = n.y;
+                side = n.xz;
                 VERTEX += NORMAL * 0.0006; // on the paint, not in it
             }
             """;
