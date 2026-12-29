@@ -17,12 +17,13 @@ namespace HvGame.UnityUi.Tests
         public static Pool Pool => _pool ??= PoolLoader.LoadFile(RepoData.CasesJson);
 
         /// <summary>The run of <paramref name="seed"/> in <paramref name="release"/> on plain stations.</summary>
-        public static Game Plain(long seed = 42, string? release = "v2.0")
+        public static Game Plain(long seed = 42, string? release = "v2.0", string? weather = null, bool freeOrder = false)
         {
             var pool = Pool;
             var (cases, emergency) = Selection.SelectRun(pool, seed, release);
             return new Game(pool, cases, cases.Select(Station).ToList(), seed, new FloorPoint(0, 0),
-                emergency: emergency, emergencyStation: Station(emergency));
+                emergency: emergency, emergencyStation: Station(emergency),
+                weather: weather == null ? null : Selection.RunWeather(pool, seed, weather), freeOrder: freeOrder);
         }
 
         /// <summary>Two cases only: <paramref name="first"/> then the emergency <paramref name="emergency"/> (as Unity's slice).</summary>

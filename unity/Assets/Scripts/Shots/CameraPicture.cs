@@ -20,6 +20,10 @@ namespace HvGame.Game
         public static RenderTexture New(int width, int height) =>
             new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = Mathf.Max(1, QualitySettings.antiAliasing) };
 
+        /// <summary>An empty picture in half floats, in which the renderer works as in the game's window; <see cref="Free"/> it.</summary>
+        public static RenderTexture NewLight(int width, int height) =>
+            new RenderTexture(width, height, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { antiAliasing = Mathf.Max(1, QualitySettings.antiAliasing) };
+
         /// <summary>
         /// Draws what <paramref name="camera"/> sees; false if the renderer cannot. The renderer works in the format of the texture it draws into, and 8 bits
         /// would cut all light above 1 before the tone mapping, unlike in the game's window. So it draws into half floats first.

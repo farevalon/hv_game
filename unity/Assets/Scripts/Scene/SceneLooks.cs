@@ -23,6 +23,27 @@ namespace HvGame.Game
         /// <summary>The asset for the letters of signs: transparent, and they glow in the colour of the ink.</summary>
         public const string LettersResource = "Scene/Letters";
 
+        /// <summary>The asset of puddles: the ground shows through, and they mirror the sky.</summary>
+        public const string PuddleResource = "Scene/Puddle";
+
+        /// <summary>The asset of the volcano on the horizon.</summary>
+        public const string VolcanoResource = "Scene/Volcano";
+
+        /// <summary>The asset of an eruption's column of ash and fountain of lava.</summary>
+        public const string EruptionResource = "Scene/Eruption";
+
+        /// <summary>The asset of the film of ash on the equipment.</summary>
+        public const string AshFilmResource = "Scene/AshFilm";
+
+        /// <summary>The asset of the lines of lightning between clouds.</summary>
+        public const string LightningResource = "Scene/Lightning";
+
+        /// <summary>The assets of the thermographic camera's picture: what is solid, and what one looks through.</summary>
+        public const string HeatResource = "Scene/Heat", HeatSeeThroughResource = "Scene/HeatSeeThrough";
+
+        /// <summary>The asset of rain and snow in the air.</summary>
+        public const string FallingResource = "Scene/Falling";
+
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
@@ -40,11 +61,28 @@ namespace HvGame.Game
 
         private readonly SceneSurfaces _surfaces;
 
-        /// <summary>The looks of a scene.</summary>
-        public SceneLooks(SceneFile scene)
+        /// <summary>The looks of a scene; in the weather <paramref name="air"/> the ground is wet or bleached (T-435).</summary>
+        public SceneLooks(SceneFile scene, Atmosphere? air = null)
         {
             _scene = scene;
-            _surfaces = new SceneSurfaces(Copy);
+            _surfaces = new SceneSurfaces(Copy, air);
+        }
+
+        private Texture2D? _patches;
+
+        /// <summary>The soft patches of <see cref="GroundLook.PatchPicture"/> as a grey picture that repeats.</summary>
+        public Texture2D Patches
+        {
+            get
+            {
+                if (_patches == null)
+                {
+                    _patches = new Texture2D(GroundLook.PatchSide, GroundLook.PatchSide, TextureFormat.R8, true, true) { name = "Patches" };
+                    _patches.SetPixelData(GroundLook.PatchPicture(), 0);
+                    _patches.Apply(true, true);
+                }
+                return _patches;
+            }
         }
 
         /// <summary>Every material made so far.</summary>
@@ -74,7 +112,11 @@ namespace HvGame.Game
                 SiteBuilder.DestroyNow(material);
             }
             _surfaces.Dispose();
+            SiteBuilder.DestroyNow(_patches);
         }
+
+        /// <summary>How wet the ground is, as a share of the weather's look (<see cref="SceneSurfaces.Soak"/>).</summary>
+        public void Soak(double share) => _surfaces.Soak(share);
 
         /// <summary>The material of a look, or null (with an error in the log) if its asset is missing.</summary>
         public Material? For(string look)

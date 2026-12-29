@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? ash = null)
         {
             Name = name;
             X = x;
@@ -35,6 +35,7 @@ namespace HvGame.Game
             First = first;
             Free = free;
             Worker = worker;
+            (Heat, Alarm, Fov, Storm, Ash) = (heat, alarm, fov, storm, ash);
         }
 
         /// <summary>The file's name without <c>.png</c>.</summary>
@@ -51,6 +52,24 @@ namespace HvGame.Game
 
         /// <summary>How far the player looks down, radians.</summary>
         public double LookDown { get; }
+
+        /// <summary>What the thermographic camera shows there (<see cref="HeatView"/>), not the site itself.</summary>
+        public bool Heat { get; }
+
+        /// <summary>With the oil alarm of E01: the transformer is hot.</summary>
+        public bool Alarm { get; }
+
+        /// <summary>The opening angle of a camera of the picture's own, degrees.</summary>
+        public float Fov { get; }
+
+        /// <summary>The moment of an active storm (<c>far</c>, <c>near</c>, <c>glow</c>, <c>van</c>, <c>van-front</c>, <c>passed</c>), or null.</summary>
+        public string? Storm { get; }
+
+        /// <summary>
+        /// The moment of an ash fall: <c>falls</c> and <c>stopped</c> at the first station with a question about it, <c>volcano</c> while the fountain of lava
+        /// plays, else <c>""</c>; or null.
+        /// </summary>
+        public string? Ash { get; }
 
         /// <summary>First person, else third.</summary>
         public bool First { get; }
@@ -94,20 +113,85 @@ namespace HvGame.Game
                 shots.Add(AtStation($"{name}-first", station, true));
             }
             // The player waits at the first station, as in version 3.
-            void Free(string name, Point3 from, Point3 to)
+            void Free(string name, Point3 from, Point3 to, bool heat = false, bool alarm = false)
             {
                 var first = AtStation(name, run.Stations[0], false);
-                shots.Add(new Shot(name, first.X, first.Z, first.Yaw, first.LookDown, free: (from, to)));
+                shots.Add(new Shot(name, first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), heat: heat, alarm: alarm));
             }
             Free("transformer", new Point3(3.4, 1.7, 4.6), new Point3(0, 1.7, 0.4));
             Free("transformer-back", new Point3(-3.2, 1.7, -3.6), new Point3(0, 2.0, 0.4));
             Free("gate-out", new Point3(spawn.X - 1.5, 1.7, half - 3), new Point3(spawn.X - 8, 4, half + 30));
+            Free("volcano", new Point3(0, 1.7, half - 1.5), new Point3(0 - 100 * Math.Sin(Volcano.WestDeg * Math.PI / 180), 12, half - 1.5 - 100 * Math.Cos(Volcano.WestDeg * Math.PI / 180)));
             Free("portal", new Point3(-2.2, 1.7, 6), new Point3(0.8, 5.2, -8));
             var last = layout.Slots.Last().At;
             Free("surroundings-station", new Point3(last.X - 4, 1.7, last.Z - 3.2), new Point3(last.X + 1.5, 1.3, last.Z - 0.8));
             Free("overview", new Point3(half - 0.8, 4.5, half - 0.8), new Point3(-1.5, 0.8, -1.5));
+            // T-445: the same places in the thermographic camera's picture.
+            number = 0;
+            foreach (var station in run.Stations)
+            {
+                var there = AtStation($"heat-{++number}-{station.Case.Id.ToLowerInvariant()}", station, true);
+                shots.Add(new Shot(there.Name, there.X, there.Z, there.Yaw, there.LookDown, true, heat: true));
+            }
+            foreach (var shot in shots.Where(s => s.Free != null).ToList())
+            {
+                Free($"heat-{shot.Name}", shot.Free!.Value.From, shot.Free.Value.To, true);
+            }
+            var tank = shots.First(s => s.Name == "transformer").Free!.Value;
+            Free("heat-alarm", tank.From, tank.To, true, true);
             shots.AddRange(Workers(plan));
+            if (plan.Game.StormPhase is { } phase && phase != "passed")
+            {
+                // T-450, last: the storm moves on from picture to picture. Version 3's views of the same names (-storm-*).
+                var (eye, north, away) = (new Point3(spawn.X, 1.7, spawn.Z), new Point3(spawn.X + 4, 3.8, spawn.Z - 10), new Point3(spawn.X, 3.8, spawn.Z - 10));
+                var middle = new Point3((plan.Game.Shelter!.Box.Min.X + plan.Game.Shelter.Box.Max.X) / 2, 0.9, (plan.Game.Shelter.Box.Min.Z + plan.Game.Shelter.Box.Max.Z) / 2);
+                foreach (var (name, from, to) in new[]
+                {
+                    ("far", eye, north), ("near", eye, north), ("glow", eye, away), ("van", new Point3(0.8, 1.7, 5.8), middle),
+                    ("van-front", new Point3(-9.2, 1.7, 5.2), new Point3(middle.X - 0.8, middle.Y, middle.Z)), ("passed", eye, north),
+                })
+                {
+                    var first = AtStation(name, run.Stations[0], false);
+                    shots.Add(new Shot($"storm-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: 65, storm: name));
+                }
+            }
+            if (plan.Game.Weather?.Id == Atmosphere.AshId)
+            {
+                shots.AddRange(InAsh(plan));
+            }
             return shots;
+        }
+
+        // T-457, last: the eruption, the film on ground and equipment, the mask, and a station before and after its question. Version 3's views of the same names.
+        private static IEnumerable<Shot> InAsh(RunPlan plan)
+        {
+            var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
+            var eye = new Point3(x, 1.7, z);
+            // The worker waits at the first station: at the gate the camera would stand in the helmet.
+            var first = AtStation("", plan.Scene!.Stations[0], false);
+            Shot From(string name, Point3 from, Point3 to, float fov, string moment = "") =>
+                new Shot($"ash-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: fov, ash: moment);
+            Point3 There(double right, double up)
+            {
+                var (vx, vy, vz) = Volcano.At(right, up);
+                return new Point3(vx, vy, vz);
+            }
+            yield return From("volcano", eye, There(10, 38), 60, "volcano");
+            yield return From("volcano-near", eye, There(8, 55), 24, "volcano");
+            yield return From("ground", new Point3(-3.2, 1.7, 5.5), new Point3(-5.2, 0, 3.6), 60);
+            yield return From("tops", new Point3(-2.6, 3.4, 4.2), new Point3(0, 1.6, 0), 60);
+            yield return new Shot("ash-worker", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (new Point3(x + 0.35, 1.72, z - 0.95), new Point3(x, 1.65, z)), fov: 40, ash: "");
+            if (AshPlan.FirstAsked(plan.Game) is { } asked)
+            {
+                var (at, approach) = (plan.Scene.Stations[asked].Slot.At, plan.Scene.Stations[asked].Slot.Approach);
+                var (dx, dz) = (approach.A - at.X, approach.B - at.Z);
+                var away = Math.Sqrt(dx * dx + dz * dz);
+                (dx, dz) = (dx / away, dz / away);
+                foreach (var moment in new[] { "falls", "stopped" })
+                {
+                    yield return From(moment, new Point3(approach.A - 1.2 * dx, 1.9, approach.B - 1.2 * dz), new Point3(approach.A + 3 * dx, 1.1, approach.B + 3 * dz), 65, moment);
+                }
+            }
         }
 
         // The worker at the start, facing the site: the equipment for 24 kV and for low voltage, and one tool of every kind (T-422). The last

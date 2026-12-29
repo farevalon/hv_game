@@ -104,7 +104,9 @@ namespace HvGame.Game
             {
                 _game.Emitted += Handle;
             }
-            Say("Follow the yellow line to station 1. Watch the distance meter (top right).", "info", 6); // main.js ui.start
+            Say(game.FreeOrder
+                ? "Choose your first station: go there, aim at it and press E. Watch the distance meter (top right)."
+                : "Follow the yellow line to station 1. Watch the distance meter (top right).", "info", 6); // main.js ui.start
         }
 
         /// <summary>The run's rules.</summary>
@@ -168,8 +170,11 @@ namespace HvGame.Game
         public IReadOnlyList<GuideLabel> GuideMarks =>
             Guide && !_game.Finished ? GuideLabels : Array.Empty<GuideLabel>();
 
+        /// <summary>The "!" over the van while a thunderstorm stops the work (T-450), with and without Guide me; else null.</summary>
+        public GuideLabel? StormMark => _game.StormGoal == null ? null : TaskPanel.Model(_game).Storm?.Guide;
+
         /// <summary>The SCADA view now.</summary>
-        public ScadaView ScadaNow => ScadaView.Of(Scada.Model(_game));
+        public ScadaView ScadaNow => ScadaView.Of(Scada.Model(_game), !_game.Started);
 
         /// <summary>The pause screen now.</summary>
         public PauseModel PauseNow => PauseModel.Of(_game, RunLabel);
@@ -203,7 +208,7 @@ namespace HvGame.Game
                 {
                     _pendingSummary = null;
                     CloseQuestionIfOpen();
-                    Summary = SummaryModel.Of(pending.Kase, pending.Result, _game.CaseIndex >= _game.Cases.Count - 1);
+                    Summary = SummaryModel.Of(pending.Kase, pending.Result, _game.LastStation, _game.FreeOrder);
                     Open(Dialog.Summary);
                 }
             }
@@ -511,7 +516,7 @@ namespace HvGame.Game
         private void ShowReport(HvGame.Rules.Report report)
         {
             _pendingReport = null;
-            Report = ReportModel.Of(report, RunLabel, accidents: true);
+            Report = ReportModel.Of(report, RunLabel, accidents: true, RunChoice.Conditions(_game));
             Open(Dialog.Report);
         }
 
@@ -533,6 +538,8 @@ namespace HvGame.Game
             _guard = dialog == Dialog.Report ? GuardSeconds : 0;
         }
 
-        private int StationNumber() => _game.Finished ? 0 : Math.Min(_game.CaseIndex, _game.Cases.Count - 1) + 1;
+        // The number on the task panel; 0 in the emergency (the kiosk has none), while the player chooses and after the run.
+        private int StationNumber() =>
+            _game.Finished || !_game.Started || _game.InEmergency || _game.Kase == null ? 0 : _game.StationNumber(_game.CaseIndex);
     }
 }

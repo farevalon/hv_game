@@ -388,7 +388,54 @@ namespace HvGame.Tests
             Assert.IsNull(start.ReloadQuery);
             start.Seed.value = "35";
             Submit(start.Q<Button>("start-seed-play"));
-            Assert.AreEqual("?seed=35", start.ReloadQuery);
+            Assert.AreEqual("?seed=35&order=guided", start.ReloadQuery);
+        }
+
+        [UnityTest]
+        public IEnumerator TheWeatherIsChosenAndNamedOnTheStartScreen()
+        {
+            yield return LoadBoot("?seed=7&weather=snow&order=free");
+            var start = Object.FindAnyObjectByType<StartScreen>().Root.Q<DesktopStart>();
+            var result = Object.FindAnyObjectByType<Boot>().Result;
+            Assert.AreEqual("Weather: Snow", start.Q<Label>("start-weather-name").text);
+            var list = start.Q<DropList>("weather");
+            Assert.AreEqual("Weather: Snow", list.Shown);
+            Submit(list);
+            Assert.IsTrue(list.IsOpen);
+            Assert.AreEqual(1 + result.Pool.Weather.Count, start.Q("weather-list").Query<OptionsBox.Option>().ToList().Count, "random and the pool's kinds");
+            Assert.IsTrue(start.Q<OptionsBox.Option>("weather-snow").On);
+            yield return null;
+            yield return null;
+            var (window, box) = (start.worldBound, start.Q("weather-list").worldBound);
+            Assert.That((box.yMin >= window.yMin, box.yMax <= window.yMax, box.xMin >= window.xMin, box.xMax <= window.xMax), Is.EqualTo((true, true, true, true)));
+            Assert.IsTrue(DropList.TakesEscape());
+            Assert.IsFalse(list.IsOpen);
+            yield return null;
+            Assert.IsFalse(DropList.TakesEscape(), "nothing is open");
+            Submit(list);
+            Assert.IsTrue(start.Q<OptionsBox.Option>("order-free").On);
+            Submit(start.Q("weather-heavy_rain"));
+            Assert.AreEqual("?seed=7&weather=heavy_rain&order=free", start.ReloadQuery);
+        }
+
+        [UnityTest]
+        public IEnumerator InFreeChoiceTheYellowLineNeedsGuideMe()
+        {
+            yield return LoadBoot("?seed=7&weather=snow&order=free");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            Assert.AreEqual("snow", runner.Game.Weather.Id);
+            Assert.IsFalse(runner.Game.Started);
+            var ui = Ui(runner);
+            ui.Flow.SetGuide(false);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(runner.Scene.RouteLine.activeSelf);
+            ui.Flow.SetGuide(true);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(runner.Scene.RouteLine.activeSelf);
+            ui.Flow.SetGuide(false);
         }
 
         private static void Submit(VisualElement button)

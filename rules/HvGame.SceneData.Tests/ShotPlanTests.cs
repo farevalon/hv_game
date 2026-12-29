@@ -10,8 +10,9 @@ namespace HvGame.SceneData.Tests
     /// <summary>T-421: the views of the picture mode.</summary>
     public class ShotPlanTests
     {
-        private static RunPlan Plan(int start) => RunPlan.For(GamePool,
-            Enumerable.Range(start, 5).Select(i => GamePool.Cases[i % GamePool.Cases.Count]).ToList(), GamePool.Emergencies[0], 7, Scene);
+        private static RunPlan Plan(int start, string? weather = null) => RunPlan.For(GamePool,
+            Enumerable.Range(start, 5).Select(i => GamePool.Cases[i % GamePool.Cases.Count]).ToList(), GamePool.Emergencies[0], 7, Scene,
+            weather == null ? null : Selection.RunWeather(GamePool, 7, weather));
 
         [Test]
         public void EveryStationIsSeenInBothViews()
@@ -20,20 +21,48 @@ namespace HvGame.SceneData.Tests
             var names = ShotPlan.Of(plan).Select(s => s.Name).ToList();
             Assert.That(names, Is.Unique);
             Assert.That(names.Take(4), Is.EqualTo(new[] { "start", "start-first", "station-1-c01", "station-1-c01-first" }));
+            Assert.That(names.Count(n => n.StartsWith("heat-")), Is.EqualTo(plan.Game.Cases.Count + 8), "T-445: every station, every free view, the oil alarm");
             Assert.That(names.Count(n => n.StartsWith("station-")), Is.EqualTo(2 * plan.Game.Cases.Count));
             Assert.That(names, Is.SupersetOf(new[] { "transformer", "gate-out", "portal", "surroundings-station" }));
         }
 
+        /// <summary>T-450: the storm's moments, in the order in which it can go on, after everything else.</summary>
+        [Test]
+        public void TheStormIsSeenInVersion3sViews()
+        {
+            var shots = ShotPlan.Of(Plan(0, Atmosphere.StormId));
+            var storm = new[] { "far", "near", "glow", "van", "van-front", "passed" };
+            Assert.That(shots.Skip(shots.Count - storm.Length).Select(s => s.Name), Is.EqualTo(storm.Select(n => $"storm-{n}")));
+            Assert.That(shots.Count(s => s.Storm != null), Is.EqualTo(storm.Length));
+            Assert.That(ShotPlan.Of(Plan(0, "snow")).Select(s => s.Storm), Is.All.Null);
+        }
+
+        /// <summary>T-457: the eruption and the film of ash, last: the pictures leave the run at another station.</summary>
+        [Test]
+        public void TheAshIsSeenInVersion3sViews()
+        {
+            var shots = ShotPlan.Of(Plan(0, Atmosphere.AshId));
+            var ash = new[] { "volcano", "volcano-near", "ground", "tops", "worker", "falls", "stopped" };
+            Assert.That(shots.Skip(shots.Count - ash.Length).Select(s => s.Name), Is.EqualTo(ash.Select(n => $"ash-{n}")));
+            Assert.That(shots.Count(s => s.Ash != null), Is.EqualTo(ash.Length));
+            Assert.That(ShotPlan.Of(Plan(0, "snow")).Select(s => s.Ash), Is.All.Null);
+        }
+
         /// <summary>The player stands free and safe at every view, so no picture shows a warning, a fall or a body in a wall.</summary>
         [Test]
-        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start)
+        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId)] string? weather)
         {
-            var plan = Plan(start);
+            var plan = Plan(start, weather);
             var mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { Obstacles = plan.Scene!.Obstacles() };
             foreach (var shot in ShotPlan.Of(plan))
             {
                 Assert.That(mover.IsFree(shot.X, shot.Z), shot.Name);
                 Assert.That(plan.Game.VerdictAt(shot.X, shot.Z), Is.EqualTo(Verdict.Ok), shot.Name);
+                if (shot.Free is { } own)
+                {
+                    var away = Math.Sqrt(Math.Pow(own.From.X - shot.X, 2) + Math.Pow(own.From.Z - shot.Z, 2));
+                    Assert.That(away > 0.8 || own.From.Y > 2.4, $"{shot.Name}: the camera is inside the worker or the helmet");
+                }
                 foreach (var box in shot.Free is { } free ? plan.Scene.Obstacles().Where(b => Inside(b, free.From)) : Array.Empty<Box>())
                 {
                     Assert.Fail($"{shot.Name}: the camera is inside an obstacle");

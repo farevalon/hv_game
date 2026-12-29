@@ -21,15 +21,15 @@ namespace HvGame.Game
         /// <summary>The single-line diagram.</summary>
         public ScadaDiagram Diagram { get; } = new ScadaDiagram();
 
-        /// <summary>Shows <paramref name="model"/>; <paramref name="bright"/> is the blink's bright half.</summary>
-        public void Show(ScadaModel model, bool bright)
+        /// <summary>Shows <paramref name="model"/>; <paramref name="bright"/> is the blink's bright half, <paramref name="choosing"/>: no station is started.</summary>
+        public void Show(ScadaModel model, bool bright, bool choosing = false)
         {
             if (!Shown)
             {
                 Dt.Show(this, true);
                 FocusSoon(_close);
             }
-            Diagram.Show(model, bright);
+            Diagram.Show(model, bright, choosing);
         }
     }
 }

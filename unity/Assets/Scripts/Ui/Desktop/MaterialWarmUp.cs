@@ -20,7 +20,7 @@ namespace HvGame.Game
         private const int PerFrame = 4;
 
         // What makes another program or another state of the graphics card of the same shader.
-        private static readonly int[] States = new[] { "_Cull", "_SrcBlend", "_DstBlend", "_ZWrite", "_AlphaToMask" }.Select(Shader.PropertyToID).ToArray();
+        private static readonly int[] States = new[] { "_Cull", "_SrcBlend", "_DstBlend", "_ZWrite", "_AlphaToMask", "_ZTest" }.Select(Shader.PropertyToID).ToArray();
         private static readonly HashSet<string> Warmed = new HashSet<string>();
 
         private static MaterialWarmUp? _running;

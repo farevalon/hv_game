@@ -21,6 +21,8 @@
     <Compile Include="../../unity/Assets/Scripts/Audio/SoundBank.cs" Link="Game/SoundBank.cs" />
     <Compile Include="../../unity/Assets/Scripts/Audio/SoundCues.cs" Link="Game/SoundCues.cs" />
     <Compile Include="../../unity/Assets/Scripts/Audio/SoundSynth.cs" Link="Game/SoundSynth.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/AshSounds.cs" Link="Game/AshSounds.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/StormSounds.cs" Link="Game/StormSounds.cs" />
     <Compile Include="../../unity/Assets/Scripts/Interaction/Aiming.cs" Link="Game/Aiming.cs" />
     <Compile Include="../../unity/Assets/Scripts/Interaction/SceneAiming.cs" Link="Game/SceneAiming.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Game/FootprintMover.cs" />

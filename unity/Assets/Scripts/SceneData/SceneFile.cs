@@ -49,6 +49,9 @@ namespace HvGame.SceneData
         /// <summary>Shapes by name.</summary>
         [Preserve, JsonProperty("shapes", Required = Required.Always)] public Dictionary<string, SceneShape> Shapes { get; private set; } = new Dictionary<string, SceneShape>();
 
+        /// <summary>What the pieces are to the thermographic camera, by name.</summary>
+        [Preserve, JsonProperty("heat", Required = Required.Always)] public Dictionary<string, SceneHeat> Heat { get; private set; } = new Dictionary<string, SceneHeat>();
+
         /// <summary>Shapes with their corners, to test a generator.</summary>
         [Preserve, JsonProperty("samples", Required = Required.Always)] public List<ShapeSample> Samples { get; private set; } = new List<ShapeSample>();
     }

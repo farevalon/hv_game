@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine.UIElements;
 
 namespace HvGame.Game
@@ -28,12 +29,14 @@ namespace HvGame.Game
             Choice(views, View, new[] { StartModel.ThirdPersonLabel, StartModel.FirstPersonLabel }, settings.View == ViewMode.First ? 1 : 0,
                 i => settings.View = i == 1 ? ViewMode.First : ViewMode.Third, changed);
             _fullScreen = Check(views, FullScreen, StartModel.FullScreenLabel, settings.FullScreen, on => settings.FullScreen = on, changed);
-            Choice(Dt.Box("dt-flow", "quality").In(this), Graphics, StartModel.QualityLabels, (int)settings.Quality,
+            var qualities = Dt.Box("dt-flow", "quality").In(this);
+            Choice(qualities, Graphics, StartModel.QualityLabels, (int)settings.Quality,
                 i => settings.Quality = (QualityLevel)i, changed);
-            var resolutions = Dt.Box("dt-flow", "resolution").In(this);
-            resolutions.tooltip = StartModel.ResolutionHint;
-            Choice(resolutions, Graphics, StartModel.ResolutionLabels, (int)settings.Resolution,
-                i => settings.Resolution = (PictureResolution)i, changed);
+            new DropList("resolution", "", StartModel.ResolutionHint, StartModel.ResolutionLabels.Select((text, i) => ($"{i}", text)).ToList(), (int)settings.Resolution, i =>
+            {
+                settings.Resolution = (PictureResolution)i;
+                changed(Graphics);
+            }).In(qualities);
             _sound = Check(this, Sound, StartModel.SoundLabel, settings.Sound, on => settings.Sound = on, changed);
             Check(this, Guide, StartModel.GuideLabel, settings.Guide, on => settings.Guide = on, changed);
             Check(this, ReduceFlash, StartModel.ReduceFlashLabel, settings.ReduceFlash, on => settings.ReduceFlash = on, changed);

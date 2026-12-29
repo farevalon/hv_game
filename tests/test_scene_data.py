@@ -75,6 +75,9 @@ def _site_live(scene):
         (lambda s: _cabinet(s)["parts"][0].update(turn=[0, 1, 0, 1]), "unit quaternion"),
         (lambda s: _cabinet(s)["parts"][0]["draw"][0].update(shape="nothing"), "no shape 'nothing'"),
         (lambda s: _cabinet(s)["parts"][0]["draw"][0].update(look="nothing"), "no look 'nothing'"),
+        (lambda s: _cabinet(s)["parts"][0]["draw"][0].update(heat="nothing"), "no heat 'nothing'"),
+        (lambda s: s["heat"].update(spare={"kind": "cable", "coat": "light"}), "'spare' is not used"),
+        (lambda s: next(iter(s["heat"].values())).update(from_m=1.0), "a beginning and a height"),
         (lambda s: _cabinet(s)["effects"][0]["changes"][0].update(group="nothing"), "no group 'nothing'"),
         (lambda s: _cabinet(s)["effects"][0].update(target="nothing"), "no target 'nothing'"),
         (lambda s: _cabinet(s)["obstacles"].popitem(), "obstacles"),
@@ -365,7 +368,7 @@ def test_difference():
 def test_schema_command(tmp_path, capsys):
     assert script.main(["--schema"]) == script.OK
     wrong = tmp_path / "scene.json"
-    wrong.write_text('{"format": 1}', encoding="utf-8")
+    wrong.write_text('{"format": 2}', encoding="utf-8")
     assert script.main(["--schema", "--out", str(wrong)]) == script.FAILED
     assert script.main(["--schema", "--out", str(tmp_path / "none.json")]) == script.FAILED
     assert "axes" in capsys.readouterr().err

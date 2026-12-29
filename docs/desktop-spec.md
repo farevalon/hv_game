@@ -170,14 +170,14 @@ M mutes everything; a pause silences the weather.
 | Player, tools, PPE | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | Screens and sounds | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | All cases playable to the report | ✅ | ✅ | ⬜ T-8 |
-| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | 🔨 first version runs; heat colour, puddles, rain (T-435) | ⬜ T-14 |
-| Weather as a dropdown | ✅ | 🔨 T-435 | ⬜ T-14 |
+| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds, snow on equipment, shimmer ⬜ | ⬜ T-14 |
+| Weather as a dropdown | ✅ | ✅ T-435 | ⬜ T-14 |
 | Free choice of station | ✅ T-442 | ✅ T-446 | ⬜ T-16 |
-| Light gray panels | ✅ T-453 | ✅ bolder titles to come (T-447) | ⬜ T-19 |
-| Quiet volcano | ✅ T-451 | 🔨 T-452 | ⬜ T-18 |
-| Eruption with ash fall | ✅ T-456, rules T-455 | ⬜ T-457 | ⬜ T-20 |
-| Active thunderstorm | ✅ T-449, rules T-448 | ⬜ T-450 | ⬜ T-15 |
-| Heat map of everything | ✅ T-444 | ⬜ T-445 | ⬜ T-17 |
+| Light gray panels | ✅ T-453 | ✅ T-447 | ⬜ T-19 |
+| Quiet volcano | ✅ T-451 | ✅ T-452 | ⬜ T-18 |
+| Eruption with ash fall | ✅ T-456, rules T-455 | ✅ T-457 | ⬜ T-20 |
+| Active thunderstorm | ✅ T-449, rules T-448 | ✅ T-450 | ⬜ T-15 |
+| Heat map of everything | ✅ T-444 | ✅ T-445 | ⬜ T-17 |
 
 The numbers in the Unreal column belong to the task board of its own repository.
 

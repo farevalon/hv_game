@@ -204,11 +204,24 @@ namespace HvGame.Game
             /// <summary>It turns about the vertical only.</summary>
             public bool Standing { get; }
 
+            /// <summary>The same card in the thermographic camera's picture (<see cref="HeatView"/>): it is seen when this one is.</summary>
+            internal Renderer? Twin { get; set; }
+
+            /// <summary>Called with the opacity of its smoke, 0-1.</summary>
+            internal Action<float>? Faded { get; set; }
+
             /// <summary>It is seen.</summary>
             public bool Shown
             {
                 get => Renderer.enabled;
-                set => Renderer.enabled = value;
+                set
+                {
+                    Renderer.enabled = value;
+                    if (Twin != null)
+                    {
+                        Twin.enabled = value;
+                    }
+                }
             }
 
             /// <summary>Shows it in one colour as smoke: lit by the scene, <paramref name="opacity"/> of it.</summary>
@@ -220,6 +233,7 @@ namespace HvGame.Game
                     Put(at, (float)(particle.Size * sizeM), (float)(particle.Size * sizeM));
                     colour.a = SceneLooks.SeeThrough((float)(particle.Opacity * opacity), colour);
                     Material.color = colour;
+                    Faded?.Invoke((float)(particle.Opacity * opacity));
                 }
             }
 

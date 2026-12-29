@@ -224,6 +224,41 @@ namespace HvGame.SceneData
 
         /// <summary>Name of the look.</summary>
         [Preserve, JsonProperty("look", Required = Required.Always)] public string Look { get; private set; } = "";
+
+        /// <summary>Name in the table <c>heat</c>; null: the thermographic camera's picture leaves it out.</summary>
+        [Preserve, JsonProperty("heat")] public string? Heat { get; private set; }
+    }
+
+    /// <summary>What a piece is to the thermographic camera: a row of <see cref="HeatTable"/>, and where its gradient runs.</summary>
+    [Preserve]
+    public sealed class SceneHeat
+    {
+        /// <summary>For the reader.</summary>
+        [Preserve]
+        public SceneHeat()
+        {
+        }
+
+        /// <summary>Something without a gradient that the file does not name.</summary>
+        public SceneHeat(HeatKind kind, HeatCoat coat = HeatCoat.Light) => (Kind, Coat) = (kind, coat);
+
+        /// <summary>The row.</summary>
+        [Preserve, JsonProperty("kind", Required = Required.Always)] public HeatKind Kind { get; private set; }
+
+        /// <summary>The height where the gradient begins, in the frame that the piece's place is written in.</summary>
+        [Preserve, JsonProperty("from_m")] public double? FromM { get; private set; }
+
+        /// <summary>The gradient's height; null: none.</summary>
+        [Preserve, JsonProperty("height_m")] public double? HeightM { get; private set; }
+
+        /// <summary>The share of the rise it takes over from what it is mounted on; null: all.</summary>
+        [Preserve, JsonProperty("share")] public double? Share { get; private set; }
+
+        /// <summary>How the sun warms it.</summary>
+        [Preserve, JsonProperty("coat", Required = Required.Always)] public HeatCoat Coat { get; private set; }
+
+        /// <summary>The height of a point along the gradient, 0-1 inside it.</summary>
+        public double Height(double y) => HeightM is { } height ? (y - (FromM ?? 0)) / height : 0;
     }
 
     /// <summary>What the aim finds on a part. Without a box of its own it is the collider.</summary>

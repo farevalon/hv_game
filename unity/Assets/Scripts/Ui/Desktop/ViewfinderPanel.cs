@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HvGame.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -9,15 +10,19 @@ using UnityEngine.UIElements;
 namespace HvGame.Game
 {
     /// <summary>
-    /// The thermographic camera's live viewfinder (C12; <see cref="ViewfinderModel"/>, T-418): the heat map with the spot
-    /// meter, the phases, the readings and the colour scale, at the right edge below the status panel.
+    /// The thermographic camera's live viewfinder (<see cref="ViewfinderModel"/>, T-418), at the right edge below the status panel: the heat of the
+    /// whole site (<see cref="HeatView"/>, T-445), over it C12's measured joints with the spot meter and their readings, and the colour scale.
     /// </summary>
     internal sealed class ViewfinderPanel : VisualElement
     {
         private const float Unit = 0.52f; // panel units per pixel of the 480 x 360 canvas: 250 x 187
+        private const float Frame = 5; // .dt-viewfinder's border, around the picture
 
-        private readonly VisualElement _heat, _band, _scale, _texts;
-        private readonly Texture2D _map, _colours;
+        private readonly VisualElement _site, _heat, _spot, _band, _scale, _texts;
+        private readonly Texture2D _map, _joints, _colours;
+        private readonly byte[] _rgb = new byte[ViewfinderModel.Cells.X * ViewfinderModel.Cells.Y * 3]; // written again every frame
+        private readonly byte[] _rgba = new byte[ViewfinderModel.Cells.X * ViewfinderModel.Cells.Y * 4], _row = new byte[ViewfinderModel.Cells.X * 4];
+        private RenderTexture? _picture;
 
         /// <summary>The hidden viewfinder.</summary>
         public ViewfinderPanel()
@@ -28,6 +33,7 @@ namespace HvGame.Game
             Dt.Fill(this, "panel");
             var (w, h) = ViewfinderModel.Cells;
             _map = Picture(w, h);
+            _joints = Picture(w, h, TextureFormat.RGBA32);
             _colours = Picture(1, 256);
             var colours = new byte[256 * 3];
             for (var y = 0; y < 256; y++)
@@ -36,34 +42,52 @@ namespace HvGame.Game
             }
             Fill(_colours, colours);
             float imageW = ViewfinderModel.ImageWidth, height = ViewfinderModel.Height;
+            _site = Place(new VisualElement(), 0, 0, imageW, height);
             _heat = Place(new VisualElement(), 0, 0, imageW, height);
-            _heat.style.backgroundImage = new StyleBackground(_map);
-            var spot = Place(new VisualElement(), imageW / 2 - 14, height / 2 - 14, 28, 28);
-            spot.AddToClassList("dt-viewfinder-spot");
+            _spot = Place(new VisualElement(), imageW / 2 - 14, height / 2 - 14, 28, 28);
+            _spot.AddToClassList("dt-viewfinder-spot");
             _band = Place(new VisualElement(), 0, height - 36 - Thermal.ReadoutFontPx - 4, imageW, Thermal.ReadoutFontPx + 10);
             _band.AddToClassList("dt-viewfinder-band");
             _scale = Place(new VisualElement(), imageW + 8, 30, 16, height - 60);
             _scale.style.backgroundImage = new StyleBackground(_colours);
             _texts = Dt.Box("dt-layer").In(this);
-            style.width = ViewfinderModel.Width * Unit;
-            style.height = height * Unit;
+            style.width = ViewfinderModel.Width * Unit + 2 * Frame;
+            style.height = height * Unit + 2 * Frame;
             Dt.Show(this, false);
         }
 
         /// <summary>The texts shown.</summary>
         public IReadOnlyList<ViewfinderLine> Lines { get; private set; } = Array.Empty<ViewfinderLine>();
 
-        /// <summary>Shows <paramref name="view"/>, or hides the viewfinder for null.</summary>
-        public void Show(ViewfinderView? view)
+        /// <summary>
+        /// Shows <paramref name="view"/>, or hides the viewfinder for null; <paramref name="differences"/>: without temperatures
+        /// (<see cref="ViewfinderModel.OnlyDifferences"/>); <paramref name="site"/>: the picture of the whole site, or null for the joints alone.
+        /// </summary>
+        public void Show(ViewfinderView? view, bool differences = false, HeatView? site = null)
         {
             Dt.Show(this, view != null);
             if (view == null)
             {
                 return;
             }
-            Fill(_map, ViewfinderModel.HeatMap(view));
-            Dt.Show(_band, view.Spots.Count > 0);
-            Lines = ViewfinderModel.Lines(view);
+            var picture = site != null ? site.Picture : null; // none without a graphics card
+            if (_picture != picture)
+            {
+                _picture = picture;
+                _site.style.backgroundImage = picture != null ? new StyleBackground(Background.FromRenderTexture(picture)) : new StyleBackground(StyleKeyword.None);
+            }
+            // There is something to measure only at C12's joints, and nothing through heavy rain.
+            var measures = picture == null || (!site!.Veiled && ViewfinderModel.ShowsJoint(view));
+            Dt.Show(_heat, measures);
+            Dt.Show(_spot, measures);
+            if (measures)
+            {
+                var texture = picture == null ? _map : _joints;
+                Fill(texture, picture == null ? ViewfinderModel.HeatMap(view, _rgb) : ViewfinderModel.Joints(view, _rgba), _row);
+                _heat.style.backgroundImage = new StyleBackground(texture);
+            }
+            Lines = !measures ? ViewfinderModel.SiteLines(view, site!.Veiled) : differences ? ViewfinderModel.Differences(view) : ViewfinderModel.Lines(view);
+            Dt.Show(_band, Lines.Any(l => l.Row));
             for (var i = 0; i < Lines.Count; i++)
             {
                 var line = Lines[i];
@@ -85,6 +109,7 @@ namespace HvGame.Game
         public void Free()
         {
             SiteBuilder.DestroyNow(_map);
+            SiteBuilder.DestroyNow(_joints);
             SiteBuilder.DestroyNow(_colours);
         }
 
@@ -107,22 +132,27 @@ namespace HvGame.Game
             return part;
         }
 
-        internal static Texture2D Picture(int w, int h) => new Texture2D(w, h, TextureFormat.RGB24, false)
+        internal static Texture2D Picture(int w, int h, TextureFormat format = TextureFormat.RGB24) => new Texture2D(w, h, format, false)
         {
             wrapMode = TextureWrapMode.Clamp,
             filterMode = FilterMode.Bilinear,
         };
 
-        /// <summary>Writes RGB rows from the top; a texture's first row is the lowest.</summary>
-        internal static void Fill(Texture2D texture, byte[] rgb)
+        /// <summary>
+        /// Writes the pixels, given row by row from the top; a texture's first row is the lowest, so they are turned over in place. <paramref name="spare"/>: room
+        /// for a row, for who writes every frame.
+        /// </summary>
+        internal static void Fill(Texture2D texture, byte[] pixels, byte[]? spare = null)
         {
-            var row = texture.width * 3;
-            var turned = new byte[rgb.Length];
-            for (var y = 0; y < texture.height; y++)
+            var row = pixels.Length / texture.height;
+            spare ??= new byte[row];
+            for (int top = 0, low = texture.height - 1; top < low; top++, low--)
             {
-                Array.Copy(rgb, y * row, turned, (texture.height - 1 - y) * row, row);
+                Array.Copy(pixels, top * row, spare, 0, row);
+                Array.Copy(pixels, low * row, pixels, top * row, row);
+                Array.Copy(spare, 0, pixels, low * row, row);
             }
-            texture.SetPixelData(turned, 0);
+            texture.SetPixelData(pixels, 0);
             texture.Apply(false);
         }
     }

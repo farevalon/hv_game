@@ -23,6 +23,7 @@ namespace HvGame.Game
         private readonly GameObject _root;
         private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
         private readonly GameObject? _thermogram;
+        private readonly GameObject _line;
 
         /// <summary>The world of <paramref name="view"/>.</summary>
         public SceneWorld(GameRunner runner, SceneView view)
@@ -30,6 +31,10 @@ namespace HvGame.Game
             _links = new SceneLinks(view.Run);
             _effects = runner.Events.On(GameEventNames.Effect, e =>
                 _links.OnEffect(Convert.ToInt32(e.Args[0], CultureInfo.InvariantCulture), e.Arg<string>(1)));
+            _line = view.RouteLine;
+            Heat = view.Heat;
+            Storm = view.Storm != null ? view.Storm.Show : null;
+            WayPaint = _line.GetComponentInChildren<Renderer>(true) is { } way ? way.sharedMaterial : null;
             _root = new GameObject("Panel pictures");
             _root.transform.SetParent(view.transform, false);
             ScadaScreen = Picture(_links.Screen);
@@ -40,6 +45,7 @@ namespace HvGame.Game
                 Paint(picture, GlowMaterial.Of(texture, Color.white));
                 _made.Add(texture);
                 _thermogram = picture.gameObject;
+                view.Heat.AddPicture(picture, texture);
             }
             Refresh();
         }
@@ -49,6 +55,15 @@ namespace HvGame.Game
 
         /// <inheritdoc/>
         public GameObject? LampLight { get; }
+
+        /// <inheritdoc/>
+        public HeatView? Heat { get; }
+
+        /// <inheritdoc/>
+        public StormShow? Storm { get; }
+
+        /// <inheritdoc/>
+        public Material? WayPaint { get; }
 
         /// <summary>C06's heat picture, or null in a run without that station.</summary>
         public GameObject? Thermogram => _thermogram;
@@ -66,6 +81,15 @@ namespace HvGame.Game
             var bounds = new Bounds();
             bounds.SetMinMax(V(box.Low), V(box.High));
             return bounds;
+        }
+
+        /// <inheritdoc/>
+        public void ShowWay(bool on)
+        {
+            if (_line.activeSelf != on)
+            {
+                _line.SetActive(on);
+            }
         }
 
         /// <inheritdoc/>

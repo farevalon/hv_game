@@ -557,6 +557,7 @@ def shots_command(player: Sequence[str], log: Path, folder: Path, seed: int, rel
 
 
 SHOT_SIZE = (1920, 1080)
+HEAT_SHOT_SIZE = (1209, 1080)  # heat-*: the shape of the thermographic camera's picture (ViewfinderModel)
 SHOT_LINE = re.compile(r"^\[Shots\] (\S+\.png)\s*$", re.M)
 
 
@@ -569,7 +570,7 @@ def check_shots(output: str, folder: Path, seed: int, release: str) -> list[str]
     for name in names:
         file = folder / name
         size = png_size(file) if file.is_file() else None
-        if size != SHOT_SIZE:
+        if size != (HEAT_SHOT_SIZE if name.startswith("heat-") else SHOT_SIZE):
             problems.append(f"{name}: {'missing or no PNG' if size is None else f'{size[0]} x {size[1]}'}")
     return problems
 
@@ -712,6 +713,12 @@ def run_player(
     return OK
 
 
+def player_of(args: argparse.Namespace) -> list[str]:
+    """The player with the conditions of its run (T-446): ``--weather`` and ``--order``, each only if given."""
+    options = [f"--{name}={value}" for name in ("weather", "order") if (value := getattr(args, name)) is not None]
+    return [str(args.player.resolve()), *options]
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -734,6 +741,9 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("--shots", type=Path, help="folder for pictures of the run (needs a GPU)")
     play.add_argument("--seed", type=int, default=42)
     play.add_argument("--release", default=DEFAULT_RELEASE, help="empty: the whole pool")
+    for scripted in (smoke, shots, play):
+        scripted.add_argument("--weather", help="the run's weather (pool id); empty: the one the seed draws")
+        scripted.add_argument("--order", choices=["guided", "free"], help="the order of the stations")
     size = sub.add_parser("size", help="check the download size of an existing WebGL build (no Editor; used by CI)")
     size.add_argument("build_dir", nargs="?", type=Path, default=BUILD_DIR)
     return parser
@@ -747,15 +757,14 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             return check_size(args.build_dir, max_megabytes(env))
         if args.command == "smoke":
             limit = timeout_seconds(env, DEFAULT_SMOKE_TIMEOUT_S, "HVGAME_UNITY_SMOKE_S")
-            return command_smoke([str(args.player.resolve())], args.seed, args.release, limit)
+            return command_smoke(player_of(args), args.seed, args.release, limit)
         if args.command == "shots":
             limit = timeout_seconds(env, DEFAULT_SMOKE_TIMEOUT_S, "HVGAME_UNITY_SMOKE_S")
-            player = [str(args.player.resolve())]
-            return command_shots(player, args.folder.resolve(), args.seed, args.release, args.window, limit)
+            return command_shots(player_of(args), args.folder.resolve(), args.seed, args.release, args.window, limit)
         if args.command == "playthrough":
             limit = timeout_seconds(env, DEFAULT_PLAY_TIMEOUT_S, "HVGAME_UNITY_PLAY_S")
             shots = args.shots.resolve() if args.shots else None
-            return command_playthrough([str(args.player.resolve())], shots, args.seed, args.release, limit)
+            return command_playthrough(player_of(args), shots, args.seed, args.release, limit)
         building = args.command == "build"
         timeout = timeout_seconds(env, DEFAULT_BUILD_TIMEOUT_S if building else DEFAULT_TIMEOUT_S)
         max_mb = max_megabytes(env) if building else DEFAULT_MAX_MB

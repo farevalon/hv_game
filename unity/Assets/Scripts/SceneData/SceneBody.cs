@@ -46,6 +46,18 @@ namespace HvGame.SceneData
         /// <summary>Its box in the world now (of a ball: the box around it), or null while nothing finds it.</summary>
         public PlacedBox? Box() => _box();
 
+        /// <summary>True for the closed van.</summary>
+        public bool IsShelter { get; private set; }
+
+        /// <summary>The body of the closed van: the rules' box.</summary>
+        public static SceneBody Of(HvGame.Rules.Shelter van)
+        {
+            var (low, high) = (van.Box.Min, van.Box.Max);
+            var box = new PlacedBox(new ScenePose(new Point3((low.X + high.X) / 2, (low.Y + high.Y) / 2, (low.Z + high.Z) / 2), Turn.None),
+                new Point3(high.X - low.X, high.Y - low.Y, high.Z - low.Z));
+            return new SceneBody("Van", null, () => box, SceneCollider.Solid, null) { IsShelter = true };
+        }
+
         /// <summary>The bodies of a station.</summary>
         public static List<SceneBody> Of(StationScene station)
         {

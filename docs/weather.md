@@ -3,7 +3,7 @@
 Design for T-432 to T-435. Facts and sources: [Safety basis, Weather and outdoor work](safety-basis.md#weather-and-outdoor-work).
 **Decided (maintainer, 2026-12-29): option B in two steps**, with the thunderstorm interruption and a vehicle at the gate as the safe place in step 2.
 The weather question counts like any other question; heavy rain, snow and the thunderstorm are drawn less often than the rest.
-**Built: the rules of both steps** (T-433, T-448) and the volcanic eruption (T-455), see below. The Godot game shows the weather (T-434) and the active storm (T-449), see *The look in the Godot game*; the eruption with its ash fall (T-456) too. Unity: T-435, T-450 and T-457.
+**Built: the rules of both steps** (T-433, T-448) and the volcanic eruption (T-455), see below. The Godot game shows the weather (T-434) and the active storm (T-449), see *The look in the Godot game*; the eruption with its ash fall (T-456) too. The Unity desktop game shows all of it the same way (T-435, the storm T-450, the eruption T-457).
 
 **In short:** normal weather, haze and heat can be shown at once, with hints. Rain and snow need one question at the
 stations they affect. **An active thunderstorm stops the work**, because the whole route is outdoors: as soon as thunder
@@ -129,7 +129,7 @@ for such days), only the difference: L2 at least 66 K hotter than L1 and L3.
 
 ## The thunderstorm interruption (step 2, T-448)
 
-Built as rules and in the Godot game (T-449); Unity follows with T-450. Facts: [Safety basis, Thunderstorm](safety-basis.md#thunderstorm).
+Built as rules and in the Godot game (T-449); in Unity with T-450. Facts: [Safety basis, Thunderstorm](safety-basis.md#thunderstorm).
 
 **Course.** `Game.stormPhase` (C# `StormPhase`) tells the display where the run is:
 
@@ -208,7 +208,7 @@ person or the plant.
 
 ## Volcanic eruption with ash fall (T-454, T-455)
 
-Built as rules and in the Godot game (T-456, below); Unity follows with T-457. Facts: the sections *Volcanic ash* of the
+Built as rules and in the Godot game (T-456, below) and in Unity (T-457, the same look). Facts: the sections *Volcanic ash* of the
 [safety basis](safety-basis.md#volcanic-ash-insulators-bushings-and-equipment-c02-c03-c05-c07-c08-c09-c12).
 
 **The eruption is the weather** (maintainer, 2026-12-29): the volcano on the horizon is quiet in every other weather and erupts only in this one (id `volcanic_ash`). A light, **dry**

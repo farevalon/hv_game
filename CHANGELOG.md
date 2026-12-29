@@ -97,6 +97,47 @@ The Godot game shows them (T-434, T-442, above); Unity follows with T-435. In th
 
 **Claude Code usage:** 1 session, 529,187,812 tokens (4,994 in / 3,685,326 out / 31,626,792 cache write / 493,870,700 cache read), API-equivalent cost $336.07 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-29, subagents included; excludes sessions on other machines). The figure covers the whole day in this project, so it also holds #100 to #102 and the work on Unity and Unreal. **App LLM usage:** none (the game makes no LLM calls).
 
+### Unity for the desktop: weather, an active thunderstorm, a volcano, free choice of the station, the heat picture and light panels ([#105](https://github.com/farevalon/hv_game/pull/105))
+
+The features of the Godot desktop game 3.2.0, carried to Unity (`docs/desktop-spec.md`).
+
+#### Weather in the Unity game (T-435)
+
+- T-435: each weather has its own sky, light and haze. Rain falls on dark, wet ground with puddles; snow falls on a thin white cover with cleared walkways and working places; after the thunderstorm its dark front
+  stands behind the site; heat is dusty and pale and bleaches gravel and grass. Nothing falls under the kiosk's canopy. `--weather=` for scripted runs.
+- The 3D resolution knows the graphics card's time. Where the driver does not tell it, a few pictures at full size, drawn beside the window as a run begins, say how sharp the 3D picture can start.
+- `--benchmark --off=weather,ash,storm,heat` measures what each costs, with the names of the Godot game; `--view=C01` measures at a station.
+
+#### Free choice of the station and the weather's texts in the Unity game (T-446)
+
+- T-446: the start screen has lists for the weather ("Random" or one of the kinds) and the 3D resolution, and "Guided route" or "Free choice of station"; all zones and options show there at 1280 x 720. The panels name
+  the weather with its advice; in free choice they say that a station must be chosen, and the yellow line, beacon and markers show only with Guide me. C12's viewfinder gives only differences in extreme heat and
+  snow. `--order=` for scripted runs.
+
+#### Light gray panels in the Unity game (T-447)
+
+- T-447: light gray panels with dark text: task panel, status, messages, prompt, question, inventory, summary, report, pause and start screen. A state is a filled tag with its symbol and word, the current step is
+  marked in yellow, titles and buttons are bolder, and a test measures the contrast of every colour.
+
+#### The thermographic camera shows the whole site in the Unity game (T-445)
+
+- T-445: plant, buildings, land, people, fire and smoke show their heat in every weather, as in the Godot game. Heavy rain hides everything; a joint behind something solid has no reading. `scene.json` has format 2 with
+  a temperature kind for every drawn piece.
+
+#### The active thunderstorm in the Unity game (T-450)
+
+- T-450: a dark front on the horizon, then after a finished station thunder, wind, rain and soft lightning in the clouds. The yellow line, beacon, "!" and all panels lead to the closed van at the gate, and in it they say
+  to wait there; after its question the sun is back over wet ground. Puddles and metal mirror the clouds that are there, and wet gravel is dark. Lightning waits while another flash shows, and "Reduce flashing" leaves
+  one slow glow.
+
+#### The volcano and its eruption with ash fall in the Unity game (T-452, T-457)
+
+- T-452: the quiet volcano stands behind the 110 kV towers in every weather.
+- T-457: in the weather "Volcanic eruption, ash fall" it erupts: glowing lava, a small fountain now and then, and a column of ash without lightning. Fine ash falls and lies as a light gray, patchy film on ground and
+  equipment; signs, yellow line and live parts stay clear, and a station is wiped clean when its question is answered. The worker wears a dust mask and goggles, not under the arc face shield.
+
+**Claude Code usage:** not measured separately; the figure in the section of #103 covers the whole day, this work included. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity for the desktop: light, worker, picture quality, automatic play-through (T-419 to T-422, T-429, T-437, T-441) ([#102](https://github.com/farevalon/hv_game/pull/102))
 
 - T-421: textures with relief and gloss, sky with clouds, sun and shadows, haze and version 3's tone curve; metal mirrors the sky, and the section goes dark after an

@@ -21,7 +21,7 @@ namespace HvGame.Game
 
         private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
         private readonly List<MeshRenderer> _cut = new List<MeshRenderer>();
-        private Material? _grass, _patches;
+        private Material? _grass, _patches, _cover;
         private MeshRenderer _field = null!;
         private float _halfM;
         private bool _painted;
@@ -29,11 +29,26 @@ namespace HvGame.Game
         /// <summary>The plants and the grass have their pictures.</summary>
         public bool Painted => _painted;
 
-        /// <summary>The land of a scene under a new object "Land".</summary>
-        public static LandView Build(SceneFile scene, SceneLooks looks, Transform parent)
+        /// <summary>The picture of the plants, or null until it is painted.</summary>
+        internal Texture2D? Leaves { get; private set; }
+
+        /// <summary>The snow or ash on the grass is drawn (<c>--benchmark --off=ash</c>).</summary>
+        internal bool Covered
+        {
+            set
+            {
+                if (_cover != null)
+                {
+                    _field.sharedMaterials = value ? new[] { _grass, _cover } : new[] { _grass };
+                }
+            }
+        }
+
+        /// <summary>The land of a scene under a new object "Land", in the weather <paramref name="air"/> with the snow or ash of <paramref name="ground"/>.</summary>
+        internal static LandView Build(SceneFile scene, SceneLooks looks, Transform parent, Atmosphere? air = null, WeatherGround? ground = null, HeatView? heat = null)
         {
             var view = SceneView.Holder("Land", parent).gameObject.AddComponent<LandView>();
-            view.Make(scene, looks);
+            view.Make(scene, looks, air ?? Atmosphere.Normal(scene.Light), ground, heat);
             return view;
         }
 
@@ -66,6 +81,7 @@ namespace HvGame.Game
                     renderer.enabled = true;
                 }
             }
+            Leaves = leaves;
             if (_grass != null && _patches != null)
             {
                 // The mesh has metres. The patches lie on the very same triangles, so nothing flickers.
@@ -75,11 +91,11 @@ namespace HvGame.Game
                 _patches.mainTexture = Picture("Patches", LandPictures.PatchSize, LandPictures.PatchSize, patches, TextureWrapMode.Clamp, false);
                 _patches.mainTextureScale = Vector2.one / (2 * _halfM);
                 _patches.mainTextureOffset = Vector2.one / 2;
-                _field.sharedMaterials = new[] { _grass, _patches };
+                _field.sharedMaterials = _cover != null ? new[] { _grass, _cover } : new[] { _grass, _patches };
             }
         }
 
-        private void Make(SceneFile scene, SceneLooks looks)
+        private void Make(SceneFile scene, SceneLooks looks, Atmosphere air, WeatherGround? ground, HeatView? heat)
         {
             var land = new Land(scene);
             var colours = scene.Surroundings.Grass.Colours;
@@ -90,21 +106,43 @@ namespace HvGame.Game
                 _painting = Task.Run(() => (PlantPictures.Paint(), LandPictures.Grass(), LandPictures.Patches(colours, half)));
             }
             var own = LandMesh.Linear(colours[0]);
-            _grass = looks.Land("Grass", false, null, own);
+            static System.Numerics.Vector3 Of(Point3 p) => new System.Numerics.Vector3((float)p.X, (float)p.Y, (float)p.Z);
+            var (meadow, plants) = (Of(GroundLook.Tint(air, GroundKind.Grass)), Of(GroundLook.Tint(air, GroundKind.Plants)));
+            // Snow or ash on leaves and blades: their green goes towards its colour.
+            var ash = air.Ash > 0;
+            var frosted = 0.7f * Of(ash ? GroundLook.AshColour : GroundLook.SnowColour) / own;
+            float Covered(GroundKind kind) => (float)(ash ? 0.6 * GroundLook.AshHides * GroundLook.On(air, kind).Ash : GroundLook.On(air, kind).Snow); // little on what stands upright
+            plants = System.Numerics.Vector3.Lerp(plants, frosted, Covered(GroundKind.Plants));
+            var edges = System.Numerics.Vector3.Lerp(meadow, frosted, Covered(GroundKind.Grass));
+            _grass = looks.Land("Grass", false, null, own * meadow);
             _patches = looks.Own("Patches", SceneLooks.TranslucentResource);
             SceneSurfaces.Dull(_patches);
+            if (_patches != null)
+            {
+                _patches.color = SceneSurfaces.Tinted(Color.white, GroundLook.Tint(air, GroundKind.Grass));
+            }
             _field = Draw("Grass", land.Grass, _grass);
+            _cover = ground?.OnLand(GroundKind.Grass);
+            if (_cover != null && _grass != null)
+            {
+                _field.sharedMaterials = new[] { _grass, _cover };
+            }
             var solid = Picture("Colours", ColourSheet.Width, ColourSheet.Height, land.Colours.Paint(), TextureWrapMode.Clamp, null);
-            Draw("Building and lines", land.Solid, looks.Land("Building and lines", false, solid, System.Numerics.Vector3.One));
-            _cut.Add(Draw("Edges", land.Edges, looks.Land("Edges", true, null, own / (float)Land.GrassMean)));
+            Draw("Building and lines", land.Solid, looks.Land("Building and lines", false, solid, Of(GroundLook.Tint(air, GroundKind.Walls))));
+            if (ground?.OnLand(GroundKind.Walls) is { } white)
+            {
+                Draw(ash ? "Ash on roofs" : "Snow on roofs", land.Solid.Top(0.02f), white);
+            }
+            _cut.Add(Draw("Edges", land.Edges, looks.Land("Edges", true, null, own * edges / (float)Land.GrassMean)));
             for (var i = 0; i < Land.Tones; i++)
             {
-                _cut.Add(Draw($"Plants {i + 1}", land.Plants[i], looks.Land($"Plants {i + 1}", true, null, Land.Tone(i))));
+                _cut.Add(Draw($"Plants {i + 1}", land.Plants[i], looks.Land($"Plants {i + 1}", true, null, Land.Tone(i) * plants)));
             }
             foreach (var renderer in _cut)
             {
                 renderer.enabled = false; // until the picture is there
             }
+            heat?.AddLand(land, _field.GetComponent<MeshFilter>().sharedMesh, _cut.Select(r => r.GetComponent<MeshFilter>().sharedMesh), scene.Light.ToSun);
         }
 
         private void Update()
@@ -150,13 +188,7 @@ namespace HvGame.Game
 
         private MeshRenderer Draw(string name, LandMesh shape, Material? material)
         {
-            static Vector3 Of(System.Numerics.Vector3 p) => new Vector3(p.X, p.Y, p.Z);
-            var mesh = new Mesh { name = name, indexFormat = shape.Points.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            mesh.SetVertices(shape.Points.Select(Of).ToList());
-            mesh.SetNormals(shape.Normals.Select(Of).ToList());
-            mesh.SetUVs(0, shape.Uvs.Select(uv => new Vector2(uv.X, uv.Y)).ToList());
-            mesh.SetTriangles(shape.Triangles, 0);
-            mesh.RecalculateBounds();
+            var mesh = SceneView.ToMesh(name, shape);
             _made.Add(mesh);
             var renderer = SceneView.Renderer(name, transform, mesh);
             renderer.sharedMaterial = material;

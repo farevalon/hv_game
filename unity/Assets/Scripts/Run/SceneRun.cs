@@ -76,7 +76,8 @@ namespace HvGame.Game
 
         /// <summary>Every footprint that stops the player now (main.js <c>updateObstacles</c>).</summary>
         public List<Box> Obstacles() =>
-            Site.Obstacles().Values.Concat(Stations.SelectMany(s => s.Obstacles().Values)).Select(b => b.ToRules()).ToList();
+            Site.Obstacles().Values.Concat(Stations.SelectMany(s => s.Obstacles().Values)).Select(b => b.ToRules())
+                .Concat(Game.Shelter is { } van ? new[] { van.Box } : Array.Empty<Box>()).ToList();
 
         /// <summary>
         /// The rules' event <c>effect</c>: changes the station and gives the rules its targets again, as they may have moved

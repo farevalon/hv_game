@@ -22,8 +22,18 @@ namespace HvGame.UnityUi.Tests
         /// violations reported in every frame from <paramref name="first"/> on, the alarm lamp (0.15 of the view), heat and C11's
         /// fire, and an electrocution or burn at <paramref name="end"/>. The lamp's clock starts at 0.
         /// </summary>
-        private static List<double> View(double first, double end, bool burn, bool reduced, int fps, bool fire)
+        private static List<double> View(double first, double end, bool burn, bool reduced, int fps, bool fire, double storm = double.NaN, double volcano = double.NaN)
         {
+            StormShow? show = null;
+            if (!double.IsNaN(storm))
+            {
+                var times = TestRuns.Pool.Weather.Single(w => w.Storm != null).Storm!.Light;
+                show = new StormShow(times, "distant");
+                for (var left = StormLight.Stroke(times, "near", 0)!.Value.Flash - storm; left > 0; left -= 0.01)
+                {
+                    show.Tick(0.01, "near", reduced, false); // until its first lightning is that far away
+                }
+            }
             var (violation, blink, glow) = (new ViolationFlash(), new AlarmBlink(), new HeatGlow());
             var values = new List<double>();
             for (var i = 0; i / (double)fps < end + Death; i++)
@@ -37,9 +47,11 @@ namespace HvGame.UnityUi.Tests
                 }
                 var v = violation.Tick(dt, reduced, dying, blink.Settled);
                 v += blink.Tick(t, violation.Level > 0, reduced, dying) ? 0.15 : 0;
+                var heat = 0.0;
                 if (fire)
                 {
-                    v += glow.Tick(dt, !dying && i % 3 != 0, dying && burn ? elapsed : -1, reduced) + 0.5 * FlameLook.Light(t, reduced) / 2.2;
+                    heat = glow.Tick(dt, !dying && i % 3 != 0, dying && burn ? elapsed : -1, reduced);
+                    v += heat + 0.5 * FlameLook.Light(t, reduced) / 2.2;
                 }
                 if (dying && burn)
                 {
@@ -49,6 +61,16 @@ namespace HvGame.UnityUi.Tests
                 {
                     v += FlashSchedule.Opacity(elapsed, reduced) + 0.5 * ElectrocutionLook.ArcLevel(elapsed, reduced)
                         + 0.2 * ElectrocutionLook.BoltLevel(elapsed, reduced);
+                }
+                if (show != null)
+                {
+                    // As DesktopUi. The alarm lamp counts although the lightning also waits for it: the storm never comes with the emergency.
+                    show.Tick(dt, "near", reduced, StormShow.Waits(violation.Level, heat, dying, false));
+                    v += CloudShare * show.Light;
+                }
+                if (!double.IsNaN(volcano))
+                {
+                    v += VolcanoShare * (Volcano.Glow(volcano + t, reduced) + Volcano.Fountain(volcano + t, reduced));
                 }
                 while (values.Count <= (i + 1) / (FlashCount.Step * fps))
                 {
@@ -68,6 +90,41 @@ namespace HvGame.UnityUi.Tests
                 for (var end = first + 0.2; end < first + 1.3; end += 0.04)
                 {
                     var times = FlashCount.Transitions(View(first, end, burn, reduced, fps, fire));
+                    Assert.That(FlashCount.MaxFlashesPerSecond(times), Is.InRange(1, 3), $"violations from {first:0.00} s, the end at {end:0.00} s");
+                }
+            }
+        }
+
+        /// <summary>The most a cloud brightens in a lightning, of the screen's full brightness (<c>StormTests</c> of the scene data measures it): below a flash.</summary>
+        private const double CloudShare = 0.095;
+
+        /// <summary>T-450: the same with the lightning in the clouds, which would begin <paramref name="lightning"/> seconds into the clip.</summary>
+        [Test]
+        public void TheStormAddsNoFourthFlash([Values(24, 60, 144)] int fps, [Values] bool reduced, [Values] bool burn,
+            [Values(0.2, 0.45, 0.7, 1, 1.5)] double lightning)
+        {
+            for (var first = 0.5; first < 1.5; first += 0.1)
+            {
+                for (var end = first + 0.2; end < first + 1.3; end += 0.1)
+                {
+                    var times = FlashCount.Transitions(View(first, end, burn, reduced, fps, false, lightning));
+                    Assert.That(FlashCount.MaxFlashesPerSecond(times), Is.InRange(1, 3), $"violations from {first:0.00} s, the end at {end:0.00} s");
+                }
+            }
+        }
+
+        /// <summary>The volcano's glow and fountain as a part of the view: far more than the distant mountain ever covers.</summary>
+        private const double VolcanoShare = 0.25;
+
+        /// <summary>T-457: the same while the volcano erupts, <paramref name="at"/> seconds after the start: its glow swells too slowly to count.</summary>
+        [Test]
+        public void TheEruptionAddsNoFourthFlash([Values(24, 60, 144)] int fps, [Values] bool reduced, [Values] bool burn, [Values(0, 3.5, 7, 9, 12)] double at)
+        {
+            for (var first = 0.5; first < 1.5; first += 0.1)
+            {
+                for (var end = first + 0.2; end < first + 1.3; end += 0.1)
+                {
+                    var times = FlashCount.Transitions(View(first, end, burn, reduced, fps, true, double.NaN, at));
                     Assert.That(FlashCount.MaxFlashesPerSecond(times), Is.InRange(1, 3), $"violations from {first:0.00} s, the end at {end:0.00} s");
                 }
             }
@@ -219,6 +276,51 @@ namespace HvGame.UnityUi.Tests
             game.Held = ViewfinderModel.Tool;
             var lines = ViewfinderModel.Lines(ViewfinderModel.Of(game, Array.Empty<ThermalSource>(), Straight)!);
             Assert.That(lines[0].Text, Is.EqualTo("Background 20 °C"));
+            var differences = ViewfinderModel.Differences(ViewfinderModel.Of(game, Array.Empty<ThermalSource>(), Straight)!);
+            Assert.That(differences.Select(l => l.Text), Has.Member("No joint in view").And.None.Contains("°C"));
+        }
+
+        /// <summary>T-445: the picture of the whole site names no temperature, and the joints lie in it with the colours of their own scale.</summary>
+        [Test]
+        public void ThePictureOfTheSiteNamesNoTemperatureAndHoldsTheJoints()
+        {
+            var none = Thermal.ViewfinderViewFor(new List<ViewfinderSpot>(), 20, false);
+            foreach (var veiled in new[] { false, true })
+            {
+                var lines = ViewfinderModel.SiteLines(none, veiled).Select(l => l.Text).ToList();
+                Assert.That(lines, Does.Contain("Shows heat, not voltage"));
+                Assert.That(lines.Contains("Heavy rain: no clear picture"), Is.EqualTo(veiled));
+                Assert.That(string.Join(" ", lines).Any(char.IsDigit), Is.False);
+            }
+            Assert.That((ViewfinderModel.OwnScale(none), ViewfinderModel.ShowsJoint(none)), Is.EqualTo((((double, double)?)null, false)));
+            var joint = Thermal.ViewfinderViewFor(new List<ViewfinderSpot> { new ViewfinderSpot("L2", 0.5, 0.5, 0.05, 95) }, 20, false);
+            Assert.That(ViewfinderModel.OwnScale(joint), Is.EqualTo((joint.MinC - 20, joint.MaxC - 20)));
+            var (w, h) = ViewfinderModel.Cells;
+            var (over, map) = (ViewfinderModel.Joints(joint), ViewfinderModel.HeatMap(joint));
+            var middle = h / 2 * w + w / 2;
+            Assert.That(over[middle * 4 + 3], Is.EqualTo(255));
+            Assert.That(over.Skip(middle * 4).Take(3), Is.EqualTo(map.Skip(middle * 3).Take(3)), "the reading's colour is the old one");
+            Assert.That(over[3], Is.Zero, "the corner shows the site");
+            var (overAgain, mapAgain) = (Enumerable.Repeat((byte)7, over.Length).ToArray(), Enumerable.Repeat((byte)7, map.Length).ToArray());
+            Assert.That(ViewfinderModel.Joints(joint, overAgain), Is.SameAs(overAgain).And.EqualTo(over), "nothing of the frame before stays");
+            Assert.That(ViewfinderModel.HeatMap(joint, mapAgain), Is.SameAs(mapAgain).And.EqualTo(map));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            ViewfinderModel.Joints(joint, overAgain);
+            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(1000), "no garbage in every frame");
+            // A camera with this field of view sees just the image that the joints are projected into.
+            var fov = ViewfinderModel.HeatFovDeg(70, 16.0 / 9) * Math.PI / 360;
+            Assert.That(ViewfinderModel.Project((0, 1.65 + Math.Tan(fov) * 5, 5), Straight)!.Value.V, Is.Zero.Within(1e-9));
+            Assert.That(ViewfinderModel.Project((Math.Tan(fov) * Thermal.ViewfinderAspect * 5, 1.65, 5), Straight)!.Value.U, Is.EqualTo(1).Within(1e-9));
+        }
+
+        [Test]
+        public void InHeatAndSnowTheViewfinderGivesOnlyTheDifference()
+        {
+            var game = TestRuns.Plain();
+            game.Held = ViewfinderModel.Tool;
+            var lines = ViewfinderModel.Differences(ViewfinderModel.Of(game, Joints(), Straight)!);
+            Assert.That(lines.Select(l => l.Text), Has.Member("Hottest: L2").And.Member("L2: at least 66 K hotter than L1 and L3").And.None.Contains("°C"));
+            Assert.That(lines.Single(l => l.Row).Text, Does.Contain("66 K"));
         }
     }
 }

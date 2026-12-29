@@ -69,14 +69,23 @@ namespace HvGame.SceneData
     /// </summary>
     public sealed record WorkerLook(WorkerSuit Suit, bool InsulatingHelmet, bool Visor, WorkerGloves Gloves, bool Boots, string? Tool)
     {
-        /// <summary>The look with <paramref name="equipped"/> worn and <paramref name="held"/> (<c>Game.Held</c>) in the hand.</summary>
-        public static WorkerLook Of(Func<string, bool> equipped, string? held) => new(
+        /// <summary>Dust mask and goggles (<see cref="SceneData.DustMask"/>).</summary>
+        public bool DustMask { get; init; }
+
+        /// <summary>
+        /// The look with <paramref name="equipped"/> worn and <paramref name="held"/> (<c>Game.Held</c>) in the hand. In <paramref name="ash"/> with mask and goggles, but
+        /// not under the arc face shield: which ones may be worn there is the employer's decision (C04's advice), so the picture shows none.
+        /// </summary>
+        public static WorkerLook Of(Func<string, bool> equipped, string? held, bool ash = false) => new(
             equipped("fleece_jacket") ? WorkerSuit.Fleece : equipped("arc_suit") ? WorkerSuit.Arc : WorkerSuit.Work,
             equipped("helmet"),
             equipped("face_shield"),
             equipped("gloves_class0") ? WorkerGloves.Insulating : equipped("leather_gloves") ? WorkerGloves.Leather : WorkerGloves.Bare,
             equipped("boots"),
-            !string.IsNullOrEmpty(held) && equipped(held) ? held : null);
+            !string.IsNullOrEmpty(held) && equipped(held) ? held : null)
+        {
+            DustMask = ash && !equipped("face_shield"),
+        };
 
         /// <summary>The skin's colour (player.js <c>COLOURS.gloves.bare</c>), for the bare hand of the view model.</summary>
         public const uint Skin = 0xd9a07a;
