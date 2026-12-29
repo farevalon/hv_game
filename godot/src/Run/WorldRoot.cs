@@ -71,11 +71,11 @@ namespace HvGame.Run
 
         /// <summary>
         /// Builds the world of <paramref name="run"/> (add the node to the tree afterwards), with the desktop rig or, in a
-        /// headset, with <see cref="XrRig"/>.
+        /// headset, with <see cref="XrRig"/>. <paramref name="look"/> replaces the look of the run's weather (pictures only).
         /// </summary>
-        public static WorldRoot Build(RunPlan run, bool headset = false)
+        public static WorldRoot Build(RunPlan run, bool headset = false, WeatherLook? look = null)
         {
-            var world = new WorldRoot { Name = "World", Run = run, Look = WeatherLook.Of(run.Game.Weather?.Id) };
+            var world = new WorldRoot { Name = "World", Run = run, Look = look ?? WeatherLook.Of(run.Game.Weather?.Id) };
             world.AddEnvironment();
             var site = SiteBuilder.Build(run.Site, out world._tank);
             CableView.Add(site, CableRoutes.For(run.Site, run.RouteStations));

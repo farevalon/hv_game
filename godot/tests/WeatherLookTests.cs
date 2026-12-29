@@ -37,9 +37,13 @@ public class WeatherLookTests
 
     /// <summary>docs/weather.md: no thick fog; the current station and its signs stay clear, from 5 m away as from across the section.</summary>
     [Test]
-    public void TheSectionStaysClear([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id)
+    public void TheSectionStaysClear([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id) => StaysClear(WeatherLook.Of(id));
+
+    [Test]
+    public void TheSectionStaysClearInTheAshToo() => StaysClear(WeatherLook.VolcanicAsh);
+
+    private static void StaysClear(WeatherLook look)
     {
-        var look = WeatherLook.Of(id);
         double Fog(double metres)
         {
             var t = Math.Clamp((metres - look.FogStart) / (look.FogEnd - look.FogStart), 0, 1); // Godot's depth fog

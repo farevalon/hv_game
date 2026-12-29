@@ -7,18 +7,19 @@ namespace HvGame.World
 {
     /// <summary>
     /// The plume of the volcano: it leaves the crater, bends with the wind (away from the site, to the right as seen from it) and spreads.
-    /// Metres on the volcano's screen; a taller, wider and darker one is all a weather of volcanic ash needs here.
+    /// Metres on the volcano's screen.
     /// </summary>
     /// <param name="HighM">Its height over the crater.</param>
     /// <param name="DriftM">How far the wind has carried its top.</param>
     /// <param name="WideM">Half its width at the top.</param>
     /// <param name="Thick">How much of the sky it covers, 0-1.</param>
     /// <param name="Ash">The share of gray ash in the white steam, 0-1.</param>
-    public sealed record VolcanoPlume(double HighM = 36, double DriftM = 38, double WideM = 17, double Thick = 0.92, double Ash = 0.35);
+    public sealed record VolcanoPlume(double HighM, double DriftM, double WideM, double Thick, double Ash);
 
     /// <summary>
-    /// The active volcano on the horizon behind the 110 kV towers (T-451), kilometres away: a broad cone with a glowing crater, two lava
-    /// streams that cool and end high on it, a small lava fountain now and then, snow at the top and forest at its foot. It is painted once as a picture
+    /// The volcano on the horizon behind the 110 kV towers (T-451), kilometres away: a broad cone with a dark crater, snow at the top and forest at
+    /// its foot. It is quiet; only in the weather of volcanic ash (<see cref="WeatherLook.Erupts"/>) it has a glowing crater, two lava streams that cool and end high on it,
+    /// a small lava fountain now and then and a tall column of ash. It is painted once as a picture
     /// for a curved screen outside the land. Scenery only: nothing of it reaches the substation, not even its light, and
     /// no rule knows it. It lies in the light, haze and snow of the <see cref="WeatherLook"/>. Pure (no Godot types).
     /// </summary>
@@ -27,7 +28,7 @@ namespace HvGame.World
         /// <summary>The picture's size, pixels: about 14 a degree, as many as the screen has.</summary>
         public const int Width = 1024, Height = 320;
 
-        /// <summary>The screen's distance from the section's middle, metres: behind the farthest tower in view, before the camera's far plane (200 m).</summary>
+        /// <summary>The screen's distance from the section's middle, metres: behind the farthest tower in view, before the camera's far plane (260 m, for the top of the column).</summary>
         public const double DistanceM = 165;
 
         /// <summary>Half the angle the screen spans, degrees, and its height, metres.</summary>
@@ -157,7 +158,7 @@ namespace HvGame.World
                     var (gx, gz) = ((GroundAt(x + e, z) - GroundAt(x - e, z)) / (2 * e), (GroundAt(x, z + e) - GroundAt(x, z - e)) / (2 * e));
                     var level = 1 / Math.Sqrt(gx * gx + gz * gz + 1);
                     var facing = Math.Max((-gx * lx + ly - gz * lz) * level, 0);
-                    var hot = LavaAt(x, z);
+                    var hot = look.Erupts ? LavaAt(x, z) : 0;
                     var colour = Colour(look, x, z, h, level, facing, hot);
                     void Put(int y, double part)
                     {
@@ -195,7 +196,7 @@ namespace HvGame.World
         public static (uint Light, uint Shade) PlumeColours(WeatherLook look)
         {
             static uint Join((double R, double G, double B) c) => ((uint)c.R << 16) | ((uint)c.G << 8) | (uint)c.B;
-            var ash = look.Plume.Ash;
+            var ash = look.Plume?.Ash ?? throw new ArgumentException($"{look.Id}: the volcano is quiet");
             var light = Mix(Mix(Split(look.CloudLight), (128, 122, 116), ash), Split(look.Haze), 0.3);
             var shade = Mix(Mix(Split(look.CloudShade), (70, 67, 66), 0.4 + 0.6 * ash), Split(look.Haze), 0.3);
             return (Join(light), Join(shade));
@@ -215,13 +216,14 @@ namespace HvGame.World
             var (fine, coarse) = (Noise(x * 0.8 + 31, z * 0.8) - 0.5, Noise(x * 0.12 + 3, z * 0.12 + 5) - 0.5);
             var c = Mix(Mix(Rock, Rust, Smooth(0.5, 0.95, share + 0.5 * coarse)), Basalt, Smooth(0.42, 0.62, Noise(x * 0.1 + 0.05 * h + 50, h * 0.09 + 8) + 0.6 * coarse + 0.4 * fine));
             c = Mix(c, Mix(Meadow, Forest, Smooth(0.36, 0.26, share + 0.18 * coarse + 0.16 * fine)), Smooth(0.46, 0.34, share + 0.22 * coarse + 0.1 * fine));
+            var pit = Smooth(CraterM * 1.02, CraterM * 0.75, Math.Sqrt(x * x + z * z)); // the crater is deep, dark and bare
             // Snow stays in the gullies and on what is not steep; steep ridges and the ground beside the lava stay bare.
-            var snow = Smooth(-0.1, 0.1, share - look.VolcanoSnow + 0.3 * coarse + 0.16 * fine + 0.55 * (level - 0.72)) * (1 - Smooth(0, 0.3, hot));
+            var snow = Smooth(-0.1, 0.1, share - look.VolcanoSnow + 0.3 * coarse + 0.16 * fine + 0.55 * (level - 0.72)) * (1 - Smooth(0, 0.3, hot)) * (1 - pit);
             c = Mix(c, Snow, 0.94 * snow);
             c = Mix(c, Split(look.Hills.Colour), 0.6 * look.Hills.Share * (1 - snow) * Smooth(0.6, 0.25, share)); // as the painted hills
             // Under a closed sky the light is even, the ridges show less.
             var sun = look.Shadows ? Math.Min(look.SunStrength / SceneLight.SunStrength, 1) : 0.2;
-            var bright = look.VolcanoLight * (0.42 + 0.3 * (1 - sun) + 0.72 * sun * facing + 0.35 * (1 - sun) * (level - 0.6) + 0.08 * fine);
+            var bright = look.VolcanoLight * (0.42 + 0.3 * (1 - sun) + 0.72 * sun * facing + 0.35 * (1 - sun) * (level - 0.6) + 0.08 * fine) * (1 - 0.6 * pit);
             c = (Math.Min(c.R * bright, 250), Math.Min(c.G * bright, 250), Math.Min(c.B * bright, 252));
             var air = look.VolcanoHaze + (1 - look.VolcanoHaze) * 0.45 * Smooth(0.5, 0, share);
             return Mix(c, Split(look.Haze), air);

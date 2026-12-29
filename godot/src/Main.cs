@@ -208,7 +208,8 @@ namespace HvGame
                 World.QueueFree();
             }
             var run = Run.RunPlan.ForSeed(pool, seed, release, Selection.RunWeather(pool, seed, Settings!.WeatherAsked), Settings.FreeOrder);
-            var world = Run.WorldRoot.Build(run, _headset != null);
+            var world = Run.WorldRoot.Build(run, _headset != null,
+                OS.GetCmdlineUserArgs().Contains("--eruption") ? HvGame.World.WeatherLook.VolcanicAsh : null); // its look before the rules know this weather (T-456)
             World = world;
             // The UI first, then the world into the tree: the rig's _Ready already sees the start screen blocking play.
             Ui.Attach(run.Game, seed, release, Settings!);
