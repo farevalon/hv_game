@@ -253,6 +253,9 @@ namespace HvGame.Ui
         /// <summary>The seed field.</summary>
         public LineEdit Seed { get; private set; } = null!;
 
+        /// <summary>The seed in the field, also if it was typed but not applied; null if it is none.</summary>
+        public long? TypedSeed => StartModel.ParseSeed(Seed.Text);
+
         /// <summary>Show <paramref name="model"/> with the stored <paramref name="settings"/> (and a headset's <paramref name="comfort"/>).</summary>
         public void Show(StartModel model, UserSettings settings, XrSettings? comfort = null)
         {

@@ -99,7 +99,8 @@ namespace HvGame.Ui
             DrawSetTransform(Vector2.Zero, 0, new Vector2(k, k)); // canvas pixels of hud.js from here on
             DrawRect(new Rect2(0, 0, w, h), UiTheme.Token("panel"));
             DrawTextureRect(_site?.Picture ?? _heat, new Rect2(0, 0, imageW, h), false);
-            var measures = _site == null || ViewfinderModel.ShowsJoint(_view);
+            var veiled = _site?.Veiled == true;
+            var measures = _site == null || (!veiled && ViewfinderModel.ShowsJoint(_view)); // not before the veil has gone
             if (_site != null && measures)
             {
                 DrawTextureRect(_joints, new Rect2(0, 0, imageW, h), false);
@@ -108,7 +109,7 @@ namespace HvGame.Ui
             {
                 DrawRect(new Rect2(imageW / 2 - 14, h / 2f - 14, 28, 28), UiTheme.Token("text", 0.8), false, 2); // spot meter
             }
-            var lines = !measures ? ViewfinderModel.SiteLines(_view, _site?.Veiled == true)
+            var lines = !measures ? ViewfinderModel.SiteLines(_view, veiled)
                 : _differences ? ViewfinderModel.Differences(_view, Measure) : ViewfinderModel.Lines(_view, Measure);
             if (lines.Any(l => l.Row))
             {

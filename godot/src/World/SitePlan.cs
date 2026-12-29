@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HvGame.Rules;
 using static HvGame.World.SiteDimensions;
 
@@ -373,6 +374,9 @@ namespace HvGame.World
             }
             return live;
         }
+
+        /// <summary>The solid parts that hide what is behind them: not the fence, whose mesh lets the view through.</summary>
+        public IEnumerable<Box> Opaque() => _parts.Where(p => p.Solid && p.Kind is not (SitePartKind.Fence or SitePartKind.Gate)).Select(p => p.Bounds);
 
         /// <summary>The footprints that stop the player (scene.js's background obstacles plus the fence).</summary>
         public IEnumerable<Box> Obstacles()

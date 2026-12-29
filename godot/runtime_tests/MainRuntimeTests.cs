@@ -125,6 +125,23 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public async Task AnotherOrderKeepsTheSeedThatWasTyped()
+        {
+            var main = AutoFree(await LoadMain())!;
+            var start = (StartScreen)main.Ui.PanelOf(Dialog.Start);
+            void Choose(string text) => RuntimeWorld.All<CheckBox>(start).First(b => b.Text == text).ButtonPressed = true;
+            start.Seed.Text = "7"; // not applied
+            Choose(StartModel.FreeLabel);
+            AssertThat(await RuntimeWorld.Until(() => main.World!.Run.Game.FreeOrder)).IsTrue();
+            AssertThat(main.World!.Run.Game.Seed).IsEqual(7);
+            AssertThat(await RuntimeWorld.Until(() => start.Seed.Text == "7")).IsTrue();
+            start.Seed.Text = "x"; // no seed: the run keeps its own
+            Choose(StartModel.GuidedLabel);
+            AssertThat(await RuntimeWorld.Until(() => !main.World!.Run.Game.FreeOrder)).IsTrue();
+            AssertThat(main.World!.Run.Game.Seed).IsEqual(7);
+        }
+
+        [TestCase]
         public async Task FreeChoiceIsAskedOnTheStartScreenAndHidesTheWay() // T-442
         {
             var main = AutoFree(await LoadMain())!;

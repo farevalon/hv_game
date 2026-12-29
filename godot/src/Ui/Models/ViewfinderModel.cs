@@ -4,7 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HvGame.Rules;
+using HvGame.Run;
 using HvGame.Stations;
+using HvGame.World;
 
 namespace HvGame.Ui
 {
@@ -58,28 +60,41 @@ namespace HvGame.Ui
         private static readonly byte[][] Iron =
             Enumerable.Range(0, 256).Select(i => Thermal.IronColour(i / 255.0).Select(c => (byte)c).ToArray()).ToArray();
 
-        /// <summary>What the viewfinder shows from <paramref name="camera"/>, or null unless the camera is in hand.</summary>
-        public static ViewfinderView? Of(Game game, IEnumerable<StationPlan?> stations, ViewfinderCamera camera)
+        /// <summary>
+        /// Rain falls that infrared does not get through (docs/safety-basis.md, "Weather and thermography"): the camera gives no reading of
+        /// a joint until the rain has stopped here (the pool's question at C12) or the storm has passed.
+        /// </summary>
+        public static bool Rains(Game game) =>
+            game.Weather is { } weather && !game.WeatherStopped && (HeatWeather.Of(weather.Id).Veil || game.StormActive);
+
+        /// <summary>
+        /// What the viewfinder shows from <paramref name="camera"/>, or null unless the camera is in hand. <paramref name="covered"/>: something
+        /// solid stands between the camera and a joint of the station (<see cref="RunPlan.Covers"/>), which then has no reading.
+        /// </summary>
+        public static ViewfinderView? Of(Game game, IEnumerable<StationPlan?> stations, ViewfinderCamera camera,
+            Func<StationPlan, (double X, double Y, double Z), (double X, double Y, double Z), bool>? covered = null)
         {
             if (game.Held != Tool)
             {
                 return null;
             }
-            var thermal = stations.Select(s => s?.Thermal).OfType<StationThermal>().ToList();
+            var measured = stations.OfType<StationPlan>().Where(s => s.Thermal != null).ToList();
+            var rains = Rains(game);
             var spots = new List<ViewfinderSpot>();
             StationThermal? source = null;
-            foreach (var station in thermal)
+            foreach (var plan in measured)
             {
+                var station = plan.Thermal!;
                 foreach (var spot in station.Spots)
                 {
-                    if (Project(spot.At, camera) is { } at)
+                    if (!rains && Project(spot.At, camera) is { } at && covered?.Invoke(plan, camera.Eye, spot.At) != true)
                     {
                         spots.Add(new ViewfinderSpot(spot.Label, at.U, at.V, Thermal.ViewfinderSpotRadius(at.Distance), spot.C));
                         source = station;
                     }
                 }
             }
-            var ambient = source?.AmbientC ?? thermal.FirstOrDefault()?.AmbientC ?? 20; // main.js:184
+            var ambient = source?.AmbientC ?? measured.FirstOrDefault()?.Thermal!.AmbientC ?? 20; // main.js:184
             return Thermal.ViewfinderViewFor(spots, ambient, source?.Saved ?? false);
         }
 
@@ -158,7 +173,7 @@ namespace HvGame.Ui
 
         /// <summary>
         /// The texts over the picture of the whole site (T-444): no temperature, no hottest place, and what such a picture cannot show;
-        /// <paramref name="veiled"/>: the falling rain hides everything.
+        /// <paramref name="veiled"/>: the falling rain hides everything, so there is no reading and nothing to point at.
         /// </summary>
         public static IReadOnlyList<ViewfinderLine> SiteLines(ViewfinderView view, bool veiled)
         {
@@ -167,11 +182,14 @@ namespace HvGame.Ui
             {
                 lines.Add(new ViewfinderLine("Heavy rain: no clear picture", 10, 54, 18, false, "text"));
             }
-            if (view.Saved)
+            else
             {
-                lines.Add(new ViewfinderLine("● Reading saved", 10, veiled ? 78 : 52, 17, false, "accent-current"));
+                if (view.Saved)
+                {
+                    lines.Add(new ViewfinderLine("● Reading saved", 10, 52, 17, false, "accent-current"));
+                }
+                lines.Add(new ViewfinderLine(view.Hint ?? "", 10, Height - 10, 15, false, "text"));
             }
-            lines.Add(new ViewfinderLine(view.Hint ?? "", 10, Height - 10, 15, false, "text"));
             lines.Add(new ViewfinderLine("hot", ImageWidth + 8, 20, 14, false, "text"));
             lines.Add(new ViewfinderLine("cold", ImageWidth + 8, Height - 12, 14, false, "text"));
             return lines;

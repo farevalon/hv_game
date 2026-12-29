@@ -331,7 +331,7 @@ Its own camera sees one layer (`HeatView.Layer`), on which every part has a twin
 ([Safety basis](safety-basis.md), "Values for the camera's picture of the whole site"), with a row per weather; a housing or live part without a row fails a test. `HeatScale` stretches the
 iron palette near the air temperature. The picture is for the eye only and gives nothing away: equal parts of the phases are equal, switching off changes nothing, a closed door shows its own surface, and no
 temperature is written. C06's reading and C12's joints keep the rules' values: with one of C12's joints in the image the whole picture takes the station's even scale, and `ViewfinderModel.Joints` lies over it.
-Heavy rain is a grey veil until the rain stops, except where the station's own reading is in the image. `--heat-views` with `--screenshot=` takes the pictures, `--benchmark --off=heat` measures the cost.
+While heavy rain falls, also a storm's, the picture is a grey veil and C12's joints have no reading (`ViewfinderModel.Rains`): it appears when the rain has stopped at the station. C06's picture on its IR window is the station's own, taken through the window with the door closed. A joint behind the transformer, the van or another station has no reading either (`RunPlan.Covers`). `--heat-views` with `--screenshot=` takes the pictures, `--benchmark --off=heat` measures the cost.
 
 **Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
 
