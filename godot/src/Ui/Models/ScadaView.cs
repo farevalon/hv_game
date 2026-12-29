@@ -110,6 +110,9 @@ namespace HvGame.Ui
     /// </summary>
     public sealed class ScadaView
     {
+        /// <summary>Opacity of an active alarm's row in the dark half of its blink: the words stay readable on the light card (4.5:1).</summary>
+        public const double DimAlpha = 0.8;
+
         /// <summary>The hint under the view.</summary>
         public const string Hint = "Live view of the kiosk screen (clocks paused) · Esc or E to close";
 

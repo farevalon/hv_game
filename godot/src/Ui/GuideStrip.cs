@@ -36,11 +36,7 @@ namespace HvGame.Ui
             AddChild(UiTheme.Label("GUIDE", UiTheme.FontSmall, "text-muted", false));
             foreach (var label in labels.Where(l => l.State != "hidden"))
             {
-                var badge = GuideBadge.Of(label.State);
-                var text = UiTheme.Label(label.Text, UiTheme.FontSmall, badge.Text, false);
-                text.AddThemeStyleboxOverride("normal",
-                    UiTheme.Box(badge.Fill, 1, UiTheme.SpaceS, badge.Ring, label.State == "current" ? 3 : 1));
-                AddChild(text);
+                AddChild(UiTheme.Chip(label.Text, label.State));
             }
         }
     }

@@ -57,6 +57,17 @@ namespace HvGame.GodotTests.Ui
             Assert.That(Pictograms.Svg("no_such_item", 56), Is.EqualTo(Pictograms.Svg(null, 56)));
         }
 
+        /// <summary>T-453: every shape has the dark outline, on the light tile, and the tile lies on the light cards.</summary>
+        [Test]
+        public void TheOutlineIsClearOnTheTileAndOnTheLightCards()
+        {
+            foreach (var ground in new[] { Palette.Icon["silver"], Palette.InPanel("field"), Palette.InPanel("tint"), Palette.InPanel("fill-info") })
+            {
+                Assert.That(Math.Max(Palette.Contrast(Palette.IconOutline, ground), Palette.Contrast(Palette.Icon["silver"], ground)),
+                    Is.GreaterThanOrEqualTo(3), ground);
+            }
+        }
+
         /// <summary>
         /// All pictures at the sizes of the cards and the status panel on a 1280 and a 1920 pixel wide screen, to look at:
         /// HVGAME_ICON_SHEET=/tmp/icons.svg dotnet test tests --filter ContactSheet
@@ -79,10 +90,10 @@ namespace HvGame.GodotTests.Ui
                 {
                     sheet.Append(Pictograms.Svg(items[n].Id, pixels, strike).Replace("<svg ", $"<svg x=\"{x + dx}\" y=\"{y + dy}\" "));
                 }
-                sheet.Append($"<text x=\"{x}\" y=\"{y + 160}\" font-family=\"sans-serif\" font-size=\"13\" fill=\"{Palette.Token("text")}\">{items[n].Label}</text>");
+                sheet.Append($"<text x=\"{x}\" y=\"{y + 160}\" font-family=\"sans-serif\" font-size=\"13\" fill=\"{Palette.InPanel("text")}\">{items[n].Label}</text>");
             }
             var (w, h) = (columns * wide + 10, (items.Count + columns - 1) / columns * high);
-            File.WriteAllText(file, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\"><rect width=\"{w}\" height=\"{h}\" fill=\"{Palette.Token("panel")}\"/>{sheet}</svg>");
+            File.WriteAllText(file, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\"><rect width=\"{w}\" height=\"{h}\" fill=\"{Palette.InPanel("field")}\"/>{sheet}</svg>");
         }
     }
 }

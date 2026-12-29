@@ -178,6 +178,40 @@ namespace HvGame.GodotTests
             Assert.That(flow.Report, Is.Not.Null);
         }
 
+        /// <summary>
+        /// T-453: the light panels add no flash to an electrocution. No dialog opens by itself, the message line comes or goes at
+        /// most once in any second (a flash needs both), and a panel is darker than the strobe.
+        /// </summary>
+        [Test]
+        public void ALightPanelAddsNoFlashToAnElectrocution([Values] bool afterAMessage)
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            flow.Start();
+            flow.Tick(afterAMessage ? 5.5 : 60); // the first message is about to go, or long gone
+            Assert.That(flow.MessageShown != null, Is.EqualTo(afterAMessage));
+            var part = new LivePart
+            {
+                Label = "busbar", Voltage = "hv24",
+                Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }),
+            };
+            var (shown, changes) = (flow.MessageShown != null, new List<double>());
+            game.Electrocute(part, game.Pool.Voltages["hv24"], 0, 0);
+            for (var t = 0.0; t < Game.DeathSeconds + 1; t += 1 / 60.0)
+            {
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
+                if (flow.MessageShown != null != shown)
+                {
+                    shown = !shown;
+                    changes.Add(t);
+                }
+                game.Update(1 / 60.0, 0, 0);
+                flow.Tick(1 / 60.0);
+            }
+            Assert.That(changes.Zip(changes.Skip(1), (a, b) => b - a), Is.All.GreaterThan(1));
+            Assert.That(Palette.Contrast("#000000", Palette.Light["panel"]), Is.LessThan(Palette.Contrast("#000000", Palette.FlashStrobe)));
+        }
+
         [Test]
         public void AfterARouteTimeOutTheReportWaitsForTheMessage()
         {

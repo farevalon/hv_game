@@ -46,7 +46,7 @@ namespace HvGame.Ui
             AnchorTop = (1 - heightShare) / 2;
             AnchorBottom = 1 - AnchorTop;
             OffsetLeft = OffsetRight = OffsetTop = OffsetBottom = 0;
-            AddThemeStyleboxOverride("panel", UiTheme.Box("panel", 1, UiTheme.SpaceL, "text-muted", 1));
+            AddThemeStyleboxOverride("panel", UiTheme.Box("panel", 1, UiTheme.SpaceL, "edge", 2));
             var column = _column;
             AddChild(column);
             Header.AddThemeConstantOverride("separation", UiTheme.SpaceM);
@@ -265,11 +265,16 @@ namespace HvGame.Ui
             columns.AddThemeConstantOverride("v_separation", UiTheme.SpaceM);
             Body.AddChild(columns);
             var left = Column(columns, 3); // most of the spare width: the options take one line each
-            left.AddChild(UiTheme.Bold(UiTheme.Label($"{StartModel.CasesHeading} ({model.Run})", UiTheme.FontBody, "accent-held")));
+            var run = new PanelContainer { Name = "Run" };
+            run.AddThemeStyleboxOverride("panel", UiTheme.Card("accent-current"));
+            var stations = UiTheme.Column(1);
+            stations.AddChild(UiTheme.Bold(UiTheme.Label($"{StartModel.CasesHeading} ({model.Run})", UiTheme.FontBody, "accent-current")));
             for (var i = 0; i < model.Cases.Count; i++)
             {
-                left.AddChild(UiTheme.Label(KeyedText.KeepUnits($"{i + 1}. {model.Cases[i]}")));
+                stations.AddChild(UiTheme.Label(KeyedText.KeepUnits($"{i + 1}. {model.Cases[i]}"), UiTheme.FontRead));
             }
+            run.AddChild(stations);
+            left.AddChild(run);
             var orders = new HFlowContainer { Name = "Order" };
             orders.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
             var order = new ButtonGroup();
@@ -285,18 +290,22 @@ namespace HvGame.Ui
             left.AddChild(orders);
             var seedRow = new HFlowContainer();
             seedRow.AddChild(UiTheme.Label("Seed", UiTheme.FontBody, "text", false));
-            Seed = new LineEdit { Text = model.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture), CustomMinimumSize = new Vector2(180, 44), MaxLength = 10 };
+            Seed = UiTheme.Field(new LineEdit
+            {
+                Text = model.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture), CustomMinimumSize = new Vector2(180, 44), MaxLength = 10,
+            });
             seedRow.AddChild(Seed);
             var use = UiTheme.Button("Use this seed");
             seedRow.AddChild(use);
             // Beside the seed: the options must fit above the fold (T-376).
             var emergency = UiTheme.Label(model.Emergency, UiTheme.FontSmall, "text-muted");
-            emergency.CustomMinimumSize = new Vector2(180, 0);
+            emergency.CustomMinimumSize = new Vector2(140, 0); // two lines, in the row of the seed
             emergency.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             emergency.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             seedRow.AddChild(emergency);
             left.AddChild(seedRow);
-            var error = UiTheme.Label("", UiTheme.FontSmall, "zone-vicinity");
+            var error = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall));
+            UiTheme.Style(error, "message--danger");
             error.Visible = false;
             left.AddChild(error);
             Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on), comfort);
@@ -369,6 +378,7 @@ namespace HvGame.Ui
             void Key(string text, Func<string> press)
             {
                 var button = UiTheme.Button(text);
+                button.CustomMinimumSize = new Vector2(44, 44);
                 button.Pressed += () => Seed.Text = press();
                 pad.AddChild(button);
             }
@@ -440,7 +450,7 @@ namespace HvGame.Ui
             FocusLine($"{InventoryModel.Title}  ·  {Wording.Of(InventoryModel.Hint)}", UiTheme.FontBody, "accent-held");
             foreach (var kind in new[] { InventoryModel.Ppe, InventoryModel.Tool })
             {
-                _captions[kind] = Title("", UiTheme.FontBody, "accent-current");
+                _captions[kind] = Title("", UiTheme.FontBody);
                 var grid = new GridContainer { Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
                 grid.AddThemeConstantOverride("v_separation", UiTheme.SpaceM);
@@ -465,7 +475,7 @@ namespace HvGame.Ui
     {
         private static readonly Vector2 Smallest = new Vector2(170, 140);
         private readonly PictogramView _icon = new PictogramView(56);
-        private readonly Label _mark = UiTheme.Label("", UiTheme.FontSmall);
+        private readonly Label _mark = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "text", false));
         private readonly Label _reason = UiTheme.Label("", UiTheme.FontSmall);
 
         /// <summary>For Godot only.</summary>
@@ -478,14 +488,14 @@ namespace HvGame.Ui
             TooltipText = card.Description;
             FocusMode = FocusModeEnum.All;
             SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            AddThemeStyleboxOverride("hover", UiTheme.Box("panel", 1, UiTheme.SpaceS, "accent-held", 3));
-            AddThemeStyleboxOverride("focus", UiTheme.Box("panel", 1, UiTheme.SpaceS, "accent-current", 3));
+            AddThemeStyleboxOverride("focus", UiTheme.Frame());
+            _mark.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, UiTheme.SpaceS);
             // A button does not grow with its children: follow the height of the texts (the reason takes several lines).
             column.MinimumSizeChanged += () => CustomMinimumSize =
                 new Vector2(Smallest.X, Math.Max(Smallest.Y, column.GetCombinedMinimumSize().Y + 2 * UiTheme.SpaceS));
-            foreach (var child in new Control[] { _icon, UiTheme.Label(card.Label, UiTheme.FontSmall), _mark, _reason })
+            foreach (var child in new Control[] { _icon, UiTheme.Bold(UiTheme.Label(card.Label, UiTheme.FontSmall)), _mark, _reason })
             {
                 child.MouseFilter = MouseFilterEnum.Ignore;
                 column.AddChild(child);
@@ -496,8 +506,13 @@ namespace HvGame.Ui
         /// <summary>Show the state of <paramref name="card"/>.</summary>
         public void Show(InventoryCard card)
         {
-            var border = card.Unsuitable ? "zone-live" : card.On ? "zone-safe" : "text-muted";
-            AddThemeStyleboxOverride("normal", UiTheme.Box("panel", 1, UiTheme.SpaceS, border, card.On || card.Unsuitable ? 3 : 1));
+            var border = card.Unsuitable ? "fill-danger" : card.On ? "fill-success" : "edge";
+            var width = card.On || card.Unsuitable ? 3 : 1;
+            AddThemeStyleboxOverride("normal", UiTheme.Box("field", 1, UiTheme.SpaceS, border, width));
+            foreach (var pointed in new[] { "hover", "pressed", "hover_pressed" }) // pressed too: Godot's own is dark
+            {
+                AddThemeStyleboxOverride(pointed, UiTheme.Box("tint", 1, UiTheme.SpaceS, "accent-held", width));
+            }
             _icon.Set(card.Id, card.Unsuitable);
             _mark.Text = card.Unsuitable ? card.Warning : card.State;
             UiTheme.Style(_mark, card.Unsuitable ? "inventory--unsuitable" : card.On ? "inventory--on" : "inventory--off");
@@ -538,7 +553,7 @@ namespace HvGame.Ui
             if (model.Answered)
             {
                 var feedback = Line(KeyedText.KeepUnits(model.Feedback));
-                UiTheme.Style(feedback, model.FeedbackClass, 1);
+                UiTheme.Style(feedback, model.FeedbackClass, roomy: true);
                 var go = UiTheme.Button("Continue", primary: true);
                 go.Pressed += () => Continued?.Invoke();
                 Actions(go);
@@ -562,14 +577,16 @@ namespace HvGame.Ui
         public AnswerRow(QuestionOption option)
         {
             FocusMode = FocusModeEnum.All;
-            // Pointed at: a blue frame. Focus (Tab): a thicker yellow one. Pressed: filled.
-            AddThemeStyleboxOverride("normal", UiTheme.Box("panel", 1, UiTheme.SpaceM, "text-muted", 1));
-            AddThemeStyleboxOverride("hover", UiTheme.Box("panel", 1, UiTheme.SpaceM, "accent-held", 2));
-            AddThemeStyleboxOverride("pressed", UiTheme.Box("fill-info", 1, UiTheme.SpaceM, "accent-held", 2));
-            AddThemeStyleboxOverride("focus", UiTheme.Box("panel", 0, UiTheme.SpaceM, "accent-current", 3));
+            // Pointed at: pale blue. Focus (Tab): a thick dark frame.
+            AddThemeStyleboxOverride("normal", UiTheme.Box("field", 1, UiTheme.SpaceM, "edge", 2));
+            foreach (var pointed in new[] { "hover", "pressed", "hover_pressed" })
+            {
+                AddThemeStyleboxOverride(pointed, UiTheme.Box("tint", 1, UiTheme.SpaceM, "accent-held", 2));
+            }
+            AddThemeStyleboxOverride("focus", UiTheme.Frame());
             var style = Palette.StyleOf(option.State.Length > 0 ? "question-option--" + option.State : null);
             AddThemeStyleboxOverride("disabled",
-                UiTheme.Box(style.Fill ?? "panel", 1, UiTheme.SpaceM, style.Fill == null ? "text-muted" : "text", style.Fill == null ? 1 : 2));
+                UiTheme.Box(style.Fill ?? "panel", 1, UiTheme.SpaceM, style.Fill == null ? "edge" : "text", 2));
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             row.AddThemeConstantOverride("separation", UiTheme.SpaceM);
             row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.Minsize, UiTheme.SpaceM);
@@ -653,7 +670,7 @@ namespace HvGame.Ui
             }
             foreach (var row in _blinking)
             {
-                row.Modulate = new Color(1, 1, 1, blinkOn ? 1 : 0.45f);
+                row.Modulate = new Color(1, 1, 1, blinkOn ? 1 : (float)ScadaView.DimAlpha);
             }
         }
 
@@ -668,7 +685,7 @@ namespace HvGame.Ui
                 var line = new HBoxContainer();
                 line.AddChild(new Control { CustomMinimumSize = new Vector2(24 * row.Depth, 1) });
                 var swatch = UiTheme.Label(row.Voltage, UiTheme.FontSmall, "text", false);
-                UiTheme.Style(swatch, row.SwatchClass, 1);
+                UiTheme.Style(swatch, row.SwatchClass);
                 swatch.CustomMinimumSize = new Vector2(70, 0);
                 line.AddChild(swatch);
                 var text = UiTheme.Label(row.Text, UiTheme.FontSmall);
@@ -684,7 +701,7 @@ namespace HvGame.Ui
             foreach (var alarm in view.Alarms)
             {
                 var row = new HBoxContainer();
-                var bar = new ColorRect { Color = UiTheme.Token(Palette.StyleOf(alarm.ClassName).Fill ?? "text-muted"), CustomMinimumSize = new Vector2(6, 0) };
+                var bar = new ColorRect { Color = UiTheme.Ink(Palette.StyleOf(alarm.ClassName).Fill ?? "text-muted"), CustomMinimumSize = new Vector2(6, 0) };
                 row.AddChild(bar);
                 var text = UiTheme.Label($"{alarm.Head}  {alarm.Text}", UiTheme.FontSmall);
                 text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -723,7 +740,7 @@ namespace HvGame.Ui
             Clear();
             InHeader(UiTheme.Bold(UiTheme.Label(KeyedText.KeepUnits(model.Title), UiTheme.FontLead)));
             var score = UiTheme.Bold(UiTheme.Label(model.Score, UiTheme.FontTitle));
-            UiTheme.Style(score, model.Outage ? "report-verdict--failed" : null, 1);
+            UiTheme.Style(score, model.Outage ? "report-verdict--failed" : null);
             InHeader(score);
             if (model.Events.Count == 1 && model.Events[0] == SummaryModel.NoMistakes)
             {
@@ -741,6 +758,28 @@ namespace HvGame.Ui
             Actions(go);
             Visible = true;
             UiTheme.FocusSoon(go);
+        }
+    }
+
+    /// <summary>A table with a thin line under every row.</summary>
+    public partial class LinedGrid : GridContainer
+    {
+        /// <summary>The empty table; its lines follow the layout.</summary>
+        public LinedGrid() => SortChildren += QueueRedraw;
+
+        public override void _Draw()
+        {
+            var gap = GetThemeConstant("v_separation");
+            for (var first = 0; first < GetChildCount(); first += Columns)
+            {
+                var end = 0f;
+                for (var i = first; i < Math.Min(first + Columns, GetChildCount()); i++)
+                {
+                    end = Math.Max(end, GetChild<Control>(i).GetRect().End.Y);
+                }
+                var y = Mathf.Round(end + gap / 2f);
+                DrawRect(new Rect2(0, y, Size.X, 1), UiTheme.Ink("raised"));
+            }
         }
     }
 
@@ -763,11 +802,11 @@ namespace HvGame.Ui
             // Not a button: a second Enter on "See the final report" must not restart the route.
             FocusLine(model.Title, UiTheme.FontTitle);
             var verdict = Title(model.Verdict, UiTheme.FontLead);
-            UiTheme.Style(verdict, model.Report.Passed && !model.Report.GameOver && !model.Report.TimeUp ? "report-verdict--passed" : "report-verdict--failed", 1);
+            UiTheme.Style(verdict, model.Report.Passed && !model.Report.GameOver && !model.Report.TimeUp ? "report-verdict--passed" : "report-verdict--failed", roomy: true);
             Line($"Score {model.Score} · Lives {model.Lives} · Completed {model.Completed}");
             // The two text columns share the width the numbers leave: a wrapping label has no width of its own, so
             // without the expand flag its column is only as wide as its heading.
-            var grid = new GridContainer { Name = "Rows", Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            var grid = new LinedGrid { Name = "Rows", Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
             grid.AddThemeConstantOverride("v_separation", UiTheme.SpaceM);
             foreach (var head in new[] { "Station", "Points", "Mistakes", "Recommendation" })
@@ -779,7 +818,7 @@ namespace HvGame.Ui
                 var title = UiTheme.Label(row.Title, UiTheme.FontSmall);
                 var points = UiTheme.Label(row.Points, UiTheme.FontSmall, "text", false);
                 var mistakes = UiTheme.Label(row.Mistakes.ToString(System.Globalization.CultureInfo.InvariantCulture), UiTheme.FontSmall, "text", false);
-                var recommendation = UiTheme.Label(row.Recommendation, UiTheme.FontSmall, "text-muted");
+                var recommendation = UiTheme.Label(row.Recommendation, UiTheme.FontSmall);
                 title.SizeFlagsHorizontal = recommendation.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 foreach (var cell in new[] { title, points, mistakes, recommendation })
                 {

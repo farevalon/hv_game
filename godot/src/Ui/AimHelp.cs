@@ -13,6 +13,8 @@ namespace HvGame.Ui
     {
         private const float MostWidth = 560; // of the prompt; longer texts wrap
 
+        private const int Bar = 8; // on the left of an action's prompt, px
+
         private bool _alone;
         private readonly KeyLine _prompt = new KeyLine(UiTheme.FontBody + 1, true);
 
@@ -60,10 +62,15 @@ namespace HvGame.Ui
             Current = model;
             Box.Visible = model.Active;
             _prompt.Show(KeyedText.Of(model.Prompt));
-            // A frame as well as the fill, so colour is not the only sign of an action to take now.
+            // A bar as well as the fill, so colour is not the only sign of an action to take now.
             var style = Palette.StyleOf(model.ClassName);
-            Box.AddThemeStyleboxOverride("panel",
-                UiTheme.Box(style.Fill ?? "panel", Palette.FillAlpha, UiTheme.SpaceM, model.Emphasised ? "text" : null, 2));
+            var box = UiTheme.Box(style.Fill ?? "panel", 1, UiTheme.SpaceM, Palette.EdgeOf(style), 2);
+            if (model.Emphasised)
+            {
+                box.BorderWidthLeft = Bar;
+                box.ContentMarginLeft = Bar + UiTheme.SpaceM;
+            }
+            Box.AddThemeStyleboxOverride("panel", box);
             Fit();
             QueueRedraw();
         }
@@ -91,7 +98,7 @@ namespace HvGame.Ui
         {
             if (IsInsideTree())
             {
-                _prompt.Fit(Mathf.Min(MostWidth, _alone ? Size.X : Size.X / 2 - UiTheme.SpaceL) - 2 * UiTheme.SpaceM);
+                _prompt.Fit(Mathf.Min(MostWidth, _alone ? Size.X : Size.X / 2 - UiTheme.SpaceL) - 2 * UiTheme.SpaceM - Bar);
             }
         }
     }

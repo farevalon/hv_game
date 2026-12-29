@@ -19,6 +19,8 @@ namespace HvGame.Ui
 
         private const float AboveMessages = 130;
 
+        private const float Frame = 5; // of the panels' light gray, around the dark picture (T-453)
+
         /// <summary>The viewfinder fills its parent: the headset shows it at the camera in the hand.</summary>
         public bool Alone { get; set; }
 
@@ -33,6 +35,11 @@ namespace HvGame.Ui
             Name = "Viewfinder";
             MouseFilter = MouseFilterEnum.Ignore;
             Visible = false;
+            var frame = new Panel { Name = "Frame", MouseFilter = MouseFilterEnum.Ignore };
+            frame.AddThemeStyleboxOverride("panel", UiTheme.Frame("panel", (int)Frame));
+            frame.SetAnchorsPreset(LayoutPreset.FullRect);
+            (frame.OffsetLeft, frame.OffsetTop, frame.OffsetRight, frame.OffsetBottom) = (-Frame, -Frame, Frame, Frame);
+            AddChild(frame);
         }
 
         /// <summary>Shows <paramref name="view"/>, or hides the viewfinder for null; <paramref name="differences"/>: without temperatures (<see cref="ViewfinderModel.OnlyDifferences"/>).</summary>
@@ -46,9 +53,9 @@ namespace HvGame.Ui
                 return;
             }
             var parent = GetParentAreaSize();
-            var height = Math.Max(1, Alone ? parent.Y : parent.Y * HeightShare);
+            var height = Math.Max(1, Alone ? parent.Y - 2 * Frame : parent.Y * HeightShare);
             Size = new Vector2(height * ViewfinderModel.Width / ViewfinderModel.Height, height);
-            Position = Alone ? Vector2.Zero : new Vector2(parent.X - Size.X - UiTheme.SpaceM, Math.Max(0, parent.Y - AboveMessages - height));
+            Position = Alone ? (parent - Size) / 2 : new Vector2(parent.X - Size.X - UiTheme.SpaceM - Frame, Math.Max(Frame, parent.Y - AboveMessages - height));
             var (w, h) = ViewfinderModel.Cells;
             var image = Image.CreateFromData(w, h, false, Image.Format.Rgb8, ViewfinderModel.HeatMap(view));
             if (_heat == null)
