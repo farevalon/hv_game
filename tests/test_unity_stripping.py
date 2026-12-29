@@ -286,6 +286,7 @@ OWN_MATERIALS = {
     "AshFilm": "AshFilm",
     "SnowFilm": "SnowFilm",
     "LandCover": "LandCover",
+    "Shimmer": "Shimmer",
     "Heat": "Heat",
     "HeatSeeThrough": "HeatSeeThrough",
 }
@@ -453,8 +454,8 @@ def test_the_tests_name_the_games_quality_level() -> None:
             assert re.search(r"^namespace HvGame\.Game\b", code, re.M) or "using QualityLevel = " in code, file.name
 
 
-# T-471: the shaders of snow and ash repeat numbers of the plans, which `dotnet test rules` compares with version 3's.
-def test_the_snow_shaders_have_the_numbers_of_their_plans() -> None:
+# T-471: the shaders of snow, ash and hot air repeat numbers of the plans, which `dotnet test rules` compares with version 3's.
+def test_the_weather_shaders_have_the_numbers_of_their_plans() -> None:
     def numbers(path: Path, names: dict[str, str], pattern: str) -> dict[str, float]:
         text = path.read_text(encoding="utf-8")
         found = {}
@@ -476,8 +477,18 @@ def test_the_snow_shaders_have_the_numbers_of_their_plans() -> None:
         "rim to": ("RimToM", "HANGS_TO_M"),
     }
     land = {"large": ("LargeM", "LARGE_M"), "small": ("SmallM", "SMALL_M"), "wide": ("WideM", "WIDE_M")}
+    air = {
+        "layer": ("LayerM", "LAYER_M"),
+        "near": ("NearM", "NEAR_M"),
+        "far": ("FarM", "FAR_M"),
+        "from": ("FromM", "FROM_M"),
+        "full": ("FullM", "FULL_M"),
+        "ground": ("GroundM", "GROUND_M"),
+        "side": ("SideShare", "SIDE_SHARE"),
+    }
     data, shaders = ASSETS / "Scripts" / "SceneData", ASSETS / "Shaders"
-    for code, shader, both in (("SnowPlan", "SnowFilm", snow), ("GroundLook", "LandCover", land)):
+    plans = (("SnowPlan", "SnowFilm", snow), ("GroundLook", "LandCover", land), ("HeatShimmer", "Shimmer", air))
+    for code, shader, both in plans:
         assert numbers(data / f"{code}.cs", {k: v[0] for k, v in both.items()}, in_code) == numbers(
             shaders / f"{shader}.shader", {k: v[1] for k, v in both.items()}, in_shader
         )

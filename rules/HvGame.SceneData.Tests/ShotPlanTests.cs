@@ -48,6 +48,15 @@ namespace HvGame.SceneData.Tests
             Assert.That(ShotPlan.Of(Plan(0, "haze")).Select(s => s.Fall), Is.All.Null);
         }
 
+        /// <summary>T-471: the shimmering air, and the same view without it.</summary>
+        [Test]
+        public void TheShimmerIsSeenWithAndWithout()
+        {
+            var shots = ShotPlan.Of(Plan(0, Atmosphere.HeatId));
+            Assert.That(shots.Skip(shots.Count - 2).Select(s => (s.Name, s.Shimmer)), Is.EqualTo(new[] { ("shimmer", true), ("shimmer-off", false) }));
+            Assert.That(shots.Count(s => !s.Shimmer), Is.EqualTo(1));
+        }
+
         /// <summary>T-471: what carries snow and what stays bare, and a station before and after it was cleaned.</summary>
         [Test]
         public void TheSnowIsSeenInVersion3sViews()
@@ -58,7 +67,7 @@ namespace HvGame.SceneData.Tests
 
         /// <summary>The player stands free and safe at every view, so no picture shows a warning, a fall or a body in a wall.</summary>
         [Test]
-        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId, Atmosphere.SnowId)] string? weather)
+        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId, Atmosphere.SnowId, Atmosphere.HeatId)] string? weather)
         {
             var plan = Plan(start, weather);
             var mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { Obstacles = plan.Scene!.Obstacles() };

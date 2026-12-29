@@ -9,6 +9,7 @@ using HvGame.Rules;
 using HvGame.SceneData;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using QualityLevel = HvGame.Game.QualityLevel;
 
 namespace HvGame.Tests
@@ -25,7 +26,7 @@ namespace HvGame.Tests
         private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
 
         internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display", "HvGame/Volcano",
-            "HvGame/Heat", "HvGame/HeatSeeThrough", "HvGame/AshFilm", "HvGame/SnowFilm", "HvGame/LandCover", "HvGame/Eruption" };
+            "HvGame/Heat", "HvGame/HeatSeeThrough", "HvGame/AshFilm", "HvGame/SnowFilm", "HvGame/LandCover", "HvGame/Shimmer", "HvGame/Eruption" };
 
         private GameObject? _root;
 
@@ -167,7 +168,7 @@ namespace HvGame.Tests
         [Test]
         public void TheGamesOwnShadersCompile()
         {
-            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Eruption", "AshFilm", "SnowFilm", "LandCover", "Heat", "HeatSeeThrough" })
+            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Eruption", "AshFilm", "SnowFilm", "LandCover", "Shimmer", "Heat", "HeatSeeThrough" })
             {
                 var shader = Resources.Load<Material>($"Scene/{name}").shader;
                 StringAssert.StartsWith("HvGame/", shader.name);
@@ -289,6 +290,34 @@ namespace HvGame.Tests
             plan.Game.WeatherStoppedAt.Add(asked);
             film.Step((float)AshPlan.WipeS);
             Assert.AreEqual(0, view.Heat.SnowOn(asked), "the camera sees the housing's own temperature again");
+        }
+
+        /// <summary>T-471: the hot air shimmers only with its quality and without "Reduce flashing", and asks the camera for its copies only then.</summary>
+        [Test]
+        public void HotAirShimmersAndCanBeOff()
+        {
+            Assert.IsNull(Build(0, "haze").View.Shimmer);
+            UnityEngine.Object.DestroyImmediate(_root);
+            var shimmer = Build(0, Atmosphere.HeatId).View.Shimmer!;
+            var eye = new GameObject("Eye").AddComponent<Camera>();
+            eye.transform.SetParent(_root!.transform, false);
+            var data = eye.GetUniversalAdditionalCameraData();
+            var level = GraphicsQuality.Default;
+            try
+            {
+                foreach (var (quality, reduced, shown) in new[] { (QualityLevel.High, false, true), (QualityLevel.High, true, false), (QualityLevel.Medium, false, true), (QualityLevel.Low, false, false) })
+                {
+                    SceneQuality.Use(quality);
+                    shimmer.Show(0.1f, eye, reduced);
+                    Assert.AreEqual(shown, shimmer.Visible, $"{quality} {reduced}");
+                    var asked = shown ? CameraOverrideOption.On : CameraOverrideOption.UsePipelineSettings;
+                    Assert.AreEqual((asked, asked), (data.requiresColorOption, data.requiresDepthOption));
+                }
+            }
+            finally
+            {
+                SceneQuality.Use(level);
+            }
         }
 
         /// <summary>T-450: far away, near with lightning, in the van and half an hour later. The numbers are compared with version 3 in <c>dotnet test rules</c>.</summary>

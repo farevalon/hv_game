@@ -61,6 +61,9 @@ namespace HvGame.Game
         /// <summary>The film of volcanic ash or the snow on the equipment, or null in a run without either.</summary>
         internal WeatherFilm? Film { get; private set; }
 
+        /// <summary>The shimmering air, or null in a weather without it.</summary>
+        internal ShimmerView? Shimmer { get; private set; }
+
         /// <summary>The thunderstorm with the van, or null in a run without one.</summary>
         public StormView? Storm { get; private set; }
 
@@ -124,6 +127,12 @@ namespace HvGame.Game
                     Film.Shown = on;
                     Land.Covered = on;
                     Set(_ground.Drawn, on);
+                    break;
+                case "shimmer":
+                    if (Shimmer != null)
+                    {
+                        Shimmer.Shown = on;
+                    }
                     break;
                 case "storm":
                     Set(Storm != null ? Storm.gameObject : null, on);
@@ -204,6 +213,7 @@ namespace HvGame.Game
             {
                 Heat.SnowOn = snow.On;
             }
+            Shimmer = ShimmerView.Build(air, run.File.Layout.AreaM / 2, _looks, transform);
             Falling = FallingView.Build(this, storm ? SceneData.Atmosphere.Storm("near", run.File.Light) : air, roof, _looks, transform, storm);
             if (run.Game.Shelter is { } shelter)
             {

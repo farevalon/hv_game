@@ -41,6 +41,9 @@ namespace HvGame.Game
         /// <summary>The asset of the snow or ash on what lies outside the fence.</summary>
         public const string LandCoverResource = "Scene/LandCover";
 
+        /// <summary>The shimmering air in extreme heat (T-471).</summary>
+        public const string ShimmerResource = "Scene/Shimmer";
+
         /// <summary>The asset of the lines of lightning between clouds.</summary>
         public const string LightningResource = "Scene/Lightning";
 

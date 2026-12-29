@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null, bool shimmer = true)
         {
             Name = name;
             X = x;
@@ -35,6 +35,7 @@ namespace HvGame.Game
             First = first;
             Free = free;
             Worker = worker;
+            Shimmer = shimmer;
             (Heat, Alarm, Fov, Storm, Fall) = (heat, alarm, fov, storm, fall);
         }
 
@@ -70,6 +71,9 @@ namespace HvGame.Game
         /// plays, else <c>""</c>; or null.
         /// </summary>
         public string? Fall { get; }
+
+        /// <summary>False: without the shimmering air of extreme heat, to compare.</summary>
+        public bool Shimmer { get; }
 
         /// <summary>First person, else third.</summary>
         public bool First { get; }
@@ -158,6 +162,15 @@ namespace HvGame.Game
             if (plan.Game.Weather?.Id == Atmosphere.AshId)
             {
                 shots.AddRange(InAsh(plan));
+            }
+            if (plan.Game.Weather?.Id == Atmosphere.HeatId)
+            {
+                // T-471: over the length of the site, low; the next one without it. Version 3's views of the same names.
+                var first = AtStation("", run.Stations[0], false);
+                foreach (var on in new[] { true, false })
+                {
+                    shots.Add(new Shot(on ? "shimmer" : "shimmer-off", first.X, first.Z, first.Yaw, first.LookDown, free: (new Point3(spawn.X, 1.7, spawn.Z - 1), new Point3(-6, 0.3, -14)), fov: 30, shimmer: on));
+                }
             }
             if (plan.Game.Weather?.Id == Atmosphere.SnowId)
             {

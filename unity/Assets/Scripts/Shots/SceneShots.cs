@@ -101,6 +101,7 @@ namespace HvGame.Game
                 Dress(runner.Game!, view, shot);
                 Move(ui, runner.Scene, shot.Storm);
                 Settle(runner.Game!, runner.Scene, shot.Fall);
+                runner.Scene.Draw("shimmer", shot.Shimmer);
                 var ready = Time.time + (shot.Alarm ? AlarmSeconds : shot.Storm != null ? LampSeconds : shot.Worker != null ? ToolSeconds : 0);
                 runner.Scene.Effects.Emergency.Overheats = shot.Alarm;
                 for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
