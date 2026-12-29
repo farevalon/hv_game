@@ -229,7 +229,7 @@ on live parts. **Medium** (judgement from the rules above)
   retighten to torque, re-scan under load". Tightening live, opening the disconnector under load or
   approaching closer fails the step.
 
-### Surface temperatures of equipment in normal service
+### Surface temperatures of equipment in normal service (C06, C12)
 
 Basis for the thermographic camera's picture of everything in view (T-443). It describes healthy equipment, not a
 finding. "Rise" is kelvin above the air temperature. "Read" means we read the text or the table, "extract" means only a
@@ -287,7 +287,7 @@ values for a whole substation, so most typical values below are **estimates**.
   10 W/m²K), so close to air temperature after 1 to 1.5 hours, sooner in wind. Cables and closed panels: one to several
   hours. **Low** (estimate)
 
-### What a thermographic picture must not teach
+### What a thermographic picture must not teach (C06, C12)
 
 | Wrong idea | Fact | Source | In the game's picture |
 |---|---|---|---|
@@ -302,7 +302,7 @@ values for a whole substation, so most typical values below are **estimates**.
   healthy value until the station's own reading takes over. **High** (game rule, not a source)
 - No reading in the picture allows anyone to go closer. The distances of section 1 stay. **High**
 
-### Values for the camera's picture of the whole site
+### Values for the camera's picture of the whole site (C06, C12)
 
 Rise over the air temperature at about **60 % load**, dry and calm, without strong sun. "Look": **even** = high
 emissivity (about 0.9), show the full rise; **dull** = weathered metal (about 0.6 to 0.8), show about 0.7 of the rise; **shiny** =
