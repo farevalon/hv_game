@@ -32,15 +32,31 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
-### Windows build of Godot 3.0.1 in the repository
+### Light gray panels in the Godot game (T-453)
 
-- `builds/v3.0.1/`: double-click `Play HV Safety Trainer v3.cmd`. It is the build that CI tested for #100; 3.0.0 stays unchanged in `builds/v3.0.0/`.
+- T-453: all panels are light gray with dark text, with the same colours as the Unity desktop game (T-447): task panel, status, messages, prompt, question, inventory, summary,
+  report, pause and start screen, on the desktop and in a headset. A state is a filled tag with its symbol and word, the current step is marked in yellow, the focus is a thick dark
+  frame. The SCADA diagram and the camera's picture stay dark in a light frame. A test measures the contrast of every colour.
 
-**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** usage line follows.
+
+### Weather and a free choice of the station in the Godot game (T-434, T-442)
+
+- T-434: each weather can be seen: milky haze, heavy rain with splashes and puddles, the dark front of a storm that has passed over wet ground, a hot day with a dusty horizon and dry
+  grass, and snow on the open ground with cleared walkways and working places. Rain and snow stop when the work may go on and come back at the next station. The start screen has
+  "Weather: random" and the six kinds; a choice holds until you close the game, and `--weather=<id>` does the same for scripted runs. The rules' weather texts and questions show in all
+  panels. Sounds, snow on equipment and shimmering air follow.
+- T-434, after the first pictures: puddles mirror the sky and have a lighter edge instead of looking like holes; dusty trees and pale gravel in the heat instead of yellow ones; more and
+  thinner streaks of rain; the task panel names the weather once and shows a long advice in short (the pause screen shows all of it).
+- T-451: a volcano on the horizon behind the 110 kV towers, with snow, forest and a dark crater. It is quiet, far away, and changes nothing in the substation. Its eruption (glowing crater, lava streams
+  that end high on the cone, a small fountain, a tall column of ash) is prepared for a later weather "volcanic ash"; its glow is soft, and steady without a fountain with "Reduce flashing".
+- T-442: "Guided route" or "Free choice of station" on the start screen. In free choice the yellow line and the markers show only with Guide me.
+
+**Claude Code usage:** usage line follows.
 
 ### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440)
 
-No version shows a weather or offers the free order yet: the pictures and sounds follow with T-434 (Godot) and T-435 (Unity). In the browser two changes show: the Guide-me markers of T-440, and the text of T-438 that says at another station which one is current.
+The Godot game shows them (T-434, T-442, above); Unity follows with T-435. In the browser two changes show: the Guide-me markers of T-440, and the text of T-438 that says at another station which one is current.
 
 - T-432: a researched section on weather and outdoor work in the safety basis, with sources and confidence levels, and the design in `docs/weather.md`.
 - T-433: one weather per run, drawn from the seed: normal, haze, heavy rain, after a thunderstorm, extreme heat or snow. The cases and the emergency of every known seed stay the
@@ -53,6 +69,12 @@ No version shows a weather or offers the free order yet: the pictures and sounds
 - T-440: the kiosk's Guide-me marker is "!" and has no number any more. Until now the stations after the emergency moved up by one on the markers, but not in the task panel and the messages.
 
 **Claude Code usage:** usage line follows.
+
+### Windows build of Godot 3.0.1 in the repository
+
+- `builds/v3.0.1/`: double-click `Play HV Safety Trainer v3.cmd`. It is the build that CI tested for #100; 3.0.0 stays unchanged in `builds/v3.0.0/`.
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Godot desktop 3.0.1: the transformer shows electrocution by vicinity, calmer lights, remote desktop (T-428, T-430, T-431, T-436) ([#100](https://github.com/farevalon/hv_game/pull/100))
 

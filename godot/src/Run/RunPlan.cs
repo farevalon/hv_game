@@ -66,11 +66,14 @@ namespace HvGame.Run
         /// </summary>
         public event Action<int, IReadOnlyList<StationEffect>>? EffectApplied;
 
-        /// <summary>The run of <paramref name="seed"/> in <paramref name="release"/> (null = the whole pool).</summary>
-        public static RunPlan ForSeed(Pool pool, long seed, string? release = null)
+        /// <summary>
+        /// The run of <paramref name="seed"/> in <paramref name="release"/> (null = the whole pool), with a
+        /// <paramref name="weather"/> and the stations in <paramref name="freeOrder"/> if asked for.
+        /// </summary>
+        public static RunPlan ForSeed(Pool pool, long seed, string? release = null, Weather? weather = null, bool freeOrder = false)
         {
             var (cases, emergency) = Selection.SelectRun(pool, seed, release);
-            return For(pool, cases, emergency, seed);
+            return For(pool, cases, emergency, seed, weather, freeOrder);
         }
 
         /// <summary>The plan for <paramref name="cases"/> (route order) and <paramref name="emergency"/>.</summary>

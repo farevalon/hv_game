@@ -30,7 +30,7 @@ namespace HvGame.Ui
             (OffsetLeft, OffsetRight, OffsetTop, OffsetBottom) = (-HudPanel.Width, -UiTheme.SpaceM, -UiTheme.SpaceM, -UiTheme.SpaceM);
             GrowVertical = GrowDirection.Begin;
             MouseFilter = MouseFilterEnum.Ignore;
-            AddThemeStyleboxOverride("panel", UiTheme.Box("panel"));
+            AddThemeStyleboxOverride("panel", UiTheme.Panel());
             _slots.AddThemeConstantOverride("h_separation", UiTheme.SpaceS);
             _slots.AddThemeConstantOverride("v_separation", UiTheme.SpaceS);
             var column = UiTheme.Column(UiTheme.SpaceS);
@@ -58,8 +58,8 @@ namespace HvGame.Ui
             for (var i = 0; i < tools.Count; i++) // never made anew while pointed at: a new box has no place before the next layout
             {
                 var (held, pointed) = (tools[i] == game.Held, i + 1 == aimed);
-                _boxes[i].AddThemeStyleboxOverride("panel", UiTheme.Box(held ? "fill-info" : "panel", 1, 3,
-                    pointed ? "accent-current" : held ? "accent-held" : "text-muted", pointed || held ? 3 : 1));
+                _boxes[i].AddThemeStyleboxOverride("panel", UiTheme.Box(held ? "fill-info" : "field", 1, 3,
+                    pointed ? "text" : held ? "fill-info" : "edge", pointed || held ? 3 : 1));
             }
         }
 

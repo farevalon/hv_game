@@ -29,9 +29,20 @@ namespace HvGame.Ui
         private static readonly Dictionary<string, GuideBadge> States = new Dictionary<string, GuideBadge>
         {
             ["current"] = new GuideBadge("accent-current", "text", "panel", 1),
+            ["next"] = new GuideBadge("accent-current", "text", "panel", 1), // free choice: the suggested station
             ["done"] = new GuideBadge("fill-success", "zone-safe", "text", 0.92),
             ["missed"] = new GuideBadge("fill-danger", "zone-live", "text", 0.92),
             ["todo"] = new GuideBadge("panel", "zone-none", "text", 0.55),
+        };
+
+        // The same states on a light gray panel (T-453), with tokens of Palette.Light: a dark ring instead of a white one.
+        private static readonly Dictionary<string, GuideBadge> OnLight = new Dictionary<string, GuideBadge>
+        {
+            ["current"] = new GuideBadge("mark-current", "text", "text", 1),
+            ["next"] = new GuideBadge("mark-current", "text", "text", 1),
+            ["done"] = new GuideBadge("fill-success", "fill-success", "on-fill", 1),
+            ["missed"] = new GuideBadge("fill-danger", "fill-danger", "on-fill", 1),
+            ["todo"] = new GuideBadge("field", "edge", "text", 1),
         };
 
         private GuideBadge(string fill, string ring, string text, double opacity)
@@ -54,8 +65,11 @@ namespace HvGame.Ui
         /// <summary>Opacity of the whole marker.</summary>
         public double Opacity { get; }
 
-        /// <summary>The badge of a label's state ("current", "done", "missed", else "todo").</summary>
+        /// <summary>The badge of a label's state ("current", "next", "done", "missed", else "todo").</summary>
         public static GuideBadge Of(string state) => States.TryGetValue(state, out var badge) ? badge : States["todo"];
+
+        /// <summary>The badge as a number in a panel, in <see cref="Palette.Light"/>'s tokens.</summary>
+        public static GuideBadge OnPanel(string state) => OnLight.TryGetValue(state, out var badge) ? badge : OnLight["todo"];
 
         /// <summary>True if the state's sign (tick, cross) is part of the picture, so no text goes on top.</summary>
         public static bool Drawn(string state) => state is "done" or "missed";

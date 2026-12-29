@@ -104,6 +104,11 @@ jobs:
           for seed in 1 28; do
             uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --release= --seed=$seed --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-pool-$seed"
           done
+      # T-434, T-442: a wet day in free choice (seed 8 draws heavy rain), and snow on the guided route.
+      - name: Play-through headless with a weather and free choice
+        run: |
+          uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --seed=8 --weather=heavy_rain --order=free --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-rain-free"
+          uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --seed=7 --weather=snow --order=guided --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-snow"
       - name: UI smoke headless (every panel, flash and sound; T-299, T-300)
         shell: bash # with pipefail: tee does not hide the exit code
         run: |
@@ -162,6 +167,24 @@ jobs:
           test -s godot/build/screenshots/pool-20-connect-C10.png
           test -s godot/build/screenshots/pool-4-connect-C12-back.png
           uv run python scripts/godot.py exit-log --runs 6 godot/build/screenshots/log-pool.txt
+      # T-434: the same view of the site and of the first station in each weather. A shader that does not compile is an ERROR line.
+      - name: Screenshots of every weather
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p godot/build/screenshots
+          for weather in normal haze heavy_rain thunderstorm extreme_heat snow; do
+            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+              -- --seed=42 --weather=$weather --volcano-view --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/weather-$weather.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
+            test -s "godot/build/screenshots/weather-$weather-station.png"
+            test -s "godot/build/screenshots/weather-$weather-volcano.png" # T-451
+          done
+          # The eruption of the later weather "volcanic ash" (T-456).
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
+            -- --seed=42 --weather=normal --eruption --volcano-view --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/eruption.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
+          test -s godot/build/screenshots/eruption-volcano-near.png
+          if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-weather.txt; then exit 1; fi
+          uv run python scripts/godot.py exit-log --runs 7 godot/build/screenshots/log-weather.txt
       # T-398: the texts in full HD: seed 2 of the whole pool starts with C09, the longest briefing.
       - name: Screenshots of the texts at 1920 x 1080
         if: ${{ !cancelled() }}
@@ -247,7 +270,7 @@ jobs:
     name: godot-smoke-windows
     needs: godot-export
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -270,6 +293,13 @@ jobs:
           uv run python scripts/godot.py playthrough --shots godot-playthrough -- \
             godot-windows/HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- \
             --playthrough="$GITHUB_WORKSPACE/godot-playthrough"
+      # T-434, T-442: the same in heavy rain with the stations in free choice (pictures in the folder rain-free).
+      - name: Play-through of the exported player in heavy rain and free choice
+        shell: bash
+        run: |
+          uv run python scripts/godot.py playthrough --shots godot-playthrough/rain-free -- \
+            godot-windows/HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- \
+            --seed=8 --weather=heavy_rain --order=free --playthrough="$GITHUB_WORKSPACE/godot-playthrough/rain-free"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

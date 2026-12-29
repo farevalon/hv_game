@@ -1,11 +1,13 @@
 #nullable enable
 
+using System.Linq;
 using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
 using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Ui;
+using HvGame.World;
 using static GdUnit4.Assertions;
 
 namespace HvGame.RuntimeTests
@@ -120,6 +122,90 @@ namespace HvGame.RuntimeTests
             Button(470, 300, false);
             MoveTo(900, 450);
             AssertThat(input.Read().Pointer).IsEqual((0.0, 0.0));
+        }
+
+        [TestCase]
+        public async Task FreeChoiceIsAskedOnTheStartScreenAndHidesTheWay() // T-442
+        {
+            var main = AutoFree(await LoadMain())!;
+            AssertThat(main.World!.Run.Game.Weather!.Id).IsEqual("haze"); // the draw of seed 42
+            AssertThat(main.World.Run.Game.FreeOrder).IsFalse();
+            CheckBox Option(string text) => RuntimeWorld.All<CheckBox>(main.Ui.PanelOf(Dialog.Start)).First(b => b.Text == text);
+            AssertThat(Option(StartModel.GuidedLabel).ButtonPressed).IsTrue();
+            Option(StartModel.FreeLabel).ButtonPressed = true;
+            AssertThat(await RuntimeWorld.Until(() => main.World.Run.Game.FreeOrder)).IsTrue(); // built again with the same seed
+            var (world, game) = (main.World, main.World.Run.Game);
+            AssertThat(game.Seed).IsEqual(Main.Seed);
+            AssertThat(main.Settings!.FreeOrder).IsTrue();
+            AssertThat(await RuntimeWorld.Until(() => Option(StartModel.FreeLabel).ButtonPressed)).IsTrue();
+            main.Ui.Flow!.Start();
+            await RuntimeWorld.Frames(3);
+            AssertThat(world.RouteLine.Visible).IsFalse();
+            AssertThat(world.Cues!.Beacon.Visible).IsFalse();
+            main.Ui.Flow.SetGuide(true);
+            await RuntimeWorld.Frames(3);
+            AssertThat(world.RouteLine.Visible).IsTrue();
+            AssertThat(world.Cues.Beacon.Visible).IsTrue();
+            var approach = game.Stations[1].Approach;
+            (world.Actions.Mover.X, world.Actions.Mover.Z) = (approach.X, approach.Z);
+            world.Actions.Pitch = -1.2;
+            await RuntimeWorld.Frames(3);
+            await RuntimeWorld.Press(InputBindings.Interact);
+            AssertThat(await RuntimeWorld.Until(() => game.Started, 60)).IsTrue();
+            AssertThat(game.CaseIndex).IsEqual(1);
+        }
+
+        [TestCase]
+        public async Task TheChosenWeatherIsBuiltAndStopsAndComesBack() // T-434
+        {
+            var main = AutoFree(await LoadMain())!;
+            OptionButton Choice() => RuntimeWorld.All<OptionButton>(main.Ui.PanelOf(Dialog.Start)).Single(o => o.Name == "Weather" && !o.IsQueuedForDeletion());
+            AssertThat(Choice().Selected).IsEqual(0); // random
+            AssertThat(main.World!.Precipitation == null).IsTrue(); // seed 42 draws haze
+            AssertThat(main.World.WetGround == null).IsTrue();
+            async Task Choose(string id)
+            {
+                var index = main.World!.Run.Game.Pool.Weather.FindIndex(w => w.Id == id) + 1;
+                Choice().EmitSignal(OptionButton.SignalName.ItemSelected, index);
+                AssertThat(await RuntimeWorld.Until(() => main.World.Run.Game.Weather!.Id == id)).IsTrue();
+                await RuntimeWorld.Frames(3);
+                AssertThat(main.World.Run.Game.Seed).IsEqual(Main.Seed);
+                AssertThat(main.World.Look.Id).IsEqual(id);
+            }
+            var volcano = main.World.Volcano; // T-451
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(volcano).Count).IsEqual(1); // quiet: only the mountain
+            var eruption = AutoFree(VolcanoView.Build(WeatherLook.VolcanicAsh))!;
+            eruption.Show(50);
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(eruption).Count).IsEqual(3);
+            AssertThat(RuntimeWorld.All<CollisionObject3D>(eruption).Count + RuntimeWorld.All<Light3D>(eruption).Count).IsEqual(0);
+            var fountain = eruption.GetNode<MeshInstance3D>("Fountain");
+            eruption.Reduced = () => false;
+            eruption._Process(16);
+            AssertThat(fountain.Visible).IsTrue();
+            eruption.Reduced = () => true;
+            eruption._Process(0);
+            AssertThat(fountain.Visible).IsFalse();
+            await Choose("snow");
+            AssertThat(Choice().Selected).IsGreater(0); // the list shows the choice again
+            AssertThat(main.World.Precipitation!.Name.ToString()).IsEqual("Snow");
+            await Choose("heavy_rain");
+            var (rain, game) = (main.World.Precipitation!, main.World.Run.Game);
+            AssertThat(rain.Count).IsEqual(GraphicsQuality.Of(main.Settings!.Quality).Drops);
+            AssertThat(RuntimeWorld.All<CollisionObject3D>(rain).Count).IsEqual(0);
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(main.World).Any(m => Materials.SurfaceOf(m.MaterialOverride) == Surface.Gravel)).IsFalse(); // all wet
+            AssertThat(rain.Amount).IsEqual(1);
+            game.WeatherStoppedAt.Add(game.CaseIndex); // what the rules do on weatherStopped
+            await RuntimeWorld.Frames(5);
+            AssertThat(rain.Amount).IsLess(1).IsGreater(0.5); // it thins out, not at once
+            rain._Process(Precipitation.FadeS);
+            AssertThat(rain.Visible).IsFalse();
+            game.WeatherStoppedAt.Clear(); // the next station
+            rain._Process(Precipitation.FadeS);
+            AssertThat(rain.Visible).IsTrue();
+            AssertThat(rain.Amount).IsEqual(1);
+            await Choose("normal");
+            AssertThat(main.World.Precipitation == null).IsTrue();
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(main.World).Any(m => Materials.SurfaceOf(m.MaterialOverride) == Surface.Gravel)).IsTrue(); // the shared ground is as before
         }
 
         [TestCase]

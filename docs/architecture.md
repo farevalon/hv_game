@@ -309,6 +309,18 @@ Two options of the rules (`Game` in game.js and C#). Both are off unless a versi
 markers show only with Guide me; the emergency keeps its beacon. `Ui/Desktop/Models/RunChoice.cs` holds the names and the weather's texts,
 `RunOptions` carries both in the address (desktop only).
 
+**In the Godot game (T-434, T-442)**: the seed draws the weather, `--weather=<id>` replaces it. The start screen has "Guided route" (the default) and
+"Free choice of station"; a change builds the run again with the same seed, because the rules take the order at the start. In free choice the yellow line, the beacon and the markers show only
+with Guide me; the emergency keeps its beacon. `src/Ui/Models/RunChoice.cs` holds the arguments and the weather's texts. `src/World/WeatherLook.cs` (pure) is the look of each weather; its defaults are the normal day. `SkyImage` paints the sky from it,
+`WeatherGround` replaces the ground's materials with one shader (wet, puddles, snow; shares in the pure `GroundCover`) for this run only, and `Precipitation` is one mesh of cards
+per kind that the graphics card moves around the camera (`GraphicsQuality.Drops`). Under a closed sky the sun casts no shadows. The choice on the start screen is
+`UserSettings.WeatherAsked`, never stored.
+
+The volcano (T-451) is scenery: `src/World/Volcano.cs` (pure) holds its shape and paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers
+(no light, no collider). In the six kinds of weather it is quiet: a mountain with snow, forest and a dark, cold crater. The eruption (lava, glow, fountain, a tall dark column of ash; three draw calls)
+belongs to the weather "volcanic ash", which the rules do not know yet (T-455). Its look is ready as `WeatherLook.VolcanicAsh`: a look with a `VolcanoPlume` erupts, one without is quiet. `--volcano-view` with
+`--screenshot=` takes the pictures, with `--eruption` those of the eruption.
+
 **Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
 
 - E at any open station makes it the current one: the station of the aimed object, or the nearest one if nothing is aimed at. The

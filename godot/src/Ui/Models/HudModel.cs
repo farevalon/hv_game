@@ -151,7 +151,7 @@ namespace HvGame.Ui
             Tools = tools;
         }
 
-        /// <summary>"Station n of N", or "⚠ EMERGENCY" while one runs.</summary>
+        /// <summary>"Station n of N", "⚠ EMERGENCY" while one runs, or that a station must be chosen.</summary>
         public string Header { get; }
 
         /// <summary>An emergency runs.</summary>
@@ -172,7 +172,7 @@ namespace HvGame.Ui
         /// <summary>"▶ " and the current step's text ("" when none).</summary>
         public string Step { get; }
 
-        /// <summary>"Seed 42, release v2.0" (or "Seed 42").</summary>
+        /// <summary>"Seed 42, release v2.0 · Heavy rain" (or "Seed 42").</summary>
         public string RunLabel { get; }
 
         /// <summary>The zone state of the nearest live part (none in range without one).</summary>
@@ -230,14 +230,14 @@ namespace HvGame.Ui
             var heldSlot = held == null ? 0 : slots.ToList().IndexOf(held) + 1;
             var (handTop, handBottom) = HudFormat.HandLines(held == null ? null : Label(held), heldSlot);
             return new HudModel(
-                progress.Emergency ? "⚠ EMERGENCY" : $"Station {progress.Number} of {progress.Total}",
+                progress.Emergency ? "⚠ EMERGENCY" : !game.Started && !game.Finished ? "Choose a station" : $"Station {progress.Number} of {progress.Total}",
                 progress.Emergency,
                 $"Score {panel.Score}",
                 HudFormat.Hearts(panel.Lives, panel.MaxLives),
                 $"Lives {panel.Lives}/{panel.MaxLives}",
                 current?.Title ?? "",
                 step,
-                runLabel,
+                panel.Weather is { } weather ? $"{runLabel} · {weather.Label}" : runLabel,
                 zone,
                 nearest != null ? HudFormat.Distance(nearest.Distance) : "",
                 nearest != null ? HudFormat.Truncate(nearest.Label, HudFormat.PartLabelChars) : "",

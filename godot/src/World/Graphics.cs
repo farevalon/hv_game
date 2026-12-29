@@ -10,8 +10,11 @@ namespace HvGame.World
         /// <summary>The 3D picture's scale in normal play (<c>GameDisplay</c>); without it the quality's own.</summary>
         public static System.Func<double>? ScaleOf { get; set; }
 
-        /// <summary>Applies <paramref name="level"/> to the window, the world's environment and its sun.</summary>
-        public static void Apply(QualityLevel level, Viewport viewport, Environment environment, DirectionalLight3D sun)
+        /// <summary>
+        /// Applies <paramref name="level"/> to the window, the world's environment and its sun, which casts shadows only if the
+        /// weather lets it (<paramref name="shadows"/>).
+        /// </summary>
+        public static void Apply(QualityLevel level, Viewport viewport, Environment environment, DirectionalLight3D sun, bool shadows = true)
         {
             var q = GraphicsQuality.Of(level);
             viewport.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear;
@@ -25,7 +28,7 @@ namespace HvGame.World
                 5 => RenderingServer.ShadowQuality.SoftLow,
                 _ => RenderingServer.ShadowQuality.SoftHigh,
             });
-            UseShadows(sun, q.Shadows);
+            UseShadows(sun, q.Shadows && shadows);
             sun.DirectionalShadowMode = q.ShadowSplits == 1
                 ? DirectionalLight3D.ShadowMode.Orthogonal
                 : DirectionalLight3D.ShadowMode.Parallel2Splits;

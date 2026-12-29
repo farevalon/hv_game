@@ -128,6 +128,41 @@ namespace HvGame
         }
 
         /// <summary>
+        /// With <c>--volcano-view</c> (T-451): the volcano behind the towers from the start (<c>-volcano.png</c>), its crater
+        /// through a longer lens, in an eruption with the fountain (<c>-volcano-near.png</c>), and wet or snowy ground from close up (<c>-ground.png</c>).
+        /// </summary>
+        private async System.Threading.Tasks.Task VolcanoView(string file, Run.WorldRoot world,
+            Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var player = GetViewport().GetCamera3D();
+            var camera = new Camera3D();
+            AddChild(camera);
+            camera.MakeCurrent();
+            Ui.Visible = false;
+            world.Volcano._Process(16); // an eruption's fountain plays
+            static Vector3 At(double right, double y)
+            {
+                var (x, height, z) = HvGame.World.Volcano.At(right, y);
+                return new Vector3((float)x, (float)height, (float)z);
+            }
+            var start = world.Run.Spawn;
+            var eye = new Vector3((float)start.X, 1.7f, (float)start.Z);
+            foreach (var (name, from, to, fov) in new[]
+            {
+                ("volcano", eye, At(10, 38), 60f), ("volcano-near", eye, At(8, 55), 24f), ("ground", new Vector3(-3.2f, 1.7f, 5.5f), new Vector3(-5.2f, 0, 3.6f), 60f),
+            })
+            {
+                camera.Fov = fov;
+                camera.LookAtFromPosition(from, to);
+                await frames(5);
+                Save(file.Replace(".png", $"-{name}.png"));
+            }
+            Ui.Visible = true;
+            player.MakeCurrent();
+            camera.QueueFree();
+        }
+
+        /// <summary>
         /// With <c>--fall-views</c>: the electrocuted worker in slow motion (T-372): the arc without the full-view flash over
         /// it (<c>-shock.png</c>), the fall, the body on the ground, after the respawn, and the ground in first person; in a
         /// run with a ladder only the body fallen from it (<c>-fall-ladder.png</c>).

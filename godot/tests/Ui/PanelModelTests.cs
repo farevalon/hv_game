@@ -108,7 +108,8 @@ namespace HvGame.GodotTests
                 var m = log.Add("x", kind, 1, 1);
                 var style = Palette.StyleOf(m.ClassName);
                 Assert.That(style.Fill, Is.Not.Null, kind);
-                Assert.That(Palette.Contrast(Palette.Token(style.Fill!), Palette.Token(style.Text)), Is.GreaterThanOrEqualTo(4.5), kind);
+                Assert.That(Palette.Contrast(Palette.InPanel(style.Fill!), Palette.InPanel(style.Text)), Is.GreaterThanOrEqualTo(4.5), kind);
+                Assert.That(Palette.Contrast(Palette.InPanel(Palette.EdgeOf(style)), Palette.InPanel("panel")), Is.GreaterThanOrEqualTo(3), kind);
             }
             Assert.That(log.Add("x", "bogus", null, 1).Kind, Is.EqualTo("info"));
         }
@@ -118,18 +119,41 @@ namespace HvGame.GodotTests
         {
             foreach (var (name, style) in Palette.Styles)
             {
-                Assert.That(Palette.Tokens.ContainsKey(style.Text), Is.True, name);
+                Assert.That(Palette.Light.ContainsKey(style.Text), Is.True, name);
                 var background = style.Fill == null ? "panel" : style.Fill;
-                Assert.That(Palette.Tokens.ContainsKey(background), Is.True, name);
+                Assert.That(Palette.Light.ContainsKey(background), Is.True, name);
+                foreach (var beside in new[] { "panel", "field" })
+                {
+                    Assert.That(Palette.Contrast(Palette.InPanel(Palette.EdgeOf(style)), Palette.InPanel(beside)), Is.GreaterThanOrEqualTo(3), name);
+                }
                 if (name.StartsWith("scada-alarm--", StringComparison.Ordinal))
                 {
-                    continue; // the fill is a bar beside white text on the panel
+                    continue; // the fill is a bar beside the text on the panel
                 }
-                Assert.That(Palette.Contrast(Palette.Token(background), Palette.Token(style.Text)), Is.GreaterThanOrEqualTo(4.5), name);
+                Assert.That(Palette.Contrast(Palette.InPanel(background), Palette.InPanel(style.Text)), Is.GreaterThanOrEqualTo(4.5), name);
             }
             Assert.That(Palette.StyleOf("scada-swatch--hv24 scada-swatch--unproven").Fill, Is.EqualTo("panel"), "the later class wins");
             Assert.That(Palette.StyleOf("").Text, Is.EqualTo("text"));
             Assert.Throws<ArgumentException>(() => Palette.Token("pink"));
+            Assert.Throws<ArgumentException>(() => Palette.InPanel("pink"));
+        }
+
+        /// <summary>T-453: a blinking alarm in the words below the SCADA diagram can be read in its dark half too.</summary>
+        [Test]
+        public void ADimmedAlarmCanBeRead()
+        {
+            var panel = Palette.Rgb(Palette.InPanel("panel"));
+            string Dimmed(string token)
+            {
+                var ink = Palette.Rgb(Palette.InPanel(token));
+                string Mix(double a, double b) => ((int)Math.Round(255 * (a * ScadaView.DimAlpha + b * (1 - ScadaView.DimAlpha)))).ToString("X2");
+                return "#" + Mix(ink.R, panel.R) + Mix(ink.G, panel.G) + Mix(ink.B, panel.B);
+            }
+            Assert.That(Palette.Contrast(Dimmed("text"), Palette.InPanel("panel")), Is.GreaterThanOrEqualTo(4.5));
+            foreach (var kind in new[] { "trip", "alarm", "warning", "info" })
+            {
+                Assert.That(Palette.Contrast(Dimmed(Palette.StyleOf("scada-alarm--" + kind).Fill!), Palette.InPanel("panel")), Is.GreaterThanOrEqualTo(3), kind);
+            }
         }
 
         [Test]
@@ -259,7 +283,7 @@ namespace HvGame.GodotTests
             settings.ReduceFlash = true;
             Assert.That(store.Get("hv-reduce-flashing"), Is.EqualTo("on"));
             Assert.That(UserSettings.Keys, Is.EquivalentTo(new[] { "hv-game-sound", "hv-reduce-flashing", "hv-task-panel", "hv-guide", "hv-game-view", "hv-game-quality", "hv-game-remote-mouse",
-                "hv-game-full-screen", "hv-game-3d-resolution", "hv-game-3d-lines" }));
+                "hv-game-full-screen", "hv-game-3d-resolution", "hv-game-3d-lines", "hv-game-order" }));
         }
     }
 }

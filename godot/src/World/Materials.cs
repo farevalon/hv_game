@@ -24,6 +24,7 @@ namespace HvGame.World
         private static readonly List<StandardMaterial3D> Copies = new();
         private static bool _normalMaps = true, _roughnessMaps = true;
         private static Sky? _sky;
+        private static WeatherLook? _skyOf;
         private static PaintBox _paints = new();
         private static StandardMaterial3D? _painted;
         private static Image? _paintColours, _paintGloss;
@@ -176,16 +177,30 @@ namespace HvGame.World
             m.Roughness = map != null ? 1 : (float)Surfaces.Roughness(SurfaceOf(m)); // it multiplies the map
         }
 
-        /// <summary>The painted sky; made once (half a second), all worlds share it.</summary>
-        public static Sky PaintedSky() => _sky ??= new Sky
+        /// <summary>
+        /// The painted sky of <paramref name="look"/>, a new resource only when the weather is another than the last one's: painting takes
+        /// half a second.
+        /// </summary>
+        public static Sky PaintedSky(WeatherLook look)
         {
-            SkyMaterial = new PanoramaSkyMaterial
+            if (_sky == null || _skyOf != look)
             {
-                Panorama = ImageTexture.CreateFromImage(Image.CreateFromData(SkyImage.Width, SkyImage.Height, false,
-                    Image.Format.Rgb8, SkyImage.Paint())),
-            },
-            ProcessMode = Sky.ProcessModeEnum.Quality, // the sky never changes: its reflections are made once
-        };
+                _skyOf = look;
+                _sky = new Sky
+                {
+                    SkyMaterial = new PanoramaSkyMaterial
+                    {
+                        Panorama = ImageTexture.CreateFromImage(Image.CreateFromData(SkyImage.Width, SkyImage.Height, false,
+                            Image.Format.Rgb8, SkyImage.Paint(weather: look))),
+                    },
+                    ProcessMode = Sky.ProcessModeEnum.Quality, // the sky never changes: its reflections are made once
+                };
+            }
+            return _sky;
+        }
+
+        /// <summary>The gloss map of a material, also while the quality hides it, or null.</summary>
+        public static Texture2D? RoughnessMapOf(StandardMaterial3D m) => RoughnessMaps.TryGetValue(m, out var map) ? map : null;
 
         /// <summary>Drops the cached materials (<see cref="Run.Shutdown"/>, after the nodes that show them are freed).</summary>
         public static void Clear()
@@ -196,7 +211,9 @@ namespace HvGame.World
             Copies.Clear();
             RoughnessMaps.Clear();
             _chainLink = null;
-            _sky = null;
+            (_sky, _skyOf) = (null, null);
+            VolcanoView.Clear();
+            WeatherGround.Clear();
             (_paints, _painted, _paintColours, _paintGloss) = (new PaintBox(), null, null, null);
             SurroundingsView.Clear();
         }

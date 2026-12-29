@@ -130,9 +130,11 @@ namespace HvGame.Run
                     break;
                 case "normal":
                     Materials.UseMaps(false, q.RoughnessMaps && Materials.HasRoughnessMaps);
+                    _world.WetGround?.UseMaps(false, Materials.HasRoughnessMaps);
                     break;
                 case "roughness":
                     Materials.UseMaps(q.NormalMaps && Materials.HasNormalMaps, false);
+                    _world.WetGround?.UseMaps(Materials.HasNormalMaps, false);
                     break;
                 case "reflections": // the ambient light reads the same cube map
                     environment.ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled;
@@ -145,7 +147,7 @@ namespace HvGame.Run
                     environment.BackgroundMode = Godot.Environment.BGMode.Color;
                     break;
                 case "fence":
-                    foreach (var mesh in All<MeshInstance3D>(_world).Where(m => m.MaterialOverride is ShaderMaterial))
+                    foreach (var mesh in All<MeshInstance3D>(_world).Where(m => m.MaterialOverride is ShaderMaterial wire && wire == Materials.ChainLink()))
                     {
                         mesh.Visible = false;
                     }
@@ -155,6 +157,16 @@ namespace HvGame.Run
                     break;
                 case "surroundings": // everything outside the fence and the lines (T-380)
                     _world.Surroundings.Visible = false;
+                    break;
+                case "volcano": // its cone, plume and fountain (T-451)
+                    _world.Volcano.Visible = false;
+                    break;
+                case "weather": // the falling rain or snow (T-434); start with --weather=heavy_rain
+                    if (_world.Precipitation is { } falling)
+                    {
+                        falling.SetProcess(false); // it sets its own visibility
+                        falling.Visible = false;
+                    }
                     break;
                 case "scale":
                     viewport.Scaling3DScale = 0.7f * (float)q.Scale;
@@ -178,12 +190,13 @@ namespace HvGame.Run
             environment.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
             environment.AdjustmentEnabled = true;
             environment.BackgroundMode = Godot.Environment.BGMode.Sky;
-            foreach (var mesh in All<MeshInstance3D>(_world).Where(m => m.MaterialOverride is ShaderMaterial))
+            foreach (var mesh in All<MeshInstance3D>(_world).Where(m => m.MaterialOverride is ShaderMaterial wire && wire == Materials.ChainLink()))
             {
                 mesh.Visible = true;
             }
             _world.Rig.Visible = true;
             _world.Surroundings.Visible = true;
+            _world.Precipitation?.SetProcess(true); // shows itself again
             _world.Rig.SetPhysicsProcess(true);
             _ui.Visible = true;
             _ui.SetProcess(true);

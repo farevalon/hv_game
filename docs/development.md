@@ -559,6 +559,20 @@ screenshots.
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
   `export_credentials.cfg`, which is gitignored. The preset `Linux` (T-375) has the same content.
 
+### Colours of the Godot panels
+
+The panels are light gray with dark text (T-453), like those of the [Unity desktop game](unity-desktop.md). They are opaque, so that nothing moves
+behind the letters.
+
+- `Palette.Light` holds the values. They have the names of the shared tokens. `Palette.Tokens`, equal to `palette.js`, stay for what lies on the
+  scene: signs, crosshair, flashes, the camera's picture. In code, `UiTheme.Ink` is a colour in a panel and `UiTheme.Token` one on the scene.
+- Orange and yellow (`mark-warning`, `mark-current`) are only fills with dark words on them, never a text or a line. The bar beside them has the dark
+  token of the same meaning (`Palette.EdgeOf`). Every state keeps its symbol and word.
+- `UiTheme.Create` also colours what Godot makes by itself: scroll bars, tooltips and lists that open. A new kind of control needs its colours there
+  or in `UiTheme`, because Godot's own theme is made for dark panels.
+- `tests/test_godot_ui.py` measures every pair of colours in use, at least 4.5 for words and 3 for frames and marks, and compares the values and the
+  states' styles with the Unity game's.
+
 ## Unity UI (version 2)
 
 The screens of version 2.0 are designed on [Unity UI (v2.0 wireframes)](unity-ui.md): one wireframe per screen

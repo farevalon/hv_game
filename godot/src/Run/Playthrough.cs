@@ -127,6 +127,7 @@ namespace HvGame.Run
             await _d.Frames(10);
             Require(flow.Dialog == Dialog.Start, $"the start screen is not open (dialog {flow.Dialog})");
             _d.Log($"[Play] start screen: {flow.RunLabel}, cases {string.Join(" ", game.Cases.Select(c => c.Id))}");
+            _d.Log($"[Play] conditions: {(game.Weather != null ? $"weather {game.Weather.Id}" : "no weather")}, {(game.FreeOrder ? "free choice" : "guided route")}");
             await _d.Shot("01-start");
             await _d.Click(PlayButton.Start);
             await Until(() => flow.Dialog == Dialog.None, 2, "Start did not close the start screen");
@@ -166,6 +167,11 @@ namespace HvGame.Run
                     await ContinueSummary();
                     continue;
                 }
+                if (!game.Started && !game.Paused && flow.Dialog == Dialog.None)
+                {
+                    await ChooseStation();
+                    continue;
+                }
                 if (game.Step == null || game.Paused || flow.ReportPending)
                 {
                     await Until(() => game.Finished || flow.Dialog == Dialog.Summary || game.Step != null && !game.Paused && flow.Dialog == Dialog.None,
@@ -192,6 +198,28 @@ namespace HvGame.Run
             {
                 await _d.Shot(name);
             }
+        }
+
+        /// <summary>
+        /// Free choice (T-442): E at the first station of the draw, then always at the last open one, against the suggested order.
+        /// </summary>
+        private async Task ChooseStation()
+        {
+            var game = _d.Flow.Game;
+            var actions = _d.Actions;
+            await ShotOnce("08-free-choice"); // no station is started: the panel lists the open ones
+            var open = game.OpenStations;
+            var index = open.Contains(0) ? 0 : open.Last();
+            var station = game.Stations[index];
+            Teleport(station.Approach.X, station.Approach.Z, $"to {game.Cases[index].Id} by choice");
+            Face(station);
+            actions.Pitch = -1.2; // the floor under the crosshair: the nearest station is meant
+            await _d.Frames(2);
+            await _d.Press(InputBindings.Interact);
+            await Until(() => game.Started, 1, $"E did not start station {game.StationNumber(index)}");
+            Require(game.CaseIndex == index, $"E started {game.Kase?.Id} instead of {game.Cases[index].Id}");
+            actions.Pitch = 0;
+            _d.Log($"[Play] chose station {game.StationNumber(index)} ({game.Kase!.Id})");
         }
 
         private async Task PlayStep()
@@ -267,7 +295,7 @@ namespace HvGame.Run
             await _d.Click(PlayButton.ContinueSummary);
             await Until(() => flow.Dialog != Dialog.Summary, 1, $"Continue did not close the summary of {kase}");
             _d.Log($"[Play] summary of {kase}: continued");
-            if (!game.Finished && game.Station is { } next && game.Elevation == 0)
+            if (!game.Finished && game.Started && game.Station is { } next && game.Elevation == 0)
             {
                 Teleport(next.Approach.X, next.Approach.Z, $"to {game.Kase!.Id}");
                 Face(next);

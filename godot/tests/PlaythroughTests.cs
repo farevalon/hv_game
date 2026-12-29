@@ -44,7 +44,7 @@ namespace HvGame.GodotTests
             {
                 for (var i = 0; i < n; i++)
                 {
-                    Actions.Step(Frame(), FrameSeconds, _aimed);
+                    Actions.Step(Frame(), FrameSeconds, Actions.Pitch < -1 ? null : _aimed); // looking at the floor
                     Flow.Tick(FrameSeconds);
                     _pressed.Clear();
                 }
@@ -126,10 +126,10 @@ namespace HvGame.GodotTests
             }
         }
 
-        private static (PlaythroughBot Bot, PureDriver Driver, Report Report) PlaySeed(long seed, string? release)
+        private static (PlaythroughBot Bot, PureDriver Driver, Report Report) PlaySeed(long seed, string? release, string? weather = null, bool freeOrder = false)
         {
             var pool = PoolLoader.LoadFile(RepoData.CasesJson);
-            var run = RunPlan.ForSeed(pool, seed, release);
+            var run = RunPlan.ForSeed(pool, seed, release, weather == null ? null : Selection.RunWeather(pool, seed, weather), freeOrder);
             var driver = new PureDriver(run, release);
             var bot = new PlaythroughBot();
             var report = bot.Play(driver).GetAwaiter().GetResult();
@@ -154,9 +154,19 @@ namespace HvGame.GodotTests
         [TestCase(3, null)]
         [TestCase(28, null)]
         [TestCase(30, null)]
-        public void TheBotPlaysARunToAPassedReport(long seed, string? release)
+        [TestCase(42, "v2.0", "haze", true)] // T-434, T-442: each weather, guided and in free choice
+        [TestCase(1, "v2.0", "normal", true)]
+        [TestCase(8, "v2.0", "heavy_rain", true)]
+        [TestCase(6, "v2.0", "thunderstorm", true)]
+        [TestCase(3, "v2.0", "extreme_heat", true)]
+        [TestCase(7, "v2.0", "snow", true)]
+        [TestCase(7, "v2.0", "snow", false)]
+        [TestCase(28, null, "heavy_rain", false)]
+        [TestCase(30, null, "snow", true)]
+        [TestCase(1, null, "extreme_heat", true)]
+        public void TheBotPlaysARunToAPassedReport(long seed, string? release, string? weather = null, bool freeOrder = false)
         {
-            var (bot, driver, report) = PlaySeed(seed, release);
+            var (bot, driver, report) = PlaySeed(seed, release, weather, freeOrder);
             var lines = string.Join("\n", driver.Lines);
             Assert.That(driver.Flow.Dialog, Is.EqualTo(Dialog.Report), lines);
             Assert.That(report.GameOver || report.TimeUp, Is.False, lines);
@@ -166,6 +176,15 @@ namespace HvGame.GodotTests
             Assert.That(bot.Walked, Is.GreaterThan(1.0), "W held 1.5 s walks about 3.3 m unless blocked");
             Assert.That(driver.Lines, Has.Some.StartsWith("[Play] report: "));
             Assert.That(driver.Lines, Has.Some.StartsWith("[Play] walked "));
+            var game = driver.Flow.Game;
+            Assert.That(report.Weather, Is.EqualTo(weather));
+            Assert.That(game.WeatherAsked, Has.Count.EqualTo(game.WeatherQuestions), "every question of the weather was asked and answered");
+            if (freeOrder)
+            {
+                var regular = game.Cases.Where(c => c is not Emergency).Select(c => c.Title).ToList();
+                var played = driver.Flow.Report!.Rows.Select(r => r.Title).Where(regular.Contains).ToList();
+                Assert.That(played, Is.EqualTo(regular.Take(1).Concat(regular.Skip(1).Reverse())), "the report has the stations as played");
+            }
         }
     }
 }

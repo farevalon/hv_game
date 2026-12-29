@@ -185,6 +185,29 @@ def test_windows_play_through_after_the_smoke_with_screenshots(flow):
     )
 
 
+def test_ci_plays_a_wet_day_in_free_choice(flow):
+    # T-434, T-442: headless on Linux and rendered on Windows, with a weather question on the way.
+    pool = load_pool(POOL_PATH)
+    for job in ("godot-test", "godot-smoke-windows"):
+        plays = [line for run in runs(flow, job) for line in run.replace("\\\n", " ").splitlines()]
+        free = [line for line in plays if "--playthrough=" in line and "--order=free" in line]
+        assert len(free) == 1, job
+        seed = int(re.search(r"--seed=(\d+)", free[0]).group(1))
+        weather = next(w for w in pool.weather if f"--weather={w.id} " in free[0])
+        cases = {case.id for case in select_run(pool, seed, "v2.0")[0]}
+        assert any(cases & set(question.cases) for question in weather.questions), weather.id
+    assert "godot-playthrough/rain-free" in "".join(runs(flow, "godot-smoke-windows"))
+
+
+def test_ci_shows_every_weather(flow):
+    # T-434: the same view in each weather, and a shader error fails the step.
+    run = next(run for run in runs(flow, "godot-test") if "--weather=$weather" in run)
+    shown = re.search(r"for weather in ([\w ]+);", run).group(1).split()
+    assert shown == [weather.id for weather in load_pool(POOL_PATH).weather]
+    assert "--eruption" in run  # one more run: the look of the later weather "volcanic ash" (T-451)
+    assert "SHADER" in run and f"--runs {len(shown) + 1} " in run
+
+
 def test_ci_plays_and_shows_the_stations_outside_release_v20(flow):
     # T-297: whole-pool seeds cover every case the v2.0 play-through cannot draw; the pictures show each as first case.
     pool = load_pool(POOL_PATH)

@@ -188,13 +188,74 @@ public class SceneLightTests
     }
 
     /// <summary>
+    /// A surface in the weather <paramref name="look"/> (T-434): in the light of its sun, with the wet or snowy ground of
+    /// <c>WeatherGround</c>'s shader away from puddles and patches.
+    /// </summary>
+    private static double[] Shown(string name, WeatherLook look, GroundKind? kind = null, bool snowed = false, bool sunlit = true)
+    {
+        var s = Surfaces.Concat(Land).Cast<object[]>().Single(x => (string)x[0] == name);
+        var (tint, roughness, texel, specular) = ((double[])s[2], (double)s[4], ((uint[])s[1])[1], SceneLight.Specular);
+        if (kind is { } k)
+        {
+            var cover = GroundCover.On(look, k);
+            tint = Times(tint, cover.Tint, 1 - 0.44 * cover.Wet);
+            roughness += (0.42 - roughness) * 0.8 * cover.Wet;
+            specular += (0.36 - specular) * 0.5 * cover.Wet;
+        }
+        if (snowed)
+        {
+            var (r, g, b) = GroundCover.SnowColour;
+            (tint, texel, roughness) = (new[] { r, g, b }, 0xffffff, 0.9);
+        }
+        var (shade, sun) = Light(texel, tint, (double)s[3], roughness, ((double, double, double))s[5], ((double, double, double))s[6],
+            new Lighting(look.SunStrength, SceneLight.SkyShare, look.Fill, specular), look);
+        return !sunlit ? Godot(shade, null) : look.Shadows ? Godot(shade, Scaled(sun, SceneLight.SunShare)) : Ideal(shade, sun);
+    }
+
+    private static double Grey(double[] c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
+    /// <summary>Every weather is lit so that equipment can be told apart: not lost in the dark, not burnt out, in sun and shade.</summary>
+    [Test]
+    public void EquipmentStaysReadableInEveryWeather([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id)
+    {
+        var look = WeatherLook.Of(id);
+        foreach (var name in new[] { "housing, front", "housing, side", "galvanised steel", "transformer, front", "transformer, side", "slab" })
+        {
+            var (lit, dark) = (Shown(name, look), Shown(name, look, sunlit: false));
+            TestContext.Out.WriteLine($"{id}, {name}: {string.Join(" ", lit)}, shade {string.Join(" ", dark)}");
+            Assert.That(lit.Max(), Is.InRange(38, 235), name);
+            Assert.That(dark.Max(), Is.GreaterThan(22), name);
+        }
+    }
+
+    /// <summary>At first sight: the ground of the six weathers has clearly different colours.</summary>
+    [Test]
+    public void TheGroundTellsTheWeather()
+    {
+        double[] Gravel(string id, bool snowed = false) => Shown("gravel", WeatherLook.Of(id), GroundKind.Gravel, snowed);
+        double[] Grass(string id) => Shown("grass", WeatherLook.Of(id), GroundKind.Grass);
+        foreach (var id in WeatherLook.Ids)
+        {
+            TestContext.Out.WriteLine($"{id}: gravel {string.Join(" ", Gravel(id))}, snowed {string.Join(" ", Gravel(id, true))}, grass {string.Join(" ", Grass(id))}");
+        }
+        var normal = Grey(Gravel("normal"));
+        Assert.That(Grey(Gravel("heavy_rain")), Is.LessThan(0.72 * normal), "wet and under dark clouds");
+        Assert.That(Grey(Gravel("thunderstorm")), Is.LessThan(0.92 * normal), "wet");
+        Assert.That(Grey(Gravel("snow", true)), Is.InRange(1.25 * normal, 238), "white, but not burnt out");
+        Assert.That(Grey(Gravel("snow", true)) - Grey(Gravel("snow")), Is.GreaterThan(45), "patches show");
+        var (hot, dry) = (Gravel("extreme_heat"), Grass("extreme_heat"));
+        Assert.That(Grey(hot), Is.InRange(1.08 * normal, 235));
+        Assert.That(dry[0] - dry[1], Is.GreaterThan(5), "straw, no longer green");
+    }
+
+    /// <summary>
     /// scene.glsl: ambient light and the sky's reflection (Lazarov's approximation, blurred like the ambient light), and the
     /// sun's diffuse light and highlight (GGX), all in linear light.
     /// </summary>
     private static double Rough(Surface surface) => HvGame.World.Surfaces.Roughness(surface);
 
     private static (double[] Shade, double[] Sun) Light(uint texel, double[] tint, double diffuse, double roughness,
-        (double X, double Y, double Z) n, (double X, double Y, double Z) v, Lighting light)
+        (double X, double Y, double Z) n, (double X, double Y, double Z) v, Lighting light, WeatherLook? weather = null)
     {
         static double Dot((double X, double Y, double Z) a, (double X, double Y, double Z) b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
         static (double, double, double) Unit(double x, double y, double z)
@@ -206,12 +267,12 @@ public class SceneLightTests
         var albedo = tint.Zip(Rgb(SceneLight.Linear(texel)), (a, b) => a * b).ToArray();
         var metal = 1 - diffuse;
         var f0 = albedo.Select(a => diffuse * 0.16 * light.Specular * light.Specular + metal * a).ToArray();
-        var ambient = Rgb(SkyImage.Ambient(n)).Zip(Rgb(light.Fill), (sky, fill) => fill + (sky - fill) * light.SkyShare).ToArray();
+        var ambient = Rgb(SkyImage.Ambient(n, weather)).Zip(Rgb(light.Fill), (sky, fill) => fill + (sky - fill) * light.SkyShare).ToArray();
 
         var (nv, k) = (Dot(n, v), roughness * roughness);
         double Reflected(double normal, double view) => (2 * nv * normal - view) * (1 - k) + k * normal;
         var r = Unit(Reflected(n.X, v.X), Reflected(n.Y, v.Y), Reflected(n.Z, v.Z));
-        var sky = Rgb(SkyImage.Ambient(r));
+        var sky = Rgb(SkyImage.Ambient(r, weather));
         var (x, y, z, w) = (1 - roughness, 0.0425 - 0.0275 * roughness, 1.04 - 0.572 * roughness, 0.022 * roughness - 0.04);
         var a004 = Math.Min(x * x, Math.Pow(2, -9.28 * nv)) * x + y;
         var (ex, ey) = (-1.04 * a004 + z, 1.04 * a004 + w);
@@ -223,7 +284,7 @@ public class SceneLightTests
         var (nl, nh, lh) = (Dot(n, l), Dot(n, h), Dot(l, h));
         var q = k / (1 - nh * nh + nh * k * nh * k);
         var specular = nl * q * q * 0.5 / ((1 - k) * 2 * nl * nv + k * (nl + nv)); // D × G × π
-        var sun = Rgb(SceneLight.Linear(SceneLight.Sun)).Select((c, i) => c * light.Sun
+        var sun = Rgb(SceneLight.Linear((weather ?? WeatherLook.Normal).Sun)).Select((c, i) => c * light.Sun
             * (albedo[i] * diffuse * nl + specular * (f0[i] + (Math.Clamp(50 * f0[1], 0, 1) - f0[i]) * Math.Pow(1 - lh, 5)))).ToArray();
         return (shade, sun);
     }

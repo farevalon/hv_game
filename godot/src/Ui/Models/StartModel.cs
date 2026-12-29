@@ -61,11 +61,22 @@ namespace HvGame.Ui
         /// <summary>The option for a mouse that comes over remote desktop (T-377; version 3 only).</summary>
         public const string RemoteMouseLabel = "Remote desktop mouse: hold the left button and move to look around";
 
+        /// <summary>The two orders of the stations (T-442), and what they mean as tooltips.</summary>
+        public const string GuidedLabel = "Guided route", FreeLabel = "Free choice of station",
+            GuidedHint = "Follow the yellow line from station to station.",
+            FreeHint = "Start with any station and choose the next one yourself. Tick \"Guide me\" to see the suggested route as well.";
+
+        /// <summary>The choice of the weather (T-434): the first entry, and what it means.</summary>
+        public const string RandomWeather = "Weather: random",
+            WeatherHint = "Random draws the weather with the stations. Another choice holds until you close the game.";
+
         /// <summary>The disclaimer at the bottom (web/index.html).</summary>
         public const string Disclaimer =
             "Training aid only: it does not replace site rules, the standards or instruction by a qualified person.";
 
-        private StartModel(long seed, string? release, string run, string time, IReadOnlyList<string> cases, string emergency)
+        private StartModel(long seed, string? release, string run, string time, IReadOnlyList<string> cases, string emergency,
+            WeatherView? weather, bool freeOrder,
+            IReadOnlyList<(string? Id, string Text)> weathers)
         {
             Seed = seed;
             Release = release;
@@ -73,6 +84,9 @@ namespace HvGame.Ui
             Time = time;
             Cases = cases;
             Emergency = emergency;
+            Weather = weather;
+            FreeOrder = freeOrder;
+            Weathers = weathers;
         }
 
         /// <summary>The seed.</summary>
@@ -93,8 +107,23 @@ namespace HvGame.Ui
         /// <summary>"One emergency comes during the route." (its title stays hidden until it starts).</summary>
         public string Emergency { get; }
 
-        /// <summary>The start screen of <paramref name="seed"/> in <paramref name="release"/> of <paramref name="pool"/>.</summary>
-        public static StartModel Of(Pool pool, long seed, string? release = DefaultRelease)
+        /// <summary>The run's weather, or null in a run without one.</summary>
+        public WeatherView? Weather { get; }
+
+        /// <summary>The player chooses the order of the stations.</summary>
+        public bool FreeOrder { get; }
+
+        /// <summary>The weathers to choose from, the random one (null) first.</summary>
+        public IReadOnlyList<(string? Id, string Text)> Weathers { get; }
+
+        /// <summary>The place of the choice <paramref name="id"/> in <see cref="Weathers"/>.</summary>
+        public int WeatherIndex(string? id) => Math.Max(Weathers.ToList().FindIndex(w => w.Id == id), 0);
+
+        /// <summary>
+        /// The start screen of <paramref name="seed"/> in <paramref name="release"/> of <paramref name="pool"/>; the weather, its
+        /// questions' time and the order come from the run's <paramref name="game"/>.
+        /// </summary>
+        public static StartModel Of(Pool pool, long seed, string? release = DefaultRelease, HvGame.Rules.Game? game = null)
         {
             if (pool == null)
             {
@@ -103,7 +132,9 @@ namespace HvGame.Ui
             var (cases, emergency) = Selection.SelectRun(pool, seed, release);
             var timing = pool.Timing;
             var seconds = timing == null ? double.PositiveInfinity
-                : Math.Round(HvGame.Rules.Game.AllowedSeconds(cases, timing.RouteBaseS, timing.RoutePerStepS));
+                : Math.Round(HvGame.Rules.Game.AllowedSeconds(cases, timing.RouteBaseS, timing.RoutePerStepS)
+                    + timing.RoutePerStepS * (game?.WeatherQuestions ?? 0));
+            var weathers = pool.Weather.Select(w => ((string?)w.Id, WeatherView.HeadingOf(w.Label))).Prepend((null, RandomWeather)).ToList();
             string Voltage(string key) => pool.Voltages.TryGetValue(key, out var level) ? level.Label : key;
             return new StartModel(
                 seed,
@@ -111,7 +142,10 @@ namespace HvGame.Ui
                 TaskPanel.RunLabel(seed, release),
                 FormatMinutes(seconds),
                 cases.Select(c => $"{Voltage(c.Voltage)}  {c.Title}").ToList(),
-                emergency != null ? "One emergency comes during the route." : "");
+                emergency != null ? "One emergency comes during the route." : "",
+                game != null ? WeatherView.Of(game) : null,
+                game?.FreeOrder ?? false,
+                weathers);
         }
 
         /// <summary>ui.js: "9 min 50 s" (whole seconds), or "no time limit" when not finite.</summary>

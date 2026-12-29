@@ -78,6 +78,12 @@ namespace HvGame.GodotTests.Ui
                 Thermal.ViewfinderTexts(view, ViewfinderModel.Width, ViewfinderModel.Height).Select(t => t.Text)));
             Assert.That(lines.Single(l => l.Text.StartsWith("Max 95.0")).Px, Is.EqualTo(20));
             Assert.That(lines.Single(l => l.Text.StartsWith("ΔT 66.0")).Px, Is.EqualTo(17));
+
+            // Extreme heat and snow (T-434): the same picture without a temperature.
+            var differences = ViewfinderModel.Differences(view).Select(l => l.Text).ToList();
+            Assert.That(differences, Does.Contain("Hottest: L2").And.Contain("L2: at least 66 K hotter than L1 and L3"));
+            Assert.That(differences, Has.None.Contain("°C").And.None.Contain("Background"));
+            Assert.That(differences.Where(t => t.Any(char.IsDigit) && t.Length > 2), Has.Exactly(2).Items, "no other number");
             Assert.That(lines.Count(l => l.Centred), Is.EqualTo(6), "three tags and three readouts");
             Assert.That(lines[^1], Is.EqualTo(new ViewfinderLine("°C", lines[^1].X, lines[^1].Y, 14, false, "text")));
 

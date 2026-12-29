@@ -1,7 +1,9 @@
 """Godot UI colours and texts (T-299, T-300): godot/src/Ui/Models/Palette.cs matches palette.js, flash.js and icons.js.
 
 The Godot panels (godot/src/Ui) use only the palette's tokens; the controls list equals help.js. Needs no Godot: the
-files are text. palette.js is the one source of the UI colours (docs/unity-ui.md, Palette).
+files are text. palette.js is the one source of the colours on the scene (docs/unity-ui.md, Palette). The panels are
+light gray (T-453): their colours have the same names, the Unity desktop game's values and their own rule, the contrast
+of every pair in use.
 """
 
 import re
@@ -12,6 +14,7 @@ import pytest
 ROOT = Path(__file__).parents[1]
 UI = ROOT / "godot" / "src" / "Ui"
 PALETTE_CS = UI / "Models" / "Palette.cs"
+UNITY_PALETTE = ROOT / "unity" / "Assets" / "Scripts" / "Ui" / "Desktop" / "Models" / "Palette.cs"
 HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
 
 
@@ -23,10 +26,10 @@ def js_block(path: str, name: str) -> dict[str, str]:
     return {key: value.upper() for key, value in pairs}
 
 
-def cs_dict(name: str) -> dict[str, str]:
-    text = PALETTE_CS.read_text(encoding="utf-8")
+def cs_dict(name: str, path: Path = PALETTE_CS) -> dict[str, str]:
+    text = path.read_text(encoding="utf-8")
     block = re.search(rf"\b{name} = new Dictionary<string, string>\s*\{{(.*?)\}};", text, re.S)
-    assert block, f"{name} not found in Palette.cs"
+    assert block, f"{name} not found in {path}"
     return {
         key: value.upper() for key, value in re.findall(r'\["([A-Za-z-]+)"\] = "(#[0-9A-Fa-f]{6})"', block.group(1))
     }
@@ -85,6 +88,66 @@ def test_scada_colours_equal_scadadraw_js():
     assert godot == {key: value.upper() for key, value in expected.items()}
 
 
+def contrast(a: str, b: str) -> float:
+    """WCAG 2.x contrast of two "#RRGGBB" colours."""
+
+    def luminance(colour: str) -> float:
+        parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        red, green, blue = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+ONLY_LIGHT = {"field", "raised", "tint", "edge", "on-fill", "mark-warning", "mark-current"}
+INKS = ["text", "text-muted", "zone-safe", "zone-vicinity", "zone-live", "zone-none", "accent-current", "accent-held"]
+FILLS = ["fill-info", "fill-success", "fill-danger"]
+MARKS = ["mark-warning", "mark-current"]
+# (what is drawn, on what, the least contrast): 4.5 for words, 3 for frames, bars, the focus and the scroll bar.
+PAIRS = (
+    [(ink, ground, 4.5) for ink in INKS for ground in ("panel", "field", "tint")]
+    + [("text", "raised", 4.5), ("text-muted", "raised", 4.5), ("on-fill", "accent-held", 4.5)]
+    + [("on-fill", fill, 4.5) for fill in FILLS]
+    + [("text", mark, 4.5) for mark in MARKS]
+    + [("panel", ink, 4.5) for ink in ("zone-live", "zone-vicinity", "accent-current", "zone-none")]  # SCADA's voltages
+    + [(bar, ground, 3) for bar in [*FILLS, "edge"] for ground in ("panel", "field")]
+    + [("accent-held", "raised", 3), ("edge", "tint", 3), ("fill-info", "tint", 3), ("edge", "raised", 3)]
+    + [("text", "fill-info", 3)]  # the focus frame of a blue button
+)
+
+
+@pytest.mark.parametrize(("ink", "ground", "least"), PAIRS, ids=lambda v: str(v))
+def test_the_light_colours_can_be_read(ink: str, ground: str, least: float):
+    light = cs_dict("Light")
+    assert contrast(light[ink], light[ground]) >= least
+
+
+def test_the_light_colours_have_the_shared_names():
+    assert set(cs_dict("Light")) == set(cs_dict("Tokens")) | ONLY_LIGHT
+
+
+def test_the_light_panels_equal_the_unity_desktop_game():
+    text = UNITY_PALETTE.read_text(encoding="utf-8")
+    if "> Light = " not in text:
+        pytest.skip("the Unity desktop game has no light panels here yet (T-447, branch feature/unity-panels)")
+    assert cs_dict("Light") == cs_dict("Light", UNITY_PALETTE)
+
+    def styles(source: str) -> dict[str, str]:
+        return dict(re.findall(r'\["([a-z0-9-]+)"\] = (new Style\([^)]*\))', source))
+
+    godot, unity = styles(PALETTE_CS.read_text(encoding="utf-8")), styles(text)
+    assert len(unity) > 30
+    assert unity == {name: godot.get(name) for name in unity}, "the same state has the same look in both games"
+
+
+def test_orange_and_yellow_are_never_a_text_or_a_line():
+    assert not re.search(r'new Style\((?:null|"[a-z-]+"), "mark-', PALETTE_CS.read_text(encoding="utf-8"))
+    for path in GODOT_UI:
+        body = path.read_text(encoding="utf-8")
+        assert not re.search(r'\b(?:Label|Words|Frame|Card)\([^;]*"mark-', body), path.name
+
+
 GODOT_UI = sorted(p for p in UI.rglob("*.cs") if p != PALETTE_CS)
 
 
@@ -94,9 +157,9 @@ def test_panels_use_only_palette_tokens(path: Path):
     assert not HEX.search(body), f"colour literal in {path.name}: use a Palette token"
     assert not re.search(r"\bColors\.[A-Z]", body), f"named colour in {path.name}: use a Palette token"
     assert not re.search(r"new Color\(\s*[0-9.]+f?\s*,\s*[0-9.]+f?\s*,\s*[0-9.]+f?\s*\)", body), path.name
-    tokens = set(cs_dict("Tokens"))
-    for token in re.findall(r'UiTheme\.(?:Token|Box)\("([a-z-]+)"', body):
-        assert token in tokens, f"unknown token {token} in {path.name}"
+    for calls, known in (("Token", cs_dict("Tokens")), ("Ink|Box|Card|Frame", cs_dict("Light"))):
+        for token in re.findall(rf'\b(?:{calls})\("([a-z-]+)"', body):
+            assert token in known, f"unknown token {token} in {path.name}"
 
 
 def test_controls_equal_help_js():

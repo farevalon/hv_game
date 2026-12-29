@@ -44,7 +44,7 @@ namespace HvGame.Ui
         private readonly FlashOverlay _flash = new FlashOverlay();
         private readonly ColorRect _backdrop = new ColorRect
         {
-            Name = "Backdrop", Color = UiTheme.Token("panel", Palette.BackdropAlpha), MouseFilter = MouseFilterEnum.Ignore,
+            Name = "Backdrop", Color = UiTheme.Token("panel", UiTheme.Backdrop), MouseFilter = MouseFilterEnum.Ignore,
         };
         private readonly ElectrocutionOverlay _overlay = new ElectrocutionOverlay();
         private ViolationFlash _violation = new ViolationFlash();
@@ -69,6 +69,22 @@ namespace HvGame.Ui
             _start.StartPressed += () => Flow?.Start();
             _start.SeedEntered += seed => RunRequested?.Invoke(seed);
             _start.OptionChanged += OnOption;
+            _start.OrderChosen += free =>
+            {
+                Settings.FreeOrder = free;
+                if (Flow is { } flow)
+                {
+                    RunRequested?.Invoke(flow.Seed); // the rules take the order at the start of a run
+                }
+            };
+            _start.WeatherChosen += id =>
+            {
+                Settings.WeatherAsked = id;
+                if (Flow is { } flow)
+                {
+                    RunRequested?.Invoke(flow.Seed); // the same stations in another weather
+                }
+            };
             _pause.OptionChanged += OnOption;
             _inventory.Picked += id =>
             {
@@ -280,7 +296,7 @@ namespace HvGame.Ui
             }
             _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
             _message.Show(flow.MessageShown);
-            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null); // main.js:789
+            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null, ViewfinderModel.OnlyDifferences(game)); // main.js:789
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
             _tasks.Visible = inPlay && flow.TaskPanelOn && !game.Finished; // and the task panel on finished
@@ -303,7 +319,7 @@ namespace HvGame.Ui
             _backdrop.Visible = dialog != Dialog.None;
             if (dialog == Dialog.Scada && _shown == Dialog.Scada)
             {
-                _scada.Show(Scada.Model(flow.Game), AlarmBright);
+                _scada.Show(Scada.Model(flow.Game), AlarmBright, !flow.Game.Started);
             }
             if (dialog == Dialog.Pause && _shown == Dialog.Pause)
             {
@@ -327,6 +343,8 @@ namespace HvGame.Ui
                 return;
             }
             _shown = dialog;
+            // Dark over the scene; behind the start screen plain gray, as there is no run to see yet.
+            _backdrop.Color = dialog == Dialog.Start ? UiTheme.Ink("raised") : UiTheme.Token("panel", UiTheme.Backdrop);
             foreach (var d in Dialogs)
             {
                 if (d != dialog)
@@ -353,7 +371,7 @@ namespace HvGame.Ui
                     break;
                 case Dialog.Scada:
                     _scada.Reset();
-                    _scada.Show(Scada.Model(flow.Game), true);
+                    _scada.Show(Scada.Model(flow.Game), true, !flow.Game.Started);
                     break;
             }
         }

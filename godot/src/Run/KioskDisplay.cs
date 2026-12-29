@@ -117,7 +117,7 @@ namespace HvGame.Run
                 return;
             }
             (_next, _bright) = (Interval, bright);
-            if (Diagram.Show(Scada.Model(_game), bright))
+            if (Diagram.Show(Scada.Model(_game), bright, !_game.Started))
             {
                 _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
                 Drawn++;
