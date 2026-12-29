@@ -36,12 +36,38 @@ namespace HvGame.Run
         /// </summary>
         public static bool ShowsWay(RulesGame game, bool guide) => !game.FreeOrder || guide;
 
+        /// <summary>The marker over the van, the last one: its text and state are the rules' (<c>StormLine.Guide</c>).</summary>
+        public static (double X, double Y, double Z) ShelterSpot(Shelter van) =>
+            ((van.Box.Min.X + van.Box.Max.X) / 2, Math.Max(van.Box.Max.Y + GuideLiftM, GuideMinHeightM), (van.Box.Min.Z + van.Box.Max.Z) / 2);
+
+        /// <summary>
+        /// The legs of the yellow line to the van (T-449) as the route's own line is drawn: middle, turn about y in degrees and length.
+        /// A later leg lies a hair higher, so that crossing legs do not flicker.
+        /// </summary>
+        public static IReadOnlyList<(double X, double Y, double Z, double YawDeg, double LengthM)> StormLine(StormGoal goal)
+        {
+            var legs = new List<(double, double, double, double, double)>();
+            for (var i = 1; i < goal.Path.Count; i++)
+            {
+                var (a, b) = (goal.Path[i - 1], goal.Path[i]);
+                var (dx, dz) = (b.X - a.X, b.Z - a.Z);
+                var length = Math.Sqrt(dx * dx + dz * dz);
+                if (length > 1e-6)
+                {
+                    legs.Add(((a.X + b.X) / 2, SiteDimensions.RouteLiftM / 2 + 0.0005 * i, (a.Z + b.Z) / 2, Math.Atan2(dx, dz) * 180 / Math.PI, length + SiteDimensions.RouteWidthM));
+                }
+            }
+            return legs;
+        }
+
         /// <summary>
         /// The beacon's centre: the current station's approach (in free choice the suggested one's) while the player is not there, else
-        /// null. An emergency always has it: the rules' hint names the blue beacon, and it is no choice.
+        /// null. An emergency always has it: the rules' hint names the blue beacon, and it is no choice. In a thunderstorm it is at the
+        /// van's door, also in free choice.
         /// </summary>
         public static (double X, double Y, double Z)? Beacon(RulesGame game, double x, double z, bool guide = false) =>
-            (ShowsWay(game, guide) || game.InEmergency) && game.Kase != null && game.Station is { } station && !game.AtStation(x, z)
+            game.StormGoal is { } door ? game.AtShelter(x, z) ? null : (door.X, 0.03, door.Z)
+            : (ShowsWay(game, guide) || game.InEmergency) && game.Kase != null && game.Station is { } station && !game.AtStation(x, z)
                 ? (station.Approach.X, 0.03, station.Approach.Z)
                 : null;
 
