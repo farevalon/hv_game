@@ -220,7 +220,7 @@ cleaning live by trained crews. The decision covers only walking on the route in
 **The ash fall in the Godot game (T-456).**
 
 - **Sky:** pale yellow-gray, dim, no hard shadows. The column rises over the volcano and drifts as a dark band over the site. Its glow swells slowly, is steady with "Reduce flashing", and has no lightning.
-- **Ash:** small dark grains fall slowly and nearly straight. A film that lets the ground show through lies on gravel, grass, equipment tops, the fence rail and the upper edges of signs. Paths, the yellow line,
+- **Ash:** small dark grains fall slowly and nearly straight. A light gray film, lighter than the gravel, that lets the ground show through lies on gravel, grass, equipment tops, the fence rail and the upper edges of signs. Paths, the yellow line,
   sign faces, zones and texts stay clear. Upright surfaces carry none.
 - **Cleaning:** on `weatherStopped` the fall thins out and that station's equipment is wiped clean within 3 seconds. A station without a question is clean when it becomes the current one. Finished stations stay clean.
 - **Sound:** almost none, one soft breath of air. A far rumble is left out on purpose, because thunder means "stop work" in this game.

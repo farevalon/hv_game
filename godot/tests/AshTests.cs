@@ -122,7 +122,11 @@ public class AshTests
         var head = new Vector3(0.01f, 1.5f, 0.02f);
         var mesh = DustMask.Of(head);
         var points = mesh.Points.Select(p => p + head).ToList();
-        Assert.That(points.Max(p => p.Y), Is.LessThan(1.67), "below the helmet's brim");
+        Assert.That(points.Max(p => p.Y), Is.LessThan(1.685), "below the helmet's brim");
+        List<Vector3> Of(uint colour) => points.Where((_, i) => mesh.Colours[i] == colour).ToList();
+        Assert.That((Of(DustMask.Glass).Min(p => p.Y) < 1.63, Of(DustMask.Glass).Max(p => p.Y) > 1.67), Is.EqualTo((true, true)), "the goggles cover eyes and brows");
+        Assert.That(Of(DustMask.Cup).Max(p => MathF.Abs(p.X)), Is.LessThan(0.055), "a cup over nose and mouth, no beard");
+        Assert.That(Of(DustMask.Cup).Max(p => p.Y), Is.InRange(1.595, 1.62), "over the nose, below the goggles");
         Assert.That(points.Min(p => p.Y), Is.InRange(1.49, 1.53), "to the chin");
         Assert.That(-points.Min(p => p.Z), Is.InRange(0.17, DustMask.FrontM), "in front of the nose, behind a face shield");
         Assert.That(points.Max(p => MathF.Abs(p.X)), Is.LessThan(0.115));
