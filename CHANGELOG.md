@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Version 3.2.0 of the Godot desktop game with its Windows build (PRLINK)
+### Version 3.2.0 of the Godot desktop game with its Windows build ([#104](https://github.com/farevalon/hv_game/pull/104))
 
 - The version number is 3.2.0 in the project, the export preset and the documents.
 - `builds/v3.2.0/`: double-click `Play HV Safety Trainer v3.cmd`. It is the build that CI made and tested for this pull request; 3.0.0 and 3.0.1 stay unchanged in their folders.
