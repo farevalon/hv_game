@@ -18,14 +18,14 @@ namespace HvGame.Game
 
         private const float ReachM = 500; // the shader puts the cards around the camera: never cull them
         private const int AboveAll = 100;
-        private const int DropsPerSplash = 5;
+        private const double StreaksPerDrop = 1.8, SplashesPerDrop = 0.2; // rain is made of more, thinner streaks than snow has flakes
 
         private static readonly int KindId = Shader.PropertyToID("_Kind"), ClockId = Shader.PropertyToID("_Clock"), AmountId = Shader.PropertyToID("_Amount"),
             StrengthId = Shader.PropertyToID("_Strength"), ColourId = Shader.PropertyToID("_Colour"), RoofAtId = Shader.PropertyToID("_RoofAt"),
             RoofSizeId = Shader.PropertyToID("_RoofSize");
 
-        private readonly List<(Material? Material, MeshFilter Filter, MeshRenderer Renderer, int DropsPerCard)> _layers =
-            new List<(Material?, MeshFilter, MeshRenderer, int)>();
+        private readonly List<(Material? Material, MeshFilter Filter, MeshRenderer Renderer, double PerDrop)> _layers =
+            new List<(Material?, MeshFilter, MeshRenderer, double)>();
         private SceneView _view = null!;
         private float _clock = 100; // the air is full from the first picture on
 
@@ -47,8 +47,8 @@ namespace HvGame.Game
             falling._view = view;
             if (rain)
             {
-                falling.Layer("Drops", 0, "#dde6ee", 1, roof, looks);
-                falling.Layer("Splashes", 2, "#dfe7ed", DropsPerSplash, roof, looks);
+                falling.Layer("Drops", 0, "#dde6ee", StreaksPerDrop, roof, looks);
+                falling.Layer("Splashes", 2, "#dfe7ed", SplashesPerDrop, roof, looks);
             }
             else
             {
@@ -80,7 +80,7 @@ namespace HvGame.Game
         // A pause holds it, as it holds fire and smoke.
         private void Update() => Show(GameRunner.Current is { Running: false } ? 0 : Time.deltaTime, !_view.Run.Game.WeatherStopped, _view.Atmosphere.Share);
 
-        private void Layer(string name, int kind, string colour, int dropsPerCard, GroundRoof? roof, SceneLooks looks)
+        private void Layer(string name, int kind, string colour, double perDrop, GroundRoof? roof, SceneLooks looks)
         {
             var renderer = SceneView.Renderer(name, transform, new Mesh { name = name });
             renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -98,7 +98,7 @@ namespace HvGame.Game
                     material.SetVector(RoofSizeId, new Vector4((float)roof.HalfW, (float)roof.HalfD, (float)roof.Under));
                 }
             }
-            _layers.Add((material, renderer.GetComponent<MeshFilter>(), renderer, dropsPerCard));
+            _layers.Add((material, renderer.GetComponent<MeshFilter>(), renderer, perDrop));
         }
 
         private void Follow()
@@ -109,9 +109,9 @@ namespace HvGame.Game
                 return;
             }
             Count = SceneQuality.Current.Drops;
-            foreach (var (_, filter, _, dropsPerCard) in _layers)
+            foreach (var (_, filter, _, perDrop) in _layers)
             {
-                Fill(filter.sharedMesh, Count / dropsPerCard);
+                Fill(filter.sharedMesh, (int)(Count * perDrop));
             }
         }
 

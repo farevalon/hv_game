@@ -115,8 +115,35 @@ namespace HvGame.SceneData
         /// <summary>A factor on the colour of the ground, linear: bleached in the heat.</summary>
         public Point3 Dry { get; private set; } = One;
 
-        /// <summary>The same for grass and plants.</summary>
+        /// <summary>The same for the meadow.</summary>
+        public Point3 DryGrass { get; private set; } = One;
+
+        /// <summary>The same for trees and bushes.</summary>
         public Point3 DryPlants { get; private set; } = One;
+
+        /// <summary>How much of the sky a puddle mirrors when one looks straight down, 0-1.</summary>
+        public double Mirror { get; private set; } = 0.2;
+
+        /// <summary>The volcano on the horizon (T-452): the share the haze covers.</summary>
+        public double VolcanoHaze { get; private set; } = 0.3;
+
+        /// <summary>The share by which the volcano vanishes in the clouds.</summary>
+        public double VolcanoGone { get; private set; }
+
+        /// <summary>The light on the volcano: 1 a clear day.</summary>
+        public double VolcanoLight { get; private set; } = 1;
+
+        /// <summary>Snow lies on the volcano from this share of its height.</summary>
+        public double VolcanoSnow { get; private set; } = 0.82;
+
+        /// <summary>How clearly the lava glows through the air, 0-1; only while it erupts.</summary>
+        public double VolcanoGlow { get; private set; }
+
+        /// <summary>The column of an eruption; null: the volcano is quiet, a mountain with a dark, cold crater.</summary>
+        public VolcanoPlume? Plume { get; private set; }
+
+        /// <summary>The volcano erupts: only in <see cref="VolcanicAsh"/>.</summary>
+        public bool Erupts => Plume != null;
 
         private static Point3 One => new Point3(1, 1, 1);
 
@@ -139,6 +166,7 @@ namespace HvGame.SceneData
                     air.Cover("#d3d7d9", "#c0c7cb", 0.45, 0.95);
                     air.Light("#fff3e2", 0.4, new Point3(0.29, 0.29, 0.285), "#f6efdf", 1.3, disc: false);
                     (air.HazeFromM, air.HazeFullM) = (5, 55);
+                    (air.VolcanoHaze, air.VolcanoGone) = (0.7, 0.5);
                     break;
                 case "heavy_rain": // a low, dark cover, so that the falling water is the light part of the picture
                     air.Sky("#5c656e", "#737d86", "#8a949b", "#6b6a66", 0.5);
@@ -147,6 +175,7 @@ namespace HvGame.SceneData
                     air.Light("#dfe6ec", 0.22, new Point3(0.33, 0.345, 0.365), Glare, 0, disc: false, shadows: false);
                     (air.HazeFromM, air.HazeFullM) = (12, 75);
                     (air.Wetness, air.Puddles, air.Falls) = (1, 0.22, Falling.Rain);
+                    (air.VolcanoHaze, air.VolcanoGone, air.VolcanoLight) = (0.5, 0.6, 0.7);
                     break;
                 case "thunderstorm": // it has passed: its front stands behind the site while the sun comes back on the wet ground
                     air.Sky("#5b7896", "#8ba0b2", "#8c969e", "#7d7a72", 0.1);
@@ -155,14 +184,16 @@ namespace HvGame.SceneData
                     air.Light("#ffe6bd", 0.75, new Point3(0.19, 0.2, 0.215), Glare, 1);
                     (air.HazeFromM, air.HazeFullM) = (25, 95);
                     (air.Front, air.Wetness, air.Puddles) = (1, 0.9, 0.26);
+                    (air.Mirror, air.VolcanoHaze, air.VolcanoLight) = (0.32, 0.22, 0.62);
                     break;
-                case "extreme_heat": // no cloud, a white sky around the sun, a dusty horizon, bleached gravel, straw for grass
-                    air.Sky("#6a9cc8", "#b9cbcf", "#e2d3b3", "#b8a883", 0.35);
-                    air.Hills = (Seen("#a8935f"), 0.5);
+                case "extreme_heat": // no cloud, a white sky around the sun, a dusty horizon, pale gravel, straw for grass, dusty trees
+                    air.Sky("#6a9cc8", "#b9cbcf", "#d3ccbb", "#b3a98f", 0.35);
+                    air.Hills = (Seen("#9a9075"), 0.5);
                     air.Cover("#f6f0e2", "#e0d8c6", 0.75, 1);
-                    air.Light("#ffeecb", 1.2, new Point3(0.29, 0.275, 0.24), "#fffaea", 2.2);
-                    (air.HazeFromM, air.HazeFullM) = (24, 85);
-                    (air.Dry, air.DryPlants) = (new Point3(1.12, 1.03, 0.86), new Point3(2.1, 1.35, 0.95));
+                    air.Light("#fff2da", 1.2, new Point3(0.285, 0.275, 0.25), "#fffaea", 2.2);
+                    (air.HazeFromM, air.HazeFullM) = (26, 95);
+                    (air.Dry, air.DryGrass, air.DryPlants) = (new Point3(1.1, 1.06, 1.05), new Point3(1.65, 1.1, 1.5), new Point3(1.3, 1.0, 0.85));
+                    (air.VolcanoHaze, air.VolcanoSnow) = (0.5, 0.88);
                     break;
                 case "snow": // a bright even cover; the walkways and working places are cleared
                     air.Sky("#98a3ad", "#aab4bc", "#c3cbd1", "#c2c8cd", 0.35);
@@ -171,10 +202,29 @@ namespace HvGame.SceneData
                     air.Light("#eaf0f6", 0.3, new Point3(0.43, 0.445, 0.465), Glare, 0, disc: false, shadows: false);
                     (air.HazeFromM, air.HazeFullM) = (10, 65);
                     (air.Snow, air.Falls) = (0.85, Falling.Snow);
+                    (air.VolcanoHaze, air.VolcanoGone, air.VolcanoLight, air.VolcanoSnow) = (0.4, 0.1, 0.92, 0.3);
                     break;
                 default:
                     throw new ArgumentException($"the weather {id} has no look (Atmosphere)");
             }
+            return air;
+        }
+
+        /// <summary>
+        /// The eruption: glowing crater, lava and a tall dark column in gray-brown air. Prepared as data: no weather of the pool yet (T-455), so not one of
+        /// <see cref="Ids"/>. T-457 draws it and adds the falling ash.
+        /// </summary>
+        public static Atmosphere VolcanicAsh(SceneLight light)
+        {
+            var air = Normal(light);
+            air.Name = "volcanic_ash";
+            air.Sky("#6d6a68", "#8b8580", "#a39b92", "#86807a", 0.45);
+            air.Hills = (Seen("#77716a"), 0.6);
+            air.Cover("#9a938c", "#57534f", 0.25, 0.75);
+            air.Light("#f0d9bb", 0.3, new Point3(0.31, 0.3, 0.285), "#e8c9a0", 0.4, disc: false, shadows: false);
+            (air.HazeFromM, air.HazeFullM) = (14, 80);
+            (air.VolcanoHaze, air.VolcanoLight, air.VolcanoSnow, air.VolcanoGlow) = (0.3, 0.55, 0.95, 1);
+            air.Plume = new VolcanoPlume(highM: 72, driftM: 62, wideM: 42, thick: 0.96, ash: 0.95);
             return air;
         }
 

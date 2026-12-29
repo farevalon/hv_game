@@ -185,7 +185,7 @@ namespace HvGame.SceneData
             return sum;
         }
 
-        private static double Noise(double x, double y)
+        internal static double Noise(double x, double y)
         {
             var (ix, iy) = ((int)Math.Floor(x), (int)Math.Floor(y));
             var (fx, fy) = (x - ix, y - iy);
@@ -196,7 +196,7 @@ namespace HvGame.SceneData
             return top + (bottom - top) * fy;
         }
 
-        private static double Hash(int x, int y)
+        internal static double Hash(int x, int y)
         {
             unchecked
             {
@@ -211,15 +211,15 @@ namespace HvGame.SceneData
         private static double Limit(double v, double low, double high) => Math.Max(low, Math.Min(high, v));
 
         // 0 at `from`, 1 at `to` (which may be smaller), smooth between.
-        private static double Smooth(double from, double to, double x)
+        internal static double Smooth(double from, double to, double x)
         {
             var t = Limit((x - from) / (to - from), 0, 1);
             return t * t * (3 - 2 * t);
         }
 
-        private static Point3 Seen(double r, double g, double b) => new Point3(r / 255, g / 255, b / 255);
+        internal static Point3 Seen(double r, double g, double b) => new Point3(r / 255, g / 255, b / 255);
 
-        private static Point3 Mix(Point3 a, Point3 b, double t) =>
+        internal static Point3 Mix(Point3 a, Point3 b, double t) =>
             new Point3(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t);
     }
 }

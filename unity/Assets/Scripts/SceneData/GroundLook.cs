@@ -127,7 +127,8 @@ namespace HvGame.SceneData
             var wet = 1 + (WetShare - 1) * On(air, kind).Wet;
             var dry = kind switch
             {
-                GroundKind.Grass or GroundKind.Plants => air.DryPlants,
+                GroundKind.Grass => air.DryGrass,
+                GroundKind.Plants => air.DryPlants,
                 GroundKind.Gravel => air.Dry,
                 _ => new Point3(1, 1, 1),
             };

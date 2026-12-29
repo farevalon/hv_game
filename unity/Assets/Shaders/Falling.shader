@@ -96,9 +96,9 @@ Shader "HvGame/Falling"
                 p.xz = Around(p.xz, eye.xz, box.xz);
                 p.y = Wrapped(p, box).y;
                 float away = distance(p, eye);
-                const float width = 0.006;
-                float drawn = max(width, 1.3 * PixelAt(away));
-                seen = 0.62 * lerp(0.45, 1.0, width / drawn) * smoothstep(0.5, 1.6, away)
+                const float width = 0.0035;
+                float drawn = max(width, 1.1 * PixelAt(away));
+                seen = 0.46 * lerp(0.4, 1.0, width / drawn) * smoothstep(0.5, 1.6, away)
                     * (1.0 - smoothstep(0.42 * box.x, 0.5 * box.x, length(p.xz - eye.xz))) * step(input.own.y, _Amount);
                 float3 along = normalize(fall);
                 float3 side = normalize(cross(along, p - eye));

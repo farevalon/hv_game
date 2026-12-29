@@ -83,6 +83,7 @@ namespace HvGame.Game
             player.Active = false; // no input, and the rules' clocks stand still
             runner.Scene.Land.Finish(); // threads paint the plants and the sky: the first picture must not come before them
             runner.Scene.Atmosphere.Finish();
+            runner.Scene.Volcano.Finish();
             runner.Scene.Effects.Show(2f, false); // flames and smoke as after two seconds
             var stored = DesktopSettings.Current.View; // SetView stores the view: the person's choice comes back at the end
             _camera = player.Eye;

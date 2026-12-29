@@ -23,8 +23,11 @@ namespace HvGame.Game
         /// <summary>The asset for the letters of signs: transparent, and they glow in the colour of the ink.</summary>
         public const string LettersResource = "Scene/Letters";
 
-        /// <summary>The asset of puddles: clear, smooth, and they mirror the sky.</summary>
+        /// <summary>The asset of puddles: the ground shows through, and they mirror the sky.</summary>
         public const string PuddleResource = "Scene/Puddle";
+
+        /// <summary>The asset of the volcano on the horizon.</summary>
+        public const string VolcanoResource = "Scene/Volcano";
 
         /// <summary>The asset of rain and snow in the air.</summary>
         public const string FallingResource = "Scene/Falling";

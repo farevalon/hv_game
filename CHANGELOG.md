@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows
   heat and snow. `--weather=` and `--order=` for scripted runs.
 - T-435 (first version): each weather has its own sky, light and haze. Rain falls on dark, wet ground with puddles; snow falls on a thin white cover with cleared walkways and
   working places; after the thunderstorm its dark front stands behind the site; heat bleaches gravel and grass. Nothing falls under the kiosk's canopy.
+- T-435, after the first pictures: heat is dusty and pale instead of yellow, puddles show wet gravel and the sky instead of looking like shadows, rain has more, thinner and fainter
+  streaks.
+- T-452: the quiet volcano of the Godot game stands behind the 110 kV towers in every weather.
 - T-447: light gray panels with dark text in the desktop game: task panel, status, messages, prompt, question, inventory, summary, report, pause and
   start screen. A state is a filled tag with its symbol and word, the current step is marked in yellow, and a test measures the contrast of every colour.
 

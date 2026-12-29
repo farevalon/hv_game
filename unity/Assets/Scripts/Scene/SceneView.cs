@@ -49,6 +49,9 @@ namespace HvGame.Game
         /// <summary>Sky, sun and haze.</summary>
         public SceneAtmosphere Atmosphere { get; private set; } = null!;
 
+        /// <summary>The volcano on the horizon.</summary>
+        public VolcanoView Volcano { get; private set; } = null!;
+
         /// <summary>The rain or snow in the air, or null.</summary>
         public FallingView? Falling { get; private set; }
 
@@ -138,6 +141,7 @@ namespace HvGame.Game
             }
             WriteSigns();
             Atmosphere = SceneAtmosphere.Build(air, run, _looks, transform);
+            Volcano = VolcanoView.Build(Atmosphere, _looks, transform);
             _ground.Draw(transform);
             Falling = FallingView.Build(this, air, roof, _looks, transform);
         }

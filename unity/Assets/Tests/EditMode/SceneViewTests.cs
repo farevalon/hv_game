@@ -166,7 +166,7 @@ namespace HvGame.Tests
         [Test]
         public void TheGamesOwnShadersCompile()
         {
-            foreach (var name in new[] { "Glow", "Sky", "Falling" })
+            foreach (var name in new[] { "Glow", "Sky", "Falling", "Puddle", "Volcano" })
             {
                 var shader = Resources.Load<Material>($"Scene/{name}").shader;
                 StringAssert.StartsWith("HvGame/", shader.name);
@@ -181,6 +181,12 @@ namespace HvGame.Tests
             var air = Atmosphere.Of(id, TheScene.Value.Light);
             view.Atmosphere.Finish();
             view.Land.Finish();
+            view.Volcano.Finish();
+            Assert.IsTrue(view.Volcano.Painted);
+            var cone = view.Volcano.GetComponentInChildren<MeshRenderer>();
+            Assert.IsTrue(cone.enabled);
+            Assert.IsNotNull(cone.sharedMaterial.mainTexture);
+            Assert.IsEmpty(view.Volcano.GetComponentsInChildren<Collider>());
             Assert.AreEqual(id, view.Atmosphere.Air.Name);
             Assert.AreEqual((float)air.HazeFullM, RenderSettings.fogEndDistance);
             Assert.AreEqual(air.Shadows ? LightShadows.Soft : LightShadows.None, view.Atmosphere.Sun.shadows);

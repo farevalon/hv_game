@@ -131,11 +131,13 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 | the dark section after an outage | `OutageLight`, started by `SceneAtmosphere.Outage` |
 | tone mapping | `ToneMap`, `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
 
+- **Volcano (T-452):** `Volcano` (pure, version 3's, compared by test) paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers, without
+  light, collider or aim. It is quiet in the six kinds of weather. The eruption is ready only as data: `Atmosphere.VolcanicAsh`, `Volcano.LavaAt`, `Glow`, `Fountain` and the heat picture; T-457 draws it.
 - **Weather (T-435):** `Atmosphere.Of` has one set of values per weather of the pool: sky, clouds, sun, ambient light, haze, wetness, puddles, snow
-  and what falls, with the numbers of version 3's `WeatherLook` (only the snow is lighter, because the tone curve differs). `GroundLook` says where puddles and
+  and what falls, with the numbers of version 3's `WeatherLook` (compared by `WeatherParityTests`; only the snow is lighter, because the tone curve differs). Puddles let the wet gravel show through and mirror the sky (`Shaders/Puddle.shader`). `GroundLook` says where puddles and
   snow lie: never under the kiosk's canopy, and no snow on working places. `WeatherGround` draws them as thin skins on the ground, `SceneSurfaces` darkens the wet
   ground, `FallingView` with `Shaders/Falling.shader` lets rain or snow fall around the camera and stops it on `weatherStopped`. For the eye only: no rules, no colliders.
-  The drops cost by graphics level (`SceneQuality.Drops`: 1600, 3500, 6000); rain and snow have no sun shadows, which pays for them.
+  The drops cost by graphics level (`SceneQuality.Drops`: 2200, 5000, 9000; rain has 1.8 thin streaks for each); rain and snow have no sun shadows, which pays for them.
 - **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3. A thin post gets a weaker rim than a
   cabinet (`Strength`), and posts that stand inside one another get one rim together.
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is

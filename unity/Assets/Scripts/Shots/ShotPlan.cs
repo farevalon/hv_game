@@ -102,6 +102,7 @@ namespace HvGame.Game
             Free("transformer", new Point3(3.4, 1.7, 4.6), new Point3(0, 1.7, 0.4));
             Free("transformer-back", new Point3(-3.2, 1.7, -3.6), new Point3(0, 2.0, 0.4));
             Free("gate-out", new Point3(spawn.X - 1.5, 1.7, half - 3), new Point3(spawn.X - 8, 4, half + 30));
+            Free("volcano", new Point3(0, 1.7, half - 1.5), new Point3(0 - 100 * Math.Sin(Volcano.WestDeg * Math.PI / 180), 12, half - 1.5 - 100 * Math.Cos(Volcano.WestDeg * Math.PI / 180)));
             Free("portal", new Point3(-2.2, 1.7, 6), new Point3(0.8, 5.2, -8));
             var last = layout.Slots.Last().At;
             Free("surroundings-station", new Point3(last.X - 4, 1.7, last.Z - 3.2), new Point3(last.X + 1.5, 1.3, last.Z - 0.8));
