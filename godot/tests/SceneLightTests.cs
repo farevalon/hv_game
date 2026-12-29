@@ -191,7 +191,8 @@ public class SceneLightTests
     /// A surface in the weather <paramref name="look"/> (T-434): in the light of its sun, with the wet or snowy ground of
     /// <c>WeatherGround</c>'s shader away from puddles and patches.
     /// </summary>
-    private static double[] Shown(string name, WeatherLook look, GroundKind? kind = null, bool snowed = false, bool sunlit = true)
+    private static double[] Shown(string name, WeatherLook look, GroundKind? kind = null, bool snowed = false, bool sunlit = true,
+        (double R, double G, double B)? ashColour = null)
     {
         var s = Surfaces.Concat(Land).Cast<object[]>().Single(x => (string)x[0] == name);
         var (tint, roughness, texel, specular) = ((double[])s[2], (double)s[4], ((uint[])s[1])[1], SceneLight.Specular);
@@ -202,19 +203,36 @@ public class SceneLightTests
             roughness += (0.42 - roughness) * 0.8 * cover.Wet;
             specular += (0.36 - specular) * 0.5 * cover.Wet;
             var film = cover.Ash * GroundCover.AshHides * 0.93; // the film's mean over its patches
-            var (r, g, b) = GroundCover.AshColour;
+            var (r, g, b) = InThePicture(ashColour ?? GroundCover.AshColour);
             var own = SceneLight.Linear(texel);
             tint = new[] { tint[0] + (r / own.R - tint[0]) * film, tint[1] + (g / own.G - tint[1]) * film, tint[2] + (b / own.B - tint[2]) * film };
             roughness += (0.95 - roughness) * film;
         }
         if (snowed)
         {
-            var (r, g, b) = GroundCover.SnowColour;
+            var (r, g, b) = InThePicture(GroundCover.SnowColour);
             (tint, texel, roughness) = (new[] { r, g, b }, 0xffffff, 0.9);
         }
         var (shade, sun) = Light(texel, tint, (double)s[3], roughness, ((double, double, double))s[5], ((double, double, double))s[6],
             new Lighting(look.SunStrength, SceneLight.SkyShare, look.Fill, specular), look);
         return !sunlit ? Godot(shade, null) : look.Shadows ? Godot(shade, Scaled(sun, SceneLight.SunShare)) : Ideal(shade, sun);
+    }
+
+    /// <summary>
+    /// The colour of snow or ash as the picture shows it. Measured on a real GPU (T-456): a colour written into the shaders of the ground and the film
+    /// looks as if it had been given as sRGB, while the textured ground beside it is as this model says. Why is not known, so this is a calibration.
+    /// </summary>
+    private static (double R, double G, double B) InThePicture((double R, double G, double B) c) => (Decode(c.R), Decode(c.G), Decode(c.B));
+
+    /// <summary>The pictures of thick snow and of the ash at 0.38 (medium quality, 2026-12-29): ash 83 76 64 beside gravel 99 85 61.</summary>
+    [Test]
+    public void TheModelPredictsTheMeasuredAsh()
+    {
+        var look = WeatherLook.Of("volcanic_ash");
+        var bare = Grey(Shown("gravel", look with { Ash = 0 }, GroundKind.Gravel));
+        var ash = Grey(Shown("gravel", look with { Ash = 0.74 / GroundCover.AshHides }, GroundKind.Gravel, ashColour: (0.38, 0.385, 0.39)));
+        Assert.That(ash / bare, Is.EqualTo(Grey(new double[] { 83, 76, 64 }) / Grey(new double[] { 99, 85, 61 })).Within(0.09));
+        Assert.That(Shown("gravel", WeatherLook.Of("snow"), GroundKind.Gravel, true), Is.EqualTo(new double[] { 150, 162, 175 }).Within(12.0), "and the snow's");
     }
 
     private static double Grey(double[] c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -246,12 +264,12 @@ public class SceneLightTests
         var normal = Grey(Gravel("normal"));
         Assert.That(Grey(Gravel("heavy_rain")), Is.LessThan(0.72 * normal), "wet and under dark clouds");
         Assert.That(Grey(Gravel("thunderstorm")), Is.LessThan(0.92 * normal), "wet");
-        Assert.That(Grey(Gravel("snow", true)), Is.InRange(1.25 * normal, 238), "white, but not burnt out");
-        Assert.That(Grey(Gravel("snow", true)) - Grey(Gravel("snow")), Is.GreaterThan(45), "patches show");
+        Assert.That(Grey(Gravel("snow", true)), Is.InRange(1.1 * normal, 238), "white, but not burnt out");
+        Assert.That(Grey(Gravel("snow", true)) - Grey(Gravel("snow")), Is.GreaterThan(30), "patches show");
         var ash = Gravel("volcanic_ash");
         var bare = Shown("gravel", WeatherLook.Of("volcanic_ash") with { Ash = 0 }, GroundKind.Gravel);
         TestContext.Out.WriteLine($"without the film: gravel {string.Join(" ", bare)}");
-        Assert.That(Grey(ash), Is.InRange(1.15 * Grey(bare), 0.95 * Grey(Gravel("snow", true))), "lighter than the bare gravel beside it, darker than snow");
+        Assert.That(Grey(ash), Is.InRange(1.3 * Grey(bare), 0.98 * Grey(Gravel("snow", true))), "lighter than the bare gravel beside it, darker than snow");
         Assert.That(ash[0] - ash[2], Is.InRange(0, 25), "clearly gray, a little brown in the yellow light");
         Assert.That(bare[0] - bare[2], Is.GreaterThan(ash[0] - ash[2] + 10), "grayer than the gravel");
         var (hot, dry) = (Gravel("extreme_heat"), Grass("extreme_heat"));

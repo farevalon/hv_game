@@ -12,7 +12,7 @@ namespace HvGame.World
     public static class AshPlan
     {
         /// <summary>How much of what looks up the film hides: under 1 mm, the paint shows through.</summary>
-        public const double EquipmentHides = 0.72;
+        public const double EquipmentHides = 0.85;
 
         /// <summary>Below this height is ground, not equipment, metres (marks and lines on it stay clear).</summary>
         public const double LowestM = 0.05;

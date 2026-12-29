@@ -143,7 +143,7 @@ namespace HvGame.World
                 ALBEDO = COLOUR * (0.9 + 0.2 * place);
                 ROUGHNESS = 0.9;
                 SPECULAR = 0.15;
-                ALPHA = thick * amount * smoothstep(0.42, 0.88, up) * (0.82 + 0.28 * place) * step(low, at.y);
+                ALPHA = thick * amount * smoothstep(0.42, 0.88, up) * (0.92 + 0.12 * place) * step(low, at.y);
             }
             """;
     }

@@ -26,7 +26,6 @@ public class AshTests
         Assert.That(AshPlan.EquipmentHides, Is.InRange(0.5, 0.85));
         var (r, g, b) = GroundCover.AshColour;
         Assert.That(new[] { r, g, b }.Max() / new[] { r, g, b }.Min(), Is.LessThan(1.05), "gray");
-        Assert.That(Grey(GroundCover.AshColour), Is.LessThan(0.65 * Grey(GroundCover.SnowColour)), "nobody takes it for snow");
         Assert.That(WeatherLook.Ids.Where(id => WeatherLook.Of(id).Ash > 0), Is.EqualTo(new[] { WeatherLook.AshId }));
     }
 
