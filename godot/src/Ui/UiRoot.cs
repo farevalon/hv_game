@@ -122,6 +122,9 @@ namespace HvGame.Ui
         /// <summary>The listener: feet x/z and the view's right vector x/z (ambient volume and pan, the task hint), or null.</summary>
         public Func<(double X, double Z, double RightX, double RightZ)?>? Listener { get; set; }
 
+        /// <summary>The heights of the worker's ankles, for his steps (T-459); null without a drawn worker.</summary>
+        public Func<(double Left, double Right)?>? Ankles { get; set; }
+
         /// <summary>What the thermographic camera in hand shows (<see cref="ViewfinderModel.Of"/>), or null without it.</summary>
         public Func<ViewfinderView?>? Viewfinder { get; set; }
 
@@ -321,9 +324,9 @@ namespace HvGame.Ui
                 // In the van the question is open and the storm moves away; else a dialog stops it like the rest of the play.
                 var goes = phase != "near" || !flow.BlocksPlay || _stormShown != null;
                 storm.Tick(goes ? delta : 0, phase, Settings.ReduceFlash, StormShow.Waits(violated, heat, frame.Elapsed >= 0 || game.Dying, alarm));
-                Audio.Storm(storm, flow.Dialog == Dialog.Start || phase == "near" && flow.BlocksPlay, delta);
+                Audio.Storm(storm, flow.WeatherHushed || phase == "near" && flow.BlocksPlay, delta);
             }
-            Audio.Ash(game.Weather?.Id == World.WeatherLook.AshId && flow.Dialog != Dialog.Start, !game.WeatherStopped, delta);
+            Audio.Ash(game.Weather?.Id == World.WeatherLook.AshId && !flow.WeatherHushed, !game.WeatherStopped, delta);
             _flash.Show(frame, violated, heat, Storm?.Dark ?? 0);
             AlarmBright = _blink.Tick(Time.GetTicksMsec() / 1000.0, play > 0 && _violation.Level > 0, Settings.ReduceFlash, game.Dying);
             if (frame.Thud)
@@ -334,6 +337,11 @@ namespace HvGame.Ui
             if (listener is { } l && flow.Dialog != Dialog.Start) // main.js: the hum and buzz start with Start
             {
                 Audio.UpdateListener(l.X, l.Z, l.RightX, l.RightZ, delta);
+            }
+            Audio.Weather(listener is { } at ? (at.X, at.Z) : null, game.WeatherStopped, flow.WeatherHushed, delta);
+            if (listener is { } feet)
+            {
+                Audio.Steps(feet.X, feet.Z, game.Elevation, Ankles?.Invoke(), Storm?.Wet ?? 0, !flow.BlocksPlay && !game.Dying && !game.Finished, delta);
             }
             _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
             _message.Show(flow.MessageShown);

@@ -107,7 +107,6 @@ Details and reasons: [Weather](weather.md).
 - Puddles show wet gravel and a little sky. They are neither black holes nor shadows.
 - Outdoor insulators keep insulating in rain and snow: they are built for that. Damp **ash** is the exception. Loose tools must be dry and clean.
 - Nobody may take ash for snow: snow is bluish white under a bright gray sky.
-- Open for Godot too (T-459): sounds of heavy rain, snow and heat.
 - **Shimmering air** in extreme heat: the far picture sways by at most 0.0016 of its height, from 12 m on and only where the view passes through at least 4 m of a hot layer 0.7 m high
   (full at 11 m). Inside the fence only the ground sways. Off with "Reduce flashing", at low quality and in VR; never in the heat picture or over the panels.
 
@@ -141,7 +140,9 @@ thunder some seconds later. A cloud brightens by less than a tenth of full brigh
 
 Hum of the transformer and buzz of 24 kV parts by distance and direction, its fans when it overheats, siren, switching, arc, fall, extinguisher, outage, and short tones for
 warning, violation, success and click. In the thunderstorm thunder that rolls without a crack, wind and rain, softer in the van; in the ash fall one soft breath of air and
-**no rumble**, because thunder means "stop work". Still to come in Godot, too: heavy rain, snow and heat (T-459). M mutes everything.
+**no rumble**, because thunder means "stop work". Heavy rain: even rain, duller under the canopy, dripping water after it has stopped; snow: a very quiet wind; extreme heat: a quiet dry wind and a few far insects;
+normal and haze: none. Very quiet steps in every weather, in time with the feet (gravel, paving, wet, snow, ash, ladder). What warns is at least 6 dB louder than rain, snow, heat and ash, and the storm's wind and rain give way to it, see [Weather](weather.md).
+M mutes everything; a pause silences the weather.
 
 ## 10. Graphics and speed
 
@@ -169,7 +170,7 @@ warning, violation, success and click. In the thunderstorm thunder that rolls wi
 | Player, tools, PPE | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | Screens and sounds | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | All cases playable to the report | ✅ | ✅ | ⬜ T-8 |
-| Six kinds of weather | ✅ T-434, T-459; sounds ⬜ T-459 | 🔨 first version runs; heat colour, puddles, rain (T-435) | ⬜ T-14 |
+| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | 🔨 first version runs; heat colour, puddles, rain (T-435) | ⬜ T-14 |
 | Weather as a dropdown | ✅ | 🔨 T-435 | ⬜ T-14 |
 | Free choice of station | ✅ T-442 | ✅ T-446 | ⬜ T-16 |
 | Light gray panels | ✅ T-453 | ✅ bolder titles to come (T-447) | ⬜ T-19 |

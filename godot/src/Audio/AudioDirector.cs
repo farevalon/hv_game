@@ -101,11 +101,12 @@ namespace HvGame.Audio
                 _game = null;
             }
             _siren?.Stop();
-            foreach (var player in new[] { _roll, _wind, _rain })
+            foreach (var player in new[] { _roll, _wind, _rain, _air }.Concat(_loops.Values).Concat(_shoes))
             {
                 player?.Stop();
             }
-            (_windNow, _rainNow) = (0, 0);
+            (_windNow, _rainNow, _airNow) = (0, 0, 0);
+            (_weather, _ground, _clock) = (null, null, new StepClock());
             foreach (var a in _ambient)
             {
                 foreach (var player in new[] { a.Player, a.Fans })
@@ -127,6 +128,7 @@ namespace HvGame.Audio
                 return;
             }
             Played.Add(name);
+            _weather?.Heard(name);
             var player = _oneShots.FirstOrDefault(p => !p.Playing);
             if (player == null)
             {
@@ -149,10 +151,77 @@ namespace HvGame.Audio
             }
             _air ??= NewPlayer("Air", Stream(AshSounds.Air(), loop: true));
             _airNow = AshSounds.Gain(_airNow, ash, falls, dt);
-            _air.VolumeDb = Db(_airNow);
-            if (_air.Playing != _airNow > 0.002)
+            Run(_air, _airNow * (_weather?.AshShare ?? 1));
+        }
+
+        private readonly Dictionary<string, AudioStreamPlayer> _loops = new Dictionary<string, AudioStreamPlayer>();
+        private readonly Dictionary<string, AudioStreamWav[]> _steps = new Dictionary<string, AudioStreamWav[]>();
+        private readonly List<AudioStreamPlayer> _shoes = new List<AudioStreamPlayer>();
+        private WeatherAmbience? _weather;
+        private StepGround? _ground;
+        private StepClock _clock = new StepClock();
+        private int _step;
+
+        /// <summary>The volume of every weather loop that plays now, the thunderstorm's and the ash fall's too: for tests.</summary>
+        public IEnumerable<(string Name, double Volume)> WeatherLevels =>
+            _loops.Values.Concat(new[] { _wind, _rain, _air }).OfType<AudioStreamPlayer>().Where(p => p.Playing).Select(p => ((string)p.Name, Mathf.DbToLinear((double)p.VolumeDb)));
+
+        /// <summary>The steps heard so far, by their ground (T-459).</summary>
+        public List<string> Stepped { get; } = new List<string>();
+
+        /// <summary>
+        /// The rain, wind and insects of this frame (T-459, <see cref="WeatherAmbience"/>) for a player at <paramref name="at"/>; also what all weather
+        /// leaves to the sounds that warn. After <see cref="UpdateListener"/>.
+        /// </summary>
+        public void Weather((double X, double Z)? at, bool stopped, bool hushed, double dt)
+        {
+            if (_weather == null)
             {
-                _air.Playing = _airNow > 0.002;
+                return;
+            }
+            var roof = at is { } p ? _ground!.Roofed(p.X, p.Z) : 0;
+            _weather.Tick(dt, stopped, roof, hushed, SirenOn, _ambient.Select(a => (a.Source.Kind, a.Volume)));
+            foreach (var loop in _weather.Loops)
+            {
+                if (!_loops.TryGetValue(loop, out var player))
+                {
+                    _loops[loop] = player = NewPlayer("Weather " + loop, Stream(WeatherSounds.Render(loop), loop: true));
+                }
+                Run(player, _weather.Gain(loop));
+            }
+        }
+
+        /// <summary>The worker's steps (T-459, <see cref="StepClock"/>, <see cref="StepSounds"/>): very quiet, and quieter still beside a sound that warns.</summary>
+        public void Steps(double x, double z, double height, (double Left, double Right)? ankles, double wet, bool counts, double dt)
+        {
+            if (_ground == null || !_clock.Tick(dt, x, z, height, ankles, counts, out var rung))
+            {
+                return;
+            }
+            var ground = rung ? StepSounds.Ladder : _ground.At(x, z, wet);
+            if (!_steps.TryGetValue(ground, out var clips))
+            {
+                _steps[ground] = clips = Enumerable.Range(0, StepSounds.Variants).Select(v => Stream(StepSounds.Render(ground, v))).ToArray();
+            }
+            while (_shoes.Count < 2) // one per foot: a step ends before the same foot's next one
+            {
+                _shoes.Add(NewPlayer($"Shoe{_shoes.Count}", clips[0]));
+            }
+            var player = _shoes[_step % 2];
+            player.Stream = clips[_step % clips.Length];
+            player.VolumeDb = Db(StepSounds.Gain(ground) * _weather!.Share);
+            player.Play();
+            Stepped.Add(ground);
+            _step++;
+        }
+
+        /// <summary>A loop at <paramref name="volume"/>, stopped when it cannot be heard.</summary>
+        private static void Run(AudioStreamPlayer player, double volume)
+        {
+            player.VolumeDb = Db(volume);
+            if (player.Playing != volume > 0.001)
+            {
+                player.Playing = volume > 0.001;
             }
         }
 
@@ -173,18 +242,14 @@ namespace HvGame.Audio
                 (_thunder[0], _thunder[1]) = (Stream(StormSounds.Thunder(0.5, 3)), Stream(StormSounds.Thunder(1, 5)));
                 _roll = NewPlayer("Thunder", _thunder[0]!);
             }
-            var heard = (storm.Inside ? StormSounds.InVan : 1) * (1 - 0.8 * storm.Dark);
+            var (wind, rain) = StormSounds.Volumes(storm, hushed);
             var k = 1 - Math.Exp(-Math.Max(0, dt) / 0.4);
-            _windNow += ((hushed ? 0 : storm.Wind * StormSounds.WindGain * heard) - _windNow) * k;
-            _rainNow += ((hushed ? 0 : storm.Rain * StormSounds.RainGain * heard) - _rainNow) * k;
-            foreach (var (player, volume) in new[] { (_wind, _windNow), (_rain!, _rainNow) })
-            {
-                player.VolumeDb = Db(volume);
-                if (player.Playing != volume > 0.002)
-                {
-                    player.Playing = volume > 0.002;
-                }
-            }
+            _windNow += (wind - _windNow) * k;
+            _rainNow += (rain - _rainNow) * k;
+            var share = _weather?.StormShare ?? 1;
+            Run(_wind, _windNow * share);
+            Run(_rain!, _rainNow * share);
+            _roll!.StreamPaused = hushed; // a pause stops the thunder, too; it rolls on afterwards
             if (storm.Thunder is { } loud)
             {
                 Played.Add("thunder");
@@ -236,9 +301,10 @@ namespace HvGame.Audio
             _ambient.Add(new Ambient(source, player, transformer ? Loop("fans", SoundSynth.Fans(random)) : null, bus));
         }
 
-        /// <summary>Adds every ambient source of <paramref name="run"/> (<see cref="AmbientSources"/>).</summary>
+        /// <summary>Adds every ambient source of <paramref name="run"/> (<see cref="AmbientSources"/>), its weather and its ground.</summary>
         public void AddRunAmbient(RunPlan run)
         {
+            (_weather, _ground) = (new WeatherAmbience(run.Game.Weather?.Id), new StepGround(run));
             foreach (var source in AmbientSources.For(run))
             {
                 AddAmbient(source);

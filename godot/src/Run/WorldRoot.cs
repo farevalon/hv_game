@@ -183,6 +183,7 @@ namespace HvGame.Run
                 var right = Player.Camera.GlobalBasis.X;
                 return (Actions.X, Actions.Z, right.X, right.Z);
             };
+            ui.Ankles = () => IsInstanceValid(this) && IsInsideTree() ? Player.Worker.Ankles : null;
             ui.Viewfinder = () =>
             {
                 if (!IsInstanceValid(this) || !IsInsideTree())

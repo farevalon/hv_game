@@ -134,7 +134,7 @@ Version 3.0.0, the desktop game, is frozen as tag `v3.0.0` (2026-12-28); it does
 - The thermographic camera shows the heat of every component in view.
 - Light gray panels with dark text.
 
-Heavy rain, snow and extreme heat have no sound of their own yet (T-459).
+Later on `main` (T-459): sounds of heavy rain, snow and extreme heat, steps, snow on the equipment and shimmering air.
 
 **Windows:** the finished game is in the repository, in `builds/v3.2.0/` (about 205 MB, committed once; it does not change; 3.0.0 and 3.0.1 stay in `builds/v3.0.0/` and `builds/v3.0.1/`). Clone or pull the repository and double-click
 `Play HV Safety Trainer v3.cmd`. **Linux, or a newer build:** the artifacts `godot-windows` and `godot-linux` of the Godot workflow on

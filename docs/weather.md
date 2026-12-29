@@ -15,9 +15,9 @@ is heard, the player waits in the van at the gate.
 |---|---|---|
 | Normal | everything | nothing |
 | Haze | paler sky and distance; every sign, live part and zone of the current station stays clear | hint only. No thick fog: if the live parts cannot be seen, no work may start |
-| Heavy rain | rain, wet ground, puddles, sound (to come: T-459); visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
+| Heavy rain | rain, wet ground, puddles, sound; visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
 | Snow | light, dry flakes; a thin cover on the ground and on the tops of equipment, walkways and working places cleared; nothing on live parts, insulators and signs' faces | ladders, testers, thermography, warm clothing under or over the arc suit |
-| Extreme heat | hard light, shimmer far away above the ground, a light wind (to come: T-459) | hint and question: PPE stays on in the zone; cool down outside it |
+| Extreme heat | hard light, shimmer far away above the ground, a light wind | hint and question: PPE stays on in the zone; cool down outside it |
 | Volcanic eruption | the erupting volcano, a hazy sky, light dry ash fall, a grey film | ladders, open terminals, testers, ash on live insulators, mask and goggles under the face shield |
 | Thunderstorm | dark clouds far away before it and wet ground after it, without lightning or thunder; built as the interruption below, which has both | with lightning or thunder: stop, leave, wait 30 minutes after the last thunder |
 
@@ -170,8 +170,23 @@ apart, the thunder 12 s later at first, then 7 s, in the van 9 s and 14 s. With 
 shows (electrocution, violation, alarm lamp) and for a second after it, the storm holds still, so together there are never more than three flashes a second. No bolt touches the ground, a
 person or the plant.
 
-**Sounds of the weather in the Godot game.** The thunderstorm has thunder, wind and rain, and the ash fall one soft breath of air. Heavy rain, snow and extreme heat have no sound yet
-(T-459); haze stays quiet.
+**Sounds of the weather in the Godot game.** The thunderstorm has thunder, wind and rain, and the ash fall one soft breath of air. The others came with T-459; everything is synthesised.
+
+| Weather | Sound |
+|---|---|
+| Heavy rain | even rain; duller under the kiosk's canopy. On `weatherStopped` it thins out in 3 s and water drips; at the next station the rain comes back |
+| Snow | a very quiet light wind |
+| Extreme heat | a quiet dry wind, a few insects far away |
+| Normal, haze | none |
+
+- **Steps** in every weather, very quiet, when the drawn foot comes down: gravel, paving, wet ground, snow (only where it lies), ash, and rungs on a ladder. In a headset by the length of a step.
+- **What warns wins.** Steady rain with a step on it is 7 dB below the quietest warning (the 660 Hz beep), measured in the loudest 50 ms. In the vicinity zone all weather is at least 6 dB below the hum or buzz
+  there, and it gives way for 0.7 s after a warning, a violation or an electrocution, and as long as the siren runs. The storm's wind and rain
+  give way in the same manner, but as they are louder, the first few hundredths of a second of a beep lie under them; thunder never gives way.
+- **Nothing sounds like something else:** nothing deep (thunder), no 50 or 100 Hz rhythm (a buzz), no steady tone of an alarm. A test measures it, and that the loops have no seam.
+- M mutes everything. The start screen, a pause and the report are without weather; behind a question or the inventory it goes on, except in the storm, which stands still there.
+- For Unity and Unreal: `WeatherSounds` (loops), `WeatherAmbience` (volumes), `StepSounds` and `StepClock` (`Footsteps.cs`) in `godot/src/Audio/Synth` are pure C# 9; `WeatherSoundTests` holds the numbers. Only `StepGround`
+  reads the Godot plan of the site.
 
 **The storm in the Godot game (T-449).** `godot/src/World/StormShow.cs` turns the phase into a look, `StormWeather` shows it, `UiRoot` advances it beside everything else that flashes.
 
