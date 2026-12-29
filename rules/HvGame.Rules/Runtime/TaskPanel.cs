@@ -43,7 +43,7 @@ namespace HvGame.Rules
             {
                 return "missed";
             }
-            return i != game.CaseIndex ? "todo" : game.Started ? "current" : "next";
+            return i != game.CaseIndex || game.StormActive ? "todo" : game.Started ? "current" : "next";
         }
 
         private static string GuideState(string status) => status switch
@@ -156,9 +156,23 @@ namespace HvGame.Rules
                 game.InEmergency ? game.EmergencyTime : (double?)null, game.InEmergency ? game.EmergencyTimeTotal : (double?)null,
                 game.Finished, route, current,
                 game.Weather is { } weather
-                    ? new WeatherLine(weather.Id, weather.Label, game.WeatherAdvice, game.WeatherStopped)
+                    ? new WeatherLine(weather.Id, game.WeatherLabel, game.WeatherAdvice, FirstSentence(game.WeatherAdvice), game.WeatherStopped)
                     : null,
-                game.FreeOrder ? FreeModel(game) : null);
+                game.FreeOrder ? FreeModel(game) : null,
+                game.StormPhase is { } phase ? new StormLine(phase, game.StormGoal) : null);
+        }
+
+        /// <summary>The first sentence of an advice: it stands alone and is short enough for the panel during play.</summary>
+        public static string FirstSentence(string text)
+        {
+            for (var i = 0; i < text.Length - 1; i++)
+            {
+                if ((text[i] == '.' || text[i] == '!' || text[i] == '?') && text[i + 1] == ' ')
+                {
+                    return text.Substring(0, i + 1);
+                }
+            }
+            return text;
         }
 
         private static FreeChoice FreeModel(Game game)
@@ -167,6 +181,7 @@ namespace HvGame.Rules
             var at = !over && game.Started && !game.InEmergency ? game.StationNumber(game.CaseIndex) : (int?)null;
             var locked = !over && game.StationLocked;
             var text = over ? ""
+                : game.StormActive ? game.Weather!.Storm!.GoText
                 : !game.Started ? "Choose a station: go there, aim at it and press E."
                 : game.InEmergency ? "First the emergency, then choose the next station."
                 : locked ? $"Station {at} is the current one: finish it first."
@@ -220,7 +235,7 @@ namespace HvGame.Rules
     {
         internal TaskPanelModel(int lives, int maxLives, int score, double routeSeconds, double routeTotal,
             double? emergencySeconds, double? emergencyTotal, bool finished, IReadOnlyList<RouteEntry> route, CurrentCase? current,
-            WeatherLine? weather, FreeChoice? free)
+            WeatherLine? weather, FreeChoice? free, StormLine? storm)
         {
             Lives = lives;
             MaxLives = maxLives;
@@ -234,6 +249,7 @@ namespace HvGame.Rules
             Current = current;
             Weather = weather;
             Free = free;
+            Storm = storm;
         }
 
         /// <summary>Lives left.</summary>
@@ -271,6 +287,29 @@ namespace HvGame.Rules
 
         /// <summary>The choice of the station, or null in a run with a fixed order.</summary>
         public FreeChoice? Free { get; }
+
+        /// <summary>The thunderstorm, or null in a run without one.</summary>
+        public StormLine? Storm { get; }
+    }
+
+    /// <summary>The thunderstorm for the displays.</summary>
+    public sealed class StormLine
+    {
+        internal StormLine(string phase, StormGoal? goal)
+        {
+            Phase = phase;
+            Goal = goal;
+            Guide = goal == null ? null : new GuideLabel(-1, null, "current", "!");
+        }
+
+        /// <summary><see cref="Game.StormPhase"/>.</summary>
+        public string Phase { get; }
+
+        /// <summary>Where to go now (yellow line, beacon, marker), or null unless the player must go to the shelter.</summary>
+        public StormGoal? Goal { get; }
+
+        /// <summary>The "Guide me" marker at the goal, or null. Its index is -1: it is no route entry.</summary>
+        public GuideLabel? Guide { get; }
     }
 
     /// <summary>The choice of the station in a run in free order.</summary>
@@ -304,11 +343,12 @@ namespace HvGame.Rules
     /// <summary>The weather in the task panel.</summary>
     public sealed class WeatherLine
     {
-        internal WeatherLine(string id, string label, string advice, bool stopped)
+        internal WeatherLine(string id, string label, string advice, string @short, bool stopped)
         {
             Id = id;
             Label = label;
             Advice = advice;
+            Short = @short;
             Stopped = stopped;
         }
 
@@ -318,8 +358,11 @@ namespace HvGame.Rules
         /// <summary>Label.</summary>
         public string Label { get; }
 
-        /// <summary>One line of advice.</summary>
+        /// <summary>The whole advice, for the pause screen.</summary>
         public string Advice { get; }
+
+        /// <summary>Its first sentence, for the panel during play.</summary>
+        public string Short { get; }
 
         /// <summary>The rain or snow has stopped at this station.</summary>
         public bool Stopped { get; }

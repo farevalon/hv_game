@@ -208,6 +208,10 @@ namespace HvGame.Rules.Tests
             {
                 state["started"] = game.Started;
             }
+            if (game.StormPhase != null)
+            {
+                state["storm"] = game.StormPhase;
+            }
             return state;
         }
 

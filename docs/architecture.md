@@ -302,7 +302,9 @@ flowchart LR
 
 Two options of the rules (`Game` in game.js and C#). Both are off unless a version passes them; the browser versions do not.
 
-**Weather** (`weather`, T-433): see [Weather](weather.md).
+**Weather** (`weather`, T-433, T-448): see [Weather](weather.md). A thunderstorm interrupts the route once in `nextCase`: `stormPhase` is `near`, `started` is false and `step` is null
+in both orders, until E at the van (`actionFor` gives `shelter`; `storm` at a station) opens the question. Displays draw `game.shelter` with an aim mark `{station: null, target: "shelter"}` and
+handle the events `storm`, `sheltered` and `stormPassed`; `storm.js` / `StormLight` times lightning and thunder and is no rule.
 
 **Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
 

@@ -21,6 +21,9 @@ namespace HvGame.Rules
         /// <summary>XOR salt of the weather's independent stream (generator.py <c>WEATHER_SALT</c>).</summary>
         public const uint WeatherSalt = 0x9E3779B9;
 
+        /// <summary>XOR salt of the stream for the question asked during a thunderstorm (generator.py <c>STORM_SALT</c>).</summary>
+        public const uint StormSalt = 0x2545F491;
+
         /// <summary>
         /// A generator of doubles in [0, 1) identical to the common JavaScript mulberry32. The seed is taken modulo
         /// 2^32 like Python's <c>seed &amp; 0xFFFFFFFF</c>.
@@ -117,6 +120,11 @@ namespace HvGame.Rules
             }
             return index;
         }
+
+        /// <summary>Index of the question asked during the thunderstorm of a seed (its own stream).</summary>
+        public static int SelectStormQuestion(int count, long seed) => count < 1
+            ? throw new ArgumentException("the storm has no questions", nameof(count))
+            : (int)(Mulberry32(unchecked((uint)seed) ^ StormSalt)() * count);
 
         /// <summary>
         /// The weather of a run: the one the seed draws, or the chosen one if <paramref name="weather"/> names an id.

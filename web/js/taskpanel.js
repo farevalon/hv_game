@@ -32,7 +32,7 @@ function entryStatus(game, i) {
   if (result.events.some((e) => e.kind === "outage")) return "outage";
   if (game.finished) return "missed";
   if (game.passed(i)) return "missed";
-  if (i !== game.caseIndex) return "todo";
+  if (i !== game.caseIndex || game.stormActive) return "todo"; // in a thunderstorm the way leads to the shelter
   return game.started ? "current" : "next";
 }
 
@@ -64,11 +64,23 @@ export function guideProgress(labels) {
   return { number: current ? current.number : null, total: labels.filter((l) => l.number !== null).length };
 }
 
+/** The first sentence of an advice: it stands alone and is short enough for the panel during play. */
+export function firstSentence(text) {
+  return text.match(/^.*?[.!?](?= |$)/)?.[0] ?? text;
+}
+
+/** The storm for the displays: its phase and, while the player must go to the shelter, the goal (Game.stormGoal) with its "Guide me"
+ * marker. */
+function stormModel(game) {
+  const goal = game.stormGoal;
+  return { phase: game.stormPhase, goal: goal && { ...goal, guide: { state: "current", text: "!" } } };
+}
+
 /** The choice of the station in free order (see taskPanelModel). */
 function freeModel(game) {
   const at = game.kase && game.started && !game.kase.emergency ? game.stationNumber(game.caseIndex) : null;
   const locked = Boolean(game.kase) && game.stationLocked;
-  const text = !game.kase ? "" : !game.started ? "Choose a station: go there, aim at it and press E."
+  const text = !game.kase ? "" : game.stormActive ? game.weather.storm.go_text : !game.started ? "Choose a station: go there, aim at it and press E."
     : game.kase.emergency ? "First the emergency, then choose the next station."
       : locked ? `Station ${at} is the current one: finish it first.` : `Station ${at} is the current one. You can still start another one.`;
   return { started: game.started, locked, number: at, open: game.openStations.map((i) => game.stationNumber(i)), text };
@@ -83,7 +95,8 @@ function freeModel(game) {
  *  current: null | {title, voltage, emergency, briefing, stepIndex, steps: [{text, status}], needs: [{id, label}], hint}}.
  * The emergency's title stays hidden until it starts. Needs lists only the items the current step requires (for a use
  * step: its tool, then its other items) and the player has not equipped (never distractors). A run with a weather also
- * has `weather`: {id, label, advice (one line for here and now), stopped}. A run in free order also has `free`: {started,
+ * has `weather`: {id, label, advice (for here and now), short (its first sentence, for play), stopped}, and with a thunderstorm `storm`:
+ * {phase, goal: null | {x, z, label, text, path, guide}}. A run in free order also has `free`: {started,
  * locked (the current station must be finished first), number (the current station, null while choosing or at the
  * emergency), open: [station numbers], text}; `current` is null while the player chooses.
  */
@@ -141,7 +154,8 @@ export function taskPanelModel(game, position = null, { guide = false } = {}) {
     emergencySeconds: kase?.emergency ? game.emergencyTime : null,
     emergencyTotal: kase?.emergency ? game.emergencyTimeTotal : null,
     finished: game.finished,
-    ...(game.weather ? { weather: { id: game.weather.id, label: game.weather.label, advice: game.weatherAdvice, stopped: game.weatherStopped } } : {}),
+    ...(game.weather ? { weather: { id: game.weather.id, label: game.weatherLabel, advice: game.weatherAdvice, short: firstSentence(game.weatherAdvice), stopped: game.weatherStopped } } : {}),
+    ...(game.stormPhase ? { storm: stormModel(game) } : {}),
     ...(game.freeOrder ? { free: freeModel(game) } : {}),
     route,
     current,

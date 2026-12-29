@@ -75,6 +75,12 @@ export function selectWeather(weights, seed) {
   return index;
 }
 
+/** Index of the question asked during the thunderstorm of `seed`; mirrors select_storm_question in generator.py. */
+export function selectStormQuestion(count, seed) {
+  if (count < 1) throw new Error("the storm has no questions");
+  return Math.floor(mulberry32((seed ^ 0x2545f491) >>> 0)() * count);
+}
+
 /** Thrown for a weather id the pool does not define; `known` lists the defined ones. */
 export class UnknownWeatherError extends Error {
   constructor(weather, known) {

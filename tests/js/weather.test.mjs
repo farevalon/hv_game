@@ -93,7 +93,7 @@ test("task panel, SCADA and report follow: one step more, the advice line, the w
   const { game, cases } = play("heavy_rain", "C08");
   const panel = taskPanelModel(game);
   assert.equal(panel.current.steps.length, cases[0].steps.length + 1);
-  assert.deepEqual(panel.weather, { id: "heavy_rain", label: "Heavy rain", advice: kind("heavy_rain").advice, stopped: false });
+  assert.deepEqual(panel.weather, { id: "heavy_rain", label: "Heavy rain", advice: kind("heavy_rain").advice, short: "Check at every station whether the work and your tools allow it.", stopped: false });
   const dry = play(null, "C08").game;
   assert.deepEqual(scadaModel(game).devices, scadaModel(dry).devices);
   finishCase(game);

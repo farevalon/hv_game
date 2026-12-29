@@ -48,6 +48,10 @@ namespace HvGame.Rules
             {
                 return "Route complete.";
             }
+            if (StormActive)
+            {
+                return Weather!.Storm!.GoText;
+            }
             if (!Started)
             {
                 return $"Choose a station: go there, aim at it and press E. Still open: {string.Join(", ", OpenStations.Select(StationNumber))}.";

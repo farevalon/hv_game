@@ -18,6 +18,7 @@ from hv_game.cases.schema import CASES_PER_RUN, Case, Emergency, Pool, Weather
 _MASK = 0xFFFFFFFF
 EMERGENCY_SALT = 0x5BD1E995
 WEATHER_SALT = 0x9E3779B9
+STORM_SALT = 0x2545F491  # the question asked during a thunderstorm
 
 
 def _imul(a: int, b: int) -> int:
@@ -95,6 +96,13 @@ def select_weather(weights: Sequence[int], seed: int) -> int:
             return index
         rest -= weight
     raise AssertionError("the draw lies inside the sum of the weights")
+
+
+def select_storm_question(count: int, seed: int) -> int:
+    """Index of the question asked during the thunderstorm of ``seed`` (its own stream)."""
+    if count < 1:
+        raise ValueError("the storm has no questions")
+    return int(mulberry32((seed ^ STORM_SALT) & _MASK)() * count)
 
 
 def run_weather(pool: Pool, seed: int, weather: str | None = None) -> Weather:

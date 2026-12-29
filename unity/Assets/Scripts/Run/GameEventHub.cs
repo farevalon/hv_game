@@ -70,11 +70,21 @@ namespace HvGame.Game
         /// <summary>The player started a station: route index. Only in a run in free order.</summary>
         public const string StationStarted = "stationStarted";
 
+        /// <summary>Thunder is heard: no work until the player has waited in the shelter. Only in a run with a thunderstorm.</summary>
+        public const string Storm = "storm";
+
+        /// <summary>The player got into the shelter; the question follows. Only in a run with a thunderstorm.</summary>
+        public const string Sheltered = "sheltered";
+
+        /// <summary>The thunderstorm is over, the work goes on. Only in a run with a thunderstorm.</summary>
+        public const string StormPassed = "stormPassed";
+
         /// <summary>Every name above.</summary>
         public static readonly IReadOnlyList<string> All = new[]
         {
             Say, Sound, Alarm, Vicinity, Electrocuted, Respawn, Lives, CaseDone, Finished, Question, Emergency, Outage,
             Held, Effect, Climb, Heat, Burned, WeatherStopped, StationStarted,
+            Storm, Sheltered, StormPassed,
         };
     }
 

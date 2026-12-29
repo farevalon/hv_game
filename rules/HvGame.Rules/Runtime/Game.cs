@@ -12,7 +12,7 @@ namespace HvGame.Rules
     /// The C# twin of web/js/game.js (version 1): same constants, texts, event names and event order; change both or
     /// neither. Pure logic: stations are plain data (<see cref="StationData"/>), results go out as events
     /// (<see cref="Emitted"/>). Split by concern: this file (route, clocks, events), Game.Zones.cs, Game.Steps.cs,
-    /// Game.Climb.cs, Game.Tools.cs, Game.Fire.cs, Game.Order.cs, Game.Weather.cs and Game.Report.cs.
+    /// Game.Climb.cs, Game.Tools.cs, Game.Fire.cs, Game.Order.cs, Game.Weather.cs, Game.Storm.cs and Game.Report.cs.
     /// </summary>
     public sealed partial class Game
     {
@@ -143,6 +143,7 @@ namespace HvGame.Rules
             Start = start.Copy();
             FreeOrder = freeOrder;
             Started = !freeOrder;
+            PrepareStorm();
             if (Started)
             {
                 AskAboutWeather();
@@ -314,6 +315,10 @@ namespace HvGame.Rules
         {
             get
             {
+                if (StormPhase == "sheltered")
+                {
+                    return StormQuestion;
+                }
                 var kase = Kase;
                 return Started && kase != null && StepIndex >= 0 && StepIndex < kase.Steps.Count ? kase.Steps[StepIndex] : null;
             }
@@ -409,7 +414,7 @@ namespace HvGame.Rules
         /// <summary>Run the route clock, or the emergency countdown while an emergency is active. Overlays pass dt = 0.</summary>
         public void Tick(double dt)
         {
-            if (Paused || Finished || Dying || dt <= 0)
+            if (Paused || Finished || Dying || StormActive || dt <= 0)
             {
                 return;
             }
@@ -465,6 +470,10 @@ namespace HvGame.Rules
             else if (InEmergency)
             {
                 Emit("emergency", Kase, EmergencyTime);
+            }
+            else if (StormComes())
+            {
+                StartStorm();
             }
             else if (Started)
             {
