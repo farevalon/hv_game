@@ -123,7 +123,7 @@ weather:
     cases:
       C04: {advice: "Heavy rain: a rain jacket worn over the arc-rated clothing must be arc-rated too."}
       C06: {advice: "Heavy rain: keep the camera and the infrared window dry, and let no rain fall between them."}
-      C10: {advice: "Heavy rain: take extra care. A wet object does not insulate."}
+      C10: {advice: "Heavy rain: take extra care. Loose objects such as wood or cloth do not insulate reliably when they are wet."}
     questions:
       - cases: [C02, C09]
         step:
@@ -149,7 +149,7 @@ weather:
             - "Yes: at low voltage the rain does not matter"
             - "Yes, if you work quickly"
           answer: 0
-          explanation: "Heavy rain restricts work on electrical installations at any voltage, because the weather reduces insulating properties. Wait, then check that the insulating parts are clean and intact before you start."
+          explanation: "Heavy rain restricts work on electrical installations at any voltage. Outdoor insulators are built for rain, but tools, covers, gloves and an open panel can insulate less when they are wet. Wait, then check that the insulating parts are dry, clean and intact before you start."
         sources: ["docs/safety-basis.md § General rule for bad weather (C02, C03, C05, C07, C08, C09, C12)", "docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "EN 50110-1:2013 6.1.3, 6.3.7"]
       - cases: [C07]
         step:
@@ -195,7 +195,7 @@ weather:
   - id: thunderstorm
     label: "After a thunderstorm"
     weight: 1
-    advice: "The thunderstorm has passed. All work outdoors had to wait until 30 minutes after the last thunder: until then the danger stays high. The ground is still wet: use only dry tools and equipment, because a wet object does not insulate."
+    advice: "The thunderstorm has passed. All work outdoors had to wait until 30 minutes after the last thunder: until then the danger stays high. The ground is still wet. The insulators of outdoor equipment are built for that; your tools are not, unless they are marked for it: use only dry ones."
     wet: true
 
   - id: extreme_heat
@@ -238,7 +238,7 @@ weather:
     cases:
       C04: {advice: "Snow: warm clothing worn over the arc-rated clothing must be arc-rated too."}
       C06: {advice: "Snow: keep the camera and the infrared window dry, and let no snow fall between them."}
-      C10: {advice: "Snow: take extra care. A wet object does not insulate."}
+      C10: {advice: "Snow: take extra care. Loose objects such as wood or cloth do not insulate reliably when they are wet."}
       C12:
         advice: "Light, dry snow: a thermographic reading is still possible. In heavy snow it is not reliable."
         steps: *c12_difference
@@ -267,7 +267,7 @@ weather:
             - "No: wait until it has stopped and the equipment is dry"
             - "Yes, if you brush the snow off from time to time"
           answer: 1
-          explanation: "Snow is precipitation like rain. The weather reduces insulating properties, so work next to live parts waits. Before you start, check that the insulating parts are clean and intact."
+          explanation: "Snow is precipitation like rain. Outdoor insulators are built for it, but tools, covers, gloves and an open panel can insulate less when they are wet, so work next to live parts waits. Before you start, check that the insulating parts are dry, clean and intact."
         sources: ["docs/safety-basis.md § General rule for bad weather (C02, C03, C05, C07, C08, C09, C12)", "docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "EN 50110-1:2013 6.1.3, 6.3.7, B.3.1"]
       - cases: [C07]
         step:
