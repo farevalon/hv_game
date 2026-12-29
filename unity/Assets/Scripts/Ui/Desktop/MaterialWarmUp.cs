@@ -91,6 +91,7 @@ namespace HvGame.Game
             }
             if (_next >= 2 * _materials.Count)
             {
+                Debug.Log($"[Display] warm-up: {_materials.Count} kinds of material drawn");
                 foreach (var material in _materials.Where(m => m != null))
                 {
                     Warmed.Add(Key(material));
