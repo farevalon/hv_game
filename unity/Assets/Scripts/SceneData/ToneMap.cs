@@ -37,6 +37,31 @@ namespace HvGame.SceneData
         /// <summary>The light that is shown as a colour (linear RGB).</summary>
         public static Point3 Light(Point3 shown) => new Point3(Light(shown.X), Light(shown.Y), Light(shown.Z));
 
+        /// <summary>
+        /// The opacity that looks here as <paramref name="opacity"/> looks in version 3. That one mixes colours as they are seen, this renderer mixes
+        /// light: the same opacity would make bright wires thicker, and dark letters, covers and shadows thinner.
+        /// <paramref name="over"/> and <paramref name="behind"/> are the brightness of both as seen on the screen (sRGB 0-1); about right is enough.
+        /// </summary>
+        public static double Opacity(double opacity, double over, double behind)
+        {
+            var share = Math.Max(0, Math.Min(1, opacity));
+            if (Math.Abs(over - behind) < 0.05)
+            {
+                return share;
+            }
+            static double Of(double seen) => Light(Linear(seen));
+            var back = Of(behind);
+            return (Of(over * share + behind * (1 - share)) - back) / (Of(over) - back);
+        }
+
+        /// <summary>
+        /// The colour of a dark surface without a texture, linear. Version 3's curve has more contrast: it shows dark paint, roofs and bricks darker than the
+        /// "Neutral" one. From 0.14 on both show the same.
+        /// </summary>
+        public static double Dark(double albedo) => albedo * Math.Min(1, 0.3 + 5 * Math.Max(0, albedo));
+
+        private static double Linear(double seen) => seen <= 0.04045 ? seen / 12.92 : Math.Pow((seen + 0.055) / 1.055, 2.4);
+
         private static double Curve(double x) => (x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F) - E / F;
     }
 }

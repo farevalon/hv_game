@@ -82,6 +82,10 @@ namespace HvGame.SceneData
             return next;
         }
 
+        /// <summary>The opacity of a pixel as a byte that looks as in version 3 (<see cref="ToneMap.Opacity"/>).</summary>
+        public static byte Fitted(byte opacity, double over, double behind) =>
+            (byte)Math.Round(255 * ToneMap.Opacity(opacity / 255.0, over, behind));
+
         /// <summary>What a pixel of the size <paramref name="level"/> (0: the full one) shows of the wire.</summary>
         public static byte Boosted(byte wire, int level) => (byte)Math.Min(255, Math.Round(wire * (1 + WireBoost * level)));
 

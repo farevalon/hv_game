@@ -328,6 +328,10 @@ namespace HvGame.Game
             {
                 SetSmoke(false);
                 SetOverheat(false);
+                if (Scene != null)
+                {
+                    Scene.Atmosphere.Outage(); // the section goes dark (T-421)
+                }
             }));
             _subscriptions.Add(Events.On(GameEventNames.CaseDone, e =>
             {

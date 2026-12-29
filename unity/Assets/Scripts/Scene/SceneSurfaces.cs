@@ -26,6 +26,12 @@ namespace HvGame.Game
         /// <summary>The folder of the textures under <c>Resources</c>; the file names are the scene file's.</summary>
         public const string Textures = "Scene/Textures/";
 
+        // How bright the wires, the land behind them and the gravel are seen (ToneMap.Opacity).
+        private const double WireSeen = 0.53, LandSeen = 0.35;
+
+        /// <summary>How bright the ground of the site is seen, for <see cref="ToneMap.Opacity"/>.</summary>
+        internal const double GravelSeen = 0.6;
+
         /// <summary>The stripes are version 1's and stay in its material.</summary>
         private const string Stripes = "Materials/HazardStripes";
 
@@ -91,7 +97,7 @@ namespace HvGame.Game
                 for (var level = 0; level < picture.mipmapCount; level++)
                 {
                     var at = level;
-                    picture.SetPixels32(Array.ConvertAll(wires, w => new Color32(255, 255, 255, SurfacePictures.Boosted(w, at))), level);
+                    picture.SetPixels32(Array.ConvertAll(wires, w => new Color32(255, 255, 255, SurfacePictures.Fitted(SurfacePictures.Boosted(w, at), WireSeen, LandSeen))), level);
                     wires = size > 1 ? SurfacePictures.Half(wires, size) : wires;
                     size /= 2;
                 }
@@ -113,7 +119,7 @@ namespace HvGame.Game
                 {
                     wrapModeV = TextureWrapMode.Clamp,
                 };
-                picture.SetPixels32(Array.ConvertAll(SurfacePictures.Dirt(strength), a => new Color32(255, 255, 255, a)));
+                picture.SetPixels32(Array.ConvertAll(SurfacePictures.Dirt(strength), a => new Color32(255, 255, 255, SurfacePictures.Fitted(a, 0.2, GravelSeen))));
                 picture.Apply(true, true);
                 return picture;
             });
@@ -133,8 +139,13 @@ namespace HvGame.Game
             _made.Clear();
         }
 
-        private static void Dull(Material material)
+        /// <summary>Takes the shine from a see-through material.</summary>
+        internal static void Dull(Material? material)
         {
+            if (material == null)
+            {
+                return;
+            }
             material.SetFloat(Smoothness, 0);
             material.SetColor(Specular, Color.clear);
         }

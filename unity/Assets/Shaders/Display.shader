@@ -8,6 +8,8 @@ Shader "HvGame/Display"
         [MainColor] _BaseColor("Opacity in alpha", Color) = (1, 1, 1, 1)
         _EmissionMap("Picture", 2D) = "white" {}
         _EmissionColor("Colour", Color) = (1, 1, 1, 1)
+        _InkSeen("Letters: brightness of the ink as seen", Float) = 0
+        _BehindSeen("Letters: brightness of the board as seen", Float) = 0
         _SrcBlend("Source blend", Float) = 1
         _DstBlend("Destination blend", Float) = 0
         _ZWrite("Depth", Float) = 1
@@ -30,6 +32,8 @@ Shader "HvGame/Display"
             float4 _BaseMap_ST;
             half4 _BaseColor;
             half4 _EmissionColor;
+            float _InkSeen;
+            float _BehindSeen;
             float _SrcBlend;
             float _DstBlend;
             float _ZWrite;
@@ -80,6 +84,10 @@ Shader "HvGame/Display"
             half4 Fragment(Varyings input) : SV_Target
             {
                 half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a;
+                if (abs(_InkSeen - _BehindSeen) > 0.05)
+                {
+                    alpha = HvOpacity(alpha, _InkSeen, _BehindSeen);
+                }
                 float3 light = HvLight(SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, input.uv).rgb * _EmissionColor.rgb);
                 return half4(MixFog(light, input.fog), alpha);
             }
