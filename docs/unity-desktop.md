@@ -5,8 +5,8 @@ Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
 (T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
-too, and the worker wears the equipment and holds the tools in both views (T-422). Light and
-materials still differ (T-421), and the speed still has to be measured on a training PC.
+too, and the worker wears the equipment and holds the tools in both views (T-422). Reflections of
+the sky and the dimmed light of an outage (T-421) follow, and the speed still has to be measured on a training PC.
 
 ## Start the game
 
@@ -78,6 +78,23 @@ The log has one line after each run and one at the end:
 A picture is late when it takes more than one and a half refreshes of the screen. Dialogs and the first two seconds do not count. The log is
 `Player.log`: on Windows in `%USERPROFILE%\AppData\LocalLow\<company>\<product>`, on Linux in `~/.config/unity3d/<company>/<product>`. The
 browser build has none of this.
+
+## Look
+
+The desktop has a look of its own (T-421). Version 2 in the browser keeps its own settings.
+
+| What | Where |
+|---|---|
+| cost of each graphics level | `Scripts/Scene/SceneQuality` (the table), `Settings/URP-Desktop-*.asset` (the renderer's part) |
+| surfaces: textures, relief, gloss, wear | `SceneSurfaces`, painted parts in `SceneData/SurfacePictures` |
+| sky, sun, ambient light, haze | `SceneAtmosphere` shows an `Atmosphere`; `SkyPicture` paints its sky |
+| tone mapping | `ToneMap`, `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
+
+- **Another weather** is another `Atmosphere`: one set of values for sky, clouds, sun, ambient light, haze and wetness. Today there is only
+  `Atmosphere.Normal`. `SceneAtmosphere.Use` can change it during a run.
+- **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
+  shown as it is defined.
+- **A new combination of maps** needs a material asset in `Resources/Scene`. A build leaves out shader variants that no asset uses.
 
 ## Builds and checks
 

@@ -156,7 +156,6 @@ namespace HvGame.Game
             if (plan.Scene != null)
             {
                 Scene = SceneView.Build(plan.Scene, world);
-                SceneLighting.Apply(world, plan.Scene.File.Light);
             }
             else
             {
@@ -176,8 +175,15 @@ namespace HvGame.Game
                 Player.Eye.fieldOfView = SceneFovDeg;
                 WorkerView.Attach(View, plan.Game, Events, () => Running); // clothes, equipment and tools (T-422)
             }
-            Player.Eye.clearFlags = CameraClearFlags.SolidColor;
-            Player.Eye.backgroundColor = plan.Scene != null ? SceneLooks.Colour(plan.Scene.File.Light.Haze) : Sky;
+            if (Scene != null)
+            {
+                Scene.Atmosphere.Show(Player.Eye);
+            }
+            else
+            {
+                Player.Eye.clearFlags = CameraClearFlags.SolidColor;
+                Player.Eye.backgroundColor = Sky;
+            }
             Debug.Log(SpawnLine(Player.FeetX, Player.FeetZ, Player.Yaw));
             _logged = (Player.FeetX, Player.FeetZ, Time.unscaledTime);
             _lookLogged = (Player.Yaw, Time.unscaledTime);

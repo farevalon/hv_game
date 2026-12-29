@@ -23,6 +23,8 @@ namespace HvGame.Tests
         private static readonly Lazy<Pool> ThePool = new Lazy<Pool>(() => PoolLoader.Load(File.ReadAllText(Path.Combine(Data, "cases.json"))));
         private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
 
+        internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display" };
+
         private GameObject? _root;
 
         [TearDown]
@@ -54,7 +56,7 @@ namespace HvGame.Tests
             foreach (var renderer in _root!.GetComponentsInChildren<Renderer>(true))
             {
                 Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
-                Assert.AreEqual("Universal Render Pipeline/Simple Lit", renderer.sharedMaterial.shader.name, renderer.name);
+                Assert.Contains(renderer.sharedMaterial.shader.name, Shaders, renderer.name);
             }
             foreach (var filter in _root.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name != "Text"))
             {
@@ -145,16 +147,82 @@ namespace HvGame.Tests
         [Test]
         public void EveryLookHasAMaterial()
         {
-            var looks = new SceneLooks(TheScene.Value);
+            using var looks = new SceneLooks(TheScene.Value);
             foreach (var name in TheScene.Value.Looks.Keys)
             {
                 var material = looks.For(name);
                 Assert.IsNotNull(material, name);
                 var look = TheScene.Value.Looks[name];
-                Assert.AreEqual(look.Unlit || look.Emission != null, material!.IsKeywordEnabled("_EMISSION"), name);
-                Assert.AreEqual(look.Alpha != null, material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"), name);
+                Assert.AreEqual(look.Unlit, material!.shader.name == "HvGame/Display", name);
+                Assert.AreEqual(look.Emission != null, material.IsKeywordEnabled("_EMISSION"), name);
+                Assert.AreEqual(look.Alpha != null || look.Wire != null, material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"), name);
                 Assert.AreEqual(look.TileM != null, material.mainTexture != null, name);
             }
+        }
+
+        [Test]
+        public void TheAtmosphereIsTheFairDayAndFollowsTheQuality()
+        {
+            var (_, view) = Build(0);
+            var air = view.Atmosphere;
+            air.Finish(); // the game waits for the painter's thread
+            Assert.IsTrue(air.Painted);
+            Assert.AreEqual("HvGame/Sky", RenderSettings.skybox.shader.name);
+            Assert.IsTrue(RenderSettings.fog);
+            Assert.AreEqual((float)TheScene.Value.Light.HazeFullM, RenderSettings.fogEndDistance);
+            var down = air.Sun.transform.forward;
+            var sun = TheScene.Value.Light.ToSun;
+            Assert.Less(Vector3.Distance(down, new Vector3(-(float)sun.X, -(float)sun.Y, (float)sun.Z)), 1e-3f, "the sun shines from its place");
+            try
+            {
+                SceneQuality.Use(QualityLevel.Low);
+                Assert.AreEqual(LightShadows.None, air.Sun.shadows);
+                SceneQuality.Use(QualityLevel.High);
+                Assert.AreEqual(LightShadows.Soft, air.Sun.shadows);
+            }
+            finally
+            {
+                SceneQuality.Use(GraphicsQuality.Default);
+            }
+            // More light from above than from the ground, and all of it positive.
+            var light = new Color[2];
+            RenderSettings.ambientProbe.Evaluate(new[] { Vector3.up, Vector3.down }, light);
+            Assert.Greater(light[0].b, light[1].b);
+            Assert.Greater(light[1].b, 0.05f);
+        }
+
+        // T-421: a build keeps only the shader variants of its material assets, so no quality may ask for another one.
+        [Test]
+        public void EveryQualityUsesTheKeywordsOfAnAsset()
+        {
+            var assets = Resources.LoadAll<Material>("Scene").Select(Variant).ToList();
+            using var looks = new SceneLooks(TheScene.Value);
+            var steel = looks.For("steel")!;
+            var bar = looks.For(TheScene.Value.Looks.First(l => l.Value.Relief != null).Key)!;
+            foreach (var name in TheScene.Value.Looks.Keys)
+            {
+                looks.For(name);
+            }
+            try
+            {
+                foreach (var level in new[] { QualityLevel.Low, QualityLevel.High, QualityLevel.Medium })
+                {
+                    SceneQuality.Use(level);
+                    var quality = SceneQuality.Of(level);
+                    Assert.AreEqual(quality.NormalMaps, steel.IsKeywordEnabled("_NORMALMAP"), level.ToString());
+                    Assert.AreEqual(quality.NormalMaps, bar.IsKeywordEnabled("_NORMALMAP"), level.ToString());
+                    Assert.AreEqual(quality.RoughnessMaps, steel.IsKeywordEnabled("_METALLICSPECGLOSSMAP"), level.ToString());
+                    foreach (var material in looks.Made)
+                    {
+                        Assert.Contains(Variant(material), assets, $"{material.name} on {level}");
+                    }
+                }
+            }
+            finally
+            {
+                SceneQuality.Use(GraphicsQuality.Default);
+            }
+            static string Variant(Material m) => $"{m.shader.name}: {string.Join(" ", m.shaderKeywords.OrderBy(k => k, StringComparer.Ordinal))}";
         }
     }
 }

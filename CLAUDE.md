@@ -165,6 +165,8 @@ Two halves joined by one JSON file:
   lens and C06's picture). Settings: `DesktopSettings.Current` (PlayerPrefs), graphics through `GraphicsChoice.Target`
   (`DesktopDisplay` is the renderer's side; `PictureScale`, `PlayStats` and `FrameTimes` equal Godot's, change both; `MaterialWarmUp`; `--benchmark`, `--quality=`), `CursorLock.Free` reads the remote desktop
   setting (never set it), `UiFlow.WatchPlay` opens the pause screen when play stops by itself, `AlarmBlink` and `ViolationFlash` depend on each other (at most 3 flashes a second),
+  the look of these runs is `SceneQuality` (cost table, equal to `URP-Desktop-*.asset`), `SceneSurfaces` (Lit; every keyword combination needs an asset in
+  `Resources/Scene`), `SceneAtmosphere` over the pure `Atmosphere`/`SkyPicture` and `ToneMap` (= `Shaders/ToneMap.hlsl`, `DesktopVolume.asset`); exact colours go through `HvGame/Display`,
   `Player/HeldMove`: a direction held through a dialog or a respawn must be let go once. `Scripts/Scene/SceneEffects` (T-417) runs what moves or
   glows by itself: `CasualtyView`, `FireView`, `FallView`, `EmergencyView`; `LandView` draws the land. For the eye only: no rules, no colliders. The pure maths is in
   `Scripts/SceneData` and `Scripts/Run` (`FallPlan`, `ElectrocutionLook`, `BurnLook`); `rules/HvGame.SceneData.Tests` compares it with Godot's originals, change both. No Asset Store files, licence files or credentials in the repository.

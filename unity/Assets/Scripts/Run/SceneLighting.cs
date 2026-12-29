@@ -1,6 +1,5 @@
 #nullable enable
 
-using HvGame.SceneData;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -19,7 +18,7 @@ namespace HvGame.Game
     /// shade. URP shows 0.5 · (sun + ambient) and 0.5 · ambient: <see cref="AmbientScale"/> 1.0 and
     /// <see cref="SunIntensity"/> 0.62 give the same two values (the ACES fit is Narkowicz's, close to three.js's).
     /// </para>
-    /// Change a value here together with scene.js; tests/test_unity_lighting.py compares the colours and positions.
+    /// Version 2 only: a run on the scene data has <see cref="SceneAtmosphere"/>. Change a value here together with scene.js; tests/test_unity_lighting.py compares the colours and positions.
     /// </summary>
     public static class SceneLighting
     {
@@ -82,22 +81,6 @@ namespace HvGame.Game
             sun.shadowStrength = 1f;
             sun.transform.rotation = Quaternion.LookRotation(-SunPosition.normalized);
             RenderSettings.sun = sun;
-            return sun;
-        }
-
-        /// <summary>
-        /// As <see cref="Apply(Transform)"/>, with the direction and colour of the sun and the haze of the scene data; their strengths stay
-        /// version 1's until the pictures are compared (T-421).
-        /// </summary>
-        public static Light Apply(Transform parent, SceneLight light)
-        {
-            var sun = Apply(parent);
-            RenderSettings.fogColor = SceneLooks.Colour(light.Haze);
-            RenderSettings.fogStartDistance = (float)light.HazeFromM;
-            RenderSettings.fogEndDistance = (float)light.HazeFullM;
-            sun.color = SceneLooks.Colour(light.Sun);
-            var to = SceneAxes.Point(light.ToSun);
-            sun.transform.rotation = Quaternion.LookRotation(-new Vector3((float)to.X, (float)to.Y, (float)to.Z));
             return sun;
         }
 

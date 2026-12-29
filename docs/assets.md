@@ -100,6 +100,12 @@ copy of `Fence_ChainLink_albedo.png` keeps the source's alpha (the wire) and set
 pixel's colour to v1's wire colour 0xc3c9ce, as v1 uses only the alpha. Authors, sources and licences are the same
 as in the table above; `REUSE.toml` annotates the image files in both folders (the `.meta` files are the project's own).
 
+### Unity for the desktop (version 4)
+
+The desktop version uses version 3's sets (next section), copied unchanged to `unity/Assets/Resources/Scene/Textures/` (Git LFS; same
+authors and licences). A browser build reduces them to 32 pixels, because version 2 does not use them. The fence's wires, the relief of
+conductors, the patches on the ground and the dirt on steel are painted by the game (`SurfacePictures`).
+
 ### Godot (version 3)
 
 The Godot version has its own sets (T-376) in `godot/textures/<Set>/`, apart from `web/assets/`, so the browser game does

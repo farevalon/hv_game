@@ -1,5 +1,6 @@
 """The desktop's quality levels (T-421): the URP assets hold what SceneQuality.cs says; the browser keeps its own."""
 
+import math
 import re
 from pathlib import Path
 
@@ -66,3 +67,22 @@ def test_each_program_has_only_its_own_levels():
         assert value(levels[name], "vSyncCount") == "1"
     text = (UNITY / "ProjectSettings/QualitySettings.asset").read_text(encoding="utf-8")
     assert (value(text, "WebGL"), value(text, "Standalone")) == ("0", "2"), "the browser's level, and medium"
+
+
+def test_the_desktop_maps_tones_as_the_code_says():
+    volume_file = SETTINGS / "DesktopVolume.asset"
+    volume = volume_file.read_text(encoding="utf-8")
+    code = (UNITY / "Assets/Scripts/SceneData/ToneMap.cs").read_text(encoding="utf-8")
+    gain = float(re.search(r"double Gain = ([\d.]+);", code).group(1))
+    assert "mode:\n    m_OverrideState: 1\n    m_Value: 1\n" in volume, "Neutral"
+    exposure = re.search(r"postExposure:\n    m_OverrideState: 1\n    m_Value: ([\d.]+)\n", volume)
+    assert math.isclose(2 ** float(exposure.group(1)), gain, rel_tol=1e-3)
+    shader = (UNITY / "Assets/Shaders/ToneMap.hlsl").read_text(encoding="utf-8")
+    assert float(re.search(r"HvGain = ([\d.]+);", shader).group(1)) == gain
+    ours = re.search(r"const double (A = .+?);", code).group(1)
+    assert re.search(r"const float (HvA = .+?);", shader).group(1).replace("Hv", "") == ours
+    for name in LEVELS.values():
+        assert guid(volume_file) in value(
+            (SETTINGS / f"URP-Desktop-{name}.asset").read_text(encoding="utf-8"), "m_VolumeProfile"
+        )
+    assert guid(volume_file) not in (SETTINGS / "URP-Web.asset").read_text(encoding="utf-8")

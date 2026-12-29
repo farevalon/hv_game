@@ -101,7 +101,7 @@ namespace HvGame.Tests
             Assert.AreEqual(5, fire.Flames);
             Assert.Greater(fire.Light, 0.5f);
             var renderers = view.Effects.GetComponentsInChildren<MeshRenderer>(true);
-            Assert.IsTrue(renderers.All(r => r.sharedMaterial.shader.name == "Universal Render Pipeline/Simple Lit"));
+            Assert.IsTrue(renderers.All(r => SceneViewTests.Shaders.Contains(r.sharedMaterial.shader.name)));
             Assert.IsEmpty(view.Effects.GetComponentsInChildren<Collider>(true));
             Assert.That(renderers.Count(r => r.enabled && r.name.StartsWith("Puff", StringComparison.Ordinal)), Is.InRange(12, 18), "smoke, no cloud yet");
 
