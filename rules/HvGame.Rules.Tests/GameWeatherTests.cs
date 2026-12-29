@@ -58,8 +58,8 @@ namespace HvGame.Rules.Tests
         [Test]
         public void HeatAsksOncePerRunAndDoesNotStop()
         {
-            var (game, events) = Run("extreme_heat", "C01", "C07", "C03");
-            Assert.That(AskedFirst(game), Is.Null, "C01 needs no question");
+            var (game, events) = Run("extreme_heat", "C03", "C07", "C02");
+            Assert.That(AskedFirst(game), Is.Null, "C03 needs no arc-rated clothing");
             FinishCurrentCase(game);
             game.NextCase();
             Assert.That(AskedFirst(game), Is.EqualTo("heat-ppe"));
@@ -67,7 +67,7 @@ namespace HvGame.Rules.Tests
             game.NextCase();
             Assert.That(AskedFirst(game), Is.Null, "once per run");
             Assert.That(events.Any("weatherStopped"), Is.False);
-            Assert.That(game.RouteTimeTotal, Is.EqualTo(Run(null, "C01", "C07", "C03").Game.RouteTimeTotal + GamePool.Timing.RoutePerStepS));
+            Assert.That(game.RouteTimeTotal, Is.EqualTo(Run(null, "C03", "C07", "C02").Game.RouteTimeTotal + GamePool.Timing.RoutePerStepS));
         }
 
         [Test]
@@ -79,7 +79,11 @@ namespace HvGame.Rules.Tests
             var changed = c12.Steps.Zip(original.Steps).Where(p => !ReferenceEquals(p.First, p.Second)).ToList();
             Assert.That(changed.Select(p => p.First.Id), Is.EqualTo(new[] { "c12-scan", "c12-class" }));
             Assert.That(((UseStep)changed[0].First).DoneText, Does.Not.Contain("ambient"));
-            Assert.That(((ChooseStep)changed[1].First).Question, Does.Not.Contain("ambient"));
+            var rating = (ChooseStep)changed[1].First;
+            Assert.That(rating.Question, Does.Not.Contain("ambient").And.Not.Contain("°C").And.Contain("66 K"));
+            Assert.That(rating.Explanation, Does.Not.Contain("29").And.Contain("66 K"));
+            Assert.That(((ChooseStep)changed[1].Second).Explanation, Does.Contain("95 - 29"), "the pool's case stays");
+            Assert.That(rating.Answer, Is.EqualTo(((ChooseStep)changed[1].Second).Answer));
             Assert.That(((UseStep)changed[0].Second).DoneText, Does.Contain("ambient"), "the pool's case stays");
             Assert.That(((UseStep)changed[0].First).MaxM, Is.EqualTo(((UseStep)changed[0].Second).MaxM));
             Assert.That(game.WeatherAdvice, Is.EqualTo(Kind("snow").Cases["C12"].Advice));

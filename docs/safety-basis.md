@@ -850,7 +850,7 @@ BG ETEM comparison we read).
 - Dry haze with every live part and sign still in view calls for no rule in the sources. **Medium** (absence of evidence)
 - Not confirmed: that heavy rain washes insulators clean and so makes a flashover less likely.
 
-### Extreme heat and arc-rated clothing (C02, C03, C04, C05, C07, C09)
+### Extreme heat and arc-rated clothing (C02, C04, C05, C07, C09)
 
 | Rule | Condition | Source | Confidence |
 |---|---|---|---|

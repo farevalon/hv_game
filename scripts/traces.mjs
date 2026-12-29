@@ -921,6 +921,20 @@ export function scenarios(pool) {
       add(`weather-${weather.id}-full-pool-seed-${seed}`, seed, `The whole route of the full pool with typical mistakes and wrong weather answers, in a chosen weather: ${weather.label}.`, full(true), null, weather);
     }
   }
+  const rain = pool.weather.find((w) => w.wet && w.stop_text);
+  add(`weather-${rain.id}-casualty`, c10Seed, `C10 (full pool) in a chosen weather: ${rain.label}. X on the casualty with the broom, which is wet now; then the route is played right.`, (rec) => {
+    const { game } = rec;
+    while (game.kase.id !== "C10") rec.playCase(false);
+    rec.frame(...xz(rec.approach()));
+    const victim = game.station.live.findIndex((p) => p.victim);
+    const hit = rec.hit(game.station.live[victim].target);
+    const push = rec.nearLive(victim, TOUCH_REACH_M, PUSH_REACH_M);
+    rec.toggle("wooden_broom");
+    rec.holdTool("wooden_broom");
+    rec.frame(push.x, push.z, FRAME_DT, hit);
+    rec.x(hit, push.x, push.z);
+    while (!game.finished) rec.playCase(false);
+  }, null, rain);
   // The player chooses the order (T-438). Route indices: 0, 1, 3, 4, 5 are the stations 1 to 5, 2 is the kiosk.
   add(`free-order-seed-${a}`, a, "Free order, release v2.0: the stations 5, 2, 4, 1, 3 played right; the emergency comes after two.", (rec) => rec.playInOrder([5, 1, 4, 0, 3]), RELEASE, null, true);
   for (const seed of fullPoolSeeds(pool)) {

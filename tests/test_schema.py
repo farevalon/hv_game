@@ -315,7 +315,7 @@ def test_pass_mark_bounds_are_inclusive(raw_pool, write_pool, value):
 WEATHER_CASES = {  # docs/weather.md, "What would teach something wrong": the stations marked wrong, and PPE in the heat
     "heavy_rain": ["C02", "C03", "C05", "C07", "C08", "C09", "C12"],
     "snow": ["C02", "C03", "C05", "C07", "C08", "C09"],
-    "extreme_heat": ["C02", "C03", "C04", "C05", "C07", "C09"],
+    "extreme_heat": ["C02", "C04", "C05", "C07", "C09"],
 }
 
 
@@ -325,6 +325,7 @@ def test_weather_asks_where_the_work_must_wait(pool):
     by_id = {w.id: w for w in pool.weather}
     assert list(by_id) == ["normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow"]
     assert {w.id for w in pool.weather if w.stop_text} == {"heavy_rain", "snow"}
+    assert {w.id for w in pool.weather if w.wet} == {"heavy_rain", "thunderstorm", "snow"}
     assert {w.id: w.questions_per_run for w in pool.weather if w.questions_per_run} == {"extreme_heat": 1}
     # Step 1: the storm is over; its advice names the 30 minutes of ASR A5.1 Table 4.
     assert "has passed" in by_id["thunderstorm"].advice and "30 minutes after" in by_id["thunderstorm"].advice
@@ -351,7 +352,8 @@ def test_pool_without_weather_is_valid(raw_pool, write_pool):
         (lambda w: w[5]["cases"].update(E01={"advice": "x"}), "unknown case ids E01"),
         (lambda w: w[5]["cases"]["C12"]["steps"].update({"c12-x": {"question": "?"}}), "has no step 'c12-x'"),
         (lambda w: w[5]["cases"]["C12"]["steps"]["c12-class"].update(done_text="x"), "c12-class has no done_text"),
-        (lambda w: w[5]["cases"]["C12"]["steps"].update({"c12-class": {}}), "give question or done_text"),
+        (lambda w: w[5]["cases"]["C12"]["steps"].update({"c12-class": {}}), "give question, done_text or explanation"),
+        (lambda w: w[5]["cases"]["C12"]["steps"]["c12-scan"].update(explanation="x"), "c12-scan has no explanation"),
     ],
 )
 def test_invalid_weather_is_rejected(raw_pool, write_pool, mutate, message):

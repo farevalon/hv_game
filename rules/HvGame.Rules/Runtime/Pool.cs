@@ -240,6 +240,9 @@ namespace HvGame.Rules
         /// <summary>The message when the weather stops at a station after its question, or null if it does not stop.</summary>
         [Preserve, JsonProperty("stop_text")] public string? StopText { get; private set; }
 
+        /// <summary>Loose objects are wet: an insulating one no longer insulates reliably, except where the weather has stopped.</summary>
+        [Preserve, JsonProperty("wet")] public bool Wet { get; private set; }
+
         /// <summary>At most this many weather questions in a run, or null: at every listed station.</summary>
         [Preserve, JsonProperty("questions_per_run")] public int? QuestionsPerRun { get; private set; }
 
@@ -273,6 +276,9 @@ namespace HvGame.Rules
 
         /// <summary>Replaces the done text of an interact or use step, or null.</summary>
         [Preserve, JsonProperty("done_text")] public string? DoneText { get; private set; }
+
+        /// <summary>Replaces the explanation of a choose step, or null.</summary>
+        [Preserve, JsonProperty("explanation")] public string? Explanation { get; private set; }
     }
 
     /// <summary>The question that comes first at a station: may this work be done now?</summary>

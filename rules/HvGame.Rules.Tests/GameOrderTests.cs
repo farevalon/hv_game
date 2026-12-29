@@ -14,10 +14,10 @@ namespace HvGame.Rules.Tests
 
         private static Hit Aim(int station) => new Hit(station, null, "housing", "A housing.");
 
-        private static (Game Game, Recorder Events) Play(bool freeOrder = true, string? weather = null)
+        private static (Game Game, Recorder Events) Play(bool freeOrder = true, string? weather = null, string[]? ids = null)
         {
             var emergency = GamePool.Emergencies[0];
-            var cases = Ids.Select(CaseById).ToList();
+            var cases = (ids ?? Ids).Select(CaseById).ToList();
             var stations = cases.Select((k, i) => Plain(k, At(Stations[i]), approach: new FloorPoint(At(Stations[i]), 0))).ToList();
             var game = new Game(GamePool, cases, stations, 1, new FloorPoint(-50, 0), emergency: emergency, emergencyStation: Plain(emergency, At(2), approach: new FloorPoint(At(2), 0)),
                 weather: weather == null ? null : Selection.RunWeather(GamePool, 1, weather), freeOrder: freeOrder);
@@ -113,7 +113,7 @@ namespace HvGame.Rules.Tests
         [Test]
         public void TheHeatQuestionMovesWithThePlayer()
         {
-            var (game, _) = Play(weather: "extreme_heat");
+            var (game, _) = Play(weather: "extreme_heat", ids: new[] { "C08", "C07", "C02", "C06", "C01" });
             Start(game, 1);
             Assert.That(game.Step!.Id, Is.EqualTo("heat-ppe"));
             Start(game, 3);

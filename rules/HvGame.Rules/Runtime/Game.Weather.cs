@@ -56,7 +56,7 @@ namespace HvGame.Rules
                 return kase;
             }
             return kase.WithSteps(kase.Steps
-                .Select(step => change.Steps.TryGetValue(step.Id, out var texts) ? step.WithTexts(texts.Question, texts.DoneText) : step)
+                .Select(step => change.Steps.TryGetValue(step.Id, out var texts) ? step.WithTexts(texts) : step)
                 .ToList());
         }
 

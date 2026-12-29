@@ -171,10 +171,10 @@ test("the report of an aborted run lists the stations in the order played, then 
 });
 
 test("the one question of a hot day goes to the station that is really played", () => {
-  const { game } = play({ weather: "extreme_heat" });
+  const { game } = play({ weather: "extreme_heat", ids: ["C08", "C07", "C02", "C06", "C01"] });
   start(game, 1); // C07
   assert.equal(game.step.id, "heat-ppe");
-  start(game, 3); // C03
+  start(game, 3); // C02
   assert.deepEqual([game.step.id, game.cases[1].steps[0].id === "heat-ppe"], ["heat-ppe", false]);
   finish(game);
   game.nextCase();

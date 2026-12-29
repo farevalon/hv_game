@@ -907,8 +907,9 @@ export class Game {
         this.electrocute({ part, level: this.pool.voltages[part.voltage] }, x, z);
         if (!this.finished) this.emit("say", `The ${label} conducts: it put you in the casualty's circuit. Switch off at the main switch first.`, "danger", 7);
       } else {
+        const wet = this.weather?.wet && !this.weatherStopped;
         const text = item?.electrical === "insulating"
-          ? `The ${label} insulates, but pushing a casualty free with it is a last resort, only if the supply cannot be switched off. The main switch is within reach: switch it off first.`
+          ? wet ? `The ${label} gets wet in this weather and does not insulate reliably. The main switch is within reach: switch it off first.` : `The ${label} insulates, but pushing a casualty free with it is a last resort, only if the supply cannot be switched off. The main switch is within reach: switch it off first.`
           : `The ${label} is not a rescue object: never push a casualty with it. Switch off at the main switch first.`;
         this.emit("say", text, "warning", 6);
         this.flagPenalty("order", `Tried to push the casualty free with the ${label} while the supply could be switched off`, `${this.kase.id}:pushFree`);

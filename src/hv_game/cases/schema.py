@@ -300,11 +300,12 @@ class WeatherStepTexts(_Model):
 
     question: str | None = Field(default=None, description="Replaces the question of a choose step.")
     done_text: str | None = Field(default=None, description="Replaces the done_text of an interact or use step.")
+    explanation: str | None = Field(default=None, description="Replaces the explanation of a choose step.")
 
     @model_validator(mode="after")
     def _something(self) -> WeatherStepTexts:
-        if self.question is None and self.done_text is None:
-            raise ValueError("weather step texts: give question or done_text")
+        if self.question is None and self.done_text is None and self.explanation is None:
+            raise ValueError("weather step texts: give question, done_text or explanation")
         return self
 
 
@@ -333,6 +334,11 @@ class Weather(_Model):
     stop_text: str | None = Field(
         default=None,
         description="Set if the weather stops at a station once its question is answered: the message shown then.",
+    )
+    wet: bool = Field(
+        default=False,
+        description="Loose objects are wet: an insulating one no longer insulates reliably (C10's broom), "
+        "except where the weather has stopped.",
     )
     questions_per_run: int | None = Field(
         default=None, ge=1, description="At most this many weather questions in a run; null = at every listed station."
@@ -448,7 +454,7 @@ def _weather(pool: Pool) -> None:
             for step_id, texts in change.steps.items():
                 if step_id not in steps:
                     raise ValueError(f"weather {weather.id}: case {case_id} has no step {step_id!r}")
-                for field in ("question", "done_text"):
+                for field in ("question", "done_text", "explanation"):
                     if getattr(texts, field) is not None and not hasattr(steps[step_id], field):
                         raise ValueError(f"weather {weather.id}: step {step_id} has no {field}")
 

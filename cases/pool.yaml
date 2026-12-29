@@ -119,9 +119,10 @@ weather:
     weight: 1
     advice: "Heavy rain: check at every station whether the work and your tools allow it."
     stop_text: "You wait until the rain has stopped. Tools and equipment are dry and checked, and the work is authorised again."
+    wet: true
     cases:
       C04: {advice: "Heavy rain: a rain jacket worn over the arc-rated clothing must be arc-rated too."}
-      C06: {advice: "Heavy rain: keep the camera and the infrared window dry."}
+      C06: {advice: "Heavy rain: keep the camera and the infrared window dry, and let no rain fall between them, because the camera would read the drops."}
       C10: {advice: "Heavy rain: take extra care. A wet object does not insulate."}
     questions:
       - cases: [C02, C09]
@@ -194,7 +195,8 @@ weather:
   - id: thunderstorm
     label: "After a thunderstorm"
     weight: 1
-    advice: "The thunderstorm has passed. All work outdoors had to wait until 30 minutes after the last thunder: until then the danger stays high."
+    advice: "The thunderstorm has passed. All work outdoors had to wait until 30 minutes after the last thunder: until then the danger stays high. Everything is still wet, and a wet object does not insulate."
+    wet: true
 
   - id: extreme_heat
     label: "Extreme heat"
@@ -205,38 +207,41 @@ weather:
       C06: {advice: "Extreme heat: sun on the panel heats parts and causes reflections in the thermal image."}
       C12:
         advice: "Extreme heat: sun heats parts and causes reflections, so compare the phases in the same light."
-        steps:   # the pool's reading names 20 °C ambient; no measured value for a hot day is in the safety basis
-          c12-scan: {done_text: "Reading saved: L2 front terminal joint 95 °C, L1 28 °C, L3 29 °C, load 60 %."}
-          c12-class: {question: "L2 95 °C, the same joint on L1 28 °C and on L3 29 °C, load 60 %. How severe is it (NETA)?"}
+        # The pool's reading is from a day of 20 °C: 28 °C on a loaded phase would be colder than the air of a very hot day and
+        # too warm for snow. No reading for such days is in the safety basis, so only the difference is given: 95 - 29 = 66 K.
+        steps: &c12_difference
+          c12-scan: {done_text: "Reading saved: the front terminal joint of L2 is at least 66 K hotter than the same joint on L1 and L3, load 60 %."}
+          c12-class:
+            question: "The joint on L2 is at least 66 K hotter than the same joint on L1 and L3, load 60 %. How severe is it (NETA)?"
+            explanation: "NETA bands for Delta-T vs a similar component: normal under 1 K, investigate 1-3 K, warning over 3 up to 15 K, critical over 15 K (or the joint over 90 °C). Compare the same point on the other phases under the same load first: 66 K is far above the 15 K limit for a major discrepancy (NETA MTS Table 100.18). Heating rises with the square of the current, so at full load it would be worse."
     questions:
-      - cases: [C02, C03, C04, C05, C07, C09]
+      - cases: [C02, C04, C05, C07, C09]   # the stations whose equip step asks for arc-rated clothing, helmet and face shield
         step:
           type: choose
           id: heat-ppe
           text: "Decide how to work in the extreme heat"
-          question: "It is extremely hot and you sweat in your protective equipment. May you make it lighter for this work?"
+          question: "It is extremely hot. This work needs arc-rated clothing, a helmet and a face shield. May you wear less of it, or wear it open?"
           options:
             - "Yes: open the jacket and roll up the sleeves, but keep the helmet on"
             - "Yes: take off the face shield, because it gets hot and can fog"
-            - "No: keep everything on and closed in the danger zone, and cool down in the shade outside it"
+            - "No: wear all of it, closed, while you work, and cool down in the shade outside the zones"
           answer: 2
-          explanation: "Arc-rated clothing protects only when it covers the body and is closed. Heat is a danger of its own: move the work to a cooler hour if you can. Otherwise finish or make the place safe, leave the zone, then open the clothing and cool down in the shade."
-        sources: ["docs/safety-basis.md § Extreme heat and arc-rated clothing (C02, C03, C04, C05, C07, C09)", "NFPA 70E:2024 130.7(C)", "OSHA letter of 2010-05-18", "DGUV FBVW-506 (2026) Table 1"]
+          explanation: "Arc-rated clothing protects only when it covers the body and is closed. Heat is a danger of its own: move the work to a cooler hour if you can. Otherwise finish or make the place safe, leave the zones, then open the clothing and cool down in the shade."
+        sources: ["docs/safety-basis.md § Extreme heat and arc-rated clothing (C02, C04, C05, C07, C09)", "NFPA 70E:2024 130.7(C)", "OSHA letter of 2010-05-18", "DGUV FBVW-506 (2026) Table 1"]
 
   - id: snow
     label: "Snow"
     weight: 1
     advice: "Snow: check at every station whether the work and your tools allow it. Use the cleared paths."
     stop_text: "You wait until it has stopped snowing. Ground, tools and equipment are cleared, dry and checked, and the work is authorised again."
+    wet: true
     cases:
       C04: {advice: "Snow: warm clothing worn over the arc-rated clothing must be arc-rated too."}
-      C06: {advice: "Snow: keep the camera and the infrared window dry."}
+      C06: {advice: "Snow: keep the camera and the infrared window dry, and let no snow fall between them, because the camera would read the flakes."}
       C10: {advice: "Snow: take extra care. A wet object does not insulate."}
       C12:
         advice: "Light, dry snow: a thermographic reading is still possible. In heavy snow it is not reliable."
-        steps:
-          c12-scan: {done_text: "Reading saved: L2 front terminal joint 95 °C, L1 28 °C, L3 29 °C, load 60 %."}
-          c12-class: {question: "L2 95 °C, the same joint on L1 28 °C and on L3 29 °C, load 60 %. How severe is it (NETA)?"}
+        steps: *c12_difference
     questions:
       - cases: [C02, C09]
         step:

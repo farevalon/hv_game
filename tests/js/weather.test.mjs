@@ -77,16 +77,16 @@ test("a wrong weather answer costs points like any other and explains itself to 
 });
 
 test("extreme heat asks once per run, at the first station played that needs the question, and never stops", () => {
-  const { game, events } = play("extreme_heat", "C01", "C07", "C03");
+  const { game, events } = play("extreme_heat", "C03", "C07", "C02");
   const first = [];
   while (!game.finished) {
     first.push(game.step.id);
     finishCase(game);
     game.nextCase();
   }
-  assert.deepEqual(first, ["c01-reach", "heat-ppe", "c03-first"]);
+  assert.deepEqual(first, ["c03-first", "heat-ppe", "c02-ppe"]);
   assert.ok(!events.some(([n]) => n === "weatherStopped"));
-  assert.equal(game.routeTimeTotal, play(null, "C01", "C07", "C03").game.routeTimeTotal + POOL.timing.route_per_step_s);
+  assert.equal(game.routeTimeTotal, play(null, "C03", "C07", "C02").game.routeTimeTotal + POOL.timing.route_per_step_s);
 });
 
 test("task panel, SCADA and report follow: one step more, the advice line, the weather's id", () => {
@@ -125,6 +125,40 @@ test("no line of advice names the right answer of a weather question, and texts 
     const c12 = POOL.cases.find((c) => c.id === "C12");
     const text = (kase) => JSON.stringify(kase.steps);
     assert.ok(/ambient 20/.test(text(c12)) && !/ambient 20/.test(text(caseInWeather(c12, kind(id)))), id);
-    assert.ok(!/ambient 20/.test(text(play(id, "C12").game.cases[0])), `${id}: the game plays the changed texts`);
+    const played = play(id, "C12").game.cases[0];
+    assert.ok(!/ambient 20/.test(text(played)), `${id}: the game plays the changed texts`);
+    // No temperature of a joint: 28 °C on a loaded phase would contradict the air of a very hot day and of snow. (90 °C is NETA's limit.)
+    const [scan, rating] = ["c12-scan", "c12-class"].map((step) => played.steps.find((s) => s.id === step));
+    for (const line of [scan.done_text, rating.question, rating.explanation]) {
+      assert.deepEqual(line.replaceAll("over 90 °C", "").match(/\d+ °C/g), null, `${id}: ${line}`);
+      assert.match(line, /66 K/);
+    }
+    const { L2, ...others } = Object.fromEntries(c12.thermal.phases.map((p) => [p.label, p.c]));
+    assert.equal(L2 - Math.max(...Object.values(others)), 66, "the difference comes from the pool's own readings");
+    assert.equal(rating.answer, c12.steps.find((s) => s.id === "c12-class").answer);
+  }
+});
+
+test("heat asks only where the station's equipment has arc-rated clothing", () => {
+  const needs = (kase) => kase.steps.some((s) => s.type === "equip" && s.items.includes("arc_suit"));
+  assert.deepEqual([...kind("extreme_heat").questions[0].cases].sort(), POOL.cases.filter(needs).map((c) => c.id).sort());
+});
+
+test("a wet broom is not called insulating: rain, snow and after the storm, at the same price", () => {
+  const push = (weather) => {
+    const { game, events } = play(weather, "C10");
+    game.stations[0].live.push({ label: "casualty", voltage: "lv240", victim: true, target: "casualty", box: { min: { x: 1, y: 0, z: -0.1 }, max: { x: 1.2, y: 0.3, z: 0.1 } } });
+    game.toggleItem("wooden_broom");
+    game.selectSlot(1);
+    assert.equal(game.useHeldTool({ station: 0, target: "casualty", label: "casualty", info: "", live: 0 }, 0, 0).kind, "pushFree");
+    return { text: events.filter(([n]) => n === "say").at(-1)[1], points: game.results[0].points };
+  };
+  const dry = push(null);
+  assert.match(dry.text, / insulates, but /);
+  for (const { id } of POOL.weather) {
+    const { text, points } = push(id);
+    assert.equal(points, dry.points, id);
+    if (["heavy_rain", "thunderstorm", "snow"].includes(id)) assert.match(text, /gets wet in this weather and does not insulate reliably\. The main switch is within reach: switch it off first\.$/, id);
+    else assert.equal(text, dry.text, id);
   }
 });

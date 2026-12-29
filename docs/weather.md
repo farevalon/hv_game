@@ -35,7 +35,7 @@ open shelter is not a safe place.
 |---|---|---|---|---|
 | C01 open 24 kV cabinet | fits; report it all the sooner | fits | fits | fits |
 | C02 disconnector, ladder | **wrong** unless detector and stick are marked for precipitation; wet ladder | **wrong**: no ladder on ice or snow | fits | question: PPE |
-| C03 CT/VT secondary | **wrong**: open terminals of a live circuit | **wrong** while it snows | fits | question: PPE |
+| C03 CT/VT secondary | **wrong**: open terminals of a live circuit | **wrong** while it snows | fits | fits (no arc-rated clothing in its equipment) |
 | C04 PPE for switching | hint: a rain jacket over the arc suit must be arc-rated | hint: the fleece jacket stays wrong in the cold | fits | question: PPE |
 | C05 open 460 V panel | **wrong**: work near live parts, wet covers | **wrong** while it snows | fits | question: PPE |
 | C06 thermography, IR window | hint: door stays shut; camera and window dry | hint, as rain | fits | hint: sun on the panel |
@@ -51,7 +51,7 @@ open shelter is not a safe place.
 | E04 smoke from a panel | fits under the canopy | fits | as C11 | fits |
 
 "Fits" for the emergencies assumes the canopy keeps the controls dry. C12's texts name 20 °C ambient and fixed phase temperatures.
-They contradict snow and extreme heat, so C12 has a neutral wording there (no ambient). E01 names heavy load as its reason, so it fits snow as it is.
+They contradict snow and extreme heat, so C12 gives only the difference there (at least 66 K, which is still critical). E01 names heavy load as its reason, so it fits snow as it is.
 
 ## What is built (step 1, T-433)
 
@@ -71,10 +71,11 @@ nothing changes: same texts, events, report and traces.
   weight: 1
   advice: "Heavy rain: check at every station whether the work and your tools allow it."
   stop_text: "You wait until the rain has stopped. ..."   # the weather stops at this station; left out: it does not stop
+  wet: true                                               # loose objects are wet: C10's broom no longer counts as insulating
   questions_per_run: 1                                    # left out: at every listed station (used by extreme heat)
   cases:                                                  # changes at single cases
     C04: {advice: "..."}                                  # replaces the advice at this station
-    C12: {steps: {c12-scan: {done_text: "..."}}}          # texts that contradict the weather (question, done_text)
+    C12: {steps: {c12-scan: {done_text: "..."}}}          # texts that contradict the weather (question, done_text, explanation)
   questions:
     - cases: [C02, C09]
       step: {type: choose, id: rain-hv-tools, text: "...", question: "...", options: [...], answer: 1, explanation: "..."}
@@ -90,15 +91,18 @@ nothing changes: same texts, events, report and traces.
 3. `Game.weatherAdvice` is the line to show here and now; the task panel model has it with `id`, `label` and `stopped`. The report has the weather's id.
 
 **Questions.** Heavy rain: C02, C03, C05, C07, C08, C09, C12. Snow: C02, C03, C05, C07, C08, C09. Extreme heat: once, at the first station played out of
-C02, C03, C04, C05, C07 and C09 (6 of the 792 possible routes of the full pool have none of them, so they have no question; release v2.0 always has one). C12 in snow has an advice line instead, because light, dry snow still allows a reading. Emergencies have no question.
+C02, C04, C05, C07 and C09, the stations that need arc-rated clothing (21 of the 792 possible routes of the full pool have none of them, so they have no question; release v2.0 always has one). C12 in snow has an advice line instead, because light, dry snow still allows a reading. Emergencies have no question.
 
-**Thunderstorm.** Drawn as "After a thunderstorm": no lightning, no thunder; the advice says why the work had to wait.
+**Thunderstorm.** Drawn as "After a thunderstorm": no lightning, no thunder; the advice says why the work had to wait and that everything is still wet.
+
+**C10 in rain, in snow and after a storm (`wet`).** X with the broom no longer says that it insulates: it gets wet and is not reliable. The points stay the same.
 
 **Assistant.** The headings of the weather sections in the safety basis name every case with such a question, so the assistant gets none of these excerpts while
 the station is played.
 
 **For the display (T-434, T-435).** Show `label` and `weatherAdvice`, let rain or snow stop on `weatherStopped` and return at the next station.
-C12's viewfinder writes "Background 20 °C": leave this line out in snow and extreme heat (no sourced value for those days).
+C12's viewfinder writes "Background 20 °C" and the temperature of each phase. In snow and extreme heat show no absolute values (none is sourced
+for such days), only the difference: L2 at least 66 K hotter than L1 and L3.
 
 ## Step 2: the thunderstorm interruption
 
