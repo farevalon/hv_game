@@ -42,31 +42,26 @@ const GUIDE_TEXT = { done: "✓", missed: "✗" };
 /**
  * "Guide me" labels, one per route entry of `game` (a Game) in route order:
  * [{index, number, state, text}]. state: "current" (highlighted), "done" (a tick), "missed" (not completed or
- * outage: a cross), "todo" (dimmed) or "hidden". The emergency kiosk is "hidden" (number null, text "") until the
- * emergency is inserted into the route (game.caseIndex reaches game.emergencyIndex); from then on it is numbered
- * where it stands and the later stations shift by one. In free order the stations keep the numbers of the task panel, the
- * kiosk has none ("!") and the suggested station is "current". Display only: it never touches zones, collisions or scores.
+ * outage: a cross), "todo" (dimmed) or "hidden". The numbers are game.stationNumber's, as in the task panel and the messages.
+ * The emergency kiosk never has one: it is "hidden" (text "") until its alarm, then it shows "!". In free order the suggested
+ * station is "current". Display only: it never touches zones, collisions or scores.
  */
 export function guideLabels(game) {
-  let number = 0;
   return game.cases.map((kase, i) => {
-    const inserted = !kase.emergency || (i === game.emergencyIndex && game.reached(i));
-    if (!inserted) return { index: i, number: null, state: "hidden", text: "" };
+    if (kase.emergency && !game.reached(i)) return { index: i, number: null, state: "hidden", text: "" };
     const state = GUIDE_STATE[entryStatus(game, i)];
-    if (game.freeOrder && kase.emergency) return { index: i, number: null, state, text: GUIDE_TEXT[state] ?? "!" };
-    number += 1;
-    return { index: i, number, state, text: GUIDE_TEXT[state] ?? String(number) };
+    const number = kase.emergency ? null : game.stationNumber(i);
+    return { index: i, number, state, text: GUIDE_TEXT[state] ?? (number === null ? "!" : String(number)) };
   });
 }
 
 /**
- * The legend header's "Station n of total" in Guide-me numbering (counts the emergency kiosk once it is inserted),
- * from guideLabels(): {number, total}; number is null when no entry is current (finished run).
+ * The legend header's "Station n of total" as the markers count (the emergency kiosk has no number and is not counted), from
+ * guideLabels(): {number, total}; number is null when no station is current (emergency, finished run).
  */
 export function guideProgress(labels) {
-  const shown = labels.filter((l) => l.state !== "hidden");
   const current = labels.find((l) => l.state === "current");
-  return { number: current ? current.number : null, total: shown.length };
+  return { number: current ? current.number : null, total: labels.filter((l) => l.number !== null).length };
 }
 
 /** The choice of the station in free order (see taskPanelModel). */

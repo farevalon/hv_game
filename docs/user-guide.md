@@ -103,8 +103,8 @@ fix the view with a link: `?view=first` or `?view=third` (the link wins over the
 **Guide me.** The same box has a **Guide me** checkbox (off by default; the browser remembers it). With it on, a
 numbered marker floats above every station of your run, in the order you visit them, and you can see it through
 walls and equipment: the **current station** is a large yellow number, finished stations show a bluish-green ✓ (a
-vermillion ✗ if they were not completed), and the next ones are grey. The emergency kiosk gets its number only when the alarm
-starts; the stations after it then move up by one (e.g. station 3 becomes 4). The task panel shows the same numbers
+vermillion ✗ if they were not completed), and the next ones are grey. The emergency kiosk gets its marker, a **!**, only when the alarm
+starts; the stations keep their numbers. The task panel shows the same numbers
 in its route list, and the in-scene legend a *GUIDE* row. The markers only show the way: they change nothing in the
 scoring or the safety zones.
 

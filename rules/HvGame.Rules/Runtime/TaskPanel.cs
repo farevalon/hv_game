@@ -56,43 +56,37 @@ namespace HvGame.Rules
         };
 
         /// <summary>
-        /// "Guide me" labels, one per route entry in route order (taskpanel.js <c>guideLabels</c>). The emergency kiosk
-        /// is "hidden" (no number, no text) until the emergency is inserted into the route; from then on it is
-        /// numbered where it stands and the later stations shift by one. In free order the stations keep the numbers of the
-        /// task panel, the kiosk has none ("!") and the suggested station is "current". Display only.
+        /// "Guide me" labels, one per route entry in route order (taskpanel.js <c>guideLabels</c>). The numbers are
+        /// <see cref="Game.StationNumber"/>'s, as in the task panel and the messages. The emergency kiosk never has one: it
+        /// is "hidden" (no text) until its alarm, then it shows "!". In free order the suggested station is "current".
+        /// Display only.
         /// </summary>
         public static List<GuideLabel> GuideLabels(Game game)
         {
-            var number = 0;
             var labels = new List<GuideLabel>();
             for (var i = 0; i < game.Cases.Count; i++)
             {
-                var inserted = !game.IsEmergencyAt(i) || game.Reached(i);
-                if (!inserted)
+                var emergency = game.IsEmergencyAt(i);
+                if (emergency && !game.Reached(i))
                 {
                     labels.Add(new GuideLabel(i, null, "hidden", ""));
                     continue;
                 }
                 var state = GuideState(EntryStatus(game, i));
                 var mark = state == "done" ? "✓" : state == "missed" ? "✗" : null;
-                if (game.FreeOrder && game.IsEmergencyAt(i))
-                {
-                    labels.Add(new GuideLabel(i, null, state, mark ?? "!"));
-                    continue;
-                }
-                number += 1;
-                labels.Add(new GuideLabel(i, number, state, mark ?? number.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                var number = emergency ? (int?)null : game.StationNumber(i);
+                labels.Add(new GuideLabel(i, number, state, mark ?? number?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "!"));
             }
             return labels;
         }
 
         /// <summary>
-        /// The legend header's "Station n of total" in Guide-me numbering (taskpanel.js <c>guideProgress</c>);
-        /// the number is null when no entry is current (finished run).
+        /// The legend header's "Station n of total" as the markers count (taskpanel.js <c>guideProgress</c>): without the
+        /// emergency kiosk; the number is null when no station is current (emergency, finished run).
         /// </summary>
         public static GuideProgress Progress(IReadOnlyList<GuideLabel> labels) => new GuideProgress(
             labels.FirstOrDefault(l => l.State == "current")?.Number,
-            labels.Count(l => l.State != "hidden"));
+            labels.Count(l => l.Number != null));
 
         /// <summary>
         /// Everything the task panel shows (taskpanel.js <c>taskPanelModel</c>), from <paramref name="game"/> and,

@@ -187,30 +187,33 @@ test("guide labels: route order, current highlighted, upcoming dimmed, the emerg
   assert.deepEqual(guideLabels(game).map((l) => l.state), ["done", "current", "hidden", "todo"]);
 });
 
-test("guide labels: the kiosk is numbered once the emergency is inserted, later numbers shift", () => {
+test("guide labels: the kiosk shows '!' from its alarm, the stations keep the numbers of the panel and the messages", () => {
   const game = makeGame();
   finishCase(game);
   finishCase(game); // the emergency starts now
   assert.equal(game.caseIndex, game.emergencyIndex);
   const labels = guideLabels(game);
-  assert.deepEqual(labels.map((l) => l.number), [1, 2, 3, 4]);
+  assert.deepEqual(labels.map((l) => l.number), [1, 2, null, 3]);
+  assert.deepEqual(labels.map((l) => l.number), taskPanelModel(game).route.map((r) => r.number));
+  assert.deepEqual(taskPanelModel(game, null, { guide: true }).route.map((r) => r.guide), labels.map((l) => l.number));
   assert.deepEqual(labels.map((l) => l.state), ["done", "done", "current", "todo"]);
-  assert.deepEqual(labels.map((l) => l.text), ["✓", "✓", "3", "4"]);
+  assert.deepEqual(labels.map((l) => l.text), ["✓", "✓", "!", "3"]);
   game.update(game.emergencyTime + 1, 50, 50); // outage: the kiosk is not completed
   game.nextCase();
-  assert.deepEqual(guideLabels(game).map((l) => l.text), ["✓", "✓", "✗", "4"]);
+  assert.deepEqual(guideLabels(game).map((l) => l.text), ["✓", "✓", "✗", "3"]);
   assert.deepEqual(guideLabels(game).map((l) => l.state), ["done", "done", "missed", "current"]);
 });
 
-test("guide progress: the legend header counts like the markers (the kiosk once inserted)", () => {
+test("guide progress: the legend header counts like the markers, without the kiosk", () => {
   const game = makeGame(); // C01, C07, [E02 at index 2], C04
   assert.deepEqual(guideProgress(guideLabels(game)), { number: 1, total: 3 });
   finishCase(game);
-  finishCase(game); // emergency inserted: kiosk is 3 of 4
-  assert.deepEqual(guideProgress(guideLabels(game)), { number: 3, total: 4 });
+  finishCase(game); // the emergency has no number (the header says EMERGENCY)
+  assert.deepEqual(guideProgress(guideLabels(game)), { number: null, total: 3 });
   game.update(game.emergencyTime + 1, 50, 50);
-  game.nextCase(); // C04 is now 4 of 4, as its marker shows (the plain station count would say 3 of 3)
-  assert.deepEqual(guideProgress(guideLabels(game)), { number: 4, total: 4 });
+  game.nextCase(); // C04 is 3 of 3, as its marker shows and as game.progress counts
+  assert.deepEqual(guideProgress(guideLabels(game)), { number: 3, total: 3 });
+  assert.deepEqual([game.progress.number, game.progress.total], [3, 3]);
 });
 
 test("guide labels without an emergency and after the end; display only (no effect on score or lives)", () => {
@@ -240,7 +243,7 @@ test("task panel shows the guide numbers only with Guide me on", async () => {
   finishCase(game);
   finishCase(game);
   m = taskPanelModel(game, null, { guide: true });
-  assert.deepEqual(m.route.map((r) => r.guide), [1, 2, 3, 4]);
+  assert.deepEqual(m.route.map((r) => r.guide), [1, 2, null, 3]);
   assert.match(taskPanelHtml(m), /<b class="tp-guide">3<\/b>/);
 });
 
