@@ -136,7 +136,9 @@ namespace HvGame.RuntimeTests
         [TestCase(640, 480)]
         public async Task StartIsVisibleWithoutScrolling(int width, int height)
         {
-            using var flow = Flow(Run());
+            var pool = Run().Pool;
+            var longest = pool.Weather.OrderByDescending(w => w.Advice.Length).First(); // the weather stands above the controls (T-434)
+            using var flow = Flow(HvGame.Run.RunPlan.ForSeed(pool, 42, "v2.0", longest).Game);
             var panel = new StartScreen();
             await View(panel, width, height);
             panel.Show(flow.StartNow, new UserSettings(new MemorySettingsStore()));
@@ -147,7 +149,10 @@ namespace HvGame.RuntimeTests
             AssertThat(panel.Start.GetGlobalRect().Position.Y).IsGreaterEqual(panel.Scroll.GetGlobalRect().End.Y); // below the scrolling part
             AssertThat(panel.Scroll.ScrollVertical).IsEqual(0);
             AssertControlsReadable(panel);
-            var resolution = RuntimeWorld.All<OptionButton>(panel).Single();
+            var resolution = RuntimeWorld.All<OptionButton>(panel).Single(o => o.Name == "Resolution");
+            var weather = RuntimeWorld.All<OptionButton>(panel).Single(o => o.Name == "Weather");
+            AssertThat(weather.ItemCount).IsEqual(pool.Weather.Count + 1);
+            AssertThat(weather.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
             AssertThat(resolution.Size.Y).IsGreaterEqual(24);
             AssertThat(resolution.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
             var remote = RuntimeWorld.All<CheckBox>(panel).Single(o => o.Text == StartModel.RemoteMouseLabel); // the last option
@@ -165,6 +170,7 @@ namespace HvGame.RuntimeTests
             await Layout();
             if (width == 1280)
             {
+                AssertInside(weather, panel.Scroll.GetGlobalRect(), "the choice of the weather");
                 var last = RuntimeWorld.All<Label>(panel).First(l => l.Text == HowToPlay.Controls[^1].Text);
                 AssertInside(last, panel.Scroll.GetGlobalRect(), "the last line of the controls list");
                 foreach (var option in RuntimeWorld.All<CheckBox>(panel))
@@ -393,7 +399,7 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
-        public async Task AnOptionThatIsOffShowsALightOutline()
+        public async Task AnOptionThatIsOffShowsADarkOutline()
         {
             var options = new OptionsBox();
             await View(options);
@@ -406,11 +412,38 @@ namespace HvGame.RuntimeTests
                     var (w, h) = (image.GetWidth(), image.GetHeight());
                     var edge = Enumerable.Range(0, 4).Select(x => image.GetPixel(x, h / 2)).OrderByDescending(c => c.A).First();
                     AssertThat(edge.A).IsGreater(0.9f);
-                    AssertThat(edge.Luminance).IsGreater(0.7f);
-                    var ink = Enumerable.Range(6, w - 12).SelectMany(x => Enumerable.Range(6, h - 12).Select(y => image.GetPixel(x, y).A)).Sum();
+                    AssertThat(edge.Luminance).IsLess(0.35f); // on a light panel (T-453)
+                    var ink = Enumerable.Range(6, w - 12).SelectMany(x => Enumerable.Range(6, h - 12).Select(y => image.GetPixel(x, y))).Count(c => c.Luminance < 0.5f);
                     AssertThat(ink > 5).IsEqual(!name.EndsWith("unchecked")); // the tick or dot is the only difference
                 }
             }
+        }
+
+        /// <summary>T-453: no part keeps a colour of Godot's own theme, which is made for dark panels.</summary>
+        [TestCase]
+        public async Task WordsAreDarkOnLightInEveryStateOfTheParts()
+        {
+            var (_, ui, _) = await Ui();
+            ui.Command(UiKey.Pause);
+            await Layout();
+            foreach (var control in RuntimeWorld.All<Button>(ui).Where(b => b is not ItemCard and not AnswerRow))
+            {
+                foreach (var (style, ink) in new[]
+                {
+                    ("normal", "font_color"), ("hover", "font_hover_color"), ("pressed", "font_pressed_color"),
+                    ("hover_pressed", "font_hover_pressed_color"), ("disabled", "font_disabled_color"),
+                })
+                {
+                    var ground = control.GetThemeStylebox(style) is StyleBoxFlat box ? box.BgColor : UiTheme.Ink("panel");
+                    var (a, b) = (control.GetThemeColor(ink).ToHtml(false), ground.ToHtml(false));
+                    AssertThat(Palette.Contrast("#" + a, "#" + b) >= 4.5).OverrideFailureMessage($"{control.Text}, {style}: {a} on {b}").IsTrue();
+                }
+                var focus = (StyleBoxFlat)control.GetThemeStylebox("focus");
+                AssertThat(focus.DrawCenter).IsFalse();
+                AssertThat(focus.BorderColor).IsEqual(UiTheme.Ink("text"));
+            }
+            var bar = ((DialogPanel)ui.PanelOf(Dialog.Pause)).Scroll.GetVScrollBar();
+            AssertThat(((StyleBoxFlat)bar.GetThemeStylebox("grabber")).BgColor).IsEqual(UiTheme.Ink("text-muted"));
         }
 
         [TestCase]

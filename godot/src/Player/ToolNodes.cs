@@ -104,6 +104,15 @@ namespace HvGame.Player
             };
         }
 
+        /// <summary>The <see cref="DustMask"/> for a head whose bone is at <paramref name="head"/> in the model's frame.</summary>
+        public static MeshInstance3D Mask(System.Numerics.Vector3 head) => new()
+        {
+            Name = "Dust mask",
+            Mesh = MeshOf(DustMask.Of(head)),
+            MaterialOverride = Material,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+
         /// <summary>A pure vector as Godot's.</summary>
         public static Vector3 Godot(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 

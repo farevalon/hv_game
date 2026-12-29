@@ -54,9 +54,9 @@ The start and pause screens have a **Guide me** checkbox (off by default, rememb
 `hv-guide`). When it is on, `web/js/guide.js` floats a numbered canvas sprite above each station of the run, in
 route order (`toneMapped: false`, depth test off, so it reads through structures): the current station is yellow,
 larger and bobs, finished ones show a green ✓ (a red ✗ for an outage or a station not completed), upcoming ones are
-dimmed. The labels come from the pure `guideLabels(game)` in `taskpanel.js` (Node-tested): the emergency kiosk stays
-unnumbered until the emergency is inserted (`game.caseIndex` reaches `game.emergencyIndex`), then it takes its route
-number and the later stations shift by one. The task panel shows the same numbers on the route, and the in-scene
+dimmed. The labels come from the pure `guideLabels(game)` in `taskpanel.js` (Node-tested): the emergency kiosk has
+no marker until its alarm, then it shows **!** instead of a number, and the stations keep their numbers. The task panel and
+the messages use the same numbers, and the in-scene
 legend (`T`, VR) a *GUIDE* strip. The markers are display only: no raycast target, no obstacle, no effect on zones
 or scoring.
 

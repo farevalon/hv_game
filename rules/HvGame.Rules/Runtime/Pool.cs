@@ -49,6 +49,10 @@ namespace HvGame.Rules
         /// <summary>Heat of an open fire (C11), or null.</summary>
         [Preserve, JsonProperty("fire")] public FireLimits? Fire { get; private set; }
 
+        /// <summary>The kinds of weather, in the order the draw indexes them; empty if none.</summary>
+        [Preserve, JsonProperty("weather", Required = Required.DisallowNull)]
+        public List<Weather> Weather { get; private set; } = new List<Weather>();
+
         /// <summary>Named subsets of cases and emergencies per game version (e.g. <c>v2.0</c>); empty if none.</summary>
         [Preserve, JsonProperty("releases", Required = Required.DisallowNull)]
         public Dictionary<string, Release> Releases { get; private set; } = new Dictionary<string, Release>();
@@ -140,6 +144,14 @@ namespace HvGame.Rules
 
         /// <summary>Where the control kiosk for emergencies stands.</summary>
         [Preserve, JsonProperty("emergency_slot", Required = Required.Always)] public Slot EmergencySlot { get; private set; } = null!;
+
+        /// <summary>The floor under the kiosk's canopy, or null.</summary>
+        [Preserve, JsonProperty("canopy")]
+        public Footprint? Canopy { get; private set; }
+
+        /// <summary>The safe place in a thunderstorm, or null.</summary>
+        [Preserve, JsonProperty("shelter")]
+        public Shelter? Shelter { get; private set; }
     }
 
     /// <summary>Clocks: a base time plus a time per step.</summary>
@@ -196,6 +208,14 @@ namespace HvGame.Rules
 
         /// <summary>Thermographic readings at this station, or null.</summary>
         [Preserve, JsonProperty("thermal")] public ThermalScene? Thermal { get; private set; }
+
+        /// <summary>A copy with other steps (a run with a weather asks a question first).</summary>
+        internal Case WithSteps(List<Step> steps)
+        {
+            var copy = (Case)MemberwiseClone();
+            copy.Steps = steps;
+            return copy;
+        }
     }
 
     /// <summary>A timed troubleshooting event that interrupts the route.</summary>
@@ -207,6 +227,222 @@ namespace HvGame.Rules
 
         /// <summary>Scene effect (<c>smoke</c> or <c>overheat</c>) or null.</summary>
         [Preserve, JsonProperty("effect")] public string? Effect { get; private set; }
+    }
+
+    /// <summary>One weather a run can have (<see cref="Selection.RunWeather"/>).</summary>
+    [Preserve]
+    public sealed class Weather
+    {
+        /// <summary>Weather id, e.g. heavy_rain.</summary>
+        [Preserve, JsonProperty("id", Required = Required.Always)] public string Id { get; private set; } = "";
+
+        /// <summary>Label.</summary>
+        [Preserve, JsonProperty("label", Required = Required.Always)] public string Label { get; private set; } = "";
+
+        /// <summary>Share of the draw: weight / sum of all weights.</summary>
+        [Preserve, JsonProperty("weight", Required = Required.Always)] public int Weight { get; private set; }
+
+        /// <summary>One line of advice for the whole run.</summary>
+        [Preserve, JsonProperty("advice", Required = Required.Always)] public string Advice { get; private set; } = "";
+
+        /// <summary>The message when the weather stops at a station after its question, or null if it does not stop.</summary>
+        [Preserve, JsonProperty("stop_text")] public string? StopText { get; private set; }
+
+        /// <summary>Loose objects are wet: an insulating one no longer insulates reliably, except where the weather has stopped.</summary>
+        [Preserve, JsonProperty("wet")] public bool Wet { get; private set; }
+
+        /// <summary>At most this many weather questions in a run, or null: at every listed station.</summary>
+        [Preserve, JsonProperty("questions_per_run")] public int? QuestionsPerRun { get; private set; }
+
+        /// <summary>Changes by case id.</summary>
+        [Preserve, JsonProperty("cases", Required = Required.DisallowNull)]
+        public Dictionary<string, WeatherCase> Cases { get; private set; } = new Dictionary<string, WeatherCase>();
+
+        /// <summary>The questions that come first at the affected stations.</summary>
+        [Preserve, JsonProperty("questions", Required = Required.DisallowNull)]
+        public List<WeatherQuestion> Questions { get; private set; } = new List<WeatherQuestion>();
+
+        /// <summary>An active thunderstorm that interrupts the route once, or null.</summary>
+        [Preserve, JsonProperty("storm")]
+        public StormInfo? Storm { get; private set; }
+    }
+
+    /// <summary>An active thunderstorm (Game.Storm.cs): it stops the route once until the player has waited in the shelter.</summary>
+    [Preserve]
+    public sealed class StormInfo
+    {
+        /// <summary>Case ids that must not be the next station.</summary>
+        [Preserve, JsonProperty("not_before", Required = Required.DisallowNull)]
+        public List<string> NotBefore { get; private set; } = new List<string>();
+
+        /// <summary>When the thunder is heard.</summary>
+        [Preserve, JsonProperty("warn_text", Required = Required.Always)]
+        public string WarnText { get; private set; } = "";
+
+        /// <summary>Where to go now: task, hint and advice until the player is in the shelter.</summary>
+        [Preserve, JsonProperty("go_text", Required = Required.Always)]
+        public string GoText { get; private set; } = "";
+
+        /// <summary>E at a station during the storm.</summary>
+        [Preserve, JsonProperty("work_text", Required = Required.Always)]
+        public string WorkText { get; private set; } = "";
+
+        /// <summary>Waiting under the kiosk's canopy.</summary>
+        [Preserve, JsonProperty("canopy_text", Required = Required.Always)]
+        public string CanopyText { get; private set; } = "";
+
+        /// <summary>E at a station of <see cref="NotBefore"/> that is still open.</summary>
+        [Preserve, JsonProperty("later_text", Required = Required.Always)]
+        public string LaterText { get; private set; } = "";
+
+        /// <summary>When the work may go on.</summary>
+        [Preserve, JsonProperty("over_text", Required = Required.Always)]
+        public string OverText { get; private set; } = "";
+
+        /// <summary>The weather's label from then on.</summary>
+        [Preserve, JsonProperty("passed_label", Required = Required.Always)]
+        public string PassedLabel { get; private set; } = "";
+
+        /// <summary>The weather's advice from then on.</summary>
+        [Preserve, JsonProperty("passed_advice", Required = Required.Always)]
+        public string PassedAdvice { get; private set; } = "";
+
+        /// <summary>One is asked per run (<see cref="Selection.SelectStormQuestion"/>).</summary>
+        [Preserve, JsonProperty("questions", Required = Required.Always)]
+        public List<StormQuestion> Questions { get; private set; } = null!;
+
+        /// <summary>Lightning and thunder for the display (<see cref="StormLight"/>).</summary>
+        [Preserve, JsonProperty("light", Required = Required.Always)]
+        public StormTimes Light { get; private set; } = null!;
+    }
+
+    /// <summary>A question asked in the shelter.</summary>
+    [Preserve]
+    public sealed class StormQuestion
+    {
+        /// <summary>The question.</summary>
+        [Preserve, JsonProperty("step", Required = Required.Always)]
+        public ChooseStep Step { get; private set; } = null!;
+
+        /// <summary>Where the answer comes from.</summary>
+        [Preserve, JsonProperty("sources", Required = Required.Always)]
+        public List<string> Sources { get; private set; } = null!;
+    }
+
+    /// <summary>When the display shows lightning and plays thunder, seconds after the start of the phase.</summary>
+    [Preserve]
+    public sealed class StormTimes
+    {
+        /// <summary>Delay of the first thunder, heard at 0 s without a flash.</summary>
+        [Preserve, JsonProperty("first_delay_s", Required = Required.Always)]
+        public double FirstDelayS { get; private set; }
+
+        /// <summary>Until the player is in the shelter: coming nearer.</summary>
+        [Preserve, JsonProperty("near", Required = Required.Always)]
+        public List<StormStroke> Near { get; private set; } = null!;
+
+        /// <summary>After the last of <see cref="Near"/>: one like it, this far apart.</summary>
+        [Preserve, JsonProperty("every_s", Required = Required.Always)]
+        public double EveryS { get; private set; }
+
+        /// <summary>In the shelter: moving away, then silence.</summary>
+        [Preserve, JsonProperty("away", Required = Required.Always)]
+        public List<StormStroke> Away { get; private set; } = null!;
+    }
+
+    /// <summary>A flash in the clouds and its thunder.</summary>
+    [Preserve]
+    public sealed class StormStroke
+    {
+        /// <summary>Seconds to the flash.</summary>
+        [Preserve, JsonProperty("flash_s", Required = Required.Always)]
+        public double FlashS { get; private set; }
+
+        /// <summary>Seconds to its thunder.</summary>
+        [Preserve, JsonProperty("thunder_s", Required = Required.Always)]
+        public double ThunderS { get; private set; }
+    }
+
+    /// <summary>A rectangle on the ground.</summary>
+    [Preserve]
+    public sealed class Footprint
+    {
+        /// <summary>Lowest corner.</summary>
+        [Preserve, JsonProperty("min", Required = Required.Always)]
+        public Point Min { get; private set; } = null!;
+
+        /// <summary>Highest corner.</summary>
+        [Preserve, JsonProperty("max", Required = Required.Always)]
+        public Point Max { get; private set; } = null!;
+    }
+
+    /// <summary>A closed metal vehicle: where people wait out a thunderstorm. It stands there only in a run with a storm.</summary>
+    [Preserve]
+    public sealed class Shelter
+    {
+        /// <summary>Label.</summary>
+        [Preserve, JsonProperty("label", Required = Required.Always)]
+        public string Label { get; private set; } = "";
+
+        /// <summary>What E on it tells without a storm.</summary>
+        [Preserve, JsonProperty("info", Required = Required.Always)]
+        public string Info { get; private set; } = "";
+
+        /// <summary>Its outline.</summary>
+        [Preserve, JsonProperty("box", Required = Required.Always)]
+        public Box Box { get; private set; } = null!;
+
+        /// <summary>Direction its door faces, degrees (0 = towards +z).</summary>
+        [Preserve, JsonProperty("facing_deg", Required = Required.Always)]
+        public double FacingDeg { get; private set; }
+
+        /// <summary>Where the way to it ends, in front of the door.</summary>
+        [Preserve, JsonProperty("approach", Required = Required.Always)]
+        public Point Approach { get; private set; } = null!;
+
+        /// <summary>E works from this distance of the body centre to the box, metres.</summary>
+        [Preserve, JsonProperty("reach_m", Required = Required.Always)]
+        public double ReachM { get; private set; }
+    }
+
+    /// <summary>What a weather changes at one case.</summary>
+    [Preserve]
+    public sealed class WeatherCase
+    {
+        /// <summary>Shown at this station instead of the weather's advice, or null.</summary>
+        [Preserve, JsonProperty("advice")] public string? Advice { get; private set; }
+
+        /// <summary>Changed texts by step id.</summary>
+        [Preserve, JsonProperty("steps", Required = Required.DisallowNull)]
+        public Dictionary<string, WeatherStepTexts> Steps { get; private set; } = new Dictionary<string, WeatherStepTexts>();
+    }
+
+    /// <summary>Texts of one step in a wording that fits the weather.</summary>
+    [Preserve]
+    public sealed class WeatherStepTexts
+    {
+        /// <summary>Replaces the question of a choose step, or null.</summary>
+        [Preserve, JsonProperty("question")] public string? Question { get; private set; }
+
+        /// <summary>Replaces the done text of an interact or use step, or null.</summary>
+        [Preserve, JsonProperty("done_text")] public string? DoneText { get; private set; }
+
+        /// <summary>Replaces the explanation of a choose step, or null.</summary>
+        [Preserve, JsonProperty("explanation")] public string? Explanation { get; private set; }
+    }
+
+    /// <summary>The question that comes first at a station: may this work be done now?</summary>
+    [Preserve]
+    public sealed class WeatherQuestion
+    {
+        /// <summary>Case ids whose station asks it.</summary>
+        [Preserve, JsonProperty("cases", Required = Required.Always)] public List<string> Cases { get; private set; } = null!;
+
+        /// <summary>The question, an ordinary step.</summary>
+        [Preserve, JsonProperty("step", Required = Required.Always)] public ChooseStep Step { get; private set; } = null!;
+
+        /// <summary>Sources.</summary>
+        [Preserve, JsonProperty("sources", Required = Required.Always)] public List<string> Sources { get; private set; } = null!;
     }
 
     /// <summary>A named subset of the pool that one game version plays, in its listed order.</summary>

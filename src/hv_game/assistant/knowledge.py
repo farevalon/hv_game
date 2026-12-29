@@ -19,6 +19,8 @@ What the agent can and cannot see of a case:
   guarantee is "no excerpt that names the current case", not "nothing related to it".
 - Some stations share their answers (``SHARED_ANSWERS``: the cabinet fires C11 and E04, the thermography cases C06
   and C12). Playing one of them withholds the chunks and pool values of the whole group (``withheld_with``).
+- A weather question (``pool.weather``) is answered by the weather sections, so their headings name every case that asks
+  one (tested against each question's ``sources``); its texts are in no pool value.
 """
 
 from __future__ import annotations
@@ -180,13 +182,26 @@ def tag_cases(chunks: list[dict], titles: dict[str, str]) -> list[dict]:
     return chunks
 
 
+def storm_sections(pool: Pool) -> set[str]:
+    """Sections of the safety basis that answer a question asked during a thunderstorm. It comes while any station may
+    be the open one, so these sections count as naming every case."""
+    prefix = "docs/safety-basis.md § "
+    questions = [question for weather in pool.weather if weather.storm for question in weather.storm.questions]
+    return {source.removeprefix(prefix) for q in questions for source in q.sources if source.startswith(prefix)}
+
+
 def knowledge(pool: Pool, basis: Path = SAFETY_BASIS) -> dict:
     """The agent's knowledge base: safety-basis chunks tagged with the cases they name, the pool values and the
     station titles' ids (to withhold the station being played)."""
     titles = case_ids(pool)
+    chunks = tag_cases(chunk_markdown(basis.read_text(encoding="utf-8")), titles)
+    storm = storm_sections(pool)
+    for chunk in chunks:
+        if chunk["section"] in storm:
+            chunk["cases"] = sorted(set(titles.values()))
     return {
         "source": "docs/safety-basis.md",
-        "chunks": tag_cases(chunk_markdown(basis.read_text(encoding="utf-8")), titles),
+        "chunks": chunks,
         "pool": pool_values(pool),
         "case_ids": titles,
     }

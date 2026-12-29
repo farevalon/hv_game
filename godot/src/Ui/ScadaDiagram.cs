@@ -15,6 +15,7 @@ namespace HvGame.Ui
         private readonly FontVariation _bold = new() { VariationEmbolden = 0.6f };
         private ScadaModel? _model;
         private bool _bright;
+        private bool _choosing;
         private string _key = "";
 
         /// <summary>The colour shown for a "#RRGGBB" (the kiosk's screen is seen through the scene's tone mapping).</summary>
@@ -29,14 +30,14 @@ namespace HvGame.Ui
         }
 
         /// <summary>Shows <paramref name="model"/>; <paramref name="bright"/> is the blink's bright half. True if it draws again.</summary>
-        public bool Show(ScadaModel model, bool bright)
+        public bool Show(ScadaModel model, bool bright, bool choosing = false)
         {
-            var key = ScadaDrawing.KeyOf(model, bright);
+            var key = ScadaDrawing.KeyOf(model, bright, choosing);
             if (key == _key)
             {
                 return false;
             }
-            (_model, _bright, _key) = (model, bright, key);
+            (_model, _bright, _choosing, _key) = (model, bright, choosing, key);
             QueueRedraw();
             return true;
         }
@@ -51,7 +52,7 @@ namespace HvGame.Ui
             _bold.BaseFont = font;
             double Measure(string text, double size, bool bold) =>
                 (bold ? _bold : font).GetStringSize(text, HorizontalAlignment.Left, -1, FontSize(size)).X;
-            foreach (var m in ScadaDrawing.Of(_model, Size.X, Size.Y, _bright, Measure))
+            foreach (var m in ScadaDrawing.Of(_model, Size.X, Size.Y, _bright, Measure, _choosing))
             {
                 Paint(m, m.Bold ? _bold : font);
             }

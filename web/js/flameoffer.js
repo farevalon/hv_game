@@ -77,7 +77,8 @@ export function failureContext(game, caseIndex, event) {
   const level = voltageFor(event.text, game.pool, kase);
   let explanation = "";
   if (event.kind === "wrong_answer") {
-    const step = kase.steps.find((s) => s.type === "choose" && event.text.startsWith(s.question));
+    const asked = [...kase.steps, ...(game.stormQuestion ? [game.stormQuestion] : [])];
+    const step = asked.find((s) => s.type === "choose" && event.text.startsWith(s.question));
     explanation = step?.explanation ?? "";
   }
   return {
@@ -97,15 +98,17 @@ function clip(text, n) {
 
 /**
  * The run context for the assistant (POST /api/assistant `context`). phase: "play" (via the flame),
- * "between_stations" (case summary) or "report". In play the current station is named and only its mistakes so far
+ * "between_stations" (case summary) or "report". Finished stations come in the order played. In play the current station is named and only its mistakes so far
  * are sent (no steps, recommendation or common mistake); between stations the just-finished one is complete.
  * current_case is the station's pool id (C12, E04): an emergency's title reads "Emergency: ..." in the game, so the
  * server withholds by id, not by title.
  */
 export function runContext(game, phase, failure = null) {
-  const finished = phase === "report" || game.finished ? game.cases.length : phase === "between_stations" ? game.caseIndex + 1 : game.caseIndex;
+  const all = game.cases.map((_, i) => i);
+  const passed = game.freeOrder ? [...game.played] : all.filter((i) => game.passed(i));
+  const more = phase === "report" || game.finished ? all : phase === "between_stations" ? [game.caseIndex] : [];
   const run = [];
-  for (let i = 0; i < Math.min(finished, game.cases.length); i++) {
+  for (const i of [...passed, ...more.filter((i) => !passed.includes(i))]) {
     const r = game.results[i];
     const kase = game.cases[i];
     run.push({

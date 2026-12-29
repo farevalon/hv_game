@@ -45,8 +45,35 @@ namespace HvGame.Run
         /// <summary>The cues in the scene, or null before <see cref="Connect"/>.</summary>
         public WorldCues? Cues { get; private set; }
 
+        /// <summary>The yellow line on the ground, hidden in free choice without Guide me (T-442).</summary>
+        public Node3D RouteLine { get; private set; } = null!;
+
+        /// <summary>How this run's weather looks (T-434).</summary>
+        public WeatherLook Look { get; private set; } = WeatherLook.Normal;
+
+        /// <summary>The active thunderstorm with its van (T-449), or null in a run without one.</summary>
+        public StormWeather? Storm { get; private set; }
+
+        /// <summary>The share of the daylight left: 1, less after an outage.</summary>
+        public double Day => Effects?.Outage.Share ?? 1;
+
+        /// <summary>The falling rain, snow or ash, or null.</summary>
+        public Precipitation? Precipitation { get; private set; }
+
+        /// <summary>The wet, white, gray or dry ground, or null on a day that leaves it alone.</summary>
+        public WeatherGround? WetGround { get; private set; }
+
+        /// <summary>The film of volcanic ash on the equipment (T-456), or null.</summary>
+        public AshFilm? Ash { get; private set; }
+
         /// <summary>The power lines and the land outside the fence, only to look at (T-380).</summary>
         public SurroundingsView Surroundings { get; private set; } = null!;
+
+        /// <summary>The volcano on the horizon, behind the towers (T-451).</summary>
+        public VolcanoView Volcano { get; private set; } = null!;
+
+        /// <summary>What the thermographic camera shows of the whole site (T-444).</summary>
+        public HeatView Heat { get; private set; } = null!;
 
         /// <summary>The effects of the rules' events in the scene (T-372).</summary>
         public WorldEffects Effects { get; private set; } = null!;
@@ -60,27 +87,34 @@ namespace HvGame.Run
         /// </summary>
         public static WorldRoot Build(RunPlan run, bool headset = false)
         {
-            var world = new WorldRoot { Name = "World", Run = run };
+            var world = new WorldRoot { Name = "World", Run = run, Look = FirstLook(run.Game) };
             world.AddEnvironment();
+            world.Heat = HeatView.For(run.Game.Weather?.Id);
+            world.Heat.Falls = () => !run.Game.WeatherStopped;
             var site = SiteBuilder.Build(run.Site, out world._tank);
             CableView.Add(site, CableRoutes.For(run.Site, run.RouteStations));
+            world.Heat.Bake(site); // before the meshes are joined
             var joined = StaticMeshes.Merge(site);
+            world.RouteLine = site.GetNode<Node3D>(SiteBuilder.RouteLine);
+            joined += StaticMeshes.Merge(world.RouteLine);
             StaticMeshes.UseMetres(site);
             world.AddChild(site);
             world.Surroundings = SurroundingsView.Build(run.Site);
             world.AddChild(world.Surroundings);
+            world.Heat.AddLand(run.Site, world.Surroundings, world.PaintedLook);
             for (var i = 0; i < run.RouteStations.Count; i++)
             {
                 var plan = run.RouteStations[i];
                 var built = plan != null ? StationBuilder.Build(plan, i) : null;
                 if (built != null)
                 {
-                    joined += StationMeshes.Finish(built);
+                    joined += StationMeshes.Finish(built, world.Heat);
                     world.AddChild(built.Root);
                 }
                 world._stations.Add(built);
             }
             GD.Print($"[Graphics] {joined} still meshes joined");
+            world.AddWeather(site);
             world.Actions = new GameActions(run);
             if (headset)
             {
@@ -95,6 +129,7 @@ namespace HvGame.Run
             world.Wire();
             world.Effects = WorldEffects.For(world);
             world.AddChild(world.Effects);
+            world.AddChild(world.Heat);
             return world;
         }
 
@@ -126,6 +161,12 @@ namespace HvGame.Run
             {
                 casualty.Reduced = () => ui.Settings.ReduceFlash;
             }
+            if (Storm != null)
+            {
+                Storm.Now = () => ui.Storm;
+                Storm.Reduced = () => ui.Settings.ReduceFlash;
+            }
+            Volcano.Reduced = () => ui.Settings.ReduceFlash;
             ui.Listener = () =>
             {
                 if (!IsInstanceValid(this) || !IsInsideTree())
@@ -143,9 +184,15 @@ namespace HvGame.Run
                 }
                 var (pose, fov, aspect) = Player.Looks;
                 (double, double, double) V(Vector3 v) => (v.X, v.Y, v.Z);
-                return ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(pose.Origin),
-                    V(pose.Basis.X), V(pose.Basis.Y), V(-pose.Basis.Z), fov, aspect));
+                var view = ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(pose.Origin),
+                    V(pose.Basis.X), V(pose.Basis.Y), V(-pose.Basis.Z), fov, aspect), Run.Covers);
+                if (view != null)
+                {
+                    Heat.Look(pose, fov, aspect, ViewfinderModel.OwnScale(view));
+                }
+                return view;
             };
+            ui.HeatPicture = () => IsInstanceValid(this) && IsInsideTree() && Heat.Picture is { } picture ? (picture, Heat.Veiled) : null;
             void SetView(ViewMode view) => Actions.View = Actions.AllowThirdPerson ? view : ViewMode.First;
             SetView(ui.Settings.View); // the stored choice; V and the options change it (T-370)
             Actions.ViewToggled += view => ui.Settings.View = view;
@@ -164,7 +211,51 @@ namespace HvGame.Run
         }
 
         /// <summary>The renderer's settings belong to the window, so they wait until the world is in the tree.</summary>
-        public override void _Ready() => SetQuality(_quality);
+        public override void _Ready()
+        {
+            Heat.AddLiving(_stations.OfType<BuiltStation>());
+            SetQuality(_quality);
+        }
+
+        /// <summary>The ground of the weather, and what falls until it stops at a station (T-434).</summary>
+        private void AddWeather(Node3D site)
+        {
+            var painted = PaintedLook;
+            WetGround = WeatherGround.Cover(painted, GroundCover.ClearSpots(Run.Site, Run.RouteStations), Surroundings,
+                _stations.OfType<BuiltStation>().Select(s => (Node)s.Root).Prepend(site));
+            Ash = AshFilm.For(Look, Run.Game, site, _stations);
+            if (Ash != null)
+            {
+                AddChild(Ash);
+            }
+            Volcano = VolcanoView.Build(painted);
+            Volcano.Light = () => (float)Day;
+            Surroundings.AddChild(Volcano);
+            Precipitation = Precipitation.For(Look, GroundCover.RoofOf(Run.RouteStations));
+            if (Precipitation != null)
+            {
+                Precipitation.Falls = () => !Run.Game.WeatherStopped;
+                Precipitation.Light = () => (float)Day; // an outage dims it with the sky
+                AddChild(Precipitation);
+            }
+            Storm = StormWeather.For(this);
+            if (Storm != null)
+            {
+                Precipitation = Storm.Rain;
+                AddChild(Storm);
+                if (Run.Game.StormPhase != "passed")
+                {
+                    WetGround?.Soak(0);
+                    Volcano.Weather(Look.VolcanoGone, Look.VolcanoLight / painted.VolcanoLight);
+                }
+            }
+        }
+
+        /// <summary>A storm's ground and volcano are painted as after it, and shown dry and light until it comes (T-449).</summary>
+        private WeatherLook PaintedLook => Run.Game.StormPhase != null ? WeatherLook.Storm("passed") : Look;
+
+        private static WeatherLook FirstLook(Game game) =>
+            game.StormPhase is { } phase ? WeatherLook.Storm(phase) : WeatherLook.Of(game.Weather?.Id);
 
         private void Wire()
         {
@@ -194,6 +285,7 @@ namespace HvGame.Run
         {
             var kiosk = Run.Game.EmergencyIndex >= 0 ? _stations[Run.Game.EmergencyIndex] : null;
             kiosk?.SetEmergencySmoke(on && effect == "smoke");
+            Heat.Overheated = on && effect == "overheat";
             if (_tank?.MaterialOverride is StandardMaterial3D tank)
             {
                 var glow = on && effect == "overheat";
@@ -203,18 +295,16 @@ namespace HvGame.Run
         }
 
         /// <summary>
-        /// The painted sky with its ambient light and reflections, haze from <see cref="SceneLight.FogStart"/> on, and the
-        /// sun, in the renderer's units (<see cref="SceneLight"/>; T-376).
+        /// The painted sky with its ambient light and reflections, haze and the sun of the run's
+        /// <see cref="WeatherLook"/>, in the renderer's units (<see cref="SceneLight"/>; T-376, T-434).
         /// </summary>
         private void AddEnvironment()
         {
             _environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Sky,
-                Sky = Materials.PaintedSky(),
                 AmbientLightSource = Godot.Environment.AmbientSource.Sky,
                 AmbientLightSkyContribution = (float)SceneLight.SkyShare,
-                AmbientLightColor = Materials.FromLinear(SceneLight.Fill),
                 AmbientLightEnergy = 1,
                 ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
                 TonemapMode = Godot.Environment.ToneMapper.Aces,
@@ -223,9 +313,6 @@ namespace HvGame.Run
                 AdjustmentEnabled = true, // neutral values; makes the renderer tone-map after all lights are summed
                 FogEnabled = true,
                 FogMode = Godot.Environment.FogModeEnum.Depth,
-                FogLightColor = Materials.Displayed(SceneLight.Haze),
-                FogDepthBegin = (float)SceneLight.FogStart,
-                FogDepthEnd = (float)SceneLight.FogEnd,
                 FogSkyAffect = 0, // the painted sky has its own haze
                 SsaoRadius = 2,
                 SsaoIntensity = 1.5f,
@@ -234,16 +321,46 @@ namespace HvGame.Run
             _sun = new DirectionalLight3D
             {
                 Name = "Sun",
-                LightColor = Materials.Srgb(SceneLight.Sun),
-                LightEnergy = (float)SceneLight.SunEnergy,
-                ShadowEnabled = true,
+                ShadowEnabled = Look.Shadows,
                 ShadowNormalBias = 1.2f,
                 DirectionalShadowSplit1 = 0.25f,
             };
             var (x, y, z) = SceneLight.SunPosition;
             _sun.Transform = new Transform3D(Basis.Identity, new Vector3((float)x, (float)y, (float)z)).LookingAt(Vector3.Zero, Vector3.Up);
             AddChild(_sun);
+            UseLook(Look);
         }
+
+        /// <summary>The sky, haze, sun and ambient light of <paramref name="look"/>, at once (a storm that has passed, T-449).</summary>
+        public void UseLook(WeatherLook look)
+        {
+            Look = look;
+            var day = (float)Day;
+            _environment.Sky = Materials.PaintedSky(look);
+            _environment.BackgroundEnergyMultiplier = day;
+            _environment.AmbientLightColor = Materials.FromLinear(look.Fill);
+            _environment.FogLightColor = Materials.Displayed(look.Haze);
+            _environment.FogDepthBegin = (float)look.FogStart;
+            _environment.FogDepthEnd = (float)look.FogEnd;
+            _sun.LightColor = Materials.Srgb(look.Sun);
+            _sun.LightEnergy = (float)(look.SunStrength * day * (_sun.ShadowEnabled ? SceneLight.SunShare : 1));
+        }
+
+        /// <summary>The share of the ground picture's shadows shown (<see cref="GroundShadow.Strength"/>).</summary>
+        public double ShadeStrength
+        {
+            get => _shade;
+            set
+            {
+                _shade = value;
+                if (_groundShadow != null)
+                {
+                    _groundShadow.Strength = value;
+                }
+            }
+        }
+
+        private double _shade = 1;
 
         /// <summary>The sky, light and tone mapping.</summary>
         public Godot.Environment Environment => _environment;
@@ -256,12 +373,16 @@ namespace HvGame.Run
         {
             if (IsInstanceValid(this) && IsInsideTree())
             {
-                Graphics.Apply(level, GetViewport(), _environment, _sun);
+                Graphics.Apply(level, GetViewport(), _environment, _sun, Look.Shadows);
                 if (Headset != null)
                 {
                     XrSession.Apply(level, GetViewport(), _environment);
                 }
                 Surroundings.Show(level);
+                Heat.Show(level);
+                Precipitation?.Show(GraphicsQuality.Of(level).Drops);
+                Volcano.Show(GraphicsQuality.Of(level).Drops / 100);
+                WetGround?.UseMaps(Materials.HasNormalMaps, Materials.HasRoughnessMaps);
                 UseGroundShadow(level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);
                 if (_warmUp != null && IsInstanceValid(_warmUp))
                 {
@@ -312,6 +433,7 @@ namespace HvGame.Run
                 {
                     _groundShadow = GroundShadow.Of(this, (Node3D)Player);
                     AddChild(_groundShadow);
+                    ShadeStrength = _shade;
                 }
             }
             else if (_groundShadow != null)

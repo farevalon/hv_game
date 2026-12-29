@@ -57,7 +57,8 @@ namespace HvGame.Run
 
         /// <summary>
         /// Turns the view onto <paramref name="target"/> of the current station and returns true when the aim then
-        /// means the current step (<c>Game.ActionFor(aimed).Kind == "step"</c>), so E or X acts on it.
+        /// means the current step (<c>Game.ActionFor(aimed).Kind == "step"</c>), so E or X acts on it. In a thunderstorm the
+        /// target is <c>Game.ShelterTarget</c>, the van, and the kind "shelter" (T-449).
         /// </summary>
         Task<bool> Aim(string target);
 
@@ -114,6 +115,9 @@ namespace HvGame.Run
         /// <summary>Interact/use steps done with the rules call because no spot let the aim ray find the target.</summary>
         public int AimFallbacks { get; private set; }
 
+        /// <summary>The player walked to the van in a thunderstorm, answered its question and came out again.</summary>
+        public bool Sheltered { get; private set; }
+
         /// <summary>Steps done in all.</summary>
         public int Steps { get; private set; }
 
@@ -127,6 +131,7 @@ namespace HvGame.Run
             await _d.Frames(10);
             Require(flow.Dialog == Dialog.Start, $"the start screen is not open (dialog {flow.Dialog})");
             _d.Log($"[Play] start screen: {flow.RunLabel}, cases {string.Join(" ", game.Cases.Select(c => c.Id))}");
+            _d.Log($"[Play] conditions: {(game.Weather != null ? $"weather {game.Weather.Id}" : "no weather")}, {(game.FreeOrder ? "free choice" : "guided route")}");
             await _d.Shot("01-start");
             await _d.Click(PlayButton.Start);
             await Until(() => flow.Dialog == Dialog.None, 2, "Start did not close the start screen");
@@ -166,6 +171,16 @@ namespace HvGame.Run
                     await ContinueSummary();
                     continue;
                 }
+                if (game.StormGoal is { } door && flow.Dialog == Dialog.None)
+                {
+                    await WaitInVan(door);
+                    continue;
+                }
+                if (!game.Started && !game.Paused && flow.Dialog == Dialog.None)
+                {
+                    await ChooseStation();
+                    continue;
+                }
                 if (game.Step == null || game.Paused || flow.ReportPending)
                 {
                     await Until(() => game.Finished || flow.Dialog == Dialog.Summary || game.Step != null && !game.Paused && flow.Dialog == Dialog.None,
@@ -192,6 +207,74 @@ namespace HvGame.Run
             {
                 await _d.Shot(name);
             }
+        }
+
+        /// <summary>
+        /// Free choice (T-442): E at the first station of the draw, then always at the last open one, against the suggested order.
+        /// </summary>
+        private async Task ChooseStation()
+        {
+            var game = _d.Flow.Game;
+            var actions = _d.Actions;
+            await ShotOnce("08-free-choice"); // no station is started: the panel lists the open ones
+            var open = game.OpenStations;
+            var index = open.Contains(0) ? 0 : open.Last();
+            var station = game.Stations[index];
+            Teleport(station.Approach.X, station.Approach.Z, $"to {game.Cases[index].Id} by choice");
+            Face(station);
+            actions.Pitch = -1.2; // the floor under the crosshair: the nearest station is meant
+            await _d.Frames(2);
+            await _d.Press(InputBindings.Interact);
+            await Until(() => game.Started, 1, $"E did not start station {game.StationNumber(index)}");
+            Require(game.CaseIndex == index, $"E started {game.Kase?.Id} instead of {game.Cases[index].Id}");
+            actions.Pitch = 0;
+            _d.Log($"[Play] chose station {game.StationNumber(index)} ({game.Kase!.Id})");
+        }
+
+        /// <summary>
+        /// The thunderstorm (T-449): along the yellow line to the van with W held, E at its door, the question by its key, and out
+        /// again half an hour later.
+        /// </summary>
+        private async Task WaitInVan(StormGoal door)
+        {
+            var game = _d.Flow.Game;
+            var actions = _d.Actions;
+            var flow = _d.Flow;
+            _d.Log($"[Play] thunderstorm: {door.Path.Count - 1} legs to the {door.Label}");
+            await _d.Frames((int)(1 / _d.FrameSeconds));
+            await _d.Shot("09-storm");
+            var (x, z, walked) = (actions.X, actions.Z, 0.0);
+            foreach (var point in door.Path)
+            {
+                await Walk(point, 15, stopAtStation: false);
+                walked += Math.Sqrt((actions.X - x) * (actions.X - x) + (actions.Z - z) * (actions.Z - z));
+                (x, z) = (actions.X, actions.Z);
+            }
+            _d.Log(Inv($"[Play] walked {walked:0.0} m through the storm to ({x:0.00}, {z:0.00})"));
+            if (!game.AtShelter(x, z))
+            {
+                Teleport(door.X, door.Z, $"the {door.Label} not reached on foot");
+            }
+            Require(game.StormPhase == "near", $"the storm is over before the {door.Label} (phase {game.StormPhase})");
+            if (!await _d.Aim(RulesGame.ShelterTarget))
+            {
+                AimFallbacks++;
+                _d.Log($"[Play] aim fallback: the aim ray found no {door.Label}; E beside it means it too");
+            }
+            await _d.Shot("10-van");
+            await _d.Press(InputBindings.Interact);
+            await Until(() => flow.Dialog == Dialog.Question, 1, $"E did not open the question in the {door.Label}");
+            await _d.Frames((int)(2 / _d.FrameSeconds)); // the fade
+            await _d.Shot("11-in-the-van");
+            var answer = game.StormQuestion!.Answer;
+            await _d.Press(InputBindings.Slot(answer + 1));
+            await Until(() => flow.Question?.Answered == true, 1, $"key {answer + 1} did not answer in the {door.Label}");
+            await _d.Click(PlayButton.ContinueQuestion);
+            await Until(() => game.StormPhase == "passed" && flow.Dialog != Dialog.Question, 1, "the storm did not pass after the answer");
+            await _d.Frames((int)(4 / _d.FrameSeconds)); // half an hour later
+            await _d.Shot("12-after-the-storm");
+            Sheltered = true;
+            _d.Log($"[Play] thunderstorm: waited in the {door.Label}, key {answer + 1}, Continue");
         }
 
         private async Task PlayStep()
@@ -267,7 +350,7 @@ namespace HvGame.Run
             await _d.Click(PlayButton.ContinueSummary);
             await Until(() => flow.Dialog != Dialog.Summary, 1, $"Continue did not close the summary of {kase}");
             _d.Log($"[Play] summary of {kase}: continued");
-            if (!game.Finished && game.Station is { } next && game.Elevation == 0)
+            if (!game.Finished && game.Started && game.Station is { } next && game.Elevation == 0)
             {
                 Teleport(next.Approach.X, next.Approach.Z, $"to {game.Kase!.Id}");
                 Face(next);

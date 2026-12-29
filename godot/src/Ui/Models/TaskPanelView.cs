@@ -39,12 +39,12 @@ namespace HvGame.Ui
         public string Voltage { get; }
 
         /// <summary>A route entry in the strip: its number, with the mark once it is over ("1 ✓").</summary>
-        public string Chip => Status is "current" or "todo" ? Number : $"{Number} {Mark}";
+        public string Chip => Status is "current" or "next" or "todo" ? Number : $"{Number} {Mark}";
 
         /// <summary>The points, "outage", "not completed" or "".</summary>
         public string Extra { get; }
 
-        /// <summary>done, current, outage, missed or todo.</summary>
+        /// <summary>done, current, next (free choice with Guide me: suggested), outage, missed or todo.</summary>
         public string Status { get; }
 
         /// <summary>The emergency's entry.</summary>
@@ -76,13 +76,17 @@ namespace HvGame.Ui
         /// <summary>ui.js <c>STATUS_MARK</c>.</summary>
         public static readonly IReadOnlyDictionary<string, string> Marks = new Dictionary<string, string>
         {
-            ["done"] = "✓", ["current"] = "▶", ["outage"] = "⚡", ["missed"] = "✗", ["todo"] = "○",
+            ["done"] = "✓", ["current"] = "▶", ["next"] = "▶", ["outage"] = "⚡", ["missed"] = "✗", ["todo"] = "○",
         };
 
         private TaskPanelView(string head, IReadOnlyList<TaskLine> route, string taskHeading, string taskTitle,
             string briefing, IReadOnlyList<TaskLine> steps, string needs, string hint, bool emergency, ClockView? clock,
-            ClockView? emergencyClock, CurrentCase? current)
+            ClockView? emergencyClock, CurrentCase? current, WeatherView? weather, FreeChoice? free, StormGoal? shelter, bool sheltered)
         {
+            _sheltered = sheltered;
+            _shelter = shelter;
+            Weather = weather;
+            _free = free;
             _current = current;
             Head = head;
             Route = route;
@@ -97,12 +101,38 @@ namespace HvGame.Ui
             EmergencyClock = emergencyClock;
         }
 
+        /// <summary>Above the open stations while the player chooses one.</summary>
+        public const string ChoiceHeading = "Free choice", OpenStations = "Open stations";
+
         private readonly CurrentCase? _current;
+        private readonly FreeChoice? _free;
+        private readonly StormGoal? _shelter;
+        private readonly bool _sheltered;
+
+        /// <summary>The heading while a thunderstorm stops the work (T-449).</summary>
+        public const string StormHeading = "Thunderstorm", SafeTitle = "In the closed van";
+
+        /// <summary>True while the player must go to the closed van or sits in it: no station is current, and none can be chosen.</summary>
+        public bool Storm => _shelter != null || _sheltered;
+
+        /// <summary>The panel's red look: an emergency or a thunderstorm.</summary>
+        public bool Alarm => Emergency || Storm;
+
+        /// <summary>The run's weather with the advice for here and now, or null.</summary>
+        public WeatherView? Weather { get; }
+
+        /// <summary>True while the player chooses a station (T-442): the panel lists the open ones, and no task is current.</summary>
+        public bool Choosing => !Storm && IsChoosing(_current, _free);
+
+        private static bool IsChoosing(CurrentCase? current, FreeChoice? free) => current == null && free is { Started: false, Open: { Count: > 0 } };
+
+        /// <summary>Free choice, at a station or the emergency: whether another station can be started now; else "".</summary>
+        public string FreeText => _current != null ? _free?.Text ?? "" : "";
 
         // Worked out only when the panel is drawn again, not for the view of every frame (T-376).
 
         /// <summary>The current station's title, or "".</summary>
-        public string Title => _current?.Title ?? "";
+        public string Title => _current?.Title ?? (_shelter != null ? Capital(_shelter.Label) : _sheltered ? SafeTitle : Choosing ? OpenStations : "");
 
         /// <summary>The current station's voltage for its badge, or "".</summary>
         public string Voltage => _current?.Voltage ?? "";
@@ -118,7 +148,7 @@ namespace HvGame.Ui
         }
 
         /// <summary>What to do now: the current step's text, or that all are done.</summary>
-        public string Now => _current == null ? "" : CurrentIndex is >= 0 and var at ? Steps[at].Text : AllDone;
+        public string Now => _shelter != null ? _shelter.Text : _sheltered ? WeatherView.InTheVan : _current == null ? (Choosing ? _free!.Text : "") : CurrentIndex is >= 0 and var at ? Steps[at].Text : AllDone;
 
         /// <summary>The current step's index in <see cref="Steps"/>, or -1.</summary>
         public int CurrentIndex
@@ -149,8 +179,8 @@ namespace HvGame.Ui
         /// </summary>
         public IReadOnlyList<string> NeedIds => _current?.Needs.Select(n => n.Id).ToList() ?? new List<string>();
 
-        /// <summary>The route entry after the current one, or null at the last.</summary>
-        public TaskLine? Next => Route.SkipWhile(r => r.Status != "current").Skip(1).FirstOrDefault();
+        /// <summary>The route entry after the current one, or null at the last and in free choice.</summary>
+        public TaskLine? Next => _free != null ? null : Route.SkipWhile(r => r.Status != "current").Skip(1).FirstOrDefault();
 
         /// <summary>PauseModel's words when no step is left.</summary>
         public const string AllDone = "All steps of this station are done.";
@@ -167,7 +197,7 @@ namespace HvGame.Ui
         /// <summary>One line per route entry.</summary>
         public IReadOnlyList<TaskLine> Route { get; }
 
-        /// <summary>"Current task", "Emergency", or "" after the route.</summary>
+        /// <summary>"Current task", "Emergency", "Free choice" while the player chooses, "Thunderstorm" while one stops the work, or "" after the route.</summary>
         public string TaskHeading { get; }
 
         /// <summary>"Title · 24 kV", or "".</summary>
@@ -176,7 +206,7 @@ namespace HvGame.Ui
         /// <summary>The briefing (with the alarm in an emergency).</summary>
         public string Briefing { get; }
 
-        /// <summary>One line per step of the current case.</summary>
+        /// <summary>One line per step of the current case, or per open station while the player chooses.</summary>
         public IReadOnlyList<TaskLine> Steps { get; }
 
         /// <summary>"Needs: Arc suit, Helmet", or "".</summary>
@@ -190,7 +220,7 @@ namespace HvGame.Ui
 
         /// <summary>Everything shown as one string: redraw only when it changes.</summary>
         public string Key => string.Join("\n", new[] { Head, Clock?.Text ?? "", EmergencyClock?.Text ?? "", TaskHeading,
-                TaskTitle, Briefing, Needs, Hint }
+                TaskTitle, Briefing, Needs, Hint, _free?.Text ?? "", Weather?.Heading ?? "", Weather?.Advice ?? "" }
             .Concat(Route.Select(r => r.ToString())).Concat(Steps.Select(s => s.ToString())));
 
         /// <summary>Panel on unless the stored value is "off" (taskpanel.js <c>choosePanel</c>).</summary>
@@ -206,18 +236,23 @@ namespace HvGame.Ui
             {
                 throw new ArgumentNullException(nameof(m));
             }
+            var guided = m.Route.Any(r => r.Guide != null); // without Guide me nothing is suggested
             var route = m.Route.Select(r =>
             {
+                var status = r.Status == "next" && !guided ? "todo" : r.Status;
                 var extra = r.Status == "done" ? r.Points.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     : r.Status == "outage" ? "outage" : r.Status == "missed" ? "not completed" : "";
                 var label = r.Guide?.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     ?? (r.Emergency ? "!" : r.Number?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "");
-                var text = $"{label} {r.Title}{(r.Voltage.Length > 0 ? " " + r.Voltage : "")}";
-                return new TaskLine(MarkOf(r.Status), text, extra, r.Status, r.Emergency, label, r.Title, r.Voltage);
+                var text = $"{label} {r.Title}{(r.Voltage.Length > 0 ? " · " + r.Voltage : "")}";
+                return new TaskLine(MarkOf(status), text, extra, status, r.Emergency, label, r.Title, r.Voltage);
             }).ToList();
             var c = m.Current;
+            var shelter = m.Storm?.Goal;
+            var sheltered = WeatherView.Sheltered(m.Storm?.Phase);
+            var choosing = shelter == null && !sheltered && IsChoosing(c, m.Free);
             var steps = c == null
-                ? new List<TaskLine>()
+                ? choosing ? route.Where(r => !r.Emergency && r.Status is "next" or "todo").ToList() : new List<TaskLine>()
                 : c.Steps.Select(s => new TaskLine(MarkOf(s.Status), s.Text, "", s.Status)).ToList();
             var clock = HudFormat.ClockOf(m.RouteSeconds, m.RouteTotal, false);
             var emergencyClock = m.EmergencySeconds is { } es
@@ -226,7 +261,7 @@ namespace HvGame.Ui
             return new TaskPanelView(
                 $"{HudFormat.Hearts(m.Lives, m.MaxLives)}  Score {m.Score}",
                 route,
-                c == null ? "" : c.Emergency ? "Emergency" : "Current task",
+                shelter != null || sheltered ? StormHeading : c == null ? (choosing ? ChoiceHeading : "") : c.Emergency ? "Emergency" : "Current task",
                 c == null ? "" : c.Voltage.Length > 0 ? $"{c.Title} · {c.Voltage}" : c.Title,
                 c?.Briefing ?? "",
                 steps,
@@ -235,8 +270,14 @@ namespace HvGame.Ui
                 c?.Emergency ?? false,
                 clock,
                 emergencyClock,
-                c);
+                c,
+                WeatherView.Of(m.Weather, sheltered),
+                m.Free,
+                shelter,
+                sheltered);
         }
+
+        private static string Capital(string text) => text.Length > 0 ? char.ToUpperInvariant(text[0]) + text.Substring(1) : text;
 
         /// <summary>
         /// The rules' hint, but nothing for "Press I and equip: ." (game.js <c>groundHint</c>): with every item on, that

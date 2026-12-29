@@ -29,6 +29,7 @@ namespace HvGame.GodotTests
         }
 
         [TestCase("current")]
+        [TestCase("next")]
         [TestCase("done")]
         [TestCase("missed")]
         [TestCase("todo")]

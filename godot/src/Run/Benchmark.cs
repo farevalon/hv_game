@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Godot;
 using HvGame.Player;
 using HvGame.Stations;
+using HvGame.Ui;
 using HvGame.World;
 
 namespace HvGame.Run
@@ -57,10 +58,27 @@ namespace HvGame.Run
                 world.Actions.PlaceAt(plan!);
                 await run.View(plan!.Case.Id, SettleS);
             }
+            run.HoldCamera(true); // the thermographic camera draws a second picture (T-444)
+            await run.View("camera in hand", SettleS);
+            run.HoldCamera(false);
             if (combinations.Count > 0)
             {
                 await run.Compare(combinations, view);
             }
+        }
+
+        private void HoldCamera(bool on)
+        {
+            var game = _world.Run.Game;
+            if (on)
+            {
+                game.Equipped.Add(ViewfinderModel.Tool);
+            }
+            else
+            {
+                game.Equipped.Remove(ViewfinderModel.Tool);
+            }
+            game.Held = on ? ViewfinderModel.Tool : null;
         }
 
         private async Task Compare(IReadOnlyList<IReadOnlyList<string>> combinations, string? view)
@@ -86,6 +104,11 @@ namespace HvGame.Run
                     {
                         Go(view);
                     }
+                }
+                if (off.Contains("heat"))
+                {
+                    HoldCamera(true);
+                    await View($"{name}, camera in hand", ShortSettleS); // what the next line compares with
                 }
                 foreach (var feature in off)
                 {
@@ -130,9 +153,11 @@ namespace HvGame.Run
                     break;
                 case "normal":
                     Materials.UseMaps(false, q.RoughnessMaps && Materials.HasRoughnessMaps);
+                    _world.WetGround?.UseMaps(false, Materials.HasRoughnessMaps);
                     break;
                 case "roughness":
                     Materials.UseMaps(q.NormalMaps && Materials.HasNormalMaps, false);
+                    _world.WetGround?.UseMaps(Materials.HasNormalMaps, false);
                     break;
                 case "reflections": // the ambient light reads the same cube map
                     environment.ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled;
@@ -145,7 +170,7 @@ namespace HvGame.Run
                     environment.BackgroundMode = Godot.Environment.BGMode.Color;
                     break;
                 case "fence":
-                    foreach (var mesh in All<MeshInstance3D>(_world).Where(m => m.MaterialOverride is ShaderMaterial))
+                    foreach (var mesh in All<MeshInstance3D>(_world).Where(m => m.MaterialOverride is ShaderMaterial wire && wire == Materials.ChainLink()))
                     {
                         mesh.Visible = false;
                     }
@@ -155,6 +180,33 @@ namespace HvGame.Run
                     break;
                 case "surroundings": // everything outside the fence and the lines (T-380)
                     _world.Surroundings.Visible = false;
+                    break;
+                case "volcano": // its cone, plume and fountain (T-451)
+                    _world.Volcano.Visible = false;
+                    break;
+                case "weather": // the falling rain, snow or ash (T-434); start with --weather=heavy_rain
+                    if (_world.Precipitation is { } falling)
+                    {
+                        falling.SetProcess(false); // it sets its own visibility
+                        falling.Visible = false;
+                    }
+                    break;
+                case "ash": // the film on ground and equipment (T-456); start with --weather=volcanic_ash, and add "weather" for the falling ash
+                    if (_world.Ash != null)
+                    {
+                        _world.Ash.Shown = false;
+                        _world.WetGround?.ShowAsh(false);
+                    }
+                    break;
+                case "storm": // the storm's clouds, lightning and van (T-449); start with --weather=thunderstorm
+                    if (_world.Storm is { } storm)
+                    {
+                        storm.Sky.Visible = false;
+                        storm.Van.Visible = false;
+                    }
+                    break;
+                case "heat": // the thermographic camera's picture of the site (T-444)
+                    _world.Heat.Enabled = false;
                     break;
                 case "scale":
                     viewport.Scaling3DScale = 0.7f * (float)q.Scale;
@@ -172,18 +224,34 @@ namespace HvGame.Run
         private void Restore()
         {
             EquipmentDetails.Shown = true;
+            if (!_world.Heat.Enabled)
+            {
+                _world.Heat.Enabled = true;
+                HoldCamera(false);
+            }
             _world.SetQuality(_quality);
             var environment = _world.Environment;
             environment.ReflectedLightSource = Godot.Environment.ReflectionSource.Sky;
             environment.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
             environment.AdjustmentEnabled = true;
             environment.BackgroundMode = Godot.Environment.BGMode.Sky;
-            foreach (var mesh in All<MeshInstance3D>(_world).Where(m => m.MaterialOverride is ShaderMaterial))
+            foreach (var mesh in All<MeshInstance3D>(_world).Where(m => m.MaterialOverride is ShaderMaterial wire && wire == Materials.ChainLink()))
             {
                 mesh.Visible = true;
             }
             _world.Rig.Visible = true;
             _world.Surroundings.Visible = true;
+            if (_world.Ash != null)
+            {
+                _world.Ash.Shown = true;
+                _world.WetGround?.ShowAsh(true);
+            }
+            _world.Volcano.Visible = true;
+            if (_world.Storm is { } storm)
+            {
+                (storm.Sky.Visible, storm.Van.Visible) = (true, true);
+            }
+            _world.Precipitation?.SetProcess(true); // shows itself again
             _world.Rig.SetPhysicsProcess(true);
             _ui.Visible = true;
             _ui.SetProcess(true);

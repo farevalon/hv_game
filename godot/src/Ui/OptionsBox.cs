@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using Godot;
 using HvGame.Player;
 using HvGame.Run;
@@ -58,7 +59,7 @@ namespace HvGame.Ui
         public OptionsBox(UserSettings settings, Action<string, bool> changed, XrSettings? comfort = null)
         {
             Name = "Options";
-            AddThemeConstantOverride("separation", 2);
+            AddThemeConstantOverride("separation", 1);
             AddChild(UiTheme.Label(comfort == null ? StartModel.OptionsHeading : HeadsetText.Options, UiTheme.FontBody, "accent-held"));
             if (comfort == null)
             {
@@ -135,44 +136,61 @@ namespace HvGame.Ui
         }
 
         /// <summary>A list that opens: four more buttons would need a row of their own, and the start screen has none left at 1280 x 720.</summary>
-        private static OptionButton Resolutions(PictureResolution chosen, Action<string, bool> changed)
+        private static OptionButton Resolutions(PictureResolution chosen, Action<string, bool> changed) =>
+            List("Resolution", StartModel.ResolutionHint, StartModel.ResolutionLabels, (int)chosen, i => changed(Resolution + (PictureResolution)i, true));
+
+        /// <summary>A small list that opens, with the place in <paramref name="labels"/> that is <paramref name="chosen"/>.</summary>
+        public static OptionButton List(string name, string hint, IEnumerable<string> labels, int chosen, Action<int> picked)
         {
-            var list = new OptionButton { Name = "Resolution", TooltipText = StartModel.ResolutionHint };
-            foreach (var label in StartModel.ResolutionLabels)
+            var list = new OptionButton { Name = name, TooltipText = hint };
+            foreach (var label in labels)
             {
                 list.AddItem(label);
             }
-            list.Select((int)chosen);
+            list.Select(chosen);
             list.AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
             list.GetPopup().AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
+            UiTheme.Words(list, "text");
+            list.AddThemeConstantOverride("modulate_arrow", 1); // the arrow in the colour of the words: Godot's own is light
+            list.AddThemeStyleboxOverride("focus", UiTheme.Frame("text", 2, 4));
+            foreach (var (name_, radio, ticked) in Icons)
+            {
+                list.GetPopup().AddThemeIconOverride(name_, Icon(radio, ticked));
+            }
             foreach (var style in RowStyles)
             {
-                var box = UiTheme.Box("panel", 1, RowMargin, style == "hover" ? "accent-held" : "text-muted", 1);
+                var pointed = style.StartsWith("hover", StringComparison.Ordinal);
+                var box = UiTheme.Box(pointed ? "tint" : "field", 1, RowMargin, pointed ? "accent-held" : "edge", 1);
+                box.SetCornerRadiusAll(4);
                 (box.ContentMarginLeft, box.ContentMarginRight) = (UiTheme.SpaceM / 2f, UiTheme.SpaceM / 2f);
                 list.AddThemeStyleboxOverride(style, box);
             }
-            list.ItemSelected += i => changed(Resolution + (PictureResolution)i, true);
+            list.ItemSelected += i => picked((int)i);
             return list;
         }
 
         /// <summary>
-        /// A square or round outline in the text colour, with a tick or a dot when chosen: Godot's own empty box is
-        /// near-black, so an option that is off (Reduce flashing) could not be seen on the dark card.
+        /// A light square or circle with a dark outline, with a blue tick or dot when chosen: an option that is off (Reduce flashing)
+        /// is seen as a place to click (Godot's own box is made for dark panels).
         /// </summary>
         private static ImageTexture Icon(bool radio, bool ticked)
         {
             const float mid = IconSize / 2f, half = IconSize / 2f - 2, line = 1;
             const int size = IconSize * IconDetail;
+            var (field, outline, chosen) = (UiTheme.Ink("field"), UiTheme.Ink("text-muted"), UiTheme.Ink("accent-held"));
             var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
             for (var y = 0; y < size; y++)
             {
                 for (var x = 0; x < size; x++)
                 {
                     var p = new Vector2((x + 0.5f) / IconDetail - mid, (y + 0.5f) / IconDetail - mid);
-                    var edge = Mathf.Abs((radio ? p.Length() : Mathf.Max(Mathf.Abs(p.X), Mathf.Abs(p.Y))) - half) - line;
+                    var away = (radio ? p.Length() : Mathf.Max(Mathf.Abs(p.X), Mathf.Abs(p.Y))) - half;
+                    var (edge, outer) = (Mathf.Abs(away) - line, away - line);
                     var mark = !ticked ? 1f : radio ? p.Length() - half / 2
                         : Mathf.Min(ToSegment(p, new Vector2(-4, 0), new Vector2(-1, 3)), ToSegment(p, new Vector2(-1, 3), new Vector2(4, -3))) - line;
-                    image.SetPixel(x, y, UiTheme.Token("text", Mathf.Clamp(0.5f - Mathf.Min(edge, mark) * IconDetail, 0, 1)));
+                    static float Cover(float outside) => Mathf.Clamp(0.5f - outside * IconDetail, 0, 1); // one pixel of smooth edge
+                    var ink = field.Lerp(chosen, Cover(mark)).Lerp(outline, Cover(edge));
+                    image.SetPixel(x, y, ink with { A = Cover(outer) });
                 }
             }
             var icon = ImageTexture.CreateFromImage(image);
@@ -184,19 +202,33 @@ namespace HvGame.Ui
 
         private CheckBox Option(string text, bool on, Action<bool>? changed, ButtonGroup? group = null, Container? into = null)
         {
+            var box = Tick(text, on, changed, group, wrap: into == null); // else its text sets the width of a narrow card
+            (into ?? this).AddChild(box);
+            return box;
+        }
+
+        /// <summary>A check box, or with a <paramref name="group"/> a radio button, in the look of the options.</summary>
+        public static CheckBox Tick(string text, bool on, Action<bool>? changed, ButtonGroup? group = null, bool wrap = false)
+        {
             var box = new CheckBox { Text = text, ButtonGroup = group, ButtonPressed = on };
             box.AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
-            if (into == null)
+            if (wrap)
             {
-                box.AutowrapMode = TextServer.AutowrapMode.WordSmart; // else its text sets the width of a narrow card
+                box.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             }
-            box.AddThemeColorOverride("font_color", UiTheme.Token("text"));
+            UiTheme.Words(box, "text");
+            box.AddThemeStyleboxOverride("focus", UiTheme.Frame("text", 2, 4));
             foreach (var style in RowStyles)
             {
-                box.AddThemeStyleboxOverride(style, new StyleBoxEmpty
+                StyleBox row = new StyleBoxEmpty();
+                if (style.StartsWith("hover", StringComparison.Ordinal))
                 {
-                    ContentMarginLeft = 4, ContentMarginRight = 4, ContentMarginTop = RowMargin, ContentMarginBottom = RowMargin,
-                });
+                    var pointed = UiTheme.Box("tint", 1, 0, "accent-held", 2);
+                    pointed.SetCornerRadiusAll(4);
+                    row = pointed;
+                }
+                (row.ContentMarginLeft, row.ContentMarginRight, row.ContentMarginTop, row.ContentMarginBottom) = (4, 4, RowMargin, RowMargin);
+                box.AddThemeStyleboxOverride(style, row);
             }
             foreach (var (name, radio, ticked) in Icons)
             {
@@ -206,7 +238,6 @@ namespace HvGame.Ui
             {
                 box.Toggled += value => changed(value);
             }
-            (into ?? this).AddChild(box);
             return box;
         }
     }

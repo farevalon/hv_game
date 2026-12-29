@@ -124,7 +124,7 @@ namespace HvGame.Player
             rig.AddChild(rig._worker);
             rig._pivot = new Node3D { Name = "Pivot", Position = new Vector3(0, (float)ThirdPersonCamera.PivotHeight, 0) };
             rig.AddChild(rig._pivot);
-            rig._camera = new Camera3D { Name = "Camera", Current = true, Fov = 70, Near = 0.05f, Far = 200 };
+            rig._camera = HvGame.World.HeatView.Leave(new Camera3D { Name = "Camera", Current = true, Fov = 70, Near = 0.05f, Far = 260 });
             rig._pivot.AddChild(rig._camera);
             rig._view = new ViewModel();
             rig._camera.AddChild(rig._view);
@@ -208,7 +208,7 @@ namespace HvGame.Player
             _place.Step(_actions.X, _actions.Elevation, _actions.Z);
             Place();
             var game = _actions.Game;
-            var look = WorkerLook.Of(game.Equipped.Contains, game.Held);
+            var look = WorkerLook.Of(game.Equipped.Contains, game.Held, game.Weather?.Id == WeatherLook.AshId);
             var shown = _swap.Update(look.Tool, delta); // also behind a dialog: the rules have the new tool already
             if (shown != look.Tool)
             {
@@ -224,7 +224,7 @@ namespace HvGame.Player
             var (cos, sin) = (Math.Cos(_actions.Yaw), Math.Sin(_actions.Yaw));
             var walks = _actions.Speed > 0.1;
             _worker.Animate(_actions.Speed, delta, moveDt, walks ? dx * cos - dz * sin : 0, walks ? -dx * sin - dz * cos : 0, _swap.Low);
-            _view.Animate(_actions.View == ViewMode.First && !game.Dying, _actions.Speed, moveDt, _swap.Low);
+            _view.Animate(_actions.View == ViewMode.First && !game.Dying && !Hidden, _actions.Speed, moveDt, _swap.Low);
         }
 
         /// <summary>Plays the worker's animations on the rules' events (main.js <c>player.play</c>).</summary>
@@ -285,6 +285,9 @@ namespace HvGame.Player
 
         private (double X, double Z) _stood; // the feet after the last physics frame
 
+        /// <summary>The worker is out of sight: in the closed van during a thunderstorm (T-449).</summary>
+        public bool Hidden { get; set; }
+
         /// <summary>
         /// Places the body, the pivot and the camera from the action layer's pose: exactly there for the aim in a physics
         /// frame, or at <paramref name="share"/> of the way through it for a drawn one.
@@ -305,7 +308,7 @@ namespace HvGame.Player
             _pivot.Rotation = new Vector3((float)pitch, turn, 0);
             _pivot.Position = new Vector3((float)shock.Towards(0, shock.Pivot.X),
                 (float)shock.Towards(ThirdPersonCamera.PivotHeight, shock.Pivot.Y), (float)shock.Towards(0, shock.Pivot.Z));
-            _worker.Visible = view == ViewMode.Third;
+            _worker.Visible = view == ViewMode.Third && !Hidden;
             double? hit = null;
             if (view == ViewMode.Third && IsInsideTree())
             {

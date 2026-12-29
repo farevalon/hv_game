@@ -48,6 +48,16 @@ namespace HvGame.World
         /// <summary>Shows what <paramref name="level"/> has.</summary>
         public void Show(QualityLevel level) => Extras.Visible = level != QualityLevel.Low;
 
+        /// <summary>The meshes a weather changes, with what they show.</summary>
+        public System.Collections.Generic.IEnumerable<(MeshInstance3D Mesh, GroundKind Kind)> Grounds()
+        {
+            yield return (GetNode<MeshInstance3D>("Grass"), GroundKind.Grass);
+            yield return (GetNode<MeshInstance3D>("Near"), GroundKind.Land);
+            yield return (GetNode<MeshInstance3D>("Walls"), GroundKind.Walls);
+            yield return (GetNode<MeshInstance3D>("Trees"), GroundKind.Plants);
+            yield return (Extras.GetNode<MeshInstance3D>("Bushes"), GroundKind.Plants);
+        }
+
         // Painted once: a new route builds the land again, but not its pictures.
         private static StandardMaterial3D? _grass, _plants, _walls;
 

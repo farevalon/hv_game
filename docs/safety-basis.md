@@ -229,6 +229,125 @@ on live parts. **Medium** (judgement from the rules above)
   retighten to torque, re-scan under load". Tightening live, opening the disconnector under load or
   approaching closer fails the step.
 
+### Surface temperatures of equipment in normal service (C06, C12)
+
+Basis for the thermographic camera's picture of everything in view (T-443). It describes healthy equipment, not a
+finding. "Rise" is kelvin above the air temperature. "Read" means we read the text or the table, "extract" means only a
+search result or a summary. **Limits are not typical values:** a standard's limit is the most a part may reach at
+rated current on a hot day; healthy equipment at part load stays far below it. No source we found lists typical
+values for a whole substation, so most typical values below are **estimates**.
+
+**Limits (rated current, design):**
+
+| Part | Rise limit | Source | Confidence |
+|---|---|---|---|
+| Transformer top oil / average winding | 60 K / 65 K | IEC 60076-2:2011 Table 1 | **Medium** (from memory, table not read) |
+| Bolted joint, bare copper or aluminium, in air | 50 K (90 °C) | IEC 62271-1:2007 Table 3, item 2 (identical Indian edition, read) | **High** (2007); 2017 edition not read |
+| Open contact, bare copper, in air (disconnector blade) | 35 K (75 °C); silver-coated 65 K | Same, item 1 | **High** (2007) |
+| HV switchgear enclosure: touched in normal operation / need not be touched | 30 K / 40 K | Same, item 9 | **High** (2007) |
+| LV assembly, outside: metal / insulating surface | 30 K / 40 K (10 K more if it need not be touched) | IEC 61439-1 table, reproduced by ABB (1SDC007110G0203, Table 7.1, read) | **High** (reproduction) |
+| LV assembly: terminals for external insulated conductors | 70 K | Same | **High** (reproduction) |
+
+**Measured or derived typical values:**
+
+- **Oil transformer.** A 500 kVA, 20/0.4 kV oil transformer with its full losses, in air of 24.5 °C, ended at **77 °C top oil
+  and 65 °C bottom oil** (rise 52 K and 40 K), measured by thermography on the tank (Abdali et al. 2023, Tables 4 and
+  6, read). At 60 % load the top-oil formula of IEC 60076-7 (exponent 0.8, load loss 4 to 10 times the no-load
+  loss, our assumptions) gives a factor of 0.50 to 0.56: about **28 K at the top and 21 K at the bottom**. **High**
+  (measurement), **Medium** (conversion)
+- **Radiators** follow the oil: warm at the top, cooler at the bottom, all alike. A cold one means that no oil flows
+  through it (Fluke, *transformer infrared inspection*, summary read). **Medium**
+- **Bare conductors and joints.** Heating grows with about the square of the current, so 60 % load gives
+  0.36 to 0.44 of the full-load rise: at most about 20 K for a joint at its limit of 50 K. Sound parts are
+  designed below it and outdoor air cools them: **5 to 10 K**. A good joint is as warm as the conductor beside it or
+  only slightly warmer. **Medium** (derived), **Low** (exact value)
+- **Insulated cable.** A 2500 mm² XLPE cable in air at 2900 A had a surface of 50 to 51.5 °C (simulation fitted to an
+  experiment, COMSOL paper, read); in a room of about 20 °C, our assumption, that is 30 K, and at 60 % load about
+  **11 K**. **Low** (one very large cable)
+- **Closed enclosures.** The heat source is inside and the door shows little of it. "If you find an abnormally high
+  temperature on the outside surface", the inside is usually much hotter (Fluke, extract). A few kelvin on the
+  door is an estimate. **Low**
+- **Insulators, instrument transformers, arresters** carry little or no load current, so they stay within a few
+  kelvin of the air. Fluke describes an arrester part 10 K warmer than the rest as a sign of a fault (extract).
+  No table of normal values was found (the Chinese guide DL/T 664 is paywalled). **Low**
+- **People.** Skin about 32 °C, clothing and hair about 29 °C in air of 20 °C (University of New South Wales, summary
+  read). Thick protective clothing is cooler outside (estimate). **Medium**
+- **Fire.** The steady part of a small open flame is about **800 K** above the air, the visible tip about 320 K
+  (McCaffrey, NBSIR 79-1910, gas burner of 14 to 58 kW, read). In Sandia's cabinet fire tests the room air outside the
+  plume stayed mostly below 150 °C (NUREG/CR-4527, extract). **High** (flame), **Low** (smoke from a cabinet)
+- **Clear sky:** about **-50 to -60 °C** (Testo pocket guide, read). Under thick cloud it is much closer to the air
+  temperature; "10 K below the air" is an estimate. **High** (clear) / **Low** (cloud)
+
+**After switching off.** Heat stays for a while and nothing jumps to cold.
+
+- In the transformer test above the top oil needed about 5.5 hours for the first 63 % of its rise (read from its
+  Table 4). Cooling is about as slow, so the tank is still clearly warm hours later. IEC 60076-7 is usually
+  quoted with 3 to 3.5 hours (extract). **Medium**
+- Bare bars and conductors 10 to 20 mm thick: about **20 to 30 minutes** for 63 % in calm air (our calculation,
+  10 W/m²K), so close to air temperature after 1 to 1.5 hours, sooner in wind. Cables and closed panels: one to several
+  hours. **Low** (estimate)
+
+### What a thermographic picture must not teach (C06, C12)
+
+| Wrong idea | Fact | Source | In the game's picture |
+|---|---|---|---|
+| "Cool means dead" | The camera shows temperature, **never voltage**. A live part without load has no heat from current. A warm part can be switched off and still cooling. Only the test with a voltage detector proves the absence of voltage (section 4) | Physics; EN 50110-1 6.2 | No colour, mark or text may say live or dead. Switching off changes nothing at once: keep the picture as it was for the whole run. One line in the viewfinder: "Shows heat, not voltage" |
+| "The camera looks into the cabinet" | It sees surfaces only. Metal is opaque to it | FLIR (summary read); Fluke (extract) | A closed door is one even, slightly warm surface. No warm spot in the shape of what is behind it |
+| "A pane of glass is no obstacle" | Ordinary glass blocks thermal radiation: the camera reads the glass and reflections in it | Testo pocket guide, *Measurements on glass* (read) | Panes, screens and clear face shields are opaque, at their own temperature |
+| "The number is always right" | Bare shiny metal emits little and mirrors its surroundings, so it reads false, outdoors mostly **too cold** because it mirrors the sky. Testo's example is a galvanized gutter that looks colder than the wall at the same temperature | Testo (read); FLIR table (read): polished aluminium 0.04-0.06, oxidized copper 0.6-0.8, paint 0.92-0.94, glazed porcelain 0.92 | Draw bare metal a little cooler and with a slight shimmer that depends on the angle; painted, ceramic and plastic surfaces even. No false hot spot |
+| "The blue sky is part of the scene" | A clear sky reads far below zero | Testo (read) | Always the darkest colour, below the scale, without a number |
+| "Every warm part is faulty" | Transformers, loaded conductors, contactors and lamps are warm in normal service. Compare like with like under the same load | FLIR and Fluke (section above) | Equal parts have equal colours; no automatic alarm and no "hottest point" mark outside a station's own reading |
+
+- A picture of the whole site must not show a station's fault before the station does: draw every part with its
+  healthy value until the station's own reading takes over. **High** (game rule, not a source)
+- No reading in the picture allows anyone to go closer. The distances of section 1 stay. **High**
+
+### Values for the camera's picture of the whole site (C06, C12)
+
+Rise over the air temperature at about **60 % load**, dry and calm, without strong sun. "Look": **even** = high
+emissivity (about 0.9), show the full rise; **dull** = weathered metal (about 0.6 to 0.8), show about 0.7 of the rise; **shiny** =
+bare or galvanized metal (about 0.1 to 0.3), show about the air temperature with a slight shimmer, slightly colder
+under an open sky. The emissivities come from the FLIR and Testo tables (read), the simple factors are game values.
+
+| Component | Rise (K) | Plausible range (K) | Look | Note | Basis |
+|---|---|---|---|---|---|
+| Transformer tank, bottom | 21 | 15-30 | even | even change up to the top | derived |
+| Transformer tank, top and cover | 28 | 20-40 | even | warmest large surface on the site | derived |
+| Radiators, top / bottom | 26 / 18 | 15-40 | even | all alike, warm at the top | derived / estimate |
+| Transformer bushing (porcelain), foot / top | 12 / 6 | 3-20 | even | warmed by the oil below | estimate |
+| Bushing terminal | 9 | 5-20 | dull | three phases alike | estimate |
+| Bare conductor, busbar, dropper | 6 | 3-15 | dull | three phases alike | estimate |
+| Good bolted joint | 8 | 4-20 | even | read on oxide or bolt head; three phases alike | estimate, below the 50 K limit |
+| Disconnector blade / contact | 7 / 9 | 4-14 | dull | three phases alike | estimate |
+| Porcelain or polymer insulator | 0.5 | 0-1 | even | almost air temperature | estimate |
+| Current transformer housing | 3 | 1-5 | even | carries the load current | estimate |
+| Voltage transformer housing | 2 | 1-3 | even | does not depend on the load | estimate |
+| Surge arrester | 0.5 | 0-2 | even | same over its whole length | estimate |
+| Closed MV switchgear, SF6 bay housing | 2 | 1-5 | even | front only, no pattern of the inside | estimate |
+| Closed LV panel, door / top and vents | 3 / 5 | 1-10 | even | same | estimate |
+| Behind an open LV panel: back plate, wiring duct | 6 | 3-10 | even | only with the door open | estimate |
+| Behind an open LV panel: breakers, terminals | 15 | 8-30 | even | equal parts alike | estimate, below the 70 K limit |
+| Behind an open LV panel: contactor coil | 25 | 15-40 | even | also without load current | estimate |
+| Insulated power cable | 8 | 4-15 | even | constant along its length | estimate |
+| Control kiosk, outside | 1 | 0-3 | even | | estimate |
+| Screen / indicator lamp / floodlight housing | 10 / 5 / 20 | 5-40 | even | screen content is invisible | estimate |
+| Part without load current or switched off for hours | 0 | 0-1 | as its material | **not a proof of being dead** | physics |
+| Steel structure (painted / galvanized) | 0 / 0 | 0-2 | even / shiny | | physics |
+| Fence | 0 | -2-0 | shiny | | estimate |
+| Gravel, concrete | 1 | -2-5 | even | sun: see the weather values | estimate |
+| Sky, clear | -70 | -80 to -60 | darkest colour | no number | Testo (read) |
+| Skin / clothing | 12 / 9 | 10-14 / 3-9 | even | at 20 °C air; skin is 32 °C, not a fixed rise | read |
+| Arc-rated suit, helmet, face shield | 4 | 2-8 | even | the face is not visible behind the shield | estimate |
+| Flames of a cabinet fire | 800 | 300-900 | brightest colour | above the scale, no number | read |
+| Hot smoke, near the fire / drifting | 80 / 15 | 5-150 | soft edges | thin smoke lets warm shapes through, thick smoke does not | estimate |
+| Cabinet around a fire | 60 | 20-200 | even | grows over minutes, hottest at the top | estimate |
+
+- **Scale:** from 10 K below to about 40 K above the air temperature, everything outside in the darkest or brightest colour. A
+  scale up to a flame would make all equipment look alike. A station's own reading keeps its own scale. **Medium**
+  (judgement)
+- **Weakest values:** closed fronts, cables, bushings, everything behind an open panel, lamps and smoke. They are
+  plausible, not measured: show colours without numbers outside a station's own reading.
+
 ## 6. Instrument transformers
 
 - **CT:** never open-circuit an energised secondary. Dangerous voltages appear and the core saturates.
@@ -753,6 +872,323 @@ gloves for handling; safety footwear.
   hand at standing height + 2.25 m). Standing above 1.0 m without the harness (or above 2 m from a ladder
   without three points of contact) can be a penalty, and a GRP ladder is required near HV.
 
+## Weather and outdoor work
+
+Basis for the weather of a run (T-432); the design is in [Weather](weather.md). The pool's `weather` holds the advice and the
+questions taken from it (T-433); no distance or limit of this section is a game value. A case id in a heading means that
+the section answers a weather question at that station.
+"Read" means we read the text of the source itself, "excerpt" means only a search extract. The FLIR, OSHA (letter and
+*Flash hazards*), DGUV-I 208-016 and Schneider pages were read through a tool that returns quotes and a summary of the
+page, not its full text.
+
+EN 50110-1 was read in the **2013** edition (public copy). The 2023 edition has the same clauses in its table of
+contents (6.1.3 "Specific requirements according to weather conditions", B.3 "Atmospheric conditions …"), but its
+text was not seen. DIN VDE 0105-100:2015-10 contains the same headings (6.1.3, B.3.1–B.3.6; text left out in the
+BG ETEM comparison we read).
+
+### General rule for bad weather (C02, C03, C05, C07, C08, C09, C12)
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Starting or continuing work **shall be restricted** in adverse conditions, "e.g. lightning, heavy rain, fog, high winds" | Any work on electrical installations | EN 50110-1:2013 6.1.3 (read) | **High** (2013); 2023 wording not seen |
+| With **poor visibility** at the work location no work shall start; work in progress is suspended after the site has been made safe | Fog, heavy rain, snowfall, darkness | EN 50110-1:2013 6.1.3 (read) | **High** |
+| If safe work is no longer possible (examples: storm, rain, thunderstorm, darkness), the person responsible for the installation has the work stopped at once; whoever does the work stops it when it is no longer safe and may not be told to go on | Written for live working | DGUV Regel 103-011 (2006), section on carrying out the work (read) | **High** |
+| Leave the installation, the tools and the work location in a safe state. Before restarting: check that insulating parts are clean and intact, get the authorisation again, and **verify the absence of voltage again** unless the location is still earthed and short-circuited | After an interruption in which the crew left | EN 50110-1:2013 6.3.7 (live working), 6.1.1, 6.2.4.1 (read) | **High** |
+
+- No source we read changes DL, DV or the protective distances of section 1 for rain, fog or snow. EN 50110-1 6.3.7
+  says that weather reduces insulating properties and restricts the *work*, not that a larger distance makes it
+  safe. **Do not invent wet-weather distances.** **Medium** (absence of evidence)
+
+### Thunderstorm
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Lightning seen, thunder heard or a storm approaching: work on exposed conductors, **or on apparatus directly connected to them**, "shall cease immediately where necessary to prevent danger", and the person in control of the installation is told | Outdoor and connected installations, also when switched off | EN 50110-1:2013 6.1.3 (read); B.3.3 (informative) names bare conductors, overhead lines and the substation equipment connected to them | **High** |
+| **Live working** is not started, or is suspended | Any voltage | EN 50110-1:2013 6.3.7; DGUV Regel 103-011 section 7 (both read) | **High** |
+| **Every** outdoor activity in the endangered area stops at once and people go to a safe place in time | Outdoor workplaces | ASR A5.1 (August 2025) 8.3.2 (read) | **High** |
+| Danger is **high** as soon as thunder can be heard, **very high** with less than 10 s between flash and thunder (under 3.4 km), low again **30 minutes after the last thunder** | Judging by eye and ear | ASR A5.1 Table 4 (read) | **High** |
+| Do not restart merely because the rain has ended | After the storm | ASR A5.1 8.3.2 no. 4 (read) | **High** |
+| Safe place: a building with a lightning protection system, or an all-metal closed vehicle or cab. **An open shelter or canopy is normally not safe**, even a metal one. Inside, keep off outer metal and cable entries | Waiting | ASR A5.1 3.7, 8.3.3 (read) | **High** |
+| No safe place in reach: away from high ground and masts, metal tools laid aside, apart from each other, crouch with the feet together, do not lean on walls or fences | Last resort only | ASR A5.1 8.3.3 (read) | **High** |
+
+- **Same rule elsewhere.** OSHA/NOAA fact sheet FS-3863: go to a fully enclosed building or, if there is none, a
+  vehicle, and stay at least 30 minutes after the last thunder (read). VDE lightning protection committee: 30
+  minutes (read). SSEN *Operational Safety Rules* 2022, 4.5.7: work on exposed conductors in outdoor substations
+  ceases on the near approach of a lightning storm "where necessary to prevent Danger" (read). Endeavour Energy
+  (Australia, 2024) 6.34.1: stop when flash and thunder are 30 s apart or less, until 30 minutes after the last
+  thunder, in a building or vehicle (read); it allows an earlier restart by judgement. **High**
+- US comparison: thunderstorms "in the vicinity", high winds, snow and ice storms make live-line barehand work too
+  hazardous (OSHA 1910.269(q)(3)(vi) Note, read). **High**
+- **Switching.** No text we read says "no switching in a thunderstorm" in those words. An outdoor switching device
+  is apparatus connected to exposed conductors and its operator stands outdoors, so EN 50110-1 6.1.3 and ASR A5.1
+  8.3.2 together mean: **do not start local switching outdoors; stop.** Switching by remote control from a control
+  centre is not covered by these texts. **Medium** (our reading)
+- **Earthing does not make it safe to stay.** A lightning surge travels along the line to the earth electrodes of a
+  structure (Endeavour 6.34.1), and step voltage is named in ASR A5.1 8.1. **High** (sources), **Medium** (conclusion)
+- Indoors, weather may be ignored only if no overvoltage can come in from the connected outdoor installation
+  (EN 50110-1:2013 6.3.7, live working). **High**
+
+### Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Live working is forbidden or suspended in **heavy rain** | Any voltage | EN 50110-1:2013 6.3.7 (read) | **High** |
+| Precipitation (rain, snow, hail, drizzle, hoarfrost) is "significant" once it hinders visibility; then the work should be interrupted | Depends on voltage, installation, method | EN 50110-1:2013 B.3.1, informative (read) | **High** |
+| Outdoor work stops at the highest level (flooding, no visibility through snowfall, widespread ice; severe-weather warning) unless measures reduce the danger. Below that: follow the weather, inform people, change wet clothing | Workplaces outdoors | ASR A5.1 Tables 1 and 2 (read) | **High** |
+| **HV voltage detector:** obey the mark on the device: "only indoors", "not in precipitation" or "also usable in precipitation" | > 1 kV | DGUV-I 203-001 and 203-002 (read) | **High** |
+| The standard has indoor, outdoor and "exclusively outdoor" types; leakage current when wet is tested for the outdoor types | IEC 61243-1:2021 | Preview: contents 7.1.3, foreword (read); requirements not seen | **High** (headings) |
+| **Two-pole LV tester:** for dry and humid conditions, indoors and outdoors, "not intended to be used under rain conditions" | ≤ 1 kV | IEC 61243-3:2014, scope (preview, read) | **High** |
+| **Insulating stick:** only if marked for precipitation. Example (up to 36 kV): usable in rain and fog as an earthing stick, at most 1 minute without a break on a live part; wipe off dew before use | Product example, not a general limit | DEHN manual for ISN … STK sticks, no. 1772 (read) | **High** (product) / **Medium** (general) |
+| **Insulating plates placed with a stick: not in precipitation** | Covering adjacent live parts | Same manual, citing DIN VDE 0682-552 (standard not read) | **Medium** |
+| **Ladder:** not in weather that adds a danger: strong or gusty wind, ice, slippery snow; not with snow or dirt on it | Portable ladders | DGUV-I 208-016 5.2 (read) | **High** |
+| Rainwear or high-visibility clothing over arc-rated clothing must itself be arc-rated | US comparison | NFPA 70E:2024 130.7(C), "Outer Layers" (read) | **High** (US) |
+
+- **Insulating gloves.** IEC 60903:2014 has "Precautions in use" (A.5, heading read only). A vendor page repeating the
+  guidance says gloves that got wet must be thoroughly dried (excerpt). **Low.** Nothing usable was found on
+  insulating mats in rain; IEC 60832-1 and IEC 60855-1 gave no wet-use rule in the parts we could see.
+- **Fixed outdoor insulators and bushings keep insulating in rain and snow.** They are designed and tested for it,
+  unlike loose tools and objects, which count as insulating only when dry or marked for use in precipitation:
+
+| Fact | Source | Confidence |
+|---|---|---|
+| Outdoor switchgear must withstand its power-frequency test voltage for 1 minute **dry and also wet**, under artificial rain. At a rated voltage of 24 kV that is **50 kV** to earth and between phases | IEC 62271-1:2007 6.2.2, 6.2.6.1 and Table 1a (identical Indian edition, read); rain test in IEC 60060-1:2025 4.4 (contents read) | **High** (2007); 2017 edition not read |
+| Rain, condensation and an ice coating of 1 to 20 mm belong to the normal service conditions of outdoor switchgear | IEC 62271-1:2007 2.1.2 e) and g) (read) | **High** (2007) |
+| Outdoor post insulators, line insulators and bushings have a wet test of their own | IEC 60168 4.8, IEC 60383-1:2023 clause 13, IEC 60137:2017 8.2 (contents read, values not seen) | **High** (that it exists) |
+| The leakage path over the sheds (creepage distance) is chosen for the pollution at the site | IEC TS 60815-1:2025, scope (preview read) | **High** |
+
+- **Limits of that statement.** The wet test is made on **clean** insulators (IEC 62271-1:2007 6.2.3, read). It does not cover
+  a cracked or broken insulator, or heavy pollution: normal service conditions end at pollution level II, medium
+  (2.1.2 d), read), and a moistened dirt layer can flash over (see *Haze and fog*). Ice or wet snow that **bridges
+  the sheds** with a conductive water film, mostly while melting, can lead to a flashover (Taheri, doctoral thesis, Université du Québec à
+  Chicoutimi, 2013, abstract and 2.4.3 read); IEC TS 60815-1 leaves ice and snow out. **High**
+- **It changes no safety distance.** The insulator keeps the voltage from the frame, not from a person: the bare
+  terminal and conductor on it are as live as in dry weather, and an insulator is never a place to touch. DL and
+  DV stay the same. **High**
+- **Snow on the ground takes away height.** Someone standing on it is higher, and so is the raised hand. With the
+  game's numbers (hand at 2.25 m, DL 0.22 m): the transformer terminals at 2.3 m are only 0.05 m above the hand, so
+  directly below them it is inside the live working zone **without any snow**; 0.05 m of trodden snow already lifts it level with them.
+  Under the stations' live parts at 3.0 m the gap is 0.75 m, so trodden snow deeper than **0.53 m** would bring the hand into the live
+  working zone. **Medium** (our arithmetic). National deviations confirm the principle: Finland
+  has fence height consider local snow, Norway counts at least 700 mm of snow for live parts above public areas
+  (EN 61936-1:2010 preview, 7.2.6 and 7.7, read). The clause of the main text was not seen.
+- **Falling ice.** Plausible below conductors and portals, but no occupational source for substations was found. A
+  vendor text (excerpt) says that conductors rebound when ice drops off. **Low**
+- **Extreme cold:** interrupt work when tools become hard to use (EN 50110-1:2013 B.3.6, read). **High**
+
+### Haze and fog
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Fog is "thick" when the person in control cannot see the team **and the live parts** they work on or near; then work should be interrupted | Work on or near live parts | EN 50110-1:2013 B.3.2, informative (read); 6.1.3 for poor visibility | **High** |
+| Avoid working alone, agree a reporting system, stop dangerous lone work if nobody can see you | Limited visibility from precipitation | ASR A5.1 6.3.2 (read) | **High** |
+| After a salt storm, fog or drizzle can reduce or bridge the insulation | Coastal salt | EN 50110-1:2013 B.3.5 (read) | **High** |
+| A dirt layer that fog, dew or drizzle moistens conducts, and the insulator can flash over; crackling is a sign to keep away and report | Dirty outdoor insulators | Course notes and papers (excerpts); IEC 60815-1 not read | **Medium** (mechanism) / **Low** (sign) |
+
+- Dry haze with every live part and sign still in view calls for no rule in the sources. **Medium** (absence of evidence)
+- Not confirmed: that heavy rain washes insulators clean and so makes a flashover less likely.
+
+### Extreme heat and arc-rated clothing (C02, C04, C05, C07, C09)
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Assessment temperature = air temperature plus corrections: work +2 °C (medium) or +4 °C (heavy), protective clothing with PPE +3 to +4 °C, full sun +5 °C, humid air +3 °C, wind −2 or −3 °C | Air above 26 °C, outdoors | ASTA recommendation on heat (2025), as given in DGUV FBVW-506 (2026) Tables 3–7 (read; ASTA text itself not read) | **High** |
+| Measures **should** be taken above 26 °C, **must** be taken from 30 °C; from **35 °C** the place is not suitable without measures as for hot work | Assessment temperature | Same, 1.1 | **High** |
+| Order: shade and ventilation, then moving the work to cooler hours, lighter or slower work and extra cooling-down breaks, then drinking, sun protection and watching for symptoms | Same | Same, Table 1 | **High** |
+| Arc-rated clothing covers the body as completely as possible: sleeves fastened at the wrists, shirt tucked in, closed at the neck | While the arc hazard exists | NFPA 70E:2024 130.7(C), "Coverage" (read); OSHA *Flash hazards* page: rolled-up sleeves and unbuttoned clothing are "worn incorrectly" | **High** (US) |
+| Heat is a hazard of its own: the employer assesses it and acts **while still protecting against the electrical hazard**, e.g. with lighter flame-resistant fabric and work/rest cycles | Electrical work in heat | OSHA letter of 2010-05-18 (read) | **High** (US) |
+| Heat builds up under the arc face shield and it can fog; closed hoods without ventilation collect CO2 after a short time | Arc PPE | DGUV-I 203-077 (2020), Annex 5 example and clothing chapter (read) | **High** |
+
+- **Example:** 33 °C, medium work (+2), arc PPE (+3), full sun (+5) gives 43 °C, far above 35 °C. With
+  the same corrections, any air temperature above 26 °C (where the scheme starts) already ends above 35 °C. **High**
+  (arithmetic)
+- **May PPE come off?** Not where the hazard exists. Finish or make safe, **leave the zone**, then open the clothing and
+  cool down in the shade. No German text was found that says this in one sentence; it follows from the coverage rule
+  and from the PPE being required for the task. **Medium**
+- No source gives fixed minutes for breaks in arc-rated clothing. Do not quote any.
+
+### Weather and thermography (C06, C12)
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| **Heavy rain or snow: no reliable measurement.** They are opaque to infrared; the camera reads the drops or flakes. Useful results are still possible in light, dry snowfall or light drizzle | Outdoor scan | FLIR i5 manual 17.6.2 (read) | **High** (vendor) |
+| Rain and snow also cool the parts | Same | Same | **High** (vendor) |
+| Wind: the excess temperature at 5 m/s is about **half**, at 8 m/s about 1/2.5 of that at 1 m/s; correction factors 2.06 and 2.54, not used above 8 m/s | Outdoor scan | FLIR i5 manual 17.6.1 (read); Fluke: great care above 10 mph | **High** (vendor); empirical |
+| Record air temperature, wind and sky; consider sun, wind and moisture | Report | ASTM E1934-99a (excerpt of an old edition) | **Medium** |
+| Sun heats parts and causes reflections: scan at night, before sunrise or under cloud where possible, and compare phases in the same light | Outdoor scan | Sun: table under *Thermography of a loose bolted joint (C12)*; time of day from practice | **Medium** / **Low** (time of day) |
+
+- **Example:** a joint 20 K above its neighbour in calm air would show about 10 K at 5 m/s, "probable" instead of
+  "major" in the NETA table. A cool reading in wind or rain is not an all-clear. **Medium** (derived)
+- Fog and haze: no limit found. Over a few metres the effect of dry haze is probably small. **Low**
+- Rain or fog can itself make insulators crackle, so the noise is even less proof of a loose joint. **Low**
+- An IR window with the door closed protects from rain, but the door is never opened in rain to see better.
+  **Medium** (follows from section 5)
+
+**The camera's picture in each kind of weather** (T-443, T-455). Game values built on the rows above; add them to the table
+*Values for the camera's picture of the whole site*. Only the air temperature of normal weather (20 °C) is used by a
+station's text; the others are for the colours and should not be written on the screen.
+
+| Weather | Air (°C) | Load rise, outdoor bare parts | Load rise, transformer | Change of surfaces without load | Sky | View |
+|---|---|---|---|---|---|---|
+| Normal | 20 | x 1 | x 1 | ground +1 K | darkest colour | clear |
+| Haze | 12 | x 1 | x 1 | 0 K | about 10 K below the air | nearly clear over a few metres; soften distant edges |
+| Heavy rain | 12 | x 0.5 | x 0.8 | -1 K (wet, evaporation) | about 5 K below the air | **no usable picture outdoors**: a grey, even veil with streaks near the air temperature; large warm shapes at most as a shadow |
+| After a thunderstorm | 18 | x 0.8 | x 0.9 | -2 K on wet surfaces and puddles | about 10 K below the air | clear; wet surfaces look even and cool (water has a high emissivity) |
+| Extreme heat, sun | 35 | x 1, plus 5 K | x 1, plus 5 K | gravel +18 K, concrete +15 K, light painted metal +8 K, dark painted metal +15 K, sunny side only; shade +2 K | darkest colour | clear; reflections of the sun on shiny metal move with the player |
+| Snow | -2 | x 0.7 | x 0.9 | snow surfaces at the air temperature, never above 0 °C; a warm tank melts its snow | about 5 K below the air | light, dry snow: usable, with cold flecks. Heavy snow: veil as in rain |
+| Volcanic eruption, light dry ash | 15 | x 1 | x 1 | 0 K | about 10 K below the air | all values are estimates: as haze, a little softer in the distance; no figure found (see *Volcanic ash and thermography*) |
+
+- **Sun.** Phoenix, summer afternoon, air 41.8 °C: concrete 57.4 °C, gravel 60.4 °C, powder-coated metal 47.7 °C in the
+  sun; 41.3, 44.3 and 40.4 °C in the shade (Dzyuban et al., Tables 2 and 3, summary read). A grey enclosure gets
+  about 8 K, a dark one 15 to 20 K (web article naming IEEE C37.24, standard not read). In sun the ground
+  can be warmer than healthy live parts, so the hottest colour is not the most loaded part. **Medium** / **Low**
+- **Rain and snow** "have high emissivity and are impervious to infrared radiation", and a wet surface cools by
+  evaporation (Testo pocket guide, *Weather*, read), which agrees with the FLIR row above. **High** (vendor). The factors 0.5,
+  0.8 and 0.7 are estimates. **Low**
+- **Fog:** dense mist weakens the measurement (Testo, read). FLIR sees no advantage over the eye below about 300 m of
+  visibility, a large one in lighter fog (summary read). **Medium**
+- The air temperatures are **game values**, not from a source. **Low**
+
+### Weather, rescue, fire and the transformer (C10, C11, E01, E02, E04)
+
+- **Rescue:** extra care in wet places (DGUV-I 203-001, 1.3). An insulating object must be **dry**: a wet broom or
+  blanket does not count. Switching off first matters even more in rain. **High** (rule), **Medium** (wet object)
+- **Rescue or fire during a thunderstorm:** no source weighing the two dangers was found. The game should not show it.
+- **Fire outdoors:** wind decides the side of the attack and CO2 blows away (see *Cabinet fire*). Rain is no reason to
+  count on the fire going out or on the cabinet being dead. **Medium** (derived)
+- **Transformer in heat:** design ambient is at most **+40 °C** (IEC 60076-1 as given by Schneider Electric FAQ
+  FA133122, read). Hotter air leaves less reserve at the same load, so an oil alarm on a hot day is realistic; the
+  alarm values stay those of the nameplate. **Medium**
+- **Trip during a storm:** weather is a likely cause, but not a known one: no reclosing on a guess (see *Feeder
+  protection trip*). **Medium** (derived)
+
+### Volcanic ash: insulators, bushings and equipment (C02, C03, C05, C07, C08, C09, C12)
+
+T-454. "Read" and "excerpt" as above. The review of Wardman et al. (2012), their flashover paper (IEEE, 2014), Magill et al.
+(2013) and Blake et al. (2018) could not be opened: what stands here comes from the USGS and GNS pages and posters by the same
+authors, an INMR article by Wardman and Gutman, and abstracts.
+
+**The exception to "outdoor insulators keep insulating".** A **clean** outdoor insulator is built for rain and snow. Ash is
+pollution: **dry ash does not conduct, damp ash does.** Dew, fog, drizzle or light rain on an ash-covered insulator starts a
+leakage current, then crackling, and at worst a flashover. Heavy rain and strong wind clean the insulator again.
+
+| Fact | Condition | Source | Confidence |
+|---|---|---|---|
+| Dry ash is an insulator: resistivity above **1.56 × 10⁷ Ωm**. Wet ash: under 100 Ωm in one series, 100 to 1000 Ωm for loose fresh ash | Ash from several volcanoes | USGS *Conductivity*; INMR (both read) | **High** (order of magnitude) |
+| Dew, fog, drizzle or light rain wets the ash and starts the leakage current. Heavy rain washes it off, strong wind takes away dry ash that has not cemented. INMR gives examples: over 10 mm/h, over 40 km/h | Station and line insulators | GNS poster 2013, USGS poster 2020, INMR (read) | **High** (rule), **Medium** (figures) |
+| Critical thickness of **wet** ash: **1 mm** over at least 40 % of the creepage distance (USGS); under 3 mm over more than 50 % (GNS); about 1 mm on top **and** bottom, up to 3 mm on top only without a severe loss (INMR, tests); "about 5 mm" as an older estimate (INMR) | Fully or mostly covered, damp | All read | **Medium**: they disagree. Use 1 mm, the most careful |
+| Flashover strength when completely covered with wet ash: about **30 kV per metre of creepage distance** for ceramic, 35 kV/m for polymer | Estimate by the authors | USGS *Insulator Flashover* (read) | **Medium** |
+| Fine ash (under 0.5 mm) sticks and cements more readily. Whether grain size changes the conductivity is disputed | | Posters, INMR (read) | **High** / **Low** |
+| Real case: at most **3 mm** of fine, damp, acid ash 6 km from the crater shut down a substation about 15 minutes after the eruption: 29,000 households. It recovered when the ash dried, failed again **when rain began**, and recovered after more rain and washing by hand | Aso, Japan, 8 October 2016 | Nagai and Nakada 2022 (read) | **High** |
+| Counter-example: more than 3 mm at several substations without a wide outage (coarser ash, dry weather, resilient insulators, cleaning). Still 54 leakage and 29 flashover incidents, **mostly in light rain**, largely over after heavy rain | Shinmoedake, Japan, 2011 | Same; preprint of 2026 citing Magill et al. (both read); abstract of Magill et al. | **High** |
+| Distribution insulators: ash in the ribs, wetted by light rain, lowers the insulation resistance, raises the leakage current and causes **corona**. Strain insulators, fused cut-outs and surge arresters are affected, solid-core pin insulators hardly | Tests up to 7 kV with Sakurajima ash | Kawabata et al. 1994, abstract and conclusions (read, Japanese) | **High** |
+
+- **At 24 kV.** No test on a 24 kV insulator was found; only photos of ash-covered 33 kV insulators (INMR). Estimate: 24 kV between phases is
+  13.9 kV to earth. An insulator with 480 mm of creepage distance (20 mm per kV, the usual figure for medium pollution, **from memory**)
+  would withstand about 0.48 m × 30 kV/m = 14.4 kV when covered with wet ash. So **nothing is left as a margin**: a flashover at
+  normal voltage is plausible, not certain. **Low** (our arithmetic)
+- **What this changes for people.** DL and DV stay the same: no source changes them for ash. The danger is a flashover with
+  an arc, and an earth fault that raises the voltage of the frame and the ground. So keep away from ash-covered insulators once
+  they are damp or crackle, and report it. **Medium** (derived)
+- **Other equipment:**
+
+| Part | Effect of ash | Source | Confidence |
+|---|---|---|---|
+| Transformer | Cooling air is hindered; radiator fins and bushings are cleaned by hand, then with high pressure, switched off. Water can clog fins further (written for generators and air conditioning) | USGS *Response Plan*; USGS HVAC poster (read) | **High** (cleaning) / **Medium** (less cooling) |
+| Fans, filters | Filters clog within hours in light ash (0.1-0.5 mg/m³ PM10) and at least hourly in thick ash | HVAC poster (read) | **High** |
+| Open panels, electronics | Blocks grilles and fans; **wet** ash can short-circuit bare terminals. Modern electronics are rarely damaged | USGS *Equipment* (read) | **High** |
+| Disconnector contacts | Hard to clean, because ash sticks in the contact grease | USGS *Response Plan*, naming a utility in Ecuador (read) | **High** (report) |
+| Surfaces, windows, moving parts | Ash is abrasive: volcanic glass has a Mohs hardness of 5 to 6, feldspar 6 to 6.5. Blow at most at **210 kPa (30 psi)**, do not rub | USGS *Density & Hardness*, *Response Plan* (read) | **High** |
+| Closed switchgear, SF6 bay housings | Nothing specific found. Outdoor bushings behave like the insulators above | | **Low** |
+| Gravel | Ash may lower its resistivity and with it the permitted step and touch voltages. USGS contradicts itself: "reported" after Mount St. Helens 1980, elsewhere "not observed, but theoretically possible". No replacement needed while the mix stays above 3,000 Ωm | USGS *Substations*, *Transmission*; both posters (read) | **Medium** (direction) / **Low** (size) |
+| Structures, lines | Damage typically above **100 mm**; trees fall onto lines above 10 mm. Bulk density dry 500-1500, wet 1000-2000 kg/m³ | Posters, USGS (read) | **High**; no matter for a light fall (1 mm is about 1 kg/m²) |
+
+### Volcanic ash: people, ladders and tools (C02, C03, C04, C05, C07, C08, C09)
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Well-fitting certified dust mask: **FFP2**, N95 or P2; change it when clogged; a beard spoils the fit | Ash in the air, or stirred up by work | IVHHN text at USGS; three USGS posters (read) | **High** |
+| Fitted goggles without side vents, no contact lenses, long sleeves, sturdy shoes, gloves | Same | IVHHN briefing note and guide (read) | **High** |
+| Ash irritates airways and eyes and can scratch the cornea; skin irritation is less common, mostly from acid ash. People with lung disease avoid it | Same | IVHHN guide (read) | **High** |
+| Horizontal surfaces, **ladders** named, can become very slippery; thin layers are slippery **wet or dry** | Any ash fall | USGS *Response Plan*; IVHHN guide (read) | **High** |
+| A ladder is not used with dirt on it | Portable ladders | DGUV-I 208-016 5.2 (read, see *Heavy rain and snow*) | **High** |
+| Live-line tools are **wiped clean and inspected before use each day**; one that stays contaminated is taken out of service. Insulating equipment is cleaned of foreign substances as needed; gloves get an air test | US rule, any dirt | OSHA 1910.269(j)(2), 1910.137(c)(2) (read) | **High** (US) |
+
+- **FFP2 or FFP3?** The volcanic sources say FFP2 or its equivalent. With much crystalline silica the employer's risk assessment
+  may ask for FFP3; no German text on volcanic ash was found. **Medium**
+- **A damp cloth** does not filter better: the newer IVHHN text says so, an older IVHHN guide says the opposite. Use the newer. **Medium**
+- **Mask under the arc face shield.** A dust mask or goggles never replace the face shield. There is no arc test standard for dust
+  masks. NFPA 70E 130.7(C)(12), Exception 2, permits PPE that is not arc-rated against a second hazard, such as airborne contaminants, if the
+  risk assessment finds the arc protection adequate (quoted by e-Hazard, read; the standard itself not opened). No German or European rule was found. So: only what the
+  employer has approved for this use. **Medium**
+- **Detectors, sticks, covers, gloves with ash:** no test was found. Dry ash does not conduct, but it holds moisture, scratches
+  and hides damage; a film of damp ash on a stick is a leakage path. So wipe, inspect, and keep them in the bag until needed. While ash falls
+  they do not stay clean. **Medium** (derived)
+- **Visibility:** the rule of EN 50110-1 6.1.3 applies as in fog: no work where the live parts and the team cannot be seen. **High**
+
+### Volcanic ash: stopping, cleaning and starting again (C02, C03, C05, C07, C08, C09, C12)
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Work is restricted in adverse conditions. Ash is not in the list of examples (lightning, heavy rain, fog, high winds), but the list is open | All work on installations | EN 50110-1:2013 6.1.3 (read, see *General rule for bad weather*) | **High** (rule) / **Medium** (applied to ash) |
+| "Be aware of increased electrocution hazard if ash covers the ground. **Isolate and earth energized equipment before entering site.**" | Power plants after an ash fall | USGS poster for power plants 2020 (read) | **High** (that it says so). **The strictest rule found**; for walking the marked route in a light, dry fall the maintainer decided otherwise on 2026-12-29 (docs/weather.md) |
+| Cleaning **switched off**: all equipment dead and earthed; by hand, also under the sheds, then high pressure; dry everything before switching on | Substations | USGS *Response Plan*, adapted from IEEE 957-2005 (read; IEEE 957 not read) | **High** |
+| Cleaning **live** is possible with a method of its own: compressed air up to 210 kPa, insulated sticks with brush or cloth, water jet | Trained crews | Same | **High** |
+| In Germany, hosing down outdoor insulators counts as **live working**, and cleaning of 1 to 36 kV installations is named too | Trained crews with the employer's order | DGUV Regel 103-011 (2006), lists (read) | **High** |
+| Wash from the bottom up, with deionised water if possible. Clean-up water on ash-covered insulators has itself caused a flashover | Ruapehu, New Zealand, 1996 | USGS *Removal from Insulators*, *Historical Examples* (read) | **High** |
+| Remove ash early, while it is dry: once damp it cements. Cleaning has started at **1 mm**; wherever substations were cleaned, flashover was avoided | | USGS *Adherence*, *Substations* (read) | **High** |
+| Wind stirs ash up again for days to weeks: keep inspecting | | INMR, posters (read) | **High** |
+
+- **Who decides:** the person responsible for the installation stops the work; whoever does the work stops when it is no
+  longer safe (see *General rule for bad weather*). The operator decides on cleaning live, or a planned outage. **High**
+- **What waits while ash falls:** ladders, opening panels, work at open terminals, anything that needs clean insulating tools. Closed doors stay
+  closed. **What waits for longer:** everything near ash-covered live insulators as soon as it gets damp. **Medium** (derived)
+- **Before starting again** (derived from EN 50110-1 6.3.7 and the rows above): no more ash falling and good visibility; ground and ladder clean; insulators
+  inspected and, if needed, cleaned and dry; tools wiped, inspected, detector tested; panels free of ash before opening;
+  authorisation given again, and absence of voltage verified again unless the place is still earthed. **Medium**
+- **Before switching on:** insulators and contacts clean and dry, fans and filters free, tools and earthing removed. **Medium** (derived)
+
+### Volcanic ash and thermography (C06, C12)
+
+- **In the air:** dust absorbs and scatters infrared and adds its own radiation (review of 2025, dust section read, industrial
+  dust). No limit for ash was found. Over a few metres in a light fall the error is probably small. **Medium** (effect) / **Low** (size)
+- **On the parts:** the camera reads the surface of the ash, not the metal. A thin mineral layer probably looks dull and even
+  (high emissivity), so shiny parts show up better, and a thick one insulates. No measurement found. **Low**
+- Compare the same point on the three phases, as always; unequal ash falsifies the comparison. **Low** (derived)
+- **Noise:** damp ash causes corona and crackling (Kawabata), so in ash the noise is no proof of a loose joint. **High**
+- **Window and lens:** ash scratches. Blow or brush it off, never rub. **Medium** (derived from its hardness)
+
+### Volcanic ash: rescue, fire and alarms (C01, C10, C11, E01, E02, E03, E04)
+
+- **Open cabinet:** ash that gets in is one more reason to stop and report at once. **Medium** (derived)
+- **Rescue:** no source on ash. The order stays the same; the ground is slippery. Dry ash does not make a dry wooden object
+  conduct, a damp one is unreliable as always. **Medium** (derived)
+- **Fire:** fighting the fire stays the same. Smoke is dark, rises and comes from one place; ash falls everywhere. **Low** (judgement)
+- **Transformer alarm:** ash on radiators, fans and filters is a plausible second reason beside the load. **Medium**
+- **Earth fault trip:** an ash-covered insulator is a likely cause in damp weather, never a known one: no reclosing on a guess. **Medium** (derived)
+- **SF6 alarm:** room ventilation still has the priority; it draws in ash, so filters are checked afterwards. **Low** (judgement)
+
+### Volcanic ash: lightning in the ash column (C02, C03, C05, C07, C08, C09, C12)
+
+- Lightning is common in ash columns, mostly near the vent. In the drifting plume it can strike far away: over **100 km** downwind at Calbuco, 2015
+  (Van Eaton et al. 2020, read, citing a paper of 2016). Electrically it is like that of a thunderstorm (same source). **High**
+- So the distance of the volcano says nothing about safety below the plume. The rule of *Thunderstorm* applies unchanged: lightning seen
+  or thunder heard means stop. No special rule for ash was found. **Medium** (applied)
+
+### Volcanic ash: what a light fall looks like
+
+| Property | Value for the picture | Basis | Confidence |
+|---|---|---|---|
+| Sky | Hazy and "dusty", sometimes **pale yellow**, grey where it is denser; no blue | USGS *During ash fall* (read) | **High** |
+| Light | Dimmed, soft or no shadows, the sun at most a pale disc. Complete darkness belongs to heavy falls | Same; details estimated | **Medium** |
+| Particles | Under 2 mm, from talcum-like powder to grit; angular; they fall straight and do not melt or float like snowflakes | IVHHN, USGS (read); movement estimated | **High** / **Low** |
+| Colour | Light grey to black. In the game: light grey with a slight warm tint, matt, lighter than the gravel (99 86 62) and darker than snow; measured on the screen 155 146 130 | IVHHN (read); choice | **High** (range) |
+| Deposit | **Under 1 mm**: a grey film on flat surfaces, sheds and the tops of housings, little on upright ones. From about 1 mm road markings disappear, some earlier | USGS *Roads* (read) | **High** |
+| Growth during a run | None visible. At 100 g/m² an hour, half an hour gives about 0.05 mm (at 1000 kg/m³) | Our arithmetic, rate assumed | **Low** |
+| Visibility | About **1 km** in a light fall 140 km from Ruapehu, 1996; **30 to 50 m** in stirred-up fine ash 235 km from Cordón Caulle, 2011. A 20 m site stays in view in both | HVAC poster (read) | **High** (cases) |
+| Volcano | With 1 km of visibility it is **hidden or only a shadow** while ash falls; a clear outline is artistic licence. The game shows the eruption through the haze, so that players see where the ash comes from (maintainer). No lava, no glow near the site | Derived; choice | **Medium** |
+| Sound | Unusual quiet; perhaps a smell of sulphur | USGS (read) | **High** |
+| Air temperature | Not special: ash is cool at a distance. Suggested 15 °C, load rise × 1, sky only about 10 K below the air | IVHHN (read, cool); values estimated | **Low** (values) |
+
 ## Values used in the game
 
 - **24 kV:** fail at **0.22 m** (DL). Warn at **1.5 m** (conservative; EN 50110-1 DV 1.22 m). Visitors and
@@ -936,3 +1372,99 @@ gloves for handling; safety footwear.
   (05/2016): <https://publikationen.dguv.de/widgets/pdf/download/article/3110>
 - OSHA eTool *Evacuation Plans and Procedures – Portable Extinguishers – Use* (PASS, re-ignition, CO2 horn):
   <https://www.osha.gov/etools/evacuation-plans-procedures/emergency-standards/portable-extinguishers/use>
+- EN 50110-1:2013 (full text of 6.1.1, 6.1.3, 6.2.4.1, 6.3.7 and B.3 read in a public copy; replaced by the 2023 edition,
+  whose table of contents keeps 6.1.3 and B.3):
+  <https://aqtse.pt/wp-content/uploads/2020/11/Norma-Europeia-EN-50110-1_2013-2.pdf>
+- BG ETEM, *DIN VDE 0105-100: Gegenüberstellung der Fassungen Oktober 2009 und Oktober 2015* (weather clauses as headings
+  only): <https://medien.bgetem.de/medienportal/artikel/TTAzNA--/@@download/download>
+- DGUV Regel 103-011 *Arbeiten unter Spannung* (01/2006; not checked for a newer edition):
+  <https://medien.bgetem.de/medienportal/artikel/MTAzLTAxMQ--/@@download/download>
+- ASR A5.1 *Arbeitsplätze in nicht allseits umschlossenen Arbeitsstätten und Arbeitsplätze im Freien* (08/2025), 3.7, 6 and
+  8 read: <https://gewerbeaufsicht.baden-wuerttemberg.de/documents/20121/59845/5_A5_01.pdf>
+- DGUV FBVW-506 *Hilfestellung zu den ASTA-Empfehlungen zu Hitze und Kälte* (06/2026):
+  <https://publikationen.dguv.de/widgets/pdf/download/article/5255>
+- OSHA/NOAA FS-3863 *Lightning Safety When Working Outdoors* (05/2016):
+  <https://www.weather.gov/media/owlie/OSHA_FS-3863_Lightning_Safety_05-2016.pdf>; VDE, lightning protection outdoors:
+  <https://www.vde.com/de/blitzschutz/ueber-uns/interessantes-aus-dem-abb/empfehlungen-bestaetigt>
+- SSEN *Distribution Operational Safety Rules* 2022, 4.5.7 and 5.10.9:
+  <https://ssen.co.uk/globalassets/safety/s1/pr-net-osm-006-ssen-distribution-operational-safety-rules---operational-safety-manual---section-1.1-rev1.00-public-branded.pdf>;
+  Endeavour Energy *Electrical Safety Rules* (10/2024), 6.34.1:
+  <https://edge.sitecorecloud.io/endeavouren152b-endeavouren7772-production9ea5-b88d/media/Endeavour-Energy/Publications/PDFs/Endeavour_Energy_Electrical-Safety-Rules_Oct-2024.pdf>
+- OSHA 29 CFR 1910.269(q)(3)(vi) Note, 2020 print:
+  <https://www.govinfo.gov/content/pkg/CFR-2020-title29-vol5/pdf/CFR-2020-title29-vol5-sec1910-269.pdf>; letter of
+  2010-05-18 on heat stress and PPE: <https://www.osha.gov/laws-regs/standardinterpretations/2010-05-18>; *Flash hazards*:
+  <https://www.osha.gov/electrical/flash-hazards>
+- DGUV Information 203-001 (marks on voltage detectors): <https://publikationen.dguv.de/widgets/pdf/download/article/284>;
+  DGUV Information 203-002 (2012): <https://publikationen.dguv.de/widgets/pdf/download/article/313>
+- IEC 61243-1:2021, preview: <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec61243-1%7Bed3.0%7Db.pdf>;
+  IEC 61243-3:2014, preview: <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec61243-3%7Bed3.0%7Db.pdf>;
+  IEC 60903:2014, preview:
+  <https://cdn.standards.iteh.ai/samples/19501/c8106d615d7d45728c25ba359f4377bc/IEC-60903-2014.pdf>
+- DEHN, manual no. 1772 for insulating sticks ISN … STK:
+  <https://media.voltimum.com/assets/catalogue/ch/dehn/3/0/3015590.pdf>
+- FLIR i5 user manual 17.6.1 and 17.6.2 (wind, rain and snow):
+  <https://www.manualslib.com/manual/972353/Flir-Flir-I5.html?page=123> and page 124
+- Schneider Electric FAQ FA133122 (ambient temperature of transformers): <https://www.se.com/uk/en/faqs/FA133122>
+- IS/IEC 62271-1:2007 (identical to IEC 62271-1:2007, replaced by the 2017 edition; 2.1.2, 6.2 and Tables 1a and 3 read):
+  <https://law.resource.org/pub/in/bis/S05/is.iec.62271.1.2007.pdf>
+- ABB, *Guidelines to the construction of a low-voltage assembly complying with the Standards IEC 61439 Part 1 and Part 2*,
+  Table 7.1: <https://library.e.abb.com/public/851c5f31e1c142e89adc271788b45bbb/1SDC007110G0203.pdf>
+- A. Abdali et al., thermal analysis of a 500 kVA distribution transformer, validated with fibre-optic sensors and
+  thermography, *Int. J. Electrical Power and Energy Systems* 153 (2023) 109346:
+  <https://vbn.aau.dk/ws/files/552064697/1-s2.0-S0142061523004039-main.pdf>
+- Testo, *Pocket Guide Thermography* (sections 2.1, 2.2, *Measurements on glass*, *Measurements on metal*, 3.2):
+  <https://static-int.testo.com/media/1d/b7/21fc65abbea1/Pocket-Guide-Thermography-EN.pdf>; FLIR manual with emissivity
+  tables: <https://docs.rs-online.com/8512/A700000009060822.pdf>
+- FLIR, *Can Thermal Imaging See Through Walls?*:
+  <https://www.flir.com/discover/home-outdoor/can-thermal-imaging-see-through-walls/>, and *… Through Fog and Rain?*:
+  <https://www.flir.com/discover/rd-science/can-thermal-imaging-see-through-fog-and-rain/> (summaries read)
+- Fluke, *What causes a transformer to overheat?*:
+  <https://www.fluke.com/en-us/learn/blog/thermal-imaging/transformer-infrared-inspection>; *Using thermal imaging cameras
+  for electrical inspections*: <https://www.fluke.com/en-us/learn/blog/thermal-imaging/electrical-systems>; *How to
+  diagnose high-voltage surge arresters* (extract):
+  <https://fluke.com/en/learn/blog/power-quality/diagnose-high-voltage-surge-arresters>
+- COMSOL conference paper on the temperature of a 2500 mm² XLPE cable: <https://ws-bos.comsol.com/paper/download/45531/Sun.pdf>
+- B. McCaffrey, *Purely Buoyant Diffusion Flames*, NBSIR 79-1910:
+  <https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nbsir79-1910.pdf>; NUREG/CR-4527 Vol. 2 (extract):
+  <https://www.nrc.gov/reading-rm/doc-collections/nuregs/contract/cr4527/vol2/>
+- University of New South Wales, *Thermal radiation and how clothes work*:
+  <https://animations.physics.unsw.edu.au/jw/thermal-radiation.htm>
+- Dzyuban et al., surface temperatures at bus stops in Phoenix: <https://pmc.ncbi.nlm.nih.gov/articles/PMC8807448/>;
+  sun on enclosures, web article naming IEEE C37.24:
+  <https://industrialmonitordirect.com/blogs/knowledgebase/outdoor-switchgear-solar-temperature-rise-ieee-c3724-calculation>
+- Wet tests and pollution, previews: IEC 60060-1:2025
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec60060-1%7Bed4.0%7Db.pdf>, IEC 60168
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec60168%7Bed4.2%7Db.pdf>, IEC 60383-1:2023
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec60383-1%7Bed5.0%7Db.pdf>, IEC 60137:2017
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec60137%7Bed7.0%7Db.pdf>, IEC TS 60815-1:2025
+  <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iects60815-1%7Bed2.0%7Den.pdf>
+- S. Taheri, doctoral thesis on flashover of ice-covered station insulators (2013):
+  <https://constellation.uqac.ca/2786/1/030620915.pdf>
+- Excerpts only, for weather: ASTM E1934-99a, IEC 60903 use guidance on a vendor page
+  (<https://www.powerandcables.com/iec60903-gloves/>), pollution flashover (course notes and papers), ice shedding
+  (Hubbell). Cited, not read: DIN VDE 0682-552, IEC 60815-1, IEC 60832-1, IEC 60855-1
+- Volcanic ash, USGS (<https://volcanoes.usgs.gov/volcanic_ash/>): pages `insulator_flashover.html`, `conductivity.html`, `adherence.html`,
+  `ash_removal_from_insulators.html`, `response_plan_power.html`, `substations_switchyards.html`, `transmission_distribution.html`,
+  `historical_examples_power.html`, `equipment_communications.html`, `density_hardness.html`, `roads_highways.html`, `during_ash_fall.html`,
+  `protecting_against_ash.html` (IVHHN text on masks)
+- Volcanic ash posters (2020), power transmission and distribution:
+  <https://volcanoes.usgs.gov/vsc/file_mngr/file-251/Power-Transmission.pdf>; power plants:
+  <https://volcanoes.usgs.gov/vsc/file_mngr/file-250/Power-Plant.pdf>; generators and HVAC:
+  <https://volcanoes.usgs.gov/vsc/file_mngr/file-249/HVAC.pdf>; GNS Science, *Advice for Power Transmission and Distribution System Operators* (2013):
+  <https://www.gns.cri.nz/assets/Our-Science/Subfiles/Natural-Hazards-and-Risks/Subfiles/Volcanoes/Ash-Impact-Posters/Advice_for_Power_Systems_Operators.pdf>
+- J. Wardman, I. Gutman, *Effect of Volcanic Ash on Outdoor Insulators*, INMR: <https://www.inmr.com/?p=50506>
+- M. Nagai, S. Nakada, impact of ash from the 2016 Aso eruption on the electric infrastructure, *J. Disaster Research* 17 (2022) 829-838:
+  <https://www.jstage.jst.go.jp/article/jdr/17/5/17_829/_article/-char/en>
+- Preprint on tephra and electricity in Japan (2026), sections on Shinmoedake and Aso:
+  <https://egusphere.copernicus.org/preprints/2026/egusphere-2026-5468/egusphere-2026-5468.pdf>
+- S. Kawabata et al., influence of Sakurajima ash on distribution lines, Kagoshima University (1994, Japanese):
+  <https://ir.kagoshima-u.ac.jp/record/4627/files/AN00040363_v36_p65-71.pdf>
+- IVHHN, *Health impacts of volcanic ash*: <https://www.ivhhn.org/information/health-impacts-volcanic-ash>; briefing note on clean-up (2021):
+  <https://paho.org/sites/default/files/2021-04/IVHHN%20briefing%20note%20clean-up%20health%20and%20safety_FINAL.pdf>
+- OSHA 29 CFR 1910.137: <https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.137>; e-Hazard on respirators and arc flash (2020):
+  <https://e-hazard.com/can-i-wear-an-n95-or-other-respirator-in-an-arc-flash-exposure>
+- A. Van Eaton et al., lightning at Bogoslof, *Bull. Volcanology* 82 (2020) 24: <https://par.nsf.gov/servlets/purl/10171500>; review of interference in
+  infrared thermography (2025): <https://arxiv.org/pdf/2502.17525>
+- DGUV Regel 103-011 (2006), copy read for the lists of live work: <https://publikationen.dguv.de/widgets/pdf/download/article/999>
+- Not opened, for volcanic ash (abstract or citation only): Wardman et al. 2012 (doi 10.1007/s00445-012-0664-3) and 2014 (doi
+  10.1109/TDEI.2014.6832265), Magill et al. 2013 (doi 10.5047/eps.2013.05.010), Blake et al. 2018 (doi 10.1007/s11069-018-3205-3), IEEE 957, IEC TS 60815

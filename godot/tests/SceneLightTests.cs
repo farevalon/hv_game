@@ -188,13 +188,119 @@ public class SceneLightTests
     }
 
     /// <summary>
+    /// A surface in the weather <paramref name="look"/> (T-434): in the light of its sun, with the wet or snowy ground of
+    /// <c>WeatherGround</c>'s shader away from puddles and patches.
+    /// </summary>
+    private static double[] Shown(string name, WeatherLook look, GroundKind? kind = null, bool snowed = false, bool sunlit = true,
+        (double R, double G, double B)? ashColour = null)
+    {
+        var s = Surfaces.Concat(Land).Cast<object[]>().Single(x => (string)x[0] == name);
+        var (tint, roughness, texel, specular) = ((double[])s[2], (double)s[4], ((uint[])s[1])[1], SceneLight.Specular);
+        if (kind is { } k)
+        {
+            var cover = GroundCover.On(look, k);
+            tint = Times(tint, cover.Tint, 1 - 0.44 * cover.Wet);
+            roughness += (0.42 - roughness) * 0.8 * cover.Wet;
+            specular += (0.36 - specular) * 0.5 * cover.Wet;
+            var film = cover.Ash * GroundCover.AshHides * 0.93; // the film's mean over its patches
+            var (r, g, b) = InThePicture(ashColour ?? GroundCover.AshColour);
+            var own = SceneLight.Linear(texel);
+            tint = new[] { tint[0] + (r / own.R - tint[0]) * film, tint[1] + (g / own.G - tint[1]) * film, tint[2] + (b / own.B - tint[2]) * film };
+            roughness += (0.95 - roughness) * film;
+        }
+        if (snowed)
+        {
+            var (r, g, b) = InThePicture(GroundCover.SnowColour);
+            (tint, texel, roughness) = (new[] { r, g, b }, 0xffffff, 0.9);
+        }
+        var (shade, sun) = Light(texel, tint, (double)s[3], roughness, ((double, double, double))s[5], ((double, double, double))s[6],
+            new Lighting(look.SunStrength, SceneLight.SkyShare, look.Fill, specular), look);
+        return !sunlit ? Godot(shade, null) : look.Shadows ? Godot(shade, Scaled(sun, SceneLight.SunShare)) : Ideal(shade, sun);
+    }
+
+    /// <summary>
+    /// The colour of snow or ash as the picture shows it. Measured on a real GPU (T-456): a colour written into the shaders of the ground and the film
+    /// looks as if it had been given as sRGB, while the textured ground beside it is as this model says. Why is not known, so this is a calibration.
+    /// </summary>
+    private static (double R, double G, double B) InThePicture((double R, double G, double B) c) => (Decode(c.R), Decode(c.G), Decode(c.B));
+
+    /// <summary>The pictures of thick snow and of the ash at 0.38 (medium quality, 2026-12-29): ash 83 76 64 beside gravel 99 85 61.</summary>
+    [Test]
+    public void TheModelPredictsTheMeasuredAsh()
+    {
+        var look = WeatherLook.Of("volcanic_ash");
+        var bare = Grey(Shown("gravel", look with { Ash = 0 }, GroundKind.Gravel));
+        var ash = Grey(Shown("gravel", look with { Ash = 0.74 / GroundCover.AshHides }, GroundKind.Gravel, ashColour: (0.38, 0.385, 0.39)));
+        Assert.That(ash / bare, Is.EqualTo(Grey(new double[] { 83, 76, 64 }) / Grey(new double[] { 99, 85, 61 })).Within(0.09));
+        Assert.That(Shown("gravel", WeatherLook.Of("snow"), GroundKind.Gravel, true), Is.EqualTo(new double[] { 150, 162, 175 }).Within(12.0), "and the snow's");
+    }
+
+    private static double Grey(double[] c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
+    /// <summary>Every weather is lit so that equipment can be told apart: not lost in the dark, not burnt out, in sun and shade.</summary>
+    [Test]
+    public void EquipmentStaysReadableInEveryWeather([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id)
+    {
+        var look = WeatherLook.Of(id);
+        foreach (var name in new[] { "housing, front", "housing, side", "galvanised steel", "transformer, front", "transformer, side", "slab" })
+        {
+            var (lit, dark) = (Shown(name, look), Shown(name, look, sunlit: false));
+            TestContext.Out.WriteLine($"{id}, {name}: {string.Join(" ", lit)}, shade {string.Join(" ", dark)}");
+            Assert.That(lit.Max(), Is.InRange(38, 235), name);
+            Assert.That(dark.Max(), Is.GreaterThan(22), name);
+        }
+    }
+
+    /// <summary>At first sight: the ground of the weathers has clearly different colours.</summary>
+    [Test]
+    public void TheGroundTellsTheWeather()
+    {
+        double[] Gravel(string id, bool snowed = false) => Shown("gravel", WeatherLook.Of(id), GroundKind.Gravel, snowed);
+        double[] Grass(string id) => Shown("grass", WeatherLook.Of(id), GroundKind.Grass);
+        foreach (var id in WeatherLook.Ids)
+        {
+            TestContext.Out.WriteLine($"{id}: gravel {string.Join(" ", Gravel(id))}, snowed {string.Join(" ", Gravel(id, true))}, grass {string.Join(" ", Grass(id))}");
+        }
+        var normal = Grey(Gravel("normal"));
+        Assert.That(Grey(Gravel("heavy_rain")), Is.LessThan(0.72 * normal), "wet and under dark clouds");
+        Assert.That(Grey(Gravel("thunderstorm")), Is.LessThan(0.92 * normal), "wet");
+        Assert.That(Grey(Gravel("snow", true)), Is.InRange(1.1 * normal, 238), "white, but not burnt out");
+        Assert.That(Grey(Gravel("snow", true)) - Grey(Gravel("snow")), Is.GreaterThan(30), "patches show");
+        var ash = Gravel("volcanic_ash");
+        var bare = Shown("gravel", WeatherLook.Of("volcanic_ash") with { Ash = 0 }, GroundKind.Gravel);
+        TestContext.Out.WriteLine($"without the film: gravel {string.Join(" ", bare)}");
+        Assert.That(Grey(ash), Is.InRange(1.3 * Grey(bare), 0.98 * Grey(Gravel("snow", true))), "lighter than the bare gravel beside it, darker than snow");
+        Assert.That(ash[0] - ash[2], Is.InRange(0, 25), "clearly gray, a little brown in the yellow light");
+        Assert.That(bare[0] - bare[2], Is.GreaterThan(ash[0] - ash[2] + 10), "grayer than the gravel");
+        var (hot, dry) = (Gravel("extreme_heat"), Grass("extreme_heat"));
+        Assert.That(Grey(hot), Is.InRange(1.08 * normal, 235));
+        Assert.That(dry[0] - dry[1], Is.GreaterThan(5), "straw, no longer green");
+    }
+
+    /// <summary>
+    /// Nobody takes the ash for snow (T-456), in the colours the screen shows: snow is bluish and brighter, ash warm and darker, where both lie
+    /// thick, and the sky differs in the same way. Pictures from the graphics card (2026-12-29): ash 155 146 130, snow bluish white.
+    /// </summary>
+    [Test]
+    public void AshIsNotTakenForSnow()
+    {
+        var (ash, snow) = (Shown("gravel", WeatherLook.Of("volcanic_ash"), GroundKind.Gravel), Shown("gravel", WeatherLook.Of("snow"), GroundKind.Gravel, true));
+        TestContext.Out.WriteLine($"ash {string.Join(" ", ash)}, snow {string.Join(" ", snow)}");
+        Assert.That(ash[0] - ash[2], Is.GreaterThan(5), "ash is warm");
+        Assert.That(snow[2] - snow[0], Is.GreaterThan(10), "snow is bluish");
+        Assert.That(Grey(snow) - Grey(ash), Is.GreaterThan(8), "snow is brighter");
+        var (dusty, wintry) = (SkyImage.Light(SkyImage.Direction(0.3, 0.4), WeatherLook.Of("volcanic_ash")), SkyImage.Light(SkyImage.Direction(0.3, 0.4), WeatherLook.Of("snow")));
+        Assert.That(dusty.B / dusty.R, Is.LessThan(0.9 * wintry.B / wintry.R), "a yellower sky");
+    }
+
+    /// <summary>
     /// scene.glsl: ambient light and the sky's reflection (Lazarov's approximation, blurred like the ambient light), and the
     /// sun's diffuse light and highlight (GGX), all in linear light.
     /// </summary>
     private static double Rough(Surface surface) => HvGame.World.Surfaces.Roughness(surface);
 
     private static (double[] Shade, double[] Sun) Light(uint texel, double[] tint, double diffuse, double roughness,
-        (double X, double Y, double Z) n, (double X, double Y, double Z) v, Lighting light)
+        (double X, double Y, double Z) n, (double X, double Y, double Z) v, Lighting light, WeatherLook? weather = null)
     {
         static double Dot((double X, double Y, double Z) a, (double X, double Y, double Z) b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
         static (double, double, double) Unit(double x, double y, double z)
@@ -206,12 +312,12 @@ public class SceneLightTests
         var albedo = tint.Zip(Rgb(SceneLight.Linear(texel)), (a, b) => a * b).ToArray();
         var metal = 1 - diffuse;
         var f0 = albedo.Select(a => diffuse * 0.16 * light.Specular * light.Specular + metal * a).ToArray();
-        var ambient = Rgb(SkyImage.Ambient(n)).Zip(Rgb(light.Fill), (sky, fill) => fill + (sky - fill) * light.SkyShare).ToArray();
+        var ambient = Rgb(SkyImage.Ambient(n, weather)).Zip(Rgb(light.Fill), (sky, fill) => fill + (sky - fill) * light.SkyShare).ToArray();
 
         var (nv, k) = (Dot(n, v), roughness * roughness);
         double Reflected(double normal, double view) => (2 * nv * normal - view) * (1 - k) + k * normal;
         var r = Unit(Reflected(n.X, v.X), Reflected(n.Y, v.Y), Reflected(n.Z, v.Z));
-        var sky = Rgb(SkyImage.Ambient(r));
+        var sky = Rgb(SkyImage.Ambient(r, weather));
         var (x, y, z, w) = (1 - roughness, 0.0425 - 0.0275 * roughness, 1.04 - 0.572 * roughness, 0.022 * roughness - 0.04);
         var a004 = Math.Min(x * x, Math.Pow(2, -9.28 * nv)) * x + y;
         var (ex, ey) = (-1.04 * a004 + z, 1.04 * a004 + w);
@@ -223,7 +329,7 @@ public class SceneLightTests
         var (nl, nh, lh) = (Dot(n, l), Dot(n, h), Dot(l, h));
         var q = k / (1 - nh * nh + nh * k * nh * k);
         var specular = nl * q * q * 0.5 / ((1 - k) * 2 * nl * nv + k * (nl + nv)); // D × G × π
-        var sun = Rgb(SceneLight.Linear(SceneLight.Sun)).Select((c, i) => c * light.Sun
+        var sun = Rgb(SceneLight.Linear((weather ?? WeatherLook.Normal).Sun)).Select((c, i) => c * light.Sun
             * (albedo[i] * diffuse * nl + specular * (f0[i] + (Math.Clamp(50 * f0[1], 0, 1) - f0[i]) * Math.Pow(1 - lh, 5)))).ToArray();
         return (shade, sun);
     }

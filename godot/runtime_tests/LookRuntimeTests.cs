@@ -150,6 +150,12 @@ namespace HvGame.RuntimeTests
             AssertThat(Now()!.Count).IsGreater(20);
             for (var i = 0; i < 600 && Now() != null; i++)
             {
+                foreach (var one in RuntimeWorld.All<GeometryInstance3D>(Now()!)) // T-456: sparks that turn to the camera ignore the scale, and once were a white ball
+                {
+                    var mesh = one is MultiMeshInstance3D many ? many.Multimesh.Mesh : ((MeshInstance3D)one).Mesh;
+                    AssertThat((double)((QuadMesh)mesh).Size.X).IsLess(0.001);
+                    AssertThat((double)one.Scale.X).IsLess(0.001);
+                }
                 await RuntimeWorld.PhysicsFrames(1);
             }
             AssertThat(Now()).IsNull();

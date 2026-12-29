@@ -1,5 +1,8 @@
 """The case pool is valid, and the schema rejects broken content with readable errors."""
 
+import json
+import re
+
 import pytest
 
 from hv_game.cases.loader import load_pool, pool_to_json
@@ -310,3 +313,104 @@ def test_invalid_pass_mark_is_rejected(raw_pool, write_pool, value):
 def test_pass_mark_bounds_are_inclusive(raw_pool, write_pool, value):
     raw_pool["pass_percent"] = value
     assert load_pool(write_pool(raw_pool)).pass_percent == value
+
+
+WEATHER_CASES = {  # docs/weather.md, "What would teach something wrong": the stations marked wrong, and PPE in the heat
+    "heavy_rain": ["C02", "C03", "C05", "C07", "C08", "C09", "C12"],
+    "snow": ["C02", "C03", "C05", "C07", "C08", "C09"],
+    "extreme_heat": ["C02", "C04", "C05", "C07", "C09"],
+    "volcanic_ash": ["C02", "C03", "C05", "C07", "C08", "C09"],
+}
+
+
+def test_weather_asks_where_the_work_must_wait(pool):
+    asked = {w.id: sorted(i for q in w.questions for i in q.cases) for w in pool.weather if w.questions}
+    assert asked == WEATHER_CASES
+    by_id = {w.id: w for w in pool.weather}
+    assert list(by_id) == ["normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow", "volcanic_ash"]
+    assert {w.id for w in pool.weather if w.stop_text} == {"heavy_rain", "snow", "volcanic_ash"}
+    assert {w.id for w in pool.weather if w.wet} == {"heavy_rain", "thunderstorm", "snow"}
+    assert {w.id: w.questions_per_run for w in pool.weather if w.questions_per_run} == {"extreme_heat": 1}
+    assert [w.id for w in pool.weather if w.storm] == ["thunderstorm"]
+
+
+def test_no_advice_repeats_its_label_and_each_starts_with_a_short_sentence(pool):
+    for weather in pool.weather:
+        for advice in [weather.advice, *(c.advice for c in weather.cases.values() if c.advice)]:
+            assert not advice.lower().startswith(weather.label.lower()), advice
+            first = re.split(r"(?<=[.!?]) ", advice)[0]
+            assert len(first) <= 100, first
+
+
+def test_the_eruption_stays_far_away_and_its_ash_is_dry(pool):
+    """docs/safety-basis.md, Volcanic ash: dry ash does not conduct, damp ash does; no lightning, no lava."""
+    ash = next(w for w in pool.weather if w.id == "volcanic_ash")
+    assert "eruption" in ash.label and "ash" in ash.label and ":" not in ash.label  # shown as "Weather: <label>"
+    assert "far away" in ash.advice and not ash.wet and ash.storm is None
+    texts = json.dumps(ash.model_dump(), ensure_ascii=False).lower()
+    assert not re.search(r"lava|lightning|stones", texts)
+    assert "damp ash can conduct" in texts and "clean outdoor insulators keep insulating in rain" in texts
+
+
+def test_the_storm_says_when_to_stop_and_when_to_go_on(pool):
+    """docs/safety-basis.md, Thunderstorm (ASR A5.1): stop at the first thunder, wait 30 minutes after the last."""
+    weather = next(w for w in pool.weather if w.storm)
+    storm = weather.storm
+    assert "hear thunder" in weather.advice and "far away" in weather.advice
+    assert storm.not_before == ["C10", "C11"]
+    assert "30 minutes" in storm.over_text and "30 minutes after the last thunder" in storm.passed_advice
+    # what the player reads before the question gives none of its answers away
+    before = [weather.advice, storm.warn_text, storm.go_text, storm.work_text, storm.later_text]
+    assert not any("30" in text or "earth" in text for text in [*before, storm.canopy_text])
+    assert [q.step.id for q in storm.questions] == ["storm-earthed", "storm-restart", "storm-shelter"]
+    assert all(q.sources[0] == "docs/safety-basis.md § Thunderstorm" and len(q.sources) > 1 for q in storm.questions)
+    assert pool.layout.shelter.box.max.y == 2.0
+
+
+def test_pool_without_weather_is_valid(raw_pool, write_pool):
+    del raw_pool["weather"]
+    assert load_pool(write_pool(raw_pool)).weather == []
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda w: w[1].update(id="normal"), "duplicate weather ids"),
+        (lambda w: w[0].update(weight=0), "greater than or equal to 1"),
+        (lambda w: w[0].update(weight=1.5), "integer"),
+        (lambda w: w[0].update(wind=3), "Extra inputs"),
+        (lambda w: w[2]["questions"][0]["cases"].append("C99"), "unknown case ids C99"),
+        (lambda w: w[2]["questions"][0]["cases"].append("E01"), "unknown case ids E01"),
+        (lambda w: w[2]["questions"][0]["cases"].append("C03"), "duplicate weather heavy_rain question case ids: C03"),
+        (lambda w: w[2]["questions"][0]["step"].update(answer=3), "not an option index"),
+        (lambda w: w[2]["questions"][0]["step"].update(id="c02-load"), "already has the step ids c02-load"),
+        (lambda w: w[2]["questions"][0]["step"].update(id="snow-ladder"), "duplicate weather question"),
+        (lambda w: w[3]["storm"]["not_before"].append("C99"), "unknown case ids C99"),
+        (lambda w: w[3]["storm"].update(questions=[]), "at least 1 item"),
+        (lambda w: w[3]["storm"]["questions"][0]["step"].update(id="heat-ppe"), "duplicate weather question"),
+        (lambda w: w[3]["storm"]["questions"][0]["step"].update(id="c02-load"), "already has the step ids c02-load"),
+        (lambda w: w[3]["storm"]["light"].update(first_delay_s=9), "greater than 10"),
+        (lambda w: w[3]["storm"]["light"].update(first_delay_s=11), "comes nearer first"),
+        (lambda w: w[3]["storm"]["light"]["near"][1].update(flash_s=14), "at least 10 s apart"),
+        (lambda w: w[3]["storm"]["light"]["near"][0].update(thunder_s=5), "after its flash"),
+        (lambda w: w[3]["storm"]["light"]["away"][1].update(thunder_s=30), "comes nearer first"),
+        (lambda w: w[5]["cases"].update(E01={"advice": "x"}), "unknown case ids E01"),
+        (lambda w: w[5]["cases"]["C12"]["steps"].update({"c12-x": {"question": "?"}}), "has no step 'c12-x'"),
+        (lambda w: w[5]["cases"]["C12"]["steps"]["c12-class"].update(done_text="x"), "c12-class has no done_text"),
+        (lambda w: w[5]["cases"]["C12"]["steps"].update({"c12-class": {}}), "give question, done_text or explanation"),
+        (lambda w: w[5]["cases"]["C12"]["steps"]["c12-scan"].update(explanation="x"), "c12-scan has no explanation"),
+    ],
+)
+def test_invalid_weather_is_rejected(raw_pool, write_pool, mutate, message):
+    mutate(raw_pool["weather"])
+    with pytest.raises(ValueError, match=message):
+        load_pool(write_pool(raw_pool))
+
+
+@pytest.mark.parametrize("missing", ["shelter", "canopy"])
+def test_a_storm_needs_a_shelter_and_the_canopy(raw_pool, write_pool, missing):
+    del raw_pool["layout"][missing]
+    with pytest.raises(ValueError, match="needs the layout's shelter and canopy"):
+        load_pool(write_pool(raw_pool))
+    raw_pool["weather"] = [w for w in raw_pool["weather"] if "storm" not in w]
+    load_pool(write_pool(raw_pool))

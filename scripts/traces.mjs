@@ -50,9 +50,10 @@ const web = (name) => import(pathToFileURL(path.join(ROOT, "web", "js", name)).h
 const THREE = await import(THREE_URL);
 const { buildStation, gameFire, gameTargets } = await web("stations.js");
 const { buildBackground } = await web("scene.js");
-const { Game, DEATH_SECONDS, STATION_RADIUS, TOUCH_REACH_M, PUSH_REACH_M, CONTACT_M } = await web("game.js");
+const { Game, DEATH_SECONDS, STATION_RADIUS, TOUCH_REACH_M, PUSH_REACH_M, CONTACT_M, SHELTER_TARGET } = await web("game.js");
 const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
-const { selectRun } = await web("random.js");
+const { selectRun, runWeather, selectStormQuestion } = await web("random.js");
+const { StormLight } = await web("storm.js");
 const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
 const { scadaModel } = await web("scada.js");
 const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder, viewfinderViewFor, viewfinderSpotRadius, VIEWFINDER_ASPECT, VIEWFINDER_CROP } =
@@ -73,8 +74,8 @@ function boxOf(object) {
 
 // ---- the run, set up as main.js does ----------------------------------------------------------------------------------
 /** Build the Game of `seed` (release v2.0 by default, null = the full pool) with main.js's stations, background and
- * approaches. */
-export function setUp(pool, seed, release = RELEASE) {
+ * approaches, and with a `weather` of the pool (T-433) or in free order (T-438); main.js plays without both. */
+export function setUp(pool, seed, release = RELEASE, weather = null, freeOrder = false) {
   const { cases, emergency } = selectRun(pool, seed, release);
   const layout = pool.layout;
   const background = buildBackground(new THREE.Scene(), layout);
@@ -101,6 +102,8 @@ export function setUp(pool, seed, release = RELEASE) {
     stations: stations.map((s, i) => toGameStation(s, approaches[i])),
     emergency,
     emergencyStation: kiosk && toGameStation(kiosk, approachOf(kiosk, layout.emergency_slot)),
+    weather,
+    freeOrder,
   });
   const routeStations = [...stations];
   const slots = cases.map((_, i) => i);
@@ -155,6 +158,9 @@ function state(game) {
     gameOver: game.gameOver,
     timeUp: game.timeUp,
     outages: game.outages,
+    ...(game.weather ? { weatherStopped: game.weatherStopped } : {}),
+    ...(game.freeOrder ? { started: game.started } : {}),
+    ...(game.stormPhase ? { storm: game.stormPhase } : {}),
   };
 }
 
@@ -172,8 +178,8 @@ function views(game, at) {
 
 // ---- the recorder -----------------------------------------------------------------------------------------------
 class Recorder {
-  constructor(pool, seed, scenario, about, withViews, release = RELEASE) {
-    Object.assign(this, setUp(pool, seed, release));
+  constructor(pool, seed, scenario, about, withViews, release = RELEASE, weather = null, freeOrder = false) {
+    Object.assign(this, setUp(pool, seed, release, weather, freeOrder));
     this.release = release;
     this.pool = pool;
     this.seed = seed;
@@ -325,7 +331,13 @@ class Recorder {
         if (near(d, b) && !(d === 0 && b === 0 && h < BODY_RADIUS_M && dy === 0)) return `${name} of ${part.label}`;
       }
     }
-    for (const station of [game.station, game.stations[game.caseIndex + 1]].filter(Boolean)) {
+    if (game.shelter) {
+      if (near(game.targetDistance(game.shelter, x, z), game.shelter.reach_m)) return "the shelter's reach";
+      const { min, max } = this.pool.layout.canopy;
+      if (near(x, min.x) || near(x, max.x) || near(z, min.z) || near(z, max.z)) return "the canopy's edge";
+    }
+    const reach = game.freeOrder || game.stormPhase === "near" ? game.stations : [game.station, game.stations[game.caseIndex + 1]]; // free order: E starts any of them
+    for (const station of reach.filter(Boolean)) {
       if (near(Math.hypot(x - station.approach.x, z - station.approach.z), STATION_RADIUS)) return "the station radius";
     }
     const station = game.station;
@@ -536,6 +548,25 @@ class Recorder {
     }
   }
 
+  /** Free order: go to station `i` (route index) and press E at it; false if it does not become the current one. */
+  startStation(i, hit = this.hit(null, i)) {
+    const game = this.game;
+    const { x, z } = game.stations[i].approach;
+    this.frame(x, z, FRAME_DT, hit);
+    this.e(hit, x, z);
+    return game.started && game.caseIndex === i;
+  }
+
+  /** Free order: play the stations in the given order (route indices) and the emergency when it comes. */
+  playInOrder(order, mistakes = false) {
+    const game = this.game;
+    for (const i of order) {
+      if (!this.startStation(i)) throw new Error(`${this.scenario}: station ${i} did not start`);
+      this.playCase(mistakes);
+      if (!game.finished && game.kase.emergency) this.playCase(mistakes);
+    }
+  }
+
   /** Play the current case to its end and continue (nextCase); with `mistakes`, each step's mistakes first. */
   playCase(mistakes = false) {
     const game = this.game;
@@ -549,6 +580,40 @@ class Recorder {
       }
     }
     if (!game.finished) this.next();
+    if (game.stormPhase === "near" && !this.ownStorm) this.waitOutStorm(mistakes);
+  }
+
+  /** E on the van's side from `d` m in front of its door (body centre). */
+  shelterE(d) {
+    const { box, approach } = this.game.shelter;
+    const hit = { station: null, target: SHELTER_TARGET, label: this.game.shelter.label, info: this.game.shelter.info };
+    this.frame(box.max.x + d, approach.z, FRAME_DT, hit);
+    this.e(hit);
+  }
+
+  /** The thunderstorm: along the goal's path to the van and in, the question, out again. With `mistakes` first E at the next
+   * station (three times), at the kiosk and under its canopy, at the van from too far, and a wrong answer. */
+  waitOutStorm(mistakes = false) {
+    const { game } = this;
+    if (mistakes) {
+      const { x, z } = game.stations[game.caseIndex].approach;
+      const hit = this.hit(null);
+      this.frame(x, z, FRAME_DT, hit);
+      for (let i = 0; i < 3; i++) this.e(hit); // a warning, the charge, no second charge
+      this.x(hit);
+      const kiosk = game.stations[game.emergencyIndex].approach;
+      this.frame(kiosk.x, kiosk.z, FRAME_DT, this.hit("scada", game.emergencyIndex));
+      this.e(this.hit("scada", game.emergencyIndex));
+      for (let i = 0; i < 4; i++) this.frame(4.7, 8.5, 0.75); // under the canopy for 3 s
+      this.shelterE(2);
+    }
+    for (const p of game.stormGoal.path) this.frame(p.x, p.z, 0.5);
+    this.shelterE(0.8);
+    const { answer, options } = game.step;
+    this.frame(); // in the van: nothing moves on
+    this.answer(mistakes ? (answer + 1) % options.length : answer);
+    this.close();
+    this.frame(game.shelter.approach.x, game.shelter.approach.z);
   }
 
   /** Where the body stops when walking straight into the front of live part `live` of the current station: the
@@ -616,6 +681,8 @@ class Recorder {
       scenario: this.scenario,
       seed: this.seed,
       release: this.release,
+      ...(game.weather ? { weather: game.weather.id } : {}),
+      ...(game.freeOrder ? { freeOrder: true } : {}),
       cases: this.cases.map((c) => c.id),
       emergency: this.emergency?.id ?? null,
       emergencyIndex: game.emergencyIndex,
@@ -639,6 +706,8 @@ const EVERY_CASE = ["caseIndex", "lives", "finished", "outages"];
 const VIEW_SCENARIOS = [
   [/^full-marks-seed-[12]$/, EVERY_STEP], [/^tool-switch$/, EVERY_STEP], [/^route-time-out$/, EVERY_STEP], [/^game-over$/, EVERY_STEP],
   [/^mistakes-seed-1$/, EVERY_CASE], [/^full-pool-full-marks-/, EVERY_STEP], [/^full-pool-mistakes-/, EVERY_CASE], [/^death-and-respawn$/, EVERY_CASE], [/^casualty$/, EVERY_STEP], [/^emergency-time-out-/, EVERY_CASE],
+  [/^(weather|storm)-/, [...EVERY_CASE, "weatherStopped", "storm"]],
+  [/^free-order-/, [...EVERY_CASE, "started"]],
 ];
 
 /** Seeds whose v2.0 runs between them play every case and both emergencies: the first seed found for each. */
@@ -676,19 +745,42 @@ function fullPoolSeeds(pool) {
   return seeds.sort((x, y) => x - y);
 }
 
-function record(pool, seed, name, about, play, release = RELEASE) {
-  const rec = new Recorder(pool, seed, name, about, VIEW_SCENARIOS.find(([re]) => re.test(name))?.[1] ?? null, release);
+/** Full-pool seeds that between them play every case with a question, an advice line or a changed text of `weather`
+ * (greedily, as fullPoolSeeds); one seed for a weather without any. */
+function weatherSeeds(pool, weather) {
+  const want = new Set([...weather.questions.flatMap((q) => q.cases), ...Object.keys(weather.cases)]);
+  const seeds = [];
+  while (want.size) {
+    const gain = (seed) => selectRun(pool, seed, null).cases.filter((c) => want.has(c.id)).length;
+    const best = Array.from({ length: 999 }, (_, i) => i + 1).reduce((a, b) => (gain(b) > gain(a) ? b : a));
+    if (!gain(best)) throw new Error(`no full-pool seed plays ${[...want].join(", ")}`);
+    seeds.push(best);
+    for (const c of selectRun(pool, best, null).cases) want.delete(c.id);
+  }
+  return seeds.length ? seeds : [1];
+}
+
+function record(pool, seed, name, about, play, release = RELEASE, weather = null, freeOrder = false) {
+  const rec = new Recorder(pool, seed, name, about, VIEW_SCENARIOS.find(([re]) => re.test(name))?.[1] ?? null, release, weather, freeOrder);
   rec.initialStations = rec.game.stations.map((s, i) => ({ case: rec.game.cases[i].id, slot: rec.slots[i], ...JSON.parse(JSON.stringify(s)) }));
   for (const s of rec.initialStations) for (const part of s.live) delete part.stationIndex;
   play(rec);
   return rec.trace();
 }
 
+/** A run in free order of `seed` in release v2.0, the stations played right in the given order of route indices (for the
+ * Node test that plays every order): the finished Game. */
+export function freeRun(pool, seed, order) {
+  const rec = new Recorder(pool, seed, `free run ${order}`, "", null, RELEASE, null, true);
+  rec.playInOrder(order);
+  return rec.game;
+}
+
 /** Every scenario: name -> trace. */
 export function scenarios(pool) {
   const [a, b] = coveringSeeds(pool);
   const out = {};
-  const add = (name, seed, about, play, release = RELEASE) => (out[name] = record(pool, seed, name, about, play, release));
+  const add = (name, seed, about, play, release = RELEASE, weather = null, freeOrder = false) => (out[name] = record(pool, seed, name, about, play, release, weather, freeOrder));
   const full = (mistakes) => (rec) => {
     while (!rec.game.finished) rec.playCase(mistakes);
   };
@@ -861,6 +953,107 @@ export function scenarios(pool) {
       else rec.playCase(false);
     }
   }, null);
+  // The weather (T-433): each kind as release v2.0 draws it, played right, and in the full pool chosen (not drawn), with
+  // mistakes, for as many seeds as its questions and changed texts need.
+  for (const weather of pool.weather) {
+    const drawn = Array.from({ length: 999 }, (_, i) => i + 1).find((seed) => runWeather(pool, seed) === weather);
+    add(`weather-${weather.id}-seed-${drawn}`, drawn, `The whole route of release v2.0 played right in the weather that the seed draws: ${weather.label}.`, full(false), RELEASE, weather);
+    for (const seed of weatherSeeds(pool, weather)) {
+      add(`weather-${weather.id}-full-pool-seed-${seed}`, seed, `The whole route of the full pool with typical mistakes and wrong weather answers, in a chosen weather: ${weather.label}.`, full(true), null, weather);
+    }
+  }
+  const rain = pool.weather.find((w) => w.wet && w.stop_text);
+  add(`weather-${rain.id}-casualty`, c10Seed, `C10 (full pool) in a chosen weather: ${rain.label}. X on the casualty with the broom, which is wet now; then the route is played right.`, (rec) => {
+    const { game } = rec;
+    while (game.kase.id !== "C10") rec.playCase(false);
+    rec.frame(...xz(rec.approach()));
+    const victim = game.station.live.findIndex((p) => p.victim);
+    const hit = rec.hit(game.station.live[victim].target);
+    const push = rec.nearLive(victim, TOUCH_REACH_M, PUSH_REACH_M);
+    rec.toggle("wooden_broom");
+    rec.holdTool("wooden_broom");
+    rec.frame(push.x, push.z, FRAME_DT, hit);
+    rec.x(hit, push.x, push.z);
+    while (!game.finished) rec.playCase(false);
+  }, null, rain);
+  // The player chooses the order (T-438). Route indices: 0, 1, 3, 4, 5 are the stations 1 to 5, 2 is the kiosk.
+  add(`free-order-seed-${a}`, a, "Free order, release v2.0: the stations 5, 2, 4, 1, 3 played right; the emergency comes after two.", (rec) => rec.playInOrder([5, 1, 4, 0, 3]), RELEASE, null, true);
+  for (const seed of fullPoolSeeds(pool)) {
+    add(`free-order-full-pool-seed-${seed}`, seed, "Free order, the full pool, the stations 4, 1, 5, 3, 2 with typical mistakes.", (rec) => rec.playInOrder([4, 0, 5, 3, 1], true), null, null, true);
+  }
+  add("free-order-choice", b, "Free order: E and X with nothing started, gear for the first step put on before the choice, E away from every station, another station chosen before the first step, a station that is locked once a step is done, an electrocution between two stations, then stations tried during the emergency; the last lives are lost there.", (rec) => {
+    const { game } = rec;
+    rec.frame();
+    rec.e(null); // at the gate, nothing near: how to choose
+    for (const step of game.cases[0].steps) if (step.type === "equip") rec.take(step.items);
+    rec.frame();
+    rec.die(); // back to the gate: no station started yet
+    const near = game.stations[3].approach;
+    rec.frame(near.x, near.z, FRAME_DT, null);
+    rec.x(null);
+    rec.e(null); // nothing aimed at: the nearest station starts
+    rec.startStation(5); // no step done yet: the player may still change
+    rec.startStation(0);
+    while (game.stepIndex === 0) rec.playStep(false);
+    if (game.elevation === 0) rec.startStation(4); // locked now
+    rec.playCase(false);
+    rec.die(); // no station started: back to the one just finished
+    rec.startStation(4);
+    rec.playCase(false);
+    rec.startStation(1); // first the emergency
+    while (!game.finished) rec.die();
+  }, RELEASE, null, true);
+  const heat = pool.weather.find((w) => w.questions_per_run);
+  const hotSeed = Array.from({ length: 999 }, (_, i) => i + 1).find((seed) => runWeather(pool, seed) === heat);
+  add(`free-order-heat-seed-${hotSeed}`, hotSeed, "Free order on a very hot day: the one weather question moves with the player from station to station until one is really started.", (rec) => {
+    for (const i of [0, 1, 3, 4]) rec.startStation(i);
+    rec.playInOrder([5, 0, 1, 4, 3]);
+  }, RELEASE, heat, true);
+  // The active thunderstorm (T-448) where the drawn runs above do not show it: moved to a later gap, and in free order.
+  const storm = pool.weather.find((w) => w.storm);
+  const seeds = Array.from({ length: 999 }, (_, i) => i + 1);
+  const question = (seed) => selectStormQuestion(storm.storm.questions.length, seed);
+  const asked = new Set(Object.values(out).filter((t) => t.weather === storm.id).map((t) => question(t.seed)));
+  const danger = (seed, i) => storm.storm.not_before.includes(selectRun(pool, seed, null).cases[i].id);
+  const newQuestion = (fits) => {
+    const seed = seeds.find((s) => fits(s) && !asked.has(question(s))) ?? seeds.find(fits);
+    asked.add(question(seed));
+    return seed;
+  };
+  const moved = newQuestion((s) => danger(s, 1));
+  add(`storm-moved-seed-${moved}`, moved, "A thunderstorm (full pool) that cannot come after the first station, because C10 or C11 is next, nor before the emergency after the second: it comes after the emergency or later.", full(false), null, storm);
+  const free = newQuestion((s) => danger(s, 3) && !danger(s, 0) && !danger(s, 1));
+  add(`storm-free-order-seed-${free}`, free, "A thunderstorm in free order (full pool), after the first station: E at an open station with C10 or C11 (comes later, no charge), at a finished one (no charge either), an electrocution during the storm, then the van; the player chooses again and plays the rest.", (rec) => {
+    const { game } = rec;
+    const [first, ...others] = [0, 1, 3, 4, 5];
+    rec.startStation(first);
+    rec.ownStorm = true;
+    rec.playCase(false);
+    const dangerous = game.cases.findIndex((k) => storm.storm.not_before.includes(k.id));
+    rec.startStation(dangerous);
+    rec.startStation(first);
+    rec.die();
+    rec.waitOutStorm(false);
+    rec.playInOrder(others);
+  }, null, storm, true);
+  const touchSeed = seeds.find((s) => runWeather(pool, s) === storm && selectRun(pool, s, RELEASE).cases.slice(1).some((c) => c.id === "C05"));
+  add(`storm-touch-live-seed-${touchSeed}`, touchSeed, "E on a live busbar of the C05 460 V panel during the storm (release v2.0): touching it electrocutes, as always; from beyond arm's reach it is work at a station, which only warns the first time. Then the van and the rest.", (rec) => {
+    const { game } = rec;
+    rec.ownStorm = true;
+    while (game.stormPhase !== "near") rec.playCase(false);
+    const c05 = game.cases.findIndex((k) => k.id === "C05");
+    const bar = rec.liveHit(c05, 0);
+    const near = rec.frontOf(0, 0.4, c05);
+    rec.frame(near.x, near.z, FRAME_DT, bar);
+    rec.e(bar, near.x, near.z);
+    while (game.dying) rec.frame(rec.pos.x, rec.pos.z, 0.5);
+    const far = rec.frontOf(0, 1.0, c05);
+    rec.frame(far.x, far.z, FRAME_DT, bar);
+    rec.e(bar, far.x, far.z);
+    rec.waitOutStorm(false);
+    while (!game.finished) rec.playCase(false);
+  }, RELEASE, storm);
+  if (asked.size < storm.storm.questions.length) throw new Error("no storm trace for some question");
   return out;
 }
 
@@ -1040,6 +1233,23 @@ function viewfinderComposition(pool) {
   };
 }
 
+/** storm.js through a whole storm in frames of 0.1 s (5 s before it, 80 s to the van, 60 s in it), normal, with
+ * Reduce flashing, and with another flash of the game in between: [seconds, light, thunder] of every frame that is not dark. */
+function stormLightRuns(pool) {
+  const { light } = pool.weather.find((w) => w.storm).storm;
+  const run = (options, busyFrom = Infinity) => {
+    const schedule = new StormLight(light);
+    const shown = [];
+    for (let i = 0; i < 1500; i++) {
+      const phase = i < 50 ? "distant" : i < 850 ? "near" : i < 1450 ? "sheltered" : "passed";
+      const frame = schedule.tick(0.1, phase, { ...options, busy: i >= busyFrom && i < busyFrom + 30 });
+      if (frame.light > 0 || frame.thunder !== null) shown.push([i, frame.light, frame.thunder]);
+    }
+    return shown;
+  };
+  return { dt: 0.1, phases: { near: 50, sheltered: 850, passed: 1450, end: 1500 }, normal: run({}), reduced: run({ reduced: true }), busy: run({}, 103), busyFor: [103, 133] };
+}
+
 /** The thermal.js grid, palette, readings and bands, runLabel, and the SCADA runs. */
 export function viewModels(pool) {
   const t = THERMOGRAM;
@@ -1069,6 +1279,7 @@ export function viewModels(pool) {
     viewfinderComposition: viewfinderComposition(pool),
     runLabels: [[42, null], [42, "v2.0"], [7, ""]].map(([seed, release]) => ({ seed, release, text: runLabel(seed, release) })),
     scadaRuns: scadaRuns(pool),
+    stormLight: stormLightRuns(pool),
   };
 }
 

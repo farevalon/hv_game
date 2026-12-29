@@ -23,7 +23,8 @@ namespace HvGame.World
         private static readonly Dictionary<StandardMaterial3D, Texture2D> RoughnessMaps = new();
         private static readonly List<StandardMaterial3D> Copies = new();
         private static bool _normalMaps = true, _roughnessMaps = true;
-        private static Sky? _sky;
+        private static readonly System.Collections.Generic.List<(WeatherLook Look, Sky Sky)> Skies = new();
+        private static (WeatherLook Look, System.Threading.Tasks.Task<byte[]> Pixels)? _later;
         private static PaintBox _paints = new();
         private static StandardMaterial3D? _painted;
         private static Image? _paintColours, _paintGloss;
@@ -176,16 +177,49 @@ namespace HvGame.World
             m.Roughness = map != null ? 1 : (float)Surfaces.Roughness(SurfaceOf(m)); // it multiplies the map
         }
 
-        /// <summary>The painted sky; made once (half a second), all worlds share it.</summary>
-        public static Sky PaintedSky() => _sky ??= new Sky
+        /// <summary>
+        /// The painted sky of <paramref name="look"/>, a new resource only when the weather is another than the last one's: painting takes
+        /// half a second.
+        /// </summary>
+        public static Sky PaintedSky(WeatherLook look)
         {
-            SkyMaterial = new PanoramaSkyMaterial
+            var i = Skies.FindIndex(s => s.Look == look);
+            if (i < 0)
             {
-                Panorama = ImageTexture.CreateFromImage(Image.CreateFromData(SkyImage.Width, SkyImage.Height, false,
-                    Image.Format.Rgb8, SkyImage.Paint())),
-            },
-            ProcessMode = Sky.ProcessModeEnum.Quality, // the sky never changes: its reflections are made once
-        };
+                if (Skies.Count == 2) // a storm shows two after each other (T-449)
+                {
+                    Skies.RemoveAt(0);
+                }
+                var pixels = _later is { } later && later.Look == look ? later.Pixels.Result : SkyImage.Paint(weather: look);
+                _later = null;
+                i = Skies.Count;
+                Skies.Add((look, new Sky
+                {
+                    SkyMaterial = new PanoramaSkyMaterial { Panorama = SkyTexture(pixels) },
+                    ProcessMode = Sky.ProcessModeEnum.Quality, // the sky never changes: its reflections are made once
+                }));
+            }
+            return Skies[i].Sky;
+        }
+
+        /// <summary>Paints the sky of <paramref name="look"/> beside the game, for a later <see cref="PaintedSky"/>.</summary>
+        public static System.Threading.Tasks.Task PaintLater(WeatherLook look)
+        {
+            if (Skies.Exists(s => s.Look == look))
+            {
+                return System.Threading.Tasks.Task.CompletedTask;
+            }
+            var pixels = System.Threading.Tasks.Task.Run(() => SkyImage.Paint(weather: look));
+            _later = (look, pixels);
+            return pixels;
+        }
+
+        /// <summary>The bytes of <see cref="SkyImage.Paint"/> as a texture.</summary>
+        public static ImageTexture SkyTexture(byte[] pixels) =>
+            ImageTexture.CreateFromImage(Image.CreateFromData(SkyImage.Width, SkyImage.Height, false, Image.Format.Rgb8, pixels));
+
+        /// <summary>The gloss map of a material, also while the quality hides it, or null.</summary>
+        public static Texture2D? RoughnessMapOf(StandardMaterial3D m) => RoughnessMaps.TryGetValue(m, out var map) ? map : null;
 
         /// <summary>Drops the cached materials (<see cref="Run.Shutdown"/>, after the nodes that show them are freed).</summary>
         public static void Clear()
@@ -196,7 +230,10 @@ namespace HvGame.World
             Copies.Clear();
             RoughnessMaps.Clear();
             _chainLink = null;
-            _sky = null;
+            Skies.Clear();
+            _later = null;
+            VolcanoView.Clear();
+            WeatherGround.Clear();
             (_paints, _painted, _paintColours, _paintGloss) = (new PaintBox(), null, null, null);
             SurroundingsView.Clear();
         }

@@ -151,8 +151,9 @@ namespace HvGame.Ui
         };
 
         private PauseModel(string run, string station, string title, string goal, string step, string progress, string clocks,
-            IReadOnlyList<string> route)
+            IReadOnlyList<string> route, string weather)
         {
+            Weather = weather;
             Route = route;
             Run = run;
             Station = station;
@@ -166,10 +167,13 @@ namespace HvGame.Ui
         /// <summary>Every route entry with mark, title, voltage and points: the task panel has only the numbers (T-398).</summary>
         public IReadOnlyList<string> Route { get; }
 
+        /// <summary>The weather and its advice for here and now, or "".</summary>
+        public string Weather { get; }
+
         /// <summary>"(seed 7, release v2.0)".</summary>
         public string Run { get; }
 
-        /// <summary>"Station 1 of 1", "Emergency" or "" after the route.</summary>
+        /// <summary>"Station 1 of 1", "Emergency", "Free choice" while the player chooses, or "" after the route.</summary>
         public string Station { get; }
 
         /// <summary>The current case's title with its voltage, or "No station is open: the route is finished.".</summary>
@@ -198,9 +202,10 @@ namespace HvGame.Ui
             var entry = m.Route.FirstOrDefault(r => r.Status == "current");
             var stations = m.Route.Count(r => !r.Emergency);
             var c = m.Current;
-            var station = entry == null ? "" : entry.Emergency ? "Emergency" : $"Station {entry.Number} of {stations}";
+            var view = TaskPanelView.Of(m);
+            var station = entry == null ? view.TaskHeading : entry.Emergency ? "Emergency" : $"Station {entry.Number} of {stations}";
             var title = c == null
-                ? "No station is open: the route is finished."
+                ? view.Choosing || view.Storm ? view.Now : "No station is open: the route is finished."
                 : c.Voltage.Length > 0 ? $"{c.Title} · {c.Voltage}" : c.Title;
             var goal = c == null ? "" : $"Goal: {c.Briefing}";
             var stepIndex = c == null ? -1 : c.Steps.ToList().FindIndex(s => s.Status == "current");
@@ -218,7 +223,8 @@ namespace HvGame.Ui
                 clocks += $" · Emergency countdown {HudFormat.FormatClock(seconds)} (stopped)";
             }
             return new PauseModel(run.Length > 0 ? $"({run})" : "", station, title, goal, step, progress, clocks,
-                TaskPanelView.Of(m).Route.Select(r => r.ToString()).ToList());
+                view.Route.Select(r => r.ToString()).ToList(),
+                view.Weather is { } weather ? $"{weather.Heading}. {weather.Advice}" : "");
         }
     }
 
@@ -262,14 +268,14 @@ namespace HvGame.Ui
         /// <summary>The pool's sources joined with " · ".</summary>
         public string Sources { get; }
 
-        /// <summary>"Continue to the next station" or, after the last entry, "See the final report".</summary>
+        /// <summary>"Continue to the next station" "Continue" where the player chooses the next one, or, after the last entry, "See the final report".</summary>
         public string Button { get; }
 
         /// <summary>The emergency timed out (an outage event is in the result).</summary>
         public bool Outage { get; }
 
         /// <summary>The summary of <paramref name="kase"/> with <paramref name="result"/>.</summary>
-        public static SummaryModel Of(Case kase, CaseResult result, bool isLast)
+        public static SummaryModel Of(Case kase, CaseResult result, bool isLast, bool freeOrder = false)
         {
             if (kase == null)
             {
@@ -283,7 +289,7 @@ namespace HvGame.Ui
                 ? result.Events.Select(e => $"−{e.Penalty} {e.Text}").ToList()
                 : new List<string> { NoMistakes };
             return new SummaryModel(kase.Title, $"{result.Points} / 100", events, kase.Recommendation, kase.CommonMistake,
-                string.Join(" · ", kase.Sources), isLast ? "See the final report" : "Continue to the next station",
+                string.Join(" · ", kase.Sources), isLast ? "See the final report" : freeOrder ? "Continue" : "Continue to the next station",
                 result.Events.Any(e => e.Kind == "outage"));
         }
     }
@@ -321,8 +327,9 @@ namespace HvGame.Ui
     public sealed class ReportModel
     {
         private ReportModel(Report report, string title, string score, string lives, string completed, string verdict,
-            string run, IReadOnlyList<ReportRow> rows)
+            string run, IReadOnlyList<ReportRow> rows, string conditions)
         {
+            Conditions = conditions;
             Report = report;
             Title = title;
             Score = score;
@@ -354,14 +361,17 @@ namespace HvGame.Ui
         /// <summary>The run label ("seed 7, release v2.0"): enough to replay it.</summary>
         public string Run { get; }
 
-        /// <summary>One row per route entry.</summary>
+        /// <summary>Weather and order (<see cref="RunChoice.Conditions"/>), or "".</summary>
+        public string Conditions { get; }
+
+        /// <summary>One row per route entry, in the order played.</summary>
         public IReadOnlyList<ReportRow> Rows { get; }
 
         /// <summary>The text Copy seed puts on the clipboard: the run label, and the replay address when there is one.</summary>
         public string CopyText(string? replayUrl) => string.IsNullOrEmpty(replayUrl) ? Run : $"{Run} {replayUrl}";
 
         /// <summary>The model of <paramref name="report"/>; <paramref name="run"/> is the run label.</summary>
-        public static ReportModel Of(Report report, string run)
+        public static ReportModel Of(Report report, string run, string conditions = "")
         {
             if (report == null)
             {
@@ -381,7 +391,7 @@ namespace HvGame.Ui
                 : ""; // as ui.js
             return new ReportModel(report, title, $"{report.Score} / {report.Max} ({RulesGame.Num(report.Percent)} %)",
                 $"{report.Lives} of {report.MaxLives}{accidents}", $"{report.Completed} of {report.Cases.Count}", verdict, run,
-                report.Cases.Select(c => new ReportRow(c)).ToList());
+                report.Cases.Select(c => new ReportRow(c)).ToList(), conditions);
         }
     }
 }

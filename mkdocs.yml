@@ -27,6 +27,7 @@ nav:
   - Usage: usage.md
   - Architecture: architecture.md
   - Safety basis: safety-basis.md
+  - "Weather": weather.md
   - Case pool: cases.md
   - Kanban: kanban.md
   - Versions (v1 to v5): versions.md
@@ -38,6 +39,7 @@ nav:
   - "Version 3.1 (Godot): VR app for Quest": godot-v3-vr.md
   - "Version 3 (Godot): RAG assistant plan": godot-v3-assistant.md
   - "Versions 4 and 5: desktop target": desktop-target.md
+  - "Specification: from Godot to Unity and Unreal": desktop-spec.md
   - "Versions 4 and 5: scene data": scene-data.md
   - "Version 4 (Unity): desktop": unity-desktop.md
   - "Version 5 (Unreal): research": unreal-v5-research.md

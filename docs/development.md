@@ -460,8 +460,8 @@ screenshots.
   `-fall-ladder`; with `--burn-views`, in a run with C11, the worker whose clothes catch fire: `-heat`, `-burning`,
   `-rolling`, `-burn-out` and `-burning-first-person`; with `--connection-views` how the switches and cables of C02 (closed and open), C07, C10 and C12 hang together (`-connect-*`);
   with `--text-views` the task panel, messages, a question and a summary at 1920 x 1080 (`-text-*`); with `--look-views` the dressed worker, the view model, the kiosk, the SCADA view, C10's casualty and
-  the darkness after an outage). CI runs the last one under
-  Xvfb with Mesa's software OpenGL and uploads `godot-screenshots` (7 days); never on the laptop.
+  the darkness after an outage). CI takes all of them under
+  Xvfb with Mesa's software OpenGL in the job `godot-pictures` and uploads `godot-screenshots-<part>` (7 days); never on the laptop.
 - Electrocution (T-372): `src/Run/ElectrocutionLook.cs` gives the arc, the body and the camera as functions of the
   seconds since the strike, `src/Run/FallPlan.cs` the free place where the body lies and the side the camera looks
   from (both pure). The worker is on the ground after 1.5 s of the rules' 3.2 s; the fade to black starts at 2.5 s.
@@ -558,6 +558,20 @@ screenshots.
 - Export preset `Windows Desktop` (`export_presets.cfg`): x86_64, no code signing, no resource editing (no rcedit),
   `data/*.json` included, a console wrapper (`HvGame.console.exe`) for the CI smoke test. Secrets would go to
   `export_credentials.cfg`, which is gitignored. The preset `Linux` (T-375) has the same content.
+
+### Colours of the Godot panels
+
+The panels are light gray with dark text (T-453), like those of the [Unity desktop game](unity-desktop.md). They are opaque, so that nothing moves
+behind the letters.
+
+- `Palette.Light` holds the values. They have the names of the shared tokens. `Palette.Tokens`, equal to `palette.js`, stay for what lies on the
+  scene: signs, crosshair, flashes, the camera's picture. In code, `UiTheme.Ink` is a colour in a panel and `UiTheme.Token` one on the scene.
+- Orange and yellow (`mark-warning`, `mark-current`) are only fills with dark words on them, never a text or a line. The bar beside them has the dark
+  token of the same meaning (`Palette.EdgeOf`). Every state keeps its symbol and word.
+- `UiTheme.Create` also colours what Godot makes by itself: scroll bars, tooltips and lists that open. A new kind of control needs its colours there
+  or in `UiTheme`, because Godot's own theme is made for dark panels.
+- `tests/test_godot_ui.py` measures every pair of colours in use, at least 4.5 for words and 3 for frames and marks, and compares the values and the
+  states' styles with the Unity game's.
 
 ## Unity UI (version 2)
 
@@ -680,7 +694,8 @@ the editor and the export templates (about 1.2 GB), and an `actions/cache` keeps
 
 | Job | What it runs |
 |---|---|
-| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), the play-through headless (below; seed 42 of release v2.0, then seeds 1 and 28 of the whole pool, T-297), the UI smoke (`scenes/ui/ui_smoke.tscn` opens every panel), the Godot-runtime tests (gdUnit4Net, `godot/runtime_tests`, `dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings`), then the world and each station outside release v2.0 rendered under Xvfb (`--screenshot`, artifact `godot-screenshots`, 7 days) |
+| `godot-test` | .NET 10 from `godot/global.json`, `hv-game export --godot`, `scripts/godot_assets.py`, `dotnet test tests` (from `godot/`), then Godot: `dotnet build HvGame.sln`, `--headless --import`, the main scene with `--smoke` through `scripts/godot.py smoke` (the rules in the Godot runtime draw the same run as Python), the play-through headless (below; seed 42 of release v2.0, then seeds 1 and 28 of the whole pool, T-297), the UI smoke (`scenes/ui/ui_smoke.tscn` opens every panel), the Godot-runtime tests (gdUnit4Net, `godot/runtime_tests`, `dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings`) |
+| `godot-pictures` | the rendered game under Xvfb (`--screenshot`), beside `godot-test` and also when that fails. A matrix of eight parts of about 10 minutes: `world`, `stations-1` to `-3` (release v2.0's missing stations), `weather-1` to `-3`, `storm-texts`; artifacts `godot-screenshots-<part>` with one log per run (7 days). A new picture is one line under `runs` (name, screen, arguments) and its views under `files`. Each run has 10 minutes; an `ERROR` line, an unclean end or a missing picture fails the part, and the other runs go on |
 | `godot-export` | the same setup with the export templates, `--export-release "Windows Desktop"`, `scripts/godot.py size godot/build/windows` (budget 250 MB unpacked, `HVGAME_GODOT_MAX_MB`), and the artifact `godot-windows` (30 days); then the same for `Linux`, started with `--smoke`, artifact `godot-linux` (30 days) |
 | `godot-smoke-windows` | on `windows-latest`: downloads `godot-windows` and starts `HvGame.console.exe --headless -- --smoke` through `scripts/godot.py smoke`, then the play-through (T-301) of the exported player in a window: `HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- --playthrough=<dir>` through `scripts/godot.py playthrough --shots godot-playthrough`, artifact `godot-playthrough` (screenshots and `log.txt`, 7 days) |
 

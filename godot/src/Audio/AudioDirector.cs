@@ -101,6 +101,11 @@ namespace HvGame.Audio
                 _game = null;
             }
             _siren?.Stop();
+            foreach (var player in new[] { _roll, _wind, _rain })
+            {
+                player?.Stop();
+            }
+            (_windNow, _rainNow) = (0, 0);
             foreach (var a in _ambient)
             {
                 foreach (var player in new[] { a.Player, a.Fans })
@@ -130,6 +135,68 @@ namespace HvGame.Audio
             }
             player.Stream = stream;
             player.Play();
+        }
+
+        private AudioStreamPlayer? _air;
+        private double _airNow;
+
+        /// <summary>The quiet of an ash fall in this frame (T-456, <see cref="AshSounds"/>): <paramref name="ash"/> in such a run's play, <paramref name="falls"/> until it stops.</summary>
+        public void Ash(bool ash, bool falls, double dt)
+        {
+            if (!ash && _air == null)
+            {
+                return;
+            }
+            _air ??= NewPlayer("Air", Stream(AshSounds.Air(), loop: true));
+            _airNow = AshSounds.Gain(_airNow, ash, falls, dt);
+            _air.VolumeDb = Db(_airNow);
+            if (_air.Playing != _airNow > 0.002)
+            {
+                _air.Playing = _airNow > 0.002;
+            }
+        }
+
+        private readonly AudioStreamWav?[] _thunder = new AudioStreamWav?[2]; // a far and a nearer one
+        private AudioStreamPlayer? _roll, _wind, _rain;
+        private double _windNow, _rainNow, _loud;
+
+        /// <summary>
+        /// The thunder, wind and rain of <paramref name="storm"/> in this frame (T-449, <see cref="StormSounds"/>); softer in the van, and
+        /// silent while the storm stands still behind a dialog (<paramref name="hushed"/>). All of it is muted with the rest.
+        /// </summary>
+        public void Storm(World.StormShow storm, bool hushed, double dt)
+        {
+            if (_wind == null)
+            {
+                _wind = NewPlayer("Wind", Stream(StormSounds.Wind(), loop: true));
+                _rain = NewPlayer("Rain", Stream(StormSounds.Rain(), loop: true));
+                (_thunder[0], _thunder[1]) = (Stream(StormSounds.Thunder(0.5, 3)), Stream(StormSounds.Thunder(1, 5)));
+                _roll = NewPlayer("Thunder", _thunder[0]!);
+            }
+            var heard = (storm.Inside ? StormSounds.InVan : 1) * (1 - 0.8 * storm.Dark);
+            var k = 1 - Math.Exp(-Math.Max(0, dt) / 0.4);
+            _windNow += ((hushed ? 0 : storm.Wind * StormSounds.WindGain * heard) - _windNow) * k;
+            _rainNow += ((hushed ? 0 : storm.Rain * StormSounds.RainGain * heard) - _rainNow) * k;
+            foreach (var (player, volume) in new[] { (_wind, _windNow), (_rain!, _rainNow) })
+            {
+                player.VolumeDb = Db(volume);
+                if (player.Playing != volume > 0.002)
+                {
+                    player.Playing = volume > 0.002;
+                }
+            }
+            if (storm.Thunder is { } loud)
+            {
+                Played.Add("thunder");
+                _loud = loud;
+                _roll!.Stream = _thunder[loud > 0.8 ? 1 : 0];
+                _roll.Play();
+            }
+            else if (storm.Shown == "passed")
+            {
+                _roll!.Stop(); // half an hour later
+            }
+            _roll!.VolumeDb = Db(_loud * (storm.Inside ? 0.6 : 1));
         }
 
         /// <summary>M: sound off or on; stored unless <paramref name="store"/> is false.</summary>

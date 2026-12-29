@@ -107,7 +107,7 @@ namespace HvGame.Xr
             actions.View = ViewMode.First;
             var rig = new XrRig { Name = "XrRig", _actions = actions };
             rig.AddChild(rig._origin = new XROrigin3D { Name = "Origin", Current = true });
-            rig._origin.AddChild(rig._camera = new XRCamera3D { Name = "Head", Current = true, Near = 0.05f, Far = 200 });
+            rig._origin.AddChild(rig._camera = HvGame.World.HeatView.Leave(new XRCamera3D { Name = "Head", Current = true, Near = 0.05f, Far = 260 }));
             XRController3D Hand(string name, string tracker, string pose)
             {
                 var hand = new XRController3D { Name = name, Tracker = tracker, Pose = pose };
@@ -249,7 +249,7 @@ namespace HvGame.Xr
             var game = _actions.Game;
             var walks = _actions.Running && !game.Dying && !game.Paused;
             var over = Screen?.Flash;
-            _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Last.Black ?? 0, over?.Colour.A ?? 0, over?.Edge ?? 0), over);
+            _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, over?.Colour.A ?? 0, over?.Edge ?? 0), over);
         }
 
         private float _aimedM;

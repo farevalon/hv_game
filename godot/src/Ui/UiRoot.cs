@@ -44,7 +44,7 @@ namespace HvGame.Ui
         private readonly FlashOverlay _flash = new FlashOverlay();
         private readonly ColorRect _backdrop = new ColorRect
         {
-            Name = "Backdrop", Color = UiTheme.Token("panel", Palette.BackdropAlpha), MouseFilter = MouseFilterEnum.Ignore,
+            Name = "Backdrop", Color = UiTheme.Token("panel", UiTheme.Backdrop), MouseFilter = MouseFilterEnum.Ignore,
         };
         private readonly ElectrocutionOverlay _overlay = new ElectrocutionOverlay();
         private ViolationFlash _violation = new ViolationFlash();
@@ -69,6 +69,22 @@ namespace HvGame.Ui
             _start.StartPressed += () => Flow?.Start();
             _start.SeedEntered += seed => RunRequested?.Invoke(seed);
             _start.OptionChanged += OnOption;
+            _start.OrderChosen += free =>
+            {
+                Settings.FreeOrder = free;
+                if (Flow is { } flow)
+                {
+                    RunRequested?.Invoke(_start.TypedSeed ?? flow.Seed); // the rules take the order at the start of a run
+                }
+            };
+            _start.WeatherChosen += id =>
+            {
+                Settings.WeatherAsked = id;
+                if (Flow is { } flow)
+                {
+                    RunRequested?.Invoke(_start.TypedSeed ?? flow.Seed); // the same stations in another weather
+                }
+            };
             _pause.OptionChanged += OnOption;
             _inventory.Picked += id =>
             {
@@ -108,6 +124,9 @@ namespace HvGame.Ui
 
         /// <summary>What the thermographic camera in hand shows (<see cref="ViewfinderModel.Of"/>), or null without it.</summary>
         public Func<ViewfinderView?>? Viewfinder { get; set; }
+
+        /// <summary>The camera's picture of the whole site (T-444) and whether falling rain hides it, or null without a world.</summary>
+        public Func<(Texture2D Picture, bool Veiled)?>? HeatPicture { get; set; }
 
         /// <summary>What the player aims at (the rules' hit, or null), whether it is the SCADA screen, and the feet x/z.</summary>
         public Func<(Hit? Hit, bool Screen, double X, double Z)?>? Aim { get; set; }
@@ -208,6 +227,8 @@ namespace HvGame.Ui
             Audio.Attach(game, settings);
             _overlay.Reset();
             _heat = new HeatGlow();
+            Storm = StormShow.Of(game);
+            _stormShown = null;
             var violation = _violation = new ViolationFlash();
             game.On("alarm", _ => violation.Trigger(Settings.ReduceFlash, game.Dying));
             _overlay.Reduced = settings.ReduceFlash;
@@ -222,6 +243,12 @@ namespace HvGame.Ui
         /// </summary>
         public bool AlarmBright { get; private set; } = true;
 
+        /// <summary>
+        /// The active thunderstorm's look and sound (T-449), or null in a run without one. It is advanced here, next to all else that
+        /// flashes: while any of that shows, the lightning waits.
+        /// </summary>
+        public StormShow? Storm { get; private set; }
+
         /// <summary>True while the kiosk's lamp blinks: only then a violation flash waits for it.</summary>
         public Func<bool>? AlarmRuns { get; set; }
 
@@ -235,6 +262,26 @@ namespace HvGame.Ui
             Wording.InHeadset = true;
             _tasks.Reword();
             _scada.Reword();
+        }
+
+        private string? _stormShown;
+
+        /// <summary>
+        /// For CI's pictures, the benchmark and tests: shows the storm of <paramref name="phase"/> as it is after <paramref name="seconds"/> and then
+        /// up to the moment <paramref name="until"/> is true. Only the look: the rules stay where they are.
+        /// </summary>
+        public void ShowStorm(string phase, double seconds, Func<StormShow, bool>? until = null)
+        {
+            if (Storm is not { } storm)
+            {
+                return;
+            }
+            _stormShown = phase;
+            const double step = 0.05;
+            for (var t = 0.0; t < seconds || until != null && t < seconds + 200 && !until(storm); t += step)
+            {
+                storm.Tick(step, phase, Settings.ReduceFlash, false);
+            }
         }
 
         /// <summary>E on the kiosk's SCADA screen: open the full view.</summary>
@@ -265,9 +312,19 @@ namespace HvGame.Ui
             // the overlay runs on its own clock (the world passes dt = 0 to Game.Update once the run is finished).
             var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver, game.Burning);
             var play = flow.BlocksPlay ? 0 : delta;
-            _flash.Show(frame, _violation.Tick(play, Settings.ReduceFlash, game.Dying, AlarmRuns?.Invoke() != true || _blink.Settled),
-                _heat.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.HeatAt != null && !game.Finished,
-                    game.Burning ? frame.Elapsed : -1, Settings.ReduceFlash));
+            var alarm = AlarmRuns?.Invoke() == true;
+            var heat = _heat.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.HeatAt != null && !game.Finished,
+                game.Burning ? frame.Elapsed : -1, Settings.ReduceFlash);
+            var violated = _violation.Tick(play, Settings.ReduceFlash, game.Dying, !alarm || _blink.Settled);
+            if (Storm is { } storm && (_stormShown ?? game.StormPhase) is { } phase)
+            {
+                // In the van the question is open and the storm moves away; else a dialog stops it like the rest of the play.
+                var goes = phase != "near" || !flow.BlocksPlay || _stormShown != null;
+                storm.Tick(goes ? delta : 0, phase, Settings.ReduceFlash, StormShow.Waits(violated, heat, frame.Elapsed >= 0 || game.Dying, alarm));
+                Audio.Storm(storm, flow.Dialog == Dialog.Start || phase == "near" && flow.BlocksPlay, delta);
+            }
+            Audio.Ash(game.Weather?.Id == World.WeatherLook.AshId && flow.Dialog != Dialog.Start, !game.WeatherStopped, delta);
+            _flash.Show(frame, violated, heat, Storm?.Dark ?? 0);
             AlarmBright = _blink.Tick(Time.GetTicksMsec() / 1000.0, play > 0 && _violation.Level > 0, Settings.ReduceFlash, game.Dying);
             if (frame.Thud)
             {
@@ -280,7 +337,7 @@ namespace HvGame.Ui
             }
             _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
             _message.Show(flow.MessageShown);
-            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null); // main.js:789
+            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null, ViewfinderModel.OnlyDifferences(game), HeatPicture?.Invoke()); // main.js:789
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
             _tasks.Visible = inPlay && flow.TaskPanelOn && !game.Finished; // and the task panel on finished
@@ -303,7 +360,7 @@ namespace HvGame.Ui
             _backdrop.Visible = dialog != Dialog.None;
             if (dialog == Dialog.Scada && _shown == Dialog.Scada)
             {
-                _scada.Show(Scada.Model(flow.Game), AlarmBright);
+                _scada.Show(Scada.Model(flow.Game), AlarmBright, !flow.Game.Started);
             }
             if (dialog == Dialog.Pause && _shown == Dialog.Pause)
             {
@@ -327,6 +384,8 @@ namespace HvGame.Ui
                 return;
             }
             _shown = dialog;
+            // Dark over the scene; behind the start screen plain gray, as there is no run to see yet.
+            _backdrop.Color = dialog == Dialog.Start ? UiTheme.Ink("raised") : UiTheme.Token("panel", UiTheme.Backdrop);
             foreach (var d in Dialogs)
             {
                 if (d != dialog)
@@ -353,7 +412,7 @@ namespace HvGame.Ui
                     break;
                 case Dialog.Scada:
                     _scada.Reset();
-                    _scada.Show(Scada.Model(flow.Game), true);
+                    _scada.Show(Scada.Model(flow.Game), true, !flow.Game.Started);
                     break;
             }
         }

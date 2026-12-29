@@ -66,16 +66,20 @@ namespace HvGame.Run
         /// </summary>
         public event Action<int, IReadOnlyList<StationEffect>>? EffectApplied;
 
-        /// <summary>The run of <paramref name="seed"/> in <paramref name="release"/> (null = the whole pool).</summary>
-        public static RunPlan ForSeed(Pool pool, long seed, string? release = null)
+        /// <summary>
+        /// The run of <paramref name="seed"/> in <paramref name="release"/> (null = the whole pool), with a
+        /// <paramref name="weather"/> and the stations in <paramref name="freeOrder"/> if asked for.
+        /// </summary>
+        public static RunPlan ForSeed(Pool pool, long seed, string? release = null, Weather? weather = null, bool freeOrder = false)
         {
             var (cases, emergency) = Selection.SelectRun(pool, seed, release);
-            return For(pool, cases, emergency, seed);
+            return For(pool, cases, emergency, seed, weather, freeOrder);
         }
 
         /// <summary>The plan for <paramref name="cases"/> (route order) and <paramref name="emergency"/>.</summary>
         /// <exception cref="ArgumentException">More cases than the layout has slots.</exception>
-        public static RunPlan For(Pool pool, IReadOnlyList<Case> cases, Emergency? emergency, long seed)
+        public static RunPlan For(Pool pool, IReadOnlyList<Case> cases, Emergency? emergency, long seed, Weather? weather = null,
+        bool freeOrder = false)
         {
             if (pool == null)
             {
@@ -93,7 +97,7 @@ namespace HvGame.Run
             var site = SitePlan.For(layout, slots);
             var data = plans.Select((plan, i) => DataOf(plan, slots[i])).ToList();
             var game = new RulesGame(pool, cases, data, seed, new FloorPoint(layout.Start.X, layout.Start.Z),
-                site.BackgroundLive(), emergency, emergency != null ? DataOf(kiosk, layout.EmergencySlot) : null);
+                site.BackgroundLive(), emergency, emergency != null ? DataOf(kiosk, layout.EmergencySlot) : null, weather, freeOrder);
             var route = new List<StationPlan?>(plans);
             if (emergency != null)
             {
@@ -110,10 +114,41 @@ namespace HvGame.Run
 
         /// <summary>
         /// Every footprint that stops the player now (main.js <c>updateObstacles</c>): the site's solid parts and each
-        /// station's, with moved groups (the C01 barrier) at their current place.
+        /// station's, with moved groups (the C01 barrier) at their current place, and the van of a run with a thunderstorm.
         /// </summary>
         public IReadOnlyList<Box> Obstacles() =>
-            Site.Obstacles().Concat(RouteStations.Where(s => s != null).SelectMany(s => s!.Obstacles())).ToList();
+            Site.Obstacles().Concat(RouteStations.Where(s => s != null).SelectMany(s => s!.Obstacles()))
+                .Concat(Game.Shelter is { } van ? new[] { van.Box } : Array.Empty<Box>()).ToList();
+
+        private List<Box>? _opaque;
+
+        /// <summary>
+        /// Something solid of the site, the van or another station than <paramref name="own"/> stands between <paramref name="from"/> and
+        /// <paramref name="to"/> (T-444). The station's own structure never hides its joints.
+        /// </summary>
+        public bool Covers(StationPlan own, (double X, double Y, double Z) from, (double X, double Y, double Z) to)
+        {
+            _opaque ??= Site.Opaque().Concat(Game.Shelter is { } van ? new[] { van.Box } : Array.Empty<Box>()).ToList();
+            return _opaque.Any(b => Between(b, from, to))
+                || RouteStations.Any(s => s != null && s != own && s.Obstacles().Any(b => Between(b, from, to)));
+        }
+
+        /// <summary>The straight line between two points goes through the box.</summary>
+        private static bool Between(Box box, (double X, double Y, double Z) from, (double X, double Y, double Z) to)
+        {
+            var (first, last) = (0.0, 1.0);
+            bool Slab(double a, double b, double low, double high)
+            {
+                if (Math.Abs(b - a) < 1e-9)
+                {
+                    return a > low && a < high;
+                }
+                var (t0, t1) = ((low - a) / (b - a), (high - a) / (b - a));
+                (first, last) = (Math.Max(first, Math.Min(t0, t1)), Math.Min(last, Math.Max(t0, t1)));
+                return first < last;
+            }
+            return Slab(from.X, to.X, box.Min.X, box.Max.X) && Slab(from.Y, to.Y, box.Min.Y, box.Max.Y) && Slab(from.Z, to.Z, box.Min.Z, box.Max.Z);
+        }
 
         /// <summary>The kiosk's plan, or null without an emergency (or if unbuilt).</summary>
         public StationPlan? Kiosk => Game.EmergencyIndex >= 0 ? RouteStations[Game.EmergencyIndex] : null;

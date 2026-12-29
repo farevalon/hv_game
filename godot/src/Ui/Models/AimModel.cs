@@ -56,7 +56,7 @@ namespace HvGame.Ui
             }
             var use = game.UseAction(hit, x, z);
             var action = use.Kind is "use" or "pushFree" ? use : game.ActionFor(hit, x, z);
-            return new AimModel(true, action.Prompt, action.Kind is "step" or "decide" or "use" or "pushFree");
+            return new AimModel(true, action.Prompt, action.Kind is "step" or "decide" or "start" or "shelter" or "use" or "pushFree");
         }
     }
 }

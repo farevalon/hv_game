@@ -298,6 +298,63 @@ flowchart LR
   → `timeUp`, the run ends. The report carries `timeUp`, `outages` and `routeTimeLeft`; passing also requires no
   time-out.
 
+## Weather and order of the stations
+
+Two options of the rules (`Game` in game.js and C#). Both are off unless a version passes them; the browser versions do not.
+
+**Weather** (`weather`, T-433, T-448): see [Weather](weather.md). A thunderstorm interrupts the route once in `nextCase`: `stormPhase` is `near`, `started` is false and `step` is null
+in both orders, until E at the van (`actionFor` gives `shelter`; `storm` at a station) opens the question. Displays draw `game.shelter` with an aim mark `{station: null, target: "shelter"}` and
+handle the events `storm`, `sheltered` and `stormPassed`; `storm.js` / `StormLight` times lightning and thunder and is no rule.
+
+In the Godot game (T-449) `StormShow` (pure) is the storm's look over time and `UiRoot` advances it after the other flashes, so that the lightning waits for them. The world's `StormWeather`
+reads it: `StormSky` (clouds, lightning), rain, wet ground, light and haze, `VanView`, and `UseLook` for the sky after the storm, behind a black view. `StormSounds` are the sounds.
+
+**In the Godot game (T-434, T-442)**: the seed draws the weather, `--weather=<id>` replaces it. The start screen has "Guided route" (the default) and
+"Free choice of station"; a change builds the run again with the same seed, because the rules take the order at the start. In free choice the yellow line, the beacon and the markers show only
+with Guide me; the emergency keeps its beacon. `src/Ui/Models/RunChoice.cs` holds the arguments and the weather's texts. `src/World/WeatherLook.cs` (pure) is the look of each weather; its defaults are the normal day. `SkyImage` paints the sky from it,
+`WeatherGround` replaces the ground's materials with one shader (wet, puddles, snow; shares in the pure `GroundCover`) for this run only, and `Precipitation` is one mesh of cards
+per kind that the graphics card moves around the camera (`GraphicsQuality.Drops`). Under a closed sky the sun casts no shadows. The choice on the start screen is
+`UserSettings.WeatherAsked`, never stored.
+
+The volcano (T-451) is scenery: `src/World/Volcano.cs` (pure) holds its shape and paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers
+(no light, no collider). In every other weather it is quiet: a mountain with snow, forest and a dark, cold crater. The eruption (lava, glow, fountain, a tall dark column of ash; three draw calls)
+belongs to the weather `volcanic_ash`: a look with a `VolcanoPlume` erupts, one without is quiet. `--volcano-view` with `--screenshot=` takes the pictures.
+
+The ash fall (T-456): `Precipitation` lets fine dark grains fall straight, `WeatherGround` lays the gray film on the ground (shares in `GroundCover`; walkways and working places stay clear), and
+`AshFilm` lays it on whatever looks up on the equipment, as a thin second layer (`MaterialOverlay`, one material per station). `AshPlan` (pure) says where it is wiped off: at the current station once the
+fall has stopped there, or at once if the weather asks nothing there, and at every finished one. `DustMask` (pure shape) is the worker's mask and goggles, not shown under the arc face shield. `AshSounds`
+is one soft breath of air. `--benchmark --off=ash` measures the film, `--off=weather` the falling grains.
+
+**The thermographic camera's picture of the site (T-444)**: `HeatView` is a second, small view of the same world, drawn only in frames in which somebody looks through the camera.
+Its own camera sees one layer (`HeatView.Layer`), on which every part has a twin of its shape that carries its temperature; every other camera is made with `HeatView.Leave`. The builders call
+`HeatView.Mark` for each part, and `Bake` makes the twins before `StaticMeshes` joins the meshes. `HeatTable` (pure) is the one table of the values
+([Safety basis](safety-basis.md), "Values for the camera's picture of the whole site"), with a row per weather; a housing or live part without a row fails a test. `HeatScale` stretches the
+iron palette near the air temperature. The picture is for the eye only and gives nothing away: equal parts of the phases are equal, switching off changes nothing, a closed door shows its own surface, and no
+temperature is written. C06's reading and C12's joints keep the rules' values: with one of C12's joints in the image the whole picture takes the station's even scale, and `ViewfinderModel.Joints` lies over it.
+While heavy rain falls, also a storm's, the picture is a grey veil and C12's joints have no reading (`ViewfinderModel.Rains`): it appears when the rain has stopped at the station. C06's picture on its IR window is the station's own, taken through the window with the door closed. A joint behind the transformer, the van or another station has no reading either (`RunPlan.Covers`). `--heat-views` with `--screenshot=` takes the pictures, `--benchmark --off=heat` measures the cost.
+
+**Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
+
+- E at any open station makes it the current one: the station of the aimed object, or the nearest one if nothing is aimed at. The
+  player must be within its 5 m. `actionFor` gives the action `start`, the event is `stationStarted` with the route index.
+- Before that no station is started: `started` is false, `step` is null, and `caseIndex` is only the suggestion (the first open station).
+  The route clock runs. Something charged before the choice, such as an unsuitable tool, counts at the suggested station.
+- Until the first step is done the player may still start another station. After that the station is locked until it is finished, because
+  nobody leaves an installation half isolated. E elsewhere then names the current station; before that it says to go closer and start the other one.
+- E on a bare live part of a station that is not started starts the station; it is no touch. This is the same exception as in the fixed order, where E
+  at a station that begins with a question opens the question. Bumping into the part or coming too close still electrocutes. Only the
+  casualty of C10 in contact can never be used to start: grabbing them is a touch.
+- The emergency comes after two finished stations, whichever they are, and must be done first.
+- `cases`, station numbers and effect indices keep the order of the draw. `played` is the order played, and the report lists the stations in it.
+- The task panel model has `free` (`started`, `locked`, `number`, `open`, `text`), its `current` is null while the player chooses, and a
+  suggested station has the status `next`. "Guide me" marks the suggestion, so a guided route is only a matter of display.
+- A weather question belongs to the station that is started, not to a position in the route.
+
+In the fixed order E at a later station also names the current one.
+
+**Station numbers** (T-440) are the same everywhere and in both orders: `Game.stationNumber`, the place among the stations of the draw. The
+emergency has none; its line and its "Guide me" marker show `!`.
+
 ## Unity game (`unity/`, version 2)
 
 Version 2 is a Unity 6 (6000.7.1f1, URP, WebGL) project that keeps **no game rules** of its own. It reads the

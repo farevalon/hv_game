@@ -135,7 +135,7 @@ namespace HvGame.GodotTests
             string? said = null;
             away.Game.On("say", e => said = e.Args[0] as string);
             new GameActions(away).Step(new ActionFrame { Interact = true }, 0.02, other); // at the start, at no station
-            Assert.That(said, Does.EndWith(other!.Info).And.Not.EndWith(": "));
+            Assert.That(said, Does.Contain($": {other!.Info} This is station ").And.EndWith($"is the current one: {game.Kase!.Title}. Go there first."));
         }
 
         [Test]

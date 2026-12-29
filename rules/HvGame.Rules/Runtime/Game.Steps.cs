@@ -114,6 +114,10 @@ namespace HvGame.Rules
         public void Interact(double x, double z)
         {
             var step = Step;
+            if (!Started && !Paused && !Dying && !Finished)
+            {
+                Say(Hint(x, z), "info", 4);
+            }
             if (step == null || Paused || Dying)
             {
                 return;
@@ -342,6 +346,11 @@ namespace HvGame.Rules
         /// </summary>
         public void CompleteStep()
         {
+            if (StormPhase == "sheltered")
+            {
+                LeaveShelter();
+                return;
+            }
             var step = Step!;
             var kase = Kase!;
             var acted = step is InteractStep || step is UseStep;
@@ -377,6 +386,10 @@ namespace HvGame.Rules
                 {
                     Say(isolated, "success", 4);
                 }
+                if (StepIndex == 0 && WeatherAsked.Contains(CaseIndex))
+                {
+                    StopWeather();
+                }
             }
             Sound("success");
             StepIndex += 1;
@@ -397,8 +410,9 @@ namespace HvGame.Rules
         /// <c>climb</c> (the ladder of a later climb step), <c>climbDown</c> (on a ladder, anything but the current
         /// step), <c>inspect</c> (plain equipment, or anything away from the current station: info only),
         /// <c>touch</c> (an energised, uncovered live part, or a casualty's hit box, within <see cref="TouchReachM"/>,
-        /// at any station, unless E there means the current step: an electrocution, see <see cref="TouchPart"/>) or
-        /// <c>none</c>. A casualty still in contact within arm's reach at the current station (<see cref="LiveVictim"/>)
+        /// at any station, unless E there means the current step: an electrocution, see <see cref="TouchPart"/>),
+        /// <c>start</c> (free order: E starts the station, see <see cref="StartAt"/>) <c>shelter</c> and <c>storm</c> (only during a thunderstorm, see <see cref="StormAction"/>)
+        /// or <c>none</c>. A casualty still in contact within arm's reach at the current station (<see cref="LiveVictim"/>)
         /// is <c>touch</c> before anything else, even a question (C10).
         /// </summary>
         public GameAction ActionFor(Hit? hit, double x, double z)
@@ -419,6 +433,10 @@ namespace HvGame.Rules
             {
                 return GameAction.None;
             }
+            if (StormActive)
+            {
+                return StormAction(hit, x, z);
+            }
             var step = Step;
             var here = AtStation(x, z);
             // A casualty still in contact within arm's reach: E means grabbing them (before any question at the station).
@@ -426,6 +444,13 @@ namespace HvGame.Rules
             if (victim != null)
             {
                 return new GameAction("touch", "E: pull the casualty free by hand", part: victim);
+            }
+            if (StartAt(hit, x, z) is { } start)
+            {
+                var part = LivePartOf(hit);
+                return part != null && part.Victim && TouchPart(hit, x, z) != null
+                    ? new GameAction("touch", "E: pull the casualty free by hand", part: part)
+                    : new GameAction("start", $"E: start station {StationNumber(start)} — {Cases[start].Title}", station: start);
             }
             if (here && step is ChooseStep)
             {
@@ -489,6 +514,9 @@ namespace HvGame.Rules
                 case "none" when hit == null:
                     Interact(x, z);
                     break;
+                case "start":
+                    StartStation(action.Station!.Value);
+                    break;
                 case "later":
                     OutOfOrder(action.Step!);
                     break;
@@ -498,13 +526,26 @@ namespace HvGame.Rules
                 case "climbDown":
                     ClimbDown(x, z);
                     break;
+                case "shelter":
+                    if (AtShelter(x, z))
+                    {
+                        EnterShelter();
+                    }
+                    else
+                    {
+                        Say($"Move closer to the {Shelter!.Label}.", "info", 3);
+                    }
+                    break;
+                case "storm":
+                    StormWork(action.Station!.Value);
+                    break;
                 case "touch":
                     Electrocute(action.Part!, Pool.Voltages[action.Part!.Voltage], x, z, touched: true);
                     break;
                 case "inspect":
                     var label = hit!.Label;
                     var shown = label.Length > 0 ? char.ToUpperInvariant(label[0]) + label.Substring(1) : label;
-                    Say($"{shown}: {hit.Info}", "info", 6);
+                    Say($"{shown}: {hit.Info}{OtherStationNote(hit)}", "info", 6);
                     break;
             }
             return action;

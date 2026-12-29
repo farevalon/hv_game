@@ -6,7 +6,7 @@ using Godot;
 
 namespace HvGame
 {
-    /// <summary>CI's extra pictures of the looks of T-372 (<c>--screenshot</c> with <c>--look-views</c> or <c>--fall-views</c>) T-378 (<c>--burn-views</c>) and T-386 (<c>--connection-views</c>).</summary>
+    /// <summary>CI's extra pictures of the looks of T-372 (<c>--screenshot</c> with <c>--look-views</c> or <c>--fall-views</c>) T-378 (<c>--burn-views</c>) T-386 (<c>--connection-views</c>) and T-444 (<c>--heat-views</c>).</summary>
     public partial class Main
     {
         /// <summary>
@@ -19,7 +19,7 @@ namespace HvGame
         {
             var (game, actions) = (world.Run.Game, world.Actions);
             var player = GetViewport().GetCamera3D();
-            var camera = new Camera3D { Fov = 50 };
+            var camera = HvGame.World.HeatView.Leave(new Camera3D { Fov = 50 });
             AddChild(camera);
             async System.Threading.Tasks.Task Look(Vector3 from, Vector3 to, string name)
             {
@@ -125,6 +125,82 @@ namespace HvGame
             var slot = world.Run.Game.Pool.Layout.Slots[^1];
             await Look(new Vector3((float)slot.X - 4, 1.7f, (float)slot.Z - 3.2f), new Vector3((float)slot.X + 1.5f, 1.3f, (float)slot.Z - 0.8f), "surroundings-station");
             camera.QueueFree();
+        }
+
+        /// <summary>
+        /// With <c>--volcano-view</c> (T-451): the volcano behind the towers from the start (<c>-volcano.png</c>), its crater
+        /// through a longer lens, in an eruption with the fountain (<c>-volcano-near.png</c>), and wet, snowy or ashy ground from close up (<c>-ground.png</c>); in an ash fall also the equipment and the worker's mask.
+        /// </summary>
+        private async System.Threading.Tasks.Task VolcanoView(string file, Run.WorldRoot world,
+            Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var player = GetViewport().GetCamera3D();
+            var camera = HvGame.World.HeatView.Leave(new Camera3D());
+            AddChild(camera);
+            camera.MakeCurrent();
+            Ui.Visible = false;
+            world.Volcano._Process(16); // an eruption's fountain plays
+            static Vector3 At(double right, double y)
+            {
+                var (x, height, z) = HvGame.World.Volcano.At(right, y);
+                return new Vector3((float)x, (float)height, (float)z);
+            }
+            var start = world.Run.Spawn;
+            var eye = new Vector3((float)start.X, 1.7f, (float)start.Z);
+            var views = new System.Collections.Generic.List<(string, Vector3, Vector3, float)>
+            {
+                ("volcano", eye, At(10, 38), 60f), ("volcano-near", eye, At(8, 55), 24f), ("ground", new Vector3(-3.2f, 1.7f, 5.5f), new Vector3(-5.2f, 0, 3.6f), 60f),
+            };
+            if (world.Ash != null) // T-456: the film on the transformer's top and foot, and the mask and goggles from the front
+            {
+                var face = world.Rig.Worker.BoneAt("Head", 1.6f);
+                var ahead = -world.Rig.GlobalBasis.Z.Normalized();
+                views.Add(("ash-tops", new Vector3(-2.6f, 3.4f, 4.2f), new Vector3(0, 1.6f, 0), 60f));
+                views.Add(("ash-worker", face + 0.95f * ahead + new Vector3(0.35f, 0.1f, 0), face + new Vector3(0, 0.03f, 0), 40f));
+            }
+            foreach (var (name, from, to, fov) in views)
+            {
+                camera.Fov = fov;
+                camera.LookAtFromPosition(from, to);
+                await frames(5);
+                Save(file.Replace(".png", $"-{name}.png"));
+            }
+            if (world.Ash != null)
+            {
+                await AshStation(file, world, camera, frames);
+            }
+            Ui.Visible = true;
+            player.MakeCurrent();
+            camera.QueueFree();
+        }
+
+        /// <summary>The first station with a question while ash falls (<c>-ash-falls.png</c>) and after the fall stopped and it was cleaned (<c>-ash-stopped.png</c>), T-456.</summary>
+        private async System.Threading.Tasks.Task AshStation(string file, Run.WorldRoot world, Camera3D camera, Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var game = world.Run.Game;
+            if (HvGame.World.AshPlan.FirstAsked(game) is not { } asked)
+            {
+                GD.Print("[Screenshot] no station of this run has a question about the ash: no pictures of one");
+                return;
+            }
+            var now = game.CaseIndex;
+            var approach = world.Run.RouteStations[asked]!.Approach;
+            var length = Math.Sqrt(approach.X * approach.X + approach.Z * approach.Z);
+            var (x, z) = (approach.X / length, approach.Z / length); // away from the middle, towards the station
+            game.CaseIndex = asked;
+            var added = game.WeatherAsked.Add(asked); // as the rules do when the station begins
+            camera.Fov = 65;
+            camera.LookAtFromPosition(new Vector3((float)(approach.X - 1.2 * x), 1.9f, (float)(approach.Z - 1.2 * z)), new Vector3((float)(approach.X + 3 * x), 1.1f, (float)(approach.Z + 3 * z)));
+            await frames(5);
+            Save(file.Replace(".png", "-ash-falls.png"));
+            game.WeatherStoppedAt.Add(asked); // what the rules do on weatherStopped
+            await Seconds(Math.Max(HvGame.World.Precipitation.FadeS, HvGame.World.AshPlan.WipeS) + 0.5);
+            Save(file.Replace(".png", "-ash-stopped.png"));
+            game.CaseIndex = now;
+            if (added)
+            {
+                game.WeatherAsked.Remove(asked);
+            }
         }
 
         /// <summary>
@@ -274,7 +350,7 @@ namespace HvGame
         private async System.Threading.Tasks.Task ConnectionViews(string file, Run.WorldRoot world, Func<int, System.Threading.Tasks.Task> frames)
         {
             var player = GetViewport().GetCamera3D();
-            var camera = new Camera3D { Fov = 55 };
+            var camera = HvGame.World.HeatView.Leave(new Camera3D { Fov = 55 });
             AddChild(camera);
             Ui.Visible = false;
             camera.MakeCurrent();
@@ -306,6 +382,59 @@ namespace HvGame
             player.MakeCurrent();
             camera.QueueFree();
             Ui.Visible = true;
+        }
+
+        /// <summary>
+        /// With <c>--heat-views</c> (T-444), the thermographic camera's picture alone: each station of the run (<c>-heat-C01.png</c>), the
+        /// transformer (<c>-heat-transformer.png</c>), the same during the oil alarm (<c>-heat-alarm.png</c>) and the land with the lines (<c>-heat-land.png</c>);
+        /// then the whole screen with the camera in hand at the first station and at the transformer (<c>-heat-screen.png</c>, <c>-heat-screen-transformer.png</c>).
+        /// </summary>
+        private async System.Threading.Tasks.Task HeatViews(string file, Run.WorldRoot world, Func<int, System.Threading.Tasks.Task> frames)
+        {
+            const string tool = HvGame.Ui.ViewfinderModel.Tool;
+            var (game, actions, heat) = (world.Run.Game, world.Actions, world.Heat);
+            async System.Threading.Tasks.Task Shot(Vector3 from, Vector3 to, string name)
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    heat.Look(new Transform3D(Basis.LookingAt(to - from, Vector3.Up), from), 70, 16.0 / 9, null);
+                    await frames(1);
+                }
+                var path = file.Replace(".png", $"-heat-{name}.png");
+                using var image = heat.Picture!.GetImage();
+                GD.Print($"[Screenshot] {path}: {image.SavePng(path)}");
+            }
+            foreach (var station in world.Stations.OfType<Stations.BuiltStation>())
+            {
+                await Shot(station.Root.ToGlobal(new Vector3(0.7f, 1.7f, 3.4f)), station.Root.ToGlobal(new Vector3(0, 1.4f, 0)), station.Plan.Case.Id);
+            }
+            var tank = world.Run.Site.Tank;
+            var eye = new Vector3((float)tank.X + 2.4f, 1.7f, (float)(tank.Z + tank.D / 2) + 3.6f);
+            var middle = new Vector3((float)tank.X, 1.5f, (float)tank.Z);
+            await Shot(eye, middle, "transformer");
+            heat.Overheated = true;
+            await Seconds(3.2);
+            await Shot(eye, middle, "alarm");
+            heat.Overheated = false;
+            await Seconds(3.2);
+            var start = world.Run.Spawn;
+            await Shot(new Vector3((float)start.X, 1.7f, (float)start.Z), new Vector3(-6, 7, -30), "land");
+            var (held, view, had) = (game.Held, actions.View, game.Equipped.Contains(tool));
+            game.Equipped.Add(tool);
+            game.Held = tool;
+            actions.PlaceAt(world.Run.RouteStations.First(p => p != null)!);
+            await Seconds(1.2);
+            Save(file.Replace(".png", "-heat-screen.png"));
+            (actions.Mover.X, actions.Mover.Z) = (eye.X, eye.Z);
+            actions.Yaw = Player.PlayerMotion.YawTowards(eye.X, eye.Z, tank.X, tank.Z);
+            actions.View = Player.ViewMode.First;
+            await Seconds(1.2);
+            Save(file.Replace(".png", "-heat-screen-transformer.png"));
+            (game.Held, actions.View) = (held, view);
+            if (!had)
+            {
+                game.Equipped.Remove(tool);
+            }
         }
 
         /// <summary>Waits <paramref name="seconds"/> of game time and two frames, however slow the renderer is.</summary>

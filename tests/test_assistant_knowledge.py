@@ -89,6 +89,47 @@ def test_knowledge_never_holds_case_answers(pool):
     assert "unsafe" not in text
 
 
+def test_the_answer_to_a_weather_question_is_withheld_in_play(pool):
+    """Every chunk of the sections a weather question quotes is tagged with all its cases (T-433)."""
+    data = kb.knowledge(pool)
+    text = json.dumps(data["pool"], ensure_ascii=False)
+    prefix = "docs/safety-basis.md § "
+    for weather in pool.weather:
+        assert weather.advice not in text
+        for question in weather.questions:
+            assert question.step.question not in text and question.step.explanation not in text
+            sections = [source.removeprefix(prefix) for source in question.sources if source.startswith(prefix)]
+            assert sections, question.step.id
+            for section in sections:
+                chunks = [c for c in data["chunks"] if c["section"] == section]
+                assert chunks, f"{question.step.id}: no section {section!r}"
+                for chunk in chunks:
+                    assert set(question.cases) <= set(chunk["cases"]), (question.step.id, chunk["title"])
+
+
+def test_the_answers_of_the_storm_are_withheld_at_every_station(pool):
+    """The question in the van comes while a station is still open, whichever it is (T-448)."""
+    data = kb.knowledge(pool)
+    text = json.dumps(data["pool"], ensure_ascii=False)
+    for question in next(w for w in pool.weather if w.storm).storm.questions:
+        assert question.step.question not in text and question.step.explanation not in text
+    everything = {kase.id for kase in [*pool.cases, *pool.emergencies]}
+    chunks = [chunk for chunk in data["chunks"] if chunk["section"] == "Thunderstorm"]
+    assert chunks and all(set(chunk["cases"]) == everything for chunk in chunks)
+    answer = re.compile(r"after the last\s+thunder|canopy is normally|storm is over|rain has ended", re.I)
+    for chunk in data["chunks"]:
+        assert not answer.search(chunk["text"]) or set(chunk["cases"]) == everything, chunk["title"]
+
+
+def test_no_open_chunk_says_that_work_waits_for_rain_snow_heat_or_ash(pool):
+    """The chunks that stay searchable at a station with a weather question must not hold a rule for that weather."""
+    ash = r"(?:damp|wet) ash|ash\b[^.|]*(?:clean|slippery|open terminals)"
+    rule = re.compile(rf"heavy rain|precipitation|slippery snow|sleeves|{ash}", re.I)
+    for chunk in kb.knowledge(pool)["chunks"]:
+        if rule.search(chunk["text"]) and chunk["section"] not in ("Haze and fog", "References"):
+            assert chunk["cases"], chunk["title"]
+
+
 def test_prompts_have_the_expected_placeholders():
     prompts = kb.load_prompts()
     assert prompts["system"]["variables"] == ["current_station", "situation"]

@@ -30,6 +30,9 @@ namespace HvGame.Run
         /// <summary>True once the section goes dark.</summary>
         public bool Dark => _time >= 0;
 
+        /// <summary>The share of the light left now, 1 before an outage.</summary>
+        public double Share { get; private set; } = 1;
+
         /// <summary>Starts to darken <paramref name="world"/>.</summary>
         public void Start(Node world)
         {
@@ -56,6 +59,7 @@ namespace HvGame.Run
             _time += delta;
             var k = (float)FlashSchedule.Smooth(_time / Seconds);
             var light = Mathf.Lerp(1, (float)Left, k);
+            Share = light;
             foreach (var (lamp, energy) in _lights)
             {
                 if (IsInstanceValid(lamp))

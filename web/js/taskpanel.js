@@ -23,46 +23,67 @@ export function chooseGuide(stored) {
 
 /**
  * Status of route entry `i`: "done" (completed), "outage" (emergency time-out), "missed" (ended without being
- * completed: game over or time-up), "current", or "todo".
+ * completed: game over or time-up), "current", "next" (free order: only suggested, the player has not started a station),
+ * or "todo".
  */
 function entryStatus(game, i) {
   const result = game.results[i];
   if (result.completed) return "done";
   if (result.events.some((e) => e.kind === "outage")) return "outage";
   if (game.finished) return "missed";
-  if (i < game.caseIndex) return "missed";
-  return i === game.caseIndex ? "current" : "todo";
+  if (game.passed(i)) return "missed";
+  if (i !== game.caseIndex || game.stormActive) return "todo"; // in a thunderstorm the way leads to the shelter
+  return game.started ? "current" : "next";
 }
 
-const GUIDE_STATE = { done: "done", current: "current", todo: "todo", outage: "missed", missed: "missed" };
+const GUIDE_STATE = { done: "done", current: "current", next: "current", todo: "todo", outage: "missed", missed: "missed" };
 const GUIDE_TEXT = { done: "✓", missed: "✗" };
 
 /**
  * "Guide me" labels, one per route entry of `game` (a Game) in route order:
  * [{index, number, state, text}]. state: "current" (highlighted), "done" (a tick), "missed" (not completed or
- * outage: a cross), "todo" (dimmed) or "hidden". The emergency kiosk is "hidden" (number null, text "") until the
- * emergency is inserted into the route (game.caseIndex reaches game.emergencyIndex); from then on it is numbered
- * where it stands and the later stations shift by one. Display only: it never touches zones, collisions or scores.
+ * outage: a cross), "todo" (dimmed) or "hidden". The numbers are game.stationNumber's, as in the task panel and the messages.
+ * The emergency kiosk never has one: it is "hidden" (text "") until its alarm, then it shows "!". In free order the suggested
+ * station is "current". Display only: it never touches zones, collisions or scores.
  */
 export function guideLabels(game) {
-  let number = 0;
   return game.cases.map((kase, i) => {
-    const inserted = !kase.emergency || (i === game.emergencyIndex && game.caseIndex >= i);
-    if (!inserted) return { index: i, number: null, state: "hidden", text: "" };
-    number += 1;
+    if (kase.emergency && !game.reached(i)) return { index: i, number: null, state: "hidden", text: "" };
     const state = GUIDE_STATE[entryStatus(game, i)];
-    return { index: i, number, state, text: GUIDE_TEXT[state] ?? String(number) };
+    const number = kase.emergency ? null : game.stationNumber(i);
+    return { index: i, number, state, text: GUIDE_TEXT[state] ?? (number === null ? "!" : String(number)) };
   });
 }
 
 /**
- * The legend header's "Station n of total" in Guide-me numbering (counts the emergency kiosk once it is inserted),
- * from guideLabels(): {number, total}; number is null when no entry is current (finished run).
+ * The legend header's "Station n of total" as the markers count (the emergency kiosk has no number and is not counted), from
+ * guideLabels(): {number, total}; number is null when no station is current (emergency, finished run).
  */
 export function guideProgress(labels) {
-  const shown = labels.filter((l) => l.state !== "hidden");
   const current = labels.find((l) => l.state === "current");
-  return { number: current ? current.number : null, total: shown.length };
+  return { number: current ? current.number : null, total: labels.filter((l) => l.number !== null).length };
+}
+
+/** The first sentence of an advice: it stands alone and is short enough for the panel during play. */
+export function firstSentence(text) {
+  return text.match(/^.*?[.!?](?= |$)/)?.[0] ?? text;
+}
+
+/** The storm for the displays: its phase and, while the player must go to the shelter, the goal (Game.stormGoal) with its "Guide me"
+ * marker. */
+function stormModel(game) {
+  const goal = game.stormGoal;
+  return { phase: game.stormPhase, goal: goal && { ...goal, guide: { state: "current", text: "!" } } };
+}
+
+/** The choice of the station in free order (see taskPanelModel). */
+function freeModel(game) {
+  const at = game.kase && game.started && !game.kase.emergency ? game.stationNumber(game.caseIndex) : null;
+  const locked = Boolean(game.kase) && game.stationLocked;
+  const text = !game.kase ? "" : game.stormActive ? game.weather.storm.go_text : !game.started ? "Choose a station: go there, aim at it and press E."
+    : game.kase.emergency ? "First the emergency, then choose the next station."
+      : locked ? `Station ${at} is the current one: finish it first.` : `Station ${at} is the current one. You can still start another one.`;
+  return { started: game.started, locked, number: at, open: game.openStations.map((i) => game.stationNumber(i)), text };
 }
 
 /**
@@ -73,7 +94,11 @@ export function guideProgress(labels) {
  *  `options.guide` is off or the entry is hidden), title, voltage, emergency, status, points}],
  *  current: null | {title, voltage, emergency, briefing, stepIndex, steps: [{text, status}], needs: [{id, label}], hint}}.
  * The emergency's title stays hidden until it starts. Needs lists only the items the current step requires (for a use
- * step: its tool, then its other items) and the player has not equipped (never distractors).
+ * step: its tool, then its other items) and the player has not equipped (never distractors). A run with a weather also
+ * has `weather`: {id, label, advice (for here and now), short (its first sentence, for play), stopped}, and with a thunderstorm `storm`:
+ * {phase, goal: null | {x, z, label, text, path, guide}}. A run in free order also has `free`: {started,
+ * locked (the current station must be finished first), number (the current station, null while choosing or at the
+ * emergency), open: [station numbers], text}; `current` is null while the player chooses.
  */
 export function taskPanelModel(game, position = null, { guide = false } = {}) {
   const voltages = game.pool.voltages;
@@ -81,7 +106,7 @@ export function taskPanelModel(game, position = null, { guide = false } = {}) {
   let number = 0;
   const route = game.cases.map((kase, i) => {
     const status = entryStatus(game, i);
-    const revealed = !kase.emergency || i <= game.caseIndex;
+    const revealed = !kase.emergency || game.reached(i);
     if (!kase.emergency) number += 1;
     return {
       index: i,
@@ -97,7 +122,7 @@ export function taskPanelModel(game, position = null, { guide = false } = {}) {
 
   const kase = game.kase;
   let current = null;
-  if (kase) {
+  if (kase && game.started) {
     const step = game.step;
     const wanted = step?.type === "interact" ? step.requires
       : step?.type === "use" ? [step.tool, ...(step.requires ?? [])]
@@ -129,6 +154,9 @@ export function taskPanelModel(game, position = null, { guide = false } = {}) {
     emergencySeconds: kase?.emergency ? game.emergencyTime : null,
     emergencyTotal: kase?.emergency ? game.emergencyTimeTotal : null,
     finished: game.finished,
+    ...(game.weather ? { weather: { id: game.weather.id, label: game.weatherLabel, advice: game.weatherAdvice, short: firstSentence(game.weatherAdvice), stopped: game.weatherStopped } } : {}),
+    ...(game.stormPhase ? { storm: stormModel(game) } : {}),
+    ...(game.freeOrder ? { free: freeModel(game) } : {}),
     route,
     current,
   };

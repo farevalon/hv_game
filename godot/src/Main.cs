@@ -102,7 +102,7 @@ namespace HvGame
                 {
                     AddChild(Xr.XrFailure.Of(status.Text)); // the headset does not show the window's label
                 }
-                if (smoke)
+                if (smoke || ScriptedRun.Is(OS.GetCmdlineUserArgs())) // nobody is there to read the label
                 {
                     _ = QuitWith(this, 1);
                 }
@@ -134,7 +134,7 @@ namespace HvGame
         /// <summary>
         /// Builds the 3D world of the run (T-294-T-296): <c>--seed=&lt;n&gt;</c> (default <see cref="Seed"/>) and
         /// <c>--release=&lt;name&gt;</c> (default <see cref="DefaultRelease"/>, <c>--release=</c> for the whole pool) after
-        /// the <c>--</c> of the command line; the spike's placeholder ground, sun and camera give way to it. With
+        /// the <c>--</c> of the command line, <c>--weather=&lt;id&gt;</c> and <c>--order=free|guided</c> (<see cref="RunChoice"/>); the spike's placeholder ground, sun and camera give way to it. With
         /// <c>--screenshot=&lt;file.png&gt;</c> it starts the run, saves the view after a few frames and quits (CI's look
         /// at the site, in the graphics quality <c>--quality=&lt;low|medium|high&gt;</c>, default medium; with <c>--sign-views</c> also its signs from close up,
         /// with <c>--fall-views</c> also an electrocution, with <c>--burn-views</c> burning clothes at C11, with <c>--look-views</c> also worker, kiosk and casualty). Returns the <c>[World]</c> line it prints.
@@ -153,6 +153,8 @@ namespace HvGame
             Ui.PauseOnFocusLoss = !scripted;
             Player.DesktopInput.MouseLook = !scripted;
             Settings.RemoteLikely = !scripted && _headset == null && Player.LinuxDesktop.IsRemote();
+            Settings.WeatherAsked = RunChoice.WeatherId(args) ?? Settings.WeatherAsked; // a runtime test sets its own before the start
+            Settings.OrderAsked = RunChoice.FreeOrder(args);
             if (scripted && Arg("quality") is { } quality)
             {
                 Settings.Quality = HvGame.World.GraphicsQuality.Parse(quality); // pictures and measurements of another quality
@@ -205,7 +207,7 @@ namespace HvGame
                 RemoveChild(World);
                 World.QueueFree();
             }
-            var run = Run.RunPlan.ForSeed(pool, seed, release);
+            var run = Run.RunPlan.ForSeed(pool, seed, release, Selection.RunWeather(pool, seed, Settings!.WeatherAsked), Settings.FreeOrder);
             var world = Run.WorldRoot.Build(run, _headset != null);
             World = world;
             // The UI first, then the world into the tree: the rig's _Ready already sees the start screen blocking play.
@@ -220,7 +222,7 @@ namespace HvGame
             AddChild(world);
             var line = $"[World] seed {seed} release {release ?? "(all)"}: " +
                 $"{string.Join(" ", run.Game.Cases.Select(c => c.Id))}, {run.Site.Parts.Count} site parts, " +
-                $"{run.RouteStations.Count(p => p != null)} stations" +
+                $"{run.RouteStations.Count(p => p != null)} stations, weather {run.Game.Weather!.Id}, {(run.Game.FreeOrder ? RunChoice.Free : RunChoice.Guided)}" +
                 (run.Unbuilt.Count > 0 ? $", unbuilt {string.Join(" ", run.Unbuilt)}" : "");
             GD.Print(line);
             return line;
@@ -233,10 +235,12 @@ namespace HvGame
             var seed = world.Run.Game.Seed;
             try
             {
+                Ui.ShowStorm("near", 120); // a run with a storm is measured in its worst weather (T-449)
                 await HvGame.Run.Benchmark.Measure(this, Ui, world, Settings!.Quality, Arg("off"), Arg("view"), () =>
                 {
                     StartRun(seed);
                     Ui.Flow?.Start();
+                    Ui.ShowStorm("near", 120);
                     return World!;
                 });
                 _ = QuitWith(this, 0);
@@ -248,8 +252,24 @@ namespace HvGame
             }
         }
 
-        /// <summary>Saves the view of the start, of the first station's approach, then of the pause screen over it, and quits.</summary>
+        /// <summary>Takes the pictures and quits; an exception ends the program with exit code 1 instead of leaving it open.</summary>
         private async System.Threading.Tasks.Task Screenshot(string file, Run.WorldRoot world)
+        {
+            var exit = 0;
+            try
+            {
+                await Pictures(file, world);
+            }
+            catch (Exception error)
+            {
+                GD.PrintErr($"[Screenshot] failed: {error}");
+                exit = 1;
+            }
+            _ = QuitWith(this, exit);
+        }
+
+        /// <summary>Saves the view of the start, of the first station's approach, then of the pause screen over it.</summary>
+        private async System.Threading.Tasks.Task Pictures(string file, Run.WorldRoot world)
         {
             async System.Threading.Tasks.Task Frames(int n)
             {
@@ -269,6 +289,14 @@ namespace HvGame
             }
             await Frames(30);
             Save(file.Replace(".png", "-station.png"));
+            if (OS.GetCmdlineUserArgs().Contains("--volcano-view"))
+            {
+                await VolcanoView(file, world, Frames);
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--storm-views"))
+            {
+                await StormViews(file, world, Frames);
+            }
             if (OS.GetCmdlineUserArgs().Contains("--sign-views"))
             {
                 await SignViews(file, world, Frames);
@@ -290,6 +318,10 @@ namespace HvGame
             {
                 await ConnectionViews(file, world, Frames);
             }
+            if (OS.GetCmdlineUserArgs().Contains("--heat-views"))
+            {
+                await HeatViews(file, world, Frames);
+            }
             if (looks)
             {
                 world.Effects.Outage.Start(world); // last: it stays dark
@@ -303,7 +335,6 @@ namespace HvGame
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);
             Save(file.Replace(".png", "-pause.png"));
-            _ = QuitWith(this, 0);
         }
 
         /// <summary>
@@ -324,7 +355,7 @@ namespace HvGame
                 ("fence-east", s => s.Mount == HvGame.World.SignMount.Fence && s.X > half - 1 && s.X < half),
             };
             var player = GetViewport().GetCamera3D();
-            var camera = new Camera3D { Fov = 50 };
+            var camera = HvGame.World.HeatView.Leave(new Camera3D { Fov = 50 });
             AddChild(camera);
             Ui.Visible = false;
             camera.MakeCurrent();

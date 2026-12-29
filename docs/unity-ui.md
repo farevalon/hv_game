@@ -309,7 +309,7 @@ Version 1: `guide.js`.
 ```
 
 - **Data**: `GuideLabels(game)` (`state`: current, done, missed, todo, hidden; `text`). The emergency kiosk is
-  hidden until the emergency starts, then numbered where it stands and later stations move up by one.
+  hidden until the emergency starts, then it shows "!"; the stations keep their numbers.
 - **Opens / closes**: the Guide-me setting (start, settings, pause). Display only: changes nothing in scoring or
   zones.
 - **v1 → v2.0**: none. Implement as a world-space quad or sprite with a text mesh, not as UI (no input).
