@@ -10,6 +10,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 1.1.0 | three.js + FastAPI server | browser, desktop | in development (T-313 to T-317): version 1 with the safety assistant (blue flame); served by its own FastAPI app (`main.py --app`, Render), not on GitHub Pages ([design and deployment](deploy-v11.md)) |
 | 2.0.0 | Unity 6 (WebGL) | browser, desktop | frozen, tag `v2.0.0`; playable at [/v2/unity/](https://farevalon.github.io/hv_game/v2/unity/) and in `builds/v2.0.0/` (double-click launcher) |
 | 3.0.0 | Godot | desktop | frozen, tag `v3.0.0`; playable on Windows from `builds/v3.0.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) with all 12 cases (`godot/`; release v2.0 is the default draw) |
+| 3.0.1 | Godot | desktop | correction of 3.0.0, being prepared (2026-12-29); no tag and no build in the repository yet, playable from [CI builds](user-guide.md#version-3-godot-desktop) of `main` after the merge |
 | 3.1.0 | Godot | VR: Meta Quest 2, 3, 3S and Pro | in development since 2026-12-28 (T-304 to T-309), one app that runs on the headset; no version for the first Quest (2019) ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop, then Meta Quest | in development (T-284): desktop builds in CI, two of 13 station types so far; [how to start it and what comes next](unity-desktop.md), [desktop target](desktop-target.md) |
 | 5 | Unreal Engine | desktop, then VR | developed in parallel with version 4 in its own repository (T-285): [desktop target](desktop-target.md), [research](unreal-v5-research.md) |
@@ -40,7 +41,7 @@ used by v2, v3 and v4), `tests/parity/` (the fixtures every client must match).
 ## Features of versions 1 to 3
 
 Version 2.0.0 is a vertical slice: one station (C01, an open 24 kV cabinet) and one emergency (E04, smoke from a
-460 V panel, kiosk SCADA alarm), end to end. Version 3.0.0 (desktop) is frozen: its column describes the
+460 V panel, kiosk SCADA alarm), end to end. Version 3.0.0 (desktop) is frozen and 3.0.1 only corrects it: its column describes the
 build from `main`, checked in the code, and changes with it.
 
 | Feature | Version 1 (three.js) | Version 2.0.0 (Unity WebGL) | Version 3 on `main` (Godot) |
@@ -114,6 +115,13 @@ stations of all cases (T-297). It draws from that release by default, and from t
 ## Playing version 3
 
 Version 3.0.0, the desktop game, is frozen as tag `v3.0.0` (2026-12-28); it gets no new features. VR follows as version 3.1.0. There is no GitHub Release.
+
+**Version 3.0.1** (in preparation since 2026-12-29) corrects 3.0.0 and adds nothing else:
+
+- The central transformer shows electrocution by coming too close: its terminals are at 2.3 m again, and directly behind the tank nothing has to be touched
+  (T-430, [why](safety-basis.md#values-used-in-the-game)). In `builds/v3.0.0/` they are still at 2.7 m.
+- At most three flashes in any second, also when the alarm lamp and a violation flash meet (T-428).
+- The remote desktop mouse is recognised on Linux although a mouse is plugged in (T-431).
 
 **Windows:** the finished game is in the repository, in `builds/v3.0.0/` (204 MB, committed once; it does not change). Clone or pull the repository and double-click
 `Play HV Safety Trainer v3.cmd`. **Linux, or a newer build:** the artifacts `godot-windows` and `godot-linux` of the Godot workflow on

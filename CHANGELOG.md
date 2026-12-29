@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows
   were measured too: less than 1 % of the view flickers more than three times a second, below the limit of 2.8 %, so they stay as they are.
 - T-431: on Linux the option "Remote desktop mouse" is ticked by itself when a VNC server shows your desktop or in an xrdp session, also with a mouse plugged in. Before, the
   view did not react over `x11vnc`. A choice you made yourself always comes first.
+- The version number is 3.0.1 in the project, the export preset and the documents. The frozen build `builds/v3.0.0/` and all tags stay; tag and build of 3.0.1 follow after the merge.
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Unity for the desktop: stations, panels, effects (T-414 to T-418) ([#99](https://github.com/farevalon/hv_game/pull/99))
 
