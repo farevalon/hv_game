@@ -198,6 +198,13 @@ namespace HvGame.Run
                         _world.WetGround?.ShowAsh(false);
                     }
                     break;
+                case "storm": // the storm's clouds, lightning and van (T-449); start with --weather=thunderstorm
+                    if (_world.Storm is { } storm)
+                    {
+                        storm.Sky.Visible = false;
+                        storm.Van.Visible = false;
+                    }
+                    break;
                 case "heat": // the thermographic camera's picture of the site (T-444)
                     _world.Heat.Enabled = false;
                     break;
@@ -238,6 +245,11 @@ namespace HvGame.Run
             {
                 _world.Ash.Shown = true;
                 _world.WetGround?.ShowAsh(true);
+            }
+            _world.Volcano.Visible = true;
+            if (_world.Storm is { } storm)
+            {
+                (storm.Sky.Visible, storm.Van.Visible) = (true, true);
             }
             _world.Precipitation?.SetProcess(true); // shows itself again
             _world.Rig.SetPhysicsProcess(true);

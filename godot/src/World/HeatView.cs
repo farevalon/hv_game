@@ -39,12 +39,16 @@ namespace HvGame.World
         private Camera3D _camera = null!;
         private double _clock, _veil, _own, _over;
         private bool _ownWanted;
+        private (double Rain, double Wet) _shown = (-1, -1);
 
         /// <summary>For Godot only.</summary>
         public HeatView() { }
 
         /// <summary>The rain or snow falls now.</summary>
         public Func<bool> Falls { get; set; } = () => false;
+
+        /// <summary>An active thunderstorm (T-449): how much it rains and how wet the ground is, each 0-1; null in a run without one.</summary>
+        public Func<(double Rain, double Wet)>? Storm { get; set; }
 
         /// <summary>The oil alarm of E01 runs: the tank and its radiators are hotter.</summary>
         public bool Overheated { get; set; }
@@ -59,7 +63,11 @@ namespace HvGame.World
         public Texture2D? Picture => Enabled ? _picture.GetTexture() : null;
 
         /// <summary>The falling water hides everything.</summary>
-        public bool Veiled => _weather.Veil && _veil > 0.5 && !_ownWanted;
+        public bool Veiled => Hides && _veil > 0.5 && !_ownWanted;
+
+        private bool Hides => _weather.Veil || Storm != null;
+
+        private double Falling() => !Falls() ? 0 : Storm != null ? _weather.InRain(Storm().Rain).Veil : 1;
 
         /// <summary>An empty view for a run in the weather <paramref name="weather"/>.</summary>
         public static HeatView For(string? weather)
@@ -347,21 +355,28 @@ namespace HvGame.World
         }
 
         /// <inheritdoc/>
-        public override void _Ready() => _veil = Falls() ? 1 : 0;
+        public override void _Ready() => _veil = Falling();
 
         /// <inheritdoc/>
         public override void _Process(double delta)
         {
             _clock += delta;
             static double Towards(double x, double to, double step) => x < to ? Math.Min(x + step, to) : Math.Max(x - step, to);
-            _veil = Towards(_veil, Falls() ? 1 : 0, delta / Settle);
+            _veil = Towards(_veil, Falling(), delta / Settle);
             _own = Towards(_own, _ownWanted ? 1 : 0, delta * OwnPerS);
             _over = Towards(_over, Overheated ? 1 : 0, delta / 3);
             Set("own", (float)_own);
             _solid.SetShaderParameter("overheat", (float)_over);
             _air.SetShaderParameter("clock", (float)(_clock % 600));
-            _air.SetShaderParameter("veil", (float)(_weather.Veil ? _veil * (1 - _own) : 0)); // a station's own reading is never hidden
+            _air.SetShaderParameter("veil", (float)(Hides ? _veil * (1 - _own) : 0)); // a station's own reading is never hidden
             _air.SetShaderParameter("flecks", (float)(_weather.Flecks ? _veil : 0));
+            if (Storm != null && Storm() is var now && now != _shown)
+            {
+                _shown = now;
+                var air = _weather.InRain(now.Rain).Air;
+                Set("air_m", new Vector2((float)air.From, (float)air.To));
+                _solid.SetShaderParameter("dry", (float)(1 - now.Wet));
+            }
             foreach (var (fire, flames, look) in _fires)
             {
                 flames.Visible = !fire.IsOut;
@@ -460,9 +475,10 @@ namespace HvGame.World
 
         private const string StartCode = "shader_type spatial;\nrender_mode unshaded, fog_disabled, shadows_disabled, cull_disabled";
 
-        // UV = temperature and how much it mirrors, UV2.x = what the oil alarm adds.
+        // UV = temperature and how much it mirrors, UV2.x = what the oil alarm adds, UV2.y = what a dry surface has more than a wet one.
         private const string SolidCode = StartCode + ";\n" + HeadCode + """
             uniform float overheat = 0.0;
+            uniform float dry = 0.0;
             varying vec3 at;
 
             void vertex() {
@@ -471,7 +487,7 @@ namespace HvGame.World
 
             void fragment() {
                 float facing = dot(NORMAL, VIEW);
-                float k = UV.x + UV2.x * overheat;
+                float k = UV.x + UV2.x * overheat + UV2.y * dry;
                 if (UV.y > 0.0) { // bare metal: a shimmer, colder where it mirrors the sky
                     vec3 seen = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
                     float spot = texture(patches, at.xz * 0.6 + at.y * vec2(0.43, 0.71)).r - 0.5;
@@ -593,12 +609,12 @@ namespace HvGame.World
         /// <summary>Collects triangles with the temperature of each corner.</summary>
         private sealed class HeatMesh
         {
-            private readonly HeatWeather _weather;
+            private readonly HeatWeather _weather, _dry;
             private readonly List<Vector3> _points = new(), _normals = new();
             private readonly List<Vector2> _heat = new(), _more = new();
             private readonly List<int> _triangles = new();
 
-            public HeatMesh(HeatWeather weather) => _weather = weather;
+            public HeatMesh(HeatWeather weather) => (_weather, _dry) = (weather, weather.Dry);
 
             private static readonly Vector3 ToSun = new((float)SceneLight.ToSun.X, (float)SceneLight.ToSun.Y, (float)SceneLight.ToSun.Z);
 
@@ -642,8 +658,10 @@ namespace HvGame.World
                 _points.Add(point);
                 _normals.Add(normal);
                 var share = mark.HeightM > 0 ? (height - mark.FromM) / mark.HeightM : 0;
-                _heat.Add(new Vector2((float)HeatTable.Kelvin(mark, share, _weather, coat, inWorld.Y, inWorld.Dot(ToSun) * 1.4), (float)HeatTable.Shimmer(mark.Kind)));
-                _more.Add(new Vector2((float)(HeatTable.Overheat(mark.Kind, _weather) * mark.Share), 0));
+                double Warm(HeatWeather weather) => HeatTable.Kelvin(mark, share, weather, coat, inWorld.Y, inWorld.Dot(ToSun) * 1.4);
+                var wet = Warm(_weather);
+                _heat.Add(new Vector2((float)wet, (float)HeatTable.Shimmer(mark.Kind)));
+                _more.Add(new Vector2((float)(HeatTable.Overheat(mark.Kind, _weather) * mark.Share), (float)(Warm(_dry) - wet)));
             }
 
             public ArrayMesh? Build()

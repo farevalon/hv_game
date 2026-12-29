@@ -62,7 +62,9 @@ namespace HvGame.World
             view.Body.Position = turned.Position;
             view.Body.Hit = new Hit(null, Game.ShelterTarget, shelter.Label, shelter.Info);
             view.AddChild(view.Body);
-            view.AddChild(Shapes.Contact(new[] { new ContactShade.Foot(van.Foot.X, van.Foot.Z, van.HalfX - 0.08, van.HalfZ - 0.12, 0) }));
+            var shade = Shapes.Contact(new[] { new ContactShade.Foot(van.Foot.X, van.Foot.Z, van.HalfX - 0.08, van.HalfZ - 0.12, 0) });
+            HeatView.Mark(shade, default); // no part of the camera's heat picture
+            view.AddChild(shade);
             view.Step(0);
             return view;
         }

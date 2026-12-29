@@ -60,7 +60,7 @@ namespace HvGame.Ui
         /// <summary>Show <paramref name="m"/>.</summary>
         public void Show(HudModel m)
         {
-            UiTheme.Show(_header, m.Header, m.Emergency ? "now--emergency" : null);
+            UiTheme.Show(_header, m.Header, m.Emergency || m.Storm ? "now--emergency" : null);
             Text(_score, $"{m.Score}   {m.Hearts}");
             Text(_zone, m.Zone.Text);
             Text(_distance, m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "");
@@ -317,14 +317,14 @@ namespace HvGame.Ui
 
         private void Redraw(TaskPanelView view)
         {
-            if (view.Emergency != _emergency)
+            if (view.Alarm != _emergency)
             {
-                _emergency = view.Emergency;
-                _card.AddThemeStyleboxOverride("panel", UiTheme.Card(view.Emergency ? "zone-live" : "accent-current"));
-                UiTheme.Style(_progress, view.Emergency ? "now--emergency" : "now--task");
+                _emergency = view.Alarm;
+                _card.AddThemeStyleboxOverride("panel", UiTheme.Card(view.Alarm ? "zone-live" : "accent-current"));
+                UiTheme.Style(_progress, view.Alarm ? "now--emergency" : "now--task");
             }
             _card.Visible = view.Now.Length > 0;
-            Text(_progress, view.Emergency ? $"⚠ {view.Progress}" : view.Progress);
+            Text(_progress, view.Alarm ? $"⚠ {view.Progress}" : view.Progress);
             Text(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
             Text(_now, Wording.Of(view.Now));
             Text(_needs, view.NeedsBesideHint);

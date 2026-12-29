@@ -69,6 +69,9 @@ namespace HvGame.Run
             storm.Rain.StartDry();
             storm.Rain.Strength = () => storm.Now()?.Rain ?? 0;
             storm.Rain.Light = () => 0.62f * (float)world.Day; // drops under dark clouds
+            HeatView.Mark(storm.Van.GetNode("Shape"), new HeatMark(HeatKind.Unloaded)); // parked, its engine cold: as warm as the air
+            world.Heat.Bake(storm.Van);
+            world.Heat.Storm = () => storm.Now() is { } now ? (now.Rain, now.Wet) : (0, storm._passed ? 1 : 0);
             storm.AddChild(storm.Sky);
             storm.AddChild(storm.Rain);
             storm.AddChild(storm.Van);

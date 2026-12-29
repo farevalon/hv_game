@@ -306,6 +306,9 @@ Two options of the rules (`Game` in game.js and C#). Both are off unless a versi
 in both orders, until E at the van (`actionFor` gives `shelter`; `storm` at a station) opens the question. Displays draw `game.shelter` with an aim mark `{station: null, target: "shelter"}` and
 handle the events `storm`, `sheltered` and `stormPassed`; `storm.js` / `StormLight` times lightning and thunder and is no rule.
 
+In the Godot game (T-449) `StormShow` (pure) is the storm's look over time and `UiRoot` advances it after the other flashes, so that the lightning waits for them. The world's `StormWeather`
+reads it: `StormSky` (clouds, lightning), rain, wet ground, light and haze, `VanView`, and `UseLook` for the sky after the storm, behind a black view. `StormSounds` are the sounds.
+
 **In the Godot game (T-434, T-442)**: the seed draws the weather, `--weather=<id>` replaces it. The start screen has "Guided route" (the default) and
 "Free choice of station"; a change builds the run again with the same seed, because the rules take the order at the start. In free choice the yellow line, the beacon and the markers show only
 with Guide me; the emergency keeps its beacon. `src/Ui/Models/RunChoice.cs` holds the arguments and the weather's texts. `src/World/WeatherLook.cs` (pure) is the look of each weather; its defaults are the normal day. `SkyImage` paints the sky from it,

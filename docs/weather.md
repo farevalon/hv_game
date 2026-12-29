@@ -19,7 +19,7 @@ is heard, the player waits in the van at the gate.
 | Snow | light, dry flakes; a thin cover, walkways and working places cleared | ladders, testers, thermography, warm clothing under or over the arc suit |
 | Extreme heat | hard light, shimmer above the ground, sound | hint and question: PPE stays on in the zone; cool down outside it |
 | Volcanic eruption | the erupting volcano, a hazy sky, light dry ash fall, a grey film | ladders, open terminals, testers, ash on live insulators, mask and goggles under the face shield |
-| Thunderstorm | dark sky before it and wet ground after it, without lightning or thunder | with lightning or thunder: stop, leave, wait 30 minutes after the last thunder |
+| Thunderstorm | dark clouds far away before it and wet ground after it, without lightning or thunder; built as the interruption below, which has both | with lightning or thunder: stop, leave, wait 30 minutes after the last thunder |
 
 For every weather: lightning counts as a flash (at most 3 a second, one soft fade with "Reduce flashing") and must
 not look like the electrocution flash. Zone distances never change with the weather. Snow is a picture on the ground,
@@ -105,8 +105,8 @@ open: tools, covers, gloves, an open panel, a broom. The safety distances are th
 the station is played.
 
 **The look in the Godot game (T-434).** Every weather has its own sky, haze, sun and ground, as data in `godot/src/World/WeatherLook.cs`. Haze: a milky sky, and
-the land outside the fence fades. Heavy rain: dark low clouds, falling rain with splashes, wet ground with puddles. Thunderstorm: the storm has passed, its dark front stands
-behind the site, the ground is wet, and there is no lightning or thunder. Extreme heat: hard light, a dusty horizon, straw-coloured grass. Snow: light flakes and a thin
+the land outside the fence fades. Heavy rain: dark low clouds, falling rain with splashes, wet ground with puddles. Thunderstorm: active, see
+*The storm in the Godot game* below; after it the dark front stands behind the site and the ground is wet. Extreme heat: hard light, a dusty horizon, straw-coloured grass. Snow: light flakes and a thin
 cover on the open ground; the walkways and working places are cleared. Rain and snow thin out within 3 seconds on `weatherStopped`. All of it is only for the eye.
 Still to come: sounds, snow on the equipment and shimmering air. The start screen offers "Weather: random" and the six kinds; a choice holds until the game is closed.
 
@@ -116,7 +116,7 @@ for such days), only the difference: L2 at least 66 K hotter than L1 and L3.
 
 ## The thunderstorm interruption (step 2, T-448)
 
-Built as rules; the pictures and sounds follow with T-449 (Godot) and T-450 (Unity). Facts: [Safety basis, Thunderstorm](safety-basis.md#thunderstorm).
+Built as rules and in the Godot game (T-449); Unity follows with T-450. Facts: [Safety basis, Thunderstorm](safety-basis.md#thunderstorm).
 
 **Course.** `Game.stormPhase` (C# `StormPhase`) tells the display where the run is:
 
@@ -156,6 +156,24 @@ from the last finished station. No other station is marked then. `weather.short`
 apart, the thunder 12 s later at first, then 7 s, in the van 9 s and 14 s. With "Reduce flashing" there is one slow fade in the whole storm. While another flash of the game
 shows (electrocution, violation, alarm lamp) and for a second after it, the storm holds still, so together there are never more than three flashes a second. No bolt touches the ground, a
 person or the plant.
+
+**The storm in the Godot game (T-449).** `godot/src/World/StormShow.cs` turns the phase into a look, `StormWeather` shows it, `UiRoot` advances it beside everything else that flashes.
+
+| Phase | Sky and ground | Sound |
+|---|---|---|
+| `distant` | a low dark bank on the northern horizon, sun, dry ground; no lightning | none |
+| `near` | within 9 s the front covers the sky and the light goes down; wind; after 5 s the rain begins and grows for a minute, the ground gets wet; the clouds light up, some with a thin branched line between two clouds in the north-east | thunder at once and after each lightning, wind, rain |
+| `sheltered` | half a second to black and back: the player stands at the van, its windows are lit, the worker sits in it | the same, softer |
+| `passed` | half a second to black, one second black, two seconds back: clearing sky, sun, wet ground, no rain | none |
+
+- **A lightning is no flash.** A cloud gets brighter by less than a tenth of the screen's full brightness (`StormShow.CloudLight`, about twice as bright as before), below the step that WCAG 2.3.1
+  counts; the lines are too thin to count. A test adds the lightning to violation flash, alarm lamp and electrocution: at most three a second. With "Reduce flashing" there are no lines and one slow glow.
+- **Where.** The lines are painted on the sky behind everything, at least 11 degrees above the horizon, right of the volcano and beside every tower as seen from the gate.
+- **Sound.** Thunder rises for half a second and rolls (synthesised, `StormSounds`, no crack); its loudness and delay are the rules'. M mutes everything.
+- **The van** (`Van`, `VanView`) is a white service van without a name, drawn in code in the rules' box; it stops the body and is the aim target `shelter`.
+- **The way.** Yellow line, beacon and the "!" over the van show in both orders and without Guide me; the route's own line is hidden until the storm has passed. Task panel, status and pause screen name the van.
+- **The thermographic camera** sees nothing while it pours, and clearly before and after it.
+- Scripted runs and CI: `--weather=thunderstorm`; `--storm-views` with `--screenshot` takes a picture of each phase and of the van; `--benchmark --off=storm` measures its cost.
 
 ## Volcanic eruption with ash fall (T-454, T-455)
 

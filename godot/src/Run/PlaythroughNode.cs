@@ -274,7 +274,8 @@ namespace HvGame.Run
             public async Task<bool> Aim(string target)
             {
                 var game = Flow.Game;
-                var area = _world.FindChildren("*", nameof(Area3D), true, false).OfType<AimArea>()
+                var kind = target == HvGame.Rules.Game.ShelterTarget ? "shelter" : "step";
+                Node3D? area = kind == "shelter" ? _world.Storm?.Van.Body : _world.FindChildren("*", nameof(Area3D), true, false).OfType<AimArea>()
                     .FirstOrDefault(a => a.Hit?.Station == game.CaseIndex && a.Hit?.Target == target);
                 if (area == null)
                 {
@@ -292,7 +293,7 @@ namespace HvGame.Run
                     await Frames(2); // one frame places the camera, the next casts the aim ray from it
                 }
                 var aimed = _world.Rig.AimedHit;
-                return aimed != null && game.ActionFor(aimed, actions.X, actions.Z).Kind == "step";
+                return aimed != null && game.ActionFor(aimed, actions.X, actions.Z).Kind == kind;
             }
 
             public async Task Shot(string name)

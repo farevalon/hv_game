@@ -114,10 +114,11 @@ namespace HvGame.Run
 
         /// <summary>
         /// Every footprint that stops the player now (main.js <c>updateObstacles</c>): the site's solid parts and each
-        /// station's, with moved groups (the C01 barrier) at their current place.
+        /// station's, with moved groups (the C01 barrier) at their current place, and the van of a run with a thunderstorm.
         /// </summary>
         public IReadOnlyList<Box> Obstacles() =>
-            Site.Obstacles().Concat(RouteStations.Where(s => s != null).SelectMany(s => s!.Obstacles())).ToList();
+            Site.Obstacles().Concat(RouteStations.Where(s => s != null).SelectMany(s => s!.Obstacles()))
+                .Concat(Game.Shelter is { } van ? new[] { van.Box } : Array.Empty<Box>()).ToList();
 
         /// <summary>The kiosk's plan, or null without an emergency (or if unbuilt).</summary>
         public StationPlan? Kiosk => Game.EmergencyIndex >= 0 ? RouteStations[Game.EmergencyIndex] : null;

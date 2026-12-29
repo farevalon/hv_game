@@ -56,12 +56,12 @@ namespace HvGame.World
         /// Shows <paramref name="labels"/> (empty: none) at <paramref name="time"/> seconds (the current or suggested one bobs);
         /// <paramref name="share"/> gives the opacity 0..1 of a marker from its index and whether it is the current one.
         /// </summary>
-        public void Show(IReadOnlyList<GuideLabel> labels, double time, Func<int, bool, double> share)
+        public void Show(IReadOnlyList<GuideLabel?> labels, double time, Func<int, bool, double> share)
         {
             for (var i = 0; i < _markers.Count; i++)
             {
                 var marker = _markers[i];
-                var label = i < labels.Count && labels[i].State != "hidden" ? labels[i] : null;
+                var label = i < labels.Count && labels[i]?.State is not (null or "hidden") ? labels[i] : null;
                 var current = label?.State is "current" or "next";
                 var shown = label == null ? 0 : (float)share(i, current);
                 marker.Root.Visible = shown > 0;

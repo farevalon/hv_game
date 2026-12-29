@@ -235,10 +235,12 @@ namespace HvGame
             var seed = world.Run.Game.Seed;
             try
             {
+                Ui.ShowStorm("near", 120); // a run with a storm is measured in its worst weather (T-449)
                 await HvGame.Run.Benchmark.Measure(this, Ui, world, Settings!.Quality, Arg("off"), Arg("view"), () =>
                 {
                     StartRun(seed);
                     Ui.Flow?.Start();
+                    Ui.ShowStorm("near", 120);
                     return World!;
                 });
                 _ = QuitWith(this, 0);
@@ -274,6 +276,10 @@ namespace HvGame
             if (OS.GetCmdlineUserArgs().Contains("--volcano-view"))
             {
                 await VolcanoView(file, world, Frames);
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--storm-views"))
+            {
+                await StormViews(file, world, Frames);
             }
             if (OS.GetCmdlineUserArgs().Contains("--sign-views"))
             {

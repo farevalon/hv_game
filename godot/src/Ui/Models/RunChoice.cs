@@ -49,7 +49,7 @@ namespace HvGame.Ui
         /// <summary>The run's weather and, in free choice, that the player chose the order, as one line for the report ("" for neither).</summary>
         public static string Conditions(RulesGame game) => string.Join(" · ", new[]
         {
-            game.Weather is { } weather ? WeatherView.HeadingOf(weather.Label) : "", game.FreeOrder ? StartModel.FreeLabel : "",
+            game.Weather != null ? WeatherView.HeadingOf(game.WeatherLabel) : "", game.FreeOrder ? StartModel.FreeLabel : "",
         }.Where(t => t.Length > 0));
     }
 
@@ -78,11 +78,8 @@ namespace HvGame.Ui
         /// <summary>The first sentences of <see cref="Advice"/> that fit in one line.</summary>
         public string ShortAdvice => First(ShortChars);
 
-        /// <summary>The most characters of the advice in the task panel: about four lines. The pause screen shows all of it.</summary>
-        public const int PanelChars = 150;
-
-        /// <summary>The heading and what fits of the advice in the task panel.</summary>
-        public string PanelText => $"{Heading}. {First(PanelChars)}";
+        /// <summary>The heading and the advice's first sentence for the task panel (the rules' <c>WeatherLine.Short</c>). The pause screen shows all of it.</summary>
+        public string PanelText => $"{Heading}. {TaskPanel.FirstSentence(Advice)}";
 
         /// <summary>The rules' texts begin with the weather's name, which the heading says already: "Haze: work only..." is "Work only...".</summary>
         private static string WithoutLabel(string label, string advice)
@@ -109,6 +106,6 @@ namespace HvGame.Ui
 
         /// <summary>The weather of <paramref name="game"/> now, or null.</summary>
         public static WeatherView? Of(RulesGame game) =>
-            game.Weather is { } weather ? new WeatherView(weather.Label, game.WeatherAdvice, game.WeatherStopped) : null;
+            game.Weather != null ? new WeatherView(game.WeatherLabel, game.WeatherAdvice, game.WeatherStopped) : null; // after a storm its own label
     }
 }

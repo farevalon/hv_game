@@ -190,13 +190,28 @@ def test_ci_plays_a_wet_day_in_free_choice(flow):
     pool = load_pool(POOL_PATH)
     for job in ("godot-test", "godot-smoke-windows"):
         plays = [line for run in runs(flow, job) for line in run.replace("\\\n", " ").splitlines()]
-        free = [line for line in plays if "--playthrough=" in line and "--order=free" in line]
+        free = [
+            line for line in plays if "--playthrough=" in line and "--order=free" in line and "thunderstorm" not in line
+        ]
         assert len(free) == 1, job
         seed = int(re.search(r"--seed=(\d+)", free[0]).group(1))
         weather = next(w for w in pool.weather if f"--weather={w.id} " in free[0])
         cases = {case.id for case in select_run(pool, seed, "v2.0")[0]}
         assert any(cases & set(question.cases) for question in weather.questions), weather.id
     assert "godot-playthrough/rain-free" in "".join(runs(flow, "godot-smoke-windows"))
+
+
+def test_ci_plays_and_shows_the_thunderstorm(flow):
+    # T-449: both orders headless, the guided one also rendered; the views save exactly the pictures the step checks.
+    linux = next(run for run in runs(flow, "godot-test") if "--weather=thunderstorm" in run and "--playthrough=" in run)
+    assert "for order in guided free" in linux and "--order=$order" in linux
+    windows = next(run for run in runs(flow, "godot-smoke-windows") if "--weather=thunderstorm" in run)
+    assert "--order=guided" in windows and "--shots godot-playthrough/storm" in windows
+    views = next(run for run in runs(flow, "godot-test") if "--storm-views" in run)
+    checked = re.search(r"for name in ([\w -]+);", views).group(1).split()
+    code = (ROOT / "godot" / "src" / "StormViews.cs").read_text(encoding="utf-8")
+    assert re.findall(r'await Look\("([\w-]+)"', code) == checked
+    assert "SHADER" in views
 
 
 def test_ci_shows_every_weather(flow):
