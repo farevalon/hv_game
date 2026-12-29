@@ -79,7 +79,7 @@ namespace HvGame.Tests
             yield return Seconds(0.4f);
             var body = view.Model!.GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.name.StartsWith("Worker_Body"));
             var glove = body.sharedMaterials.Single(m => m.name == $"Worker {WorkerHands.GloveMaterial}");
-            Assert.AreEqual(WorkerMaterials.Srgb(0xc62828), glove.color);
+            Assert.AreEqual((Color32)WorkerMaterials.Srgb(0xc62828), (Color32)glove.color); // a material rounds its colour
             Assert.IsTrue(worker.Visor.gameObject.activeInHierarchy);
             Assert.IsTrue(worker.Tool.gameObject.activeInHierarchy);
 

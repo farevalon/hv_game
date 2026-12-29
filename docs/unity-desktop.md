@@ -95,6 +95,8 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
   shown as it is defined.
 - **A new combination of maps** needs a material asset in `Resources/Scene`. A build leaves out shader variants that no asset uses.
+  The Editor sets the keywords from the slots, so every map in such an asset needs a texture (`NeutralNormal`, `NeutralGrey`) and a glow
+  needs the emission flag; `tests/test_unity_stripping.py` checks it.
 
 ## Builds and checks
 

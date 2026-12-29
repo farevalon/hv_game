@@ -11,7 +11,9 @@ namespace HvGame.Game
     /// The lit materials of the desktop version (T-421): Unity's Lit shader with version 3's textures at their real size, their relief and
     /// gloss, bare metal, the slow change of a surface from place to place, the wires of the fence and the dirt at the foot of steel
     /// (<see cref="SurfacePictures"/>). Which maps are used follows <see cref="SceneQuality.Current"/>, also while a run is shown.
-    /// <para>Every combination of maps has an asset in <c>Resources/Scene</c>: a build keeps only the shader variants of its materials. In a
+    /// <para>Every combination of maps has an asset in <c>Resources/Scene</c>: a build keeps only the shader variants of its materials.
+    /// The Editor takes a keyword away from an asset whose slot is empty, so the slots hold <c>NeutralNormal</c> and <c>NeutralGrey</c>, which
+    /// change nothing where a look has no picture of its own. In a
     /// browser build these textures are 32 pixels wide (their import settings) and the Lit shader is left out (<c>WebShaders</c>), because
     /// version 2 draws no scene data.</para>
     /// </summary>

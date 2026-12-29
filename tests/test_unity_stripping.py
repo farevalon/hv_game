@@ -314,6 +314,40 @@ def test_scene_materials_have_their_keywords() -> None:
             assert (line in text) == clear, f"{name}: {line}"
 
 
+def _lit_keywords(text: str, guids: set[str]) -> set[str]:
+    """What URP's validation in the Editor leaves of a Lit material: it sets the keywords from the slots and values,
+    not from the list in the file (URP 17.7: BaseShaderGUI, LitGUI and LitDetailGUI, ``SetMaterialKeywords``)."""
+
+    def filled(slot: str) -> bool:
+        found = re.search(rf"- {slot}:\n\s+m_Texture: \{{fileID: \d+, guid: (\w+), type: 3\}}", text)
+        return found is not None and found.group(1) in guids
+
+    keywords = set()
+    if filled("_BumpMap"):
+        keywords.add("_NORMALMAP")
+    if filled("_MetallicGlossMap"):
+        keywords.add("_METALLICSPECGLOSSMAP")
+    if filled("_DetailAlbedoMap") or filled("_DetailNormalMap"):
+        keywords.add("_DETAIL_MULX2" if _float(text, "_DetailAlbedoMapScale") == 1 else "_DETAIL_SCALED")
+    flags = int(re.search(r"m_LightmapFlags: (\d+)", text).group(1))
+    if flags & 8:  # MaterialGlobalIlluminationFlags.RealtimeDirectEmission
+        keywords.add("_EMISSION")
+    return keywords
+
+
+def test_the_editor_keeps_the_keywords_of_the_lit_materials() -> None:
+    guids = {_guid(m) for m in (SCENE / "Textures").glob("*.meta")}
+    for name, keywords in LIT_MATERIALS.items():
+        text = (SCENE / f"{name}.mat").read_text(encoding="utf-8")
+        assert _lit_keywords(text, guids) == keywords, f"{name}: a keyword without its texture or flag is lost"
+        black = "- _EmissionColor: {r: 0, g: 0, b: 0, a: 1}" in text
+        assert black == ("_EMISSION" not in keywords), name
+    # The check finds what CI found: a keyword in the list, and nothing in the slot.
+    relief = (SCENE / "SurfaceRelief.mat").read_text(encoding="utf-8")
+    empty = re.sub(r"(- _BumpMap:\n\s+m_Texture: )\{[^}]*\}", r"\1{fileID: 0}", relief)
+    assert "_NORMALMAP" in empty and "_NORMALMAP" not in _lit_keywords(empty, guids)
+
+
 # T-422: the worker and the tools of the desktop version. Their colours are in the points of the meshes, which of URP's
 # lit shaders only "Particles/Lit" shows.
 WORKER_SHADER = "b7839dad95683814aa64166edc107ae2"
