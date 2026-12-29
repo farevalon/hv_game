@@ -341,7 +341,7 @@ def test_no_advice_repeats_its_label_and_each_starts_with_a_short_sentence(pool)
 
 
 def test_the_storm_says_when_to_stop_and_when_to_go_on(pool):
-    """docs/safety-basis.md, Thunderstorm (ASR A5.1): stop when thunder is heard, 30 minutes after the last one, no canopy."""
+    """docs/safety-basis.md, Thunderstorm (ASR A5.1): stop at the first thunder, wait 30 minutes after the last."""
     weather = next(w for w in pool.weather if w.storm)
     storm = weather.storm
     assert "hear thunder" in weather.advice and "far away" in weather.advice
