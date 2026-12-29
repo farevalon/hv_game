@@ -111,7 +111,7 @@ namespace HvGame.Run
                 var built = plan != null ? StationBuilder.Build(plan, i) : null;
                 if (built != null)
                 {
-                    joined += StationMeshes.Finish(built, world.Heat);
+                    joined += StationMeshes.Finish(built, world.Heat, i);
                     world.AddChild(built.Root);
                 }
                 world._stations.Add(built);
@@ -235,6 +235,7 @@ namespace HvGame.Run
             if (Film != null)
             {
                 AddChild(Film);
+                Heat.SnowOn = Film.On;
             }
             Shimmer = ShimmerView.For(Look, Run.Site.Half, headset);
             if (Shimmer != null)

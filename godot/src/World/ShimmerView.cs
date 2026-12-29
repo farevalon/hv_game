@@ -57,6 +57,10 @@ namespace HvGame.World
         public override void _Process(double delta)
         {
             Visible = Enabled && HeatShimmer.On(_look, Quality, Reduced(), false);
+            if (!Visible)
+            {
+                return;
+            }
             _clock += delta;
             _air.SetShaderParameter("rise", new Vector2((float)(_clock * HeatShimmer.RiseA % 1), (float)(_clock * HeatShimmer.RiseB % 1)));
         }

@@ -210,6 +210,11 @@ namespace HvGame.RuntimeTests
             AssertThat(covered.Count).IsEqual(snowy.Film!.Count).IsGreater(10);
             AssertThat(covered.All(m => SnowPlan.Holds(Materials.SurfaceOf(m.MaterialOverride)) || Materials.IsSignBoard(m.MaterialOverride))).IsTrue();
             AssertThat(snowy.Shimmer == null).IsTrue();
+            var cleaned = snowy.Run.Game.CaseIndex;
+            snowy.Run.Game.WeatherStoppedAt.Add(cleaned);
+            snowy.Film!._Process(AshPlan.WipeS);
+            AssertThat(snowy.Heat.SnowOn(cleaned)).IsEqual(0); // the camera sees the housings' own temperature again
+            AssertThat(snowy.Heat.SnowOn(snowy.Run.Game.Cases.Count - 1)).IsEqual(1);
             await Choose("extreme_heat");
             var air = main.World.Shimmer!;
             AssertThat(main.World.Film == null).IsTrue();
