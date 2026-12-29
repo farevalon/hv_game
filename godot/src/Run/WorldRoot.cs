@@ -183,6 +183,10 @@ namespace HvGame.Run
                 var right = Player.Camera.GlobalBasis.X;
                 return (Actions.X, Actions.Z, right.X, right.Z);
             };
+            if (Player is DesktopRig rig)
+            {
+                rig.Mood = () => ui.Mood;
+            }
             ui.Ankles = () => IsInstanceValid(this) && IsInsideTree() ? Player.Worker.Ankles : null;
             ui.Viewfinder = () =>
             {

@@ -28,6 +28,7 @@ nav:
   - Architecture: architecture.md
   - Safety basis: safety-basis.md
   - "Weather": weather.md
+  - "The worker's mood": worker-mood.md
   - Case pool: cases.md
   - Kanban: kanban.md
   - Versions (v1 to v5): versions.md

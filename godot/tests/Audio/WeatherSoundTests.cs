@@ -32,12 +32,12 @@ namespace HvGame.GodotTests
             .Concat(StepSounds.Grounds.SelectMany(g => Enumerable.Range(0, StepSounds.Variants).Select(v => ($"step on {g} {v}", StepSounds.Render(g, v)))));
 
         private static WeatherAmbience After(string? weather, double seconds, bool stopped = false, double roof = 0, bool hushed = false,
-            bool siren = false, (string, double)[]? near = null, WeatherAmbience? then = null)
+            bool siren = false, (string, double)[]? near = null, WeatherAmbience? then = null, bool voice = false)
         {
             var air = then ?? new WeatherAmbience(weather);
             for (var t = 0.0; t < seconds; t += 1 / 60.0)
             {
-                air.Tick(1 / 60.0, stopped, roof, hushed, siren, near ?? Nothing);
+                air.Tick(1 / 60.0, stopped, roof, hushed, siren, near ?? Nothing, voice);
             }
             return air;
         }
@@ -183,8 +183,8 @@ namespace HvGame.GodotTests
         private static readonly Lazy<double> LoudestStep = new(() => StepSounds.Grounds.Max(g => Enumerable.Range(0, StepSounds.Variants)
             .Max(v => StepSounds.Gain(g) * EarLevel.Loudest(StepSounds.Render(g, v)))));
 
-        /// <summary>The worker's voice (T-470) at its loudest, measured on the branch of the moods; its own tests hold it there.</summary>
-        private const double Voice = 0.006;
+        /// <summary>The worker's voice (T-470) at its loudest, held there by MoodSoundTests.</summary>
+        private const double Voice = MoodSounds.Ear;
 
         [Test]
         public void EveryWarningIsTwiceAsLoudAsWeatherStepAndVoice()
@@ -194,7 +194,7 @@ namespace HvGame.GodotTests
             {
                 foreach (var (stopped, roof) in new[] { (false, 0.0), (false, 0.5), (false, 1.0), (true, 0.0) })
                 {
-                    var level = Sum(Weather(weather, After(weather, 6, stopped, roof), true), LoudestStep.Value, weather == "volcanic_ash" ? 0 : Voice);
+                    var level = Sum(Weather(weather, After(weather, 6, stopped, roof, voice: weather != "volcanic_ash"), true), LoudestStep.Value, weather == "volcanic_ash" ? 0 : Voice);
                     TestContext.Out.WriteLine($"{weather}, stopped {stopped}, roof {roof}: {level:0.0000}, {Db(Beep, level):0.0} dB(A) below the quietest warning");
                     Assert.That(Db(Beep, level), Is.GreaterThan(6), "before it makes way"); // the beep is over before anything could
                 }

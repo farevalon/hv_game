@@ -85,6 +85,7 @@ namespace HvGame.Ui
                     RunRequested?.Invoke(_start.TypedSeed ?? flow.Seed); // the same stations in another weather
                 }
             };
+            _start.MoodChosen += id => MoodChosen?.Invoke(id);
             _pause.OptionChanged += OnOption;
             _inventory.Picked += id =>
             {
@@ -160,6 +161,23 @@ namespace HvGame.Ui
         /// <summary>A dialog is open: the world passes dt = 0 to <c>Game.Update</c> and ignores movement and play keys.</summary>
         public bool BlocksPlay => Flow?.BlocksPlay ?? true;
 
+        /// <summary>A mood was chosen on the start screen (T-470): one of <see cref="MoodChoice.Ids"/>.</summary>
+        public event Action<string>? MoodChosen;
+
+        /// <summary>The worker's mood in this run (T-470), or null before <see cref="SetMood"/>.</summary>
+        public HvGame.Player.MoodRun? Mood { get; private set; }
+
+        /// <summary>The worker of the run on screen has <paramref name="mood"/> (null: none); after <see cref="Attach"/>.</summary>
+        public void SetMood(WorkerMood? mood)
+        {
+            Mood?.Dispose();
+            Mood = Flow is { } flow ? new HvGame.Player.MoodRun(flow.Game, mood, new Random()) : null;
+            if (Mood is { } run)
+            {
+                Audio.Prepare(run.Voice);
+            }
+        }
+
         /// <summary>A new run: the same seed (restart, or a typed seed) or null for a new random one.</summary>
         public event Action<long?>? RunRequested;
 
@@ -228,6 +246,7 @@ namespace HvGame.Ui
             Flow.RunRequested += s => RunRequested?.Invoke(s);
             Flow.QuitRequested += () => QuitRequested?.Invoke();
             Audio.Attach(game, settings);
+            SetMood(null);
             _overlay.Reset();
             _heat = new HeatGlow();
             Storm = StormShow.Of(game);
@@ -338,10 +357,15 @@ namespace HvGame.Ui
             {
                 Audio.UpdateListener(l.X, l.Z, l.RightX, l.RightZ, delta);
             }
-            Audio.Weather(listener is { } at ? (at.X, at.Z) : null, game.WeatherStopped, flow.WeatherHushed, delta);
+            Audio.Weather(listener is { } at ? (at.X, at.Z) : null, game.WeatherStopped, flow.WeatherHushed, delta, Mood?.Voice.Coming == true);
             if (listener is { } feet)
             {
+                Mood?.Speak(feet.X, feet.Z, flow.BlocksPlay, delta);
                 Audio.Steps(feet.X, feet.Z, game.Elevation, Ankles?.Invoke(), Storm?.Wet ?? 0, !flow.BlocksPlay && !game.Dying && !game.Finished, delta);
+            }
+            if (Mood is { } mood)
+            {
+                Audio.Speak(mood.Voice);
             }
             _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
             _message.Show(flow.MessageShown);

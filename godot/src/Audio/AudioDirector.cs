@@ -171,16 +171,17 @@ namespace HvGame.Audio
 
         /// <summary>
         /// The rain, wind and insects of this frame (T-459, <see cref="WeatherAmbience"/>) for a player at <paramref name="at"/>; also what all weather
-        /// leaves to the sounds that warn. After <see cref="UpdateListener"/>.
+        /// leaves to the sounds that warn and to the worker's <paramref name="voice"/>. After <see cref="UpdateListener"/>.
         /// </summary>
-        public void Weather((double X, double Z)? at, bool stopped, bool hushed, double dt)
+        public void Weather((double X, double Z)? at, bool stopped, bool hushed, double dt, bool voice = false)
         {
             if (_weather == null)
             {
                 return;
             }
             var roof = at is { } p ? _ground!.Roofed(p.X, p.Z) : 0;
-            _weather.Tick(dt, stopped, roof, hushed, SirenOn, _ambient.Select(a => (a.Source.Kind, a.Volume)));
+            _weather.Tick(dt, stopped, roof, hushed, SirenOn, _ambient.Select(a => (a.Source.Kind, a.Volume)), voice,
+                Math.Max(_windNow / StormSounds.WindGain, _rainNow / StormSounds.RainGain));
             foreach (var loop in _weather.Loops)
             {
                 if (!_loops.TryGetValue(loop, out var player))
