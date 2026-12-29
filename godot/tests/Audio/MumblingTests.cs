@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace HvGame.GodotTests;
 
-/// <summary>The second set of mumbles (T-470): the melody of English without a word in it.</summary>
+/// <summary>The mumbling (T-470): the melody of English without a word in it.</summary>
 public class MumblingTests
 {
     private const int Rate = SoundSynth.SampleRate;

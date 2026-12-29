@@ -7,7 +7,7 @@ using System.Linq;
 namespace HvGame.Audio
 {
     /// <summary>
-    /// The second set of mumbles (T-470): grumbling with the melody of English and not one word of it. Strong and weak syllables take turns, the weak
+    /// The voice of a grumpy worker (T-470): grumbling with the melody of English and not one word of it. Strong and weak syllables take turns, the weak
     /// ones with a dull vowel; phrases fall at the end, two of them rise. Soft consonants (m, n, b, d, g, r, l, w) glide into the vowels. The syllables
     /// come from fixed seeds and are drawn again as long as they read like a word (<see cref="ReadsLikeAWord"/>). A voice of our own: no recording, no
     /// speech program, no model. Pure: no Godot.

@@ -11,7 +11,7 @@ public class MoodSoundTests
 {
     private const int Rate = SoundSynth.SampleRate;
 
-    private static IEnumerable<int> Mumbles => Enumerable.Range(0, MoodSounds.Mumbles);
+    private static IEnumerable<int> Mumbles => Enumerable.Range(0, Mumbling.Count);
 
     private static IEnumerable<int> Tunes => Enumerable.Range(0, MoodSounds.Tunes.Count);
 
@@ -23,7 +23,7 @@ public class MoodSoundTests
     [Test]
     public void EveryVoiceIsQuieterThanEveryWarning()
     {
-        var clips = Mumbles.Select(i => MoodSounds.Mumble(i)).Concat(Tunes.Select(i => MoodSounds.Hum(i))).ToList();
+        var clips = Mumbles.Select(i => Mumbling.Render(i)).Concat(Tunes.Select(i => MoodSounds.Hum(i))).ToList();
         var warnings = new[] { "warning", "violation", "siren", "zap" }.Select(n => SoundBank.Render(n)).ToList();
         Assert.Multiple(() =>
         {
@@ -38,36 +38,8 @@ public class MoodSoundTests
         });
     }
 
-    [TestCaseSource(nameof(Mumbles))]
-    public void AMumbleHasTheRhythmOfSpeech(int index)
-    {
-        var plan = MoodSounds.Plan(index);
-        var clip = MoodSounds.Mumble(index);
-        var rests = plan.Zip(plan.Skip(1), (a, b) => b.At - a.End).ToList();
-        Assert.Multiple(() =>
-        {
-            Assert.That((double)clip.Length / Rate, Is.InRange(1, 2.5), "seconds");
-            Assert.That(plan.Count(s => s.Strength >= 1), Is.EqualTo(rests.Count(r => r > 0.1) + 1), "one strong syllable in each burst");
-            Assert.That(plan[^1].Length, Is.EqualTo(plan.Max(s => s.Length)), "the end trails off");
-            Assert.That(plan[^1].To, Is.EqualTo(plan.Min(s => s.To)), "and falls");
-            Assert.That(plan.Count / (plan[^1].End - plan[0].At), Is.InRange(3, 8), "syllables a second");
-            var strong = plan.First(s => s.Strength >= 1);
-            var rest = plan[rests.FindIndex(r => r > 0.1)].End;
-            double At(double t, double s) => Rms(clip.Skip((int)(t * Rate)).Take((int)(s * Rate)));
-            Assert.That(At(strong.At + 0.05, 0.08), Is.GreaterThan(5 * At(rest + 0.05, 0.05)), "a rest is heard as one");
-        });
-    }
-
     [Test]
-    public void NoTwoAreTheSameAndEachIsTheSameEveryTime()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(Mumbles.Select(i => string.Join(' ', MoodSounds.Plan(i).Select(s => $"{s.From:F1}"))).Distinct().Count(), Is.EqualTo(MoodSounds.Mumbles).And.AtLeast(6));
-            Assert.That(MoodSounds.Mumble(3), Is.EqualTo(MoodSounds.Mumble(3)));
-            Assert.That(MoodSounds.Hum(1), Is.EqualTo(MoodSounds.Hum(1)));
-        });
-    }
+    public void ATuneIsTheSameEveryTime() => Assert.That(MoodSounds.Hum(1), Is.EqualTo(MoodSounds.Hum(1)));
 
     [TestCaseSource(nameof(Tunes))]
     public void ATuneIsHummedAtItsPitch(int index)
@@ -104,7 +76,6 @@ public class MoodSoundTests
             return;
         }
         Directory.CreateDirectory(folder);
-        Directory.CreateDirectory(Path.Combine(folder, "..", "wav-b"));
         void Save(string name, float[] data, double gain) => Wav(Path.Combine(folder, name + ".wav"), data, gain);
         const double ear = 10; // the game's level is very low on its own: these are for judging the voice
         var rain = StormSounds.Rain();
@@ -113,21 +84,14 @@ public class MoodSoundTests
         float[] Mixed(float[] voice) => SoundSynth.Mix(8, Rate, (rain, 0), (rain, StormSounds.RainS), (voice, 1), (SoundBank.Render("warning"), 5.5));
         foreach (var i in Mumbles)
         {
-            Save($"mumble-{i + 1}", MoodSounds.Mumble(i), ear);
-            Save($"mix-mumble-{i + 1}-rain-warning-game-level", Mixed(MoodSounds.Mumble(i)), 1);
+            Save($"mumble-{i + 1}", Mumbling.Render(i), ear);
+            Save($"mix-mumble-{i + 1}-rain-warning-game-level", Mixed(Mumbling.Render(i)), 1);
         }
         foreach (var i in Tunes)
         {
             Save($"tune-{i + 1}", MoodSounds.Hum(i), ear);
             Save($"mix-tune-{i + 1}-rain-warning-game-level", Mixed(MoodSounds.Hum(i)), 1);
         }
-        for (var i = 0; i < Mumbling.Count; i++)
-        {
-            var second = Path.Combine("..", "wav-b", $"mumble-b-{i + 1}");
-            Save(second, Mumbling.Render(i), ear);
-            Save(Path.Combine("..", "wav-b", $"mix-mumble-b-{i + 1}-rain-warning-game-level"), Mixed(Mumbling.Render(i)), 1);
-        }
-        Save("mumble-1-through-mask", MoodSounds.Mumble(0, mask: true), ear);
     }
 
     private static void Wav(string file, float[] data, double gain)
