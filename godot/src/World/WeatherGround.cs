@@ -67,12 +67,14 @@ namespace HvGame.World
             }
         }
 
-        /// <summary>Shows the film of ash or not (<c>--off=ash</c>).</summary>
-        public void ShowAsh(bool on)
+        /// <summary>Shows the film of ash and the snow or not (<c>--off=ash</c>, <c>--off=snow</c>).</summary>
+        public void ShowCover(bool on)
         {
             foreach (var ((_, kind), m) in _made)
             {
-                m.SetShaderParameter("ash", on ? (float)(GroundCover.On(_look, kind).Ash * GroundCover.AshHides) : 0f);
+                var cover = GroundCover.On(_look, kind);
+                m.SetShaderParameter("ash", on ? (float)(cover.Ash * GroundCover.AshHides) : 0f);
+                m.SetShaderParameter("snow", on ? (float)cover.Snow : 0f);
             }
         }
 

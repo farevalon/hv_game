@@ -104,6 +104,9 @@ namespace HvGame.World
         /// <summary>The gray film of volcanic ash on the ground and on what lies flat, 0-1 (under 1 mm: everything stays recognisable).</summary>
         public double Ash { get; init; }
 
+        /// <summary>How much the air over the hot ground shimmers, 0-1 (<see cref="HeatShimmer"/>).</summary>
+        public double Shimmer { get; init; }
+
         /// <summary>What falls.</summary>
         public Falling Falls { get; init; }
 
@@ -191,7 +194,7 @@ namespace HvGame.World
                 Zenith = 0x6a9cc8, Middle = 0xb9cbcf, Haze = 0xd3ccbb, CloudLight = 0xf6f0e2, CloudShade = 0xe0d8c6, Clouds = (0.75, 1.0),
                 HillsHidden = 0.35, Hills = (0x9a9075, 0.5), Ground = 0xb3a98f, SunGlow = 0xfffaea, Glow = 2.2,
                 FogStart = 26, FogEnd = 95, Sun = 0xfff2da, SunStrength = 1.2, Fill = (0.285, 0.275, 0.25),
-                Dry = (1.1, 1.06, 1.05), DryGrass = (1.65, 1.1, 1.5), DryPlants = (1.3, 1.0, 0.85),
+                Dry = (1.1, 1.06, 1.05), DryGrass = (1.65, 1.1, 1.5), DryPlants = (1.3, 1.0, 0.85), Shimmer = 1,
                 VolcanoHaze = 0.5, VolcanoSnow = 0.88,
             },
             // A bright even cover; flakes in the air, snow on the open ground, cleared walkways and working places.

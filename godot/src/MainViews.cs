@@ -129,7 +129,7 @@ namespace HvGame
 
         /// <summary>
         /// With <c>--volcano-view</c> (T-451): the volcano behind the towers from the start (<c>-volcano.png</c>), its crater
-        /// through a longer lens, in an eruption with the fountain (<c>-volcano-near.png</c>), and wet, snowy or ashy ground from close up (<c>-ground.png</c>); in an ash fall also the equipment and the worker's mask.
+        /// through a longer lens, in an eruption with the fountain (<c>-volcano-near.png</c>), and wet, snowy or ashy ground from close up (<c>-ground.png</c>); in an ash fall also the equipment and the worker's mask, in snow the equipment, in extreme heat the shimmering air.
         /// </summary>
         private async System.Threading.Tasks.Task VolcanoView(string file, Run.WorldRoot world,
             Func<int, System.Threading.Tasks.Task> frames)
@@ -151,7 +151,23 @@ namespace HvGame
             {
                 ("volcano", eye, At(10, 38), 60f), ("volcano-near", eye, At(8, 55), 24f), ("ground", new Vector3(-3.2f, 1.7f, 5.5f), new Vector3(-5.2f, 0, 3.6f), 60f),
             };
-            if (world.Ash != null) // T-456: the film on the transformer's top and foot, and the mask and goggles from the front
+            if (world.Look.Snow > 0) // T-459: tops, beams, fence rails and signs; the warm transformer, insulators and live parts stay bare
+            {
+                views.Add(("snow-tops", new Vector3(-2.6f, 3.4f, 4.2f), new Vector3(0, 1.6f, 0), 60f));
+                views.Add(("snow-portal", new Vector3(3.6f, 6.4f, -5.2f), new Vector3(0, 4.4f, -1.4f), 50f));
+                views.Add(("snow-gate", new Vector3(eye.X + 1.6f, 2.3f, eye.Z - 3.2f), new Vector3(eye.X - 0.6f, 1.7f, eye.Z + 1.2f), 55f));
+                foreach (var kiosk in world.Stations.Where(b => b?.Plan.Case.Station == "control_room").Select(b => b!))
+                {
+                    views.Add(("snow-kiosk", kiosk.Root.ToGlobal(new Vector3(1.9f, 3.1f, 2.6f)), kiosk.Root.ToGlobal(new Vector3(0, 1.7f, 0)), 60f)); // dry under the canopy
+                }
+            }
+            if (world.Shimmer != null) // T-459: over the length of the site, low; the next one without it, to compare
+            {
+                var low = (new Vector3(eye.X, 1.7f, eye.Z - 1), new Vector3(-6, 0.3f, -14));
+                views.Add(("shimmer", low.Item1, low.Item2, 30f));
+                views.Add(("shimmer-off", low.Item1, low.Item2, 30f));
+            }
+            if (world.Look.Ash > 0) // T-456: the film on the transformer's top and foot, and the mask and goggles from the front
             {
                 var face = world.Rig.Worker.BoneAt("Head", 1.6f);
                 var ahead = -world.Rig.GlobalBasis.Z.Normalized();
@@ -162,25 +178,36 @@ namespace HvGame
             {
                 camera.Fov = fov;
                 camera.LookAtFromPosition(from, to);
+                if (world.Shimmer != null)
+                {
+                    world.Shimmer.Enabled = name != "shimmer-off";
+                }
                 await frames(5);
                 Save(file.Replace(".png", $"-{name}.png"));
             }
-            if (world.Ash != null)
+            if (world.Shimmer != null)
             {
-                await AshStation(file, world, camera, frames);
+                world.Shimmer.Enabled = true;
+            }
+            if (world.Film != null)
+            {
+                await CoveredStation(file, world, camera, frames, world.Look.Ash > 0 ? "ash" : "snow");
             }
             Ui.Visible = true;
             player.MakeCurrent();
             camera.QueueFree();
         }
 
-        /// <summary>The first station with a question while ash falls (<c>-ash-falls.png</c>) and after the fall stopped and it was cleaned (<c>-ash-stopped.png</c>), T-456.</summary>
-        private async System.Threading.Tasks.Task AshStation(string file, Run.WorldRoot world, Camera3D camera, Func<int, System.Threading.Tasks.Task> frames)
+        /// <summary>
+        /// The first station with a question while ash or snow falls (<c>-ash-falls.png</c>, <c>-snow-falls.png</c>) and after the fall stopped and it was cleaned
+        /// (<c>-ash-stopped.png</c>, <c>-snow-stopped.png</c>), T-456, T-459.
+        /// </summary>
+        private async System.Threading.Tasks.Task CoveredStation(string file, Run.WorldRoot world, Camera3D camera, Func<int, System.Threading.Tasks.Task> frames, string what)
         {
             var game = world.Run.Game;
             if (HvGame.World.AshPlan.FirstAsked(game) is not { } asked)
             {
-                GD.Print("[Screenshot] no station of this run has a question about the ash: no pictures of one");
+                GD.Print("[Screenshot] no station of this run has a question about this weather: no pictures of one");
                 return;
             }
             var now = game.CaseIndex;
@@ -192,10 +219,10 @@ namespace HvGame
             camera.Fov = 65;
             camera.LookAtFromPosition(new Vector3((float)(approach.X - 1.2 * x), 1.9f, (float)(approach.Z - 1.2 * z)), new Vector3((float)(approach.X + 3 * x), 1.1f, (float)(approach.Z + 3 * z)));
             await frames(5);
-            Save(file.Replace(".png", "-ash-falls.png"));
+            Save(file.Replace(".png", $"-{what}-falls.png"));
             game.WeatherStoppedAt.Add(asked); // what the rules do on weatherStopped
             await Seconds(Math.Max(HvGame.World.Precipitation.FadeS, HvGame.World.AshPlan.WipeS) + 0.5);
-            Save(file.Replace(".png", "-ash-stopped.png"));
+            Save(file.Replace(".png", $"-{what}-stopped.png"));
             game.CaseIndex = now;
             if (added)
             {
