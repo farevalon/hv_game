@@ -61,8 +61,21 @@ namespace HvGame.SceneData
         /// <summary>The building, the houses and the lines in the colours of <see cref="Colours"/>.</summary>
         public LandMesh Solid { get; } = new LandMesh();
 
+        /// <summary>The corners of <see cref="Solid"/> that are conductors with load current: from the first up to the last, without it.</summary>
+        public List<(int From, int To)> Conductors { get; } = new List<(int, int)>();
+
         /// <summary>The colours of <see cref="Solid"/>.</summary>
         public ColourSheet Colours { get; } = new ColourSheet();
+
+        /// <summary>The building, the houses and the lines as the thermographic camera sees them: only the conductors carry a load.</summary>
+        public HeatMesh Heat(HeatWeather weather, Point3 toSun)
+        {
+            var mesh = new HeatMesh(weather, toSun);
+            bool Live(int corner) => Conductors.Exists(c => corner >= c.From && corner < c.To);
+            mesh.Add(Solid, new SceneHeat(HeatKind.Unloaded), i => !Live(i));
+            mesh.Add(Solid, new SceneHeat(HeatKind.Conductor), Live);
+            return mesh;
+        }
 
         /// <summary>The linear colour of a kind of tone: darker or lighter, greener or yellower.</summary>
         public static Vector3 Tone(int kind)
@@ -184,7 +197,12 @@ namespace HvGame.SceneData
             foreach (var wire in line.Wires)
             {
                 var points = Enumerable.Range(0, steps + 1).Select(i => Hanging(wire, (float)i / steps)).ToList();
+                var first = Solid.Points.Count;
                 Solid.Rod(points, i => Thickness(points[i], wire.Live ? 0.03 : 0.02), Colours.Of(Paint(wire.Live ? line.Live : line.Earth)));
+                if (wire.Live)
+                {
+                    Conductors.Add((first, Solid.Points.Count));
+                }
             }
             foreach (var s in line.Strings)
             {

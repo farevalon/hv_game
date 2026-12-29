@@ -181,9 +181,59 @@ class Look(Strict):
         return self
 
 
+class Heat(Strict):
+    """What a piece is to the thermographic camera: a row of docs/safety-basis.md and where its gradient runs."""
+
+    kind: Literal[
+        "tank",
+        "radiator",
+        "bushing",
+        "bushing_terminal",
+        "conductor",
+        "joint",
+        "blade",
+        "insulator",
+        "current_transformer",
+        "voltage_transformer",
+        "closed_switchgear",
+        "closed_panel",
+        "panel_vents",
+        "panel_inside",
+        "cable",
+        "kiosk",
+        "screen",
+        "indicator",
+        "unloaded",
+        "steel",
+        "fence",
+        "gravel",
+        "concrete",
+        "plants",
+        "skin",
+        "clothing",
+        "arc_suit",
+        "flames",
+        "hot_smoke",
+        "smoke",
+        "burning_cabinet",
+        "thermogram",
+    ]
+    from_m: float | None = None
+    height_m: Length | None = None
+    share: float | None = Field(default=None, gt=0, lt=1)
+    coat: Literal["light", "dark", "metal"]
+
+    @model_validator(mode="after")
+    def _complete(self):
+        if (self.from_m is None) != (self.height_m is None):
+            raise ValueError("a gradient has a beginning and a height")
+        return self
+
+
 class Drawn(Placed):
     shape: str
     look: str
+    heat: str | None = None
 
 
 # ---- parts -------------------------------------------------------------------------------------------------
@@ -666,7 +716,7 @@ class Sample(Strict):
 class Scene(Strict):
     """The whole file."""
 
-    format: Literal[1]
+    format: Literal[2]
     about: str
     axes: Axes
     layout: SceneLayout
@@ -679,6 +729,7 @@ class Scene(Strict):
     light: Light
     looks: dict[str, Look]
     shapes: dict[str, Shape]
+    heat: dict[str, Heat]
     samples: list[Sample]
 
     @model_validator(mode="after")
@@ -704,7 +755,7 @@ class Scene(Strict):
             yield from ((f"{name} ladder", d) for ladder in station.ladders for d in ladder.draw)
 
     def _problems(self) -> Iterator[str]:
-        shapes, looks = set(), set()
+        shapes, looks, heat = set(), set(), set()
         for where, drawn in self.drawn():
             shapes.add(drawn.shape)
             looks.add(drawn.look)
@@ -712,6 +763,10 @@ class Scene(Strict):
                 yield f"{where}: no shape {drawn.shape!r}"
             if drawn.look not in self.looks:
                 yield f"{where}: no look {drawn.look!r}"
+            if drawn.heat is not None:
+                heat.add(drawn.heat)
+        yield from (f"no heat {name!r}" for name in sorted(heat - self.heat.keys()))
+        yield from (f"heat {name!r} is not used" for name in self.heat.keys() - heat)
         others = [
             self.cables.trench.look,
             self.cables.trench.joint_look,

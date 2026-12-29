@@ -67,6 +67,10 @@ namespace HvGame.SceneData
                 {
                     yield return $"{where}: no look '{drawn.Look}'";
                 }
+                if (drawn.Heat != null && !scene.Heat.ContainsKey(drawn.Heat))
+                {
+                    yield return $"{where}: no heat '{drawn.Heat}'";
+                }
             }
             var looks = new[]
                 {

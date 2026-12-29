@@ -60,10 +60,11 @@ by the tests) is a point of a station in the fourth slot, which looks at 270 deg
 | `surroundings` | trees, bushes, grass, road, buildings, pylons and lines outside the fence |
 | `light` | direction to the sun, its colour, the haze |
 | `looks`, `shapes` | tables that the `draw` lists name |
+| `heat` | what the pieces are to the thermographic camera, named by `draw` lists too |
 | `samples` | six shapes with corners, normals and triangles, to test a generator |
 
 A station in the world is its slot's `at` and `turn`; nothing is repeated per slot. The kiosk is the same for all four emergencies. Numbers have
-five decimals, turns seven.
+five decimals, turns seven. `format` is 2: since T-445 the drawn pieces have `heat`; a strict reader of format 1 must learn that field.
 
 ### Parts
 
@@ -128,6 +129,20 @@ An emergency with `effect: smoke` shows the group `emergency_smoke` of the kiosk
 green-down: turn on *Flip Green Channel* ([texture][ue-flip]) or *Flip Normal Map Green Channel* ([import][ue-import]).
 
 Textures are laid in metres (position on the surface divided by `tile_m`), not stretched over a part.
+
+### Heat
+
+For the thermographic camera's picture of the whole site ([safety basis](safety-basis.md)). Each piece of a `draw` list has the name of an entry in
+the table `heat`; a piece without one is not in the picture (the painted route line).
+
+| Field | Meaning |
+|---|---|
+| `kind` | the row of version 3's `HeatTable.Rows` (`godot/src/World/HeatTable.cs`): rise over the air, how it mirrors, what the weather does to it. `thermogram` shows C06's own picture |
+| `from_m`, `height_m` | the gradient runs from this height over this height. It is measured in the frame that the piece's `at` is written in, not in the piece's own |
+| `share` | the part of the rise that a sign or handle takes over from what it is mounted on; without it 1 |
+| `coat` | how the sun warms it: `light` or `dark` paint, `metal` |
+
+Trench covers and their joints are `concrete`, props and the buildings outside `unloaded`, conductors of the lines `conductor`, grass and plants `plants`.
 
 ### Shapes
 
