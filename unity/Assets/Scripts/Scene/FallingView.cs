@@ -8,17 +8,19 @@ using UnityEngine.Rendering;
 namespace HvGame.Game
 {
     /// <summary>
-    /// Falling rain with its splashes, or falling snow (T-435): still meshes of small cards that <c>Falling.shader</c> moves around the camera. It thins
+    /// Falling rain with its splashes, falling snow (T-435) or ash (T-457): still meshes of small cards that <c>Falling.shader</c> moves around the camera. It thins
     /// out when the weather stops at a station and comes back at the next, never at once. For the eye only: no collider, no aim, no shadow.
     /// </summary>
     public sealed class FallingView : MonoBehaviour
     {
-        /// <summary>Time until the rain or snow has stopped or is back, seconds.</summary>
+        /// <summary>Time until the rain, snow or ash has stopped or is back, seconds.</summary>
         public const float FadeSeconds = 3;
 
         private const float ReachM = 500; // the shader puts the cards around the camera: never cull them
         private const int AboveAll = 100;
         private const double StreaksPerDrop = 1.8, SplashesPerDrop = 0.2; // rain is made of more, thinner streaks than snow has flakes
+
+        private const double AshPerDrop = 1.7; // finer than snow, so there is more of it
 
         private static readonly int KindId = Shader.PropertyToID("_Kind"), ClockId = Shader.PropertyToID("_Clock"), AmountId = Shader.PropertyToID("_Amount"),
             StrengthId = Shader.PropertyToID("_Strength"), ColourId = Shader.PropertyToID("_Colour"), RoofAtId = Shader.PropertyToID("_RoofAt"),
@@ -54,12 +56,16 @@ namespace HvGame.Game
                 return null;
             }
             var rain = air.Falls == Falling.Rain;
-            var falling = SceneView.Holder(rain ? "Rain" : "Snow", parent).gameObject.AddComponent<FallingView>();
+            var falling = SceneView.Holder($"{air.Falls}", parent).gameObject.AddComponent<FallingView>();
             falling._view = view;
             if (rain)
             {
                 falling.Layer("Drops", 0, "#dde6ee", StreaksPerDrop, roof, looks);
                 falling.Layer("Splashes", 2, "#dfe7ed", SplashesPerDrop, roof, looks);
+            }
+            else if (air.Falls == Falling.Ash)
+            {
+                falling.Layer("Ash", 3, "#655f57", AshPerDrop, roof, looks); // darker than the air, so that nobody takes it for snow
             }
             else
             {
@@ -141,8 +147,8 @@ namespace HvGame.Game
             }
         }
 
-        // Cards whose four corners all lie at one random place of the unit cube; the shader spreads them.
-        private static void Fill(Mesh mesh, int count)
+        /// <summary>Cards whose four corners all lie at one random place of the unit cube; the shader spreads them.</summary>
+        internal static void Fill(Mesh mesh, int count)
         {
             var random = new System.Random(434);
             float Number() => (float)random.NextDouble();

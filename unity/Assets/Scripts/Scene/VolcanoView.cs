@@ -10,16 +10,23 @@ using UnityEngine.Rendering;
 namespace HvGame.Game
 {
     /// <summary>
-    /// Draws the quiet <see cref="Volcano"/> on the horizon (T-452): one picture on a round screen, behind the towers, without light, shadow, collider or aim.
-    /// A thread paints it; it then comes out of the haze within a second. The eruption follows with T-457.
+    /// Draws the <see cref="Volcano"/> on the horizon (T-452): one picture on a round screen, behind the towers, without light, shadow, collider or aim.
+    /// A thread paints it; it then comes out of the haze within a second. While it erupts (T-457) its lava glows, a column of ash stands behind it, and now
+    /// and then a small fountain of lava plays: slowly, never as a flash, and without the fountain with "Reduce flashing".
     /// </summary>
     public sealed class VolcanoView : MonoBehaviour
     {
         private const int Pieces = 24; // of the round screen
         private const int BehindAll = 400; // of what is see-through: just after the sky
+        private const int BehindFountain = 11, BehindColumn = 12; // more than the cone, whose front rim hides their feet
+        private const int DropsPerFountainDrop = 100; // of the graphics quality's rain
+        private const double ClockS = 3600;
         private const float FadeSeconds = 1;
 
-        private static readonly int GoneId = Shader.PropertyToID("_Gone"), StrengthId = Shader.PropertyToID("_Strength");
+        private static readonly int GoneId = Shader.PropertyToID("_Gone"), StrengthId = Shader.PropertyToID("_Strength"),
+            ClockId = Shader.PropertyToID("_Clock"), GlowId = Shader.PropertyToID("_Glow"), BurstId = Shader.PropertyToID("_Burst"), ThickId = Shader.PropertyToID("_Thick"),
+            HeatId = Shader.PropertyToID("_Heat"), PatchesId = Shader.PropertyToID("_Patches"),
+            SizeId = Shader.PropertyToID("_Size"), SeenId = Shader.PropertyToID("_Seen");
 
         // Runs in the same weather share the picture.
         private static (string Name, Task<(byte[] Picture, byte[]? Heat)> Task)? _painting;
@@ -27,13 +34,18 @@ namespace HvGame.Game
         private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
         private Atmosphere _air = null!;
         private SceneAtmosphere _sky = null!;
-        private Material? _material;
+        private Material? _material, _column, _fountain;
         private MeshRenderer _cone = null!;
+        private MeshRenderer? _drops;
+        private double _clock;
         private float _seen, _light = 1;
         private double _gone;
 
         /// <summary>The weather it is painted for.</summary>
         internal Atmosphere Air => _air;
+
+        /// <summary>The fountain of lava plays.</summary>
+        public bool Plays => _drops != null && _drops.enabled;
 
         /// <summary>It has its picture.</summary>
         public bool Painted { get; private set; }
@@ -47,17 +59,18 @@ namespace HvGame.Game
             var view = SceneView.Holder("Volcano", parent).gameObject.AddComponent<VolcanoView>();
             (view._air, view._gone) = (air, air.VolcanoGone);
             view._sky = sky;
-            var mesh = Screen();
-            view._made.Add(mesh);
-            view._cone = SceneView.Renderer("Cone", view.transform, mesh);
-            view._cone.shadowCastingMode = ShadowCastingMode.Off;
-            view._cone.receiveShadows = false;
+            view._cone = view.Draw("Cone", Screen(-Volcano.HalfM, Volcano.HalfM, 0, Volcano.TopM,
+                (x, y) => new Vector2((float)((x / Volcano.HalfM + 1) / 2), (float)(y / Volcano.TopM))));
             view._cone.enabled = false;
             view._material = looks.Own("Volcano", SceneLooks.VolcanoResource);
             view._cone.sharedMaterial = view._material;
             if (view._material != null)
             {
                 view._material.renderQueue -= BehindAll;
+            }
+            if (air.Plume is { } plume)
+            {
+                view.Erupt(plume, looks);
             }
             if (_painting is not { } painting || painting.Name != air.Name || painting.Task.IsFaulted)
             {
@@ -74,6 +87,17 @@ namespace HvGame.Game
             Show();
         }
 
+        /// <summary>The time of the eruption, seconds.</summary>
+        internal double Clock
+        {
+            get => _clock;
+            set
+            {
+                _clock = value;
+                Show();
+            }
+        }
+
         /// <summary>A storm before it (T-450): the share that its clouds hide, and the light on it as a share of what it is painted with.</summary>
         internal void Weather(double gone, double light) => (_gone, _light) = (gone, (float)light);
 
@@ -88,8 +112,65 @@ namespace HvGame.Game
                 Paint();
             }
             _seen = Mathf.MoveTowards(_seen, 1, Time.deltaTime / FadeSeconds);
-            Show();
+            Clock += Time.deltaTime;
         }
+
+        // The column and the fountain stand on the cone's round screen.
+        private void Erupt(VolcanoPlume plume, SceneLooks looks)
+        {
+            _column = looks.Own("Column of ash", SceneLooks.EruptionResource);
+            _fountain = looks.Own("Fountain of lava", SceneLooks.EruptionResource);
+            var column = Draw("Column", Screen(-12 - plume.WideM / 2, plume.DriftM + 1.4 * plume.WideM, Volcano.RimM - 6, Volcano.RimM + 1.15 * plume.HighM,
+                (x, y) => new Vector2((float)x, (float)(y - Volcano.RimM)))); // its corners say where they are, metres from the middle of the rim
+            column.sharedMaterial = _column;
+            var drops = new Mesh { name = "Fountain" };
+            _drops = Draw("Fountain", drops);
+            _drops.sharedMaterial = _fountain;
+            var (x, y, z) = Volcano.At(0, Volcano.RimM - 5);
+            _drops.transform.localPosition = SceneView.ToUnity(SceneAxes.Point(new Point3(x, y, z)));
+            _drops.transform.localRotation = Quaternion.Euler(0, -(float)Volcano.WestDeg, 0); // its x to the right
+            var (light, shade) = Volcano.PlumeColours(_air);
+            foreach (var material in new[] { _material, _column, _fountain })
+            {
+                if (material != null)
+                {
+                    material.SetTexture(PatchesId, looks.Patches);
+                    material.SetColor("_Crust", Of(Volcano.Crust));
+                    material.SetColor("_Stream", Of(Volcano.Stream));
+                    material.SetColor("_Hottest", Of(Volcano.Hottest));
+                }
+            }
+            if (_column != null)
+            {
+                _column.renderQueue -= BehindAll + BehindColumn;
+                _column.SetColor("_Bright", Of(light));
+                _column.SetColor("_Shade", Of(shade));
+                _column.SetVector(SizeId, new Vector4((float)plume.HighM, (float)plume.DriftM, (float)plume.WideM));
+                _column.SetVector(SeenId, new Vector4((float)(light.Y + shade.Y) / 2, (float)_air.Haze.Y));
+                _column.SetFloat("_Solid", (float)(Volcano.Solid * plume.Ash));
+            }
+            if (_fountain != null)
+            {
+                _fountain.renderQueue -= BehindAll + BehindFountain;
+                _fountain.SetFloat("_Kind", 1);
+            }
+            SceneQuality.Changed += Follow;
+            Follow();
+        }
+
+        private void Follow()
+        {
+            if (this == null || _drops == null) // removed without OnDestroy, as in edit-mode tests
+            {
+                SceneQuality.Changed -= Follow;
+                return;
+            }
+            var mesh = _drops.GetComponent<MeshFilter>().sharedMesh;
+            FallingView.Fill(mesh, SceneQuality.Current.Drops / DropsPerFountainDrop);
+            mesh.bounds = new Bounds(new Vector3(0, 6, 0), new Vector3(24, 16, 2));
+        }
+
+        private static Color Of(Point3 seen) => new Color((float)seen.X, (float)seen.Y, (float)seen.Z);
 
         private void Show()
         {
@@ -97,6 +178,33 @@ namespace HvGame.Game
             {
                 _material.SetFloat(GoneId, 1 - _seen * (float)(1 - _gone));
                 _material.SetFloat(StrengthId, _sky.Share * _light);
+            }
+            if (!_air.Erupts)
+            {
+                return;
+            }
+            var steady = DesktopSettings.Current.ReduceFlash;
+            var (glow, burst) = ((float)(Volcano.Glow(_clock, steady) * _air.VolcanoGlow), (float)Volcano.Fountain(_clock, steady));
+            foreach (var material in new[] { _material, _column, _fountain })
+            {
+                if (material != null)
+                {
+                    material.SetFloat(ClockId, (float)(_clock % ClockS));
+                    material.SetFloat(GlowId, glow);
+                }
+            }
+            if (_column != null)
+            {
+                _column.SetFloat(ThickId, (float)(_air.Plume!.Thick * _seen * (1 - _gone)));
+                _column.SetFloat(StrengthId, _sky.Share * _light);
+            }
+            if (_drops != null)
+            {
+                _drops.enabled = burst > 0 && _cone.enabled && _fountain != null;
+            }
+            if (_fountain != null)
+            {
+                _fountain.SetFloat(BurstId, burst);
             }
         }
 
@@ -133,6 +241,10 @@ namespace HvGame.Game
             if (_material != null)
             {
                 _material.mainTexture = picture;
+                if (heat != null)
+                {
+                    _material.SetTexture(HeatId, heat);
+                }
                 _cone.enabled = true;
             }
         }
@@ -156,17 +268,27 @@ namespace HvGame.Game
             return turned;
         }
 
-        private static Mesh Screen()
+        private MeshRenderer Draw(string name, Mesh mesh)
+        {
+            _made.Add(mesh);
+            var renderer = SceneView.Renderer(name, transform, mesh);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return renderer;
+        }
+
+        // A part of the round screen between two places to the right of its middle and two heights, metres.
+        private static Mesh Screen(double x0, double x1, double y0, double y1, Func<double, double, Vector2> uv)
         {
             var (points, uvs, triangles) = (new List<Vector3>(), new List<Vector2>(), new List<int>());
             for (var i = 0; i <= Pieces; i++)
             {
-                var right = Volcano.HalfM * (2.0 * i / Pieces - 1);
-                foreach (var up in new[] { 0, Volcano.TopM })
+                var right = x0 + (x1 - x0) * i / Pieces;
+                foreach (var up in new[] { y0, y1 })
                 {
                     var (x, y, z) = Volcano.At(right, up);
                     points.Add(SceneView.ToUnity(SceneAxes.Point(new Point3(x, y, z))));
-                    uvs.Add(new Vector2((float)i / Pieces, up > 0 ? 1 : 0));
+                    uvs.Add(uv(right, up));
                 }
                 if (i < Pieces)
                 {
@@ -184,6 +306,7 @@ namespace HvGame.Game
 
         private void OnDestroy()
         {
+            SceneQuality.Changed -= Follow;
             foreach (var made in _made)
             {
                 SiteBuilder.DestroyNow(made);

@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? ash = null)
         {
             Name = name;
             X = x;
@@ -35,7 +35,7 @@ namespace HvGame.Game
             First = first;
             Free = free;
             Worker = worker;
-            (Heat, Alarm, Fov, Storm) = (heat, alarm, fov, storm);
+            (Heat, Alarm, Fov, Storm, Ash) = (heat, alarm, fov, storm, ash);
         }
 
         /// <summary>The file's name without <c>.png</c>.</summary>
@@ -64,6 +64,12 @@ namespace HvGame.Game
 
         /// <summary>The moment of an active storm (<c>far</c>, <c>near</c>, <c>glow</c>, <c>van</c>, <c>van-front</c>, <c>passed</c>), or null.</summary>
         public string? Storm { get; }
+
+        /// <summary>
+        /// The moment of an ash fall: <c>falls</c> and <c>stopped</c> at the first station with a question about it, <c>volcano</c> while the fountain of lava
+        /// plays, else <c>""</c>; or null.
+        /// </summary>
+        public string? Ash { get; }
 
         /// <summary>First person, else third.</summary>
         public bool First { get; }
@@ -149,7 +155,41 @@ namespace HvGame.Game
                     shots.Add(new Shot($"storm-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: 65, storm: name));
                 }
             }
+            if (plan.Game.Weather?.Id == Atmosphere.AshId)
+            {
+                shots.AddRange(InAsh(plan));
+            }
             return shots;
+        }
+
+        // T-457, last: the eruption, the film on ground and equipment, the mask, and a station before and after its question. Version 3's views of the same names.
+        private static IEnumerable<Shot> InAsh(RunPlan plan)
+        {
+            var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
+            var eye = new Point3(x, 1.7, z);
+            Shot From(string name, Point3 from, Point3 to, float fov, string moment = "") =>
+                new Shot($"ash-{name}", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (from, to), fov: fov, ash: moment);
+            Point3 There(double right, double up)
+            {
+                var (vx, vy, vz) = Volcano.At(right, up);
+                return new Point3(vx, vy, vz);
+            }
+            yield return From("volcano", eye, There(10, 38), 60, "volcano");
+            yield return From("volcano-near", eye, There(8, 55), 24, "volcano");
+            yield return From("ground", new Point3(-3.2, 1.7, 5.5), new Point3(-5.2, 0, 3.6), 60);
+            yield return From("tops", new Point3(-2.6, 3.4, 4.2), new Point3(0, 1.6, 0), 60);
+            yield return From("worker", new Point3(x + 0.35, 1.72, z - 0.95), new Point3(x, 1.65, z), 40);
+            if (AshPlan.FirstAsked(plan.Game) is { } asked)
+            {
+                var (at, approach) = (plan.Scene!.Stations[asked].Slot.At, plan.Scene.Stations[asked].Slot.Approach);
+                var (dx, dz) = (approach.A - at.X, approach.B - at.Z);
+                var away = Math.Sqrt(dx * dx + dz * dz);
+                (dx, dz) = (dx / away, dz / away);
+                foreach (var moment in new[] { "falls", "stopped" })
+                {
+                    yield return From(moment, new Point3(approach.A - 1.2 * dx, 1.9, approach.B - 1.2 * dz), new Point3(approach.A + 3 * dx, 1.1, approach.B + 3 * dz), 65, moment);
+                }
+            }
         }
 
         // The worker at the start, facing the site: the equipment for 24 kV and for low voltage, and one tool of every kind (T-422). The last

@@ -47,6 +47,8 @@ namespace HvGame.Game
         private double _thudAt = SoundBank.ThudAtSeconds;
         private AudioSource? _wind, _rain, _roll; // of a storm
         private double _windNow, _rainNow, _loud;
+        private AudioSource? _air; // while ash falls
+        private double _airNow;
 
         /// <summary>Whether sound is off (M).</summary>
         public bool Muted { get; private set; }
@@ -96,6 +98,10 @@ namespace HvGame.Game
             _siren.clip = _clips["siren-loop"];
             _siren.loop = true;
             AddAmbientSources(runner);
+            if (runner.Scene != null && runner.Game?.Weather?.Id == HvGame.SceneData.Atmosphere.AshId)
+            {
+                _air = Loop("air", 0, AshSounds.Air(), 1);
+            }
             if (runner.Scene != null && runner.Game?.StormPhase is { } phase && phase != "passed")
             {
                 _wind = Loop("wind", 0, StormSounds.Wind(), 1);
@@ -233,6 +239,28 @@ namespace HvGame.Game
             _oneShots.PlayOneShot(clip);
         }
 
+        /// <summary>The quiet of an ash fall in this frame (T-457, <see cref="AshSounds"/>): quieter still where it no longer <paramref name="falls"/>.</summary>
+        public void Ash(bool falls, float dt)
+        {
+            if (_air == null)
+            {
+                return;
+            }
+            _airNow = AshSounds.Gain(_airNow, true, falls, dt);
+            _air.volume = (float)_airNow;
+            if (_airNow > 0.002 != _air.isPlaying)
+            {
+                if (_airNow > 0.002)
+                {
+                    _air.Play();
+                }
+                else
+                {
+                    _air.Stop();
+                }
+            }
+        }
+
         /// <summary>
         /// The thunder, wind and rain of <paramref name="storm"/> in this frame (T-450, <see cref="StormSounds"/>); softer in the van, and silent while the
         /// storm stands still behind a dialog (<paramref name="hushed"/>).
@@ -320,7 +348,7 @@ namespace HvGame.Game
             {
                 _siren.mute = Muted;
             }
-            foreach (var source in new[] { _wind, _rain, _roll })
+            foreach (var source in new[] { _wind, _rain, _roll, _air })
             {
                 if (source != null)
                 {
@@ -398,7 +426,7 @@ namespace HvGame.Game
                 subscription.Dispose();
             }
             _subscriptions.Clear();
-            foreach (var clip in _clips.Values.Concat(_ambient.SelectMany(a => new[] { a.Source, a.Fans }).Concat(new[] { _wind, _rain }).Where(s => s != null).Select(s => s!.clip)))
+            foreach (var clip in _clips.Values.Concat(_ambient.SelectMany(a => new[] { a.Source, a.Fans }).Concat(new[] { _wind, _rain, _air }).Where(s => s != null).Select(s => s!.clip)))
             {
                 if (clip != null)
                 {

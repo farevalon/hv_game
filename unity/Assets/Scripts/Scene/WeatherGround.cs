@@ -10,7 +10,7 @@ using UnityEngine.Rendering;
 namespace HvGame.Game
 {
     /// <summary>
-    /// Puddles or a thin cover of snow on the ground of a run (T-435): skins on what looks up, with pictures of <see cref="GroundLook"/>. For the
+    /// Puddles, a thin cover of snow or a gray film of ash on the ground of a run (T-435, T-457): skins on what looks up, with pictures of <see cref="GroundLook"/>. For the
     /// eye only: no colliders, and a millimetre high, so the yellow line stays on top. A day without either makes nothing. How dark and
     /// glossy the wet ground itself is belongs to its materials (<see cref="SceneSurfaces"/>).
     /// </summary>
@@ -29,7 +29,7 @@ namespace HvGame.Game
         private readonly List<Material> _puddles = new List<Material>();
         private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
 
-        /// <summary>The ground of a run; <paramref name="clear"/> are the places kept free of snow.</summary>
+        /// <summary>The ground of a run; <paramref name="clear"/> are the places kept free of snow and ash.</summary>
         public WeatherGround(Atmosphere air, SceneLooks looks, IReadOnlyList<Point2> clear, GroundRoof? roof)
         {
             _air = air;
@@ -39,9 +39,9 @@ namespace HvGame.Game
         }
 
         /// <summary>The weather lies on the ground.</summary>
-        public bool Lies => _air.Puddles > 0 || _air.Snow > 0;
+        public bool Lies => _air.Puddles > 0 || _air.Snow > 0 || _air.Ash > 0;
 
-        /// <summary>The places kept free of snow in a run: the gate, and where people stand to work.</summary>
+        /// <summary>The places kept free of snow and ash in a run: the gate, and where people stand to work.</summary>
         public static IReadOnlyList<Point2> ClearSpots(SceneRun run) =>
             run.Game.Stations.Select(s => new Point2(s.Approach.X, s.Approach.Z)).Prepend(new Point2(run.File.Layout.Start.A, run.File.Layout.Start.B - 1.2)).ToList();
 
@@ -75,17 +75,18 @@ namespace HvGame.Game
             var root = SceneView.Holder("Weather ground", parent);
             foreach (var (kind, skin) in _skins.Select(s => (s.Key, s.Value)))
             {
-                var (_, puddles, snow) = GroundLook.On(_air, kind);
-                if (skin.Triangles.Count == 0 || puddles <= 0 && snow <= 0)
+                var (_, puddles, snow, ash) = GroundLook.On(_air, kind);
+                if (skin.Triangles.Count == 0 || puddles <= 0 && snow <= 0 && ash <= 0)
                 {
                     continue;
                 }
                 var mesh = SceneView.ToMesh($"{kind}", skin.InUnity());
                 _made.Add(mesh);
-                var renderer = SceneView.Renderer(snow > 0 ? $"Snow on {kind}" : $"Puddles on {kind}", root, mesh);
+                var renderer = SceneView.Renderer(snow > 0 ? $"Snow on {kind}" : ash > 0 ? $"Ash on {kind}" : $"Puddles on {kind}", root, mesh);
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.sharedMaterial = snow > 0
-                    ? Snow($"Snow on {kind}", GroundLook.SitePixels, GroundLook.SiteM, (x, z) => GroundLook.SnowAt(x, z, snow, _clear, _roof))
+                    ? Dry($"Snow on {kind}", GroundLook.SnowColour, GroundLook.SitePixels, GroundLook.SiteM, (x, z) => GroundLook.SnowAt(x, z, snow, _clear, _roof))
+                    : ash > 0 ? Dry($"Ash on {kind}", GroundLook.AshColour, GroundLook.SitePixels, GroundLook.SiteM, (x, z) => GroundLook.AshAt(x, z, ash, _clear, _roof))
                     : Puddles($"Puddles on {kind}", (x, z) => GroundLook.PuddleAt(x, z, puddles, _roof));
             }
         }
@@ -102,11 +103,12 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>The snow on the land outside for a share of it, or null on a day without snow.</summary>
+        /// <summary>The snow or ash on the land outside, or null on a day without.</summary>
         public Material? OnLand(GroundKind kind)
         {
-            var share = GroundLook.On(_air, kind).Snow;
-            return share > 0 ? Snow($"Snow on {kind}", GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.SnowAt(x, z, share, Array.Empty<Point2>(), null)) : null;
+            var (_, _, snow, ash) = GroundLook.On(_air, kind);
+            return snow > 0 ? Dry($"Snow on {kind}", GroundLook.SnowColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.SnowAt(x, z, snow, Array.Empty<Point2>(), null))
+                : ash > 0 ? Dry($"Ash on {kind}", GroundLook.AshColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.AshAt(x, z, ash, Array.Empty<Point2>(), null)) : null;
         }
 
         /// <summary>Destroys the meshes and pictures.</summary>
@@ -119,10 +121,10 @@ namespace HvGame.Game
             _made.Clear();
         }
 
-        private Material? Snow(string name, int pixels, double sideM, Func<double, double, double> opacity)
+        private Material? Dry(string name, Point3 colour, int pixels, double sideM, Func<double, double, double> opacity)
         {
             var material = Cover(name, SceneLooks.TranslucentResource, pixels, sideM, opacity);
-            var (r, g, b) = (GroundLook.SnowColour.X, GroundLook.SnowColour.Y, GroundLook.SnowColour.Z);
+            var (r, g, b) = (colour.X, colour.Y, colour.Z);
             if (material != null)
             {
                 material.color = new Color((float)r, (float)g, (float)b).gamma;

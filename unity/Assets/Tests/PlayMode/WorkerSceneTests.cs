@@ -70,6 +70,7 @@ namespace HvGame.Tests
             Assert.IsTrue(worker.Dressed);
             Assert.IsFalse(worker.Tool!.gameObject.activeSelf);
             Assert.IsFalse(worker.Visor!.gameObject.activeSelf);
+            Assert.IsTrue(worker.Mask == null, "no ash falls");
             Assert.IsEmpty(worker.GetComponentsInChildren<Collider>().Where(c => !(c is CharacterController)), "only a picture");
 
             game.Equipped.Add("gloves_class0");

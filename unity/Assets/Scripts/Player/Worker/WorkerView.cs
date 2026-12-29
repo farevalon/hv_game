@@ -58,6 +58,9 @@ namespace HvGame.Game
         /// <summary>The face shield (null without the model).</summary>
         public MeshRenderer? Visor { get; private set; }
 
+        /// <summary>Dust mask and goggles on the head, only in a run with volcanic ash (T-457).</summary>
+        public MeshRenderer? Mask { get; private set; }
+
         /// <summary>
         /// Where the extinguisher in the hand sprays from, or null without one. In first person the drawn tool is small and near the eye: the place is
         /// where one of real size would be seen at the same point of the picture.
@@ -174,6 +177,12 @@ namespace HvGame.Game
                 Visor = Hang("Face shield", _bones[head], Of(WorkerBones.ToUnity(bind[head].Turn)), Vector3.zero, _materials.Visor);
                 Visor.GetComponent<MeshFilter>().sharedMesh = WorkerMeshes.Visor(bind[head].At);
                 Visor.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (InAsh)
+                {
+                    Mask = Hang("Dust mask", _bones[head], Of(WorkerBones.ToUnity(bind[head].Turn)), Vector3.zero, _materials.Tool);
+                    Mask.GetComponent<MeshFilter>().sharedMesh = WorkerMeshes.Mask(bind[head].At);
+                    Mask.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
             }
             try
             {
@@ -260,7 +269,7 @@ namespace HvGame.Game
         /// <summary>One frame, after <see cref="PlayerView"/> has set the clips and the place of the model; tests call it directly.</summary>
         public void Show(float dt)
         {
-            var look = WorkerLook.Of(_game.Equipped.Contains, _game.Held);
+            var look = WorkerLook.Of(_game.Equipped.Contains, _game.Held, InAsh);
             var shown = _swap.Update(look.Tool, dt); // also behind a dialog: the rules have the new tool already
             Dress(shown == look.Tool ? look : look with { Tool = shown });
             var moveDt = _running() || _game.Finished ? dt : 0; // the last animations still end once the run is finished
@@ -371,6 +380,10 @@ namespace HvGame.Game
                 {
                     Visor.gameObject.SetActive(look.Visor);
                 }
+                if (Mask != null)
+                {
+                    Mask.gameObject.SetActive(look.DustMask);
+                }
             }
             if (Tool != null && before?.Tool != look.Tool)
             {
@@ -387,6 +400,8 @@ namespace HvGame.Game
             }
             Hand.Dress(look);
         }
+
+        private bool InAsh => _game.Weather?.Id == Atmosphere.AshId;
 
         private static Quaternion Of(Turn q) => new Quaternion(q.X, q.Y, q.Z, q.W);
 

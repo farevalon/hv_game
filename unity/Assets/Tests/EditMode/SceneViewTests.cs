@@ -25,7 +25,7 @@ namespace HvGame.Tests
         private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
 
         internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display", "HvGame/Volcano",
-            "HvGame/Heat", "HvGame/HeatSeeThrough" };
+            "HvGame/Heat", "HvGame/HeatSeeThrough", "HvGame/AshFilm", "HvGame/Eruption" };
 
         private GameObject? _root;
 
@@ -167,7 +167,7 @@ namespace HvGame.Tests
         [Test]
         public void TheGamesOwnShadersCompile()
         {
-            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Heat", "HeatSeeThrough" })
+            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Eruption", "AshFilm", "Heat", "HeatSeeThrough" })
             {
                 var shader = Resources.Load<Material>($"Scene/{name}").shader;
                 StringAssert.StartsWith("HvGame/", shader.name);
@@ -194,7 +194,7 @@ namespace HvGame.Tests
             Assert.AreEqual((float)air.HazeFullM, RenderSettings.fogEndDistance);
             Assert.AreEqual(air.Shadows ? LightShadows.Soft : LightShadows.None, view.Atmosphere.Sun.shadows);
             var ground = view.transform.Find("Weather ground");
-            Assert.AreEqual(air.Puddles > 0 || air.Snow > 0, ground != null);
+            Assert.AreEqual(air.Puddles > 0 || air.Snow > 0 || air.Ash > 0, ground != null);
             if (ground != null)
             {
                 foreach (var renderer in ground.GetComponentsInChildren<MeshRenderer>())
@@ -217,6 +217,43 @@ namespace HvGame.Tests
                 falling.Show(5, true, 1);
                 Assert.AreEqual(1, falling.Amount, "and back at the next");
             }
+        }
+
+        /// <summary>T-457: the eruption, the fountain only without "Reduce flashing", and the film that goes where people work.</summary>
+        [Test]
+        public void TheVolcanoEruptsAndAshLiesOnTheEquipment([Values] bool reduced)
+        {
+            var (plan, view) = Build(0, Atmosphere.AshId);
+            var before = DesktopSettings.Current.ReduceFlash;
+            try
+            {
+                DesktopSettings.Current.ReduceFlash = reduced;
+                var volcano = view.Volcano;
+                volcano.Finish();
+                Assert.AreEqual(3, volcano.GetComponentsInChildren<MeshRenderer>().Length, "cone, column, fountain");
+                Assert.IsNotNull(volcano.Seen!.Value.Heat);
+                volcano.Clock = 1;
+                Assert.IsFalse(volcano.Plays);
+                volcano.Clock = 16;
+                Assert.AreEqual(!reduced, volcano.Plays);
+            }
+            finally
+            {
+                DesktopSettings.Current.ReduceFlash = before;
+            }
+
+            var film = view.Ash!;
+            Assert.Greater(film.Count, 50);
+            Assert.IsEmpty(view.RouteLine.GetComponentsInChildren<MeshRenderer>().Where(r => r.sharedMaterials.Length > 1), "the yellow line stays clear");
+            var game = plan.Game;
+            var asked = AshPlan.FirstAsked(game)!.Value;
+            Assert.AreEqual(1, film.On(asked));
+            game.WeatherStoppedAt.Add(asked);
+            film.Step((float)AshPlan.WipeS / 2);
+            Assert.AreEqual(0.5f, film.On(asked), 1e-3f, "slowly");
+            film.Step((float)AshPlan.WipeS);
+            Assert.AreEqual(0, film.On(asked));
+            Assert.AreEqual(1, film.On(5), "the rest of the site stays gray");
         }
 
         /// <summary>T-450: far away, near with lightning, in the van and half an hour later. The numbers are compared with version 3 in <c>dotnet test rules</c>.</summary>

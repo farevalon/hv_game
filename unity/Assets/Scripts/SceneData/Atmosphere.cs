@@ -219,7 +219,7 @@ namespace HvGame.SceneData
                     (air.Snow, air.Falls) = (0.85, Falling.Snow);
                     (air.VolcanoHaze, air.VolcanoGone, air.VolcanoLight, air.VolcanoSnow) = (0.4, 0.1, 0.92, 0.3);
                     break;
-                case "volcanic_ash":
+                case AshId:
                     return VolcanicAsh(light);
                 default:
                     throw new ArgumentException($"the weather {id} has no look (Atmosphere)");
@@ -234,7 +234,7 @@ namespace HvGame.SceneData
         public static Atmosphere VolcanicAsh(SceneLight light)
         {
             var air = Normal(light);
-            air.Name = "volcanic_ash";
+            air.Name = AshId;
             air.Sky("#8b867c", "#a29a8a", "#b1a78f", "#86807a", 0.45);
             air.Hills = (Seen("#7f786b"), 0.6);
             air.Cover("#a69e8f", "#7c766c", 0.3, 0.85);
@@ -245,6 +245,9 @@ namespace HvGame.SceneData
             air.Plume = new VolcanoPlume(highM: 72, driftM: 62, wideM: 42, thick: 0.96, ash: 0.95);
             return air;
         }
+
+        /// <summary>The pool's weather with an erupting volcano (T-457).</summary>
+        public const string AshId = "volcanic_ash";
 
         /// <summary>The pool's weather with an active storm (T-450); its own look is the one after the storm.</summary>
         public const string StormId = "thunderstorm";

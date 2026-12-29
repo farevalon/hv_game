@@ -1,4 +1,4 @@
-// Falling rain with its splashes, and falling snow, of the desktop version (T-435): the formulas of version 3's Precipitation. One still mesh of
+// Falling rain with its splashes, falling snow and falling ash, of the desktop version (T-435): the formulas of version 3's Precipitation. One still mesh of
 // small cards; the graphics card moves them and repeats them around the camera, so the processor does nothing per drop. Drawn without
 // light, in the colour given (ToneMap.hlsl). Nothing falls below the kiosk's roof (GroundRoof.Covers).
 Shader "HvGame/Falling"
@@ -6,7 +6,7 @@ Shader "HvGame/Falling"
     Properties
     {
         _Colour("Colour as seen", Color) = (0.87, 0.9, 0.93, 1)
-        _Kind("0 rain, 1 snow, 2 splashes", Float) = 0
+        _Kind("0 rain, 1 snow, 2 splashes, 3 ash", Float) = 0
         _Clock("Seconds", Float) = 0
         _Amount("How much falls, 0-1", Float) = 1
         _Strength("Share of the light", Float) = 1
@@ -126,6 +126,26 @@ Shader "HvGame/Falling"
                 return p + (side * (input.corner.x - 0.5) + cross(side, look) * (input.corner.y - 0.5)) * drawn;
             }
 
+            // Fine, dry and slow: hardly more than specks, thinned where they are smaller than a pixel.
+            float3 Ash(Attributes input, float3 eye, out float seen, out float3 middle)
+            {
+                const float3 box = float3(12.0, 6.5, 12.0);
+                const float3 fall = float3(0.13, -0.62, 0.19);
+                float3 p = input.place.xyz * box + fall * (0.75 + 0.5 * input.own.x) * _Clock;
+                p.x += 0.05 * sin(_Clock * 0.5 + 40.0 * input.own.y);
+                p.xz = Around(p.xz, eye.xz, box.xz);
+                p.y = Wrapped(p, box).y;
+                float away = distance(p, eye);
+                float size = 0.004 + 0.004 * input.own.x;
+                float drawn = max(size, 1.7 * PixelAt(away));
+                seen = 0.8 * lerp(0.5, 1.0, size / drawn) * smoothstep(0.4, 1.2, away)
+                    * (1.0 - smoothstep(0.4 * box.x, 0.5 * box.x, length(p.xz - eye.xz))) * step(frac(7.13 * input.own.y), _Amount);
+                float3 look = normalize(p - eye);
+                float3 side = normalize(cross(look, float3(0.0, 1.0, 0.001)));
+                middle = p;
+                return p + (side * (input.corner.x - 0.5) + cross(side, look) * (input.corner.y - 0.5)) * drawn;
+            }
+
             float3 Splash(Attributes input, float3 eye, out float3 look, out float3 middle)
             {
                 const float area = 13.0;
@@ -165,6 +185,10 @@ Shader "HvGame/Falling"
                 {
                     p = Snow(input, eye, look.x, middle);
                 }
+                else if (_Kind > 2.5)
+                {
+                    p = Ash(input, eye, look.x, middle);
+                }
                 else
                 {
                     p = Splash(input, eye, look, middle);
@@ -192,6 +216,10 @@ Shader "HvGame/Falling"
                 {
                     shape = 1.0 - smoothstep(0.35, 1.0, 2.0 * length(uv - 0.5));
                 }
+                else if (_Kind > 2.5)
+                {
+                    shape = 1.0 - smoothstep(0.45, 1.0, 2.0 * length(uv - 0.5));
+                }
                 else
                 {
                     float r = 2.0 * length(uv - 0.5);
@@ -200,7 +228,7 @@ Shader "HvGame/Falling"
                     shape = lerp(ring, crown, input.look.z);
                 }
                 // The drops are bright, what is behind them is mostly half as bright.
-                float alpha = HvOpacity(saturate(input.look.x * shape), 0.9, 0.5);
+                float alpha = _Kind > 2.5 ? HvOpacity(saturate(input.look.x * shape), 0.38, 0.65) : HvOpacity(saturate(input.look.x * shape), 0.9, 0.5);
                 return half4(HvLight(_Colour.rgb) * _Strength, alpha);
             }
             ENDHLSL

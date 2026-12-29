@@ -100,6 +100,7 @@ namespace HvGame.Game
                 _camera.fieldOfView = _free != null ? shot.Fov : eyeFov;
                 Dress(runner.Game!, view, shot);
                 Move(ui, runner.Scene, shot.Storm);
+                Settle(runner.Game!, runner.Scene, shot.Ash);
                 var ready = Time.time + (shot.Alarm ? AlarmSeconds : shot.Storm != null ? LampSeconds : shot.Worker != null ? ToolSeconds : 0);
                 runner.Scene.Effects.Emergency.Overheats = shot.Alarm;
                 for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
@@ -118,6 +119,27 @@ namespace HvGame.Game
             DesktopSettings.Current.View = stored;
             Debug.Log(PassedLine);
             DesktopApp.Quit();
+        }
+
+        // Moves an ash fall to its moment: version 3's AshViews. The rules' clocks stand still, and the player quits afterwards.
+        private static void Settle(HvGame.Rules.Game game, SceneView scene, string? moment)
+        {
+            if (moment == "volcano")
+            {
+                scene.Volcano.Clock = 16; // its fountain plays
+            }
+            if (moment is not ("falls" or "stopped") || AshPlan.FirstAsked(game) is not { } asked)
+            {
+                return;
+            }
+            game.CaseIndex = asked;
+            game.WeatherAsked.Add(asked);
+            if (moment == "stopped")
+            {
+                game.WeatherStoppedAt.Add(asked);
+            }
+            scene.Falling?.Show(FallingView.FadeSeconds, !game.WeatherStopped, scene.Atmosphere.Share);
+            scene.Ash?.Step((float)AshPlan.WipeS);
         }
 
         // Moves the storm to its moment and holds it there: version 3's StormViews.

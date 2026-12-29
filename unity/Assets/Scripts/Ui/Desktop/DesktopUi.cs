@@ -329,6 +329,10 @@ namespace HvGame.Game
             var glow = _heat.Tick(play, game.HeatAt != null && !game.Finished,
                 game.Burning && game.Dying ? HvGame.Rules.Game.DeathSeconds - game.DeathTime : -1, settings.ReduceFlash);
             Weather(game, flow, dt, StormShow.Waits(violation, glow, game.Dying || game.GameOver, _alarm), settings.ReduceFlash);
+            if (_audio != null)
+            {
+                _audio.Ash(!game.WeatherStopped, dt);
+            }
             _wash!.Show(violation, glow, _world!.Storm?.Dark ?? 0);
 
             Dt.Show(Hud!, flow.Dialog != Dialog.Report);

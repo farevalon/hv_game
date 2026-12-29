@@ -24,7 +24,7 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 |---|---|
 | `--seed=42` | the run of this seed; without it a random one |
 | `--release=v2.0` | the stations of a release; `v2.0` is the default, an empty `--release=` draws from the whole pool |
-| `--weather=snow` | the weather (`normal`, `haze`, `heavy_rain`, `thunderstorm`, `extreme_heat`, `snow`); without it, or empty, the one the seed draws; `--shots` and `--benchmark` without it have `normal` |
+| `--weather=snow` | the weather (`normal`, `haze`, `heavy_rain`, `thunderstorm`, `extreme_heat`, `snow`, `volcanic_ash`); without it, or empty, the one the seed draws; `--shots` and `--benchmark` without it have `normal` |
 | `--order=free` | `free`: the player chooses the stations; `guided`: the route; without it the choice stored by the start screen (`guided` at first) |
 | `--quality=low` | this quality (`low`, `medium`, `high`) for one start, without storing it |
 | `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits |
@@ -138,7 +138,11 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   Some drivers do not. Then `DesktopDisplay` draws the first view of a run five times at 100 % beside the window, without waiting for the screen, and
   `PictureScale.Begin` starts with the sharpest step that needs at most half a refresh. Late frames take it down as always.
 - **Volcano (T-452):** `Volcano` (pure, version 3's, compared by test) paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers, without
-  light, collider or aim. It is quiet in the six kinds of weather. The eruption is ready only as data: `Atmosphere.VolcanicAsh`, `Volcano.LavaAt`, `Glow`, `Fountain` and the heat picture; T-457 draws it.
+  light, collider or aim. It is quiet in the six kinds of weather and erupts in the seventh.
+- **Eruption and ash fall (T-457):** the picture of the heat (`Volcano.LavaAt`) makes crater and lava streams glow in `Shaders/Volcano.shader`; `Shaders/Eruption.shader` draws the column of ash and the small fountain
+  of lava on the same round screen, behind the cone, with version 3's formulas. The glow swells slowly (`Volcano.Glow`, in the flash test); "Reduce flashing" keeps it steady and leaves the fountain out. No lightning in the column and no rumble:
+  thunder means "stop work". `WeatherGround` lays the film on the ground, clearly lighter than the gravel, and `AshFilm` with its shader on everything that looks up on the equipment, as a second material on the same meshes; signs, doors,
+  the yellow line, glass and people carry none. `AshPlan` says which station is clean, wiped in 3 s. `FallingView` lets grains fall, `WorkerView` puts on the `DustMask` (never under the arc face shield), `AudioDirector.Ash` plays one soft breath of air.
 - **Weather (T-435):** `Atmosphere.Of` has one set of values per weather of the pool: sky, clouds, sun, ambient light, haze, wetness, puddles, snow
   and what falls, with the numbers of version 3's `WeatherLook` (compared by `WeatherParityTests`; only the snow is lighter, because the tone curve differs). Puddles let the wet gravel show through and mirror the sky (`Shaders/Puddle.shader`). `GroundLook` says where puddles and
   snow lie: never under the kiosk's canopy, and no snow on working places. `WeatherGround` draws them as thin skins on the ground, `SceneSurfaces` darkens the wet
@@ -197,7 +201,7 @@ uv run python scripts/unity.py shots unity/Builds/Linux/HvSafetyTrainer.x86_64 s
 `shots` saves 1920 x 1080 pictures of a run in the folder `shots` (`--shots=`, `Scripts/Shots`): the start, every station in first and third person,
 the transformer and the land outside, and the worker with equipment, four tools and burning clothes (`worker-*`). The computer's graphics card draws them, without a window and without the panels. `ShotPlan` names the
 views that version 3 saves too, for a comparison side by side. With `--weather thunderstorm` the last six are the storm: `storm-far`, `-near`, `-glow`, `-van`, `-van-front` and `-passed`; the ones before
-show the site under the far storm. `--benchmark` with this weather measures the near storm.
+show the site under the far storm. With `--weather volcanic_ash` the last are `ash-volcano`, `-volcano-near`, `-ground`, `-tops`, `-worker`, and `-falls` and `-stopped` at the first station with a question about the ash. `--benchmark` with this weather measures the near storm.
 
 ```bash
 uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 1 --release=   # --shots <folder>: with pictures

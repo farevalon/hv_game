@@ -55,8 +55,11 @@ namespace HvGame.Game
         /// <summary>The thermographic camera's picture of it all.</summary>
         public HeatView Heat { get; private set; } = null!;
 
-        /// <summary>The rain or snow in the air, or null.</summary>
+        /// <summary>The rain, snow or ash in the air, or null.</summary>
         public FallingView? Falling { get; private set; }
+
+        /// <summary>The film of volcanic ash on the equipment, or null in a run without ash.</summary>
+        internal AshFilm? Ash { get; private set; }
 
         /// <summary>The thunderstorm with the van, or null in a run without one.</summary>
         public StormView? Storm { get; private set; }
@@ -155,6 +158,7 @@ namespace HvGame.Game
             Atmosphere = SceneAtmosphere.Build(storm ? SceneData.Atmosphere.Storm("distant", run.File.Light) : air, run, _looks, transform);
             Heat.Volcano = Volcano = VolcanoView.Build(Atmosphere, air, _looks, transform);
             _ground.Draw(transform);
+            Ash = AshFilm.Build(this, air, _looks, transform);
             Falling = FallingView.Build(this, storm ? SceneData.Atmosphere.Storm("near", run.File.Light) : air, roof, _looks, transform, storm);
             if (run.Game.Shelter is { } shelter)
             {

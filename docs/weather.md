@@ -177,7 +177,7 @@ person or the plant.
 
 ## Volcanic eruption with ash fall (T-454, T-455)
 
-Built as rules and in the Godot game (T-456, below); Unity follows with T-457. Facts: the sections *Volcanic ash* of the
+Built as rules and in the Godot game (T-456, below) and in Unity (T-457, the same look). Facts: the sections *Volcanic ash* of the
 [safety basis](safety-basis.md#volcanic-ash-insulators-bushings-and-equipment-c02-c03-c05-c07-c08-c09-c12).
 
 **The eruption is the weather** (maintainer, 2026-12-29): the volcano on the horizon is quiet in every other weather and erupts only in this one (id `volcanic_ash`). A light, **dry**

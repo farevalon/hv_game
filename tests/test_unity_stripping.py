@@ -282,6 +282,8 @@ OWN_MATERIALS = {
     "Lightning": "Lightning",
     "Puddle": "Puddle",
     "Volcano": "Volcano",
+    "Eruption": "Eruption",
+    "AshFilm": "AshFilm",
     "Heat": "Heat",
     "HeatSeeThrough": "HeatSeeThrough",
 }

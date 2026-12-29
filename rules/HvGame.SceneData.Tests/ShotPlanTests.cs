@@ -37,9 +37,20 @@ namespace HvGame.SceneData.Tests
             Assert.That(ShotPlan.Of(Plan(0, "snow")).Select(s => s.Storm), Is.All.Null);
         }
 
+        /// <summary>T-457: the eruption and the film of ash, last: the pictures leave the run at another station.</summary>
+        [Test]
+        public void TheAshIsSeenInVersion3sViews()
+        {
+            var shots = ShotPlan.Of(Plan(0, Atmosphere.AshId));
+            var ash = new[] { "volcano", "volcano-near", "ground", "tops", "worker", "falls", "stopped" };
+            Assert.That(shots.Skip(shots.Count - ash.Length).Select(s => s.Name), Is.EqualTo(ash.Select(n => $"ash-{n}")));
+            Assert.That(shots.Count(s => s.Ash != null), Is.EqualTo(ash.Length));
+            Assert.That(ShotPlan.Of(Plan(0, "snow")).Select(s => s.Ash), Is.All.Null);
+        }
+
         /// <summary>The player stands free and safe at every view, so no picture shows a warning, a fall or a body in a wall.</summary>
         [Test]
-        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId)] string? weather)
+        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId)] string? weather)
         {
             var plan = Plan(start, weather);
             var mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { Obstacles = plan.Scene!.Obstacles() };

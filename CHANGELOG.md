@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format follows
   lead to the closed van at the gate, and in it they say to wait there; after its question the sun is back over wet ground. Lightning waits while another flash shows, and "Reduce flashing" leaves one slow glow. After the first
   pictures: puddles and metal mirror the clouds that are there, and wet gravel is as dark as in the Godot game.
 - T-452: the quiet volcano of the Godot game stands behind the 110 kV towers in every weather.
+- T-457: in the weather "volcanic ash" it erupts as in the Godot game: glowing lava, a small fountain now and then, and a column of ash without lightning. Fine ash falls and lies as a light gray film on ground and
+  equipment; signs, yellow line and live parts stay clear, and a station is wiped clean when its question is answered. The worker wears a dust mask and goggles, not under the arc face shield.
 - T-447: light gray panels with dark text in the desktop game: task panel, status, messages, prompt, question, inventory, summary, report, pause and
   start screen. A state is a filled tag with its symbol and word, the current step is marked in yellow, and a test measures the contrast of every colour.
 
