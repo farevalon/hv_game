@@ -22,10 +22,12 @@ namespace HvGame.SceneData.Tests
 
         private static double Seen255(double linear) => 255 * (linear <= 0.0031308 ? 12.92 * linear : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055);
 
+        private static readonly Lazy<Point3> Overhead = new(() => new SkyPicture(Air).Ambient(new Point3(0, 1, 0)));
+
         /// <summary>The colour on the screen of level ground of this colour, near enough to have no haze.</summary>
         private static double[] Shown(Point3 albedo)
         {
-            var (sky, sun) = (new SkyPicture(Air).Ambient(new Point3(0, 1, 0)), Air.SunStrength * Air.ToSun.Y);
+            var (sky, sun) = (Overhead.Value, Air.SunStrength * Air.ToSun.Y);
             double Of(double own, double ambient, double beam) => Seen255(ToneMap.Shown(own * (ambient + sun * Linear(beam))));
             return new[] { Of(albedo.X, sky.X, Air.Sun.X), Of(albedo.Y, sky.Y, Air.Sun.Y), Of(albedo.Z, sky.Z, Air.Sun.Z) };
         }
@@ -47,8 +49,8 @@ namespace HvGame.SceneData.Tests
             static double Away(double x, double z) => Math.Sqrt((x - 3) * (x - 3) + (z + 4) * (z + 4));
             double Mean(Func<double, bool> where) => places.Where(p => where(Away(p.X, p.Z))).Average(p => GroundLook.AshAt(p.X, p.Z, 1, clear, null));
             Assert.That(Mean(m => m < 1.2), Is.LessThan(0.02), "where people stand");
-            Assert.That(Mean(m => m > 2.4), Is.InRange(0.7, 0.8), "even, and the ground shows through");
-            Assert.That(places.Where(p => Away(p.X, p.Z) > 2.4).Min(p => GroundLook.AshAt(p.X, p.Z, 1, clear, null)), Is.GreaterThan(0.5), "no holes");
+            Assert.That(Mean(m => m > 2.4), Is.InRange(0.66, 0.78), "the ground shows through");
+            Assert.That(places.Where(p => Away(p.X, p.Z) > 2.4).Min(p => GroundLook.AshAt(p.X, p.Z, 1, clear, null)), Is.GreaterThan(0.4), "no holes");
         }
 
         /// <summary>Measured in version 3's picture <c>ash-ground</c>: ash on the ground 155 146 130, the bare gravel beside it 99 86 62.</summary>
@@ -64,6 +66,29 @@ namespace HvGame.SceneData.Tests
             TestContext.Out.WriteLine(string.Join(" ", shown.Select(v => $"{v:0}")));
             Assert.That(shown, Is.EqualTo(new double[] { 155, 146, 130 }).Within(5));
             Assert.That(Math.Max(ash.X, ash.Z) / Math.Min(ash.X, ash.Z), Is.LessThan(1.05), "gray");
+        }
+
+        /// <summary>
+        /// The film is patchy as version 3's: measured in its picture <c>ash-ground</c> without the grain (blurred by 6 pixels), 96 of 100 places lie between 134 and
+        /// 169 of 255 with a median of 150. The first version here had 150 to 156, one even area.
+        /// </summary>
+        [Test]
+        public void TheAshLiesInPatchesAsInGodot()
+        {
+            var (gravel, ash, seen) = (new Point3(0.133, 0.109, 0.070), GroundLook.AshColour, new List<double>());
+            for (var i = 0; i < 6400; i++)
+            {
+                var (x, z) = (i % 80 * 0.1 - 4, i / 80 * 0.1 - 4);
+                var (film, shade) = (GroundLook.AshAt(x, z, 1, Array.Empty<Point2>(), null), GroundLook.AshShade(x, z));
+                double Under(double own, double cover) => own + (shade * cover - own) * film;
+                var shown = Shown(new Point3(Under(gravel.X, ash.X), Under(gravel.Y, ash.Y), Under(gravel.Z, ash.Z)));
+                seen.Add(0.2126 * shown[0] + 0.7152 * shown[1] + 0.0722 * shown[2]);
+                Assert.That(shade, Is.InRange(0.8, GroundLook.AshLightest));
+            }
+            seen.Sort();
+            double Of(double share) => seen[(int)(share * (seen.Count - 1))];
+            TestContext.Out.WriteLine($"{Of(0.02):0} {Of(0.5):0} {Of(0.98):0}");
+            Assert.That(new[] { Of(0.02), Of(0.5), Of(0.98) }, Is.EqualTo(new double[] { 134, 150, 169 }).Within(6));
         }
 
         [Test]

@@ -242,6 +242,14 @@ namespace HvGame.Tests
                 DesktopSettings.Current.ReduceFlash = before;
             }
 
+            foreach (var feature in BenchmarkPlan.Features)
+            {
+                view.Draw(feature, false);
+                view.Draw(feature, true); // what --benchmark --off= does
+            }
+            view.Draw("ash", false);
+            Assert.IsEmpty(_root!.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.sharedMaterials.Any(m => m != null && m.shader.name == "HvGame/AshFilm")));
+            view.Draw("ash", true);
             var film = view.Ash!;
             Assert.Greater(film.Count, 50);
             Assert.IsEmpty(view.RouteLine.GetComponentsInChildren<MeshRenderer>().Where(r => r.sharedMaterials.Length > 1), "the yellow line stays clear");

@@ -93,6 +93,43 @@ namespace HvGame.Game
         public IEnumerable<(SceneDrawing Drawing, GameObject Object)> Drawn(int? station) =>
             (station is { } i ? _stations[i] : _site).Select(s => (s.Drawing, s.Object));
 
+        /// <summary>
+        /// For the benchmark: draws a feature of <see cref="BenchmarkPlan"/> or not. "heat" only stops the picture; who holds the camera is the caller's matter.
+        /// </summary>
+        internal void Draw(string feature, bool on)
+        {
+            static void Set(GameObject? thing, bool on)
+            {
+                if (thing != null)
+                {
+                    thing.SetActive(on);
+                }
+            }
+            switch (feature)
+            {
+                case "surroundings":
+                    Set(Land.gameObject, on);
+                    break;
+                case "volcano":
+                    Set(Volcano.gameObject, on);
+                    break;
+                case "weather":
+                    Set(Falling != null ? Falling.gameObject : null, on);
+                    break;
+                case "ash" when Ash != null:
+                    Ash.Shown = on;
+                    Land.Covered = on;
+                    Set(_ground.Drawn, on);
+                    break;
+                case "storm":
+                    Set(Storm != null ? Storm.gameObject : null, on);
+                    break;
+                case "heat":
+                    Heat.Enabled = on;
+                    break;
+            }
+        }
+
         /// <summary>The colliders of a station with what the aim makes of them, for tests.</summary>
         public IEnumerable<(SceneBody Body, Collider Collider)> Colliders(int station) =>
             _bodies[station].Select(b => (b.What, b.Collider));

@@ -342,6 +342,9 @@ namespace HvGame.Game
             Show(there, mesh, material);
         }
 
+        /// <summary>It draws when somebody looks through the camera (<c>--benchmark --off=heat</c>).</summary>
+        internal bool Enabled { get; set; } = true;
+
         // ---- The picture -----------------------------------------------------------------------------------------
 
         /// <summary>
@@ -350,6 +353,10 @@ namespace HvGame.Game
         /// </summary>
         public void Look(Transform eye, float fovDeg, float aspect, (double From, double To)? own)
         {
+            if (!Enabled)
+            {
+                return;
+            }
             _ownWanted = own != null;
             if (own is { } ends)
             {

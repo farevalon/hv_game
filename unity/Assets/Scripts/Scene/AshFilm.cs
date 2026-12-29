@@ -21,6 +21,32 @@ namespace HvGame.Game
         private float[] _amounts = new float[0];
         private SceneView _view = null!;
         private float _thick;
+        private readonly List<(MeshRenderer Renderer, Material?[] With)> _covered = new List<(MeshRenderer, Material?[])>();
+        private bool _shown = true;
+
+        /// <summary>The film is drawn (<c>--benchmark --off=ash</c>).</summary>
+        internal bool Shown
+        {
+            set
+            {
+                if (value == _shown)
+                {
+                    return;
+                }
+                _shown = value;
+                foreach (var (renderer, with) in _covered)
+                {
+                    if (with.Length == 0)
+                    {
+                        renderer.enabled = value; // a prop's
+                    }
+                    else
+                    {
+                        renderer.sharedMaterials = value ? new[] { renderer.sharedMaterial, with[0] } : new[] { renderer.sharedMaterial };
+                    }
+                }
+            }
+        }
 
         /// <summary>The renderers that carry it.</summary>
         public int Count { get; private set; }
@@ -92,6 +118,7 @@ namespace HvGame.Game
                     continue;
                 }
                 renderer.sharedMaterials = new[] { renderer.sharedMaterial, film };
+                _covered.Add((renderer, new[] { film }));
                 Count++;
             }
         }
@@ -109,6 +136,7 @@ namespace HvGame.Game
                     var over = SceneView.Renderer("Ash", renderer.transform, filter.sharedMesh);
                     over.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     over.sharedMaterials = Enumerable.Repeat(film, filter.sharedMesh.subMeshCount).ToArray();
+                    _covered.Add((over, new Material?[0]));
                     Count++;
                 }
             }

@@ -27,7 +27,7 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 | `--weather=snow` | the weather (`normal`, `haze`, `heavy_rain`, `thunderstorm`, `extreme_heat`, `snow`, `volcanic_ash`); without it, or empty, the one the seed draws; `--shots` and `--benchmark` without it have `normal` |
 | `--order=free` | `free`: the player chooses the stations; `guided`: the route; without it the choice stored by the start screen (`guided` at first) |
 | `--quality=low` | this quality (`low`, `medium`, `high`) for one start, without storing it |
-| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits |
+| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits; `--off=ash,heat` also measures the start (or `--view=C01`) with features turned off one by one: `surroundings`, `volcano`, `weather` (what falls), `ash` (the film), `storm` (van and lightning), `heat` (the thermographic camera's picture), `ash+weather` together, or `all` |
 | `F11` | full screen at the screen's resolution, or a window |
 | **Quit** | on the start, pause and report screens |
 
@@ -141,7 +141,7 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   light, collider or aim. It is quiet in the six kinds of weather and erupts in the seventh.
 - **Eruption and ash fall (T-457):** the picture of the heat (`Volcano.LavaAt`) makes crater and lava streams glow in `Shaders/Volcano.shader`; `Shaders/Eruption.shader` draws the column of ash and the small fountain
   of lava on the same round screen, behind the cone, with version 3's formulas. The glow swells slowly (`Volcano.Glow`, in the flash test); "Reduce flashing" keeps it steady and leaves the fountain out. No lightning in the column and no rumble:
-  thunder means "stop work". `WeatherGround` lays the film on the ground, clearly lighter than the gravel, and `AshFilm` with its shader on everything that looks up on the equipment, as a second material on the same meshes; signs, doors,
+  thunder means "stop work". `WeatherGround` lays the film on the ground, clearly lighter than the gravel and in patches (`GroundLook.AshAt`, `AshShade`), and `AshFilm` with its shader on everything that looks up on the equipment, as a second material on the same meshes; signs, doors,
   the yellow line, glass and people carry none. `AshPlan` says which station is clean, wiped in 3 s. `FallingView` lets grains fall, `WorkerView` puts on the `DustMask` (never under the arc face shield), `AudioDirector.Ash` plays one soft breath of air.
 - **Weather (T-435):** `Atmosphere.Of` has one set of values per weather of the pool: sky, clouds, sun, ambient light, haze, wetness, puddles, snow
   and what falls, with the numbers of version 3's `WeatherLook` (compared by `WeatherParityTests`; only the snow is lighter, because the tone curve differs). Puddles let the wet gravel show through and mirror the sky (`Shaders/Puddle.shader`). `GroundLook` says where puddles and

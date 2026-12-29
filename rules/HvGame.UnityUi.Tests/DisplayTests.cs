@@ -138,6 +138,19 @@ namespace HvGame.UnityUi.Tests
             Assert.That(ours.Line("quit", 1, 1, "fixed", "low"), Is.EqualTo("[Display] quit: no play measured"));
         }
 
+        /// <summary>T-457: the features that the benchmark turns off have version 3's names and combinations.</summary>
+        [Test]
+        public void TheBenchmarkTurnsOffWhatVersion3Does()
+        {
+            Assert.That(BenchmarkPlan.Features, Is.SubsetOf(V3.BenchmarkPlan.Features).And.SupersetOf(new[] { "ash", "storm", "heat", "weather" }));
+            foreach (var off in new[] { null, "", "ash", "ash,heat", "ash+weather,storm" })
+            {
+                Assert.That(BenchmarkPlan.Combinations(off), Is.EqualTo(V3.BenchmarkPlan.Combinations(off)), off);
+            }
+            Assert.That(BenchmarkPlan.Combinations("all").Select(c => c.Single()), Is.EqualTo(BenchmarkPlan.Features));
+            Assert.That(() => BenchmarkPlan.Combinations("ash,rain"), Throws.ArgumentException.With.Message.Contains("--off=rain"));
+        }
+
         [Test]
         public void TheBenchmarkSaysTheSameAsVersion3()
         {

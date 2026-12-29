@@ -58,6 +58,11 @@ namespace HvGame.SceneData.Tests
             {
                 Assert.That(mover.IsFree(shot.X, shot.Z), shot.Name);
                 Assert.That(plan.Game.VerdictAt(shot.X, shot.Z), Is.EqualTo(Verdict.Ok), shot.Name);
+                if (shot.Free is { } own)
+                {
+                    var away = Math.Sqrt(Math.Pow(own.From.X - shot.X, 2) + Math.Pow(own.From.Z - shot.Z, 2));
+                    Assert.That(away > 0.8 || own.From.Y > 2.4, $"{shot.Name}: the camera is inside the worker or the helmet");
+                }
                 foreach (var box in shot.Free is { } free ? plan.Scene.Obstacles().Where(b => Inside(b, free.From)) : Array.Empty<Box>())
                 {
                     Assert.Fail($"{shot.Name}: the camera is inside an obstacle");

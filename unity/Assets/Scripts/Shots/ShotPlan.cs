@@ -167,8 +167,10 @@ namespace HvGame.Game
         {
             var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
             var eye = new Point3(x, 1.7, z);
+            // The worker waits at the first station: at the gate the camera would stand in the helmet.
+            var first = AtStation("", plan.Scene!.Stations[0], false);
             Shot From(string name, Point3 from, Point3 to, float fov, string moment = "") =>
-                new Shot($"ash-{name}", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (from, to), fov: fov, ash: moment);
+                new Shot($"ash-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: fov, ash: moment);
             Point3 There(double right, double up)
             {
                 var (vx, vy, vz) = Volcano.At(right, up);
@@ -178,10 +180,10 @@ namespace HvGame.Game
             yield return From("volcano-near", eye, There(8, 55), 24, "volcano");
             yield return From("ground", new Point3(-3.2, 1.7, 5.5), new Point3(-5.2, 0, 3.6), 60);
             yield return From("tops", new Point3(-2.6, 3.4, 4.2), new Point3(0, 1.6, 0), 60);
-            yield return From("worker", new Point3(x + 0.35, 1.72, z - 0.95), new Point3(x, 1.65, z), 40);
+            yield return new Shot("ash-worker", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (new Point3(x + 0.35, 1.72, z - 0.95), new Point3(x, 1.65, z)), fov: 40, ash: "");
             if (AshPlan.FirstAsked(plan.Game) is { } asked)
             {
-                var (at, approach) = (plan.Scene!.Stations[asked].Slot.At, plan.Scene.Stations[asked].Slot.Approach);
+                var (at, approach) = (plan.Scene.Stations[asked].Slot.At, plan.Scene.Stations[asked].Slot.Approach);
                 var (dx, dz) = (approach.A - at.X, approach.B - at.Z);
                 var away = Math.Sqrt(dx * dx + dz * dz);
                 (dx, dz) = (dx / away, dz / away);

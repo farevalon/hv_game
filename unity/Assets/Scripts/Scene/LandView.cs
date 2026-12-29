@@ -32,6 +32,18 @@ namespace HvGame.Game
         /// <summary>The picture of the plants, or null until it is painted.</summary>
         internal Texture2D? Leaves { get; private set; }
 
+        /// <summary>The snow or ash on the grass is drawn (<c>--benchmark --off=ash</c>).</summary>
+        internal bool Covered
+        {
+            set
+            {
+                if (_cover != null)
+                {
+                    _field.sharedMaterials = value ? new[] { _grass, _cover } : new[] { _grass };
+                }
+            }
+        }
+
         /// <summary>The land of a scene under a new object "Land", in the weather <paramref name="air"/> with the snow or ash of <paramref name="ground"/>.</summary>
         internal static LandView Build(SceneFile scene, SceneLooks looks, Transform parent, Atmosphere? air = null, WeatherGround? ground = null, HeatView? heat = null)
         {

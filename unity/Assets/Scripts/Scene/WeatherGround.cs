@@ -38,6 +38,9 @@ namespace HvGame.Game
             _roof = roof;
         }
 
+        /// <summary>What <see cref="Draw"/> made, or null.</summary>
+        internal GameObject? Drawn { get; private set; }
+
         /// <summary>The weather lies on the ground.</summary>
         public bool Lies => _air.Puddles > 0 || _air.Snow > 0 || _air.Ash > 0;
 
@@ -73,6 +76,7 @@ namespace HvGame.Game
                 return;
             }
             var root = SceneView.Holder("Weather ground", parent);
+            Drawn = root.gameObject;
             foreach (var (kind, skin) in _skins.Select(s => (s.Key, s.Value)))
             {
                 var (_, puddles, snow, ash) = GroundLook.On(_air, kind);
@@ -86,7 +90,7 @@ namespace HvGame.Game
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.sharedMaterial = snow > 0
                     ? Dry($"Snow on {kind}", GroundLook.SnowColour, GroundLook.SitePixels, GroundLook.SiteM, (x, z) => GroundLook.SnowAt(x, z, snow, _clear, _roof))
-                    : ash > 0 ? Dry($"Ash on {kind}", GroundLook.AshColour, GroundLook.SitePixels, GroundLook.SiteM, (x, z) => GroundLook.AshAt(x, z, ash, _clear, _roof))
+                    : ash > 0 ? Dry($"Ash on {kind}", GroundLook.AshColour, GroundLook.SitePixels, GroundLook.SiteM, (x, z) => GroundLook.AshAt(x, z, ash, _clear, _roof), true)
                     : Puddles($"Puddles on {kind}", (x, z) => GroundLook.PuddleAt(x, z, puddles, _roof));
             }
         }
@@ -108,7 +112,7 @@ namespace HvGame.Game
         {
             var (_, _, snow, ash) = GroundLook.On(_air, kind);
             return snow > 0 ? Dry($"Snow on {kind}", GroundLook.SnowColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.SnowAt(x, z, snow, Array.Empty<Point2>(), null))
-                : ash > 0 ? Dry($"Ash on {kind}", GroundLook.AshColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.AshAt(x, z, ash, Array.Empty<Point2>(), null)) : null;
+                : ash > 0 ? Dry($"Ash on {kind}", GroundLook.AshColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.AshAt(x, z, ash, Array.Empty<Point2>(), null), true) : null;
         }
 
         /// <summary>Destroys the meshes and pictures.</summary>
@@ -121,10 +125,11 @@ namespace HvGame.Game
             _made.Clear();
         }
 
-        private Material? Dry(string name, Point3 colour, int pixels, double sideM, Func<double, double, double> opacity)
+        private Material? Dry(string name, Point3 colour, int pixels, double sideM, Func<double, double, double> opacity, bool ash = false)
         {
-            var material = Cover(name, SceneLooks.TranslucentResource, pixels, sideM, opacity);
-            var (r, g, b) = (colour.X, colour.Y, colour.Z);
+            var material = Cover(name, SceneLooks.TranslucentResource, pixels, sideM, opacity, ash);
+            var most = ash ? GroundLook.AshLightest : 1;
+            var (r, g, b) = (most * colour.X, most * colour.Y, most * colour.Z);
             if (material != null)
             {
                 material.color = new Color((float)r, (float)g, (float)b).gamma;
@@ -147,7 +152,7 @@ namespace HvGame.Game
             return material;
         }
 
-        private Material? Cover(string name, string resource, int pixels, double sideM, Func<double, double, double> opacity)
+        private Material? Cover(string name, string resource, int pixels, double sideM, Func<double, double, double> opacity, bool ash = false)
         {
             var material = _looks.Own(name, resource);
             if (material == null)
@@ -155,7 +160,16 @@ namespace HvGame.Game
                 return null;
             }
             var picture = new Texture2D(pixels, pixels, TextureFormat.RGBA32, true) { name = name, anisoLevel = 8 };
-            picture.SetPixels32(Array.ConvertAll(GroundLook.Paint(pixels, sideM, opacity), a => new Color32(255, 255, 255, a)));
+            var cover = Array.ConvertAll(GroundLook.Paint(pixels, sideM, opacity), a => new Color32(255, 255, 255, a));
+            if (ash)
+            {
+                var shades = GroundLook.Paint(pixels, sideM, GroundLook.AshShadeSeen);
+                for (var i = 0; i < cover.Length; i++)
+                {
+                    cover[i] = new Color32(shades[i], shades[i], shades[i], cover[i].a);
+                }
+            }
+            picture.SetPixels32(cover);
             picture.Apply(true, true);
             _made.Add(picture);
             material.mainTexture = picture;

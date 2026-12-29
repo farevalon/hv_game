@@ -13,7 +13,8 @@ namespace HvGame.Game
     /// <summary>
     /// <c>--benchmark</c> (T-420): the frame times at the start view and at three stations, without vertical sync and at full resolution, as
     /// version 3's log lines (<c>[Benchmark] start: 95.2 fps, average 10.5 ms, ...</c>); then the program ends. <c>--quality=low</c> measures another
-    /// level than the stored one, <c>--seed=</c> another run.
+    /// level than the stored one, <c>--seed=</c> another run. With <c>--off=</c> (<see cref="BenchmarkPlan"/>) also one view (<c>--view=C01</c>, else the start)
+    /// with features turned off.
     /// </summary>
     internal sealed class DesktopBenchmark : MonoBehaviour
     {
@@ -29,6 +30,17 @@ namespace HvGame.Game
 
         private IEnumerator Start()
         {
+            var args = Environment.GetCommandLineArgs();
+            IReadOnlyList<IReadOnlyList<string>> combinations;
+            try
+            {
+                combinations = BenchmarkPlan.Combinations(ScriptedRun.ValueOf(args, BenchmarkPlan.OffOption));
+            }
+            catch (ArgumentException error)
+            {
+                Fail(error.Message);
+                yield break;
+            }
             CursorLock.Scripted = true;
             Application.runInBackground = true;
             yield return Wait(() => Boot.Current != null && Boot.Current.Done);
@@ -55,17 +67,85 @@ namespace HvGame.Game
             Application.targetFrameRate = -1;
             var quality = DesktopDisplay.Current != null ? GraphicsQuality.NameOf(DesktopDisplay.Current.Quality) : "";
             Debug.Log($"[Benchmark] quality {quality}, {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}");
+            var (startX, startZ, startYaw) = (runner.Player.FeetX, runner.Player.FeetZ, runner.Player.Yaw);
             yield return View("start");
             for (var i = 0; i < Math.Min(Stations, runner.Game.Stations.Count); i++)
             {
-                var station = runner.Game.Stations[i];
-                var target = station.Targets.Values.FirstOrDefault();
-                var (x, z) = (station.Approach.X, station.Approach.Z);
-                var yaw = target != null ? SpawnPose.At(x, z, (target.X, target.Z)).Yaw : runner.Player.Yaw;
-                runner.Player.Teleport((float)x, (float)z, yaw);
+                Go(runner.Player, runner.Game, i);
                 yield return View(runner.Game.Cases[i].Id);
             }
+            HoldCamera(runner.Game, true); // the thermographic camera draws a second picture (T-445)
+            yield return View("camera in hand");
+            HoldCamera(runner.Game, false);
+            if (combinations.Count > 0 && runner.Scene != null)
+            {
+                var name = ScriptedRun.ValueOf(args, BenchmarkPlan.ViewOption) is { Length: > 0 } asked ? asked : "start";
+                var there = name == "start" ? -1 : runner.Game.Cases.ToList().FindIndex(c => c.Id == name);
+                if (name != "start" && there < 0)
+                {
+                    Fail($"{BenchmarkPlan.ViewOption}={name}: not in this run");
+                    yield break;
+                }
+                if (there < 0)
+                {
+                    runner.Player.Teleport((float)startX, (float)startZ, startYaw);
+                }
+                else
+                {
+                    Go(runner.Player, runner.Game, there);
+                }
+                yield return Compare(runner.Scene, runner.Game, combinations, name);
+            }
             DesktopApp.Quit();
+        }
+
+        private IEnumerator Compare(SceneView scene, HvGame.Rules.Game game, IReadOnlyList<IReadOnlyList<string>> combinations, string name)
+        {
+            yield return View($"{name}, everything on");
+            foreach (var off in combinations)
+            {
+                var heat = off.Contains(BenchmarkPlan.Heat);
+                if (heat)
+                {
+                    HoldCamera(game, true);
+                    yield return View($"{name}, camera in hand"); // what the next line compares with
+                }
+                foreach (var feature in off)
+                {
+                    scene.Draw(feature, false);
+                }
+                yield return View($"{name}, without {string.Join(" and ", off)}");
+                foreach (var feature in off)
+                {
+                    scene.Draw(feature, true);
+                }
+                if (heat)
+                {
+                    HoldCamera(game, false);
+                }
+            }
+            yield return View($"{name}, everything on again");
+        }
+
+        private static void Go(FirstPersonPlayer player, HvGame.Rules.Game game, int index)
+        {
+            var station = game.Stations[index];
+            var target = station.Targets.Values.FirstOrDefault();
+            var (x, z) = (station.Approach.X, station.Approach.Z);
+            player.Teleport((float)x, (float)z, target != null ? SpawnPose.At(x, z, (target.X, target.Z)).Yaw : player.Yaw);
+        }
+
+        private static void HoldCamera(HvGame.Rules.Game game, bool on)
+        {
+            if (on)
+            {
+                game.Equipped.Add(ViewfinderModel.Tool);
+            }
+            else
+            {
+                game.Equipped.Remove(ViewfinderModel.Tool);
+            }
+            game.Held = on ? ViewfinderModel.Tool : null;
         }
 
         private IEnumerator View(string name)

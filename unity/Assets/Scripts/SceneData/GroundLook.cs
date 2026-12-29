@@ -171,7 +171,8 @@ namespace HvGame.SceneData
             return Smooth(1 - share - 0.12, 1 - share + 0.16, 0.6 * large + 0.4 * small) * (1 - Cleared(x, z, small, clear)) * 0.96;
         }
 
-        /// <summary>How much of a place the ash hides, 0-1: an even film, a little thicker in the hollows. <paramref name="clear"/> are the working places.</summary>
+        /// <summary>How much of a place the ash hides, 0-1: thick in the hollows, thin with the ground in it between them. Version 3's shader varies less, but its curve has
+        /// more contrast; with <see cref="AshShade"/> both show the same range from dark to light. <paramref name="clear"/> are the working places.</summary>
         public static double AshAt(double x, double z, double film, IReadOnlyList<Point2> clear, GroundRoof? roof)
         {
             if (film <= 0 || (roof?.Covers(x, 0, z) ?? false))
@@ -179,8 +180,17 @@ namespace HvGame.SceneData
                 return 0;
             }
             var (large, small) = At(x, z);
-            return Math.Min(AshHides * film * (0.78 + 0.3 * large + 0.14 * (small - 0.5)), 0.9) * (1 - Cleared(x, z, small, clear));
+            return Math.Min(AshHides * film * (0.62 + 0.18 * large + 0.46 * small), 0.9) * (1 - Cleared(x, z, small, clear));
         }
+
+        /// <summary>The lightest patch of ash over <see cref="AshColour"/>.</summary>
+        public const double AshLightest = 1.22;
+
+        /// <summary>The factor on <see cref="AshColour"/> at a place, up to <see cref="AshLightest"/>.</summary>
+        public static double AshShade(double x, double z) => AshLightest - 0.26 * (1 - At(x, z).Small);
+
+        /// <summary><see cref="AshShade"/> as a share of <see cref="AshLightest"/>, in the numbers of a picture (sRGB).</summary>
+        public static double AshShadeSeen(double x, double z) => 1.055 * Math.Pow(AshShade(x, z) / AshLightest, 1 / 2.4) - 0.055;
 
         // 1 on the working places, which are cleared.
         private static double Cleared(double x, double z, double small, IReadOnlyList<Point2> clear)
