@@ -313,6 +313,23 @@ namespace HvGame.SceneData
             _ => (0, 0.25),
         };
 
+        private static readonly HandGrip PoleGrip = new(0.02, -0.75), HandleGrip = new(0.012, -0.7), PenGrip = new(0.0125, 0),
+            DriverGrip = new(0.0175, 0), CaseGrip = new(0.021, 0);
+
+        /// <summary>
+        /// How the first-person hand closes around the tool, or null for a thing it holds as version 3 holds everything (the broom lies too flat for a wrist to follow). There the fingers go
+        /// through the handle and the thumb stands up; the tools themselves are where version 3 has them (<see cref="ViewPose"/>).
+        /// </summary>
+        public static HandGrip? ViewGrip(string id) => id switch
+        {
+            "hv_detector" or "earthing_set" or "fuse_tongs" => PoleGrip,
+            "co2_extinguisher" or "water_extinguisher" => HandleGrip,
+            "voltage_pen" or "ct_shorting_link" => PenGrip,
+            "insulated_tools" => DriverGrip,
+            "lv_tester" or "thermal_camera" or "grp_ladder" or "aluminium_ladder" => CaseGrip,
+            _ => null,
+        };
+
         /// <summary>How far the first-person hand turns forwards while it is lowered, radians.</summary>
         public const double LowTurn = -0.5;
 

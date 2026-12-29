@@ -7,6 +7,9 @@ using System.Numerics;
 
 namespace HvGame.SceneData
 {
+    /// <summary>How the hand of the first-person view closes: the handle's radius in metres and the bend of the wrist in radians (HandTools.ViewGrip).</summary>
+    public sealed record HandGrip(double Radius, double Bend);
+
     /// <summary>
     /// How the worker holds a tool (T-384), pure: the fingers of the right hand close around the grip, and for tools held
     /// upright the forearm comes forward. Made from the bones of the idle pose in the model's frame (metres, facing −z);
@@ -23,12 +26,16 @@ namespace HvGame.SceneData
         /// <summary>How far the finger joints close, radians.</summary>
         private const float CurlRad = 1.25f;
 
+        /// <summary>From the handle's surface to the bones of the fingers, the thumb and the palm, and from its axis forwards to the knuckles, metres.</summary>
+        private const float FingerM = 0.0095f, ThumbM = 0.012f, PalmM = 0.018f, KnuckleM = 0.014f;
+
         private readonly IReadOnlyList<RigBone> _bones;
         private readonly Dictionary<string, int> _index = new();
         private readonly Dictionary<int, Quaternion> _turns = new();
 
         /// <summary>The hold for a skeleton standing as in <paramref name="idle"/>; throws if a bone of the arm is missing.</summary>
-        public WorkerHold(IReadOnlyList<RigBone> idle, bool raised)
+        /// <remarks><paramref name="grip"/> fits the raised hand to what it holds; null = version 3's hand for everything.</remarks>
+        public WorkerHold(IReadOnlyList<RigBone> idle, bool raised, HandGrip? grip = null)
         {
             _bones = idle;
             for (var i = 0; i < idle.Count; i++)
@@ -56,9 +63,9 @@ namespace HvGame.SceneData
             }
             var (at, turn) = Global(_index["WristR"]);
             var knuckle = Global(_index["Middle2R"]).At;
-            var grip = knuckle - Vector3.Transform(new Vector3(0, GripBackM, GripPalmM), turn);
+            var middle = grip != null ? Close(grip) : knuckle - Vector3.Transform(new Vector3(0, GripBackM, GripPalmM), turn);
             Wrist = (at, turn);
-            Grip = grip;
+            Grip = middle;
         }
 
         /// <summary>The held turn of each bone in its parent's frame, by bone index.</summary>
@@ -106,6 +113,43 @@ namespace HvGame.SceneData
             _turns[wrist] = Quaternion.Normalize(Quaternion.Conjugate(arm) * hand);
         }
 
+        /// <summary>
+        /// Closes the raised hand around a handle of this radius: the wrist bends along it, each part of a finger touches it, and the thumb goes
+        /// round it from the other side. Returns the handle's middle.
+        /// </summary>
+        private Vector3 Close(HandGrip grip)
+        {
+            var wrist = _index["WristR"];
+            _turns[wrist] = Quaternion.Normalize(_turns[wrist] * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)grip.Bend));
+            var hand = Global(wrist).Turn;
+            var middle = Global(_index["Middle2R"]).At - Vector3.Transform(new Vector3(0, KnuckleM, (float)grip.Radius + PalmM), hand);
+            foreach (var bone in new[] { "Index2R", "Index3R", "Index4R", "Middle2R", "Middle3R", "Middle4R", "Ring2R", "Ring3R", "Ring4R", "Pinky2R", "Pinky3R", "Pinky4R" })
+            {
+                Touch(bone, (float)grip.Radius + FingerM, 1);
+            }
+            // The thumb from the other side, down to the first finger.
+            Touch("Thumb2R", (float)grip.Radius + ThumbM, -1, 0.35f);
+            Touch("Thumb3R", (float)grip.Radius + ThumbM, -1, 0.15f);
+            return middle;
+
+            // The bone starts outside the handle: it points along the tangent on this side of it (seen along the handle).
+            void Touch(string name, float away, int side, float down = 0)
+            {
+                var bone = _index[name];
+                var to = Vector3.Transform(middle - Global(bone).At, Quaternion.Conjugate(hand));
+                var angle = MathF.Atan2(-to.Z, to.Y) - side * MathF.Asin(MathF.Min(1, away / MathF.Sqrt(to.Y * to.Y + to.Z * to.Z)));
+                Point(bone, Vector3.Transform(new Vector3(down, MathF.Cos(angle), -MathF.Sin(angle)), hand));
+            }
+        }
+
+        /// <summary>Turns bone <paramref name="i"/>, whose length is its y axis, to <paramref name="way"/> in the model's frame.</summary>
+        private void Point(int i, Vector3 way)
+        {
+            var turn = Global(i).Turn;
+            var aimed = CasualtyRig.Between(Vector3.Transform(Vector3.UnitY, turn), Vector3.Normalize(way)) * turn;
+            _turns[i] = Quaternion.Normalize(Quaternion.Conjugate(Global(_bones[i].Parent).Turn) * aimed);
+        }
+
         /// <summary>The points and normals of a part in this pose; <paramref name="toModel"/> takes the mesh into the model's frame, <paramref name="bind"/> are the bones it was bound to.</summary>
         public (Vector3[] Points, Vector3[] Normals, Vector3[] Right) Skin(WorkerMesh.Refined part, Matrix4x4 toModel, IReadOnlyList<RigBone> bind,
             Func<int, int> boneOf)
@@ -137,7 +181,8 @@ namespace HvGame.SceneData
             return (points, normals, right);
         }
 
-        private static readonly Quaternion Tilt = Quaternion.CreateFromYawPitchRoll(0.12f, 0.62f, 0);
+        /// <summary>From the model's frame into that of <see cref="ViewArm"/>.</summary>
+        public static readonly Quaternion Tilt = Quaternion.CreateFromYawPitchRoll(0.12f, 0.62f, 0);
 
         /// <summary>The wrist in the frame of <see cref="ViewArm"/>.</summary>
         public Vector3 ViewWrist => Vector3.Transform(Wrist.At - Grip, Tilt);

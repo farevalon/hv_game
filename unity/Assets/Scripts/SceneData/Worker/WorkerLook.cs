@@ -142,6 +142,9 @@ namespace HvGame.SceneData
 
         private static readonly string[] Fingers = { "Thumb", "Index", "Middle", "Ring", "Pinky" };
 
+        /// <summary>The material of the file whose colour a part has without a paint: the hands are split off its skin.</summary>
+        public static string Own(string name) => name == GloveMaterial ? WorkerShape.Skin : name;
+
         /// <summary>True for a bone of the hand (wrist, fingers, thumb); an importer may drop or replace the dot before L or R.</summary>
         public static bool IsHandBone(string bone)
         {

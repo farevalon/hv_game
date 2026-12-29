@@ -23,12 +23,14 @@ namespace HvGame.Game
         /// <summary>One mesh of the worker: its parts, and what binds it to the bones.</summary>
         public sealed class Rounded
         {
-            internal Rounded(IReadOnlyList<WorkerMesh.Refined> parts, Matrix4x4[] bind) => (Parts, Bind) = (parts, bind);
+            internal Rounded(IReadOnlyList<WorkerMesh.Refined> parts, Matrix4x4[] bind, bool onHead) => (Parts, Bind, OnHead) = (parts, bind, onHead);
 
             /// <summary>The parts, each with the name of its material, in the axes of the file.</summary>
             public IReadOnlyList<WorkerMesh.Refined> Parts { get; }
 
             internal Matrix4x4[] Bind { get; }
+
+            internal bool OnHead { get; }
 
             internal Mesh? Made { get; set; }
 
@@ -39,16 +41,15 @@ namespace HvGame.Game
         /// <summary>A rounded mesh on a model.</summary>
         public sealed class Part
         {
-            internal Part(SkinnedMeshRenderer skin, Rounded mesh, bool onHead) => (Skin, _mesh, _onHead) = (skin, mesh, onHead);
+            internal Part(SkinnedMeshRenderer skin, Rounded mesh) => (Skin, _mesh) = (skin, mesh);
 
             private readonly Rounded _mesh;
-            private readonly bool _onHead;
 
             /// <summary>Its renderer.</summary>
             public SkinnedMeshRenderer Skin { get; }
 
             /// <summary>Puts the materials on.</summary>
-            public void Show(WorkerMaterials materials) => Skin.sharedMaterials = _mesh.Parts.Select(p => materials.Part(p.Name, _onHead)).ToArray();
+            public void Show(WorkerMaterials materials) => Skin.sharedMaterials = _mesh.Parts.Select(p => materials.Part(p.Name, _mesh.OnHead)).ToArray();
         }
 
         /// <summary>Puts the rounded meshes in place of the model's; none if they cannot be made.</summary>
@@ -67,21 +68,22 @@ namespace HvGame.Game
                 {
                     other.enabled = false; // its part is in the first one's mesh now
                 }
-                parts.Add(new Part(skins[0], pair.Value, pair.Key.Contains("Head")));
+                parts.Add(new Part(skins[0], pair.Value));
             }
             return parts;
         }
 
         private static readonly Dictionary<string, (Mesh Mesh, double Drop)> Tools = new Dictionary<string, (Mesh, double)>();
         private static Task<Dictionary<string, Rounded>>? _rounding;
-        private static Mesh? _arm, _cuff, _visor;
+        private static Mesh? _visor;
+        private static Arms? _arms;
 
         // Domain reload is off: the meshes of an earlier play session are gone.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             Tools.Clear();
-            (_rounding, _arm, _cuff, _visor) = (null, null, null, null);
+            (_rounding, _arms, _visor) = (null, null, null);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -106,7 +108,7 @@ namespace HvGame.Game
             _rounding = Task.Run(() => read.Where(m => m.Parts.Count > 0).ToDictionary(m => m.Name, m =>
             {
                 var parts = WorkerShape.Refine(m.Parts, m.Name.Contains("Head"), j => m.Hands[j], m.Unit);
-                return new Rounded(WorkerKit.Add(m.Name, parts, m.Unit), m.Bind);
+                return new Rounded(WorkerKit.Add(m.Name, parts, m.Unit), m.Bind, m.Name.Contains("Head"));
             }));
         }
 
@@ -174,7 +176,7 @@ namespace HvGame.Game
         {
             var parts = rounded.Parts;
             var mesh = Filled("Worker", parts.Select(p => (p.Index, p.Points.Length)), parts.SelectMany(p => p.Points), parts.SelectMany(p => p.Normals), parts.SelectMany(p => p.Right),
-                parts.SelectMany(p => p.Uv), parts.SelectMany(Colours), p => new Vector3(-p.X, p.Y, p.Z));
+                parts.SelectMany(p => p.Uv.Select(uv => WorkerPaint.OnPicture(uv, p.Name, rounded.OnHead))), parts.SelectMany(Colours), p => new Vector3(-p.X, p.Y, p.Z));
             mesh.boneWeights = parts.SelectMany(p => Enumerable.Range(0, p.Points.Length).Select(v => Weight(p, v * p.Joints.Length / p.Points.Length))).ToArray();
             mesh.bindposes = rounded.Bind;
             return mesh;
@@ -205,25 +207,56 @@ namespace HvGame.Game
         });
 
         /// <summary>
-        /// The arm of the first-person view (submesh 0 the sleeve, 1 the hand) and the cuff of a glove, or null without the rounded body.
+        /// The arm of the first-person view (submesh 0 the sleeve, 1 the hand) and the cuff of a glove for each <see cref="HandTools.ViewGrip"/>,
+        /// calculated beside the start screen.
+        /// </summary>
+        public sealed class Arms
+        {
+            private static readonly HandGrip Open = new HandGrip(0, 0); // stands for no grip
+
+            private readonly Dictionary<HandGrip, Task<List<WorkerHold.ArmPart>>> _shapes;
+            private readonly Dictionary<HandGrip, (Mesh, Mesh)> _made = new Dictionary<HandGrip, (Mesh, Mesh)>();
+
+            internal Arms(Func<HandGrip?, List<WorkerHold.ArmPart>> shape) => _shapes = HandTools.Known.Select(HandTools.ViewGrip).Append(null).Distinct()
+                .ToDictionary(grip => grip ?? Open, grip => Task.Run(() => shape(grip)));
+
+            /// <summary>The meshes for a grip.</summary>
+            public (Mesh Arm, Mesh Cuff) For(HandGrip? grip)
+            {
+                if (!_made.TryGetValue(grip ?? Open, out var made))
+                {
+                    var parts = _shapes[grip ?? Open].GetAwaiter().GetResult();
+                    _made[grip ?? Open] = made = (Of("Arm", parts.Take(parts.Count - 1).ToList()), Of("Cuff", parts.Skip(parts.Count - 1).ToList()));
+                }
+                return made;
+            }
+        }
+
+        /// <summary>
+        /// The arms of the first-person view, or null without the rounded body. <paramref name="hold"/> closes the raised hand,
         /// <paramref name="toModel"/> takes the file's points into the worker's frame.
         /// </summary>
-        public static (Mesh Arm, Mesh Cuff)? Arm(WorkerHold hold, System.Numerics.Matrix4x4 toModel, IReadOnlyList<RigBone> bind, Func<int, int> boneOf)
+        public static Arms? ArmsOf(Func<HandGrip?, WorkerHold> hold, System.Numerics.Matrix4x4 toModel, IReadOnlyList<RigBone> bind, Func<int, int> boneOf)
         {
-            if (_arm == null || _cuff == null)
+            if (_arms == null)
             {
                 if (!Worker().TryGetValue("Worker_Body", out var body) || body.Parts.All(p => p.Name != WorkerHands.GloveMaterial))
                 {
                     return null;
                 }
-                var arm = hold.ViewArm(body.Parts, toModel, bind, boneOf);
-                (_arm, _cuff) = (Of("Arm", arm), Of("Cuff", new[] { WorkerKit.Cuff(arm, hold.ViewWrist, hold.ViewBack) }));
+                _arms = new Arms(grip =>
+                {
+                    var held = hold(grip);
+                    var arm = held.ViewArm(body.Parts, toModel, bind, boneOf);
+                    arm.Add(WorkerKit.Cuff(arm, held.ViewWrist, held.ViewBack));
+                    return arm;
+                });
             }
-            return (_arm, _cuff);
+            return _arms;
         }
 
         private static Mesh Of(string name, IReadOnlyList<WorkerHold.ArmPart> parts) => Filled(name, parts.Select(p => (p.Index, p.Points.Length)), parts.SelectMany(p => p.Points),
-            parts.SelectMany(p => p.Normals), parts.SelectMany(p => p.Right), parts.SelectMany(p => p.Uv),
+            parts.SelectMany(p => p.Normals), parts.SelectMany(p => p.Right), parts.SelectMany(p => p.Uv.Select(uv => WorkerPaint.OnPicture(uv, p.Name, false))),
             parts.SelectMany(p => p.Shade).Select(s => new Color(s, s, s)), WorkerView.Unity);
 
         /// <summary>The mesh of a tool and how far the hand of the first-person view goes down to change it.</summary>
