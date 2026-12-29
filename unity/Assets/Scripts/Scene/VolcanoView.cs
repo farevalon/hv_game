@@ -109,7 +109,9 @@ namespace HvGame.Game
                 {
                     return;
                 }
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 Paint();
+                SceneAtmosphere.Stopped("picture of the volcano", clock);
             }
             _seen = Mathf.MoveTowards(_seen, 1, Time.deltaTime / FadeSeconds);
             Clock += SceneView.PlaySeconds; // the picture comes also in a pause

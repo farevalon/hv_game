@@ -454,7 +454,8 @@ def test_the_tests_name_the_games_quality_level() -> None:
             assert re.search(r"^namespace HvGame\.Game\b", code, re.M) or "using QualityLevel = " in code, file.name
 
 
-# T-471: the shaders of snow, ash and hot air repeat numbers of the plans, which `dotnet test rules` compares with version 3's.
+# T-471: the shaders of snow, ash and hot air repeat numbers of the plans,
+# which `dotnet test rules` compares with version 3's.
 def test_the_weather_shaders_have_the_numbers_of_their_plans() -> None:
     def numbers(path: Path, names: dict[str, str], pattern: str) -> dict[str, float]:
         text = path.read_text(encoding="utf-8")

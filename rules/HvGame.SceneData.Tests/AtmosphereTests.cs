@@ -49,6 +49,24 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>T-441: the rims are made again after an effect, so that C01's barrier leaves none at the wall.</summary>
+        [Test]
+        public void NoRimStaysWhereTheBarrierStood()
+        {
+            var pool = SceneFixtures.GamePool;
+            var run = Game.RunPlan.For(pool, new[] { pool.Cases.First(c => c.Id == "C01") }, pool.Emergencies[0], 1, SceneFixtures.Scene).Scene!;
+            var station = run.Stations[0];
+            List<Extent> Feet() => ContactRim.Feet(station.Obstacles().Where(o => o.Key.StartsWith("Barrier")).Select(o => o.Value));
+            var before = Feet();
+            var all = ContactRim.Mesh(station.Obstacles().Values).Points.Count;
+            run.ApplyEffect(0, "barrier");
+            var after = Feet();
+            Assert.That(before, Is.Not.Empty);
+            Assert.That(after, Has.Count.EqualTo(before.Count));
+            Assert.That(after.Intersect(before), Is.Empty, "the barrier stands elsewhere");
+            Assert.That(ContactRim.Mesh(station.Obstacles().Values).Points, Has.Count.EqualTo(all));
+        }
+
         [Test]
         public void TheSkyIsGodots()
         {

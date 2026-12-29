@@ -159,6 +159,10 @@ namespace HvGame.Game
                 Place(body);
             }
             Effects.Refresh(station);
+            if (Atmosphere != null) // not while the scene is still being built
+            {
+                Atmosphere.Shade(Run);
+            }
             Physics.SyncTransforms();
         }
 

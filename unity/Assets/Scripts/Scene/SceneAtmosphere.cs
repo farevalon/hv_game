@@ -2,6 +2,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using HvGame.SceneData;
 using UnityEngine;
@@ -29,10 +30,16 @@ namespace HvGame.Game
             Flash = Shader.PropertyToID("_Flash"), Towards = Shader.PropertyToID("_Towards"),
             Most = Shader.PropertyToID("_Most");
 
+        private const int StopMs = 15;
+
         // By weather: runs in the same one share what was painted.
         private static readonly Dictionary<string, Painting> Kept = new Dictionary<string, Painting>();
 
+        private static readonly ConditionalWeakTable<Task<IReadOnlyList<float[]>>, Task<IReadOnlyList<ushort[]>>> Halves =
+            new ConditionalWeakTable<Task<IReadOnlyList<float[]>>, Task<IReadOnlyList<ushort[]>>>();
+
         private readonly List<Object> _made = new List<Object>();
+        private Mesh _rims = null!;
         private readonly Dictionary<string, Texture2D> _skies = new Dictionary<string, Texture2D>();
         private readonly Dictionary<string, Cubemap> _mirrors = new Dictionary<string, Cubemap>();
         private Material? _sky;
@@ -192,17 +199,17 @@ namespace HvGame.Game
         private static string NameOf(int step) => $"storm {step}";
 
         // What surfaces mirror now and later: this weather, and for a storm the steps of its way over the site and the clearing sky.
-        private IEnumerable<(string Name, Task<IReadOnlyList<float[]>> Task)> Reflected
+        private IEnumerable<(string Name, Task<IReadOnlyList<ushort[]>> Task)> Reflected
         {
             get
             {
                 var side = SceneQuality.Current.Reflections;
-                yield return (Air.Name, For(Air).Mirrored(side));
+                yield return (Air.Name, Packed(For(Air).Mirrored(side)));
                 if (_near == null || Air == _after)
                 {
                     yield break;
                 }
-                yield return (_after!.Name, For(_after).Mirrored(side));
+                yield return (_after!.Name, Packed(For(_after).Mirrored(side)));
                 for (var step = 1; step <= StormMirror.Steps; step++)
                 {
                     if (!_between.TryGetValue((step, side), out var task))
@@ -210,10 +217,14 @@ namespace HvGame.Game
                         var (far, near, share) = (For(_far!).Mirrored(side), For(_near).Mirrored(side), (double)step / StormMirror.Steps);
                         task = _between[(step, side)] = Task.Run(async () => SkyMirror.Between(await far, await near, share));
                     }
-                    yield return (NameOf(step), task);
+                    yield return (NameOf(step), Packed(task));
                 }
             }
         }
+
+        // Half floats, as the graphics card takes them, made on a thread too (T-462): up to half a million numbers each would stop the picture.
+        private static Task<IReadOnlyList<ushort[]>> Packed(Task<IReadOnlyList<float[]>> levels) => Halves.GetValue(levels, task =>
+            Task.Run<IReadOnlyList<ushort[]>>(async () => (await task).Select(level => System.Array.ConvertAll(level, Mathf.FloatToHalf)).ToList()));
 
         /// <summary>The share of the daylight that is left: 1, less after an outage.</summary>
         public float Share => Dark ? (float)OutageLight.At(_outage) : 1;
@@ -306,7 +317,7 @@ namespace HvGame.Game
         }
 
         // What surfaces mirror, on the graphics card.
-        private bool TakeMirror(string name, Task<IReadOnlyList<float[]>> task, bool wait)
+        private bool TakeMirror(string name, Task<IReadOnlyList<ushort[]>> task, bool wait)
         {
             var side = SceneQuality.Current.Reflections;
             if ((_mirrors.TryGetValue(name, out var there) && there.width == side)
@@ -322,7 +333,7 @@ namespace HvGame.Game
             var mirror = new Cubemap(side, TextureFormat.RGBAHalf, true) { name = $"Mirrored sky {name}", filterMode = FilterMode.Trilinear };
             for (var level = 0; level < levels.Count; level++)
             {
-                var pixels = System.Array.ConvertAll(levels[level], Mathf.FloatToHalf);
+                var pixels = levels[level];
                 for (var face = 0; face < 6; face++)
                 {
                     mirror.SetPixelData(pixels, level, (CubemapFace)face, face * pixels.Length / 6);
@@ -341,7 +352,7 @@ namespace HvGame.Game
         private void ShowMirror(bool wait)
         {
             var name = Air.Name;
-            TakeMirror(name, For(Air).Mirrored(SceneQuality.Current.Reflections), wait);
+            TakeMirror(name, Packed(For(Air).Mirrored(SceneQuality.Current.Reflections)), wait);
             if (StormMirror.Of(_storm.Near, _nearShare).Step is > 0 and var step && _mirrors.ContainsKey(NameOf(step)))
             {
                 name = NameOf(step);
@@ -384,9 +395,10 @@ namespace HvGame.Game
 
         private void Update()
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             ShowSky(false);
             ShowMirror(false);
-            var waits = (_shown != Air && !_failed.Contains(For(Air).Sky)) || (!Mirrors && !_failed.Contains(For(Air).Mirrored(SceneQuality.Current.Reflections)));
+            var waits = (_shown != Air && !_failed.Contains(For(Air).Sky)) || (!Mirrors && !_failed.Contains(Packed(For(Air).Mirrored(SceneQuality.Current.Reflections))));
             var took = false; // the pictures of a storm that comes: one a frame
             foreach (var air in Awaited)
             {
@@ -399,6 +411,7 @@ namespace HvGame.Game
                 waits |= !_failed.Contains(task) && !(_mirrors.TryGetValue(name, out var there) && there.width == SceneQuality.Current.Reflections);
             }
             waits |= took;
+            Stopped("pictures of the sky", clock);
             var changing = Dark && _outage < OutageLight.Seconds;
             if (changing)
             {
@@ -406,6 +419,15 @@ namespace HvGame.Game
                 Lighten();
             }
             enabled = changing || waits;
+        }
+
+        /// <summary>A line in the log if this work held the picture up (T-462): what the benchmark's single stops are.</summary>
+        internal static void Stopped(string what, System.Diagnostics.Stopwatch clock)
+        {
+            if (clock.ElapsedMilliseconds >= StopMs)
+            {
+                Debug.Log($"[Scene] {what}: {clock.ElapsedMilliseconds} ms");
+            }
         }
 
         private void Follow()
@@ -433,16 +455,25 @@ namespace HvGame.Game
             }
         }
 
-        private void Rims(SceneRun run, SceneLooks looks)
+        /// <summary>
+        /// The dark rims where the equipment stands now (T-441): after an effect, so that a barrier leaves none where it stood before.
+        /// </summary>
+        internal void Shade(SceneRun run)
         {
             var rims = ContactRim.Mesh(run.Site.Obstacles().Values.Concat(run.Stations.SelectMany(s => s.Obstacles().Values))
                 .Concat(run.Game.Shelter is { } van ? new[] { Van.Of(van).Ground } : new Extent[0]));
-            var mesh = new Mesh { name = "Contact shade" };
-            mesh.SetVertices(rims.Points.Select(p => new Vector3(p.X, p.Y, p.Z)).ToList());
-            mesh.SetNormals(rims.Normals.Select(p => new Vector3(p.X, p.Y, p.Z)).ToList());
-            mesh.SetUVs(0, rims.Uvs.Select(uv => new Vector2(uv.X, uv.Y)).ToList());
-            mesh.SetTriangles(rims.Triangles, 0);
-            mesh.RecalculateBounds();
+            _rims.Clear();
+            _rims.SetVertices(rims.Points.Select(p => new Vector3(p.X, p.Y, p.Z)).ToList());
+            _rims.SetNormals(rims.Normals.Select(p => new Vector3(p.X, p.Y, p.Z)).ToList());
+            _rims.SetUVs(0, rims.Uvs.Select(uv => new Vector2(uv.X, uv.Y)).ToList());
+            _rims.SetTriangles(rims.Triangles, 0);
+            _rims.RecalculateBounds();
+        }
+
+        private void Rims(SceneRun run, SceneLooks looks)
+        {
+            var mesh = _rims = new Mesh { name = "Contact shade" };
+            Shade(run);
             _made.Add(mesh);
             const int columns = ContactRim.Columns, rows = ContactRim.Rows;
             var fade = new Texture2D(columns, rows, TextureFormat.RGBA32, false) { name = "Contact shade", wrapMode = TextureWrapMode.Clamp };
