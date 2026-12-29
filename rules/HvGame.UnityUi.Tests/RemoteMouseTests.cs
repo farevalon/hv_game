@@ -23,15 +23,30 @@ namespace HvGame.UnityUi.Tests
         [Test]
         public void AWindowWithoutASizeTurnsNothing() => Assert.That(RemoteMouse.Edge(0, 0), Is.Zero);
 
-        [TestCase("N: Name=\"Power Button\"\nH: Handlers=kbd event0\n", null, true)]
-        [TestCase("N: Name=\"USB Mouse\"\nH: Handlers=kbd event0\nH: Handlers=mouse0 event5\n", null, false)]
-        [TestCase("N: Name=\"A mouse-like name\"\nH: Handlers=event5\n", null, true)]
-        [TestCase("", null, false)]
-        [TestCase(null, "", false)]
-        [TestCase(null, "Console", false)]
-        [TestCase(null, "RDP-Tcp#3", true)]
-        public void RemoteDesktopIsRecognised(string? devices, string? session, bool expected) =>
-            Assert.That(RemoteMouse.Likely(devices, session), Is.EqualTo(expected));
+        private const string Mouse = "N: Name=\"USB Mouse\"\nH: Handlers=kbd event0\nH: Handlers=mouse0 event5\n";
+
+        [TestCase("N: Name=\"Power Button\"\nH: Handlers=kbd event0\n", false, null, "", true)]
+        [TestCase("N: Name=\"A mouse-like name\"\nH: Handlers=event5\n", false, null, "", true)]
+        [TestCase(Mouse, false, null, "systemd bash", false)]
+        [TestCase(Mouse, false, null, "systemd x11vnc bash", true)] // a mouse is plugged in, and the player sits elsewhere
+        [TestCase(Mouse, false, null, "Xtigervnc", true)]
+        [TestCase(Mouse, false, "1", "", true)]
+        [TestCase(Mouse, false, "", "", false)]
+        [TestCase(Mouse, false, null, "anydesk xrdp xrdp-sesman gnome-remote-de teamviewerd vncviewer", false)] // they always run, or show another PC
+        [TestCase("", false, null, "", false)]
+        [TestCase(null, false, null, "", false)]
+        [TestCase(null, true, null, "", true)]
+        public void RemoteDesktopIsRecognised(string? devices, bool windows, string? xrdp, string processes, bool expected) =>
+            Assert.That(RemoteMouse.Likely(devices, windows, xrdp, processes.Split(' ').Select(p => p + "\n")), Is.EqualTo(expected));
+
+        [Test]
+        public void TheServersAreNamedAsTheSystemShowsThem() // /proc/<pid>/comm has 15 letters at most
+        {
+            foreach (var name in new[] { "x0tigervncserver", "vino-server", "wayvnc", "krfb", "Xvnc" })
+            {
+                Assert.That(RemoteMouse.Likely(Mouse, false, null, new[] { name.Substring(0, Math.Min(15, name.Length)) }), name);
+            }
+        }
 
         [Test]
         public void ThePlayersChoiceWinsOverTheGuess()

@@ -1,6 +1,8 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace HvGame.Game
 {
@@ -29,14 +31,24 @@ namespace HvGame.Game
                 : at > size - margin ? Math.Min(1, (at - (size - margin)) / margin) : 0;
         }
 
-        /// <summary>
-        /// True if this computer seems to be used over remote desktop: Linux lists no mouse or touchpad
-        /// (<paramref name="linuxDevices"/>, the text of /proc/bus/input/devices, null elsewhere), or the Windows
-        /// session is a Remote Desktop one (<paramref name="windowsSession"/>, the variable SESSIONNAME).
-        /// </summary>
-        public static bool Likely(string? linuxDevices, string? windowsSession)
+        // Programs that somebody starts to be reached over VNC, as /proc/<pid>/comm shows them (15 letters at most). Services that
+        // always run, connected or not (AnyDesk, TeamViewer, GNOME Remote Desktop, xrdp), say nothing and are left out.
+        private static readonly string[] Servers =
         {
-            if (windowsSession?.StartsWith("RDP-", StringComparison.OrdinalIgnoreCase) == true)
+            "x11vnc", "x0vncserver", "x0tigervncserve", "Xvnc", "Xtigervnc", "Xtightvnc", "Xvnc4", "Xrealvnc", "wayvnc", "krfb", "vino-server",
+        };
+
+        /// <summary>
+        /// True if this computer seems to be used over remote desktop: Windows says so
+        /// (<paramref name="windowsRemote"/>, SM_REMOTESESSION), or on Linux the session belongs to xrdp
+        /// (<paramref name="xrdpSession"/>, the variable XRDP_SESSION), a VNC server runs (<paramref name="processes"/>, their names), or no
+        /// mouse or touchpad is listed (<paramref name="linuxDevices"/>, the text of /proc/bus/input/devices). A mouse that is
+        /// plugged in proves nothing: a PC used over VNC mostly has one, too. A wrong yes costs little, since dragging works with every
+        /// mouse; with a wrong no the view does not react.
+        /// </summary>
+        public static bool Likely(string? linuxDevices, bool windowsRemote, string? xrdpSession, IEnumerable<string> processes)
+        {
+            if (windowsRemote || !string.IsNullOrEmpty(xrdpSession) || processes.Any(p => Servers.Contains(p.Trim())))
             {
                 return true;
             }
@@ -44,7 +56,7 @@ namespace HvGame.Game
             {
                 return false; // unknown: the normal mouse
             }
-            foreach (var line in linuxDevices.Split('\n'))
+            foreach (var line in linuxDevices!.Split('\n'))
             {
                 if (line.StartsWith("H:", StringComparison.Ordinal) && line.Contains("mouse", StringComparison.Ordinal))
                 {

@@ -25,5 +25,11 @@
     <Compile Include="../../unity/Assets/Scripts/Run/FallPlan.cs" Link="Shared/FallPlan.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Shared/FootprintMover.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/PushOut.cs" Link="Shared/PushOut.cs" />
+    <!-- Version 3's display logic, run next to ours (T-420). -->
+    <Compile Include="../../godot/src/Run/PictureScale.cs" Link="Godot/PictureScale.cs" />
+    <Compile Include="../../godot/src/Run/PlayStats.cs" Link="Godot/PlayStats.cs" />
+    <Compile Include="../../godot/src/Run/FrameTimes.cs" Link="Godot/FrameTimes.cs" />
+    <Compile Include="../../godot/src/Run/BenchmarkPlan.cs" Link="Godot/BenchmarkPlan.cs" />
+    <Compile Include="../../godot/src/World/GraphicsQuality.cs" Link="Godot/GraphicsQuality.cs" />
   </ItemGroup>
 </Project>

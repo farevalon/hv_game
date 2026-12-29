@@ -1,0 +1,220 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using Debug = UnityEngine.Debug;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// The renderer's side of the graphics choice in the desktop player (T-420), as version 3's GameDisplay: the quality's features, the
+    /// resolution of the 3D picture (<see cref="PictureScale"/>; panels and texts are drawn after it, always at full resolution) and the
+    /// frame times for the log (<see cref="PlayStats"/>, <c>[Display] run:</c> and <c>[Display] quit:</c>). It changes the pipeline asset only in the
+    /// memory of the running program and puts it back when it ends. Neither the browser build nor a player without a graphics device has it.
+    /// </summary>
+    internal sealed class DesktopDisplay : MonoBehaviour, IGraphicsTarget
+    {
+        // A run started by one of these options must look the same on every computer: full resolution, and nothing is stored.
+        private static readonly string[] Scripted = { DesktopApp.SmokeOption, DesktopBenchmark.Option, "--shots", "--playthrough" };
+
+        /// <summary>Command line: this quality for one start, without storing it.</summary>
+        public const string QualityOption = "--quality=";
+
+        private readonly PictureScale _picture = new PictureScale();
+        private readonly PlayStats _run = new PlayStats(), _session = new PlayStats();
+        private readonly PlayMoments _moments = new PlayMoments();
+        private readonly FrameTiming[] _timing = new FrameTiming[1];
+        private UniversalRenderPipelineAsset? _pipeline;
+        private (float Scale, int Msaa, float ShadowDistance, int ShadowMap) _original;
+        private HvGame.Rules.Game? _measured;
+        private DesktopUi? _ui;
+        private QualityLevel? _quality;
+        private PictureResolution _choice;
+        private bool _scripted;
+        private QualityLevel? _asked;
+        private (int Width, int Height) _size;
+        private long _last;
+
+        /// <summary>The one of the running program, or null.</summary>
+        public static DesktopDisplay? Current { get; private set; }
+
+        /// <summary>The 3D picture's size relative to the window's, 0-1.</summary>
+        public double Scale => PictureScale.Of(_choice) ?? _picture.Scale;
+
+        /// <summary>The lines of the 3D picture.</summary>
+        public int Lines => (int)(_size.Height * Scale);
+
+        private bool Automatic => _choice == PictureResolution.Automatic;
+
+        /// <summary>The quality in use.</summary>
+        public QualityLevel Quality => _quality ?? GraphicsQuality.Default;
+
+        // Before AfterSceneLoad, in which DesktopSettings hands over the stored choice.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void CreateInPlayer()
+        {
+            if (DesktopApp.IsDesktop && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            {
+                var args = Environment.GetCommandLineArgs();
+                var display = Create(args.Any(a => Scripted.Any(option => a == option || a.StartsWith(option + "=", StringComparison.Ordinal))));
+                if (args.FirstOrDefault(a => a.StartsWith(QualityOption, StringComparison.Ordinal)) is { } asked)
+                {
+                    display._asked = GraphicsQuality.Parse(asked.Substring(QualityOption.Length));
+                }
+                if (args.Contains(DesktopBenchmark.Option))
+                {
+                    display.gameObject.AddComponent<DesktopBenchmark>();
+                }
+            }
+        }
+
+        /// <summary>Makes it and sets it as <see cref="GraphicsChoice.Target"/>.</summary>
+        public static DesktopDisplay Create(bool scripted)
+        {
+            var go = new GameObject("DesktopDisplay");
+            DontDestroyOnLoad(go);
+            var display = go.AddComponent<DesktopDisplay>();
+            display._scripted = scripted;
+            GraphicsChoice.Target = display;
+            return display;
+        }
+
+        private void Awake()
+        {
+            Current = this;
+            _pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (_pipeline != null)
+            {
+                _original = (_pipeline.renderScale, _pipeline.msaaSampleCount, _pipeline.shadowDistance, _pipeline.mainLightShadowmapResolution);
+            }
+            _size = (Screen.width, Screen.height);
+            SceneManager.sceneLoaded += OnScene;
+        }
+
+        private void OnDestroy()
+        {
+            SceneManager.sceneLoaded -= OnScene;
+            if (_pipeline != null)
+            {
+                (_pipeline.renderScale, _pipeline.msaaSampleCount, _pipeline.shadowDistance, _pipeline.mainLightShadowmapResolution) = _original;
+            }
+            if (ReferenceEquals(GraphicsChoice.Target, this))
+            {
+                GraphicsChoice.Target = null;
+            }
+            if (Current == this)
+            {
+                Current = null;
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            EndRun();
+            Debug.Log(Line(_session, "quit"));
+        }
+
+        // Boot: everything the build has, behind the start screen. Game: what the scene made of it, mostly nothing new.
+        private void OnScene(Scene scene, LoadSceneMode mode) => MaterialWarmUp.Begin(gameObject, scene);
+
+        /// <inheritdoc/>
+        public void Apply(QualityLevel quality, PictureResolution resolution)
+        {
+            quality = _asked ?? quality;
+            if (_quality != quality)
+            {
+                _picture.ForgetFailures();
+            }
+            (_quality, _choice) = (quality, _scripted ? PictureResolution.Full : resolution);
+            var features = GraphicsFeatures.Of(quality);
+            if (_pipeline != null)
+            {
+                _pipeline.msaaSampleCount = features.Msaa;
+                _pipeline.shadowDistance = (float)features.ShadowDistanceM; // at 0 URP draws no shadow map
+                _pipeline.mainLightShadowmapResolution = features.ShadowMap;
+            }
+            FitSize();
+        }
+
+        private void FitSize()
+        {
+            _size = (Screen.width, Screen.height);
+            var rate = Screen.mainWindowDisplayInfo.refreshRate;
+            _picture.Start(_size.Height, GraphicsFeatures.Of(Quality).Scale, DesktopSettings.Current.AutomaticLines,
+                rate.denominator > 0 ? (double)rate.numerator / rate.denominator : 0);
+            ApplyScale();
+        }
+
+        private void ApplyScale()
+        {
+            if (_pipeline != null && !Mathf.Approximately(_pipeline.renderScale, (float)Scale))
+            {
+                _pipeline.renderScale = (float)Scale;
+            }
+        }
+
+        private void Update()
+        {
+            // The real time, not Unity's, which is smoothed to the screen's rate on some systems.
+            var now = Stopwatch.GetTimestamp();
+            var ms = _last == 0 ? 0 : 1000.0 * (now - _last) / Stopwatch.Frequency;
+            _last = now;
+            if (_quality != null && (Screen.width, Screen.height) != _size && Screen.width > 1 && Screen.height > 1)
+            {
+                FitSize();
+            }
+            var runner = GameRunner.Current;
+            var game = runner != null ? runner.Game : null;
+            if (game != _measured)
+            {
+                EndRun();
+                _measured = game;
+                _ui = null;
+            }
+            if (game == null)
+            {
+                return;
+            }
+            _ui ??= runner!.Panels.Panels.OfType<DesktopUi>().FirstOrDefault();
+            var playing = runner!.Running && _ui?.Flow is { BlocksPlay: false } && !game.Finished;
+            var moments = _moments.Of(ms, playing, game.Dying, Lines, (int)Quality, GC.CollectionCount(GC.MaxGeneration));
+            _run.Add(ms, playing, game.Held, Lines, _picture.FrameMs, moments);
+            _session.Add(ms, playing, game.Held, Lines, _picture.FrameMs, moments);
+            if (game.Finished)
+            {
+                EndRun();
+            }
+            if (Automatic && _picture.Frame(ms, GpuMs(), playing && !game.Dying))
+            {
+                ApplyScale();
+                DesktopSettings.Current.AutomaticLines = Lines; // the next start begins with it
+            }
+        }
+
+        // 0 where the driver has no clock: PictureScale then judges by the frame times alone.
+        private double GpuMs()
+        {
+            FrameTimingManager.CaptureFrameTimings();
+            return FrameTimingManager.GetLatestTimings(1, _timing) > 0 ? _timing[0].gpuFrameTime : 0;
+        }
+
+        private void EndRun()
+        {
+            if (_run.Frames > 0)
+            {
+                Debug.Log(Line(_run, "run"));
+            }
+            _run.Reset();
+            _moments.Reset();
+        }
+
+        private string Line(PlayStats stats, string name) =>
+            stats.Line(name, _size.Width, _size.Height, Automatic ? "automatic" : "fixed", GraphicsQuality.NameOf(Quality));
+    }
+}

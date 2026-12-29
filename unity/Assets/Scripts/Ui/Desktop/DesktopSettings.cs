@@ -47,20 +47,54 @@ namespace HvGame.Game
             }
         }
 
+        // Asks only this computer, once: files under /proc and the Windows session. Nothing goes over the network.
         private static bool IsRemote()
         {
-            const string devices = "/proc/bus/input/devices";
-            string? list = null;
+            var likely = RemoteMouse.Likely(Text("/proc/bus/input/devices"), WindowsSessionIsRemote(),
+                System.Environment.GetEnvironmentVariable("XRDP_SESSION"), ProcessNames());
+            Debug.Log($"[Settings] remote desktop: {(likely ? "likely" : "not recognised")}");
+            return likely;
+        }
+
+        private static string? Text(string file)
+        {
             try
             {
-                list = System.IO.File.Exists(devices) ? System.IO.File.ReadAllText(devices) : null;
+                return System.IO.File.Exists(file) ? System.IO.File.ReadAllText(file) : null;
             }
             catch (System.Exception error) when (error is System.IO.IOException || error is System.UnauthorizedAccessException)
             {
-                Debug.LogWarning($"[Settings] could not read {devices}: {error.Message}"); // the normal mouse is used
+                return null; // not readable, or the process has just ended: it counts as unknown
             }
-            return RemoteMouse.Likely(list, System.Environment.GetEnvironmentVariable("SESSIONNAME"));
         }
+
+        private static System.Collections.Generic.List<string> ProcessNames()
+        {
+            var names = new System.Collections.Generic.List<string>();
+            if (Application.platform != RuntimePlatform.LinuxPlayer)
+            {
+                return names;
+            }
+            foreach (var folder in System.IO.Directory.GetDirectories("/proc"))
+            {
+                if (char.IsDigit(System.IO.Path.GetFileName(folder)[0]) && Text(folder + "/comm") is { } name)
+                {
+                    names.Add(name);
+                }
+            }
+            return names;
+        }
+
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        private const int RemoteSession = 0x1000; // SM_REMOTESESSION
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int index);
+
+        private static bool WindowsSessionIsRemote() => GetSystemMetrics(RemoteSession) != 0;
+#else
+        private static bool WindowsSessionIsRemote() => false;
+#endif
 
         /// <summary>
         /// Acts on a change of <paramref name="option"/> (<see cref="OptionsBox"/>) that needs no run: the graphics and the

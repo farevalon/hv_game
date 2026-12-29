@@ -1,0 +1,138 @@
+#nullable enable
+
+using NUnit.Framework;
+using V3 = HvGame.Run;
+
+namespace HvGame.UnityUi.Tests
+{
+    using HvGame.Game;
+
+    /// <summary>
+    /// T-420: the 3D picture's resolution, the frame times for the log and the quality levels. Version 3's own tests say what is right;
+    /// here its classes run next to ours, frame by frame.
+    /// </summary>
+    public class DisplayTests
+    {
+        /// <summary>A computer: GPU time for the full window's pixels and a fixed part, CPU time, ms; with or without vertical sync, with or without the GPU's clock.</summary>
+        public sealed record Computer(double FullGpuMs, double FixedMs, double CpuMs, bool VSync = true, bool Measures = true)
+        {
+            public (double Ms, double Gpu) Frame(double scale, double jitter)
+            {
+                var gpu = (FixedMs + FullGpuMs * scale * scale) * jitter;
+                var ms = Math.Max(gpu, CpuMs);
+                return (VSync ? Math.Ceiling(ms / (1000 / 60.0) - 1e-6) * 1000 / 60 : ms, Measures ? gpu : 0);
+            }
+        }
+
+        private static readonly Computer[] Computers =
+        {
+            new(8, 1, 4), new(18, 2, 6), new(70, 4, 8), new(6, 1, 40), new(18, 2, 6, Measures: false), new(18, 2, 6, VSync: false), new(12, 2, 6, false, false),
+        };
+
+        [Test]
+        public void TheResolutionGoesAsInVersion3([ValueSource(nameof(Computers))] Computer pc, [Values(720, 1080, 2160)] int lines, [Values(1, 0.7)] double quality)
+        {
+            foreach (var (last, hertz) in new (int?, double)[] { (null, 60), (lines, 144), (864, 0) })
+            {
+                var (ours, theirs, chance) = (new PictureScale(), new V3.PictureScale(), new Random(1));
+                ours.Start(lines, quality, last, hertz);
+                theirs.Start(lines, quality, last, hertz);
+                Assert.That(ours.Steps, Is.EqualTo(theirs.Steps));
+                var (t, changes) = (0.0, 0);
+                for (var i = 0; t < 400; i++)
+                {
+                    var hitch = chance.Next(40) == 0 ? 2.5 : 0.95 + 0.1 * chance.NextDouble();
+                    var (ms, gpu) = pc.Frame(ours.Scale, i % 9000 < 4000 ? hitch : 1);
+                    t += ms / 1000;
+                    var playing = i % 3000 > 100;
+                    var changed = ours.Frame(ms, gpu, playing);
+                    Assert.That((changed, ours.Scale), Is.EqualTo((theirs.Frame(ms, gpu, playing), theirs.Scale)), $"{t:0.0} s");
+                    changes += changed ? 1 : 0;
+                    if (i == 9000)
+                    {
+                        ours.ForgetFailures();
+                        theirs.ForgetFailures();
+                    }
+                }
+                if (pc == Computers[2] && last == lines && lines > 720)
+                {
+                    Assert.That(changes, Is.GreaterThan(0), "a slow computer goes down");
+                }
+            }
+        }
+
+        [Test]
+        public void ThePictureHas720LinesToFullResolution()
+        {
+            var picture = new PictureScale();
+            picture.Start(1080, 1, null);
+            Assert.That((picture.Steps[0], picture.Steps[^1] * 1080), Is.EqualTo((1.0, 720.0)));
+            Assert.That(picture.Scale, Is.EqualTo(picture.Steps[^1]), "smooth first, then sharper");
+            Assert.That(Enum.GetValues<PictureResolution>().Select(PictureScale.Of), Is.EqualTo(new double?[] { null, 1, 0.8, 2.0 / 3 }));
+        }
+
+        [Test]
+        public void TheLogSaysTheSameAsVersion3()
+        {
+            var (ours, theirs, chance) = (new PlayStats(), new V3.PlayStats(), new Random(2));
+            var (moments, theirMoments) = (new PlayMoments(), new V3.PlayMoments());
+            Assert.That(ours.Line("run", 1920, 1080, "automatic", "medium"), Is.EqualTo(theirs.Line("run", 1920, 1080, "automatic", "medium")));
+            for (var i = 0; i < 20000; i++)
+            {
+                var ms = chance.Next(300) == 0 ? 20 + 200 * chance.NextDouble() : 10 + 8 * chance.NextDouble();
+                var (play, dying, lines, quality) = (i % 2500 > 200, i % 4000 is > 3000 and < 3200, i % 7000 > 3500 ? 864 : 720, i > 15000 ? 2 : 1);
+                var tool = (i / 1700 % 3) switch { 0 => null, 1 => "detector", _ => "earthing" };
+                var garbage = i / 777;
+                var moment = moments.Of(ms, play, dying, lines, quality, garbage);
+                var theirMoment = theirMoments.Of(ms, play, dying, lines, quality, garbage);
+                Assert.That((int)moment, Is.EqualTo((int)theirMoment));
+                Assert.That(PlayMoments.Words(moment), Is.EqualTo(V3.PlayMoments.Words(theirMoment)));
+                ours.Add(ms, play, tool, lines, 1000 / 60.0, moment);
+                theirs.Add(ms, play, tool, lines, 1000 / 60.0, theirMoment);
+                if (i % 1000 == 999)
+                {
+                    Assert.That(ours.Line("run", 1920, 1080, "automatic", "high"), Is.EqualTo(theirs.Line("run", 1920, 1080, "automatic", "high")));
+                }
+            }
+            Assert.That(ours.Line("quit", 1920, 1080, "fixed", "low"), Does.StartWith("[Display] quit: window 1920x1080, 3D 1280x720 to 1536x864 (fixed), quality low; "));
+            ours.Reset();
+            Assert.That(ours.Line("quit", 1, 1, "fixed", "low"), Is.EqualTo("[Display] quit: no play measured"));
+        }
+
+        [Test]
+        public void TheBenchmarkSaysTheSameAsVersion3()
+        {
+            var times = Enumerable.Range(1, 900).Select(i => i % 100 == 0 ? 60.0 + i / 100 : 10 + i % 7).ToList();
+            Assert.That(FrameTimes.Summary(times), Is.EqualTo(V3.FrameTimes.Summary(times)));
+            Assert.That(FrameTimes.Hitches(times), Is.EqualTo(V3.BenchmarkPlan.Hitches(times)).And.Contains("and 3 more"));
+            Assert.That((FrameTimes.Summary(new double[0]), FrameTimes.Hitches(new double[0])), Is.EqualTo(("no frames", "none")));
+        }
+
+        [Test]
+        public void TheLevelsHaveVersion3sValues([Values] QualityLevel level)
+        {
+            var (ours, theirs) = (GraphicsFeatures.Of(level), HvGame.World.GraphicsQuality.Of(Enum.Parse<HvGame.World.QualityLevel>(level.ToString())));
+            Assert.That((ours.Scale, ours.Msaa, ours.ShadowDistanceM), Is.EqualTo((theirs.Scale, theirs.Msaa, theirs.Shadows ? theirs.ShadowDistanceM : 0)));
+            Assert.That(ours.ShadowMap, theirs.Shadows ? Is.EqualTo(theirs.ShadowMap) : Is.Positive);
+        }
+
+        [Test]
+        public void AFrameAllocatesNothing()
+        {
+            var (stats, picture, moments) = (new PlayStats(), new PictureScale(), new PlayMoments());
+            picture.Start(1080, 1, 1080);
+            void Frames(int n)
+            {
+                for (var i = 0; i < n; i++)
+                {
+                    stats.Add(16, true, "detector", 720, 16.7, moments.Of(16, true, false, 720, 1, 0));
+                    picture.Frame(16, 20, true);
+                }
+            }
+            Frames(1000);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Frames(10000);
+            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
+        }
+    }
+}
