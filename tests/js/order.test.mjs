@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Game, STATION_RADIUS } from "../../web/js/game.js";
+import { runContext } from "../../web/js/flameoffer.js";
 import { taskPanelModel, guideLabels, guideProgress } from "../../web/js/taskpanel.js";
 import { scadaModel } from "../../web/js/scada.js";
 import { freeRun } from "../../scripts/traces.mjs";
@@ -171,6 +172,26 @@ test("the report of an aborted run lists the stations in the order played, then 
   assert.deepEqual([report.timeUp, report.passed, report.completed, report.score], [true, false, 1, 100]);
   assert.deepEqual(report.cases.map((c) => c.id), ["C01", "C08", "C07", game.cases[2].id, "C03", "C06"]);
   assert.equal(scadaModel(game).alarms.length > 0, true);
+});
+
+test("the assistant gets the finished stations in the order played, and nothing of the stations still open", () => {
+  const { game } = play();
+  const ids = () => game.played.map((i) => game.cases[i].title);
+  const titles = (phase) => runContext(game, phase).run.map((r) => r.title);
+  start(game, 5);
+  assert.deepEqual(titles("play"), [], "stations 1 to 4 are still open");
+  finish(game);
+  assert.deepEqual(titles("between_stations"), [game.cases[5].title]);
+  game.nextCase();
+  start(game, 1);
+  assert.deepEqual(titles("play"), [game.cases[5].title]);
+  assert.equal(runContext(game, "play").current_case, "C07");
+  for (const i of [0, 3, 4]) assert.ok(!JSON.stringify(runContext(game, "play")).includes(game.cases[i].recommendation), `${i}`);
+  finish(game);
+  assert.deepEqual(titles("between_stations"), [game.cases[5].title, game.cases[1].title]);
+  game.nextCase();
+  assert.deepEqual(titles("report").slice(0, 2), ids());
+  assert.equal(titles("report").length, 6);
 });
 
 test("the one question of a hot day goes to the station that is really played", () => {
