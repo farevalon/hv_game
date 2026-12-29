@@ -60,6 +60,15 @@ def test_generated_and_secret_files_are_ignored():
         assert entry in lines, entry
 
 
+def test_the_desktop_version_is_the_same_everywhere():
+    version = re.search(r'^version = "([0-9.]+)"$', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M)[1]
+    assert f'config/version="{version}"' in (GODOT / "project.godot").read_text(encoding="utf-8")
+    preset = (GODOT / "export_presets.cfg").read_text(encoding="utf-8")
+    assert f'application/file_version="{version}.0"' in preset
+    assert f'application/product_version="{version}.0"' in preset
+    assert f"| {version} | Godot | desktop |" in (ROOT / "docs" / "versions.md").read_text(encoding="utf-8")
+
+
 def test_windows_preset_has_no_signing_and_ships_the_pool():
     text = (GODOT / "export_presets.cfg").read_text(encoding="utf-8")
     assert 'name="Windows Desktop"' in text

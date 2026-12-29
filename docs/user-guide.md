@@ -309,9 +309,11 @@ The whole section is a **closed electrical operating area**: a 2.0 m chain-link 
 signs ("Danger: high voltage", "Authorised (skilled) persons only") surrounds it, and the route starts just inside its
 gate, which stays closed and locked behind you. The fence keeps you inside; it is the only fence. The case *Access to a closed electrical operating area* asks
 who may enter the area, why its gate stays locked, and what protects you at its unfenced transformer bay. Inside it there are **no guards** to pull
-you back, and the central transformer is not fenced. The live terminals of its bushings are at 2.7 m. You can walk
-behind the tank without being electrocuted, but there you are in their vicinity zone and need the full 24 kV PPE. Pressing `E` on a terminal
-still counts as touching it, as at every live part. You have **3 lives**, shown as hearts in the task panel. You are **electrocuted** (−1 life and the 40-point
+you back, and the central transformer is not fenced. The live terminals of its bushings are at 2.3 m, above the rear edge of the tank. This is
+deliberate: it shows that at 24 kV coming too close is enough. In front of the tank you are not electrocuted. Near its back you are in the vicinity zone and
+need the full 24 kV PPE. Directly behind it, within about 0.2 m of the tank, you are electrocuted without touching anything, with or without PPE. Pressing `E` on a terminal
+within reach still counts as touching it, as at every live part. The yellow route keeps clear of the transformer. The way to the control kiosk in an emergency, and from there to the next station, is not
+marked: **walk around the transformer**, not close past it, or you get the warning and lose points without the 24 kV PPE. You have **3 lives**, shown as hearts in the task panel. You are **electrocuted** (−1 life and the 40-point
 penalty below) when you:
 
 - enter the live working zone of a 24 kV part (0.22 m or closer, measured from your body and your raised hand);
@@ -608,7 +610,8 @@ The start screen lists the five stations, the controls and the options: the view
   stays free. **Hold the left button** and move to look around; at the edge of the window the view keeps turning while
   you hold it. Let go, and the view stays. If it keeps turning after you let go outside the remote viewer, click once in
   the game. The game ticks the option by
-  itself when it finds no mouse (Linux) or a Remote Desktop session (Windows).
+  itself on Linux when a VNC server shows your desktop, in an xrdp session or without a mouse, and on Windows in a Remote Desktop session. Your own choice is stored and
+  always comes first: if you sit at the computer while a VNC server runs, untick it once.
 - **Restart this route** and **New random route** are on the pause screen and in the report. The report also has
   **Copy seed**.
 - To quit, click **Quit** on the start screen, the pause screen (`Esc`) or the report. The run is not saved.
@@ -694,7 +697,8 @@ The emergency countdown ran out: the substation tripped (outage). The emergency 
 and the route continues.
 
 **I was electrocuted without touching anything.**
-You came too close to a live part, often one overhead: distances are also measured from your raised hand. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
+You came too close to a live part, often one overhead: distances are also measured from your raised hand. Directly behind
+the central transformer this means its terminals. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
 colour and keep it green or, with full PPE, amber.
 
 **I was electrocuted when I walked up to a panel.**

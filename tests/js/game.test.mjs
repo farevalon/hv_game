@@ -684,7 +684,7 @@ test("ambient HV noise fades with distance and gets louder in the zones; sound i
   assert.equal(chooseSound("off"), false);
 });
 
-test("the transformer is unfenced: nobody on the ground reaches its live working zone, the route stays clear", async () => {
+test("the transformer is unfenced: directly behind the tank coming too close electrocutes, in front it does not, the route stays clear (T-430)", async () => {
   const THREE = await import(new URL("../../web/vendor/three/three.module.js", import.meta.url).href);
   const { buildBackground, Lightning } = await importWeb("scene.js");
   const pool = JSON.parse(readFileSync(new URL("../../web/data/cases.json", import.meta.url), "utf8"));
@@ -696,24 +696,46 @@ test("the transformer is unfenced: nobody on the ground reaches its live working
   const nearest = (x, z) => Math.min(...boxes.map((b) => distanceToBox(x, z, b)));
   assert.ok(obstacles.some((b) => b.max.y > 1.7 && b.max.y < 1.9), "the transformer tank is an obstacle");
   assert.ok(!obstacles.some((b) => Math.abs(b.max.y - 2.0) < 0.01), "no 2.0 m fence panels any more");
-  // T-397: every place around the tank where a person can stand; behind it (rear face at z -0.1) one is in the vicinity zone.
-  let places = 0;
+  const live = bg.live.map((p, k) => ({ label: p.label, voltage: p.voltage, box: { min: { ...boxes[k].min }, max: { ...boxes[k].max } } }));
+  /** A run with only the site's live parts near, and what it reports. */
+  const around = () => {
+    const made = makeGame();
+    made.game.background = live;
+    made.game.stations[0].approach = { x: 8, z: 8 };
+    return made;
+  };
+  // Every place around the tank (x -1 to 1, z -0.1 to 1.3) where a person can stand.
+  const count = { live: 0, vicinity: 0, safe: 0 };
   for (let i = -100; i <= 100; i++) {
     for (let k = -80; k <= 100; k++) {
       const [x, z] = [i / 25, k / 25];
       if (!free(x, z)) continue;
-      places++;
-      assert.notEqual(classify(nearest(x, z), hv), "live", `live working zone at ${x}, ${z}`);
-      if (Math.abs(x) <= 1 && z < -0.3 && z > -1) assert.equal(classify(nearest(x, z), hv), "vicinity", `no warning at ${x}, ${z}`);
+      const zone = classify(nearest(x, z), hv);
+      count[zone]++;
+      if (zone === "live") assert.ok(z < -0.1 && z > -0.6 && Math.abs(x) <= 1.05, `live working zone at ${x}, ${z}`);
+      if (Math.abs(x) <= 0.9 && z <= -0.35 && z >= -0.46) assert.equal(zone, "live", `no electrocution directly behind the tank at ${x}, ${z}`);
+      if (Math.abs(x) <= 1 && z < -0.6 && z > -1.6) assert.equal(zone, "vicinity", `no warning at ${x}, ${z}`);
+      if (Math.hypot(x, z) > 2.7) assert.equal(zone, "safe", `a warning far away at ${x}, ${z}`);
     }
   }
-  assert.ok(places > 10000 && free(0, -0.36), "a person fits behind the tank");
-  // Only the deliberate touch (E on a terminal, 0.7 m from the hand) still reaches them, as at every live part (T-240).
-  const live = bg.live.map((p, k) => ({ label: p.label, voltage: p.voltage, box: { min: { ...boxes[k].min }, max: { ...boxes[k].max } } }));
-  const { game } = makeGame();
-  game.background = live;
-  game.stations[0].approach = { x: 8, z: 8 }; // away from the current station, whose question would come first
-  assert.equal(game.actionFor({ station: null, target: null, live: 2, label: "terminal" }, 0, -0.36).kind, "touch");
+  assert.ok(count.live > 100 && count.vicinity > 1000 && count.safe > 10000, JSON.stringify(count));
+  // Walked: from the portal to the tank's back the warning comes first, then the accident, with nothing touched.
+  for (let x = -0.9; x <= 0.9; x += 0.1) {
+    const { game, events } = around();
+    let z = -2.2;
+    for (; z <= -0.35 && !game.dying; z += 0.01) game.update(0.1, x, z);
+    assert.ok(game.dying && z < -0.4, `at x ${x.toFixed(1)} the accident comes before the tank: ${z}`);
+    const names = events.map(([name]) => name);
+    assert.ok(names.indexOf("vicinity") >= 0 && names.indexOf("vicinity") < names.indexOf("electrocuted"), "the warning comes first");
+    const { text } = events.find(([name]) => name === "electrocuted")[1];
+    assert.match(text, /came within 0\.22 m of the .*\. A flashover needs no contact\./);
+    assert.ok(game.results[0].events.some((e) => e.text.includes(text)), "the report says it too");
+  }
+  // In front, up to the tank itself, there is no accident.
+  const before = around();
+  for (let x = -1.2; x <= 1.2; x += 0.1) for (let z = 3; z >= 1.55; z -= 0.05) before.game.update(0.1, x, z);
+  assert.ok(!before.events.some(([name]) => name === "electrocuted"));
+  assert.equal(before.game.lives, 3);
   for (const b of boxes) assert.ok(b.min.y >= 2.25 && b.max.y <= 5, "live parts between reach height and 5 m");
   // The route: start, every slot's approach (2.2 m in front) and back; sample the straight segments.
   const front = (deg) => ({ x: Math.sin((deg * Math.PI) / 180), z: Math.cos((deg * Math.PI) / 180) });
@@ -726,7 +748,7 @@ test("the transformer is unfenced: nobody on the ground reaches its live working
     }
   }
   const lightning = new Lightning(new THREE.Scene());
-  lightning.strike({ x: 0, y: 2.7, z: 0 }, { x: 0, y: 1.25, z: -0.4 }, 0.6);
+  lightning.strike({ x: 0, y: 2.3, z: 0 }, { x: 0, y: 1.25, z: -0.4 }, 0.6);
   for (let i = 0; i < 10; i++) lightning.update(0.05);
   lightning.update(1);
   assert.equal(lightning.group.visible, false);

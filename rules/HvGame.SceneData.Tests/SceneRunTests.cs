@@ -160,6 +160,88 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>
+        /// T-430: the player walks to the unfenced transformer. Directly behind the tank coming too close electrocutes before
+        /// anything is touched; in front the tank stops the player and nothing happens.
+        /// </summary>
+        [Test]
+        public void BehindTheTransformerComingTooCloseElectrocutesAndInFrontItDoesNot([Range(-0.9, 0.91, 0.15)] double x)
+        {
+            foreach (var behind in new[] { true, false })
+            {
+                var plan = PlanOf(Five(0), null);
+                var warned = false;
+                plan.Game.Emitted += e => warned |= e.Name == "vicinity";
+                var player = new ScenePlayer(plan, new BodyRay(plan).Cast) { MayBeStruck = behind };
+                player.Place(x, behind ? -2.4 : 3.4); // behind: from outside the portal, under its beam (T-436)
+                player.WalkTowards(x, 0.6, 3);
+                Assert.That(warned, "the warning");
+                Assert.That(player.Struck != null, Is.EqualTo(behind));
+                Assert.That(player.Bumped, Is.EqualTo(!behind), "only the front of the tank is touched");
+                Assert.That(player.Z, behind ? Is.InRange(-0.55, -0.4) : Is.EqualTo(1.55).Within(0.01));
+                if (behind)
+                {
+                    Assert.That(player.Struck!.Text, Does.StartWith("you came within 0.22 m of the").And.EndWith("A flashover needs no contact."));
+                }
+            }
+        }
+
+        /// <summary>T-436: the masts stop the player, the beam above them only the camera and the aim.</summary>
+        [Test]
+        public void OnlyTheBeamOfThePortalIsWalkedUnder()
+        {
+            var plan = PlanOf(Five(0), null);
+            var site = plan.Scene!.Site;
+            var solid = Scene.Site.Parts.Where(p => p.Kind is SceneSitePartKind.Fence or SceneSitePartKind.Gate or SceneSitePartKind.Structure).Select(p => p.Id).ToList();
+            Assert.That(solid.Except(site.Obstacles().Keys), Is.EqualTo(new[] { "Portal beam" }));
+            Assert.That(site.Parts.Single(p => p.Id == "Portal beam").Source.Collider, Is.Not.Null);
+            foreach (var x in new[] { -2.6, 2.6 })
+            {
+                var player = new ScenePlayer(plan, new BodyRay(plan).Cast);
+                player.Place(x, -2.4);
+                player.Heading = plan.Axes.Heading(0);
+                player.Walk(0.4f);
+                Assert.That(player.Bumped, $"the mast at {x}");
+                Assert.That(player.Z, Is.EqualTo(-1.775).Within(0.001));
+            }
+            foreach (var station in Enumerable.Range(0, 12).SelectMany(i => PlanOf(Five(i), GamePool.Emergencies[i % GamePool.Emergencies.Count]).Scene!.Stations))
+            {
+                Assert.That(station.Obstacles().Values.Select(b => b.Low.Y), Is.All.LessThan(Zones.ReachHeightM), station.Case.Id);
+            }
+        }
+
+        /// <summary>
+        /// Every leg of a run in its real order, walked straight with the obstacles in the way: the painted ones are outside both zones of the
+        /// transformer, those to and from the kiosk (wherever it comes in the route) never live.
+        /// </summary>
+        [Test]
+        public void TheWayToEveryStationIsOutsideTheTransformersZonesAndTheKiosksNeverLive([Range(0, 29)] int seed)
+        {
+            var (cases, emergency) = Selection.SelectRun(GamePool, seed, seed % 2 == 0 ? null : "v2.0");
+            var plan = PlanOf(cases, emergency, seed);
+            var (game, hv) = (plan.Game, GamePool.Voltages["hv24"]);
+            var background = plan.Scene!.Site.BackgroundLive();
+            var gate = new FloorPoint(GamePool.Layout.Start.X, GamePool.Layout.Start.Z);
+            var kiosk = game.Stations[game.EmergencyIndex].Approach;
+            var painted = game.Stations.Select(s => s.Approach).Where(p => p != kiosk).Prepend(gate).Append(gate).ToList();
+            var legs = painted.Zip(painted.Skip(1)).Concat(painted.SelectMany(p => new[] { (p, kiosk), (kiosk, p) }));
+            foreach (var (a, b) in legs)
+            {
+                var player = new ScenePlayer(plan, new BodyRay(plan).Cast);
+                player.Place(a.X, a.Z);
+                var closest = double.PositiveInfinity;
+                for (var i = 0; i < 2000 && Math.Abs(b.X - player.X) + Math.Abs(b.Z - player.Z) > 0.1; i++)
+                {
+                    player.Heading = plan.Axes.Heading((float)Math.Atan2(b.X - player.X, b.Z - player.Z));
+                    player.Walk(0.02f);
+                    closest = Math.Min(closest, background.Min(p => game.DistanceTo(player.X, player.Z, p)));
+                }
+                var where = $"from ({a.X}, {a.Z}) to ({b.X}, {b.Z})";
+                Assert.That(Math.Abs(b.X - player.X) + Math.Abs(b.Z - player.Z), Is.LessThanOrEqualTo(0.1), $"{where}: arrived");
+                Assert.That(closest, Is.GreaterThan(a == kiosk || b == kiosk ? hv.DlM : hv.DvM), where);
+            }
+        }
+
         /// <summary>The bodies of the site and of every station are obstacles of the run.</summary>
         [TestCaseSource(nameof(Starts))]
         public void ThePlayerCannotWalkThroughTheEquipment(int start)

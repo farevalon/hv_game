@@ -55,7 +55,7 @@ layout:
   area_m: 20                  # the visible part of the installation: 20 m x 20 m
   max_structure_height_m: 5   # towers and supports for HV components
   live_part_min_height_m: 3.0 # game value for station live parts; requirement for unprotected live parts is H = N + 2250 mm, min 2.5 m
-                              # (exception: the unfenced background transformer's bushing terminals are at 2.7 m, below this game value but above H)
+                              # (exception by design: the unfenced background transformer's bushing terminals at 2.3 m, a deliberate hazard, also below H)
   start: {x: 0, z: 8.5}
   slots:
     - {x: -7.5, z: 4.0, facing_deg: 90}

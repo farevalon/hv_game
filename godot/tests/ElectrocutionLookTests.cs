@@ -27,6 +27,7 @@ namespace HvGame.GodotTests
         private static List<double> View(double strike, bool reduced, int fps, double seconds, bool alarms, double scene = 1)
         {
             var violation = new ViolationFlash();
+            var blink = new AlarmBlink();
             var overlay = new ElectrocutionOverlay { Reduced = reduced };
             var values = new List<double> { 0 };
             for (var i = 0; i / (double)fps < seconds; i++)
@@ -35,12 +36,12 @@ namespace HvGame.GodotTests
                 var elapsed = t - strike;
                 var dying = elapsed >= 0 && elapsed < Death;
                 violation.Trigger(reduced, dying); // the worst case: the rules report one in every frame
-                var red = violation.Tick(1.0 / fps, reduced, dying);
+                var red = violation.Tick(1.0 / fps, reduced, dying, !alarms || blink.Settled);
                 var frame = overlay.Tick(1.0 / fps, dying, dying ? Death - elapsed : 0, false);
                 var arc = dying ? ElectrocutionLook.ArcLevel(elapsed, reduced) : 0;
                 var bolt = dying ? ElectrocutionLook.BoltLevel(elapsed, reduced) : 0;
                 var glow = dying ? ElectrocutionLook.Body(elapsed, FallPlan.Free(0), reduced).Glow : 0;
-                var lamp = alarms && AlarmBlink.On(t, reduced, dying) ? 0.15 : 0;
+                var lamp = blink.Tick(t, violation.Level > 0, reduced, dying) && alarms ? 0.15 : 0;
                 var v = red + scene * (frame.Flash * frame.FlashAlpha + 0.5 * arc + 0.2 * glow) + 0.2 * bolt + lamp;
                 while (values.Count <= (i + 1) * 1000.0 / fps)
                 {
@@ -121,9 +122,16 @@ namespace HvGame.GodotTests
         [Test]
         public void TheAlarmBlinksOnceASecondAndHoldsStillWhenAsked()
         {
-            var on = Enumerable.Range(0, 5000).Select(i => AlarmBlink.On(i * Step, false, false) ? 1.0 : 0).ToList();
+            static List<double> Run(bool hold, bool reduced, bool dying)
+            {
+                var blink = new AlarmBlink();
+                return Enumerable.Range(0, 5000).Select(i => blink.Tick(i * Step, hold && i > 0, reduced, dying) ? 1.0 : 0).ToList();
+            }
+            var on = Run(false, false, false);
+            Assert.That(Transitions(on), Has.Count.InRange(9, 10), "five seconds");
             Assert.That(MaxFlashesPerSecond(Transitions(on)), Is.EqualTo(1));
-            Assert.That(Enumerable.Range(0, 5000).All(i => AlarmBlink.On(i * Step, true, false) && AlarmBlink.On(i * Step, false, true)), Is.True);
+            Assert.That(Run(true, false, false).Distinct().Count(), Is.EqualTo(1), "a violation flash shows");
+            Assert.That(Run(false, true, false).Concat(Run(false, false, true)), Is.All.EqualTo(1));
         }
 
         [Test]

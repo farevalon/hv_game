@@ -41,7 +41,7 @@ joint, the emergency at the control kiosk, a cabinet fire put out with CO2 and t
 - **Approach zones**: nobody pulls you back. Entering the live working zone (DL) electrocutes you (lightning arc,
   collapse) and costs one of your **3 lives**, and you restart at the station. The vicinity zone (DV) needs the voltage
   level's PPE, otherwise it costs points. A perimeter fence makes the section a closed electrical operating area;
-  inside it there is no other fence, and the central transformer's live bushings are close overhead.
+  inside it there is no other fence, and the central transformer's live terminals are a deliberate hazard: behind it, coming too close is enough.
 - **Your worker**: third person by default (or first person, `V`). The worker wears the PPE you equip, carries the
   tool and reacts to what happens. Aim at equipment and press `E` to act on it or inspect it. Sounds include the
   transformer hum and the buzz of the 24 kV parts (`M` mutes).

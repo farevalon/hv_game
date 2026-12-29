@@ -5,8 +5,8 @@ Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
 (T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
-too, and the worker wears the equipment and holds the tools in both views (T-422). Reflections of
-the sky and the dimmed light of an outage (T-421) follow, and the speed still has to be measured on a training PC.
+too, and the worker wears the equipment and holds the tools in both views (T-422). Metal mirrors
+the sky and an outage dims the light (T-421). The speed still has to be measured on a training PC.
 
 ## Start the game
 
