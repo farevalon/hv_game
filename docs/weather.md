@@ -16,8 +16,8 @@ is heard, the player waits in the van at the gate.
 | Normal | everything | nothing |
 | Haze | paler sky and distance; every sign, live part and zone of the current station stays clear | hint only. No thick fog: if the live parts cannot be seen, no work may start |
 | Heavy rain | rain, wet ground, puddles, sound (to come: T-459); visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
-| Snow | light, dry flakes; a thin cover, walkways and working places cleared | ladders, testers, thermography, warm clothing under or over the arc suit |
-| Extreme heat | hard light, shimmer above the ground, a light wind (both to come: T-459) | hint and question: PPE stays on in the zone; cool down outside it |
+| Snow | light, dry flakes; a thin cover on the ground and on the tops of equipment, walkways and working places cleared; nothing on live parts, insulators and signs' faces | ladders, testers, thermography, warm clothing under or over the arc suit |
+| Extreme heat | hard light, shimmer far away above the ground, a light wind (to come: T-459) | hint and question: PPE stays on in the zone; cool down outside it |
 | Volcanic eruption | the erupting volcano, a hazy sky, light dry ash fall, a grey film | ladders, open terminals, testers, ash on live insulators, mask and goggles under the face shield |
 | Thunderstorm | dark clouds far away before it and wet ground after it, without lightning or thunder; built as the interruption below, which has both | with lightning or thunder: stop, leave, wait 30 minutes after the last thunder |
 
@@ -108,7 +108,20 @@ the station is played.
 the land outside the fence fades. Heavy rain: dark low clouds, falling rain with splashes, wet ground with puddles. Thunderstorm: active, see
 *The storm in the Godot game* below; after it the dark front stands behind the site and the ground is wet. Extreme heat: hard light, a dusty horizon, straw-coloured grass. Volcanic eruption: see *The ash fall in the Godot game*. Snow: light flakes and a thin
 cover on the open ground; the walkways and working places are cleared. Rain and snow thin out within 3 seconds on `weatherStopped`. All of it is only for the eye.
-Still to come: snow on the equipment and shimmering air. The start screen offers "Weather: random" and the seven kinds; a choice holds until the game is closed.
+The start screen offers "Weather: random" and the seven kinds; a choice holds until the game is closed.
+
+**Snow on the equipment (T-459).** `godot/src/World/SnowPlan.cs` (pure) says where, `WeatherFilm` draws it with the same second layer as the ash.
+
+- White: level tops of painted, galvanised and bare steel (housings, portal, fence rails, the kiosk's canopy) and the upper edges of signs, hiding 94 % of the paint.
+- Bare: live parts, insulators, screens, handles, ladders and tools; everything under a roof (a map of the highest roof over each 0.1 m of the site); the transformers with radiators and bushings, whose warmth melts it.
+- A station is wiped within 3 seconds, by the same rule as the ash: when its snowfall stops after the question, or when it becomes the current one without a question.
+- It has no height, so distances, footprints and rules stay as they are. In the thermographic picture the snowy top of a housing has the air's temperature.
+
+**Shimmering air (T-459).** `HeatShimmer` (pure) and `ShimmerView`: in extreme heat the picture sways by at most 0.0016 of its height (under 2 of 1080 lines) where the view passes through
+4 to 11 m of the hot layer, 0.7 m high. Nothing sways nearer than 12 m, and inside the fence only the ground does, never equipment, live parts, signs or the tool. No brightness changes. It is off with
+"Reduce flashing", in low quality and in a headset, and it is not in the thermographic picture or over the panels.
+
+Pictures and cost: `--volcano-view` with `--screenshot=` takes `-snow-*.png`, `-shimmer.png` and, to compare, `-shimmer-off.png`; `--benchmark --off=snow` or `--off=shimmer`.
 
 **For the display (T-434, T-435).** Show `label` and the advice from the task panel model, let rain, snow or ash stop on `weatherStopped` and return at the next station.
 C12's viewfinder writes "Background 20 °C" and the temperature of each phase. In snow and extreme heat show no absolute values (none is sourced

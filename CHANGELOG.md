@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Snow on the equipment and shimmering air in the Godot game (T-459)
+
+- Snow lies on level tops of steel, on fence rails, the portal, the kiosk's canopy and the upper edges of signs. Live parts, insulators, screens, everything under a roof and the warm transformers stay bare.
+  Where the work goes on it is wiped off within 3 seconds. It changes no rule and no distance.
+- In extreme heat the air shimmers gently far away and low over the ground, from 12 m on; equipment, live parts and signs stand still. It is off with "Reduce flashing", in low quality and in a headset.
+- `--benchmark --off=snow` and `--off=shimmer` measure them; CI takes pictures of both.
+
+**Claude Code usage:** usage line follows.
+
 ### Version 3.2.0 of the Godot desktop game with its Windows build ([#104](https://github.com/farevalon/hv_game/pull/104))
 
 - The version number is 3.2.0 in the project, the export preset and the documents.
