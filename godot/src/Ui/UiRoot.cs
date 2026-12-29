@@ -44,7 +44,7 @@ namespace HvGame.Ui
         private readonly FlashOverlay _flash = new FlashOverlay();
         private readonly ColorRect _backdrop = new ColorRect
         {
-            Name = "Backdrop", Color = UiTheme.Token("panel", Palette.BackdropAlpha), MouseFilter = MouseFilterEnum.Ignore,
+            Name = "Backdrop", Color = UiTheme.Token("panel", UiTheme.Backdrop), MouseFilter = MouseFilterEnum.Ignore,
         };
         private readonly ElectrocutionOverlay _overlay = new ElectrocutionOverlay();
         private ViolationFlash _violation = new ViolationFlash();
@@ -343,6 +343,8 @@ namespace HvGame.Ui
                 return;
             }
             _shown = dialog;
+            // Dark over the scene; behind the start screen plain gray, as there is no run to see yet.
+            _backdrop.Color = dialog == Dialog.Start ? UiTheme.Ink("raised") : UiTheme.Token("panel", UiTheme.Backdrop);
             foreach (var d in Dialogs)
             {
                 if (d != dialog)

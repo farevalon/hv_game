@@ -7,7 +7,8 @@ namespace HvGame.Ui
 {
     /// <summary>
     /// Godot helpers over <see cref="Palette"/> (T-299): colours only from its tokens (tests/test_godot_ui.py rejects
-    /// colour literals in godot/src/Ui), style boxes for panels and fills, and labels with the token colours. Sizes are
+    /// colour literals in godot/src/Ui), style boxes for panels and fills, and labels with the token colours. The panels are light
+    /// gray with dark text (T-453): everything here but <see cref="Token"/> takes the colours of <see cref="Palette.Light"/>. Sizes are
     /// in the panel's own pixels, so a panel drawn into a SubViewport on a VR quad later keeps its layout.
     /// </summary>
     public static class UiTheme
@@ -30,6 +31,9 @@ namespace HvGame.Ui
         /// <summary>The theme's type of bold labels (<see cref="Bold"/>).</summary>
         private const string BoldType = "BoldLabel";
 
+        /// <summary>The theme's type of the buttons of <see cref="Button"/>; options and cards stay regular.</summary>
+        private const string BoldButtonType = "BoldButton";
+
         /// <summary>Spacing (tokens.uss <c>--space-s/m/l</c>).</summary>
         public const int SpaceS = 6;
 
@@ -39,8 +43,14 @@ namespace HvGame.Ui
         /// <summary>Large spacing.</summary>
         public const int SpaceL = 24;
 
-        /// <summary>The colour of token <paramref name="token"/> at <paramref name="alpha"/>.</summary>
+        /// <summary>Opacity of the dark colour over the scene behind a dialog.</summary>
+        public const double Backdrop = 0.6;
+
+        /// <summary>The colour of token <paramref name="token"/> on the scene (crosshair, flashes, the camera's picture), not in a panel.</summary>
         public static Color Token(string token, double alpha = 1) => Hex(Palette.Token(token), alpha);
+
+        /// <summary>The colour of token <paramref name="token"/> in a light panel.</summary>
+        public static Color Ink(string token, double alpha = 1) => Hex(Palette.InPanel(token), alpha);
 
         /// <summary>"#RRGGBB" of the palette at <paramref name="alpha"/>.</summary>
         public static Color Hex(string hex, double alpha = 1)
@@ -50,12 +60,15 @@ namespace HvGame.Ui
             return c;
         }
 
-        /// <summary>A flat style box filled with <paramref name="fill"/> (a token), rounded, with padding.</summary>
-        public static StyleBoxFlat Box(string fill, double alpha = Palette.PanelAlpha, int padding = SpaceM, string? border = null, int borderWidth = 0)
+        /// <summary>
+        /// A flat style box filled with <paramref name="fill"/> (a token), rounded, with padding. Opaque: nothing moves behind the
+        /// letters, which also keeps them clean in the compressed picture of a remote desktop.
+        /// </summary>
+        public static StyleBoxFlat Box(string fill, double alpha = 1, int padding = SpaceM, string? border = null, int borderWidth = 0)
         {
             var box = new StyleBoxFlat
             {
-                BgColor = Token(fill, alpha),
+                BgColor = Ink(fill, alpha),
                 ContentMarginLeft = padding,
                 ContentMarginRight = padding,
                 ContentMarginTop = padding,
@@ -64,33 +77,110 @@ namespace HvGame.Ui
             box.SetCornerRadiusAll(Radius);
             if (border != null && borderWidth > 0)
             {
-                box.BorderColor = Token(border);
+                box.BorderColor = Ink(border);
                 box.SetBorderWidthAll(borderWidth);
             }
             return box;
         }
 
-        private const int Radius = 8;
+        private const int Radius = 6;
+
+        /// <summary>The box of a panel over the scene: light gray with a thin frame.</summary>
+        public static StyleBoxFlat Panel() => Box("panel", 1, SpaceM, "edge", 1);
 
         /// <summary>
-        /// A box with a slim bar in <paramref name="accent"/> on the left: the current step, a message, a section of a dialog. It is a
-        /// little lighter than the panel; every text token keeps 4.5:1 on it (<c>InstructionTests</c>).
+        /// A box with a slim bar in <paramref name="accent"/> on the left: the current step, a section of a dialog. It is lighter than
+        /// the panel; every text token keeps 4.5:1 on it (tests/test_godot_ui.py).
         /// </summary>
-        public static StyleBoxFlat Card(string accent)
+        public static StyleBoxFlat Card(string accent, string fill = "field")
         {
-            var box = Box("text", Palette.CardAlpha, SpaceM);
-            box.BorderColor = Token(accent);
-            box.BorderWidthLeft = 4;
+            var box = Box(fill, 1, SpaceM);
+            box.ContentMarginTop = box.ContentMarginBottom = 8;
+            box.BorderColor = Ink(accent);
+            box.BorderWidthLeft = 5;
+            box.ContentMarginLeft = 5 + SpaceM;
             box.SetCornerRadiusAll(4);
             return box;
         }
 
-        /// <summary>The theme of the whole UI: Godot's own font also in bold, for <see cref="Bold"/>.</summary>
+        /// <summary>
+        /// Only a frame, drawn over the box below it: the focus, thick and dark everywhere, so that it is told from the thin blue frame
+        /// under the pointer by more than its colour.
+        /// </summary>
+        public static StyleBoxFlat Frame(string border = "text", int width = 4, int radius = Radius)
+        {
+            var frame = new StyleBoxFlat { DrawCenter = false, BorderColor = Ink(border) };
+            frame.SetBorderWidthAll(width);
+            frame.SetCornerRadiusAll(radius);
+            return frame;
+        }
+
+        /// <summary>The words of <paramref name="control"/> (a button, an option, a list) in one colour in every state.</summary>
+        public static void Words(Control control, string token, string disabled = "text-muted")
+        {
+            foreach (var state in new[] { "", "_hover", "_pressed", "_hover_pressed", "_focus" })
+            {
+                control.AddThemeColorOverride($"font{state}_color", Ink(token));
+            }
+            control.AddThemeColorOverride("font_disabled_color", Ink(disabled));
+        }
+
+        /// <summary>An input field: light, with a frame.</summary>
+        public static LineEdit Field(LineEdit field)
+        {
+            field.AddThemeFontSizeOverride("font_size", FontBody);
+            field.AddThemeStyleboxOverride("normal", Box("field", 1, 8, "edge", 2));
+            field.AddThemeStyleboxOverride("read_only", Box("panel", 1, 8, "edge", 2));
+            field.AddThemeStyleboxOverride("focus", Frame());
+            foreach (var (name, token) in new[]
+            {
+                ("font_color", "text"), ("font_uneditable_color", "text"), ("caret_color", "text"), ("font_placeholder_color", "text-muted"),
+                ("selection_color", "accent-held"), ("font_selected_color", "on-fill"),
+            })
+            {
+                field.AddThemeColorOverride(name, Ink(token));
+            }
+            return field;
+        }
+
+        /// <summary>
+        /// The theme of the whole UI: Godot's own font also in bold, for <see cref="Bold"/>, and light colours for the parts that Godot
+        /// makes by itself: scroll bars, tooltips and the lists that open.
+        /// </summary>
         public static Theme Create()
         {
             var theme = new Theme();
             theme.SetTypeVariation(BoldType, "Label");
             theme.SetFont("font", BoldType, new FontVariation { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = 0.7f });
+            theme.SetTypeVariation(BoldButtonType, "Button");
+            theme.SetFont("font", BoldButtonType, theme.GetFont("font", BoldType));
+
+            static StyleBoxFlat Bar(string token)
+            {
+                var bar = Box(token, 1, 4);
+                (bar.ContentMarginTop, bar.ContentMarginBottom) = (SpaceM, SpaceM); // never shorter than 24
+                bar.SetCornerRadiusAll(4);
+                return bar;
+            }
+            foreach (var (part, token) in new[]
+            {
+                ("scroll", "raised"), ("scroll_focus", "raised"), ("grabber", "text-muted"), ("grabber_highlight", "accent-held"),
+                ("grabber_pressed", "accent-held"),
+            })
+            {
+                theme.SetStylebox(part, "VScrollBar", Bar(token));
+            }
+            theme.SetStylebox("panel", "TooltipPanel", Box("field", 1, SpaceS, "edge", 1));
+            theme.SetColor("font_color", "TooltipLabel", Ink("text"));
+            theme.SetStylebox("panel", "PopupMenu", Box("field", 1, SpaceS, "edge", 2));
+            theme.SetStylebox("hover", "PopupMenu", Box("tint", 1, 0, "accent-held", 1));
+            foreach (var (name, token) in new[]
+            {
+                ("font_color", "text"), ("font_hover_color", "text"), ("font_disabled_color", "text-muted"), ("font_accelerator_color", "text-muted"),
+            })
+            {
+                theme.SetColor(name, "PopupMenu", Ink(token));
+            }
             return theme;
         }
 
@@ -102,18 +192,17 @@ namespace HvGame.Ui
         }
 
         /// <summary>
-        /// A key as on the keyboard: dark letter on a light cap with a darker lower edge. <paramref name="outline"/> is the quiet
-        /// form for lists, no higher than its text.
+        /// A key as on the keyboard: a light cap with a thicker lower edge. <paramref name="outline"/> is the flat form for lists, no
+        /// higher than its text.
         /// </summary>
         public static Label KeyCap(string key, int size = FontBody, bool outline = false)
         {
-            var label = Bold(Label(key, size, outline ? "text" : "panel", false));
-            var box = outline ? Box("panel", 0, 0, "text-muted", 1) : Box("text", 1, 0);
+            var label = Bold(Label(key, size, "text", false));
+            var box = Box("field", 1, 0, "text-muted", 1);
             (box.ContentMarginLeft, box.ContentMarginRight) = (outline ? 5 : 8, outline ? 5 : 8);
             box.SetCornerRadiusAll(4);
             if (!outline)
             {
-                box.BorderColor = Token("text-muted");
                 box.BorderWidthBottom = 3;
                 box.ContentMarginBottom = 3;
             }
@@ -125,16 +214,32 @@ namespace HvGame.Ui
             return label;
         }
 
-        /// <summary>A small outlined tag, e.g. the voltage beside a station's title: "24 kV" never wraps.</summary>
+        /// <summary>A small framed tag, e.g. the voltage beside a station's title: "24 kV" never wraps.</summary>
         public static Label Badge(string text)
         {
             var label = Bold(Label(text, FontSmall, "text", false));
-            var box = Box("panel", 1, 0, "accent-held", 1);
+            var box = Box("field", 1, 0, "edge", 1);
+            box.SetCornerRadiusAll(4);
             (box.ContentMarginLeft, box.ContentMarginRight) = (SpaceS, SpaceS);
             label.AddThemeStyleboxOverride("normal", box);
             label.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
             label.MouseFilter = Control.MouseFilterEnum.Ignore;
             return label;
+        }
+
+        /// <summary>A station's number in a list of the route, with the state of the marker above the station (<see cref="GuideBadge.OnPanel"/>).</summary>
+        public static Label Chip(string text, string state)
+        {
+            var badge = GuideBadge.OnPanel(state);
+            var chip = Bold(Label(text, FontSmall, badge.Text, false));
+            var box = Box(badge.Fill, 1, 0, badge.Ring, state == "current" ? 2 : 1);
+            (box.ContentMarginLeft, box.ContentMarginRight) = (SpaceS, SpaceS);
+            box.SetCornerRadiusAll(4);
+            chip.AddThemeStyleboxOverride("normal", box);
+            chip.CustomMinimumSize = new Vector2(26, 0);
+            chip.HorizontalAlignment = HorizontalAlignment.Center;
+            chip.MouseFilter = Control.MouseFilterEnum.Ignore;
+            return chip;
         }
 
         /// <summary>A box of children one below the other.</summary>
@@ -177,18 +282,21 @@ namespace HvGame.Ui
         {
             var label = new Label { Text = text, AutowrapMode = wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off };
             label.AddThemeFontSizeOverride("font_size", size);
-            label.AddThemeColorOverride("font_color", Token(token));
+            label.AddThemeColorOverride("font_color", Ink(token));
             return label;
         }
 
-        /// <summary>Colour a label by a style class (<see cref="Palette.StyleOf"/>): its text token and, if any, a fill behind it.</summary>
-        public static void Style(Label label, string? classes, double fillAlpha = Palette.FillAlpha)
+        /// <summary>
+        /// Colours a label by a style class (<see cref="Palette.StyleOf"/>): its text token and, if any, a fill, with the room of a tag
+        /// around the words or, if <paramref name="roomy"/>, of a panel.
+        /// </summary>
+        public static void Style(Label label, string? classes, bool roomy = false)
         {
             var style = Palette.StyleOf(classes);
-            label.AddThemeColorOverride("font_color", Token(style.Text));
+            label.AddThemeColorOverride("font_color", Ink(style.Text));
             if (style.Fill != null)
             {
-                label.AddThemeStyleboxOverride("normal", Box(style.Fill, fillAlpha, SpaceS));
+                label.AddThemeStyleboxOverride("normal", roomy ? Box(style.Fill, 1, SpaceM, "edge", 1) : Tag(style.Fill));
             }
             else
             {
@@ -196,38 +304,76 @@ namespace HvGame.Ui
             }
         }
 
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Label, string> Styled = new();
+        /// <summary>The box of a tag: a state as a filled mark behind its symbol and words; null: only its room.</summary>
+        public static StyleBox Tag(string? fill, int margin = 8)
+        {
+            StyleBox box = new StyleBoxEmpty();
+            if (fill != null)
+            {
+                var filled = new StyleBoxFlat { BgColor = Ink(fill) };
+                filled.SetCornerRadiusAll(3);
+                box = filled;
+            }
+            (box.ContentMarginLeft, box.ContentMarginRight, box.ContentMarginTop, box.ContentMarginBottom) = (margin, margin, 1, 1);
+            return box;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, string> Styled = new();
 
         /// <summary>
-        /// Text and style of a label that is shown every frame. Setting a style lays out the panel and shapes its text again even
-        /// if it is the same one, so only changes reach Godot (T-376). Use it for all styles of the label, or not at all.
+        /// True if <paramref name="control"/> does not have <paramref name="style"/> yet, and remembers it. Setting a style lays out the
+        /// panel and shapes its text again even if it is the same one, so only changes may reach Godot (T-376).
         /// </summary>
-        public static void Show(Label label, string text, string? classes, double fillAlpha = Palette.FillAlpha)
+        public static bool Restyled(Control control, string? style)
+        {
+            style ??= "";
+            if (Styled.TryGetValue(control, out var last) && last == style)
+            {
+                return false;
+            }
+            Styled.AddOrUpdate(control, style);
+            return true;
+        }
+
+        /// <summary>
+        /// Text and style of a label that is shown every frame; only changes cost something (<see cref="Restyled"/>). Use it for all
+        /// styles of the label, or not at all.
+        /// </summary>
+        public static void Show(Label label, string text, string? classes)
         {
             if (label.Text != text)
             {
                 label.Text = text;
             }
-            var style = classes ?? "";
-            if (!Styled.TryGetValue(label, out var last) || last != style)
+            if (Restyled(label, classes))
             {
-                Styled.AddOrUpdate(label, style);
-                Style(label, classes, fillAlpha);
+                Style(label, classes);
             }
         }
 
-        /// <summary>A button with the panel's colours (primary: the info fill), at least 44 px high (touch and pointer).</summary>
+        /// <summary>A button, gray or (primary) in the info fill, at least 44 px high (touch and pointer).</summary>
         public static Button Button(string text, bool primary = false)
         {
-            var button = new Button { Text = text, CustomMinimumSize = new Vector2(0, 44), FocusMode = Control.FocusModeEnum.All };
+            var button = new Button
+            {
+                Text = text, CustomMinimumSize = new Vector2(120, 44), FocusMode = Control.FocusModeEnum.All, ThemeTypeVariation = BoldButtonType,
+            };
             button.AddThemeFontSizeOverride("font_size", FontBody);
-            button.AddThemeColorOverride("font_color", Token("text"));
-            button.AddThemeColorOverride("font_hover_color", Token("text"));
-            button.AddThemeColorOverride("font_focus_color", Token("text"));
-            button.AddThemeStyleboxOverride("normal", Box(primary ? "fill-info" : "panel", 1, SpaceM, "text-muted", 1));
-            button.AddThemeStyleboxOverride("hover", Box(primary ? "fill-info" : "panel", 1, SpaceM, "accent-held", 2));
-            button.AddThemeStyleboxOverride("pressed", Box("fill-info", 1, SpaceM, "accent-held", 2));
-            button.AddThemeStyleboxOverride("focus", Box(primary ? "fill-info" : "panel", 1, SpaceM, "accent-current", 3));
+            Words(button, primary ? "on-fill" : "text");
+            void State(string state, string fill, string border)
+            {
+                var box = Box(fill, 1, SpaceM, border, 2);
+                (box.ContentMarginLeft, box.ContentMarginRight) = (18, 18);
+                box.ContentMarginTop = box.ContentMarginBottom = SpaceS;
+                button.AddThemeStyleboxOverride(state, box);
+            }
+            State("normal", primary ? "fill-info" : "raised", primary ? "fill-info" : "edge");
+            foreach (var pointed in new[] { "hover", "pressed", "hover_pressed" })
+            {
+                State(pointed, primary ? "accent-held" : "tint", "accent-held");
+            }
+            State("disabled", "panel", "edge"); // flat: it cannot be pressed now, but it can be read
+            button.AddThemeStyleboxOverride("focus", Frame());
             return button;
         }
 

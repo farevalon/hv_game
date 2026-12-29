@@ -10,12 +10,12 @@ namespace HvGame.Ui
         /// <summary>From the panel's left edge to the parent's right edge.</summary>
         public const int Width = 380;
 
-        private bool _emergency;
         private readonly Label _header = UiTheme.Label("", UiTheme.FontBody, "text");
         private readonly Label _score = UiTheme.Label("", UiTheme.FontBody, "text", false);
         private readonly Label _zone = UiTheme.Label("", UiTheme.FontSmall);
-        private readonly Label _distance = UiTheme.Label("", UiTheme.FontBody); // wraps: a long part name must not widen the panel
-        private readonly Label _clock = UiTheme.Label("", UiTheme.FontBody, "text");
+        private readonly PanelContainer _meter = new PanelContainer { Name = "Meter", MouseFilter = MouseFilterEnum.Ignore }; // filled by the zone
+        private readonly Label _distance = UiTheme.Bold(UiTheme.Label("", UiTheme.FontBody)); // wraps: a long part name must not widen the panel
+        private readonly Label _clock = UiTheme.Label("", UiTheme.FontBody, "text", false);
         private readonly Label _caption = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
         private readonly HeldPicture _picture = new HeldPicture();
         private string? _held;
@@ -33,14 +33,20 @@ namespace HvGame.Ui
             OffsetRight = -UiTheme.SpaceM;
             OffsetTop = UiTheme.SpaceM;
             MouseFilter = MouseFilterEnum.Ignore;
-            AddThemeStyleboxOverride("panel", UiTheme.Box("panel"));
+            AddThemeStyleboxOverride("panel", UiTheme.Panel());
+            UiTheme.Bold(_header);
+            _clock.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // a low clock is a tag, no wider than its words
+            var meter = UiTheme.Column(0);
+            meter.AddChild(_zone);
+            meter.AddChild(_distance);
+            _meter.AddChild(meter);
             var column = new VBoxContainer();
             var hand = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             hand.AddThemeConstantOverride("separation", UiTheme.SpaceS);
             _hand.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             hand.AddChild(_picture);
             hand.AddChild(_hand);
-            foreach (var part in new Control[] { _header, _score, _zone, _distance, _clock, _caption, hand, _tools, _run })
+            foreach (var part in new Control[] { _header, _score, _meter, _clock, _caption, hand, _tools, _run })
             {
                 column.AddChild(part);
             }
@@ -54,15 +60,18 @@ namespace HvGame.Ui
         /// <summary>Show <paramref name="m"/>.</summary>
         public void Show(HudModel m)
         {
-            Text(_header, m.Header);
-            if (m.Emergency != _emergency)
-            {
-                _emergency = m.Emergency;
-                _header.AddThemeColorOverride("font_color", UiTheme.Token(m.Emergency ? "zone-live" : "text"));
-            }
+            UiTheme.Show(_header, m.Header, m.Emergency ? "now--emergency" : null);
             Text(_score, $"{m.Score}   {m.Hearts}");
-            UiTheme.Show(_zone, m.Zone.Text, m.Zone.ClassName);
-            UiTheme.Show(_distance, m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "", m.Zone.ClassName);
+            Text(_zone, m.Zone.Text);
+            Text(_distance, m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "");
+            _distance.Visible = _distance.Text.Length > 0;
+            if (UiTheme.Restyled(_meter, m.Zone.ClassName))
+            {
+                var zone = Palette.StyleOf(m.Zone.ClassName);
+                _meter.AddThemeStyleboxOverride("panel", UiTheme.Card(Palette.EdgeOf(zone), zone.Fill ?? "field"));
+                _zone.AddThemeColorOverride("font_color", UiTheme.Ink(zone.Text));
+                _distance.AddThemeColorOverride("font_color", UiTheme.Ink(zone.Text));
+            }
             UiTheme.Show(_clock, m.Clock?.Text ?? "", m.Clock?.ClassName);
             Text(_caption, m.Clock?.Caption ?? "");
             Text(_hand, m.HandTop.Length > 0 ? $"{Wording.Of(m.HandTop)}\n{m.HandBottom}" : Wording.Of(m.HandBottom));
@@ -153,9 +162,8 @@ namespace HvGame.Ui
             _lead.Text = KeyedText.KeepUnits(Wording.Of(lead));
             _rest.Text = KeyedText.KeepUnits(Wording.Of(rest));
             _rest.Visible = rest.Length > 0;
-            UiTheme.Style(_kind, message.ClassName, 1);
-            var fill = Palette.StyleOf(message.ClassName).Fill ?? "fill-info";
-            var box = UiTheme.Box("panel", Palette.PanelAlpha, UiTheme.SpaceM, fill, 2);
+            UiTheme.Style(_kind, message.ClassName);
+            var box = UiTheme.Box("panel", 1, UiTheme.SpaceM, Palette.EdgeOf(Palette.StyleOf(message.ClassName)), 2);
             box.BorderWidthLeft = 8;
             box.ContentMarginLeft = 8 + UiTheme.SpaceM;
             Box.AddThemeStyleboxOverride("panel", box);
@@ -188,7 +196,7 @@ namespace HvGame.Ui
 
         private readonly VBoxContainer _column = UiTheme.Column(UiTheme.SpaceM);
         private readonly PanelContainer _card = new PanelContainer { Name = "Now", MouseFilter = MouseFilterEnum.Ignore };
-        private readonly Label _progress = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "accent-current", false));
+        private readonly Label _progress = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "text", false));
         private readonly Label _countdown = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "zone-live", false));
         private readonly Label _now = UiTheme.Bold(UiTheme.Label("", UiTheme.FontLead));
         private readonly Label _needs = UiTheme.Label("", UiTheme.FontRead, "zone-vicinity");
@@ -199,7 +207,7 @@ namespace HvGame.Ui
         private readonly Label _title = UiTheme.Bold(UiTheme.Label("", UiTheme.FontBody - 1));
         private readonly Label _voltage = UiTheme.Badge("");
         private readonly Label _briefing = UiTheme.Label("", UiTheme.FontRead);
-        private readonly VBoxContainer _steps = UiTheme.Column(3);
+        private readonly VBoxContainer _steps = UiTheme.Column(1);
         private readonly VBoxContainer _foot = UiTheme.Column(UiTheme.SpaceS);
         private readonly HFlowContainer _strip = new HFlowContainer { Name = "Route", MouseFilter = MouseFilterEnum.Ignore };
         private readonly Label _weather = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
@@ -220,7 +228,7 @@ namespace HvGame.Ui
             OffsetLeft = OffsetTop = OffsetBottom = UiTheme.SpaceM;
             OffsetRight = Right;
             MouseFilter = MouseFilterEnum.Ignore;
-            AddThemeStyleboxOverride("panel", UiTheme.Box("panel"));
+            AddThemeStyleboxOverride("panel", UiTheme.Panel());
 
             var now = UiTheme.Column(UiTheme.SpaceS);
             now.AddChild(Flow(_progress, _countdown));
@@ -313,7 +321,7 @@ namespace HvGame.Ui
             {
                 _emergency = view.Emergency;
                 _card.AddThemeStyleboxOverride("panel", UiTheme.Card(view.Emergency ? "zone-live" : "accent-current"));
-                _progress.AddThemeColorOverride("font_color", UiTheme.Token(view.Emergency ? "zone-live" : "accent-current"));
+                UiTheme.Style(_progress, view.Emergency ? "now--emergency" : "now--task");
             }
             _card.Visible = view.Now.Length > 0;
             Text(_progress, view.Emergency ? $"⚠ {view.Progress}" : view.Progress);
@@ -361,8 +369,10 @@ namespace HvGame.Ui
             {
                 if (i == _steps.GetChildCount())
                 {
+                    var line = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
                     var made = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
                     made.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+                    line.AddChild(made);
                     foreach (var wraps in new[] { false, true }) // the mark, and the text beside it also in its second line
                     {
                         var label = UiTheme.Label("", UiTheme.FontSmall, "text-muted", wraps);
@@ -372,11 +382,19 @@ namespace HvGame.Ui
                         label.SizeFlagsHorizontal = wraps ? SizeFlags.ExpandFill : SizeFlags.Fill;
                         made.AddChild(label);
                     }
-                    _steps.AddChild(made);
+                    _steps.AddChild(line);
                 }
-                var row = _steps.GetChild(i);
-                UiTheme.Show(row.GetChild<Label>(0), view.Steps[i].Mark, view.Steps[i].ClassName);
-                UiTheme.Show(row.GetChild<Label>(1), KeyedText.KeepUnits(view.Steps[i].Text), view.Steps[i].ClassName);
+                var row = _steps.GetChild<PanelContainer>(i);
+                var (mark, words) = (row.GetChild(0).GetChild<Label>(0), row.GetChild(0).GetChild<Label>(1));
+                Text(mark, view.Steps[i].Mark);
+                Text(words, view.Steps[i].Text);
+                if (UiTheme.Restyled(row, view.Steps[i].ClassName))
+                {
+                    var style = Palette.StyleOf(view.Steps[i].ClassName);
+                    row.AddThemeStyleboxOverride("panel", UiTheme.Tag(style.Fill, 4)); // the whole line, as if marked with a pen
+                    mark.AddThemeColorOverride("font_color", UiTheme.Ink(style.Text));
+                    words.AddThemeColorOverride("font_color", UiTheme.Ink(style.Text));
+                }
             }
             while (_steps.GetChildCount() > view.Steps.Count)
             {
@@ -404,15 +422,7 @@ namespace HvGame.Ui
             _strip.AddChild(UiTheme.Label("Route", UiTheme.FontSmall, "text-muted", false));
             foreach (var entry in view.Route)
             {
-                var badge = GuideBadge.Of(entry.Status is "outage" ? "missed" : entry.Status); // the colours of the markers above the stations
-                var chip = UiTheme.Bold(UiTheme.Label(entry.Chip, UiTheme.FontSmall, badge.Text, false));
-                var box = UiTheme.Box(badge.Fill, 1, 0, badge.Ring, entry.Status == "current" ? 2 : 1);
-                (box.ContentMarginLeft, box.ContentMarginRight) = (UiTheme.SpaceS, UiTheme.SpaceS);
-                chip.AddThemeStyleboxOverride("normal", box);
-                chip.CustomMinimumSize = new Vector2(26, 0);
-                chip.HorizontalAlignment = HorizontalAlignment.Center;
-                chip.MouseFilter = MouseFilterEnum.Ignore;
-                _strip.AddChild(chip);
+                _strip.AddChild(UiTheme.Chip(entry.Chip, entry.Status is "outage" ? "missed" : entry.Status));
             }
         }
 

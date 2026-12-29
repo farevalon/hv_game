@@ -35,6 +35,16 @@ namespace HvGame.Ui
             ["todo"] = new GuideBadge("panel", "zone-none", "text", 0.55),
         };
 
+        // The same states on a light gray panel (T-453), with tokens of Palette.Light: a dark ring instead of a white one.
+        private static readonly Dictionary<string, GuideBadge> OnLight = new Dictionary<string, GuideBadge>
+        {
+            ["current"] = new GuideBadge("mark-current", "text", "text", 1),
+            ["next"] = new GuideBadge("mark-current", "text", "text", 1),
+            ["done"] = new GuideBadge("fill-success", "fill-success", "on-fill", 1),
+            ["missed"] = new GuideBadge("fill-danger", "fill-danger", "on-fill", 1),
+            ["todo"] = new GuideBadge("field", "edge", "text", 1),
+        };
+
         private GuideBadge(string fill, string ring, string text, double opacity)
         {
             Fill = fill;
@@ -57,6 +67,9 @@ namespace HvGame.Ui
 
         /// <summary>The badge of a label's state ("current", "next", "done", "missed", else "todo").</summary>
         public static GuideBadge Of(string state) => States.TryGetValue(state, out var badge) ? badge : States["todo"];
+
+        /// <summary>The badge as a number in a panel, in <see cref="Palette.Light"/>'s tokens.</summary>
+        public static GuideBadge OnPanel(string state) => OnLight.TryGetValue(state, out var badge) ? badge : OnLight["todo"];
 
         /// <summary>True if the state's sign (tick, cross) is part of the picture, so no text goes on top.</summary>
         public static bool Drawn(string state) => state is "done" or "missed";

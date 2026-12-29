@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Light gray panels in the Godot game (T-453)
+
+- T-453: all panels are light gray with dark text, with the same colours as the Unity desktop game (T-447): task panel, status, messages, prompt, question, inventory, summary,
+  report, pause and start screen, on the desktop and in a headset. A state is a filled tag with its symbol and word, the current step is marked in yellow, the focus is a thick dark
+  frame. The SCADA diagram and the camera's picture stay dark in a light frame. A test measures the contrast of every colour.
+
+**Claude Code usage:** usage line follows.
+
 ### Weather and a free choice of the station in the Godot game (T-434, T-442)
 
 - T-434: each weather can be seen: milky haze, heavy rain with splashes and puddles, the dark front of a storm that has passed over wet ground, a hot day with a dusty horizon and dry
