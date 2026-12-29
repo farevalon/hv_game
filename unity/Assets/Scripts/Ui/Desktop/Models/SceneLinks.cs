@@ -96,7 +96,9 @@ namespace HvGame.Game
         {
             // The same line in the pool's axes: the other sign of z.
             Point3 a = SceneAxes.Point(new Point3(from.X, from.Y, from.Z)), b = SceneAxes.Point(new Point3(to.X, to.Y, to.Z));
-            _opaque ??= _run.Site.Opaque().ToList();
+            _opaque ??= _run.Site.Opaque().Concat(_run.Game.Shelter is { } van
+                ? new[] { new Extent(new Point3(van.Box.Min.X, van.Box.Min.Y, van.Box.Min.Z), new Point3(van.Box.Max.X, van.Box.Max.Y, van.Box.Max.Z)) }
+                : Array.Empty<Extent>()).ToList();
             return _opaque.Any(box => Between(box, a, b))
                 || _run.Stations.Where((_, i) => i != own).Any(s => s.Obstacles().Values.Any(box => Between(box, a, b)));
         }

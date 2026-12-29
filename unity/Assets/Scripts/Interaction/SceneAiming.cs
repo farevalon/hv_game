@@ -1,5 +1,7 @@
 #nullable enable
 
+using System.Collections.Generic;
+using System.Linq;
 using HvGame.SceneData;
 
 namespace HvGame.Game
@@ -13,6 +15,10 @@ namespace HvGame.Game
         /// </summary>
         public static AimCandidate Of(SceneBody body, int? station)
         {
+            if (body.IsShelter)
+            {
+                return new AimCandidate(AimKind.Shelter);
+            }
             if (body.BallTarget != null)
             {
                 return new AimCandidate(AimKind.Target, station, body.BallTarget);
@@ -26,6 +32,12 @@ namespace HvGame.Game
                 _ => new AimCandidate(AimKind.Ignore, station), // the ground: the ray passes it
             };
         }
+
+        /// <summary>Every body of a run with its candidate.</summary>
+        public static IEnumerable<(SceneBody Body, AimCandidate What)> All(SceneRun run) =>
+            SceneBody.Of(run.Site).Select(b => (b, Of(b, null)))
+                .Concat(run.Stations.SelectMany((s, i) => SceneBody.Of(s).Select(b => (b, Of(b, i)))))
+                .Concat(run.Game.Shelter is { } van ? new[] { SceneBody.Of(van) }.Select(b => (b, Of(b, null))) : Enumerable.Empty<(SceneBody, AimCandidate)>());
 
         private static AimKind SiteKind(ScenePart? part) => part switch
         {

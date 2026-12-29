@@ -39,14 +39,16 @@ namespace HvGame.UnityUi.Tests
                 var scene = plan.Scene!;
                 _mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { X = plan.Spawn.X, Z = plan.Spawn.Z, Obstacles = scene.Obstacles() };
                 _yaw = plan.Axes.Heading(plan.Spawn.Yaw);
-                _bodies = SceneBody.Of(scene.Site).Select(b => (b, SceneAiming.Of(b, null)))
-                    .Concat(scene.Stations.SelectMany((s, i) => SceneBody.Of(s).Select(b => (b, SceneAiming.Of(b, i))))).ToList();
+                _bodies = SceneAiming.All(scene).ToList();
                 plan.Game.Emitted += OnEvent;
             }
 
             public List<string> Lines { get; } = new();
 
             public List<string> Shots { get; } = new();
+
+            /// <summary>Looks at the run at each picture.</summary>
+            public Action<string, UiFlow>? Seen { get; init; }
 
             /// <summary>The aim ray meets nothing.</summary>
             public bool Blind { get; init; }
@@ -162,6 +164,11 @@ namespace HvGame.UnityUi.Tests
             public async Task<bool> Aim(string target)
             {
                 var game = _plan.Game;
+                if (target == HvGame.Rules.Game.ShelterTarget)
+                {
+                    return await LookAtOne(b => b.What.Kind == AimKind.Shelter,
+                        aimed => game.ActionFor(Aiming.HitFor(game, aimed), _mover.X, _mover.Z).Kind == "shelter");
+                }
                 return await LookAtOne(b => b.What.Station == game.CaseIndex && Aiming.TargetOf(game, b.What) == target,
                     aimed => game.ActionFor(Aiming.HitFor(game, aimed), _mover.X, _mover.Z).Kind == "step");
             }
@@ -187,6 +194,10 @@ namespace HvGame.UnityUi.Tests
             public Task Shot(string name)
             {
                 Shots.Add(name);
+                if (_flow != null)
+                {
+                    Seen?.Invoke(name, _flow);
+                }
                 return Task.CompletedTask;
             }
 
@@ -235,12 +246,12 @@ namespace HvGame.UnityUi.Tests
         }
 
         private static PureDriver Driver(long seed, string? release, bool blind = false, bool stuck = false,
-            string? weather = null, bool freeOrder = false)
+            string? weather = null, bool freeOrder = false, Action<string, UiFlow>? seen = null)
         {
             var pool = RepoData.Pool;
             var (cases, emergency) = Selection.SelectRun(pool, seed, release);
             return new PureDriver(RunPlan.For(pool, cases, emergency, seed, Scene.Value,
-                weather == null ? null : RunChoice.Settled(Selection.RunWeather(pool, seed, weather)), freeOrder), $"seed {seed}") { Blind = blind, ContinueIsStuck = stuck };
+                weather == null ? null : Selection.RunWeather(pool, seed, weather), freeOrder), $"seed {seed}") { Blind = blind, ContinueIsStuck = stuck, Seen = seen };
         }
 
         /// <summary>The seeds of the whole pool's traces: between them every case and every emergency.</summary>
@@ -292,6 +303,8 @@ namespace HvGame.UnityUi.Tests
             var shots = new[] { "01-start", "02-walk", "03-station", "03a-question", "03b-inventory", "04-summary", "05-emergency", "06-scada", "99-report" };
             Assert.That(driver.Shots, Is.SupersetOf(shots).And.Unique, lines);
             Assert.That(report.Weather, Is.EqualTo(weather));
+            Assert.That(bot.Sheltered, Is.EqualTo(weather == "thunderstorm"), lines);
+            Assert.That(lines, Does.Not.Contain("not reached on foot"));
             Assert.That(game.WeatherAsked, Has.Count.EqualTo(game.WeatherQuestions), "every question of the weather was asked and answered");
             if (freeOrder)
             {
@@ -300,6 +313,60 @@ namespace HvGame.UnityUi.Tests
                 Assert.That(played, Is.EqualTo(regular.Take(1).Concat(regular.Skip(1).Reverse())), "the report has the stations as played");
                 Assert.That(driver.Shots, Has.Member("08-free-choice"));
             }
+        }
+
+        /// <summary>Line, beacon, marker, panel, header and pause screen lead to the van, in both orders and without Guide me (T-450).</summary>
+        [Test]
+        public void EveryCueLeadsToTheVan([Values] bool free)
+        {
+            var driver = Driver(42, "v2.0", weather: "thunderstorm", freeOrder: free, seen: (name, flow) =>
+            {
+                var game = flow.Game;
+                if (name == "09-storm")
+                {
+                    ToTheVan(flow);
+                }
+                else if (name == "11-in-the-van")
+                {
+                    Assert.That((flow.Dialog, flow.StormMark), Is.EqualTo((Dialog.Question, (GuideLabel?)null)));
+                }
+                else if (name == "12-after-the-storm")
+                {
+                    Assert.That(WeatherView.Of(game)!.Label, Is.EqualTo("After a thunderstorm"));
+                    Assert.That(RunChoice.Conditions(game), Does.StartWith("Weather: After a thunderstorm"));
+                    Assert.That(flow.TaskPanelNow().Storm, Is.False);
+                }
+            });
+            new PlaythroughBot().Play(driver).GetAwaiter().GetResult();
+            Assert.That(driver.Shots, Is.SupersetOf(new[] { "09-storm", "10-van", "11-in-the-van", "12-after-the-storm" }));
+        }
+
+        private static void ToTheVan(UiFlow flow)
+        {
+            var game = flow.Game;
+            var goal = game.StormGoal!;
+            Assert.That(RouteCues.Beacon(game, 5, -5), Is.EqualTo((goal.X, 0.03, goal.Z)));
+            Assert.That(RouteCues.Beacon(game, goal.X, goal.Z), Is.Null, "there");
+            Assert.That(RouteCues.Cone(game, 5, -5, 0), Is.Null);
+            Assert.That((flow.StormMark!.Text, flow.StormMark.State), Is.EqualTo(("!", "current")));
+            Assert.That(RouteCues.ShelterSpot(game.Shelter!).Y, Is.GreaterThan(game.Shelter!.Box.Max.Y + 0.5));
+            var legs = RouteCues.StormLine(goal);
+            Assert.That((RouteCues.LineWidthM, RouteCues.LineLiftM), Is.EqualTo((SiteDimensions.RouteWidthM, SiteDimensions.RouteLiftM)));
+            Assert.That(legs, Has.Count.InRange(1, goal.Path.Count - 1));
+            Assert.That(legs.Sum(l => l.LengthM), Is.GreaterThan(3));
+            Assert.That(legs.Select(l => l.Y), Is.All.LessThan(0.02));
+
+            var panel = flow.TaskPanelNow(new FloorPoint(5, -5));
+            Assert.That((panel.Storm, panel.Alarm, panel.Emergency, panel.Choosing), Is.EqualTo((true, true, false, false)));
+            Assert.That((panel.Progress, panel.Title, panel.Now), Is.EqualTo((TaskPanelView.StormHeading, "Closed van", goal.Text)));
+            Assert.That(panel.Steps, Is.Empty);
+            var hud = HudModel.Of(game, null, "seed 42");
+            Assert.That((hud.Header, hud.Storm, hud.Step), Is.EqualTo((HudModel.StormHeader, true, $"▶ {goal.Text}")));
+            Assert.That(flow.PauseNow.Title, Is.EqualTo(goal.Text));
+
+            var hit = Aiming.HitFor(game, new AimCandidate(AimKind.Shelter));
+            var aim = Aiming.PromptAction(game, hit, goal.X, goal.Z);
+            Assert.That((aim.Prompt, Aiming.Emphasised(aim)), Is.EqualTo(($"E: get into the {goal.Label}", true)));
         }
 
         /// <summary>Without an aim the run still ends, and says how often it had no aim.</summary>

@@ -290,6 +290,10 @@ namespace HvGame.Game
             public Task<bool> Aim(string target)
             {
                 var game = Runner.Game!;
+                if (target == HvGame.Rules.Game.ShelterTarget)
+                {
+                    return LookAtOne(m => m.What.Kind == AimKind.Shelter, () => game.ActionFor(Crosshair.AimedHit, Player.FeetX, Player.FeetZ).Kind == "shelter");
+                }
                 return LookAtOne(m => m.What.Station == game.CaseIndex && Aiming.TargetOf(game, m.What) == target,
                     () => game.ActionFor(Crosshair.AimedHit, Player.FeetX, Player.FeetZ).Kind == "step");
             }

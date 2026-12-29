@@ -154,6 +154,9 @@ namespace HvGame.Game
         /// <summary>Steps done in all.</summary>
         public int Steps { get; private set; }
 
+        /// <summary>The player has waited in the closed van while a thunderstorm passed (T-450).</summary>
+        public bool Sheltered { get; private set; }
+
         /// <summary>Plays the run to its report and returns it; throws <see cref="PlaythroughFailed"/> when it is stuck.</summary>
         public async Task<Report> Play(IPlayDriver driver)
         {
@@ -201,6 +204,10 @@ namespace HvGame.Game
                 if (_flow.Dialog == Dialog.Summary)
                 {
                     await ContinueSummary();
+                }
+                else if (_game.StormGoal is { } door && _flow.Dialog == Dialog.None)
+                {
+                    await WaitInVan(door);
                 }
                 else if (!_game.Started && !_game.Paused && _flow.Dialog == Dialog.None)
                 {
@@ -259,6 +266,50 @@ namespace HvGame.Game
             Require(_game.CaseIndex == index, $"E started {_game.Kase?.Id} instead of {_game.Cases[index].Id}");
             Face(station);
             _d.Log($"[Play] chose station {_game.StationNumber(index)} ({_game.Kase!.Id})");
+        }
+
+        /// <summary>
+        /// The thunderstorm (T-450): along the yellow line to the van with W held, E at its door, the question by its key, and out again half
+        /// an hour later.
+        /// </summary>
+        private async Task WaitInVan(StormGoal door)
+        {
+            _d.Log($"[Play] thunderstorm: {door.Path.Count - 1} legs to the {door.Label}");
+            await _d.Frames(FramesOf(1));
+            await _d.Shot("09-storm");
+            var (at, walked) = (_d.Feet, 0.0);
+            foreach (var point in door.Path)
+            {
+                await Walk(point, 15, stopAtStation: false);
+                var now = _d.Feet;
+                walked += Math.Sqrt((now.X - at.X) * (now.X - at.X) + (now.Z - at.Z) * (now.Z - at.Z));
+                at = now;
+            }
+            _d.Log(Inv($"[Play] walked {walked:0.0} m through the storm to ({at.X:0.00}, {at.Z:0.00})"));
+            if (!_game.AtShelter(at.X, at.Z))
+            {
+                Teleport(door.X, door.Z, $"the {door.Label} not reached on foot");
+            }
+            Require(_game.StormPhase == "near", $"the storm is over before the {door.Label} (phase {_game.StormPhase})");
+            if (!await _d.Aim(RulesGame.ShelterTarget))
+            {
+                AimFallbacks++;
+                _d.Log($"[Play] aim fallback: the aim ray found no {door.Label}; E beside it means it too");
+            }
+            await _d.Shot("10-van");
+            await _d.Press(PlayKey.Interact);
+            await Until(() => _flow.Dialog == Dialog.Question, 1, $"E did not open the question in the {door.Label}");
+            await _d.Frames(FramesOf(2)); // the fade
+            await _d.Shot("11-in-the-van");
+            var answer = _game.StormQuestion!.Answer + 1;
+            await _d.Press(Digit(answer));
+            await Until(() => _flow.Question?.Answered == true, 1, $"key {answer} did not answer in the {door.Label}");
+            await _d.Click(PlayButton.ContinueQuestion);
+            await Until(() => _game.StormPhase == "passed" && _flow.Dialog != Dialog.Question, 1, "the storm did not pass after the answer");
+            await _d.Frames(FramesOf(4)); // half an hour later
+            await _d.Shot("12-after-the-storm");
+            Sheltered = true;
+            _d.Log($"[Play] thunderstorm: waited in the {door.Label}, key {answer}, Continue");
         }
 
         private async Task PlayStep()

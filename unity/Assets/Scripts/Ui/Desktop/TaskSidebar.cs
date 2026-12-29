@@ -85,10 +85,10 @@ namespace HvGame.Game
 
         private void Redraw(TaskPanelView view)
         {
-            var accent = view.Emergency ? "zone-live" : "accent-current";
+            var accent = view.Alarm ? "zone-live" : "accent-current";
             Dt.Edge(_card, accent);
             Dt.Show(_card, view.Now.Length > 0);
-            Dt.Set(_progress, view.Emergency ? $"⚠ {view.Progress}" : view.Progress, view.Emergency ? "now--emergency" : "now--task");
+            Dt.Set(_progress, view.Alarm ? $"⚠ {view.Progress}" : view.Progress, view.Alarm ? "now--emergency" : "now--task");
             Dt.Set(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
             Dt.Set(_now, view.Now);
             Dt.Set(_needs, view.NeedsBesideHint);

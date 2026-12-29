@@ -44,7 +44,7 @@ namespace HvGame.Game
         public void Show(HudModel m)
         {
             Dt.Set(_header, m.Header);
-            Dt.Style(_header, m.Emergency ? "now--emergency" : null);
+            Dt.Style(_header, m.Emergency || m.Storm ? "now--emergency" : null);
             Dt.Set(_score, $"{m.Score}   {m.Hearts}");
             var zone = Palette.StyleOf(m.Zone.ClassName);
             Dt.Fill(_meter, zone.Fill ?? "field");

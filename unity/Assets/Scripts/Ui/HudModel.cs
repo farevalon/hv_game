@@ -193,6 +193,12 @@ namespace HvGame.Game
         /// <summary>The held tool's name, or "HAND EMPTY (1-9 / wheel / Q)".</summary>
         public string HandBottom { get; }
 
+        /// <summary>The header while a thunderstorm stops the work (T-450).</summary>
+        public const string StormHeader = "⚠ THUNDERSTORM";
+
+        /// <summary>True while the player must go to the closed van.</summary>
+        public bool Storm => Header == StormHeader;
+
         /// <summary>The tool bar.</summary>
         public ToolBarView Tools { get; }
 
@@ -216,7 +222,7 @@ namespace HvGame.Game
             var current = panel.Current;
             var step = current != null && current.StepIndex < current.Steps.Count
                 ? $"▶ {current.Steps[current.StepIndex].Text}"
-                : "";
+                : panel.Storm?.Goal is { } shelter ? $"▶ {shelter.Text}" : "";
             var nearest = update?.Nearest;
             var zone = HudFormat.ZoneOf(nearest?.Zone);
             if (accidents && (game.Dying || game.GameOver))
@@ -230,7 +236,7 @@ namespace HvGame.Game
             var heldSlot = held == null ? 0 : slots.ToList().IndexOf(held) + 1;
             var (handTop, handBottom) = HudFormat.HandLines(held == null ? null : Label(held), heldSlot);
             return new HudModel(
-                progress.Emergency ? "⚠ EMERGENCY" : !game.Started && !game.Finished ? "Choose a station" : $"Station {progress.Number} of {progress.Total}",
+                progress.Emergency ? "⚠ EMERGENCY" : panel.Storm?.Goal != null ? StormHeader : !game.Started && !game.Finished ? "Choose a station" : $"Station {progress.Number} of {progress.Total}",
                 progress.Emergency,
                 $"Score {panel.Score}",
                 HudFormat.Hearts(panel.Lives, panel.MaxLives),

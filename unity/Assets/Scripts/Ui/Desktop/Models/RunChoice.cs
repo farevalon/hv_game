@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HvGame.Rules;
-using Newtonsoft.Json.Linq;
 using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.Game
@@ -31,21 +30,6 @@ namespace HvGame.Game
         public static IReadOnlyList<(string Id, string Text)> Weathers(Pool pool) =>
             pool.Weather.Select(w => (w.Id, w.Label)).Prepend(("", "Random")).ToList();
 
-        /// <summary>
-        /// A thunderstorm that has already passed: until the world has the van and the storm's sky and rain (T-450), nobody could take shelter.
-        /// </summary>
-        public static Weather? Settled(Weather? weather)
-        {
-            if (weather?.Storm == null)
-            {
-                return weather;
-            }
-            var data = JObject.FromObject(weather);
-            data["label"] = weather.Storm.PassedLabel;
-            data.Remove("storm");
-            return data.ToObject<Weather>();
-        }
-
         /// <summary>The weather of a run; <paramref name="id"/> "" or null: the one <paramref name="seed"/> draws.</summary>
         /// <exception cref="ArgumentException">The pool has no such weather.</exception>
         public static Weather WeatherFor(Pool pool, long seed, string? id)
@@ -70,7 +54,7 @@ namespace HvGame.Game
         /// <summary>The run's weather and, in free choice, that the player chose the order, as one line for the report ("" for neither).</summary>
         public static string Conditions(RulesGame game) => string.Join(" · ", new[]
         {
-            game.Weather is { } weather ? WeatherView.HeadingOf(weather.Label) : "", game.FreeOrder ? StartModel.FreeLabel : "",
+            game.Weather != null ? WeatherView.HeadingOf(game.WeatherLabel) : "", game.FreeOrder ? StartModel.FreeLabel : "",
         }.Where(t => t.Length > 0));
     }
 
@@ -130,6 +114,6 @@ namespace HvGame.Game
 
         /// <summary>The weather of <paramref name="game"/> now, or null.</summary>
         public static WeatherView? Of(RulesGame game) =>
-            game.Weather is { } weather ? new WeatherView(weather.Label, game.WeatherAdvice, game.WeatherStopped) : null;
+            game.Weather != null ? new WeatherView(game.WeatherLabel, game.WeatherAdvice, game.WeatherStopped) : null;
     }
 }

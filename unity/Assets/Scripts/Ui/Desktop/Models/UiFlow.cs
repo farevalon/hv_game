@@ -170,6 +170,9 @@ namespace HvGame.Game
         public IReadOnlyList<GuideLabel> GuideMarks =>
             Guide && !_game.Finished ? GuideLabels : Array.Empty<GuideLabel>();
 
+        /// <summary>The "!" over the van while a thunderstorm stops the work (T-450), with and without Guide me; else null.</summary>
+        public GuideLabel? StormMark => _game.StormGoal == null ? null : TaskPanel.Model(_game).Storm?.Guide;
+
         /// <summary>The SCADA view now.</summary>
         public ScadaView ScadaNow => ScadaView.Of(Scada.Model(_game), !_game.Started);
 
