@@ -223,6 +223,33 @@ namespace HvGame.UnityUi.Tests
             Assert.That(differences.Select(l => l.Text), Has.Member("No joint in view").And.None.Contains("°C"));
         }
 
+        /// <summary>T-445: the picture of the whole site names no temperature, and the joints lie in it with the colours of their own scale.</summary>
+        [Test]
+        public void ThePictureOfTheSiteNamesNoTemperatureAndHoldsTheJoints()
+        {
+            var none = Thermal.ViewfinderViewFor(new List<ViewfinderSpot>(), 20, false);
+            foreach (var veiled in new[] { false, true })
+            {
+                var lines = ViewfinderModel.SiteLines(none, veiled).Select(l => l.Text).ToList();
+                Assert.That(lines, Does.Contain("Shows heat, not voltage"));
+                Assert.That(lines.Contains("Heavy rain: no clear picture"), Is.EqualTo(veiled));
+                Assert.That(string.Join(" ", lines).Any(char.IsDigit), Is.False);
+            }
+            Assert.That((ViewfinderModel.OwnScale(none), ViewfinderModel.ShowsJoint(none)), Is.EqualTo((((double, double)?)null, false)));
+            var joint = Thermal.ViewfinderViewFor(new List<ViewfinderSpot> { new ViewfinderSpot("L2", 0.5, 0.5, 0.05, 95) }, 20, false);
+            Assert.That(ViewfinderModel.OwnScale(joint), Is.EqualTo((joint.MinC - 20, joint.MaxC - 20)));
+            var (w, h) = ViewfinderModel.Cells;
+            var (over, map) = (ViewfinderModel.Joints(joint), ViewfinderModel.HeatMap(joint));
+            var middle = h / 2 * w + w / 2;
+            Assert.That(over[middle * 4 + 3], Is.EqualTo(255));
+            Assert.That(over.Skip(middle * 4).Take(3), Is.EqualTo(map.Skip(middle * 3).Take(3)), "the reading's colour is the old one");
+            Assert.That(over[3], Is.Zero, "the corner shows the site");
+            // A camera with this field of view sees just the image that the joints are projected into.
+            var fov = ViewfinderModel.HeatFovDeg(70, 16.0 / 9) * Math.PI / 360;
+            Assert.That(ViewfinderModel.Project((0, 1.65 + Math.Tan(fov) * 5, 5), Straight)!.Value.V, Is.Zero.Within(1e-9));
+            Assert.That(ViewfinderModel.Project((Math.Tan(fov) * Thermal.ViewfinderAspect * 5, 1.65, 5), Straight)!.Value.U, Is.EqualTo(1).Within(1e-9));
+        }
+
         [Test]
         public void InHeatAndSnowTheViewfinderGivesOnlyTheDifference()
         {

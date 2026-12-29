@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HvGame.Rules;
+using HvGame.SceneData;
 using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.Game
@@ -32,9 +33,11 @@ namespace HvGame.Game
     /// <summary>What the camera sees at a station.</summary>
     public sealed class ThermalSource
     {
-        /// <summary>Create it.</summary>
-        public ThermalSource(double ambientCelsius, IReadOnlyList<ThermalJoint> joints, bool saved)
+        /// <summary>Create it; <paramref name="covers"/>: something solid stands between the camera (first) and a joint, which then has no reading.</summary>
+        public ThermalSource(double ambientCelsius, IReadOnlyList<ThermalJoint> joints, bool saved,
+            Func<(double X, double Y, double Z), (double X, double Y, double Z), bool>? covers = null)
         {
+            Covers = covers ?? ((_, _) => false);
             AmbientCelsius = ambientCelsius;
             Joints = joints;
             Saved = saved;
@@ -45,6 +48,9 @@ namespace HvGame.Game
 
         /// <summary>The joints.</summary>
         public IReadOnlyList<ThermalJoint> Joints { get; }
+
+        /// <summary>Something solid stands between the first place and the second.</summary>
+        public Func<(double X, double Y, double Z), (double X, double Y, double Z), bool> Covers { get; }
 
         /// <summary>The scan is done: the reading is stored.</summary>
         public bool Saved { get; }
@@ -150,6 +156,13 @@ namespace HvGame.Game
         private static readonly byte[][] Iron =
             Enumerable.Range(0, 256).Select(i => Thermal.IronColour(i / 255.0).Select(c => (byte)c).ToArray()).ToArray();
 
+        /// <summary>
+        /// Rain falls that infrared does not get through (docs/safety-basis.md, "Weather and thermography"): the camera gives no reading of
+        /// a joint until the rain has stopped here (the pool's question at C12) or the storm has passed.
+        /// </summary>
+        public static bool Rains(RulesGame game) =>
+            game.Weather is { } weather && !game.WeatherStopped && (HeatWeather.Of(weather.Id).Veil || game.StormActive);
+
         /// <summary>What the viewfinder shows from <paramref name="camera"/>, or null unless the camera is in hand.</summary>
         public static ViewfinderView? Of(RulesGame game, IEnumerable<ThermalSource> stations, ViewfinderCamera camera)
         {
@@ -160,11 +173,12 @@ namespace HvGame.Game
             var thermal = stations.ToList();
             var spots = new List<ViewfinderSpot>();
             ThermalSource? source = null;
+            var rains = Rains(game);
             foreach (var station in thermal)
             {
                 foreach (var spot in station.Joints)
                 {
-                    if (Project(spot.At, camera) is { } at)
+                    if (!rains && Project(spot.At, camera) is { } at && !station.Covers(camera.Eye, spot.At))
                     {
                         spots.Add(new ViewfinderSpot(spot.Label, at.U, at.V, Thermal.ViewfinderSpotRadius(at.Distance), spot.Celsius));
                         source = station;
@@ -209,6 +223,67 @@ namespace HvGame.Game
                 }
             }
             return rgb;
+        }
+
+        /// <summary>
+        /// The measured joints alone as RGBA bytes, <see cref="Cells"/> pixels: clear where they warm the picture by nothing, opaque from
+        /// <see cref="JointK"/> kelvin on. It lies over the picture of the whole site, which then has the same scale (<see cref="OwnScale"/>).
+        /// </summary>
+        public static byte[] Joints(ViewfinderView view)
+        {
+            var (w, h) = Cells;
+            var rgba = new byte[w * h * 4];
+            var none = Thermal.ViewfinderViewFor(new List<ViewfinderSpot>(), view.AmbientC, false);
+            for (var y = 0; y < h; y++)
+            {
+                for (var x = 0; x < w; x++)
+                {
+                    var (u, v) = ((x + 0.5) * Cell / ImageWidth, (y + 0.5) * Cell / Height);
+                    var c = Thermal.ViewfinderTemperature(u, v, view);
+                    var i = (y * w + x) * 4;
+                    ColourAt((c - view.MinC) / (view.MaxC - view.MinC)).CopyTo(rgba, i);
+                    rgba[i + 3] = (byte)Math.Round(255 * Math.Clamp((c - Thermal.ViewfinderTemperature(u, v, none)) / JointK, 0, 1));
+                }
+            }
+            return rgba;
+        }
+
+        /// <summary>From this rise on a measured joint covers the picture behind it, K.</summary>
+        public const double JointK = 4;
+
+        /// <summary>A measured joint is in the image.</summary>
+        public static bool ShowsJoint(ViewfinderView view) => view.Spots.Any(s => s.U >= 0 && s.U <= 1 && s.V >= 0 && s.V <= 1);
+
+        /// <summary>The ends of the station's own even scale over its air temperature, K, while a measured joint is in the image; else null.</summary>
+        public static (double From, double To)? OwnScale(ViewfinderView view) =>
+            ShowsJoint(view) ? (view.MinC - view.AmbientC, view.MaxC - view.AmbientC) : null;
+
+        /// <summary>The vertical field of view, degrees, of a camera that sees just the image of <see cref="Project"/>.</summary>
+        public static double HeatFovDeg(double fovDeg, double aspect) =>
+            Math.Atan(Math.Tan(fovDeg * Math.PI / 360) * Thermal.ViewfinderCrop * aspect / Thermal.ViewfinderAspect) * 360 / Math.PI;
+
+        /// <summary>
+        /// The texts over the picture of the whole site (T-444): no temperature, no hottest place, and what such a picture cannot show;
+        /// <paramref name="veiled"/>: the falling rain hides everything, so there is no reading and nothing to point at.
+        /// </summary>
+        public static IReadOnlyList<ViewfinderLine> SiteLines(ViewfinderView view, bool veiled)
+        {
+            var lines = new List<ViewfinderLine> { new ViewfinderLine("Shows heat, not voltage", 10, 28, 20, false, "text") };
+            if (veiled)
+            {
+                lines.Add(new ViewfinderLine("Heavy rain: no clear picture", 10, 54, 18, false, "text"));
+            }
+            else
+            {
+                if (view.Saved)
+                {
+                    lines.Add(new ViewfinderLine("● Reading saved", 10, 52, 17, false, "accent-current"));
+                }
+                lines.Add(new ViewfinderLine(view.Hint ?? "", 10, Height - 10, 15, false, "text"));
+            }
+            lines.Add(new ViewfinderLine("hot", ImageWidth + 8, 20, 14, false, "text"));
+            lines.Add(new ViewfinderLine("cold", ImageWidth + 8, Height - 12, 14, false, "text"));
+            return lines;
         }
 
         /// <summary>The iron palette at <paramref name="x"/> (0 to 1, clamped) as RGB bytes.</summary>

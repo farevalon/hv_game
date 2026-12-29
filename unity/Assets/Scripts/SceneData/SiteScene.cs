@@ -29,6 +29,10 @@ namespace HvGame.SceneData
         public Dictionary<string, Extent> Obstacles() =>
             Parts.Where(p => p.Source.Obstacle).ToDictionary(p => p.Id, p => p.Body()!.Bounds());
 
+        /// <summary>The solid parts that hide what is behind them: not the fence, whose mesh lets the view through.</summary>
+        public IEnumerable<Extent> Opaque() => Parts
+            .Where(p => p.Source is SceneSitePart { Kind: SceneSitePartKind.Structure }).Select(p => p.Body()!.Bounds());
+
         /// <summary>The always live parts of the background for the rules' <c>Game</c>.</summary>
         public List<LivePart> BackgroundLive() => _site.Live.Select(l => new LivePart
         {

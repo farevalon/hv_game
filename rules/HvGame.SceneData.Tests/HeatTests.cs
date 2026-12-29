@@ -164,6 +164,16 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>What hides a joint from the camera (<c>SceneLinks.Covers</c>) is what hides it in version 3.</summary>
+        [Test]
+        public void TheSameSolidPartsHideWhatIsBehindThem()
+        {
+            var theirs = Three.SitePlan.For(GamePool.Layout, GamePool.Layout.Slots).Opaque().Select(b => new[] { b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z }).ToList();
+            var ours = new SiteScene(Scene).Opaque().Select(Numbers).ToList();
+            Assert.That(ours, Has.Count.EqualTo(theirs.Count));
+            Assert.That(ours.All(o => theirs.Any(t => Same(o, t))), Is.True);
+        }
+
         [Test]
         public void TheWeatherIsInTheMeshes()
         {
