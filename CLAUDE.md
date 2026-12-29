@@ -162,7 +162,8 @@ Two halves joined by one JSON file:
   panels. `DesktopUi` (one panel, `GamePanelRegistry.Desktop`) shows what `Models/UiFlow` decides; `Models/` is free of UnityEngine and tested by
   `rules/HvGame.UnityUi.Tests`; `Palette` and `Pictograms` equal Godot's (`tests/test_unity_desktop_ui.py`). Styles are `dt-*` classes in `UI/Desktop/Desktop.uss`,
   colours as token classes. World places come only from `IDesktopWorld` in Unity's axes (`SceneWorld` over the pure `SceneLinks`; it draws the kiosk screen, the lit lamp
-  lens and C06's picture). Settings: `DesktopSettings.Current` (PlayerPrefs), graphics through `GraphicsChoice.Target`, `CursorLock.Free` reads the remote desktop
+  lens and C06's picture). Settings: `DesktopSettings.Current` (PlayerPrefs), graphics through `GraphicsChoice.Target`
+  (`DesktopDisplay` is the renderer's side; `PictureScale`, `PlayStats` and `FrameTimes` equal Godot's, change both; `MaterialWarmUp`; `--benchmark`, `--quality=`), `CursorLock.Free` reads the remote desktop
   setting (never set it), `UiFlow.WatchPlay` opens the pause screen when play stops by itself, `AlarmBlink` and `ViolationFlash` depend on each other (at most 3 flashes a second),
   `Player/HeldMove`: a direction held through a dialog or a respawn must be let go once. `Scripts/Scene/SceneEffects` (T-417) runs what moves or
   glows by itself: `CasualtyView`, `FireView`, `FallView`, `EmergencyView`; `LandView` draws the land. For the eye only: no rules, no colliders. The pure maths is in
