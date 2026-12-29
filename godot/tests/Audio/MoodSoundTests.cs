@@ -28,6 +28,10 @@ public class MoodSoundTests
         Assert.Multiple(() =>
         {
             Assert.That(clips.Select(Loud), Is.All.EqualTo(MoodSounds.Loudest).Within(3e-4));
+            const double beep = 0.031; // the quietest warning, see WeatherAmbience.RainLevel
+            var withRain = Math.Sqrt(MoodSounds.Loudest * MoodSounds.Loudest + WeatherAmbience.RainLevel * WeatherAmbience.RainLevel);
+            Assert.That(20 * Math.Log10(beep / withRain), Is.GreaterThan(4), "voice and steady rain together stay below it");
+            Assert.That(MoodSounds.Loudest, Is.GreaterThan(WeatherAmbience.RainLevel), "and he is heard in the rain");
             Assert.That(clips.Max(Loud), Is.LessThan(warnings.Min(Loud) / 2), "6 dB");
             Assert.That(clips.Max(SoundSynth.Peak), Is.LessThan(warnings.Min(SoundSynth.Peak)));
             Assert.That(clips.All(c => Math.Abs(c[0]) < 1e-4 && Math.Abs(c[^1]) < 1e-4), "no click at the ends");

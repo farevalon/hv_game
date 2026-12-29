@@ -45,7 +45,7 @@ namespace HvGame.GodotTests
                 var before = body.Gesture;
                 var hush = calm.Now(x, z, driver.Flow.BlocksPlay, dt);
                 voice.Tick(dt, hush);
-                body.Tick(dt, hush, 0, game.Held == null);
+                body.Tick(dt, hush, false, 0, game.Held == null);
                 var why = driver.Flow.BlocksPlay ? "dialog" : game.InEmergency ? game.Kase!.Id : game.StormActive ? "storm" : game.Kase?.Id == "C10" ? "C10"
                     : game.VerdictAt(x, z) != Verdict.Ok ? "zone" : game.NearestFire(x, z) is { Distance: < 2 } ? "fire" : game.Dying ? "dying" : null;
                 if (why != null)
@@ -182,6 +182,33 @@ namespace HvGame.GodotTests
                 voice.Tick(0, Hush.Dialog);
             }
             Assert.That((voice.Playing, voice.Level), Is.EqualTo(((int?)null, 0.0)));
+        }
+
+        [Test]
+        public void TheRunJoinsVoiceAndBody()
+        {
+            var game = RunPlan.ForSeed(TestRuns.Pool, 42, "v2.0", Selection.RunWeather(TestRuns.Pool, 42, "extreme_heat")).Game;
+            using var mood = new MoodRun(game, WorkerMood.Grumpy, new Random(3));
+            var (x, z) = (game.Pool.Layout.Start.X, game.Pool.Layout.Start.Z);
+            var gestures = 0;
+            for (var i = 0; i < 60 * 60 && !mood.Voice.Began; i++)
+            {
+                mood.Speak(x, z, false, 1 / 60.0);
+                mood.Move(x, z, false, 1 / 60.0, false, null, false, true); // he stands, his hands are full
+            }
+            Assert.That(mood.Voice.Playing, Is.Not.Null);
+            for (var i = 0; i < 60; i++)
+            {
+                mood.Move(x, z, false, 1 / 60.0, false, null, true, true);
+                gestures += mood.Body.Gesture is MoodGesture.ShakeHead or MoodGesture.Dismiss ? 1 : 0;
+            }
+            Assert.That(gestures, Is.GreaterThan(0), "head or hand go with the mumbling");
+            for (var i = 0; i < 6; i++) // a dialog: silent within a tenth of a second
+            {
+                mood.Speak(x, z, true, 1 / 60.0);
+                mood.Move(x, z, true, 1 / 60.0, false, null, true, true);
+            }
+            Assert.That(mood.Voice.Playing, Is.Null);
         }
     }
 }

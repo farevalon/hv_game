@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### The worker's mood in the Godot game (T-470)
+
+- T-470: in extreme weather (heavy rain, thunderstorm, extreme heat, snow, volcanic ash) the worker has a mood: quiet, cheerful or grumpy. A cheerful worker hums and walks with a spring, a grumpy one mumbles so
+  that no word can be made out, and shakes his head. In every mood he wipes his forehead and drinks in the heat, rubs his hands in the snow, brushes off the ash and looks up at the rain.
+- He falls silent and stands still near live parts, fire, on a ladder, in an emergency, in the thunderstorm, at the casualty and while a panel is open. In ash he makes no sound at all.
+- New list "Worker's mood" beside the weather on the start screen, saved, random by default. It changes no rule, point, clock or draw. `--mood=<id>` sets it for one start.
+- The sounds are made by code; there are no recordings. Design: `docs/worker-mood.md`.
+
+**Claude Code usage:** usage line follows.
+
 ### Sounds of the weather and steps in the Godot game (T-459, first half)
 
 - T-459: heavy rain is heard, duller under the kiosk's canopy; when it stops for the work, water drips, and at the next station the rain comes back. Snow has a very quiet wind, extreme heat a dry wind and a few

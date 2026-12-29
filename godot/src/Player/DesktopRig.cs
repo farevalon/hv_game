@@ -223,6 +223,10 @@ namespace HvGame.Player
             _worker.Struck = struck >= 0 && _fall is { } fall ? Burning ? BurnLook.Body(struck, fall) : ElectrocutionLook.Body(struck, fall, reduced) : null;
             var (cos, sin) = (Math.Cos(_actions.Yaw), Math.Sin(_actions.Yaw));
             var walks = _actions.Speed > 0.1;
+            var mood = Mood?.Invoke();
+            mood?.Move(_actions.X, _actions.Z, _actions.Paused, delta, walks, _worker.Stride,
+                look.Tool == null && game.Held == null && _worker.Moves.Current == null, !look.Visor && !look.DustMask);
+            _worker.Mood = mood?.Body;
             _worker.Animate(_actions.Speed, delta, moveDt, walks ? dx * cos - dz * sin : 0, walks ? -dx * sin - dz * cos : 0, _swap.Low);
             _view.Animate(_actions.View == ViewMode.First && !game.Dying && !Hidden, _actions.Speed, moveDt, _swap.Low);
         }
@@ -259,7 +263,7 @@ namespace HvGame.Player
             {
                 if (e.Args[1] is CaseResult { Completed: true })
                 {
-                    _worker.Moves.Play(WorkerMove.ThumbsUp);
+                    _worker.Moves.Play(Mood?.Invoke()?.Body.AfterStation ?? WorkerMove.ThumbsUp);
                 }
             });
             game.On("effect", e =>
@@ -282,6 +286,9 @@ namespace HvGame.Player
             var facing = WorkerMoves.AngleTo(_actions.X, _actions.Z, _actions.Yaw, point.X, point.Z);
             _fall = FallPlan.For(_actions.Mover, _actions.Yaw, facing, _actions.Elevation);
         }
+
+        /// <summary>The worker's mood in this run (T-470), or null.</summary>
+        public Func<MoodRun?>? Mood { get; set; }
 
         private (double X, double Z) _stood; // the feet after the last physics frame
 

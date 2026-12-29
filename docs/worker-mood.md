@@ -19,7 +19,7 @@ Scripted runs (pictures, play-throughs, measurements) have no mood unless they n
 | | Quiet | Cheerful | Grumpy |
 |---|---|---|---|
 | Sound | none | hums short tunes | mumbles under his breath |
-| Walk | as always | slightly springy, not on snow or ash | shoulders low in the heat, up in rain and snow, the head forward |
+| Walk | as always | slightly springy, in time with the feet, not on snow or ash; a run is as always | shoulders low in the heat, up in rain and snow, the head forward |
 | After a station | a nod | thumbs up | a nod |
 | After a mistake | nothing | nothing | shakes the head or waves it off |
 | While standing | looks around | the weather's gestures | also shakes the head, or a dismissive wave of the open hand, downwards |
@@ -64,7 +64,7 @@ All are made by code (`godot/src/Audio/Synth`): no recording, no speech program 
   list, with rude words. The first set (`MoodSounds.Mumble`) stays until the maintainer has chosen.
 - **Tunes** (`MoodSounds.cs`, 4, about 2.5 s): written for this game and hummed with closed lips.
 - **How often:** the first after 8 to 18 s of play, then 40 to 75 s of rest, never the same twice in a row.
-- **How loud:** half as loud as the quietest warning tone. They give way to warnings like the weather does. M mutes them, a pause ends them.
+- **How loud:** a little louder than steady rain, half as loud as the quietest warning tone. After a warning the weather only gets quieter, the voice stops. M mutes them, a pause ends them.
 
 ## For Unity and Unreal
 
@@ -73,7 +73,10 @@ These files have no Godot in them and can be taken over with their tests:
 | File | What |
 |---|---|
 | `Ui/Models/WorkerMood.cs` | moods, setting, draw, the weathers |
+| `Player/MoodRun.cs` | ties the parts below to one run |
 | `Player/MoodCalm.cs` | when he is silent |
 | `Audio/Synth/MoodVoice.cs` | when he hums or mumbles |
 | `Audio/Synth/Mumbling.cs`, `Audio/Synth/MoodSounds.cs` | the sounds as samples |
-| `Player/MoodBody.cs` | gestures, posture, the places of the hands, the reach of an arm |
+| `Player/MoodBody.cs` | gestures, posture, the places of the hands and of the bottle, the reach of an arm |
+
+With Godot in them are only `Player/WorkerGestures.cs` (turns the bones), the bottle in `Player/WorkerModel.cs` and the player of the voice in `Audio/AudioDirector.Mood.cs`.

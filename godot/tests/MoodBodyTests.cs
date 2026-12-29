@@ -38,7 +38,7 @@ namespace HvGame.GodotTests
             for (var t = 0.0; t < seconds; t += Dt)
             {
                 var (hush, moved, free) = play?.Invoke(t) ?? (Hush.None, 0, true);
-                body.Tick(Dt, hush, moved, free);
+                body.Tick(Dt, hush, moved > 0, 0, free);
                 if (body.Gesture is { } g && last == null)
                 {
                     seen.Add(g);
@@ -86,12 +86,12 @@ namespace HvGame.GodotTests
             var body = new MoodBody(WorkerMood.Quiet, "extreme_heat", new Random(1));
             while (body.Weight < 1)
             {
-                body.Tick(Dt, Hush.None, 0, true);
+                body.Tick(Dt, Hush.None, false, 0, true);
             }
             var dt = hush == Hush.Dialog ? 0 : Dt; // the time stands still behind a dialog
             for (var t = 0.0; t < MoodBody.BreakS + 0.02; t += Dt / 2)
             {
-                body.Tick(t == 0 ? dt : dt / 2, hush, moved, free);
+                body.Tick(t == 0 ? dt : dt / 2, hush, moved > 0, 0, free);
             }
             Assert.That((body.Gesture, body.Weight), Is.EqualTo(((MoodGesture?)null, 0.0)));
         }
@@ -105,7 +105,7 @@ namespace HvGame.GodotTests
                 body.Mistake();
                 for (var i = 0; i < 30; i++)
                 {
-                    body.Tick(Dt, Hush.None, 0, true);
+                    body.Tick(Dt, Hush.None, false, 0, true);
                 }
                 Assert.That(body.Gesture is MoodGesture.ShakeHead or MoodGesture.Dismiss, Is.EqualTo(mood == WorkerMood.Grumpy));
             }
@@ -119,11 +119,35 @@ namespace HvGame.GodotTests
                 body.Mistake();
                 for (var i = 0; i < 2000; i++)
                 {
-                    body.Tick(Dt, Hush.None, i % 600 < 300 ? 0.03 : 0, true);
+                    body.Tick(Dt, Hush.None, i % 600 < 300, 0.1, true);
                     Assert.That((body.Gesture, body.Shoulders, body.HeadYaw, body.HeadPitch, body.Bounce), Is.EqualTo(((MoodGesture?)null, 0.0, 0.0, 0.0, 0.0)));
                 }
                 Assert.That(body.AfterStation, Is.EqualTo(WorkerMove.ThumbsUp));
             }
+        }
+
+        [Test]
+        public void TheSpringyWalkKeepsTimeWithTheSteps()
+        {
+            var glb = new WorkerGlb();
+            int Bone(string name) => glb.Bones.ToList().FindIndex(b => b.Name == name);
+            var (left, right, chest) = (Bone("Foot.L"), Bone("Foot.R"), Bone("Chest"));
+            var (body, clock) = (new MoodBody(WorkerMood.Cheerful, "extreme_heat", new Random(1)), new HvGame.Audio.StepClock());
+            const double speed = 1.4, seconds = 1.333;
+            var (steps, low, high) = (new List<double>(), new List<double>(), new List<double>());
+            for (var i = 0; i < 480; i++)
+            {
+                var pose = glb.Pose("Walk", (float)(i * Dt * WorkerBlend.WalkTimeScale(speed) % seconds));
+                body.Tick(Dt, Hush.None, true, pose[left].At.Z - pose[right].At.Z, false);
+                if (clock.Tick(Dt, 0, -speed * i * Dt, 0, (pose[left].At.Y, pose[right].At.Y), true, out _))
+                {
+                    steps.Add(body.Bounce);
+                }
+                (pose[chest].At.Y < 1.27f ? low : high).Add(body.Bounce);
+            }
+            Assert.That(steps, Has.Count.GreaterThan(8));
+            Assert.That(steps.Skip(1), Is.All.LessThan(0.75 * MoodBody.BounceM), "on the way down when a foot lands");
+            Assert.That(low.Average(), Is.LessThan(0.3 * high.Average()), "low where the walk is low: it adds to it");
         }
 
         [Test]
@@ -135,7 +159,7 @@ namespace HvGame.GodotTests
                 double bounce = 0;
                 for (var i = 0; i < 300; i++)
                 {
-                    body.Tick(Dt, hush, 0.03, true);
+                    body.Tick(Dt, hush, true, 0.68 * Math.Sin(i * 0.1), true);
                     bounce = Math.Max(bounce, body.Bounce);
                 }
                 return new[] { bounce, body.HeadPitch, body.Shoulders };

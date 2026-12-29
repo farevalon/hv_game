@@ -66,7 +66,7 @@ All panels are **light gray with dark text** (`#D8DADC`, text `#14191F`). Contra
 
 | Screen | Must have |
 |---|---|
-| Start | stations of the run, seed, new random route, release or all cases, **weather as a dropdown (Random first)**, guided or free, view, graphics, 3D resolution, sound, Guide me, Reduce flashing, controls, zone legend; everything important visible at 1280 x 720 |
+| Start | stations of the run, seed, new random route, release or all cases, **weather as a dropdown (Random first)**, the worker's mood as a dropdown beside it (Random first, no explanation), guided or free, view, graphics, 3D resolution, sound, Guide me, Reduce flashing, controls, zone legend; everything important visible at 1280 x 720 |
 | Task panel | current step first and marked yellow, goal, weather advice in one short sentence with the weather named once, route with numbers, "!" for the emergency |
 | Status | station, points, lives, distance meter with zone, clock, tool in hand, seed and weather |
 | Messages, prompt, question | tag with symbol and word; keys drawn as key caps; the explanation after the answer |
@@ -143,6 +143,9 @@ warning, violation, success and click. In the thunderstorm thunder that rolls wi
 normal and haze: none. Very quiet steps in every weather, in time with the feet (gravel, paving, wet, snow, ash, ladder). What warns is at least 6 dB louder than rain, snow, heat and ash, and the storm's wind and rain give way to it, see [Weather](weather.md).
 M mutes everything; a pause silences the weather.
 
+**The worker's mood** (quiet, cheerful, grumpy) shows only in heavy rain, thunderstorm, extreme heat, snow and ash: gestures, humming or unintelligible mumbling, no bubble and no text. He is silent and
+still near danger. It is for the eye and the ear only and never comes from the seed. See [The worker's mood](worker-mood.md).
+
 ## 10. Graphics and speed
 
 | | Low | Medium (default) | High |
@@ -170,6 +173,7 @@ M mutes everything; a pause silences the weather.
 | Screens and sounds | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | All cases playable to the report | ✅ | ✅ | ⬜ T-8 |
 | Six kinds of weather | ✅ T-434, sounds T-459; snow on equipment, shimmer ⬜ T-459 | 🔨 first version runs; heat colour, puddles, rain (T-435) | ⬜ T-14 |
+| The worker's mood | ✅ T-470 | ⬜ | ⬜ |
 | Weather as a dropdown | ✅ | 🔨 T-435 | ⬜ T-14 |
 | Free choice of station | ✅ T-442 | ✅ T-446 | ⬜ T-16 |
 | Light gray panels | ✅ T-453 | ✅ bolder titles to come (T-447) | ⬜ T-19 |

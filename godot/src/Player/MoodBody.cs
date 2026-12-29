@@ -51,13 +51,16 @@ namespace HvGame.Player
         /// <summary>A gesture that is broken off fades in this time; the posture changes slowly, seconds.</summary>
         public const double BreakS = 0.15, PostureS = 0.6;
 
-        /// <summary>The bounce of the cheerful walk, metres, and one step at walking pace, metres.</summary>
-        public const double BounceM = 0.018, StepM = 0.75;
+        /// <summary>
+        /// The bounce of the cheerful walk, metres: the upper body is highest when one foot passes the other and sinks while the foot lands, as in the walk
+        /// itself, until the feet are this far apart. So it stays in time with the drawn steps and with their sound (T-459), and the feet stay on the ground.
+        /// </summary>
+        public const double BounceM = 0.022, StrideM = 0.6;
 
         private readonly Random _random;
         private readonly bool _shows;
         private readonly string? _weather;
-        private double _wait, _stood, _t, _way, _shake, _posturePitch;
+        private double _wait, _stood, _t, _shake, _posturePitch;
         private bool _broken;
         private MoodGesture? _last;
 
@@ -90,7 +93,7 @@ namespace HvGame.Player
         /// <inheritdoc cref="HeadYaw"/>
         public double HeadPitch { get; private set; }
 
-        /// <summary>The bounce of a springy walk, metres.</summary>
+        /// <summary>How far the upper body is up in a springy walk, metres.</summary>
         public double Bounce { get; private set; }
 
         /// <summary>He nods after a finished station in extreme weather unless cheerful; without a mood it is the thumbs-up as always.</summary>
@@ -148,17 +151,16 @@ namespace HvGame.Player
         public void Speaks() => _shake = Math.Max(_shake, _shows && Mood == WorkerMood.Grumpy ? 0.1 : 0);
 
         /// <summary>
-        /// One frame: <paramref name="moved"/> metres walked, <paramref name="free"/>: empty hands and no other animation, <paramref name="falls"/> and
+        /// One frame: <paramref name="walks"/>: he walks or runs; <paramref name="stride"/>: how far one foot is ahead of the other in a walk, metres, else null; <paramref name="free"/>: empty hands and no other animation, <paramref name="falls"/> and
         /// <paramref name="face"/> as in <see cref="Of"/>.
         /// </summary>
-        public void Tick(double dt, Hush hush, double moved, bool free, bool falls = true, bool face = true)
+        public void Tick(double dt, Hush hush, bool walks, double? stride, bool free, bool falls = true, bool face = true)
         {
             if (!_shows)
             {
                 return;
             }
             dt = Math.Max(0, dt);
-            var walks = moved > 1e-4;
             _stood = walks ? 0 : _stood + dt;
             _shake = Math.Max(0, _shake - dt);
             var may = hush == Hush.None && free && !walks;
@@ -167,7 +169,7 @@ namespace HvGame.Player
                 _t += dt;
                 var length = Seconds(running);
                 _broken |= !may;
-                Weight = _broken ? Weight - Math.Max(dt, 1.0 / 120) / BreakS // it also ends behind a dialog, where the time stands still
+                Weight = _broken ? Weight - Math.Max(dt, 1.0 / 120) / BreakS
                     : Math.Min(Math.Min(1, _t / 0.3), (length - _t) / 0.3);
                 if (Weight <= 0)
                 {
@@ -177,7 +179,7 @@ namespace HvGame.Player
             }
             else
             {
-                _wait -= dt;
+                _wait -= hush == Hush.Dialog ? 0 : dt;
                 if (may && dt > 0 && _shake > 0 && _stood >= 0.3)
                 {
                     Begin(_random.Next(2) == 0 ? MoodGesture.Dismiss : MoodGesture.ShakeHead);
@@ -195,7 +197,7 @@ namespace HvGame.Player
                     }
                 }
             }
-            Posture(dt, hush == Hush.None, walks, moved, falls);
+            Posture(dt, hush == Hush.None, walks, stride, falls);
         }
 
         private void Begin(MoodGesture gesture)
@@ -206,7 +208,7 @@ namespace HvGame.Player
         /// <summary>The respawn, the death: as without a mood at once.</summary>
         public void Reset() => (Gesture, Weight, Shoulders, HeadYaw, HeadPitch, Bounce, _posturePitch, _stood) = (null, 0, 0, 0, 0, 0, 0, 0);
 
-        private void Posture(double dt, bool calm, bool walks, double moved, bool falls)
+        private void Posture(double dt, bool calm, bool walks, double? stride, bool falls)
         {
             var cold = falls && (_weather is "heavy_rain" or "snow");
             var slippery = _weather is "snow" or "volcanic_ash";
@@ -216,9 +218,8 @@ namespace HvGame.Player
             // Careful steps on snow and ash: the eyes are on the ground, in every mood.
             var pitch = !calm ? 0 : walks && slippery ? 0.26 : Mood == WorkerMood.Grumpy ? 0.12 : 0;
             _posturePitch += (pitch - _posturePitch) * share;
-            _way += moved;
-            var springs = calm && walks && Mood == WorkerMood.Cheerful && !slippery;
-            var bounce = springs ? BounceM * Math.Abs(Math.Sin(Math.PI * _way / StepM)) : 0;
+            var springs = calm && walks && stride != null && Mood == WorkerMood.Cheerful && !slippery;
+            var bounce = springs ? BounceM * (1 - Smooth(Math.Abs(stride!.Value) / StrideM)) : 0;
             Bounce += (bounce - Bounce) * (1 - Math.Exp(-dt / 0.03));
             (HeadYaw, HeadPitch) = (0, _posturePitch);
             var f = Progress;
@@ -261,6 +262,14 @@ namespace HvGame.Player
 
         /// <inheritdoc cref="Mouth"/>
         public const float BottleM = 0.21f, HeldAtM = 0.13f;
+
+        /// <summary>The bottle, its mouth at the origin and its bottom downwards.</summary>
+        public static readonly IReadOnlyList<ToolPart> BottleParts = new[]
+        {
+            new ToolPart(ToolShape.Cylinder, 0.012, 0.014, 0.022, 0xeeeeee, 0, -0.011, 0), new ToolPart(ToolShape.Cylinder, 0.014, 0.032, 0.03, 0x5aa0c8, 0, -0.036, 0),
+            new ToolPart(ToolShape.Cylinder, 0.033, 0.033, BottleM - 0.055, 0x5aa0c8, 0, -0.051 - (BottleM - 0.055) / 2, 0),
+            new ToolPart(ToolShape.Cylinder, 0.0335, 0.0335, 0.05, 0xeeeeee, 0, -0.17, 0),
+        };
 
         private const float WristToGripM = 0.1f;
 

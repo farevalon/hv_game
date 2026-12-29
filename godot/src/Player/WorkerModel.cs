@@ -25,6 +25,8 @@ namespace HvGame.Player
         private WorkerHold? _raised, _carried;
         private PeopleShade? _shade;
         private WorkerArms? _arms;
+        private WorkerGestures? _gestures;
+        private MeshInstance3D? _bottle;
         private readonly System.Collections.Generic.Dictionary<string, int> _boneIndex = new();
         private WorkerLook? _look, _clothes;
         private Node3D? _hand, _wrist;
@@ -48,6 +50,9 @@ namespace HvGame.Player
 
         /// <summary>The turned legs, breathing and shifting weight.</summary>
         public WorkerMotion Motion { get; } = new();
+
+        /// <summary>The body of the worker's mood (T-470), or null.</summary>
+        public MoodBody? Mood { get; set; }
 
         /// <summary>The body in the electrocution sequence, or null outside it.</summary>
         public ElectrocutionBody? Struck { get; set; }
@@ -116,6 +121,10 @@ namespace HvGame.Player
 
         /// <summary>The heights of the drawn ankles over the feet's level, metres (T-459: a step sounds when one comes down); null if nobody walks here (a headset).</summary>
         public (double Left, double Right)? Ankles => _walks && _rig != null ? (ToLocal(BoneAt("Foot.L", 0)).Y, ToLocal(BoneAt("Foot.R", 0)).Y) : null;
+
+        /// <summary>How far the drawn left foot is ahead of the right one, metres (T-470); null if he does not walk or runs.</summary>
+        public double? Stride => _walks && _rig != null && _blend.Moving > 0.5 && _blend.Running < 0.5
+            ? ToLocal(BoneAt("Foot.R", 0)).Z - ToLocal(BoneAt("Foot.L", 0)).Z : null;
 
         /// <summary>Dresses the worker (player.js <c>setEquipment</c>).</summary>
         public void Dress(WorkerLook look)
@@ -233,6 +242,7 @@ namespace HvGame.Player
                 _glows = glow > 0;
                 _rig.Glow(Colors.Black.Lerp(Materials.Srgb(0x9fd0ff), (float)(glow * ElectrocutionLook.BodyGlow))); // player.js: the convulsing body
             }
+            Gesture(struck == null ? Mood : null);
             if (_turns != null)
             {
                 _turns.Active = Moves.TorsoYaw != 0 || Moves.HeadYaw != 0 || Moves.HeadPitch != 0;
@@ -253,6 +263,40 @@ namespace HvGame.Player
                 : Moves.Progress * _shotLength);
             _tree.Set(CollapseBlend, struck?.Collapse ?? 0);
             _tree.Set(CollapseSeek, System.Math.Min(struck?.CollapseSeconds ?? 0, _collapseLength));
+        }
+
+        /// <summary>Shows the mood's body, and the bottle in the closed hand while he drinks.</summary>
+        private void Gesture(MoodBody? mood)
+        {
+            if (_gestures == null)
+            {
+                return;
+            }
+            _gestures.Mood = mood;
+            _gestures.Active = mood != null && (mood.Gesture != null || mood.Bounce > 0 || mood.HeadYaw != 0 || mood.HeadPitch != 0 || System.Math.Abs(mood.Shoulders) > 1e-3);
+            var (mouth, along, seen) = mood?.Gesture == MoodGesture.Drink ? MoodBody.Bottle(mood.Progress) : default;
+            seen &= mood?.Weight > 0.9; // broken off: it is gone before the arm is down
+            if (seen && _bottle == null)
+            {
+                _body.AddChild(_bottle = ToolNodes.Bottle());
+            }
+            if (_bottle == null || !seen && !_bottle.Visible)
+            {
+                return;
+            }
+            if (seen != _bottle.Visible)
+            {
+                _bottle.Visible = seen;
+                if (_held == null)
+                {
+                    _life?.Hold(seen ? _raised : null); // only the fingers: the arm is the gesture's
+                }
+            }
+            if (seen)
+            {
+                _bottle.Transform = new Transform3D(new Basis(new Quaternion(Vector3.Down, ToolNodes.Godot(along))), ToolNodes.Godot(mouth));
+                _life!.Arm = 0;
+            }
         }
 
         /// <summary>Puts <paramref name="clip"/> into the tree's slot for short animations.</summary>
@@ -337,6 +381,8 @@ namespace HvGame.Player
             rig.Skeleton.AddChild(_turns);
             _arms = WorkerArms.For(rig);
             rig.Skeleton.AddChild(_arms);
+            _gestures = new WorkerGestures(rig, rig.InFrame(this));
+            rig.Skeleton.AddChild(_gestures);
             _shade = new PeopleShade(rig);
             AddChild(_shade);
             var bind = rig.BindBones(this);

@@ -47,6 +47,9 @@ namespace HvGame.Audio
         /// <summary>He can be heard in this run at all.</summary>
         public bool HasVoice => _lengths.Length > 0;
 
+        /// <summary>How many different sounds he has.</summary>
+        public int Count => _lengths.Length;
+
         /// <summary>The sound that plays (its place among the mumbles or tunes), or null.</summary>
         public int? Playing { get; private set; }
 
@@ -56,7 +59,7 @@ namespace HvGame.Audio
         /// <summary>Its volume, 1, and going to 0 when he breaks off.</summary>
         public double Level { get; private set; }
 
-        /// <summary>One frame of <paramref name="dt"/> seconds of play (0 behind a dialog, which breaks him off as well).</summary>
+        /// <summary>One frame of <paramref name="dt"/> seconds of play (also behind a dialog, so that he breaks off just as fast).</summary>
         public void Tick(double dt, Hush hush)
         {
             Began = false;
@@ -68,7 +71,7 @@ namespace HvGame.Audio
             if (Playing != null)
             {
                 _left -= dt;
-                Level = hush == Hush.None && Level >= 1 ? 1 : Level - Math.Max(dt, 1.0 / 120) / BreakS; // a dialog stops the time but not this
+                Level = hush == Hush.None && Level >= 1 ? 1 : Level - Math.Max(dt, 1.0 / 120) / BreakS;
                 if (_left <= 0 || Level <= 0)
                 {
                     (Playing, Level) = (null, 0);
@@ -76,7 +79,7 @@ namespace HvGame.Audio
                 }
                 return;
             }
-            _wait -= dt;
+            _wait -= hush == Hush.Dialog ? 0 : dt; // only play counts
             if (_wait <= 0 && _calm >= CalmS)
             {
                 (Playing, Level, Began) = (Next(), 1, true);
