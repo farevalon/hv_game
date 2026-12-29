@@ -146,7 +146,8 @@ namespace HvGame.Game
                 _column.SetColor("_Bright", Of(light));
                 _column.SetColor("_Shade", Of(shade));
                 _column.SetVector(SizeId, new Vector4((float)plume.HighM, (float)plume.DriftM, (float)plume.WideM));
-                _column.SetVector(SeenId, new Vector4((float)(light.Y + shade.Y) / 2, (float)_air.Haze.Y));
+                var (own, sky) = ((float)(light.Y + shade.Y) / 2, (float)_air.Haze.Y);
+                _column.SetVector(SeenId, new Vector4(Mathf.Abs(own - sky) < 0.05f ? sky - 0.05f : own, sky)); // HvOpacity needs two different ones
                 _column.SetFloat("_Solid", (float)(Volcano.Solid * plume.Ash));
             }
             if (_fountain != null)
