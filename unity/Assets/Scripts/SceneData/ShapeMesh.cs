@@ -139,6 +139,14 @@ namespace HvGame.SceneData
             }
         }
 
+        /// <summary>As <see cref="Add"/>, but <paramref name="mark"/> takes the place of U, for a shader.</summary>
+        public void AddMarked(ShapeMesh other, ScenePose pose, double mark)
+        {
+            var first = _corners.Count;
+            _corners.AddRange(other._corners.Select(c => new Corner(pose.Point(c.At), pose.Turn.Apply(c.Normal), UnitX, null, mark, 0)));
+            _triangles.AddRange(other._triangles.Select(t => first + t));
+        }
+
         /// <summary>
         /// The same mesh in Unity's axes. Corners stay in their order, and so do the triangles: clockwise is the front in both.
         /// </summary>

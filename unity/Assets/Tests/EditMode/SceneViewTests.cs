@@ -25,7 +25,7 @@ namespace HvGame.Tests
         private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
 
         internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display", "HvGame/Volcano",
-            "HvGame/Heat", "HvGame/HeatSeeThrough", "HvGame/AshFilm", "HvGame/Eruption" };
+            "HvGame/Heat", "HvGame/HeatSeeThrough", "HvGame/AshFilm", "HvGame/SnowFilm", "HvGame/LandCover", "HvGame/Eruption" };
 
         private GameObject? _root;
 
@@ -167,7 +167,7 @@ namespace HvGame.Tests
         [Test]
         public void TheGamesOwnShadersCompile()
         {
-            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Eruption", "AshFilm", "Heat", "HeatSeeThrough" })
+            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Eruption", "AshFilm", "SnowFilm", "LandCover", "Heat", "HeatSeeThrough" })
             {
                 var shader = Resources.Load<Material>($"Scene/{name}").shader;
                 StringAssert.StartsWith("HvGame/", shader.name);
@@ -250,7 +250,7 @@ namespace HvGame.Tests
             view.Draw("ash", false);
             Assert.IsEmpty(_root!.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.sharedMaterials.Any(m => m != null && m.shader.name == "HvGame/AshFilm")));
             view.Draw("ash", true);
-            var film = view.Ash!;
+            var film = view.Film!;
             Assert.Greater(film.Count, 50);
             Assert.IsEmpty(view.RouteLine.GetComponentsInChildren<MeshRenderer>().Where(r => r.sharedMaterials.Length > 1), "the yellow line stays clear");
             var game = plan.Game;
@@ -262,6 +262,33 @@ namespace HvGame.Tests
             film.Step((float)AshPlan.WipeS);
             Assert.AreEqual(0, film.On(asked));
             Assert.AreEqual(1, film.On(5), "the rest of the site stays gray");
+        }
+
+        /// <summary>T-471: the snow lies on meshes of its own, moves with what carries it and is wiped off where people work; the plants carry it by their picture.</summary>
+        [Test]
+        public void SnowLiesOnTheEquipmentAndIsWipedOff()
+        {
+            var (plan, view) = Build(0, Atmosphere.SnowId);
+            view.Land.Finish();
+            var film = view.Film!;
+            Assert.IsTrue(film.Snow);
+            Assert.Greater(film.Count, 5);
+            List<MeshRenderer> With(string shader) => _root!.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.sharedMaterials.Any(m => m != null && m.shader.name == shader)).ToList();
+            Assert.AreEqual(film.Count, With("HvGame/SnowFilm").Count);
+            Assert.AreEqual(3 + Land.Tones, With("HvGame/LandCover").Count, "meadow, edge, building, plants");
+            foreach (var renderer in With("HvGame/LandCover").Where(r => r.name.StartsWith("Plants")))
+            {
+                Assert.AreSame(view.Land.Leaves, renderer.sharedMaterials[1].GetTexture("_Main"));
+            }
+            view.Draw("snow", false);
+            Assert.IsEmpty(With("HvGame/SnowFilm").Concat(With("HvGame/LandCover")));
+            view.Draw("snow", true);
+            Assert.AreEqual(film.Count, With("HvGame/SnowFilm").Count);
+            var asked = AshPlan.FirstAsked(plan.Game)!.Value;
+            Assert.AreEqual(1, view.Heat.SnowOn(asked));
+            plan.Game.WeatherStoppedAt.Add(asked);
+            film.Step((float)AshPlan.WipeS);
+            Assert.AreEqual(0, view.Heat.SnowOn(asked), "the camera sees the housing's own temperature again");
         }
 
         /// <summary>T-450: far away, near with lightning, in the van and half an hour later. The numbers are compared with version 3 in <c>dotnet test rules</c>.</summary>

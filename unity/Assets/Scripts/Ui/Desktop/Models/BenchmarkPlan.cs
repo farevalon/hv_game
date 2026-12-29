@@ -19,10 +19,10 @@ namespace HvGame.Game
         public const string Heat = "heat";
 
         /// <summary>
-        /// Everything that can be turned off: the land outside, the volcano, what falls, the film of ash, the storm's van and lightning, the thermographic
+        /// Everything that can be turned off: the land outside, the volcano, what falls, the film of ash, the snow, the storm's van and lightning, the thermographic
         /// camera's picture.
         /// </summary>
-        public static readonly IReadOnlyList<string> Features = new[] { "surroundings", "volcano", "weather", "ash", "storm", Heat };
+        public static readonly IReadOnlyList<string> Features = new[] { "surroundings", "volcano", "weather", "ash", "snow", "storm", Heat };
 
         /// <summary>
         /// The size to measure at, pixels: Unity's own <c>-screen-width</c> and <c>-screen-height</c>, else full HD. Without a window (<c>-batchmode</c>) Unity ignores them

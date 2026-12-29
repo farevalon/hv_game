@@ -58,8 +58,8 @@ namespace HvGame.Game
         /// <summary>The rain, snow or ash in the air, or null.</summary>
         public FallingView? Falling { get; private set; }
 
-        /// <summary>The film of volcanic ash on the equipment, or null in a run without ash.</summary>
-        internal AshFilm? Ash { get; private set; }
+        /// <summary>The film of volcanic ash or the snow on the equipment, or null in a run without either.</summary>
+        internal WeatherFilm? Film { get; private set; }
 
         /// <summary>The thunderstorm with the van, or null in a run without one.</summary>
         public StormView? Storm { get; private set; }
@@ -119,8 +119,9 @@ namespace HvGame.Game
                 case "weather":
                     Set(Falling != null ? Falling.gameObject : null, on);
                     break;
-                case "ash" when Ash != null:
-                    Ash.Shown = on;
+                case "ash" when Film is { Snow: false }:
+                case "snow" when Film is { Snow: true }:
+                    Film.Shown = on;
                     Land.Covered = on;
                     Set(_ground.Drawn, on);
                     break;
@@ -189,7 +190,7 @@ namespace HvGame.Game
             {
                 var station = run.Stations[i];
                 var root = Holder($"Station {i + 1} {station.Case.Id}", transform);
-                _stations.Add(SceneDrawing.Of(station).Select(d => Show(d, shapes, root)).ToList());
+                _stations.Add(SceneDrawing.Of(station).Select(d => Show(d, shapes, root, i)).ToList());
                 _bodies.Add(SceneBody.Of(station).Select(b => Add(b, SceneAiming.Of(b, i), root)).ToList());
                 Refresh(i);
             }
@@ -198,7 +199,11 @@ namespace HvGame.Game
             Atmosphere = SceneAtmosphere.Build(storm ? SceneData.Atmosphere.Storm("distant", run.File.Light) : air, run, _looks, transform);
             Heat.Volcano = Volcano = VolcanoView.Build(Atmosphere, air, _looks, transform);
             _ground.Draw(transform);
-            Ash = AshFilm.Build(this, air, _looks, transform);
+            Film = WeatherFilm.Build(this, air, _looks, shapes, transform);
+            if (Film is { Snow: true } snow)
+            {
+                Heat.SnowOn = snow.On;
+            }
             Falling = FallingView.Build(this, storm ? SceneData.Atmosphere.Storm("near", run.File.Light) : air, roof, _looks, transform, storm);
             if (run.Game.Shelter is { } shelter)
             {
@@ -222,7 +227,7 @@ namespace HvGame.Game
             return holder;
         }
 
-        private Shown Show(SceneDrawing drawing, ShapeBook shapes, Transform parent)
+        private Shown Show(SceneDrawing drawing, ShapeBook shapes, Transform parent, int? station = null)
         {
             var root = Holder(drawing.Name, parent);
             var meshes = drawing.Meshes(shapes);
@@ -248,7 +253,7 @@ namespace HvGame.Game
                 text.sharedMaterial = _font != null ? _looks.Letters(sign.Ink, _font.material.mainTexture) : null; // see CopyLetters
                 Put(text.transform, at);
             }
-            Heat.Add(drawing, root);
+            Heat.Add(drawing, root, station);
             PieceCount += drawing.Pieces;
             Place(shown);
             return shown;

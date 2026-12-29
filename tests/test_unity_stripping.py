@@ -284,6 +284,8 @@ OWN_MATERIALS = {
     "Volcano": "Volcano",
     "Eruption": "Eruption",
     "AshFilm": "AshFilm",
+    "SnowFilm": "SnowFilm",
+    "LandCover": "LandCover",
     "Heat": "Heat",
     "HeatSeeThrough": "HeatSeeThrough",
 }
@@ -449,3 +451,33 @@ def test_the_tests_name_the_games_quality_level() -> None:
         code = file.read_text(encoding="utf-8-sig")
         if re.search(r"(?<!\.)\bQualityLevel\b", code) and re.search(r"^using UnityEngine;", code, re.M):
             assert re.search(r"^namespace HvGame\.Game\b", code, re.M) or "using QualityLevel = " in code, file.name
+
+
+# T-471: the shaders of snow and ash repeat numbers of the plans, which `dotnet test rules` compares with version 3's.
+def test_the_snow_shaders_have_the_numbers_of_their_plans() -> None:
+    def numbers(path: Path, names: dict[str, str], pattern: str) -> dict[str, float]:
+        text = path.read_text(encoding="utf-8")
+        found = {}
+        for key, name in names.items():
+            match = re.search(pattern.format(name), text)
+            assert match, f"{path.name}: {name}"
+            parts = [float(p.strip().rstrip("f")) for p in match.group(1).strip("()").split("/")]
+            found[key] = parts[0] if len(parts) == 1 else parts[0] / parts[1]
+        return found
+
+    in_code, in_shader = r"\b{} = ([\d. /]+)[,;f]", r"#define {} (\(?[\d. /]+\)?)"
+    snow = {
+        "half": ("HalfM", "HALF_M"),
+        "tolerant": ("TolerantM", "TOLERANT_M"),
+        "from": ("UpFrom", "UP_FROM"),
+        "full": ("UpFull", "UP_FULL"),
+        "warm": ("Warm", "WARM"),
+        "rim from": ("RimFromM", "HANGS_FROM_M"),
+        "rim to": ("RimToM", "HANGS_TO_M"),
+    }
+    land = {"large": ("LargeM", "LARGE_M"), "small": ("SmallM", "SMALL_M"), "wide": ("WideM", "WIDE_M")}
+    data, shaders = ASSETS / "Scripts" / "SceneData", ASSETS / "Shaders"
+    for code, shader, both in (("SnowPlan", "SnowFilm", snow), ("GroundLook", "LandCover", land)):
+        assert numbers(data / f"{code}.cs", {k: v[0] for k, v in both.items()}, in_code) == numbers(
+            shaders / f"{shader}.shader", {k: v[1] for k, v in both.items()}, in_shader
+        )

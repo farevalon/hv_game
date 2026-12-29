@@ -82,11 +82,14 @@ namespace HvGame.SceneData
     /// </summary>
     public static class GroundLook
     {
-        /// <summary>The pictures cover this many metres and repeat without a seam: the site's own, and that of the land outside.</summary>
-        public const double SiteM = 32, LandM = 16;
+        /// <summary>The pictures of the site's ground cover this many metres and repeat without a seam.</summary>
+        public const double SiteM = 32;
 
         /// <summary>Their pixels: three centimetres each.</summary>
-        public const int SitePixels = 1024, LandPixels = 512;
+        public const int SitePixels = 1024;
+
+        /// <summary>How far snow and ash hang over the edge of the roof of the building outside, metres, and how thick that roof is above its walls.</summary>
+        public const double EavesSnowM = 0.13, EavesAshM = 0.07, RoofThickM = 0.22;
 
         /// <summary>Snow and ash are cleared this far around each working place, metres; its edge is <see cref="EdgeM"/> wide.</summary>
         public const double ClearM = 1.3, EdgeM = 0.6;
@@ -96,10 +99,10 @@ namespace HvGame.SceneData
             stations.Select(s => new Point2(s.Approach.X, s.Approach.Z)).Prepend(new Point2(gate.A, gate.B - 1.2)).ToList();
 
         /// <summary>
-        /// The snow's own colour, linear: version 3's (0.62, 0.65, 0.69), lighter by as much as this renderer's curve shows it darker under a closed sky
-        /// (<see cref="Atmosphere.ShadeShare"/>).
+        /// The snow's own colour, linear, on the ground and on level tops, where it is thicker and whiter. They show as version 3's do, about 205 and 228 of 255: this
+        /// renderer's curve flattens near white, so the numbers are higher than its and may be above 1.
         /// </summary>
-        public static readonly Point3 SnowColour = new Point3(0.78, 0.82, 0.87);
+        public static readonly Point3 SnowColour = new Point3(1.02, 1.07, 1.15), SnowOnTops = new Point3(1.7, 1.77, 1.88);
 
         /// <summary>
         /// The ash's own colour, linear: gray, lighter than the gravel, so that the site shows as version 3's does; the yellow light gives it its slight brown
@@ -121,7 +124,7 @@ namespace HvGame.SceneData
 
         // The patches repeat every 8 m, the small ones 13 times in 16 m: whole numbers of both fit in either picture.
         private const int PatchPixels = 128;
-        private const double LargeM = 8, SmallM = 16.0 / 13;
+        private const double LargeM = 8, SmallM = 16.0 / 13, WideM = 29.7;
 
         private static readonly Lazy<double[]> Patches = new Lazy<double[]>(PaintPatches);
 
@@ -189,14 +192,25 @@ namespace HvGame.SceneData
         }
 
         /// <summary>
-        /// The film on the meadow outside, 0-1: version 3's even one. The small patches repeat every 1.2 m; seen flat over the wide meadow, the strong ones of
-        /// <see cref="AshAt"/> made a pattern of tiles (T-457).
+        /// The film on the meadow outside, 0-1: version 3's even one (the formula of <c>LandCover.shader</c>). The patches repeat every few metres; seen flat over the wide
+        /// meadow, the strong ones of <see cref="AshAt"/> made a pattern of tiles (T-457).
         /// </summary>
         public static double AshOutside(double x, double z, double film)
         {
             var (large, small) = At(x, z);
-            return Math.Min(AshHides * film * (0.78 + 0.3 * large + 0.14 * (small - 0.5)), 0.9);
+            return Math.Min(AshHides * film * (0.78 + 0.3 * large + 0.14 * (small - 0.5) + 0.2 * Wide(x, z)), 0.9);
         }
+
+        /// <summary>How thick the snow lies on the meadow outside, 0-1 (the formula of <c>LandCover.shader</c>).</summary>
+        public static double SnowOutside(double x, double z, double share)
+        {
+            var (large, small) = At(x, z);
+            return Smooth(1 - share - 0.12, 1 - share + 0.16, 0.6 * large + 0.4 * small + 0.5 * Wide(x, z)) * 0.96;
+        }
+
+        // A larger, turned patch that breaks up the rows of the others outside the fence, -0.5 to 0.5.
+        private static double Wide(double x, double z) => Smooth(11, 14, Math.Max(Math.Abs(x), Math.Abs(z)))
+            * (Patch((0.8 * x - 0.6 * z) / WideM, (0.6 * x + 0.8 * z) / WideM) - 0.5);
 
         /// <summary>The lightest patch of ash over <see cref="AshColour"/>.</summary>
         public const double AshLightest = 1.22;

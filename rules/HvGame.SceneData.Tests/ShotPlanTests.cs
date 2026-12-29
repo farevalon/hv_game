@@ -44,13 +44,21 @@ namespace HvGame.SceneData.Tests
             var shots = ShotPlan.Of(Plan(0, Atmosphere.AshId));
             var ash = new[] { "volcano", "volcano-near", "ground", "tops", "worker", "falls", "stopped" };
             Assert.That(shots.Skip(shots.Count - ash.Length).Select(s => s.Name), Is.EqualTo(ash.Select(n => $"ash-{n}")));
-            Assert.That(shots.Count(s => s.Ash != null), Is.EqualTo(ash.Length));
-            Assert.That(ShotPlan.Of(Plan(0, "snow")).Select(s => s.Ash), Is.All.Null);
+            Assert.That(shots.Count(s => s.Fall != null), Is.EqualTo(ash.Length));
+            Assert.That(ShotPlan.Of(Plan(0, "haze")).Select(s => s.Fall), Is.All.Null);
+        }
+
+        /// <summary>T-471: what carries snow and what stays bare, and a station before and after it was cleaned.</summary>
+        [Test]
+        public void TheSnowIsSeenInVersion3sViews()
+        {
+            var names = ShotPlan.Of(Plan(0, Atmosphere.SnowId)).Where(s => s.Fall != null).Select(s => s.Name).ToList();
+            Assert.That(names, Is.EqualTo(new[] { "snow-ground", "snow-tops", "snow-portal", "snow-gate", "snow-kiosk", "snow-falls", "snow-stopped" }));
         }
 
         /// <summary>The player stands free and safe at every view, so no picture shows a warning, a fall or a body in a wall.</summary>
         [Test]
-        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId)] string? weather)
+        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId, Atmosphere.SnowId)] string? weather)
         {
             var plan = Plan(start, weather);
             var mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { Obstacles = plan.Scene!.Obstacles() };

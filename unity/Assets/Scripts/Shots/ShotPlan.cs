@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? ash = null)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null)
         {
             Name = name;
             X = x;
@@ -35,7 +35,7 @@ namespace HvGame.Game
             First = first;
             Free = free;
             Worker = worker;
-            (Heat, Alarm, Fov, Storm, Ash) = (heat, alarm, fov, storm, ash);
+            (Heat, Alarm, Fov, Storm, Fall) = (heat, alarm, fov, storm, fall);
         }
 
         /// <summary>The file's name without <c>.png</c>.</summary>
@@ -66,10 +66,10 @@ namespace HvGame.Game
         public string? Storm { get; }
 
         /// <summary>
-        /// The moment of an ash fall: <c>falls</c> and <c>stopped</c> at the first station with a question about it, <c>volcano</c> while the fountain of lava
+        /// The moment of an ash fall or snowfall: <c>falls</c> and <c>stopped</c> at the first station with a question about it, <c>volcano</c> while the fountain of lava
         /// plays, else <c>""</c>; or null.
         /// </summary>
-        public string? Ash { get; }
+        public string? Fall { get; }
 
         /// <summary>First person, else third.</summary>
         public bool First { get; }
@@ -159,6 +159,10 @@ namespace HvGame.Game
             {
                 shots.AddRange(InAsh(plan));
             }
+            if (plan.Game.Weather?.Id == Atmosphere.SnowId)
+            {
+                shots.AddRange(InSnow(plan));
+            }
             return shots;
         }
 
@@ -170,7 +174,7 @@ namespace HvGame.Game
             // The worker waits at the first station: at the gate the camera would stand in the helmet.
             var first = AtStation("", plan.Scene!.Stations[0], false);
             Shot From(string name, Point3 from, Point3 to, float fov, string moment = "") =>
-                new Shot($"ash-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: fov, ash: moment);
+                new Shot($"ash-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: fov, fall: moment);
             Point3 There(double right, double up)
             {
                 var (vx, vy, vz) = Volcano.At(right, up);
@@ -180,7 +184,38 @@ namespace HvGame.Game
             yield return From("volcano-near", eye, There(8, 55), 24, "volcano");
             yield return From("ground", new Point3(-3.2, 1.7, 5.5), new Point3(-5.2, 0, 3.6), 60);
             yield return From("tops", new Point3(-2.6, 3.4, 4.2), new Point3(0, 1.6, 0), 60);
-            yield return new Shot("ash-worker", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (new Point3(x + 0.35, 1.72, z - 0.95), new Point3(x, 1.65, z)), fov: 40, ash: "");
+            yield return new Shot("ash-worker", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (new Point3(x + 0.35, 1.72, z - 0.95), new Point3(x, 1.65, z)), fov: 40, fall: "");
+            foreach (var shot in AtTheQuestion(plan, "ash"))
+            {
+                yield return shot;
+            }
+        }
+
+        // T-471, last: tops, beams, rails and signs are white, the warm transformer and all insulators and live parts bare. Version 3's views of the same names.
+        private static IEnumerable<Shot> InSnow(RunPlan plan)
+        {
+            var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
+            var first = AtStation("", plan.Scene!.Stations[0], false);
+            Shot From(string name, Point3 from, Point3 to, float fov) =>
+                new Shot($"snow-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: fov, fall: "");
+            yield return From("ground", new Point3(-3.2, 1.7, 5.5), new Point3(-5.2, 0, 3.6), 60);
+            yield return From("tops", new Point3(-2.6, 3.4, 4.2), new Point3(0, 1.6, 0), 60);
+            yield return From("portal", new Point3(3.6, 6.4, -5.2), new Point3(0, 4.4, -1.4), 50);
+            yield return From("gate", new Point3(x + 1.6, 2.3, z - 3.2), new Point3(x - 0.6, 1.7, z + 1.2), 55);
+            foreach (var kiosk in plan.Scene.Stations.Where(s => s.Case.Station == "control_room"))
+            {
+                yield return From("kiosk", kiosk.Pose.Point(new Point3(1.9, 3.1, 2.6)), kiosk.Pose.Point(new Point3(0, 1.7, 0)), 60); // dry under the canopy
+            }
+            foreach (var shot in AtTheQuestion(plan, "snow"))
+            {
+                yield return shot;
+            }
+        }
+
+        // The first station with a question about the weather, while ash or snow falls and after the station was cleaned.
+        private static IEnumerable<Shot> AtTheQuestion(RunPlan plan, string what)
+        {
+            var first = AtStation("", plan.Scene!.Stations[0], false);
             if (AshPlan.FirstAsked(plan.Game) is { } asked)
             {
                 var (at, approach) = (plan.Scene.Stations[asked].Slot.At, plan.Scene.Stations[asked].Slot.Approach);
@@ -189,7 +224,7 @@ namespace HvGame.Game
                 (dx, dz) = (dx / away, dz / away);
                 foreach (var moment in new[] { "falls", "stopped" })
                 {
-                    yield return From(moment, new Point3(approach.A - 1.2 * dx, 1.9, approach.B - 1.2 * dz), new Point3(approach.A + 3 * dx, 1.1, approach.B + 3 * dz), 65, moment);
+                    yield return new Shot($"{what}-{moment}", first.X, first.Z, first.Yaw, first.LookDown, free: (new Point3(approach.A - 1.2 * dx, 1.9, approach.B - 1.2 * dz), new Point3(approach.A + 3 * dx, 1.1, approach.B + 3 * dz)), fov: 65, fall: moment);
                 }
             }
         }

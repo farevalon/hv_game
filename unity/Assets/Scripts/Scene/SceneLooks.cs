@@ -35,6 +35,12 @@ namespace HvGame.Game
         /// <summary>The asset of the film of ash on the equipment.</summary>
         public const string AshFilmResource = "Scene/AshFilm";
 
+        /// <summary>The asset of the snow on the equipment.</summary>
+        public const string SnowFilmResource = "Scene/SnowFilm";
+
+        /// <summary>The asset of the snow or ash on what lies outside the fence.</summary>
+        public const string LandCoverResource = "Scene/LandCover";
+
         /// <summary>The asset of the lines of lightning between clouds.</summary>
         public const string LightningResource = "Scene/Lightning";
 

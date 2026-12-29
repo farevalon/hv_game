@@ -13,7 +13,7 @@ namespace HvGame.Game
     /// </summary>
     public sealed class StepGround
     {
-        private const string RainId = "heavy_rain", SnowId = "snow";
+        private const string RainId = "heavy_rain", SnowId = Atmosphere.SnowId;
 
         private readonly List<(ScenePose Pose, Point3 Size)> _paving;
         private readonly IReadOnlyList<Point2> _clear;

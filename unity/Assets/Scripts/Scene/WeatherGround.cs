@@ -21,6 +21,9 @@ namespace HvGame.Game
 
         private static readonly int Mirror = Shader.PropertyToID("_Mirror"), Most = Shader.PropertyToID("_Most"), Through = Shader.PropertyToID("_Through"), Amount = Shader.PropertyToID("_Amount");
 
+        private static readonly int PatchesId = Shader.PropertyToID("_Patches"), ColourId = Shader.PropertyToID("_Colour"), SnowId = Shader.PropertyToID("_Snow"), DustId = Shader.PropertyToID("_Dust"),
+            CutId = Shader.PropertyToID("_Cut"), RowsId = Shader.PropertyToID("_Rows"), EavesId = Shader.PropertyToID("_Eaves"), EavesYId = Shader.PropertyToID("_EavesY"), EavesMId = Shader.PropertyToID("_EavesM");
+
         private readonly Atmosphere _air;
         private readonly SceneLooks _looks;
         private readonly IReadOnlyList<Point2> _clear;
@@ -103,13 +106,38 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>The snow or ash on the land outside, or null on a day without.</summary>
-        public Material? OnLand(GroundKind kind)
+        /// <summary>
+        /// The snow or ash on the land outside as a second material over its own (T-471), or null on a day without. <paramref name="cut"/>: only where the picture of the
+        /// plants is opaque (its property <see cref="CutPicture"/>); <paramref name="building"/>: the one whose roof is covered as a whole.
+        /// </summary>
+        public Material? OnLand(GroundKind kind, bool cut = false, SceneBuilding? building = null)
         {
             var (_, _, snow, ash) = GroundLook.On(_air, kind);
-            return snow > 0 ? Dry($"Snow on {kind}", GroundLook.SnowColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.SnowAt(x, z, snow, Array.Empty<Point2>(), null))
-                : ash > 0 ? Dry($"Ash on {kind}", GroundLook.AshColour, GroundLook.LandPixels, GroundLook.LandM, (x, z) => GroundLook.AshOutside(x, z, ash)) : null;
+            var material = snow > 0 || ash > 0 ? _looks.Own($"{(snow > 0 ? "Snow" : "Ash")} on {kind}", SceneLooks.LandCoverResource) : null;
+            if (material == null)
+            {
+                return null;
+            }
+            var colour = snow > 0 ? GroundLook.SnowColour : GroundLook.AshColour;
+            material.renderQueue -= Below;
+            material.SetTexture(PatchesId, _looks.Patches);
+            material.SetVector(ColourId, new Vector4((float)colour.X, (float)colour.Y, (float)colour.Z, 1)); // linear
+            material.SetFloat(SnowId, (float)snow);
+            material.SetFloat(DustId, (float)(GroundLook.AshHides * ash));
+            material.SetFloat(CutId, cut ? 1 : 0);
+            material.SetFloat(RowsId, kind == GroundKind.Plants ? (float)PlantPictures.Height / PlantPictures.Cell : 0);
+            if (building != null)
+            {
+                const float over = 0.5f; // the roof stands out this far at most
+                material.SetVector(EavesId, new Vector4((float)building.Min.X - over, (float)building.Min.Z - over, (float)building.Max.X + over, (float)building.Max.Z + over));
+                material.SetFloat(EavesYId, (float)(building.Max.Y + GroundLook.RoofThickM));
+                material.SetFloat(EavesMId, (float)(snow > 0 ? GroundLook.EavesSnowM : GroundLook.EavesAshM));
+            }
+            return material;
         }
+
+        /// <summary>The picture that cuts <see cref="OnLand"/> out.</summary>
+        public static readonly int CutPicture = Shader.PropertyToID("_Main");
 
         /// <summary>Destroys the meshes and pictures.</summary>
         public void Dispose()

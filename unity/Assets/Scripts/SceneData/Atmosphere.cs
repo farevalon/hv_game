@@ -210,7 +210,7 @@ namespace HvGame.SceneData
                     (air.Dry, air.DryGrass, air.DryPlants) = (new Point3(1.1, 1.06, 1.05), new Point3(1.65, 1.1, 1.5), new Point3(1.3, 1.0, 0.85));
                     (air.VolcanoHaze, air.VolcanoSnow) = (0.5, 0.88);
                     break;
-                case "snow": // a bright even cover; the walkways and working places are cleared
+                case SnowId: // a bright even cover; the walkways and working places are cleared
                     air.Sky("#98a3ad", "#aab4bc", "#c3cbd1", "#c2c8cd", 0.35);
                     air.Hills = (Seen("#e4e8eb"), 0.6);
                     air.Cover("#bfc7cd", "#919ca6", 0.2, 0.8);
@@ -245,6 +245,9 @@ namespace HvGame.SceneData
             air.Plume = new VolcanoPlume(highM: 72, driftM: 62, wideM: 42, thick: 0.96, ash: 0.95);
             return air;
         }
+
+        /// <summary>The pool's weather with snow.</summary>
+        public const string SnowId = "snow";
 
         /// <summary>The pool's weather with an erupting volcano (T-457).</summary>
         public const string AshId = "volcanic_ash";
