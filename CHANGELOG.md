@@ -6,23 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### The worker's mood in the Godot game (T-470)
+### Weather in the Godot game: snow on the equipment, shimmering air, sounds and the worker's mood (T-459, T-470)
 
-- T-470: in extreme weather (heavy rain, thunderstorm, extreme heat, snow, volcanic ash) the worker has a mood: quiet, cheerful or grumpy. A cheerful worker hums and walks with a spring, a grumpy one mumbles so
-  that no word can be made out, and shakes his head. In every mood he wipes his forehead and drinks in the heat, rubs his hands in the snow, brushes off the ash and looks up at the rain.
-- He falls silent and stands still near live parts, fire, on a ladder, in an emergency, in the thunderstorm, at the casualty and while a panel is open. In ash he makes no sound at all.
-- New list "Worker's mood" beside the weather on the start screen, saved, random by default. It changes no rule, point, clock or draw. `--mood=<id>` sets it for one start.
-- The sounds are made by code; there are no recordings. Design: `docs/worker-mood.md`.
-
-**Claude Code usage:** usage line follows.
-
-### Sounds of the weather and steps in the Godot game (T-459, first half)
-
-- T-459: heavy rain is heard, duller under the kiosk's canopy; when it stops for the work, water drips, and at the next station the rain comes back. Snow has a very quiet wind, extreme heat a dry wind and a few
+- Snow lies on level tops of steel, on fence rails, the portal, the kiosk's canopy and the upper edges of signs. Live parts, insulators, screens, everything under a roof and the warm transformers stay bare.
+  Where the work goes on it is wiped off within 3 seconds. It changes no rule and no distance.
+- Snow is clearly whiter than steel and sky, on tops and on the ground, and hangs over the edges of roofs and housings in a thin rim. Snow and ash lie on the upper leaves of plants instead of in stripes,
+  on the roof of the building outside, and no longer leave straight green strips on the meadow.
+- In extreme heat the air shimmers gently far away and low over the ground, from 12 m on; equipment, live parts and signs stand still. It is off with "Reduce flashing", in low quality and in a headset.
+- `--benchmark --off=snow` and `--off=shimmer` measure them; CI takes pictures of both.
+- Heavy rain is heard, duller under the kiosk's canopy; when it stops for the work, water drips, and at the next station the rain comes back. Snow has a very quiet wind, extreme heat a dry wind and a few
   insects far away. Normal weather and haze stay without a weather sound.
 - The worker's steps are heard in every weather, very quietly and in time with his feet: gravel, paving, wet ground, snow, ash and the rungs of a ladder.
 - Sounds that warn always win: all weather gets quieter close to 24 kV and to the transformer, after a warning and under the siren. A test measures the levels.
 - Fixed: the ash fall and the thunderstorm could still be heard on the pause screen.
+- T-470: in extreme weather (heavy rain, thunderstorm, extreme heat, snow, volcanic ash) the worker has a mood: quiet, cheerful or grumpy. A cheerful worker hums and walks with a spring, a grumpy one mumbles so
+  that no word can be made out, and shakes his head. In every mood he wipes his forehead and drinks in the heat, rubs his hands in the snow, brushes off the ash and looks up at the rain.
+- He falls silent and stands still near live parts, fire, on a ladder, in an emergency, in the thunderstorm, at the casualty and while a panel is open. In ash he makes no sound at all.
+- New list "Worker's mood" beside the weather on the start screen, saved, random by default. It changes no rule, point, clock or draw. `--mood=<id>` sets it for one start.
+- A cheerful worker gives a real thumbs-up after a finished station: the fist in front of the chest, the thumb up.
+- All sounds are made by code; there are no recordings. Design: `docs/worker-mood.md`.
 
 **Claude Code usage:** usage line follows.
 
@@ -102,6 +104,47 @@ The Godot game shows them (T-434, T-442, above); Unity follows with T-435. In th
   beside a live bay get a question first; single stations get a hint. The cases and the emergency of every seed stay the same, but some seeds now draw another weather.
 
 **Claude Code usage:** 1 session, 529,187,812 tokens (4,994 in / 3,685,326 out / 31,626,792 cache write / 493,870,700 cache read), API-equivalent cost $336.07 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2026-12-29, subagents included; excludes sessions on other machines). The figure covers the whole day in this project, so it also holds #100 to #102 and the work on Unity and Unreal. **App LLM usage:** none (the game makes no LLM calls).
+
+### Unity for the desktop: weather, an active thunderstorm, a volcano, free choice of the station, the heat picture and light panels ([#105](https://github.com/farevalon/hv_game/pull/105))
+
+The features of the Godot desktop game 3.2.0, carried to Unity (`docs/desktop-spec.md`).
+
+#### Weather in the Unity game (T-435)
+
+- T-435: each weather has its own sky, light and haze. Rain falls on dark, wet ground with puddles; snow falls on a thin white cover with cleared walkways and working places; after the thunderstorm its dark front
+  stands behind the site; heat is dusty and pale and bleaches gravel and grass. Nothing falls under the kiosk's canopy. `--weather=` for scripted runs.
+- The 3D resolution knows the graphics card's time. Where the driver does not tell it, a few pictures at full size, drawn beside the window as a run begins, say how sharp the 3D picture can start.
+- `--benchmark --off=weather,ash,storm,heat` measures what each costs, with the names of the Godot game; `--view=C01` measures at a station.
+
+#### Free choice of the station and the weather's texts in the Unity game (T-446)
+
+- T-446: the start screen has lists for the weather ("Random" or one of the kinds) and the 3D resolution, and "Guided route" or "Free choice of station"; all zones and options show there at 1280 x 720. The panels name
+  the weather with its advice; in free choice they say that a station must be chosen, and the yellow line, beacon and markers show only with Guide me. C12's viewfinder gives only differences in extreme heat and
+  snow. `--order=` for scripted runs.
+
+#### Light gray panels in the Unity game (T-447)
+
+- T-447: light gray panels with dark text: task panel, status, messages, prompt, question, inventory, summary, report, pause and start screen. A state is a filled tag with its symbol and word, the current step is
+  marked in yellow, titles and buttons are bolder, and a test measures the contrast of every colour.
+
+#### The thermographic camera shows the whole site in the Unity game (T-445)
+
+- T-445: plant, buildings, land, people, fire and smoke show their heat in every weather, as in the Godot game. Heavy rain hides everything; a joint behind something solid has no reading. `scene.json` has format 2 with
+  a temperature kind for every drawn piece.
+
+#### The active thunderstorm in the Unity game (T-450)
+
+- T-450: a dark front on the horizon, then after a finished station thunder, wind, rain and soft lightning in the clouds. The yellow line, beacon, "!" and all panels lead to the closed van at the gate, and in it they say
+  to wait there; after its question the sun is back over wet ground. Puddles and metal mirror the clouds that are there, and wet gravel is dark. Lightning waits while another flash shows, and "Reduce flashing" leaves
+  one slow glow.
+
+#### The volcano and its eruption with ash fall in the Unity game (T-452, T-457)
+
+- T-452: the quiet volcano stands behind the 110 kV towers in every weather.
+- T-457: in the weather "Volcanic eruption, ash fall" it erupts: glowing lava, a small fountain now and then, and a column of ash without lightning. Fine ash falls and lies as a light gray, patchy film on ground and
+  equipment; signs, yellow line and live parts stay clear, and a station is wiped clean when its question is answered. The worker wears a dust mask and goggles, not under the arc face shield.
+
+**Claude Code usage:** not measured separately; the figure in the section of #103 covers the whole day, this work included. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Unity for the desktop: light, worker, picture quality, automatic play-through (T-419 to T-422, T-429, T-437, T-441) ([#102](https://github.com/farevalon/hv_game/pull/102))
 

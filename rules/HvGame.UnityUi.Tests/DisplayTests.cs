@@ -61,6 +61,45 @@ namespace HvGame.UnityUi.Tests
             }
         }
 
+        /// <summary>A driver without a clock: one frame at full size, measured before play, says where to begin.</summary>
+        [TestCase(2.7, 60, null, 1080)] // the maintainer's card: 370 fps
+        [TestCase(8.3, 60, null, 1080)]
+        [TestCase(8.5, 60, null, 972)]
+        [TestCase(12, 60, null, 864)]
+        [TestCase(8, 144, null, 972)] // 72 fps on a fast screen
+        [TestCase(40, 60, null, 720)] // as before: the lowest step, then up by guesses
+        [TestCase(40, 60, 864, 864)] // never down
+        [TestCase(0, 60, null, 720)]
+        [TestCase(double.NaN, 60, null, 720)]
+        public void WithoutTheGpusTimeAMeasuredFrameSaysWhereToBegin(double fullMs, double hertz, int? last, double lines)
+        {
+            var picture = new PictureScale();
+            picture.Start(1080, 1, last, hertz);
+            var before = picture.Scale;
+            var changed = picture.Begin(fullMs);
+            Assert.That(picture.Scale * 1080, Is.EqualTo(lines).Within(0.1));
+            Assert.That(changed, Is.EqualTo(picture.Scale != before));
+        }
+
+        [Test]
+        public void ABeginningThatWasTooSharpIsTakenBackAndNotTriedAgainSoon()
+        {
+            var picture = new PictureScale();
+            picture.Start(1080, 1, null);
+            Assert.That(picture.Begin(3), Is.True);
+            var t = 0.0;
+            for (; picture.Scale == 1 && t < 10; t += 1 / 30.0)
+            {
+                picture.Frame(1000 / 30.0, 0, true); // every frame is late
+            }
+            Assert.That(t, Is.LessThan(4));
+            for (; t < 50; t += 1 / 60.0)
+            {
+                picture.Frame(1000 / 60.0, 0, true);
+                Assert.That(picture.Scale, Is.LessThan(1));
+            }
+        }
+
         [Test]
         public void ThePictureHas720LinesToFullResolution()
         {
@@ -97,6 +136,24 @@ namespace HvGame.UnityUi.Tests
             Assert.That(ours.Line("quit", 1920, 1080, "fixed", "low"), Does.StartWith("[Display] quit: window 1920x1080, 3D 1280x720 to 1536x864 (fixed), quality low; "));
             ours.Reset();
             Assert.That(ours.Line("quit", 1, 1, "fixed", "low"), Is.EqualTo("[Display] quit: no play measured"));
+        }
+
+        /// <summary>T-457: the features that the benchmark turns off have version 3's names and combinations.</summary>
+        [Test]
+        public void TheBenchmarkTurnsOffWhatVersion3Does()
+        {
+            Assert.That(BenchmarkPlan.Features, Is.SubsetOf(V3.BenchmarkPlan.Features).And.SupersetOf(new[] { "ash", "storm", "heat", "weather" }));
+            foreach (var off in new[] { null, "", "ash", "ash,heat", "ash+weather,storm" })
+            {
+                Assert.That(BenchmarkPlan.Combinations(off), Is.EqualTo(V3.BenchmarkPlan.Combinations(off)), off);
+            }
+            Assert.That(BenchmarkPlan.Combinations("all").Select(c => c.Single()), Is.EqualTo(BenchmarkPlan.Features));
+            Assert.That(BenchmarkPlan.SizeOf(new[] { "game", "-batchmode", "--benchmark" }), Is.EqualTo((1920, 1080)), "Unity's own screen would be 640 x 480");
+            Assert.That(BenchmarkPlan.SizeOf(new[] { "-screen-width", "2560", "-screen-height", "1440" }), Is.EqualTo((2560, 1440)));
+            Assert.That(() => BenchmarkPlan.SizeOf(new[] { "-screen-width", "wide" }), Throws.ArgumentException);
+            Assert.That(BenchmarkPlan.SizeWarning((1920, 1080), (1920, 1080)), Is.Null);
+            Assert.That(BenchmarkPlan.SizeWarning((1920, 1080), (640, 480)), Does.Contain("640x480").And.Contain("1920x1080"));
+            Assert.That(() => BenchmarkPlan.Combinations("ash,rain"), Throws.ArgumentException.With.Message.Contains("--off=rain"));
         }
 
         [Test]

@@ -63,8 +63,11 @@ namespace HvGame.Run
         /// <summary>The wet, white, gray or dry ground, or null on a day that leaves it alone.</summary>
         public WeatherGround? WetGround { get; private set; }
 
-        /// <summary>The film of volcanic ash on the equipment (T-456), or null.</summary>
-        public AshFilm? Ash { get; private set; }
+        /// <summary>The film of volcanic ash (T-456) or the snow (T-459) on the equipment, or null.</summary>
+        public WeatherFilm? Film { get; private set; }
+
+        /// <summary>The shimmering air of a hot day (T-459), or null.</summary>
+        public ShimmerView? Shimmer { get; private set; }
 
         /// <summary>The power lines and the land outside the fence, only to look at (T-380).</summary>
         public SurroundingsView Surroundings { get; private set; } = null!;
@@ -114,7 +117,7 @@ namespace HvGame.Run
                 world._stations.Add(built);
             }
             GD.Print($"[Graphics] {joined} still meshes joined");
-            world.AddWeather(site);
+            world.AddWeather(site, headset);
             world.Actions = new GameActions(run);
             if (headset)
             {
@@ -167,6 +170,10 @@ namespace HvGame.Run
                 Storm.Reduced = () => ui.Settings.ReduceFlash;
             }
             Volcano.Reduced = () => ui.Settings.ReduceFlash;
+            if (Shimmer != null)
+            {
+                Shimmer.Reduced = () => ui.Settings.ReduceFlash;
+            }
             ui.Listener = () =>
             {
                 if (!IsInstanceValid(this) || !IsInsideTree())
@@ -223,15 +230,20 @@ namespace HvGame.Run
         }
 
         /// <summary>The ground of the weather, and what falls until it stops at a station (T-434).</summary>
-        private void AddWeather(Node3D site)
+        private void AddWeather(Node3D site, bool headset)
         {
             var painted = PaintedLook;
             WetGround = WeatherGround.Cover(painted, GroundCover.ClearSpots(Run.Site, Run.RouteStations), Surroundings,
                 _stations.OfType<BuiltStation>().Select(s => (Node)s.Root).Prepend(site));
-            Ash = AshFilm.For(Look, Run.Game, site, _stations);
-            if (Ash != null)
+            Film = WeatherFilm.For(Look, Run, site, _stations);
+            if (Film != null)
             {
-                AddChild(Ash);
+                AddChild(Film);
+            }
+            Shimmer = ShimmerView.For(Look, Run.Site.Half, headset);
+            if (Shimmer != null)
+            {
+                AddChild(Shimmer);
             }
             Volcano = VolcanoView.Build(painted);
             Volcano.Light = () => (float)Day;
@@ -386,6 +398,10 @@ namespace HvGame.Run
                 Surroundings.Show(level);
                 Heat.Show(level);
                 Precipitation?.Show(GraphicsQuality.Of(level).Drops);
+                if (Shimmer != null)
+                {
+                    Shimmer.Quality = level;
+                }
                 Volcano.Show(GraphicsQuality.Of(level).Drops / 100);
                 WetGround?.UseMaps(Materials.HasNormalMaps, Materials.HasRoughnessMaps);
                 UseGroundShadow(level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);

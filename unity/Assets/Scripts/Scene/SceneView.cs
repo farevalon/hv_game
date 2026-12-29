@@ -33,6 +33,7 @@ namespace HvGame.Game
         private readonly List<GameObject> _props = new List<GameObject>();
         private SceneLooks _looks = null!;
         private SceneCards _cards = null!;
+        private WeatherGround _ground = null!;
         private Font? _font;
         private RenderTexture? _letters;
 
@@ -47,6 +48,24 @@ namespace HvGame.Game
 
         /// <summary>Sky, sun and haze.</summary>
         public SceneAtmosphere Atmosphere { get; private set; } = null!;
+
+        /// <summary>The volcano on the horizon.</summary>
+        public VolcanoView Volcano { get; private set; } = null!;
+
+        /// <summary>The thermographic camera's picture of it all.</summary>
+        public HeatView Heat { get; private set; } = null!;
+
+        /// <summary>The rain, snow or ash in the air, or null.</summary>
+        public FallingView? Falling { get; private set; }
+
+        /// <summary>The film of volcanic ash on the equipment, or null in a run without ash.</summary>
+        internal AshFilm? Ash { get; private set; }
+
+        /// <summary>The thunderstorm with the van, or null in a run without one.</summary>
+        public StormView? Storm { get; private set; }
+
+        /// <summary>The yellow line on the ground.</summary>
+        public GameObject RouteLine { get; private set; } = null!;
 
         /// <summary>The props of the site that were found, in the file's order.</summary>
         public IReadOnlyList<GameObject> Props => _props;
@@ -74,6 +93,46 @@ namespace HvGame.Game
         public IEnumerable<(SceneDrawing Drawing, GameObject Object)> Drawn(int? station) =>
             (station is { } i ? _stations[i] : _site).Select(s => (s.Drawing, s.Object));
 
+        /// <summary>The seconds of this frame for what moves in the scene: none while the play stands still, as fire and smoke do.</summary>
+        internal static float PlaySeconds => GameRunner.Current is { Running: false } ? 0 : Time.deltaTime;
+
+        /// <summary>
+        /// For the benchmark: draws a feature of <see cref="BenchmarkPlan"/> or not. "heat" only stops the picture; who holds the camera is the caller's matter.
+        /// </summary>
+        internal void Draw(string feature, bool on)
+        {
+            static void Set(GameObject? thing, bool on)
+            {
+                if (thing != null)
+                {
+                    thing.SetActive(on);
+                }
+            }
+            switch (feature)
+            {
+                case "surroundings":
+                    Set(Land.gameObject, on);
+                    break;
+                case "volcano":
+                    Set(Volcano.gameObject, on);
+                    break;
+                case "weather":
+                    Set(Falling != null ? Falling.gameObject : null, on);
+                    break;
+                case "ash" when Ash != null:
+                    Ash.Shown = on;
+                    Land.Covered = on;
+                    Set(_ground.Drawn, on);
+                    break;
+                case "storm":
+                    Set(Storm != null ? Storm.gameObject : null, on);
+                    break;
+                case "heat":
+                    Heat.Enabled = on;
+                    break;
+            }
+        }
+
         /// <summary>The colliders of a station with what the aim makes of them, for tests.</summary>
         public IEnumerable<(SceneBody Body, Collider Collider)> Colliders(int station) =>
             _bodies[station].Select(b => (b.What, b.Collider));
@@ -96,23 +155,36 @@ namespace HvGame.Game
         private void Make(SceneRun run)
         {
             Run = run;
-            _looks = new SceneLooks(run.File);
+            var air = SceneData.Atmosphere.Of(run.Game.Weather?.Id, run.File.Light); // of a storm: the look after it
+            var storm = run.Game.StormPhase is { } phase && phase != "passed";
+            var roof = GroundRoof.Of(run.Stations);
+            _looks = new SceneLooks(run.File, air);
+            _ground = new WeatherGround(air, _looks, WeatherGround.ClearSpots(run), roof);
             _cards = new SceneCards(_looks);
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Font.textureRebuilt += OnFontRebuilt;
             var shapes = new ShapeBook(run.File);
+            Heat = HeatView.Build(run.File, run.Game.Weather?.Id, _looks, shapes, transform);
+            Heat.Falls = () => !run.Game.WeatherStopped;
             var site = Holder("Site", transform);
             _site.Add(Show(SceneDrawing.Of(run.File, run.Site), shapes, site));
+            var line = Show(SceneDrawing.RouteLine(run.Site), shapes, site);
+            _site.Add(line);
+            RouteLine = line.Object;
             var emergency = run.Game.EmergencyIndex;
             var cases = run.Game.Cases.Where((_, i) => i != emergency).Select(c => c.Id).ToList();
-            Draw(SceneDrawing.Trench(run.File, cases, emergency >= 0 ? run.Game.Cases[emergency].Id : null), Holder("Trench covers", site));
+            var trench = SceneDrawing.Trench(run.File, cases, emergency >= 0 ? run.Game.Cases[emergency].Id : null);
+            Draw(trench, Holder("Trench covers", site));
+            _ground.Add(run.File, trench, ScenePose.Origin);
+            Heat.Add(trench.Values, HeatKind.Concrete);
             foreach (var body in SceneBody.Of(run.Site))
             {
                 Place(Add(body, SceneAiming.Of(body, null), site));
             }
             BuildProps(site);
-            Land = LandView.Build(run.File, _looks, transform);
+            Heat.Land = Land = LandView.Build(run.File, _looks, transform, air, _ground, Heat);
             Effects = SceneEffects.Build(run, _looks, _cards, transform);
+            Heat.Overheats = () => Effects.Emergency.Overheats;
             for (var i = 0; i < run.Stations.Count; i++)
             {
                 var station = run.Stations[i];
@@ -121,8 +193,26 @@ namespace HvGame.Game
                 _bodies.Add(SceneBody.Of(station).Select(b => Add(b, SceneAiming.Of(b, i), root)).ToList());
                 Refresh(i);
             }
+            Heat.AddLiving(Effects, run.Stations.Count); // the kiosk's smoke came with its station
             WriteSigns();
-            Atmosphere = SceneAtmosphere.Build(SceneData.Atmosphere.Normal(run.File.Light), run, _looks, transform);
+            Atmosphere = SceneAtmosphere.Build(storm ? SceneData.Atmosphere.Storm("distant", run.File.Light) : air, run, _looks, transform);
+            Heat.Volcano = Volcano = VolcanoView.Build(Atmosphere, air, _looks, transform);
+            _ground.Draw(transform);
+            Ash = AshFilm.Build(this, air, _looks, transform);
+            Falling = FallingView.Build(this, storm ? SceneData.Atmosphere.Storm("near", run.File.Light) : air, roof, _looks, transform, storm);
+            if (run.Game.Shelter is { } shelter)
+            {
+                var body = SceneBody.Of(shelter);
+                Place(Add(body, SceneAiming.Of(body, null), site));
+                Storm = StormView.Build(this, shelter, _looks, transform);
+            }
+        }
+
+        /// <summary>How wet the ground is, as a share of the weather's look (T-450).</summary>
+        internal void Soak(double share)
+        {
+            _looks.Soak(share);
+            _ground.Soak(share);
         }
 
         internal static Transform Holder(string name, Transform parent)
@@ -140,6 +230,7 @@ namespace HvGame.Game
             if (drawing.OnGround)
             {
                 Soil(meshes, root);
+                _ground.Add(Run.File, meshes, drawing.Pose);
             }
             // The file's puffs are one in the other; the game lets smoke of their look rise from there.
             var puffs = drawing.Puffs(shapes).ToList();
@@ -157,6 +248,7 @@ namespace HvGame.Game
                 text.sharedMaterial = _font != null ? _looks.Letters(sign.Ink, _font.material.mainTexture) : null; // see CopyLetters
                 Put(text.transform, at);
             }
+            Heat.Add(drawing, root);
             PieceCount += drawing.Pieces;
             Place(shown);
             return shown;
@@ -206,6 +298,18 @@ namespace HvGame.Game
             var mesh = new Mesh { name = name };
             Fill(mesh, shape);
             mesh.RecalculateTangents(); // for the normal maps
+            return mesh;
+        }
+
+        internal static Mesh ToMesh(string name, LandMesh shape)
+        {
+            static Vector3 Of(System.Numerics.Vector3 p) => new Vector3(p.X, p.Y, p.Z);
+            var mesh = new Mesh { name = name, indexFormat = shape.Points.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            mesh.SetVertices(shape.Points.Select(Of).ToList());
+            mesh.SetNormals(shape.Normals.Select(Of).ToList());
+            mesh.SetUVs(0, shape.Uvs.Select(uv => new Vector2(uv.X, uv.Y)).ToList());
+            mesh.SetTriangles(shape.Triangles, 0);
+            mesh.RecalculateBounds();
             return mesh;
         }
 
@@ -283,6 +387,7 @@ namespace HvGame.Game
                 {
                     Put(place.transform, prop.Pose);
                     _props.Add(place);
+                    Heat.Add(place, HeatKind.Unloaded);
                 }
             }
         }
@@ -360,6 +465,7 @@ namespace HvGame.Game
                 SiteBuilder.DestroyNow(mesh);
             }
             _looks?.Dispose();
+            _ground?.Dispose();
             SiteBuilder.DestroyNow(_letters);
             _cards.Dispose();
         }

@@ -1,0 +1,31 @@
+/* The light gray look of the desktop version's panels (T-447): the names of Theme/tokens.uss with values for dark text on
+   light gray, and the grays and marks that only a light panel needs. They hold inside the parts named here; everything else
+   (the signs above the stations, the crosshair, the viewfinder's picture, version 2) keeps the tokens of tokens.uss. The
+   values equal Palette.Light, and tests/test_unity_desktop_ui.py measures the contrast of every pair in use. */
+.dt-panel, .dt-dialog, .dt-start, .dt-look-hint {
+    --panel: #D8DADC;
+    --field: #EFF1F2;
+    --raised: #C4C8CC;
+    --tint: #D2E4F0;
+    --edge: #616C76;
+    --text: #14191F;
+    --text-muted: #424C56;
+    --on-fill: #FFFFFF;
+    --zone-safe: #005A40;
+    --zone-vicinity: #7A4300;
+    --zone-live: #9E2A00;
+    --zone-none: #4A545E;
+    --accent-current: #5C4A00;
+    --accent-held: #004B78;
+    --fill-info: #006BA8;
+    --fill-success: #006B4E;
+    --fill-danger: #A83A00;
+    --mark-warning: #F0A31A;
+    --mark-current: #F0E442;
+}
+
+/* The frame around the viewfinder, whose picture stays dark: the panels' gray. */
+.dt-viewfinder { --frame: #D8DADC; }
+
+/* The text field's own colours: the caret and the selected text. */
+.dt-field .unity-text-element { --unity-cursor-color: #14191F; --unity-selection-color: #9CCBE8; }

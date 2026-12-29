@@ -69,6 +69,10 @@ namespace HvGame.Game
         private IEnumerator Start()
         {
             var options = RunOptions.FromUrl(Query(), RunOptions.NewSeed, DesktopApp.IsDesktop);
+            if (DesktopApp.IsDesktop)
+            {
+                options = options.WithOrder(DesktopSettings.Current.FreeOrder ? RunChoice.Free : RunChoice.Guided);
+            }
             Result = BootResult.Loading(options);
             if (DesktopApp.IsDesktop && CasesUrlOverride == null)
             {
@@ -134,6 +138,10 @@ namespace HvGame.Game
             if (result.Status == BootStatus.Ready)
             {
                 Debug.Log($"[Boot] seed {result.Options!.Seed}, {result.Options.SourceName}: {string.Join(" ", CaseIds)}");
+                if (result.Weather != null)
+                {
+                    Debug.Log($"[Boot] weather {result.Weather.Id}, {(result.FreeOrder ? "free choice" : "guided route")}");
+                }
                 if (DesktopApp.IsDesktop && result.Unbuilt.Count > 0)
                 {
                     Debug.Log($"[Boot] not built yet: {string.Join(" ", result.Unbuilt)}");
@@ -185,8 +193,9 @@ namespace HvGame.Game
         }
 
         /// <summary>
-        /// The seed and release of the command line as a query string: <c>--seed=N</c> and <c>--release=R</c> as version
-        /// 3 takes them (an empty <c>--release=</c> is kept), also with one dash, and <c>-seed N</c>, <c>-release R</c>.
+        /// The seed, release, weather and order of the command line as a query string: <c>--seed=N</c>, <c>--release=R</c>, <c>--weather=W</c>
+        /// and <c>--order=O</c> as version 3 takes them (an empty <c>--release=</c> is kept), also with one dash, and <c>-seed N</c> etc.
+        /// Pictures and measurements that name no weather get the normal one (<see cref="RunChoice.WeatherOf"/>).
         /// Other arguments (Unity's own) are ignored.
         /// </summary>
         public static string CommandLineQuery(IReadOnlyList<string> args)
@@ -198,7 +207,7 @@ namespace HvGame.Game
                 var dashes = arg.StartsWith("--", StringComparison.Ordinal) ? 2 : arg.StartsWith("-", StringComparison.Ordinal) ? 1 : 0;
                 var eq = arg.IndexOf('=');
                 var name = dashes == 0 ? "" : eq >= 0 ? arg.Substring(dashes, eq - dashes) : arg.Substring(dashes);
-                if (name != "seed" && name != "release")
+                if (name != "seed" && name != "release" && name != "weather" && name != "order")
                 {
                     continue;
                 }
@@ -210,6 +219,10 @@ namespace HvGame.Game
                 {
                     parts.Add($"{name}={Uri.EscapeDataString(args[++i])}");
                 }
+            }
+            if (!parts.Any(p => p.StartsWith("weather=", StringComparison.Ordinal)) && RunChoice.WeatherOf(args) is { } plain)
+            {
+                parts.Add($"weather={plain}");
             }
             return parts.Count > 0 ? "?" + string.Join("&", parts) : "";
         }

@@ -31,6 +31,8 @@ namespace HvGame.Game
         private const float StepSeconds = 60f;
         private const int FramesPerShot = 10;
         private const float ToolSeconds = 0.6f; // longer than the change of a tool
+        private const float AlarmSeconds = 3.5f; // the tank is as hot as it gets
+        private const float LampSeconds = VanView.SwitchSeconds + 0.3f;
 
         private string _folder = "";
         private Camera? _camera;
@@ -83,23 +85,34 @@ namespace HvGame.Game
             player.Active = false; // no input, and the rules' clocks stand still
             runner.Scene.Land.Finish(); // threads paint the plants and the sky: the first picture must not come before them
             runner.Scene.Atmosphere.Finish();
+            runner.Scene.Volcano.Finish();
             runner.Scene.Effects.Show(2f, false); // flames and smoke as after two seconds
             var stored = DesktopSettings.Current.View; // SetView stores the view: the person's choice comes back at the end
             _camera = player.Eye;
             var eyeFov = _camera.fieldOfView;
+            var ui = runner.Panels.Panels.OfType<DesktopUi>().FirstOrDefault();
+            ui?.ShowStorm("distant", 0, hold: true); // no lightning in one picture and none in the next
             foreach (var shot in ShotPlan.Of(runner.Plan))
             {
                 view.SetView(shot.First ? ViewMode.First : ViewMode.Third);
                 player.Teleport((float)shot.X, (float)shot.Z, shot.Yaw, (float)shot.LookDown);
                 _free = shot.Free;
-                _camera.fieldOfView = _free != null ? ShotPlan.FreeFovDeg : eyeFov;
+                _camera.fieldOfView = _free != null ? shot.Fov : eyeFov;
                 Dress(runner.Game!, view, shot);
-                var ready = Time.time + (shot.Worker != null ? ToolSeconds : 0);
+                Move(ui, runner.Scene, shot.Storm);
+                Settle(runner.Game!, runner.Scene, shot.Ash);
+                var ready = Time.time + (shot.Alarm ? AlarmSeconds : shot.Storm != null ? LampSeconds : shot.Worker != null ? ToolSeconds : 0);
+                runner.Scene.Effects.Emergency.Overheats = shot.Alarm;
                 for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
                 {
                     yield return null;
+                    if (runner.Scene.Storm != null)
+                    {
+                        runner.Scene.Storm.Van.Step(Time.deltaTime); // the run stands still, but lamps go on and the tank gets hot
+                    }
+                    runner.Scene.Heat.Tick(Time.deltaTime);
                 }
-                var problem = runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name);
+                var problem = runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name, shot.Heat ? runner.Scene.Heat : null);
                 if (problem != null)
                 {
                     DesktopSettings.Current.View = stored;
@@ -111,6 +124,52 @@ namespace HvGame.Game
             DesktopSettings.Current.View = stored;
             Debug.Log(PassedLine);
             DesktopApp.Quit();
+        }
+
+        // Moves an ash fall to its moment: version 3's AshViews. The rules' clocks stand still, and the player quits afterwards.
+        private static void Settle(HvGame.Rules.Game game, SceneView scene, string? moment)
+        {
+            if (moment == "volcano")
+            {
+                scene.Volcano.Clock = 16; // its fountain plays
+            }
+            if (moment is not ("falls" or "stopped") || AshPlan.FirstAsked(game) is not { } asked)
+            {
+                return;
+            }
+            game.CaseIndex = asked;
+            game.WeatherAsked.Add(asked);
+            if (moment == "stopped")
+            {
+                game.WeatherStoppedAt.Add(asked);
+            }
+            scene.Falling?.Show(FallingView.FadeSeconds, !game.WeatherStopped, scene.Atmosphere.Share);
+            scene.Ash?.Step((float)AshPlan.WipeS);
+        }
+
+        // Moves the storm to its moment and holds it there: version 3's StormViews.
+        private static void Move(DesktopUi? ui, SceneView scene, string? moment)
+        {
+            static bool Bright(StormShow s) => s.Light > 0.97;
+            switch (moment)
+            {
+                case "near":
+                    ui?.ShowStorm("near", 60, true, s => Bright(s) && StormStrike.Of(s.Strike).Lines.Count > 0);
+                    if (scene.Falling != null)
+                    {
+                        scene.Falling.Show(1000, true, scene.Atmosphere.Share); // the rain has begun long ago
+                    }
+                    break;
+                case "glow":
+                    ui?.ShowStorm("near", 5, true, s => Bright(s) && StormStrike.Of(s.Strike).Lines.Count == 0);
+                    break;
+                case "van-front":
+                    ui?.ShowStorm("sheltered", 4, true); // someone sits in it
+                    break;
+                case "passed":
+                    ui?.ShowStorm("passed", 5, true);
+                    break;
+            }
         }
 
         // Only for the picture: the rules' clocks stand still, and the player quits afterwards.
@@ -146,12 +205,13 @@ namespace HvGame.Game
         }
 
         // Null, or what went wrong.
-        private string? Save(Camera camera, string name)
+        private string? Save(Camera camera, string name, HeatView? heat)
         {
-            var target = CameraPicture.New(ShotPlan.Width, ShotPlan.Height);
+            var width = heat == null ? ShotPlan.Width : ShotPlan.Height * ViewfinderModel.ImageWidth / ViewfinderModel.Height;
+            var target = CameraPicture.New(width, ShotPlan.Height);
             try
             {
-                var problem = CameraPicture.Draw(camera, target)
+                var problem = (heat == null ? CameraPicture.Draw(camera, target) : heat.DrawNow(camera.transform, ShotPlan.FreeFovDeg, target))
                     ? CameraPicture.Save(target, Path.Combine(_folder, $"{name}.png"))
                     : "the renderer cannot draw into a picture";
                 if (problem == null)

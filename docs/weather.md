@@ -3,7 +3,7 @@
 Design for T-432 to T-435. Facts and sources: [Safety basis, Weather and outdoor work](safety-basis.md#weather-and-outdoor-work).
 **Decided (maintainer, 2026-12-29): option B in two steps**, with the thunderstorm interruption and a vehicle at the gate as the safe place in step 2.
 The weather question counts like any other question; heavy rain, snow and the thunderstorm are drawn less often than the rest.
-**Built: the rules of both steps** (T-433, T-448) and the volcanic eruption (T-455), see below. The Godot game shows the weather (T-434) and the active storm (T-449), see *The look in the Godot game*; the eruption with its ash fall (T-456) too. Unity: T-435, T-450 and T-457.
+**Built: the rules of both steps** (T-433, T-448) and the volcanic eruption (T-455), see below. The Godot game shows the weather (T-434) and the active storm (T-449), see *The look in the Godot game*; the eruption with its ash fall (T-456) too. The Unity desktop game shows all of it the same way (T-435, the storm T-450, the eruption T-457).
 
 **In short:** normal weather, haze and heat can be shown at once, with hints. Rain and snow need one question at the
 stations they affect. **An active thunderstorm stops the work**, because the whole route is outdoors: as soon as thunder
@@ -16,8 +16,8 @@ is heard, the player waits in the van at the gate.
 | Normal | everything | nothing |
 | Haze | paler sky and distance; every sign, live part and zone of the current station stays clear | hint only. No thick fog: if the live parts cannot be seen, no work may start |
 | Heavy rain | rain, wet ground, puddles, sound; visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
-| Snow | light, dry flakes; a thin cover, walkways and working places cleared | ladders, testers, thermography, warm clothing under or over the arc suit |
-| Extreme heat | hard light, shimmer above the ground, a light wind (both to come: T-459) | hint and question: PPE stays on in the zone; cool down outside it |
+| Snow | light, dry flakes; a thin cover on the ground and on the tops of equipment, walkways and working places cleared; nothing on live parts, insulators and signs' faces | ladders, testers, thermography, warm clothing under or over the arc suit |
+| Extreme heat | hard light, shimmer far away above the ground, a light wind | hint and question: PPE stays on in the zone; cool down outside it |
 | Volcanic eruption | the erupting volcano, a hazy sky, light dry ash fall, a grey film | ladders, open terminals, testers, ash on live insulators, mask and goggles under the face shield |
 | Thunderstorm | dark clouds far away before it and wet ground after it, without lightning or thunder; built as the interruption below, which has both | with lightning or thunder: stop, leave, wait 30 minutes after the last thunder |
 
@@ -108,7 +108,22 @@ the station is played.
 the land outside the fence fades. Heavy rain: dark low clouds, falling rain with splashes, wet ground with puddles. Thunderstorm: active, see
 *The storm in the Godot game* below; after it the dark front stands behind the site and the ground is wet. Extreme heat: hard light, a dusty horizon, straw-coloured grass. Volcanic eruption: see *The ash fall in the Godot game*. Snow: light flakes and a thin
 cover on the open ground; the walkways and working places are cleared. Rain and snow thin out within 3 seconds on `weatherStopped`. All of it is only for the eye.
-Still to come: snow on the equipment and shimmering air. The start screen offers "Weather: random" and the seven kinds; a choice holds until the game is closed.
+The start screen offers "Weather: random" and the seven kinds; a choice holds until the game is closed.
+
+**Snow on the equipment (T-459).** `godot/src/World/SnowPlan.cs` (pure) says where, `WeatherFilm` draws it with the same second layer as the ash.
+
+- White: level tops of painted, galvanised and bare steel (housings, portal, fence rails, the kiosk's canopy) and the upper edges of signs, hiding 97 % of the paint. A thin uneven rim (1 to 5 cm) hangs over the edge of tops wider than 0.15 m, never over a sign's face.
+- Shown it is about 225 to 230 of 255 on tops and 205 on the ground, lighter than the sky and at least 60 lighter than galvanised steel (`SceneLightTests`).
+- Bare: live parts, insulators, screens, handles, ladders and tools; everything under a roof (a map of the highest roof over each 0.1 m of the site); the transformers with radiators and bushings, whose warmth melts it.
+- A station is wiped within 3 seconds, by the same rule as the ash: when its snowfall stops after the question, or when it becomes the current one without a question.
+- Outside the fence snow and ash lie on the upper and lit leaves of bushes and trees (by the place in the plant's picture) and on the building's roof with an uneven rim; the grass at the edge of the road is covered like the meadow.
+- It has no height, so distances, footprints and rules stay as they are. In the thermographic picture the snowy top of a housing has the air's temperature.
+
+**Shimmering air (T-459).** `HeatShimmer` (pure) and `ShimmerView`: in extreme heat the picture sways by at most 0.0016 of its height (under 2 of 1080 lines) where the view passes through
+4 to 11 m of the hot layer, 0.7 m high. Nothing sways nearer than 12 m, and inside the fence only the ground does, never equipment, live parts, signs or the tool. No brightness changes. It is off with
+"Reduce flashing", in low quality and in a headset, and it is not in the thermographic picture or over the panels.
+
+Pictures and cost: `--volcano-view` with `--screenshot=` takes `-snow-*.png`, `-shimmer.png` and, to compare, `-shimmer-off.png`; `--benchmark --off=snow` or `--off=shimmer`.
 
 **For the display (T-434, T-435).** Show `label` and the advice from the task panel model, let rain, snow or ash stop on `weatherStopped` and return at the next station.
 C12's viewfinder writes "Background 20 °C" and the temperature of each phase. In snow and extreme heat show no absolute values (none is sourced
@@ -116,7 +131,7 @@ for such days), only the difference: L2 at least 66 K hotter than L1 and L3.
 
 ## The thunderstorm interruption (step 2, T-448)
 
-Built as rules and in the Godot game (T-449); Unity follows with T-450. Facts: [Safety basis, Thunderstorm](safety-basis.md#thunderstorm).
+Built as rules and in the Godot game (T-449); in Unity with T-450. Facts: [Safety basis, Thunderstorm](safety-basis.md#thunderstorm).
 
 **Course.** `Game.stormPhase` (C# `StormPhase`) tells the display where the run is:
 
@@ -195,7 +210,7 @@ person or the plant.
 
 ## Volcanic eruption with ash fall (T-454, T-455)
 
-Built as rules and in the Godot game (T-456, below); Unity follows with T-457. Facts: the sections *Volcanic ash* of the
+Built as rules and in the Godot game (T-456, below) and in Unity (T-457, the same look). Facts: the sections *Volcanic ash* of the
 [safety basis](safety-basis.md#volcanic-ash-insulators-bushings-and-equipment-c02-c03-c05-c07-c08-c09-c12).
 
 **The eruption is the weather** (maintainer, 2026-12-29): the volcano on the horizon is quiet in every other weather and erupts only in this one (id `volcanic_ash`). A light, **dry**

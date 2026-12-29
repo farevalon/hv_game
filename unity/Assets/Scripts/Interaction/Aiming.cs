@@ -34,6 +34,9 @@ namespace HvGame.Game
 
         /// <summary>A portal mast or beam (inspect).</summary>
         Mast,
+
+        /// <summary>The closed van of a run with a thunderstorm (T-450).</summary>
+        Shelter,
     }
 
     /// <summary>
@@ -145,6 +148,7 @@ namespace HvGame.Game
         {
             AimKind.Target => c.Target,
             AimKind.Live => LivePartOf(game, c)?.Target,
+            AimKind.Shelter => RulesGame.ShelterTarget,
             _ => null,
         };
 
@@ -229,6 +233,8 @@ namespace HvGame.Game
                     return new Hit(null, null, "24 kV transformer T1",
                         $"oil-immersed, energised. The bushings on the cover are {LiveInfo(level)}");
                 }
+                case AimKind.Shelter:
+                    return game.Shelter is { } shelter ? new Hit(null, RulesGame.ShelterTarget, shelter.Label, shelter.Info) : null;
                 default:
                     return null;
             }
@@ -246,7 +252,7 @@ namespace HvGame.Game
 
         /// <summary>True if the prompt is an action to take now (main.js shows it emphasised).</summary>
         public static bool Emphasised(GameAction action) =>
-            action.Kind is "step" or "decide" or "use" or "pushFree";
+            action.Kind is "step" or "decide" or "start" or "shelter" or "use" or "pushFree";
 
         private static Case? CaseAt(RulesGame game, int? station) =>
             station is { } i && i >= 0 && i < game.Cases.Count ? game.Cases[i] : null;

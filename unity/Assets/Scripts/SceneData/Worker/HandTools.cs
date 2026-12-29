@@ -71,9 +71,9 @@ namespace HvGame.SceneData
         {
             Dark or Black => ToolFinish.Rubber,
             Steel or Copper or Brass => ToolFinish.Metal,
-            Lens or Lcd or Heat or Heat2 or Heat3 => ToolFinish.Glass,
+            Lens or DustMask.Glass or Lcd or Heat or Heat2 or Heat3 => ToolFinish.Glass,
             Bottle => ToolFinish.Paint,
-            Wood or Bristle or Paper => ToolFinish.Dull,
+            Wood or Bristle or Paper or DustMask.Cup => ToolFinish.Dull,
             _ => ToolFinish.Plastic,
         };
 

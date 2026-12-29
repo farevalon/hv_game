@@ -25,7 +25,7 @@ namespace HvGame.SceneData
     public static class SceneLoader
     {
         /// <summary>The structure this code reads (<c>SceneExport.Format</c>).</summary>
-        public const int Format = 1;
+        public const int Format = 2;
 
         private static readonly JsonLoadSettings Reading = new JsonLoadSettings
         {

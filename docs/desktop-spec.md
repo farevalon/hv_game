@@ -101,13 +101,14 @@ Details and reasons: [Weather](weather.md).
 | Heavy rain | low and dark, no shadows | rain, splashes, wet ground, puddles | question at some stations; then the rain stops there |
 | Thunderstorm | dark bank far away, then a dark sky with rain, afterwards sun | dry, then wet with puddles | section 7 |
 | Extreme heat | hard light, dusty horizon | pale gravel, straw grass, dusty trees; **not yellow** | hints |
-| Snow | bright gray, no shadows | flakes, thin snow; walkways and working places cleared | question at some stations; then the snow stops there |
+| Snow | bright gray, no shadows | flakes, thin snow on the ground and on level steel tops and sign edges (97 % cover, shown about 228 of 255, a rim of 1 to 5 cm over wide edges; the ground about 205); walkways and working places cleared; bare: live parts, insulators, screens, under roofs, warm transformers | question at some stations; then the snow stops there and the equipment is wiped clean within 3 s |
 | **Volcanic eruption: ash fall** | pale yellow-gray, dim, no hard shadows, a dark ash column that drifts over the site | small dark grains fall slowly; a light gray film (on the screen about 155 146 130), lighter than gravel, warmer and darker than snow; ways, yellow line, signs and texts stay clear | question at some stations: wait, clean, check; then the fall stops there and the equipment is wiped clean within 3 s |
 
 - Puddles show wet gravel and a little sky. They are neither black holes nor shadows.
 - Outdoor insulators keep insulating in rain and snow: they are built for that. Damp **ash** is the exception. Loose tools must be dry and clean.
 - Nobody may take ash for snow: snow is bluish white under a bright gray sky.
-- Open for Godot too (T-459): snow on equipment, shimmering air.
+- **Shimmering air** in extreme heat: the far picture sways by at most 0.0016 of its height, from 12 m on and only where the view passes through at least 4 m of a hot layer 0.7 m high
+  (full at 11 m). Inside the fence only the ground sways. Off with "Reduce flashing", at low quality and in VR; never in the heat picture or over the panels.
 
 **Volcano.** It stands behind the 110 kV towers in every weather: a quiet mountain with snow and forest, without lava, glow or smoke. It erupts **only** in the ash weather, with a
 glowing crater, lava high on the cone and a tall ash column. Only fine ash reaches the substation. The glow changes slowly and never flashes.
@@ -172,15 +173,15 @@ still near danger. It is for the eye and the ear only and never comes from the s
 | Player, tools, PPE | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | Screens and sounds | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | All cases playable to the report | ✅ | ✅ | ⬜ T-8 |
-| Six kinds of weather | ✅ T-434, sounds T-459; snow on equipment, shimmer ⬜ T-459 | 🔨 first version runs; heat colour, puddles, rain (T-435) | ⬜ T-14 |
-| The worker's mood | ✅ T-470 | ⬜ | ⬜ |
-| Weather as a dropdown | ✅ | 🔨 T-435 | ⬜ T-14 |
+| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds, snow on equipment, shimmer 🔨 T-471 | ⬜ T-14 |
+| The worker's mood | ✅ T-470 | 🔨 T-471 | ⬜ |
+| Weather as a dropdown | ✅ | ✅ T-435 | ⬜ T-14 |
 | Free choice of station | ✅ T-442 | ✅ T-446 | ⬜ T-16 |
-| Light gray panels | ✅ T-453 | ✅ bolder titles to come (T-447) | ⬜ T-19 |
-| Quiet volcano | ✅ T-451 | 🔨 T-452 | ⬜ T-18 |
-| Eruption with ash fall | ✅ T-456, rules T-455 | ⬜ T-457 | ⬜ T-20 |
-| Active thunderstorm | ✅ T-449, rules T-448 | ⬜ T-450 | ⬜ T-15 |
-| Heat map of everything | ✅ T-444 | ⬜ T-445 | ⬜ T-17 |
+| Light gray panels | ✅ T-453 | ✅ T-447 | ⬜ T-19 |
+| Quiet volcano | ✅ T-451 | ✅ T-452 | ⬜ T-18 |
+| Eruption with ash fall | ✅ T-456, rules T-455 | ✅ T-457 | ⬜ T-20 |
+| Active thunderstorm | ✅ T-449, rules T-448 | ✅ T-450 | ⬜ T-15 |
+| Heat map of everything | ✅ T-444 | ✅ T-445 | ⬜ T-17 |
 
 The numbers in the Unreal column belong to the task board of its own repository.
 

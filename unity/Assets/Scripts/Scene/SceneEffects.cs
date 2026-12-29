@@ -132,7 +132,7 @@ namespace HvGame.Game
         /// <summary>Seconds that the effects have run: a pause or an open panel holds fire, smoke and sparks, as it holds the rules.</summary>
         public double Seconds => _time;
 
-        private void Update() => Show(GameRunner.Current is { Running: false } ? 0 : Time.deltaTime, ElectrocutionPanel.ReduceFlash);
+        private void Update() => Show(SceneView.PlaySeconds, ElectrocutionPanel.ReduceFlash);
 
         private void LateUpdate()
         {

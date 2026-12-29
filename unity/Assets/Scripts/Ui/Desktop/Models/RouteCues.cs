@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using HvGame.Rules;
 using RulesGame = HvGame.Rules.Game;
 
@@ -25,9 +26,48 @@ namespace HvGame.Game
         /// <summary>Size of a Guide-me marker, its gap above the station and its lowest height, metres (guide.js).</summary>
         public const double GuideSizeM = 1.0, GuideLiftM = 0.7, GuideMinHeightM = 2.6;
 
-        /// <summary>The beacon's centre: the current station's approach while the player is not there, else null.</summary>
-        public static (double X, double Y, double Z)? Beacon(RulesGame game, double x, double z) =>
-            game.Kase != null && game.Station is { } station && !game.AtStation(x, z)
+        /// <summary>
+        /// True if the scene shows the way: always on the guided route, in free choice only with Guide me (T-446). The yellow line
+        /// and the beacon follow it.
+        /// </summary>
+        public static bool ShowsWay(RulesGame game, bool guide) => !game.FreeOrder || guide;
+
+        /// <summary>The marker over the van: its text and state are the rules' (<c>StormLine.Guide</c>).</summary>
+        public static (double X, double Y, double Z) ShelterSpot(Shelter van) =>
+            ((van.Box.Min.X + van.Box.Max.X) / 2, GuideHeight(van.Box.Max.Y), (van.Box.Min.Z + van.Box.Max.Z) / 2);
+
+        /// <summary>Width and thickness of the yellow line, metres: the route's (<c>SiteDimensions</c>).</summary>
+        public const double LineWidthM = 0.12, LineLiftM = 0.01;
+
+        /// <summary>
+        /// The yellow line to the van's door, leg by leg: the centre, the heading (0 = along +z) and the length, metres. Each a little higher
+        /// than the one before: where they overlap they do not flicker.
+        /// </summary>
+        public static IReadOnlyList<(double X, double Y, double Z, double YawDeg, double LengthM)> StormLine(StormGoal goal)
+        {
+            var legs = new List<(double, double, double, double, double)>();
+            for (var i = 1; i < goal.Path.Count; i++)
+            {
+                var (a, b) = (goal.Path[i - 1], goal.Path[i]);
+                var (dx, dz) = (b.X - a.X, b.Z - a.Z);
+                var length = Math.Sqrt(dx * dx + dz * dz);
+                if (length > 1e-6)
+                {
+                    legs.Add(((a.X + b.X) / 2, LineLiftM / 2 + 0.0005 * i, (a.Z + b.Z) / 2, Math.Atan2(dx, dz) * 180 / Math.PI,
+                        length + LineWidthM));
+                }
+            }
+            return legs;
+        }
+
+        /// <summary>
+        /// The beacon's centre: the current station's approach (in free choice the suggested one's) while the player is not there, else
+        /// null. An emergency always has it: the rules' hint names the blue beacon, and it is no choice.
+        /// In a thunderstorm it is at the van's door.
+        /// </summary>
+        public static (double X, double Y, double Z)? Beacon(RulesGame game, double x, double z, bool guide = false) =>
+            game.StormGoal is { } door ? game.AtShelter(x, z) ? null : (door.X, 0.03, door.Z)
+            : (ShowsWay(game, guide) || game.InEmergency) && game.Kase != null && game.Station is { } station && !game.AtStation(x, z)
                 ? (station.Approach.X, 0.03, station.Approach.Z)
                 : null;
 
@@ -65,6 +105,12 @@ namespace HvGame.Game
             var near = current ? playerToApproach : Math.Min(playerToApproach, eyeToStation);
             return Math.Clamp((near - GuideGoneM) / (GuideWholeM - GuideGoneM), 0, 1);
         }
+
+        /// <summary>
+        /// The opacity of a marker while the view is <paramref name="dark"/> (0-1), at the half-hour jump of a storm (T-450): the numbers are drawn over
+        /// the black, so they go with the picture under it.
+        /// </summary>
+        public static double UnderBlack(double opacity, double dark) => opacity * (1 - Math.Clamp(dark, 0, 1));
 
         /// <summary>
         /// The share of <paramref name="marker"/> that stays when it lies over the station below <paramref name="station"/> (its

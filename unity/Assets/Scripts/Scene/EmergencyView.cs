@@ -63,6 +63,9 @@ namespace HvGame.Game
         /// <summary>Puffs that are seen.</summary>
         public int Smoke => _smoke.Count(s => s.Group.gameObject.activeInHierarchy && s.Card.Shown);
 
+        /// <summary>The cards of the smoke.</summary>
+        internal IEnumerable<SceneCards.Card> Cards => _smoke.Select(s => s.Card);
+
         /// <summary>Smoke that rises from <paramref name="group"/> while that is active.</summary>
         public void Rise(Transform group, Color colour, double widthM)
         {

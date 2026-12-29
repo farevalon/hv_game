@@ -175,3 +175,23 @@ jobs:
           uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 1 --release=
           uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 28 --release=
           uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 2 --release=
+
+      # T-446: a wet day in free choice (seed 8 draws heavy rain, a question on the way), and snow on the guided route. T-450, T-457: the
+      # active thunderstorm with its van in both orders, and the ash fall. Three at a time, each log in one piece; xargs fails if one of them does.
+      - name: Play-through of the Linux game with a weather and free choice
+        timeout-minutes: 12
+        run: |
+          play() {
+            local log code=0
+            log=$(uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 "$@" 2>&1) || code=$?
+            printf '%s\n' "===== $*" "$log"
+            return "$code"
+          }
+          export -f play
+          xargs -P 3 -I{} bash -c 'play {}' <<'RUNS'
+          --seed 8 --weather heavy_rain --order free
+          --seed 7 --weather snow --order guided
+          --seed 6 --weather thunderstorm --order guided
+          --seed 6 --weather thunderstorm --order free
+          --seed 3 --release= --weather volcanic_ash --order guided
+          RUNS

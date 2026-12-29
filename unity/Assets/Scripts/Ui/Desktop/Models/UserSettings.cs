@@ -48,11 +48,14 @@ namespace HvGame.Game
         /// <summary>Full screen, the 3D picture's resolution, and the lines the automatic one last ran well with (T-394; desktop only).</summary>
         public const string FullScreenKey = "hv-game-full-screen", ResolutionKey = "hv-game-3d-resolution", AutomaticLinesKey = "hv-game-3d-lines";
 
+        /// <summary>The order of the stations: <see cref="RunChoice.Guided"/> or <see cref="RunChoice.Free"/> (T-446; desktop only).</summary>
+        public const string OrderKey = "hv-game-order";
+
         /// <summary>The keys written, nothing else.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
             SoundBank.StorageKey, FlashSchedule.ReduceFlashKey, TaskPanelView.PanelKey, TaskPanelView.GuideKey,
-            ViewKey, QualityKey, RemoteMouseKey, FullScreenKey, ResolutionKey, AutomaticLinesKey,
+            ViewKey, QualityKey, RemoteMouseKey, FullScreenKey, ResolutionKey, AutomaticLinesKey, OrderKey,
         };
 
         private readonly ISettingsStore _store;
@@ -68,6 +71,16 @@ namespace HvGame.Game
         {
             get => SoundBank.ChooseSound(_store.Get(SoundBank.StorageKey));
             set => _store.Set(SoundBank.StorageKey, value ? "on" : "off");
+        }
+
+        /// <summary>
+        /// The player chooses the order of the stations. Off by default, as in version 3: a first run needs no decision and no
+        /// knowledge of the site.
+        /// </summary>
+        public bool FreeOrder
+        {
+            get => _store.Get(OrderKey) == RunChoice.Free;
+            set => _store.Set(OrderKey, value ? RunChoice.Free : RunChoice.Guided);
         }
 
         /// <summary>"Reduce flashing" (flash.js <c>chooseReduceFlash</c>; the desktop has no prefers-reduced-motion: off).</summary>

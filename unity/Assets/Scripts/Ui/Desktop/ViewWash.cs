@@ -7,13 +7,14 @@ namespace HvGame.Game
 {
     /// <summary>
     /// The colours over the whole view (T-418): a short red one at a violation (<see cref="ViolationFlash"/>, at most one a
-    /// second) and the glow of a fire around the edge (<see cref="HeatGlow"/>). Below every panel; display only.
+    /// second), the glow of a fire around the edge (<see cref="HeatGlow"/>) and the black while the player gets into the van of a storm and
+    /// half an hour passes (T-450). Below every panel; display only.
     /// </summary>
     internal sealed class ViewWash : VisualElement
     {
         private const int Size = 64;
 
-        private readonly VisualElement _alarm, _heat;
+        private readonly VisualElement _alarm, _heat, _dark;
         private readonly Texture2D _edge;
 
         /// <summary>The empty wash.</summary>
@@ -25,17 +26,20 @@ namespace HvGame.Game
             _heat = Dt.Box("dt-layer dt-wash", "heat").In(this);
             _alarm = Dt.Box("dt-layer dt-wash", "violation").In(this);
             Dt.Fill(_alarm, ViolationFlash.Token);
+            _dark = Dt.Box("dt-layer dt-wash", "dark").In(this);
+            _dark.style.backgroundColor = Color.black;
             _edge = Edge();
             _heat.style.backgroundImage = new StyleBackground(_edge);
             _heat.style.unityBackgroundImageTintColor = PictogramView.InkOf(Palette.Token(HeatGlow.Token));
-            Show(0, 0);
+            Show(0, 0, 0);
         }
 
-        /// <summary>Shows both, 0..1.</summary>
-        public void Show(double alarm, double heat)
+        /// <summary>Shows all three, 0..1.</summary>
+        public void Show(double alarm, double heat, double dark)
         {
             Set(_alarm, (float)alarm);
             Set(_heat, (float)heat);
+            Set(_dark, (float)dark);
         }
 
         /// <summary>Lets go of the picture.</summary>

@@ -172,6 +172,11 @@ Two halves joined by one JSON file:
   `Player/HeldMove`: a direction held through a dialog or a respawn must be let go once. `Scripts/Scene/SceneEffects` (T-417) runs what moves or
   glows by itself: `CasualtyView`, `FireView`, `FallView`, `EmergencyView`; `LandView` draws the land. For the eye only: no rules, no colliders. The pure maths is in
   `Scripts/SceneData` and `Scripts/Run` (`FallPlan`, `ElectrocutionLook`, `BurnLook`); `rules/HvGame.SceneData.Tests` compares it with Godot's originals, change both. Lit assets in `Resources/Scene` and `Resources/Worker` need a texture in the slot of every keyword (`NeutralNormal`, `NeutralGrey`) and `m_LightmapFlags: 10` for a glow, else the Editor clears the keyword. Opacities taken from Godot go through `ToneMap.Opacity` (`SceneLooks.SeeThrough`), since Unity mixes light; `SkyMirror` is what surfaces mirror, `SceneAtmosphere.Outage` the dark section; pictures are drawn in half floats (`CameraPicture`). Materials with URP Particles/Lit (worker, tools) ignore `mainTextureScale`/`Offset`: put the tiling into the UVs (`WorkerPaint.OnPicture`). No Asset Store files, licence files or credentials in the repository.
+- **Weather in the Unity desktop game (T-435, T-445 to T-457)**: the twin of Godot 3.2.0, same values, texts and names; change both. Pure parts in `Scripts/SceneData` and `Ui/Desktop/Models`, compared with
+  Godot's in `rules/HvGame.SceneData.Tests` (`WeatherParityTests`) and `rules/HvGame.UnityUi.Tests`. `StormShow` is advanced only by `DesktopUi`, next to the other flashes: anything new that flashes goes
+  into `StormShow.Waits`. `SceneAtmosphere.Darken`/`Clear` hold the far, near and passed skies, `SkyMirror` moves the reflections with the storm, `GroundLook.WetShare` differs from Godot's on purpose (tone
+  curve). `HeatView` draws the camera's picture on layer 20. `AshFilm` is a second material on the same meshes. What moves by itself stops while `GameRunner.Current` is not `Running`. Lists are `DropList`, never
+  `DropdownField`. Keep `enableFrameTimingStats` on (the automatic 3D resolution needs it). With `-batchmode`, `--benchmark --off=ash|weather|storm|heat` measures without a window.
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
   (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
   page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`
@@ -389,9 +394,11 @@ Two halves joined by one JSON file:
 - **Weather, order of the stations, heat picture (Godot 3.2.0; design `docs/weather.md`, twin for Unity and Unreal `docs/desktop-spec.md`)**: rules in the pool's `weather`, `Game.Weather.cs`, `Game.Order.cs`
   (guided or free choice), `Game.Storm.cs` and their game.js twins; `storm.js`/`StormLight.cs` is the shared schedule of the lightning. `layout.shelter` is the van at the gate, `layout.canopy` the kiosk's
   roof (no safe place). Start options `--weather=<id>`, `--order=guided|free`. A new weather changes which weather a seed draws (never its cases or emergency) and needs rows in `WeatherLook` and
-  `HeatWeather` (`HeatTable.cs`). Godot looks, never rules: `StormShow`, `Precipitation`, `WeatherGround`, `Volcano`/`VolcanoView` (quiet except in `volcanic_ash`), `AshPlan`/`AshFilm`/`DustMask`/`AshSounds`;
+  `HeatWeather` (`HeatTable.cs`). Godot looks, never rules: `StormShow`, `Precipitation`, `WeatherGround`, `Volcano`/`VolcanoView` (quiet except in `volcanic_ash`), `AshPlan`/`WeatherFilm`/`DustMask`/`AshSounds`;
   `--benchmark --off=heat|storm|ash` measures them. Anything that flashes waits for every other flash (at most 3 a second). `HeatView` draws the camera's picture on its own layer: every new camera goes through
-  `HeatView.Leave`, and no fault shows before the station's own reading does. `WeatherView.InTheVan` is the one text for the wait in the van. Warm-up quads must be tiny in mesh size and scale
+  `HeatView.Leave`, and no fault shows before the station's own reading does. `WeatherFilm` (`WorldRoot.Film`) lays ash or snow on the equipment; `SnowPlan` (pure) says which
+  surfaces hold snow (steel; a bare live part must never use a steel surface) and holds the map of roofs. `HeatShimmer` (pure) and `ShimmerView`: shimmering air in extreme heat, off with Reduce flashing, at
+  low quality and in VR. `HeatWeather.Covered`: snowy housing tops show the air's temperature (Unity takes it over with its snow). `--off=snow|shimmer` measure them. `WeatherView.InTheVan` is the one text for the wait in the van. Warm-up quads must be tiny in mesh size and scale
   (billboards ignore the scale). Colours in the ground and film shaders are calibrated in `SceneLightTests.InThePicture`.
 
 Invariants that span files:

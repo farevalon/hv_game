@@ -16,7 +16,7 @@ namespace HvGame.SceneData
         private readonly Func<ScenePose> _pose;
         private readonly Func<bool> _shown;
         private readonly Func<string?> _look;
-        private readonly List<(Drawn What, ScenePose At)> _pieces = new List<(Drawn, ScenePose)>();
+        private readonly List<(Drawn What, ScenePose At)> _pieces = new List<(Drawn, ScenePose)>(); // in its own frame
         private readonly List<(SceneSign Sign, ScenePose At)> _signs = new List<(SceneSign, ScenePose)>();
 
         private SceneDrawing(string name, Func<ScenePose> pose, Func<bool>? shown = null, Func<string?>? look = null)
@@ -64,6 +64,23 @@ namespace HvGame.SceneData
                 mesh.Add(shapes.Mesh(what.Shape), at);
             }
             return meshes;
+        }
+
+        /// <summary>
+        /// The pieces as the thermographic camera sees them (T-444, T-445), in its own frame: everything solid, and the wire mesh of the fence, which
+        /// is drawn apart because one looks through it. Without the puffs, the pictures and what has no heat in the file.
+        /// </summary>
+        public (HeatMesh Solid, HeatMesh Fence) Heat(ShapeBook shapes, SceneFile scene, HeatWeather weather)
+        {
+            var (solid, fence) = (new HeatMesh(weather, scene.Light.ToSun), new HeatMesh(weather, scene.Light.ToSun));
+            foreach (var (what, at) in _pieces)
+            {
+                if (what.Heat != null && !shapes.IsPuff(what.Shape) && scene.Heat[what.Heat] is { Kind: not HeatKind.Thermogram } mark)
+                {
+                    (scene.Looks[what.Look].Surface == SceneSurface.ChainLink ? fence : solid).Add(shapes.Mesh(what.Shape), what.Pose, at, Pose, mark);
+                }
+            }
+            return (solid, fence);
         }
 
         /// <summary>The puffs of smoke: shape, look and place in its own frame.</summary>
@@ -128,11 +145,24 @@ namespace HvGame.SceneData
             return all;
         }
 
-        /// <summary>What is drawn of the site in every run; the trench covers are extra (<see cref="Trench"/>), and the props are model files.</summary>
+        /// <summary>The yellow line on the ground. On its own: a run without the guided route hides it (T-446).</summary>
+        public static SceneDrawing RouteLine(SiteScene site)
+        {
+            var line = new SceneDrawing("Route line", () => ScenePose.Origin) { OnGround = true };
+            foreach (var part in site.Parts.Where(IsRoute))
+            {
+                line.Add(part, part.Local);
+            }
+            return line;
+        }
+
+        private static bool IsRoute(PlacedPart part) => part.Source is SceneSitePart { Kind: SceneSitePartKind.Route };
+
+        /// <summary>What is drawn of the site in every run but the <see cref="RouteLine"/>; the trench covers are extra (<see cref="Trench"/>), and the props are model files.</summary>
         public static SceneDrawing Of(SceneFile scene, SiteScene site)
         {
             var all = new SceneDrawing("Site", () => ScenePose.Origin) { OnGround = true };
-            foreach (var part in site.Parts)
+            foreach (var part in site.Parts.Where(p => !IsRoute(p)))
             {
                 all.Add(part, part.Local);
             }

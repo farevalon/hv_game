@@ -312,6 +312,11 @@ reads it: `StormSky` (clouds, lightning), rain, wet ground, light and haze, `Van
 Sounds of the other weathers and the steps (T-459, pure in `godot/src/Audio/Synth`, played by `AudioDirector.Weather` and `Steps`): `WeatherSounds` renders the loops, `WeatherAmbience` decides their volumes and how far
 all weather makes way for hum, buzz, warnings and siren; `StepClock` says when a foot comes down (from `WorkerModel.Ankles`), `StepGround` on what, `StepSounds` renders it.
 
+**In the Unity desktop game (T-446)**: the start screen has the weather ("Random" or one of the pool's) and "Guided route" (the default) or
+"Free choice of station"; a change sets the run up again with the same seed. The order is stored, the weather is not. In free choice the yellow line, the beacon and the
+markers show only with Guide me; the emergency keeps its beacon. `Ui/Desktop/Models/RunChoice.cs` holds the names and the weather's texts,
+`RunOptions` carries both in the address (desktop only).
+
 **In the Godot game (T-434, T-442)**: the seed draws the weather, `--weather=<id>` replaces it. The start screen has "Guided route" (the default) and
 "Free choice of station"; a change builds the run again with the same seed, because the rules take the order at the start. In free choice the yellow line, the beacon and the markers show only
 with Guide me; the emergency keeps its beacon. `src/Ui/Models/RunChoice.cs` holds the arguments and the weather's texts. `src/World/WeatherLook.cs` (pure) is the look of each weather; its defaults are the normal day. `SkyImage` paints the sky from it,
@@ -324,9 +329,12 @@ The volcano (T-451) is scenery: `src/World/Volcano.cs` (pure) holds its shape an
 belongs to the weather `volcanic_ash`: a look with a `VolcanoPlume` erupts, one without is quiet. `--volcano-view` with `--screenshot=` takes the pictures.
 
 The ash fall (T-456): `Precipitation` lets fine dark grains fall straight, `WeatherGround` lays the gray film on the ground (shares in `GroundCover`; walkways and working places stay clear), and
-`AshFilm` lays it on whatever looks up on the equipment, as a thin second layer (`MaterialOverlay`, one material per station). `AshPlan` (pure) says where it is wiped off: at the current station once the
+`WeatherFilm` lays it on whatever looks up on the equipment, as a thin second layer (`MaterialOverlay`, one material per station). `AshPlan` (pure) says where it is wiped off: at the current station once the
 fall has stopped there, or at once if the weather asks nothing there, and at every finished one. `DustMask` (pure shape) is the worker's mask and goggles, not shown under the arc face shield. `AshSounds`
 is one soft breath of air. `--benchmark --off=ash` measures the film, `--off=weather` the falling grains.
+
+Snow and heat (T-459): `WeatherFilm` also lays the snow on the equipment; `SnowPlan` (pure) says on which surfaces, and holds the map of roofs that the shader reads. `HeatShimmer` (pure) and
+`ShimmerView` make the far ground sway: one card over the view reads the finished picture and its depth, before anything see-through is drawn.
 
 **The thermographic camera's picture of the site (T-444)**: `HeatView` is a second, small view of the same world, drawn only in frames in which somebody looks through the camera.
 Its own camera sees one layer (`HeatView.Layer`), on which every part has a twin of its shape that carries its temperature; every other camera is made with `HeatView.Leave`. The builders call

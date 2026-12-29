@@ -191,11 +191,17 @@ namespace HvGame.Run
                         falling.Visible = false;
                     }
                     break;
-                case "ash": // the film on ground and equipment (T-456); start with --weather=volcanic_ash, and add "weather" for the falling ash
-                    if (_world.Ash != null)
+                case "ash" or "snow": // on ground and equipment (T-456, T-459); start with --weather=volcanic_ash or snow, and add "weather" for what falls
+                    if (_world.Film != null)
                     {
-                        _world.Ash.Shown = false;
-                        _world.WetGround?.ShowAsh(false);
+                        _world.Film.Shown = false;
+                        _world.WetGround?.ShowCover(false);
+                    }
+                    break;
+                case "shimmer": // the hot air (T-459); start with --weather=extreme_heat
+                    if (_world.Shimmer != null)
+                    {
+                        _world.Shimmer.Enabled = false;
                     }
                     break;
                 case "storm": // the storm's clouds, lightning and van (T-449); start with --weather=thunderstorm
@@ -241,10 +247,14 @@ namespace HvGame.Run
             }
             _world.Rig.Visible = true;
             _world.Surroundings.Visible = true;
-            if (_world.Ash != null)
+            if (_world.Film != null)
             {
-                _world.Ash.Shown = true;
-                _world.WetGround?.ShowAsh(true);
+                _world.Film.Shown = true;
+                _world.WetGround?.ShowCover(true);
+            }
+            if (_world.Shimmer != null)
+            {
+                _world.Shimmer.Enabled = true;
             }
             _world.Volcano.Visible = true;
             if (_world.Storm is { } storm)

@@ -192,7 +192,7 @@ public class SceneLightTests
     /// <c>WeatherGround</c>'s shader away from puddles and patches.
     /// </summary>
     private static double[] Shown(string name, WeatherLook look, GroundKind? kind = null, bool snowed = false, bool sunlit = true,
-        (double R, double G, double B)? ashColour = null)
+        (double R, double G, double B)? ashColour = null, (double R, double G, double B)? snowColour = null)
     {
         var s = Surfaces.Concat(Land).Cast<object[]>().Single(x => (string)x[0] == name);
         var (tint, roughness, texel, specular) = ((double[])s[2], (double)s[4], ((uint[])s[1])[1], SceneLight.Specular);
@@ -210,7 +210,7 @@ public class SceneLightTests
         }
         if (snowed)
         {
-            var (r, g, b) = InThePicture(GroundCover.SnowColour);
+            var (r, g, b) = InThePicture(snowColour ?? GroundCover.SnowColour);
             (tint, texel, roughness) = (new[] { r, g, b }, 0xffffff, 0.9);
         }
         var (shade, sun) = Light(texel, tint, (double)s[3], roughness, ((double, double, double))s[5], ((double, double, double))s[6],
@@ -232,7 +232,26 @@ public class SceneLightTests
         var bare = Grey(Shown("gravel", look with { Ash = 0 }, GroundKind.Gravel));
         var ash = Grey(Shown("gravel", look with { Ash = 0.74 / GroundCover.AshHides }, GroundKind.Gravel, ashColour: (0.38, 0.385, 0.39)));
         Assert.That(ash / bare, Is.EqualTo(Grey(new double[] { 83, 76, 64 }) / Grey(new double[] { 99, 85, 61 })).Within(0.09));
-        Assert.That(Shown("gravel", WeatherLook.Of("snow"), GroundKind.Gravel, true), Is.EqualTo(new double[] { 150, 162, 175 }).Within(12.0), "and the snow's");
+        Assert.That(Shown("gravel", WeatherLook.Of("snow"), GroundKind.Gravel, true, snowColour: (0.62, 0.65, 0.69)), Is.EqualTo(new double[] { 150, 162, 175 }).Within(12.0),
+            "and the snow's of that day");
+    }
+
+    /// <summary>
+    /// Snow reads as snow (T-459): the first colour was shown as 156 168 182 on the kiosk, beside bare steel at 112 115 121 and a sky at 192 200 207
+    /// (CI, 2026-12-29). Level tops are now clearly whiter than both, and the ground a little less white, so that white signs stand out from it.
+    /// </summary>
+    [Test]
+    public void SnowIsWhiterThanSteelAndSky()
+    {
+        var look = WeatherLook.Of("snow");
+        double[] On((double R, double G, double B) c, double mean) => Shown("gravel", look, GroundKind.Gravel, true, snowColour: (c.R * mean, c.G * mean, c.B * mean));
+        var (tops, ground) = (On(GroundCover.SnowOnTops, 0.98), On(GroundCover.SnowColour, 0.965));
+        TestContext.Out.WriteLine($"tops {string.Join(" ", tops)}, ground {string.Join(" ", ground)}, steel {string.Join(" ", Shown("galvanised steel", look))}");
+        Assert.That(Grey(tops), Is.InRange(222, 240));
+        Assert.That(Grey(tops) - Grey(Shown("galvanised steel", look)), Is.GreaterThan(60));
+        Assert.That(Grey(ground), Is.InRange(192, 215), "at least as light as the sky");
+        Assert.That(Grey(tops) - Grey(ground), Is.InRange(8, 35), "they match");
+        Assert.That(tops[2] - tops[0], Is.InRange(4, 20), "a cool white");
     }
 
     private static double Grey(double[] c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];

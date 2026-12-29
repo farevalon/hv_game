@@ -89,12 +89,14 @@ namespace HvGame.SceneData.Tests
             yield return Case("field of another shape", s => s["samples"]![0]!["shape"]!["sides"] = 8, "samples[0].shape", "sides");
             yield return Case("no such shape", s => Cabinet(s)["parts"]![0]!["draw"]![0]!["shape"] = "nothing", "cabinet_24kv Cabinet left: no shape 'nothing'");
             yield return Case("no such look", s => Cabinet(s)["parts"]![0]!["draw"]![0]!["look"] = "nothing", "no look 'nothing'");
+            yield return Case("no such heat", s => Cabinet(s)["parts"]![0]!["draw"]![0]!["heat"] = "nothing", "no heat 'nothing'");
+            yield return Case("unknown heat", s => s["heat"]!.Children<JProperty>().First().Value["kind"] = "live", "heat");
             yield return Case("no such group", s => Cabinet(s)["effects"]![0]!["changes"]![0]!["group"] = "nothing", "no group 'nothing'");
             yield return Case("no such target", s => Cabinet(s)["effects"]![0]!["target"] = "nothing", "no target 'nothing'");
             yield return Case("no such station", s => s["cases"]!["C01"]!["station"] = "nothing", "no station 'nothing'");
             yield return Case("obstacles differ", s => ((JObject)Cabinet(s)["obstacles"]!).Properties().First().Remove(), "obstacles");
             yield return Case("live index", s => s["site"]!["parts"]!.First(p => (string?)p["kind"] == "live")["aim"]!["index"] = 7, "place in the list of live parts");
-            yield return Case("newer format", s => s["format"] = 2, "format 2");
+            yield return Case("newer format", s => s["format"] = 3, "format 3");
             yield return Case("a format of 23 digits", s => s["format"] = JToken.Parse("12345678901234567890123"), "format");
             yield return Case("a seed too large", s => s["cables"]!["example"]!["seed"] = 5000000000, "cables.example.seed");
             yield return Case("23 digits", s => s["layout"]!["area_m"] = JToken.Parse("-12345678901234567890123"), "layout.area_m");

@@ -274,7 +274,19 @@ def test_material_smoothness_is_one_minus_v1_roughness() -> None:
 # variant is stripped from the player build).
 SCENE_MATERIALS = {"Translucent": {"_SPECULAR_COLOR", "_SURFACE_TYPE_TRANSPARENT"}}
 # T-421: what shines in exactly its colours, and the sky, with the project's own shaders.
-OWN_MATERIALS = {"Glow": "Display", "Letters": "Display", "Sky": "Sky"}
+OWN_MATERIALS = {
+    "Glow": "Display",
+    "Letters": "Display",
+    "Sky": "Sky",
+    "Falling": "Falling",
+    "Lightning": "Lightning",
+    "Puddle": "Puddle",
+    "Volcano": "Volcano",
+    "Eruption": "Eruption",
+    "AshFilm": "AshFilm",
+    "Heat": "Heat",
+    "HeatSeeThrough": "HeatSeeThrough",
+}
 # T-421: what light falls on, with Unity's Lit shader: every combination of maps that a graphics level uses.
 LIT_MATERIALS = {
     "Surface": {"_DETAIL_MULX2"},
@@ -329,6 +341,10 @@ def _lit_keywords(text: str, guids: set[str]) -> set[str]:
         keywords.add("_METALLICSPECGLOSSMAP")
     if filled("_DetailAlbedoMap") or filled("_DetailNormalMap"):
         keywords.add("_DETAIL_MULX2" if _float(text, "_DetailAlbedoMapScale") == 1 else "_DETAIL_SCALED")
+    if _float(text, "_Surface") == 1:
+        keywords.add("_SURFACE_TYPE_TRANSPARENT")
+        if _float(text, "_BlendModePreserveSpecular") == 1:
+            keywords.add("_ALPHAPREMULTIPLY_ON")
     flags = int(re.search(r"m_LightmapFlags: (\d+)", text).group(1))
     if flags & 8:  # MaterialGlobalIlluminationFlags.RealtimeDirectEmission
         keywords.add("_EMISSION")

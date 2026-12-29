@@ -123,6 +123,10 @@ namespace HvGame.World
         public static bool IsShared(Material? material) => material is ShaderMaterial shader && shader == _chainLink || IsPainted(material)
             || material is StandardMaterial3D m && (Cache.ContainsValue(m) || Unlit.ContainsValue(m) || Conductors.ContainsValue(m));
 
+        /// <summary>True for the plate of a sign, whose upper edge can carry snow (not the shapes and texts on it).</summary>
+        public static bool IsSignBoard(Material? material) =>
+            material != null && (material == SharedUnshaded(SignArt.WarningBoard) || material == SharedUnshaded(SignArt.InfoBoard));
+
         /// <summary>True while the textures' relief is shown.</summary>
         public static bool HasNormalMaps => _normalMaps;
 

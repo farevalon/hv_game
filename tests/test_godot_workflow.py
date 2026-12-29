@@ -275,6 +275,9 @@ def test_ci_shows_every_weather(flow):
     }
     ash = {"volcano-near", "ground", "ash-tops", "ash-worker", "ash-falls", "ash-stopped"}  # T-456
     assert {f"weather-volcanic_ash-{view}" for view in ash} <= shown["volcanic_ash"][2]
+    snow = {"snow-tops", "snow-portal", "snow-gate", "snow-kiosk", "snow-falls", "snow-stopped"}  # T-459
+    assert {f"weather-snow-{view}" for view in snow} <= shown["snow"][2]
+    assert {"weather-extreme_heat-shimmer", "weather-extreme_heat-shimmer-off"} <= shown["extreme_heat"][2]
     assert "--seed=3 --weather=volcanic_ash" in "".join(runs(flow, "godot-test"))
 
 

@@ -29,6 +29,7 @@ namespace HvGame.UnityUi.Tests
         }
 
         [TestCase("current")]
+        [TestCase("next")]
         [TestCase("done")]
         [TestCase("missed")]
         [TestCase("todo")]
@@ -103,6 +104,13 @@ namespace HvGame.UnityUi.Tests
             Assert.That(activity.Update(false, true), Is.False, "without the option the lock was lost");
             activity.Update(false, false, true); // the pause screen: the option is switched on
             Assert.That(activity.Update(false, true, true), Is.True, "Resume");
+        }
+
+        /// <summary>T-450: Guide me's numbers lie over the black view of the half-hour jump, so none is seen while it is black.</summary>
+        [Test]
+        public void NoNumberFloatsOverTheBlackView()
+        {
+            Assert.That(new[] { 0, 0.25, 1, 1.2 }.Select(dark => RouteCues.UnderBlack(0.8, dark)), Is.EqualTo(new[] { 0.8, 0.6, 0, 0 }).Within(1e-12));
         }
     }
 }

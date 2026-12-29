@@ -126,12 +126,12 @@ namespace HvGame.Game
         private readonly Func<string, double, bool, double> _measure;
         private readonly ScadaModel _model;
         private readonly double _w, _h, _unit, _size, _line;
-        private readonly bool _bright;
+        private readonly bool _bright, _choosing;
         private double _ax, _ay, _aw, _ah; // the diagram's area
 
-        private ScadaDrawing(ScadaModel model, double w, double h, bool bright, Func<string, double, bool, double> measure)
+        private ScadaDrawing(ScadaModel model, double w, double h, bool bright, Func<string, double, bool, double> measure, bool choosing)
         {
-            (_model, _w, _h, _bright, _measure) = (model, w, h, bright, measure);
+            (_model, _w, _h, _bright, _measure, _choosing) = (model, w, h, bright, measure, choosing);
             _unit = Math.Min(w / 2, h);
             _size = _unit * 0.035;
             _line = Math.Max(2, _unit * 0.008);
@@ -143,24 +143,24 @@ namespace HvGame.Game
         /// text at a font size, bold or not.
         /// </summary>
         public static IReadOnlyList<ScadaMark> Of(ScadaModel model, double w, double h, bool bright,
-            Func<string, double, bool, double> measure)
+            Func<string, double, bool, double> measure, bool choosing = false)
         {
-            var drawing = new ScadaDrawing(model, w, h, bright, measure);
+            var drawing = new ScadaDrawing(model, w, h, bright, measure, choosing);
             drawing.Draw();
             return drawing._marks;
         }
 
         /// <summary>Everything the drawing depends on, as one string: draw again only when it changes.</summary>
-        public static string KeyOf(ScadaModel model, bool bright) =>
-            string.Join("\n", new[] { ScadaView.Of(model).Key, WhereOf(model.Status), model.Blinking && !bright ? "dim" : "" }
+        public static string KeyOf(ScadaModel model, bool bright, bool choosing = false) =>
+            string.Join("\n", new[] { ScadaView.Of(model).Key, WhereOf(model.Status, choosing), model.Blinking && !bright ? "dim" : "" }
                 .Concat(model.Devices.Select(d => $"{d.State}|{d.Energised}|{d.Unproven}|{d.UnprovenBelow}|{d.Earthed}|{d.CaseId}")));
 
-        /// <summary>The header's right side: emergency, station of the route and the running clock.</summary>
-        public static string WhereOf(ScadaStatus status)
+        /// <summary>The header's right side: emergency, station of the route (none while the player is <paramref name="choosing"/> one) and the running clock.</summary>
+        public static string WhereOf(ScadaStatus status, bool choosing = false)
         {
             var s = status.ClockSeconds;
             var clock = double.IsNaN(s) || double.IsInfinity(s) ? "–" : HudFormat.FormatClock(s);
-            var where = status.Finished ? "Route finished" : $"Station {status.Station} of {status.Total}";
+            var where = status.Finished ? "Route finished" : choosing ? "No station started" : $"Station {status.Station} of {status.Total}";
             return $"{(status.Emergency ? "EMERGENCY · " : "")}{where} · {clock}";
         }
 
@@ -212,7 +212,7 @@ namespace HvGame.Game
             var head = Math.Round(_h * 0.09);
             Fill(0, 0, _w, head, "panel");
             Text(_model.Title, _unit * 0.03, head / 2, 0.042, "text", bold: true);
-            Text(WhereOf(_model.Status), _w - _unit * 0.03, head / 2, 0.042,
+            Text(WhereOf(_model.Status, _choosing), _w - _unit * 0.03, head / 2, 0.042,
                 _model.Status.Emergency ? (_bright ? "amber" : "alert") : "text", ScadaAlign.Right, true);
             var split = Math.Round(_w * 0.6);
             (_ax, _ay, _aw, _ah) = (_unit * 0.02, head + _unit * 0.02, split - _unit * 0.04, _h - head - _unit * 0.1);

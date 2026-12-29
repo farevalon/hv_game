@@ -23,6 +23,8 @@ namespace HvGame.Game
         private readonly List<Vector3> _spots = new List<Vector3>();
         private readonly GameObject _root = new GameObject("Route signs");
         private readonly List<Object> _made = new List<Object>(); // kept: at the end of the scene the objects may be gone first
+        private readonly List<GuideLabel?> _shown = new List<GuideLabel?>();
+        private GameObject? _stormLine;
         private double _time;
 
         /// <summary>The signs of <paramref name="game"/> in <paramref name="world"/>; the numbers go into <paramref name="panel"/>.</summary>
@@ -35,14 +37,28 @@ namespace HvGame.Game
                 _spots.Add(world.StationBounds(i) is { } box
                     ? new Vector3(box.center.x, (float)RouteCues.GuideHeight(box.max.y), box.center.z)
                     : world.At(approach.X, RouteCues.GuideMinHeightM, approach.Z));
-                var disc = Dt.Box("dt-marker").In(_layer);
-                Dt.Show(disc, false);
-                _markers.Add((disc, Dt.Text("", Dt.Lead, bold: true, wrap: false).In(disc)));
+                AddMarker();
+            }
+            if (game.Shelter is { } van)
+            {
+                var (x, y, z) = RouteCues.ShelterSpot(van);
+                _spots.Add(world.At(x, y, z));
+                AddMarker();
             }
             _layer.In(panel);
             Beacon = Part("Beacon", Disc((float)RouteCues.BeaconRadiusM, (float)RouteCues.BeaconRadiusM, (float)RouteCues.BeaconHeightM));
             Cone = Part("Target cone", Disc((float)RouteCues.ConeRadiusM, 0, (float)RouteCues.ConeHeightM)); // the tip points down
         }
+
+        private void AddMarker()
+        {
+            var disc = Dt.Box("dt-marker").In(_layer);
+            Dt.Show(disc, false);
+            _markers.Add((disc, Dt.Text("", Dt.Lead, bold: true, wrap: false).In(disc)));
+        }
+
+        /// <summary>The line to the van, or null before a storm came near (T-450).</summary>
+        public GameObject? StormLine => _stormLine;
 
         /// <summary>The disc at the next station.</summary>
         public GameObject Beacon { get; }
@@ -50,25 +66,43 @@ namespace HvGame.Game
         /// <summary>The cone above the current target.</summary>
         public GameObject Cone { get; }
 
-        /// <summary>The places of the numbers, in route order.</summary>
+        /// <summary>The places of the numbers, in route order; after them the van of a storm.</summary>
         public IReadOnlyList<Vector3> Spots => _spots;
 
         /// <summary>The number shown at <paramref name="index"/>, or null while it is hidden.</summary>
         public string? MarkerAt(int index) =>
             _markers[index].Disc.style.display == DisplayStyle.None ? null : _markers[index].Text.text;
 
-        /// <summary>Each frame: the feet at (x, z) in the rules' axes, seen by <paramref name="camera"/>.</summary>
-        public void Tick(HvGame.Rules.Game game, IReadOnlyList<GuideLabel> labels, double x, double z, Camera camera, float dt)
+        /// <summary>Each frame: the feet at (x, z) in the rules' axes, seen by <paramref name="camera"/>; <paramref name="guide"/>: Guide me is on;
+        /// <paramref name="van"/>: the sign over the van while a storm is near, also without Guide me; <paramref name="dark"/>: how black the view is (<see cref="RouteCues.UnderBlack"/>).</summary>
+        public void Tick(HvGame.Rules.Game game, IReadOnlyList<GuideLabel> labels, GuideLabel? van, double x, double z, Camera camera, float dt, bool guide, double dark = 0)
         {
             _time += dt;
-            Place(Beacon, RouteCues.Beacon(game, x, z));
+            var storm = game.StormGoal;
+            _world.ShowWay(storm == null && RouteCues.ShowsWay(game, guide));
+            if (storm != null && _stormLine == null)
+            {
+                _stormLine = Line(storm);
+            }
+            if (_stormLine != null && _stormLine.activeSelf != (storm != null))
+            {
+                _stormLine.SetActive(storm != null);
+            }
+            _shown.Clear();
+            for (var i = 0; i < game.Stations.Count; i++)
+            {
+                _shown.Add(i < labels.Count ? labels[i] : null);
+            }
+            _shown.Add(van);
+            Place(Beacon, RouteCues.Beacon(game, x, z, guide));
             Place(Cone, RouteCues.Cone(game, x, z, _time));
             var (width, height) = (_layer.layout.width, _layer.layout.height);
             for (var i = 0; i < _markers.Count; i++)
             {
-                var label = i < labels.Count && labels[i].State != "hidden" ? labels[i] : null;
-                var share = label == null || !(width > 0) ? 0 : Share(game, i, label.State == "current", x, z, camera);
-                var at = _spots[i] + Vector3.up * (label?.State == "current" ? (float)RouteCues.GuideBob(_time) : 0f);
+                var label = _shown[i] is { } there && there.State != "hidden" ? there : null;
+                var current = label?.State is "current" or "next";
+                var share = label == null || !(width > 0) ? 0 : RouteCues.UnderBlack(Share(game, i, current, x, z, camera), dark);
+                var at = _spots[i] + Vector3.up * (current ? (float)RouteCues.GuideBob(_time) : 0f);
                 var seen = camera.WorldToViewportPoint(at); // x and y as shares of the view from the bottom left, z the depth
                 var (disc, text) = _markers[i];
                 var shown = share > 0 && seen.z > camera.nearClipPlane;
@@ -79,7 +113,7 @@ namespace HvGame.Game
                 }
                 var badge = GuideBadge.Of(label!.State);
                 var metre = height / (2 * seen.z * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2));
-                var size = (float)(RouteCues.GuideSizeM * (label.State == "current" ? GuideBadge.CurrentScale : 1)) * metre;
+                var size = (float)(RouteCues.GuideSizeM * (current ? GuideBadge.CurrentScale : 1)) * metre;
                 disc.style.width = disc.style.height = size;
                 disc.style.left = seen.x * width - size / 2;
                 disc.style.top = (1 - seen.y) * height - size / 2;
@@ -95,11 +129,11 @@ namespace HvGame.Game
 
         private double Share(HvGame.Rules.Game game, int i, bool current, double x, double z, Camera camera)
         {
-            var approach = game.Stations[i].Approach;
+            var (ax, az) = i < game.Stations.Count ? (game.Stations[i].Approach.X, game.Stations[i].Approach.Z) : (game.Shelter!.Approach.X, game.Shelter.Approach.Z);
             var (eye, spot) = (camera.transform.position, _spots[i]);
             static double Far(double dx, double dz) => Math.Sqrt(dx * dx + dz * dz);
             static (double, double, double) Triple(Vector3 p) => (p.x, p.y, p.z);
-            var share = RouteCues.GuideShare(current, Far(x - approach.X, z - approach.Z), Far(eye.x - spot.x, eye.z - spot.z));
+            var share = RouteCues.GuideShare(current, Far(x - ax, z - az), Far(eye.x - spot.x, eye.z - spot.z));
             return current || game.Finished || !game.AtStation(x, z) ? share
                 : share * RouteCues.GuideBeside(Triple(eye), Triple(spot), Triple(_spots[game.CaseIndex]));
         }
@@ -114,6 +148,34 @@ namespace HvGame.Game
             {
                 sign.transform.position = _world.At(p.X, p.Y, p.Z);
             }
+        }
+
+        // As wide and as high as the route's own line, which it replaces.
+        private GameObject Line(StormGoal goal)
+        {
+            var line = new GameObject("Storm line");
+            line.transform.SetParent(_root.transform, false);
+            var mesh = new Mesh { name = "Storm line" };
+            var (points, triangles) = (new List<Vector3>(), new List<int>());
+            foreach (var (x, y, z, yaw, length) in RouteCues.StormLine(goal))
+            {
+                var (sin, cos) = (Math.Sin(yaw * Math.PI / 180), Math.Cos(yaw * Math.PI / 180));
+                Vector3 Corner(double across, double along) => _world.At(x + across * cos + along * sin, y + RouteCues.LineLiftM / 2, z - across * sin + along * cos);
+                var (w, l, first) = (RouteCues.LineWidthM / 2, length / 2, points.Count);
+                points.AddRange(new[] { Corner(-w, -l), Corner(-w, l), Corner(w, l), Corner(w, -l) });
+                var up = Vector3.Cross(points[first + 1] - points[first], points[first + 2] - points[first]).y > 0;
+                triangles.AddRange(up ? new[] { first, first + 1, first + 2, first, first + 2, first + 3 } : new[] { first, first + 2, first + 1, first, first + 3, first + 2 });
+            }
+            mesh.SetVertices(points);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            _made.Add(mesh);
+            line.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = line.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _world.WayPaint != null ? _world.WayPaint : Beacon.GetComponent<MeshRenderer>().sharedMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return line;
         }
 
         private GameObject Part(string name, Mesh mesh)

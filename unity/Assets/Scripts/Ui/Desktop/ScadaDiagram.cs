@@ -19,7 +19,7 @@ namespace HvGame.Game
         private readonly VisualElement _texts;
         private IReadOnlyList<ScadaMark> _marks = Array.Empty<ScadaMark>();
         private ScadaModel? _model;
-        private bool _bright;
+        private bool _bright, _choosing;
         private string _key = "";
 
         /// <summary>The empty diagram; it takes no input.</summary>
@@ -43,15 +43,18 @@ namespace HvGame.Game
         /// <summary>How often it was drawn.</summary>
         public int Drawn { get; private set; }
 
-        /// <summary>Shows <paramref name="model"/>; <paramref name="bright"/> is the blink's bright half. True if it draws again.</summary>
-        public bool Show(ScadaModel model, bool bright)
+        /// <summary>
+        /// Shows <paramref name="model"/>; <paramref name="bright"/> is the blink's bright half, <paramref name="choosing"/>: no station is
+        /// started. True if it draws again.
+        /// </summary>
+        public bool Show(ScadaModel model, bool bright, bool choosing = false)
         {
-            var key = ScadaDrawing.KeyOf(model, bright);
+            var key = ScadaDrawing.KeyOf(model, bright, choosing);
             if (key == _key)
             {
                 return false;
             }
-            (_model, _bright, _key) = (model, bright, key);
+            (_model, _bright, _choosing, _key) = (model, bright, choosing, key);
             Draw();
             return true;
         }
@@ -75,7 +78,7 @@ namespace HvGame.Game
             {
                 return; // the first layout draws it
             }
-            _marks = ScadaDrawing.Of(_model, box.width, box.height, _bright, Measure);
+            _marks = ScadaDrawing.Of(_model, box.width, box.height, _bright, Measure, _choosing);
             var used = 0;
             foreach (var mark in _marks)
             {
@@ -89,6 +92,7 @@ namespace HvGame.Game
                     label.style.translate = new Translate(Length.Percent(mark.Align == ScadaAlign.Right ? -100 : 0), Length.Percent(-50));
                     label.style.fontSize = Size(mark.Width);
                     label.style.unityFontStyleAndWeight = mark.Bold ? FontStyle.Bold : FontStyle.Normal;
+                    label.style.letterSpacing = mark.Bold ? BoldSpacing : 0;
                     label.style.color = InkOf(mark);
                 }
             }
@@ -104,12 +108,14 @@ namespace HvGame.Game
         {
             _ruler.style.fontSize = Size(size);
             _ruler.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
+            _ruler.style.letterSpacing = bold ? BoldSpacing : 0;
             // The style of this frame is not resolved yet: scale from the size the label has.
             var now = _ruler.resolvedStyle.fontSize;
             var width = _ruler.MeasureTextSize(text, 0, MeasureMode.Undefined, 0, MeasureMode.Undefined).x;
             return now > 0 ? width * Size(size) / now * (bold ? BoldWider : 1) : text.Length * size * 0.55;
         }
 
+        private const float BoldSpacing = -5; // as .dt-bold
         private const double BoldWider = 1.06; // on the safe side, should the ruler still be regular
 
         private static float Size(double size) => Mathf.Max(1, (float)size);
