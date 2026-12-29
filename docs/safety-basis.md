@@ -754,6 +754,148 @@ gloves for handling; safety footwear.
   hand at standing height + 2.25 m). Standing above 1.0 m without the harness (or above 2 m from a ladder
   without three points of contact) can be a penalty, and a GRP ladder is required near HV.
 
+## Weather and outdoor work
+
+Basis for the weather of a run (T-432); the design is in [Weather](weather.md). Nothing of this section is in the pool yet.
+"Read" means we read the text of the source itself, "excerpt" means only a search extract. The FLIR, OSHA (letter and
+*Flash hazards*), DGUV-I 208-016 and Schneider pages were read through a tool that returns quotes and a summary of the
+page, not its full text.
+
+EN 50110-1 was read in the **2013** edition (public copy). The 2023 edition has the same clauses in its table of
+contents (6.1.3 "Specific requirements according to weather conditions", B.3 "Atmospheric conditions …"), but its
+text was not seen. DIN VDE 0105-100:2015-10 contains the same headings (6.1.3, B.3.1–B.3.6; text left out in the
+BG ETEM comparison we read).
+
+### General rule for bad weather
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Starting or continuing work **shall be restricted** in adverse conditions, "e.g. lightning, heavy rain, fog, high winds" | Any work on electrical installations | EN 50110-1:2013 6.1.3 (read) | **High** (2013); 2023 wording not seen |
+| With **poor visibility** at the work location no work shall start; work in progress is suspended after the site has been made safe | Fog, heavy rain, snowfall, darkness | EN 50110-1:2013 6.1.3 (read) | **High** |
+| If safe work is no longer possible (examples: storm, rain, thunderstorm, darkness), the person responsible for the installation has the work stopped at once; whoever does the work stops it when it is no longer safe and may not be told to go on | Written for live working | DGUV Regel 103-011 (2006), section on carrying out the work (read) | **High** |
+| Leave the installation, the tools and the work location in a safe state. Before restarting: check that insulating parts are clean and intact, get the authorisation again, and **verify the absence of voltage again** unless the location is still earthed and short-circuited | After an interruption in which the crew left | EN 50110-1:2013 6.3.7 (live working), 6.1.1, 6.2.4.1 (read) | **High** |
+
+- No source we read changes DL, DV or the protective distances of section 1 for rain, fog or snow. EN 50110-1 6.3.7
+  says that weather reduces insulating properties and restricts the *work*, not that a larger distance makes it
+  safe. **Do not invent wet-weather distances.** **Medium** (absence of evidence)
+
+### Thunderstorm
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Lightning seen, thunder heard or a storm approaching: work on exposed conductors, **or on apparatus directly connected to them**, "shall cease immediately where necessary to prevent danger", and the person in control of the installation is told | Outdoor and connected installations, also when switched off | EN 50110-1:2013 6.1.3 (read); B.3.3 (informative) names bare conductors, overhead lines and the substation equipment connected to them | **High** |
+| **Live working** is not started, or is suspended | Any voltage | EN 50110-1:2013 6.3.7; DGUV Regel 103-011 section 7 (both read) | **High** |
+| **Every** outdoor activity in the endangered area stops at once and people go to a safe place in time | Outdoor workplaces | ASR A5.1 (August 2025) 8.3.2 (read) | **High** |
+| Danger is **high** as soon as thunder can be heard, **very high** with less than 10 s between flash and thunder (under 3.4 km), low again **30 minutes after the last thunder** | Judging by eye and ear | ASR A5.1 Table 4 (read) | **High** |
+| Do not restart merely because the rain has ended | After the storm | ASR A5.1 8.3.2 no. 4 (read) | **High** |
+| Safe place: a building with a lightning protection system, or an all-metal closed vehicle or cab. **An open shelter or canopy is normally not safe**, even a metal one. Inside, keep off outer metal and cable entries | Waiting | ASR A5.1 3.7, 8.3.3 (read) | **High** |
+| No safe place in reach: away from high ground and masts, metal tools laid aside, apart from each other, crouch with the feet together, do not lean on walls or fences | Last resort only | ASR A5.1 8.3.3 (read) | **High** |
+
+- **Same rule elsewhere.** OSHA/NOAA fact sheet FS-3863: go to a fully enclosed building or, if there is none, a
+  vehicle, and stay at least 30 minutes after the last thunder (read). VDE lightning protection committee: 30
+  minutes (read). SSEN *Operational Safety Rules* 2022, 4.5.7: work on exposed conductors in outdoor substations
+  ceases on the near approach of a lightning storm "where necessary to prevent Danger" (read). Endeavour Energy
+  (Australia, 2024) 6.34.1: stop when flash and thunder are 30 s apart or less, until 30 minutes after the last
+  thunder, in a building or vehicle (read); it allows an earlier restart by judgement. **High**
+- US comparison: thunderstorms "in the vicinity", high winds, snow and ice storms make live-line barehand work too
+  hazardous (OSHA 1910.269(q)(3)(vi) Note, read). **High**
+- **Switching.** No text we read says "no switching in a thunderstorm" in those words. An outdoor switching device
+  is apparatus connected to exposed conductors and its operator stands outdoors, so EN 50110-1 6.1.3 and ASR A5.1
+  8.3.2 together mean: **do not start local switching outdoors; stop.** Switching by remote control from a control
+  centre is not covered by these texts. **Medium** (our reading)
+- **Earthing does not make it safe to stay.** A lightning surge travels along the line to the earth electrodes of a
+  structure (Endeavour 6.34.1), and step voltage is named in ASR A5.1 8.1. **High** (sources), **Medium** (conclusion)
+- Indoors, weather may be ignored only if no overvoltage can come in from the connected outdoor installation
+  (EN 50110-1:2013 6.3.7, live working). **High**
+
+### Heavy rain and snow: tools, ladders and visibility
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Live working is forbidden or suspended in **heavy rain** | Any voltage | EN 50110-1:2013 6.3.7 (read) | **High** |
+| Precipitation (rain, snow, hail, drizzle, hoarfrost) is "significant" once it hinders visibility; then the work should be interrupted | Depends on voltage, installation, method | EN 50110-1:2013 B.3.1, informative (read) | **High** |
+| Outdoor work stops at the highest level (flooding, no visibility through snowfall, widespread ice; severe-weather warning) unless measures reduce the danger. Below that: follow the weather, inform people, change wet clothing | Workplaces outdoors | ASR A5.1 Tables 1 and 2 (read) | **High** |
+| **HV voltage detector:** obey the mark on the device: "only indoors", "not in precipitation" or "also usable in precipitation" | > 1 kV | DGUV-I 203-001 and 203-002 (read) | **High** |
+| The standard has indoor, outdoor and "exclusively outdoor" types; leakage current when wet is tested for the outdoor types | IEC 61243-1:2021 | Preview: contents 7.1.3, foreword (read); requirements not seen | **High** (headings) |
+| **Two-pole LV tester:** for dry and humid conditions, indoors and outdoors, "not intended to be used under rain conditions" | ≤ 1 kV | IEC 61243-3:2014, scope (preview, read) | **High** |
+| **Insulating stick:** only if marked for precipitation. Example (up to 36 kV): usable in rain and fog as an earthing stick, at most 1 minute without a break on a live part; wipe off dew before use | Product example, not a general limit | DEHN manual for ISN … STK sticks, no. 1772 (read) | **High** (product) / **Medium** (general) |
+| **Insulating plates placed with a stick: not in precipitation** | Covering adjacent live parts | Same manual, citing DIN VDE 0682-552 (standard not read) | **Medium** |
+| **Ladder:** not in weather that adds a danger: strong or gusty wind, ice, slippery snow; not with snow or dirt on it | Portable ladders | DGUV-I 208-016 5.2 (read) | **High** |
+| Rainwear or high-visibility clothing over arc-rated clothing must itself be arc-rated | US comparison | NFPA 70E:2024 130.7(C), "Outer Layers" (read) | **High** (US) |
+
+- **Insulating gloves.** IEC 60903:2014 has "Precautions in use" (A.5, heading read only). A vendor page repeating the
+  guidance says gloves that got wet must be thoroughly dried (excerpt). **Low.** Nothing usable was found on
+  insulating mats in rain; IEC 60832-1 and IEC 60855-1 gave no wet-use rule in the parts we could see.
+- **Snow on the ground takes away height.** Someone standing on it is higher, and so is the raised hand. With the
+  game's numbers: terminals at 2.7 m, hand at 2.25 m, DL 0.22 m, so trodden snow deeper than **0.23 m** would bring
+  the hand into the live working zone. **Medium** (our arithmetic). National deviations confirm the principle: Finland
+  has fence height consider local snow, Norway counts at least 700 mm of snow for live parts above public areas
+  (EN 61936-1:2010 preview, 7.2.6 and 7.7, read). The clause of the main text was not seen.
+- **Falling ice.** Plausible below conductors and portals, but no occupational source for substations was found. A
+  vendor text (excerpt) says that conductors rebound when ice drops off. **Low**
+- **Extreme cold:** interrupt work when tools become hard to use (EN 50110-1:2013 B.3.6, read). **High**
+
+### Haze and fog
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Fog is "thick" when the person in control cannot see the team **and the live parts** they work on or near; then work should be interrupted | Work on or near live parts | EN 50110-1:2013 B.3.2, informative (read); 6.1.3 for poor visibility | **High** |
+| Avoid working alone, agree a reporting system, stop dangerous lone work if nobody can see you | Limited visibility from precipitation | ASR A5.1 6.3.2 (read) | **High** |
+| After a salt storm, fog or drizzle can reduce or bridge the insulation | Coastal salt | EN 50110-1:2013 B.3.5 (read) | **High** |
+| A dirt layer that fog, dew or drizzle moistens conducts, and the insulator can flash over; crackling is a sign to keep away and report | Dirty outdoor insulators | Course notes and papers (excerpts); IEC 60815-1 not read | **Medium** (mechanism) / **Low** (sign) |
+
+- Dry haze with every live part and sign still in view calls for no rule in the sources. **Medium** (absence of evidence)
+- Not confirmed: that heavy rain washes insulators clean and so makes a flashover less likely.
+
+### Extreme heat and arc-rated clothing
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| Assessment temperature = air temperature plus corrections: work +2 °C (medium) or +4 °C (heavy), protective clothing with PPE +3 to +4 °C, full sun +5 °C, humid air +3 °C, wind −2 or −3 °C | Air above 26 °C, outdoors | ASTA recommendation on heat (2025), as given in DGUV FBVW-506 (2026) Tables 3–7 (read; ASTA text itself not read) | **High** |
+| Measures **should** be taken above 26 °C, **must** be taken from 30 °C; from **35 °C** the place is not suitable without measures as for hot work | Assessment temperature | Same, 1.1 | **High** |
+| Order: shade and ventilation, then moving the work to cooler hours, lighter or slower work and extra cooling-down breaks, then drinking, sun protection and watching for symptoms | Same | Same, Table 1 | **High** |
+| Arc-rated clothing covers the body as completely as possible: sleeves fastened at the wrists, shirt tucked in, closed at the neck | While the arc hazard exists | NFPA 70E:2024 130.7(C), "Coverage" (read); OSHA *Flash hazards* page: rolled-up sleeves and unbuttoned clothing are "worn incorrectly" | **High** (US) |
+| Heat is a hazard of its own: the employer assesses it and acts **while still protecting against the electrical hazard**, e.g. with lighter flame-resistant fabric and work/rest cycles | Electrical work in heat | OSHA letter of 2010-05-18 (read) | **High** (US) |
+| Heat builds up under the arc face shield and it can fog; closed hoods without ventilation collect CO2 after a short time | Arc PPE | DGUV-I 203-077 (2020), Annex 5 example and clothing chapter (read) | **High** |
+
+- **Example:** 33 °C, medium work (+2), arc PPE (+3), full sun (+5) gives 43 °C, far above 35 °C. With
+  the same corrections, any air temperature above 26 °C (where the scheme starts) already ends above 35 °C. **High**
+  (arithmetic)
+- **May PPE come off?** Not where the hazard exists. Finish or make safe, **leave the zone**, then open the clothing and
+  cool down in the shade. No German text was found that says this in one sentence; it follows from the coverage rule
+  and from the PPE being required for the task. **Medium**
+- No source gives fixed minutes for breaks in arc-rated clothing. Do not quote any.
+
+### Weather and thermography (C06, C12)
+
+| Rule | Condition | Source | Confidence |
+|---|---|---|---|
+| **Heavy rain or snow: no reliable measurement.** They are opaque to infrared; the camera reads the drops or flakes. Useful results are still possible in light, dry snowfall or light drizzle | Outdoor scan | FLIR i5 manual 17.6.2 (read) | **High** (vendor) |
+| Rain and snow also cool the parts | Same | Same | **High** (vendor) |
+| Wind: the excess temperature at 5 m/s is about **half**, at 8 m/s about 1/2.5 of that at 1 m/s; correction factors 2.06 and 2.54, not used above 8 m/s | Outdoor scan | FLIR i5 manual 17.6.1 (read); Fluke: great care above 10 mph | **High** (vendor); empirical |
+| Record air temperature, wind and sky; consider sun, wind and moisture | Report | ASTM E1934-99a (excerpt of an old edition) | **Medium** |
+| Sun heats parts and causes reflections: scan at night, before sunrise or under cloud where possible, and compare phases in the same light | Outdoor scan | Sun: table under *Thermography of a loose bolted joint (C12)*; time of day from practice | **Medium** / **Low** (time of day) |
+
+- **Example:** a joint 20 K above its neighbour in calm air would show about 10 K at 5 m/s, "probable" instead of
+  "major" in the NETA table. A cool reading in wind or rain is not an all-clear. **Medium** (derived)
+- Fog and haze: no limit found. Over a few metres the effect of dry haze is probably small. **Low**
+- Rain or fog can itself make insulators crackle, so the noise is even less proof of a loose joint. **Low**
+- An IR window with the door closed protects from rain, but the door is never opened in rain to see better.
+  **Medium** (follows from section 5)
+
+### Weather, rescue, fire and the transformer (C10, C11, E01, E02, E04)
+
+- **Rescue:** extra care in wet places (DGUV-I 203-001, 1.3). An insulating object must be **dry**: a wet broom or
+  blanket does not count. Switching off first matters even more in rain. **High** (rule), **Medium** (wet object)
+- **Rescue or fire during a thunderstorm:** no source weighing the two dangers was found. The game should not show it.
+- **Fire outdoors:** wind decides the side of the attack and CO2 blows away (see *Cabinet fire*). Rain is no reason to
+  count on the fire going out or on the cabinet being dead. **Medium** (derived)
+- **Transformer in heat:** design ambient is at most **+40 °C** (IEC 60076-1 as given by Schneider Electric FAQ
+  FA133122, read). Hotter air leaves less reserve at the same load, so an oil alarm on a hot day is realistic; the
+  alarm values stay those of the nameplate. **Medium**
+- **Trip during a storm:** weather is a likely cause, but not a known one: no reclosing on a guess (see *Feeder
+  protection trip*). **Medium** (derived)
+
 ## Values used in the game
 
 - **24 kV:** fail at **0.22 m** (DL). Warn at **1.5 m** (conservative; EN 50110-1 DV 1.22 m). Visitors and
@@ -931,3 +1073,39 @@ gloves for handling; safety footwear.
   (05/2016): <https://publikationen.dguv.de/widgets/pdf/download/article/3110>
 - OSHA eTool *Evacuation Plans and Procedures – Portable Extinguishers – Use* (PASS, re-ignition, CO2 horn):
   <https://www.osha.gov/etools/evacuation-plans-procedures/emergency-standards/portable-extinguishers/use>
+- EN 50110-1:2013 (full text of 6.1.1, 6.1.3, 6.2.4.1, 6.3.7 and B.3 read in a public copy; replaced by the 2023 edition,
+  whose table of contents keeps 6.1.3 and B.3):
+  <https://aqtse.pt/wp-content/uploads/2020/11/Norma-Europeia-EN-50110-1_2013-2.pdf>
+- BG ETEM, *DIN VDE 0105-100: Gegenüberstellung der Fassungen Oktober 2009 und Oktober 2015* (weather clauses as headings
+  only): <https://medien.bgetem.de/medienportal/artikel/TTAzNA--/@@download/download>
+- DGUV Regel 103-011 *Arbeiten unter Spannung* (01/2006; not checked for a newer edition):
+  <https://medien.bgetem.de/medienportal/artikel/MTAzLTAxMQ--/@@download/download>
+- ASR A5.1 *Arbeitsplätze in nicht allseits umschlossenen Arbeitsstätten und Arbeitsplätze im Freien* (08/2025), 3.7, 6 and
+  8 read: <https://gewerbeaufsicht.baden-wuerttemberg.de/documents/20121/59845/5_A5_01.pdf>
+- DGUV FBVW-506 *Hilfestellung zu den ASTA-Empfehlungen zu Hitze und Kälte* (06/2026):
+  <https://publikationen.dguv.de/widgets/pdf/download/article/5255>
+- OSHA/NOAA FS-3863 *Lightning Safety When Working Outdoors* (05/2016):
+  <https://www.weather.gov/media/owlie/OSHA_FS-3863_Lightning_Safety_05-2016.pdf>; VDE, lightning protection outdoors:
+  <https://www.vde.com/de/blitzschutz/ueber-uns/interessantes-aus-dem-abb/empfehlungen-bestaetigt>
+- SSEN *Distribution Operational Safety Rules* 2022, 4.5.7 and 5.10.9:
+  <https://ssen.co.uk/globalassets/safety/s1/pr-net-osm-006-ssen-distribution-operational-safety-rules---operational-safety-manual---section-1.1-rev1.00-public-branded.pdf>;
+  Endeavour Energy *Electrical Safety Rules* (10/2024), 6.34.1:
+  <https://edge.sitecorecloud.io/endeavouren152b-endeavouren7772-production9ea5-b88d/media/Endeavour-Energy/Publications/PDFs/Endeavour_Energy_Electrical-Safety-Rules_Oct-2024.pdf>
+- OSHA 29 CFR 1910.269(q)(3)(vi) Note, 2020 print:
+  <https://www.govinfo.gov/content/pkg/CFR-2020-title29-vol5/pdf/CFR-2020-title29-vol5-sec1910-269.pdf>; letter of
+  2010-05-18 on heat stress and PPE: <https://www.osha.gov/laws-regs/standardinterpretations/2010-05-18>; *Flash hazards*:
+  <https://www.osha.gov/electrical/flash-hazards>
+- DGUV Information 203-001 (marks on voltage detectors): <https://publikationen.dguv.de/widgets/pdf/download/article/284>;
+  DGUV Information 203-002 (2012): <https://publikationen.dguv.de/widgets/pdf/download/article/313>
+- IEC 61243-1:2021, preview: <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec61243-1%7Bed3.0%7Db.pdf>;
+  IEC 61243-3:2014, preview: <https://www.vde-verlag.de/iec-normen/preview-pdf/info_iec61243-3%7Bed3.0%7Db.pdf>;
+  IEC 60903:2014, preview:
+  <https://cdn.standards.iteh.ai/samples/19501/c8106d615d7d45728c25ba359f4377bc/IEC-60903-2014.pdf>
+- DEHN, manual no. 1772 for insulating sticks ISN … STK:
+  <https://media.voltimum.com/assets/catalogue/ch/dehn/3/0/3015590.pdf>
+- FLIR i5 user manual 17.6.1 and 17.6.2 (wind, rain and snow):
+  <https://www.manualslib.com/manual/972353/Flir-Flir-I5.html?page=123> and page 124
+- Schneider Electric FAQ FA133122 (ambient temperature of transformers): <https://www.se.com/uk/en/faqs/FA133122>
+- Excerpts only, for weather: ASTM E1934-99a, IEC 60903 use guidance on a vendor page
+  (<https://www.powerandcables.com/iec60903-gloves/>), pollution flashover (course notes and papers), ice shedding
+  (Hubbell). Cited, not read: DIN VDE 0682-552, IEC 60815-1, IEC 60832-1, IEC 60855-1

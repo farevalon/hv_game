@@ -27,6 +27,7 @@ nav:
   - Usage: usage.md
   - Architecture: architecture.md
   - Safety basis: safety-basis.md
+  - "Weather (proposal)": weather.md
   - Case pool: cases.md
   - Kanban: kanban.md
   - Versions (v1 to v5): versions.md
