@@ -56,6 +56,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/ToolMesh.cs" Link="Game/Player/ToolMesh.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerPaint.cs" Link="Game/Player/WorkerPaint.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerMoves.cs" Link="Game/Player/WorkerMoves.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/MoodCalm.cs" Link="Game/Player/MoodCalm.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/MoodBody.cs" Link="Game/Player/MoodBody.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/HandTools.cs" Link="Game/Player/HandTools.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/FootprintMover.cs" Link="Game/Player/FootprintMover.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/ActionFrame.cs" Link="Game/Player/ActionFrame.cs" />

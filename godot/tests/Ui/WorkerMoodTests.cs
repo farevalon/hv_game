@@ -25,13 +25,15 @@ public class WorkerMoodTests
     }
 
     [Test]
-    public void TheArgumentCountsAndScriptedRunsAreQuiet()
+    public void TheArgumentCountsAndScriptedRunsHaveNoMood()
     {
         Assert.Multiple(() =>
         {
             Assert.That(MoodChoice.Asked(Array.Empty<string>()), Is.Null);
             Assert.That(MoodChoice.Asked(new[] { "--mood=cheerful" }), Is.EqualTo("cheerful"));
-            Assert.That(MoodChoice.Asked(new[] { "--playthrough=shots" }), Is.EqualTo("quiet"));
+            Assert.That(MoodChoice.For(new[] { "--playthrough=shots" }, "random", new Random(1)), Is.Null);
+            Assert.That(MoodChoice.For(new[] { "--playthrough=shots", "--mood=cheerful" }, "cheerful", new Random(1)), Is.EqualTo(WorkerMood.Cheerful));
+            Assert.That(MoodChoice.For(Array.Empty<string>(), "random", new Random(1)), Is.Not.Null);
             Assert.That(MoodChoice.Asked(new[] { "--screenshot=a.png", "--mood=grumpy" }), Is.EqualTo("grumpy"));
             Assert.That(() => MoodChoice.Asked(new[] { "--mood=angry" }), Throws.ArgumentException.With.Message.Contains("grumpy"));
         });

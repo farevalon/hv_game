@@ -47,6 +47,7 @@ namespace HvGame.GodotTests
                     Actions.Step(Frame(), FrameSeconds, Actions.Pitch < -1 ? null : _aimed); // looking at the floor
                     Flow.Tick(FrameSeconds);
                     _pressed.Clear();
+                    EachFrame?.Invoke(this);
                 }
                 return Task.CompletedTask;
             }
@@ -108,6 +109,9 @@ namespace HvGame.GodotTests
             /// <summary>Looks at the run where CI takes a picture.</summary>
             public Action<string, PureDriver>? Look { get; init; }
 
+            /// <summary>Runs after every frame.</summary>
+            public Action<PureDriver>? EachFrame { get; init; }
+
             public Task Shot(string name)
             {
                 Look?.Invoke(name, this);
@@ -140,11 +144,11 @@ namespace HvGame.GodotTests
         }
 
         internal static (PlaythroughBot Bot, PureDriver Driver, Report Report) PlaySeed(long seed, string? release, string? weather = null, bool freeOrder = false,
-            Action<string, PureDriver>? look = null)
+            Action<string, PureDriver>? look = null, Action<PureDriver>? eachFrame = null)
         {
             var pool = PoolLoader.LoadFile(RepoData.CasesJson);
             var run = RunPlan.ForSeed(pool, seed, release, weather == null ? null : Selection.RunWeather(pool, seed, weather), freeOrder);
-            var driver = new PureDriver(run, release) { Look = look };
+            var driver = new PureDriver(run, release) { Look = look, EachFrame = eachFrame };
             var bot = new PlaythroughBot();
             var report = bot.Play(driver).GetAwaiter().GetResult();
             return (bot, driver, report);

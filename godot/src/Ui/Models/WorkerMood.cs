@@ -47,20 +47,22 @@ namespace HvGame.Ui
         public static string Parse(string? stored) => stored != null && Ids.Contains(stored) ? stored : Random;
 
         /// <summary>
-        /// The setting the arguments ask for, or null: <c>--mood=</c>, else quiet for a scripted run (<see cref="ScriptedRun"/>), so that
-        /// pictures and play-throughs stay comparable.
+        /// The setting the arguments ask for with <c>--mood=</c>, or null.
         /// </summary>
         /// <exception cref="ArgumentException">Another name.</exception>
         public static string? Asked(IReadOnlyList<string> args)
         {
             const string name = "--mood=";
             var id = args.FirstOrDefault(a => a.StartsWith(name, StringComparison.Ordinal))?.Substring(name.Length);
-            if (id == null)
-            {
-                return ScriptedRun.Is(args) ? IdOf(WorkerMood.Quiet) : null;
-            }
-            return Ids.Contains(id) ? id : throw new ArgumentException($"{name}{id}: unknown; choose {string.Join(", ", Ids)}");
+            return id == null || Ids.Contains(id) ? id : throw new ArgumentException($"{name}{id}: unknown; choose {string.Join(", ", Ids)}");
         }
+
+        /// <summary>
+        /// The mood of a new route with the arguments <paramref name="args"/> and the setting <paramref name="id"/>: none in a scripted run
+        /// (<see cref="ScriptedRun"/>) that does not name one, so that pictures and play-throughs stay comparable.
+        /// </summary>
+        public static WorkerMood? For(IReadOnlyList<string> args, string id, Random random) =>
+            ScriptedRun.Is(args) && Asked(args) == null ? null : Draw(id, random);
 
         /// <summary>The mood of a run with the setting <paramref name="id"/>; <paramref name="random"/> is never the run's seed.</summary>
         public static WorkerMood Draw(string id, Random random)

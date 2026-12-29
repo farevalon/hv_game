@@ -1,0 +1,79 @@
+# The worker's mood
+
+Design for T-470. The worker has a mood: **quiet, cheerful or grumpy**. It is for the eye and the ear only. No rule, point, clock or draw of a run
+depends on it, and the rules library does not know it. State: 2026-12-29, Godot; Unity and Unreal follow.
+
+**Decided by the maintainer, 2026-12-29:** the mood is special for extreme weather; there are sounds and gestures, but no speech bubble and no remarks; the grumpy
+worker mumbles close to cursing, but nobody can make out a word.
+
+## When it shows
+
+Only in **extreme weather**: heavy rain, thunderstorm, extreme heat, snow and volcanic ash. In normal weather and haze the worker is as before.
+
+The list "Worker's mood" is on the start screen beside the weather: random (default), quiet, cheerful, grumpy. The choice is saved. Random draws a mood for each new route, and a restart of the same route keeps it;
+the draw has nothing to do with the seed, so a seed gives the same stations, weather and emergency in every mood. `--mood=<id>` sets it for one start of the game.
+Scripted runs (pictures, play-throughs, measurements) have no mood unless they name one, so they stay comparable.
+
+## The three moods
+
+| | Quiet | Cheerful | Grumpy |
+|---|---|---|---|
+| Sound | none | hums short tunes | mumbles under his breath |
+| Walk | as always | slightly springy, not on snow or ash | shoulders low in the heat, up in rain and snow, the head forward |
+| After a station | a nod | thumbs up | a nod |
+| After a mistake | nothing | nothing | shakes the head or waves it off |
+| While standing | looks around | the weather's gestures | also shakes the head, or a dismissive wave of the open hand, downwards |
+
+He grumbles at the weather, never at people, rules or protective equipment, and there is no rude gesture.
+
+| Weather | Gesture in every mood |
+|---|---|
+| Heavy rain, thunderstorm | looks up at the sky; in rain the shoulders are up |
+| Extreme heat | wipes the forehead; drinks from a small bottle. Not under a face shield |
+| Snow | rubs the hands; walks with the eyes on the ground |
+| Volcanic ash | brushes the sleeve; walks with the eyes on the ground |
+
+The good example is in what he does: he drinks in the heat, watches his step on slippery ground, and **falls silent and stands still near danger**. The facts
+behind it are in the [safety basis](safety-basis.md#weather-and-outdoor-work).
+
+## When he is silent and makes no gesture
+
+He concentrates then. A sound breaks off within 0.06 s, a gesture within 0.15 s.
+
+- 0.5 m before the warning distance of any live part, and nearer
+- within 4 m of a burning fire (C11)
+- on a ladder
+- while a question, another panel or the pause screen is open. That includes the wait in the van, where the question is open all the time
+- in an emergency, from the alarm to its end
+- in a thunderstorm, from the first thunder to the all-clear
+- at C10 as a whole, and near its casualty
+- after an electrocution or burn, until the next station
+- for 4 s after a warning tone
+
+**Volcanic ash has no voice at all**, only gestures: sounds through the mask could be taken for trouble breathing.
+
+Gestures need empty hands and a standing worker. A step, a tool or an action ends one at once, so they never hold up the player. They move neither the camera nor
+the player's position. In first person and in a headset the body is out of sight, so only the sounds are left.
+
+## The sounds
+
+All are made by code (`godot/src/Audio/Synth`): no recording, no speech program and no imitation of a character.
+
+- **Mumbling** (`Mumbling.cs`, 8 variants, about 2 s): random syllables from fixed seeds with the melody of English. Strong and weak syllables take turns,
+  phrases fall at the end, two of them rise. A sequence that contains a listed English, German or Spanish word is drawn again; a test checks the result against a second
+  list, with rude words. The first set (`MoodSounds.Mumble`) stays until the maintainer has chosen.
+- **Tunes** (`MoodSounds.cs`, 4, about 2.5 s): written for this game and hummed with closed lips.
+- **How often:** the first after 8 to 18 s of play, then 40 to 75 s of rest, never the same twice in a row.
+- **How loud:** half as loud as the quietest warning tone. They give way to warnings like the weather does. M mutes them, a pause ends them.
+
+## For Unity and Unreal
+
+These files have no Godot in them and can be taken over with their tests:
+
+| File | What |
+|---|---|
+| `Ui/Models/WorkerMood.cs` | moods, setting, draw, the weathers |
+| `Player/MoodCalm.cs` | when he is silent |
+| `Audio/Synth/MoodVoice.cs` | when he hums or mumbles |
+| `Audio/Synth/Mumbling.cs`, `Audio/Synth/MoodSounds.cs` | the sounds as samples |
+| `Player/MoodBody.cs` | gestures, posture, the places of the hands, the reach of an arm |
