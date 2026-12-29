@@ -295,3 +295,39 @@ def test_scene_materials_have_their_keywords() -> None:
         clear = "_SURFACE_TYPE_TRANSPARENT" in keywords
         for line in ("- _Surface: 1\n", "- _ZWrite: 0\n", "m_CustomRenderQueue: 3000\n"):
             assert (line in text) == clear, f"{name}: {line}"
+
+
+# T-422: the worker and the tools of the desktop version. Their colours are in the points of the meshes, which of URP's
+# lit shaders only "Particles/Lit" shows.
+WORKER_SHADER = "b7839dad95683814aa64166edc107ae2"
+WORKER_MATERIALS = {
+    "Cloth": {"_EMISSION", "_NORMALMAP"},
+    "Smooth": {"_EMISSION"},
+    "Tool": {"_METALLICSPECGLOSSMAP"},
+}
+
+
+def test_worker_materials_have_their_keywords() -> None:
+    folder = ASSETS / "Resources" / "Worker"
+    code = (ASSETS / "Scripts" / "Player" / "Worker" / "WorkerMaterials.cs").read_text(encoding="utf-8")
+    assert set(re.findall(r'"Worker/(\w+)"', code)) == set(WORKER_MATERIALS) == {m.stem for m in folder.glob("*.mat")}
+    assert "Shader.Find" not in code
+    all_guids = [_guid(m) for m in ASSETS.rglob("*.meta")]
+    for name, keywords in WORKER_MATERIALS.items():
+        mat = folder / f"{name}.mat"
+        text = mat.read_text(encoding="utf-8")
+        assert all_guids.count(_guid(mat.with_name(mat.name + ".meta"))) == 1
+        assert f"  m_Name: {name}\n" in text
+        assert f"m_Shader: {{fileID: 4800000, guid: {WORKER_SHADER}, type: 3}}" in text
+        found = re.search(r"m_ValidKeywords:((?:\n  - \w+)*)", text)
+        assert found and set(re.findall(r"\w+", found.group(1))) == keywords, name
+    stripper = (ASSETS / "Editor" / "WebWorkerShaders.cs").read_text(encoding="utf-8")
+    assert '"Universal Render Pipeline/Particles/Lit"' in stripper and "BuildTarget.WebGL" in stripper
+
+
+def test_only_a_run_on_the_scene_data_dresses_the_worker() -> None:
+    runner = (ASSETS / "Scripts" / "Run" / "GameRunner.cs").read_text(encoding="utf-8")
+    assert re.search(r"if \(plan\.Scene != null\)\s*\{\s*WorkerView\.Attach\(", runner), (
+        "version 2's worker stays as it is"
+    )
+    assert runner.count("WorkerView.Attach") == 1

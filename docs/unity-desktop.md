@@ -5,8 +5,8 @@ Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
 (T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
-too. Still missing are worn PPE and the tools in the hand (T-422). Light,
-materials and measured speed also differ (T-420, T-421).
+too, and the worker wears the equipment and holds the tools in both views (T-422). Light,
+materials and measured speed still differ (T-420, T-421).
 
 ## Start the game
 
@@ -117,6 +117,8 @@ shows. Three places need care: the player's heading, the 180 degrees extra for m
 | `SceneLooks` | one material per look: a copy of a material asset, never made from a shader by name (it would be stripped from the build) | yes |
 | `SceneView` | GameObjects: groups, parts, details, signs, props; box colliders and aim boxes with the present `StationTarget`, `StationLive`, `StationScreen` | yes |
 | `SceneEffects` | applies `effects` after a step; `special` ones have their own code | yes |
+| `SceneData/Worker/` | version 3's worker as numbers: looks, tools, rounded mesh, closed hand, change of tool, moves; tests compare each with the original | no |
+| `WorkerView`, `HandView` | the dressed worker over `PlayerView`'s clips, and the hand in first person; only in a run on the scene data | yes |
 
 `RunPlan` and `GameRunner` keep their form; `RunPlan.For` chooses the source of the stations. Aiming, panels and sounds stay as they are.
 
