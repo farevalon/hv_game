@@ -283,6 +283,46 @@ def test_smoke_needs_a_player(tmp_path):
     assert unity.main(["smoke", "x"], env={"HVGAME_UNITY_SMOKE_S": "0"}) == unity.USAGE
 
 
+FAKE_PICTURES = """
+import os, struct, sys
+args = sys.argv[1:]
+assert ("-batchmode" in args) != ("-screen-fullscreen" in args) and "-nographics" not in args
+folder = next(a for a in args if a.startswith("--shots="))[8:]
+png = b"\\x89PNG\\r\\n\\x1a\\n" + struct.pack(">I4sII", 13, b"IHDR", int(os.environ["WIDTH"]), 1080)
+open(os.path.join(folder, "start.png"), "wb").write(png)
+open(args[args.index("-logFile") + 1], "w").write(os.environ["PLAYER_LOG"])
+"""
+
+
+@pytest.mark.parametrize(
+    ("window", "width", "shots", "want"),
+    [
+        (False, "1920", "[Shots] start.png\n[Shots] passed", unity.OK),
+        (True, "1920", "[Shots] start.png\n[Shots] passed", unity.OK),
+        (False, "1280", "[Shots] start.png\n[Shots] passed", unity.FAILED),
+        (False, "1920", "[Shots] start.png\n[Shots] portal.png\n[Shots] passed", unity.FAILED),
+        (False, "1920", "[Shots] passed", unity.FAILED),
+        (False, "1920", "[Shots] start.png\n[Shots] FAILED: no graphics device", unity.FAILED),
+    ],
+)
+def test_shots_checks_every_picture(tmp_path, monkeypatch, window, width, shots, want):
+    player = tmp_path / "player.py"
+    player.write_text(FAKE_PICTURES, encoding="utf-8")
+    monkeypatch.setenv("PLAYER_LOG", GOOD_RUN.replace("[Smoke] passed", shots))
+    monkeypatch.setenv("WIDTH", width)
+    folder = tmp_path / "new" / "shots"
+    assert unity.command_shots([sys.executable, str(player)], folder, 42, "v2.0", window, 60) == want
+
+
+def test_shots_waits_for_lines_the_game_logs():
+    scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts" / "Shots"
+    source = (scripts / "SceneShots.cs").read_text(encoding="utf-8")
+    assert 'PassedLine = "[Shots] passed"' in source and 'FailedPrefix = "[Shots] FAILED: "' in source
+    assert 'Option = "--shots="' in source and '$"[Shots] {name}.png"' in source
+    plan = (scripts / "ShotPlan.cs").read_text(encoding="utf-8")
+    assert "Width = {}, Height = {}".format(*unity.SHOT_SIZE) in plan
+
+
 def test_smoke_waits_for_lines_the_game_logs():
     scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts"
     boot = (scripts / "Boot" / "Boot.cs").read_text(encoding="utf-8")
