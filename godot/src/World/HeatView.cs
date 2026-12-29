@@ -150,7 +150,7 @@ namespace HvGame.World
 
         private void Walk(Node node, Place at, Func<Node, bool>? moves, Dictionary<Node3D, (HeatMesh Solid, HeatMesh Fence)> frames)
         {
-            if (node is not Node3D n)
+            if (node is not Node3D n || n is MeshInstance3D { Layers: Layer }) // a picture made here (the smoke's) is no part of its own
             {
                 return;
             }
