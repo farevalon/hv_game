@@ -1,0 +1,173 @@
+#nullable enable
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using HvGame.SceneData;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// The picture mode of the desktop player (T-421): <c>--shots=&lt;folder&gt;</c> starts the run, saves the views of <see cref="ShotPlan"/>
+    /// as PNG files and quits with 0, or with 1 on a failure. <c>scripts/unity.py shots</c> runs it. It draws the game's camera into a
+    /// picture of its own, so it needs a graphics device but no window (<c>-batchmode</c>), any window size will do, and the panels are not in the
+    /// pictures. The player has no input and the run stands still; the pointer is never taken.
+    /// </summary>
+    [DefaultExecutionOrder(150)] // after PlayerView put the camera, before SceneEffects turns the cards to it
+    public sealed class SceneShots : MonoBehaviour
+    {
+        /// <summary>Command-line option with the folder.</summary>
+        public const string Option = "--shots=";
+
+        /// <summary>The console line after the last picture.</summary>
+        public const string PassedLine = "[Shots] passed";
+
+        /// <summary>Start of the console line of a failure.</summary>
+        public const string FailedPrefix = "[Shots] FAILED: ";
+
+        private const float StepSeconds = 60f;
+        private const int FramesPerShot = 10;
+
+        private string _folder = "";
+        private Camera? _camera;
+        private (Point3 From, Point3 To)? _free;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Create()
+        {
+            CursorLock.Scripted = false; // domain reload is off
+            var folder = DesktopApp.IsDesktop ? FolderOf(Environment.GetCommandLineArgs()) : null;
+            if (folder == null)
+            {
+                return;
+            }
+            CursorLock.Scripted = true;
+            Application.runInBackground = true;
+            var go = new GameObject("SceneShots");
+            DontDestroyOnLoad(go);
+            go.AddComponent<SceneShots>()._folder = folder;
+        }
+
+        /// <summary>The folder of the command line, or null without the option.</summary>
+        public static string? FolderOf(IEnumerable<string> args) =>
+            args.Where(a => a.StartsWith(Option, StringComparison.Ordinal) && a.Length > Option.Length).Select(a => a.Substring(Option.Length)).FirstOrDefault();
+
+        private IEnumerator Start()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+            {
+                Fail("no graphics device (started with -nographics?)");
+                yield break;
+            }
+            yield return WaitFor(() => Boot.Current != null && Boot.Current.Done);
+            var boot = Boot.Current;
+            var screen = FindAnyObjectByType<StartScreen>();
+            if (boot == null || boot.Result == null || boot.Result.Status != BootStatus.Ready || screen == null)
+            {
+                Fail(boot?.Result?.Message is { Length: > 0 } message ? message : "Boot did not finish");
+                yield break;
+            }
+            screen.PressStart();
+            yield return WaitFor(() => GameRunner.Current != null && GameRunner.Current.UiRoot != null);
+            var runner = GameRunner.Current;
+            if (runner == null || runner.Plan?.Scene == null || runner.Player == null || runner.View == null || runner.Scene == null)
+            {
+                Fail("the Game scene did not start on the scene data");
+                yield break;
+            }
+            var (player, view) = (runner.Player, runner.View);
+            player.Active = false; // no input, and the rules' clocks stand still
+            runner.Scene.Effects.Show(2f, false); // flames and smoke as after two seconds
+            var stored = DesktopSettings.Current.View; // SetView stores the view: the person's choice comes back at the end
+            _camera = player.Eye;
+            var eyeFov = _camera.fieldOfView;
+            foreach (var shot in ShotPlan.Of(runner.Plan))
+            {
+                view.SetView(shot.First ? ViewMode.First : ViewMode.Third);
+                player.Teleport((float)shot.X, (float)shot.Z, shot.Yaw, (float)shot.LookDown);
+                _free = shot.Free;
+                _camera.fieldOfView = _free != null ? ShotPlan.FreeFovDeg : eyeFov;
+                for (var i = 0; i < FramesPerShot; i++)
+                {
+                    yield return null;
+                }
+                var problem = runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name);
+                if (problem != null)
+                {
+                    DesktopSettings.Current.View = stored;
+                    Fail(problem);
+                    yield break;
+                }
+            }
+            _free = null;
+            DesktopSettings.Current.View = stored;
+            Debug.Log(PassedLine);
+            DesktopApp.Quit();
+        }
+
+        private void LateUpdate()
+        {
+            if (_camera != null && _free is { } free)
+            {
+                var from = SceneView.ToUnity(SceneAxes.Point(free.From));
+                _camera.transform.SetPositionAndRotation(from, Quaternion.LookRotation(SceneView.ToUnity(SceneAxes.Point(free.To)) - from));
+            }
+        }
+
+        // Null, or what went wrong.
+        private string? Save(Camera camera, string name)
+        {
+            var target = new RenderTexture(ShotPlan.Width, ShotPlan.Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
+            {
+                antiAliasing = Mathf.Max(1, QualitySettings.antiAliasing),
+            };
+            var picture = new Texture2D(ShotPlan.Width, ShotPlan.Height, TextureFormat.RGB24, false);
+            var before = RenderTexture.active;
+            try
+            {
+                var request = new RenderPipeline.StandardRequest { destination = target };
+                if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                {
+                    return "the renderer cannot draw into a picture";
+                }
+                RenderPipeline.SubmitRenderRequest(camera, request);
+                RenderTexture.active = target;
+                picture.ReadPixels(new Rect(0, 0, ShotPlan.Width, ShotPlan.Height), 0, 0);
+                Directory.CreateDirectory(_folder);
+                File.WriteAllBytes(Path.Combine(_folder, $"{name}.png"), picture.EncodeToPNG());
+                Debug.Log($"[Shots] {name}.png");
+                return null;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                return $"{name}.png: {error.Message}";
+            }
+            finally
+            {
+                RenderTexture.active = before;
+                Destroy(picture);
+                target.Release();
+                Destroy(target);
+            }
+        }
+
+        private static IEnumerator WaitFor(Func<bool> done)
+        {
+            var end = Time.realtimeSinceStartup + StepSeconds;
+            while (!done() && Time.realtimeSinceStartup < end)
+            {
+                yield return null;
+            }
+        }
+
+        private static void Fail(string reason)
+        {
+            Debug.LogError(FailedPrefix + reason);
+            DesktopApp.Quit(1);
+        }
+    }
+}

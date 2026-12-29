@@ -68,6 +68,14 @@ uv run python scripts/unity.py smoke unity/Builds/Linux/HvSafetyTrainer.x86_64 -
 the clock run and quits with code 0, all without an exception. It draws nothing: how the game looks, the pointer, full screen and sound need a
 person, and so does the Windows program.
 
+```bash
+uv run python scripts/unity.py shots unity/Builds/Linux/HvSafetyTrainer.x86_64 shots --seed 42   # --window: if no GPU is found without one
+```
+
+`shots` saves 1920 x 1080 pictures of a run in the folder `shots` (`--shots=`, `Scripts/Shots`): the start, every station in first and third person,
+the transformer and the land outside. The computer's graphics card draws them, without a window and without the panels. `ShotPlan` names the
+views that version 3 saves too, for a comparison side by side.
+
 ## What may be committed
 
 The repository is public. Commit only our own files and files that anyone may redistribute.
