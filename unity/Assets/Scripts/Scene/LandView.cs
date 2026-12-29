@@ -92,6 +92,7 @@ namespace HvGame.Game
             var own = LandMesh.Linear(colours[0]);
             _grass = looks.Land("Grass", false, null, own);
             _patches = looks.Own("Patches", SceneLooks.TranslucentResource);
+            SceneSurfaces.Dull(_patches);
             _field = Draw("Grass", land.Grass, _grass);
             var solid = Picture("Colours", ColourSheet.Width, ColourSheet.Height, land.Colours.Paint(), TextureWrapMode.Clamp, null);
             Draw("Building and lines", land.Solid, looks.Land("Building and lines", false, solid, System.Numerics.Vector3.One));

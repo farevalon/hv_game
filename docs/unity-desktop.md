@@ -5,8 +5,8 @@ Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
 (T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
-too. Still missing are worn PPE and the tools in the hand (T-422). Light,
-materials and measured speed also differ (T-420, T-421).
+too, and the worker wears the equipment and holds the tools in both views (T-422). Metal mirrors
+the sky and an outage dims the light (T-421). The speed still has to be measured on a training PC.
 
 ## Start the game
 
@@ -24,6 +24,8 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 |---|---|
 | `--seed=42` | the run of this seed; without it a random one |
 | `--release=v2.0` | the stations of a release; `v2.0` is the default, an empty `--release=` draws from the whole pool |
+| `--quality=low` | this quality (`low`, `medium`, `high`) for one start, without storing it |
+| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits |
 | `F11` | full screen at the screen's resolution, or a window |
 | **Quit** | on the start, pause and report screens |
 
@@ -41,18 +43,69 @@ The desktop has the panels of the Godot version. Version 2 in the browser keeps 
 | `Esc` | pause: the task, the route, options, all keys and the zones |
 
 - **Start screen:** type a seed, choose a release or all cases, and set the options. They are stored and are also on the pause screen.
-- **Options:** view, full screen, graphics quality, 3D resolution, sound, Guide me, Reduce flashing, remote desktop mouse. Quality and resolution
-  are stored, but change nothing before task T-420.
+- **Options:** view, full screen, graphics quality, 3D resolution, sound, Guide me, Reduce flashing, remote desktop mouse. Quality and
+  resolution change the picture at once.
 - **Guide me** numbers the stations. A disc marks the next one and a cone the target of the current step.
 - **Pause:** the game also pauses when its window loses the focus or the system takes the pointer away.
 - **After a dialog or a respawn,** let go of a direction key once before it moves you again.
-- **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it recognises a remote desktop. It can
+- **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it
+  recognises a remote desktop: a running VNC server, an xrdp or Windows remote session, or a PC without a mouse. Your own choice always wins. It can
   also be switched during a run, on the pause screen.
 
 The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Models/UiFlow` decides. Everything in `Models/` is free of Unity, so
 `dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes. In a run on the
 scene data that is `SceneWorld`. It puts its own pictures just before the kiosk's screen, the lens of its alarm lamp and C06's window. They use a copy
 of `Resources/Scene/Glow`, so they shine without light.
+
+## Resolution, quality and speed
+
+The logic is version 3's: `PictureScale` and `PlayStats` in `Ui/Desktop/Models/`, and a test runs them next to the originals in `godot/src/Run`.
+
+| Part | What it does |
+|---|---|
+| 3D resolution | **automatic**: between 720 lines and full resolution (from 504 lines on low quality). An even speed counts more than a sharp picture. **Fixed**: 100, 80 or 67 % |
+| Panels and texts | always at full resolution |
+| Quality | `SceneQuality` is the table; each level has its own URP asset. `DesktopDisplay` switches the level and sets the resolution |
+| First use of a material | `MaterialWarmUp` draws every kind of material once behind the start screen, with and without a lamp, so that the picture does not stop for it in play |
+
+The log has one line after each run and one at the end:
+
+```text
+[Display] run: window 1920x1080, 3D 1280x720 to 1536x864 (automatic), quality medium; 59.8 fps, 1.2 % late, 1 % slower than 17.5 ms, worst 41.0 ms at 13 s (dialog closed), ...
+[Display] quit: ...
+```
+
+A picture is late when it takes more than one and a half refreshes of the screen. Dialogs and the first two seconds do not count. The log is
+`Player.log`: on Windows in `%USERPROFILE%\AppData\LocalLow\<company>\<product>`, on Linux in `~/.config/unity3d/<company>/<product>`. The
+browser build has none of this.
+
+## Look
+
+The desktop has a look of its own (T-421). Version 2 in the browser keeps its own settings.
+
+| What | Where |
+|---|---|
+| cost of each graphics level | `Scripts/Scene/SceneQuality` (the table), `Settings/URP-Desktop-*.asset` (the renderer's part) |
+| surfaces: textures, relief, gloss, wear | `SceneSurfaces`, painted parts in `SceneData/SurfacePictures` |
+| sky, sun, ambient light, haze | `SceneAtmosphere` shows an `Atmosphere`; `SkyPicture` paints its sky |
+| what metal and gloss mirror | `SkyMirror`: the sky in six pictures, softer for rough surfaces |
+| the dark section after an outage | `OutageLight`, started by `SceneAtmosphere.Outage` |
+| tone mapping | `ToneMap`, `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
+
+- **Another weather** is another `Atmosphere`: one set of values for sky, clouds, sun, ambient light, haze and wetness. Today there is only
+  `Atmosphere.Normal`. `SceneAtmosphere.Use` can change it during a run.
+- **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3. A thin post gets a weaker rim than a
+  cabinet (`Strength`), and posts that stand inside one another get one rim together.
+- **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
+  shown as it is defined.
+- **Opacity:** Godot mixes colours as they are seen, Unity mixes light. `ToneMap.Opacity` turns an opacity of Godot's into one that looks the
+  same here; letters, the fence, covers, smoke and soft shadows use it.
+- **Dark paint** without a texture gets `ToneMap.Dark`, as Godot's tone mapping has more contrast there.
+- **Screenshots** are drawn in half floats (`CameraPicture`), because the renderer takes the format of the texture it draws into. In 8 bits, light
+  above 1 is cut and white becomes grey.
+- **A new combination of maps** needs a material asset in `Resources/Scene`. A build leaves out shader variants that no asset uses.
+  The Editor sets the keywords from the slots, so every map in such an asset needs a texture (`NeutralNormal`, `NeutralGrey`) and a glow
+  needs the emission flag; `tests/test_unity_stripping.py` checks it.
 
 ## Builds and checks
 
@@ -67,6 +120,33 @@ uv run python scripts/unity.py smoke unity/Builds/Linux/HvSafetyTrainer.x86_64 -
 `smoke` starts the Linux program without a window (`--smoke`). It passes when the program draws the same run as Python, opens the Game scene, lets
 the clock run and quits with code 0, all without an exception. It draws nothing: how the game looks, the pointer, full screen and sound need a
 person, and so does the Windows program.
+
+```bash
+uv run python scripts/unity.py shots unity/Builds/Linux/HvSafetyTrainer.x86_64 shots --seed 42   # --window: if no GPU is found without one
+```
+
+`shots` saves 1920 x 1080 pictures of a run in the folder `shots` (`--shots=`, `Scripts/Shots`): the start, every station in first and third person,
+the transformer and the land outside, and the worker with equipment, four tools and burning clothes (`worker-*`). The computer's graphics card draws them, without a window and without the panels. `ShotPlan` names the
+views that version 3 saves too, for a comparison side by side.
+
+```bash
+uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 1 --release=   # --shots <folder>: with pictures
+```
+
+`playthrough` plays a whole run by itself (`--playthrough=<folder>`): the start screen, a walk with W held, every step of every station, the
+summaries and the report. It passes when the report is passed and complete, with all lives, no outage and no aim fallback. The decisions are in `Scripts/Run/Playthrough.cs`, which the tests
+under `rules/` play on seven seeds without Unity, with every case and emergency. `Scripts/Desktop/DesktopPlaythrough.cs` carries them out: a
+keyboard and a mouse of its own send events to the game's actions and panels, and the game's own aim ray must find each target. What does not
+work that way is done directly and written to the log: `[Play] aim fallback`, `[Play] click fallback` and `[Play] teleport` (between the
+stations and to a working spot). Every frame counts as 1/60 s, however long it takes, so the run is the same on every computer.
+
+With `--shots` the graphics card draws 1280 x 720 pictures with the panels, without a window; the names are version 3's. CI has no graphics card.
+There the panels have no size, so every click is a fallback, and only a run with `--shots` proves the buttons: it fails on a click fallback. The
+run is silent, never takes the pointer and stores no settings.
+
+`smoke`, `shots` and `playthrough` also fail on every error that the game or Unity logs, for example a missing material: in such a run
+`Scripts/Desktop/ScriptedErrors.cs` repeats it as a line `[Error] ...`. On Linux the player gets a copy of your preferences, so that no scripted
+run changes the window size of your next start.
 
 ## What may be committed
 
@@ -117,6 +197,9 @@ shows. Three places need care: the player's heading, the 180 degrees extra for m
 | `SceneLooks` | one material per look: a copy of a material asset, never made from a shader by name (it would be stripped from the build) | yes |
 | `SceneView` | GameObjects: groups, parts, details, signs, props; box colliders and aim boxes with the present `StationTarget`, `StationLive`, `StationScreen` | yes |
 | `SceneEffects` | applies `effects` after a step; `special` ones have their own code | yes |
+| `SceneData/Worker/` | version 3's worker as numbers: looks, tools, rounded mesh, closed hand, change of tool, moves; tests compare each with the original | no |
+| `WorkerView`, `HandView` | the dressed worker over `PlayerView`'s clips, and the hand in first person; only in a run on the scene data | yes |
+| `HandTools.ViewGrip`, `HandGrip` | how the first-person hand closes around a handle. Not version 3's: there one hand serves every tool and its fingers go through the handle. The tools are where version 3 has them | no |
 
 `RunPlan` and `GameRunner` keep their form; `RunPlan.For` chooses the source of the stations. Aiming, panels and sounds stay as they are.
 

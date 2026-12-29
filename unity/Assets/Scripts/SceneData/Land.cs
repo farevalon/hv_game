@@ -158,7 +158,7 @@ namespace HvGame.SceneData
 
         private void Coloured(SceneMesh mesh, float gain)
         {
-            Vector3 Colour(int corner) => LandMesh.Of(mesh.Palette[mesh.Colours[corner]]) * gain;
+            Vector3 Colour(int corner) => Shown(LandMesh.Of(mesh.Palette[mesh.Colours[corner]]) * gain);
             for (var i = 0; i < mesh.Triangles.Count; i += 3)
             {
                 var (a, b, c) = (mesh.Triangles[i], mesh.Triangles[i + 1], mesh.Triangles[i + 2]);
@@ -172,7 +172,7 @@ namespace HvGame.SceneData
         private void Draw(PowerLine line)
         {
             const int steps = 12;
-            var steel = Colours.Of(LandMesh.Linear(line.Steel));
+            var steel = Colours.Of(Paint(line.Steel));
             foreach (var tower in line.Towers)
             {
                 foreach (var bar in line.Tower.Members)
@@ -184,7 +184,7 @@ namespace HvGame.SceneData
             foreach (var wire in line.Wires)
             {
                 var points = Enumerable.Range(0, steps + 1).Select(i => Hanging(wire, (float)i / steps)).ToList();
-                Solid.Rod(points, i => Thickness(points[i], wire.Live ? 0.03 : 0.02), Colours.Of(LandMesh.Linear(wire.Live ? line.Live : line.Earth)));
+                Solid.Rod(points, i => Thickness(points[i], wire.Live ? 0.03 : 0.02), Colours.Of(Paint(wire.Live ? line.Live : line.Earth)));
             }
             foreach (var s in line.Strings)
             {
@@ -192,13 +192,17 @@ namespace HvGame.SceneData
                 var close = from.Length() < 40;
                 var rings = close ? 9 : 2; // wide and narrow in turn: four sheds
                 Solid.Rod(Enumerable.Range(0, rings).Select(i => Vector3.Lerp(from, to, i / (rings - 1f))).ToList(),
-                    i => (float)(s.DiameterM * (!close ? 1 : i % 8 == 0 ? 0.1 : i % 2 == 0 ? 0.4 : 1)), Colours.Of(LandMesh.Linear(line.Insulator)), close ? 6 : 3);
+                    i => (float)(s.DiameterM * (!close ? 1 : i % 8 == 0 ? 0.1 : i % 2 == 0 ? 0.4 : 1)), Colours.Of(Paint(line.Insulator)), close ? 6 : 3);
             }
         }
 
         /// <summary>The point of a wire at <paramref name="t"/>, 0 to 1 (docs/scene-data.md).</summary>
         public static Vector3 Hanging(LineWire wire, float t) =>
             Vector3.Lerp(LandMesh.Of(wire.From), LandMesh.Of(wire.To), t) - new Vector3(0, (float)(4 * wire.SagM * t * (1 - t)), 0);
+
+        private static Vector3 Paint(string hex) => Shown(LandMesh.Linear(hex));
+
+        private static Vector3 Shown(Vector3 c) => new Vector3((float)ToneMap.Dark(c.X), (float)ToneMap.Dark(c.Y), (float)ToneMap.Dark(c.Z));
 
         private static float Thickness(Vector3 p, double real) => (float)Math.Max(real, ThicknessPerM * Math.Sqrt(p.X * p.X + p.Z * p.Z));
 

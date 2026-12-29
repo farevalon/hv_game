@@ -6,20 +6,15 @@ using UnityEngine.UIElements;
 
 namespace HvGame.Game
 {
-    /// <summary>The full view of the kiosk's SCADA screen: the diagram as on the screen, and below it the same in words.</summary>
+    /// <summary>The full view of the kiosk's SCADA screen: the picture of the screen, once and without scrolling (T-437).</summary>
     internal sealed class DesktopScada : DesktopDialog
     {
-        private readonly ScadaScreen _words = new ScadaScreen();
         private readonly Button _close;
-        private string _key = "";
 
         /// <summary>The hidden view. Close stays while the view changes, so a click on it is never lost.</summary>
         public DesktopScada(Action closed) : base("desktop-scada", 84, 94)
         {
-            Diagram.In(Scroll);
-            Diagram.style.height = 470;
-            Diagram.style.flexShrink = 0;
-            _words.In(Scroll);
+            Fill(Diagram);
             _close = Dt.Button("scada-close", "Close (E or Esc)", closed).In(Footer);
         }
 
@@ -35,13 +30,6 @@ namespace HvGame.Game
                 FocusSoon(_close);
             }
             Diagram.Show(model, bright);
-            var view = ScadaView.Of(model);
-            if (view.Key != _key)
-            {
-                _key = view.Key;
-                _words.Show(view);
-            }
-            _words.Blink(bright);
         }
     }
 }

@@ -20,8 +20,6 @@ namespace HvGame.Game
         /// <summary>The hint for the remote desktop mouse, instead of <see cref="AimPanel.LookHintText"/>.</summary>
         public const string RemoteHint = "Hold the left button and move to look around";
 
-        private const float RemoteHintSeconds = 10;
-
         private static readonly string[] None = Array.Empty<string>();
         private static readonly string[] OnlyInteract = { "Interact" };
 
@@ -29,6 +27,7 @@ namespace HvGame.Game
         private readonly ViolationFlash _violation = new ViolationFlash();
         private readonly AlarmBlink _blink = new AlarmBlink();
         private readonly HeatGlow _heat = new HeatGlow();
+        private readonly LookHint _lookHint = new LookHint();
         private GameRunner? _runner;
         private AimPanel? _aim;
         private AudioDirector? _audio;
@@ -49,7 +48,6 @@ namespace HvGame.Game
         private int _changedFrame = -1;
         private bool _alarm;
         private bool _leaving;
-        private float _hinted;
 
         /// <summary>The run's panel state (null before <see cref="Attach"/>).</summary>
         public UiFlow? Flow { get; private set; }
@@ -356,9 +354,8 @@ namespace HvGame.Game
             }
             var remote = CursorLock.Free;
             hint.text = remote ? RemoteHint : AimPanel.LookHintText;
-            _hinted += remote && _aim.LookHintShown ? dt : 0;
-            // With the remote mouse the pointer is always free, so the hint would never go.
-            hint.style.visibility = remote && _hinted > RemoteHintSeconds ? Visibility.Hidden : Visibility.Visible;
+            var show = _lookHint.Tick(CursorLock.Scripted, remote, _remote != null && _remote.Looked, _aim.LookHintShown ? dt : 0);
+            hint.style.visibility = show ? Visibility.Visible : Visibility.Hidden;
         }
 
         private ViewfinderView? ViewfinderNow(HvGame.Rules.Game game, Camera camera)

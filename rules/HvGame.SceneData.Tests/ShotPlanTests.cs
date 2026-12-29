@@ -1,0 +1,78 @@
+#nullable enable
+
+using HvGame.Game;
+using HvGame.Rules;
+using NUnit.Framework;
+using static HvGame.SceneData.Tests.SceneFixtures;
+
+namespace HvGame.SceneData.Tests
+{
+    /// <summary>T-421: the views of the picture mode.</summary>
+    public class ShotPlanTests
+    {
+        private static RunPlan Plan(int start) => RunPlan.For(GamePool,
+            Enumerable.Range(start, 5).Select(i => GamePool.Cases[i % GamePool.Cases.Count]).ToList(), GamePool.Emergencies[0], 7, Scene);
+
+        [Test]
+        public void EveryStationIsSeenInBothViews()
+        {
+            var plan = Plan(0);
+            var names = ShotPlan.Of(plan).Select(s => s.Name).ToList();
+            Assert.That(names, Is.Unique);
+            Assert.That(names.Take(4), Is.EqualTo(new[] { "start", "start-first", "station-1-c01", "station-1-c01-first" }));
+            Assert.That(names.Count(n => n.StartsWith("station-")), Is.EqualTo(2 * plan.Game.Cases.Count));
+            Assert.That(names, Is.SupersetOf(new[] { "transformer", "gate-out", "portal", "surroundings-station" }));
+        }
+
+        /// <summary>The player stands free and safe at every view, so no picture shows a warning, a fall or a body in a wall.</summary>
+        [Test]
+        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start)
+        {
+            var plan = Plan(start);
+            var mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { Obstacles = plan.Scene!.Obstacles() };
+            foreach (var shot in ShotPlan.Of(plan))
+            {
+                Assert.That(mover.IsFree(shot.X, shot.Z), shot.Name);
+                Assert.That(plan.Game.VerdictAt(shot.X, shot.Z), Is.EqualTo(Verdict.Ok), shot.Name);
+                foreach (var box in shot.Free is { } free ? plan.Scene.Obstacles().Where(b => Inside(b, free.From)) : Array.Empty<Box>())
+                {
+                    Assert.Fail($"{shot.Name}: the camera is inside an obstacle");
+                }
+            }
+        }
+
+        /// <summary>T-422: the pictures of the worker name items of the pool, and the cameras are before and beside them.</summary>
+        [Test]
+        public void TheWorkerIsSeenWithEquipmentAndTools()
+        {
+            var plan = Plan(0);
+            var shots = ShotPlan.Of(plan).Where(s => s.Worker != null).ToList();
+            var items = plan.Game.Pool.Items.Select(i => i.Id).ToHashSet();
+            Assert.That(shots.SelectMany(s => s.Worker!.Worn.Append(s.Worker.Held)).OfType<string>().Distinct(), Is.SubsetOf(items));
+            var stick = shots.First(s => s.Name == "worker-stick-front").Worker!;
+            Assert.That((stick.Held, stick.Worn), Is.EqualTo(("hv_detector", plan.Game.Pool.Voltages["hv24"].RequiredPpe)));
+            Assert.That(shots.Count(s => s.First), Is.EqualTo(4));
+            Assert.That(shots.Count(s => s.Worker!.Burns != null), Is.EqualTo(1));
+            Assert.That(BurnLook.Fold(shots.Last().Worker!.Burns!.Value), Is.EqualTo(1), "the hands are over the face");
+            foreach (var shot in shots.Where(s => s.Name.EndsWith("-front")))
+            {
+                var (dx, dz) = (shot.Free!.Value.From.X - shot.X, shot.Free.Value.From.Z - shot.Z);
+                Assert.That((dx * Math.Sin(shot.Yaw) + dz * Math.Cos(shot.Yaw)) / Math.Sqrt(dx * dx + dz * dz), Is.EqualTo(1).Within(1e-6), shot.Name);
+            }
+        }
+
+        [Test]
+        public void ThePlayerLooksAtTheStationAsInVersion3()
+        {
+            var plan = Plan(0);
+            foreach (var shot in ShotPlan.Of(plan).Where(s => s.Name.StartsWith("station-")))
+            {
+                var slot = plan.Scene!.Stations[int.Parse(shot.Name.Split('-')[1]) - 1].Slot;
+                var there = HvGame.Player.PlayerMotion.YawTowards(shot.X, shot.Z, slot.At.X, slot.At.Z);
+                Assert.That(new[] { Math.Sin(shot.Yaw), Math.Cos(shot.Yaw) }, Is.EqualTo(new[] { -Math.Sin(there), -Math.Cos(there) }).Within(1e-5), shot.Name);
+            }
+        }
+
+        private static bool Inside(Box b, Point3 p) => p.X > b.Min.X && p.X < b.Max.X && p.Z > b.Min.Z && p.Z < b.Max.Z && p.Y < b.Max.Y;
+    }
+}

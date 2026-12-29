@@ -48,7 +48,7 @@ namespace HvGame.Game
 
     /// <summary>
     /// What the graphics settings act on. The menus store the player's choice in <see cref="UserSettings"/> and call this after
-    /// every change and at the start; the renderer's side (T-420) implements it and sets <see cref="GraphicsChoice.Target"/>.
+    /// every change and at the start; the renderer's side (<c>DesktopDisplay</c>) sets <see cref="GraphicsChoice.Target"/>.
     /// </summary>
     public interface IGraphicsTarget
     {

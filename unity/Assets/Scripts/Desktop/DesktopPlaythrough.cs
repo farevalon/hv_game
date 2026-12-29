@@ -1,0 +1,368 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using HvGame.Rules;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UIElements;
+using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// The scripted play-through of the desktop player (T-419): <c>--playthrough=&lt;folder&gt;</c> plays the run of <c>--seed=</c> and
+    /// <c>--release=</c> to its report as <see cref="PlaythroughBot"/> decides, saves pictures into the folder (not with <c>-nographics</c>)
+    /// and quits with 0 after a passed and complete run, else with 1 and a line <c>[Play] FAILED</c>. <c>scripts/unity.py playthrough</c> checks
+    /// the log. The input goes the player's way: events of a keyboard and a mouse of its own reach the actions asset and the panels, and the
+    /// game's own aim ray must find each target. Every frame is 1/60 s of game time however long it takes, so a slow computer plays the
+    /// same run. It is silent, never takes the pointer and stores no setting.
+    /// </summary>
+    [DefaultExecutionOrder(-200)] // before the game's own scripts: they see in this frame what the bot has done
+    public sealed class DesktopPlaythrough : MonoBehaviour
+    {
+        /// <summary>The console line of a run played through.</summary>
+        public const string PassedLine = "[Play] passed";
+
+        /// <summary>Start of the console line of a failure.</summary>
+        public const string FailedPrefix = "[Play] FAILED: ";
+
+        /// <summary>Size of every picture, pixels: version 3's, so that the two can be laid side by side.</summary>
+        public const int Width = 1280, Height = 720;
+
+        /// <summary>The whole run at most, seconds of real time.</summary>
+        public const float LimitSeconds = 240f;
+
+        private const float FramesPerSecond = 60f;
+
+        private string _folder = "";
+        private TaskCompletionSource<bool> _frame = new TaskCompletionSource<bool>();
+        private bool _done;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Create()
+        {
+            var folder = DesktopApp.IsDesktop ? ScriptedRun.ValueOf(Environment.GetCommandLineArgs(), ScriptedRun.PlaythroughOption) : null;
+            if (folder == null)
+            {
+                return;
+            }
+            var go = new GameObject("DesktopPlaythrough");
+            DontDestroyOnLoad(go);
+            go.AddComponent<DesktopPlaythrough>()._folder = Path.GetFullPath(folder.Length > 0 ? folder : "playthrough");
+        }
+
+        private void Start()
+        {
+            CursorLock.Scripted = true;
+            Application.runInBackground = true;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; // there may be no window at all
+            Time.captureDeltaTime = 1 / FramesPerSecond;
+            AudioListener.volume = 0;
+            _ = Run();
+        }
+
+        private async Task Run()
+        {
+            var driver = new Driver(this);
+            try
+            {
+                Debug.Log(CameraPicture.CanDraw ? $"[Play] pictures: {_folder}" : "[Play] no pictures (no graphics card)");
+                var report = await new PlaythroughBot().Play(driver);
+                Debug.Log($"[Play] click fallbacks: {driver.ClickFallbacks}");
+                if (!PlaythroughBot.IsComplete(report, driver.Flow!.Game.Cases.Count))
+                {
+                    throw new PlaythroughFailed("the run reached its report but was not passed and complete");
+                }
+                Finish(null);
+            }
+            catch (Exception error) // the boundary of the play-through: whatever it is becomes a FAILED line and the exit code 1
+            {
+                try
+                {
+                    await driver.Shot("zz-failed");
+                }
+                finally
+                {
+                    Finish(error is PlaythroughFailed ? error.Message : error.ToString());
+                }
+            }
+        }
+
+        private void Update()
+        {
+            if (Time.realtimeSinceStartup > LimitSeconds)
+            {
+                Finish($"no report within {LimitSeconds:0} s");
+            }
+            var frame = _frame;
+            _frame = new TaskCompletionSource<bool>();
+            frame.SetResult(true); // goes on with the bot, here and now
+        }
+
+        private void Finish(string? problem)
+        {
+            if (_done)
+            {
+                return;
+            }
+            _done = true;
+            if (problem == null)
+            {
+                Debug.Log(PassedLine);
+            }
+            else
+            {
+                Debug.LogError(FailedPrefix + problem);
+            }
+            DesktopApp.Quit(problem == null ? 0 : 1);
+        }
+
+        /// <summary>The bot's hands and eyes in the running player.</summary>
+        private sealed class Driver : IPlayDriver
+        {
+            private readonly DesktopPlaythrough _owner;
+            private readonly Keyboard _keyboard = InputSystem.AddDevice<Keyboard>("Playthrough keyboard");
+            private readonly Mouse _mouse = InputSystem.AddDevice<Mouse>("Playthrough mouse");
+            private readonly HashSet<Key> _down = new HashSet<Key>();
+            private StartScreen? _start;
+
+            public Driver(DesktopPlaythrough owner) => _owner = owner;
+
+            /// <summary>Clicks that did not reach their button.</summary>
+            public int ClickFallbacks { get; private set; }
+
+            public string? StartScreen
+            {
+                get
+                {
+                    var result = Boot.Current != null && Boot.Current.Done ? Boot.Current.Result : null;
+                    if (result != null && result.Status != BootStatus.Ready)
+                    {
+                        throw new PlaythroughFailed(result.Message);
+                    }
+                    if (_start == null)
+                    {
+                        _start = FindAnyObjectByType<StartScreen>();
+                    }
+                    return result != null && _start != null && _start.Root != null && _start.StartEnabled
+                        ? $"seed {result.Options!.Seed}, {result.Options.SourceName}: {string.Join(" ", Boot.Current!.CaseIds)}"
+                        : null;
+                }
+            }
+
+            public UiFlow? Flow => Ui?.Flow;
+
+            public FloorPoint Feet => new FloorPoint(Player.FeetX, Player.FeetZ);
+
+            public ViewMode View => Runner.View!.View;
+
+            public double FrameSeconds => 1 / FramesPerSecond;
+
+            private static GameRunner Runner => GameRunner.Current != null ? GameRunner.Current : throw new PlaythroughFailed("the run is not there");
+
+            private static FirstPersonPlayer Player => Runner.Player != null ? Runner.Player : throw new PlaythroughFailed("the run has no player");
+
+            private static DesktopUi? Ui => GameRunner.Current != null ? GameRunner.Current.Panels.Panels.OfType<DesktopUi>().FirstOrDefault() : null;
+
+            private static AimPanel Crosshair => Runner.Panels.Panels.OfType<AimPanel>().First();
+
+            public bool IsFree(double x, double z) => Player.Mover!.IsFree(x, z);
+
+            public void Place(double x, double z)
+            {
+                if (Player.Climbing)
+                {
+                    throw new PlaythroughFailed("the player is on a ladder and cannot be put elsewhere");
+                }
+                Player.Teleport((float)x, (float)z, Player.Yaw, Player.Pitch);
+            }
+
+            public void Look(double yaw, double pitch)
+            {
+                var player = Player;
+                if (!player.InputEnabled)
+                {
+                    throw new PlaythroughFailed($"the player cannot turn the view (open: {Flow?.Dialog})");
+                }
+                // As movements of the mouse. The scene's heading may run the other way round than the pool's.
+                var turn = Mathf.DeltaAngle(player.Axes.Heading(player.Yaw) * Mathf.Rad2Deg, player.Axes.Heading((float)yaw) * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                var nod = Mathf.Clamp((float)pitch, -PlayerMotion.MaxPitch, PlayerMotion.MaxPitch) - player.Pitch;
+                player.Turn(new Vector2(turn, -nod) / PlayerMotion.MouseRadiansPerPixel, true, 0);
+            }
+
+            public async Task Frames(int n)
+            {
+                for (var i = 0; i < n; i++)
+                {
+                    await _owner._frame.Task;
+                }
+            }
+
+            public async Task Press(PlayKey key)
+            {
+                Hold(key, true);
+                await Frames(2);
+                Hold(key, false);
+                await Frames(3);
+            }
+
+            public void Hold(PlayKey key, bool down)
+            {
+                var name = KeyOf(key);
+                if (down)
+                {
+                    _down.Add(name);
+                }
+                else
+                {
+                    _down.Remove(name);
+                }
+                InputSystem.QueueStateEvent(_keyboard, new KeyboardState(_down.ToArray()));
+            }
+
+            private static Key KeyOf(PlayKey key) => key switch
+            {
+                PlayKey.Forward => Key.W,
+                PlayKey.View => Key.V,
+                PlayKey.Interact => Key.E,
+                PlayKey.UseTool => Key.X,
+                PlayKey.Inventory => Key.I,
+                _ => Key.Digit1 + (key - PlayKey.Digit1),
+            };
+
+            public async Task Click(PlayButton button, string? item = null)
+            {
+                await Frames(3); // a dialog has its layout one frame after it opened
+                var (root, name) = button switch
+                {
+                    PlayButton.Start => (_start!.Root, "desktop-start-button"),
+                    PlayButton.ContinueQuestion => (Ui?.PanelOf(Dialog.Question), "question-continue"),
+                    PlayButton.ContinueSummary => (Ui?.PanelOf(Dialog.Summary), "summary-continue"),
+                    _ => (Ui?.PanelOf(Dialog.Inventory), "item-" + item),
+                };
+                var target = root?.Q<Button>(name);
+                if (target == null || !target.enabledInHierarchy)
+                {
+                    throw new PlaythroughFailed($"no button {name} to click (open: {Flow?.Dialog})");
+                }
+                if (target.GetFirstAncestorOfType<ScrollView>() is { } scroll)
+                {
+                    scroll.ScrollTo(target); // as a player with the wheel
+                    await Frames(3);
+                }
+                var before = State();
+                var all = target.panel.visualTree.worldBound;
+                var at = target.worldBound.center;
+                var screen = new Vector2(at.x / all.width * Screen.width, (1 - at.y / all.height) * Screen.height);
+                var laidOut = all.width >= 1 && all.height >= 1; // without a graphics card the panels have no size
+                foreach (var down in laidOut ? new[] { false, true, false } : Array.Empty<bool>())
+                {
+                    InputSystem.QueueStateEvent(_mouse, new MouseState { position = screen }.WithButton(MouseButton.Left, down));
+                    await Frames(2);
+                }
+                await Frames(3);
+                if (State() != before)
+                {
+                    return;
+                }
+                ClickFallbacks++;
+                Debug.Log($"[Play] click fallback: {name}: " + (laidOut
+                    ? FormattableString.Invariant($"no effect at ({at.x:0}, {at.y:0}) of {all.width:0}x{all.height:0} (there: {target.panel.Pick(at)?.name ?? "nothing"})")
+                    : "the panels have no size") + "; pressed the button directly");
+                using (var press = NavigationSubmitEvent.GetPooled())
+                {
+                    press.target = target;
+                    target.SendEvent(press);
+                }
+                await Frames(5);
+            }
+
+            // What a click changes.
+            private string State() => Flow is { } flow
+                ? $"{flow.Dialog}|{flow.Question?.Answered}|{string.Join(",", flow.Game.Equipped)}"
+                : $"{_start != null && _start.Started}";
+
+            public Task<bool> Aim(string target)
+            {
+                var game = Runner.Game!;
+                return LookAtOne(m => m.What.Station == game.CaseIndex && Aiming.TargetOf(game, m.What) == target,
+                    () => game.ActionFor(Crosshair.AimedHit, Player.FeetX, Player.FeetZ).Kind == "step");
+            }
+
+            public Task<bool> AimAtScreen() => LookAtOne(m => m.What.Kind == AimKind.Screen, () => Crosshair.Aimed?.Kind == AimKind.Screen);
+
+            private async Task<bool> LookAtOne(Func<AimMarker, bool> of, Func<bool> found)
+            {
+                foreach (var body in FindObjectsByType<AimMarker>().Where(of).Select(m => m.GetComponent<Collider>()).ToList())
+                {
+                    if (body == null || !body.enabled)
+                    {
+                        continue;
+                    }
+                    var way = body.bounds.center - Player.Eye.transform.position;
+                    var (x, z) = Player.Axes.Ground(way.x, way.z);
+                    Look(PlayerMotion.YawTowards(x, z), Mathf.Atan2(-way.y, new Vector2(way.x, way.z).magnitude));
+                    await Frames(2);
+                    if (found())
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            public async Task Shot(string name)
+            {
+                if (!CameraPicture.CanDraw)
+                {
+                    return;
+                }
+                // The panels go into the picture too, over what the camera sees: they are drawn after LateUpdate.
+                var settings = PanelSettings();
+                var camera = GameRunner.Current != null && GameRunner.Current.Player != null ? GameRunner.Current.Player.Eye : FindAnyObjectByType<Camera>();
+                var picture = CameraPicture.New(Width, Height);
+                var clear = settings != null && settings.clearColor;
+                string? problem = null;
+                try
+                {
+                    if (settings != null)
+                    {
+                        settings.clearColor = false;
+                        settings.targetTexture = picture;
+                    }
+                    await Frames(4); // the layout of this size
+                    if (camera != null && !CameraPicture.Draw(camera, picture))
+                    {
+                        problem = "the renderer cannot draw into a picture";
+                    }
+                    await Frames(1);
+                    problem ??= CameraPicture.Save(picture, Path.Combine(_owner._folder, $"{name}.png"));
+                }
+                finally
+                {
+                    if (settings != null)
+                    {
+                        settings.targetTexture = null;
+                        settings.clearColor = clear;
+                    }
+                    CameraPicture.Free(picture);
+                }
+                Debug.Log($"[Play] picture {name}.png{(problem != null ? $": {problem}" : "")}");
+                await Frames(3); // the window's layout again, before the next click
+            }
+
+            private PanelSettings? PanelSettings()
+            {
+                var panel = GameRunner.Current != null ? GameRunner.Current.GetComponent<PanelRenderer>() : _start != null ? _start.GetComponent<PanelRenderer>() : null;
+                return panel != null ? panel.panelSettings : null;
+            }
+
+            public void Log(string line) => Debug.Log(line);
+        }
+    }
+}

@@ -37,7 +37,10 @@ namespace HvGame.Game
         /// Desktop: the pointer is never captured (the remote desktop mouse, <see cref="RemoteMouseLook"/>, T-418). It is
         /// the setting itself, so it is right from the player's first frame on and changes with the option.
         /// </summary>
-        public static bool Free => DesktopApp.IsDesktop && DesktopSettings.Current.RemoteMouse;
+        public static bool Free => Scripted || (DesktopApp.IsDesktop && DesktopSettings.Current.RemoteMouse);
+
+        /// <summary>A scripted run (<see cref="SceneShots"/>) never takes the person's pointer.</summary>
+        internal static bool Scripted { get; set; }
 
         /// <summary>True while the pointer is locked to the game (mouse look possible).</summary>
         public static bool Locked

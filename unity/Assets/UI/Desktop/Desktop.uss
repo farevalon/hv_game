@@ -18,6 +18,7 @@
 .dt-row--top { align-items: flex-start; }
 .dt-flow { flex-direction: row; flex-wrap: wrap; align-items: center; }
 .dt-grow { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; }
+.dt-grow--wide { flex-grow: 1.25; }
 .dt-fixed { flex-shrink: 0; }
 .dt-gap { margin-bottom: 6px; }
 .dt-gap--m { margin-bottom: 12px; }
@@ -66,6 +67,23 @@
 .dt-dialog { background-color: var(--panel); border-width: 1px; border-color: var(--text-muted); border-radius: 6px; padding: 24px; }
 .dt-dialog-head { flex-shrink: 0; margin-bottom: 12px; }
 .dt-dialog-scroll { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+
+/* The scroll bar: a thin bar without arrows. */
+.dt-dialog-scroll .unity-scroller--vertical { width: 8px; margin-left: 8px; border-width: 0; background-color: var(--panel); }
+.dt-dialog-scroll .unity-scroller__low-button { display: none; }
+.dt-dialog-scroll .unity-scroller__high-button { display: none; }
+.dt-dialog-scroll .unity-scroller__slider { width: 8px; min-width: 8px; margin: 0; padding: 0; }
+.dt-dialog-scroll .unity-base-slider__input { width: 8px; min-width: 8px; margin: 0; padding: 0; }
+.dt-dialog-scroll .unity-base-slider__drag-container { width: 8px; }
+.dt-dialog-scroll .unity-base-slider__tracker {
+    width: 8px; left: 0; margin: 0; border-width: 0; border-radius: 4px; background-color: var(--backdrop);
+}
+.dt-dialog-scroll .unity-base-slider__dragger-border { display: none; }
+.dt-dialog-scroll .unity-base-slider__dragger {
+    width: 8px; left: 0; margin: 0; min-height: 24px; border-width: 0; border-radius: 4px; background-color: var(--text-muted);
+}
+.dt-dialog-scroll .unity-base-slider__dragger:hover { background-color: var(--accent-held); }
+
 .dt-dialog-foot { flex-shrink: 0; flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 .dt-columns { flex-direction: row; }
 .dt-control { margin-bottom: 4px; }
@@ -74,6 +92,7 @@
 .dt-button {
     min-height: 44px; min-width: 120px; padding: 4px 18px; margin: 0 12px 0 0; font-size: 18px; -unity-font-style: bold;
     color: var(--text); background-color: var(--panel); border-width: 2px; border-color: var(--text-muted); border-radius: 6px;
+    -unity-text-align: middle-center;
 }
 .dt-button--primary { background-color: var(--fill-info); border-color: var(--fill-info); }
 .dt-button:hover { border-color: var(--accent-held); }
