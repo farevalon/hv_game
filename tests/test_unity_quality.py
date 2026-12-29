@@ -81,6 +81,7 @@ def test_the_desktop_maps_tones_as_the_code_says():
     assert float(re.search(r"HvGain = ([\d.]+);", shader).group(1)) == gain
     ours = re.search(r"const double (A = .+?);", code).group(1)
     assert re.search(r"const float (HvA = .+?);", shader).group(1).replace("Hv", "") == ours
+    assert "lerp(behind, over, opacity)" in shader, "the twin of ToneMap.Opacity"
     for name in LEVELS.values():
         assert guid(volume_file) in value(
             (SETTINGS / f"URP-Desktop-{name}.asset").read_text(encoding="utf-8"), "m_VolumeProfile"

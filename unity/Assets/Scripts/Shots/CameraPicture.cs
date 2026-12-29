@@ -20,16 +20,28 @@ namespace HvGame.Game
         public static RenderTexture New(int width, int height) =>
             new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = Mathf.Max(1, QualitySettings.antiAliasing) };
 
-        /// <summary>Draws what <paramref name="camera"/> sees; false if the renderer cannot.</summary>
+        /// <summary>
+        /// Draws what <paramref name="camera"/> sees; false if the renderer cannot. The renderer works in the format of the texture it draws into, and 8 bits
+        /// would cut all light above 1 before the tone mapping, unlike in the game's window. So it draws into half floats first.
+        /// </summary>
         public static bool Draw(Camera camera, RenderTexture target)
         {
-            var request = new RenderPipeline.StandardRequest { destination = target };
-            if (!RenderPipeline.SupportsRenderRequest(camera, request))
+            var light = RenderTexture.GetTemporary(target.width, target.height, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear, target.antiAliasing);
+            try
             {
-                return false;
+                var request = new RenderPipeline.StandardRequest { destination = light };
+                if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                {
+                    return false;
+                }
+                RenderPipeline.SubmitRenderRequest(camera, request);
+                Graphics.Blit(light, target); // the target makes it sRGB
+                return true;
             }
-            RenderPipeline.SubmitRenderRequest(camera, request);
-            return true;
+            finally
+            {
+                RenderTexture.ReleaseTemporary(light);
+            }
         }
 
         /// <summary>Saves <paramref name="target"/> as <paramref name="file"/>; returns null, or what went wrong.</summary>

@@ -168,6 +168,8 @@ namespace HvGame.Tests
             var air = view.Atmosphere;
             air.Finish(); // the game waits for the painter's thread
             Assert.IsTrue(air.Painted);
+            Assert.IsTrue(air.Mirrors);
+            Assert.IsNotNull(RenderSettings.customReflectionTexture);
             Assert.AreEqual("HvGame/Sky", RenderSettings.skybox.shader.name);
             Assert.IsTrue(RenderSettings.fog);
             Assert.AreEqual((float)TheScene.Value.Light.HazeFullM, RenderSettings.fogEndDistance);
@@ -178,6 +180,8 @@ namespace HvGame.Tests
             {
                 SceneQuality.Use(QualityLevel.Low);
                 Assert.AreEqual(LightShadows.None, air.Sun.shadows);
+                air.Finish();
+                Assert.AreEqual(SceneQuality.Current.Reflections, RenderSettings.customReflectionTexture.width);
                 SceneQuality.Use(QualityLevel.High);
                 Assert.AreEqual(LightShadows.Soft, air.Sun.shadows);
             }
@@ -190,6 +194,10 @@ namespace HvGame.Tests
             RenderSettings.ambientProbe.Evaluate(new[] { Vector3.up, Vector3.down }, light);
             Assert.Greater(light[0].b, light[1].b);
             Assert.Greater(light[1].b, 0.05f);
+            Assert.IsFalse(air.Dark, "a run starts bright");
+            Assert.AreEqual(1, RenderSettings.reflectionIntensity);
+            air.Outage();
+            Assert.IsTrue(air.Dark);
         }
 
         // T-421: a build keeps only the shader variants of its material assets, so no quality may ask for another one.

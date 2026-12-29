@@ -272,7 +272,7 @@ def test_material_smoothness_is_one_minus_v1_roughness() -> None:
 
 # T-416: glow, transparency and letters of the desktop's scene data, each with its keywords in an asset (else the
 # variant is stripped from the player build).
-SCENE_MATERIALS = {"Translucent": {"_SURFACE_TYPE_TRANSPARENT"}}
+SCENE_MATERIALS = {"Translucent": {"_SPECULAR_COLOR", "_SURFACE_TYPE_TRANSPARENT"}}
 # T-421: what shines in exactly its colours, and the sky, with the project's own shaders.
 OWN_MATERIALS = {"Glow": "Display", "Letters": "Display", "Sky": "Sky"}
 # T-421: what light falls on, with Unity's Lit shader: every combination of maps that a graphics level uses.

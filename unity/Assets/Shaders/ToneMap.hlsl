@@ -21,4 +21,13 @@ float3 HvLight(float3 shown)
     return lerp(shown, light, _HvToneMapped);
 }
 
+// The opacity that looks as `opacity` does where colours are mixed as they are seen; the twin of ToneMap.Opacity. `over` and
+// `behind` are the brightness of both on the screen (sRGB) and must differ.
+float HvOpacity(float opacity, float over, float behind)
+{
+    float3 seen = saturate(float3(lerp(behind, over, opacity), over, behind));
+    float3 light = HvLight(seen <= 0.04045 ? seen / 12.92 : pow((seen + 0.055) / 1.055, 2.4));
+    return saturate((light.x - light.z) / (light.y - light.z));
+}
+
 #endif

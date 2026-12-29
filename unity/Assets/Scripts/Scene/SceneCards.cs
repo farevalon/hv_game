@@ -59,6 +59,10 @@ namespace HvGame.Game
             if (material != null)
             {
                 material.mainTexture = picture;
+                if (resource == SceneLooks.TranslucentResource)
+                {
+                    SceneSurfaces.Dull(material); // smoke does not shine
+                }
             }
             renderer.sharedMaterial = material;
             renderer.enabled = false;
@@ -214,7 +218,7 @@ namespace HvGame.Game
                 if (Shown && Material != null)
                 {
                     Put(at, (float)(particle.Size * sizeM), (float)(particle.Size * sizeM));
-                    colour.a = (float)(particle.Opacity * opacity);
+                    colour.a = SceneLooks.SeeThrough((float)(particle.Opacity * opacity), colour);
                     Material.color = colour;
                 }
             }

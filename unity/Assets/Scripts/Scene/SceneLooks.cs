@@ -28,6 +28,12 @@ namespace HvGame.Game
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
         private static readonly int SpecularId = Shader.PropertyToID("_SpecColor");
 
+        private static readonly int AlphaToMaskId = Shader.PropertyToID("_AlphaToMask");
+        private static readonly int InkSeenId = Shader.PropertyToID("_InkSeen");
+        private static readonly int BehindSeenId = Shader.PropertyToID("_BehindSeen");
+
+        private const float Sheen = 0.04f; // what paint and plastic mirror
+
         private readonly SceneFile _scene;
         private readonly Dictionary<string, Material?> _materials = new Dictionary<string, Material?>();
         private readonly List<Material> _own = new List<Material>();
@@ -86,6 +92,10 @@ namespace HvGame.Game
             m.color = Color.black;
             m.mainTexture = picture;
             m.SetColor(EmissionId, Colour(ink));
+            // Dark letters stand on light boards, light ones on dark boards.
+            var seen = Colour(ink).grayscale;
+            m.SetFloat(InkSeenId, seen);
+            m.SetFloat(BehindSeenId, seen < 0.5f ? 0.9f : 0.3f);
         });
 
         /// <summary>The dirt at the foot of what has this look, or null if it stays clean.</summary>
@@ -108,12 +118,18 @@ namespace HvGame.Game
             {
                 material.color = Color.black;
                 material.mainTexture = picture;
-                material.SetFloat(SmoothnessId, 0);
-                material.SetColor(SpecularId, Color.clear);
+                SceneSurfaces.Dull(material);
                 material.renderQueue -= 10; // below everything else that is see-through
             }
             return material;
         }
+
+        /// <summary>
+        /// The opacity for something in <paramref name="colour"/> that looks as in version 3 (<see cref="ToneMap.Opacity"/>), in front of the site.
+        /// The darkest part of the colour decides: that is where a bright background would shine through most.
+        /// </summary>
+        public static float SeeThrough(float opacity, Color colour) =>
+            (float)ToneMap.Opacity(opacity, Mathf.Min(colour.r, Mathf.Min(colour.g, colour.b)), SceneSurfaces.GravelSeen);
 
         /// <summary>The colour of a look, with its opacity.</summary>
         public Color ColourOf(string look) => Base(_scene.Looks[look]);
@@ -130,8 +146,8 @@ namespace HvGame.Game
                 material.mainTexture = picture;
                 material.mainTextureScale = Vector2.one;
                 material.color = new Color(Mathf.LinearToGammaSpace(colour.X), Mathf.LinearToGammaSpace(colour.Y), Mathf.LinearToGammaSpace(colour.Z));
-                material.SetFloat(SmoothnessId, 0);
-                material.SetColor(SpecularId, Color.clear);
+                SceneSurfaces.Dull(material);
+                material.SetFloat(AlphaToMaskId, cutOut ? 1 : 0); // with samples at edges, leaves and grass are cut out smoothly
             }
             return material;
         }
@@ -185,6 +201,10 @@ namespace HvGame.Game
                 return Color.black;
             }
             var tint = look.Tint ?? new Point3(1, 1, 1);
+            if (look.Textures == null)
+            {
+                tint = new Point3(ToneMap.Dark(tint.X), ToneMap.Dark(tint.Y), ToneMap.Dark(tint.Z));
+            }
             return new Color(Mathf.LinearToGammaSpace((float)tint.X), Mathf.LinearToGammaSpace((float)tint.Y),
                 Mathf.LinearToGammaSpace((float)tint.Z), (float)(look.Alpha ?? 1));
         }
@@ -201,13 +221,13 @@ namespace HvGame.Game
             }
             return look.Alpha == null ? _surfaces.Lit(name, look, Base(look)) : Copy(name, TranslucentResource, m =>
             {
-                m.color = Base(look);
+                var colour = Base(look);
+                colour.a = SeeThrough(colour.a, colour);
+                m.color = colour;
                 // Simple Lit reads the smoothness from the alpha of the specular colour (as SiteBuilder.MaterialFor).
                 var smoothness = (float)(1 - (look.Roughness ?? 1));
                 m.SetFloat(SmoothnessId, smoothness);
-                var specular = m.GetColor(SpecularId);
-                specular.a = smoothness;
-                m.SetColor(SpecularId, specular);
+                m.SetColor(SpecularId, new Color(Sheen, Sheen, Sheen, smoothness));
             });
         }
 

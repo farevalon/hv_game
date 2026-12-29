@@ -4,6 +4,7 @@ Shader "HvGame/Sky"
     Properties
     {
         [MainTexture] _Panorama("Sky", 2D) = "grey" {}
+        _Strength("Share of the light", Float) = 1
     }
 
     SubShader
@@ -24,6 +25,7 @@ Shader "HvGame/Sky"
 
             TEXTURE2D(_Panorama);
             SAMPLER(sampler_Panorama);
+            float _Strength;
 
             struct Attributes
             {
@@ -55,7 +57,7 @@ Shader "HvGame/Sky"
                 float u = atan2(d.x, d.z) / TWO_PI;
                 float v = 1.0 - acos(clamp(d.y, -1.0, 1.0)) / PI;
                 // No smaller sizes: they would draw a line where the picture's ends meet.
-                return half4(HvLight(SAMPLE_TEXTURE2D_LOD(_Panorama, sampler_Panorama, float2(u, v), 0).rgb), 1);
+                return half4(HvLight(SAMPLE_TEXTURE2D_LOD(_Panorama, sampler_Panorama, float2(u, v), 0).rgb) * _Strength, 1);
             }
             ENDHLSL
         }

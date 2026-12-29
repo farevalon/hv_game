@@ -295,7 +295,7 @@ namespace HvGame.Game
                 return;
             }
             // All letters first: asking for more later could move those already used.
-            _font.RequestCharactersInTexture(string.Concat(_signs.Select(s => s.Sign.Text.Replace("\n", ""))), LetterPixels);
+            _font.RequestCharactersInTexture(string.Concat(_signs.Select(s => s.Sign.Text.Replace("\n", ""))), LetterPixels, FontStyle.Bold);
             foreach (var (sign, mesh) in _signs)
             {
                 Fill(mesh, SignText.Letters(sign, LetterPixels, Letter).InUnity());
@@ -329,7 +329,7 @@ namespace HvGame.Game
 
         private Glyph? Letter(char letter)
         {
-            if (!_font!.GetCharacterInfo(letter, out var info, LetterPixels))
+            if (!_font!.GetCharacterInfo(letter, out var info, LetterPixels, FontStyle.Bold))
             {
                 return null;
             }

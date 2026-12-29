@@ -88,12 +88,19 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 | cost of each graphics level | `Scripts/Scene/SceneQuality` (the table), `Settings/URP-Desktop-*.asset` (the renderer's part) |
 | surfaces: textures, relief, gloss, wear | `SceneSurfaces`, painted parts in `SceneData/SurfacePictures` |
 | sky, sun, ambient light, haze | `SceneAtmosphere` shows an `Atmosphere`; `SkyPicture` paints its sky |
+| what metal and gloss mirror | `SkyMirror`: the sky in six pictures, softer for rough surfaces |
+| the dark section after an outage | `OutageLight`, started by `SceneAtmosphere.Outage` |
 | tone mapping | `ToneMap`, `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
 
 - **Another weather** is another `Atmosphere`: one set of values for sky, clouds, sun, ambient light, haze and wetness. Today there is only
   `Atmosphere.Normal`. `SceneAtmosphere.Use` can change it during a run.
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
   shown as it is defined.
+- **Opacity:** Godot mixes colours as they are seen, Unity mixes light. `ToneMap.Opacity` turns an opacity of Godot's into one that looks the
+  same here; letters, the fence, covers, smoke and soft shadows use it.
+- **Dark paint** without a texture gets `ToneMap.Dark`, as Godot's tone mapping has more contrast there.
+- **Screenshots** are drawn in half floats (`CameraPicture`), because the renderer takes the format of the texture it draws into. In 8 bits, light
+  above 1 is cut and white becomes grey.
 - **A new combination of maps** needs a material asset in `Resources/Scene`. A build leaves out shader variants that no asset uses.
   The Editor sets the keywords from the slots, so every map in such an asset needs a texture (`NeutralNormal`, `NeutralGrey`) and a glow
   needs the emission flag; `tests/test_unity_stripping.py` checks it.
