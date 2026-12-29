@@ -5,6 +5,7 @@ using Godot;
 using HvGame.Player;
 using HvGame.Run;
 using HvGame.World;
+using HvGame.Xr;
 
 namespace HvGame.Ui
 {
@@ -24,6 +25,9 @@ namespace HvGame.Ui
         /// <summary>The option key of a graphics quality is this and its name (<see cref="GraphicsQuality.NameOf"/>).</summary>
         public const string Quality = "quality-";
 
+        /// <summary>The headset's options (T-306): the angle of a snap turn is this and its degrees; the dark edges while turning.</summary>
+        public const string Turn = "turn-", DarkEdges = "dark-edges";
+
         /// <summary>Icon size in px.</summary>
         private const int IconSize = 20;
 
@@ -41,25 +45,32 @@ namespace HvGame.Ui
             ("unchecked", false, false), ("checked", false, true), ("radio_unchecked", true, false), ("radio_checked", true, true),
         };
 
-        private readonly CheckBox _sound, _fullScreen;
+        private readonly CheckBox _sound;
+        private readonly CheckBox? _fullScreen;
 
         /// <summary>For Godot only.</summary>
         public OptionsBox() : this(new UserSettings(new MemorySettingsStore()), (_, _) => { }) { }
 
-        /// <summary>The options showing <paramref name="settings"/>; <paramref name="changed"/> gets the key and the new state.</summary>
-        public OptionsBox(UserSettings settings, Action<string, bool> changed)
+        /// <summary>
+        /// The options showing <paramref name="settings"/>; <paramref name="changed"/> gets the key and the new state. With a headset's
+        /// <paramref name="comfort"/> those of a window and a mouse give way to those of turning.
+        /// </summary>
+        public OptionsBox(UserSettings settings, Action<string, bool> changed, XrSettings? comfort = null)
         {
             Name = "Options";
             AddThemeConstantOverride("separation", 2);
-            AddChild(UiTheme.Label(StartModel.OptionsHeading, UiTheme.FontBody, "accent-held"));
-            var view = new ButtonGroup();
-            var first = settings.View == ViewMode.First;
-            var views = new HFlowContainer();
-            views.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
-            AddChild(views);
-            Option(StartModel.ThirdPersonLabel, !first, null, view, views);
-            Option(StartModel.FirstPersonLabel, first, on => changed(FirstPerson, on), view, views); // off = third person chosen
-            _fullScreen = Option(StartModel.FullScreenLabel, settings.FullScreen, on => changed(FullScreen, on), null, views);
+            AddChild(UiTheme.Label(comfort == null ? StartModel.OptionsHeading : HeadsetText.Options, UiTheme.FontBody, "accent-held"));
+            if (comfort == null)
+            {
+                var view = new ButtonGroup();
+                var first = settings.View == ViewMode.First;
+                var views = new HFlowContainer();
+                views.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
+                AddChild(views);
+                Option(StartModel.ThirdPersonLabel, !first, null, view, views);
+                Option(StartModel.FirstPersonLabel, first, on => changed(FirstPerson, on), view, views); // off = third person chosen
+                _fullScreen = Option(StartModel.FullScreenLabel, settings.FullScreen, on => changed(FullScreen, on), null, views);
+            }
             var qualities = new ButtonGroup();
             var levels = new HFlowContainer { Name = "Quality" };
             levels.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
@@ -75,11 +86,34 @@ namespace HvGame.Ui
                 }
                 Option(StartModel.QualityLabels[(int)level], settings.Quality == level, Chosen, qualities, levels);
             }
-            levels.AddChild(Resolutions(settings.Resolution, changed));
+            if (comfort == null)
+            {
+                levels.AddChild(Resolutions(settings.Resolution, changed));
+            }
             _sound = Option(StartModel.SoundLabel, settings.Sound, on => changed(Sound, on));
             Option(StartModel.GuideLabel, settings.Guide, on => changed(Guide, on));
             Option(StartModel.ReduceFlashLabel, settings.ReduceFlash, on => changed(ReduceFlash, on));
-            Option(StartModel.RemoteMouseLabel, settings.RemoteMouse, on => changed(RemoteMouse, on));
+            if (comfort == null)
+            {
+                Option(StartModel.RemoteMouseLabel, settings.RemoteMouse, on => changed(RemoteMouse, on));
+                return;
+            }
+            var turns = new HFlowContainer { Name = "Turning" };
+            turns.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
+            AddChild(turns);
+            var angles = new ButtonGroup();
+            foreach (var angle in XrSettings.Angles)
+            {
+                void Chosen(bool on)
+                {
+                    if (on)
+                    {
+                        changed(FormattableString.Invariant($"{Turn}{angle}"), true);
+                    }
+                }
+                Option(string.Format(System.Globalization.CultureInfo.InvariantCulture, HeadsetText.Turn, angle), comfort.SnapDegrees == angle, Chosen, angles, turns);
+            }
+            Option(HeadsetText.DarkEdges, comfort.Vignette, on => changed(DarkEdges, on));
         }
 
         /// <summary>Shows the sound's state after M.</summary>
@@ -94,7 +128,7 @@ namespace HvGame.Ui
         /// <summary>Shows full screen or not after F11.</summary>
         public void ShowFullScreen(bool on)
         {
-            if (IsInstanceValid(_fullScreen))
+            if (_fullScreen != null && IsInstanceValid(_fullScreen))
             {
                 _fullScreen.SetPressedNoSignal(on);
             }

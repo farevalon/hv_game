@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using HvGame.Rules;
+using HvGame.Xr;
 
 namespace HvGame.Ui
 {
@@ -114,7 +115,7 @@ namespace HvGame.Ui
             column.AddChild(UiTheme.Bold(UiTheme.Label(heading, UiTheme.FontSmall, "accent-held")));
             foreach (var line in lines)
             {
-                column.AddChild(UiTheme.Label(KeyedText.KeepUnits(line), size));
+                column.AddChild(UiTheme.Label(KeyedText.KeepUnits(Wording.Of(line)), size));
             }
             card.AddChild(column);
             Body.AddChild(card);
@@ -203,7 +204,7 @@ namespace HvGame.Ui
             var grid = new GridContainer { Name = "Controls", Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
             grid.AddThemeConstantOverride("v_separation", 0);
-            foreach (var c in HowToPlay.Controls)
+            foreach (var c in Wording.Controls)
             {
                 var keys = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin };
                 foreach (var key in c.Keys)
@@ -246,12 +247,12 @@ namespace HvGame.Ui
         /// <summary>The seed field.</summary>
         public LineEdit Seed { get; private set; } = null!;
 
-        /// <summary>Show <paramref name="model"/> with the stored <paramref name="settings"/>.</summary>
-        public void Show(StartModel model, UserSettings settings)
+        /// <summary>Show <paramref name="model"/> with the stored <paramref name="settings"/> (and a headset's <paramref name="comfort"/>).</summary>
+        public void Show(StartModel model, UserSettings settings, XrSettings? comfort = null)
         {
             Clear();
             Title(StartModel.Title, UiTheme.FontTitle);
-            Line(StartModel.Intro);
+            Line(Wording.Of(StartModel.Intro));
             // The stations with the options and the controls side by side, or one above the other in a narrow card.
             var columns = new HFlowContainer { Name = "Columns" };
             columns.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
@@ -279,7 +280,7 @@ namespace HvGame.Ui
             var error = UiTheme.Label("", UiTheme.FontSmall, "zone-vicinity");
             error.Visible = false;
             left.AddChild(error);
-            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));
+            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on), comfort);
             left.AddChild(Options);
             void Apply()
             {
@@ -294,6 +295,11 @@ namespace HvGame.Ui
                     error.Visible = true;
                 }
             }
+            if (comfort != null)
+            {
+                left.AddChild(SeedPad(Apply));
+                left.MoveChild(left.GetChild(-1), seedRow.GetIndex() + 1);
+            }
             use.Pressed += Apply;
             Seed.TextSubmitted += _ => Apply();
             Controls(Column(columns, 1));
@@ -307,6 +313,36 @@ namespace HvGame.Ui
             Line(StartModel.Disclaimer, UiTheme.FontSmall, "text-muted");
             Visible = true;
             UiTheme.FocusSoon(Start);
+        }
+
+        /// <summary>The digits as buttons: a headset has no keyboard. Random also uses the new seed.</summary>
+        private HFlowContainer SeedPad(Action apply)
+        {
+            Seed.Editable = Seed.VirtualKeyboardEnabled = false;
+            Seed.FocusMode = FocusModeEnum.None;
+            var entry = new SeedEntry(Seed.Text);
+            var pad = new HFlowContainer { Name = "SeedPad" };
+            pad.AddThemeConstantOverride("h_separation", UiTheme.SpaceS);
+            void Key(string text, Func<string> press)
+            {
+                var button = UiTheme.Button(text);
+                button.Pressed += () => Seed.Text = press();
+                pad.AddChild(button);
+            }
+            for (var digit = 0; digit <= 9; digit++)
+            {
+                var d = digit;
+                Key(d.ToString(System.Globalization.CultureInfo.InvariantCulture), () => entry.Add(d));
+            }
+            Key(HeadsetText.Delete, entry.Delete);
+            var random = UiTheme.Button(HeadsetText.Random);
+            random.Pressed += () =>
+            {
+                Seed.Text = StartModel.NewSeed(new Random()).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                apply();
+            };
+            pad.AddChild(random);
+            return pad;
         }
 
         private static VBoxContainer Column(Container columns, float stretch)
@@ -358,7 +394,7 @@ namespace HvGame.Ui
         {
             Clear();
             _cards.Clear();
-            FocusLine($"{InventoryModel.Title}  ·  {InventoryModel.Hint}", UiTheme.FontBody, "accent-held");
+            FocusLine($"{InventoryModel.Title}  ·  {Wording.Of(InventoryModel.Hint)}", UiTheme.FontBody, "accent-held");
             foreach (var kind in new[] { InventoryModel.Ppe, InventoryModel.Tool })
             {
                 _captions[kind] = Title("", UiTheme.FontBody, "accent-current");
@@ -375,7 +411,7 @@ namespace HvGame.Ui
                 }
                 Body.AddChild(grid);
             }
-            var close = UiTheme.Button("Close (I)");
+            var close = UiTheme.Button(Wording.Of("Close (I)"));
             close.Pressed += () => Closed?.Invoke();
             Actions(close);
         }
@@ -467,7 +503,7 @@ namespace HvGame.Ui
             }
             else
             {
-                InFooter("Press 1-4 or click an answer.");
+                InFooter(Wording.Of("Press 1-4 or click an answer."));
             }
             Visible = true;
         }
@@ -530,7 +566,8 @@ namespace HvGame.Ui
         /// <summary>A wide card. Its Close button stays while the view changes, so a click on it is never lost.</summary>
         public ScadaPanel() : base(0.8f, 0.9f)
         {
-            Close = UiTheme.Button("Close (E or Esc)");
+            Close = UiTheme.Button("");
+            Reword();
             Close.Pressed += () => Closed?.Invoke();
             Actions(Close);
             var column = Body.GetParent();
@@ -545,6 +582,9 @@ namespace HvGame.Ui
 
         /// <summary>The Close button.</summary>
         public Button Close { get; }
+
+        /// <summary>Writes the button's keys for the device in use.</summary>
+        public void Reword() => Close.Text = Wording.Of("Close (E or Esc)");
 
         /// <summary>The single-line diagram, as on the kiosk's screen; the same follows in words below it, without the title.</summary>
         public ScadaDiagram Diagram { get; } = new ScadaDiagram
@@ -715,6 +755,7 @@ namespace HvGame.Ui
             var quit = UiTheme.Button("Quit");
             quit.Pressed += () => Quit?.Invoke();
             Actions(again, next, copy, quit);
+            copy.Visible = !Wording.InHeadset; // nothing there to paste it into; the seed stands above
             Visible = true;
         }
     }
@@ -754,7 +795,7 @@ namespace HvGame.Ui
         public OptionsBox? Options { get; private set; }
 
         /// <summary>Show <paramref name="model"/> with the stored <paramref name="settings"/>.</summary>
-        public void Show(PauseModel model, UserSettings settings)
+        public void Show(PauseModel model, UserSettings settings, XrSettings? comfort = null)
         {
             Clear();
             // The buttons stay in view above the scrolling part, as ui.js .pause-top.
@@ -793,7 +834,7 @@ namespace HvGame.Ui
             Section("Route", model.Route, "accent-held", UiTheme.FontRead);
             Controls();
             Body.AddChild(new ZoneLegend());
-            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on));
+            Options = new OptionsBox(settings, (key, on) => OptionChanged?.Invoke(key, on), comfort);
             Body.AddChild(Options);
             Visible = true;
             UiTheme.FocusSoon(resume);

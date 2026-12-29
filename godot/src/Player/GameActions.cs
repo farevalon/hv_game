@@ -12,7 +12,7 @@ namespace HvGame.Player
     /// physics frame it takes an <see cref="ActionFrame"/> from any device, turns the view, moves the feet among the
     /// run's footprints, calls the rules for E, X, Q, 1–9, the wheel and C, and passes feet x/z and <c>bumped</c> to
     /// <c>Game.Update</c> as main.js's loop does. Only this class calls the rules on the player's behalf; camera data
-    /// never reaches them. Pure (no Godot types), so tests drive it headless; <c>DesktopRig</c> (and later the XR rig)
+    /// never reaches them. Pure (no Godot types), so tests drive it headless; <c>DesktopRig</c> and <c>XrRig</c>
     /// read the pose from it.
     /// </summary>
     /// <remarks>
@@ -46,9 +46,9 @@ namespace HvGame.Player
                 // main.js: effects can move objects (barrier placed, casualty moved). If one now covers the player, step
                 // aside (not on a ladder: its stand may be over a plinth's footprint).
                 Mover.Obstacles = run.Obstacles();
-                if (!Climbing)
+                if (!Climbing && Mover.PushOut(Safe))
                 {
-                    Mover.PushOut(Safe);
+                    Placed?.Invoke();
                 }
             };
             var game = run.Game;
@@ -63,6 +63,7 @@ namespace HvGame.Player
                     Mover.PushOut(Safe);
                 }
                 Climbed?.Invoke(info);
+                Placed?.Invoke();
             });
             game.On("respawn", e =>
             {
@@ -86,6 +87,7 @@ namespace HvGame.Player
                     Yaw = PlayerMotion.YawTowards(Mover.X, Mover.Z, goal.X, goal.Z);
                 }
                 Pitch = 0;
+                Placed?.Invoke();
             });
         }
 
@@ -174,6 +176,15 @@ namespace HvGame.Player
         /// <summary>The player climbed (the station's ladder leans against the structure).</summary>
         public event Action<ClimbInfo>? Climbed;
 
+        /// <summary>
+        /// The feet were put somewhere without walking there (ladder, respawn, teleport, out of an obstacle): the VR rig
+        /// moves its origin along, facing <see cref="Yaw"/>.
+        /// </summary>
+        public event Action? Placed;
+
+        /// <summary>True if a teleport to (x, z) works: on the ground, inside the section and clear of obstacles. It says nothing about zones.</summary>
+        public bool CanTeleport(double x, double z) => !Climbing && Mover.IsFree(x, z);
+
         /// <summary>The action of the last E or X press, if any.</summary>
         public GameAction? LastAction { get; private set; }
 
@@ -225,8 +236,15 @@ namespace HvGame.Player
                 _forward = Smooth.Ramp(_forward, _heldForward ? 0 : input.Forward, dt);
                 _strafe = Smooth.Ramp(_strafe, _heldStrafe ? 0 : input.Strafe, dt);
                 var (dx, dz) = PlayerMotion.Step(_forward, _strafe, Yaw, input.Run, dt);
-                var moved = Mover.Move(dx, dz);
+                var moved = Mover.Move(dx + input.Body.X, dz + input.Body.Z);
                 Speed = dt > 0 ? moved / dt : 0;
+                if (input.Teleport is { } spot && CanTeleport(spot.X, spot.Z))
+                {
+                    Mover.Move(0, 0); // clears Bumped: that was at the old spot
+                    (Mover.X, Mover.Z) = spot;
+                    Speed = 0;
+                    Placed?.Invoke();
+                }
             }
             else
             {

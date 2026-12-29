@@ -7,6 +7,7 @@ using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Run;
 using HvGame.World;
+using HvGame.Xr;
 
 namespace HvGame.Ui
 {
@@ -189,6 +190,9 @@ namespace HvGame.Ui
         /// <summary>The task panel.</summary>
         public TaskSidebar Tasks => _tasks;
 
+        /// <summary>The thermographic camera's picture.</summary>
+        public ViewfinderPanel Finder => _viewfinder;
+
         /// <summary>The flash and death fade.</summary>
         public FlashOverlay Flash => _flash;
 
@@ -209,6 +213,18 @@ namespace HvGame.Ui
             _shown = null;
             _scada.Reset();
             Refresh(0);
+        }
+
+        /// <summary>The headset's choices, or null on the desktop.</summary>
+        public XrSettings? Comfort { get; private set; }
+
+        /// <summary>From here on the panels name the buttons of the headset's controllers and offer its options (T-306).</summary>
+        public void UseHeadset(XrSettings comfort)
+        {
+            Comfort = comfort;
+            Wording.InHeadset = true;
+            _tasks.Reword();
+            _scada.Reword();
         }
 
         /// <summary>E on the kiosk's SCADA screen: open the full view.</summary>
@@ -309,7 +325,7 @@ namespace HvGame.Ui
             switch (dialog)
             {
                 case Dialog.Start:
-                    _start.Show(flow.StartNow, Settings);
+                    _start.Show(flow.StartNow, Settings, Comfort);
                     break;
                 case Dialog.Inventory:
                     _inventory.Show(flow.Inventory);
@@ -321,7 +337,7 @@ namespace HvGame.Ui
                     _report.Show(flow.Report);
                     break;
                 case Dialog.Pause:
-                    _pause.Show(flow.PauseNow, Settings);
+                    _pause.Show(flow.PauseNow, Settings, Comfort);
                     break;
                 case Dialog.Scada:
                     _scada.Reset();
@@ -389,6 +405,12 @@ namespace HvGame.Ui
                 case OptionsBox.RemoteMouse:
                     Settings.RemoteMouse = on;
                     RemoteMouseChosen?.Invoke(on);
+                    break;
+                case OptionsBox.DarkEdges when Comfort != null:
+                    Comfort.Vignette = on;
+                    break;
+                case var turn when turn.StartsWith(OptionsBox.Turn, StringComparison.Ordinal) && Comfort != null:
+                    Comfort.SnapDegrees = int.Parse(turn[OptionsBox.Turn.Length..], System.Globalization.CultureInfo.InvariantCulture);
                     break;
                 case "reduce-flash":
                     Settings.ReduceFlash = on;

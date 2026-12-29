@@ -695,7 +695,7 @@ which now and then crashed it (`Fatal error. 0xC0000005 at Godot.GodotObject.Fin
 The first Windows build (T-290/T-293, with v1's assets) is 199.0 MB unpacked (`HvGame.exe` 104.8 MB, the .NET
 runtime and assemblies in `data_HvGame_windows_x86_64`, `HvGame.pck` 6.5 MB) and an 84 MB zip artifact. These jobs
 are not required checks yet; the maintainer adds them to the branch ruleset after green runs. The C# rules tests
-stay in ci.yml's `rules` job. Android/Quest jobs come with T-304 (VR, after the desktop release).
+stay in ci.yml's `rules` job. The Quest APK has its own workflow, `godot-quest.yml` ([VR app](godot-v3-vr.md)).
 
 `.github/workflows/pages.yml` publishes the docs, the game and the dashboard to GitHub Pages on pushes to `main`
 (see [Architecture](architecture.md#published-site)).

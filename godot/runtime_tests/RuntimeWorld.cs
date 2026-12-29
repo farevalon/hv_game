@@ -53,6 +53,29 @@ namespace HvGame.RuntimeTests
             }
         }
 
+        /// <summary>
+        /// Waits <paramref name="n"/> drawn and at least as many physics frames: what a panel shows follows the drawn ones, and on a
+        /// slow machine many physics frames run between two of them.
+        /// </summary>
+        public static async Task Frames(int n)
+        {
+            for (var i = 0; i < n; i++)
+            {
+                await Tree.ToSignal(Tree, SceneTree.SignalName.ProcessFrame);
+                await PhysicsFrames(1);
+            }
+        }
+
+        /// <summary>Waits until <paramref name="done"/>, at most <paramref name="limit"/> drawn frames; false: it did not come.</summary>
+        public static async Task<bool> Until(System.Func<bool> done, int limit = 300)
+        {
+            for (var i = 0; i < limit && !done(); i++)
+            {
+                await Frames(1);
+            }
+            return done();
+        }
+
         /// <summary>Every node of type <typeparamref name="T"/> under <paramref name="root"/>, depth first.</summary>
         public static List<T> All<T>(Node root) where T : Node
         {

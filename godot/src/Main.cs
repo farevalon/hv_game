@@ -41,10 +41,18 @@ namespace HvGame
         public UserSettings? Settings { get; set; }
 
         /// <summary>The UI over the world.</summary>
-        public UiRoot Ui => GetNode<UiRoot>("UiLayer/UiRoot");
+        public UiRoot Ui => _ui ??= GetNode<UiRoot>("UiLayer/UiRoot");
+
+        private UiRoot? _ui; // in a headset it moves onto a board in the world
+        private Xr.XrSession? _headset; // null: the desktop
+        private Xr.XrScreen? _board;
+        private Xr.XrSettings? _comfort;
 
         /// <summary>How the game ends, with the scene and the exit code: <see cref="Run.Shutdown.Quit"/> (replaced in tests).</summary>
         public Func<Node, int, System.Threading.Tasks.Task> QuitWith { get; set; } = Run.Shutdown.Quit;
+
+        /// <summary>Finds the headset, or null: <see cref="Xr.XrSession.Start"/> (replaced in tests).</summary>
+        public Func<Node, Xr.XrSession?> HeadsetOf { get; set; } = Xr.XrSession.Start;
 
         /// <summary>The window's close button ends the game like Quit does: through <see cref="Run.Shutdown"/> (T-367).</summary>
         public override void _Notification(int what)
@@ -63,6 +71,7 @@ namespace HvGame
             GetTree().AutoAcceptQuit = false; // _Notification closes the window
             var smoke = OS.GetCmdlineUserArgs().Contains("--smoke");
             var status = GetNode<Label>("Hud/Status");
+            StartHeadset();
             try
             {
                 var json = FileAccess.GetFileAsString(CasesPath);
@@ -89,11 +98,34 @@ namespace HvGame
             {
                 GD.PrintErr($"[Boot] failed: {error}");
                 status.Text = $"Could not load the case pool: {error.Message}";
+                if (_headset != null)
+                {
+                    AddChild(Xr.XrFailure.Of(status.Text)); // the headset does not show the window's label
+                }
                 if (smoke)
                 {
                     _ = QuitWith(this, 1);
                 }
             }
+        }
+
+        /// <summary>
+        /// In a headset (T-304): the UI on a board in the world and the headset's own settings. Without one, which is every
+        /// desktop build, nothing changes.
+        /// </summary>
+        private void StartHeadset()
+        {
+            _headset = HeadsetOf(this);
+            if (_headset == null)
+            {
+                return;
+            }
+            _comfort = new Xr.XrSettings(new ConfigFileStore(Xr.XrSettings.Keys), Xr.XrSession.Headset);
+            Settings ??= new UserSettings(_comfort);
+            AddChild(_board = Xr.XrScreen.For(Ui, _comfort));
+            _headset.Away += () => Ui.Flow?.FocusLost();
+            _headset.Back += () => World?.Headset?.Recentre();
+            _headset.Recentred += () => World?.Headset?.Recentre();
         }
 
         /// <summary>The release the world plays when <c>--release=</c> names none: the 5-day scope (T-294-T-296).</summary>
@@ -121,7 +153,7 @@ namespace HvGame
             Ui.PauseOnFocusLoss = !scripted;
             Player.DesktopInput.MouseLook = !scripted;
             const string devices = "/proc/bus/input/devices";
-            Settings.RemoteLikely = !scripted && Player.RemoteMouse.Likely(
+            Settings.RemoteLikely = !scripted && _headset == null && Player.RemoteMouse.Likely(
                 System.IO.File.Exists(devices) ? System.IO.File.ReadAllText(devices) : null, OS.GetEnvironment("SESSIONNAME"));
             if (scripted && Arg("quality") is { } quality)
             {
@@ -142,7 +174,7 @@ namespace HvGame
                 Ui.QuitRequested += () => _ = QuitWith(this, 0);
                 Ui.RunRequested += next => Callable.From(() => StartRun(next ?? StartModel.NewSeed(new Random()))).CallDeferred();
             }
-            if (!scripted && !args.Contains("--smoke") && DisplayServer.GetName() != "headless")
+            if (!scripted && _headset == null && !args.Contains("--smoke") && DisplayServer.GetName() != "headless")
             {
                 AddChild(new Run.GameDisplay(Settings, Ui, () => World)); // before the world, which asks for the 3D scale
             }
@@ -176,11 +208,17 @@ namespace HvGame
                 World.QueueFree();
             }
             var run = Run.RunPlan.ForSeed(pool, seed, release);
-            var world = Run.WorldRoot.Build(run);
+            var world = Run.WorldRoot.Build(run, _headset != null);
             World = world;
             // The UI first, then the world into the tree: the rig's _Ready already sees the start screen blocking play.
             Ui.Attach(run.Game, seed, release, Settings!);
             world.Connect(Ui);
+            if (world.Headset is { } rig)
+            {
+                (rig.Screen, rig.Say) = (_board, text => Ui.Flow?.Say(text));
+                rig.Settings = _comfort ?? rig.Settings;
+                _board?.Replace();
+            }
             AddChild(world);
             var line = $"[World] seed {seed} release {release ?? "(all)"}: " +
                 $"{string.Join(" ", run.Game.Cases.Select(c => c.Id))}, {run.Site.Parts.Count} site parts, " +
