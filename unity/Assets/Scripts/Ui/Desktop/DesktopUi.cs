@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HvGame.Rules;
+using HvGame.SceneData;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -48,6 +49,8 @@ namespace HvGame.Game
         private int _changedFrame = -1;
         private bool _alarm;
         private bool _leaving;
+        private string? _stormShown; // instead of the rules' phase
+        private bool _stormHeld;
 
         /// <summary>The run's panel state (null before <see cref="Attach"/>).</summary>
         public UiFlow? Flow { get; private set; }
@@ -322,9 +325,11 @@ namespace HvGame.Game
             var camera = player.Eye;
             var play = flow.BlocksPlay ? 0 : dt;
 
-            _wash!.Show(_violation.Tick(play, settings.ReduceFlash, game.Dying, !_alarm || _blink.Settled),
-                _heat.Tick(play, game.HeatAt != null && !game.Finished,
-                    game.Burning && game.Dying ? HvGame.Rules.Game.DeathSeconds - game.DeathTime : -1, settings.ReduceFlash));
+            var violation = _violation.Tick(play, settings.ReduceFlash, game.Dying, !_alarm || _blink.Settled);
+            var glow = _heat.Tick(play, game.HeatAt != null && !game.Finished,
+                game.Burning && game.Dying ? HvGame.Rules.Game.DeathSeconds - game.DeathTime : -1, settings.ReduceFlash);
+            Weather(game, flow, dt, StormShow.Waits(violation, glow, game.Dying || game.GameOver, _alarm), settings.ReduceFlash);
+            _wash!.Show(violation, glow, _world!.Storm?.Dark ?? 0);
 
             Dt.Show(Hud!, flow.Dialog != Dialog.Report);
             Hud!.Show(HudModel.Of(game, runner.LastUpdate, flow.RunLabel, accidents: true));
@@ -338,7 +343,7 @@ namespace HvGame.Game
             }
             Message!.Show(flow.MessageShown);
             ShowPrompt(dt);
-            _signs!.Tick(game, guide, player.FeetX, player.FeetZ, camera, play, flow.Guide);
+            _signs!.Tick(game, guide, flow.StormMark, player.FeetX, player.FeetZ, camera, play, flow.Guide);
             var seen = flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null;
             if (seen != null)
             {
@@ -354,6 +359,40 @@ namespace HvGame.Game
                 _scada!.Show(Scada.Model(game), bright, !game.Started);
             }
             SwitchKeys(player, flow);
+        }
+
+        // The storm goes on here, next to all else that flashes: while any of that shows, the lightning waits (T-450). In the van the question is open and the
+        // storm moves away; else a dialog stops it like the rest of the play.
+        private void Weather(HvGame.Rules.Game game, UiFlow flow, float dt, bool busy, bool reduced)
+        {
+            if (_world!.Storm is not { } storm || (_stormShown ?? game.StormPhase) is not { } phase)
+            {
+                return;
+            }
+            var goes = !_stormHeld && (phase != "near" || !flow.BlocksPlay || _stormShown != null);
+            storm.Tick(goes ? dt : 0, phase, reduced, busy);
+            if (_audio != null)
+            {
+                _audio.Storm(storm, phase == "near" && flow.BlocksPlay, dt);
+            }
+        }
+
+        /// <summary>
+        /// For the pictures and the benchmark: shows the storm of <paramref name="phase"/> as it is after <paramref name="seconds"/> and then up to the moment
+        /// <paramref name="until"/> is true; with <paramref name="hold"/> it stays there. Only the look: the rules stay where they are.
+        /// </summary>
+        internal void ShowStorm(string phase, double seconds, bool hold = false, Func<StormShow, bool>? until = null)
+        {
+            if (_world?.Storm is not { } storm)
+            {
+                return;
+            }
+            (_stormShown, _stormHeld) = (phase, hold);
+            const double step = 0.05;
+            for (var t = 0.0; t < seconds || (until != null && t < seconds + 200 && !until(storm)); t += step)
+            {
+                storm.Tick(step, phase, DesktopSettings.Current.ReduceFlash, false);
+            }
         }
 
         private void ShowPrompt(float dt)

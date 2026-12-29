@@ -33,6 +33,8 @@ namespace HvGame.Game
                 _links.OnEffect(Convert.ToInt32(e.Args[0], CultureInfo.InvariantCulture), e.Arg<string>(1)));
             _line = view.RouteLine;
             Heat = view.Heat;
+            Storm = view.Storm != null ? view.Storm.Show : null;
+            WayPaint = _line.GetComponentInChildren<Renderer>(true) is { } way ? way.sharedMaterial : null;
             _root = new GameObject("Panel pictures");
             _root.transform.SetParent(view.transform, false);
             ScadaScreen = Picture(_links.Screen);
@@ -56,6 +58,12 @@ namespace HvGame.Game
 
         /// <inheritdoc/>
         public HeatView? Heat { get; }
+
+        /// <inheritdoc/>
+        public StormShow? Storm { get; }
+
+        /// <inheritdoc/>
+        public Material? WayPaint { get; }
 
         /// <summary>C06's heat picture, or null in a run without that station.</summary>
         public GameObject? Thermogram => _thermogram;

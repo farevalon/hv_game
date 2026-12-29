@@ -46,6 +46,11 @@ namespace HvGame.Game
                 Fail("the Game scene did not start");
                 yield break;
             }
+            if (runner.Scene != null && runner.Scene.Storm is { } storm && storm != null)
+            {
+                runner.Panels.Panels.OfType<DesktopUi>().FirstOrDefault()?.ShowStorm("near", 120); // measured in its worst weather (T-450)
+                yield return Wait(() => storm.Ready);
+            }
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             var quality = DesktopDisplay.Current != null ? GraphicsQuality.NameOf(DesktopDisplay.Current.Quality) : "";

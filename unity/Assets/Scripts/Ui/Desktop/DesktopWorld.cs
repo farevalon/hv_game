@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using HvGame.SceneData;
 using UnityEngine;
 
 namespace HvGame.Game
@@ -29,6 +30,12 @@ namespace HvGame.Game
 
         /// <summary>The thermographic camera's picture of the whole site (T-445), or null in a world without one.</summary>
         HeatView? Heat { get; }
+
+        /// <summary>The storm's look and sound now (T-450), or null in a run without one; the panels advance it.</summary>
+        StormShow? Storm { get; }
+
+        /// <summary>What the yellow line on the ground is painted with, or null.</summary>
+        Material? WayPaint { get; }
 
         /// <summary>Shows or hides the yellow line on the ground.</summary>
         void ShowWay(bool on);
@@ -79,6 +86,12 @@ namespace HvGame.Game
 
         /// <inheritdoc/>
         public HeatView? Heat => null;
+
+        /// <inheritdoc/>
+        public StormShow? Storm => null;
+
+        /// <inheritdoc/>
+        public Material? WayPaint => null;
 
         /// <inheritdoc/>
         public void Refresh()

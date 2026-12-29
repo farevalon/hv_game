@@ -31,6 +31,8 @@ namespace HvGame.Game
         /// <summary>Smoothing time of the ambient volume and pan, seconds (audio.js <c>setTargetAtTime(..., 0.1)</c>).</summary>
         public const float AmbientSmoothingSeconds = 0.1f;
 
+        private const string FarThunder = "thunder-far", NearThunder = "thunder-near";
+
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         private readonly List<AmbientSource> _ambient = new List<AmbientSource>();
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
@@ -43,6 +45,8 @@ namespace HvGame.Game
         private bool _silenced;
         private double? _deathClock;
         private double _thudAt = SoundBank.ThudAtSeconds;
+        private AudioSource? _wind, _rain, _roll; // of a storm
+        private double _windNow, _rainNow, _loud;
 
         /// <summary>Whether sound is off (M).</summary>
         public bool Muted { get; private set; }
@@ -92,6 +96,14 @@ namespace HvGame.Game
             _siren.clip = _clips["siren-loop"];
             _siren.loop = true;
             AddAmbientSources(runner);
+            if (runner.Scene != null && runner.Game?.StormPhase is { } phase && phase != "passed")
+            {
+                _wind = Loop("wind", 0, StormSounds.Wind(), 1);
+                _rain = Loop("rain", 0, StormSounds.Rain(), 1);
+                _roll = NewSource("Thunder");
+                _clips[FarThunder] = MakeClip(FarThunder, StormSounds.Thunder(0.5, 3));
+                _clips[NearThunder] = MakeClip(NearThunder, StormSounds.Thunder(1, 5));
+            }
             try
             {
                 Muted = !SoundBank.ChooseSound(DesktopSettings.Store.Get(SoundBank.StorageKey));
@@ -221,6 +233,49 @@ namespace HvGame.Game
             _oneShots.PlayOneShot(clip);
         }
 
+        /// <summary>
+        /// The thunder, wind and rain of <paramref name="storm"/> in this frame (T-450, <see cref="StormSounds"/>); softer in the van, and silent while the
+        /// storm stands still behind a dialog (<paramref name="hushed"/>).
+        /// </summary>
+        public void Storm(HvGame.SceneData.StormShow storm, bool hushed, float dt)
+        {
+            if (_wind == null || _rain == null || _roll == null)
+            {
+                return;
+            }
+            var heard = (storm.Inside ? StormSounds.InVan : 1) * (1 - 0.8 * storm.Dark);
+            var k = 1 - Math.Exp(-Math.Max(0, dt) / 0.4);
+            _windNow += ((hushed ? 0 : storm.Wind * StormSounds.WindGain * heard) - _windNow) * k;
+            _rainNow += ((hushed ? 0 : storm.Rain * StormSounds.RainGain * heard) - _rainNow) * k;
+            foreach (var (source, volume) in new[] { (_wind, _windNow), (_rain, _rainNow) })
+            {
+                source.volume = (float)volume;
+                if (volume > 0.002 != source.isPlaying)
+                {
+                    if (source.isPlaying)
+                    {
+                        source.Stop();
+                    }
+                    else
+                    {
+                        source.Play();
+                    }
+                }
+            }
+            if (storm.Thunder is { } loud)
+            {
+                _played.Add("thunder");
+                _loud = loud;
+                _roll.clip = _clips[loud > 0.8 ? NearThunder : FarThunder];
+                _roll.Play();
+            }
+            else if (storm.Shown == "passed" && _roll.isPlaying)
+            {
+                _roll.Stop(); // half an hour later
+            }
+            _roll.volume = (float)(_loud * (storm.Inside ? 0.6 : 1));
+        }
+
         /// <summary>Starts the ambient loops (on the first user gesture; browsers block audio before one).</summary>
         public void StartAmbient()
         {
@@ -264,6 +319,13 @@ namespace HvGame.Game
             if (_siren != null)
             {
                 _siren.mute = Muted;
+            }
+            foreach (var source in new[] { _wind, _rain, _roll })
+            {
+                if (source != null)
+                {
+                    source.mute = Muted;
+                }
             }
             foreach (var a in _ambient)
             {
@@ -336,7 +398,7 @@ namespace HvGame.Game
                 subscription.Dispose();
             }
             _subscriptions.Clear();
-            foreach (var clip in _clips.Values.Concat(_ambient.SelectMany(a => new[] { a.Source, a.Fans }).Where(s => s != null).Select(s => s!.clip)))
+            foreach (var clip in _clips.Values.Concat(_ambient.SelectMany(a => new[] { a.Source, a.Fans }).Concat(new[] { _wind, _rain }).Where(s => s != null).Select(s => s!.clip)))
             {
                 if (clip != null)
                 {
