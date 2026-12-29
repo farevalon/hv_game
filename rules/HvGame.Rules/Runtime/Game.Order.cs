@@ -81,13 +81,17 @@ namespace HvGame.Rules
             Say($"Station {StationNumber(index)} started: {Kase!.Title}. Now: {Step!.Text}.", "info", 5);
         }
 
-        /// <summary>What E on the equipment of a station that cannot be started now adds to its description: which one
-        /// is current.</summary>
+        /// <summary>What E on the equipment of a station that is not the current one adds to its description: how to start
+        /// it, or (fixed order, or a station that must be finished first) which one is current.</summary>
         private string OtherStationNote(Hit hit)
         {
-            if (!(hit.Station is { } i) || !Started || Reached(i) || IsEmergencyAt(i))
+            if (!(hit.Station is { } i) || Kase == null || Passed(i) || (Started && i == CaseIndex) || IsEmergencyAt(i))
             {
                 return "";
+            }
+            if (FreeOrder && !StationLocked)
+            {
+                return $" This is station {StationNumber(i)}. Go closer and press E to start it.";
             }
             if (InEmergency)
             {

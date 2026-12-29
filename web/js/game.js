@@ -226,10 +226,12 @@ export class Game {
     this.emit("say", `Station ${this.stationNumber(i)} started: ${this.kase.title}. Now: ${this.step.text}.`, "info", 5);
   }
 
-  /** What E on the equipment of a station that cannot be started now adds to its description: which one is current. */
+  /** What E on the equipment of a station that is not the current one adds to its description: how to start it, or
+   * (fixed order, or a station that must be finished first) which one is current. */
   otherStationNote(hit) {
     const i = hit.station;
-    if (i === null || i === undefined || !this.started || this.reached(i) || this.cases[i].emergency) return "";
+    if (i === null || i === undefined || !this.kase || this.passed(i) || (this.started && i === this.caseIndex) || this.cases[i].emergency) return "";
+    if (this.freeOrder && !this.stationLocked) return ` This is station ${this.stationNumber(i)}. Go closer and press E to start it.`;
     if (this.kase.emergency) return " First the emergency: go to the control kiosk.";
     const first = this.freeOrder ? "Finish it first." : "Go there first.";
     return ` This is station ${this.stationNumber(i)}. Station ${this.stationNumber(this.caseIndex)} is the current one: ${this.kase.title}. ${first}`;

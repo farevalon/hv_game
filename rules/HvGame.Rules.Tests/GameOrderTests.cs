@@ -91,6 +91,8 @@ namespace HvGame.Rules.Tests
             Assert.That(game.ActionFor(null, At(4) + 1, 0).Station, Is.EqualTo(4), "nothing aimed at: the nearest");
             game.InteractWith(null, -50, 0);
             Assert.That(events.LastSay, Is.EqualTo("Choose a station: go there, aim at it and press E. Still open: 1, 2, 3, 4, 5."));
+            game.InteractWith(Aim(3), At(0), 0);
+            Assert.That(events.LastSay, Is.EqualTo("Housing: A housing. This is station 3. Go closer and press E to start it."));
             Assert.That(TaskPanel.Model(game).Current, Is.Null);
             Assert.That(TaskPanel.EntryStatus(game, 0), Is.EqualTo("next"));
         }
@@ -103,6 +105,8 @@ namespace HvGame.Rules.Tests
             Start(game, 1);
             Assert.That(events.Named("stationStarted").Select(e => e.Args[0]), Is.EqualTo(new object[] { 4, 1 }));
             Assert.That((game.CaseIndex, game.StationLocked), Is.EqualTo((1, false)));
+            game.InteractWith(Aim(4), At(0), 0);
+            Assert.That((game.CaseIndex, events.LastSay), Is.EqualTo((1, "Housing: A housing. This is station 4. Go closer and press E to start it.")));
             game.CompleteStep();
             Assert.That(Start(game, 4).Kind, Is.EqualTo("inspect"));
             Assert.That(game.CaseIndex, Is.EqualTo(1));
