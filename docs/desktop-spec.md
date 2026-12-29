@@ -171,16 +171,16 @@ The numbers in the Unreal column belong to the task board of its own repository.
 
 ## 12. Order of work
 
-| Step | Unity | Unreal |
-|---|---|---|
-| 1 | correct the weather's look, dropdown, bold titles, quiet volcano | correct light, colours and black pictures of the scene |
-| 2 | heat map | first playable: C01, then E04, with player, panels and sound |
-| 3 | thunderstorm with van, lightning and thunder | all 12 cases and 4 emergencies to the report |
-| 4 | eruption with ash fall | newest rules (weather, storm, free choice), six kinds of weather, light gray panels |
-| 5 | comparison with Godot picture by picture, play test, release | volcano and ash, thunderstorm, heat map |
-| 6 | – | comparison with Godot picture by picture, speed, play test, release |
+**Godot first (maintainer, 2026-12-29).** A feature is finished and checked in Godot, then carried to Unity, then to Unreal. So mistakes are corrected once and not three
+times, and Unity and Unreal get a fixed target. The other two do not stand still: what does not depend on Godot's last features goes on, above all the riskiest part of Unreal.
 
-A feature goes to Unity and Unreal **after** it is finished and checked in Godot. So mistakes are corrected once and not three times.
+| Phase | Godot | Unity | Unreal |
+|---|---|---|---|
+| **Now**, until 3.2.0 is finished | heat map, thunderstorm, eruption with ash fall, sounds, release | small corrections only: look of the weather, dropdown, bold titles, quiet volcano | only the basics: light, colours, no black pictures, first playable station (C01, then E04) |
+| **Then** | corrections only | all new features from Godot: heat map, thunderstorm, eruption; comparison picture by picture, play test, release | goes on slowly: more stations |
+| **Last** | – | corrections only | all cases and emergencies, newest rules, weather, volcano, heat map, light gray panels, speed; comparison, play test, release |
+
+When the computer has no room for everyone, Godot's coders run first, then Unity's, then Unreal's.
 
 **Estimates (2026-12-29):** Godot 3.2.0 on December 30; Unity between December 31 and January 1; Unreal first playable about January 1, complete about January 4 to 6.
 
