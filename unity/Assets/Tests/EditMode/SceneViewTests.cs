@@ -275,16 +275,35 @@ namespace HvGame.Tests
             Assert.IsTrue(film.Snow);
             Assert.Greater(film.Count, 5);
             List<MeshRenderer> With(string shader) => _root!.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.sharedMaterials.Any(m => m != null && m.shader.name == shader)).ToList();
-            Assert.AreEqual(film.Count, With("HvGame/SnowFilm").Count);
+            // The snow hangs on what carries it, also on what is not seen yet: C01's barrier sign, C02's connections with the blades open.
+            List<MeshRenderer> Snow() => _root!.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.enabled && r.sharedMaterial != null && r.sharedMaterial.shader.name == "HvGame/SnowFilm").ToList();
+            var drawn = Enumerable.Range(0, plan.Scene!.Stations.Count).SelectMany(i => view.Drawn(i)).Concat(view.Drawn(null)).ToList();
+            void SeenWithItsCarrier()
+            {
+                foreach (var snow in Snow())
+                {
+                    var carrier = drawn.Single(d => d.Object.transform == snow.transform.parent).Drawing;
+                    Assert.AreEqual(carrier.Shown, snow.gameObject.activeInHierarchy, carrier.Name);
+                }
+            }
+            Assert.AreEqual(film.Count, Snow().Count);
+            SeenWithItsCarrier();
+            var barrier = Snow().Where(r => r.transform.parent.name.StartsWith("Barrier sign")).ToList();
+            Assert.IsNotEmpty(barrier);
+            Assert.IsFalse(barrier.Any(r => r.gameObject.activeInHierarchy), "the sign is not there before the barrier is placed");
+            plan.Scene.ApplyEffect(0, "barrier");
+            view.Refresh(0);
+            Assert.IsTrue(barrier.All(r => r.gameObject.activeInHierarchy), "its snow comes with it");
+            SeenWithItsCarrier();
             Assert.AreEqual(3 + Land.Tones, With("HvGame/LandCover").Count, "meadow, edge, building, plants");
             foreach (var renderer in With("HvGame/LandCover").Where(r => r.name.StartsWith("Plants")))
             {
                 Assert.AreSame(view.Land.Leaves, renderer.sharedMaterials[1].GetTexture("_Main"));
             }
             view.Draw("snow", false);
-            Assert.IsEmpty(With("HvGame/SnowFilm").Concat(With("HvGame/LandCover")));
+            Assert.IsEmpty(Snow().Concat(With("HvGame/LandCover")));
             view.Draw("snow", true);
-            Assert.AreEqual(film.Count, With("HvGame/SnowFilm").Count);
+            Assert.AreEqual(film.Count, Snow().Count);
             var asked = AshPlan.FirstAsked(plan.Game)!.Value;
             Assert.AreEqual(1, view.Heat.SnowOn(asked));
             plan.Game.WeatherStoppedAt.Add(asked);

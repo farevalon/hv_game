@@ -88,6 +88,23 @@ namespace HvGame.SceneData.Tests
             Assert.That(tops[2] - tops[0], Is.InRange(4, 20), "a cool white");
         }
 
+        /// <summary>
+        /// What is hidden at first carries snow too, and shows it as soon as it is seen: of the edit-mode test's run three drawings, C01's barrier sign and C02's
+        /// connections with the blades open.
+        /// </summary>
+        [Test]
+        public void WhatComesLaterBringsItsSnow()
+        {
+            var run = RunPlan.For(GamePool, GamePool.Cases.Take(5).ToList(), GamePool.Emergencies[0], 1, Scene, Selection.RunWeather(GamePool, 1, "snow")).Scene!;
+            var shapes = new ShapeBook(Scene);
+            List<string> Hidden() => run.Stations.SelectMany(SceneDrawing.Of).Where(d => !d.Shown && d.Snow(shapes, Scene).Triangles.Count > 0).Select(d => d.Name).ToList();
+            var later = "Connections until - after handle";
+            Assert.That(Hidden(), Is.EquivalentTo(new[] { "Barrier sign", "Barrier sign stave", later }));
+            run.ApplyEffect(0, "barrier");
+            Assert.That(Hidden(), Is.EqualTo(new[] { later }));
+            Assert.That(AshPlan.FirstAsked(run.Game), Is.Not.Null, "the edit-mode test wipes that station");
+        }
+
         /// <summary>What Godot covers: live parts, insulators and their caps, screens, handles and ladders stay bare; nothing hangs over a sign.</summary>
         [Test]
         public void OnlySteelAndSignsCarrySnow()
