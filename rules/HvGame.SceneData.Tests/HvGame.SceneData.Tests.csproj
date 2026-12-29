@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the Unity game's scene data without Unity (T-414, T-415). The traces and the pool are read with the
+       sources of the rules tests, linked and not copied (as godot/tests does). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HvGame.SceneData/HvGame.SceneData.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The pure files of the Unity game (no UnityEngine) that a run on the scene data needs, so whole runs are played here. -->
+    <Compile Include="../../unity/Assets/Scripts/Audio/AmbientSounds.cs" Link="Game/AmbientSounds.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/SoundBank.cs" Link="Game/SoundBank.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/SoundCues.cs" Link="Game/SoundCues.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/SoundSynth.cs" Link="Game/SoundSynth.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Interaction/Aiming.cs" Link="Game/Aiming.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Interaction/SceneAiming.cs" Link="Game/SceneAiming.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Game/FootprintMover.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Player/PlayerMotion.cs" Link="Game/PlayerMotion.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Player/PushOut.cs" Link="Game/PushOut.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/BurnLook.cs" Link="Game/BurnLook.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/ElectrocutionLook.cs" Link="Game/ElectrocutionLook.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/FallPlan.cs" Link="Game/FallPlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Ui/FlashSchedule.cs" Link="Game/FlashSchedule.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/RunPlan.cs" Link="Game/RunPlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/SceneRun.cs" Link="Game/SceneRun.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/WorldAxes.cs" Link="Game/WorldAxes.cs" />
+    <Compile Include="../../unity/Assets/Tests/EditMode/ScenePlayer.cs" Link="Game/ScenePlayer.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Site/PartMesh.cs" Link="Game/PartMesh.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Site/SiteDimensions.cs" Link="Game/SiteDimensions.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Site/SitePlan.cs" Link="Game/SitePlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Site/Surface.cs" Link="Game/Surface.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Stations/StationPlan.cs" Link="Game/StationPlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Stations/StationTemplates.cs" Link="Game/StationTemplates.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Version 3's code without Godot types, in an assembly of its own (its names and Unity's namespace HvGame.Game do not mix),
+         and its readers of Worker.glb and of flashes: the ports are compared with them. -->
+    <ProjectReference Include="../../godot/scene_export/HvGame.SceneExport.csproj" />
+    <Compile Include="../../godot/tests/WorkerGlb.cs" Link="Godot/WorkerGlb.cs" />
+    <Compile Include="../../godot/tests/Ui/FlashCount.cs" Link="Godot/FlashCount.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../HvGame.Rules.Tests/Traces.cs" Link="Shared/Traces.cs" />
+    <Compile Include="../HvGame.Rules.Tests/TraceJson.cs" Link="Shared/TraceJson.cs" />
+    <Compile Include="../HvGame.Rules.Tests/RepoData.cs" Link="Shared/RepoData.cs" />
+  </ItemGroup>
+</Project>

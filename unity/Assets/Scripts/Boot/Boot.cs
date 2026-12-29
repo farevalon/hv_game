@@ -22,6 +22,9 @@ namespace HvGame.Game
         /// <summary>File name of the pool in StreamingAssets (written by <c>uv run hv-game export --unity</c>).</summary>
         public const string CasesFile = "cases.json";
 
+        /// <summary>File name of the scene data next to it (the same export); only the desktop reads it.</summary>
+        public const string SceneFile = "scene.json";
+
         /// <summary>
         /// Tests and the Editor: a query (<c>?seed=42&amp;release=v2.0</c>) used instead of the page address. Null
         /// means the address in a web build, or the command line (<see cref="CommandLineQuery"/>) elsewhere.
@@ -90,28 +93,31 @@ namespace HvGame.Game
         }
 
         /// <summary>
-        /// The pool of a desktop player, read as a file: no URL, so any folder works, also a network share or a name with
-        /// special characters.
+        /// The pool of a desktop player and the scene data next to it, read as files: no URL, so any folder works, also a network
+        /// share or a name with special characters.
         /// </summary>
         public static BootResult FromDisk(string path, RunOptions options)
         {
-            string json;
+            string json, scene;
+            var reading = CasesFile;
             try
             {
                 json = File.ReadAllText(path);
+                reading = SceneFile;
+                scene = File.ReadAllText(Path.Combine(Path.GetDirectoryName(path) ?? "", SceneFile));
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
-                return BootResult.LoadFailed(options, $"could not read {CasesFile}: {error.Message} Unpack the game again.");
+                return BootResult.LoadFailed(options, $"could not read {reading}: {error.Message} Unpack the game again.");
             }
-            return Create(json, options);
+            return Create(json, options, scene);
         }
 
-        private static BootResult Create(string json, RunOptions options)
+        private static BootResult Create(string json, RunOptions options, string? scene = null)
         {
             try
             {
-                return BootResult.Create(json, options);
+                return BootResult.Create(json, options, scene);
             }
             catch (Exception error)
             {
@@ -128,7 +134,7 @@ namespace HvGame.Game
             if (result.Status == BootStatus.Ready)
             {
                 Debug.Log($"[Boot] seed {result.Options!.Seed}, {result.Options.SourceName}: {string.Join(" ", CaseIds)}");
-                if (result.Unbuilt.Count > 0)
+                if (DesktopApp.IsDesktop && result.Unbuilt.Count > 0)
                 {
                     Debug.Log($"[Boot] not built yet: {string.Join(" ", result.Unbuilt)}");
                 }

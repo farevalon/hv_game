@@ -3,9 +3,10 @@
 The native desktop version is built from the same project as version 2, `unity/`. What it has to reach is in [Desktop target](desktop-target.md).
 Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
-**State:** the desktop build exists as a workflow, not yet proven by a run. Only two of the 13 station types are built in Unity: the 24 kV cabinet
-(C01) and the control kiosk (all emergencies). The game names the others on its start screen; a run with them starts, but cannot be finished
-before tasks T-414 to T-417 (below).
+**State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
+(T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
+too. Still missing are worn PPE and the tools in the hand (T-422). Light,
+materials and measured speed also differ (T-420, T-421).
 
 ## Start the game
 
@@ -17,7 +18,7 @@ one of its artifacts (kept 7 days, GitHub login needed).
 | Windows | `unity-windows` | unzip everything, start `HvSafetyTrainer.exe` |
 | Linux | `unity-linux` | unzip, `tar -xzf hv-safety-trainer-linux.tar.gz`, start `hv-safety-trainer/HvSafetyTrainer.x86_64` |
 
-The programs are not signed, so Windows may ask before the first start.
+Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not signed, so Windows may ask before the first start.
 
 | Option or key | Effect |
 |---|---|
@@ -27,6 +28,31 @@ The programs are not signed, so Windows may ask before the first start.
 | **Quit** | on the start, pause and report screens |
 
 The browser build of the same project still plays C01 and E04 only, when its address names no release.
+
+## Screens and help
+
+The desktop has the panels of the Godot version. Version 2 in the browser keeps its own.
+
+| Key | Panel |
+|---|---|
+| `T` | task panel: the current step first, then the station, its steps, the route and the clock |
+| `I` | inventory with a picture of every tool and piece of PPE |
+| `E` on the kiosk | the SCADA diagram in full; `E` or `Esc` closes it |
+| `Esc` | pause: the task, the route, options, all keys and the zones |
+
+- **Start screen:** type a seed, choose a release or all cases, and set the options. They are stored and are also on the pause screen.
+- **Options:** view, full screen, graphics quality, 3D resolution, sound, Guide me, Reduce flashing, remote desktop mouse. Quality and resolution
+  are stored, but change nothing before task T-420.
+- **Guide me** numbers the stations. A disc marks the next one and a cone the target of the current step.
+- **Pause:** the game also pauses when its window loses the focus or the system takes the pointer away.
+- **After a dialog or a respawn,** let go of a direction key once before it moves you again.
+- **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it recognises a remote desktop. It can
+  also be switched during a run, on the pause screen.
+
+The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Models/UiFlow` decides. Everything in `Models/` is free of Unity, so
+`dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes. In a run on the
+scene data that is `SceneWorld`. It puts its own pictures just before the kiosk's screen, the lens of its alarm lamp and C06's window. They use a copy
+of `Resources/Scene/Glow`, so they shine without light.
 
 ## Builds and checks
 
@@ -59,15 +85,15 @@ A new package also needs a line with its licence in
 
 ## Design: site and stations from the scene data
 
-Not built yet (T-414 to T-419). Today `StationTemplates.cs` and `SitePlan.cs` hold sizes copied by hand. Version 4 reads them from
+T-414 to T-416 are built. `StationTemplates.cs` and `SitePlan.cs` with sizes copied by hand serve only the browser build of version 2. The desktop reads
 `tests/parity/scene.json` instead, the [scene data](scene-data.md) of version 3: site, all 13 station types, colliders, aim boxes, effects.
 
 ### Data flow
 
 ```text
 godot/src + cases/pool.yaml --scene_data.py--> tests/parity/scene.json --hv-game export --unity--> StreamingAssets/scene.json
-StreamingAssets/scene.json --> SceneData --> ScenePlan --> rules input (pool's axes)
-                                                     \--> SceneBuilder --> SceneAxes --> GameObjects (Unity's axes)
+StreamingAssets/scene.json --> SceneData --> StationScene, SiteScene --> rules input (pool's axes)
+                                                     \--> SceneView --> SceneAxes --> GameObjects (Unity's axes)
 ```
 
 - Boot reads `scene.json` next to `cases.json`. A missing or wrong file is a load error on the start screen, never a run with gaps.
@@ -85,11 +111,11 @@ shows. Three places need care: the player's heading, the 180 degrees extra for m
 | Class | Does | Unity types |
 |---|---|---|
 | `SceneData` | the file as C# classes; an unknown or missing field is an error, as in `PoolLoader`; only `List` and `Dictionary` | no |
-| `ScenePlan` | puts stations into their slots, gives `StationData` before and after each step, live parts, obstacles, ladders | no |
+| `StationScene`, `SiteScene` | puts stations into their slots, gives `StationData` before and after each step, live parts, obstacles, ladders | no |
 | `SceneAxes` | the conversion above | vectors only |
 | `SceneShapes` | one mesh per shape name, shared by all parts | yes |
 | `SceneLooks` | one material per look: a copy of a material asset, never made from a shader by name (it would be stripped from the build) | yes |
-| `SceneBuilder` | GameObjects: groups, parts, details, signs, props; box colliders and aim boxes with the present `StationTarget`, `StationLive`, `StationScreen` | yes |
+| `SceneView` | GameObjects: groups, parts, details, signs, props; box colliders and aim boxes with the present `StationTarget`, `StationLive`, `StationScreen` | yes |
 | `SceneEffects` | applies `effects` after a step; `special` ones have their own code | yes |
 
 `RunPlan` and `GameRunner` keep their form; `RunPlan.For` chooses the source of the stations. Aiming, panels and sounds stay as they are.
@@ -99,13 +125,13 @@ shows. Three places need care: the player's heading, the 180 degrees extra for m
 | Task | Result | Proof |
 |---|---|---|
 | T-414 (D1) | export, `SceneData`, `SceneAxes`, `SceneShapes` | `axes.example`, the six `samples`, wrong files are refused |
-| T-415 (D2) | `ScenePlan` | station input equals every trace in `tests/parity/traces` |
+| T-415 (D2) | `StationScene`, `SiteScene` | station input equals every trace in `tests/parity/traces` |
 | T-416 (D3) | site and stations drawn | every station at every slot in edit-mode tests; nothing named as not built |
 | T-417 (D4) | effects, ladders, fire, casualty | C02, C09, C10, C11 and E01 can be finished |
 | T-418 (D5) | task panel, Guide me, SCADA in the scene, thermal views | view models equal `viewmodels.json` |
 | T-419 (D6) | scripted play-through with screenshots | all 12 cases and 4 emergencies end with a passed report |
 
-`SceneData` and `ScenePlan` use no Unity types, so `dotnet test` can check them on any PC before CI starts an Editor. That needs a small test
+`SceneData` and `StationScene` use no Unity types, so `dotnet test` can check them on any PC before CI starts an Editor. That needs a small test
 project that links these files, as `godot/tests` does.
 
 ### Risks

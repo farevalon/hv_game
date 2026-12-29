@@ -53,6 +53,70 @@ namespace HvGame.Game
             new ControlLine("sound on/off", "M"),
             new ControlLine("pause", "Esc"),
         };
+
+        /// <summary>
+        /// The controls of the desktop version, in help.js's order: with the task panel (T), which the browser slice lacks,
+        /// and the desktop game's own keys at the end.
+        /// </summary>
+        public static readonly IReadOnlyList<ControlLine> DesktopControls = Controls.Take(Controls.Count - 1)
+            .Append(TaskPanelLine).Append(Controls[Controls.Count - 1]).Append(FullScreenLine).ToList();
+
+        /// <summary>The task panel's key (the desktop version only).</summary>
+        public static ControlLine TaskPanelLine => new ControlLine("task panel", new[] { "T" });
+
+        /// <summary>The key for full screen (the desktop version only).</summary>
+        public static ControlLine FullScreenLine => new ControlLine("full screen / window", new[] { "F11" });
+
+        /// <summary>The line above the zone legend (web/index.html; version 3's meter has no pattern yet).</summary>
+        public const string ZonesHeading = "Distance meter, top right (colour, symbol and word):";
+
+        /// <summary>
+        /// The distance meter's legend (help.js <c>zoneLegend</c>): the meter's own symbol, word (up to the first ":")
+        /// and colour of each zone, and what it means. Without v1's pattern words, as version 3 draws no pattern.
+        /// </summary>
+        public static readonly IReadOnlyList<ZoneLine> Zones = new[]
+        {
+            new ZoneLine(Zone.Safe, "outside every zone"),
+            new ZoneLine(Zone.Vicinity, "keep out unless your task needs it, then only with the PPE"),
+            new ZoneLine(Zone.Live, "never allowed: you are electrocuted"),
+        };
+    }
+
+    /// <summary>One line of the zone legend.</summary>
+    public sealed class ZoneLine
+    {
+        internal ZoneLine(Zone zone, string meaning)
+        {
+            var view = HudFormat.ZoneOf(zone);
+            Label = $"{view.Symbol} {view.Word.Split(':')[0].Trim()}";
+            ClassName = view.ClassName;
+            Meaning = meaning;
+        }
+
+        /// <summary>"⚠ VICINITY ZONE".</summary>
+        public string Label { get; }
+
+        /// <summary>The style class of the zone's colour.</summary>
+        public string ClassName { get; }
+
+        /// <summary>What it means.</summary>
+        public string Meaning { get; }
+    }
+
+    /// <summary>The pause screen's open confirmation (ui.js <c>pauseConfirm</c>).</summary>
+    public enum PauseConfirm
+    {
+        /// <summary>No confirmation: the buttons show.</summary>
+        None,
+
+        /// <summary>Restart this route?</summary>
+        Restart,
+
+        /// <summary>A new random route?</summary>
+        NewRoute,
+
+        /// <summary>Quit the game? (version 3 only: a browser tab has its own close button.)</summary>
+        Quit,
     }
 
     /// <summary>The run label of the start screen, the pause screen and the report ("seed 7, v2.0.0 slice").</summary>
@@ -91,8 +155,28 @@ namespace HvGame.Game
         /// <summary>ui.js <c>pauseConfirm("new")</c>.</summary>
         public const string NewRouteQuestion = "Start a new random route? Your progress in this run is lost.";
 
-        private PauseModel(string run, string station, string title, string goal, string step, string progress, string clocks)
+        /// <summary>The question of <paramref name="confirm"/>, or "".</summary>
+        public static string QuestionOf(PauseConfirm confirm) => confirm switch
         {
+            PauseConfirm.Restart => RestartQuestion,
+            PauseConfirm.NewRoute => NewRouteQuestion,
+            PauseConfirm.Quit => QuitQuestion,
+            _ => "",
+        };
+
+        /// <summary>The confirming button of <paramref name="confirm"/>, or "".</summary>
+        public static string YesOf(PauseConfirm confirm) => confirm switch
+        {
+            PauseConfirm.Restart => "Yes, restart this route",
+            PauseConfirm.NewRoute => "Yes, new random route",
+            PauseConfirm.Quit => "Yes, quit",
+            _ => "",
+        };
+
+        private PauseModel(string run, string station, string title, string goal, string step, string progress, string clocks,
+            IReadOnlyList<string> route)
+        {
+            Route = route;
             Run = run;
             Station = station;
             Title = title;
@@ -101,6 +185,9 @@ namespace HvGame.Game
             Progress = progress;
             Clocks = clocks;
         }
+
+        /// <summary>Every route entry with mark, title, voltage and points; only the desktop version shows it (T-418).</summary>
+        public IReadOnlyList<string> Route { get; }
 
         /// <summary>"(seed 7, v2.0.0 slice)".</summary>
         public string Run { get; }
@@ -141,7 +228,7 @@ namespace HvGame.Game
             var goal = c == null ? "" : $"Goal: {c.Briefing}";
             var stepIndex = c == null ? -1 : c.Steps.ToList().FindIndex(s => s.Status == "current");
             var step = c == null ? ""
-                : stepIndex < 0 ? "All steps of this station are done."
+                : stepIndex < 0 ? TaskPanelView.AllDone
                 : $"Step {stepIndex + 1} of {c.Steps.Count}: {c.Steps[stepIndex].Text}";
             var done = m.Route.Count(r => r.Status == "done");
             var outage = m.Route.Count(r => r.Status == "outage");
@@ -153,7 +240,8 @@ namespace HvGame.Game
             {
                 clocks += $" · Emergency countdown {HudFormat.FormatClock(seconds)} (stopped)";
             }
-            return new PauseModel(run.Length > 0 ? $"({run})" : "", station, title, goal, step, progress, clocks);
+            return new PauseModel(run.Length > 0 ? $"({run})" : "", station, title, goal, step, progress, clocks,
+                TaskPanelView.Of(m).Route.Select(r => r.ToString()).ToList());
         }
     }
 
@@ -295,8 +383,11 @@ namespace HvGame.Game
         /// <summary>The text Copy seed puts on the clipboard: the run label, and the replay address when there is one.</summary>
         public string CopyText(string? replayUrl) => string.IsNullOrEmpty(replayUrl) ? Run : $"{Run} {replayUrl}";
 
-        /// <summary>The model of <paramref name="report"/>; <paramref name="run"/> is the run label.</summary>
-        public static ReportModel Of(Report report, string run)
+        /// <summary>
+        /// The model of <paramref name="report"/>; <paramref name="run"/> is the run label. With <paramref name="accidents"/>
+        /// (the desktop version, which has stations with a fire) burns are named and counted, as ui.js does.
+        /// </summary>
+        public static ReportModel Of(Report report, string run, bool accidents = false)
         {
             if (report == null)
             {
@@ -304,14 +395,18 @@ namespace HvGame.Game
             }
             var title = report.GameOver ? "Game over" : report.TimeUp ? "Time is up" : "Final report";
             var verdict = report.GameOver
-                ? "✗ Game over: electrocuted three times. In a real installation each one could have been fatal. Review the recommendations and try again."
+                ? (accidents && report.Burns > 0 ? "✗ Game over: no lives left. In a real installation each accident" : "✗ Game over: electrocuted three times. In a real installation each one")
+                    + " could have been fatal. Review the recommendations and try again."
                 : report.TimeUp
                     ? "✗ Time is up before the route was finished. Plan your moves, but never skip a safety step to save time."
                     : report.Passed
                         ? "✓ Passed: you worked safely."
                         : $"✗ Not passed (pass mark {report.PassPercent} %): review the recommendations and try again.";
+            var count = accidents && report.Electrocutions + report.Burns > 0
+                ? $" (electrocuted: {report.Electrocutions}, clothes on fire: {report.Burns})"
+                : "";
             return new ReportModel(report, title, $"{report.Score} / {report.Max} ({RulesGame.Num(report.Percent)} %)",
-                $"{report.Lives} of {report.MaxLives}", $"{report.Completed} of {report.Cases.Count}", verdict, run,
+                $"{report.Lives} of {report.MaxLives}{count}", $"{report.Completed} of {report.Cases.Count}", verdict, run,
                 report.Cases.Select(c => new ReportRow(c)).ToList());
         }
     }

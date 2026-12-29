@@ -225,6 +225,28 @@ namespace HvGame.Game
         /// <summary>The USS class of the kind's fill.</summary>
         public string ClassName => "message--" + Kind;
 
+        /// <summary>The kind in words beside its symbol: "⚠ WARNING".</summary>
+        public string Heading => $"{Symbol} {MessageLog.WordOf(Kind)}";
+
+        /// <summary>
+        /// The text in two parts: what happened, shown bold (the first sentence, or up to a colon before a capital letter), and
+        /// the rest, or "" when the text is one sentence or its first one is long.
+        /// </summary>
+        public (string Lead, string More) Parts
+        {
+            get
+            {
+                for (var i = 0; i + 2 < Text.Length && i < MessageLog.LeadChars; i++)
+                {
+                    if (Text[i] is '.' or '!' or '?' or ':' && Text[i + 1] == ' ' && char.IsUpper(Text[i + 2]))
+                    {
+                        return (Text.Substring(0, i + 1), Text.Substring(i + 2));
+                    }
+                }
+                return (Text, "");
+            }
+        }
+
         /// <summary>A log entry: "Station n · symbol text".</summary>
         public string LogLine => Station > 0 ? $"Station {Station} · {Line}" : Line;
     }
@@ -242,10 +264,23 @@ namespace HvGame.Game
         /// <summary>Seconds when the event gives none (hud.js default).</summary>
         public const double DefaultSeconds = 4;
 
+        /// <summary>The longest bold first part of a message, characters.</summary>
+        public const int LeadChars = 90;
+
+        /// <summary>A message never stays longer than this for reading, seconds.</summary>
+        public const double MostReadingSeconds = 14;
+
         /// <summary>The kinds, in the palette's order.</summary>
         public static readonly IReadOnlyList<string> Kinds = new[] { "info", "success", "warning", "danger" };
 
         private readonly List<Message> _log = new List<Message>();
+        private readonly bool _timeToRead;
+
+        /// <summary>
+        /// An empty log; with <paramref name="timeToRead"/> (the desktop version) the line stays at least
+        /// <see cref="ReadingSeconds"/>, not only the rules' seconds.
+        /// </summary>
+        public MessageLog(bool timeToRead = false) => _timeToRead = timeToRead;
 
         /// <summary>The message on the line, or null when it is hidden.</summary>
         public Message? Current { get; private set; }
@@ -262,6 +297,16 @@ namespace HvGame.Game
         /// <summary>A kind's symbol; an unknown kind is info.</summary>
         public static string SymbolOf(string kind) =>
             kind switch { "success" => "✓", "warning" => "⚠", "danger" => "⛔", _ => "ℹ" };
+
+        /// <summary>A kind's word, so neither colour nor symbol stands alone.</summary>
+        public static string WordOf(string kind) =>
+            kind switch { "success" => "DONE", "warning" => "WARNING", "danger" => "DANGER", _ => "INFO" };
+
+        /// <summary>
+        /// The time to notice and read <paramref name="text"/>: a second, and one for every 16 characters. The line stays at least
+        /// this long (T-398); the rules' seconds are v1's, too short for the longest texts.
+        /// </summary>
+        public static double ReadingSeconds(string text) => Math.Min(MostReadingSeconds, 1 + text.Length / 16.0);
 
         /// <summary><paramref name="kind"/> if known, else info (hud.js falls back to the info fill).</summary>
         public static string KindOf(string? kind) => kind != null && Kinds.Contains(kind) ? kind : "info";
@@ -282,7 +327,7 @@ namespace HvGame.Game
             if (!Frozen)
             {
                 Current = message;
-                Remaining = secs;
+                Remaining = _timeToRead ? Math.Max(secs, ReadingSeconds(message.Text)) : secs;
             }
             return message;
         }

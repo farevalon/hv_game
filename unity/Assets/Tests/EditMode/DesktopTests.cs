@@ -10,7 +10,7 @@ namespace HvGame.Tests
 {
     /// <summary>
     /// The desktop player's pure parts (T-411, T-412): command line, default draw, whole pool, window sizes, the pool
-    /// from the disk, and the stations that are not built yet.
+    /// and the scene data from the disk.
     /// </summary>
     public class DesktopTests
     {
@@ -24,7 +24,9 @@ namespace HvGame.Tests
 
         private static BootResult Create(params string[] args) =>
             BootResult.Create(File.ReadAllText(PoolPath),
-                RunOptions.FromUrl(Boot.CommandLineQuery(args), () => 42, desktop: true));
+                RunOptions.FromUrl(Boot.CommandLineQuery(args), () => 42, desktop: true), File.ReadAllText(ScenePath));
+
+        private static string ScenePath => Path.Combine(Application.dataPath, "StreamingAssets", "scene.json");
 
         private static void AssertRun(JToken run, BootResult result)
         {
@@ -93,7 +95,7 @@ namespace HvGame.Tests
         }
 
         [Test]
-        public void EveryStationWithoutABuilderIsNamedAndNoDrawFails()
+        public void EveryDrawIsBuiltWhole()
         {
             for (var seed = 0; seed < 60; seed++)
             {
@@ -101,8 +103,10 @@ namespace HvGame.Tests
                 {
                     var result = Create($"--seed={seed}", release);
                     Assert.AreEqual(BootStatus.Ready, result.Status, result.Message);
-                    var plan = RunPlan.For(result.Pool, result.Cases, result.Emergency, seed);
-                    CollectionAssert.AreEquivalent(plan.Unbuilt, result.Unbuilt, $"seed {seed} {release}");
+                    var plan = RunPlan.For(result.Pool, result.Cases, result.Emergency, seed, result.Scene);
+                    Assert.IsEmpty(result.Unbuilt);
+                    Assert.IsEmpty(plan.Unbuilt);
+                    Assert.AreEqual(6, plan.Scene.Stations.Count, $"seed {seed} {release}");
                     var feet = plan.Spawn;
                     Assert.DoesNotThrow(() => plan.Game.Update(0.1, feet.X, feet.Z, false));
                 }
@@ -114,6 +118,8 @@ namespace HvGame.Tests
         {
             var slice = BootResult.Create(File.ReadAllText(PoolPath), RunOptions.FromUrl("?seed=7", () => 1));
             Assert.IsEmpty(slice.Unbuilt);
+            Assert.IsNull(slice.Scene, "the web build keeps its templates");
+            Assert.IsNull(RunPlan.For(slice.Pool, slice.Cases, slice.Emergency, 7, slice.Scene).Scene);
         }
 
         [Test]
@@ -124,6 +130,32 @@ namespace HvGame.Tests
             var missing = Boot.FromDisk(Path.Combine(Application.temporaryCachePath, "no such folder", "cases.json"), options);
             Assert.AreEqual(BootStatus.LoadError, missing.Status);
             StringAssert.StartsWith("Could not start the game: could not read cases.json", missing.Message);
+            Assert.IsNotNull(Boot.FromDisk(PoolPath, options).Scene);
+        }
+
+        /// <summary>Without the scene data, or with a wrong one, there is no run with gaps but an error on the start screen.</summary>
+        [Test]
+        public void AMissingOrWrongSceneIsALoadError()
+        {
+            var options = RunOptions.FromUrl("?seed=42", () => 1, desktop: true);
+            var folder = Path.Combine(Application.temporaryCachePath, "scene test");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                var pool = Path.Combine(folder, "cases.json");
+                File.Copy(PoolPath, pool, true);
+                var missing = Boot.FromDisk(pool, options);
+                Assert.AreEqual(BootStatus.LoadError, missing.Status);
+                StringAssert.StartsWith("Could not start the game: could not read scene.json", missing.Message);
+                File.WriteAllText(Path.Combine(folder, "scene.json"), "{\"format\": 2}");
+                var wrong = Boot.FromDisk(pool, options);
+                Assert.AreEqual(BootStatus.LoadError, wrong.Status);
+                StringAssert.Contains("scene.json has the format 2", wrong.Message);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
         }
 
         [TestCase(1920, 1080, 1280, 720)]

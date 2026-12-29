@@ -12,7 +12,7 @@ section of a substation. English UI only. Status: WIP prototype for a 6–10 h a
 uv sync                                   # install (Python 3.12, dev tools in the dev group)
 uv run python main.py                     # export cases + serve game at http://localhost:8000/ (dashboard: /kanban/, Unity build: /unity/)
 uv run python main.py --no-serve          # only write web/data/cases.json (+ the Unity copy)
-uv run hv-game export --unity            # write unity/Assets/StreamingAssets/cases.json (--check: fail if stale)
+uv run hv-game export --unity            # write cases.json and scene.json to unity/Assets/StreamingAssets (--check: fail if stale)
 uv run hv-game export --godot            # write godot/data/cases.json for version 3 (--check: fail if stale)
 uv run python scripts/scene_data.py       # rewrite tests/parity/scene.json, the scene as data for Unreal/Unity (--check: stale?; --schema: no .NET)
 uv run python scripts/godot_assets.py     # copy web/assets/{models,props,textures} to godot/assets (--check)
@@ -152,7 +152,21 @@ Two halves joined by one JSON file:
 - **Unity desktop (`unity/`, version 4, `docs/unity-desktop.md`)**: the same project as version 2. `unity-desktop.yml` builds the Windows and Linux players (Mono)
   and starts the Linux one headless; `unity.yml` keeps the tests and the WebGL build. `Assets/Scripts/Desktop/`: `DesktopApp` (F11, Quit), `DesktopWindow`,
   `DesktopSmoke`. A desktop player draws from release v2.0 (`--release=` empty: whole pool, `--seed=`), WebGL plays the slice. A new Unity package needs
-  a row in `THIRD_PARTY_NOTICES.md` (pytest). No Asset Store files, licence files or credentials in the repository.
+  a row in `THIRD_PARTY_NOTICES.md` (pytest). `Assets/Scripts/SceneData/`
+  (`HvGame.SceneData`, no UnityEngine, C# 9): `SceneLoader` (strict; a field added to `scene_data.py` is added here too), `StationScene` (any case at any slot;
+  `Data()` equals the traces, `ApplyEffect`), `SiteScene`, and `SceneAxes`, the only conversion to Unity's axes. Never mix it with `StationTemplates`/`SitePlan`, which
+  show the mirror image. `rules/HvGame.SceneData` compiles the same files, `rules/HvGame.SceneData.Tests` tests them in `dotnet test rules`. Desktop runs use `SceneRun` (pure, the
+  pool's axes) and `Scripts/Scene/SceneView` (GameObjects, one mesh per look and moving group); the player's public position and heading are the pool's, and what stops
+  the player are footprints (`FootprintMover`), colliders serve only aim and camera (layer 8: camera only). Its materials for glow, transparency and letters are assets
+  in `Resources/Scene`. The tests' csproj links the pure Unity files and `Tests/EditMode/ScenePlayer.cs`: keep the list in step. `Assets/Scripts/Ui/Desktop/` (T-418): the desktop
+  panels. `DesktopUi` (one panel, `GamePanelRegistry.Desktop`) shows what `Models/UiFlow` decides; `Models/` is free of UnityEngine and tested by
+  `rules/HvGame.UnityUi.Tests`; `Palette` and `Pictograms` equal Godot's (`tests/test_unity_desktop_ui.py`). Styles are `dt-*` classes in `UI/Desktop/Desktop.uss`,
+  colours as token classes. World places come only from `IDesktopWorld` in Unity's axes (`SceneWorld` over the pure `SceneLinks`; it draws the kiosk screen, the lit lamp
+  lens and C06's picture). Settings: `DesktopSettings.Current` (PlayerPrefs), graphics through `GraphicsChoice.Target`, `CursorLock.Free` reads the remote desktop
+  setting (never set it), `UiFlow.WatchPlay` opens the pause screen when play stops by itself, `AlarmBlink` and `ViolationFlash` depend on each other (at most 3 flashes a second),
+  `Player/HeldMove`: a direction held through a dialog or a respawn must be let go once. `Scripts/Scene/SceneEffects` (T-417) runs what moves or
+  glows by itself: `CasualtyView`, `FireView`, `FallView`, `EmergencyView`; `LandView` draws the land. For the eye only: no rules, no colliders. The pure maths is in
+  `Scripts/SceneData` and `Scripts/Run` (`FallPlan`, `ElectrocutionLook`, `BurnLook`); `rules/HvGame.SceneData.Tests` compares it with Godot's originals, change both. No Asset Store files, licence files or credentials in the repository.
 - **Unity game (`unity/`, version 2)**: holds no game rules; it calls the rules package. The Boot scene
   (`Assets/Scripts/Boot/`) loads `StreamingAssets/cases.json` with UnityWebRequest, reads `?seed=&release=` from the
   page address (`RunOptions`; no `?release=` plays the slice; `?release=v2.0` draws, and the release name `v2.0`
@@ -197,7 +211,8 @@ Two halves joined by one JSON file:
   edit-mode tested; no audio files in the build); `AudioDirector` (added by `GameRunner` in one line) makes them
   AudioClips with `AudioClip.Create`, plays them on rule events, runs the hum and 24 kV buzz loops from the first
   user gesture with `humLevel` volume and view pan, and M (`ToggleSound`) mutes, stored in PlayerPrefs
-  `hv-game-sound`. `Run/SceneLighting` holds scene.js's sky colour, linear fog (also on in Game.unity, so the
+  `hv-game-sound`. `SoundCues` (event to sound) and `AmbientSounds` (places, loudness, sides) are pure and compared with Godot's in
+  `rules/HvGame.SceneData.Tests/SoundTests.cs`; the sounds beyond version 2 exist only in a run on the scene data. `Run/SceneLighting` holds scene.js's sky colour, linear fog (also on in Game.unity, so the
   build keeps its variant), hemisphere and sun values; `tests/test_unity_lighting.py` compares them with scene.js.
   Greybox material: every primitive copies the asset `Assets/Resources/Greybox.mat` (URP Simple Lit) via
   `SiteBuilder.MaterialFor`, never `CreatePrimitive`'s default material (built-in, magenta in the player; T-260).

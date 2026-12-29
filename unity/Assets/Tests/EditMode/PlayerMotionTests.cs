@@ -79,6 +79,16 @@ namespace HvGame.Tests
         }
 
         [Test]
+        public void AFreePointerNeedsNoLock()
+        {
+            var activity = new PlayActivity();
+            activity.Update(true, true, true);
+            Assert.IsTrue(activity.Update(false, true, true), "remote desktop mouse: letting go of the lock is no loss");
+            activity.Update(true, true);
+            Assert.IsFalse(activity.Update(false, true), "without the option it is");
+        }
+
+        [Test]
         public void ClickResumesAfterALostLock()
         {
             var activity = new PlayActivity();

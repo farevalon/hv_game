@@ -188,7 +188,7 @@ cover. A *branch* from a to b is a strip of width `branch_w` around the line, ha
 4. Kiosk: from the trunk, at the x of the back line of the nearest eastern station (none: area/2 - 1), to the z of its entry, then to its back
    line, then as in step 3.
 
-Joints divide each cover into pieces of about `cover_m`. `trench_covers` in `tests/scene_shapes.py` is this rule in code.
+Joints divide each cover into pieces of about 0.75 m. `cover_m` is how far a cover stands out of the ground. `trench_covers` in `tests/scene_shapes.py` is this rule in code.
 
 ### Surroundings
 

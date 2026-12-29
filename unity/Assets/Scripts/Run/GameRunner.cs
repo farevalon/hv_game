@@ -57,10 +57,13 @@ namespace HvGame.Game
         /// <summary>The attached panels.</summary>
         public GamePanelHost Panels { get; } = new GamePanelHost();
 
-        /// <summary>The built site (null without a run).</summary>
+        /// <summary>The built scene of a run on the scene data (the desktop, T-416), else null.</summary>
+        public SceneView? Scene { get; private set; }
+
+        /// <summary>Version 2's built site (null without a run, or with <see cref="Scene"/>).</summary>
         public BuiltSite? Site { get; private set; }
 
-        /// <summary>The built stations in <c>Game.Cases</c> order (null where a template is not built yet).</summary>
+        /// <summary>Version 2's built stations in <c>Game.Cases</c> order (null where a template is not built yet); empty with <see cref="Scene"/>.</summary>
         public IReadOnlyList<BuiltStation?> Stations => _stations;
 
         /// <summary>The player (null without a run).</summary>
@@ -94,7 +97,7 @@ namespace HvGame.Game
                 Debug.LogWarning("[Game] no run handed over; start from the Boot scene");
                 return;
             }
-            Plan = RunPlan.For(Run.Pool!, Run.Cases, Run.Emergency, Run.Options!.Seed);
+            Plan = RunPlan.For(Run.Pool!, Run.Cases, Run.Emergency, Run.Options!.Seed, Run.Scene);
             if (Plan.Unbuilt.Count > 0)
             {
                 Debug.LogWarning($"[Game] no station built yet for {string.Join(", ", Plan.Unbuilt)} (docs/future-features.md)");
@@ -150,17 +153,26 @@ namespace HvGame.Game
         private void BuildWorld(RunPlan plan)
         {
             var world = new GameObject("World").transform;
-            Site = SiteBuilder.Build(plan.Site, world);
-            foreach (var station in plan.RouteStations)
+            if (plan.Scene != null)
             {
-                _stations.Add(station != null ? StationBuilder.Build(station, world) : null);
+                Scene = SceneView.Build(plan.Scene, world);
+                SceneLighting.Apply(world, plan.Scene.File.Light);
             }
-            AddLight(world);
+            else
+            {
+                Site = SiteBuilder.Build(plan.Site, world);
+                foreach (var station in plan.RouteStations)
+                {
+                    _stations.Add(station != null ? StationBuilder.Build(station, world) : null);
+                }
+                AddLight(world);
+            }
             var spawn = plan.Spawn;
-            Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Site.Layout.AreaM);
+            Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Layout.AreaM, axes: plan.Axes, obstacles: plan.Scene?.Obstacles());
             View = PlayerView.Attach(Player); // third person with v1's worker by default, V toggles (T-265)
+            Scene?.Effects.Follow(View);
             Player.Eye.clearFlags = CameraClearFlags.SolidColor;
-            Player.Eye.backgroundColor = Sky;
+            Player.Eye.backgroundColor = plan.Scene != null ? SceneLooks.Colour(plan.Scene.File.Light.Haze) : Sky;
             Debug.Log(SpawnLine(Player.FeetX, Player.FeetZ, Player.Yaw));
             _logged = (Player.FeetX, Player.FeetZ, Time.unscaledTime);
             _lookLogged = (Player.Yaw, Time.unscaledTime);
@@ -265,29 +277,76 @@ namespace HvGame.Game
             {
                 var index = Convert.ToInt32(e.Args[0], System.Globalization.CultureInfo.InvariantCulture);
                 var target = e.Arg<string>(1);
+                if (Plan?.Scene is { } scene)
+                {
+                    scene.ApplyEffect(index, target);
+                    Scene!.Refresh(index);
+                    Scene.Effects.Done(index, target);
+                    Player!.Mover!.Obstacles = scene.Obstacles();
+                    return;
+                }
                 StationAt(index)?.ApplyEffect(target);
+            }));
+            _subscriptions.Add(Events.On(GameEventNames.Electrocuted, e =>
+            {
+                var info = e.Arg<ElectrocutionInfo>(0);
+                Scene?.Effects.Fall.Strike(info.Point, info.Player, Player!.Elevation);
+            }));
+            _subscriptions.Add(Events.On(GameEventNames.Climb, e =>
+            {
+                if (Plan?.Scene is { } scene)
+                {
+                    var climb = e.Arg<ClimbInfo>(0);
+                    scene.Climb(climb);
+                    Scene!.Refresh(climb.Station);
+                    Player!.Climb((float)climb.X, (float)climb.Z, (float)climb.Elevation);
+                }
             }));
             _subscriptions.Add(Events.On(GameEventNames.Emergency, e =>
             {
-                if (e.Arg<Case>(0) is Emergency emergency && emergency.Effect == "smoke")
+                if (e.Arg<Case>(0) is Emergency emergency)
                 {
-                    SetSmoke(true);
+                    SetSmoke(emergency.Effect == "smoke");
+                    SetOverheat(emergency.Effect == "overheat");
                 }
             }));
-            _subscriptions.Add(Events.On(GameEventNames.Outage, _ => SetSmoke(false)));
+            _subscriptions.Add(Events.On(GameEventNames.Outage, _ =>
+            {
+                SetSmoke(false);
+                SetOverheat(false);
+            }));
             _subscriptions.Add(Events.On(GameEventNames.CaseDone, e =>
             {
                 if (e.Arg<Case>(0) is Emergency)
                 {
                     SetSmoke(false);
+                    SetOverheat(false);
                 }
             }));
+        }
+
+        // Only the desktop's scene shows it: version 2's greybox has no such glow.
+        private void SetOverheat(bool on)
+        {
+            if (Scene != null)
+            {
+                Scene.Effects.Emergency.Overheats = on;
+            }
         }
 
         private BuiltStation? StationAt(int index) => index >= 0 && index < _stations.Count ? _stations[index] : null;
 
         private void SetSmoke(bool on)
         {
+            if (Plan?.Scene is { } scene)
+            {
+                var index = scene.Game.EmergencyIndex;
+                if (index >= 0 && scene.Stations[index].ShowEmergencySmoke(on))
+                {
+                    Scene!.Refresh(index);
+                }
+                return;
+            }
             var kiosk = Game != null ? StationAt(Game.EmergencyIndex) : null;
             if (kiosk != null && kiosk.Groups.TryGetValue("Smoke", out var smoke))
             {
@@ -304,7 +363,7 @@ namespace HvGame.Game
             _uiVersion = version;
             Panels.Detach();
             UiRoot = root;
-            Panels.Attach(this, root, GamePanelRegistry.Panels);
+            Panels.Attach(this, root, GamePanelRegistry.Current);
             RaiseStartedOnce();
         }
 

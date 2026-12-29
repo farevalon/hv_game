@@ -86,6 +86,17 @@ namespace HvGame.Game
     /// </summary>
     public static class GamePanelRegistry
     {
+        /// <summary>The panels of this player: version 2's, or the desktop version's (T-418).</summary>
+        public static IReadOnlyList<GamePanelEntry> Current => DesktopApp.IsDesktop ? Desktop : Panels;
+
+        /// <summary>The desktop version's panels: aim and flash as in version 2, all others in <see cref="DesktopUi"/>.</summary>
+        public static readonly IReadOnlyList<GamePanelEntry> Desktop = new GamePanelEntry[]
+        {
+            new GamePanelEntry(GamePanelSlots.Hud, () => new AimPanel()),
+            new GamePanelEntry(GamePanelSlots.Hud, () => new ElectrocutionPanel(desktop: true)),
+            new GamePanelEntry(GamePanelSlots.Pause, () => new DesktopUi()), // after AimPanel: takes over its prompt
+        };
+
         /// <summary>The panels, attached in this order.</summary>
         public static readonly IReadOnlyList<GamePanelEntry> Panels = new GamePanelEntry[]
         {

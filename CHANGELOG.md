@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity for the desktop: stations, panels, effects (T-414 to T-418) ([#99](https://github.com/farevalon/hv_game/pull/99))
+
+- T-418: the desktop game has the panels of the Godot version: task panel, Guide me, pause with route, zones and keys, start screen with options,
+  typed seed and release, item pictures, SCADA on the kiosk, thermal viewfinder and heat picture. Version 2 in the browser keeps its own.
+- T-417: the casualty of C10, the fire of C11, the worker's fall after an electrocution or burn, the emergencies' smoke and overheating transformer, and the
+  land outside the fence.
+- T-426, T-427: the sounds of version 3 (C10's panel, C12's joint, E01's fans, burning clothes), a pause holds fire and smoke, and tests that fail when a safety
+  input of the scene data is lost or more than three flashes fall into any one second.
+- T-416: the desktop game draws the site and every station from the scene data, no longer mirrored; ladders can be climbed, parts move with the steps. A
+  missing or wrong `scene.json` is an error on the start screen.
+- T-415: all 13 station types and the site as input for the rules, equal to every recorded run. Values out of range are refused.
+- T-414: `hv-game export --unity` also writes `scene.json` for the player (`--check` covers it), read strictly by the engine-free assembly `HvGame.SceneData`.
+- T-410: a change to the scene data starts the Unity workflows; Unity's debug folders stay out of the builds.
+
+**Claude Code usage:** part of the work of 2026-12-28, not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot on Meta Quest (version 3.1.0), first part (T-304 to T-306) ([#98](https://github.com/farevalon/hv_game/pull/98))
 
 - T-304: the workflow `godot-quest.yml` builds the app for Quest 2, 3, 3S and Pro (artifact `godot-quest-apk`, 7 days, no secrets). View from the headset on the
@@ -29,7 +45,7 @@ All notable changes to this project are documented here. The format follows
 - T-424: `THIRD_PARTY_NOTICES.md` lists the parts made by others with their licences; a test fails when a Unity package is missing in it.
   `docs/unity-desktop.md` says what may be committed.
 - T-410: the workflow `unity-desktop.yml` builds the native Unity game for Windows and Linux and starts the Linux one headless.
-  `scripts/unity.py` has `build --target windows|linux` and `smoke`. Not proven by a run yet.
+  `scripts/unity.py` has `build --target windows|linux` and `smoke`. The first run built both.
 - T-411: the native Unity game fills the screen, `F11` gives a window, Quit is on the start, pause and report screens, `--seed=` and
   `--release=` choose the run. The WebGL build stays as it was.
 - T-412: it draws from release v2.0 (`--release=` alone: the whole pool) and names the stations that are not built yet: all but C01's

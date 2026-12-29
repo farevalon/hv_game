@@ -1,5 +1,7 @@
 #nullable enable
 
+using System.Collections.Generic;
+using HvGame.Rules;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -11,7 +13,9 @@ namespace HvGame.Game
     /// <see cref="PlayerActions"/> of the one actions asset. It moves, looks, collides and stays inside the area limit,
     /// and reports <see cref="FeetX"/>, <see cref="FeetZ"/>, <see cref="Elevation"/> (always 0: no climbing in the
     /// v2.0 slice) and <see cref="Bumped"/> for <c>Game.Update(dt, x, z, bumped)</c>, which GameRunner calls (T-252).
-    /// No game rules here. Positions are Unity world metres; the site builder places the pool layout in the same frame.
+    /// No game rules here. What it takes and reports (feet, <see cref="Yaw"/>, <see cref="Teleport"/>) is in the pool's axes;
+    /// <see cref="Axes"/> puts it into the scene. In a run on the scene data the feet move among the footprints of <see cref="Mover"/>, as in
+    /// version 3, not with the CharacterController.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public sealed class FirstPersonPlayer : MonoBehaviour
@@ -71,17 +75,26 @@ namespace HvGame.Game
         /// <summary>True if an obstacle stopped the body in the last step (game.js contact rule input).</summary>
         public bool Bumped { get; private set; }
 
-        /// <summary>Feet position x, metres.</summary>
-        public float FeetX => transform.position.x;
+        /// <summary>How the scene lies to the pool's axes (set by <see cref="Create"/>).</summary>
+        public WorldAxes Axes { get; private set; } = WorldAxes.Pool;
 
-        /// <summary>Feet position z, metres.</summary>
-        public float FeetZ => transform.position.z;
+        /// <summary>Moves the feet among the run's footprints (scene data), or null: the CharacterController does (version 2).</summary>
+        public FootprintMover? Mover { get; private set; }
 
-        /// <summary>Feet height above the ground, metres: 0 in the slice (climbing is v2.1, docs/future-features.md).</summary>
-        public float Elevation => 0f;
+        /// <summary>Feet position x in the pool's axes, metres.</summary>
+        public float FeetX => Mover != null ? (float)Mover.X : (float)Axes.Ground(transform.position.x, transform.position.z).X;
 
-        /// <summary>Heading, radians (0 = facing +z).</summary>
-        public float Yaw => _yaw;
+        /// <summary>Feet position z in the pool's axes, metres.</summary>
+        public float FeetZ => Mover != null ? (float)Mover.Z : (float)Axes.Ground(transform.position.x, transform.position.z).Z;
+
+        /// <summary>Feet height above the ground, metres: above 0 only on a ladder (<see cref="Climb"/>), never in version 2's slice.</summary>
+        public float Elevation { get; private set; }
+
+        /// <summary>On a ladder: looking around works, walking does not (controls.js <c>climbing</c>).</summary>
+        public bool Climbing => Elevation > 0f;
+
+        /// <summary>Heading in the pool's axes, radians (0 = facing +z).</summary>
+        public float Yaw => Axes.Heading(_yaw);
 
         /// <summary>Pitch, radians (positive looks down).</summary>
         public float Pitch => _pitch;
@@ -90,10 +103,11 @@ namespace HvGame.Game
         /// Builds the player at feet (x, z) facing <paramref name="yaw"/> with the movement limit for an area of side
         /// <paramref name="areaM"/> (the pool's <c>layout.area_m</c>). Uses <paramref name="camera"/> as the eye if
         /// given (e.g. the scene's main camera), else creates one. <paramref name="actions"/> defaults to the
-        /// project-wide actions.
+        /// project-wide actions. The position and heading are the pool's; <paramref name="axes"/> says how the scene lies to
+        /// them. <paramref name="obstacles"/> are the footprints of a run on the scene data (<see cref="Mover"/>).
         /// </summary>
         public static FirstPersonPlayer Create(float x, float z, float yaw, double areaM, Camera? camera = null,
-            PlayerActions? actions = null)
+            PlayerActions? actions = null, WorldAxes? axes = null, IReadOnlyList<Box>? obstacles = null)
         {
             var go = new GameObject("Player");
             go.SetActive(false);
@@ -118,6 +132,8 @@ namespace HvGame.Game
             camera.transform.localRotation = Quaternion.identity;
             player.Eye = camera;
             player.Limit = PlayerMotion.Limit(areaM);
+            player.Axes = axes ?? WorldAxes.Pool;
+            player.Mover = obstacles != null ? new FootprintMover(player.Limit) { Obstacles = obstacles } : null;
             player.Bind(actions ?? PlayerActions.FromProject());
             go.SetActive(true);
             player.Teleport(x, z, yaw);
@@ -139,16 +155,41 @@ namespace HvGame.Game
         }
 
         /// <summary>Puts the feet at (x, z), clamped to the limit, facing <paramref name="yaw"/> (respawn, start).</summary>
-        public void Teleport(float x, float z, float yaw)
+        public void Teleport(float x, float z, float yaw) => Teleport(x, z, yaw, 0f);
+
+        private void Teleport(float x, float z, float yaw, float pitch)
         {
-            _controller.enabled = false;
-            transform.position = new Vector3(PlayerMotion.Clamp(x, Limit), transform.position.y,
-                PlayerMotion.Clamp(z, Limit));
-            _controller.enabled = true;
-            _yaw = yaw;
-            _pitch = 0f;
+            x = PlayerMotion.Clamp(x, Limit);
+            z = PlayerMotion.Clamp(z, Limit);
+            if (Mover != null)
+            {
+                (Mover.X, Mover.Z) = (x, z);
+            }
+            Elevation = 0f;
+            PutFeet(x, z);
+            _yaw = Axes.Heading(yaw);
+            _pitch = pitch;
             ApplyRotation();
             Bumped = false;
+        }
+
+        /// <summary>
+        /// The rules' event <c>climb</c>: the feet at the ladder's (x, z), <paramref name="elevation"/> metres up, or back on the
+        /// ground with 0. The view stays.
+        /// </summary>
+        public void Climb(float x, float z, float elevation)
+        {
+            Teleport(x, z, Yaw, _pitch);
+            Elevation = elevation;
+        }
+
+        // The controller is off while the feet are put somewhere, else it would undo the move; with a Mover it stays off.
+        private void PutFeet(double x, double z)
+        {
+            var (wx, wz) = Axes.Ground(x, z);
+            _controller.enabled = false;
+            transform.position = new Vector3((float)wx, transform.position.y, (float)wz);
+            _controller.enabled = Mover == null;
         }
 
         /// <summary>
@@ -158,11 +199,19 @@ namespace HvGame.Game
         public void Step(Vector2 move, bool sprint, float dt)
         {
             Bumped = false;
-            if (!InputEnabled)
+            if (!InputEnabled || Climbing)
             {
                 return;
             }
             var (dx, dz) = PlayerMotion.Step(move.x, move.y, _yaw, sprint, dt);
+            if (Mover != null)
+            {
+                var (px, pz) = Axes.Ground(dx, dz);
+                Mover.Move(px, pz);
+                Bumped = Mover.Bumped;
+                PutFeet(Mover.X, Mover.Z);
+                return;
+            }
             var p = transform.position;
             (dx, dz) = PlayerMotion.ClampStep(p.x, p.z, dx, dz, Limit);
             if (dx == 0f && dz == 0f)
@@ -198,6 +247,8 @@ namespace HvGame.Game
 
         /// <summary>Releases the mouse (panels, pause). The next click locks it again.</summary>
         public static void ReleaseCursor() => CursorLock.Release();
+
+        private readonly HeldMove _held = new HeldMove();
 
         private void Awake() => _controller = GetComponent<CharacterController>();
 
@@ -235,10 +286,15 @@ namespace HvGame.Game
             // Every frame, so the settle and the activity see the frame the lock is taken or lost even while inactive.
             var locked = CursorLock.Locked;
             var pointerLook = _lookSettle.Allow(locked);
-            _activity.Update(locked, InputEnabled);
+            _activity.Update(locked, InputEnabled, CursorLock.Free);
             // WebGL: a click on the canvas takes the lock inside the browser gesture while in play and no panel is open,
             // and a click that closed a panel (Resume) takes it in the frame this turns true (T-269).
             CursorLock.Want(PlayActivity.WantsLock(InputEnabled, Active));
+            var move = Actions.Move.ReadValue<Vector2>();
+            if (Mover != null)
+            {
+                (move.x, move.y) = _held.Allow(Active, move.x, move.y);
+            }
             if (!Active)
             {
                 Bumped = false;
@@ -251,7 +307,7 @@ namespace HvGame.Game
             {
                 Turn(look.ReadValue<Vector2>(), pointer, dt);
             }
-            Step(Actions.Move.ReadValue<Vector2>(), Actions.Sprint.IsPressed(), dt);
+            Step(move, Actions.Sprint.IsPressed(), dt);
         }
 
         private void Subscribe(PlayerActions actions)

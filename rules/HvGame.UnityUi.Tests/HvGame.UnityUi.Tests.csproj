@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the Unity game's view models without Unity (T-418). The traces and the pool are read with the
+       sources of the rules tests, linked and not copied (as godot/tests does). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HvGame.UnityUi/HvGame.UnityUi.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../HvGame.Rules.Tests/Traces.cs" Link="Shared/Traces.cs" />
+    <Compile Include="../HvGame.Rules.Tests/TraceJson.cs" Link="Shared/TraceJson.cs" />
+    <Compile Include="../HvGame.Rules.Tests/RepoData.cs" Link="Shared/RepoData.cs" />
+    <!-- Version 3's counter of flashes, and the electrocution in the scene, whose light adds to the view's. -->
+    <Compile Include="../../godot/tests/Ui/FlashCount.cs" Link="Shared/FlashCount.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/ElectrocutionLook.cs" Link="Shared/ElectrocutionLook.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/FallPlan.cs" Link="Shared/FallPlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Shared/FootprintMover.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Player/PushOut.cs" Link="Shared/PushOut.cs" />
+  </ItemGroup>
+</Project>

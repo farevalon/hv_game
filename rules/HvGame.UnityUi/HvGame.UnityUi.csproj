@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Unity game's view models (T-418), compiled here as Unity compiles them (netstandard2.1, C# 9, no engine), so
+       that `dotnet test rules` checks them without a Unity Editor. The sources stay in the Unity project, in its game
+       assembly; a file listed here must not use UnityEngine. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <RootNamespace>HvGame.Game</RootNamespace>
+    <AssemblyName>HvGame.UnityUi</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Scripts/Ui/Desktop/Models/**/*.cs" LinkBase="Desktop" />
+    <Compile Include="../../unity/Assets/Scripts/Ui/HudModel.cs" LinkBase="Ui" />
+    <Compile Include="../../unity/Assets/Scripts/Ui/PanelModels.cs" LinkBase="Ui" />
+    <Compile Include="../../unity/Assets/Scripts/Ui/RunScreenModels.cs" LinkBase="Ui" />
+    <Compile Include="../../unity/Assets/Scripts/Ui/ScadaView.cs" LinkBase="Ui" />
+    <Compile Include="../../unity/Assets/Scripts/Ui/FlashSchedule.cs" LinkBase="Ui" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/SoundSynth.cs" LinkBase="Audio" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/SoundBank.cs" LinkBase="Audio" />
+    <Compile Include="../../unity/Assets/Scripts/Boot/SliceRoute.cs" LinkBase="Boot" />
+    <Compile Include="../../unity/Assets/Scripts/Boot/RunOptions.cs" LinkBase="Boot" />
+    <Compile Include="../../unity/Assets/Scripts/Run/SceneRun.cs" LinkBase="Run" />
+    <Compile Include="../../unity/Assets/Scripts/Player/ThirdPersonCamera.cs" LinkBase="Player" />
+    <Compile Include="../../unity/Assets/Scripts/Player/HeldMove.cs" LinkBase="Player" />
+    <Compile Include="../../unity/Assets/Scripts/Player/PlayerMotion.cs" LinkBase="Player" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HvGame.UnityUi.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../HvGame.Rules/HvGame.Rules.csproj" />
+    <ProjectReference Include="../HvGame.SceneData/HvGame.SceneData.csproj" />
+  </ItemGroup>
+</Project>

@@ -33,6 +33,12 @@ namespace HvGame.Game
         private static extern void HvGamePointerLockExit();
 #endif
 
+        /// <summary>
+        /// Desktop: the pointer is never captured (the remote desktop mouse, <see cref="RemoteMouseLook"/>, T-418). It is
+        /// the setting itself, so it is right from the player's first frame on and changes with the option.
+        /// </summary>
+        public static bool Free => DesktopApp.IsDesktop && DesktopSettings.Current.RemoteMouse;
+
         /// <summary>True while the pointer is locked to the game (mouse look possible).</summary>
         public static bool Locked
         {
@@ -58,7 +64,7 @@ namespace HvGame.Game
 #if UNITY_WEBGL && !UNITY_EDITOR
             HvGamePointerLockWant(want ? 1 : 0);
 #else
-            if (want && !Locked && Application.isFocused && !Application.isBatchMode && DesktopApp.IsDesktop)
+            if (want && !Free && !Locked && Application.isFocused && !Application.isBatchMode && DesktopApp.IsDesktop)
             {
                 Request();
             }
@@ -72,6 +78,10 @@ namespace HvGame.Game
         public static void Request()
         {
 #if !(UNITY_WEBGL && !UNITY_EDITOR)
+            if (Free)
+            {
+                return;
+            }
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
 #endif

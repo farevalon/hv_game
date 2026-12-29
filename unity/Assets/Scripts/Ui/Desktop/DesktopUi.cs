@@ -1,0 +1,494 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HvGame.Rules;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// The desktop version's panels (T-418), the look and the flow of the Godot version: status, task panel, message line,
+    /// prompt, Guide me and every dialog, drawn from <see cref="UiFlow"/> and the rules. One panel for the
+    /// <see cref="GamePanelRegistry"/>, so that a single place says whether play stops (<see cref="Open"/>). It stays open for
+    /// the rest of the frame in which a dialog closes: the key that closed it never acts in the world.
+    /// </summary>
+    internal sealed class DesktopUi : IGamePanel, IKeepsPlayerActions
+    {
+        /// <summary>The hint for the remote desktop mouse, instead of <see cref="AimPanel.LookHintText"/>.</summary>
+        public const string RemoteHint = "Hold the left button and move to look around";
+
+        private const float RemoteHintSeconds = 10;
+
+        private static readonly string[] None = Array.Empty<string>();
+        private static readonly string[] OnlyInteract = { "Interact" };
+
+        private readonly PanelInput _input = new PanelInput();
+        private readonly ViolationFlash _violation = new ViolationFlash();
+        private readonly AlarmBlink _blink = new AlarmBlink();
+        private readonly HeatGlow _heat = new HeatGlow();
+        private GameRunner? _runner;
+        private AimPanel? _aim;
+        private AudioDirector? _audio;
+        private RemoteMouseLook? _remote;
+        private DesktopInventory? _inventory;
+        private DesktopQuestion? _question;
+        private DesktopScada? _scada;
+        private DesktopSummary? _summary;
+        private DesktopReport? _report;
+        private DesktopPause? _pause;
+        private WorldSigns? _signs;
+        private KioskScreen? _kiosk;
+        private ViewfinderPanel? _viewfinder;
+        private ViewWash? _wash;
+        private IDesktopWorld? _world;
+        private Dialog _shown;
+        private string _questionKey = "";
+        private int _changedFrame = -1;
+        private bool _alarm;
+        private bool _leaving;
+        private float _hinted;
+
+        /// <summary>The run's panel state (null before <see cref="Attach"/>).</summary>
+        public UiFlow? Flow { get; private set; }
+
+        /// <summary>The root of all its elements.</summary>
+        public VisualElement? Root { get; private set; }
+
+        /// <summary>The status at the top right.</summary>
+        public DesktopHud? Hud { get; private set; }
+
+        /// <summary>The task panel.</summary>
+        public TaskSidebar? Tasks { get; private set; }
+
+        /// <summary>The message line.</summary>
+        public MessageLine? Message { get; private set; }
+
+        /// <summary>The prompt below the crosshair.</summary>
+        public PromptBox? Prompt { get; private set; }
+
+        /// <summary>The Guide-me numbers, the beacon and the cone.</summary>
+        public WorldSigns? Signs => _signs;
+
+        /// <summary>What the panels show in the scene.</summary>
+        public IDesktopWorld? World => _world;
+
+        /// <summary>The kiosk's screen and lamp.</summary>
+        public KioskScreen? Kiosk => _kiosk;
+
+        /// <summary>The query of the run asked for with Restart or New route, once chosen.</summary>
+        public string? ReloadQuery { get; private set; }
+
+        /// <summary>The panel of <paramref name="dialog"/>.</summary>
+        public DesktopDialog? PanelOf(Dialog dialog) => dialog switch
+        {
+            Dialog.Inventory => _inventory,
+            Dialog.Question => _question,
+            Dialog.Scada => _scada,
+            Dialog.Summary => _summary,
+            Dialog.Report => _report,
+            Dialog.Pause => _pause,
+            _ => null,
+        };
+
+        /// <inheritdoc/>
+        public bool Open => Flow != null && (Flow.BlocksPlay || Time.frameCount == _changedFrame);
+
+        /// <inheritdoc/>
+        public IReadOnlyCollection<string> PlayerActionsWhileOpen => Flow?.Dialog == Dialog.Scada ? OnlyInteract : None;
+
+        /// <inheritdoc/>
+        public void Attach(GameRunner runner, VisualElement container)
+        {
+            var game = runner.Game;
+            if (game == null)
+            {
+                return; // the scene was opened without a run
+            }
+            _runner = runner;
+            var settings = DesktopSettings.Current;
+            var options = runner.Run?.Options;
+            Flow = new UiFlow(game, options == null ? "" : HudFormat.RunLabel(options), settings, listen: false);
+            Flow.RunRequested += OnRunRequested;
+            Flow.QuitRequested += OnQuit;
+            runner.Events.Emitted += OnEvent; // the hub also carries the sound's own message
+            _audio = runner.GetComponent<AudioDirector>();
+            _world = DesktopWorlds.Create(runner);
+            Build(container, game, Flow);
+            _aim = runner.Panels.Panels.OfType<AimPanel>().FirstOrDefault();
+            if (_aim != null)
+            {
+                _aim.ScadaRequested += OnScada;
+                _aim.Crosshair?.AddToClassList("dt-crosshair");
+                if (_aim.PromptLabel != null)
+                {
+                    _aim.PromptLabel.style.visibility = Visibility.Hidden; // PromptBox shows it, with the keys as caps
+                }
+            }
+            _remote = RemoteMouseLook.AddTo(runner);
+            if (runner.View != null)
+            {
+                runner.View.SetView(settings.View);
+                runner.View.Changed += OnView;
+            }
+            Bind(runner);
+            if (!Application.isBatchMode)
+            {
+                Application.focusChanged += OnFocus;
+            }
+            var panel = runner.GetComponent<PanelRenderer>();
+            var scale = panel != null ? panel.panelSettings : null;
+            DesktopScale.Apply(scale);
+            _kiosk = new KioskScreen(_world, scale);
+            Tick(0);
+        }
+
+        private void Build(VisualElement container, HvGame.Rules.Game game, UiFlow flow)
+        {
+            Root = Dt.Box("dt-layer", "desktop-ui").In(container);
+            _wash = new ViewWash().In(Root);
+            _signs = new WorldSigns(game, _world!, Root);
+            Tasks = new TaskSidebar().In(Root);
+            Hud = new DesktopHud().In(Root);
+            _viewfinder = new ViewfinderPanel().In(Root);
+            Prompt = new PromptBox();
+            Prompt.In(Dt.Box("dt-prompt-row").In(Root));
+            Message = new MessageLine().In(Root);
+            _inventory = new DesktopInventory(OnPicked, flow.ToggleInventory).In(Root);
+            _question = new DesktopQuestion(flow.AnswerQuestion, flow.ContinueQuestion).In(Root);
+            _scada = new DesktopScada(flow.ToggleScada).In(Root);
+            _summary = new DesktopSummary(flow.ContinueSummary).In(Root);
+            _report = new DesktopReport(flow.Restart, flow.NewRoute, flow.Quit).In(Root);
+            _pause = new DesktopPause(flow.Escape, flow.AskPause, flow.ConfirmPause, flow.CancelPause, OnOption).In(Root);
+        }
+
+        private void Bind(GameRunner runner)
+        {
+            var actions = runner.Player?.Actions;
+            var asset = PanelInput.AssetOf(runner);
+            _input.On(actions?.Pause, () => Key(UiKey.Pause));
+            _input.On(PanelInput.Ui(asset, "Cancel"), () =>
+            {
+                if (Flow is { BlocksPlay: true })
+                {
+                    Key(UiKey.Pause);
+                }
+            });
+            _input.On(actions?.Inventory, () => Key(UiKey.Inventory));
+            _input.On(actions?.ToggleTaskPanel, () => Key(UiKey.TaskPanel));
+            _input.On(actions?.Interact, () =>
+            {
+                if (Flow is { BlocksPlay: true }) // in play it is AimPanel's
+                {
+                    Key(UiKey.Interact);
+                }
+            });
+            for (var i = 1; i <= 4; i++)
+            {
+                var number = i;
+                _input.On(PanelInput.Ui(asset, $"Answer{i}"), () => Key(UiKey.Number, number));
+            }
+        }
+
+        /// <summary>A key of the panels; ignored in the frame in which a dialog opened or closed (Esc has two actions).</summary>
+        public void Key(UiKey key, int number = 0)
+        {
+            if (Flow == null || _leaving || Time.frameCount == _changedFrame)
+            {
+                return;
+            }
+            var (dialog, confirm) = (Flow.Dialog, Flow.PauseConfirm);
+            Flow.Command(key, number);
+            if (Flow.Dialog != dialog || Flow.PauseConfirm != confirm)
+            {
+                _changedFrame = Time.frameCount;
+            }
+            Sync();
+        }
+
+        private void OnEvent(GameEvent e)
+        {
+            Flow?.Handle(e);
+            switch (e.Name)
+            {
+                case GameEventNames.Alarm:
+                    _violation.Trigger(DesktopSettings.Current.ReduceFlash, _runner?.Game?.Dying ?? false);
+                    break;
+                case GameEventNames.Emergency:
+                    _alarm = true;
+                    break;
+                case GameEventNames.Outage:
+                case GameEventNames.Finished:
+                    _alarm = false;
+                    break;
+                case GameEventNames.CaseDone when e.Args[0] is Emergency:
+                    _alarm = false;
+                    break;
+            }
+            Sync();
+        }
+
+        private void OnScada()
+        {
+            Flow?.ToggleScada();
+            Sync();
+        }
+
+        private void OnPicked(string id)
+        {
+            Flow?.PickItem(id);
+            _audio?.Play("click");
+            if (Flow != null)
+            {
+                _inventory?.Show(Flow.Inventory);
+            }
+        }
+
+        private static void OnView(ViewMode view)
+        {
+            if (DesktopSettings.Current.View != view)
+            {
+                DesktopSettings.Current.View = view;
+            }
+        }
+
+        private void OnFocus(bool focused)
+        {
+            if (!focused && !_leaving)
+            {
+                Flow?.FocusLost();
+                Sync();
+            }
+        }
+
+        private void OnOption(string option)
+        {
+            var settings = DesktopSettings.Current;
+            switch (option)
+            {
+                case OptionsBox.View:
+                    _runner?.View?.SetView(settings.View);
+                    break;
+                case OptionsBox.Sound:
+                    _audio?.SetMuted(!settings.Sound);
+                    break;
+                case OptionsBox.Guide:
+                    Flow?.SetGuide(settings.Guide);
+                    break;
+                default:
+                    DesktopSettings.Apply(option);
+                    break;
+            }
+        }
+
+        private void OnRunRequested(long? seed)
+        {
+            var options = _runner?.Run?.Options;
+            if (options != null && !_leaving)
+            {
+                _leaving = true;
+                ReloadQuery = options.QueryFor(seed ?? RunOptions.NewSeed());
+                Boot.Reload(ReloadQuery);
+            }
+        }
+
+        private void OnQuit()
+        {
+            _leaving = true;
+            DesktopApp.Quit();
+        }
+
+        /// <inheritdoc/>
+        public void Tick(float dt)
+        {
+            var flow = Flow;
+            var runner = _runner;
+            if (flow == null || runner == null || runner.Player == null || Root == null || _leaving)
+            {
+                return;
+            }
+            flow.WatchPlay(runner.Player.Active);
+            flow.Tick(dt);
+            Sync();
+            var game = flow.Game;
+            var settings = DesktopSettings.Current;
+            var player = runner.Player;
+            var camera = player.Eye;
+            var play = flow.BlocksPlay ? 0 : dt;
+
+            _wash!.Show(_violation.Tick(play, settings.ReduceFlash, game.Dying, !_alarm || _blink.Settled),
+                _heat.Tick(play, game.HeatAt != null && !game.Finished,
+                    game.Burning && game.Dying ? HvGame.Rules.Game.DeathSeconds - game.DeathTime : -1, settings.ReduceFlash));
+
+            Dt.Show(Hud!, flow.Dialog != Dialog.Report);
+            Hud!.Show(HudModel.Of(game, runner.LastUpdate, flow.RunLabel, accidents: true));
+            var tasks = flow.TaskPanelOn && !game.Finished;
+            Dt.Show(Tasks!, tasks);
+            var guide = flow.GuideMarks;
+            Hud.Guide.Show(tasks ? Array.Empty<GuideLabel>() : guide);
+            if (tasks)
+            {
+                Tasks!.Show(flow.TaskPanelNow(new FloorPoint(player.FeetX, player.FeetZ)));
+            }
+            Message!.Show(flow.MessageShown);
+            ShowPrompt(dt);
+            _signs!.Tick(game, guide, player.FeetX, player.FeetZ, camera, play);
+            _viewfinder!.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null);
+
+            var bright = _blink.Tick(Time.unscaledTimeAsDouble, play > 0 && _violation.Level > 0, settings.ReduceFlash, game.Dying);
+            _world!.Refresh();
+            _kiosk!.Tick(game, dt, bright, _alarm);
+            if (flow.Dialog == Dialog.Scada)
+            {
+                _scada!.Show(Scada.Model(game), bright);
+            }
+            SwitchKeys(player, flow);
+        }
+
+        private void ShowPrompt(float dt)
+        {
+            Prompt!.Show(_aim?.Prompt ?? "", _aim?.Emphasis ?? false);
+            if (_aim?.LookHintLabel is not { } hint)
+            {
+                return;
+            }
+            var remote = CursorLock.Free;
+            hint.text = remote ? RemoteHint : AimPanel.LookHintText;
+            _hinted += remote && _aim.LookHintShown ? dt : 0;
+            // With the remote mouse the pointer is always free, so the hint would never go.
+            hint.style.visibility = remote && _hinted > RemoteHintSeconds ? Visibility.Hidden : Visibility.Visible;
+        }
+
+        private ViewfinderView? ViewfinderNow(HvGame.Rules.Game game, Camera camera)
+        {
+            static (double, double, double) Triple(Vector3 v) => (v.x, v.y, v.z);
+            var eye = camera.transform;
+            return ViewfinderModel.Of(game, _world!.Thermal, new ViewfinderCamera(Triple(eye.position), Triple(eye.right), Triple(eye.up),
+                Triple(eye.forward), camera.fieldOfView, camera.aspect));
+        }
+
+        /// <summary>M belongs to the sound; it is off where T is, while a question or the report has the keys.</summary>
+        private void SwitchKeys(FirstPersonPlayer player, UiFlow flow)
+        {
+            var mute = player.Actions?.ToggleSound;
+            if (mute != null && mute.enabled != flow.SwitchKeys)
+            {
+                if (flow.SwitchKeys)
+                {
+                    mute.Enable();
+                }
+                else
+                {
+                    mute.Disable();
+                }
+            }
+            if (_audio != null)
+            {
+                _pause?.Options?.ShowSound(!_audio.Muted);
+            }
+            _pause?.Options?.ShowFullScreen(Screen.fullScreen);
+        }
+
+        /// <summary>Shows the flow's dialog and hides the others.</summary>
+        private void Sync()
+        {
+            var flow = Flow;
+            if (flow == null || Root == null)
+            {
+                return;
+            }
+            var dialog = flow.Dialog;
+            if (dialog != _shown)
+            {
+                _changedFrame = Time.frameCount;
+                PanelOf(_shown)?.Hide();
+                if (_shown == Dialog.None)
+                {
+                    FirstPersonPlayer.ReleaseCursor(); // it is taken again when play goes on
+                }
+                _shown = dialog;
+                _questionKey = "";
+                Fill(flow);
+            }
+            if (dialog == Dialog.Question && flow.Question is { } question)
+            {
+                var key = $"{question.Question}|{question.Answered}";
+                if (key != _questionKey)
+                {
+                    _questionKey = key;
+                    _question!.Show(question);
+                }
+            }
+            if (dialog == Dialog.Pause)
+            {
+                _pause!.ShowConfirm(flow.PauseConfirm);
+            }
+        }
+
+        private void Fill(UiFlow flow)
+        {
+            switch (flow.Dialog)
+            {
+                case Dialog.Inventory:
+                    _inventory!.Show(flow.Inventory);
+                    break;
+                case Dialog.Scada:
+                    _scada!.Show(Scada.Model(flow.Game), true);
+                    break;
+                case Dialog.Summary when flow.Summary != null:
+                    _summary!.Show(flow.Summary);
+                    break;
+                case Dialog.Report when flow.Report != null:
+                    _report!.Show(flow.Report);
+                    break;
+                case Dialog.Pause:
+                    _pause!.Show(flow.PauseNow, DesktopSettings.Current);
+                    break;
+            }
+        }
+
+        /// <inheritdoc/>
+        public void Detach()
+        {
+            _input.Clear();
+            Application.focusChanged -= OnFocus;
+            if (_runner != null)
+            {
+                _runner.Events.Emitted -= OnEvent;
+                if (_runner.View != null)
+                {
+                    _runner.View.Changed -= OnView;
+                }
+                if (_runner.Player != null)
+                {
+                    _runner.Player.Actions?.ToggleSound.Enable();
+                }
+            }
+            if (_aim != null)
+            {
+                _aim.ScadaRequested -= OnScada;
+                _aim = null;
+            }
+            if (_remote != null)
+            {
+                UnityEngine.Object.Destroy(_remote);
+                _remote = null;
+            }
+            Flow?.Dispose();
+            Flow = null;
+            _signs?.Dispose();
+            _signs = null;
+            _kiosk?.Dispose();
+            _kiosk = null;
+            _world?.Dispose();
+            _world = null;
+            _viewfinder?.Free();
+            _wash?.Free();
+            Root?.RemoveFromHierarchy();
+            Root = null;
+            _runner = null;
+        }
+    }
+}

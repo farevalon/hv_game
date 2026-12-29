@@ -1,0 +1,314 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace HvGame.SceneData
+{
+    /// <summary>
+    /// The land outside the fence (T-417) from scene.json's <c>surroundings</c> as a few meshes, each one draw call: the grass with its ragged
+    /// edges, the plants as cards with a picture, the building, the far houses and the overhead lines. Scenery only: no collider, nothing to aim
+    /// at, and no live part for the rules. How a plant becomes a card is version 3's <c>Surroundings</c>, with its fixed numbers. Pure.
+    /// </summary>
+    public sealed class Land
+    {
+        /// <summary>Kinds of tone among the plants: a mesh each, as the tone is the material's colour.</summary>
+        public const int Tones = 4;
+
+        /// <summary>Side of a tile of the grass picture, metres.</summary>
+        public const double GrassTileM = 3.2;
+
+        /// <summary>Mean linear brightness of the grass picture; the colours are divided by it.</summary>
+        public const double GrassMean = 0.55;
+
+        /// <summary>Lines are drawn at least this thick for each metre of distance: about a pixel, else they would flicker.</summary>
+        public const double ThicknessPerM = 0.0016;
+
+        // Version 3: the plaster is its concrete, of this mean brightness, times the file's gain.
+        private const float Concrete = 0.2f;
+
+        private readonly SceneSurroundings _land;
+
+        /// <summary>The land of a scene.</summary>
+        public Land(SceneFile scene)
+        {
+            _land = scene.Surroundings;
+            for (var i = 0; i < Tones; i++)
+            {
+                Plants.Add(new LandMesh());
+            }
+            MakeGrass();
+            MakeEdges();
+            MakeTrees();
+            MakeBushes();
+            Coloured(_land.Building.TrimAndFarHouses, 1);
+            Coloured(_land.Building.Walls, Concrete * (float)_land.Building.WallsGain);
+            Draw(_land.Lines.Feeder24kv);
+            Draw(_land.Lines.Background110kv);
+        }
+
+        /// <summary>The grass; its places in the picture are the pool's x and z, metres.</summary>
+        public LandMesh Grass { get; } = new LandMesh();
+
+        /// <summary>The ragged edges of the grass on the gravel, from <see cref="PlantPictures"/>.</summary>
+        public LandMesh Edges { get; } = new LandMesh();
+
+        /// <summary>The plants by tone (<see cref="Tone"/>), from <see cref="PlantPictures"/>.</summary>
+        public List<LandMesh> Plants { get; } = new List<LandMesh>();
+
+        /// <summary>The building, the houses and the lines in the colours of <see cref="Colours"/>.</summary>
+        public LandMesh Solid { get; } = new LandMesh();
+
+        /// <summary>The colours of <see cref="Solid"/>.</summary>
+        public ColourSheet Colours { get; } = new ColourSheet();
+
+        /// <summary>The linear colour of a kind of tone: darker or lighter, greener or yellower.</summary>
+        public static Vector3 Tone(int kind)
+        {
+            var (bright, dry) = (kind / 2 == 0 ? 0.83 : 0.93, kind % 2 == 0 ? 0.25 : 0.75);
+            return new Vector3((float)(bright * (0.86 + 0.14 * dry)), (float)bright, (float)(bright * (0.95 - 0.15 * dry)));
+        }
+
+        private void MakeGrass()
+        {
+            foreach (var f in _land.Grass.Fields)
+            {
+                int At(double x, double z) => Grass.Corner(new Vector3((float)x, (float)_land.Grass.Y, (float)z), Vector3.UnitY, new Vector2((float)x, (float)z));
+                var (a, b, c, d) = (At(f.X0, f.Z0), At(f.X1, f.Z0), At(f.X1, f.Z1), At(f.X0, f.Z1));
+                Grass.Triangle(a, b, c);
+                Grass.Triangle(a, c, d);
+            }
+        }
+
+        // Where a field ends on the gravel; not at the land's end and not where two fields meet.
+        private void MakeEdges()
+        {
+            const float half = 0.7f, deep = 0.32f; // metres
+            const double end = 65; // behind the hedge
+            var i = 0;
+            var fields = _land.Grass.Fields;
+            var far = fields.Max(f => f.X1);
+            void Along(double x0, double z0, double x1, double z1, Vector3 towards, IReadOnlyList<PlantPictures.Region> pictures, double least)
+            {
+                var (from, to) = (new Vector3((float)x0, 0, (float)z0), new Vector3((float)x1, 0, (float)z1));
+                var count = (int)Math.Ceiling(Vector3.Distance(from, to) / (2 * half));
+                var step = (to - from) / count;
+                for (var k = 0; k < count; k++, i++)
+                {
+                    var aside = pictures == PlantPictures.Fringes ? deep - 0.02f : 0.35f * (float)(Random(i, 92) - 0.5);
+                    if (Random(i, 91) >= least)
+                    {
+                        Edges.Flat(from + step * (k + 0.5f) + towards * aside + Vector3.UnitY * 0.012f, step / 2, towards * deep, pictures[k % pictures.Count]);
+                    }
+                }
+            }
+            // The two long fields lie beside the site; the others are between them.
+            var (west, east) = (fields.Where(f => f.X0 == -far).Max(f => f.X1), fields.Where(f => f.X1 == far).Min(f => f.X0));
+            var between = fields.Where(f => f.X0 >= west && f.X1 <= east).ToList();
+            var north = between.Where(f => f.Z0 == -far).Max(f => f.Z1);
+            var south = between.Where(f => f.Z1 == far).Min(f => f.Z0);
+            var road = between.Where(f => f.Z1 == far).OrderBy(f => f.X0).ToList();
+            var (left, right) = (road[0].X1, road[1].X0);
+            Along(west, north, east, north, Vector3.UnitZ, PlantPictures.Fringes, 0);
+            Along(west, north, west, south, Vector3.UnitX, PlantPictures.Fringes, 0);
+            Along(east, north, east, south, -Vector3.UnitX, PlantPictures.Fringes, 0);
+            Along(west, south, left, south, -Vector3.UnitZ, PlantPictures.Fringes, 0);
+            Along(right, south, east, south, -Vector3.UnitZ, PlantPictures.Fringes, 0);
+            Along(left, south, left, end, Vector3.UnitX, PlantPictures.Fringes, 0);
+            Along(right, south, right, end, -Vector3.UnitX, PlantPictures.Fringes, 0);
+            Along((left + right) / 2, south + 1, (left + right) / 2, end, Vector3.UnitX, PlantPictures.Strips, 0.25); // between the wheel tracks
+        }
+
+        private void MakeTrees()
+        {
+            void Facing(IReadOnlyList<Plant> plants, int salt, double wide, double high, IReadOnlyList<PlantPictures.Region> pictures)
+            {
+                for (var i = 0; i < plants.Count; i++)
+                {
+                    var p = plants[i];
+                    var front = Vector3.Normalize(new Vector3((float)-p.X, 0, (float)-p.Z)); // the trainee never leaves the site
+                    Plants[Kind(i, salt)].Card(Foot(p), front, (float)(wide * p.CrownRadius), (float)(high * p.Height), Pick(pictures, i));
+                }
+            }
+            Facing(_land.Conifers, 31, 2.3, 1, PlantPictures.Conifers);
+            Facing(_land.Trees, 11, 2.5, 1.06, PlantPictures.Trees);
+            Facing(_land.Hedge, 12, 2, 1, PlantPictures.Hedges);
+        }
+
+        // Seen from many sides: each is two or three crossed cards with a picture on both faces.
+        private void MakeBushes()
+        {
+            void Crossed(IReadOnlyList<Plant> plants, int salt, IReadOnlyList<PlantPictures.Region> pictures, int cards, double wide, double high)
+            {
+                for (var i = 0; i < plants.Count; i++)
+                {
+                    for (var k = 0; k < 2 * cards; k++)
+                    {
+                        var turn = Math.PI * k / cards + Math.PI * Random(i, 13);
+                        Plants[Kind(i, salt)].Card(Foot(plants[i]), new Vector3((float)Math.Sin(turn), 0, (float)Math.Cos(turn)),
+                            (float)(wide * plants[i].CrownRadius), (float)(high * plants[i].Height), Pick(pictures, i + k % cards), 2.2f);
+                    }
+                }
+            }
+            Crossed(_land.Bushes, 21, PlantPictures.Bushes, 3, 2.6, 1.15);
+            Crossed(_land.TallGrass, 22, PlantPictures.Tufts, 2, 2.2, 1);
+        }
+
+        private void Coloured(SceneMesh mesh, float gain)
+        {
+            Vector3 Colour(int corner) => LandMesh.Of(mesh.Palette[mesh.Colours[corner]]) * gain;
+            for (var i = 0; i < mesh.Triangles.Count; i += 3)
+            {
+                var (a, b, c) = (mesh.Triangles[i], mesh.Triangles[i + 1], mesh.Triangles[i + 2]);
+                var (p, q, r) = (LandMesh.Of(mesh.Points[a]), LandMesh.Of(mesh.Points[b]), LandMesh.Of(mesh.Points[c]));
+                var normal = Vector3.Normalize(Vector3.Cross(r - p, q - p)); // clockwise from outside, right-handed
+                var uvs = Colours.Of(Colour(a), Colour(b), Colour(c));
+                Solid.Triangle(Solid.Corner(p, normal, uvs[0]), Solid.Corner(q, normal, uvs[1]), Solid.Corner(r, normal, uvs[2]));
+            }
+        }
+
+        private void Draw(PowerLine line)
+        {
+            const int steps = 12;
+            var steel = Colours.Of(LandMesh.Linear(line.Steel));
+            foreach (var tower in line.Towers)
+            {
+                foreach (var bar in line.Tower.Members)
+                {
+                    var ends = new[] { LandMesh.Of(tower.Pose.Point(bar.From)), LandMesh.Of(tower.Pose.Point(bar.To)) };
+                    Solid.Rod(ends, i => Thickness(ends[i], bar.Thickness), steel);
+                }
+            }
+            foreach (var wire in line.Wires)
+            {
+                var points = Enumerable.Range(0, steps + 1).Select(i => Hanging(wire, (float)i / steps)).ToList();
+                Solid.Rod(points, i => Thickness(points[i], wire.Live ? 0.03 : 0.02), Colours.Of(LandMesh.Linear(wire.Live ? line.Live : line.Earth)));
+            }
+            foreach (var s in line.Strings)
+            {
+                var (from, to) = (LandMesh.Of(s.From), LandMesh.Of(s.To));
+                var close = from.Length() < 40;
+                var rings = close ? 9 : 2; // wide and narrow in turn: four sheds
+                Solid.Rod(Enumerable.Range(0, rings).Select(i => Vector3.Lerp(from, to, i / (rings - 1f))).ToList(),
+                    i => (float)(s.DiameterM * (!close ? 1 : i % 8 == 0 ? 0.1 : i % 2 == 0 ? 0.4 : 1)), Colours.Of(LandMesh.Linear(line.Insulator)), close ? 6 : 3);
+            }
+        }
+
+        /// <summary>The point of a wire at <paramref name="t"/>, 0 to 1 (docs/scene-data.md).</summary>
+        public static Vector3 Hanging(LineWire wire, float t) =>
+            Vector3.Lerp(LandMesh.Of(wire.From), LandMesh.Of(wire.To), t) - new Vector3(0, (float)(4 * wire.SagM * t * (1 - t)), 0);
+
+        private static float Thickness(Vector3 p, double real) => (float)Math.Max(real, ThicknessPerM * Math.Sqrt(p.X * p.X + p.Z * p.Z));
+
+        private static Vector3 Foot(Plant p) => new Vector3((float)p.X, -0.02f, (float)p.Z);
+
+        private static int Kind(int i, int salt) => (Random(i, salt) < 0.5 ? 0 : 2) + (Random(i, salt + 100) < 0.5 ? 0 : 1);
+
+        private static PlantPictures.Region Pick(IReadOnlyList<PlantPictures.Region> pictures, int i)
+        {
+            var picture = pictures[(int)(Random(i, 14) * pictures.Count) % pictures.Count];
+            return Random(i, 15) < 0.5 ? picture : picture.Mirrored;
+        }
+
+        /// <summary>A fixed number of 0-1 for item <paramref name="i"/>.</summary>
+        internal static double Random(int i, int salt)
+        {
+            unchecked
+            {
+                var h = (uint)i * 374761393u + (uint)salt * 668265263u;
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h = (h ^ (h >> 16)) * 2246822519u;
+                return (h ^ (h >> 13)) / 4294967296.0;
+            }
+        }
+    }
+
+    /// <summary>The pictures of the grass (T-417), as version 3's <c>Surroundings</c> paints them. Pure, and slow enough for a thread of its own.</summary>
+    public static class LandPictures
+    {
+        /// <summary>Side of the grass picture, pixels.</summary>
+        public const int GrassSize = 512;
+
+        /// <summary>Side of the picture of the patches, pixels.</summary>
+        public const int PatchSize = 512;
+
+        /// <summary>How much of the colour comes from the patches; the blades keep the rest.</summary>
+        public const float PatchShare = 0.4f;
+
+        /// <summary>
+        /// Many short blades, green and dry ones, RGBA in sRGB with a linear mean of <see cref="Land.GrassMean"/> in every channel, seamless. No
+        /// blade stands out: a single dark or light spot would show as a pattern of dots.
+        /// </summary>
+        public static byte[] Grass()
+        {
+            const int n = GrassSize;
+            static int Wrap(double v) => ((int)Math.Floor(v) % n + n) % n;
+            var texels = new Vector3[n * n];
+            for (var i = 0; i < texels.Length; i++)
+            {
+                texels[i] = new Vector3(0.5f, 0.5f, 0.5f);
+            }
+            for (var blade = 0; blade < 60000; blade++)
+            {
+                var (x, y, angle) = (Land.Random(blade, 1) * n, Land.Random(blade, 2) * n, 2 * Math.PI * Land.Random(blade, 3));
+                var length = 6 + 12 * Land.Random(blade, 6);
+                var light = (float)(0.3 + 0.35 * Land.Random(blade, 4) + 0.2 * Noise(x / 32, y / 32, 7, n / 32));
+                var colour = Land.Random(blade, 5) < 0.2 ? new Vector3(1.22f, 1.08f, 1) : new Vector3(0.95f, 1.02f, 0.98f);
+                var turn = Land.Random(blade, 8) - 0.5;
+                for (var t = 0.0; t < length; t++)
+                {
+                    var bend = angle + 0.05 * t * turn;
+                    var at = Wrap(y + t * Math.Cos(bend)) * n + Wrap(x + t * Math.Sin(bend));
+                    texels[at] = Vector3.Lerp(texels[at], colour * light * (float)(0.75 + 0.5 * t / length), 0.6f);
+                }
+            }
+            var sum = Vector3.Zero;
+            foreach (var t in texels)
+            {
+                sum += t;
+            }
+            var gain = Vector3.One * (float)Land.GrassMean * texels.Length / sum;
+            return Bytes(texels.Select(t => t * gain), 255);
+        }
+
+        /// <summary>
+        /// The large patches of dry and fresh grass over the land from −<paramref name="half"/> to <paramref name="half"/> metres each way (the
+        /// lowest row is the lowest z), drawn over the grass with an opacity of <see cref="PatchShare"/>. <paramref name="grass"/> are the
+        /// file's three colours: grass, dry, fresh.
+        /// </summary>
+        public static byte[] Patches(IReadOnlyList<string> grass, double half)
+        {
+            var (own, dry, fresh) = (LandMesh.Linear(grass[0]), LandMesh.Linear(grass[1]), LandMesh.Linear(grass[2]));
+            return Bytes(Enumerable.Range(0, PatchSize * PatchSize).Select(i =>
+            {
+                double x = ((i % PatchSize + 0.5) / PatchSize * 2 - 1) * half, z = ((i / PatchSize + 0.5) / PatchSize * 2 - 1) * half;
+                return (GrassAt(x, z, own, dry, fresh) - own * (1 - PatchShare)) / PatchShare;
+            }), (byte)Math.Round(255 * PatchShare));
+        }
+
+        /// <summary>The grass's colour at a place, linear: large dry patches, fresh green ones, and small darker and lighter ones.</summary>
+        public static Vector3 GrassAt(double x, double z, Vector3 own, Vector3 dryGrass, Vector3 freshGrass)
+        {
+            var dry = Math.Clamp(1.5 * Noise(x / 19, z / 19, 51) + 0.7 * Noise(x / 5, z / 5, 52) - 0.62, 0, 1);
+            var fresh = Math.Clamp(2.2 * Noise(x / 11, z / 11, 56) - 1.2, 0, 1) * (1 - dry);
+            var colour = Vector3.Lerp(Vector3.Lerp(own, dryGrass, (float)dry), freshGrass, (float)(0.7 * fresh));
+            return colour * (float)(0.68 + 0.26 * Noise(x / 31, z / 31, 53) + 0.24 * Noise(x / 4.3, z / 4.3, 57) + 0.16 * Noise(x / 2.1, z / 2.1, 58));
+        }
+
+        private static byte[] Bytes(IEnumerable<Vector3> colours, byte alpha) =>
+            colours.SelectMany(c => new[] { LandMesh.Byte(c.X), LandMesh.Byte(c.Y), LandMesh.Byte(c.Z), alpha }).ToArray();
+
+        // Smooth noise, 0-1; it repeats after `period` steps if that is given.
+        private static double Noise(double x, double y, int salt, int period = 0)
+        {
+            var (ix, iy) = ((int)Math.Floor(x), (int)Math.Floor(y));
+            var (fx, fy) = (x - ix, y - iy);
+            (fx, fy) = (fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy));
+            double At(int i, int k) => Land.Random(period > 0 ? i % period + 1000 * (k % period) : i + 100003 * k, salt);
+            var top = At(ix, iy) + (At(ix + 1, iy) - At(ix, iy)) * fx;
+            return top + (At(ix, iy + 1) + (At(ix + 1, iy + 1) - At(ix, iy + 1)) * fx - top) * fy;
+        }
+    }
+}

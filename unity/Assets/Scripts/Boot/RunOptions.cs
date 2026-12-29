@@ -75,8 +75,10 @@ namespace HvGame.Game
         public string QueryFor(long seed) =>
             ReleaseFromAddress ? $"?seed={seed}&release={Uri.EscapeDataString(Release)}" : $"?seed={seed}";
 
+        private static readonly Random Seeds = new Random();
+
         /// <summary>A random seed in [0, <see cref="SeedRange"/>).</summary>
-        public static long NewSeed() => UnityEngine.Random.Range(0, SeedRange);
+        public static long NewSeed() => Seeds.Next(0, SeedRange);
 
         /// <summary>
         /// Read <c>seed</c> and <c>release</c> from a URL or a bare query string. The seed follows /play/: the leading

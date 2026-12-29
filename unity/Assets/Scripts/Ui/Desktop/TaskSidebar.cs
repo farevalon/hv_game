@@ -1,0 +1,225 @@
+#nullable enable
+
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine.UIElements;
+
+namespace HvGame.Game
+{
+    /// <summary>
+    /// The task panel on the left (T-418; the Godot version's), from the most to the least urgent: a card with the current step,
+    /// what it needs and the key to press; the station with its voltage, the briefing and the steps; the route as a strip of
+    /// numbers, the next station, score and clocks. As high as its texts. In a low window only the middle part is cut, and
+    /// follows the steps by itself (<see cref="TaskScroll"/>), as the panel ignores the mouse.
+    /// </summary>
+    internal sealed class TaskSidebar : VisualElement
+    {
+        private readonly VisualElement _card;
+        private readonly Label _progress, _countdown, _now, _needs, _title, _voltage, _briefing, _next, _head, _clock;
+        private readonly VisualElement _items, _view, _body, _steps, _strip;
+        private readonly KeyLine _action = new KeyLine(Dt.Read, false);
+        private string _key = "", _shownItems = "", _route = "";
+        private int _current = -1;
+
+        /// <summary>The panel, empty.</summary>
+        public TaskSidebar()
+        {
+            name = "task-panel";
+            pickingMode = PickingMode.Ignore;
+            AddToClassList("dt-panel");
+            AddToClassList("dt-task");
+
+            _card = Dt.Box("dt-card", "task-now-card").In(this);
+            var top = Dt.Box("dt-flow").In(_card);
+            _progress = Dt.Text("", Dt.Small, "accent-current", bold: true, wrap: false).In(top, "dt-space");
+            _countdown = Dt.Text("", Dt.Small, "zone-live", bold: true, wrap: false).In(top);
+            _now = Dt.Text("", Dt.Lead, bold: true).In(_card, "dt-gap");
+            _now.name = "task-now";
+            _needs = Dt.Text("", Dt.Read, "zone-vicinity").In(_card, "dt-gap");
+            _items = Dt.Box("dt-flow", "task-items").In(_card);
+            _action.In(_card);
+            _action.name = "task-action";
+
+            _view = Dt.Box("dt-task-view", "task-view").In(this);
+            _body = Dt.Box("dt-task-body", "task-body").In(_view);
+            var station = Dt.Box("dt-row dt-row--top dt-gap").In(_body);
+            _title = Dt.Text("", Dt.Body, bold: true).In(station, "dt-grow dt-space");
+            _title.name = "task-title";
+            _voltage = Dt.Text("", Dt.Small, bold: true, wrap: false).In(station, "dt-badge");
+            _briefing = Dt.Text("", Dt.Read).In(_body, "dt-gap");
+            _steps = Dt.Box(name: "task-steps").In(_body);
+
+            var foot = Dt.Box("dt-fixed", "task-foot").In(this);
+            _strip = Dt.Box("dt-flow", "task-route").In(foot);
+            _next = Dt.Text("", Dt.Small, "text-muted").In(foot, "dt-gap");
+            var state = Dt.Box("dt-flow dt-gap").In(foot);
+            _head = Dt.Text("", Dt.Small, wrap: false).In(state, "dt-space");
+            _clock = Dt.Text("", Dt.Small, wrap: false).In(state);
+            var toggle = KeyedText.Of(TaskPanelView.Foot);
+            var keys = Dt.Box("dt-row").In(foot);
+            foreach (var key in toggle.Keys)
+            {
+                Dt.Key(key, Dt.Small, outline: true).In(keys);
+            }
+            Dt.Text(toggle.Head, Dt.Small, "text-muted", wrap: false).In(keys);
+        }
+
+        /// <summary>The current step's text in the card.</summary>
+        public string Now => _now.text;
+
+        /// <summary>Shows <paramref name="view"/> (only what changed) and keeps the steps in view.</summary>
+        public void Show(TaskPanelView view)
+        {
+            var key = view.Key;
+            if (key != _key)
+            {
+                _key = key;
+                Redraw(view);
+            }
+            Follow(); // every frame: the lines have their places only after the layout
+        }
+
+        private void Redraw(TaskPanelView view)
+        {
+            var accent = view.Emergency ? "zone-live" : "accent-current";
+            Dt.Edge(_card, accent);
+            Dt.Ink(_progress, accent);
+            Dt.Show(_card, view.Now.Length > 0);
+            Dt.Set(_progress, view.Emergency ? $"⚠ {view.Progress}" : view.Progress);
+            Dt.Set(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
+            Dt.Set(_now, view.Now);
+            Dt.Set(_needs, view.NeedsBesideHint);
+            ShowItems(view.NeedIds);
+            _action.Show(view.Action);
+            Dt.Show(_action, view.Hint.Length > 0);
+            Dt.Set(_title, view.Title);
+            Dt.Set(_voltage, view.Voltage);
+            Dt.Set(_briefing, view.Briefing);
+            ShowSteps(view);
+            ShowRoute(view);
+            Dt.Set(_head, view.Head);
+            Dt.Set(_clock, view.Clock == null ? "" : $"{view.Clock.Text}  {view.Clock.Caption}", view.Clock?.ClassName);
+        }
+
+        /// <summary>The pictures of the items that the texts name, to find them in the inventory.</summary>
+        private void ShowItems(IReadOnlyList<string> ids)
+        {
+            var items = string.Join("|", ids);
+            if (items == _shownItems)
+            {
+                return;
+            }
+            _shownItems = items;
+            _items.Clear();
+            foreach (var id in ids)
+            {
+                new PictogramView(34).Show(id).In(_items, "dt-gap");
+            }
+        }
+
+        private void ShowSteps(TaskPanelView view)
+        {
+            _current = view.CurrentIndex;
+            while (_steps.childCount > view.Steps.Count)
+            {
+                _steps.RemoveAt(_steps.childCount - 1);
+            }
+            for (var i = 0; i < view.Steps.Count; i++)
+            {
+                if (i == _steps.childCount)
+                {
+                    var made = Dt.Box("dt-row dt-row--top dt-step").In(_steps);
+                    Dt.Text("", Dt.Small, wrap: false).In(made, "dt-mark");
+                    Dt.Text("", Dt.Small).In(made, "dt-grow");
+                }
+                var row = _steps[i];
+                Dt.Set((Label)row[0], view.Steps[i].Mark, view.Steps[i].ClassName);
+                Dt.Set((Label)row[1], view.Steps[i].Text, view.Steps[i].ClassName);
+            }
+        }
+
+        private void ShowRoute(TaskPanelView view)
+        {
+            var next = view.Next;
+            Dt.Set(_next, next == null ? "" : $"Next: {next.Number} {next.Title}{(next.Voltage.Length > 0 ? " · " + next.Voltage : "")}");
+            var route = string.Join(";", view.Route.Select(r => $"{r.Chip}|{r.Status}"));
+            if (route == _route)
+            {
+                return;
+            }
+            _route = route;
+            _strip.Clear();
+            Dt.Text("Route", Dt.Small, "text-muted", wrap: false).In(_strip, "dt-space");
+            foreach (var entry in view.Route)
+            {
+                GuideStrip.Chip(entry.Chip, entry.Status == "outage" ? "missed" : entry.Status).In(_strip);
+            }
+        }
+
+        private void Follow()
+        {
+            var offset = 0.0;
+            if (_current > 0 && _current < _steps.childCount) // at the first step the briefing has the place; the card shows the step
+            {
+                var step = _steps[_current].layout;
+                var shown = _steps[System.Math.Min(_current + 1, _steps.childCount - 1)].layout;
+                var top = _steps.layout.y;
+                offset = TaskScroll.Offset(_view.layout.height, _body.layout.height, top + step.y, top + shown.yMax);
+            }
+            if (double.IsNaN(offset)) // not laid out yet
+            {
+                return;
+            }
+            var place = -(float)System.Math.Ceiling(offset);
+            if (_body.style.top != place)
+            {
+                _body.style.top = place;
+            }
+        }
+    }
+
+    /// <summary>The stations' numbers or signs in the status panel, for when the task panel, which has them too, is hidden.</summary>
+    internal sealed class GuideStrip : VisualElement
+    {
+        private string _key = "";
+
+        /// <summary>The hidden strip.</summary>
+        public GuideStrip()
+        {
+            name = "guide-strip";
+            pickingMode = PickingMode.Ignore;
+            AddToClassList("dt-flow");
+            Dt.Show(this, false);
+        }
+
+        /// <summary>A number in the colours of the marker above its station.</summary>
+        public static Label Chip(string text, string state)
+        {
+            var badge = GuideBadge.Of(state);
+            var chip = Dt.Text(text, Dt.Small, badge.Text, bold: true, wrap: false);
+            chip.AddToClassList("dt-chip");
+            chip.EnableInClassList("dt-chip--current", state == "current");
+            Dt.Fill(chip, badge.Fill);
+            Dt.Edge(chip, badge.Ring);
+            return chip;
+        }
+
+        /// <summary>Shows <paramref name="labels"/>; none hide the strip.</summary>
+        public void Show(IReadOnlyList<HvGame.Rules.GuideLabel> labels)
+        {
+            var key = string.Join("|", labels.Select(l => l.State + l.Text));
+            if (key == _key)
+            {
+                return;
+            }
+            _key = key;
+            Dt.Show(this, labels.Count > 0);
+            Clear();
+            Dt.Text("GUIDE", Dt.Small, "text-muted", wrap: false).In(this, "dt-space");
+            foreach (var label in labels.Where(l => l.State != "hidden"))
+            {
+                Chip(label.Text, label.State).In(this);
+            }
+        }
+    }
+}

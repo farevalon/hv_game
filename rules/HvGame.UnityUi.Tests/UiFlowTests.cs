@@ -1,0 +1,376 @@
+#nullable enable
+
+using HvGame.Rules;
+using HvGame.Rules.Tests;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+
+namespace HvGame.UnityUi.Tests
+{
+    using HvGame.Game;
+    using Game = HvGame.Rules.Game;
+
+    /// <summary>
+    /// T-299: the UI flow on real rules: the start screen first, the question card on the rules' <c>question</c>, the
+    /// summary 0.9 s after <c>caseDone</c>, the report on <c>finished</c> (after the death sequence or the time-out
+    /// message, T-337), the message line as the only place of
+    /// <c>say</c>, inventory/pause/SCADA keys, and a whole trace replayed with the flow listening.
+    /// </summary>
+    public class UiFlowTests
+    {
+        private static UiFlow Flow(Game game, ISettingsStore? store = null) =>
+            new UiFlow(game, HvGame.Rules.TaskPanel.RunLabel(game.Seed, "v2.0"), new UserSettings(store ?? new MemorySettingsStore()));
+
+        private static void Arrive(Game game)
+        {
+            game.Update(0.02, 0, 0);
+        }
+
+        [Test]
+        public void TheRunStartsInPlay()
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the start screen is a scene of its own");
+            Assert.That(flow.BlocksPlay, Is.False);
+            Assert.That(flow.RunLabel, Is.EqualTo("seed 7, release v2.0"));
+        }
+
+        [Test]
+        public void SayGoesToTheMessageLine()
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Arrive(game);
+            game.Interact(5, 5); // away from the station: the rules say where to go
+            Assert.That(flow.Messages.Current, Is.Not.Null);
+            Assert.That(flow.Messages.Current!.Kind, Is.EqualTo("info"));
+            flow.Say("Sound off (M).");
+            Assert.That(flow.Messages.Current!.Text, Is.EqualTo("Sound off (M)."));
+            flow.Tick(10);
+            Assert.That(flow.Messages.Current, Is.Null, "hidden after its seconds");
+            Assert.That(flow.Messages.Log.Count, Is.GreaterThanOrEqualTo(2));
+        }
+
+        [Test]
+        public void QuestionOpensAnswersOnceAndContinues()
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Arrive(game);
+            game.Interact(0, 0); // C01 starts with a question
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Question));
+            var step = (ChooseStep)game.Step!;
+            var card = flow.Question!;
+            Assert.That(card.Question, Is.EqualTo(step.Question));
+            Assert.That(card.Answered, Is.False);
+            flow.ContinueQuestion();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Question), "no continue before an answer");
+            flow.AnswerKey(9); // no such option
+            Assert.That(flow.Question!.Answered, Is.False);
+            flow.AnswerKey(step.Answer + 1);
+            Assert.That(flow.Question!.Answered, Is.True);
+            Assert.That(flow.Question!.Correct, Is.True);
+            flow.AnswerQuestion((step.Answer + 1) % step.Options.Count);
+            Assert.That(flow.Question!.Correct, Is.True, "the first answer counts");
+            flow.ContinueQuestion();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
+            Assert.That(game.StepIndex, Is.EqualTo(1), "the rules moved on");
+            Assert.That(game.Paused, Is.False);
+        }
+
+        [Test]
+        public void SummaryFollowsCaseDoneAfterTheDelayAndContinueStartsTheNextCase()
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            game.Outage(); // the current case ends (as an outage): caseDone
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the message first");
+            flow.Tick(UiFlow.SummaryDelaySeconds / 2);
+            Assert.That(flow.Summary, Is.Null);
+            flow.Tick(UiFlow.SummaryDelaySeconds);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Summary));
+            Assert.That(flow.Summary!.Outage, Is.True);
+            Assert.That(flow.Summary.Button, Is.EqualTo("Continue to the next station"));
+            flow.ContinueSummary();
+            Assert.That(game.CaseIndex, Is.EqualTo(1));
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
+        }
+
+        [Test]
+        public void TheLastCaseEndsInTheReportAndFreezesTheMessageLine()
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            game.NextCase(); // into the emergency
+            game.Outage();
+            flow.Tick(1);
+            Assert.That(flow.Summary!.Button, Is.EqualTo("See the final report"));
+            flow.ContinueSummary(); // NextCase past the last entry: finished
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report), "a completed route shows the report at once");
+            Assert.That(flow.ReportPending, Is.False);
+            Assert.That(flow.Report, Is.Not.Null);
+            Assert.That(flow.Report!.Run, Is.EqualTo("seed 7, release v2.0"));
+            Assert.That(flow.Messages.Frozen, Is.True);
+            Assert.That(flow.Messages.Current, Is.Not.Null);
+            Assert.That(flow.MessageShown, Is.Null, "no message below the report (main.js hud.setVisible(false))");
+            flow.Escape();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report), "Esc does not close the report");
+            long? asked = -1;
+            flow.RunRequested += s => asked = s;
+            var quit = 0;
+            flow.QuitRequested += () => quit++;
+            flow.Restart();
+            flow.NewRoute();
+            flow.Quit();
+            flow.Tick(UiFlow.GuardSeconds - 0.05);
+            flow.Restart();
+            Assert.That((asked, quit), Is.EqualTo(((long?)-1, 0)), "a double press on the summary leaves the report open");
+            flow.Tick(0.1);
+            flow.Quit();
+            Assert.That(quit, Is.EqualTo(1));
+            flow.Restart();
+            Assert.That(asked, Is.EqualTo(7));
+            flow.NewRoute();
+            Assert.That(asked, Is.Null);
+        }
+
+        [Test]
+        public void AfterAGameOverTheReportWaitsForTheDeathSequence()
+        {
+            // main.js: setTimeout(report, DEATH_SECONDS * 1000 + 300) after the last electrocution.
+            Assert.That(UiFlow.GameOverReportDelaySeconds, Is.EqualTo(Game.DeathSeconds + 0.3).Within(1e-12));
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            game.Lives = 1;
+            var part = new LivePart
+            {
+                Label = "busbar", Voltage = "hv24",
+                Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }),
+            };
+            game.Electrocute(part, game.Pool.Voltages["hv24"], 0, 0);
+            Assert.That(game.Finished && game.GameOver, Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the sequence plays first");
+            Assert.That(flow.ReportPending, Is.True);
+            Assert.That(flow.Report, Is.Null);
+            Assert.That(flow.Messages.Frozen, Is.True);
+            flow.Tick(UiFlow.GameOverReportDelaySeconds - 0.05);
+            flow.Escape();
+            flow.ToggleInventory();
+            flow.ToggleScada();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "no pause, inventory or SCADA while the report waits");
+            flow.Tick(0.1);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report));
+            Assert.That(flow.ReportPending, Is.False);
+            Assert.That(flow.Report, Is.Not.Null);
+        }
+
+        [Test]
+        public void AfterARouteTimeOutTheReportWaitsForTheMessage()
+        {
+            // main.js: setTimeout(report, 2500) after a route time-out.
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            game.RouteTime = 0.01;
+            game.Update(0.02, 0, 0);
+            Assert.That(game.Finished && game.TimeUp, Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the time-out message first");
+            Assert.That(flow.Messages.Current!.Text, Does.StartWith("Time is up"));
+            flow.Tick(UiFlow.TimeUpReportDelaySeconds - 0.05);
+            Assert.That(flow.Report, Is.Null);
+            flow.Tick(0.1);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report));
+            Assert.That(flow.Report, Is.Not.Null);
+        }
+
+        [Test]
+        public void InventoryPauseAndScadaOpenOnlyInPlay()
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            flow.ToggleInventory();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Inventory));
+            var first = flow.Inventory.PpeCards[0];
+            flow.PickItem(first.Id);
+            Assert.That(game.Equipped.Contains(first.Id), Is.True, "the rules equip it");
+            Assert.That(flow.Inventory.PpeCards[0].On, Is.True);
+            flow.Escape();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
+            flow.PickItem(first.Id);
+            Assert.That(game.Equipped.Contains(first.Id), Is.True, "no pick with the inventory closed");
+            flow.Escape();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Pause));
+            Assert.That(flow.PauseNow.Run, Is.EqualTo("(seed 7, release v2.0)"));
+            flow.ToggleInventory();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Pause), "I does nothing on the pause screen");
+            flow.Escape();
+            flow.ToggleScada();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Scada));
+            Assert.That(flow.ScadaNow.Rows, Is.Not.Empty);
+            flow.ToggleScada();
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
+        }
+
+        [Test]
+        public void TaskPanelAndGuideAreStored()
+        {
+            var game = TestRuns.Plain();
+            var store = new MemorySettingsStore();
+            using var flow = Flow(game, store);
+            Assert.That(flow.TaskPanelOn, Is.True, "on by default");
+            Assert.That(flow.GuideLabels, Is.Empty, "Guide me off by default");
+            flow.ToggleTaskPanel();
+            Assert.That(flow.TaskPanelOn, Is.False);
+            Assert.That(store.Get(TaskPanelView.PanelKey), Is.EqualTo("off"));
+            flow.SetGuide(true);
+            Assert.That(store.Get(TaskPanelView.GuideKey), Is.EqualTo("on"));
+            Assert.That(flow.GuideLabels.Count, Is.EqualTo(game.Cases.Count));
+            Assert.That(flow.TaskPanelNow().Route[0].Text, Does.StartWith("1 "));
+            using var again = Flow(TestRuns.Plain(), store);
+            Assert.That(again.TaskPanelOn, Is.False, "read back");
+            Assert.That(again.Guide, Is.True);
+        }
+
+        [Test]
+        public void AWholeTraceReachesTheReport()
+        {
+            var pool = PoolLoader.LoadFile(RepoData.CasesJson);
+            var trace = Trace.Load("full-marks-seed-42");
+            var game = trace.NewGame(pool);
+            using var flow = new UiFlow(game, HvGame.Rules.TaskPanel.RunLabel(game.Seed, "v2.0"), new UserSettings(new MemorySettingsStore()));
+            var questions = 0;
+            game.Emitted += e => questions += e.Name == "question" ? 1 : 0;
+            var replay = new Replay(game);
+            foreach (var op in trace.Ops)
+            {
+                replay.Run((JObject)op);
+            }
+            Assert.That(questions, Is.GreaterThan(0));
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Report));
+            Assert.That(flow.Report!.Verdict, Does.StartWith("✓ Passed"));
+            Assert.That(flow.Messages.Log, Is.Not.Empty);
+        }
+
+        [Test]
+        public void MessagesMainJsWritesItselfAppear()
+        {
+            // T-371: main.js ui.start, on("held") and on("emergency"); the rules emit no text for them.
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Assert.That(flow.MessageShown!.Text, Is.EqualTo("Follow the yellow line to station 1. Watch the distance meter (top right)."));
+            Assert.That(flow.MessageShown.Seconds, Is.EqualTo(6));
+
+            var tools = game.Pool.Items.Where(i => i.Kind == "tool" && i.Unsafe == null).Take(2).ToList();
+            foreach (var tool in tools)
+            {
+                game.ToggleItem(tool.Id);
+            }
+            game.SelectSlot(2);
+            Assert.That(flow.MessageShown!.Text, Is.EqualTo($"In hand (2): {tools[1].Label}. X uses it, Q: next tool."));
+
+            game.NextCase(); // into the emergency
+            var emergency = (Emergency)game.Kase!;
+            Assert.That(flow.MessageShown!.Text,
+                Is.EqualTo($"{emergency.Alarm} Go to the control kiosk: {Math.Floor(game.EmergencyTime + 0.5)} s."));
+            Assert.That(flow.MessageShown.Kind, Is.EqualTo("danger"));
+            Assert.That(flow.MessageShown.Seconds, Is.EqualTo(7));
+        }
+
+        [Test]
+        public void EscInAConfirmationCancelsItAndDoesNotResume()
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            var asked = 0;
+            var quit = 0;
+            flow.RunRequested += _ => asked++;
+            flow.QuitRequested += () => quit++;
+            flow.AskPause(PauseConfirm.Restart);
+            Assert.That(flow.PauseConfirm, Is.EqualTo(PauseConfirm.None), "only on the pause screen");
+            foreach (var confirm in new[] { PauseConfirm.Restart, PauseConfirm.NewRoute, PauseConfirm.Quit })
+            {
+                flow.Command(UiKey.Pause);
+                flow.AskPause(confirm);
+                Assert.That(PauseModel.QuestionOf(confirm), Does.Contain("Your progress in this run is lost."));
+                Assert.That(PauseModel.YesOf(confirm), Does.StartWith("Yes, "));
+                flow.Command(UiKey.Pause);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Pause), "Esc cancels the confirmation only");
+                Assert.That(flow.PauseConfirm, Is.EqualTo(PauseConfirm.None));
+                flow.ConfirmPause();
+                flow.Command(UiKey.Pause);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "the next Esc resumes");
+            }
+            Assert.That(asked + quit, Is.Zero, "nothing was confirmed");
+            flow.Command(UiKey.Pause);
+            flow.AskPause(PauseConfirm.Restart);
+            flow.ConfirmPause();
+            Assert.That(asked, Is.Zero, "the second press of a double-click does not confirm");
+            Assert.That(flow.PauseConfirm, Is.EqualTo(PauseConfirm.Restart));
+            flow.Tick(UiFlow.GuardSeconds + 0.01);
+            flow.ConfirmPause();
+            flow.AskPause(PauseConfirm.NewRoute);
+            flow.Tick(UiFlow.GuardSeconds + 0.01);
+            flow.ConfirmPause();
+            Assert.That(asked, Is.EqualTo(2));
+            flow.AskPause(PauseConfirm.Quit);
+            flow.Tick(UiFlow.GuardSeconds + 0.01);
+            flow.ConfirmPause();
+            Assert.That(quit, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TAndMDoNothingDuringAQuestionAndOnceFinished()
+        {
+            // main.js keydown: ui.questionKey takes the keys of a question, and nothing acts after game.finished.
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Assert.That(flow.SwitchKeys, Is.True);
+            flow.Command(UiKey.Pause);
+            Assert.That(flow.SwitchKeys, Is.True, "main.js: M and T also act while paused");
+            flow.Command(UiKey.Pause);
+            Arrive(game);
+            game.Interact(0, 0);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Question));
+            var on = flow.TaskPanelOn;
+            Assert.That(flow.SwitchKeys, Is.False);
+            Assert.That(flow.Command(UiKey.TaskPanel), Is.False);
+            game.RouteTime = 0.01;
+            flow.AnswerKey(1);
+            flow.ContinueQuestion();
+            game.Update(0.02, 0, 0);
+            Assert.That(game.Finished, Is.True);
+            Assert.That(flow.SwitchKeys, Is.False, "also while the report waits");
+            Assert.That(flow.Command(UiKey.TaskPanel), Is.False);
+            Assert.That(flow.TaskPanelOn, Is.EqualTo(on));
+        }
+
+        [Test]
+        public void UiKeysFromTheInputLayerRouteToTheDialogs()
+        {
+            // T-338: GameActions raises the UI keys; UiFlow.Command is main.js's keydown for them.
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Assert.That(flow.Command(UiKey.Pause), Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Pause));
+            Assert.That(flow.BlocksPlay, Is.True, "the pause screen is the one pause state");
+            Assert.That(flow.Command(UiKey.Inventory), Is.False, "I does not open over the pause screen");
+            flow.Command(UiKey.Pause);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None));
+            Assert.That(flow.Command(UiKey.Inventory), Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Inventory));
+            Assert.That(flow.Command(UiKey.Inventory), Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "I closes it again");
+            var on = flow.TaskPanelOn;
+            Assert.That(flow.Command(UiKey.TaskPanel), Is.True);
+            Assert.That(flow.TaskPanelOn, Is.Not.EqualTo(on));
+            Assert.That(flow.Messages.Current?.Text, Does.StartWith("Task panel"));
+            Assert.That(flow.Command(UiKey.Interact), Is.False, "E in play is a play key, not the UI's");
+            Assert.That(flow.Command(UiKey.Number, 1), Is.False, "1-9 in play pick tools");
+            flow.ToggleScada();
+            Assert.That(flow.Command(UiKey.Interact), Is.True);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.None), "E closes the SCADA view");
+            game.DeathTime = 1; // dying
+            Assert.That(flow.Command(UiKey.Inventory), Is.False, "no inventory during the death sequence");
+        }
+    }
+}

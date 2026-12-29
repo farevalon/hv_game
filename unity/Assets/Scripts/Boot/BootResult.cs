@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HvGame.Rules;
+using HvGame.SceneData;
 using RulesGame = HvGame.Rules.Game;
 
 namespace HvGame.Game
@@ -49,6 +50,9 @@ namespace HvGame.Game
         /// <summary>The pool (null on a load error).</summary>
         public Pool? Pool { get; private set; }
 
+        /// <summary>The scene data the run is built from (the desktop, T-416), or null: version 2's templates.</summary>
+        public SceneFile? Scene { get; private set; }
+
         /// <summary>The cases in route order, without the emergency (five drawn, or the slice's).</summary>
         public IReadOnlyList<Case> Cases { get; private set; } = Array.Empty<Case>();
 
@@ -83,16 +87,23 @@ namespace HvGame.Game
         /// <summary>
         /// Parse the pool and set up the run for <paramref name="options"/>: the <see cref="SliceRoute"/> when the address
         /// names no release, else the seed's draw from the release (desktop: also from the whole pool). An unknown release, a bad pool or a slice id the
-        /// pool lacks gives a result with that status instead of throwing.
+        /// pool lacks gives a result with that status instead of throwing. <paramref name="sceneJson"/> is scene.json for a run on the
+        /// scene data; a wrong one, or one of another pool, is a load error.
         /// </summary>
-        public static BootResult Create(string json, RunOptions options)
+        public static BootResult Create(string json, RunOptions options, string? sceneJson = null)
         {
             Pool pool;
+            SceneFile? scene = null;
             try
             {
                 pool = PoolLoader.Load(json);
+                if (sceneJson != null)
+                {
+                    scene = SceneLoader.Load(sceneJson);
+                    SceneRun.Check(scene, pool);
+                }
             }
-            catch (PoolFormatException error)
+            catch (Exception error) when (error is PoolFormatException || error is SceneFormatException || error is ArgumentException)
             {
                 return LoadFailed(options, error.Message);
             }
@@ -111,7 +122,7 @@ namespace HvGame.Game
                 {
                     return LoadFailed(options, $"the pool has no {string.Join(", ", missing)} for the slice route");
                 }
-                return Ready(pool, options, sliceCases.OfType<Case>().ToList(), sliceEmergency!, known, slice: true);
+                return Ready(pool, scene, options, sliceCases.OfType<Case>().ToList(), sliceEmergency!, known, slice: true);
             }
             if (!options.WholePool && !pool.Releases.ContainsKey(options.Release))
             {
@@ -139,11 +150,11 @@ namespace HvGame.Game
             {
                 return LoadFailed(options, error.Message);
             }
-            return Ready(pool, options, cases, emergency, known, slice: false);
+            return Ready(pool, scene, options, cases, emergency, known, slice: false);
         }
 
         private static BootResult Ready(
-            Pool pool, RunOptions options, IReadOnlyList<Case> cases, Emergency emergency, IReadOnlyList<string> known, bool slice)
+            Pool pool, SceneFile? scene, RunOptions options, IReadOnlyList<Case> cases, Emergency emergency, IReadOnlyList<string> known, bool slice)
         {
             // Placeholder stations (no live parts, no targets): a preview; RunPlan gives the Game scene the built ones.
             var start = new FloorPoint(pool.Layout.Start.X, pool.Layout.Start.Z);
@@ -152,12 +163,13 @@ namespace HvGame.Game
             return new BootResult(BootStatus.Ready, options, "")
             {
                 Pool = pool,
+                Scene = scene,
                 Cases = cases,
                 Emergency = emergency,
                 Game = game,
                 KnownReleases = known,
                 Slice = slice,
-                Unbuilt = cases.Append<Case>(emergency).Where(c => !StationPlan.Templates.Contains(c.Station))
+                Unbuilt = cases.Append<Case>(emergency).Where(c => scene == null && !StationPlan.Templates.Contains(c.Station))
                     .Select(c => c.Id).ToList(),
             };
         }

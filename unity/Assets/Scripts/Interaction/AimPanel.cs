@@ -100,7 +100,7 @@ namespace HvGame.Game
         public void Attach(GameRunner runner, VisualElement container)
         {
             _runner = runner;
-            _ray = new AimRay(runner.Stations, runner.Site);
+            _ray = runner.Plan is { Scene: not null } plan ? new AimRay(plan.Axes) : new AimRay(runner.Stations, runner.Site);
             // Styles in UI/Hud/Aim.uss (tokens only): the crosshair at the centre, the prompt just below it in a
             // full-width row that centres the fitted label.
             _crosshair = BuildCrosshair();
