@@ -329,6 +329,7 @@ namespace HvGame.UnityUi.Tests
                 else if (name == "11-in-the-van")
                 {
                     Assert.That((flow.Dialog, flow.StormMark), Is.EqualTo((Dialog.Question, (GuideLabel?)null)));
+                    InTheVan(flow);
                 }
                 else if (name == "12-after-the-storm")
                 {
@@ -339,6 +340,23 @@ namespace HvGame.UnityUi.Tests
             });
             new PlaythroughBot().Play(driver).GetAwaiter().GetResult();
             Assert.That(driver.Shots, Is.SupersetOf(new[] { "09-storm", "10-van", "11-in-the-van", "12-after-the-storm" }));
+        }
+
+        /// <summary>In the van nothing sends the player there again or offers a station.</summary>
+        private static void InTheVan(UiFlow flow)
+        {
+            var game = flow.Game;
+            Assert.That(game.StormPhase, Is.EqualTo("sheltered"));
+            var panel = flow.TaskPanelNow(new FloorPoint(-2, 8.6));
+            Assert.That((panel.Storm, panel.Alarm, panel.Emergency, panel.Choosing), Is.EqualTo((true, true, false, false)));
+            Assert.That((panel.Progress, panel.Title, panel.Now), Is.EqualTo((TaskPanelView.StormHeading, TaskPanelView.SafeTitle, WeatherView.InTheVan)));
+            Assert.That(panel.Steps, Is.Empty);
+            Assert.That(panel.Weather!.PanelText, Is.EqualTo("Weather: Thunderstorm. Wait in the closed van until the storm has passed."));
+            Assert.That(WeatherView.Of(game)!.Advice, Is.EqualTo(WeatherView.InTheVan));
+            var hud = HudModel.Of(game, null, "seed 42");
+            Assert.That((hud.Header, hud.Storm, hud.Step), Is.EqualTo((HudModel.StormHeader, true, $"▶ {WeatherView.InTheVan}")));
+            Assert.That(flow.PauseNow.Title, Is.EqualTo(WeatherView.InTheVan));
+            Assert.That(RunChoice.Conditions(game), Does.Not.Contain("press E"));
         }
 
         private static void ToTheVan(UiFlow flow)

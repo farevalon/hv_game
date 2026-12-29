@@ -81,8 +81,9 @@ namespace HvGame.Game
 
         private TaskPanelView(string head, IReadOnlyList<TaskLine> route, string taskHeading, string taskTitle,
             string briefing, IReadOnlyList<TaskLine> steps, string needs, string hint, bool emergency, ClockView? clock,
-            ClockView? emergencyClock, CurrentCase? current, WeatherView? weather, FreeChoice? free, StormGoal? shelter)
+            ClockView? emergencyClock, CurrentCase? current, WeatherView? weather, FreeChoice? free, StormGoal? shelter, bool sheltered)
         {
+            _sheltered = sheltered;
             _shelter = shelter;
             Weather = weather;
             _free = free;
@@ -106,12 +107,16 @@ namespace HvGame.Game
         private readonly CurrentCase? _current;
         private readonly FreeChoice? _free;
         private readonly StormGoal? _shelter;
+        private readonly bool _sheltered;
 
         /// <summary>The heading while a thunderstorm stops the work (T-450).</summary>
         public const string StormHeading = "Thunderstorm";
 
-        /// <summary>True while the player must go to the closed van: no station is current, and none can be chosen.</summary>
-        public bool Storm => _shelter != null;
+        /// <summary>The title while the player sits in the van.</summary>
+        public const string SafeTitle = "In the closed van";
+
+        /// <summary>True while the player must go to the closed van or sits in it: no station is current, and none can be chosen.</summary>
+        public bool Storm => _shelter != null || _sheltered;
 
         /// <summary>The panel's red look: an emergency or a thunderstorm.</summary>
         public bool Alarm => Emergency || Storm;
@@ -130,7 +135,7 @@ namespace HvGame.Game
         // Worked out only when the panel is drawn again, not for the view of every frame (T-376).
 
         /// <summary>The current station's title, the van in a thunderstorm, <see cref="OpenStations"/> while the player chooses, or "".</summary>
-        public string Title => _current?.Title ?? (Storm ? Capital(_shelter!.Label) : Choosing ? OpenStations : "");
+        public string Title => _current?.Title ?? (_shelter != null ? Capital(_shelter.Label) : _sheltered ? SafeTitle : Choosing ? OpenStations : "");
 
         /// <summary>The current station's voltage for its badge, or "".</summary>
         public string Voltage => _current?.Voltage ?? "";
@@ -145,8 +150,8 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>What to do now: the current step's text, that all are done, to choose a station, or to go to the van.</summary>
-        public string Now => _shelter != null ? _shelter.Text : _current == null ? (Choosing ? _free!.Text : "") : CurrentIndex is >= 0 and var at ? Steps[at].Text : AllDone;
+        /// <summary>What to do now: the current step's text, that all are done, to choose a station, to go to the van or to wait in it.</summary>
+        public string Now => _shelter != null ? _shelter.Text : _sheltered ? WeatherView.InTheVan : _current == null ? (Choosing ? _free!.Text : "") : CurrentIndex is >= 0 and var at ? Steps[at].Text : AllDone;
 
         /// <summary>The current step's index in <see cref="Steps"/>, or -1.</summary>
         public int CurrentIndex
@@ -247,7 +252,8 @@ namespace HvGame.Game
             }).ToList();
             var c = m.Current;
             var shelter = m.Storm?.Goal;
-            var choosing = shelter == null && IsChoosing(c, m.Free);
+            var sheltered = WeatherView.Sheltered(m.Storm?.Phase);
+            var choosing = shelter == null && !sheltered && IsChoosing(c, m.Free);
             var steps = c == null
                 ? choosing ? route.Where(r => !r.Emergency && r.Status is "next" or "todo").ToList() : new List<TaskLine>()
                 : c.Steps.Select(s => new TaskLine(MarkOf(s.Status), s.Text, "", s.Status)).ToList();
@@ -258,7 +264,7 @@ namespace HvGame.Game
             return new TaskPanelView(
                 $"{HudFormat.Hearts(m.Lives, m.MaxLives)}  Score {m.Score}",
                 route,
-                shelter != null ? StormHeading : c == null ? (choosing ? ChoiceHeading : "") : c.Emergency ? "Emergency" : "Current task",
+                shelter != null || sheltered ? StormHeading : c == null ? (choosing ? ChoiceHeading : "") : c.Emergency ? "Emergency" : "Current task",
                 c == null ? "" : c.Voltage.Length > 0 ? $"{c.Title} · {c.Voltage}" : c.Title,
                 c?.Briefing ?? "",
                 steps,
@@ -268,9 +274,10 @@ namespace HvGame.Game
                 clock,
                 emergencyClock,
                 c,
-                WeatherView.Of(m.Weather),
+                WeatherView.Of(m.Weather, sheltered),
                 m.Free,
-                shelter);
+                shelter,
+                sheltered);
         }
 
         private static string Capital(string text) => text.Length > 0 ? char.ToUpperInvariant(text[0]) + text.Substring(1) : text;
