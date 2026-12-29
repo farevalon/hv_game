@@ -18,6 +18,7 @@ namespace HvGame.Rules
             return new Report
             {
                 Seed = Seed,
+                Weather = Weather?.Id,
                 Score = Score,
                 Max = max,
                 Percent = percent,
@@ -101,6 +102,9 @@ namespace HvGame.Rules
     {
         /// <summary>The run's seed.</summary>
         public long Seed { get; set; }
+
+        /// <summary>Id of the run's weather, or null in a run without one.</summary>
+        public string? Weather { get; set; }
 
         /// <summary>Points of the completed stations.</summary>
         public int Score { get; set; }

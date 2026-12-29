@@ -377,6 +377,10 @@ namespace HvGame.Rules
                 {
                     Say(isolated, "success", 4);
                 }
+                if (StepIndex == 0 && WeatherAsked.Contains(CaseIndex))
+                {
+                    StopWeather();
+                }
             }
             Sound("success");
             StepIndex += 1;

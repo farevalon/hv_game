@@ -12,7 +12,7 @@ namespace HvGame.Rules
     /// The C# twin of web/js/game.js (version 1): same constants, texts, event names and event order; change both or
     /// neither. Pure logic: stations are plain data (<see cref="StationData"/>), results go out as events
     /// (<see cref="Emitted"/>). Split by concern: this file (route, clocks, events), Game.Zones.cs, Game.Steps.cs,
-    /// Game.Climb.cs, Game.Tools.cs and Game.Report.cs.
+    /// Game.Climb.cs, Game.Tools.cs, Game.Fire.cs, Game.Weather.cs and Game.Report.cs.
     /// </summary>
     public sealed partial class Game
     {
@@ -70,12 +70,14 @@ namespace HvGame.Rules
             [Verdict.ViolationLiveZone] = 3,
         };
 
+        private readonly List<Case> _route;
         private readonly Dictionary<string, List<Action<GameEvent>>> _listeners = new Dictionary<string, List<Action<GameEvent>>>();
 
         /// <summary>
         /// Create a run. <paramref name="emergency"/> (optional, with its <paramref name="emergencyStation"/>) is
         /// inserted into the route at <see cref="EmergencyIndex"/> with its own countdown; both clocks come from
         /// <c>pool.timing</c>. The stations' live parts get their <see cref="LivePart.StationIndex"/>.
+        /// <paramref name="weather"/> (optional) is the run's weather, see Game.Weather.cs.
         /// </summary>
         /// <exception cref="ArgumentException">Cases and stations differ in number, or an emergency has no station.</exception>
         public Game(
@@ -86,7 +88,8 @@ namespace HvGame.Rules
             FloorPoint start,
             IReadOnlyList<LivePart>? background = null,
             Emergency? emergency = null,
-            StationData? emergencyStation = null)
+            StationData? emergencyStation = null,
+            Weather? weather = null)
         {
             if (cases.Count != stations.Count)
             {
@@ -99,13 +102,17 @@ namespace HvGame.Rules
             Pool = pool;
             Items = pool.Items.ToDictionary(item => item.Id);
             var timing = pool.Timing;
-            RouteTime = timing != null ? AllowedSeconds(cases, timing.RouteBaseS, timing.RoutePerStepS) : double.PositiveInfinity;
+            Weather = weather;
+            WeatherQuestions = Math.Min(cases.Count(kase => WeatherQuestion(kase, weather) != null), weather?.QuestionsPerRun ?? int.MaxValue);
+            RouteTime = timing != null
+                ? AllowedSeconds(cases, timing.RouteBaseS, timing.RoutePerStepS) + timing.RoutePerStepS * WeatherQuestions
+                : double.PositiveInfinity;
             RouteTimeTotal = RouteTime;
             EmergencyTime = emergency != null && timing != null
                 ? AllowedSeconds(new Case[] { emergency }, timing.EmergencyBaseS, timing.EmergencyPerStepS)
                 : 0;
             EmergencyTimeTotal = EmergencyTime;
-            var route = cases.ToList();
+            var route = cases.Select(kase => CaseInWeather(kase, weather)).ToList();
             var routeStations = stations.ToList();
             EmergencyIndex = emergency != null ? Math.Min(EmergencyAfter, route.Count) : -1;
             if (emergency != null)
@@ -120,7 +127,7 @@ namespace HvGame.Rules
                     part.StationIndex = i;
                 }
             }
-            Cases = route;
+            _route = route;
             Stations = routeStations;
             RegularTotal = route.Count - (emergency != null ? 1 : 0);
             Background = background ?? Array.Empty<LivePart>();
@@ -132,6 +139,7 @@ namespace HvGame.Rules
                 Emergency = i == EmergencyIndex,
             }).ToList();
             Start = start.Copy();
+            AskAboutWeather();
         }
 
         // ---- state (public like game.js's fields; tests and the scene read them) --------------------------------
@@ -143,7 +151,7 @@ namespace HvGame.Rules
         public IReadOnlyDictionary<string, Item> Items { get; }
 
         /// <summary>The route: the drawn cases with the emergency inserted at <see cref="EmergencyIndex"/>.</summary>
-        public IReadOnlyList<Case> Cases { get; }
+        public IReadOnlyList<Case> Cases => _route;
 
         /// <summary>The stations, in route order like <see cref="Cases"/>.</summary>
         public IReadOnlyList<StationData> Stations { get; }
@@ -446,6 +454,10 @@ namespace HvGame.Rules
             else if (InEmergency)
             {
                 Emit("emergency", Kase, EmergencyTime);
+            }
+            else
+            {
+                AskAboutWeather();
             }
         }
     }

@@ -52,7 +52,7 @@ const { buildStation, gameFire, gameTargets } = await web("stations.js");
 const { buildBackground } = await web("scene.js");
 const { Game, DEATH_SECONDS, STATION_RADIUS, TOUCH_REACH_M, PUSH_REACH_M, CONTACT_M } = await web("game.js");
 const { BODY_RADIUS_M, REACH_HEIGHT_M } = await web("zones.js");
-const { selectRun } = await web("random.js");
+const { selectRun, runWeather } = await web("random.js");
 const { taskPanelModel, guideLabels, guideProgress, runLabel } = await web("taskpanel.js");
 const { scadaModel } = await web("scada.js");
 const { THERMOGRAM, hotSpot, temperatureAt, ironColour, jointReading, deltaClass, viewfinderTemperature, viewfinderLabels, drawViewfinder, viewfinderViewFor, viewfinderSpotRadius, VIEWFINDER_ASPECT, VIEWFINDER_CROP } =
@@ -73,8 +73,8 @@ function boxOf(object) {
 
 // ---- the run, set up as main.js does ----------------------------------------------------------------------------------
 /** Build the Game of `seed` (release v2.0 by default, null = the full pool) with main.js's stations, background and
- * approaches. */
-export function setUp(pool, seed, release = RELEASE) {
+ * approaches, and with a `weather` of the pool (T-433; main.js plays without one). */
+export function setUp(pool, seed, release = RELEASE, weather = null) {
   const { cases, emergency } = selectRun(pool, seed, release);
   const layout = pool.layout;
   const background = buildBackground(new THREE.Scene(), layout);
@@ -101,6 +101,7 @@ export function setUp(pool, seed, release = RELEASE) {
     stations: stations.map((s, i) => toGameStation(s, approaches[i])),
     emergency,
     emergencyStation: kiosk && toGameStation(kiosk, approachOf(kiosk, layout.emergency_slot)),
+    weather,
   });
   const routeStations = [...stations];
   const slots = cases.map((_, i) => i);
@@ -155,6 +156,7 @@ function state(game) {
     gameOver: game.gameOver,
     timeUp: game.timeUp,
     outages: game.outages,
+    ...(game.weather ? { weatherStopped: game.weatherStopped } : {}),
   };
 }
 
@@ -172,8 +174,8 @@ function views(game, at) {
 
 // ---- the recorder -----------------------------------------------------------------------------------------------
 class Recorder {
-  constructor(pool, seed, scenario, about, withViews, release = RELEASE) {
-    Object.assign(this, setUp(pool, seed, release));
+  constructor(pool, seed, scenario, about, withViews, release = RELEASE, weather = null) {
+    Object.assign(this, setUp(pool, seed, release, weather));
     this.release = release;
     this.pool = pool;
     this.seed = seed;
@@ -616,6 +618,7 @@ class Recorder {
       scenario: this.scenario,
       seed: this.seed,
       release: this.release,
+      ...(game.weather ? { weather: game.weather.id } : {}),
       cases: this.cases.map((c) => c.id),
       emergency: this.emergency?.id ?? null,
       emergencyIndex: game.emergencyIndex,
@@ -639,6 +642,7 @@ const EVERY_CASE = ["caseIndex", "lives", "finished", "outages"];
 const VIEW_SCENARIOS = [
   [/^full-marks-seed-[12]$/, EVERY_STEP], [/^tool-switch$/, EVERY_STEP], [/^route-time-out$/, EVERY_STEP], [/^game-over$/, EVERY_STEP],
   [/^mistakes-seed-1$/, EVERY_CASE], [/^full-pool-full-marks-/, EVERY_STEP], [/^full-pool-mistakes-/, EVERY_CASE], [/^death-and-respawn$/, EVERY_CASE], [/^casualty$/, EVERY_STEP], [/^emergency-time-out-/, EVERY_CASE],
+  [/^weather-/, [...EVERY_CASE, "weatherStopped"]],
 ];
 
 /** Seeds whose v2.0 runs between them play every case and both emergencies: the first seed found for each. */
@@ -676,8 +680,23 @@ function fullPoolSeeds(pool) {
   return seeds.sort((x, y) => x - y);
 }
 
-function record(pool, seed, name, about, play, release = RELEASE) {
-  const rec = new Recorder(pool, seed, name, about, VIEW_SCENARIOS.find(([re]) => re.test(name))?.[1] ?? null, release);
+/** Full-pool seeds that between them play every case with a question, an advice line or a changed text of `weather`
+ * (greedily, as fullPoolSeeds); one seed for a weather without any. */
+function weatherSeeds(pool, weather) {
+  const want = new Set([...weather.questions.flatMap((q) => q.cases), ...Object.keys(weather.cases)]);
+  const seeds = [];
+  while (want.size) {
+    const gain = (seed) => selectRun(pool, seed, null).cases.filter((c) => want.has(c.id)).length;
+    const best = Array.from({ length: 999 }, (_, i) => i + 1).reduce((a, b) => (gain(b) > gain(a) ? b : a));
+    if (!gain(best)) throw new Error(`no full-pool seed plays ${[...want].join(", ")}`);
+    seeds.push(best);
+    for (const c of selectRun(pool, best, null).cases) want.delete(c.id);
+  }
+  return seeds.length ? seeds : [1];
+}
+
+function record(pool, seed, name, about, play, release = RELEASE, weather = null) {
+  const rec = new Recorder(pool, seed, name, about, VIEW_SCENARIOS.find(([re]) => re.test(name))?.[1] ?? null, release, weather);
   rec.initialStations = rec.game.stations.map((s, i) => ({ case: rec.game.cases[i].id, slot: rec.slots[i], ...JSON.parse(JSON.stringify(s)) }));
   for (const s of rec.initialStations) for (const part of s.live) delete part.stationIndex;
   play(rec);
@@ -688,7 +707,7 @@ function record(pool, seed, name, about, play, release = RELEASE) {
 export function scenarios(pool) {
   const [a, b] = coveringSeeds(pool);
   const out = {};
-  const add = (name, seed, about, play, release = RELEASE) => (out[name] = record(pool, seed, name, about, play, release));
+  const add = (name, seed, about, play, release = RELEASE, weather = null) => (out[name] = record(pool, seed, name, about, play, release, weather));
   const full = (mistakes) => (rec) => {
     while (!rec.game.finished) rec.playCase(mistakes);
   };
@@ -861,6 +880,15 @@ export function scenarios(pool) {
       else rec.playCase(false);
     }
   }, null);
+  // The weather (T-433): each kind as release v2.0 draws it, played right, and in the full pool chosen (not drawn), with
+  // mistakes, for as many seeds as its questions and changed texts need.
+  for (const weather of pool.weather) {
+    const drawn = Array.from({ length: 999 }, (_, i) => i + 1).find((seed) => runWeather(pool, seed) === weather);
+    add(`weather-${weather.id}-seed-${drawn}`, drawn, `The whole route of release v2.0 played right in the weather that the seed draws: ${weather.label}.`, full(false), RELEASE, weather);
+    for (const seed of weatherSeeds(pool, weather)) {
+      add(`weather-${weather.id}-full-pool-seed-${seed}`, seed, `The whole route of the full pool with typical mistakes and wrong weather answers, in a chosen weather: ${weather.label}.`, full(true), null, weather);
+    }
+  }
   return out;
 }
 

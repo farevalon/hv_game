@@ -1,8 +1,9 @@
 # Weather in the game
 
-Proposal for T-432 to T-435. Facts and sources: [Safety basis, Weather and outdoor work](safety-basis.md#weather-and-outdoor-work).
+Design for T-432 to T-435. Facts and sources: [Safety basis, Weather and outdoor work](safety-basis.md#weather-and-outdoor-work).
 **Decided (maintainer, 2026-12-29): option B in two steps**, with the thunderstorm interruption and a vehicle at the gate as the safe place in step 2.
 The weather question counts like any other question; heavy rain, snow and the thunderstorm are drawn less often than the rest.
+**Built (T-433): the rules of step 1**, see *What is built*. No version shows a weather yet: that is T-434 (Godot) and T-435 (Unity).
 
 **In short:** normal weather, haze and heat can be shown at once, with hints. Rain and snow need one question at the
 stations they affect. **An active thunderstorm must not appear before the game can stop the work**, because the whole
@@ -21,7 +22,8 @@ route is outdoors and work stops as soon as thunder is heard.
 
 For every weather: lightning counts as a flash (at most 3 a second, one soft fade with "Reduce flashing") and must
 not look like the electrocution flash. Zone distances never change with the weather. Snow is a picture on the ground,
-never a higher floor: 0.23 m of trodden snow would already bring a raised hand into the live zone of the transformer terminals.
+never a higher floor. The transformer terminals (2.3 m) are only 0.05 m above a raised hand (2.25 m), so directly below them the hand is in the
+live zone (0.22 m) even on bare ground, and 0.05 m of trodden snow would lift it level with them. Under the stations' live parts (3.0 m) it would take 0.53 m.
 
 ## What would teach something wrong
 
@@ -49,45 +51,68 @@ open shelter is not a safe place.
 | E04 smoke from a panel | fits under the canopy | fits | as C11 | fits |
 
 "Fits" for the emergencies assumes the canopy keeps the controls dry. C12's texts name 20 °C ambient and fixed phase temperatures.
-They contradict snow and extreme heat, so C12 needs its own numbers there or a neutral wording.
+They contradict snow and extreme heat, so C12 has a neutral wording there (no ambient). E01 names heavy load as its reason, so it fits snow as it is.
 
-## Option A: looks and hints only
+## What is built (step 1, T-433)
 
-- The weather changes sky, light, ground and sound; the briefing and the task panel get one line of advice.
-- For the rows marked wrong, the shower or snowfall has **just stopped** when the player reaches the station: wet ground, dry equipment, cleared
-  place. The hint says why the work was allowed to wait.
-- Thunderstorm: only "the storm has passed, last thunder more than 30 minutes ago". No lightning, no thunder.
-- Cost: small, no change to rules, traces or scores. Weakness: the player reads the lesson but never decides, and the
-  thunderstorm the maintainer asked for is not really there.
+**Draw.** One weather per run, from the list `weather` in `cases/pool.yaml`, by whole-number weights: normal 4, haze 2, extreme heat 2, heavy
+rain 1, thunderstorm 1, snow 1 (of 11). It has its own stream (`seed ^ 0x9E3779B9`), so the cases and the emergency of a seed never change.
+Twins: `run_weather` (generator.py), `runWeather` (random.js), `Selection.RunWeather` (C#), checked with `tests/parity/seeds.json`. A given id replaces the
+draw; an unknown id is an error. `uv run hv-game cases --seed 8 --weather` (or `--weather snow`) shows it.
 
-## Option B: real rules
+**Switch.** The game gets the weather as its last, optional argument (`Game({..., weather})`, C# `weather:`). Without it, as in all browser versions,
+nothing changes: same texts, events, report and traces.
 
-One mechanism for all weather, as data in the pool:
+**One entry of the list:**
 
-1. **Weather question.** At a station marked wrong (and once per run in heat) a question comes first: may this work be
-   done now? The right answer is to wait or to change the method. Then the rain or snow stops at this station, and the case goes on
-   as today. A wrong answer costs points like any other question.
-2. **Thunderstorm as an interruption.** The run starts under a dark sky. Between two stations thunder is heard. The player stops, reports, and
-   goes to a safe place; the game jumps to "30 minutes after the last thunder"; checks and authorisation are repeated,
-   and the route continues on wet ground. Starting or continuing a step while the storm lasts is a violation with an explanation.
-    - The site needs a safe place: a closed metal van at the gate or a building with lightning protection. The kiosk does not count.
-    - The clocks stand still while waiting, so that nobody learns that waiting costs marks.
-    - The storm never starts on a ladder, during C10 or C11, or during an emergency: no source tells us how to weigh those.
-3. **Questions to write** (each right answer is in the safety basis): lightning seen while the line is earthed; rain has stopped but it thundered
-   10 minutes ago; shelter under the kiosk canopy; a tester marked "not in precipitation"; arc suit open because of the heat.
+```yaml
+- id: heavy_rain
+  label: "Heavy rain"
+  weight: 1
+  advice: "Heavy rain: check at every station whether the work and your tools allow it."
+  stop_text: "You wait until the rain has stopped. ..."   # the weather stops at this station; left out: it does not stop
+  questions_per_run: 1                                    # left out: at every listed station (used by extreme heat)
+  cases:                                                  # changes at single cases
+    C04: {advice: "..."}                                  # replaces the advice at this station
+    C12: {steps: {c12-scan: {done_text: "..."}}}          # texts that contradict the weather (question, done_text)
+  questions:
+    - cases: [C02, C09]
+      step: {type: choose, id: rain-hv-tools, text: "...", question: "...", options: [...], answer: 1, explanation: "..."}
+      sources: ["docs/safety-basis.md § ..."]
+```
 
-- Cost: a schema field, the rule in Python, JavaScript, C# and C++, new traces, the safe place in three engines.
+**In play.**
 
-## Recommendation
+1. When a station becomes the current one and its case is listed in `questions`, that question becomes its first step. It is an ordinary question: 15
+   points for a wrong answer, a line in the task panel, 35 s more on the route clock.
+2. After the answer, right or wrong, the player has waited: the event `weatherStopped` (route index) and the message `stop_text`. The case goes on as
+   always. `Game.weatherStopped` is true at this station only; at the next one it rains or snows again.
+3. `Game.weatherAdvice` is the line to show here and now; the task panel model has it with `id`, `label` and `stopped`. The report has the weather's id.
 
-**Option B, in two steps.**
+**Questions.** Heavy rain: C02, C03, C05, C07, C08, C09, C12. Snow: C02, C03, C05, C07, C08, C09. Extreme heat: once, at the first station played out of
+C02, C03, C04, C05, C07 and C09 (6 of the 792 possible routes of the full pool have none of them, so they have no question; release v2.0 always has one). C12 in snow has an advice line instead, because light, dry snow still allows a reading. Emergencies have no question.
 
-1. With the first weather release: normal, haze, heavy rain, extreme heat and snow, with the hints of option A and the
-   weather question (B.1). Until step 2, a drawn thunderstorm is shown as "has passed", without lightning or thunder.
-2. Then the thunderstorm interruption (B.2). Lightning and thunder are switched on only together with this rule.
+**Thunderstorm.** Drawn as "After a thunderstorm": no lightning, no thunder; the advice says why the work had to wait.
 
-The question is cheap and turns the weather into a lesson. The thunderstorm is the most important lesson of all, and the only one where looks alone
-would teach something deadly.
+**Assistant.** The headings of the weather sections in the safety basis name every case with such a question, so the assistant gets none of these excerpts while
+the station is played.
+
+**For the display (T-434, T-435).** Show `label` and `weatherAdvice`, let rain or snow stop on `weatherStopped` and return at the next station.
+C12's viewfinder writes "Background 20 °C": leave this line out in snow and extreme heat (no sourced value for those days).
+
+## Step 2: the thunderstorm interruption
+
+Not built. The run starts under a dark sky. Between two finished stations thunder is heard. The player stops, reports, and goes to a safe place; the game jumps to "30
+minutes after the last thunder"; checks and authorisation are repeated, and the route continues on wet ground. Starting or continuing a step while the
+storm lasts is a violation with an explanation.
+
+- The site needs a safe place: a closed metal vehicle at the gate. The kiosk does not count.
+- The clocks stand still while waiting, so that nobody learns that waiting costs marks.
+- The storm never starts on a ladder, during C10 or C11, or during an emergency: no source tells us how to weigh those.
+- It fits the rules of step 1: a new optional block in the entry `thunderstorm` (strict loaders: add it to every twin), and one place in the code, where the game
+  moves on after a finished station (`nextCase`). Until then a drawn thunderstorm stays "has passed".
+- Questions to write: lightning seen while the line is earthed; rain has stopped but it thundered 10 minutes ago; shelter under the kiosk canopy.
+- Lightning and thunder are switched on only together with this rule.
 
 ## Open
 

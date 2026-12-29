@@ -152,7 +152,10 @@ namespace HvGame.Rules
             return new TaskPanelModel(
                 game.Lives, Game.MaxLives, game.Score, game.RouteTime, game.RouteTimeTotal,
                 game.InEmergency ? game.EmergencyTime : (double?)null, game.InEmergency ? game.EmergencyTimeTotal : (double?)null,
-                game.Finished, route, current);
+                game.Finished, route, current,
+                game.Weather is { } weather
+                    ? new WeatherLine(weather.Id, weather.Label, game.WeatherAdvice, game.WeatherStopped)
+                    : null);
         }
     }
 
@@ -200,7 +203,8 @@ namespace HvGame.Rules
     public sealed class TaskPanelModel
     {
         internal TaskPanelModel(int lives, int maxLives, int score, double routeSeconds, double routeTotal,
-            double? emergencySeconds, double? emergencyTotal, bool finished, IReadOnlyList<RouteEntry> route, CurrentCase? current)
+            double? emergencySeconds, double? emergencyTotal, bool finished, IReadOnlyList<RouteEntry> route, CurrentCase? current,
+            WeatherLine? weather)
         {
             Lives = lives;
             MaxLives = maxLives;
@@ -212,6 +216,7 @@ namespace HvGame.Rules
             Finished = finished;
             Route = route;
             Current = current;
+            Weather = weather;
         }
 
         /// <summary>Lives left.</summary>
@@ -243,6 +248,33 @@ namespace HvGame.Rules
 
         /// <summary>The current case, or null when finished.</summary>
         public CurrentCase? Current { get; }
+
+        /// <summary>The run's weather with its advice for here and now, or null in a run without one.</summary>
+        public WeatherLine? Weather { get; }
+    }
+
+    /// <summary>The weather in the task panel.</summary>
+    public sealed class WeatherLine
+    {
+        internal WeatherLine(string id, string label, string advice, bool stopped)
+        {
+            Id = id;
+            Label = label;
+            Advice = advice;
+            Stopped = stopped;
+        }
+
+        /// <summary>Weather id.</summary>
+        public string Id { get; }
+
+        /// <summary>Label.</summary>
+        public string Label { get; }
+
+        /// <summary>One line of advice.</summary>
+        public string Advice { get; }
+
+        /// <summary>The rain or snow has stopped at this station.</summary>
+        public bool Stopped { get; }
     }
 
     /// <summary>A route entry of the task panel.</summary>

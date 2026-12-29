@@ -73,7 +73,8 @@ export function guideProgress(labels) {
  *  `options.guide` is off or the entry is hidden), title, voltage, emergency, status, points}],
  *  current: null | {title, voltage, emergency, briefing, stepIndex, steps: [{text, status}], needs: [{id, label}], hint}}.
  * The emergency's title stays hidden until it starts. Needs lists only the items the current step requires (for a use
- * step: its tool, then its other items) and the player has not equipped (never distractors).
+ * step: its tool, then its other items) and the player has not equipped (never distractors). A run with a weather also
+ * has `weather`: {id, label, advice (one line for here and now), stopped}.
  */
 export function taskPanelModel(game, position = null, { guide = false } = {}) {
   const voltages = game.pool.voltages;
@@ -129,6 +130,7 @@ export function taskPanelModel(game, position = null, { guide = false } = {}) {
     emergencySeconds: kase?.emergency ? game.emergencyTime : null,
     emergencyTotal: kase?.emergency ? game.emergencyTimeTotal : null,
     finished: game.finished,
+    ...(game.weather ? { weather: { id: game.weather.id, label: game.weather.label, advice: game.weatherAdvice, stopped: game.weatherStopped } } : {}),
     route,
     current,
   };

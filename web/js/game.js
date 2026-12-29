@@ -35,6 +35,19 @@ export function allowedSeconds(cases, base, perStep) {
   return base + perStep * cases.reduce((n, kase) => n + kase.steps.length, 0);
 }
 
+/** `kase` with the wording of single steps that fits `weather` (a kind of pool.weather); the same object without changes. */
+export function caseInWeather(kase, weather) {
+  const texts = weather?.cases[kase.id]?.steps ?? {};
+  if (!Object.keys(texts).length) return kase;
+  const changed = (step) => Object.fromEntries(Object.entries(texts[step.id] ?? {}).filter(([, text]) => text !== null));
+  return { ...kase, steps: kase.steps.map((step) => ({ ...step, ...changed(step) })) };
+}
+
+/** The question `weather` asks first at the station of `kase` (a choose step), or null. */
+export function weatherQuestion(kase, weather) {
+  return weather?.questions.find((q) => q.cases.includes(kase.id))?.step ?? null;
+}
+
 /** The point of a box closest to the raised hand of a person at (x, z) with the feet `elevation` m above the ground:
  * where the arc strikes from. */
 export function strikePoint(x, z, box, elevation = 0) {
@@ -52,17 +65,22 @@ export function strikePoint(x, z, box, elevation = 0) {
  * background: [{label, voltage, box}] (always live).
  * emergency / emergencyStation (optional): an emergency case and its station, inserted into the route after
  * EMERGENCY_AFTER stations with its own countdown. timing: pool.timing (route and emergency clocks).
+ * weather (optional): the run's kind of pool.weather (random.js runWeather). Only a version that can show it passes one;
+ * without it nothing in this file changes. See askAboutWeather.
  */
 export class Game {
-  constructor({ pool, cases, stations, background = [], seed, start, emergency = null, emergencyStation = null }) {
+  constructor({ pool, cases, stations, background = [], seed, start, emergency = null, emergencyStation = null, weather = null }) {
     this.pool = pool;
     this.items = Object.fromEntries(pool.items.map((item) => [item.id, item]));
     const timing = pool.timing ?? { route_base_s: 0, route_per_step_s: 0, emergency_base_s: 0, emergency_per_step_s: 0 };
-    this.routeTime = pool.timing ? allowedSeconds(cases, timing.route_base_s, timing.route_per_step_s) : Infinity;
+    this.weather = weather;
+    /** Weather questions of the whole run: each adds a step's time to the route clock. */
+    this.weatherQuestions = Math.min(cases.filter((kase) => weatherQuestion(kase, weather)).length, weather?.questions_per_run ?? Infinity);
+    this.routeTime = pool.timing ? allowedSeconds(cases, timing.route_base_s, timing.route_per_step_s) + timing.route_per_step_s * this.weatherQuestions : Infinity;
     this.routeTimeTotal = this.routeTime;
     this.emergencyTime = emergency ? allowedSeconds([emergency], timing.emergency_base_s, timing.emergency_per_step_s) : 0;
     this.emergencyTimeTotal = this.emergencyTime;
-    cases = [...cases];
+    cases = cases.map((kase) => caseInWeather(kase, weather));
     stations = [...stations];
     /** Index of the emergency in the route (`cases`/`stations`), or -1 without one. main.js orders its scene
      * stations by it, so effect indices match. */
@@ -112,7 +130,10 @@ export class Game {
     this.orderWarned = new Set(); // "case:step:target" keys already warned about once
     this.finished = false;
     this.paused = false;
+    this.weatherAsked = new Set(); // indices of the stations that got a weather question
+    this.weatherStoppedAt = new Set(); // indices of the stations where the rain or snow stopped after it
     this.listeners = {};
+    this.askAboutWeather();
   }
 
   on(event, fn) {
@@ -143,6 +164,39 @@ export class Game {
     if (this.arrived && this.station) return { ...this.station.approach };
     const previous = this.stations[this.caseIndex - 1];
     return previous ? { ...previous.approach } : { ...this.start };
+  }
+
+  // ---- weather -----------------------------------------------------------------------------------------------
+  /** Called when a station becomes the current one: if its work may not be done in this weather, the weather question
+   * becomes its first step (at most `questions_per_run` times in a run, at the first stations played). */
+  askAboutWeather() {
+    const kase = this.kase;
+    const question = kase && !kase.emergency ? weatherQuestion(kase, this.weather) : null;
+    if (!question || this.weatherAsked.size >= this.weatherQuestions) return;
+    this.weatherAsked.add(this.caseIndex);
+    this.cases[this.caseIndex] = { ...kase, steps: [question, ...kase.steps] };
+  }
+
+  /** True at a station where the rain or snow has stopped; at the next station it is back. */
+  get weatherStopped() {
+    return this.weatherStoppedAt.has(this.caseIndex);
+  }
+
+  /** The weather's line of advice here ("" without a weather): the message that it stopped, the current case's own
+   * line, or the one for the whole run. */
+  get weatherAdvice() {
+    if (!this.weather) return "";
+    if (this.weatherStopped) return this.weather.stop_text;
+    return this.weather.cases[this.kase?.id]?.advice ?? this.weather.advice;
+  }
+
+  /** The weather question is answered: the player waited, so the rain or snow stops here (emits "weatherStopped" with
+   * the station's index). Heat and haze do not stop. */
+  stopWeather() {
+    if (!this.weather.stop_text) return;
+    this.weatherStoppedAt.add(this.caseIndex);
+    this.emit("weatherStopped", this.caseIndex);
+    this.emit("say", this.weather.stop_text, "success", 6);
   }
 
   get step() {
@@ -999,6 +1053,7 @@ export class Game {
     } else {
       if (step.type === "equip") this.emit("say", "Equipment complete.", "success", 2);
       if (isolated) this.emit("say", isolated, "success", 4);
+      if (this.stepIndex === 0 && this.weatherAsked.has(this.caseIndex)) this.stopWeather();
     }
     this.emit("sound", "success");
     this.stepIndex += 1;
@@ -1020,6 +1075,8 @@ export class Game {
       this.emit("finished", this.report());
     } else if (this.kase.emergency) {
       this.emit("emergency", this.kase, this.emergencyTime);
+    } else {
+      this.askAboutWeather();
     }
   }
 
@@ -1035,6 +1092,7 @@ export class Game {
     const count = (kind) => this.results.reduce((n, r) => n + r.events.filter((e) => e.kind === kind).length, 0);
     return {
       seed: this.seed,
+      ...(this.weather ? { weather: this.weather.id } : {}),
       score: this.score,
       max,
       percent,

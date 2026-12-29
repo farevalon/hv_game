@@ -755,7 +755,9 @@ gloves for handling; safety footwear.
 
 ## Weather and outdoor work
 
-Basis for the weather of a run (T-432); the design is in [Weather](weather.md). Nothing of this section is in the pool yet.
+Basis for the weather of a run (T-432); the design is in [Weather](weather.md). The pool's `weather` holds the advice and the
+questions taken from it (T-433); no distance or limit of this section is a game value. A case id in a heading means that
+the section answers a weather question at that station.
 "Read" means we read the text of the source itself, "excerpt" means only a search extract. The FLIR, OSHA (letter and
 *Flash hazards*), DGUV-I 208-016 and Schneider pages were read through a tool that returns quotes and a summary of the
 page, not its full text.
@@ -765,7 +767,7 @@ contents (6.1.3 "Specific requirements according to weather conditions", B.3 "At
 text was not seen. DIN VDE 0105-100:2015-10 contains the same headings (6.1.3, B.3.1–B.3.6; text left out in the
 BG ETEM comparison we read).
 
-### General rule for bad weather
+### General rule for bad weather (C02, C03, C05, C07, C08, C09, C12)
 
 | Rule | Condition | Source | Confidence |
 |---|---|---|---|
@@ -807,7 +809,7 @@ BG ETEM comparison we read).
 - Indoors, weather may be ignored only if no overvoltage can come in from the connected outdoor installation
   (EN 50110-1:2013 6.3.7, live working). **High**
 
-### Heavy rain and snow: tools, ladders and visibility
+### Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)
 
 | Rule | Condition | Source | Confidence |
 |---|---|---|---|
@@ -826,8 +828,10 @@ BG ETEM comparison we read).
   guidance says gloves that got wet must be thoroughly dried (excerpt). **Low.** Nothing usable was found on
   insulating mats in rain; IEC 60832-1 and IEC 60855-1 gave no wet-use rule in the parts we could see.
 - **Snow on the ground takes away height.** Someone standing on it is higher, and so is the raised hand. With the
-  game's numbers: terminals at 2.7 m, hand at 2.25 m, DL 0.22 m, so trodden snow deeper than **0.23 m** would bring
-  the hand into the live working zone. **Medium** (our arithmetic). National deviations confirm the principle: Finland
+  game's numbers (hand at 2.25 m, DL 0.22 m): the transformer terminals at 2.3 m are only 0.05 m above the hand, so
+  directly below them it is inside the live working zone **without any snow**; 0.05 m of trodden snow already lifts it level with them.
+  Under the stations' live parts at 3.0 m the gap is 0.75 m, so trodden snow deeper than **0.53 m** would bring the hand into the live
+  working zone. **Medium** (our arithmetic). National deviations confirm the principle: Finland
   has fence height consider local snow, Norway counts at least 700 mm of snow for live parts above public areas
   (EN 61936-1:2010 preview, 7.2.6 and 7.7, read). The clause of the main text was not seen.
 - **Falling ice.** Plausible below conductors and portals, but no occupational source for substations was found. A
@@ -846,7 +850,7 @@ BG ETEM comparison we read).
 - Dry haze with every live part and sign still in view calls for no rule in the sources. **Medium** (absence of evidence)
 - Not confirmed: that heavy rain washes insulators clean and so makes a flashover less likely.
 
-### Extreme heat and arc-rated clothing
+### Extreme heat and arc-rated clothing (C02, C03, C04, C05, C07, C09)
 
 | Rule | Condition | Source | Confidence |
 |---|---|---|---|

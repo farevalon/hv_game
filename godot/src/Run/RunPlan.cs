@@ -75,7 +75,7 @@ namespace HvGame.Run
 
         /// <summary>The plan for <paramref name="cases"/> (route order) and <paramref name="emergency"/>.</summary>
         /// <exception cref="ArgumentException">More cases than the layout has slots.</exception>
-        public static RunPlan For(Pool pool, IReadOnlyList<Case> cases, Emergency? emergency, long seed)
+        public static RunPlan For(Pool pool, IReadOnlyList<Case> cases, Emergency? emergency, long seed, Weather? weather = null)
         {
             if (pool == null)
             {
@@ -93,7 +93,7 @@ namespace HvGame.Run
             var site = SitePlan.For(layout, slots);
             var data = plans.Select((plan, i) => DataOf(plan, slots[i])).ToList();
             var game = new RulesGame(pool, cases, data, seed, new FloorPoint(layout.Start.X, layout.Start.Z),
-                site.BackgroundLive(), emergency, emergency != null ? DataOf(kiosk, layout.EmergencySlot) : null);
+                site.BackgroundLive(), emergency, emergency != null ? DataOf(kiosk, layout.EmergencySlot) : null, weather);
             var route = new List<StationPlan?>(plans);
             if (emergency != null)
             {

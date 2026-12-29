@@ -27,6 +27,8 @@ namespace HvGame.Rules.Tests
             Assert.That(Selection.CasesPerRun, Is.EqualTo((int)Fixture["cases_per_run"]!));
             Assert.That(Selection.EmergencySalt, Is.EqualTo((uint)Fixture["emergency_salt"]!));
             Assert.That(Pool.Cases, Has.Count.EqualTo((int)Fixture["pool_size"]!));
+            Assert.That(Selection.WeatherSalt, Is.EqualTo((uint)Fixture["weather_salt"]!));
+            Assert.That(Pool.Weather.ToDictionary(w => w.Id, w => w.Weight), Is.EqualTo(Fixture["weather_weights"]!.ToObject<Dictionary<string, int>>()));
         }
 
         [TestCaseSource(nameof(MulberryRows))]
@@ -104,6 +106,36 @@ namespace HvGame.Rules.Tests
         {
             Assert.That(Assert.Throws<ArgumentOutOfRangeException>(() => Selection.SelectEmergency(0, 42))!.Message,
                 Does.Contain("empty"));
+        }
+
+        [Test]
+        public void TheWeatherOfASeed()
+        {
+            foreach (var row in Fixture["select_weather"]!)
+            {
+                Assert.That(Selection.SelectWeather(row["weights"]!.ToObject<int[]>()!, (long)row["seed"]!), Is.EqualTo((int)row["index"]!), row.ToString());
+            }
+            foreach (var row in Fixture["weathers"]!)
+            {
+                Assert.That(Selection.RunWeather(Pool, (long)row["seed"]!).Id, Is.EqualTo((string)row["weather"]!), row.ToString());
+            }
+            Assert.That(Fixture["weathers"]!.Select(r => (string)r["weather"]!).Distinct(), Is.EquivalentTo(Pool.Weather.Select(w => w.Id)));
+        }
+
+        [Test]
+        public void AChosenWeatherIsUsedAndAnUnknownOneThrows()
+        {
+            foreach (var weather in Pool.Weather)
+            {
+                Assert.That(Selection.RunWeather(Pool, 42, weather.Id).Id, Is.EqualTo(weather.Id));
+            }
+            foreach (var name in Fixture["unknown_weathers"]!.Values<string>())
+            {
+                var error = Assert.Throws<ArgumentException>(() => Selection.RunWeather(Pool, 42, name))!;
+                Assert.That(error.Message, Does.Contain("unknown weather").And.Contain("heavy_rain"));
+            }
+            Assert.Throws<ArgumentException>(() => Selection.SelectWeather(Array.Empty<int>(), 1));
+            Assert.Throws<ArgumentException>(() => Selection.SelectWeather(new[] { 1, 0 }, 1));
         }
 
         [Test]

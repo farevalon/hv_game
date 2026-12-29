@@ -12,10 +12,12 @@ import pytest
 from hv_game.cases.generator import (
     mulberry32,
     release_subset,
+    run_weather,
     select_cases,
     select_emergency,
     select_indices,
     select_run,
+    select_weather,
 )
 from hv_game.cases.schema import CASES_PER_RUN, POOL_SIZE
 
@@ -133,3 +135,45 @@ def test_without_release_the_run_is_unchanged(pool):
 def test_unknown_release(pool, name):
     with pytest.raises(ValueError, match="unknown release"):
         release_subset(pool, name)
+
+
+# The weather has a stream of its own: the runs above are the same with and without it.
+@pytest.mark.parametrize("row", SEEDS["select_weather"], ids=lambda r: f"{r['weights']}-{r['seed']}")
+def test_select_weather_fixture(row):
+    assert select_weather(row["weights"], row["seed"]) == row["index"]
+
+
+def test_known_weathers(pool):
+    assert SEEDS["weather_salt"] == 0x9E3779B9
+    assert SEEDS["weather_weights"] == {weather.id: weather.weight for weather in pool.weather}
+    for row in SEEDS["weathers"]:
+        assert run_weather(pool, row["seed"]).id == row["weather"]
+
+
+def test_the_weathers_are_drawn_by_weight_whatever_the_emergency(pool):
+    weights = [weather.weight for weather in pool.weather]
+    by_id = {weather.id: weather.weight for weather in pool.weather}
+    rare = max(by_id[i] for i in ("heavy_rain", "snow", "thunderstorm"))
+    assert rare < min(by_id[i] for i in ("normal", "haze", "extreme_heat"))
+    seeds = range(24000)
+    for emergency in range(4):
+        drawn = [select_weather(weights, seed) for seed in seeds if select_emergency(4, seed) == emergency]
+        for index, weight in enumerate(weights):
+            assert drawn.count(index) / len(drawn) == pytest.approx(weight / sum(weights), abs=0.02)
+
+
+def test_a_chosen_weather_replaces_the_draw(pool):
+    for weather in pool.weather:
+        assert run_weather(pool, 42, weather.id) == weather
+
+
+@pytest.mark.parametrize("name", SEEDS["unknown_weathers"])
+def test_unknown_weather(pool, name):
+    with pytest.raises(ValueError, match=r"unknown weather .*heavy_rain"):
+        run_weather(pool, 42, name)
+
+
+@pytest.mark.parametrize("weights", [[], [2, 0]])
+def test_bad_weights(weights):
+    with pytest.raises(ValueError, match="weather list"):
+        select_weather(weights, 1)

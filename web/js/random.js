@@ -66,6 +66,35 @@ export function selectRun(pool, seed, release = null, count = 5) {
   };
 }
 
+/** Index of the weather drawn for `seed` by whole-number `weights`, a stream of its own; mirrors select_weather in generator.py. */
+export function selectWeather(weights, seed) {
+  if (!weights.length || weights.some((w) => !(w >= 1))) throw new Error("the weather list is empty or has a weight below 1");
+  let rest = Math.floor(mulberry32((seed ^ 0x9e3779b9) >>> 0)() * weights.reduce((sum, w) => sum + w, 0));
+  let index = 0;
+  while (rest >= weights[index]) rest -= weights[index++];
+  return index;
+}
+
+/** Thrown for a weather id the pool does not define; `known` lists the defined ones. */
+export class UnknownWeatherError extends Error {
+  constructor(weather, known) {
+    super(`unknown weather "${weather}" (known: ${known.length ? known.join(", ") : "none"})`);
+    this.name = "UnknownWeatherError";
+    this.weather = weather;
+    this.known = known;
+  }
+}
+
+/** The weather of a run: the one `seed` draws (null/undefined), or the chosen id. An unknown id, "" included, throws
+ * UnknownWeatherError (never a fallback). Mirrors run_weather in generator.py. Only for versions that can show it. */
+export function runWeather(pool, seed, weather = null) {
+  const kinds = pool.weather ?? [];
+  if (weather === null || weather === undefined) return kinds[selectWeather(kinds.map((k) => k.weight), seed)];
+  const chosen = kinds.find((k) => k.id === weather);
+  if (!chosen) throw new UnknownWeatherError(weather, kinds.map((k) => k.id));
+  return chosen;
+}
+
 /** A new random seed (shown in the HUD so a run can be replayed). */
 export function newSeed() {
   return Math.floor(Math.random() * 1_000_000);

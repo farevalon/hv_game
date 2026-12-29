@@ -96,6 +96,201 @@ fire:
   heat_m: 0.7    # too close: a warning; from the second entry one penalty per station
   burn_m: 0.15   # in the flames: the clothes catch fire, one life lost
 
+# The weather of a run (docs/weather.md; facts: docs/safety-basis.md § Weather and outdoor work). One kind is drawn per
+# run from the seed by `weight`, or chosen, and only in game versions that can show it (generator.py run_weather).
+# `advice` is one line for the whole run, `cases.<id>.advice` replaces it at that station; neither may answer a
+# question. At a station listed in `questions` the question comes first; `stop_text`: afterwards the rain or snow
+# stops at this station. No distance changes with the weather.
+weather:
+  - id: normal
+    label: "Normal weather"
+    weight: 4
+    advice: "Dry and clear: no extra weather rules today."
+
+  - id: haze
+    label: "Haze"
+    weight: 2
+    advice: "Haze: work only where you can clearly see your team, every live part and every sign."
+    cases:
+      C12: {advice: "Haze: damp, dirty insulators can crackle too, so the noise proves nothing."}
+
+  - id: heavy_rain
+    label: "Heavy rain"
+    weight: 1
+    advice: "Heavy rain: check at every station whether the work and your tools allow it."
+    stop_text: "You wait until the rain has stopped. Tools and equipment are dry and checked, and the work is authorised again."
+    cases:
+      C04: {advice: "Heavy rain: a rain jacket worn over the arc-rated clothing must be arc-rated too."}
+      C06: {advice: "Heavy rain: keep the camera and the infrared window dry."}
+      C10: {advice: "Heavy rain: take extra care. A wet object does not insulate."}
+    questions:
+      - cases: [C02, C09]
+        step:
+          type: choose
+          id: rain-hv-tools
+          text: "Decide whether the heavy rain allows this work"
+          question: "It is raining heavily. Your voltage detector and earthing stick are marked \"not in precipitation\". May you start this work now?"
+          options:
+            - "Yes: the five safety rules protect you in any weather"
+            - "No: wait until the rain has stopped, then start with dry equipment"
+            - "Yes, if you wipe the stick dry before each use"
+          answer: 1
+          explanation: "Heavy rain restricts work on electrical installations, so do not start. Always obey the mark on the detector and the stick: without approval for precipitation they may not be used in rain."
+        sources: ["docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "EN 50110-1:2013 6.1.3", "DGUV-I 203-001, 203-002 (mark on the detector)"]
+      - cases: [C03, C05]
+        step:
+          type: choose
+          id: rain-live-terminals
+          text: "Decide whether the heavy rain allows this work"
+          question: "It is raining heavily, and here you would work next to open live parts. May you start now?"
+          options:
+            - "No: wait until the rain has stopped and the equipment is dry"
+            - "Yes: at low voltage the rain does not matter"
+            - "Yes, if you work quickly"
+          answer: 0
+          explanation: "Heavy rain restricts work on electrical installations at any voltage, because the weather reduces insulating properties. Wait, then check that the insulating parts are clean and intact before you start."
+        sources: ["docs/safety-basis.md § General rule for bad weather (C02, C03, C05, C07, C08, C09, C12)", "docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "EN 50110-1:2013 6.1.3, 6.3.7"]
+      - cases: [C07]
+        step:
+          type: choose
+          id: rain-five-rules
+          text: "Decide whether the heavy rain allows this work"
+          question: "It is raining heavily. The HV detector is marked \"not in precipitation\", and an insulating plate has to be placed too. What do you do?"
+          options:
+            - "Leave out the voltage test: the switch position shows that the bay is off"
+            - "Start now and do the voltage test when the rain stops"
+            - "Wait until the rain has stopped, then do all the steps in order"
+          answer: 2
+          explanation: "A detector marked \"not in precipitation\" may not be used in rain, and insulating plates are not placed in precipitation either. No safety rule may be left out or put off, so the whole job waits."
+        sources: ["docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "DGUV-I 203-001, 203-002 (mark on the detector)", "DEHN manual no. 1772, citing DIN VDE 0682-552 (insulating plates)", "EN 50110-1 6.2"]
+      - cases: [C08]
+        step:
+          type: choose
+          id: rain-lv-tester
+          text: "Decide whether the heavy rain allows this test"
+          question: "It is raining heavily. May you use the two-pole voltage tester here now?"
+          options:
+            - "Yes: it is approved up to 1000 V, in any weather"
+            - "No: wait until the rain has stopped"
+            - "Yes, if you hold it so that no water runs into the display"
+          answer: 1
+          explanation: "Two-pole testers are made for dry and humid conditions, indoors and outdoors, but not for use in rain (IEC 61243-3)."
+        sources: ["docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "IEC 61243-3:2014, scope"]
+      - cases: [C12]
+        step:
+          type: choose
+          id: rain-thermography
+          text: "Decide whether the heavy rain allows a thermographic reading"
+          question: "It is raining heavily. Can you rely on a thermographic reading now?"
+          options:
+            - "Yes: an infrared camera sees through the rain"
+            - "Yes, if you add a few kelvin to every reading"
+            - "No: wait until the rain has stopped"
+          answer: 2
+          explanation: "Heavy rain is opaque to infrared: the camera reads the drops, and the rain cools the parts as well. A cool reading in rain is not an all-clear."
+        sources: ["docs/safety-basis.md § Weather and thermography (C06, C12)", "FLIR i5 manual 17.6.2"]
+
+  # Shown as "has passed" until the game can stop the work (docs/weather.md, step 2): never lightning or thunder.
+  - id: thunderstorm
+    label: "After a thunderstorm"
+    weight: 1
+    advice: "The thunderstorm has passed. All work outdoors had to wait until 30 minutes after the last thunder: until then the danger stays high."
+
+  - id: extreme_heat
+    label: "Extreme heat"
+    weight: 2
+    advice: "Extreme heat: drink enough, plan extra breaks and watch each other for signs of heat illness."
+    questions_per_run: 1
+    cases:
+      C06: {advice: "Extreme heat: sun on the panel heats parts and causes reflections in the thermal image."}
+      C12:
+        advice: "Extreme heat: sun heats parts and causes reflections, so compare the phases in the same light."
+        steps:   # the pool's reading names 20 °C ambient; no measured value for a hot day is in the safety basis
+          c12-scan: {done_text: "Reading saved: L2 front terminal joint 95 °C, L1 28 °C, L3 29 °C, load 60 %."}
+          c12-class: {question: "L2 95 °C, the same joint on L1 28 °C and on L3 29 °C, load 60 %. How severe is it (NETA)?"}
+    questions:
+      - cases: [C02, C03, C04, C05, C07, C09]
+        step:
+          type: choose
+          id: heat-ppe
+          text: "Decide how to work in the extreme heat"
+          question: "It is extremely hot and you sweat in your protective equipment. May you make it lighter for this work?"
+          options:
+            - "Yes: open the jacket and roll up the sleeves, but keep the helmet on"
+            - "Yes: take off the face shield, because it gets hot and can fog"
+            - "No: keep everything on and closed in the danger zone, and cool down in the shade outside it"
+          answer: 2
+          explanation: "Arc-rated clothing protects only when it covers the body and is closed. Heat is a danger of its own: move the work to a cooler hour if you can. Otherwise finish or make the place safe, leave the zone, then open the clothing and cool down in the shade."
+        sources: ["docs/safety-basis.md § Extreme heat and arc-rated clothing (C02, C03, C04, C05, C07, C09)", "NFPA 70E:2024 130.7(C)", "OSHA letter of 2010-05-18", "DGUV FBVW-506 (2026) Table 1"]
+
+  - id: snow
+    label: "Snow"
+    weight: 1
+    advice: "Snow: check at every station whether the work and your tools allow it. Use the cleared paths."
+    stop_text: "You wait until it has stopped snowing. Ground, tools and equipment are cleared, dry and checked, and the work is authorised again."
+    cases:
+      C04: {advice: "Snow: warm clothing worn over the arc-rated clothing must be arc-rated too."}
+      C06: {advice: "Snow: keep the camera and the infrared window dry."}
+      C10: {advice: "Snow: take extra care. A wet object does not insulate."}
+      C12:
+        advice: "Light, dry snow: a thermographic reading is still possible. In heavy snow it is not reliable."
+        steps:
+          c12-scan: {done_text: "Reading saved: L2 front terminal joint 95 °C, L1 28 °C, L3 29 °C, load 60 %."}
+          c12-class: {question: "L2 95 °C, the same joint on L1 28 °C and on L3 29 °C, load 60 %. How severe is it (NETA)?"}
+    questions:
+      - cases: [C02, C09]
+        step:
+          type: choose
+          id: snow-ladder
+          text: "Decide whether the snow allows this work"
+          question: "It is snowing, and this work needs a ladder. May you start now?"
+          options:
+            - "No: wait until it has stopped and the ladder and the ground are free of snow"
+            - "Yes, if a colleague holds the ladder"
+            - "Yes, if you clear the snow off the steps first"
+          answer: 0
+          explanation: "A ladder is not used in weather that adds a danger, such as ice or slippery snow, nor with snow or dirt on it. Clearing the steps alone is not enough while it snows."
+        sources: ["docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "DGUV-I 208-016 5.2"]
+      - cases: [C03, C05]
+        step:
+          type: choose
+          id: snow-live-terminals
+          text: "Decide whether the snow allows this work"
+          question: "It is snowing, and here you would work next to open live parts. May you start now?"
+          options:
+            - "Yes: only rain is a problem, not snow"
+            - "No: wait until it has stopped and the equipment is dry"
+            - "Yes, if you brush the snow off from time to time"
+          answer: 1
+          explanation: "Snow is precipitation like rain. The weather reduces insulating properties, so work next to live parts waits. Before you start, check that the insulating parts are clean and intact."
+        sources: ["docs/safety-basis.md § General rule for bad weather (C02, C03, C05, C07, C08, C09, C12)", "docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "EN 50110-1:2013 6.1.3, 6.3.7, B.3.1"]
+      - cases: [C07]
+        step:
+          type: choose
+          id: snow-five-rules
+          text: "Decide whether the snow allows this work"
+          question: "It is snowing. The HV detector is marked \"not in precipitation\". Does that matter now?"
+          options:
+            - "No: the mark means rain only"
+            - "No, if you shake the snow off before each test"
+            - "Yes: wait until it has stopped snowing"
+          answer: 2
+          explanation: "Precipitation means rain, snow, hail, drizzle and hoarfrost. A detector with this mark may not be used in any of them, and without the voltage test the work may not start."
+        sources: ["docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "EN 50110-1:2013 B.3.1", "DGUV-I 203-001, 203-002 (mark on the detector)"]
+      - cases: [C08]
+        step:
+          type: choose
+          id: snow-lv-tester
+          text: "Decide whether the snow allows this test"
+          question: "It is snowing. May you use the two-pole voltage tester here now?"
+          options:
+            - "Yes: snow is dry, so the tester stays dry"
+            - "No: wait until it has stopped snowing"
+            - "Yes, if you wear insulating gloves"
+          answer: 1
+          explanation: "Two-pole testers are made for dry and humid conditions, not for rain (IEC 61243-3). Snow is precipitation too and melts on the tester, so wait."
+        sources: ["docs/safety-basis.md § Heavy rain and snow: tools, ladders and visibility (C02, C03, C05, C07, C08, C09, C12)", "IEC 61243-3:2014, scope", "EN 50110-1:2013 B.3.1"]
+
 # Release subsets: a game version can play part of the pool. The seeded draw then runs on the listed ids in their
 # listed order (src/hv_game/cases/generator.py release_subset; web/js/random.js). v2.0 = first Unity release.
 releases:

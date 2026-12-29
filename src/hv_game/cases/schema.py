@@ -295,6 +295,52 @@ class Emergency(Case):
     effect: EmergencyEffect | None = Field(default=None, description="Scene effect played while it runs.")
 
 
+class WeatherStepTexts(_Model):
+    """Texts of one step that contradict the weather, in a wording that fits it."""
+
+    question: str | None = Field(default=None, description="Replaces the question of a choose step.")
+    done_text: str | None = Field(default=None, description="Replaces the done_text of an interact or use step.")
+
+    @model_validator(mode="after")
+    def _something(self) -> WeatherStepTexts:
+        if self.question is None and self.done_text is None:
+            raise ValueError("weather step texts: give question or done_text")
+        return self
+
+
+class WeatherCase(_Model):
+    """What a weather changes at one case: its own line of advice and the wording of single steps."""
+
+    advice: str | None = Field(default=None, description="Shown at this station instead of the weather's advice.")
+    steps: dict[str, WeatherStepTexts] = Field(default_factory=dict, description="Changed texts by step id.")
+
+
+class WeatherQuestion(_Model):
+    """The question that comes first at a station whose work this weather affects: may it be done now?"""
+
+    cases: list[str] = Field(min_length=1, description="Case ids whose station asks it.")
+    step: ChooseStep
+    sources: list[str] = Field(min_length=1, description="Sections of docs/safety-basis.md, then the rules they quote.")
+
+
+class Weather(_Model):
+    """One weather a run can have; ``generator.run_weather`` draws it from the seed by ``weight``."""
+
+    id: str
+    label: str
+    weight: int = Field(ge=1, description="Share of the draw: weight / sum of all weights.")
+    advice: str = Field(description="One line of advice for the whole run; it must not answer a question.")
+    stop_text: str | None = Field(
+        default=None,
+        description="Set if the weather stops at a station once its question is answered: the message shown then.",
+    )
+    questions_per_run: int | None = Field(
+        default=None, ge=1, description="At most this many weather questions in a run; null = at every listed station."
+    )
+    cases: dict[str, WeatherCase] = Field(default_factory=dict, description="Changes by case id.")
+    questions: list[WeatherQuestion] = Field(default_factory=list)
+
+
 class Release(_Model):
     """A named subset of the pool that one game version plays (e.g. ``v2.0`` for the first Unity release).
 
@@ -323,6 +369,9 @@ class Pool(_Model):
     emergencies: list[Emergency] = Field(min_length=1)
     thermography: Thermography | None = Field(default=None, description="Severity criteria for thermal readings.")
     fire: FireLimits | None = Field(default=None, description="Heat of an open fire (needed by station fire_cabinet).")
+    weather: list[Weather] = Field(
+        default_factory=list, description="The kinds of weather, in the order the draw indexes them (optional)."
+    )
     releases: dict[str, Release] = Field(
         default_factory=dict, description="Named subsets of cases and emergencies per game version (optional)."
     )
@@ -365,6 +414,7 @@ class Pool(_Model):
                     _safe(where, [step.tool, *step.requires], unsafe_items)
                     if step.tool not in tool_items:
                         raise ValueError(f"{where}: {step.tool!r} is not a tool (kind: tool)")
+        _weather(self)
         case_ids = {case.id for case in self.cases}
         emergency_ids = {emergency.id for emergency in self.emergencies}
         for name, release in self.releases.items():
@@ -376,6 +426,31 @@ class Pool(_Model):
                 if unknown:
                     raise ValueError(f"release {name}: unknown {what} ids {', '.join(unknown)}")
         return self
+
+
+def _weather(pool: Pool) -> None:
+    # Every case and step a weather names exists, and a case gets at most one question per weather.
+    cases = {case.id: case for case in pool.cases}
+    taken = {step.id for case in [*pool.cases, *pool.emergencies] for step in case.steps}
+    _unique("weather", [weather.id for weather in pool.weather])
+    _unique("weather question", [question.step.id for weather in pool.weather for question in weather.questions])
+    for weather in pool.weather:
+        asked = [case_id for question in weather.questions for case_id in question.cases]
+        unknown = sorted({*asked, *weather.cases} - set(cases))
+        if unknown:
+            raise ValueError(f"weather {weather.id}: unknown case ids {', '.join(unknown)}")
+        _unique(f"weather {weather.id} question case", asked)
+        reused = sorted({question.step.id for question in weather.questions} & taken)
+        if reused:
+            raise ValueError(f"weather {weather.id}: a case already has the step ids {', '.join(reused)}")
+        for case_id, change in weather.cases.items():
+            steps = {step.id: step for step in cases[case_id].steps}
+            for step_id, texts in change.steps.items():
+                if step_id not in steps:
+                    raise ValueError(f"weather {weather.id}: case {case_id} has no step {step_id!r}")
+                for field in ("question", "done_text"):
+                    if getattr(texts, field) is not None and not hasattr(steps[step_id], field):
+                        raise ValueError(f"weather {weather.id}: step {step_id} has no {field}")
 
 
 def _climbs(case: Case) -> None:

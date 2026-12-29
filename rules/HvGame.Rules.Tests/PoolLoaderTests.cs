@@ -70,6 +70,26 @@ namespace HvGame.Rules.Tests
         }
 
         [Test]
+        public void ReadsTheWeatherAndRejectsUnknownFieldsInIt()
+        {
+            var raw = Raw();
+            Assert.That(Pool.Weather.Select(w => w.Id), Is.EqualTo(raw["weather"]!.Select(w => (string?)w["id"])));
+            var rain = Pool.Weather.Single(w => w.Id == "heavy_rain");
+            var json = raw["weather"]!.Single(w => (string?)w["id"] == "heavy_rain");
+            Assert.That(rain.StopText, Is.EqualTo((string?)json["stop_text"]));
+            Assert.That(rain.Questions.Select(q => q.Step.Explanation), Is.EqualTo(json["questions"]!.Select(q => (string?)q["step"]!["explanation"])));
+            Assert.That(Pool.Weather.Single(w => w.Id == "extreme_heat").QuestionsPerRun, Is.EqualTo(1));
+            foreach (var path in new[] { "weather[2]", "weather[2].cases.C04", "weather[2].questions[0]", "weather[2].questions[0].step" })
+            {
+                var bad = Raw();
+                ((JObject)bad.SelectToken(path)!)["wind_ms"] = 3;
+                Assert.That(Fails(bad).Message, Does.Contain("wind_ms"), path);
+            }
+            raw.Remove("weather");
+            Assert.That(PoolLoader.Load(raw.ToString()).Weather, Is.Empty);
+        }
+
+        [Test]
         public void ReleasesAreOptional()
         {
             var raw = JObject.Parse(File.ReadAllText(RepoData.CasesJson));

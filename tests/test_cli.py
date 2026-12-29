@@ -379,3 +379,15 @@ def test_health_json_prefers_the_log_over_the_built_in_monitor(handler_class, tm
 def test_health_json_answers_only_to_localhost():
     status, _, _ = _get(entry.KanbanHandler, "/kanban/health.json", headers={"Host": "evil.example"})
     assert status == 403
+
+
+def test_cases_with_weather(capsys):
+    assert cli.main(["cases", "--seed", "8", "--weather"]) == 0
+    drawn = capsys.readouterr().out.splitlines()
+    assert drawn[-1] == "Weather: heavy_rain, Heavy rain (question at: C02, C08, C09)"
+    assert cli.main(["cases", "--seed", "8"]) == 0
+    assert capsys.readouterr().out.splitlines() == drawn[:-1]
+    assert cli.main(["cases", "--seed", "8", "--weather", "extreme_heat"]) == 0
+    assert capsys.readouterr().out.splitlines()[-1].endswith("(question at: C02)")
+    assert cli.main(["cases", "--seed", "8", "--weather", "hail"]) == 1
+    assert "unknown weather 'hail'" in capsys.readouterr().err

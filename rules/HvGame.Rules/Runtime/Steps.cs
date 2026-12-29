@@ -18,6 +18,18 @@ namespace HvGame.Rules
 
         /// <summary>Task text shown in the task panel.</summary>
         [Preserve, JsonProperty("text", Required = Required.Always)] public string Text { get; private set; } = "";
+
+        /// <summary>A copy with another question or done text (null keeps it), for a run with a weather. A text the step
+        /// type does not have is ignored; the schema rejects it.</summary>
+        internal Step WithTexts(string? question, string? doneText)
+        {
+            var copy = (Step)MemberwiseClone();
+            copy.SetTexts(question, doneText);
+            return copy;
+        }
+
+        /// <summary>Replaces the texts this step type has, where given.</summary>
+        private protected virtual void SetTexts(string? question, string? doneText) { }
     }
 
     /// <summary>The player must have these items equipped.</summary>
@@ -43,6 +55,8 @@ namespace HvGame.Rules
 
         /// <summary>Explanation shown afterwards.</summary>
         [Preserve, JsonProperty("explanation", Required = Required.Always)] public string Explanation { get; private set; } = "";
+
+        private protected override void SetTexts(string? question, string? doneText) => Question = question ?? Question;
     }
 
     /// <summary>Press E at a part of the station from within a distance window, holding the needed items.</summary>
@@ -66,6 +80,8 @@ namespace HvGame.Rules
 
         /// <summary>Climb step: feet height on the station's ladder (0 = back on the ground), or null.</summary>
         [Preserve, JsonProperty("climb_to_m")] public double? ClimbToM { get; private set; }
+
+        private protected override void SetTexts(string? question, string? doneText) => DoneText = doneText ?? DoneText;
     }
 
     /// <summary>Hold <see cref="Tool"/> and press X at a part of the station from within a distance window.</summary>
@@ -92,5 +108,7 @@ namespace HvGame.Rules
 
         /// <summary>The tool works only with the player outside every vicinity zone.</summary>
         [Preserve, JsonProperty("outside_zones", Required = Required.DisallowNull)] public bool OutsideZones { get; private set; }
+
+        private protected override void SetTexts(string? question, string? doneText) => DoneText = doneText ?? DoneText;
     }
 }
