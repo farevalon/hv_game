@@ -372,5 +372,31 @@ namespace HvGame.RuntimeTests
                 AssertThat(kiosk.LampLit).IsTrue(); // steady
             }
         }
+
+        /// <summary>T-428: the lamp stands still while the red flash of a violation shows, or both together flash too often.</summary>
+        [TestCase]
+        public async Task TheAlarmLampWaitsForTheViolationFlash()
+        {
+            var main = AutoFree(await RuntimeWorld.LoadMain())!;
+            var world = await Playing(main);
+            var (game, mover, kiosk) = (world.Run.Game, world.Actions.Mover, world.Effects.Kiosk!);
+            game.CaseIndex = game.EmergencyIndex - 1;
+            game.NextCase();
+            AssertThat(kiosk.Alarm).IsTrue();
+            AssertThat(await RuntimeWorld.Until(() => kiosk.LampLit)).IsTrue();
+            AssertThat(await RuntimeWorld.Until(() => !kiosk.LampLit)).IsTrue(); // the worst moment: it just went dark
+            (mover.X, mover.Z) = (0, -0.9); // behind the central transformer without PPE, outside its live working zone
+            AssertThat(await RuntimeWorld.Until(() => main.Ui.Flash.Violation > 0)).IsTrue();
+            var lit = kiosk.LampLit;
+            var seen = 0;
+            while (main.Ui.Flash.Violation > 0)
+            {
+                AssertThat(kiosk.LampLit).IsEqual(lit);
+                seen++;
+                await RuntimeWorld.Frames(1);
+            }
+            AssertThat(seen).IsGreater(3);
+            AssertThat(await RuntimeWorld.Until(() => kiosk.LampLit != lit)).IsTrue(); // and goes on
+        }
     }
 }
