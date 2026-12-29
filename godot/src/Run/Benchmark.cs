@@ -234,6 +234,7 @@ namespace HvGame.Run
             }
             _world.Rig.Visible = true;
             _world.Surroundings.Visible = true;
+            _world.Volcano.Visible = true;
             if (_world.Storm is { } storm)
             {
                 (storm.Sky.Visible, storm.Van.Visible) = (true, true);
