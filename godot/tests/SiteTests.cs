@@ -1,8 +1,10 @@
 #nullable enable
 
 using System.Numerics;
+using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Rules.Tests;
+using HvGame.Run;
 using HvGame.Stations;
 using HvGame.World;
 using Newtonsoft.Json.Linq;
@@ -13,7 +15,7 @@ namespace HvGame.GodotTests
     /// <summary>
     /// T-294: the site plan from the pool layout. Its background live parts equal what /play/ hands to game.js (the
     /// traces' <c>background</c>), the fence closes the section except the gate at the start, the route runs from
-    /// the start to each approach and back, and the documented exception (bushings at 2.7 m) is the only low live part.
+    /// the start to each approach and back, and the documented exception (bushings at 2.3 m) is the only low live part.
     /// </summary>
     public class SiteTests
     {
@@ -120,39 +122,69 @@ namespace HvGame.GodotTests
             }
             foreach (var t in live.Where(p => p.Label == "transformer bushing"))
             {
-                Assert.That(t.Box.Min.Y, Is.EqualTo(2.7).Within(1e-9), "documented exception: terminals at 2.7 m");
+                Assert.That(t.Box.Min.Y, Is.EqualTo(2.3).Within(1e-9), "documented exception: terminals at 2.3 m");
             }
         }
 
-        /// <summary>T-397: a person (body radius 0.25 m, raised hand at 2.25 m) can stand anywhere around the tank; behind it the warning without PPE stays.</summary>
+        /// <summary>
+        /// T-430: a run of the game walks to the unfenced transformer. Directly behind the tank coming too close electrocutes
+        /// without a touch, after the warning; in front of it, up to the tank, it does not.
+        /// </summary>
         [Test]
-        public void NobodyOnTheGroundReachesTheTransformersLiveWorkingZone()
+        public void BehindTheTransformerComingTooCloseElectrocutesAndInFrontItDoesNot([Range(-0.9, 0.91, 0.15)] double x)
         {
-            var plan = SitePlan.For(Layout, Layout.Slots);
-            var (live, solid) = (plan.BackgroundLive(), plan.Obstacles().ToList());
-            var hv = TestRuns.Pool.Voltages["hv24"];
-            var (places, behind) = (0, 0);
-            for (var i = -100; i <= 100; i++)
+            foreach (var behind in new[] { true, false })
             {
-                for (var k = -80; k <= 100; k++)
+                var plan = RunPlan.ForSeed(TestRuns.Pool, 42, "v2.0");
+                var (game, events) = (plan.Game, new List<string>());
+                ElectrocutionInfo? info = null;
+                game.Emitted += e =>
                 {
-                    var (x, z) = (i / 25.0, k / 25.0);
-                    if (solid.Any(b => Math.Sqrt(Math.Pow(x - Math.Clamp(x, b.Min.X, b.Max.X), 2) + Math.Pow(z - Math.Clamp(z, b.Min.Z, b.Max.Z), 2)) < 0.25))
-                    {
-                        continue;
-                    }
-                    places++;
-                    var distance = live.Min(p => Zones.DistanceToBox(x, z, (p.Box.Min.X, p.Box.Min.Y, p.Box.Min.Z), (p.Box.Max.X, p.Box.Max.Y, p.Box.Max.Z)));
-                    Assert.That(Zones.Classify(distance, hv), Is.Not.EqualTo(Zone.Live), $"({x}, {z})");
-                    if (Math.Abs(x) <= 1 && z is < -0.3 and > -1)
-                    {
-                        behind++;
-                        Assert.That(Zones.Judge(distance, hv, Array.Empty<string>()), Is.EqualTo(Verdict.ViolationNoPpe), $"({x}, {z})");
-                        Assert.That(Zones.Judge(distance, hv, hv.RequiredPpe), Is.EqualTo(Verdict.Warning), $"({x}, {z}) with the PPE");
-                    }
+                    events.Add(e.Name);
+                    info ??= e.Name == "electrocuted" ? (ElectrocutionInfo)e.Args[0]! : null;
+                };
+                var mover = new FootprintMover(plan.Site.Half - 0.3) { Obstacles = plan.Site.Obstacles().ToList(), X = behind ? 3.6 : x, Z = behind ? -0.8 : 3.4 };
+                while (behind && mover.X > x) // from the side, between the tank and the portal
+                {
+                    mover.Move(-0.01, 0);
+                    game.Update(0.02, mover.X, mover.Z, mover.Bumped);
+                }
+                for (var i = 0; i < 300 && !game.Dying; i++)
+                {
+                    mover.Move(0, behind ? 0.01 : -0.01);
+                    game.Update(0.02, mover.X, mover.Z, mover.Bumped);
+                }
+                Assert.That(events, Does.Contain("vicinity"), "the warning");
+                Assert.That(game.Dying, Is.EqualTo(behind));
+                if (behind)
+                {
+                    Assert.That(events.IndexOf("vicinity"), Is.LessThan(events.IndexOf("electrocuted")));
+                    Assert.That(mover.Bumped, Is.False, "nothing was touched");
+                    Assert.That(mover.Z, Is.InRange(-0.55, -0.4));
+                    Assert.That(info!.Text, Does.StartWith("you came within 0.22 m of the").And.EndWith("A flashover needs no contact."));
+                }
+                else
+                {
+                    Assert.That(mover.Z, Is.EqualTo(1.55).Within(0.02), "walked up to the tank");
                 }
             }
-            Assert.That((places > 10000, behind > 100), Is.EqualTo((true, true)));
+        }
+
+        [Test]
+        public void TheRouteAndEveryApproachAreOutsideTheTransformersZones()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            var points = SitePlan.RoutePoints(Layout, Layout.Slots.Append(Layout.EmergencySlot));
+            foreach (var (a, b) in points.Zip(points.Skip(1)))
+            {
+                for (var t = 0.0; t <= 1; t += 0.02)
+                {
+                    var (x, z) = (a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t);
+                    var distance = plan.BackgroundLive().Min(p =>
+                        Zones.DistanceToBox(x, z, (p.Box.Min.X, p.Box.Min.Y, p.Box.Min.Z), (p.Box.Max.X, p.Box.Max.Y, p.Box.Max.Z)));
+                    Assert.That(distance, Is.GreaterThan(TestRuns.Pool.Voltages["hv24"].DvM), $"{x:0.00}, {z:0.00}");
+                }
+            }
         }
 
         /// <summary>T-403: fence, gate, signs, transformer, portal, their cables and the tank's details all reach the ground through what they touch.</summary>

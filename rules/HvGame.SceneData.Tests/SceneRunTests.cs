@@ -160,6 +160,57 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>
+        /// T-430: the player walks to the unfenced transformer. Directly behind the tank coming too close electrocutes before
+        /// anything is touched; in front the tank stops the player and nothing happens.
+        /// </summary>
+        [Test]
+        public void BehindTheTransformerComingTooCloseElectrocutesAndInFrontItDoesNot([Range(-0.9, 0.91, 0.15)] double x)
+        {
+            foreach (var behind in new[] { true, false })
+            {
+                var plan = PlanOf(Five(0), null);
+                var warned = false;
+                plan.Game.Emitted += e => warned |= e.Name == "vicinity";
+                var player = new ScenePlayer(plan, new BodyRay(plan).Cast) { MayBeStruck = behind };
+                player.Place(behind ? 3.6 : x, behind ? -0.8 : 3.4);
+                if (behind)
+                {
+                    player.WalkTowards(x, -0.8, 4); // from the side, between the tank and the portal
+                    Assert.That(player.Struck, Is.Null, $"at ({player.X}, {player.Z})");
+                }
+                player.WalkTowards(player.X, 0.6, 3);
+                Assert.That(warned, "the warning");
+                Assert.That(player.Struck != null, Is.EqualTo(behind));
+                Assert.That(player.Bumped, Is.EqualTo(!behind), "only the front of the tank is touched");
+                Assert.That(player.Z, behind ? Is.InRange(-0.55, -0.4) : Is.EqualTo(1.55).Within(0.01));
+                if (behind)
+                {
+                    Assert.That(player.Struck!.Text, Does.StartWith("you came within 0.22 m of the").And.EndWith("A flashover needs no contact."));
+                }
+            }
+        }
+
+        [Test]
+        public void TheWayToEveryStationIsOutsideTheTransformersZones()
+        {
+            var background = new SiteScene(Scene).BackgroundLive();
+            var gate = new FloorPoint(GamePool.Layout.Start.X, GamePool.Layout.Start.Z);
+            foreach (var start in Enumerable.Range(0, 12))
+            {
+                var game = PlanOf(Five(start), null).Game;
+                var points = game.Stations.Select(s => s.Approach).Prepend(gate).Append(gate).ToList();
+                foreach (var (a, b) in points.Zip(points.Skip(1)))
+                {
+                    for (var t = 0.0; t <= 1; t += 0.02)
+                    {
+                        var (x, z) = (a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t);
+                        Assert.That(background.Min(p => game.DistanceTo(x, z, p)), Is.GreaterThan(GamePool.Voltages["hv24"].DvM), $"{x:0.00}, {z:0.00}");
+                    }
+                }
+            }
+        }
+
         /// <summary>The bodies of the site and of every station are obstacles of the run.</summary>
         [TestCaseSource(nameof(Starts))]
         public void ThePlayerCannotWalkThroughTheEquipment(int start)

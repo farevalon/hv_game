@@ -309,9 +309,9 @@ The whole section is a **closed electrical operating area**: a 2.0 m chain-link 
 signs ("Danger: high voltage", "Authorised (skilled) persons only") surrounds it, and the route starts just inside its
 gate, which stays closed and locked behind you. The fence keeps you inside; it is the only fence. The case *Access to a closed electrical operating area* asks
 who may enter the area, why its gate stays locked, and what protects you at its unfenced transformer bay. Inside it there are **no guards** to pull
-you back, and the central transformer is not fenced. The live terminals of its bushings are at 2.7 m. You can walk
-behind the tank without being electrocuted, but there you are in their vicinity zone and need the full 24 kV PPE. Pressing `E` on a terminal
-still counts as touching it, as at every live part. You have **3 lives**, shown as hearts in the task panel. You are **electrocuted** (−1 life and the 40-point
+you back, and the central transformer is not fenced. The live terminals of its bushings are at 2.3 m, above the rear edge of the tank. This is
+deliberate: it shows that at 24 kV coming too close is enough. In front of the tank you are not electrocuted. Near its back you are in the vicinity zone and
+need the full 24 kV PPE. Directly behind it, within about 0.2 m of the tank, you are electrocuted without touching anything, with or without PPE. You have **3 lives**, shown as hearts in the task panel. You are **electrocuted** (−1 life and the 40-point
 penalty below) when you:
 
 - enter the live working zone of a 24 kV part (0.22 m or closer, measured from your body and your raised hand);
@@ -694,7 +694,8 @@ The emergency countdown ran out: the substation tripped (outage). The emergency 
 and the route continues.
 
 **I was electrocuted without touching anything.**
-You came too close to a live part, often one overhead: distances are also measured from your raised hand. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
+You came too close to a live part, often one overhead: distances are also measured from your raised hand. Directly behind
+the central transformer this means its terminals. At 24 kV a flashover needs no contact: 0.22 m is enough. Watch the meter
 colour and keep it green or, with full PPE, amber.
 
 **I was electrocuted when I walked up to a panel.**
