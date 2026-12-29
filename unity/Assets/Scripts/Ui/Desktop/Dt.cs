@@ -164,9 +164,9 @@ namespace HvGame.Game
             Text(HowToPlay.ZonesHeading, Small).In(legend);
             foreach (var zone in HowToPlay.Zones)
             {
-                var row = Box("dt-row").In(legend);
+                var row = Box("dt-row dt-row--top").In(legend);
                 var label = Text(zone.Label, Small, wrap: false).In(row);
-                label.style.width = 170;
+                label.style.width = 184;
                 Style(label, zone.ClassName);
                 Text(zone.Meaning, Small).In(row, "dt-grow");
             }

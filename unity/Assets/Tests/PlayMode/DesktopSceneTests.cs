@@ -163,6 +163,7 @@ namespace HvGame.Tests
             yield return null;
             Assert.IsTrue(ui.Open);
             Assert.IsNotNull(ui.PanelOf(Dialog.Scada).Q("scada-diagram"));
+            Assert.AreEqual(DisplayStyle.None, ui.PanelOf(Dialog.Scada).Q("scroll").style.display.value, "the picture fits without scrolling");
             CollectionAssert.AreEqual(new[] { "Interact" }, ui.PlayerActionsWhileOpen);
             yield return null;
             ui.Key(UiKey.Interact);

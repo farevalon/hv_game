@@ -36,7 +36,7 @@ namespace HvGame.Game
             Dt.Text(StartModel.Intro, Dt.Read).In(head);
             var scroll = new ScrollView(ScrollViewMode.Vertical) { name = "start-scroll" }.In(card, "dt-dialog-scroll");
             var columns = Dt.Box("dt-columns").In(scroll);
-            var left = Dt.Box("dt-grow dt-space").In(columns);
+            var left = Dt.Box("dt-grow dt-grow--wide dt-space").In(columns);
             _run.In(left);
             Dt.Edge(_run, "accent-current");
             _problem = Dt.Text("", Dt.Body, "text", bold: true).In(left, "dt-gap");
@@ -53,14 +53,15 @@ namespace HvGame.Game
             }, TrickleDown.TrickleDown);
             Dt.Button("start-seed-play", "Use this seed", PlaySeed).In(seeds);
             Dt.Button("start-new", "New random route", () => Reload(RunOptions.NewSeed())).In(seeds);
-            _releases.In(left);
+            _releases.In(left, "dt-gap");
             _options = new OptionsBox(DesktopSettings.Current, DesktopSettings.Apply).In(left);
-            Dt.Controls().In(columns, "dt-grow");
-            Dt.ZoneLegend().In(scroll);
-            Dt.Text(StartModel.Disclaimer, Dt.Small, "text-muted").In(scroll);
+            var right = Dt.Box("dt-grow").In(columns);
+            Dt.Controls().In(right, "dt-gap--m");
+            Dt.ZoneLegend().In(right); // beside the options: at 1280 x 720 all of it is in view
             var foot = Dt.Box("dt-dialog-foot").In(card);
             _start = Dt.Button("desktop-start-button", "Start", start, primary: true).In(foot);
             Dt.Button("desktop-quit-button", "Quit", () => DesktopApp.Quit()).In(foot);
+            Dt.Text(StartModel.Disclaimer, Dt.Small, "text-muted").In(foot, "dt-grow");
             schedule.Execute(() => _options.ShowFullScreen(Screen.fullScreen)).Every(250); // F11 works here too
         }
 

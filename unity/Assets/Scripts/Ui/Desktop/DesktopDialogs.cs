@@ -47,6 +47,15 @@ namespace HvGame.Game
         /// <summary>The scrolling part.</summary>
         protected ScrollView Scroll { get; }
 
+        /// <summary>Puts <paramref name="body"/> in the place of the scrolling part, exactly as high as the room between header and footer.</summary>
+        protected void Fill(VisualElement body)
+        {
+            Dt.Show(Header, false);
+            Dt.Show(Scroll, false);
+            Card.Insert(Card.IndexOf(Scroll), body);
+            body.AddToClassList("dt-dialog-scroll");
+        }
+
         /// <summary>The buttons below the body.</summary>
         protected VisualElement Footer { get; }
 
