@@ -228,6 +228,7 @@ namespace HvGame.Ui
             _overlay.Reset();
             _heat = new HeatGlow();
             Storm = StormShow.Of(game);
+            _stormShown = null;
             var violation = _violation = new ViolationFlash();
             game.On("alarm", _ => violation.Trigger(Settings.ReduceFlash, game.Dying));
             _overlay.Reduced = settings.ReduceFlash;
@@ -263,6 +264,26 @@ namespace HvGame.Ui
             _scada.Reword();
         }
 
+        private string? _stormShown;
+
+        /// <summary>
+        /// For CI's pictures, the benchmark and tests: shows the storm of <paramref name="phase"/> as it is after <paramref name="seconds"/> and then
+        /// up to the moment <paramref name="until"/> is true. Only the look: the rules stay where they are.
+        /// </summary>
+        public void ShowStorm(string phase, double seconds, Func<StormShow, bool>? until = null)
+        {
+            if (Storm is not { } storm)
+            {
+                return;
+            }
+            _stormShown = phase;
+            const double step = 0.05;
+            for (var t = 0.0; t < seconds || until != null && t < seconds + 200 && !until(storm); t += step)
+            {
+                storm.Tick(step, phase, Settings.ReduceFlash, false);
+            }
+        }
+
         /// <summary>E on the kiosk's SCADA screen: open the full view.</summary>
         public void OpenScada() => Flow?.ToggleScada();
 
@@ -295,10 +316,10 @@ namespace HvGame.Ui
             var heat = _heat.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.HeatAt != null && !game.Finished,
                 game.Burning ? frame.Elapsed : -1, Settings.ReduceFlash);
             var violated = _violation.Tick(play, Settings.ReduceFlash, game.Dying, !alarm || _blink.Settled);
-            if (Storm is { } storm && game.StormPhase is { } phase)
+            if (Storm is { } storm && (_stormShown ?? game.StormPhase) is { } phase)
             {
                 // In the van the question is open and the storm moves away; else a dialog stops it like the rest of the play.
-                var goes = phase != "near" || !flow.BlocksPlay;
+                var goes = phase != "near" || !flow.BlocksPlay || _stormShown != null;
                 storm.Tick(goes ? delta : 0, phase, Settings.ReduceFlash, StormShow.Waits(violated, heat, frame.Elapsed >= 0 || game.Dying, alarm));
                 Audio.Storm(storm, flow.Dialog == Dialog.Start || phase == "near" && flow.BlocksPlay, delta);
             }

@@ -139,6 +139,22 @@ namespace HvGame.World
             ["volcanic_ash"] = new(18, 1, 1, 0, 0, 0, -10) { Air = (12, 110) }, // as haze, until T-456 brings its own row
         };
 
+        /// <summary>
+        /// The same air before the rain of a coming thunderstorm (T-449): dry surfaces, and the ground as on a normal day. No row of the
+        /// table, so a game value; the load and the transformer are the storm's.
+        /// </summary>
+        public HeatWeather Dry => this with { Wet = 0, Ground = Normal.Ground };
+
+        /// <summary>
+        /// A thunderstorm's rain in the picture, <paramref name="rain"/> 0-1: from drizzle, through which the camera still sees, to the veil and
+        /// the thick air of heavy rain. Without rain the storm's own clear air, before and after it.
+        /// </summary>
+        public (double Veil, (double From, double To) Air) InRain(double rain)
+        {
+            var most = Of("heavy_rain").Air;
+            return (SkyImage.Smooth(0.2, 0.7, rain), (Air.From + (most.From - Air.From) * rain, Air.To + (most.To - Air.To) * rain));
+        }
+
         /// <summary>The ids that have a row.</summary>
         public static IEnumerable<string> Ids => All.Keys;
 

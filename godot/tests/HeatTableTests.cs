@@ -120,6 +120,36 @@ public class HeatTableTests
         Assert.That((K(HeatKind.Skin), K(HeatKind.Skin, "snow"), K(HeatKind.Clothing)), Is.EqualTo((12.0, 34.0, 9.0)), "a person keeps 32 °C");
     }
 
+    /// <summary>T-449: the camera sees nothing in the storm's heavy rain, and clearly before and after it; the ground cools as it gets wet.</summary>
+    [Test]
+    public void TheStormHidesThePictureOnlyWhileItRains()
+    {
+        var storm = HeatWeather.Of("thunderstorm");
+        var show = new StormShow(Pool.Weather.Single(w => w.Id == "thunderstorm").Storm!.Light, "distant");
+        void After(string phase, double seconds)
+        {
+            for (var t = 0.0; t < seconds; t += 0.1)
+            {
+                show.Tick(0.1, phase, false, false);
+            }
+        }
+        After("distant", 30);
+        Assert.That(storm.InRain(show.Rain), Is.EqualTo((0.0, storm.Air)));
+        After("near", StormShow.RainAfterS + 1);
+        Assert.That(storm.InRain(show.Rain).Veil, Is.LessThan(0.1), "drizzle");
+        After("near", 60);
+        Assert.That(storm.InRain(show.Rain), Is.EqualTo((1.0, HeatWeather.Of("heavy_rain").Air)));
+        After("sheltered", 5);
+        Assert.That(storm.InRain(show.Rain).Veil, Is.EqualTo(1));
+        After("passed", 5);
+        Assert.That(storm.InRain(show.Rain), Is.EqualTo((0.0, storm.Air)));
+
+        double Ground(HeatWeather weather, HeatKind kind) => HeatTable.Kelvin(new HeatMark(kind), 0, weather, HeatCoat.Light, up: 1);
+        Assert.That((Ground(storm.Dry, HeatKind.Gravel), Ground(storm, HeatKind.Gravel)), Is.EqualTo((1.0, -2.0)));
+        Assert.That((Ground(storm.Dry, HeatKind.Unloaded), Ground(storm, HeatKind.Unloaded)), Is.EqualTo((0.0, -2.0)));
+        Assert.That(Ground(storm.Dry, HeatKind.Joint), Is.EqualTo(Ground(storm, HeatKind.Joint)), "the load is the same");
+    }
+
     [Test]
     public void OnlyTheOilAlarmMakesTheTankHotter()
     {

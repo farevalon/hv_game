@@ -191,7 +191,7 @@ namespace HvGame.Run
                         falling.Visible = false;
                     }
                     break;
-                case "storm": // the storm's clouds, lightning and van (T-449); start with --weather=thunderstorm --storm-near
+                case "storm": // the storm's clouds, lightning and van (T-449); start with --weather=thunderstorm
                     if (_world.Storm is { } storm)
                     {
                         storm.Sky.Visible = false;
