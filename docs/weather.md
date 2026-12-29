@@ -15,9 +15,9 @@ is heard, the player waits in the van at the gate.
 |---|---|---|
 | Normal | everything | nothing |
 | Haze | paler sky and distance; every sign, live part and zone of the current station stays clear | hint only. No thick fog: if the live parts cannot be seen, no work may start |
-| Heavy rain | rain, wet ground, puddles, sound; visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
+| Heavy rain | rain, wet ground, puddles, sound (to come: T-459); visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
 | Snow | light, dry flakes; a thin cover, walkways and working places cleared | ladders, testers, thermography, warm clothing under or over the arc suit |
-| Extreme heat | hard light, shimmer above the ground, sound | hint and question: PPE stays on in the zone; cool down outside it |
+| Extreme heat | hard light, shimmer above the ground, a light wind (both to come: T-459) | hint and question: PPE stays on in the zone; cool down outside it |
 | Volcanic eruption | the erupting volcano, a hazy sky, light dry ash fall, a grey film | ladders, open terminals, testers, ash on live insulators, mask and goggles under the face shield |
 | Thunderstorm | dark clouds far away before it and wet ground after it, without lightning or thunder; built as the interruption below, which has both | with lightning or thunder: stop, leave, wait 30 minutes after the last thunder |
 
@@ -124,7 +124,7 @@ Built as rules and in the Godot game (T-449); Unity follows with T-450. Facts: [
 |---|---|---|
 | `distant` | the run starts, the storm is far away | dark clouds on the horizon, **no lightning, no thunder**: with either the work would have to stop at once |
 | `near` | after a finished station thunder is heard (event `storm`): no station can be started, no clock runs, the player goes to the van | rain, lightning in the clouds, thunder |
-| `sheltered` | E at the van (event `sheltered`), then one question (event `question`) | the view from the van, the storm moves away |
+| `sheltered` | E at the van (event `sheltered`), then one question (event `question`) | the closed van from outside with lit windows and the worker in it, the storm moves away |
 | `passed` | the question is answered (event `stormPassed`): it is 30 minutes after the last thunder, tools are checked, the work is authorised again | a fade, then a clearing sky and wet ground; no lightning, no thunder |
 
 **When it comes (gap rule).** The storm comes once, when the player continues after a finished station, on the ground. In the fixed order it takes the first gap whose
@@ -157,13 +157,16 @@ apart, the thunder 12 s later at first, then 7 s, in the van 9 s and 14 s. With 
 shows (electrocution, violation, alarm lamp) and for a second after it, the storm holds still, so together there are never more than three flashes a second. No bolt touches the ground, a
 person or the plant.
 
+**Sounds of the weather in the Godot game.** The thunderstorm has thunder, wind and rain, and the ash fall one soft breath of air. Heavy rain, snow and extreme heat have no sound yet
+(T-459); haze stays quiet.
+
 **The storm in the Godot game (T-449).** `godot/src/World/StormShow.cs` turns the phase into a look, `StormWeather` shows it, `UiRoot` advances it beside everything else that flashes.
 
 | Phase | Sky and ground | Sound |
 |---|---|---|
 | `distant` | a low dark bank on the northern horizon, sun, dry ground; no lightning | none |
 | `near` | within 9 s the front covers the sky and the light goes down; wind; after 5 s the rain begins and grows for a minute, the ground gets wet; the clouds light up, some with a thin branched line between two clouds in the north-east | thunder at once and after each lightning, wind, rain |
-| `sheltered` | half a second to black and back: the player stands at the van, its windows are lit, the worker sits in it | the same, softer |
+| `sheltered` | half a second to black and back: the van is seen from outside, its windows are lit, the worker sits in it. All panels say "Wait in the closed van until the storm has passed." | the same, softer |
 | `passed` | half a second to black, one second black, two seconds back: clearing sky, sun, wet ground, no rain | none |
 
 - **A lightning is no flash.** A cloud gets brighter by less than a tenth of the screen's full brightness (`StormShow.CloudLight`, about twice as bright as before), below the step that WCAG 2.3.1

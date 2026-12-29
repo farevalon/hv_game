@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
   equipment tops and on the upper edges of signs; paths, the yellow line, signs and texts stay clear. After the question the fall stops at that station and its equipment is cleaned. The worker wears a dust
   mask and goggles, but not under the arc face shield. It is quiet: no rumble, because thunder means "stop work" in this game. The glow is slow, and steady with "Reduce flashing".
 - `--weather=volcanic_ash` replaces `--eruption`; `--benchmark --off=ash` measures the film.
+- The pictures of the game in CI have a job of their own in eight parts, `godot-pictures`, with artifacts `godot-screenshots-<part>`.
 
 **Claude Code usage:** usage line follows.
 
@@ -19,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 
 - T-449: the thunderstorm interrupts the route. It starts as a dark bank on the horizon. After a finished station thunder is heard, the sky turns dark, wind and rain come, and the clouds
   light up. The yellow line, the beacon, a "!" and all panels lead to a closed white van at the gate. After its question it is half an hour later: the sun returns over wet ground.
+  While the player waits, the game shows the van from outside with lit windows, and all panels say to wait there. Thunder, wind and rain are heard.
   Lightning stays between the clouds and is so soft that it is no flash; "Reduce flashing" leaves one slow glow. The heat picture of the thermographic camera is hidden while it pours.
 - The report, the task panel and the pause screen say "After a thunderstorm" once it has passed.
 
@@ -29,6 +31,12 @@ All notable changes to this project are documented here. The format follows
 - T-444: with the camera in hand the viewfinder shows every component in its real outline and temperature: transformer, switchgear, conductors, insulators, cables, fence, people, fire and the land. Differences of
   1 to 3 K near the air temperature can be told apart. The picture writes "Shows heat, not voltage" and no temperature, and shows no fault before the station's own reading does; the readings of C06 and C12
   stay as they were. Heavy rain hides the picture and C12's reading until it has stopped, a joint behind the transformer or the van has none, snow leaves cold flecks in it, and the transformer gets hotter only during its oil alarm.
+
+**Claude Code usage:** usage line follows.
+
+### Specification from Godot to Unity and Unreal (T-458)
+
+- T-458: `docs/desktop-spec.md` lists every feature of the Godot desktop game with its values and sources, the state in Unity and Unreal, the order of work and when a feature is finished.
 
 **Claude Code usage:** usage line follows.
 
@@ -45,7 +53,7 @@ All notable changes to this project are documented here. The format follows
 - T-434: each weather can be seen: milky haze, heavy rain with splashes and puddles, the dark front of a storm that has passed over wet ground, a hot day with a dusty horizon and dry
   grass, and snow on the open ground with cleared walkways and working places. Rain and snow stop when the work may go on and come back at the next station. The start screen has
   "Weather: random" and every kind; a choice holds until you close the game, and `--weather=<id>` does the same for scripted runs. The rules' weather texts and questions show in all
-  panels. Sounds, snow on equipment and shimmering air follow.
+  panels. Heavy rain, snow and haze have no sound yet: that, snow on equipment and shimmering air follow with T-459. The thunderstorm (T-449) and the ash fall (T-456) have theirs.
 - T-434, after the first pictures: puddles mirror the sky at a flat angle, show the wet gravel through the water when seen from above, and have a lighter edge instead of looking like holes; dusty trees and pale gravel in the heat instead of yellow ones; more and
   thinner streaks of rain; the task panel names the weather once and shows a long advice in short (the pause screen shows all of it).
 - T-451: a volcano on the horizon behind the 110 kV towers, with snow, forest and a dark crater. It is quiet, far away, and changes nothing in the substation. Its eruption (glowing crater, lava streams

@@ -1181,7 +1181,7 @@ leakage current, then crackling, and at worst a flashover. Heavy rain and strong
 | Sky | Hazy and "dusty", sometimes **pale yellow**, grey where it is denser; no blue | USGS *During ash fall* (read) | **High** |
 | Light | Dimmed, soft or no shadows, the sun at most a pale disc. Complete darkness belongs to heavy falls | Same; details estimated | **Medium** |
 | Particles | Under 2 mm, from talcum-like powder to grit; angular; they fall straight and do not melt or float like snowflakes | IVHHN, USGS (read); movement estimated | **High** / **Low** |
-| Colour | Light grey to black. Suggested: mid grey with a slight brown tint, matt | IVHHN (read); choice | **High** (range) |
+| Colour | Light grey to black. In the game: light grey with a slight warm tint, matt, lighter than the gravel (99 86 62) and darker than snow; measured on the screen 155 146 130 | IVHHN (read); choice | **High** (range) |
 | Deposit | **Under 1 mm**: a grey film on flat surfaces, sheds and the tops of housings, little on upright ones. From about 1 mm road markings disappear, some earlier | USGS *Roads* (read) | **High** |
 | Growth during a run | None visible. At 100 g/m² an hour, half an hour gives about 0.05 mm (at 1000 kg/m³) | Our arithmetic, rate assumed | **Low** |
 | Visibility | About **1 km** in a light fall 140 km from Ruapehu, 1996; **30 to 50 m** in stirred-up fine ash 235 km from Cordón Caulle, 2011. A 20 m site stays in view in both | HVAC poster (read) | **High** (cases) |

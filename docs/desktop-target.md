@@ -1,5 +1,7 @@
 # Desktop target for versions 4 and 5
 
+The features one by one, with the state of each game: [Specification: from Godot to Unity and Unreal](desktop-spec.md).
+
 What the Unreal version (5) and the native Unity version (4) have to reach: **the scope, detail and resolution of version 3 (Godot) as it is
 now, on desktop first** (maintainer, 2026-12-28). Reference: version 3 with the changes T-392 to T-403.
 
