@@ -103,6 +103,11 @@ namespace HvGame.Game
 
         private void Follow()
         {
+            if (this == null) // removed without OnDestroy, as in edit-mode tests
+            {
+                SceneQuality.Changed -= Follow;
+                return;
+            }
             Count = SceneQuality.Current.Drops;
             foreach (var (_, filter, _, dropsPerCard) in _layers)
             {
