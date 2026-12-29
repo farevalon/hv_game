@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### The thermographic camera shows the whole site in the Godot game (T-444)
+
+- T-444: with the camera in hand the viewfinder shows every component in its real outline and temperature: transformer, switchgear, conductors, insulators, cables, fence, people, fire and the land. Differences of
+  1 to 3 K near the air temperature can be told apart. The picture writes "Shows heat, not voltage" and no temperature, and shows no fault before the station's own reading does; the readings of C06 and C12
+  stay as they were. Heavy rain hides the picture, snow leaves cold flecks in it, and the transformer gets hotter only during its oil alarm.
+
+**Claude Code usage:** usage line follows.
+
 ### Light gray panels in the Godot game (T-453)
 
 - T-453: all panels are light gray with dark text, with the same colours as the Unity desktop game (T-447): task panel, status, messages, prompt, question, inventory, summary,
@@ -20,7 +28,7 @@ All notable changes to this project are documented here. The format follows
   grass, and snow on the open ground with cleared walkways and working places. Rain and snow stop when the work may go on and come back at the next station. The start screen has
   "Weather: random" and the six kinds; a choice holds until you close the game, and `--weather=<id>` does the same for scripted runs. The rules' weather texts and questions show in all
   panels. Sounds, snow on equipment and shimmering air follow.
-- T-434, after the first pictures: puddles mirror the sky and have a lighter edge instead of looking like holes; dusty trees and pale gravel in the heat instead of yellow ones; more and
+- T-434, after the first pictures: puddles mirror the sky at a flat angle, show the wet gravel through the water when seen from above, and have a lighter edge instead of looking like holes; dusty trees and pale gravel in the heat instead of yellow ones; more and
   thinner streaks of rain; the task panel names the weather once and shows a long advice in short (the pause screen shows all of it).
 - T-451: a volcano on the horizon behind the 110 kV towers, with snow, forest and a dark crater. It is quiet, far away, and changes nothing in the substation. Its eruption (glowing crater, lava streams
   that end high on the cone, a small fountain, a tall column of ash) is prepared for a later weather "volcanic ash"; its glow is soft, and steady without a fountain with "Reduce flashing".

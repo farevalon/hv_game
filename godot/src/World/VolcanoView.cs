@@ -41,8 +41,7 @@ namespace HvGame.World
             view._cone.SetShaderParameter("heat", heat);
             view._cone.SetShaderParameter("gone", (float)look.VolcanoGone);
             view._materials.Add(view._cone);
-            var half = Volcano.HalfM;
-            view.AddChild(Draw("Cone", Screen(-half, half, 0, Volcano.TopM, (x, y) => new Vector2((float)((x / half + 1) / 2), (float)(1 - y / Volcano.TopM))), view._cone));
+            view.AddChild(Draw("Cone", Picture(), view._cone));
             if (look.Plume is { } plume)
             {
                 view.Erupt(look, plume);
@@ -69,6 +68,10 @@ namespace HvGame.World
             _column?.SetShaderParameter("thick", (float)(_thick * (1 - gone)));
             _shade = (float)light;
         }
+
+        /// <summary>The part of the round screen that shows the mountain.</summary>
+        public static ArrayMesh Picture() => Screen(-Volcano.HalfM, Volcano.HalfM, 0, Volcano.TopM,
+            (x, y) => new Vector2((float)((x / Volcano.HalfM + 1) / 2), (float)(1 - y / Volcano.TopM)));
 
         /// <summary>Adds the column of ash and the fountain of lava.</summary>
         private void Erupt(WeatherLook look, VolcanoPlume p)
@@ -162,7 +165,7 @@ namespace HvGame.World
         public static void Clear() => _painted = null;
 
         /// <summary>The pictures of <paramref name="look"/>: painted again only when the weather changes.</summary>
-        private static (ImageTexture Picture, ImageTexture Heat) Painted(WeatherLook look)
+        public static (ImageTexture Picture, ImageTexture Heat) Painted(WeatherLook look)
         {
             if (_painted is not { } p || p.Look != look)
             {

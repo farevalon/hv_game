@@ -15,6 +15,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)src/World/WeatherLook.cs" Link="Game/World/WeatherLook.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/StormShow.cs" Link="Game/World/StormShow.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/Van.cs" Link="Game/World/Van.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/HeatTable.cs" Link="Game/World/HeatTable.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/GroundCover.cs" Link="Game/World/GroundCover.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Run/BenchmarkPlan.cs" Link="Game/Run/BenchmarkPlan.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/SmoothShapes.cs" Link="Game/World/SmoothShapes.cs" />

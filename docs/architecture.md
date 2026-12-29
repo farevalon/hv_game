@@ -318,6 +318,14 @@ The volcano (T-451) is scenery: `src/World/Volcano.cs` (pure) holds its shape an
 belongs to the weather "volcanic ash", which the rules do not know yet (T-455). Its look is ready as `WeatherLook.VolcanicAsh`: a look with a `VolcanoPlume` erupts, one without is quiet. `--volcano-view` with
 `--screenshot=` takes the pictures, with `--eruption` those of the eruption.
 
+**The thermographic camera's picture of the site (T-444)**: `HeatView` is a second, small view of the same world, drawn only in frames in which somebody looks through the camera.
+Its own camera sees one layer (`HeatView.Layer`), on which every part has a twin of its shape that carries its temperature; every other camera is made with `HeatView.Leave`. The builders call
+`HeatView.Mark` for each part, and `Bake` makes the twins before `StaticMeshes` joins the meshes. `HeatTable` (pure) is the one table of the values
+([Safety basis](safety-basis.md), "Values for the camera's picture of the whole site"), with a row per weather; a housing or live part without a row fails a test. `HeatScale` stretches the
+iron palette near the air temperature. The picture is for the eye only and gives nothing away: equal parts of the phases are equal, switching off changes nothing, a closed door shows its own surface, and no
+temperature is written. C06's reading and C12's joints keep the rules' values: with one of C12's joints in the image the whole picture takes the station's even scale, and `ViewfinderModel.Joints` lies over it.
+Heavy rain is a grey veil until the rain stops, except where the station's own reading is in the image. `--heat-views` with `--screenshot=` takes the pictures, `--benchmark --off=heat` measures the cost.
+
 **Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
 
 - E at any open station makes it the current one: the station of the aimed object, or the nearest one if nothing is aimed at. The

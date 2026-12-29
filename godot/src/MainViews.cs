@@ -6,7 +6,7 @@ using Godot;
 
 namespace HvGame
 {
-    /// <summary>CI's extra pictures of the looks of T-372 (<c>--screenshot</c> with <c>--look-views</c> or <c>--fall-views</c>) T-378 (<c>--burn-views</c>) and T-386 (<c>--connection-views</c>).</summary>
+    /// <summary>CI's extra pictures of the looks of T-372 (<c>--screenshot</c> with <c>--look-views</c> or <c>--fall-views</c>) T-378 (<c>--burn-views</c>) T-386 (<c>--connection-views</c>) and T-444 (<c>--heat-views</c>).</summary>
     public partial class Main
     {
         /// <summary>
@@ -19,7 +19,7 @@ namespace HvGame
         {
             var (game, actions) = (world.Run.Game, world.Actions);
             var player = GetViewport().GetCamera3D();
-            var camera = new Camera3D { Fov = 50 };
+            var camera = HvGame.World.HeatView.Leave(new Camera3D { Fov = 50 });
             AddChild(camera);
             async System.Threading.Tasks.Task Look(Vector3 from, Vector3 to, string name)
             {
@@ -135,7 +135,7 @@ namespace HvGame
             Func<int, System.Threading.Tasks.Task> frames)
         {
             var player = GetViewport().GetCamera3D();
-            var camera = new Camera3D();
+            var camera = HvGame.World.HeatView.Leave(new Camera3D());
             AddChild(camera);
             camera.MakeCurrent();
             Ui.Visible = false;
@@ -309,7 +309,7 @@ namespace HvGame
         private async System.Threading.Tasks.Task ConnectionViews(string file, Run.WorldRoot world, Func<int, System.Threading.Tasks.Task> frames)
         {
             var player = GetViewport().GetCamera3D();
-            var camera = new Camera3D { Fov = 55 };
+            var camera = HvGame.World.HeatView.Leave(new Camera3D { Fov = 55 });
             AddChild(camera);
             Ui.Visible = false;
             camera.MakeCurrent();
@@ -341,6 +341,59 @@ namespace HvGame
             player.MakeCurrent();
             camera.QueueFree();
             Ui.Visible = true;
+        }
+
+        /// <summary>
+        /// With <c>--heat-views</c> (T-444), the thermographic camera's picture alone: each station of the run (<c>-heat-C01.png</c>), the
+        /// transformer (<c>-heat-transformer.png</c>), the same during the oil alarm (<c>-heat-alarm.png</c>) and the land with the lines (<c>-heat-land.png</c>);
+        /// then the whole screen with the camera in hand at the first station and at the transformer (<c>-heat-screen.png</c>, <c>-heat-screen-transformer.png</c>).
+        /// </summary>
+        private async System.Threading.Tasks.Task HeatViews(string file, Run.WorldRoot world, Func<int, System.Threading.Tasks.Task> frames)
+        {
+            const string tool = HvGame.Ui.ViewfinderModel.Tool;
+            var (game, actions, heat) = (world.Run.Game, world.Actions, world.Heat);
+            async System.Threading.Tasks.Task Shot(Vector3 from, Vector3 to, string name)
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    heat.Look(new Transform3D(Basis.LookingAt(to - from, Vector3.Up), from), 70, 16.0 / 9, null);
+                    await frames(1);
+                }
+                var path = file.Replace(".png", $"-heat-{name}.png");
+                using var image = heat.Picture!.GetImage();
+                GD.Print($"[Screenshot] {path}: {image.SavePng(path)}");
+            }
+            foreach (var station in world.Stations.OfType<Stations.BuiltStation>())
+            {
+                await Shot(station.Root.ToGlobal(new Vector3(0.7f, 1.7f, 3.4f)), station.Root.ToGlobal(new Vector3(0, 1.4f, 0)), station.Plan.Case.Id);
+            }
+            var tank = world.Run.Site.Tank;
+            var eye = new Vector3((float)tank.X + 2.4f, 1.7f, (float)(tank.Z + tank.D / 2) + 3.6f);
+            var middle = new Vector3((float)tank.X, 1.5f, (float)tank.Z);
+            await Shot(eye, middle, "transformer");
+            heat.Overheated = true;
+            await Seconds(3.2);
+            await Shot(eye, middle, "alarm");
+            heat.Overheated = false;
+            await Seconds(3.2);
+            var start = world.Run.Spawn;
+            await Shot(new Vector3((float)start.X, 1.7f, (float)start.Z), new Vector3(-6, 7, -30), "land");
+            var (held, view, had) = (game.Held, actions.View, game.Equipped.Contains(tool));
+            game.Equipped.Add(tool);
+            game.Held = tool;
+            actions.PlaceAt(world.Run.RouteStations.First(p => p != null)!);
+            await Seconds(1.2);
+            Save(file.Replace(".png", "-heat-screen.png"));
+            (actions.Mover.X, actions.Mover.Z) = (eye.X, eye.Z);
+            actions.Yaw = Player.PlayerMotion.YawTowards(eye.X, eye.Z, tank.X, tank.Z);
+            actions.View = Player.ViewMode.First;
+            await Seconds(1.2);
+            Save(file.Replace(".png", "-heat-screen-transformer.png"));
+            (game.Held, actions.View) = (held, view);
+            if (!had)
+            {
+                game.Equipped.Remove(tool);
+            }
         }
 
         /// <summary>Waits <paramref name="seconds"/> of game time and two frames, however slow the renderer is.</summary>

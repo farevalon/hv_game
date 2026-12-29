@@ -119,6 +119,64 @@ namespace HvGame.Ui
             return rgb;
         }
 
+        /// <summary>
+        /// The measured joints alone as RGBA bytes, <see cref="Cells"/> pixels: clear where they warm the picture by nothing, opaque from
+        /// <see cref="JointK"/> kelvin on. It lies over the picture of the whole site, which then has the same scale (<see cref="OwnScale"/>).
+        /// </summary>
+        public static byte[] Joints(ViewfinderView view)
+        {
+            var (w, h) = Cells;
+            var rgba = new byte[w * h * 4];
+            var none = Thermal.ViewfinderViewFor(new List<ViewfinderSpot>(), view.AmbientC, false);
+            for (var y = 0; y < h; y++)
+            {
+                for (var x = 0; x < w; x++)
+                {
+                    var (u, v) = ((x + 0.5) * Cell / ImageWidth, (y + 0.5) * Cell / Height);
+                    var c = Thermal.ViewfinderTemperature(u, v, view);
+                    var i = (y * w + x) * 4;
+                    ColourAt((c - view.MinC) / (view.MaxC - view.MinC)).CopyTo(rgba, i);
+                    rgba[i + 3] = (byte)Math.Round(255 * Math.Clamp((c - Thermal.ViewfinderTemperature(u, v, none)) / JointK, 0, 1));
+                }
+            }
+            return rgba;
+        }
+
+        /// <summary>From this rise on a measured joint covers the picture behind it, K.</summary>
+        public const double JointK = 4;
+
+        /// <summary>A measured joint is in the image.</summary>
+        public static bool ShowsJoint(ViewfinderView view) => view.Spots.Any(s => s.U >= 0 && s.U <= 1 && s.V >= 0 && s.V <= 1);
+
+        /// <summary>The ends of the station's own even scale over its air temperature, K, while a measured joint is in the image; else null.</summary>
+        public static (double From, double To)? OwnScale(ViewfinderView view) =>
+            ShowsJoint(view) ? (view.MinC - view.AmbientC, view.MaxC - view.AmbientC) : null;
+
+        /// <summary>The vertical field of view, degrees, of a camera that sees just the image of <see cref="Project"/>.</summary>
+        public static double HeatFovDeg(double fovDeg, double aspect) =>
+            Math.Atan(Math.Tan(fovDeg * Math.PI / 360) * Thermal.ViewfinderCrop * aspect / Thermal.ViewfinderAspect) * 360 / Math.PI;
+
+        /// <summary>
+        /// The texts over the picture of the whole site (T-444): no temperature, no hottest place, and what such a picture cannot show;
+        /// <paramref name="veiled"/>: the falling rain hides everything.
+        /// </summary>
+        public static IReadOnlyList<ViewfinderLine> SiteLines(ViewfinderView view, bool veiled)
+        {
+            var lines = new List<ViewfinderLine> { new("Shows heat, not voltage", 10, 28, 20, false, "text") };
+            if (veiled)
+            {
+                lines.Add(new ViewfinderLine("Heavy rain: no clear picture", 10, 54, 18, false, "text"));
+            }
+            if (view.Saved)
+            {
+                lines.Add(new ViewfinderLine("● Reading saved", 10, veiled ? 78 : 52, 17, false, "accent-current"));
+            }
+            lines.Add(new ViewfinderLine(view.Hint ?? "", 10, Height - 10, 15, false, "text"));
+            lines.Add(new ViewfinderLine("hot", ImageWidth + 8, 20, 14, false, "text"));
+            lines.Add(new ViewfinderLine("cold", ImageWidth + 8, Height - 12, 14, false, "text"));
+            return lines;
+        }
+
         /// <summary>The iron palette at <paramref name="x"/> (0 to 1, clamped) as RGB bytes.</summary>
         public static byte[] ColourAt(double x) => Iron[(int)Math.Round(Math.Min(Math.Max(x, 0), 1) * 255)];
 
