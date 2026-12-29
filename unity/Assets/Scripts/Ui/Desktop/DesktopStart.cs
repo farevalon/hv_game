@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -16,6 +17,8 @@ namespace HvGame.Game
     {
         private readonly VisualElement _run = Dt.Box("dt-card", "start-run");
         private readonly VisualElement _releases = Dt.Box("dt-flow", "start-releases");
+        private readonly VisualElement _orders = Dt.Box("dt-flow", "start-orders");
+        private readonly VisualElement _weather = Dt.Box("dt-gap--m", "start-weather");
         private readonly Label _problem;
         private readonly Button _start;
         private readonly TextField _seed;
@@ -27,7 +30,7 @@ namespace HvGame.Game
             name = "desktop-start";
             AddToClassList("dt-layer");
             AddToClassList("dt-center");
-            new VisualElement().In(this, "dt-layer dt-fill-panel");
+            new VisualElement().In(this, "dt-layer dt-start");
             var card = new VisualElement().In(this, "dt-dialog");
             card.style.width = Length.Percent(94);
             card.style.height = Length.Percent(96);
@@ -39,7 +42,7 @@ namespace HvGame.Game
             var left = Dt.Box("dt-grow dt-grow--wide dt-space").In(columns);
             _run.In(left);
             Dt.Edge(_run, "accent-current");
-            _problem = Dt.Text("", Dt.Body, "text", bold: true).In(left, "dt-gap");
+            _problem = Dt.Text("", Dt.Body, "on-fill", bold: true).In(left, "dt-tag dt-gap");
             _problem.name = "start-problem";
             Dt.Fill(_problem, "fill-danger");
             var seeds = Dt.Box("dt-flow dt-gap").In(left);
@@ -54,8 +57,10 @@ namespace HvGame.Game
             Dt.Button("start-seed-play", "Use this seed", PlaySeed).In(seeds);
             Dt.Button("start-new", "New random route", () => Reload(RunOptions.NewSeed())).In(seeds);
             _releases.In(left, "dt-gap");
+            _orders.In(left, "dt-gap");
             _options = new OptionsBox(DesktopSettings.Current, DesktopSettings.Apply).In(left);
             var right = Dt.Box("dt-grow").In(columns);
+            _weather.In(right); // beside the stations: the options stay above the fold
             Dt.Controls().In(right, "dt-gap--m");
             Dt.ZoneLegend().In(right); // beside the options: at 1280 x 720 all of it is in view
             var foot = Dt.Box("dt-dialog-foot").In(card);
@@ -95,6 +100,7 @@ namespace HvGame.Game
             _result = result;
             var ready = result?.Status == BootStatus.Ready;
             _run.Clear();
+            _weather.Clear();
             _start.SetEnabled(ready && canStart);
             Dt.Set(_problem, result != null && (result.Status == BootStatus.LoadError || result.Status == BootStatus.UnknownRelease) ? result.Message : "");
             if (result == null || result.Status == BootStatus.Loading)
@@ -107,19 +113,25 @@ namespace HvGame.Game
                 _seed.SetValueWithoutNotify(result.Options.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
             ShowReleases(result);
+            ShowConditions(result);
             if (!ready)
             {
                 Dt.Text("No run: choose what to draw from below.").In(_run);
                 return;
             }
             var options = result.Options!;
-            var model = StartModel.Of(result.Pool!, options.Seed, options.WholePool ? null : options.Release);
+            var model = StartModel.Of(result.Pool!, options.Seed, options.WholePool ? null : options.Release, result.Game);
             Dt.Text($"{StartModel.CasesHeading} ({model.Run})", Dt.Body, "accent-current", bold: true).In(_run);
             for (var i = 0; i < model.Cases.Count; i++)
             {
                 Dt.Text($"{i + 1}. {model.Cases[i]}", Dt.Read).In(_run);
             }
             Dt.Text($"{model.Emergency} Route clock: {model.Time}.", Dt.Small, "text-muted").In(_run);
+            if (model.Weather is { } weather)
+            {
+                Dt.Text(weather.Heading, Dt.Body, "accent-current", bold: true).In(_weather).name = "start-weather-name";
+                Dt.Text(weather.ShortAdvice, Dt.Small).In(_weather);
+            }
             var unbuilt = StartModel.UnbuiltLine(result.Unbuilt, desktop: true);
             if (unbuilt.Length > 0)
             {
@@ -144,6 +156,29 @@ namespace HvGame.Game
             }
         }
 
+        // The rules take weather and order at the start of a run, so a choice sets the run up again with the same seed.
+        private void ShowConditions(BootResult result)
+        {
+            _orders.Clear();
+            if (result.Status != BootStatus.Ready)
+            {
+                return;
+            }
+            var seed = result.Options!.Seed;
+            var asked = result.Options.Weather ?? "";
+            void Order(string order, string text, string hint) =>
+                new OptionsBox.Option(text, round: true, () =>
+                {
+                    DesktopSettings.Current.FreeOrder = order == RunChoice.Free;
+                    Reload(seed, order: order);
+                }) { name = "order-" + order, On = (order == RunChoice.Free) == result.FreeOrder, tooltip = hint }.In(_orders);
+            Order(RunChoice.Guided, StartModel.GuidedLabel, StartModel.GuidedHint);
+            Order(RunChoice.Free, StartModel.FreeLabel, StartModel.FreeHint);
+            var weathers = RunChoice.Weathers(result.Pool!);
+            var chosen = Math.Max(0, weathers.ToList().FindIndex(w => w.Id == asked));
+            new DropList("weather", StartModel.WeatherLabel + ": ", StartModel.WeatherHint, weathers, chosen, i => Reload(seed, weather: weathers[i].Id)).In(_orders);
+        }
+
         private void PlaySeed()
         {
             if (StartModel.ParseSeed(_seed.value) is { } seed)
@@ -156,14 +191,14 @@ namespace HvGame.Game
             }
         }
 
-        private void Reload(long seed, string? release = null)
+        private void Reload(long seed, string? release = null, string? weather = null, string? order = null)
         {
             var options = _result?.Options;
             if (options == null)
             {
                 return;
             }
-            ReloadQuery = release != null ? StartModel.QueryFor(seed, release) : options.QueryFor(seed);
+            ReloadQuery = options.QueryFor(seed, release, weather, order);
             Boot.Reload(ReloadQuery);
         }
     }

@@ -48,6 +48,9 @@ namespace HvGame.Game
             /// <summary>Its renderer.</summary>
             public SkinnedMeshRenderer Skin { get; }
 
+            /// <summary>What each of its materials is made of on a person without protective equipment.</summary>
+            public IEnumerable<WorkerFinish> Finishes => _mesh.Parts.Select(p => WorkerLook.FinishOf(p.Name, _mesh.OnHead));
+
             /// <summary>Puts the materials on.</summary>
             public void Show(WorkerMaterials materials) => Skin.sharedMaterials = _mesh.Parts.Select(p => materials.Part(p.Name, _mesh.OnHead)).ToArray();
         }
@@ -75,7 +78,7 @@ namespace HvGame.Game
 
         private static readonly Dictionary<string, (Mesh Mesh, double Drop)> Tools = new Dictionary<string, (Mesh, double)>();
         private static Task<Dictionary<string, Rounded>>? _rounding;
-        private static Mesh? _visor;
+        private static Mesh? _visor, _mask;
         private static Arms? _arms;
 
         // Domain reload is off: the meshes of an earlier play session are gone.
@@ -83,7 +86,7 @@ namespace HvGame.Game
         private static void ResetStatics()
         {
             Tools.Clear();
-            (_rounding, _arms, _visor) = (null, null, null);
+            (_rounding, _arms, _visor, _mask) = (null, null, null, null);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -287,6 +290,9 @@ namespace HvGame.Game
 
         /// <summary>The clear face shield, in the frame of the head's bone at <paramref name="head"/>.</summary>
         public static Mesh Visor(Point head) => _visor != null ? _visor : _visor = Of("Visor", ToolMesh.Visor(head));
+
+        /// <summary>The <see cref="DustMask"/> in the frame of a head's bone at <paramref name="head"/>.</summary>
+        public static Mesh Mask(Point head) => _mask != null ? _mask : _mask = Of("Dust mask", DustMask.Of(head));
 
         // The texture has one texel per finish.
         private static Mesh Of(string name, ToolMesh mesh) => Filled(name, new[] { (mesh.Triangles.ToArray(), mesh.Points.Count) }, mesh.Points, mesh.Normals, null,

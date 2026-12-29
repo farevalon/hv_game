@@ -9,6 +9,7 @@ namespace HvGame.Game
     internal sealed class DesktopHud : VisualElement
     {
         private readonly Label _header, _score, _zone, _distance, _clock, _caption, _hand, _tools, _run;
+        private readonly VisualElement _meter;
         private readonly PictogramView _picture = new PictogramView(40);
         private string? _held;
 
@@ -21,9 +22,10 @@ namespace HvGame.Game
             AddToClassList("dt-hud");
             _header = Dt.Text(size: Dt.Body, bold: true).In(this);
             _score = Dt.Text(wrap: false).In(this);
-            _zone = Dt.Text(size: Dt.Small).In(this, "dt-gap");
+            _meter = Dt.Box("dt-meter", "meter").In(this);
+            _zone = Dt.Text(size: Dt.Small).In(_meter);
             _zone.name = "zone";
-            _distance = Dt.Text(bold: true).In(this, "dt-gap");
+            _distance = Dt.Text(bold: true).In(_meter);
             _clock = Dt.Text(wrap: false).In(this);
             _caption = Dt.Text(size: Dt.Small, token: "text-muted").In(this, "dt-gap");
             var hand = Dt.Box("dt-row dt-gap").In(this);
@@ -42,10 +44,15 @@ namespace HvGame.Game
         public void Show(HudModel m)
         {
             Dt.Set(_header, m.Header);
-            Dt.Ink(_header, m.Emergency ? "zone-live" : "text");
+            Dt.Style(_header, m.Emergency || m.Storm ? "now--emergency" : null);
             Dt.Set(_score, $"{m.Score}   {m.Hearts}");
-            Dt.Set(_zone, m.Zone.Text, m.Zone.ClassName);
-            Dt.Set(_distance, m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "", m.Zone.ClassName);
+            var zone = Palette.StyleOf(m.Zone.ClassName);
+            Dt.Fill(_meter, zone.Fill ?? "field");
+            Dt.Edge(_meter, Palette.EdgeOf(zone));
+            Dt.Ink(_zone, zone.Text);
+            Dt.Ink(_distance, zone.Text);
+            Dt.Set(_zone, m.Zone.Text);
+            Dt.Set(_distance, m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "");
             Dt.Set(_clock, m.Clock?.Text ?? "", m.Clock?.ClassName);
             Dt.Set(_caption, m.Clock?.Caption ?? "");
             Dt.Set(_hand, m.HandTop.Length > 0 ? $"{m.HandTop}\n{m.HandBottom}" : m.HandBottom);
@@ -111,7 +118,7 @@ namespace HvGame.Game
             Dt.Set(_kind, message.Heading, message.ClassName);
             Dt.Set(_lead, lead);
             Dt.Set(_rest, rest);
-            Dt.Edge(_box, Palette.StyleOf(message.ClassName).Fill ?? "fill-info");
+            Dt.Edge(_box, Palette.EdgeOf(Palette.StyleOf(message.ClassName)));
         }
     }
 
@@ -135,7 +142,7 @@ namespace HvGame.Game
             Dt.Show(this, false);
         }
 
-        /// <summary>Shows <paramref name="prompt"/>; <paramref name="action"/>: something to do now, with a frame as well as the fill.</summary>
+        /// <summary>Shows <paramref name="prompt"/>; <paramref name="action"/>: something to do now, with a blue frame and bar as well as the fill.</summary>
         public void Show(string prompt, bool action)
         {
             if (prompt != _text)
@@ -144,9 +151,10 @@ namespace HvGame.Game
                 _line.Show(KeyedText.Of(prompt));
                 Dt.Show(this, prompt.Length > 0);
             }
-            var fill = action ? "fill-info" : "panel";
-            Dt.Fill(this, fill);
-            Dt.Edge(this, action ? "text" : "text-muted");
+            var style = Palette.StyleOf(action ? "aim-prompt--action" : "aim-prompt");
+            Dt.Fill(this, style.Fill);
+            Dt.Edge(this, Palette.EdgeOf(style));
+            EnableInClassList("dt-prompt--action", action);
         }
     }
 }

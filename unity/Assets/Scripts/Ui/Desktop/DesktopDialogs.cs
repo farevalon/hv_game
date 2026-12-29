@@ -130,7 +130,7 @@ namespace HvGame.Game
             FocusLine($"{InventoryModel.Title}  ·  {InventoryModel.Hint}", Dt.Body, "accent-held");
             foreach (var kind in new[] { InventoryModel.Ppe, InventoryModel.Tool })
             {
-                _captions[kind] = Dt.Text("", Dt.Body, "accent-current", bold: true).In(Scroll, "dt-gap");
+                _captions[kind] = Dt.Text("", Dt.Body, "text", bold: true).In(Scroll, "dt-gap");
                 var row = Dt.Box("dt-cards").In(Scroll);
                 foreach (var card in model.Cards(kind))
                 {
@@ -161,7 +161,7 @@ namespace HvGame.Game
 
             public void Show(InventoryCard card)
             {
-                Dt.Edge(this, card.Unsuitable ? "zone-live" : card.On ? "zone-safe" : "text-muted");
+                Dt.Edge(this, card.Unsuitable ? "fill-danger" : card.On ? "fill-success" : "edge");
                 EnableInClassList("dt-item--marked", card.On || card.Unsuitable);
                 _picture.Show(card.Id, card.Unsuitable);
                 Dt.Set(_mark, card.Unsuitable ? card.Warning : card.State,
@@ -200,10 +200,10 @@ namespace HvGame.Game
                 Dt.Key(option.Number.ToString(CultureInfo.InvariantCulture), Dt.Body).In(row);
                 var style = Palette.StyleOf(option.State.Length > 0 ? "question-option--" + option.State : null);
                 Dt.Text($"{(option.Mark.Length > 0 ? option.Mark + "  " : "")}{option.Text}", Dt.Body, style.Text).In(row, "dt-grow");
-                Dt.Fill(row, style.Fill ?? "panel");
+                Dt.Fill(row, style.Fill ?? (model.Answered ? "panel" : "field"));
                 if (model.Answered)
                 {
-                    Dt.Edge(row, style.Fill == null ? "text-muted" : "text");
+                    Dt.Edge(row, style.Fill == null ? "edge" : "text");
                 }
                 row.SetEnabled(!model.Answered);
             }
@@ -280,7 +280,7 @@ namespace HvGame.Game
             {
                 Row(row.Title, row.Points, row.Mistakes.ToString(CultureInfo.InvariantCulture), row.Recommendation, "text", false);
             }
-            Dt.Text($"Run: {model.Run}", Dt.Small, "text-muted").In(Scroll);
+            Dt.Text($"Run: {model.Run}{(model.Conditions.Length > 0 ? " · " + model.Conditions : "")}", Dt.Small, "text-muted").In(Scroll);
             Dt.Button("report-restart", "Restart this route", _restart, primary: true).In(Footer);
             Dt.Button("report-new", "New random route", _newRoute).In(Footer);
             Dt.Button("report-copy", "Copy seed", () => UnityEngine.GUIUtility.systemCopyBuffer = model.CopyText(null)).In(Footer);
@@ -290,7 +290,7 @@ namespace HvGame.Game
 
         private void Row(string station, string points, string mistakes, string recommendation, string token, bool bold)
         {
-            var row = Dt.Box("dt-row dt-row--top").In(Scroll, "report-line");
+            var row = Dt.Box("dt-row dt-row--top dt-line").In(Scroll, "report-line");
             Cell(station, 32);
             Cell(points, 12);
             Cell(mistakes, 10);
@@ -342,6 +342,7 @@ namespace HvGame.Game
             Line(task, model.Step, Dt.Read, "text", true);
             Line(task, model.Progress, Dt.Small, "text", false);
             Line(task, model.Clocks, Dt.Small, "text-muted", false);
+            Line(task, model.Weather, Dt.Small, "text", false);
 
             var columns = Dt.Box("dt-columns").In(Scroll);
             var left = Dt.Box("dt-grow dt-space").In(columns);

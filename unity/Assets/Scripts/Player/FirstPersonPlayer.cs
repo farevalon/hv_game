@@ -131,6 +131,7 @@ namespace HvGame.Game
             camera.transform.localPosition = new Vector3(0f, PlayerMotion.EyeHeight, 0f);
             camera.transform.localRotation = Quaternion.identity;
             player.Eye = camera;
+            HeatView.Leave(camera);
             player.Limit = PlayerMotion.Limit(areaM);
             player.Axes = axes ?? WorldAxes.Pool;
             player.Mover = obstacles != null ? new FootprintMover(player.Limit) { Obstacles = obstacles } : null;

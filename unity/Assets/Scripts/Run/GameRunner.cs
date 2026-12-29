@@ -97,7 +97,7 @@ namespace HvGame.Game
                 Debug.LogWarning("[Game] no run handed over; start from the Boot scene");
                 return;
             }
-            Plan = RunPlan.For(Run.Pool!, Run.Cases, Run.Emergency, Run.Options!.Seed, Run.Scene);
+            Plan = RunPlan.For(Run.Pool!, Run.Cases, Run.Emergency, Run.Options!.Seed, Run.Scene, Run.Weather, Run.FreeOrder);
             if (Plan.Unbuilt.Count > 0)
             {
                 Debug.LogWarning($"[Game] no station built yet for {string.Join(", ", Plan.Unbuilt)} (docs/future-features.md)");
@@ -170,6 +170,10 @@ namespace HvGame.Game
             Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Layout.AreaM, axes: plan.Axes, obstacles: plan.Scene?.Obstacles());
             View = PlayerView.Attach(Player); // third person with v1's worker by default, V toggles (T-265)
             Scene?.Effects.Follow(View);
+            if (Scene != null && Scene.Storm != null)
+            {
+                Scene.Storm.Follow(View);
+            }
             if (plan.Scene != null)
             {
                 Player.Eye.fieldOfView = SceneFovDeg;

@@ -17,8 +17,7 @@ namespace HvGame.SceneData.Tests
         public BodyRay(RunPlan plan)
         {
             _axes = plan.Axes;
-            _bodies = SceneBody.Of(plan.Scene!.Site).Select(b => (b, SceneAiming.Of(b, null)))
-                .Concat(plan.Scene.Stations.SelectMany((s, i) => SceneBody.Of(s).Select(b => (b, SceneAiming.Of(b, i))))).ToList();
+            _bodies = SceneAiming.All(plan.Scene!).ToList();
         }
 
         public IEnumerable<AimCandidate> Cast(Point3 from, Point3 way)

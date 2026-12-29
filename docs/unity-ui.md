@@ -649,6 +649,9 @@ uses Material colours (`#4caf50`, `#ffb300`, `#e53935`), whose red and green are
 deuteranopia; version 2.0 replaces them. Each colour is a USS custom property in one theme file, so a later change
 is one edit.
 
+The desktop version (version 4) has light gray panels with their own values for these names: see
+[Colours of the panels](unity-desktop.md#colours-of-the-panels).
+
 Contrast ratios (WCAG 2.x relative luminance) against the HUD panel `#0C121C` (version 1's panel colour taken as
 opaque) and of white or black text on the colour as a fill. Panels must therefore be at least 97 % opaque: blended
 at 97 % over white or the sky (`#BFD4E6`), every text token still has 4.5:1 or more (the weakest, `--zone-live`,

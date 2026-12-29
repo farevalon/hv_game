@@ -31,8 +31,8 @@ namespace HvGame.SceneData.Tests
         public void ALevelTurnsOnWhatItDoesInGodot(QualityLevel level)
         {
             var (ours, godot) = (SceneQuality.Of(level), GodotQuality.Of(Enum.Parse<HvGame.World.QualityLevel>(level.ToString())));
-            Assert.That((ours.Scale, ours.Msaa, ours.Shadows, ours.ShadowSplits, ours.ShadowDistanceM, ours.NormalMaps, ours.RoughnessMaps, ours.AmbientOcclusion),
-                Is.EqualTo((godot.Scale, godot.Msaa, godot.Shadows, godot.ShadowSplits, godot.ShadowDistanceM, godot.NormalMaps, godot.RoughnessMaps, godot.Ssao)));
+            Assert.That((ours.Scale, ours.Msaa, ours.Shadows, ours.ShadowSplits, ours.ShadowDistanceM, ours.NormalMaps, ours.RoughnessMaps, ours.AmbientOcclusion, ours.HeatRows),
+                Is.EqualTo((godot.Scale, godot.Msaa, godot.Shadows, godot.ShadowSplits, godot.ShadowDistanceM, godot.NormalMaps, godot.RoughnessMaps, godot.Ssao, godot.HeatRows)));
             Assert.That(ours.ShadowMap, godot.Shadows ? Is.EqualTo(godot.ShadowMap) : Is.LessThanOrEqualTo(godot.ShadowMap));
         }
 

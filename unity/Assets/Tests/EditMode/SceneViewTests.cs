@@ -24,7 +24,8 @@ namespace HvGame.Tests
         private static readonly Lazy<Pool> ThePool = new Lazy<Pool>(() => PoolLoader.Load(File.ReadAllText(Path.Combine(Data, "cases.json"))));
         private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
 
-        internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display" };
+        internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display", "HvGame/Volcano",
+            "HvGame/Heat", "HvGame/HeatSeeThrough", "HvGame/AshFilm", "HvGame/Eruption" };
 
         private GameObject? _root;
 
@@ -37,11 +38,12 @@ namespace HvGame.Tests
             }
         }
 
-        private (RunPlan Plan, SceneView View) Build(int start)
+        private (RunPlan Plan, SceneView View) Build(int start, string? weather = null)
         {
             var pool = ThePool.Value;
             var cases = Enumerable.Range(start, 5).Select(i => pool.Cases[i % pool.Cases.Count]).ToList();
-            var plan = RunPlan.For(pool, cases, pool.Emergencies[start % pool.Emergencies.Count], 1, TheScene.Value);
+            var plan = RunPlan.For(pool, cases, pool.Emergencies[start % pool.Emergencies.Count], 1, TheScene.Value,
+                weather == null ? null : Selection.RunWeather(pool, 1, weather));
             _root = new GameObject("World");
             return (plan, SceneView.Build(plan.Scene!, _root.transform));
         }
@@ -159,6 +161,160 @@ namespace HvGame.Tests
                 Assert.AreEqual(look.Alpha != null || look.Wire != null, material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"), name);
                 Assert.AreEqual(look.TileM != null, material.mainTexture != null, name);
             }
+        }
+
+        // T-435: an error in a shader would only show as a pink or empty picture.
+        [Test]
+        public void TheGamesOwnShadersCompile()
+        {
+            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Eruption", "AshFilm", "Heat", "HeatSeeThrough" })
+            {
+                var shader = Resources.Load<Material>($"Scene/{name}").shader;
+                StringAssert.StartsWith("HvGame/", shader.name);
+                Assert.IsFalse(UnityEditor.ShaderUtil.ShaderHasError(shader), shader.name);
+            }
+        }
+
+        [Test]
+        public void EveryWeatherIsShown([ValueSource(typeof(Atmosphere), nameof(Atmosphere.Ids))] string id)
+        {
+            var (_, view) = Build(0, id);
+            var air = Atmosphere.Of(id, TheScene.Value.Light);
+            view.Atmosphere.Finish();
+            view.Land.Finish();
+            view.Volcano.Finish();
+            Assert.IsTrue(view.Volcano.Painted);
+            var cone = view.Volcano.GetComponentInChildren<MeshRenderer>();
+            Assert.IsTrue(cone.enabled);
+            Assert.IsNotNull(cone.sharedMaterial.mainTexture);
+            Assert.IsEmpty(view.Volcano.GetComponentsInChildren<Collider>());
+            Assert.AreEqual(id == Atmosphere.StormId, view.Storm != null);
+            view.Atmosphere.Clear(); // of a storm that is still far away: the look after it
+            Assert.AreEqual(id, view.Atmosphere.Air.Name);
+            Assert.AreEqual((float)air.HazeFullM, RenderSettings.fogEndDistance);
+            Assert.AreEqual(air.Shadows ? LightShadows.Soft : LightShadows.None, view.Atmosphere.Sun.shadows);
+            var ground = view.transform.Find("Weather ground");
+            Assert.AreEqual(air.Puddles > 0 || air.Snow > 0 || air.Ash > 0, ground != null);
+            if (ground != null)
+            {
+                foreach (var renderer in ground.GetComponentsInChildren<MeshRenderer>())
+                {
+                    Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
+                    Assert.IsNotNull(renderer.sharedMaterial.mainTexture, renderer.name);
+                    Assert.Less(renderer.sharedMaterial.renderQueue, 2990, "below the shade at the foot of equipment");
+                }
+                Assert.IsEmpty(ground.GetComponentsInChildren<Collider>());
+            }
+            Assert.AreEqual(air.Falls != Falling.Nothing || view.Storm != null, view.Falling != null); // a storm brings its rain later
+            if (view.Falling is { } falling && view.Storm == null)
+            {
+                Assert.AreEqual(SceneQuality.Current.Drops, falling.Count);
+                Assert.IsEmpty(falling.GetComponentsInChildren<Collider>());
+                falling.Show(1, false, 1);
+                Assert.That(falling.Amount, Is.InRange(0.5f, 0.8f), "it thins out");
+                falling.Show(5, false, 1);
+                Assert.IsTrue(falling.GetComponentsInChildren<MeshRenderer>().All(r => !r.enabled), "stopped at this station");
+                falling.Show(5, true, 1);
+                Assert.AreEqual(1, falling.Amount, "and back at the next");
+            }
+        }
+
+        /// <summary>T-457: the eruption, the fountain only without "Reduce flashing", and the film that goes where people work.</summary>
+        [Test]
+        public void TheVolcanoEruptsAndAshLiesOnTheEquipment([Values] bool reduced)
+        {
+            var (plan, view) = Build(0, Atmosphere.AshId);
+            var before = DesktopSettings.Current.ReduceFlash;
+            try
+            {
+                DesktopSettings.Current.ReduceFlash = reduced;
+                var volcano = view.Volcano;
+                volcano.Finish();
+                Assert.AreEqual(3, volcano.GetComponentsInChildren<MeshRenderer>().Length, "cone, column, fountain");
+                Assert.IsNotNull(volcano.Seen!.Value.Heat);
+                volcano.Clock = 1;
+                Assert.IsFalse(volcano.Plays);
+                volcano.Clock = 16;
+                Assert.AreEqual(!reduced, volcano.Plays);
+            }
+            finally
+            {
+                DesktopSettings.Current.ReduceFlash = before;
+            }
+
+            foreach (var feature in BenchmarkPlan.Features)
+            {
+                view.Draw(feature, false);
+                view.Draw(feature, true); // what --benchmark --off= does
+            }
+            view.Draw("ash", false);
+            Assert.IsEmpty(_root!.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.sharedMaterials.Any(m => m != null && m.shader.name == "HvGame/AshFilm")));
+            view.Draw("ash", true);
+            var film = view.Ash!;
+            Assert.Greater(film.Count, 50);
+            Assert.IsEmpty(view.RouteLine.GetComponentsInChildren<MeshRenderer>().Where(r => r.sharedMaterials.Length > 1), "the yellow line stays clear");
+            var game = plan.Game;
+            var asked = AshPlan.FirstAsked(game)!.Value;
+            Assert.AreEqual(1, film.On(asked));
+            game.WeatherStoppedAt.Add(asked);
+            film.Step((float)AshPlan.WipeS / 2);
+            Assert.AreEqual(0.5f, film.On(asked), 1e-3f, "slowly");
+            film.Step((float)AshPlan.WipeS);
+            Assert.AreEqual(0, film.On(asked));
+            Assert.AreEqual(1, film.On(5), "the rest of the site stays gray");
+        }
+
+        /// <summary>T-450: far away, near with lightning, in the van and half an hour later. The numbers are compared with version 3 in <c>dotnet test rules</c>.</summary>
+        [Test]
+        public void TheStormComesAndPasses([Values] bool reduced)
+        {
+            var (plan, view) = Build(0, Atmosphere.StormId);
+            var (storm, light) = (view.Storm!, TheScene.Value.Light);
+            view.Atmosphere.Finish();
+            Assert.IsTrue(storm.Ready);
+            Assert.IsEmpty(storm.GetComponentsInChildren<Collider>(), "its box is a body of the site");
+            Assert.AreEqual(1, view.GetComponentsInChildren<Collider>().Count(c => c.name == "Van"));
+            foreach (var renderer in storm.Van.GetComponentsInChildren<MeshRenderer>().Where(r => r.gameObject.layer != HeatView.Layer))
+            {
+                Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
+            }
+            var lines = 0;
+            void Go(string phase, double seconds)
+            {
+                for (var t = 0.0; t < seconds; t += 0.05)
+                {
+                    storm.Show.Tick(0.05, phase, reduced, false);
+                    storm.Tick(reduced);
+                    lines += storm.Line >= 0 ? 1 : 0;
+                    Assert.LessOrEqual(RenderSettings.reflectionIntensity, 1);
+                }
+            }
+            storm.Tick(reduced);
+            Assert.AreEqual((float)Atmosphere.Storm("distant", light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            StringAssert.EndsWith(Atmosphere.Storm("distant", light).Name, RenderSettings.customReflectionTexture.name);
+            view.Falling!.Show(60, true, 1);
+            Assert.AreEqual(0, view.Falling.Amount, "dry");
+            storm.Van.Step(5);
+            Assert.AreEqual((0f, 0f), storm.Van.Lit);
+            Go("near", 100);
+            Assert.AreEqual((float)Atmosphere.Storm("near", light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            StringAssert.EndsWith($"storm {StormMirror.Steps}", RenderSettings.customReflectionTexture.name, "puddles mirror the dark clouds");
+            Assert.AreEqual(!reduced, lines > 0, "lines of lightning, but none with Reduce flashing");
+            view.Falling.Show(60, true, 1);
+            Assert.AreEqual(1, view.Falling.Amount, 1e-4f, "it pours");
+            storm.Van.Step(5);
+            Assert.AreEqual((1f, 0f), storm.Van.Lit);
+            Go("sheltered", 4);
+            storm.Van.Step(5);
+            Assert.AreEqual((1f, 1f), storm.Van.Lit);
+            Go("passed", 5);
+            Assert.AreEqual(Atmosphere.StormId, view.Atmosphere.Air.Name);
+            Assert.AreEqual((float)Atmosphere.Of(Atmosphere.StormId, light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            Assert.AreEqual(-1, storm.Line);
+            view.Falling.Show(60, true, 1);
+            Assert.AreEqual(0, view.Falling.Amount, "the rain is over");
+            storm.Van.Step(5);
+            Assert.AreEqual((0f, 0f), storm.Van.Lit);
         }
 
         [Test]

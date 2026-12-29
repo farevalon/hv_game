@@ -1,7 +1,9 @@
 """unity/Assets/Scripts/Ui/Desktop (T-418): the desktop version's panels.
 
-Its decisions are pure C# (Models/), compiled and tested by `dotnet test rules`; colours and pictures equal the Godot
-version's, which tests/test_godot_ui.py compares with version 1. Needs no .NET and no Unity: the files are text.
+Its decisions are pure C# (Models/), compiled and tested by `dotnet test rules`. Pictures and the colours on the
+scene equal the Godot version's, which tests/test_godot_ui.py compares with version 1. The panels are light gray
+(T-447): their colours have the same names, their own values and their own rule, the contrast of every pair in use.
+Needs no .NET and no Unity: the files are text.
 """
 
 import re
@@ -13,6 +15,7 @@ ROOT = Path(__file__).parents[1]
 DESKTOP = ROOT / "unity" / "Assets" / "Scripts" / "Ui" / "Desktop"
 MODELS = DESKTOP / "Models"
 USS = ROOT / "unity" / "Assets" / "UI" / "Desktop" / "Desktop.uss"
+LIGHT_USS = USS.with_name("Light.uss")
 GODOT = ROOT / "godot" / "src" / "Ui" / "Models"
 FILES = sorted(DESKTOP.rglob("*.cs"))
 
@@ -28,9 +31,76 @@ def constants(path: Path) -> dict[str, str]:
 
 def test_the_colours_equal_the_godot_version():
     unity = constants(MODELS / "Palette.cs")
+    assert unity.pop("Light")  # the documented difference (docs/unity-desktop.md, Panels)
     assert len(unity) >= 6
     # The light panels of both games have a test of their own (tests/test_godot_ui.py).
     assert unity == {name: value for name, value in constants(GODOT / "Palette.cs").items() if name != "Light"}
+
+
+def tokens(block: str) -> dict[str, str]:
+    return dict(re.findall(r'\["([a-z-]+)"\] = "(#[0-9A-F]{6})"', constants(MODELS / "Palette.cs")[block]))
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG 2.x contrast of two "#RRGGBB" colours."""
+
+    def luminance(colour: str) -> float:
+        parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        red, green, blue = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+ONLY_LIGHT = {"field", "raised", "tint", "edge", "on-fill", "mark-warning", "mark-current"}
+INKS = ["text", "text-muted", "zone-safe", "zone-vicinity", "zone-live", "zone-none", "accent-current", "accent-held"]
+FILLS = ["fill-info", "fill-success", "fill-danger"]
+MARKS = ["mark-warning", "mark-current"]
+# (what is drawn, on what, the least contrast): 4.5 for words, 3 for frames, bars, the focus and the scroll bar.
+PAIRS = (
+    [(ink, ground, 4.5) for ink in INKS for ground in ("panel", "field", "tint")]
+    + [("text", "raised", 4.5), ("text-muted", "raised", 4.5), ("on-fill", "accent-held", 4.5)]
+    + [("on-fill", fill, 4.5) for fill in FILLS]
+    + [("text", mark, 4.5) for mark in MARKS]
+    + [(bar, ground, 3) for bar in [*FILLS, "edge"] for ground in ("panel", "field")]
+    + [("accent-held", "raised", 3), ("edge", "tint", 3), ("fill-info", "tint", 3), ("edge", "raised", 3)]
+    + [("text", "fill-info", 3)]  # the focus frame of a blue button
+)
+
+
+@pytest.mark.parametrize(("ink", "ground", "least"), PAIRS, ids=lambda v: str(v))
+def test_the_light_colours_can_be_read(ink: str, ground: str, least: float):
+    light = tokens("Light")
+    assert contrast(light[ink], light[ground]) >= least
+
+
+def test_the_light_colours_have_the_shared_names_and_one_value():
+    light = tokens("Light")
+    assert set(light) == set(tokens("Tokens")) | ONLY_LIGHT
+    uss = LIGHT_USS.read_text(encoding="utf-8")
+    scope = re.search(r"\.dt-panel, \.dt-dialog, \.dt-start, \.dt-look-hint \{(.*?)\}", uss, re.S)
+    assert scope and dict(re.findall(r"--([a-z-]+): (#[0-9A-F]{6});", scope.group(1))) == light
+    assert f"--frame: {light['panel']};" in uss
+    for name in ("Game.uxml", "Start.uxml"):
+        uxml = (USS.parents[1] / "Screens" / name).read_text(encoding="utf-8")
+        assert '<ui:Style src="/Assets/UI/Desktop/Light.uss" />' in uxml
+    assert Path(f"{LIGHT_USS}.meta").exists()
+
+
+def test_orange_and_yellow_are_never_a_text_or_a_line():
+    text = (MODELS / "Palette.cs").read_text(encoding="utf-8")
+    assert not re.search(r'new Style\((?:null|"[a-z-]+"), "mark-', text)
+    for path in FILES:
+        assert not re.search(r'(?:Ink|Edge)\([^;]*"mark-', path.read_text(encoding="utf-8")), path.name
+
+
+def test_a_focused_part_has_a_thick_dark_frame():
+    for part in (".dt-button", ".dt-answer", ".dt-item"):
+        assert "border-width: 4px" in rule(f"{part}:focus") and "border-color: var(--text);" in rule(f"{part}:focus")
+        assert "var(--tint)" in rule(f"{part}:hover")
+    assert "border-color: var(--text);" in rule(".dt-option:focus")
+    assert "opacity: 1" in rule(".dt-button:disabled"), "a disabled button can be read"
 
 
 def test_the_pictures_equal_the_godot_version():
@@ -81,7 +151,7 @@ def test_scroll_bars_are_thin_without_arrows_and_in_the_palette():
     for arrow in ("low", "high"):
         assert "display: none" in rule(f"{bar}scroller__{arrow}-button")
     assert "background-color: var(--text-muted)" in rule(f"{bar}base-slider__dragger")
-    assert "background-color: var(--backdrop)" in rule(f"{bar}base-slider__tracker")
+    assert "background-color: var(--raised)" in rule(f"{bar}base-slider__tracker")
     for part in ("scroller--vertical", "scroller__slider", "base-slider__dragger", "base-slider__tracker"):
         assert re.search(r"(?<![\w-])width: 8px;", rule(bar + part)), part
     for path in FILES:  # every scrolling part has the class
@@ -95,9 +165,29 @@ def test_the_scada_view_shows_the_picture_once_without_scrolling():
     assert "ScadaScreen" not in text and "Scroll" not in text
 
 
+def test_bold_words_have_their_weight_in_their_own_colour():
+    # Unity's bold is made from the regular font: the outline gives the weight, and in another colour it would be a rim.
+    assert "letter-spacing: -5px" in rule(".dt-bold") and "letter-spacing: -5px" in rule(".dt-button")
+    for token in re.findall(r'\["([a-z-]+)"\]', constants(MODELS / "Palette.cs")["Light"]):
+        assert f"-unity-text-outline-color: var(--{token});" in rule(f".dt-bold.dt-ink-{token}")
+    for part, ink in (
+        (".dt-button", "text"),
+        (".dt-button--primary", "on-fill"),
+        (".dt-button:disabled", "text-muted"),
+    ):
+        assert re.search(rf"(?<![-\w])color: var\(--{ink}\);", rule(part))
+        assert f"-unity-text-outline-color: var(--{ink});" in rule(part)
+
+
+def test_the_player_measures_the_graphics_card():
+    # Off, a release player never knows its time, and the automatic 3D resolution rises only by guessing (T-435).
+    settings = (ROOT / "unity" / "ProjectSettings" / "ProjectSettings.asset").read_text(encoding="utf-8")
+    assert "\n  enableFrameTimingStats: 1\n" in settings
+
+
 def test_every_token_has_its_ink_fill_and_edge():
     uss = USS.read_text(encoding="utf-8")
-    for token in re.findall(r'\["([a-z-]+)"\]', constants(MODELS / "Palette.cs")["Tokens"]):
+    for token in re.findall(r'\["([a-z-]+)"\]', constants(MODELS / "Palette.cs")["Light"]):
         for kind in ("ink", "fill", "edge"):
             assert f".dt-{kind}-{token} " in uss
 

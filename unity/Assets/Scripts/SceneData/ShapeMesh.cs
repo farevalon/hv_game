@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace HvGame.SceneData
 {
@@ -192,6 +193,30 @@ namespace HvGame.SceneData
                 for (var i = 2; i < cut.Count; i++)
                 {
                     skin._triangles.AddRange(new[] { first, first + i - 1, first + i });
+                }
+            }
+            return skin;
+        }
+
+        /// <summary>
+        /// A skin over everything that looks up, for a mesh that stands at <paramref name="pose"/>: in the world, <paramref name="lift"/> metres higher. Its
+        /// texture coordinates are the world's x and z in metres.
+        /// </summary>
+        public ShapeMesh Top(ScenePose pose, double lift)
+        {
+            var skin = new ShapeMesh();
+            for (var t = 0; t < _triangles.Count; t += 3)
+            {
+                var three = new[] { _corners[_triangles[t]], _corners[_triangles[t + 1]], _corners[_triangles[t + 2]] };
+                if (three.Any(c => pose.Turn.Apply(c.Normal).Y < 0.7))
+                {
+                    continue;
+                }
+                foreach (var c in three)
+                {
+                    var at = pose.Point(c.At) + new Point3(0, lift, 0);
+                    skin._triangles.Add(skin._corners.Count);
+                    skin._corners.Add(new Corner(at, pose.Turn.Apply(c.Normal), UnitX, null, at.X, at.Z));
                 }
             }
             return skin;

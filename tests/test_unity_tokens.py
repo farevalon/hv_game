@@ -64,6 +64,8 @@ def test_game_uss_uses_only_tokens(uss: str):
     assert not re.search(r"\brgba?\(", body), f"colour literal in {uss}: use a token of tokens.uss"
     assert not re.search(r"color:\s*[a-z]+\s*;", body), f"named colour in {uss}: use a token of tokens.uss"
     known = set(tokens_uss()) | {"font-title", "font-body", "font-small", "space-s", "space-m", "space-l"}
+    if uss.startswith("Desktop/"):  # and the light panels' own (tests/test_unity_desktop_ui.py)
+        known |= set(re.findall(r"--([a-z-]+): #", (UI / "Desktop" / "Light.uss").read_text(encoding="utf-8")))
     used = set(re.findall(r"var\(--([a-z-]+)\)", body))
     assert used <= known, f"unknown tokens in {uss}: {sorted(used - known)}"
 

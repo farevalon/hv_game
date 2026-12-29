@@ -24,6 +24,8 @@ namespace HvGame.Game
         /// <summary>Command line: this quality for one start, without storing it.</summary>
         public const string QualityOption = "--quality=";
 
+        private const int MeasureAtFrame = 3, MeasuredFrames = 5, MeasureMs = 200;
+
         private readonly PictureScale _picture = new PictureScale();
         private readonly PlayStats _run = new PlayStats(), _session = new PlayStats();
         private readonly PlayMoments _moments = new PlayMoments();
@@ -38,6 +40,10 @@ namespace HvGame.Game
         private QualityLevel? _asked;
         private (int Width, int Height) _size;
         private long _last;
+        private double _gpuMs;
+        private int _gpuFrames;
+        private bool _hasClock, _tried;
+        private int _runFrames;
 
         /// <summary>The one of the running program, or null.</summary>
         public static DesktopDisplay? Current { get; private set; }
@@ -146,18 +152,21 @@ namespace HvGame.Game
             var rate = Screen.mainWindowDisplayInfo.refreshRate;
             _picture.Start(_size.Height, SceneQuality.Of(Quality).Scale, DesktopSettings.Current.AutomaticLines,
                 rate.denominator > 0 ? (double)rate.numerator / rate.denominator : 0);
+            _tried = false;
             ApplyScale();
         }
 
-        private void ApplyScale()
+        private void ApplyScale() => Draw3DAt((float)Scale);
+
+        private void Draw3DAt(float scale)
         {
-            if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset pipeline && !Mathf.Approximately(pipeline.renderScale, (float)Scale))
+            if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset pipeline && !Mathf.Approximately(pipeline.renderScale, scale))
             {
                 if (!_original.ContainsKey(pipeline))
                 {
                     _original[pipeline] = pipeline.renderScale;
                 }
-                pipeline.renderScale = (float)Scale;
+                pipeline.renderScale = scale;
             }
         }
 
@@ -178,7 +187,10 @@ namespace HvGame.Game
                 EndRun();
                 _measured = game;
                 _ui = null;
+                _runFrames = 0;
             }
+            var gpu = GpuMs();
+            _hasClock |= gpu > 0 && gpu < 1000; // the start screen tells already
             if (game == null)
             {
                 return;
@@ -186,19 +198,80 @@ namespace HvGame.Game
             _ui ??= runner!.Panels.Panels.OfType<DesktopUi>().FirstOrDefault();
             var playing = runner!.Running && _ui?.Flow is { BlocksPlay: false } && !game.Finished;
             var moments = _moments.Of(ms, playing, game.Dying, Lines, (int)Quality, GC.CollectionCount(GC.MaxGeneration));
+            if (++_runFrames == MeasureAtFrame && Automatic && !_tried)
+            {
+                _tried = true;
+                TryFullSize();
+            }
+            if (playing && gpu > 0 && gpu < 1000)
+            {
+                (_gpuMs, _gpuFrames) = (_gpuMs + gpu, _gpuFrames + 1);
+            }
             _run.Add(ms, playing, game.Held, Lines, _picture.FrameMs, moments);
             _session.Add(ms, playing, game.Held, Lines, _picture.FrameMs, moments);
             if (game.Finished)
             {
                 EndRun();
             }
-            if (Automatic && _picture.Frame(ms, GpuMs(), playing && !game.Dying))
+            if (Automatic && _picture.Frame(ms, gpu, playing && !game.Dying))
             {
                 ApplyScale();
                 if (_asked == null) // what suits a quality asked for once would be wrong for the stored one
                 {
                     DesktopSettings.Current.AutomaticLines = Lines; // the next start begins with it
                 }
+            }
+        }
+
+        /// <summary>
+        /// A driver without a clock (<see cref="PictureScale.Begin"/>): draws the run's first view a few times at full resolution, beside the window and so without
+        /// waiting for the screen, and measures until the graphics card has finished. In one go in the frame <see cref="MeasureAtFrame"/> of a run, before the player
+        /// can have moved; the first drawing does not count, as it may build programs and buffers.
+        /// </summary>
+        private void TryFullSize()
+        {
+            var eye = Camera.main;
+            if (_hasClock || eye == null || _picture.Scale >= 1)
+            {
+                return;
+            }
+            var picture = RenderTexture.GetTemporary(_size.Width, _size.Height, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear,
+                Mathf.Max(1, QualitySettings.antiAliasing));
+            var pixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false);
+            var active = RenderTexture.active;
+            var times = new List<double>();
+            try
+            {
+                Draw3DAt(1);
+                var request = new RenderPipeline.StandardRequest { destination = picture };
+                if (!RenderPipeline.SupportsRenderRequest(eye, request))
+                {
+                    return;
+                }
+                for (var (i, clock) = (0, Stopwatch.StartNew()); i <= MeasuredFrames && clock.ElapsedMilliseconds < MeasureMs; i++)
+                {
+                    var from = clock.Elapsed.TotalMilliseconds;
+                    RenderPipeline.SubmitRenderRequest(eye, request);
+                    RenderTexture.active = picture;
+                    pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // waits for the graphics card
+                    if (i > 0)
+                    {
+                        times.Add(clock.Elapsed.TotalMilliseconds - from);
+                    }
+                }
+            }
+            finally
+            {
+                RenderTexture.active = active;
+                RenderTexture.ReleaseTemporary(picture);
+                Destroy(pixel);
+                if (times.Count > 0)
+                {
+                    var middle = times.OrderBy(t => t).ElementAt(times.Count / 2);
+                    _picture.Begin(middle);
+                    Debug.Log(FormattableString.Invariant($"[Display] graphics card: this driver gives no time; a frame at 100 % takes {middle:0.0} ms: 3D begins with {Lines} lines"));
+                }
+                ApplyScale();
             }
         }
 
@@ -214,8 +287,12 @@ namespace HvGame.Game
             if (_run.Frames > 0)
             {
                 Debug.Log(Line(_run, "run"));
+                // Without it the automatic resolution begins with what TryFullSize found, and needs 20 s of even play for a step up instead of 8 s.
+                Debug.Log(_gpuFrames == 0 ? "[Display] graphics card: this driver gives no time"
+                    : FormattableString.Invariant($"[Display] graphics card: {_gpuMs / _gpuFrames:0.0} ms a frame ({_gpuFrames} frames), {Lines} lines at the end"));
             }
             _run.Reset();
+            (_gpuMs, _gpuFrames) = (0, 0);
             _moments.Reset();
         }
 

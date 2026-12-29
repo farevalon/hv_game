@@ -2,18 +2,23 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine.UIElements;
 
 namespace HvGame.Game
 {
     /// <summary>
     /// The parts the desktop version's panels are made of (T-418), styled by UI/Desktop/Desktop.uss: texts, keys, buttons and
-    /// boxes. A colour is always the name of a token (<see cref="Palette"/>), set as a USS class.
+    /// boxes. A colour is always the name of a token (<see cref="Palette.Light"/>), set as a USS class.
     /// </summary>
     internal static class Dt
     {
         /// <summary>Text sizes, as classes: 32, 21, 18, 15 and 14 at 1280 x 720.</summary>
         public const string Title = "dt-title", Lead = "dt-lead", Body = "dt-body", Read = "dt-read", Small = "dt-small";
+
+        private const int HalfLineChars = 26; // of a control, beside its keys
+
+        private static readonly string[] Tokens = Palette.Light.Keys.ToArray();
 
         /// <summary>A text in the colour of <paramref name="token"/>.</summary>
         public static Label Text(string text = "", string size = Body, string token = "text", bool bold = false, bool wrap = true)
@@ -45,12 +50,13 @@ namespace HvGame.Game
             Style(label, classes);
         }
 
-        /// <summary>Ink and fill of a view model's style class.</summary>
+        /// <summary>Ink and fill of a view model's style class; one with a fill gets the room of a tag around its words.</summary>
         public static void Style(VisualElement element, string? classes)
         {
             var style = Palette.StyleOf(classes);
             Ink(element, style.Text);
             Fill(element, style.Fill);
+            element.EnableInClassList("dt-tag", style.Fill != null);
         }
 
         /// <summary>The colour of the text.</summary>
@@ -68,7 +74,7 @@ namespace HvGame.Game
             {
                 return;
             }
-            foreach (var name in Palette.Tokens.Keys)
+            foreach (var name in Tokens)
             {
                 element.EnableInClassList(prefix + name, name == token);
             }
@@ -145,9 +151,11 @@ namespace HvGame.Game
         {
             var list = Box(name: "controls");
             Text("Controls", Body, "accent-held", bold: true).In(list, "dt-gap");
+            var lines = Box("dt-flow").In(list);
             foreach (var control in HowToPlay.DesktopControls)
             {
-                var row = Box("dt-row dt-control").In(list);
+                // Short ones two in a line: the zones below them show without scrolling at 1280 x 720.
+                var row = Box(control.Text.Length <= HalfLineChars ? "dt-row dt-control dt-control--half" : "dt-row dt-control dt-control--line").In(lines);
                 foreach (var key in control.Keys)
                 {
                     Key(key, Small, outline: true).In(row);
@@ -161,14 +169,15 @@ namespace HvGame.Game
         public static VisualElement ZoneLegend()
         {
             var legend = Box("dt-gap--m", "zone-legend");
-            Text(HowToPlay.ZonesHeading, Small).In(legend);
+            Text(HowToPlay.ZonesHeading, Small).In(legend, "dt-gap");
             foreach (var zone in HowToPlay.Zones)
             {
-                var row = Box("dt-row dt-row--top").In(legend);
+                var row = Box("dt-row dt-row--top dt-control").In(legend);
                 var label = Text(zone.Label, Small, wrap: false).In(row);
-                label.style.width = 184;
+                label.style.width = 192;
                 Style(label, zone.ClassName);
-                Text(zone.Meaning, Small).In(row, "dt-grow");
+                label.AddToClassList("dt-tag"); // also the one without a fill: the words line up
+                Text(zone.Meaning, Small).In(row, "dt-grow").style.marginLeft = 8;
             }
             return legend;
         }

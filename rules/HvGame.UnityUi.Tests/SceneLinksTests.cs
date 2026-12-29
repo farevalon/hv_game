@@ -8,6 +8,7 @@ using NUnit.Framework;
 namespace HvGame.UnityUi.Tests
 {
     using HvGame.Game;
+    using RulesGame = HvGame.Rules.Game;
 
     /// <summary>What the panels take from the scene data (T-418).</summary>
     public class SceneLinksTests
@@ -102,6 +103,91 @@ namespace HvGame.UnityUi.Tests
                 Assert.That(Math.Sqrt(Math.Pow(x - place.X, 2) + Math.Pow(z - place.Z, 2)), Is.LessThan(4), kase.Id);
                 Assert.That(box.High.Y, Is.InRange(0.5, 6), kase.Id);
             }
+        }
+
+        // C12 in the last slot of the round, seen with the camera in the hand from `eye` (Unity's axes) straight at L2's joint.
+        private static (SceneRun Run, SceneLinks Links, RulesGame Game) AtC12(string? weather = null, bool freeOrder = false)
+        {
+            var pool = TestRuns.Pool;
+            var cases = new[] { "C01", "C02", "C06", "C05", "C12" }.Select(id => pool.Cases.Single(c => c.Id == id)).ToList();
+            var run = SceneRun.For(Scene, pool, cases, pool.Emergencies.Single(e => e.Id == "E04"), 7, pool.Weather.SingleOrDefault(w => w.Id == weather), freeOrder);
+            run.Game.Held = ViewfinderModel.Tool;
+            return (run, new SceneLinks(run), run.Game);
+        }
+
+        private static ViewfinderView Look(SceneLinks links, RulesGame game, (double X, double Y, double Z) eye)
+        {
+            var at = links.Thermal.Single(t => t.Joints.Count == 3).Joints.Single(j => j.Label == "L2").At;
+            var (dx, dy, dz) = (at.X - eye.X, at.Y - eye.Y, at.Z - eye.Z);
+            var (length, flat) = (Math.Sqrt(dx * dx + dy * dy + dz * dz), Math.Sqrt(dx * dx + dz * dz));
+            (double X, double Y, double Z) f = (dx / length, dy / length, dz / length), r = (dz / flat, 0, -dx / flat);
+            var up = (f.Y * r.Z, f.Z * r.X - f.X * r.Z, -f.Y * r.X); // forward x right, left-handed
+            return ViewfinderModel.Of(game, links.Thermal, new ViewfinderCamera(eye, r, up, f, 70, 16.0 / 9))!;
+        }
+
+        private static (double, double, double) Eye(RulesGame game)
+        {
+            var at = SceneLinks.At(game.Station!.Approach.X, 1.65, game.Station.Approach.Z);
+            return (at.X, at.Y, at.Z);
+        }
+
+        /// <summary>T-444, T-445: infrared does not get through heavy rain, so there is no reading until it has stopped at C12's question.</summary>
+        [Test]
+        public void InHeavyRainC12HasNoReadingBeforeTheRainHasStopped()
+        {
+            var (_, links, game) = AtC12("heavy_rain");
+            while (game.Kase!.Id != "C12")
+            {
+                game.NextCase();
+            }
+            var view = Look(links, game, Eye(game));
+            Assert.That((view.Spots.Count, view.Saved, ViewfinderModel.OwnScale(view)), Is.EqualTo((0, false, ((double, double)?)null)));
+            Assert.That(ViewfinderModel.SiteLines(view, veiled: true).Select(l => l.Text),
+                Is.EqualTo(new[] { "Shows heat, not voltage", "Heavy rain: no clear picture", "hot", "cold" }));
+            var (x, z) = (game.Station!.Approach.X, game.Station.Approach.Z);
+            Assert.That(game.UseAction(null, x, z).Kind, Is.Not.EqualTo("use"), "X takes no reading while it rains");
+            game.InteractWith(null, x, z);
+            game.Answer(((ChooseStep)game.Step!).Answer);
+            game.CloseQuestion();
+            Assert.That(game.WeatherStopped, Is.True);
+            view = Look(links, game, Eye(game));
+            Assert.That(view.Spots.Select(s => s.Label), Is.EqualTo(new[] { "L1", "L2", "L3" }));
+            Assert.That(ViewfinderModel.Lines(view).Select(l => l.Text), Has.Some.EqualTo("L2 95.0 °C").And.Some.Contains("X saves"));
+        }
+
+        [Test]
+        public void OnlyRainTakesTheReadingAway()
+        {
+            foreach (var weather in TestRuns.Pool.Weather)
+            {
+                Assert.That(ViewfinderModel.Rains(AtC12(weather.Id).Game), Is.EqualTo(weather.Id == "heavy_rain"), weather.Id); // a storm is still far away
+            }
+            var storm = AtC12("thunderstorm", freeOrder: true).Game;
+            foreach (var (phase, rains) in new[] { ("near", true), ("sheltered", true), ("passed", false) })
+            {
+                typeof(RulesGame).GetProperty(nameof(RulesGame.StormPhase))!.SetValue(storm, phase);
+                Assert.That(ViewfinderModel.Rains(storm), Is.EqualTo(rains), phase);
+            }
+        }
+
+        [Test]
+        public void AJointBehindTheTransformerHasNoReading()
+        {
+            var (run, links, game) = AtC12();
+            while (game.Kase!.Id != "C12")
+            {
+                game.NextCase();
+            }
+            Assert.That(Look(links, game, Eye(game)).Spots, Has.Count.EqualTo(3), "its own structure hides nothing");
+            var tank = SceneAxes.Extent(run.Site.Parts.Single(p => p.Id == Scene.Site.Overheat.Part).Body()!.Bounds());
+            var joint = links.Thermal.Single(t => t.Joints.Count == 3).Joints.Single(j => j.Label == "L2").At;
+            var (tx, tz) = ((tank.Low.X + tank.High.X) / 2, (tank.Low.Z + tank.High.Z) / 2);
+            var (dx, dz) = (tx - joint.X, tz - joint.Z);
+            var length = Math.Sqrt(dx * dx + dz * dz);
+            // From the other side of the tank, low enough that it is in the way.
+            var eye = (tx + 1.5 * dx / length, 1.2, tz + 1.5 * dz / length);
+            Assert.That(Look(links, game, eye).Spots.Select(s => s.Label), Does.Not.Contain("L2"));
+            Assert.That(links.Covers(4, (joint.X, joint.Y, joint.Z), (joint.X + 0.1, joint.Y, joint.Z)), Is.False);
         }
     }
 }

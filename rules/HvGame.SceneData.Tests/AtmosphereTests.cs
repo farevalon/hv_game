@@ -100,7 +100,7 @@ namespace HvGame.SceneData.Tests
         [Test]
         public void TheFairDayHasGodotsValues()
         {
-            Assert.That((Air.HazeFromM, Air.HazeFullM, Air.SunStrength, Air.Fill, Air.SkyShare, Air.Wetness),
+            Assert.That((Air.HazeFromM, Air.HazeFullM, Air.SunStrength, Air.Fill.Y, Air.SkyShare, Air.Wetness),
                 Is.EqualTo((Light.FogStart, Light.FogEnd, Light.SunStrength, Light.Fill.G, Light.SkyShare, 0.0)));
         }
 

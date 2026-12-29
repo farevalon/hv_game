@@ -24,8 +24,10 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 |---|---|
 | `--seed=42` | the run of this seed; without it a random one |
 | `--release=v2.0` | the stations of a release; `v2.0` is the default, an empty `--release=` draws from the whole pool |
+| `--weather=snow` | the weather (`normal`, `haze`, `heavy_rain`, `thunderstorm`, `extreme_heat`, `snow`, `volcanic_ash`); without it, or empty, the one the seed draws; `--shots` and `--benchmark` without it have `normal` |
+| `--order=free` | `free`: the player chooses the stations; `guided`: the route; without it the choice stored by the start screen (`guided` at first) |
 | `--quality=low` | this quality (`low`, `medium`, `high`) for one start, without storing it |
-| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits |
+| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits; with `-batchmode` it needs no window and draws at 1920 x 1080 (or `-screen-width`, `-screen-height`) without the panels, and the log names the real size; `--off=ash,heat` also measures the start (or `--view=C01`) with features turned off one by one: `surroundings`, `volcano`, `weather` (what falls), `ash` (the film), `storm` (van and lightning), `heat` (the thermographic camera's picture), `ash+weather` together, or `all` |
 | `F11` | full screen at the screen's resolution, or a window |
 | **Quit** | on the start, pause and report screens |
 
@@ -33,7 +35,7 @@ The browser build of the same project still plays C01 and E04 only, when its add
 
 ## Screens and help
 
-The desktop has the panels of the Godot version. Version 2 in the browser keeps its own.
+The desktop has the panels of the Godot version, in light gray. Version 2 in the browser keeps its own.
 
 | Key | Panel |
 |---|---|
@@ -56,6 +58,43 @@ The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Model
 `dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes. In a run on the
 scene data that is `SceneWorld`. It puts its own pictures just before the kiosk's screen, the lens of its alarm lamp and C06's window. They use a copy
 of `Resources/Scene/Glow`, so they shine without light.
+
+### Colours of the panels
+
+The panels are light gray with dark text (T-447). They are opaque, so that no gravel or sky moves behind the letters; a remote desktop also
+compresses a still area better.
+
+- `Palette.Light` and `UI/Desktop/Light.uss` hold the values. They have the names of the shared tokens, but their own values. `tokens.uss`,
+  version 2 and the Godot game keep theirs.
+- Four grays: `panel` `#D8DADC`, `field` `#EFF1F2` (cards, answers, inputs, keys), `raised` `#C4C8CC` (buttons), `edge` `#616C76` (frames). `tint`
+  `#D2E4F0` is the part under the pointer and the prompt of an action.
+- Orange and yellow cannot be read as text on gray. They are only fills with dark words on them, and the bar beside them has the dark token of the
+  same meaning (`Palette.EdgeOf`). Every state keeps its symbol and word.
+- The focus is a thick dark frame. A disabled button is flat, with gray words.
+- What lies on the scene keeps the shared tokens: the signs above the stations, the crosshair, the flashes. The SCADA diagram and the camera's
+  picture stay dark, in a light frame.
+
+| Token | On the scene | In a panel | Use in a panel | on `panel` | on `field` | on `tint` |
+|---|---|---|---|---|---|---|
+| `text` | `#FFFFFF` | `#14191F` | words, the focus frame | 12.6 | 15.6 | 13.5 |
+| `text-muted` | `#B0BEC5` | `#424C56` | captions, steps to do, the scroll bar | 6.2 | 7.7 | 6.7 |
+| `zone-safe` | `#009E73` | `#005A40` | SAFE, done | 5.9 | 7.3 | 6.3 |
+| `zone-vicinity` | `#E69F00` | `#7A4300` | needs, bar of a warning | 5.7 | 7.0 | 6.1 |
+| `zone-live` | `#D55E00` | `#9E2A00` | missed, countdown | 5.4 | 6.7 | 5.8 |
+| `zone-none` | `#9E9E9E` | `#4A545E` | not used now: "none in range" is `text-muted` | 5.5 | 6.8 | 5.9 |
+| `accent-current` | `#F0E442` | `#5C4A00` | heading of the run, bar of the current step | 6.2 | 7.6 | 6.6 |
+| `accent-held` | `#56B4E9` | `#004B78` | headings, frame under the pointer | 6.6 | 8.1 | 7.1 |
+
+| Fill | Value | Use | Words on it | Contrast | Fill on `panel` |
+|---|---|---|---|---|---|
+| `fill-info` | `#006BA8` | information, main button, frame of the prompt | `on-fill` `#FFFFFF` | 5.7 | 4.1 |
+| `fill-success` | `#006B4E` | done, right, ON, passed | `on-fill` `#FFFFFF` | 6.5 | 4.7 |
+| `fill-danger` | `#A83A00` | danger, wrong, unsuitable, live working zone, emergency | `on-fill` `#FFFFFF` | 6.4 | 4.6 |
+| `mark-warning` | `#F0A31A` | warning, vicinity zone, low clock | `text` `#14191F` | 8.4 | 1.5 |
+| `mark-current` | `#F0E442` | current step and station | `text` `#14191F` | 13.4 | 1.1 |
+
+`tests/test_unity_desktop_ui.py` measures every pair: at least 4.5 for words, 3 for frames, bars, the focus and the scroll bar. The orange and
+yellow fills are below 3 on the panel; the words on them and the dark bar carry the state.
 
 ## Resolution, quality and speed
 
@@ -92,8 +131,28 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 | the dark section after an outage | `OutageLight`, started by `SceneAtmosphere.Outage` |
 | tone mapping | `ToneMap`, `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
 
-- **Another weather** is another `Atmosphere`: one set of values for sky, clouds, sun, ambient light, haze and wetness. Today there is only
-  `Atmosphere.Normal`. `SceneAtmosphere.Use` can change it during a run.
+- **Lists (T-435):** weather and 3D resolution are a `DropList`: its list lies over the whole dialog in the panels' own colours (`ListPlace` keeps it in the window); arrows, Enter, Esc or a
+  click elsewhere. Unity's `DropdownField` would open outside `Light.uss`. Bold words get their weight from an outline in their own colour and `letter-spacing: -5px` (hundredths of the size).
+- **Automatic 3D resolution (T-435):** the project measures the graphics card (`enableFrameTimingStats`); a step up then needs 8 s of even play instead of 20 s, one of four steps at a time, and
+  the size reached is the next start's first. The log line `[Display] graphics card:` says whether the driver gives a time.
+  Some drivers do not. Then `DesktopDisplay` draws the first view of a run five times at 100 % beside the window, without waiting for the screen, and
+  `PictureScale.Begin` starts with the sharpest step that needs at most half a refresh. Late frames take it down as always.
+- **Volcano (T-452):** `Volcano` (pure, version 3's, compared by test) paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers, without
+  light, collider or aim. It is quiet in the six kinds of weather and erupts in the seventh.
+- **Eruption and ash fall (T-457):** the picture of the heat (`Volcano.LavaAt`) makes crater and lava streams glow in `Shaders/Volcano.shader`; `Shaders/Eruption.shader` draws the column of ash and the small fountain
+  of lava on the same round screen, behind the cone, with version 3's formulas. The glow swells slowly (`Volcano.Glow`, in the flash test); "Reduce flashing" keeps it steady and leaves the fountain out. No lightning in the column and no rumble:
+  thunder means "stop work". `WeatherGround` lays the film on the ground, clearly lighter than the gravel and in patches (`GroundLook.AshAt`, `AshShade`), and `AshFilm` with its shader on everything that looks up on the equipment, as a second material on the same meshes; signs, doors,
+  the yellow line, glass and people carry none. `AshPlan` says which station is clean, wiped in 3 s. `FallingView` lets grains fall, `WorkerView` puts on the `DustMask` (never under the arc face shield), `AudioDirector.Ash` plays one soft breath of air.
+- **Weather (T-435):** `Atmosphere.Of` has one set of values per weather of the pool: sky, clouds, sun, ambient light, haze, wetness, puddles, snow
+  and what falls, with the numbers of version 3's `WeatherLook` (compared by `WeatherParityTests`; only the snow is lighter, because the tone curve differs). Puddles let the wet gravel show through and mirror the sky (`Shaders/Puddle.shader`). `GroundLook` says where puddles and
+  snow lie: never under the kiosk's canopy, and no snow on working places. `WeatherGround` draws them as thin skins on the ground, `SceneSurfaces` darkens the wet
+  ground, `FallingView` with `Shaders/Falling.shader` lets rain or snow fall around the camera and stops it on `weatherStopped`. For the eye only: no rules, no colliders.
+  The drops cost by graphics level (`SceneQuality.Drops`: 2200, 5000, 9000; rain has 1.8 thin streaks for each); rain and snow have no sun shadows, which pays for them.
+- **Active thunderstorm (T-450):** `StormShow` (pure, version 3's, compared by test) says how the storm looks and sounds now. Only `DesktopUi` moves it on, next to the other flashes: while a violation,
+  the glow of a fire, an electrocution or the alarm lamp shows, the lightning waits, so there are never more than three flashes in a second, and `StormShow.CloudLight` is below what counts as one. "Reduce flashing"
+  leaves one slow glow without lines. `StormView` shows it: `SceneAtmosphere.Darken` goes from the far to the near sky (`Shaders/Sky.shader` holds both, painted beside the game), `SceneView.Soak` wets the ground,
+  `FallingView` rains, `Shaders/Lightning.shader` draws the lines between the clouds, never lower than 11 degrees, and `VanView` is the closed van. The jump of half an hour happens behind a black
+  view (`ViewWash`). `AudioDirector.Storm` plays thunder, wind and rain. For the eye and ear only; the rules are in `Game.Storm.cs`.
 - **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3. A thin post gets a weaker rim than a
   cabinet (`Strength`), and posts that stand inside one another get one rim together.
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
@@ -106,6 +165,20 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **A new combination of maps** needs a material asset in `Resources/Scene`. A build leaves out shader variants that no asset uses.
   The Editor sets the keywords from the slots, so every map in such an asset needs a texture (`NeutralNormal`, `NeutralGrey`) and a glow
   needs the emission flag; `tests/test_unity_stripping.py` checks it.
+
+### The thermographic camera's picture
+
+With the thermographic camera in hand (first person or third), its viewfinder shows the heat of the whole site as in version 3 (T-445, `Scripts/Scene/HeatView.cs`):
+
+- A second, small camera sees only layer 20. Every drawn thing has a twin there, a mesh of the same shape that carries its temperature. All other cameras leave the layer
+  out. Twins have no colliders, lights or shadows, and they are made from the scene's data, never by going through the scene.
+- What is how warm stands in `SceneData/HeatTable.cs` (equal to version 3's, `HeatTests` compares every kind in every weather) and, per piece, in the field `heat` of
+  `scene.json` ([Scene data](scene-data.md)). It is for the eye, not a safety value: the picture carries no temperatures, and it says "Shows heat, not voltage".
+- C12's measured joints lie over it with their readings, and its scale becomes the station's own. A joint behind something solid has no reading. While heavy rain falls there is
+  only a gray veil with "Heavy rain: no clear picture".
+- The camera draws only in frames in which somebody looks through it, with 180, 270 or 360 rows by the graphics level.
+- `Shaders/Heat.shader` and `Shaders/HeatSeeThrough.shader` have no keywords, so the player always has them. `scripts/unity.py shots` also saves the pictures `heat-*.png`: every
+  station, the free views, and the transformer in the oil alarm.
 
 ## Builds and checks
 
@@ -127,7 +200,8 @@ uv run python scripts/unity.py shots unity/Builds/Linux/HvSafetyTrainer.x86_64 s
 
 `shots` saves 1920 x 1080 pictures of a run in the folder `shots` (`--shots=`, `Scripts/Shots`): the start, every station in first and third person,
 the transformer and the land outside, and the worker with equipment, four tools and burning clothes (`worker-*`). The computer's graphics card draws them, without a window and without the panels. `ShotPlan` names the
-views that version 3 saves too, for a comparison side by side.
+views that version 3 saves too, for a comparison side by side. With `--weather thunderstorm` the last six are the storm: `storm-far`, `-near`, `-glow`, `-van`, `-van-front` and `-passed`; the ones before
+show the site under the far storm. With `--weather volcanic_ash` the last are `ash-volcano`, `-volcano-near`, `-ground`, `-tops`, `-worker`, and `-falls` and `-stopped` at the first station with a question about the ash. `--benchmark` with this weather measures the near storm.
 
 ```bash
 uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 1 --release=   # --shots <folder>: with pictures

@@ -79,7 +79,7 @@ namespace HvGame.Game
                 var game = _runner?.Game;
                 if (game != null && e.Arg<Case>(0) is { } kase)
                 {
-                    _pending = (kase, e.Arg<CaseResult>(1), game.CaseIndex >= game.Cases.Count - 1);
+                    _pending = (kase, e.Arg<CaseResult>(1), game.LastStation);
                     _wait = DelaySeconds;
                 }
             }));
