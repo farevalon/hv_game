@@ -153,7 +153,7 @@ namespace HvGame
             Ui.PauseOnFocusLoss = !scripted;
             Player.DesktopInput.MouseLook = !scripted;
             Settings.RemoteLikely = !scripted && _headset == null && Player.LinuxDesktop.IsRemote();
-            Settings.WeatherAsked = RunChoice.WeatherId(args);
+            Settings.WeatherAsked = RunChoice.WeatherId(args) ?? Settings.WeatherAsked; // a runtime test sets its own before the start
             Settings.OrderAsked = RunChoice.FreeOrder(args);
             if (scripted && Arg("quality") is { } quality)
             {
@@ -208,8 +208,7 @@ namespace HvGame
                 World.QueueFree();
             }
             var run = Run.RunPlan.ForSeed(pool, seed, release, Selection.RunWeather(pool, seed, Settings!.WeatherAsked), Settings.FreeOrder);
-            var world = Run.WorldRoot.Build(run, _headset != null,
-                OS.GetCmdlineUserArgs().Contains("--eruption") ? HvGame.World.WeatherLook.VolcanicAsh : null); // its look before the rules know this weather (T-456)
+            var world = Run.WorldRoot.Build(run, _headset != null);
             World = world;
             // The UI first, then the world into the tree: the rig's _Ready already sees the start screen blocking play.
             Ui.Attach(run.Game, seed, release, Settings!);
@@ -253,8 +252,24 @@ namespace HvGame
             }
         }
 
-        /// <summary>Saves the view of the start, of the first station's approach, then of the pause screen over it, and quits.</summary>
+        /// <summary>Takes the pictures and quits; an exception ends the program with exit code 1 instead of leaving it open.</summary>
         private async System.Threading.Tasks.Task Screenshot(string file, Run.WorldRoot world)
+        {
+            var exit = 0;
+            try
+            {
+                await Pictures(file, world);
+            }
+            catch (Exception error)
+            {
+                GD.PrintErr($"[Screenshot] failed: {error}");
+                exit = 1;
+            }
+            _ = QuitWith(this, exit);
+        }
+
+        /// <summary>Saves the view of the start, of the first station's approach, then of the pause screen over it.</summary>
+        private async System.Threading.Tasks.Task Pictures(string file, Run.WorldRoot world)
         {
             async System.Threading.Tasks.Task Frames(int n)
             {
@@ -320,7 +335,6 @@ namespace HvGame
             Ui.Command(Player.UiKey.Pause); // the pause screen over the world (T-338)
             await Frames(10);
             Save(file.Replace(".png", "-pause.png"));
-            _ = QuitWith(this, 0);
         }
 
         /// <summary>

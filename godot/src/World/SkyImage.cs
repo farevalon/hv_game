@@ -110,6 +110,10 @@ namespace HvGame.World
                 sky = Mix(sky, StormFront(d, up, k, look.FrontRise, out var share), look.Front * share);
                 haze = Mix(haze, FrontFoot, look.Front * share); // the hills below it lie in its shade
             }
+            if (look.Plume is { } plume)
+            {
+                sky = Mix(sky, AshCloud(d, up, k, look, plume, out var share), share);
+            }
             if (look.Disc)
             {
                 sky = Mix(sky, glow, Smooth(0.9998, 0.99992, sun));
@@ -164,6 +168,25 @@ namespace HvGame.World
             var top = Mix(FrontTop, (104, 114, 128), 0.5 + 0.5 * Math.Tanh(2.2 * folds - 0.25));
             var shafts = 0.5 + 0.9 * (Around(Math.Atan2(d.X, -d.Z), 46, 71) - 0.5);
             return Mix(FrontFoot, top, Math.Clamp(Smooth(2, 15, up) + 0.35 * (0.5 - shafts) * Smooth(26, 9, up), 0, 1));
+        }
+
+        /// <summary>
+        /// The ash that the wind carries from the volcano over the site (T-456): a broad dark band that takes over where <see cref="VolcanoView"/>'s column
+        /// ends, widens and thins out behind the viewer. The sky stays light on both sides of it, so its shape shows.
+        /// </summary>
+        private static (double R, double G, double B) AshCloud((double X, double Y, double Z) d, double up, double k, WeatherLook look, VolcanoPlume plume, out double share)
+        {
+            // On the clouds' flat layer: metres towards the volcano and to the right of it, one unit is the layer's height.
+            var (tx, tz) = Volcano.Towards;
+            var (ahead, right) = ((d.X * tx + d.Z * tz) * k, (d.Z * tx - d.X * tz) * k);
+            var middle = plume.DriftM / Volcano.DistanceM * Math.Max(ahead, 0);
+            var torn = Sum(d.X * k * 0.9 + 60, d.Z * k * 0.9 + 33) - 0.5;
+            var wide = 0.55 + 0.24 * Math.Abs(ahead);
+            var off = Math.Abs(right - middle) / wide - 1.5 * torn;
+            share = plume.Thick * 0.9 * Smooth(1.15, 0.35, off) * Smooth(-2.6, -0.4, ahead) * Smooth(20, 40, up);
+            var (light, shade) = Volcano.PlumeColours(look);
+            var folds = 1.8 * (Sum(d.X * k * 1.7 + 5.1, d.Z * k * 1.7 + 71.3) - 0.5) + 1.2 * (Sum(d.X * k * 4.3 + 9.4, d.Z * k * 4.3 + 2.2) - 0.5);
+            return Mix(Split(shade), Split(light), Math.Clamp(0.32 + folds, 0, 1));
         }
 
         /// <summary>How thick the clouds are at a point of their layer, 0-1.</summary>

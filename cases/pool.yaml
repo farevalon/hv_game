@@ -109,8 +109,8 @@ fire:
 # The weather of a run (docs/weather.md; facts: docs/safety-basis.md § Weather and outdoor work). One kind is drawn per
 # run from the seed by `weight`, or chosen, and only in game versions that can show it (generator.py run_weather).
 # `advice` is one line for the whole run, `cases.<id>.advice` replaces it at that station; neither may answer a
-# question. At a station listed in `questions` the question comes first; `stop_text`: afterwards the rain or snow
-# stops at this station. No distance changes with the weather.
+# question. At a station listed in `questions` the question comes first; `stop_text`: afterwards the rain, snow
+# or ash stops at this station. No distance changes with the weather.
 weather:
   - id: normal
     label: "Normal weather"
@@ -365,10 +365,10 @@ weather:
   - id: volcanic_ash
     label: "Volcanic eruption, ash fall"
     weight: 1
-    advice: "Protect your lungs and eyes with a dust mask and goggles. The volcano is far away: only its ash reaches the site. The ground can be slippery. Check at every station whether the work and your tools allow it."
+    advice: "You wear a dust mask and goggles: they protect your lungs and eyes from the ash. The volcano is far away: only its ash reaches the site. The ground can be slippery. Check at every station whether the work and your tools allow it."
     stop_text: "You wait until no more ash falls. The ground, tools and equipment, including the insulators, are clean, dry and checked, and the work is authorised again."
     cases:
-      C04: {advice: "Under the face shield, wear only a mask and goggles that your employer has approved for this work."}
+      C04: {advice: "Wear a mask and goggles under the face shield only if your employer has approved them for this work."}
       C06: {advice: "Keep the camera and the infrared window free of ash. Do not rub it off: ash scratches."}
       C10: {advice: "Watch your step, because even a thin layer of ash is slippery."}
       C12: {advice: "Ash in the air and on the parts can falsify a reading, so compare the phases at the same point."}

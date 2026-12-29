@@ -115,6 +115,7 @@ public class HeatTableTests
         Assert.That((K(HeatKind.Gravel), K(HeatKind.Gravel, "thunderstorm"), K(HeatKind.Gravel, "snow")), Is.EqualTo((1.0, -2.0, 0.0)));
         Assert.That((K(HeatKind.Gravel, "extreme_heat", sun: 1), K(HeatKind.Concrete, "extreme_heat", sun: 1), K(HeatKind.Gravel, "extreme_heat")), Is.EqualTo((18.0, 15.0, 2.0)));
         Assert.That((K(HeatKind.Unloaded, "extreme_heat", coat: HeatCoat.Dark, sun: 1), K(HeatKind.Unloaded, "extreme_heat", sun: 1)), Is.EqualTo((15.0, 8.0)));
+        Assert.That((HeatWeather.Of("volcanic_ash").AirC, HeatWeather.Of("volcanic_ash").SkyK), Is.EqualTo((15.0, -10.0)), "docs/safety-basis.md");
         // Snow lies: nothing without load is above 0 °C.
         Assert.That(HeatWeather.Of("snow").AirC + K(HeatKind.Unloaded, "snow"), Is.LessThanOrEqualTo(0));
         Assert.That((K(HeatKind.Skin), K(HeatKind.Skin, "snow"), K(HeatKind.Clothing)), Is.EqualTo((12.0, 34.0, 9.0)), "a person keeps 32 °C");

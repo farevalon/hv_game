@@ -364,7 +364,7 @@ namespace HvGame.Rules
         /// <summary>Its first sentence, for the panel during play.</summary>
         public string Short { get; }
 
-        /// <summary>The rain or snow has stopped at this station.</summary>
+        /// <summary>The rain, snow or ash fall has stopped at this station.</summary>
         public bool Stopped { get; }
     }
 

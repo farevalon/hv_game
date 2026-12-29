@@ -6,7 +6,7 @@ using Godot;
 namespace HvGame.World
 {
     /// <summary>
-    /// Falling rain with its splashes, or falling snow (T-434): one still mesh of small cards each, which the graphics card moves and
+    /// Falling rain with its splashes, falling snow (T-434) or fine volcanic ash (T-456): one still mesh of small cards each, which the graphics card moves and
     /// repeats around the camera, so the processor does nothing per drop. It thins out when the weather stops at a station and comes back at
     /// the next, never at once. Nothing falls below the kiosk's roof. Only to look at: no collider, no aim, no shadow.
     /// </summary>
@@ -18,6 +18,9 @@ namespace HvGame.World
         /// <summary>Rain is made of more, thinner streaks than snow has flakes.</summary>
         private const double RainPerFlake = 1.8;
 
+        /// <summary>Ash is finer and denser than snow.</summary>
+        private const double AshPerFlake = 1.7;
+
         private const float ReachM = 60; // the meshes follow the camera in the shader: never cull them
 
         private ShaderMaterial _drops = null!;
@@ -26,6 +29,7 @@ namespace HvGame.World
         private MeshInstance3D? _hits;
         private double _clock = 100; // the sky is full from the first picture on
         private int _count;
+        private double _more = 1;
 
         /// <summary>For Godot only.</summary>
         public Precipitation() { }
@@ -62,8 +66,14 @@ namespace HvGame.World
                 return null;
             }
             var rain = look.Falls == Falling.Rain;
-            var node = new Precipitation { Name = rain ? "Rain" : "Snow" };
-            node._drops = Make(rain ? RainShader : SnowShader, rain ? 0xdde6eeu : 0xf8fafcu, roof);
+            var node = new Precipitation { Name = look.Falls.ToString() };
+            node._drops = look.Falls switch
+            {
+                Falling.Rain => Make(RainShader, 0xdde6eeu, roof),
+                Falling.Ash => Make(AshShader, 0x655f57u, roof), // darker than the air, so that nobody takes it for snow
+                _ => Make(SnowShader, 0xf8fafcu, roof),
+            };
+            node._more = rain ? RainPerFlake : look.Falls == Falling.Ash ? AshPerFlake : 1;
             if (rain)
             {
                 node._drops.SetShaderParameter("fall", wind ? new Vector3(1.9f, -9.4f, 3.1f) : new Vector3(0.9f, -9f, -1.3f)); // the storm comes from the north
@@ -87,7 +97,7 @@ namespace HvGame.World
                 return;
             }
             _count = count;
-            _falling.Mesh = Cards(_hits != null ? (int)(RainPerFlake * count) : count);
+            _falling.Mesh = Cards((int)(_more * count));
             if (_hits != null)
             {
                 _hits.Mesh = Cards(count / 5);
@@ -237,6 +247,37 @@ namespace HvGame.World
             void fragment() {
                 ALBEDO = colour.rgb * light;
                 ALPHA = seen * smoothstep(1.0, 0.35, 2.0 * length(UV - 0.5));
+            }
+            """;
+
+        // Fine, dry grains: small, dark and many. They sink straight and slowly, carried a little by the air, and never tumble like flakes.
+        private const string AshShader = """
+            const vec3 BOX = vec3(12.0, 6.5, 12.0);
+            const vec3 FALL = vec3(0.13, -0.62, -0.19);
+
+            void vertex() {
+                vec3 eye = CAMERA_POSITION_WORLD;
+                vec3 p = VERTEX * BOX + FALL * (0.75 + 0.5 * UV2.x) * clock;
+                p.x += 0.05 * sin(clock * 0.5 + 40.0 * UV2.y);
+                p.xz = eye.xz + mod(p.xz - eye.xz, BOX.xz) - 0.5 * BOX.xz;
+                p.y = mod(p.y, BOX.y);
+                float away = distance(p, eye);
+                float pixel = 2.0 * away / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+                float size = 0.004 + 0.004 * UV2.x;
+                float drawn = max(size, 1.7 * pixel);
+                seen = 0.8 * mix(0.5, 1.0, size / drawn) * smoothstep(0.4, 1.2, away)
+                    * (1.0 - smoothstep(0.4 * BOX.x, 0.5 * BOX.x, length(p.xz - eye.xz))) * step(fract(7.13 * UV2.y), amount);
+                if (amount <= 0.0 || under_roof(p)) {
+                    seen = 0.0;
+                }
+                vec3 look = normalize(p - eye);
+                vec3 side = normalize(cross(look, vec3(0.0, 1.0, 0.001)));
+                VERTEX = seen > 0.0 ? p + (side * (UV.x - 0.5) + cross(side, look) * (UV.y - 0.5)) * drawn : p;
+            }
+
+            void fragment() {
+                ALBEDO = colour.rgb * light;
+                ALPHA = seen * smoothstep(1.0, 0.45, 2.0 * length(UV - 0.5));
             }
             """;
 

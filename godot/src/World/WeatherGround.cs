@@ -8,7 +8,7 @@ namespace HvGame.World
 {
     /// <summary>
     /// Gives the ground of one world the look of its weather (T-434): each mesh of <see cref="GroundCover"/>'s kinds gets a shader with
-    /// the pictures of its own material, darker and glossy with puddles in the wet, or under a thin cover of snow. The shared
+    /// the pictures of its own material, darker and glossy with puddles in the wet, or under a thin cover of snow or a film of ash. The shared
     /// materials stay as they are, so the next run's weather starts from the same ground; a day without a change uses none of this.
     /// </summary>
     public sealed class WeatherGround
@@ -64,6 +64,15 @@ namespace HvGame.World
                 var cover = GroundCover.On(_look, kind);
                 m.SetShaderParameter("wet", (float)(cover.Wet * share));
                 m.SetShaderParameter("puddles", (float)(cover.Puddles * share));
+            }
+        }
+
+        /// <summary>Shows the film of ash or not (<c>--off=ash</c>).</summary>
+        public void ShowAsh(bool on)
+        {
+            foreach (var ((_, kind), m) in _made)
+            {
+                m.SetShaderParameter("ash", on ? (float)(GroundCover.On(_look, kind).Ash * GroundCover.AshHides) : 0f);
             }
         }
 
@@ -137,9 +146,10 @@ namespace HvGame.World
             Set("wet", (float)cover.Wet);
             Set("puddles", (float)cover.Puddles);
             Set("snow", (float)cover.Snow);
+            Set("ash", (float)(cover.Ash * GroundCover.AshHides));
             Set("any_side", kind == GroundKind.Plants ? 1f : 0f); // leaves have no top
-            var (r, g, b) = GroundCover.SnowColour;
-            Set("snow_colour", new Vector3((float)r, (float)g, (float)b));
+            var (r, g, b) = cover.Ash > 0 ? GroundCover.AshColour : GroundCover.SnowColour; // never both
+            Set("cover_colour", new Vector3((float)r, (float)g, (float)b));
             Set("clear", _spots);
             Set("edge_m", (float)GroundCover.EdgeM);
             return m;
@@ -204,8 +214,9 @@ namespace HvGame.World
             uniform float puddles = 0.0;
             uniform float mirror = 0.2;
             uniform float snow = 0.0;
+            uniform float ash = 0.0;
             uniform float any_side = 0.0;
-            uniform vec3 snow_colour = vec3(0.6);
+            uniform vec3 cover_colour = vec3(0.6); // of the snow or the ash
             uniform vec3 clear[8];
             uniform float edge_m = 0.6;
             varying vec3 at;
@@ -215,6 +226,18 @@ namespace HvGame.World
                 UV = UV * repeat;
                 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
                 up = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
+            }
+
+            // 1 on the working places, which are cleared.
+            float cleared_at(vec2 place, float small) {
+                float cleared = 0.0;
+                for (int i = 0; i < 8; i++) {
+                    if (clear[i].z > 0.0) {
+                        float away = distance(place, clear[i].xy) + 0.5 * (small - 0.5);
+                        cleared = max(cleared, 1.0 - smoothstep(clear[i].z, clear[i].z + edge_m, away));
+                    }
+                }
+                return cleared;
             }
 
             void fragment() {
@@ -247,18 +270,19 @@ namespace HvGame.World
                 // Snow: thin, so that the ground shows through in patches; walkways and working places are cleared.
                 float cover = 0.0;
                 if (snow > 0.0) {
-                    float cleared = 0.0;
-                    for (int i = 0; i < 8; i++) {
-                        if (clear[i].z > 0.0) {
-                            float away = distance(at.xz, clear[i].xy) + 0.5 * (small - 0.5);
-                            cleared = max(cleared, 1.0 - smoothstep(clear[i].z, clear[i].z + edge_m, away));
-                        }
-                    }
                     float place = 0.6 * large + 0.4 * small;
                     float edge = 1.0 - snow;
-                    cover = smoothstep(edge - 0.12, edge + 0.16, place) * max(smoothstep(0.35, 0.8, up), any_side * 0.75) * (1.0 - cleared);
-                    base = mix(base, snow_colour * (0.93 + 0.07 * small), cover * 0.96);
+                    cover = smoothstep(edge - 0.12, edge + 0.16, place) * max(smoothstep(0.35, 0.8, up), any_side * 0.75) * (1.0 - cleared_at(at.xz, small));
+                    base = mix(base, cover_colour * (0.93 + 0.07 * small), cover * 0.96);
                     rough = mix(rough, 0.9, cover);
+                }
+
+                // Ash: an even gray film, a little thicker in the hollows, matt and dry; little on what stands upright.
+                float film = 0.0;
+                if (ash > 0.0) {
+                    film = ash * (0.78 + 0.3 * large + 0.14 * (small - 0.5)) * max(smoothstep(0.3, 0.85, up), any_side * 0.6) * (1.0 - cleared_at(at.xz, small));
+                    base = mix(base, cover_colour * (0.93 + 0.14 * small), min(film, 0.9));
+                    rough = mix(rough, 0.9, film);
                 }
 
                 ALBEDO = base;
@@ -267,7 +291,7 @@ namespace HvGame.World
                 SPECULAR = shine;
             #ifdef RELIEF
                 NORMAL_MAP = texture(bumps, UV).rgb;
-                NORMAL_MAP_DEPTH = relief * (1.0 - puddle) * (1.0 - 0.65 * cover);
+                NORMAL_MAP_DEPTH = relief * (1.0 - puddle) * (1.0 - 0.65 * cover) * (1.0 - 0.3 * film);
             #endif
             #ifdef CUTOUT
                 ALPHA = own.a;

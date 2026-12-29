@@ -29,7 +29,8 @@ namespace HvGame.Player
         private WorkerLook? _look, _clothes;
         private Node3D? _hand, _wrist;
         private readonly MeshInstance3D _tool = new() { Name = "Tool", Visible = false };
-        private MeshInstance3D? _visor;
+        private MeshInstance3D? _visor, _mask;
+        private System.Numerics.Vector3 _headAt;
         private string? _held;
         private double _shotLength;
         private double _collapseLength;
@@ -59,6 +60,9 @@ namespace HvGame.Player
 
         /// <summary>The face shield, or null (stand-in).</summary>
         public MeshInstance3D? Visor => _visor;
+
+        /// <summary>The dust mask and goggles, or null (never needed, or stand-in).</summary>
+        public MeshInstance3D? Mask => _mask;
 
         public override void _Ready()
         {
@@ -128,6 +132,14 @@ namespace HvGame.Player
                 if (_visor != null)
                 {
                     _visor.Visible = look.Visor;
+                }
+                if (look.DustMask && _mask == null && _visor?.GetParent() is { } head)
+                {
+                    head.AddChild(_mask = ToolNodes.Mask(_headAt)); // only in a run with volcanic ash (T-456)
+                }
+                if (_mask != null)
+                {
+                    _mask.Visible = look.DustMask;
                 }
             }
             if (_hand == null || look.Tool == _held)
@@ -324,7 +336,8 @@ namespace HvGame.Player
             var bind = rig.BindBones(this);
             if (rig.BoundHolder("Head", this) is { } head)
             {
-                _visor = ToolNodes.Visor(bind[rig.Bone("Head")].At);
+                _headAt = bind[rig.Bone("Head")].At;
+                _visor = ToolNodes.Visor(_headAt);
                 _visor.Visible = false;
                 head.AddChild(_visor);
             }

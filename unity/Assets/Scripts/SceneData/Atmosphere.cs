@@ -216,17 +216,17 @@ namespace HvGame.SceneData
         }
 
         /// <summary>
-        /// The eruption: glowing crater, lava and a tall dark column in gray-brown air. T-457 draws the glow and the column
-        /// and adds the falling ash.
+        /// The eruption: glowing crater, lava and a tall dark column in pale yellow-gray air. T-457 draws the glow and the column
+        /// and adds the falling ash and its gray film on the ground.
         /// </summary>
         public static Atmosphere VolcanicAsh(SceneLight light)
         {
             var air = Normal(light);
             air.Name = "volcanic_ash";
-            air.Sky("#6d6a68", "#8b8580", "#a39b92", "#86807a", 0.45);
-            air.Hills = (Seen("#77716a"), 0.6);
-            air.Cover("#9a938c", "#57534f", 0.25, 0.75);
-            air.Light("#f0d9bb", 0.3, new Point3(0.31, 0.3, 0.285), "#e8c9a0", 0.4, disc: false, shadows: false);
+            air.Sky("#8b867c", "#a29a8a", "#b1a78f", "#86807a", 0.45);
+            air.Hills = (Seen("#7f786b"), 0.6);
+            air.Cover("#a69e8f", "#7c766c", 0.3, 0.85);
+            air.Light("#f0dcbb", 0.36, new Point3(0.42, 0.412, 0.392), "#e8d3a8", 0.4, disc: false, shadows: false);
             (air.HazeFromM, air.HazeFullM) = (14, 80);
             (air.VolcanoHaze, air.VolcanoLight, air.VolcanoSnow, air.VolcanoGlow) = (0.3, 0.55, 0.95, 1);
             air.Plume = new VolcanoPlume(highM: 72, driftM: 62, wideM: 42, thick: 0.96, ash: 0.95);

@@ -16,6 +16,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)src/World/StormShow.cs" Link="Game/World/StormShow.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/Van.cs" Link="Game/World/Van.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/HeatTable.cs" Link="Game/World/HeatTable.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/World/AshPlan.cs" Link="Game/World/AshPlan.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/GroundCover.cs" Link="Game/World/GroundCover.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Run/BenchmarkPlan.cs" Link="Game/Run/BenchmarkPlan.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/SmoothShapes.cs" Link="Game/World/SmoothShapes.cs" />
@@ -51,6 +52,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerHold.cs" Link="Game/Player/WorkerHold.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerMotion.cs" Link="Game/Player/WorkerMotion.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/ShadeSpots.cs" Link="Game/Player/ShadeSpots.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/DustMask.cs" Link="Game/Player/DustMask.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/ToolMesh.cs" Link="Game/Player/ToolMesh.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerPaint.cs" Link="Game/Player/WorkerPaint.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerMoves.cs" Link="Game/Player/WorkerMoves.cs" />

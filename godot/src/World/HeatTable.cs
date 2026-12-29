@@ -104,7 +104,7 @@ namespace HvGame.World
         Metal,
     }
 
-    /// <summary>One weather's row of docs/safety-basis.md, "The camera's picture in the six kinds of weather".</summary>
+    /// <summary>One weather's row of docs/safety-basis.md, "The camera's picture in each kind of weather".</summary>
     /// <param name="AirC">The air, °C: never written on the screen.</param>
     /// <param name="Bare">Factor on the load rise of bare parts.</param>
     /// <param name="Transformer">Factor on the transformer's rise.</param>
@@ -136,7 +136,7 @@ namespace HvGame.World
             ["thunderstorm"] = new(18, 0.8, 0.9, 0, -2, -2, -10),
             ["extreme_heat"] = new(35, 1, 1, 5, 0, 0, HeatTable.ClearSkyK) { Sun = true },
             ["snow"] = new(-2, 0.7, 0.9, 0, 0, 0, -5) { Flecks = true, Air = (20, 160) },
-            ["volcanic_ash"] = new(18, 1, 1, 0, 0, 0, -10) { Air = (12, 110) }, // as haze, until T-456 brings its own row
+            ["volcanic_ash"] = new(15, 1, 1, 0, 0, 0, -10) { Air = (12, 110) }, // the ash in the air softens the distance as haze does
         };
 
         /// <summary>

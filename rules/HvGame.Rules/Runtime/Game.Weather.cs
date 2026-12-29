@@ -18,10 +18,10 @@ namespace HvGame.Rules
         /// <summary>Route indices of the stations that got a weather question.</summary>
         public HashSet<int> WeatherAsked { get; } = new HashSet<int>();
 
-        /// <summary>Route indices of the stations where the rain or snow stopped after the question.</summary>
+        /// <summary>Route indices of the stations where the rain, snow or ash stopped after the question.</summary>
         public HashSet<int> WeatherStoppedAt { get; } = new HashSet<int>();
 
-        /// <summary>True at a station where the rain or snow has stopped; at the next station it is back.</summary>
+        /// <summary>True at a station where the rain, snow or ash fall has stopped; at the next station it is back.</summary>
         public bool WeatherStopped => WeatherStoppedAt.Contains(CaseIndex);
 
         /// <summary>
@@ -98,7 +98,7 @@ namespace HvGame.Rules
             }
         }
 
-        /// <summary>The weather question is answered: the player waited, so the rain or snow stops here (event
+        /// <summary>The weather question is answered: the player waited, so the rain, snow or ash stops here (event
         /// <c>weatherStopped</c> with the route index). Heat and haze do not stop.</summary>
         private void StopWeather()
         {

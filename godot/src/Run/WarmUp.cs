@@ -20,7 +20,11 @@ namespace HvGame.Run
         private const float Small = 1e-4f, UnlitAt = -1, LitAt = -12;
 
         private readonly List<(Material Material, bool Many)> _all = new();
-        private readonly QuadMesh _quad = new();
+        /// <summary>
+        /// Small itself and scaled down too: a material that turns to the camera ignores the scale (sparks and glows filled the middle of the
+        /// view as a white ball), and a shader that places its own corners ignores the size.
+        /// </summary>
+        private readonly QuadMesh _quad = new() { Size = Small * Vector2.One };
         private int _next, _frame;
         private Node3D? _shown;
 
@@ -46,6 +50,7 @@ namespace HvGame.Run
                     case SubViewport: // the thermographic camera's picture draws its own veil once itself
                         return;
                     case MeshInstance3D { Mesh: { } mesh } one:
+                        Add(one.MaterialOverlay); // the film of ash (T-456)
                         for (var i = 0; i < mesh.GetSurfaceCount(); i++)
                         {
                             Add(one.MaterialOverride ?? one.GetSurfaceOverrideMaterial(i) ?? mesh.SurfaceGetMaterial(i));

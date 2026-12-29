@@ -322,9 +322,13 @@ per kind that the graphics card moves around the camera (`GraphicsQuality.Drops`
 `UserSettings.WeatherAsked`, never stored.
 
 The volcano (T-451) is scenery: `src/World/Volcano.cs` (pure) holds its shape and paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers
-(no light, no collider). In the six kinds of weather it is quiet: a mountain with snow, forest and a dark, cold crater. The eruption (lava, glow, fountain, a tall dark column of ash; three draw calls)
-belongs to the weather "volcanic ash", which the rules do not know yet (T-455). Its look is ready as `WeatherLook.VolcanicAsh`: a look with a `VolcanoPlume` erupts, one without is quiet. `--volcano-view` with
-`--screenshot=` takes the pictures, with `--eruption` those of the eruption.
+(no light, no collider). In every other weather it is quiet: a mountain with snow, forest and a dark, cold crater. The eruption (lava, glow, fountain, a tall dark column of ash; three draw calls)
+belongs to the weather `volcanic_ash`: a look with a `VolcanoPlume` erupts, one without is quiet. `--volcano-view` with `--screenshot=` takes the pictures.
+
+The ash fall (T-456): `Precipitation` lets fine dark grains fall straight, `WeatherGround` lays the gray film on the ground (shares in `GroundCover`; walkways and working places stay clear), and
+`AshFilm` lays it on whatever looks up on the equipment, as a thin second layer (`MaterialOverlay`, one material per station). `AshPlan` (pure) says where it is wiped off: at the current station once the
+fall has stopped there, or at once if the weather asks nothing there, and at every finished one. `DustMask` (pure shape) is the worker's mask and goggles, not shown under the arc face shield. `AshSounds`
+is one soft breath of air. `--benchmark --off=ash` measures the film, `--off=weather` the falling grains.
 
 **The thermographic camera's picture of the site (T-444)**: `HeatView` is a second, small view of the same world, drawn only in frames in which somebody looks through the camera.
 Its own camera sees one layer (`HeatView.Layer`), on which every part has a twin of its shape that carries its temperature; every other camera is made with `HeatView.Leave`. The builders call

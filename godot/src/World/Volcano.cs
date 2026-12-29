@@ -49,6 +49,9 @@ namespace HvGame.World
         /// <summary>The colours of the lava as seen on the screen: crust, stream, hottest.</summary>
         public const uint Crust = 0x8c1f12, Stream = 0xf0601c, Hottest = 0xffc75a;
 
+        /// <summary>How much denser a column of pure ash is than white steam.</summary>
+        public const double Solid = 0.5;
+
         /// <summary>The time between two fountains and how long one plays, seconds.</summary>
         public const double FountainEveryS = 48, FountainS = 20;
 
@@ -197,8 +200,8 @@ namespace HvGame.World
         {
             static uint Join((double R, double G, double B) c) => ((uint)c.R << 16) | ((uint)c.G << 8) | (uint)c.B;
             var ash = look.Plume?.Ash ?? throw new ArgumentException($"{look.Id}: the volcano is quiet");
-            var light = Mix(Mix(Split(look.CloudLight), (128, 122, 116), ash), Split(look.Haze), 0.3);
-            var shade = Mix(Mix(Split(look.CloudShade), (70, 67, 66), 0.4 + 0.6 * ash), Split(look.Haze), 0.3);
+            var light = Mix(Mix(Split(look.CloudLight), (106, 100, 94), ash), Split(look.Haze), 0.3);
+            var shade = Mix(Mix(Split(look.CloudShade), (60, 57, 55), 0.4 + 0.6 * ash), Split(look.Haze), 0.3);
             return (Join(light), Join(shade));
         }
 

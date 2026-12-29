@@ -129,7 +129,7 @@ namespace HvGame
 
         /// <summary>
         /// With <c>--volcano-view</c> (T-451): the volcano behind the towers from the start (<c>-volcano.png</c>), its crater
-        /// through a longer lens, in an eruption with the fountain (<c>-volcano-near.png</c>), and wet or snowy ground from close up (<c>-ground.png</c>).
+        /// through a longer lens, in an eruption with the fountain (<c>-volcano-near.png</c>), and wet, snowy or ashy ground from close up (<c>-ground.png</c>); in an ash fall also the equipment and the worker's mask.
         /// </summary>
         private async System.Threading.Tasks.Task VolcanoView(string file, Run.WorldRoot world,
             Func<int, System.Threading.Tasks.Task> frames)
@@ -147,19 +147,60 @@ namespace HvGame
             }
             var start = world.Run.Spawn;
             var eye = new Vector3((float)start.X, 1.7f, (float)start.Z);
-            foreach (var (name, from, to, fov) in new[]
+            var views = new System.Collections.Generic.List<(string, Vector3, Vector3, float)>
             {
                 ("volcano", eye, At(10, 38), 60f), ("volcano-near", eye, At(8, 55), 24f), ("ground", new Vector3(-3.2f, 1.7f, 5.5f), new Vector3(-5.2f, 0, 3.6f), 60f),
-            })
+            };
+            if (world.Ash != null) // T-456: the film on the transformer's top and foot, and the mask and goggles from the front
+            {
+                var face = world.Rig.Worker.BoneAt("Head", 1.6f);
+                var ahead = -world.Rig.GlobalBasis.Z.Normalized();
+                views.Add(("ash-tops", new Vector3(-2.6f, 3.4f, 4.2f), new Vector3(0, 1.6f, 0), 60f));
+                views.Add(("ash-worker", face + 0.95f * ahead + new Vector3(0.35f, 0.1f, 0), face + new Vector3(0, 0.03f, 0), 40f));
+            }
+            foreach (var (name, from, to, fov) in views)
             {
                 camera.Fov = fov;
                 camera.LookAtFromPosition(from, to);
                 await frames(5);
                 Save(file.Replace(".png", $"-{name}.png"));
             }
+            if (world.Ash != null)
+            {
+                await AshStation(file, world, camera, frames);
+            }
             Ui.Visible = true;
             player.MakeCurrent();
             camera.QueueFree();
+        }
+
+        /// <summary>The first station with a question while ash falls (<c>-ash-falls.png</c>) and after the fall stopped and it was cleaned (<c>-ash-stopped.png</c>), T-456.</summary>
+        private async System.Threading.Tasks.Task AshStation(string file, Run.WorldRoot world, Camera3D camera, Func<int, System.Threading.Tasks.Task> frames)
+        {
+            var game = world.Run.Game;
+            if (HvGame.World.AshPlan.FirstAsked(game) is not { } asked)
+            {
+                GD.Print("[Screenshot] no station of this run has a question about the ash: no pictures of one");
+                return;
+            }
+            var now = game.CaseIndex;
+            var approach = world.Run.RouteStations[asked]!.Approach;
+            var length = Math.Sqrt(approach.X * approach.X + approach.Z * approach.Z);
+            var (x, z) = (approach.X / length, approach.Z / length); // away from the middle, towards the station
+            game.CaseIndex = asked;
+            var added = game.WeatherAsked.Add(asked); // as the rules do when the station begins
+            camera.Fov = 65;
+            camera.LookAtFromPosition(new Vector3((float)(approach.X - 1.2 * x), 1.9f, (float)(approach.Z - 1.2 * z)), new Vector3((float)(approach.X + 3 * x), 1.1f, (float)(approach.Z + 3 * z)));
+            await frames(5);
+            Save(file.Replace(".png", "-ash-falls.png"));
+            game.WeatherStoppedAt.Add(asked); // what the rules do on weatherStopped
+            await Seconds(Math.Max(HvGame.World.Precipitation.FadeS, HvGame.World.AshPlan.WipeS) + 0.5);
+            Save(file.Replace(".png", "-ash-stopped.png"));
+            game.CaseIndex = now;
+            if (added)
+            {
+                game.WeatherAsked.Remove(asked);
+            }
         }
 
         /// <summary>

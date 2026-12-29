@@ -109,6 +109,8 @@ jobs:
         run: |
           uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --seed=8 --weather=heavy_rain --order=free --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-rain-free"
           uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --seed=7 --weather=snow --order=guided --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-snow"
+          # T-456: the ash fall in the whole pool: C09, C02 and C07 ask, C11 burns, E04 smokes.
+          uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --release= --seed=3 --weather=volcanic_ash --order=guided --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-ash"
       # T-449: the thunderstorm interrupts the route: on foot to the van at the gate, its question, and on after it, in both orders.
       - name: Play-through headless of a thunderstorm (guided and free choice)
         run: |
@@ -181,17 +183,14 @@ jobs:
         shell: bash
         run: |
           mkdir -p godot/build/screenshots
-          for weather in normal haze heavy_rain thunderstorm extreme_heat snow; do
+          for weather in normal haze heavy_rain thunderstorm extreme_heat snow volcanic_ash; do
             timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
               -- --seed=42 --weather=$weather --volcano-view --heat-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/weather-$weather.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
             test -s "godot/build/screenshots/weather-$weather-station.png"
             test -s "godot/build/screenshots/weather-$weather-volcano.png" # T-451
             test -s "godot/build/screenshots/weather-$weather-heat-transformer.png" # T-444
           done
-          # The eruption of the later weather "volcanic ash" (T-456).
-          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
-            -- --seed=42 --weather=normal --eruption --volcano-view --heat-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/eruption.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
-          test -s godot/build/screenshots/eruption-volcano-near.png
+          for view in volcano-near ground ash-tops ash-worker ash-falls ash-stopped; do test -s "godot/build/screenshots/weather-volcanic_ash-$view.png"; done # T-456
           if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-weather.txt; then exit 1; fi
           uv run python scripts/godot.py exit-log --runs 7 godot/build/screenshots/log-weather.txt
       # T-449: the phases of the thunderstorm and the van.

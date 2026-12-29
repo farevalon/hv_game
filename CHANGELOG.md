@@ -40,6 +40,15 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
+### The volcanic eruption with ash fall in the Godot game (T-456)
+
+- T-456: in the weather "Volcanic eruption, ash fall" the volcano erupts and its dark column drifts over the site. Fine dry ash falls slowly from a pale yellow-gray sky and leaves a gray film on the ground, on
+  equipment tops and on the upper edges of signs; paths, the yellow line, signs and texts stay clear. After the question the fall stops at that station and its equipment is cleaned. The worker wears a dust
+  mask and goggles, but not under the arc face shield. It is quiet: no rumble, because thunder means "stop work" in this game. The glow is slow, and steady with "Reduce flashing".
+- `--weather=volcanic_ash` replaces `--eruption`; `--benchmark --off=ash` measures the film.
+
+**Claude Code usage:** usage line follows.
+
 ### The active thunderstorm in the Godot game (T-449)
 
 - T-449: the thunderstorm interrupts the route. It starts as a dark bank on the horizon. After a finished station thunder is heard, the sky turns dark, wind and rain come, and the clouds
@@ -69,12 +78,12 @@ All notable changes to this project are documented here. The format follows
 
 - T-434: each weather can be seen: milky haze, heavy rain with splashes and puddles, the dark front of a storm that has passed over wet ground, a hot day with a dusty horizon and dry
   grass, and snow on the open ground with cleared walkways and working places. Rain and snow stop when the work may go on and come back at the next station. The start screen has
-  "Weather: random" and the six kinds; a choice holds until you close the game, and `--weather=<id>` does the same for scripted runs. The rules' weather texts and questions show in all
+  "Weather: random" and every kind; a choice holds until you close the game, and `--weather=<id>` does the same for scripted runs. The rules' weather texts and questions show in all
   panels. Sounds, snow on equipment and shimmering air follow.
 - T-434, after the first pictures: puddles mirror the sky at a flat angle, show the wet gravel through the water when seen from above, and have a lighter edge instead of looking like holes; dusty trees and pale gravel in the heat instead of yellow ones; more and
   thinner streaks of rain; the task panel names the weather once and shows a long advice in short (the pause screen shows all of it).
 - T-451: a volcano on the horizon behind the 110 kV towers, with snow, forest and a dark crater. It is quiet, far away, and changes nothing in the substation. Its eruption (glowing crater, lava streams
-  that end high on the cone, a small fountain, a tall column of ash) is prepared for a later weather "volcanic ash"; its glow is soft, and steady without a fountain with "Reduce flashing".
+  that end high on the cone, a small fountain, a tall column of ash) belongs to the weather "volcanic ash" (T-456); its glow is soft, and steady without a fountain with "Reduce flashing".
 - T-442: "Guided route" or "Free choice of station" on the start screen. In free choice the yellow line and the markers show only with Guide me.
 
 **Claude Code usage:** usage line follows.

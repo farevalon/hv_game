@@ -14,14 +14,16 @@ public class WeatherLookTests
     public void EveryWeatherOfThePoolHasALook()
     {
         Assert.That(WeatherLook.Ids, Is.EquivalentTo(TestRuns.Pool.Weather.Select(w => w.Id)));
+        Assert.That(HeatWeather.Ids, Is.EquivalentTo(WeatherLook.Ids), "and a row for the thermographic camera");
         Assert.That(WeatherLook.Of(null), Is.SameAs(WeatherLook.Normal));
         Assert.Throws<ArgumentException>(() => WeatherLook.Of("hail"));
         foreach (var weather in TestRuns.Pool.Weather)
         {
             var look = WeatherLook.Of(weather.Id);
             Assert.That(look.Id, Is.EqualTo(weather.Id));
-            // Only what can stop at a station falls: the rules' StopText belongs to the rain and the snow.
+            // Only what can stop at a station falls: the rules' StopText belongs to the rain, the snow and the ash.
             Assert.That(look.Falls != Falling.Nothing, Is.EqualTo(weather.Questions.Count > 0 && !string.IsNullOrEmpty(weather.StopText)), weather.Id);
+            Assert.That((look.Ash > 0, look.Erupts), Is.EqualTo((weather.Id == WeatherLook.AshId, weather.Id == WeatherLook.AshId)));
             Assert.That(look.Wet > 0, Is.EqualTo(weather.Id is "heavy_rain" or "thunderstorm"));
         }
     }
@@ -37,13 +39,9 @@ public class WeatherLookTests
 
     /// <summary>docs/weather.md: no thick fog; the current station and its signs stay clear, from 5 m away as from across the section.</summary>
     [Test]
-    public void TheSectionStaysClear([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id) => StaysClear(WeatherLook.Of(id));
-
-    [Test]
-    public void TheSectionStaysClearInTheAshToo() => StaysClear(WeatherLook.VolcanicAsh);
-
-    private static void StaysClear(WeatherLook look)
+    public void TheSectionStaysClear([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id)
     {
+        var look = WeatherLook.Of(id);
         double Fog(double metres)
         {
             var t = Math.Clamp((metres - look.FogStart) / (look.FogEnd - look.FogStart), 0, 1); // Godot's depth fog

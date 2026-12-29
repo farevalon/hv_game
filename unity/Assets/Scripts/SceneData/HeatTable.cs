@@ -226,7 +226,7 @@ namespace HvGame.SceneData
             ["thunderstorm"] = new HeatWeather(18, 0.8, 0.9, 0, -2, -2, -10),
             ["extreme_heat"] = new HeatWeather(35, 1, 1, 5, 0, 0, HeatTable.ClearSkyK) { Sun = true },
             ["snow"] = new HeatWeather(-2, 0.7, 0.9, 0, 0, 0, -5) { Flecks = true, Air = (20, 160) },
-            ["volcanic_ash"] = new HeatWeather(18, 1, 1, 0, 0, 0, -10) { Air = (12, 110) }, // as haze, until T-456 brings its own row
+            ["volcanic_ash"] = new HeatWeather(15, 1, 1, 0, 0, 0, -10) { Air = (12, 110) }, // the ash in the air softens the distance as haze does
         };
 
         /// <summary>

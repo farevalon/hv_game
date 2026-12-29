@@ -209,7 +209,7 @@ namespace HvGame.SceneData
         public static (Point3 Light, Point3 Shade) PlumeColours(Atmosphere look)
         {
             var ash = look.Plume?.Ash ?? throw new ArgumentException($"{look.Name}: the volcano is quiet");
-            return (Mix(Mix(look.CloudLight, Seen(128, 122, 116), ash), look.Haze, 0.3), Mix(Mix(look.CloudShade, Seen(70, 67, 66), 0.4 + 0.6 * ash), look.Haze, 0.3));
+            return (Mix(Mix(look.CloudLight, Seen(106, 100, 94), ash), look.Haze, 0.3), Mix(Mix(look.CloudShade, Seen(60, 57, 55), 0.4 + 0.6 * ash), look.Haze, 0.3));
         }
 
         /// <summary>The sun in the picture's frame: right, up, away from the viewer.</summary>

@@ -208,7 +208,7 @@ namespace HvGame.Player
             _place.Step(_actions.X, _actions.Elevation, _actions.Z);
             Place();
             var game = _actions.Game;
-            var look = WorkerLook.Of(game.Equipped.Contains, game.Held);
+            var look = WorkerLook.Of(game.Equipped.Contains, game.Held, game.Weather?.Id == WeatherLook.AshId);
             var shown = _swap.Update(look.Tool, delta); // also behind a dialog: the rules have the new tool already
             if (shown != look.Tool)
             {

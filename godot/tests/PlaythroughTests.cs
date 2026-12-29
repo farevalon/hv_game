@@ -182,6 +182,8 @@ namespace HvGame.GodotTests
         [TestCase(28, null, "heavy_rain", false)]
         [TestCase(30, null, "snow", true)]
         [TestCase(1, null, "extreme_heat", true)]
+        [TestCase(3, null, "volcanic_ash", true)] // T-456
+        [TestCase(7, "v2.0", "volcanic_ash", false)]
         public void TheBotPlaysARunToAPassedReport(long seed, string? release, string? weather = null, bool freeOrder = false)
         {
             var (bot, driver, report) = PlaySeed(seed, release, weather, freeOrder);

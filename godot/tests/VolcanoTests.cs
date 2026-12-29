@@ -68,8 +68,10 @@ public class VolcanoTests
         Assert.That(Enumerable.Range(0, 48).Count(t => Volcano.Fountain(t, false) > 0.5), Is.InRange(8, 20), "now and then");
     }
 
+    private static IEnumerable<string> Others => WeatherLook.Ids.Where(id => id != WeatherLook.AshId);
+
     [Test]
-    public void ItIsQuietInTheKindsOfWeatherOfToday([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id)
+    public void ItIsQuietInEveryOtherWeather([ValueSource(nameof(Others))] string id)
     {
         var look = WeatherLook.Of(id);
         Assert.That((look.Erupts, look.Plume, look.VolcanoGlow), Is.EqualTo((false, (VolcanoPlume?)null, 0.0)));
@@ -87,7 +89,7 @@ public class VolcanoTests
     [Test]
     public void TheEruptionShowsThroughTheAshyAir()
     {
-        var look = WeatherLook.VolcanicAsh;
+        var look = WeatherLook.Of(WeatherLook.AshId);
         Assert.That(look.Erupts, Is.True);
         Assert.That(look.VolcanoGone, Is.Zero, "not only a pale shadow");
         Assert.That(look.VolcanoHaze, Is.LessThan(0.5 * WeatherLook.Of("haze").VolcanoHaze));
@@ -100,7 +102,7 @@ public class VolcanoTests
         double Grey(uint c) => ((c >> 16) + (c >> 8 & 255) + (c & 255)) / 3.0;
         Assert.That(Grey(shade), Is.LessThan(Grey(light)));
         Assert.That(Grey(shade), Is.LessThan(Grey(look.Haze) - 25), "darker than the air around it");
-        Assert.That(look.Falls, Is.EqualTo(Falling.Nothing), "the falling ash is T-456");
+        Assert.That(look.Falls, Is.EqualTo(Falling.Ash));
     }
 
     [Test]
@@ -110,7 +112,7 @@ public class VolcanoTests
         var snowy = 0;
         foreach (var from in new[] { WeatherLook.Normal.VolcanoSnow, WeatherLook.Of("snow").VolcanoSnow })
         {
-            var (picture, heat) = Volcano.Paint(WeatherLook.Normal with { VolcanoSnow = from, Plume = WeatherLook.VolcanicAsh.Plume }, w, h);
+            var (picture, heat) = Volcano.Paint(WeatherLook.Normal with { VolcanoSnow = from, Plume = WeatherLook.Of(WeatherLook.AshId).Plume }, w, h);
             int Alpha(int x, int y) => picture[4 * (y * w + x) + 3];
             Assert.That(Enumerable.Range(0, w).Select(x => Alpha(x, 0)), Is.All.Zero, "sky above the top");
             Assert.That(Enumerable.Range(0, w).Select(x => Alpha(x, h - 1)), Is.All.Zero, "the painted hills lie before its foot");
