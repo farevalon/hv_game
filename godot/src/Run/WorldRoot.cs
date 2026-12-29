@@ -182,7 +182,7 @@ namespace HvGame.Run
                 var (pose, fov, aspect) = Player.Looks;
                 (double, double, double) V(Vector3 v) => (v.X, v.Y, v.Z);
                 var view = ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(pose.Origin),
-                    V(pose.Basis.X), V(pose.Basis.Y), V(-pose.Basis.Z), fov, aspect));
+                    V(pose.Basis.X), V(pose.Basis.Y), V(-pose.Basis.Z), fov, aspect), Run.Covers);
                 if (view != null)
                 {
                     Heat.Look(pose, fov, aspect, ViewfinderModel.OwnScale(view));

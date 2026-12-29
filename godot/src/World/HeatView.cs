@@ -63,7 +63,7 @@ namespace HvGame.World
         public Texture2D? Picture => Enabled ? _picture.GetTexture() : null;
 
         /// <summary>The falling water hides everything.</summary>
-        public bool Veiled => Hides && _veil > 0.5 && !_ownWanted;
+        public bool Veiled => Hides && _veil > 0.5;
 
         private bool Hides => _weather.Veil || Storm != null;
 
@@ -368,7 +368,7 @@ namespace HvGame.World
             Set("own", (float)_own);
             _solid.SetShaderParameter("overheat", (float)_over);
             _air.SetShaderParameter("clock", (float)(_clock % 600));
-            _air.SetShaderParameter("veil", (float)(Hides ? _veil * (1 - _own) : 0)); // a station's own reading is never hidden
+            _air.SetShaderParameter("veil", (float)(Hides ? _veil : 0)); // over a station's own reading too: in heavy rain there is none
             _air.SetShaderParameter("flecks", (float)(_weather.Flecks ? _veil : 0));
             if (Storm != null && Storm() is var now && now != _shown)
             {
