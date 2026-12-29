@@ -1,0 +1,135 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HvGame.Game;
+using HvGame.Rules;
+using NUnit.Framework;
+using SynthOfGodot = HvGame.Audio.StormSounds;
+using TheirShow = HvGame.World.StormShow;
+using TheirStrike = HvGame.World.StormStrike;
+using TheirVan = HvGame.World.Van;
+
+namespace HvGame.SceneData.Tests
+{
+    /// <summary>T-450: the thunderstorm looks and sounds as in version 3, over the same phases of the rules.</summary>
+    public class StormTests
+    {
+        private static Weather Thunderstorm => SceneFixtures.GamePool.Weather.Single(w => w.Id == Atmosphere.StormId);
+
+        private static Shelter Van => SceneFixtures.GamePool.Layout.Shelter!;
+
+        /// <summary>A whole storm at a frame rate, with a violation in between, next to version 3's.</summary>
+        [Test]
+        public void TheShowIsGodots([Values(24, 60, 144)] int fps, [Values] bool reduced)
+        {
+            var times = Thunderstorm.Storm!.Light;
+            var (ours, theirs) = (new StormShow(times, "distant"), new TheirShow(times, "distant"));
+            var t = 0.0;
+            foreach (var (phase, seconds) in new[] { ("distant", 5.0), ("near", 80), ("sheltered", 9), ("passed", 8) })
+            {
+                for (var end = t + seconds; t < end; t += 1.0 / fps)
+                {
+                    var busy = t % 13 < 0.4;
+                    ours.Tick(1.0 / fps, phase, reduced, busy);
+                    theirs.Tick(1.0 / fps, phase, reduced, busy);
+                    Assert.That((ours.Shown, ours.Near, ours.Rain, ours.Wind, ours.Wet, ours.Light, ours.Strike),
+                        Is.EqualTo((theirs.Shown, theirs.Near, theirs.Rain, theirs.Wind, theirs.Wet, theirs.Light, theirs.Strike)), $"{t:0.00} s");
+                    Assert.That((ours.Thunder, ours.Dark, ours.Inside), Is.EqualTo((theirs.Thunder, theirs.Dark, theirs.Inside)), $"{t:0.00} s");
+                }
+            }
+            Assert.That((ours.Shown, ours.Wet, ours.Dark), Is.EqualTo(("passed", 1.0, 0.0)));
+        }
+
+        [Test]
+        public void TheLightningStrikesWhereGodotsDoes()
+        {
+            Assert.That(StormStrike.All, Has.Count.EqualTo(TheirStrike.All.Count));
+            foreach (var (ours, theirs) in StormStrike.All.Zip(TheirStrike.All))
+            {
+                Assert.That((ours.AzimuthDeg, ours.UpDeg), Is.EqualTo((theirs.AzimuthDeg, theirs.UpDeg)));
+                Assert.That(ours.Lines, Is.EqualTo(theirs.Lines));
+                Assert.That(ours.Lines.SelectMany(l => l).Select(p => p.UpDeg), Is.All.GreaterThanOrEqualTo(StormStrike.LowestDeg), "in the clouds");
+            }
+        }
+
+        /// <summary>
+        /// WCAG 2.3.1 counts a change of a tenth of the full brightness: on this version's curve too the clouds stay below it everywhere in
+        /// the storm's sky (<see cref="CloudShare"/> goes into the count of all lights), and are yet clearly lighter than before.
+        /// </summary>
+        [Test]
+        public void TheCloudsLightUpBelowAFlash()
+        {
+            static double Linear(double v) => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+            static double Grey(double r, double g, double b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            var sky = new SkyPicture(Atmosphere.Storm("near", SceneFixtures.Scene.Light));
+            var (clearly, most) = (0, 0.0);
+            for (var u = 0.0; u < 1; u += 0.02)
+            {
+                for (var v = 0.52; v < 0.8; v += 0.02)
+                {
+                    var c = sky.Colour(SkyPicture.Direction(u, v));
+                    var own = ToneMap.Light(new Point3(Linear(c.X), Linear(c.Y), Linear(c.Z)));
+                    double Shown(double more) => Grey(ToneMap.Shown(own.X + 0.87 * more), ToneMap.Shown(own.Y + 0.92 * more), ToneMap.Shown(own.Z + more));
+                    var (before, after) = (Shown(0), Shown(StormShow.CloudLight));
+                    most = Math.Max(most, after - before);
+                    clearly += after > 1.6 * before ? 1 : 0;
+                }
+            }
+            TestContext.Out.WriteLine($"most {most:0.0000}, clearly {clearly}");
+            Assert.That(most, Is.LessThan(CloudShare));
+            Assert.That(clearly, Is.GreaterThan(300));
+        }
+
+        /// <summary>The most a cloud brightens, of the screen's full brightness: below a flash (version 3's AllLightsTests).</summary>
+        internal const double CloudShare = 0.095;
+
+        [Test]
+        public void TheVanIsGodots()
+        {
+            var (ours, theirs) = (HvGame.SceneData.Van.Of(Van), TheirVan.Of(Van));
+            Assert.That((ours.Foot, ours.YawDeg, ours.HalfX, ours.HalfZ), Is.EqualTo((theirs.Foot, theirs.YawDeg, theirs.HalfX, theirs.HalfZ)));
+            foreach (var (finish, mesh) in ours.Meshes)
+            {
+                var other = theirs.Meshes[Enum.Parse<HvGame.World.VanFinish>(finish.ToString())];
+                Assert.That(mesh.Points, Has.Count.EqualTo(other.Vertices.Count));
+                Assert.That(mesh.Triangles, Has.Count.EqualTo(other.Triangles.Count));
+                for (var i = 0; i < mesh.Points.Count; i++)
+                {
+                    var (own, their) = (mesh.Points[i], other.Vertices[i]);
+                    Assert.That(Math.Abs(own.X - their.X) + Math.Abs(own.Y - their.Y) + Math.Abs(own.Z + their.Z), Is.LessThan(1e-4), "the pool's z is Unity's -z");
+                }
+            }
+        }
+
+        /// <summary>Turned and put as the builder does it, the van fills the box that stops the player.</summary>
+        [Test]
+        public void TheVanFillsTheRulesBox()
+        {
+            var van = HvGame.SceneData.Van.Of(Van);
+            var points = van.Meshes.Values.SelectMany(m => m.Points).Select(p => van.Pose.Point(new Point3(p.X, p.Y, -p.Z))).ToList();
+            var (min, max) = (Van.Box.Min, Van.Box.Max);
+            Assert.That(points.Min(p => p.X), Is.InRange(min.X - 5e-3, min.X + 0.12));
+            Assert.That(points.Max(p => p.X), Is.InRange(max.X - 0.12, max.X + 5e-3));
+            Assert.That(points.Min(p => p.Z), Is.InRange(min.Z - 5e-3, min.Z + 0.12));
+            Assert.That(points.Max(p => p.Z), Is.InRange(max.Z - 0.12, max.Z + 5e-3));
+            Assert.That(points.Min(p => p.Y), Is.InRange(-1e-3, 1e-3), "on its wheels");
+            Assert.That(points.Max(p => p.Y), Is.InRange(max.Y - 0.12, max.Y + 1e-3));
+            var doors = van.Pose.Turn.Apply(new Point3(0, 0, 1));
+            Assert.That(doors.X * (Van.Approach.X - van.Foot.X) + doors.Z * (Van.Approach.Z - van.Foot.Z), Is.Positive, "the doors look at the way to it");
+        }
+
+        [Test]
+        public void TheSoundsAreGodots()
+        {
+            Assert.That((StormSounds.WindGain, StormSounds.RainGain, StormSounds.InVan, StormSounds.ThunderPeak),
+                Is.EqualTo((SynthOfGodot.WindGain, SynthOfGodot.RainGain, SynthOfGodot.InVan, SynthOfGodot.ThunderPeak)));
+            void Same(float[] ours, float[] theirs) => Assert.That(ours.AsSpan().SequenceEqual(theirs), Is.True);
+            Same(StormSounds.Thunder(0.5, 3), SynthOfGodot.Thunder(0.5, 3));
+            Same(StormSounds.Thunder(1, 5), SynthOfGodot.Thunder(1, 5));
+            Same(StormSounds.Wind(), SynthOfGodot.Wind());
+            Same(StormSounds.Rain(), SynthOfGodot.Rain());
+        }
+    }
+}

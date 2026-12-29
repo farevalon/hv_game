@@ -14,7 +14,10 @@ namespace HvGame.SceneData.Tests
     public class WeatherParityTests
     {
         private static IEnumerable<TestCaseData> Looks() => Atmosphere.Ids.Select(id => (id, Atmosphere.Of(id, SceneFixtures.Scene.Light), WeatherLook.Of(id)))
+            .Concat(StormPhases.Select(p => ($"storm {p}", Atmosphere.Storm(p, SceneFixtures.Scene.Light), WeatherLook.Storm(p))))
             .Select(l => new TestCaseData(l.Item2, l.Item3).SetArgDisplayNames(l.Item1));
+
+        private static readonly string[] StormPhases = { "distant", "near", "sheltered", "passed" };
 
         [TestCaseSource(nameof(Looks))]
         public void TheLooksAreGodots(Atmosphere ours, WeatherLook theirs)
@@ -23,7 +26,7 @@ namespace HvGame.SceneData.Tests
                 Assert.That(new[] { own.X, own.Y, own.Z }, Is.EqualTo(new[] { (rgb >> 16) / 255.0, (rgb >> 8 & 255) / 255.0, (rgb & 255) / 255.0 }).Within(1e-3), what);
             void Same(Point3 own, (double R, double G, double B) other, string what) =>
                 Assert.That(new[] { own.X, own.Y, own.Z }, Is.EqualTo(new[] { other.R, other.G, other.B }).Within(1e-9), what);
-            Assert.That(ours.Name, Is.EqualTo(theirs.Id));
+            Assert.That(ours.Name, Does.StartWith(theirs.Id));
             Colour(ours.Zenith, theirs.Zenith, "zenith");
             Colour(ours.Middle, theirs.Middle, "middle");
             Colour(ours.Haze, theirs.Haze, "haze");
@@ -93,6 +96,15 @@ namespace HvGame.SceneData.Tests
             {
                 Assert.That(heat, Is.All.Zero, "quiet: no lava");
             }
+        }
+
+        [Test]
+        public void PicturesAreKeptByNameSoEveryLookHasItsOwn()
+        {
+            var airs = Looks().Select(l => (Atmosphere)l.Arguments[0]!).ToList();
+            var names = airs.Select(a => (a.Name, a.Zenith.X, a.FrontRise)).Distinct().ToList();
+            Assert.That(names.Select(n => n.Name).Distinct().Count(), Is.EqualTo(names.Count));
+            Assert.That(() => Atmosphere.Storm("over", SceneFixtures.Scene.Light), Throws.ArgumentException);
         }
 
         [Test]

@@ -233,6 +233,47 @@ namespace HvGame.SceneData
             return air;
         }
 
+        /// <summary>The pool's weather with an active storm (T-450); its own look is the one after the storm.</summary>
+        public const string StormId = "thunderstorm";
+
+        /// <summary>
+        /// The look of a phase of the rules' storm: "distant", "near" and "sheltered" (the same sky), or "passed". Each has a <see cref="Name"/> of its own,
+        /// because painted pictures are kept by name.
+        /// </summary>
+        public static Atmosphere Storm(string phase, SceneLight light)
+        {
+            var air = Normal(light);
+            switch (phase)
+            {
+                case "distant": // a sultry day; the front is a low dark bank on the horizon, the ground is dry, nothing falls
+                    air.Name = StormId + " far";
+                    air.Sky("#5f83a8", "#94abb9", "#a2aaab", "#8c8677", 0.15);
+                    air.Hills = (Seen("#55606a"), 0.45);
+                    air.Cover("#e9e5da", "#8e98a2", 0.44, 0.76);
+                    air.Light("#ffeccb", 0.85, new Point3(0.2, 0.205, 0.21), "#fff0d2", 1);
+                    (air.HazeFromM, air.HazeFullM) = (24, 95);
+                    (air.Front, air.FrontRise) = (1, 17);
+                    (air.VolcanoHaze, air.VolcanoLight) = (0.22, 0.8);
+                    return air;
+                case "near": // the front is over the site, low and dark, and it rains; still light enough to walk and to read every sign
+                case "sheltered":
+                    air.Name = StormId + " near";
+                    air.Sky("#454c58", "#596270", "#76808b", "#5f605e", 0.4);
+                    air.Hills = (Seen("#363f45"), 0.75);
+                    air.Cover("#6b7482", "#3b4350", 0.2, 0.74);
+                    air.Light("#d9e2ea", 0.14, new Point3(0.25, 0.265, 0.29), Glare, 0, disc: false);
+                    (air.HazeFromM, air.HazeFullM) = (14, 80);
+                    (air.Front, air.FrontRise) = (1, 46);
+                    (air.Wetness, air.Puddles, air.Mirror, air.Falls) = (0.9, 0.26, 0.32, Falling.Rain);
+                    (air.VolcanoHaze, air.VolcanoGone, air.VolcanoLight) = (0.22, 0.35, 0.45);
+                    return air;
+                case "passed":
+                    return Of(StormId, light);
+                default:
+                    throw new ArgumentException($"the storm's phase {phase} has no look (Atmosphere)");
+            }
+        }
+
         private void Sky(string zenith, string middle, string haze, string ground, double hillsHidden) =>
             (Zenith, Middle, Haze, Ground, HillsHidden) = (Seen(zenith), Seen(middle), Seen(haze), Seen(ground), hillsHidden);
 
