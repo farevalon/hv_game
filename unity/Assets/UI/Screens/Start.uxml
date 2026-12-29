@@ -1,5 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Style src="Start.uss" />
+    <ui:Style src="/Assets/UI/Desktop/Light.uss" />
     <ui:Style src="/Assets/UI/Desktop/Desktop.uss" />
     <ui:VisualElement name="start-screen" class="start-screen">
         <ui:VisualElement class="card">

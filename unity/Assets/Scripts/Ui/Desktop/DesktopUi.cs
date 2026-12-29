@@ -120,6 +120,7 @@ namespace HvGame.Game
             {
                 _aim.ScadaRequested += OnScada;
                 _aim.Crosshair?.AddToClassList("dt-crosshair");
+                _aim.LookHintLabel?.AddToClassList("dt-look-hint");
                 if (_aim.PromptLabel != null)
                 {
                     _aim.PromptLabel.style.visibility = Visibility.Hidden; // PromptBox shows it, with the keys as caps

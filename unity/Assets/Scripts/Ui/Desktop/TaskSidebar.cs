@@ -31,8 +31,8 @@ namespace HvGame.Game
 
             _card = Dt.Box("dt-card", "task-now-card").In(this);
             var top = Dt.Box("dt-flow").In(_card);
-            _progress = Dt.Text("", Dt.Small, "accent-current", bold: true, wrap: false).In(top, "dt-space");
-            _countdown = Dt.Text("", Dt.Small, "zone-live", bold: true, wrap: false).In(top);
+            _progress = Dt.Text("", Dt.Small, bold: true, wrap: false).In(top, "dt-space");
+            _countdown = Dt.Text("", Dt.Small, "zone-live", bold: true, wrap: false).In(top, "dt-gap");
             _now = Dt.Text("", Dt.Lead, bold: true).In(_card, "dt-gap");
             _now.name = "task-now";
             _needs = Dt.Text("", Dt.Read, "zone-vicinity").In(_card, "dt-gap");
@@ -83,9 +83,8 @@ namespace HvGame.Game
         {
             var accent = view.Emergency ? "zone-live" : "accent-current";
             Dt.Edge(_card, accent);
-            Dt.Ink(_progress, accent);
             Dt.Show(_card, view.Now.Length > 0);
-            Dt.Set(_progress, view.Emergency ? $"⚠ {view.Progress}" : view.Progress);
+            Dt.Set(_progress, view.Emergency ? $"⚠ {view.Progress}" : view.Progress, view.Emergency ? "now--emergency" : "now--task");
             Dt.Set(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
             Dt.Set(_now, view.Now);
             Dt.Set(_needs, view.NeedsBesideHint);
@@ -133,8 +132,12 @@ namespace HvGame.Game
                     Dt.Text("", Dt.Small).In(made, "dt-grow");
                 }
                 var row = _steps[i];
-                Dt.Set((Label)row[0], view.Steps[i].Mark, view.Steps[i].ClassName);
-                Dt.Set((Label)row[1], view.Steps[i].Text, view.Steps[i].ClassName);
+                var style = Palette.StyleOf(view.Steps[i].ClassName);
+                Dt.Fill(row, style.Fill); // the whole line: the current step looks marked with a pen
+                Dt.Ink(row[0], style.Text);
+                Dt.Ink(row[1], style.Text);
+                Dt.Set((Label)row[0], view.Steps[i].Mark);
+                Dt.Set((Label)row[1], view.Steps[i].Text);
             }
         }
 
@@ -192,10 +195,10 @@ namespace HvGame.Game
             Dt.Show(this, false);
         }
 
-        /// <summary>A number in the colours of the marker above its station.</summary>
+        /// <summary>A number with the state of the marker above its station.</summary>
         public static Label Chip(string text, string state)
         {
-            var badge = GuideBadge.Of(state);
+            var badge = GuideBadge.OnPanel(state);
             var chip = Dt.Text(text, Dt.Small, badge.Text, bold: true, wrap: false);
             chip.AddToClassList("dt-chip");
             chip.EnableInClassList("dt-chip--current", state == "current");

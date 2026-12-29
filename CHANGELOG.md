@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity for the desktop: light, worker, picture quality, automatic play-through (T-419 to T-422, T-429, T-437, T-441) ([#102](https://github.com/farevalon/hv_game/pull/102))
+### Unity for the desktop: light, worker, picture quality, automatic play-through (T-419 to T-422, T-429, T-437, T-441, T-447) ([#102](https://github.com/farevalon/hv_game/pull/102))
 
 - T-421: textures with relief and gloss, sky with clouds, sun and shadows, haze and version 3's tone curve; metal mirrors the sky, and the section goes dark after an
   outage. Sign letters, fence, covers and smoke look as in Godot. The shader variants for relief, gloss and glow stay in the build.
@@ -17,6 +17,8 @@ All notable changes to this project are documented here. The format follows
 - T-419: `scripts/unity.py playthrough` plays a whole run with the player's own keys, mouse and aim to a passed report; `shots` takes pictures of the site, every
   station and the worker without a window. The camera now has version 3's angle of 70 degrees.
 - T-429: a test fails if the red flash of a violation is lost or late, or if more than three flashes fall into a second.
+- T-447: light gray panels with dark text in the desktop game: task panel, status, messages, prompt, question, inventory, summary, report, pause and
+  start screen. A state is a filled tag with its symbol and word, the current step is marked in yellow, and a test measures the contrast of every colour.
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 

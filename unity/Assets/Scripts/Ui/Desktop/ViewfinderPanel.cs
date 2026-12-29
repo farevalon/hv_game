@@ -15,6 +15,7 @@ namespace HvGame.Game
     internal sealed class ViewfinderPanel : VisualElement
     {
         private const float Unit = 0.52f; // panel units per pixel of the 480 x 360 canvas: 250 x 187
+        private const float Frame = 5; // .dt-viewfinder's border, around the picture
 
         private readonly VisualElement _heat, _band, _scale, _texts;
         private readonly Texture2D _map, _colours;
@@ -45,8 +46,8 @@ namespace HvGame.Game
             _scale = Place(new VisualElement(), imageW + 8, 30, 16, height - 60);
             _scale.style.backgroundImage = new StyleBackground(_colours);
             _texts = Dt.Box("dt-layer").In(this);
-            style.width = ViewfinderModel.Width * Unit;
-            style.height = height * Unit;
+            style.width = ViewfinderModel.Width * Unit + 2 * Frame;
+            style.height = height * Unit + 2 * Frame;
             Dt.Show(this, false);
         }
 
