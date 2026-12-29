@@ -88,7 +88,7 @@ namespace HvGame.Audio
         }
 
         /// <summary>Noise through filters, which run over it twice, so that the loop starts in their steady state.</summary>
-        private static float[] Loop(double seconds, int seed, int sampleRate, Func<int, Func<double, double, double>> make)
+        internal static float[] Loop(double seconds, int seed, int sampleRate, Func<int, Func<double, double, double>> make)
         {
             var random = new Random(seed);
             var noise = new double[SoundSynth.Samples(seconds, sampleRate)];

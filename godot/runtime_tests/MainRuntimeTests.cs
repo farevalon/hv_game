@@ -174,7 +174,7 @@ namespace HvGame.RuntimeTests
             }
             var volcano = main.World.Volcano; // T-451
             AssertThat(RuntimeWorld.All<MeshInstance3D>(volcano).Count).IsEqual(1); // quiet: only the mountain
-            var eruption = AutoFree(VolcanoView.Build(WeatherLook.VolcanicAsh))!;
+            var eruption = AutoFree(VolcanoView.Build(WeatherLook.Of(WeatherLook.AshId)))!;
             eruption.Show(50);
             AssertThat(RuntimeWorld.All<MeshInstance3D>(eruption).Count).IsEqual(3);
             AssertThat(RuntimeWorld.All<CollisionObject3D>(eruption).Count + RuntimeWorld.All<Light3D>(eruption).Count).IsEqual(0);
@@ -188,7 +188,20 @@ namespace HvGame.RuntimeTests
             await Choose("snow");
             AssertThat(Choice().Selected).IsGreater(0); // the list shows the choice again
             AssertThat(main.World.Precipitation!.Name.ToString()).IsEqual("Snow");
+            await Choose(WeatherLook.AshId); // T-456
+            var ashy = main.World;
+            AssertThat(ashy.Precipitation!.Name.ToString()).IsEqual("Ash");
+            AssertThat(ashy.Ash!.Count).IsGreater(20);
+            AssertThat(ashy.RouteLine.GetChildren().OfType<MeshInstance3D>().Any(m => m.MaterialOverlay != null)).IsFalse(); // the yellow line stays clear
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(ashy.Rig).Any(m => m.MaterialOverlay != null)).IsFalse();
+            AssertThat(ashy.Rig.Worker.Mask?.Visible ?? false).IsEqual(ashy.Rig.Worker.Loaded);
+            var here = ashy.Run.Game.CaseIndex;
+            ashy.Run.Game.WeatherStoppedAt.Add(here);
+            ashy.Ash._Process(AshPlan.WipeS);
+            AssertThat(ashy.Ash.On(here)).IsEqual(0);
+            AssertThat(ashy.Ash.On(ashy.Run.Game.Cases.Count - 1)).IsEqual(1); // the film stays on the rest of the site
             await Choose("heavy_rain");
+            AssertThat(main.World.Ash == null).IsTrue();
             var (rain, game) = (main.World.Precipitation!, main.World.Run.Game);
             AssertThat(rain.Count).IsEqual(GraphicsQuality.Of(main.Settings!.Quality).Drops);
             AssertThat(RuntimeWorld.All<CollisionObject3D>(rain).Count).IsEqual(0);

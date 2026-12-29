@@ -137,6 +137,25 @@ namespace HvGame.Audio
             player.Play();
         }
 
+        private AudioStreamPlayer? _air;
+        private double _airNow;
+
+        /// <summary>The quiet of an ash fall in this frame (T-456, <see cref="AshSounds"/>): <paramref name="ash"/> in such a run's play, <paramref name="falls"/> until it stops.</summary>
+        public void Ash(bool ash, bool falls, double dt)
+        {
+            if (!ash && _air == null)
+            {
+                return;
+            }
+            _air ??= NewPlayer("Air", Stream(AshSounds.Air(), loop: true));
+            _airNow = AshSounds.Gain(_airNow, ash, falls, dt);
+            _air.VolumeDb = Db(_airNow);
+            if (_air.Playing != _airNow > 0.002)
+            {
+                _air.Playing = _airNow > 0.002;
+            }
+        }
+
         private readonly AudioStreamWav?[] _thunder = new AudioStreamWav?[2]; // a far and a nearer one
         private AudioStreamPlayer? _roll, _wind, _rain;
         private double _windNow, _rainNow, _loud;

@@ -302,6 +302,7 @@ namespace HvGame.Ui
                 storm.Tick(goes ? delta : 0, phase, Settings.ReduceFlash, StormShow.Waits(violated, heat, frame.Elapsed >= 0 || game.Dying, alarm));
                 Audio.Storm(storm, flow.Dialog == Dialog.Start || phase == "near" && flow.BlocksPlay, delta);
             }
+            Audio.Ash(game.Weather?.Id == World.WeatherLook.AshId && flow.Dialog != Dialog.Start, !game.WeatherStopped, delta);
             _flash.Show(frame, violated, heat, Storm?.Dark ?? 0);
             AlarmBright = _blink.Tick(Time.GetTicksMsec() / 1000.0, play > 0 && _violation.Level > 0, Settings.ReduceFlash, game.Dying);
             if (frame.Thud)
