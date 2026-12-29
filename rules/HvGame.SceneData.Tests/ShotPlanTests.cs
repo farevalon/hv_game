@@ -10,8 +10,9 @@ namespace HvGame.SceneData.Tests
     /// <summary>T-421: the views of the picture mode.</summary>
     public class ShotPlanTests
     {
-        private static RunPlan Plan(int start) => RunPlan.For(GamePool,
-            Enumerable.Range(start, 5).Select(i => GamePool.Cases[i % GamePool.Cases.Count]).ToList(), GamePool.Emergencies[0], 7, Scene);
+        private static RunPlan Plan(int start, string? weather = null) => RunPlan.For(GamePool,
+            Enumerable.Range(start, 5).Select(i => GamePool.Cases[i % GamePool.Cases.Count]).ToList(), GamePool.Emergencies[0], 7, Scene,
+            weather == null ? null : Selection.RunWeather(GamePool, 7, weather));
 
         [Test]
         public void EveryStationIsSeenInBothViews()
@@ -25,11 +26,22 @@ namespace HvGame.SceneData.Tests
             Assert.That(names, Is.SupersetOf(new[] { "transformer", "gate-out", "portal", "surroundings-station" }));
         }
 
+        /// <summary>T-450: the storm's moments, in the order in which it can go on, after everything else.</summary>
+        [Test]
+        public void TheStormIsSeenInVersion3sViews()
+        {
+            var shots = ShotPlan.Of(Plan(0, Atmosphere.StormId));
+            var storm = new[] { "far", "near", "glow", "van", "van-front", "passed" };
+            Assert.That(shots.Skip(shots.Count - storm.Length).Select(s => s.Name), Is.EqualTo(storm.Select(n => $"storm-{n}")));
+            Assert.That(shots.Count(s => s.Storm != null), Is.EqualTo(storm.Length));
+            Assert.That(ShotPlan.Of(Plan(0, "snow")).Select(s => s.Storm), Is.All.Null);
+        }
+
         /// <summary>The player stands free and safe at every view, so no picture shows a warning, a fall or a body in a wall.</summary>
         [Test]
-        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start)
+        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId)] string? weather)
         {
-            var plan = Plan(start);
+            var plan = Plan(start, weather);
             var mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { Obstacles = plan.Scene!.Obstacles() };
             foreach (var shot in ShotPlan.Of(plan))
             {

@@ -144,6 +144,11 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   snow lie: never under the kiosk's canopy, and no snow on working places. `WeatherGround` draws them as thin skins on the ground, `SceneSurfaces` darkens the wet
   ground, `FallingView` with `Shaders/Falling.shader` lets rain or snow fall around the camera and stops it on `weatherStopped`. For the eye only: no rules, no colliders.
   The drops cost by graphics level (`SceneQuality.Drops`: 2200, 5000, 9000; rain has 1.8 thin streaks for each); rain and snow have no sun shadows, which pays for them.
+- **Active thunderstorm (T-450):** `StormShow` (pure, version 3's, compared by test) says how the storm looks and sounds now. Only `DesktopUi` moves it on, next to the other flashes: while a violation,
+  the glow of a fire, an electrocution or the alarm lamp shows, the lightning waits, so there are never more than three flashes in a second, and `StormShow.CloudLight` is below what counts as one. "Reduce flashing"
+  leaves one slow glow without lines. `StormView` shows it: `SceneAtmosphere.Darken` goes from the far to the near sky (`Shaders/Sky.shader` holds both, painted beside the game), `SceneView.Soak` wets the ground,
+  `FallingView` rains, `Shaders/Lightning.shader` draws the lines between the clouds, never lower than 11 degrees, and `VanView` is the closed van. The jump of half an hour happens behind a black
+  view (`ViewWash`). `AudioDirector.Storm` plays thunder, wind and rain. For the eye and ear only; the rules are in `Game.Storm.cs`.
 - **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3. A thin post gets a weaker rim than a
   cabinet (`Strength`), and posts that stand inside one another get one rim together.
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
@@ -191,7 +196,8 @@ uv run python scripts/unity.py shots unity/Builds/Linux/HvSafetyTrainer.x86_64 s
 
 `shots` saves 1920 x 1080 pictures of a run in the folder `shots` (`--shots=`, `Scripts/Shots`): the start, every station in first and third person,
 the transformer and the land outside, and the worker with equipment, four tools and burning clothes (`worker-*`). The computer's graphics card draws them, without a window and without the panels. `ShotPlan` names the
-views that version 3 saves too, for a comparison side by side.
+views that version 3 saves too, for a comparison side by side. With `--weather thunderstorm` the last six are the storm: `storm-far`, `-near`, `-glow`, `-van`, `-van-front` and `-passed`; the ones before
+show the site under the far storm. `--benchmark` with this weather measures the near storm.
 
 ```bash
 uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 1 --release=   # --shots <folder>: with pictures

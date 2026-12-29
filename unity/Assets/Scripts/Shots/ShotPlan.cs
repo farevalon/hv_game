@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null)
         {
             Name = name;
             X = x;
@@ -35,7 +35,7 @@ namespace HvGame.Game
             First = first;
             Free = free;
             Worker = worker;
-            (Heat, Alarm) = (heat, alarm);
+            (Heat, Alarm, Fov, Storm) = (heat, alarm, fov, storm);
         }
 
         /// <summary>The file's name without <c>.png</c>.</summary>
@@ -58,6 +58,12 @@ namespace HvGame.Game
 
         /// <summary>With the oil alarm of E01: the transformer is hot.</summary>
         public bool Alarm { get; }
+
+        /// <summary>The opening angle of a camera of the picture's own, degrees.</summary>
+        public float Fov { get; }
+
+        /// <summary>The moment of an active storm (<c>far</c>, <c>near</c>, <c>glow</c>, <c>van</c>, <c>van-front</c>, <c>passed</c>), or null.</summary>
+        public string? Storm { get; }
 
         /// <summary>First person, else third.</summary>
         public bool First { get; }
@@ -128,6 +134,21 @@ namespace HvGame.Game
             var tank = shots.First(s => s.Name == "transformer").Free!.Value;
             Free("heat-alarm", tank.From, tank.To, true, true);
             shots.AddRange(Workers(plan));
+            if (plan.Game.StormPhase is { } phase && phase != "passed")
+            {
+                // T-450, last: the storm moves on from picture to picture. Version 3's views of the same names (-storm-*).
+                var (eye, north, away) = (new Point3(spawn.X, 1.7, spawn.Z), new Point3(spawn.X + 4, 3.8, spawn.Z - 10), new Point3(spawn.X, 3.8, spawn.Z - 10));
+                var middle = new Point3((plan.Game.Shelter!.Box.Min.X + plan.Game.Shelter.Box.Max.X) / 2, 0.9, (plan.Game.Shelter.Box.Min.Z + plan.Game.Shelter.Box.Max.Z) / 2);
+                foreach (var (name, from, to) in new[]
+                {
+                    ("far", eye, north), ("near", eye, north), ("glow", eye, away), ("van", new Point3(0.8, 1.7, 5.8), middle),
+                    ("van-front", new Point3(-9.2, 1.7, 5.2), new Point3(middle.X - 0.8, middle.Y, middle.Z)), ("passed", eye, north),
+                })
+                {
+                    var first = AtStation(name, run.Stations[0], false);
+                    shots.Add(new Shot($"storm-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: 65, storm: name));
+                }
+            }
             return shots;
         }
 

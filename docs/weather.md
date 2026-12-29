@@ -116,7 +116,7 @@ for such days), only the difference: L2 at least 66 K hotter than L1 and L3.
 
 ## The thunderstorm interruption (step 2, T-448)
 
-Built as rules and in the Godot game (T-449); Unity follows with T-450. Facts: [Safety basis, Thunderstorm](safety-basis.md#thunderstorm).
+Built as rules and in the Godot game (T-449); in Unity with T-450. Facts: [Safety basis, Thunderstorm](safety-basis.md#thunderstorm).
 
 **Course.** `Game.stormPhase` (C# `StormPhase`) tells the display where the run is:
 

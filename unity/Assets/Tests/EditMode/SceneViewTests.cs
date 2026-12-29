@@ -167,7 +167,7 @@ namespace HvGame.Tests
         [Test]
         public void TheGamesOwnShadersCompile()
         {
-            foreach (var name in new[] { "Glow", "Sky", "Falling", "Puddle", "Volcano", "Heat", "HeatSeeThrough" })
+            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Heat", "HeatSeeThrough" })
             {
                 var shader = Resources.Load<Material>($"Scene/{name}").shader;
                 StringAssert.StartsWith("HvGame/", shader.name);
@@ -188,6 +188,8 @@ namespace HvGame.Tests
             Assert.IsTrue(cone.enabled);
             Assert.IsNotNull(cone.sharedMaterial.mainTexture);
             Assert.IsEmpty(view.Volcano.GetComponentsInChildren<Collider>());
+            Assert.AreEqual(id == Atmosphere.StormId, view.Storm != null);
+            view.Atmosphere.Clear(); // of a storm that is still far away: the look after it
             Assert.AreEqual(id, view.Atmosphere.Air.Name);
             Assert.AreEqual((float)air.HazeFullM, RenderSettings.fogEndDistance);
             Assert.AreEqual(air.Shadows ? LightShadows.Soft : LightShadows.None, view.Atmosphere.Sun.shadows);
@@ -204,7 +206,7 @@ namespace HvGame.Tests
                 Assert.IsEmpty(ground.GetComponentsInChildren<Collider>());
             }
             Assert.AreEqual(air.Falls != Falling.Nothing, view.Falling != null);
-            if (view.Falling is { } falling)
+            if (view.Falling is { } falling && view.Storm == null)
             {
                 Assert.AreEqual(SceneQuality.Current.Drops, falling.Count);
                 Assert.IsEmpty(falling.GetComponentsInChildren<Collider>());
@@ -215,6 +217,57 @@ namespace HvGame.Tests
                 falling.Show(5, true, 1);
                 Assert.AreEqual(1, falling.Amount, "and back at the next");
             }
+        }
+
+        /// <summary>T-450: far away, near with lightning, in the van and half an hour later. The numbers are compared with version 3 in <c>dotnet test rules</c>.</summary>
+        [Test]
+        public void TheStormComesAndPasses([Values] bool reduced)
+        {
+            var (plan, view) = Build(0, Atmosphere.StormId);
+            var (storm, light) = (view.Storm!, TheScene.Value.Light);
+            view.Atmosphere.Finish();
+            Assert.IsTrue(storm.Ready);
+            Assert.IsEmpty(storm.GetComponentsInChildren<Collider>(), "its box is a body of the site");
+            Assert.AreEqual(1, view.GetComponentsInChildren<Collider>().Count(c => c.name == "Van"));
+            foreach (var renderer in storm.Van.GetComponentsInChildren<MeshRenderer>().Where(r => r.gameObject.layer != HeatView.Layer))
+            {
+                Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
+            }
+            var lines = 0;
+            void Go(string phase, double seconds)
+            {
+                for (var t = 0.0; t < seconds; t += 0.05)
+                {
+                    storm.Show.Tick(0.05, phase, reduced, false);
+                    storm.Tick(reduced);
+                    lines += storm.Line >= 0 ? 1 : 0;
+                    Assert.LessOrEqual(RenderSettings.reflectionIntensity, 1);
+                }
+            }
+            storm.Tick(reduced);
+            Assert.AreEqual((float)Atmosphere.Storm("distant", light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            view.Falling!.Show(60, true, 1);
+            Assert.AreEqual(0, view.Falling.Amount, "dry");
+            storm.Van.Step(5);
+            Assert.AreEqual((0f, 0f), storm.Van.Lit);
+            Go("near", 100);
+            Assert.AreEqual((float)Atmosphere.Storm("near", light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            Assert.AreEqual(!reduced, lines > 0, "lines of lightning, but none with Reduce flashing");
+            view.Falling.Show(60, true, 1);
+            Assert.AreEqual(1, view.Falling.Amount, 1e-4f, "it pours");
+            storm.Van.Step(5);
+            Assert.AreEqual((1f, 0f), storm.Van.Lit);
+            Go("sheltered", 4);
+            storm.Van.Step(5);
+            Assert.AreEqual((1f, 1f), storm.Van.Lit);
+            Go("passed", 5);
+            Assert.AreEqual(Atmosphere.StormId, view.Atmosphere.Air.Name);
+            Assert.AreEqual((float)Atmosphere.Of(Atmosphere.StormId, light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            Assert.AreEqual(-1, storm.Line);
+            view.Falling.Show(60, true, 1);
+            Assert.AreEqual(0, view.Falling.Amount, "the rain is over");
+            storm.Van.Step(5);
+            Assert.AreEqual((0f, 0f), storm.Van.Lit);
         }
 
         [Test]

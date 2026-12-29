@@ -32,6 +32,7 @@ namespace HvGame.Game
         private const int FramesPerShot = 10;
         private const float ToolSeconds = 0.6f; // longer than the change of a tool
         private const float AlarmSeconds = 3.5f; // the tank is as hot as it gets
+        private const float LampSeconds = VanView.SwitchSeconds + 0.3f;
 
         private string _folder = "";
         private Camera? _camera;
@@ -89,14 +90,17 @@ namespace HvGame.Game
             var stored = DesktopSettings.Current.View; // SetView stores the view: the person's choice comes back at the end
             _camera = player.Eye;
             var eyeFov = _camera.fieldOfView;
+            var ui = runner.Panels.Panels.OfType<DesktopUi>().FirstOrDefault();
+            ui?.ShowStorm("distant", 0, hold: true); // no lightning in one picture and none in the next
             foreach (var shot in ShotPlan.Of(runner.Plan))
             {
                 view.SetView(shot.First ? ViewMode.First : ViewMode.Third);
                 player.Teleport((float)shot.X, (float)shot.Z, shot.Yaw, (float)shot.LookDown);
                 _free = shot.Free;
-                _camera.fieldOfView = _free != null ? ShotPlan.FreeFovDeg : eyeFov;
+                _camera.fieldOfView = _free != null ? shot.Fov : eyeFov;
                 Dress(runner.Game!, view, shot);
-                var ready = Time.time + (shot.Alarm ? AlarmSeconds : shot.Worker != null ? ToolSeconds : 0);
+                Move(ui, runner.Scene, shot.Storm);
+                var ready = Time.time + (shot.Alarm ? AlarmSeconds : shot.Storm != null ? LampSeconds : shot.Worker != null ? ToolSeconds : 0);
                 runner.Scene.Effects.Emergency.Overheats = shot.Alarm;
                 for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
                 {
@@ -114,6 +118,31 @@ namespace HvGame.Game
             DesktopSettings.Current.View = stored;
             Debug.Log(PassedLine);
             DesktopApp.Quit();
+        }
+
+        // Moves the storm to its moment and holds it there: version 3's StormViews.
+        private static void Move(DesktopUi? ui, SceneView scene, string? moment)
+        {
+            static bool Bright(StormShow s) => s.Light > 0.97;
+            switch (moment)
+            {
+                case "near":
+                    ui?.ShowStorm("near", 60, true, s => Bright(s) && StormStrike.Of(s.Strike).Lines.Count > 0);
+                    if (scene.Falling != null)
+                    {
+                        scene.Falling.Show(1000, true, scene.Atmosphere.Share); // the rain has begun long ago
+                    }
+                    break;
+                case "glow":
+                    ui?.ShowStorm("near", 5, true, s => Bright(s) && StormStrike.Of(s.Strike).Lines.Count == 0);
+                    break;
+                case "van-front":
+                    ui?.ShowStorm("sheltered", 4, true); // someone sits in it
+                    break;
+                case "passed":
+                    ui?.ShowStorm("passed", 5, true);
+                    break;
+            }
         }
 
         // Only for the picture: the rules' clocks stand still, and the player quits afterwards.
