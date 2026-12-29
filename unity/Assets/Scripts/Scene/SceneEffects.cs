@@ -73,7 +73,8 @@ namespace HvGame.Game
             _fires[station]?.Done(target);
             if (burnt && !_fires[station]!.Burns && _player != null)
             {
-                var hand = _player.transform.TransformPoint(new Vector3(0.2f, 1.1f, 0.3f));
+                var hand = (_player.TryGetComponent<WorkerView>(out var worker) ? worker.Nozzle : null)
+                    ?? _player.transform.TransformPoint(new Vector3(0.2f, 1.1f, 0.3f));
                 _horn.position = hand;
                 _horn.rotation = Quaternion.LookRotation(SceneView.ToUnity(SceneAxes.Point(_run.Stations[station].TargetPoint(target))) - hand);
                 _cloudTime = 0;

@@ -95,6 +95,16 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        [Test]
+        public void AnExtinguisherSpraysFromTheEndOfItsHose([Values("co2_extinguisher", "water_extinguisher")] string id)
+        {
+            var nozzle = HandTools.Nozzle(id)!.Value;
+            var horn = ToolMesh.Of(HandTools.Of(id)).Points.Where(p => p.Z < -0.08f).ToList(); // before the bottle
+            Assert.That(horn.Min(p => p.Y), Is.EqualTo(nozzle.Y).Within(0.015));
+            Assert.That(horn.Min(p => Vector3.Distance(p, nozzle)), Is.LessThan(0.02));
+            Assert.That(HandTools.Nozzle("lv_tester") ?? HandTools.Nozzle(null), Is.Null);
+        }
+
         /// <summary>The proof of the task's first point: each item that is put on changes what is seen, in the colours and materials of version 3.</summary>
         [Test]
         public void EveryEquipmentIsWornAsInVersion3()

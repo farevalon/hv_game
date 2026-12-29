@@ -63,7 +63,7 @@ namespace HvGame.Tests
             Assert.Less(worker.At("Foot.L").Y, 0.2f);
             foreach (var skin in worker.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
-                Assert.IsTrue(skin.sharedMaterials.All(m => m.shader.name == "Universal Render Pipeline/Simple Lit"), skin.name);
+                Assert.IsTrue(skin.sharedMaterials.All(m => m.shader.name == "Universal Render Pipeline/Particles/Lit"), $"{skin.name} is rounded");
             }
             Assert.IsEmpty(worker.Model.GetComponentsInChildren<Collider>());
 

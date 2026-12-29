@@ -115,7 +115,7 @@ uv run python scripts/unity.py shots unity/Builds/Linux/HvSafetyTrainer.x86_64 s
 ```
 
 `shots` saves 1920 x 1080 pictures of a run in the folder `shots` (`--shots=`, `Scripts/Shots`): the start, every station in first and third person,
-the transformer and the land outside. The computer's graphics card draws them, without a window and without the panels. `ShotPlan` names the
+the transformer and the land outside, and the worker with equipment, four tools and burning clothes (`worker-*`). The computer's graphics card draws them, without a window and without the panels. `ShotPlan` names the
 views that version 3 saves too, for a comparison side by side.
 
 ## What may be committed

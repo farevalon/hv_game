@@ -36,6 +36,42 @@ namespace HvGame.Game
             public Mesh Mesh => Made != null ? Made : Made = Build(this);
         }
 
+        /// <summary>A rounded mesh on a model.</summary>
+        public sealed class Part
+        {
+            internal Part(SkinnedMeshRenderer skin, Rounded mesh, bool onHead) => (Skin, _mesh, _onHead) = (skin, mesh, onHead);
+
+            private readonly Rounded _mesh;
+            private readonly bool _onHead;
+
+            /// <summary>Its renderer.</summary>
+            public SkinnedMeshRenderer Skin { get; }
+
+            /// <summary>Puts the materials on.</summary>
+            public void Show(WorkerMaterials materials) => Skin.sharedMaterials = _mesh.Parts.Select(p => materials.Part(p.Name, _onHead)).ToArray();
+        }
+
+        /// <summary>Puts the rounded meshes in place of the model's; none if they cannot be made.</summary>
+        public static IReadOnlyList<Part> PutOn(GameObject model)
+        {
+            var parts = new List<Part>();
+            foreach (var pair in Worker())
+            {
+                var skins = SkinsOf(model, pair.Key);
+                if (skins.Count == 0)
+                {
+                    continue;
+                }
+                skins[0].sharedMesh = pair.Value.Mesh;
+                foreach (var other in skins.Skip(1))
+                {
+                    other.enabled = false; // its part is in the first one's mesh now
+                }
+                parts.Add(new Part(skins[0], pair.Value, pair.Key.Contains("Head")));
+            }
+            return parts;
+        }
+
         private static readonly Dictionary<string, (Mesh Mesh, double Drop)> Tools = new Dictionary<string, (Mesh, double)>();
         private static Task<Dictionary<string, Rounded>>? _rounding;
         private static Mesh? _arm, _cuff, _visor;

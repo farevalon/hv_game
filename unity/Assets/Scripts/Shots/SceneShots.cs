@@ -31,6 +31,7 @@ namespace HvGame.Game
 
         private const float StepSeconds = 60f;
         private const int FramesPerShot = 10;
+        private const float ToolSeconds = 0.6f; // longer than the change of a tool
 
         private string _folder = "";
         private Camera? _camera;
@@ -93,7 +94,9 @@ namespace HvGame.Game
                 player.Teleport((float)shot.X, (float)shot.Z, shot.Yaw, (float)shot.LookDown);
                 _free = shot.Free;
                 _camera.fieldOfView = _free != null ? ShotPlan.FreeFovDeg : eyeFov;
-                for (var i = 0; i < FramesPerShot; i++)
+                Dress(runner.Game!, view, shot);
+                var ready = Time.time + (shot.Worker != null ? ToolSeconds : 0);
+                for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
                 {
                     yield return null;
                 }
@@ -109,6 +112,29 @@ namespace HvGame.Game
             DesktopSettings.Current.View = stored;
             Debug.Log(PassedLine);
             DesktopApp.Quit();
+        }
+
+        // Only for the picture: the rules' clocks stand still, and the player quits afterwards.
+        private static void Dress(HvGame.Rules.Game game, PlayerView view, Shot shot)
+        {
+            foreach (var item in game.Equipped.ToList())
+            {
+                game.Equipped.Remove(item);
+            }
+            foreach (var item in (shot.Worker?.Worn ?? Array.Empty<string>()).Append(shot.Worker?.Held))
+            {
+                if (item != null)
+                {
+                    game.Equipped.Add(item);
+                }
+            }
+            game.Held = shot.Worker?.Held;
+            view.Revive();
+            if (shot.Worker?.Burns is { } seconds)
+            {
+                view.Fell(new HvGame.Rules.Vec3(shot.X, 1, shot.Z - 1), true); // away from flames before them
+                view.FallClock = () => seconds;
+            }
         }
 
         private void LateUpdate()

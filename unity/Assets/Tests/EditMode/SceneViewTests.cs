@@ -53,7 +53,7 @@ namespace HvGame.Tests
             Assert.AreEqual(TheScene.Value.Site.Props.Count, view.Props.Count, "props");
             Assert.Less(view.MeshCount, 500, "the pieces of a station are joined");
             Assert.Greater(view.PieceCount, 2 * view.MeshCount);
-            foreach (var renderer in _root!.GetComponentsInChildren<Renderer>(true))
+            foreach (var renderer in _root!.GetComponentsInChildren<Renderer>(true).Where(r => !(r is SkinnedMeshRenderer))) // the casualty: SceneEffectTests
             {
                 Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
                 Assert.Contains(renderer.sharedMaterial.shader.name, Shaders, renderer.name);
