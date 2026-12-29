@@ -153,7 +153,7 @@ namespace HvGame
             Ui.PauseOnFocusLoss = !scripted;
             Player.DesktopInput.MouseLook = !scripted;
             Settings.RemoteLikely = !scripted && _headset == null && Player.LinuxDesktop.IsRemote();
-            Settings.WeatherAsked = RunChoice.WeatherId(args);
+            Settings.WeatherAsked = RunChoice.WeatherId(args) ?? Settings.WeatherAsked; // a runtime test sets its own before the start
             Settings.OrderAsked = RunChoice.FreeOrder(args);
             if (scripted && Arg("quality") is { } quality)
             {
