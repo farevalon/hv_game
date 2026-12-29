@@ -16,7 +16,8 @@ namespace HvGame.World
 
         private ShaderMaterial _cone = null!, _plume = null!, _fountain = null!;
         private MeshInstance3D _drops = null!;
-        private double _clock;
+        private double _clock, _thick;
+        private float _shade = 1;
 
         /// <summary>For Godot only.</summary>
         public VolcanoView() { }
@@ -42,6 +43,7 @@ namespace HvGame.World
             view._plume.SetShaderParameter("bright", Materials.Displayed(light));
             view._plume.SetShaderParameter("shade", Materials.Displayed(shade));
             view._plume.SetShaderParameter("size", new Vector3((float)p.HighM, (float)p.DriftM, (float)p.WideM));
+            view._thick = p.Thick;
             view._plume.SetShaderParameter("thick", (float)(p.Thick * (1 - look.VolcanoGone)));
             view._fountain = Make(FountainShader, -11);
             foreach (var m in new[] { view._cone, view._plume, view._fountain })
@@ -66,6 +68,17 @@ namespace HvGame.World
             return view;
         }
 
+        /// <summary>
+        /// A storm comes nearer (T-449): the share by which the cone and its plume vanish in the clouds, and the light on them, 1 as
+        /// painted. The lava glows on.
+        /// </summary>
+        public void Weather(double gone, double light)
+        {
+            _cone.SetShaderParameter("gone", (float)gone);
+            _plume.SetShaderParameter("thick", (float)(_thick * (1 - gone)));
+            _shade = (float)light;
+        }
+
         /// <summary>Shows a fountain of <paramref name="count"/> drops (the graphics quality).</summary>
         public void Show(int count) => _drops.Mesh = Precipitation.Cards(count);
 
@@ -81,7 +94,7 @@ namespace HvGame.World
             {
                 m.SetShaderParameter("clock", (float)(_clock % 3600));
                 m.SetShaderParameter("glow", glow);
-                m.SetShaderParameter("light", Light());
+                m.SetShaderParameter("light", Light() * _shade);
             }
             _fountain.SetShaderParameter("burst", burst);
             _drops.Visible = burst > 0;

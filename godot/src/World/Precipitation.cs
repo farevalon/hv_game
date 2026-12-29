@@ -33,6 +33,9 @@ namespace HvGame.World
         /// <summary>True while it falls (not where the weather has stopped).</summary>
         public Func<bool> Falls { get; set; } = () => true;
 
+        /// <summary>How hard it falls while it does, 0-1 (a storm's rain grows, T-449).</summary>
+        public Func<double> Strength { get; set; } = () => 1;
+
         /// <summary>The light on the drops, 1 in daylight (an outage dims it with the sky).</summary>
         public Func<float> Light { get; set; } = () => 1;
 
@@ -42,8 +45,17 @@ namespace HvGame.World
         /// <summary>The drops of the quality (<see cref="GraphicsQuality.Drops"/>) shown now.</summary>
         public int Count => _count;
 
-        /// <summary>What falls in <paramref name="look"/> outside <paramref name="roof"/>, or null.</summary>
-        public static Precipitation? For(WeatherLook look, GroundCover.Roof? roof)
+        /// <summary>Nothing falls yet.</summary>
+        public void StartDry() => Amount = 0;
+
+        /// <summary>It is over, at once (behind a black view).</summary>
+        public void Dry()
+        {
+            (Falls, Amount, Visible) = (() => false, 0, false);
+        }
+
+        /// <summary>What falls in <paramref name="look"/> outside <paramref name="roof"/>, or null; <paramref name="wind"/> drives the rain aslant.</summary>
+        public static Precipitation? For(WeatherLook look, GroundCover.Roof? roof, bool wind = false)
         {
             if (look.Falls == Falling.Nothing)
             {
@@ -52,6 +64,10 @@ namespace HvGame.World
             var rain = look.Falls == Falling.Rain;
             var node = new Precipitation { Name = rain ? "Rain" : "Snow" };
             node._drops = Make(rain ? RainShader : SnowShader, rain ? 0xdde6eeu : 0xf8fafcu, roof);
+            if (rain)
+            {
+                node._drops.SetShaderParameter("fall", wind ? new Vector3(1.9f, -9.4f, 3.1f) : new Vector3(0.9f, -9f, -1.3f)); // the storm comes from the north
+            }
             node._falling = Draw("Falling", node._drops);
             node.AddChild(node._falling);
             if (rain)
@@ -82,7 +98,7 @@ namespace HvGame.World
         public override void _Process(double delta)
         {
             _clock += delta;
-            Amount = Mathf.MoveToward(Amount, Falls() ? 1 : 0, delta / FadeS);
+            Amount = Mathf.MoveToward(Amount, Falls() ? Strength() : 0, delta / FadeS);
             Visible = Amount > 0;
             foreach (var material in new[] { _drops, _splashes })
             {
@@ -166,11 +182,11 @@ namespace HvGame.World
 
         private const string RainShader = """
             const vec3 BOX = vec3(16.0, 9.0, 16.0);
-            const vec3 FALL = vec3(0.9, -9.0, -1.3);
+            uniform vec3 fall = vec3(0.9, -9.0, -1.3);
 
             void vertex() {
                 vec3 eye = CAMERA_POSITION_WORLD;
-                vec3 p = VERTEX * BOX + FALL * (0.86 + 0.28 * UV2.x) * clock;
+                vec3 p = VERTEX * BOX + fall * (0.86 + 0.28 * UV2.x) * clock;
                 p.xz = eye.xz + mod(p.xz - eye.xz, BOX.xz) - 0.5 * BOX.xz;
                 p.y = mod(p.y, BOX.y);
                 float away = distance(p, eye);
@@ -182,7 +198,7 @@ namespace HvGame.World
                 if (amount <= 0.0 || under_roof(p)) {
                     seen = 0.0;
                 }
-                vec3 along = normalize(FALL);
+                vec3 along = normalize(fall);
                 vec3 side = normalize(cross(along, p - eye));
                 VERTEX = seen > 0.0 ? p + side * (UV.x - 0.5) * drawn + along * (UV.y - 0.5) * (0.3 + 0.25 * UV2.x) : p;
             }

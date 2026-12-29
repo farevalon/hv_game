@@ -56,6 +56,17 @@ namespace HvGame.World
             }
         }
 
+        /// <summary>How far the rain of a coming storm has soaked the ground (T-449): 0 dry, 1 as wet and with the puddles of its look.</summary>
+        public void Soak(double share)
+        {
+            foreach (var ((_, kind), m) in _made)
+            {
+                var cover = GroundCover.On(_look, kind);
+                m.SetShaderParameter("wet", (float)(cover.Wet * share));
+                m.SetShaderParameter("puddles", (float)(cover.Puddles * share));
+            }
+        }
+
         private void Walk(Node node)
         {
             if (node is MeshInstance3D mesh)

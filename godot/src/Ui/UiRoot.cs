@@ -224,6 +224,7 @@ namespace HvGame.Ui
             Audio.Attach(game, settings);
             _overlay.Reset();
             _heat = new HeatGlow();
+            Storm = StormShow.Of(game);
             var violation = _violation = new ViolationFlash();
             game.On("alarm", _ => violation.Trigger(Settings.ReduceFlash, game.Dying));
             _overlay.Reduced = settings.ReduceFlash;
@@ -237,6 +238,12 @@ namespace HvGame.Ui
         /// on the violation flash, so there is one clock, advanced here (T-428).
         /// </summary>
         public bool AlarmBright { get; private set; } = true;
+
+        /// <summary>
+        /// The active thunderstorm's look and sound (T-449), or null in a run without one. It is advanced here, next to all else that
+        /// flashes: while any of that shows, the lightning waits.
+        /// </summary>
+        public StormShow? Storm { get; private set; }
 
         /// <summary>True while the kiosk's lamp blinks: only then a violation flash waits for it.</summary>
         public Func<bool>? AlarmRuns { get; set; }
@@ -281,9 +288,18 @@ namespace HvGame.Ui
             // the overlay runs on its own clock (the world passes dt = 0 to Game.Update once the run is finished).
             var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver, game.Burning);
             var play = flow.BlocksPlay ? 0 : delta;
-            _flash.Show(frame, _violation.Tick(play, Settings.ReduceFlash, game.Dying, AlarmRuns?.Invoke() != true || _blink.Settled),
-                _heat.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.HeatAt != null && !game.Finished,
-                    game.Burning ? frame.Elapsed : -1, Settings.ReduceFlash));
+            var alarm = AlarmRuns?.Invoke() == true;
+            var heat = _heat.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.HeatAt != null && !game.Finished,
+                game.Burning ? frame.Elapsed : -1, Settings.ReduceFlash);
+            var violated = _violation.Tick(play, Settings.ReduceFlash, game.Dying, !alarm || _blink.Settled);
+            if (Storm is { } storm && game.StormPhase is { } phase)
+            {
+                // In the van the question is open and the storm moves away; else a dialog stops it like the rest of the play.
+                var goes = phase != "near" || !flow.BlocksPlay;
+                storm.Tick(goes ? delta : 0, phase, Settings.ReduceFlash, StormShow.Waits(violated, heat, frame.Elapsed >= 0 || game.Dying, alarm));
+                Audio.Storm(storm, flow.Dialog == Dialog.Start || phase == "near" && flow.BlocksPlay, delta);
+            }
+            _flash.Show(frame, violated, heat, Storm?.Dark ?? 0);
             AlarmBright = _blink.Tick(Time.GetTicksMsec() / 1000.0, play > 0 && _violation.Level > 0, Settings.ReduceFlash, game.Dying);
             if (frame.Thud)
             {

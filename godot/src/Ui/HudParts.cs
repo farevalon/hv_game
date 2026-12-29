@@ -515,6 +515,9 @@ namespace HvGame.Ui
         /// <summary>The last frame shown (for tests and the play-through).</summary>
         public OverlayFrame Last { get; private set; }
 
+        /// <summary>The black over the view: of an electrocution's end, or of a jump of time in a thunderstorm.</summary>
+        public double Black { get; private set; }
+
         /// <summary>The colour that lies over the view now, with its opacity.</summary>
         public Color Colour => _flash.Color;
 
@@ -524,9 +527,10 @@ namespace HvGame.Ui
         /// <summary>The last opacity of the glow at the edge (<see cref="HeatGlow"/>).</summary>
         public double Edge { get; private set; }
 
-        /// <summary>Show <paramref name="frame"/>, or outside the sequence the red flash of a violation, and the glow at the edge.</summary>
-        public void Show(OverlayFrame frame, double violation = 0, double edge = 0)
+        /// <summary>Show <paramref name="frame"/>, or outside the sequence the red flash of a violation, the glow at the edge, and a <paramref name="dark"/> fade (T-449).</summary>
+        public void Show(OverlayFrame frame, double violation = 0, double edge = 0, double dark = 0)
         {
+            Black = System.Math.Max(frame.Black, dark);
             Edge = edge;
             _edge.Visible = edge > 0;
             _edge.Modulate = _edge.Modulate with { A = (float)edge };
@@ -535,7 +539,7 @@ namespace HvGame.Ui
             _flash.Color = Violation > 0
                 ? UiTheme.Token(ViolationFlash.Token, Violation)
                 : UiTheme.Hex(frame.FlashColour, frame.Flash * frame.FlashAlpha);
-            _black.Color = UiTheme.Hex(Palette.DeathFade, frame.Black);
+            _black.Color = UiTheme.Hex(Palette.DeathFade, Black);
         }
 
         /// <summary>Clear in the middle, the glow's colour at the edge.</summary>

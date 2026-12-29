@@ -68,6 +68,9 @@ namespace HvGame.World
         /// <summary>The dark cloud front of a storm that has passed, 0-1.</summary>
         public double Front { get; init; }
 
+        /// <summary>How high the front stands in its middle, degrees above the horizon (without its torn edge).</summary>
+        public double FrontRise { get; init; } = 34;
+
         /// <summary>The fog begins, and hides everything, metres.</summary>
         public double FogStart { get; init; } = SceneLight.FogStart;
 
@@ -189,6 +192,39 @@ namespace HvGame.World
                 Snow = 0.85, Falls = Falling.Snow,
                 VolcanoHaze = 0.4, VolcanoGone = 0.1, VolcanoLight = 0.92, VolcanoSnow = 0.3,
             },
+        };
+
+        /// <summary>The pool's weather with an active storm; its own look is the one after the storm.</summary>
+        public const string StormId = "thunderstorm";
+
+        // T-449. Far away: a sultry day; the front is a low dark bank on the horizon, the ground is dry, nothing falls.
+        private static readonly WeatherLook StormFar = new()
+        {
+            Id = StormId,
+            Zenith = 0x5f83a8, Middle = 0x94abb9, Haze = 0xa2aaab, CloudLight = 0xe9e5da, CloudShade = 0x8e98a2, Clouds = (0.44, 0.76),
+            HillsHidden = 0.15, Hills = (0x55606a, 0.45), Ground = 0x8c8677, SunGlow = 0xfff0d2, Front = 1, FrontRise = 17,
+            FogStart = 24, FogEnd = 95, Sun = 0xffeccb, SunStrength = 0.85, Fill = (0.2, 0.205, 0.21),
+            VolcanoHaze = 0.22, VolcanoLight = 0.8, VolcanoGlow = 1,
+        };
+
+        // Near: the front is over the site, low and dark, and it rains; still light enough to walk and to read every sign.
+        private static readonly WeatherLook StormNear = new()
+        {
+            Id = StormId,
+            Zenith = 0x454c58, Middle = 0x596270, Haze = 0x76808b, CloudLight = 0x6b7482, CloudShade = 0x3b4350, Clouds = (0.2, 0.74),
+            HillsHidden = 0.4, Hills = (0x363f45, 0.75), Ground = 0x5f605e, Front = 1, FrontRise = 46, Glow = 0, Disc = false,
+            FogStart = 14, FogEnd = 80, Sun = 0xd9e2ea, SunStrength = 0.14, Fill = (0.25, 0.265, 0.29),
+            Wet = 0.9, Puddles = 0.26, Mirror = 0.32, Falls = Falling.Rain,
+            VolcanoHaze = 0.22, VolcanoGone = 0.35, VolcanoLight = 0.45, VolcanoGlow = 1,
+        };
+
+        /// <summary>The look of a <see cref="Rules.Game.StormPhase"/>: "distant", "near" and "sheltered" (the same sky), or "passed".</summary>
+        public static WeatherLook Storm(string phase) => phase switch
+        {
+            "distant" => StormFar,
+            "near" or "sheltered" => StormNear,
+            "passed" => Of(StormId),
+            _ => throw new ArgumentException($"the storm's phase {phase} has no look (WeatherLook)"),
         };
 
         /// <summary>The ids that have a look.</summary>

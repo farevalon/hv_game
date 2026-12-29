@@ -249,7 +249,7 @@ namespace HvGame.Xr
             var game = _actions.Game;
             var walks = _actions.Running && !game.Dying && !game.Paused;
             var over = Screen?.Flash;
-            _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Last.Black ?? 0, over?.Colour.A ?? 0, over?.Edge ?? 0), over);
+            _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, over?.Colour.A ?? 0, over?.Edge ?? 0), over);
         }
 
         private float _aimedM;

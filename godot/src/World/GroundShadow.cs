@@ -26,6 +26,13 @@ namespace HvGame.World
         /// </summary>
         private const float Darkness = 0.55f;
 
+        /// <summary>The share of the shadows' darkness shown, 0 to 1: less under the clouds of a storm (T-449).</summary>
+        public double Strength
+        {
+            set => _sheet.AlbedoColor = _sheet.AlbedoColor with { A = Darkness * (float)value };
+        }
+
+        private StandardMaterial3D _sheet = null!;
         private Node3D _player = null!;
         private MeshInstance3D _rim = null!;
 
@@ -74,7 +81,7 @@ namespace HvGame.World
                 Mesh = new PlaneMesh { Size = new Vector2(SideM, SideM) },
                 Position = new Vector3(0, LiftM, 0),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                MaterialOverride = new StandardMaterial3D
+                MaterialOverride = shadow._sheet = new StandardMaterial3D
                 {
                     ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                     Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
