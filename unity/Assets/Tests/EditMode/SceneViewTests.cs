@@ -24,7 +24,7 @@ namespace HvGame.Tests
         private static readonly Lazy<Pool> ThePool = new Lazy<Pool>(() => PoolLoader.Load(File.ReadAllText(Path.Combine(Data, "cases.json"))));
         private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
 
-        internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display" };
+        internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display", "HvGame/Volcano" };
 
         private GameObject? _root;
 
