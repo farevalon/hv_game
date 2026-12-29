@@ -136,7 +136,7 @@ export class Game {
     this.finished = false;
     this.paused = false;
     this.weatherAsked = new Set(); // indices of the stations that got a weather question
-    this.weatherStoppedAt = new Set(); // indices of the stations where the rain or snow stopped after it
+    this.weatherStoppedAt = new Set(); // indices of the stations where the rain, snow or ash stopped after it
     this.freeOrder = freeOrder;
     this.started = !freeOrder; // free order: false while the player chooses; caseIndex is then only the suggested station
     this.played = []; // free order: indices of the finished stations (and the emergency), in the order played
@@ -268,7 +268,7 @@ export class Game {
     this.cases[this.caseIndex] = { ...this.kase, steps: this.kase.steps.slice(1) };
   }
 
-  /** True at a station where the rain or snow has stopped; at the next station it is back. */
+  /** True at a station where the rain, snow or ash fall has stopped; at the next station it is back. */
   get weatherStopped() {
     return this.weatherStoppedAt.has(this.caseIndex);
   }
@@ -283,7 +283,7 @@ export class Game {
     return (this.started ? this.weather.cases[this.kase?.id]?.advice : null) ?? this.weather.advice;
   }
 
-  /** The weather question is answered: the player waited, so the rain or snow stops here (emits "weatherStopped" with
+  /** The weather question is answered: the player waited, so the rain, snow or ash stops here (emits "weatherStopped" with
    * the station's index). Heat and haze do not stop. */
   stopWeather() {
     if (!this.weather.stop_text) return;
