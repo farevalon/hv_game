@@ -88,8 +88,11 @@ namespace HvGame.SceneData
         /// <summary>Their pixels: three centimetres each.</summary>
         public const int SitePixels = 1024;
 
-        /// <summary>How far snow and ash hang over the edge of the roof of the building outside, metres, and how thick that roof is above its walls.</summary>
-        public const double EavesSnowM = 0.13, EavesAshM = 0.07, RoofThickM = 0.22;
+        /// <summary>How far snow and ash hang at most over the edge of the roof of the building outside, metres, and how thick that roof is above its walls.</summary>
+        public const double EavesSnowM = 0.075, EavesAshM = 0.045, RoofThickM = 0.22;
+
+        /// <summary>The factor on their colour at the upper and the lower end of that rim: its lower edge lies in its own shade, so it stands out from the sky.</summary>
+        public static readonly (double Upper, double Lower) EavesTone = (1.15, 0.72);
 
         /// <summary>Snow and ash are cleared this far around each working place, metres; its edge is <see cref="EdgeM"/> wide.</summary>
         public const double ClearM = 1.3, EdgeM = 0.6;

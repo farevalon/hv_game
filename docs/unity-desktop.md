@@ -28,7 +28,7 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 | `--mood=grumpy` | the worker's mood for this start: `random`, `quiet`, `cheerful`, `grumpy`; without it the one of the start screen; `--shots` and `--benchmark` without it have none |
 | `--order=free` | `free`: the player chooses the stations; `guided`: the route; without it the choice stored by the start screen (`guided` at first) |
 | `--quality=low` | this quality (`low`, `medium`, `high`) for one start, without storing it |
-| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits; with `-batchmode` it needs no window and draws at 1920 x 1080 (or `-screen-width`, `-screen-height`) without the panels, and the log names the real size; `--off=ash,heat` also measures the start (or `--view=C01`) with features turned off one by one: `surroundings`, `volcano`, `weather` (what falls), `ash` (the film), `storm` (van and lightning), `heat` (the thermographic camera's picture), `ash+weather` together, or `all` |
+| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits; with `-batchmode` it needs no window and draws at 1920 x 1080 (or `-screen-width`, `-screen-height`) without the panels, and the log names the real size; `--off=ash,heat` also measures the start (or `--view=C01`) with features turned off one by one: `surroundings`, `volcano`, `weather` (what falls), `ash` (the film), `snow` (on the equipment and outside), `shimmer` (the air of extreme heat), `storm` (van and lightning), `heat` (the thermographic camera's picture), `ash+weather` together, or `all` |
 | `F11` | full screen at the screen's resolution, or a window |
 | **Quit** | on the start, pause and report screens |
 
@@ -153,6 +153,10 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   or what stands under a roof. `WeatherFilm` draws it as one extra mesh per drawing with `Shaders/SnowFilm.shader`, wiped by `AshPlan` as the ash is; in the heat picture a snowy housing top has the air's temperature
   and gets its own back as it is wiped (`HeatWeather.Covered`, `Swept`). Outside the fence `Shaders/LandCover.shader` covers the meadow, its edge, the leaves that look up and the whole roof of the building, for snow and ash.
   The snow's colours are above 1, since this tone curve flattens near white. `--shots` takes `snow-*.png`; `--benchmark --off=snow` measures it.
+- **Shimmering air (T-471):** in extreme heat `HeatShimmer` (pure, version 3's, compared by `HeatShimmerTests`) says how much the picture sways: only what is far away and low over the ground, never equipment,
+  live parts or signs. `ShimmerView` draws it with `Shaders/Shimmer.shader` as one card behind everything see-through. It needs the camera's copies of picture and depth, and asks for them only while it shows
+  and only from the game's own camera; the copy has the full size (`m_OpaqueDownsampling: 0`), else the far ground would be soft, and what does not sway keeps its own pixels. `SceneQuality.Shimmer` turns it
+  off in low quality, "Reduce flashing" too. `--shots` takes `shimmer` and `shimmer-off`; `--benchmark --off=shimmer` measures it.
 - **Active thunderstorm (T-450):** `StormShow` (pure, version 3's, compared by test) says how the storm looks and sounds now. Only `DesktopUi` moves it on, next to the other flashes: while a violation,
   the glow of a fire, an electrocution or the alarm lamp shows, the lightning waits, so there are never more than three flashes in a second, and `StormShow.CloudLight` is below what counts as one. "Reduce flashing"
   leaves one slow glow without lines. `StormView` shows it: `SceneAtmosphere.Darken` goes from the far to the near sky (`Shaders/Sky.shader` holds both, painted beside the game), `SceneView.Soak` wets the ground,
@@ -168,6 +172,7 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   compared frame by frame and sample by sample in `MoodTests`. `WorkerGestures` puts shoulders, head, arms and the thumbs-up on the bones at the end of `WorkerPose`; `WorkerView` adds the springy walk and the bottle.
   `GameRunner.Mood` holds it, `AudioDirector.Prepare` makes its sounds before the play, and `WeatherAmbience` lets the weather dip while he hums or mumbles. The draw is `DesktopSettings.MoodFor`, never the seed's.
 - **Single stops** (T-462): a sky or volcano picture that holds the game up for 15 ms or more writes a `[Scene] ... ms` line, so that a stop in `--benchmark` has a name.
+  The time that the sounds of the weather, the steps and the voice take at the start is there too.
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
   shown as it is defined.
 - **Opacity:** Godot mixes colours as they are seen, Unity mixes light. `ToneMap.Opacity` turns an opacity of Godot's into one that looks the

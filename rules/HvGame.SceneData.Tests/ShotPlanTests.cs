@@ -57,7 +57,8 @@ namespace HvGame.SceneData.Tests
         public void TheMoodIsSeenFromTwoSides(string weather, int moments)
         {
             var moods = ShotPlan.Of(Plan(0, weather)).Where(s => s.Mood != null).ToList();
-            Assert.That(moods, Has.Count.EqualTo(2 * moments));
+            Assert.That(moods, Has.Count.EqualTo(2 * moments + (weather == Atmosphere.HeatId ? 2 : 0)));
+            Assert.That(moods.Where(s => s.Mood!.Up != null).Select(s => s.Name), weather == Atmosphere.HeatId ? Is.EqualTo(new[] { "mood-cheerful-walk-up", "mood-cheerful-walk-down" }) : Is.Empty);
             Assert.That(moods.All(s => s.Name.StartsWith("mood-") && (s.Mood!.Gesture is not { } g || MoodBody.Of(s.Mood.Mood, weather).Contains(g))));
         }
 

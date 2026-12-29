@@ -22,6 +22,11 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        [Test]
+        public void TheRimOnTheRoofOutsideIsVersion3s() =>
+            Assert.That((GroundLook.EavesSnowM, GroundLook.EavesAshM, GroundLook.EavesTone, GroundLook.RoofThickM),
+                Is.EqualTo((Theirs.GroundCover.EavesSnowM, Theirs.GroundCover.EavesAshM, Theirs.GroundCover.EavesTone, Math.Round(Theirs.Surroundings.RoofThickM, 6))));
+
         private static float[] Map(SceneRun run) => SnowPlan.Highest(Scene, run.Site, run.Stations);
 
         /// <summary>Every case and emergency: the same roofs and warm places to the last cell, but for those at the very edge of a cell.</summary>

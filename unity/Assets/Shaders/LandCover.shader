@@ -14,6 +14,7 @@ Shader "HvGame/LandCover"
         _Eaves("The roof: lowest x and z, highest x and z, in the pool's axes", Vector) = (0, 0, 0, 0)
         _EavesY("Its height, metres", Float) = 0
         _EavesM("How far the cover hangs over its edge, metres; 0: no roof", Float) = 0
+        _EavesTone("The factor on the colour at the upper and the lower end there", Vector) = (1, 1, 0, 0)
     }
 
     SubShader
@@ -51,6 +52,7 @@ Shader "HvGame/LandCover"
                 float4 _Main_ST;
                 float4 _Colour;
                 float4 _Eaves;
+                float4 _EavesTone;
                 float _EavesY;
                 float _EavesM;
                 float _Snow;
@@ -110,12 +112,14 @@ Shader "HvGame/LandCover"
                 float lit = dot(own.rgb, grey) / max(dot(SAMPLE_TEXTURE2D_LOD(_Main, sampler_Main, input.uv, 4).rgb, grey), 0.02);
                 float high = 1.0 - frac(input.uv.y * _Rows);
                 float leaves = smoothstep(0.38, 0.66, 0.42 * high + 0.3 * Patch(input.uv * float2(9.0, 7.0)) + 0.3 * saturate(lit - 0.5));
-                // The building's roof: covered as a whole, with an uneven rim over its edge.
-                float hang = _EavesM * (0.55 + 0.9 * Patch(float2((at.x + at.z) / 2.3, 0.37)));
+                // The building's roof: covered as a whole, with a calm rim in long waves over its edge, shaded towards its lower end.
+                float hang = _EavesM * (0.65 + 0.35 * SAMPLE_TEXTURE2D_LOD(_Patches, sampler_Patches, float2((at.x + at.z) / 9.0, 0.37), 3).r);
+                float below = _EavesY - at.y;
                 bool over = _EavesM > 0.0 && at.x > _Eaves.x && at.z > _Eaves.y && at.x < _Eaves.z && at.z < _Eaves.w;
-                float roof = over ? 1.0 - smoothstep(hang - 0.02, hang, _EavesY - at.y) : 0.0;
+                float roof = over ? 1.0 - smoothstep(hang - 0.012, hang, below) : 0.0;
+                float tone = lerp(1.0, lerp(_EavesTone.x, _EavesTone.y, smoothstep(0.2, 1.0, below / max(hang, 0.001))), roof);
                 float alpha;
-                float3 colour = _Colour.rgb;
+                float3 colour = _Colour.rgb * tone;
                 if (_Snow > 0.0)
                 {
                     float place = 0.6 * large + 0.4 * small + 0.5 * wide;

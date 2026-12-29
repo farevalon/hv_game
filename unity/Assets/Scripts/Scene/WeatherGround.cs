@@ -22,7 +22,7 @@ namespace HvGame.Game
         private static readonly int Mirror = Shader.PropertyToID("_Mirror"), Most = Shader.PropertyToID("_Most"), Through = Shader.PropertyToID("_Through"), Amount = Shader.PropertyToID("_Amount");
 
         private static readonly int PatchesId = Shader.PropertyToID("_Patches"), ColourId = Shader.PropertyToID("_Colour"), SnowId = Shader.PropertyToID("_Snow"), DustId = Shader.PropertyToID("_Dust"),
-            CutId = Shader.PropertyToID("_Cut"), RowsId = Shader.PropertyToID("_Rows"), EavesId = Shader.PropertyToID("_Eaves"), EavesYId = Shader.PropertyToID("_EavesY"), EavesMId = Shader.PropertyToID("_EavesM");
+            CutId = Shader.PropertyToID("_Cut"), RowsId = Shader.PropertyToID("_Rows"), EavesId = Shader.PropertyToID("_Eaves"), EavesYId = Shader.PropertyToID("_EavesY"), EavesMId = Shader.PropertyToID("_EavesM"), EavesToneId = Shader.PropertyToID("_EavesTone");
 
         private readonly Atmosphere _air;
         private readonly SceneLooks _looks;
@@ -132,6 +132,7 @@ namespace HvGame.Game
                 material.SetVector(EavesId, new Vector4((float)building.Min.X - over, (float)building.Min.Z - over, (float)building.Max.X + over, (float)building.Max.Z + over));
                 material.SetFloat(EavesYId, (float)(building.Max.Y + GroundLook.RoofThickM));
                 material.SetFloat(EavesMId, (float)(snow > 0 ? GroundLook.EavesSnowM : GroundLook.EavesAshM));
+                material.SetVector(EavesToneId, new Vector4((float)GroundLook.EavesTone.Upper, (float)GroundLook.EavesTone.Lower));
             }
             return material;
         }

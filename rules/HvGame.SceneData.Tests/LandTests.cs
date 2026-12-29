@@ -88,6 +88,15 @@ namespace HvGame.SceneData.Tests
             Assert.That(pixels[4 * (ColourSheet.Width - 1)], Is.EqualTo(LandMesh.Byte(0.5)));
         }
 
+        /// <summary>T-471: Godot's renderer made the linear colour of the roof outside linear once more, so it was black. Here it is written as sRGB once.</summary>
+        [Test]
+        public void TheRoofOutsideIsGrayAndNotBlack()
+        {
+            var pixels = TheLand.Value.Colours.Paint();
+            var seen = Enumerable.Range(0, pixels.Length / 4).Select(i => (pixels[4 * i] << 16) | (pixels[4 * i + 1] << 8) | pixels[4 * i + 2]).ToHashSet();
+            Assert.That(seen, Is.SupersetOf(new[] { 0x9a9c9b, 0x7d8182 }));
+        }
+
         [Test]
         public void TheGrassHasTheFilesColours()
         {

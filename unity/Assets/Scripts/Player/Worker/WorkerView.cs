@@ -97,7 +97,7 @@ namespace HvGame.Game
         public double? Stride => _feet is { } feet && _view.ModelVisible && _blend.Idle < 0.5f && _blend.Run < 0.5f
             ? transform.InverseTransformPoint(feet.Left.position).z - transform.InverseTransformPoint(feet.Right.position).z : (double?)null;
 
-        /// <summary>For the pictures: mood and short animations hold their moment.</summary>
+        /// <summary>For the pictures: mood and short animations hold their moment, but for the steps of a walk.</summary>
         internal bool Still { get; set; }
 
         /// <summary>The bottle he drinks from is seen.</summary>
@@ -307,7 +307,7 @@ namespace HvGame.Game
             Walk(dt, fallen != null);
             Moves.Tick(moveDt);
             var mood = _mood();
-            mood?.Move(_view.Player.FeetX, _view.Player.FeetZ, !_running() && !Still, Still ? 0 : dt, _speed > 0.1f, Stride,
+            mood?.Move(_view.Player.FeetX, _view.Player.FeetZ, !_running() && !Still, Still && _speed <= 0.1f ? 0 : dt, _speed > 0.1f, Stride,
                 look.Tool == null && _game.Held == null && Moves.Current == null, !look.Visor && !look.DustMask);
             var body = fallen == null ? mood?.Body : null;
             _materials.Burn(fallen?.Soot ?? 0, fallen?.Glow ?? 0);

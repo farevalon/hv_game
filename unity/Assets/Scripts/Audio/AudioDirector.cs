@@ -156,6 +156,7 @@ namespace HvGame.Game
         // Everything is made at the start, so that no sound is computed during play; several at a time, as the loops are long.
         private void AddWeather(SceneRun run)
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             (_weather, _ground) = (new WeatherAmbience(run.Game.Weather?.Id), new StepGround(run));
             var loops = _weather.Loops.AsParallel().Select(name => (name, WeatherSounds.Render(name))).ToList();
             foreach (var (name, samples) in loops)
@@ -172,6 +173,7 @@ namespace HvGame.Game
             {
                 _shoes[i] = NewSource($"Shoe {i}");
             }
+            Debug.Log($"[Scene] sounds of the weather and the steps: {clock.ElapsedMilliseconds} ms");
         }
 
         private static AudioClip MakeClip(string name, float[] samples)
@@ -338,11 +340,23 @@ namespace HvGame.Game
             {
                 return;
             }
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             _voiceOf = mood;
+            FreeVoice();
             var clips = Enumerable.Range(0, voice.Count).AsParallel().AsOrdered().Select(i => MoodVoice.Render(mood, i)).ToList();
             _voice = clips.Select((c, i) => MakeClip($"{HvGame.SceneData.MoodChoice.IdOf(mood)} {i}", c)).ToArray();
             _mouth ??= NewSource("Worker's voice");
             _mouth.mute = Muted;
+            Debug.Log($"[Scene] the worker's voice: {clock.ElapsedMilliseconds} ms");
+        }
+
+        private void FreeVoice()
+        {
+            foreach (var clip in _voice)
+            {
+                Destroy(clip);
+            }
+            _voice = Array.Empty<AudioClip>();
         }
 
         /// <summary>The worker hums or mumbles now: for tests.</summary>
@@ -563,6 +577,7 @@ namespace HvGame.Game
                 subscription.Dispose();
             }
             _subscriptions.Clear();
+            FreeVoice();
             foreach (var clip in _clips.Values.Concat(_steps.Values.SelectMany(s => s)).Concat(_ambient.SelectMany(a => new[] { a.Source, a.Fans }).Concat(new[] { _wind, _rain, _air }).Concat(_loops.Values).Where(s => s != null).Select(s => s!.clip)))
             {
                 if (clip != null)

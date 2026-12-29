@@ -37,6 +37,7 @@ namespace HvGame.Game
         private string _folder = "";
         private Camera? _camera;
         private (Point3 From, Point3 To)? _free;
+        private string? _problem;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Create()
@@ -114,7 +115,11 @@ namespace HvGame.Game
                     }
                     runner.Scene.Heat.Tick(Time.deltaTime);
                 }
-                var problem = runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name, shot.Heat ? runner.Scene.Heat : null);
+                if (shot.Mood?.Up is { } up)
+                {
+                    yield return Walk(runner, shot, up);
+                }
+                var problem = _problem ?? (runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name, shot.Heat ? runner.Scene.Heat : null));
                 if (problem != null)
                 {
                     DesktopSettings.Current.View = stored;
@@ -126,6 +131,35 @@ namespace HvGame.Game
             DesktopSettings.Current.View = stored;
             Debug.Log(PassedLine);
             DesktopApp.Quit();
+        }
+
+        // Walks on until a springy step is at its highest place, or at its end; the camera goes along. The clocks of the rules stand still.
+        private IEnumerator Walk(GameRunner runner, Shot shot, bool up)
+        {
+            const float frame = 1 / 120f;
+            const double least = 1, most = 6; // metres: until he walks evenly, and far from every danger
+            var (from, to) = shot.Free!.Value;
+            var (worker, body) = (runner.Worker!, runner.Mood!.Body);
+            var (highest, walked) = (false, 0.0);
+            Time.captureDeltaTime = frame;
+            while (true)
+            {
+                walked += PlayerMotion.WalkSpeed * frame;
+                runner.Player!.Teleport((float)shot.X, (float)(shot.Z - walked), shot.Yaw);
+                _free = (new Point3(from.X, from.Y, from.Z - walked), new Point3(to.X, to.Y, to.Z - walked));
+                yield return null; // what this place looks like is ready
+                highest |= walked > least && worker.Stride != null && body.Bounce > 0.95 * MoodBody.BounceM;
+                if (highest && (up || body.Bounce < 0.1 * MoodBody.BounceM))
+                {
+                    break;
+                }
+                if (walked > most)
+                {
+                    _problem = $"{shot.Name}: no such step within {most} m";
+                    break;
+                }
+            }
+            Time.captureDeltaTime = 0;
         }
 
         // The worker's mood at its moment, which he holds; without one he is as in every other picture.

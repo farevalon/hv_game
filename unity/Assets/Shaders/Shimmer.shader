@@ -112,6 +112,9 @@ Shader "HvGame/Shimmer"
                 {
                     other = uv;
                 }
+                // Less than a twentieth of a pixel: what is drawn there stays, with its smooth edges.
+                float2 pixels = abs(other - uv) * _ScreenParams.xy;
+                clip(max(pixels.x, pixels.y) - 0.05);
                 return half4(SampleSceneColor(other), 1.0);
             }
             ENDHLSL

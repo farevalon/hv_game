@@ -92,7 +92,8 @@ namespace HvGame.Game
     /// <summary>A moment of the worker's mood in a picture (T-471).</summary>
     public sealed class ShotMood
     {
-        internal ShotMood(WorkerMood mood, MoodGesture? gesture = null, double at = 0, bool thumb = false) => (Mood, Gesture, At, Thumb) = (mood, gesture, at, thumb);
+        internal ShotMood(WorkerMood mood, MoodGesture? gesture = null, double at = 0, bool thumb = false, bool? up = null) =>
+            (Mood, Gesture, At, Thumb, Up) = (mood, gesture, at, thumb, up);
 
         /// <summary>The mood.</summary>
         public WorkerMood Mood { get; }
@@ -105,6 +106,9 @@ namespace HvGame.Game
 
         /// <summary>The thumbs-up after a station.</summary>
         public bool Thumb { get; }
+
+        /// <summary>He walks: true at the highest place of a springy step, false at its end; null: he stands.</summary>
+        public bool? Up { get; }
     }
 
     /// <summary>
@@ -291,7 +295,7 @@ namespace HvGame.Game
                 worker: new ShotWorker(Array.Empty<string>(), null, 1.2));
         }
 
-        // T-471: the gestures of the weather from the front and, for the elbows, from his right. Version 3's views of the same names, without the walk.
+        // T-471: the gestures of the weather from the front and, for the elbows, from his right. Version 3's views of the same names; in the heat also two moments of the cheerful walk.
         private static IEnumerable<Shot> Moods(RunPlan plan)
         {
             var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
@@ -315,6 +319,14 @@ namespace HvGame.Game
                 Shot From(string end, Point3 from, Point3 to) => new Shot($"mood-{name}{end}", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (from, to), fov: 45, mood: mood);
                 yield return From("", new Point3(x + 0.35, 1.4, z - 1.55), new Point3(x, 1.25, z));
                 yield return From("-side", new Point3(x + 1.55, 1.4, z - 0.5), new Point3(x, 1.25, z - 0.1));
+            }
+            if (plan.Game.Weather?.Id == Atmosphere.HeatId)
+            {
+                foreach (var up in new[] { true, false }) // beside him all the way
+                {
+                    yield return new Shot($"mood-cheerful-walk-{(up ? "up" : "down")}", x, z, PlayerMotion.YawTowards(0, -1), 0,
+                        free: (new Point3(x + 2.4, 1.1, z), new Point3(x, 0.95, z)), fov: 45, mood: new ShotMood(WorkerMood.Cheerful, up: up));
+                }
             }
         }
 

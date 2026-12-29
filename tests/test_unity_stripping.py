@@ -12,6 +12,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "unity" / "Assets"
 COLLIDER = {
@@ -493,3 +495,10 @@ def test_the_weather_shaders_have_the_numbers_of_their_plans() -> None:
         assert numbers(data / f"{code}.cs", {k: v[0] for k, v in both.items()}, in_code) == numbers(
             shaders / f"{shader}.shader", {k: v[1] for k, v in both.items()}, in_shader
         )
+
+
+# T-471: the shimmering air draws the copy of the picture. Half the size would make the far ground soft.
+@pytest.mark.parametrize("level", ["High", "Medium"])
+def test_the_shimmer_gets_a_picture_of_full_size(level: str) -> None:
+    asset = (ASSETS / "Settings" / f"URP-Desktop-{level}.asset").read_text(encoding="utf-8")
+    assert "\n  m_OpaqueDownsampling: 0\n" in asset
