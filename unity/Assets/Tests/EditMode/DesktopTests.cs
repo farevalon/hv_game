@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using HvGame.Game;
+using HvGame.SceneData;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -163,10 +164,11 @@ namespace HvGame.Tests
                 var missing = Boot.FromDisk(pool, options);
                 Assert.AreEqual(BootStatus.LoadError, missing.Status);
                 StringAssert.StartsWith("Could not start the game: could not read scene.json", missing.Message);
-                File.WriteAllText(Path.Combine(folder, "scene.json"), "{\"format\": 2}");
+                const int unknown = SceneLoader.Format + 1;
+                File.WriteAllText(Path.Combine(folder, "scene.json"), $"{{\"format\": {unknown}}}");
                 var wrong = Boot.FromDisk(pool, options);
                 Assert.AreEqual(BootStatus.LoadError, wrong.Status);
-                StringAssert.Contains("scene.json has the format 2", wrong.Message);
+                StringAssert.Contains($"scene.json has the format {unknown}", wrong.Message);
             }
             finally
             {
