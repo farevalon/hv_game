@@ -394,9 +394,11 @@ Two halves joined by one JSON file:
 - **Weather, order of the stations, heat picture (Godot 3.2.0; design `docs/weather.md`, twin for Unity and Unreal `docs/desktop-spec.md`)**: rules in the pool's `weather`, `Game.Weather.cs`, `Game.Order.cs`
   (guided or free choice), `Game.Storm.cs` and their game.js twins; `storm.js`/`StormLight.cs` is the shared schedule of the lightning. `layout.shelter` is the van at the gate, `layout.canopy` the kiosk's
   roof (no safe place). Start options `--weather=<id>`, `--order=guided|free`. A new weather changes which weather a seed draws (never its cases or emergency) and needs rows in `WeatherLook` and
-  `HeatWeather` (`HeatTable.cs`). Godot looks, never rules: `StormShow`, `Precipitation`, `WeatherGround`, `Volcano`/`VolcanoView` (quiet except in `volcanic_ash`), `AshPlan`/`AshFilm`/`DustMask`/`AshSounds`;
+  `HeatWeather` (`HeatTable.cs`). Godot looks, never rules: `StormShow`, `Precipitation`, `WeatherGround`, `Volcano`/`VolcanoView` (quiet except in `volcanic_ash`), `AshPlan`/`WeatherFilm`/`DustMask`/`AshSounds`;
   `--benchmark --off=heat|storm|ash` measures them. Anything that flashes waits for every other flash (at most 3 a second). `HeatView` draws the camera's picture on its own layer: every new camera goes through
-  `HeatView.Leave`, and no fault shows before the station's own reading does. `WeatherView.InTheVan` is the one text for the wait in the van. Warm-up quads must be tiny in mesh size and scale
+  `HeatView.Leave`, and no fault shows before the station's own reading does. `WeatherFilm` (`WorldRoot.Film`) lays ash or snow on the equipment; `SnowPlan` (pure) says which
+  surfaces hold snow (steel; a bare live part must never use a steel surface) and holds the map of roofs. `HeatShimmer` (pure) and `ShimmerView`: shimmering air in extreme heat, off with Reduce flashing, at
+  low quality and in VR. `HeatWeather.Covered`: snowy housing tops show the air's temperature (Unity takes it over with its snow). `--off=snow|shimmer` measure them. `WeatherView.InTheVan` is the one text for the wait in the van. Warm-up quads must be tiny in mesh size and scale
   (billboards ignore the scale). Colours in the ground and film shaders are calibrated in `SceneLightTests.InThePicture`.
 
 Invariants that span files:
