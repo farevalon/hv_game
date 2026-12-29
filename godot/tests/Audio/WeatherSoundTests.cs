@@ -42,10 +42,6 @@ namespace HvGame.GodotTests
             return air;
         }
 
-        /// <summary>How loud all loops of <paramref name="air"/> are together, in their loudest 50 ms.</summary>
-        private static double Level(WeatherAmbience air) =>
-            Math.Sqrt(air.Loops.Sum(l => Math.Pow(air.Gain(l) * StepSounds.Loudest(Loops[l]), 2)));
-
         [Test]
         public void TheLoopsHaveNoSeam()
         {
@@ -141,86 +137,136 @@ namespace HvGame.GodotTests
         private static double Loudness(string loop) => new[] { "heavy_rain", "snow", "extreme_heat" }
             .SelectMany(w => new[] { After(w, 6), After(w, 6, stopped: true), After(w, 6, roof: 1) }).Max(a => a.Gain(loop));
 
-        [Test]
-        public void EveryWarningIsTwiceAsLoudAsTheWeatherWithAStep()
+        private static readonly double Beep = new[] { "warning", "violation", "siren", "zap", "outage", "switching", "thud", "whoosh" }
+            .Min(n => EarLevel.Loudest(SoundBank.Render(n)));
+
+        private static double Sum(params double[] levels) => Math.Sqrt(levels.Sum(l => l * l));
+
+        /// <summary>What the ear hears of all loops of <paramref name="air"/>: in their loudest moment, or on the whole.</summary>
+        private static double Ear(WeatherAmbience air, bool loudest) => Sum(air.Loops.Select(l => air.Gain(l) * Ears.Value[l].Of(loudest)).ToArray());
+
+        private sealed record Two(double Steady, double Loudest)
         {
-            var step = StepSounds.Grounds.Max(StepSounds.Gain) * StepSounds.Rms;
-            var named = new[] { "warning", "violation", "siren", "zap", "outage", "switching", "thud", "whoosh" };
-            var quietest = named.Min(n => StepSounds.Loudest(SoundBank.Render(n)));
-            foreach (var weather in new[] { "heavy_rain", "snow", "extreme_heat" })
+            public static Two From(float[] clip, double gain = 1) => new(gain * EarLevel.Steady(clip), gain * EarLevel.Loudest(clip));
+
+            public double Of(bool loudest) => loudest ? Loudest : Steady;
+        }
+
+        private static readonly Lazy<Dictionary<string, Two>> Ears = new(() => Loops.ToDictionary(l => l.Key, l => Two.From(l.Value)));
+        private static readonly Lazy<(Two Wind, Two Rain, Two Ash)> Others = new(() => (Two.From(StormSounds.Wind(), StormSounds.WindGain),
+            Two.From(StormSounds.Rain(), StormSounds.RainGain), Two.From(AshSounds.Air(), AshSounds.FallGain)));
+
+        /// <summary>The weather <paramref name="air"/> to the ear, the storm's and the ash fall's own loops too.</summary>
+        private static double Weather(string id, WeatherAmbience air, bool loudest) => id switch
+        {
+            "thunderstorm" => air.Share * Sum(Others.Value.Wind.Of(loudest), Others.Value.Rain.Of(loudest)),
+            "volcanic_ash" => air.Share * Others.Value.Ash.Of(loudest),
+            _ => Ear(air, loudest),
+        };
+
+        [Test]
+        public void TheLevelsAreWhatTheEarHears()
+        {
+            Assert.That(EarLevel.Steady(SoundSynth.Beep(1000, 2, 0.5, Wave.Sine)) / EarLevel.Steady(SoundSynth.Beep(100, 2, 0.5, Wave.Sine)),
+                Is.EqualTo(Math.Pow(10, 19.1 / 20)).Within(0.2), "IEC 61672: -19.1 dB at 100 Hz");
+            foreach (var loop in new[] { WeatherSounds.Rain, WeatherSounds.Roof, WeatherSounds.SnowWind, WeatherSounds.DryWind })
+            {
+                Assert.That(Ears.Value[loop].Steady, Is.EqualTo(WeatherSounds.Heard(loop)).Within(4).Percent, loop);
+            }
+            Assert.That(EarLevel.Steady(SoundSynth.Hum()), Is.EqualTo(WeatherAmbience.HumLevel).Within(4).Percent);
+            Assert.That(EarLevel.Steady(SoundSynth.Buzz(new Random(1))), Is.EqualTo(WeatherAmbience.BuzzLevel).Within(4).Percent);
+            Assert.That(Sum(Others.Value.Wind.Steady, Others.Value.Rain.Steady), Is.EqualTo(WeatherAmbience.StormLevel).Within(4).Percent);
+            Assert.That(Others.Value.Ash.Steady, Is.EqualTo(WeatherAmbience.AshLevel).Within(4).Percent);
+            Assert.That(LoudestStep.Value, Is.EqualTo(WeatherAmbience.StepLevel).Within(4).Percent);
+        }
+
+        private static readonly Lazy<double> LoudestStep = new(() => StepSounds.Grounds.Max(g => Enumerable.Range(0, StepSounds.Variants)
+            .Max(v => StepSounds.Gain(g) * EarLevel.Loudest(StepSounds.Render(g, v)))));
+
+        /// <summary>The worker's voice (T-470) at its loudest, measured on the branch of the moods; its own tests hold it there.</summary>
+        private const double Voice = 0.006;
+
+        [Test]
+        public void EveryWarningIsTwiceAsLoudAsWeatherStepAndVoice()
+        {
+            TestContext.Out.WriteLine($"quietest warning {Beep:0.0000}, voice alone {Db(Beep, Voice):0.0} dB(A) below");
+            foreach (var weather in new[] { "heavy_rain", "snow", "extreme_heat", "volcanic_ash" })
             {
                 foreach (var (stopped, roof) in new[] { (false, 0.0), (false, 0.5), (false, 1.0), (true, 0.0) })
                 {
-                    var level = Math.Sqrt(Math.Pow(Level(After(weather, 6, stopped, roof)), 2) + step * step);
-                    TestContext.Out.WriteLine($"{weather}, stopped {stopped}, roof {roof}: {level:0.0000}, {Db(quietest, level):0.0} dB below the quietest warning");
-                    Assert.That(Db(quietest, level), Is.GreaterThan(6), "before it makes way"); // the beep is over before anything could
+                    var level = Sum(Weather(weather, After(weather, 6, stopped, roof), true), LoudestStep.Value, weather == "volcanic_ash" ? 0 : Voice);
+                    TestContext.Out.WriteLine($"{weather}, stopped {stopped}, roof {roof}: {level:0.0000}, {Db(Beep, level):0.0} dB(A) below the quietest warning");
+                    Assert.That(Db(Beep, level), Is.GreaterThan(6), "before it makes way"); // the beep is over before anything could
                 }
             }
             var rain = After("heavy_rain", 6);
-            var before = Level(rain);
+            var before = Ear(rain, true);
             rain.Heard("warning");
             After(null, 0.2, then: rain);
-            Assert.That(Level(rain), Is.LessThan(0.35 * before), "and it makes way");
+            Assert.That(Ear(rain, true), Is.LessThan(0.3 * before), "and it makes way");
             After(null, 5, then: rain);
-            Assert.That(Level(rain), Is.EqualTo(before).Within(1e-3 * before), "then comes back");
+            Assert.That(Ear(rain, true), Is.EqualTo(before).Within(1e-3 * before), "then comes back");
             rain.Heard("click");
             After(null, 0.2, then: rain);
-            Assert.That(Level(rain), Is.EqualTo(before).Within(1e-3 * before), "a click is no warning");
+            Assert.That(Ear(rain, true), Is.EqualTo(before).Within(1e-3 * before), "a click is no warning");
+            var siren = Sum(Ear(After("heavy_rain", 6, siren: true), true), LoudestStep.Value);
+            Assert.That(Db(EarLevel.Loudest(SoundBank.Render("siren")), siren), Is.GreaterThan(9));
             // The storm's wind and rain are louder than the beep until they give way, within a few hundredths of a second.
             var storm = After(WeatherLook.StormId, 1);
             storm.Heard("warning");
             After(null, 0.1, then: storm);
-            var loud = Math.Sqrt(Math.Pow(StormSounds.WindGain * Rms(StormSounds.Wind()), 2) + Math.Pow(StormSounds.RainGain * Rms(StormSounds.Rain()), 2));
-            TestContext.Out.WriteLine($"storm {loud:0.0000}, beside a warning {loud * storm.StormShare:0.0000} below the quietest warning {quietest:0.0000}");
-            Assert.That(Db(quietest, loud * storm.StormShare), Is.GreaterThan(4));
-            Assert.That(Level(After("heavy_rain", 6, siren: true)), Is.EqualTo(WeatherAmbience.BelowSiren * before).Within(0.01 * before));
+            var left = Sum(Weather(WeatherLook.StormId, storm, true), LoudestStep.Value * storm.StepShare);
+            TestContext.Out.WriteLine($"storm beside a warning: {Db(Beep, left):0.0} dB(A) below");
+            Assert.That(Db(Beep, left), Is.GreaterThan(6));
         }
 
         [Test]
         public void TheHumAndTheBuzzWinInTheVicinityZone()
         {
-            Assert.That(Rms(SoundSynth.Hum()), Is.EqualTo(WeatherAmbience.HumRms).Within(0.001));
-            Assert.That(Rms(SoundSynth.Buzz(new Random(1))), Is.EqualTo(WeatherAmbience.BuzzRms).Within(0.0015));
             var hv = TestRuns.Pool.Voltages["hv24"];
-            for (var distance = 0.0; distance <= 8; distance += 0.1)
+            foreach (var weather in TestRuns.Pool.Weather)
             {
-                foreach (var (kind, rms) in new[] { ("transformer", WeatherAmbience.HumRms), ("buzz", WeatherAmbience.BuzzRms) })
+                foreach (var (kind, full) in new[] { ("transformer", WeatherAmbience.HumLevel), ("buzz", WeatherAmbience.BuzzLevel) })
                 {
-                    var gain = SoundCues.AmbientGain(kind, distance, hv, true, false);
-                    var near = new[] { (kind, gain) };
-                    if (Zones.Classify(distance, hv) != Zone.Safe)
+                    // Walking in from 8 m: the source's own smoothing comes on top in the game.
+                    var air = After(weather.Id, 6);
+                    var (last, worst, steepest) = (1.0, double.MaxValue, 0.0);
+                    for (var distance = 8.0; distance > 0; distance -= PlayerMotion.WalkSpeed / 60)
                     {
-                        Assert.That(gain, Is.GreaterThanOrEqualTo(WeatherAmbience.NearGain), $"{kind} at {distance:0.0} m");
-                        foreach (var (weather, stopped) in new[] { ("heavy_rain", false), ("heavy_rain", true), ("snow", false), ("extreme_heat", false) })
+                        var gain = SoundCues.AmbientGain(kind, distance, hv, true, false);
+                        air.Tick(1 / 60.0, false, 0, false, false, new[] { (kind, gain) });
+                        steepest = Math.Max(steepest, Db(last, air.Share));
+                        last = air.Share;
+                        if (Zones.Classify(distance, hv) != Zone.Safe)
                         {
-                            var air = After(weather, 6, stopped, near: near);
-                            var step = 0.05 * StepSounds.Rms * air.Share;
-                            var loops = Math.Sqrt(air.Loops.Sum(l => Math.Pow(air.Gain(l) * Rms(Loops[l]), 2)));
-                            Assert.That(Db(gain * rms, Math.Sqrt(loops * loops + step * step)), Is.GreaterThan(6), $"{weather} {kind} {distance:0.0} m");
+                            Assert.That(gain, Is.GreaterThanOrEqualTo(WeatherAmbience.NearGain), $"{kind} at {distance:0.0} m");
+                            worst = Math.Min(worst, Db(gain * full, Sum(Weather(weather.Id, air, false), LoudestStep.Value * air.StepShare)));
                         }
-                        // The storm and the ash fall make way, too.
-                        var storm = Math.Sqrt(Math.Pow(StormSounds.WindGain * Rms(StormSounds.Wind()), 2) + Math.Pow(StormSounds.RainGain * Rms(StormSounds.Rain()), 2));
-                        Assert.That(Db(gain * rms, storm * WeatherAmbience.MakeWay(near, WeatherAmbience.StormLevel)), Is.GreaterThan(6));
-                        Assert.That(Db(gain * rms, AshSounds.FallGain * Rms(AshSounds.Air()) * WeatherAmbience.MakeWay(near, WeatherAmbience.AshLevel)), Is.GreaterThan(6));
                     }
+                    TestContext.Out.WriteLine($"{weather.Id}, {kind}: at least {worst:0.0} dB(A) above weather and step in the zone, steepest fade {60 * steepest:0} dB a second");
+                    Assert.That(worst, Is.GreaterThan(6), $"{weather.Id} {kind}");
+                    Assert.That(steepest, Is.LessThan(1.5), "a fade, no jump, between two frames");
                 }
+                Assert.That(After(weather.Id, 3, near: new[] { ("buzz", 0.05), ("transformer", 0.05) }).Share, Is.EqualTo(1).Within(1e-6), "far away nothing changes");
             }
-            Assert.That(WeatherAmbience.MakeWay(new[] { ("buzz", 0.05) }, WeatherAmbience.RainLevel), Is.EqualTo(1), "far away it is only rain");
+            // The rain that has stopped: dripping, and a step.
+            var drips = After("heavy_rain", 6, stopped: true, near: new[] { ("buzz", 0.69) });
+            Assert.That(Db(0.69 * WeatherAmbience.BuzzLevel, Sum(Ear(drips, false), LoudestStep.Value * drips.StepShare)), Is.GreaterThan(6));
         }
 
         [Test]
         public void TheRainStopsForTheWorkAndComesBack()
         {
             var air = After("heavy_rain", 4);
-            Assert.That(air.Gain(WeatherSounds.Rain) * WeatherSounds.Rms, Is.EqualTo(WeatherAmbience.RainLevel).Within(1e-4));
+            Assert.That(air.Gain(WeatherSounds.Rain), Is.EqualTo(0.1).Within(1e-3));
             Assert.That((air.Gain(WeatherSounds.Drips), air.Gain(WeatherSounds.Roof)), Is.EqualTo((0.0, 0.0)));
             After(null, 1.5, stopped: true, then: air);
-            Assert.That(air.Gain(WeatherSounds.Rain), Is.EqualTo(0.06).Within(0.002), "half of it");
+            Assert.That(air.Gain(WeatherSounds.Rain), Is.EqualTo(0.05).Within(0.002), "half of it");
             After(null, 2, stopped: true, then: air);
             Assert.That(air.Gain(WeatherSounds.Rain), Is.Zero);
             Assert.That(air.Gain(WeatherSounds.Drips) * WeatherSounds.Peak, Is.EqualTo(WeatherAmbience.DripPeak).Within(1e-4));
             After(null, 3.1, then: air); // the next station
-            Assert.That((air.Gain(WeatherSounds.Drips), air.Gain(WeatherSounds.Rain)), Is.EqualTo((0.0, 0.12)).Using<(double, double)>((a, b) =>
+            Assert.That((air.Gain(WeatherSounds.Drips), air.Gain(WeatherSounds.Rain)), Is.EqualTo((0.0, 0.1)).Using<(double, double)>((a, b) =>
                 Math.Abs(a.Item1 - b.Item1) < 1e-3 && Math.Abs(a.Item2 - b.Item2) < 1e-3));
 
             // Duller under the canopy: less above 2 kHz.
@@ -270,8 +316,8 @@ namespace HvGame.GodotTests
                 var air = After(null, 2, hushed: true, then: After(weather.Id, 5));
                 Assert.That(air.Loops.All(l => air.Gain(l) == 0), weather.Id);
             }
-            var ash = 0.13;
-            for (var i = 0; i < 300; i++)
+            var ash = AshSounds.FallGain;
+            for (var i = 0; i < 60; i++) // within a second
             {
                 ash = AshSounds.Gain(ash, false, true, 1 / 60.0);
             }

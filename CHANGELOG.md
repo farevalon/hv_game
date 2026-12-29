@@ -17,7 +17,7 @@ All notable changes to this project are documented here. The format follows
 - Heavy rain is heard, duller under the kiosk's canopy; when it stops for the work, water drips, and at the next station the rain comes back. Snow has a very quiet wind, extreme heat a dry wind and a few
   insects far away. Normal weather and haze stay without a weather sound.
 - The worker's steps are heard in every weather, very quietly and in time with his feet: gravel, paving, wet ground, snow, ash and the rungs of a ladder.
-- Sounds that warn always win: all weather gets quieter close to 24 kV and to the transformer, after a warning and under the siren. A test measures the levels.
+- Sounds that warn always win: all weather fades as one walks up to 24 kV parts or the transformer, and gets quieter after a warning and under the siren. A test measures the levels as the ear hears them (A-weighted): at least 6 dB.
 - Fixed: the ash fall and the thunderstorm could still be heard on the pause screen.
 
 **Claude Code usage:** usage line follows.
