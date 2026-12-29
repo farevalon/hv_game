@@ -88,8 +88,11 @@ namespace HvGame.Player
             var name = words[0][(words[0].LastIndexOf('/') + 1)..];
             if (Array.IndexOf(Sharing, name) >= 0)
             {
-                var at = Array.FindIndex(words, w => w is "-display" or "--display");
-                var shown = at >= 0 && at + 1 < words.Length ? Number(words[at + 1]) : null;
+                const string option = "display"; // -display :1, or TigerVNC's -display=:1
+                var at = Array.FindIndex(words, w => w.StartsWith('-') && w.TrimStart('-').Split('=')[0] == option);
+                var shown = at < 0 ? null
+                    : words[at].IndexOf('=') is var equals and >= 0 ? Number(words[at][(equals + 1)..])
+                    : at + 1 < words.Length ? Number(words[at + 1]) : null;
                 return shown == null || Number(display) is not { } own || shown == own;
             }
             // xrdp starts Xorg with a configuration of its own.

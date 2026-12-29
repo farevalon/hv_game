@@ -210,23 +210,35 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>
+        /// Every leg of a run in its real order, walked straight with the obstacles in the way: the painted ones are outside both zones of the
+        /// transformer, those to and from the kiosk (wherever it comes in the route) never live.
+        /// </summary>
         [Test]
-        public void TheWayToEveryStationIsOutsideTheTransformersZones()
+        public void TheWayToEveryStationIsOutsideTheTransformersZonesAndTheKiosksNeverLive([Range(0, 29)] int seed)
         {
-            var background = new SiteScene(Scene).BackgroundLive();
+            var (cases, emergency) = Selection.SelectRun(GamePool, seed, seed % 2 == 0 ? null : "v2.0");
+            var plan = PlanOf(cases, emergency, seed);
+            var (game, hv) = (plan.Game, GamePool.Voltages["hv24"]);
+            var background = plan.Scene!.Site.BackgroundLive();
             var gate = new FloorPoint(GamePool.Layout.Start.X, GamePool.Layout.Start.Z);
-            foreach (var start in Enumerable.Range(0, 12))
+            var kiosk = game.Stations[game.EmergencyIndex].Approach;
+            var painted = game.Stations.Select(s => s.Approach).Where(p => p != kiosk).Prepend(gate).Append(gate).ToList();
+            var legs = painted.Zip(painted.Skip(1)).Concat(painted.SelectMany(p => new[] { (p, kiosk), (kiosk, p) }));
+            foreach (var (a, b) in legs)
             {
-                var game = PlanOf(Five(start), null).Game;
-                var points = game.Stations.Select(s => s.Approach).Prepend(gate).Append(gate).ToList();
-                foreach (var (a, b) in points.Zip(points.Skip(1)))
+                var player = new ScenePlayer(plan, new BodyRay(plan).Cast);
+                player.Place(a.X, a.Z);
+                var closest = double.PositiveInfinity;
+                for (var i = 0; i < 2000 && Math.Abs(b.X - player.X) + Math.Abs(b.Z - player.Z) > 0.1; i++)
                 {
-                    for (var t = 0.0; t <= 1; t += 0.02)
-                    {
-                        var (x, z) = (a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t);
-                        Assert.That(background.Min(p => game.DistanceTo(x, z, p)), Is.GreaterThan(GamePool.Voltages["hv24"].DvM), $"{x:0.00}, {z:0.00}");
-                    }
+                    player.Heading = plan.Axes.Heading((float)Math.Atan2(b.X - player.X, b.Z - player.Z));
+                    player.Walk(0.02f);
+                    closest = Math.Min(closest, background.Min(p => game.DistanceTo(player.X, player.Z, p)));
                 }
+                var where = $"from ({a.X}, {a.Z}) to ({b.X}, {b.Z})";
+                Assert.That(Math.Abs(b.X - player.X) + Math.Abs(b.Z - player.Z), Is.LessThanOrEqualTo(0.1), $"{where}: arrived");
+                Assert.That(closest, Is.GreaterThan(a == kiosk || b == kiosk ? hv.DlM : hv.DvM), where);
             }
         }
 

@@ -7,6 +7,7 @@ using Godot;
 using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Run;
+using HvGame.Ui;
 using HvGame.World;
 using static GdUnit4.Assertions;
 
@@ -384,9 +385,15 @@ namespace HvGame.RuntimeTests
             game.NextCase();
             AssertThat(kiosk.Alarm).IsTrue();
             AssertThat(await RuntimeWorld.Until(() => kiosk.LampLit)).IsTrue();
-            AssertThat(await RuntimeWorld.Until(() => !kiosk.LampLit)).IsTrue(); // the worst moment: it just went dark
+            var lastLit = 0UL; // it went dark after this
+            AssertThat(await RuntimeWorld.Until(() =>
+            {
+                lastLit = kiosk.LampLit ? Time.GetTicksMsec() : lastLit;
+                return !kiosk.LampLit;
+            })).IsTrue(); // the worst moment: it just went dark
             (mover.X, mover.Z) = (0, -0.9); // behind the central transformer without PPE, outside its live working zone
             AssertThat(await RuntimeWorld.Until(() => main.Ui.Flash.Violation > 0)).IsTrue();
+            AssertThat((Time.GetTicksMsec() - lastLit) / 1000.0).IsGreaterEqual(AlarmBlink.SettleSeconds - 0.002); // the flash waited; whole milliseconds
             var lit = kiosk.LampLit;
             var seen = 0;
             while (main.Ui.Flash.Violation > 0)

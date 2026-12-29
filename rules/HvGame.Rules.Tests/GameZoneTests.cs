@@ -155,21 +155,31 @@ namespace HvGame.Rules.Tests
             Assert.That(game.Lives, Is.EqualTo(3));
         }
 
+        /// <summary>
+        /// The legs of every recorded run in their real order. The painted ones are outside both zones; the two of the kiosk pass beside the
+        /// transformer, where a straight walk is warned but never electrocuted.
+        /// </summary>
         [Test]
-        public void TheWayToEveryStationIsOutsideTheTransformersZones()
+        public void TheWayToEveryStationIsOutsideTheTransformersZonesAndTheKiosksNeverLive()
         {
             var start = new FloorPoint(GamePool.Layout.Start.X, GamePool.Layout.Start.Z);
             foreach (var trace in Trace.Names().Select(Trace.Load))
             {
                 var game = trace.NewGame(GamePool);
-                var points = game.Stations.Where((_, i) => i != trace.EmergencyIndex).Select(s => s.Approach).Prepend(start).Append(start).ToList();
-                points.Add(game.Stations[trace.EmergencyIndex].Approach); // the kiosk, from the gate
-                foreach (var (a, b) in points.Zip(points.Skip(1)))
+                var kiosk = game.Stations[trace.EmergencyIndex].Approach;
+                var real = game.Stations.Select(s => s.Approach).Prepend(start).Append(start).ToList();
+                var painted = real.Where(p => p != kiosk).ToList();
+                foreach (var (a, b) in real.Zip(real.Skip(1)).Concat(painted.Zip(painted.Skip(1))))
                 {
-                    for (var t = 0.0; t <= 1; t += 0.02)
+                    var limit = a == kiosk || b == kiosk ? Hv.DlM : Hv.DvM;
+                    for (var t = 0.0; t <= 1; t += 0.005)
                     {
                         var (x, z) = (a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t);
-                        Assert.That(game.Background.Min(p => game.DistanceTo(x, z, p)), Is.GreaterThan(Hv.DvM), $"{trace.Name} at {x:0.00}, {z:0.00}");
+                        if (Math.Abs(x) < 1.25 && z is > -0.35 and < 1.55)
+                        {
+                            x = Math.CopySign(1.25, x); // the tank (2 m wide, z -0.1 to 1.3) stops the body, which slides along its side
+                        }
+                        Assert.That(game.Background.Min(p => game.DistanceTo(x, z, p)), Is.GreaterThan(limit), $"{trace.Name} at {x:0.00}, {z:0.00}");
                     }
                 }
             }

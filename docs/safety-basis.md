@@ -768,7 +768,9 @@ gloves for handling; safety footwear.
   **without touching anything**. The lesson: at 24 kV coming too close is enough, because the air breaks down before the
   hand arrives, and PPE does not change that. Further back and beside the tank is the vicinity zone (1.5 m), where the game
   warns and takes points without the 24 kV PPE. In front of the tank nobody is electrocuted; the warning zone ends 0.25 m
-  from its front. The route and all stations are outside both zones. The
+  from its front. The painted route and all stations are outside both zones. The way to the control
+  kiosk in an emergency and back is not painted: walked straight, it passes beside the transformer through the warning zone (closest 0.34 m from a
+  terminal, never the live working zone), so the trainee has to walk around the transformer. The
   whole fenced site is already the closed electrical operating area, so a real installation would need a
   protective barrier, an obstacle or an enclosure around the transformer, or its live parts raised to
   H ≥ 2.5 m (EN 61936-1 7.2.4).

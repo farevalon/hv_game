@@ -43,6 +43,9 @@ namespace HvGame.GodotTests
         [TestCase("x11vnc -display :1", null, true)] // a Wayland session names no display
         [TestCase("x11vnc -display", ":0", true)]
         [TestCase("x0vncserver -display :10", ":1", false)]
+        [TestCase("x0vncserver -display=:1 -rfbport 5901", ":0", false)]
+        [TestCase("x0vncserver --display=:1.0", ":1", true)]
+        [TestCase("x0vncserver -displayless=1", ":0", true)] // another option
         [TestCase("krfb", ":0", true)]
         [TestCase("wayvnc 127.0.0.1", null, true)]
         [TestCase("/usr/bin/Xtigervnc :1 -desktop pc:1 (me) -geometry 1920x1080", ":1", true)]

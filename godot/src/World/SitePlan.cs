@@ -22,7 +22,7 @@ namespace HvGame.World
         /// <summary>A strip of the yellow route line (no collider).</summary>
         Route,
 
-        /// <summary>A structure: transformer tank, portal masts and beam (collider, obstacle).</summary>
+        /// <summary>A structure: transformer tank, portal masts and beam (collider; an obstacle unless it hangs above a raised hand, <see cref="SitePart.IsObstacle"/>).</summary>
         Structure,
 
         /// <summary>An insulator (no collider, not live).</summary>

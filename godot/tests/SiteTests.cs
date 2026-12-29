@@ -187,20 +187,34 @@ namespace HvGame.GodotTests
             }
         }
 
+        /// <summary>
+        /// Every leg of a run in its real order, walked straight with the obstacles in the way: the painted ones are outside both zones of the
+        /// transformer, those to and from the kiosk (wherever it comes in the route) never live.
+        /// </summary>
         [Test]
-        public void TheRouteAndEveryApproachAreOutsideTheTransformersZones()
+        public void TheRouteIsOutsideTheTransformersZonesAndTheKiosksWaysAreNeverLive([Range(0, 29)] int seed)
         {
-            var plan = SitePlan.For(Layout, Layout.Slots);
-            var points = SitePlan.RoutePoints(Layout, Layout.Slots.Append(Layout.EmergencySlot));
-            foreach (var (a, b) in points.Zip(points.Skip(1)))
+            var plan = RunPlan.ForSeed(TestRuns.Pool, seed, seed % 2 == 0 ? null : "v2.0");
+            var (game, hv) = (plan.Game, TestRuns.Pool.Voltages["hv24"]);
+            var live = plan.Site.BackgroundLive();
+            var gate = new FloorPoint(Layout.Start.X, Layout.Start.Z);
+            var kiosk = game.Stations[game.EmergencyIndex].Approach;
+            var painted = game.Stations.Select(s => s.Approach).Where(p => p != kiosk).Prepend(gate).Append(gate).ToList();
+            var legs = painted.Zip(painted.Skip(1)).Concat(painted.SelectMany(p => new[] { (p, kiosk), (kiosk, p) }));
+            foreach (var (a, b) in legs)
             {
-                for (var t = 0.0; t <= 1; t += 0.02)
+                var mover = new FootprintMover(plan.Site.Half - 0.3) { Obstacles = plan.Obstacles(), X = a.X, Z = a.Z };
+                var closest = double.PositiveInfinity;
+                double Left() => Math.Sqrt(Math.Pow(b.X - mover.X, 2) + Math.Pow(b.Z - mover.Z, 2));
+                for (var i = 0; i < 2000 && Left() > 0.1; i++)
                 {
-                    var (x, z) = (a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t);
-                    var distance = plan.BackgroundLive().Min(p =>
-                        Zones.DistanceToBox(x, z, (p.Box.Min.X, p.Box.Min.Y, p.Box.Min.Z), (p.Box.Max.X, p.Box.Max.Y, p.Box.Max.Z)));
-                    Assert.That(distance, Is.GreaterThan(TestRuns.Pool.Voltages["hv24"].DvM), $"{x:0.00}, {z:0.00}");
+                    var step = 0.05 / Left();
+                    mover.Move((b.X - mover.X) * step, (b.Z - mover.Z) * step);
+                    closest = Math.Min(closest, live.Min(p => game.DistanceTo(mover.X, mover.Z, p)));
                 }
+                var where = $"from ({a.X}, {a.Z}) to ({b.X}, {b.Z})";
+                Assert.That(Left(), Is.LessThanOrEqualTo(0.1), $"{where}: arrived");
+                Assert.That(closest, Is.GreaterThan(a == kiosk || b == kiosk ? hv.DlM : hv.DvM), where);
             }
         }
 

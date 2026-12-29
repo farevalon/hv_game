@@ -311,7 +311,9 @@ gate, which stays closed and locked behind you. The fence keeps you inside; it i
 who may enter the area, why its gate stays locked, and what protects you at its unfenced transformer bay. Inside it there are **no guards** to pull
 you back, and the central transformer is not fenced. The live terminals of its bushings are at 2.3 m, above the rear edge of the tank. This is
 deliberate: it shows that at 24 kV coming too close is enough. In front of the tank you are not electrocuted. Near its back you are in the vicinity zone and
-need the full 24 kV PPE. Directly behind it, within about 0.2 m of the tank, you are electrocuted without touching anything, with or without PPE. You have **3 lives**, shown as hearts in the task panel. You are **electrocuted** (−1 life and the 40-point
+need the full 24 kV PPE. Directly behind it, within about 0.2 m of the tank, you are electrocuted without touching anything, with or without PPE. Pressing `E` on a terminal
+within reach still counts as touching it, as at every live part. The yellow route keeps clear of the transformer. The way to the control kiosk in an emergency, and from there to the next station, is not
+marked: **walk around the transformer**, not close past it, or you get the warning and lose points without the 24 kV PPE. You have **3 lives**, shown as hearts in the task panel. You are **electrocuted** (−1 life and the 40-point
 penalty below) when you:
 
 - enter the live working zone of a 24 kV part (0.22 m or closer, measured from your body and your raised hand);
