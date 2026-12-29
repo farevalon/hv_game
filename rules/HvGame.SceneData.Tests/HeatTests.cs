@@ -19,7 +19,7 @@ namespace HvGame.SceneData.Tests
         public void EveryTemperatureIsGodots(string weather)
         {
             // Godot's housings carry snow, so their tops are as cold as the air (T-459). Unity draws no snow on equipment yet: take Covered over together with it.
-            var (ours, theirs) = (HeatWeather.Of(weather), Three.HeatWeather.Of(weather) with { Covered = false });
+            var (ours, theirs) = (HeatWeather.Of(weather), Three.HeatWeather.Of(weather).Swept);
             Assert.That((ours.AirC, ours.SkyK, ours.Sun, ours.Veil, ours.Flecks, ours.Air), Is.EqualTo((theirs.AirC, theirs.SkyK, theirs.Sun, theirs.Veil, theirs.Flecks, theirs.Air)));
             foreach (var rain in new[] { 0, 0.3, 0.5, 1 })
             {

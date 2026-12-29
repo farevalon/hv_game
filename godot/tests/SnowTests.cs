@@ -126,6 +126,13 @@ public class SnowTests
         double Top(string id, HeatKind kind, double up) => HeatTable.Kelvin(new HeatMark(kind), 1, HeatWeather.Of(id), HeatCoat.Light, up);
         Assert.That(Top("snow", HeatKind.ClosedPanel, 1), Is.Zero);
         Assert.That(Top("snow", HeatKind.ClosedPanel, 0), Is.EqualTo(3), "its sides");
+        foreach (var kind in Enum.GetValues<HeatKind>().Where(k => HeatTable.Rows.ContainsKey(k)))
+        {
+            double In(HeatWeather w, double up) => HeatTable.Kelvin(new HeatMark(kind), 1, w, HeatCoat.Light, up);
+            var (snowy, swept) = (HeatWeather.Of("snow"), HeatWeather.Of("snow").Swept);
+            Assert.That(In(swept, 1), Is.EqualTo(In(swept, 0)), $"{kind}, wiped: its own temperature again");
+            Assert.That(In(swept, 0), Is.EqualTo(In(snowy, 0)), $"{kind}: nothing else changes");
+        }
         Assert.That(Top("snow", HeatKind.Tank, 1), Is.GreaterThan(20), "warm: the snow has melted");
         Assert.That(Top("snow", HeatKind.Joint, 1), Is.GreaterThan(5), "live parts carry none");
         Assert.That(Top("normal", HeatKind.ClosedPanel, 1), Is.EqualTo(3));
