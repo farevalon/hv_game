@@ -104,7 +104,7 @@ namespace HvGame.Audio
             double Way(double now, double level)
             {
                 var target = warns * MakeWay(near, level);
-                return now + (target - now) * Towards(dt, target < now ? 0.04 : 0.6); // away at once, back slowly
+                return now + (target - now) * Towards(dt, target < now ? 0.02 : 0.6); // away at once, back slowly
             }
             (Share, StormShare, AshShare) = (Way(Share, RainLevel), Way(StormShare, StormLevel), Way(AshShare, AshLevel));
             foreach (var loop in Loops)

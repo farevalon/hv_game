@@ -169,7 +169,7 @@ person or the plant.
 - **Steps** in every weather, very quiet, when the drawn foot comes down: gravel, paving, wet ground, snow (only where it lies), ash, and rungs on a ladder. In a headset by the length of a step.
 - **What warns wins.** Steady rain with a step on it is 7 dB below the quietest warning (the 660 Hz beep), measured in the loudest 50 ms. In the vicinity zone all weather is at least 6 dB below the hum or buzz
   there, and it gives way for 0.7 s after a warning, a violation or an electrocution, and as long as the siren runs. The storm's wind and rain
-  give way in the same manner, but as they are louder, the first hundredth of a second of a beep lies under them; thunder never gives way.
+  give way in the same manner, but as they are louder, the first few hundredths of a second of a beep lie under them; thunder never gives way.
 - **Nothing sounds like something else:** nothing deep (thunder), no 50 or 100 Hz rhythm (a buzz), no steady tone of an alarm. A test measures it, and that the loops have no seam.
 - M mutes everything. The start screen, a pause and the report are without weather; behind a question or the inventory it goes on, except in the storm, which stands still there.
 - For Unity and Unreal: `WeatherSounds` (loops), `WeatherAmbience` (volumes), `StepSounds` and `StepClock` (`Footsteps.cs`) in `godot/src/Audio/Synth` are pure C# 9; `WeatherSoundTests` holds the numbers. Only `StepGround`
