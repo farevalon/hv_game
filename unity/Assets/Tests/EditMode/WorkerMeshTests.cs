@@ -65,6 +65,36 @@ namespace HvGame.Tests
             return (float)good / all;
         }
 
+        /// <summary>The material of the hands is not in the file: without gloves they have the colour of its skin, not the white of an unknown name.</summary>
+        [Test]
+        public void BareHandsAreSkin()
+        {
+            using var player = new WorkerMaterials(WorkerMaterials.OfModel());
+            player.Dress(WorkerLook.Of(_ => false, null));
+            using var casualty = new WorkerMaterials(WorkerMaterials.OfModel(), (_, _) => null, true);
+            foreach (var materials in new[] { player, casualty })
+            {
+                var hand = materials.Part(WorkerHands.GloveMaterial, false)!.color;
+                Assert.AreEqual((Color32)materials.Part("Skin", false)!.color, (Color32)hand);
+                Assert.Greater(hand.r - hand.b, 0.1f, $"{hand}");
+            }
+        }
+
+        /// <summary>The shader ignores a material's tiling: the points carry the place on the picture.</summary>
+        [Test]
+        public void ThePicturesAreLaidByThePoints()
+        {
+            using var materials = new WorkerMaterials(WorkerMaterials.OfModel());
+            materials.Dress(WorkerLook.Of(_ => false, null));
+            Assert.AreEqual(Vector2.one, materials.Part("Skin", true)!.mainTextureScale);
+            var head = WorkerMeshes.Worker()["Worker_Head"];
+            var part = head.Parts.ToList().FindIndex(p => p.Name == "Skin");
+            var uv = head.Mesh.uv;
+            var used = head.Mesh.GetTriangles(part).Select(v => uv[v]).ToList();
+            Assert.That(used.Average(u => u.x), Is.EqualTo(0.5f).Within(0.1f), "the face is in the middle of its picture");
+            Assert.That(used.Max(u => u.y) - used.Min(u => u.y), Is.InRange(0.8f, 2f));
+        }
+
         [Test]
         public void EquipmentHasItsColourSootFallsOnClothesOnly()
         {

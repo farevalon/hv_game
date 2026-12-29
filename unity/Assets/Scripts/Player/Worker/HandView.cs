@@ -19,7 +19,7 @@ namespace HvGame.Game
         private WorkerMaterials _materials = null!;
         private Transform _grip = null!;
         private MeshRenderer _arm = null!, _cuff = null!, _tool = null!;
-        private Mesh? _shape;
+        private WorkerMeshes.Arms? _arms;
         private GameObject? _warmUp;
         private WorkerLook? _look;
         private double _drop, _kick, _time;
@@ -34,8 +34,8 @@ namespace HvGame.Game
         /// <summary>The rolled edge of a glove is seen.</summary>
         public bool Cuff => _cuff.gameObject.activeSelf;
 
-        /// <summary>The hand under the camera <paramref name="eye"/>; <paramref name="arm"/> is the worker's own arm, or null for a plain one.</summary>
-        internal static HandView Under(Transform eye, WorkerMaterials materials, (Mesh Arm, Mesh Cuff)? arm)
+        /// <summary>The hand under the camera <paramref name="eye"/>; <paramref name="arms"/> are the worker's own, or null for a plain one.</summary>
+        internal static HandView Under(Transform eye, WorkerMaterials materials, WorkerMeshes.Arms? arms)
         {
             var view = new GameObject("Hand view").AddComponent<HandView>();
             view.transform.SetParent(eye, false);
@@ -43,8 +43,8 @@ namespace HvGame.Game
             view._materials = materials;
             view._grip = new GameObject("Grip").transform;
             view._grip.SetParent(view.transform, false);
-            (view._arm, view._cuff, view._tool) = (view.Thing("Arm", arm?.Arm), view.Thing("Cuff", arm?.Cuff), view.Thing("Tool", null));
-            view._shape = arm?.Arm;
+            (view._arm, view._cuff, view._tool) = (view.Thing("Arm", null), view.Thing("Cuff", null), view.Thing("Tool", null));
+            view._arms = arms;
             view._cuff.gameObject.SetActive(false);
             view._warmUp = view.WarmUp(eye);
             view.gameObject.SetActive(false);
@@ -68,12 +68,14 @@ namespace HvGame.Game
                 _tool.transform.localPosition = new Vector3(0, (float)y, 0);
                 _tool.transform.localRotation = Quaternion.AngleAxis(-(float)turn * Mathf.Rad2Deg, Vector3.right);
             }
-            if (_shape == null)
+            if (_arms == null)
             {
                 _arm.GetComponent<MeshFilter>().sharedMesh = WorkerMeshes.PlainArm(look);
                 _arm.sharedMaterial = _materials.Tool;
                 return;
             }
+            var (arm, cuff) = _arms.For(HandTools.ViewGrip(id));
+            (_arm.GetComponent<MeshFilter>().sharedMesh, _cuff.GetComponent<MeshFilter>().sharedMesh) = (arm, cuff);
             var glove = Glove(look);
             _arm.sharedMaterials = new[] { Sleeve(look), glove };
             _cuff.sharedMaterial = glove;
@@ -126,11 +128,12 @@ namespace HvGame.Game
             {
                 Thing(id, WorkerMeshes.Tool(id).Mesh, all.transform).sharedMaterial = _materials.Tool;
             }
-            if (_shape != null)
+            if (_arms != null)
             {
+                var shape = _arms.For(null).Arm;
                 foreach (var material in WorkerLook.Arms.SelectMany(look => new[] { Sleeve(look), Glove(look) }).Distinct())
                 {
-                    Thing("Arm", _shape, all.transform).sharedMaterials = new[] { material, material };
+                    Thing("Arm", shape, all.transform).sharedMaterials = new[] { material, material };
                 }
             }
             Thing("Face shield", WorkerMeshes.Visor(System.Numerics.Vector3.Zero), all.transform).sharedMaterial = _materials.Visor;

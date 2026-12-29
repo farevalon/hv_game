@@ -186,6 +186,7 @@ shows. Three places need care: the player's heading, the 180 degrees extra for m
 | `SceneEffects` | applies `effects` after a step; `special` ones have their own code | yes |
 | `SceneData/Worker/` | version 3's worker as numbers: looks, tools, rounded mesh, closed hand, change of tool, moves; tests compare each with the original | no |
 | `WorkerView`, `HandView` | the dressed worker over `PlayerView`'s clips, and the hand in first person; only in a run on the scene data | yes |
+| `HandTools.ViewGrip`, `HandGrip` | how the first-person hand closes around a handle. Not version 3's: there one hand serves every tool and its fingers go through the handle. The tools are where version 3 has them | no |
 
 `RunPlan` and `GameRunner` keep their form; `RunPlan.For` chooses the source of the stations. Aiming, panels and sounds stay as they are.
 

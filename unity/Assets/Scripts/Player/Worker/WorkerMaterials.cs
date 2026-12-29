@@ -185,7 +185,7 @@ namespace HvGame.Game
 
         private void Tint(string name, bool onHead, WorkerFinish finish, Material material)
         {
-            var rgb = name == WorkerKit.Name ? 0xffffffu : (_look != null ? _look.Paint(name, onHead) : _paint?.Invoke(name, onHead)) ?? _own(name, onHead);
+            var rgb = name == WorkerKit.Name ? 0xffffffu : (_look != null ? _look.Paint(name, onHead) : _paint?.Invoke(name, onHead)) ?? _own(WorkerHands.Own(name), onHead);
             var clean = Srgb(rgb);
             var clothes = !onHead && finish != WorkerFinish.Skin && name != WorkerHands.GloveMaterial;
             if (finish == WorkerFinish.Face || finish == WorkerFinish.Reflective)
@@ -223,13 +223,6 @@ namespace HvGame.Game
             {
                 m.SetTexture(BumpMap, Picture("cloth", WorkerPaint.Size, WorkerPaint.Size, true, () => WithAlpha(WorkerPaint.Cloth())));
                 m.SetFloat(BumpScale, finish == WorkerFinish.Leather ? 0.5f : 1);
-                m.mainTextureScale = Vector2.one * (float)(1 / (WorkerPaint.ClothM * (finish == WorkerFinish.Leather ? 0.5 : 1)));
-            }
-            else if (finish == WorkerFinish.Face)
-            {
-                var scale = (float)(1 / WorkerPaint.FaceM);
-                m.mainTextureScale = Vector2.one * scale;
-                m.mainTextureOffset = new Vector2(0.5f, 0.5f + (float)WorkerPaint.FaceMiddleM * scale);
             }
             return m;
         }

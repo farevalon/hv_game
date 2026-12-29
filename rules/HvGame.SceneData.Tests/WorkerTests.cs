@@ -156,6 +156,51 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>
+        /// The first-person hand holds the tool: around the handle's axis there is hand on every side, with no wide gap, and no finger goes through
+        /// the handle. Those of version 3's one hand for every tool do, so this is not compared with it.
+        /// </summary>
+        [TestCase("co2_extinguisher", 0.012)]
+        [TestCase("water_extinguisher", 0.012)]
+        [TestCase("hv_detector", 0.0185)]
+        [TestCase("earthing_set", 0.0185)]
+        [TestCase("fuse_tongs", 0.0185)]
+        [TestCase("lv_tester", 0.0225)]
+        [TestCase("thermal_camera", 0.02)]
+        [TestCase("voltage_pen", 0.0115)]
+        [TestCase("insulated_tools", 0.0165)]
+        [TestCase("ct_shorting_link", 0.012)]
+        [TestCase("grp_ladder", 0.02)]
+        public void TheFirstPersonHandClosesAroundTheHandle(string id, double radius)
+        {
+            var axis = Vector3.Transform(id.EndsWith("extinguisher") ? -Vector3.UnitZ : Vector3.UnitY,
+                Quaternion.CreateFromAxisAngle(Vector3.UnitX, (float)HandTools.ViewPose(id).RotX));
+            var (gap, near) = Around(axis, HandTools.ViewGrip(id));
+            Assert.That(gap, Is.LessThan(90), "the widest gap between thumb, fingers and palm, degrees");
+            Assert.That(near, Is.GreaterThan(0.65 * radius), "the fingers press on the handle, they do not go through it");
+            Assert.That(Around(axis, null).Near, Is.LessThan(0.2 * radius), "version 3's fingers do");
+        }
+
+        // The widest gap in degrees around the axis through the grip, and the least distance of a finger from it, within the width of the hand.
+        // The soft palm lies against the handle.
+        private static (double Gap, double Near) Around(Vector3 axis, HandGrip? grip)
+        {
+            var hold = new WorkerHold(Ours(Glb.Pose("Idle", 0)), true, grip);
+            var part = OurBody.Single(p => p.Name == WorkerHands.GloveMaterial);
+            var points = hold.Skin(part, Glb.ToModel, Ours(Glb.Bones), j => j).Points;
+            var (side, n) = (Vector3.UnitX, part.Joints.Length / part.Points.Length); // every tool is turned about x only
+            var front = Vector3.Cross(side, axis);
+            var close = Enumerable.Range(0, points.Length).Select(v =>
+            {
+                var bone = CasualtyRig.Plain(Glb.Bones[part.Joints[Enumerable.Range(v * n, n).MaxBy(k => part.Weights[k])]].Name);
+                var p = Vector3.Transform(points[v] - hold.Grip, WorkerHold.Tilt);
+                return (Bone: bone, Along: Vector3.Dot(p, axis), X: Vector3.Dot(p, side), Y: Vector3.Dot(p, front));
+            }).Where(p => p.Bone[^1] == 'R' && MathF.Abs(p.Along) < 0.03f && p.X * p.X + p.Y * p.Y < 0.05f * 0.05f).ToList();
+            var angles = close.Select(p => Math.Atan2(p.Y, p.X) * 180 / Math.PI).Order().ToList();
+            var gap = angles.Zip(angles.Skip(1), (a, b) => b - a).Append(360 + angles[0] - angles[^1]).Max();
+            return (gap, close.Where(p => p.Bone[^2] is '2' or '3' or '4').Min(p => Math.Sqrt(p.X * p.X + p.Y * p.Y)));
+        }
+
         [Test]
         public void TheToolChangesAsInVersion3()
         {
@@ -216,6 +261,51 @@ namespace HvGame.SceneData.Tests
             Assert.That(over[..4], Is.EqualTo(new byte[] { 0xd7, 0, 0x3a, 255 }));
             Assert.That(over[4..8], Is.EqualTo(new byte[] { 255, 255, 255, 255 }));
             Assert.That(over[9], Is.EqualTo(188), "half the light, not half the number");
+        }
+
+        /// <summary>The eyes painted on the picture lie on the eyes of the face, and cloth, leather and tape have version 3's scale.</summary>
+        [Test]
+        public void ThePicturesLieWhereVersion3PutsThem()
+        {
+            var face = Ours("Worker_Head").Single(p => p.Name == WorkerShape.Skin);
+            var picture = WorkerPaint.Over(WorkerPaint.Face(false), 0xb99c79);
+            double Darkness(double x, double y)
+            {
+                // Seen from the front: the point of the face there.
+                var at = Enumerable.Range(0, face.Points.Length).Where(v => face.Normals[v] is var n && Vector3.TransformNormal(n, Glb.ToModel).Z < 0)
+                    .MinBy(v => Vector3.Transform(face.Points[v], Glb.ToModel) is var p ? Math.Pow(p.X - x, 2) + Math.Pow(p.Y - y, 2) : 0);
+                var exact = Vector3.Transform(face.Points[at], Glb.ToModel);
+                var uv = WorkerPaint.OnPicture(face.Uv[at], face.Name, true) + new Vector2((float)(exact.X - x), (float)(exact.Y - y)) / (float)WorkerPaint.FaceM;
+                Assert.That(uv.X is > 0 and < 1 && uv.Y is > 0 and < 1, $"{uv} is on the picture");
+                var pixel = 4 * ((int)(uv.Y * WorkerPaint.Size) * WorkerPaint.Size + (int)(uv.X * WorkerPaint.Size));
+                return 255 - picture[pixel];
+            }
+            foreach (var side in new[] { -1, 1 })
+            {
+                Assert.That(Darkness(side * WorkerPaint.EyeX, WorkerPaint.EyeY), Is.GreaterThan(150), "a pupil");
+            }
+            Assert.That(Darkness(0, 1.66), Is.LessThan(100), "the forehead");
+
+            var metre = Vector2.One;
+            Assert.That(WorkerPaint.OnPicture(metre, "Worker_Vest", false).X, Is.EqualTo(1 / WorkerPaint.ClothM).Within(1e-5));
+            Assert.That(WorkerPaint.OnPicture(metre, WorkerHands.GloveMaterial, false).X, Is.EqualTo(2 / WorkerPaint.ClothM).Within(1e-5));
+            Assert.That(WorkerPaint.OnPicture(metre, WorkerShape.Bands, false), Is.EqualTo(metre));
+        }
+
+        /// <summary>One rule for the hands of both views: the glove worn, or bare skin (never the white of an unknown material).</summary>
+        [Test]
+        public void BothViewsShowTheSameHands()
+        {
+            foreach (var look in WorkerLook.Arms)
+            {
+                var third = look.Paint(WorkerHands.GloveMaterial, false);
+                Assert.That(third ?? WorkerLook.Skin, Is.EqualTo(look.GloveColour), $"{look}");
+                Assert.That(third == null, Is.EqualTo(look.Gloves == WorkerGloves.Bare), $"{look}");
+            }
+            var own = WorkerHands.Own(WorkerHands.GloveMaterial);
+            Assert.That(own, Is.EqualTo(WorkerShape.Skin));
+            Assert.That(Glb.Parts("Worker_Body").Select(p => p.Name), Has.Member(own).And.No.Member(WorkerHands.GloveMaterial), "the file has a colour for them");
+            Assert.That(WorkerHands.Own("Worker_Vest"), Is.EqualTo("Worker_Vest"));
         }
 
         /// <summary>The bones of the idle clip as turns in their parents' frames.</summary>

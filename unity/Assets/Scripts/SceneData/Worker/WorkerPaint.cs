@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Numerics;
 
 namespace HvGame.SceneData
 {
@@ -46,6 +47,18 @@ namespace HvGame.SceneData
             }
             return pixels;
         }
+
+        /// <summary>
+        /// Where a point of a part of the worker lies on its picture: <paramref name="uv"/> in metres, by the name of its material. The shader that
+        /// multiplies the colours of the points does not use a material's tiling, so the points themselves carry version 3's.
+        /// </summary>
+        public static Vector2 OnPicture(Vector2 uv, string name, bool onHead) => (name, onHead) switch
+        {
+            (WorkerShape.Skin, true) => uv / (float)FaceM + new Vector2(0.5f, 0.5f + (float)(FaceMiddleM / FaceM)),
+            (WorkerShape.Bands, _) => uv, // across the tape already
+            (WorkerHands.GloveMaterial or WorkerShape.Shoe, _) => uv * (float)(2 / ClothM), // the finer grain of leather
+            _ => uv / (float)ClothM,
+        };
 
         /// <summary>A channel of an sRGB colour in linear light, 0..1.</summary>
         public static double Linear(byte channel) => channel <= 10 ? channel / 255.0 / 12.92 : Math.Pow((channel / 255.0 + 0.055) / 1.055, 2.4);

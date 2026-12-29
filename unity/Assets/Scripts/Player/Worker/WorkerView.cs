@@ -105,17 +105,17 @@ namespace HvGame.Game
         private void Build()
         {
             _materials = new WorkerMaterials(WorkerMaterials.OfModel());
-            (Mesh Arm, Mesh Cuff)? arm = null;
+            WorkerMeshes.Arms? arms = null;
             if (_view.ModelFromGlb && _view.Model is { } model)
             {
                 _parts = WorkerMeshes.PutOn(model);
-                arm = Skeleton(model);
+                arms = Skeleton(model);
             }
-            Hand = HandView.Under(_view.Player.Eye!.transform, _materials, arm);
+            Hand = HandView.Under(_view.Player.Eye!.transform, _materials, arms);
         }
 
         // Finds the bones, reads the poses that are needed from the clips and hangs the tool and the face shield on.
-        private (Mesh, Mesh)? Skeleton(GameObject model)
+        private WorkerMeshes.Arms? Skeleton(GameObject model)
         {
             var skins = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             var body = WorkerMeshes.SkinsOf(model, "Worker_Body").FirstOrDefault() ?? skins.FirstOrDefault();
@@ -189,7 +189,8 @@ namespace HvGame.Game
             var turned = System.Numerics.Matrix4x4.Transpose(new System.Numerics.Matrix4x4(
                 -toFrame.m00, toFrame.m01, toFrame.m02, toFrame.m03, -toFrame.m10, toFrame.m11, toFrame.m12, toFrame.m13,
                 toFrame.m20, -toFrame.m21, -toFrame.m22, -toFrame.m23, 0, 0, 0, 1));
-            return WorkerMeshes.Arm(_raised, turned, bind, j => Array.IndexOf(_bones, found[j]));
+            var bones = found.Select(b => Array.IndexOf(_bones, b)).ToArray(); // the arms are made beside the main thread
+            return WorkerMeshes.ArmsOf(grip => new WorkerHold(idle, true, grip), turned, bind, j => bones[j]);
         }
 
         private static int Depth(Transform bone) => bone.parent == null ? 0 : 1 + Depth(bone.parent);
