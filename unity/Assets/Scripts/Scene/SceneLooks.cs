@@ -23,6 +23,12 @@ namespace HvGame.Game
         /// <summary>The asset for the letters of signs: transparent, and they glow in the colour of the ink.</summary>
         public const string LettersResource = "Scene/Letters";
 
+        /// <summary>The asset of puddles: clear, smooth, and they mirror the sky.</summary>
+        public const string PuddleResource = "Scene/Puddle";
+
+        /// <summary>The asset of rain and snow in the air.</summary>
+        public const string FallingResource = "Scene/Falling";
+
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
@@ -40,11 +46,11 @@ namespace HvGame.Game
 
         private readonly SceneSurfaces _surfaces;
 
-        /// <summary>The looks of a scene.</summary>
-        public SceneLooks(SceneFile scene)
+        /// <summary>The looks of a scene; in the weather <paramref name="air"/> the ground is wet or bleached (T-435).</summary>
+        public SceneLooks(SceneFile scene, Atmosphere? air = null)
         {
             _scene = scene;
-            _surfaces = new SceneSurfaces(Copy);
+            _surfaces = new SceneSurfaces(Copy, air);
         }
 
         /// <summary>Every material made so far.</summary>

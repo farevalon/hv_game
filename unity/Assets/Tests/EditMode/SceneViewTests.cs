@@ -37,11 +37,12 @@ namespace HvGame.Tests
             }
         }
 
-        private (RunPlan Plan, SceneView View) Build(int start)
+        private (RunPlan Plan, SceneView View) Build(int start, string? weather = null)
         {
             var pool = ThePool.Value;
             var cases = Enumerable.Range(start, 5).Select(i => pool.Cases[i % pool.Cases.Count]).ToList();
-            var plan = RunPlan.For(pool, cases, pool.Emergencies[start % pool.Emergencies.Count], 1, TheScene.Value);
+            var plan = RunPlan.For(pool, cases, pool.Emergencies[start % pool.Emergencies.Count], 1, TheScene.Value,
+                weather == null ? null : Selection.RunWeather(pool, 1, weather));
             _root = new GameObject("World");
             return (plan, SceneView.Build(plan.Scene!, _root.transform));
         }
@@ -158,6 +159,54 @@ namespace HvGame.Tests
                 Assert.AreEqual(look.Emission != null, material.IsKeywordEnabled("_EMISSION"), name);
                 Assert.AreEqual(look.Alpha != null || look.Wire != null, material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"), name);
                 Assert.AreEqual(look.TileM != null, material.mainTexture != null, name);
+            }
+        }
+
+        // T-435: an error in a shader would only show as a pink or empty picture.
+        [Test]
+        public void TheGamesOwnShadersCompile()
+        {
+            foreach (var name in new[] { "Glow", "Sky", "Falling" })
+            {
+                var shader = Resources.Load<Material>($"Scene/{name}").shader;
+                StringAssert.StartsWith("HvGame/", shader.name);
+                Assert.IsFalse(UnityEditor.ShaderUtil.ShaderHasError(shader), shader.name);
+            }
+        }
+
+        [Test]
+        public void EveryWeatherIsShown([ValueSource(typeof(Atmosphere), nameof(Atmosphere.Ids))] string id)
+        {
+            var (_, view) = Build(0, id);
+            var air = Atmosphere.Of(id, TheScene.Value.Light);
+            view.Atmosphere.Finish();
+            view.Land.Finish();
+            Assert.AreEqual(id, view.Atmosphere.Air.Name);
+            Assert.AreEqual((float)air.HazeFullM, RenderSettings.fogEndDistance);
+            Assert.AreEqual(air.Shadows ? LightShadows.Soft : LightShadows.None, view.Atmosphere.Sun.shadows);
+            var ground = view.transform.Find("Weather ground");
+            Assert.AreEqual(air.Puddles > 0 || air.Snow > 0, ground != null);
+            if (ground != null)
+            {
+                foreach (var renderer in ground.GetComponentsInChildren<MeshRenderer>())
+                {
+                    Assert.IsNotNull(renderer.sharedMaterial, renderer.name);
+                    Assert.IsNotNull(renderer.sharedMaterial.mainTexture, renderer.name);
+                    Assert.Less(renderer.sharedMaterial.renderQueue, 2990, "below the shade at the foot of equipment");
+                }
+                Assert.IsEmpty(ground.GetComponentsInChildren<Collider>());
+            }
+            Assert.AreEqual(air.Falls != Falling.Nothing, view.Falling != null);
+            if (view.Falling is { } falling)
+            {
+                Assert.AreEqual(SceneQuality.Current.Drops, falling.Count);
+                Assert.IsEmpty(falling.GetComponentsInChildren<Collider>());
+                falling.Show(1, false, 1);
+                Assert.That(falling.Amount, Is.InRange(0.5f, 0.8f), "it thins out");
+                falling.Show(5, false, 1);
+                Assert.IsTrue(falling.GetComponentsInChildren<MeshRenderer>().All(r => !r.enabled), "stopped at this station");
+                falling.Show(5, true, 1);
+                Assert.AreEqual(1, falling.Amount, "and back at the next");
             }
         }
 

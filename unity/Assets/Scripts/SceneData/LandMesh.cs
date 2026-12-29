@@ -66,6 +66,27 @@ namespace HvGame.SceneData
             Triangles.AddRange(front ? new[] { a, b, c } : new[] { a, c, b });
         }
 
+        /// <summary>A skin over everything that looks up, <paramref name="lift"/> metres higher; its places in the picture are the pool's x and z, metres.</summary>
+        public LandMesh Top(float lift)
+        {
+            var skin = new LandMesh();
+            for (var t = 0; t < Triangles.Count; t += 3)
+            {
+                var three = Triangles.GetRange(t, 3);
+                if (three.TrueForAll(i => Normals[i].Y >= 0.7f))
+                {
+                    foreach (var i in three)
+                    {
+                        skin.Triangles.Add(skin.Points.Count);
+                        skin.Points.Add(Points[i] + new Vector3(0, lift, 0));
+                        skin.Normals.Add(Normals[i]);
+                        skin.Uvs.Add(new Vector2(Points[i].X, -Points[i].Z));
+                    }
+                }
+            }
+            return skin;
+        }
+
         /// <summary>
         /// An upright picture of a plant on <paramref name="foot"/>, seen from <paramref name="front"/> (flat, unit length). Its normals
         /// bulge like a round crown, so the sun lights one side of it, or turn mostly upwards for crossed cards (<paramref name="up"/>),

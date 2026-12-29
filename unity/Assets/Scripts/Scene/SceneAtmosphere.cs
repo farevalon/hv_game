@@ -66,7 +66,6 @@ namespace HvGame.Game
             made.Rims(run, looks);
             made.Use(air);
             SceneQuality.Changed += made.Follow;
-            made.Follow();
             return made;
         }
 
@@ -88,9 +87,8 @@ namespace HvGame.Game
             {
                 _painting = (air.Name, Task.Run(() => picture.Paint()));
             }
-            Mirror();
+            Follow();
             Lighten();
-            enabled = true; // Update waits for it
         }
 
         /// <summary>Darkens the section after an outage, once and slowly (<see cref="OutageLight"/>).</summary>
@@ -120,7 +118,8 @@ namespace HvGame.Game
             ShowMirror();
         }
 
-        private float Share => Dark ? (float)OutageLight.At(_outage) : 1;
+        /// <summary>The share of the daylight that is left: 1, less after an outage.</summary>
+        public float Share => Dark ? (float)OutageLight.At(_outage) : 1;
 
         private void ShowSky()
         {
@@ -264,9 +263,9 @@ namespace HvGame.Game
         {
             if (_sun != null)
             {
-                _sun.shadows = SceneQuality.Current.Shadows ? LightShadows.Soft : LightShadows.None;
+                _sun.shadows = SceneQuality.Current.Shadows && Air.Shadows ? LightShadows.Soft : LightShadows.None;
                 Mirror();
-                enabled = true;
+                enabled = true; // Update waits for the pictures
             }
         }
 

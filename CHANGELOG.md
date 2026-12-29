@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
 - T-446: the start screen has the weather ("Random" or one of six kinds) and "Guided route" or "Free choice of station". The panels name the weather with its advice; in
   free choice they say that a station must be chosen, and the yellow line, beacon and markers show only with Guide me. C12's viewfinder gives only differences in extreme
   heat and snow. `--weather=` and `--order=` for scripted runs.
+- T-435 (first version): each weather has its own sky, light and haze. Rain falls on dark, wet ground with puddles; snow falls on a thin white cover with cleared walkways and
+  working places; after the thunderstorm its dark front stands behind the site; heat bleaches gravel and grass. Nothing falls under the kiosk's canopy.
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 

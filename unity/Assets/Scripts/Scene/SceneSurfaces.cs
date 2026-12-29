@@ -43,11 +43,32 @@ namespace HvGame.Game
         private readonly Dictionary<string, Texture2D> _pictures = new Dictionary<string, Texture2D>();
         private readonly Func<string, string, Action<Material>, Material?> _copy;
 
-        /// <summary>Makes materials with <paramref name="copy"/>: a name, the asset, and what to set.</summary>
-        public SceneSurfaces(Func<string, string, Action<Material>, Material?> copy)
+        private readonly Atmosphere? _air;
+
+        /// <summary>Makes materials with <paramref name="copy"/>: a name, the asset, and what to set. <paramref name="air"/> is the weather.</summary>
+        public SceneSurfaces(Func<string, string, Action<Material>, Material?> copy, Atmosphere? air = null)
         {
+            _air = air;
             _copy = copy;
             SceneQuality.Changed += Follow;
+        }
+
+        /// <summary>The kind of ground a surface is, or null for everything that stands on it.</summary>
+        public static GroundKind? GroundOf(SceneSurface surface) => surface switch
+        {
+            SceneSurface.Gravel => GroundKind.Gravel,
+            SceneSurface.Path => GroundKind.Walkway,
+            SceneSurface.Concrete => GroundKind.Slab,
+            _ => null,
+        };
+
+        /// <summary>A colour (sRGB) times a linear factor.</summary>
+        public static Color Tinted(Color colour, Point3 factor)
+        {
+            var light = colour.linear;
+            var tinted = new Color(light.r * (float)factor.X, light.g * (float)factor.Y, light.b * (float)factor.Z).gamma;
+            tinted.a = colour.a;
+            return tinted;
         }
 
         /// <summary>The asset of a lit look at a quality.</summary>
@@ -63,7 +84,7 @@ namespace HvGame.Game
         /// <summary>The material of a lit look in <paramref name="colour"/> (sRGB).</summary>
         public Material? Lit(string name, SceneLook look, Color colour) => _copy(name, Resource(look, SceneQuality.Current), material =>
         {
-            material.color = colour;
+            material.color = _air != null && GroundOf(look.Surface) is { } ground ? Tinted(colour, GroundLook.Tint(_air, ground)) : colour;
             if (look.Emission != null)
             {
                 material.SetColor(Emission, SceneLooks.Colour(look.Emission).linear); // an HDR property: Unity does not convert it
@@ -173,7 +194,7 @@ namespace HvGame.Game
             if (textures.Roughness is { } roughness)
             {
                 var metallic = (byte)Math.Round(255 * (look.Metallic ?? 0));
-                material.SetTexture(GlossMap, Picture($"Gloss {FileName(roughness)} {metallic}", () => PackGloss(Load(roughness), metallic)));
+                material.SetTexture(GlossMap, Picture($"Gloss {FileName(roughness)} {metallic}", () => PackGloss(Load(roughness), metallic, r => Wetted(look, r))));
             }
         }
 
@@ -190,13 +211,13 @@ namespace HvGame.Game
         }
 
         // Unity reads metal from red and smoothness from alpha of one picture; the files hold roughness as grey.
-        private static Texture2D PackGloss(Texture2D? rough, byte metallic)
+        private static Texture2D PackGloss(Texture2D? rough, byte metallic, Func<double, double> wet)
         {
             if (rough == null)
             {
                 return Grey(new byte[] { 128 }, 1);
             }
-            var pixels = Array.ConvertAll(rough.GetPixels32(), p => new Color32(metallic, 0, 0, (byte)(255 - p.r)));
+            var pixels = Array.ConvertAll(rough.GetPixels32(), p => new Color32(metallic, 0, 0, (byte)Math.Round(255 * (1 - wet(p.r / 255.0)))));
             var gloss = new Texture2D(rough.width, rough.height, TextureFormat.RGBA32, true, true) { anisoLevel = 4 };
             gloss.SetPixels32(pixels);
             gloss.Apply(true, true);
@@ -235,6 +256,9 @@ namespace HvGame.Game
             return picture;
         }
 
+        // The roughness in this weather.
+        private double Wetted(SceneLook look, double dry) => _air != null && GroundOf(look.Surface) is { } ground ? GroundLook.Roughness(_air, ground, dry) : dry;
+
         private void Follow()
         {
             foreach (var made in _made)
@@ -247,7 +271,7 @@ namespace HvGame.Game
         }
 
         // The keywords of the asset of this quality; a build has no other combinations.
-        private static void Set(Made made)
+        private void Set(Made made)
         {
             var (material, look) = (made.Material, made.Look);
             var resource = Resource(look, SceneQuality.Current);
@@ -265,7 +289,7 @@ namespace HvGame.Game
             Use("_NORMALMAP", resource == Relief || resource == Gloss || resource == ShiningRelief);
             Use("_METALLICSPECGLOSSMAP", resource == Gloss);
             // With the map the number only scales it.
-            material.SetFloat(Smoothness, resource == Gloss ? 1 : (float)(1 - (look.Roughness ?? 1)));
+            material.SetFloat(Smoothness, resource == Gloss ? 1 : (float)(1 - Wetted(look, look.Roughness ?? 1)));
             material.SetFloat(Metallic, (float)(look.Metallic ?? 0));
         }
 

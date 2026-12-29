@@ -33,6 +33,7 @@ namespace HvGame.Game
         private readonly List<GameObject> _props = new List<GameObject>();
         private SceneLooks _looks = null!;
         private SceneCards _cards = null!;
+        private WeatherGround _ground = null!;
         private Font? _font;
         private RenderTexture? _letters;
 
@@ -47,6 +48,9 @@ namespace HvGame.Game
 
         /// <summary>Sky, sun and haze.</summary>
         public SceneAtmosphere Atmosphere { get; private set; } = null!;
+
+        /// <summary>The rain or snow in the air, or null.</summary>
+        public FallingView? Falling { get; private set; }
 
         /// <summary>The yellow line on the ground.</summary>
         public GameObject RouteLine { get; private set; } = null!;
@@ -99,7 +103,10 @@ namespace HvGame.Game
         private void Make(SceneRun run)
         {
             Run = run;
-            _looks = new SceneLooks(run.File);
+            var air = SceneData.Atmosphere.Of(run.Game.Weather?.Id, run.File.Light);
+            var roof = GroundRoof.Of(run.Stations);
+            _looks = new SceneLooks(run.File, air);
+            _ground = new WeatherGround(air, _looks, WeatherGround.ClearSpots(run), roof);
             _cards = new SceneCards(_looks);
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Font.textureRebuilt += OnFontRebuilt;
@@ -111,13 +118,15 @@ namespace HvGame.Game
             RouteLine = line.Object;
             var emergency = run.Game.EmergencyIndex;
             var cases = run.Game.Cases.Where((_, i) => i != emergency).Select(c => c.Id).ToList();
-            Draw(SceneDrawing.Trench(run.File, cases, emergency >= 0 ? run.Game.Cases[emergency].Id : null), Holder("Trench covers", site));
+            var trench = SceneDrawing.Trench(run.File, cases, emergency >= 0 ? run.Game.Cases[emergency].Id : null);
+            Draw(trench, Holder("Trench covers", site));
+            _ground.Add(run.File, trench, ScenePose.Origin);
             foreach (var body in SceneBody.Of(run.Site))
             {
                 Place(Add(body, SceneAiming.Of(body, null), site));
             }
             BuildProps(site);
-            Land = LandView.Build(run.File, _looks, transform);
+            Land = LandView.Build(run.File, _looks, transform, air, _ground);
             Effects = SceneEffects.Build(run, _looks, _cards, transform);
             for (var i = 0; i < run.Stations.Count; i++)
             {
@@ -128,7 +137,9 @@ namespace HvGame.Game
                 Refresh(i);
             }
             WriteSigns();
-            Atmosphere = SceneAtmosphere.Build(SceneData.Atmosphere.Normal(run.File.Light), run, _looks, transform);
+            Atmosphere = SceneAtmosphere.Build(air, run, _looks, transform);
+            _ground.Draw(transform);
+            Falling = FallingView.Build(this, air, roof, _looks, transform);
         }
 
         internal static Transform Holder(string name, Transform parent)
@@ -146,6 +157,7 @@ namespace HvGame.Game
             if (drawing.OnGround)
             {
                 Soil(meshes, root);
+                _ground.Add(Run.File, meshes, drawing.Pose);
             }
             // The file's puffs are one in the other; the game lets smoke of their look rise from there.
             var puffs = drawing.Puffs(shapes).ToList();
@@ -366,6 +378,7 @@ namespace HvGame.Game
                 SiteBuilder.DestroyNow(mesh);
             }
             _looks?.Dispose();
+            _ground?.Dispose();
             SiteBuilder.DestroyNow(_letters);
             _cards.Dispose();
         }

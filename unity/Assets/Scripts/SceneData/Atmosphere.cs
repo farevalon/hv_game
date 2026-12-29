@@ -1,16 +1,33 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 
 namespace HvGame.SceneData
 {
+    /// <summary>What falls from the sky.</summary>
+    public enum Falling
+    {
+        /// <summary>Nothing.</summary>
+        Nothing,
+
+        /// <summary>Heavy rain.</summary>
+        Rain,
+
+        /// <summary>Light, dry flakes.</summary>
+        Snow,
+    }
+
     /// <summary>
     /// Sky, sun, ambient light, haze and wetness of a run as one set of values (T-421), so that another weather is another set.
-    /// <see cref="Normal"/> is version 3's fair day. The game shows a set with <c>SceneAtmosphere</c>; <see cref="SkyPicture"/> paints its sky and takes the
+    /// <see cref="Normal"/> is version 3's fair day, <see cref="Of"/> has every weather of the pool (T-435) with the numbers of version 3's
+    /// <c>WeatherLook</c>: change both. The game shows a set with <c>SceneAtmosphere</c>; <see cref="SkyPicture"/> paints its sky and takes the
     /// ambient light from it. Colours are sRGB as seen on the screen (X, Y, Z are red, green, blue, 0-1); directions are the pool's. Pure.
     /// </summary>
     public sealed class Atmosphere
     {
+        private const string Glare = "#fff7e4";
+
         /// <summary>
         /// The ambient light relative to version 3's. Its curve has more contrast than <see cref="ToneMap"/>'s; with less light in the shade both show
         /// the same.
@@ -35,14 +52,29 @@ namespace HvGame.SceneData
         /// <inheritdoc cref="CloudLight"/>
         public Point3 CloudShade { get; private set; } = Seen(176, 190, 205);
 
-        /// <summary>How much of the sky the clouds cover: 0 none, 0.4 a fair day, 1 all of it.</summary>
-        public double Clouds { get; private set; } = 0.4;
+        /// <summary>The noise from which clouds begin and at which they are thick, 0-1: lower values cover more of the sky.</summary>
+        public (double From, double Full) Clouds { get; private set; } = (0.5, 0.78);
+
+        /// <summary>How much of the hills the haze hides on top of a clear day's.</summary>
+        public double HillsHidden { get; private set; }
+
+        /// <summary>The ground below the horizon: the light it sends up.</summary>
+        public Point3 Ground { get; private set; } = Seen(150, 143, 127);
+
+        /// <summary>The dark cloud front of a storm that has passed, 0-1.</summary>
+        public double Front { get; private set; }
 
         /// <summary>The bright sky around the sun, and its disc.</summary>
         public Point3 SunGlow { get; private set; } = Seen(255, 247, 228);
 
-        /// <summary>How clearly the sun and its glow are seen, 0-1.</summary>
-        public double SunSeen { get; private set; } = 1;
+        /// <summary>How strong the glow around the sun is: 1 a clear day, 0 behind clouds.</summary>
+        public double Glow { get; private set; } = 1;
+
+        /// <summary>The sun's disc is seen.</summary>
+        public bool Disc { get; private set; } = true;
+
+        /// <summary>The sun throws shadows; under a closed sky there are none, which also pays for the rain.</summary>
+        public bool Shadows { get; private set; } = true;
 
         /// <summary>The unit vector towards the sun.</summary>
         public Point3 ToSun { get; private set; } = Point3.Zero;
@@ -54,7 +86,7 @@ namespace HvGame.SceneData
         public double SunStrength { get; private set; } = 1;
 
         /// <summary>The even part of the ambient light, linear: clouds and the bright ground scatter it everywhere.</summary>
-        public double Fill { get; private set; } = 0.26;
+        public Point3 Fill { get; private set; } = new Point3(0.26, 0.26, 0.26);
 
         /// <summary>The part of the ambient light that comes from the painted sky; the rest is <see cref="Fill"/>.</summary>
         public double SkyShare { get; private set; } = 0.4;
@@ -65,8 +97,87 @@ namespace HvGame.SceneData
         /// <summary>From here on everything has the colour of the haze, metres.</summary>
         public double HazeFullM { get; private set; }
 
-        /// <summary>How wet the ground is, 0-1. Nothing reads it before the weather does.</summary>
+        /// <summary>How wet the ground is, 0-1.</summary>
         public double Wetness { get; private set; }
+
+        /// <summary>The share of the open ground under puddles, 0-1.</summary>
+        public double Puddles { get; private set; }
+
+        /// <summary>The share of the open ground under a thin cover of snow, 0-1.</summary>
+        public double Snow { get; private set; }
+
+        /// <summary>What falls.</summary>
+        public Falling Falls { get; private set; }
+
+        /// <summary>A factor on the colour of the ground, linear: bleached in the heat.</summary>
+        public Point3 Dry { get; private set; } = One;
+
+        /// <summary>The same for grass and plants.</summary>
+        public Point3 DryPlants { get; private set; } = One;
+
+        private static Point3 One => new Point3(1, 1, 1);
+
+        /// <summary>The weathers that have a look of their own, by the pool's ids.</summary>
+        public static readonly IReadOnlyList<string> Ids = new[] { "normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow" };
+
+        /// <summary>The look of the weather <paramref name="id"/>, the fair day for null.</summary>
+        /// <exception cref="ArgumentException">A weather of the pool without a look.</exception>
+        public static Atmosphere Of(string? id, SceneLight light)
+        {
+            var air = Normal(light);
+            air.Name = id ?? air.Name;
+            switch (id)
+            {
+                case null:
+                case "normal":
+                    break;
+                case "haze": // a milky sky; the distance fades, everything inside the fence stays clear
+                    air.Sky("#b4bfc7", "#c6cccf", "#ccd0d1", "#9a958a", 0.8);
+                    air.Cover("#d3d7d9", "#c0c7cb", 0.45, 0.95);
+                    air.Light("#fff3e2", 0.4, new Point3(0.29, 0.29, 0.285), "#f6efdf", 1.3, disc: false);
+                    (air.HazeFromM, air.HazeFullM) = (5, 55);
+                    break;
+                case "heavy_rain": // a low, dark cover, so that the falling water is the light part of the picture
+                    air.Sky("#5c656e", "#737d86", "#8a949b", "#6b6a66", 0.6);
+                    air.Cover("#8d979f", "#565f68", 0.22, 0.72);
+                    air.Light("#dfe6ec", 0.1, new Point3(0.17, 0.18, 0.19), Glare, 0, disc: false, shadows: false);
+                    (air.HazeFromM, air.HazeFullM) = (12, 75);
+                    (air.Wetness, air.Puddles, air.Falls) = (1, 0.3, Falling.Rain);
+                    break;
+                case "thunderstorm": // it has passed: its front stands behind the site while the sun comes back on the wet ground
+                    air.Sky("#5b7896", "#8ba0b2", "#9aa6af", "#7d7a72", 0.2);
+                    air.Cover("#dfe0de", "#77838f", 0.38, 0.7);
+                    air.Light("#ffe6bd", 0.75, new Point3(0.19, 0.2, 0.215), Glare, 1);
+                    (air.HazeFromM, air.HazeFullM) = (25, 95);
+                    (air.Front, air.Wetness, air.Puddles) = (1, 0.9, 0.36);
+                    break;
+                case "extreme_heat": // no cloud, a white sky around the sun, a dusty horizon, bleached gravel, straw for grass
+                    air.Sky("#6a9cc8", "#b9cbcf", "#e2d3b3", "#b8a883", 0.45);
+                    air.Cover("#f6f0e2", "#e0d8c6", 0.75, 1);
+                    air.Light("#ffeecb", 1.2, new Point3(0.29, 0.275, 0.24), "#fffaea", 2.2);
+                    (air.HazeFromM, air.HazeFullM) = (24, 85);
+                    (air.Dry, air.DryPlants) = (new Point3(1.12, 1.03, 0.86), new Point3(2.1, 1.35, 0.95));
+                    break;
+                case "snow": // a bright even cover; the walkways and working places are cleared
+                    air.Sky("#98a3ad", "#aab4bc", "#c3cbd1", "#c2c8cd", 0.6);
+                    air.Cover("#bfc7cd", "#919ca6", 0.2, 0.8);
+                    air.Light("#eaf0f6", 0.12, new Point3(0.27, 0.28, 0.295), Glare, 0, disc: false, shadows: false);
+                    (air.HazeFromM, air.HazeFullM) = (10, 65);
+                    (air.Snow, air.Falls) = (0.85, Falling.Snow);
+                    break;
+                default:
+                    throw new ArgumentException($"the weather {id} has no look (Atmosphere)");
+            }
+            return air;
+        }
+
+        private void Sky(string zenith, string middle, string haze, string ground, double hillsHidden) =>
+            (Zenith, Middle, Haze, Ground, HillsHidden) = (Seen(zenith), Seen(middle), Seen(haze), Seen(ground), hillsHidden);
+
+        private void Cover(string light, string shade, double from, double full) => (CloudLight, CloudShade, Clouds) = (Seen(light), Seen(shade), (from, full));
+
+        private void Light(string sun, double strength, Point3 fill, string glare, double glow, bool disc = true, bool shadows = true) =>
+            (Sun, SunStrength, Fill, SunGlow, Glow, Disc, Shadows) = (Seen(sun), strength, fill, Seen(glare), glow, disc, shadows);
 
         /// <summary>The fair day of version 3: sun and haze from the scene file.</summary>
         public static Atmosphere Normal(SceneLight light) => new Atmosphere
