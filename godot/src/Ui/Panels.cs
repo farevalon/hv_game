@@ -404,7 +404,7 @@ namespace HvGame.Ui
             {
                 CustomMinimumSize = new Vector2(380, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = stretch,
             };
-            column.AddThemeConstantOverride("separation", 4);
+            column.AddThemeConstantOverride("separation", 3);
             columns.AddChild(column);
             return column;
         }

@@ -59,7 +59,7 @@ namespace HvGame.Ui
         public OptionsBox(UserSettings settings, Action<string, bool> changed, XrSettings? comfort = null)
         {
             Name = "Options";
-            AddThemeConstantOverride("separation", 2);
+            AddThemeConstantOverride("separation", 1);
             AddChild(UiTheme.Label(comfort == null ? StartModel.OptionsHeading : HeadsetText.Options, UiTheme.FontBody, "accent-held"));
             if (comfort == null)
             {
