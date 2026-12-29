@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Windows build of Godot 3.0.1 in the repository
+
+- `builds/v3.0.1/`: double-click `Play HV Safety Trainer v3.cmd`. It is the build that CI tested for #100; 3.0.0 stays unchanged in `builds/v3.0.0/`.
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot desktop 3.0.1: the transformer shows electrocution by vicinity, calmer lights, remote desktop (T-428, T-430, T-431, T-436) ([#100](https://github.com/farevalon/hv_game/pull/100))
 
 - T-430: the terminals of the central transformer are back at 2.3 m (T-397 had raised them to 2.7 m), in the browser game and in the Godot and Unity versions of the
