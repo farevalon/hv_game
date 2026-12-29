@@ -126,6 +126,7 @@ namespace HvGame.SceneData.Tests
                 }
             }
             var bare = WorkerLook.Of(_ => false, null);
+            Assert.That(WorkerLook.Of(_ => false, "co2_extinguisher"), Is.EqualTo(bare), "only what is taken along is shown in the hand");
             foreach (var item in Equipment.SkipLast(1))
             {
                 Assert.That(WorkerLook.Of(i => i == item, null), Is.Not.EqualTo(bare), $"{item} is seen");

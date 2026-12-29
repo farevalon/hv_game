@@ -20,11 +20,6 @@ namespace HvGame.Game
         /// <summary>The number of finishes a tool's parts can have.</summary>
         public static readonly int Finishes = Enum.GetValues(typeof(ToolFinish)).Length;
 
-        /// <summary>
-        /// Bare metal shows its surroundings, and the scene has no reflections to show: with version 3's full share it would be black.
-        /// </summary>
-        public const float MetalShare = 0.4f;
-
         private static readonly int BumpMap = Shader.PropertyToID("_BumpMap"), BumpScale = Shader.PropertyToID("_BumpScale"), Smoothness = Shader.PropertyToID("_Smoothness"),
             Emission = Shader.PropertyToID("_EmissionColor"), GlossMap = Shader.PropertyToID("_MetallicGlossMap"), Cull = Shader.PropertyToID("_Cull");
 
@@ -128,7 +123,7 @@ namespace HvGame.Game
                     foreach (ToolFinish finish in Enum.GetValues(typeof(ToolFinish)))
                     {
                         var (roughness, metallic) = HandTools.Gloss(finish);
-                        gloss[4 * (int)finish] = (byte)Math.Round(255 * metallic * MetalShare);
+                        gloss[4 * (int)finish] = (byte)Math.Round(255 * metallic);
                         gloss[4 * (int)finish + 3] = (byte)Math.Round(255 * (1 - roughness));
                     }
                     var picture = Picture("gloss", Finishes, 1, true, () => gloss);
