@@ -20,6 +20,13 @@ namespace HvGame.Audio
         /// <summary>Volumes of the loops at their strongest, outside and behind the closed doors of the van.</summary>
         public const double WindGain = 0.5, RainGain = 0.45, InVan = 0.35;
 
+        /// <summary>The volumes of wind and rain that <paramref name="storm"/> asks for; none while play is <paramref name="hushed"/>.</summary>
+        public static (double Wind, double Rain) Volumes(World.StormShow storm, bool hushed)
+        {
+            var heard = hushed ? 0 : (storm.Inside ? InVan : 1) * (1 - 0.8 * storm.Dark);
+            return (storm.Wind * WindGain * heard, storm.Rain * RainGain * heard);
+        }
+
         /// <summary>
         /// Rolling thunder: deep noise in several swells, each softer and duller than the one before. It rises in half a second.
         /// A nearer one (<paramref name="loudness"/> up to 1) is a little brighter; the volume itself is the player's.

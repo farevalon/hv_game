@@ -38,7 +38,8 @@ namespace HvGame.World
         /// <summary>The hedge stands this far from the middle of the site, metres: before the trees, so that they do not end in the haze.</summary>
         public const double HedgeM = 57;
 
-        private const uint Wall = 0xf2eee4, Plinth = 0x9a9890, Roof = 0x9a9c9b, RoofEdge = 0x7d8182, Door = 0xa9b0b0, Slit = 0x4f5455;
+        internal const uint Roof = 0x9a9c9b, RoofEdge = 0x7d8182;
+        private const uint Wall = 0xf2eee4, Plinth = 0x9a9890, Door = 0xa9b0b0, Slit = 0x4f5455;
 
         /// <summary>The slits of the building's ventilation grille and of its door.</summary>
         private const int Slits = 9;
@@ -89,6 +90,9 @@ namespace HvGame.World
                 return new Box(new Vector3((float)x, 0, -2.2f), new Vector3((float)x + 5, 3.1f, 3.4f));
             }
         }
+
+        /// <summary>The roof's top over the walls' top, metres.</summary>
+        public const float RoofThickM = 0.22f;
 
         /// <summary>A box of scenery.</summary>
         public readonly record struct Box(Vector3 Min, Vector3 Max);
@@ -323,8 +327,8 @@ namespace HvGame.World
             mesh.Box(min, max with { Y = PlinthM }, SceneryMesh.Colour(Plinth));
             var (low, high) = (min with { Y = max.Y } - new Vector3(0.35f, 0, 0.35f), max + new Vector3(0.35f, 0.16f, 0.35f));
             mesh.Box(low, high, SceneryMesh.Colour(RoofEdge));
-            mesh.Box(low with { Y = high.Y } - new Vector3(0.04f, 0, 0.04f), high + new Vector3(0.04f, 0.06f, 0.04f), SceneryMesh.Colour(Roof)); // the cover's edge
-            mesh.Quad(low, low with { X = high.X }, high with { Y = low.Y }, low with { Z = high.Z }, -Vector3.UnitY, SceneryMesh.Colour(RoofEdge, 0.7));
+            mesh.Box(low with { Y = high.Y } - new Vector3(0.04f, 0, 0.04f), high with { Y = max.Y + RoofThickM } + new Vector3(0.04f, 0, 0.04f), SceneryMesh.Colour(Roof)); // the cover's edge
+            mesh.Quad(low, low with { X = high.X }, high with { Y = low.Y }, low with { Z = high.Z }, -Vector3.UnitY, SceneryMesh.Colour(RoofEdge, UnderRoof));
             var x = min.X;
             Leaf(mesh, x, new Vector2(2.0f, 3.0f), PlinthM - 0.2f, 2.3f, 0.35f);  // the door, with a louvre at its foot
             Leaf(mesh, x, new Vector2(-1.5f, -0.3f), 1.75f, 2.45f, 0.7f); // the grille
@@ -337,6 +341,26 @@ namespace HvGame.World
                     SceneryMesh.Colour(h.Wall), SceneryMesh.Colour(h.Roof));
             }
         }
+
+        /// <summary>
+        /// The colour of a corner of <see cref="Draw"/> as the renderer must get it. Godot's Compatibility renderer takes every surface colour as sRGB and makes it linear
+        /// itself, so the linear colours of a <see cref="SceneryMesh"/> come out much too dark (measured: T-459, <c>SceneLightTests</c>). Corrected for the building's
+        /// roof, rain pipe and frames, which looked black; the rest was tuned by its pictures. The scene data keeps the linear colours.
+        /// </summary>
+        public static Vector3 ForTheRenderer(Vector3 colour)
+        {
+            foreach (var (rgb, shade) in new[] { (RoofEdge, 1.0), (Roof, 1.0), (RoofEdge, UnderRoof) })
+            {
+                if (Vector3.Distance(colour, SceneryMesh.Colour(rgb, shade)) < 1e-5f)
+                {
+                    static float Encode(float c) => (float)(c <= 0.0031308 ? 12.92 * c : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055);
+                    return new Vector3(Encode(colour.X), Encode(colour.Y), Encode(colour.Z));
+                }
+            }
+            return colour;
+        }
+
+        private const double UnderRoof = 0.7;
 
         /// <summary>How much lighter the plaster is than the slabs' concrete (0.2).</summary>
         public const float WallGain = 3.6f;

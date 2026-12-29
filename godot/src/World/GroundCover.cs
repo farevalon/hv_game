@@ -59,8 +59,17 @@ namespace HvGame.World
         /// <summary>How much of a surface the thickest film hides: less than 1 mm, so the ground and the paint stay recognisable.</summary>
         public const double AshHides = 0.8;
 
-        /// <summary>The snow's own colour, linear RGB.</summary>
-        public static readonly (double R, double G, double B) SnowColour = (0.62, 0.65, 0.69);
+        /// <summary>
+        /// The snow's own colour as the shaders take it (like <see cref="AshColour"/>): on the ground, and on level tops, where it is thicker and whiter. Shown it
+        /// is clearly lighter than the gray sky and galvanised steel (<c>SceneLightTests</c>). The first one, 0.62 0.65 0.69, was as gray-blue as the steel (T-459).
+        /// </summary>
+        public static readonly (double R, double G, double B) SnowColour = (0.84, 0.862, 0.89), SnowOnTops = (0.975, 0.985, 1);
+
+        /// <summary>How far snow and ash reach down at most over the edge of the building's roof outside the fence, metres.</summary>
+        public const double EavesSnowM = 0.075, EavesAshM = 0.045;
+
+        /// <summary>The factor on the cover's colour at the upper and the lower end of that rim: its lower edge lies in its own shade, so it stands out from the sky.</summary>
+        public static readonly (double Upper, double Lower) EavesTone = (1.15, 0.72);
 
         /// <summary>Wetness, the share under puddles, the share under snow, the film of ash, and the factor on the colour.</summary>
         public readonly record struct Cover(double Wet, double Puddles, double Snow, double Ash, (double R, double G, double B) Tint);

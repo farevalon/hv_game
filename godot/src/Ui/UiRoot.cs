@@ -85,6 +85,7 @@ namespace HvGame.Ui
                     RunRequested?.Invoke(_start.TypedSeed ?? flow.Seed); // the same stations in another weather
                 }
             };
+            _start.MoodChosen += id => MoodChosen?.Invoke(id);
             _pause.OptionChanged += OnOption;
             _inventory.Picked += id =>
             {
@@ -122,6 +123,9 @@ namespace HvGame.Ui
         /// <summary>The listener: feet x/z and the view's right vector x/z (ambient volume and pan, the task hint), or null.</summary>
         public Func<(double X, double Z, double RightX, double RightZ)?>? Listener { get; set; }
 
+        /// <summary>The heights of the worker's ankles, for his steps (T-459); null without a drawn worker.</summary>
+        public Func<(double Left, double Right)?>? Ankles { get; set; }
+
         /// <summary>What the thermographic camera in hand shows (<see cref="ViewfinderModel.Of"/>), or null without it.</summary>
         public Func<ViewfinderView?>? Viewfinder { get; set; }
 
@@ -156,6 +160,23 @@ namespace HvGame.Ui
 
         /// <summary>A dialog is open: the world passes dt = 0 to <c>Game.Update</c> and ignores movement and play keys.</summary>
         public bool BlocksPlay => Flow?.BlocksPlay ?? true;
+
+        /// <summary>A mood was chosen on the start screen (T-470): one of <see cref="MoodChoice.Ids"/>.</summary>
+        public event Action<string>? MoodChosen;
+
+        /// <summary>The worker's mood in this run (T-470), or null before <see cref="SetMood"/>.</summary>
+        public HvGame.Player.MoodRun? Mood { get; private set; }
+
+        /// <summary>The worker of the run on screen has <paramref name="mood"/> (null: none); after <see cref="Attach"/>.</summary>
+        public void SetMood(WorkerMood? mood)
+        {
+            Mood?.Dispose();
+            Mood = Flow is { } flow ? new HvGame.Player.MoodRun(flow.Game, mood, new Random()) : null;
+            if (Mood is { } run)
+            {
+                Audio.Prepare(run.Voice);
+            }
+        }
 
         /// <summary>A new run: the same seed (restart, or a typed seed) or null for a new random one.</summary>
         public event Action<long?>? RunRequested;
@@ -225,6 +246,7 @@ namespace HvGame.Ui
             Flow.RunRequested += s => RunRequested?.Invoke(s);
             Flow.QuitRequested += () => QuitRequested?.Invoke();
             Audio.Attach(game, settings);
+            SetMood(null);
             _overlay.Reset();
             _heat = new HeatGlow();
             Storm = StormShow.Of(game);
@@ -321,9 +343,9 @@ namespace HvGame.Ui
                 // In the van the question is open and the storm moves away; else a dialog stops it like the rest of the play.
                 var goes = phase != "near" || !flow.BlocksPlay || _stormShown != null;
                 storm.Tick(goes ? delta : 0, phase, Settings.ReduceFlash, StormShow.Waits(violated, heat, frame.Elapsed >= 0 || game.Dying, alarm));
-                Audio.Storm(storm, flow.Dialog == Dialog.Start || phase == "near" && flow.BlocksPlay, delta);
+                Audio.Storm(storm, flow.WeatherHushed || phase == "near" && flow.BlocksPlay, delta);
             }
-            Audio.Ash(game.Weather?.Id == World.WeatherLook.AshId && flow.Dialog != Dialog.Start, !game.WeatherStopped, delta);
+            Audio.Ash(game.Weather?.Id == World.WeatherLook.AshId && !flow.WeatherHushed, !game.WeatherStopped, delta);
             _flash.Show(frame, violated, heat, Storm?.Dark ?? 0);
             AlarmBright = _blink.Tick(Time.GetTicksMsec() / 1000.0, play > 0 && _violation.Level > 0, Settings.ReduceFlash, game.Dying);
             if (frame.Thud)
@@ -334,6 +356,16 @@ namespace HvGame.Ui
             if (listener is { } l && flow.Dialog != Dialog.Start) // main.js: the hum and buzz start with Start
             {
                 Audio.UpdateListener(l.X, l.Z, l.RightX, l.RightZ, delta);
+            }
+            Audio.Weather(listener is { } at ? (at.X, at.Z) : null, game.WeatherStopped, flow.WeatherHushed, delta, Mood?.Voice.Coming == true);
+            if (listener is { } feet)
+            {
+                Mood?.Speak(feet.X, feet.Z, flow.BlocksPlay, delta);
+                Audio.Steps(feet.X, feet.Z, game.Elevation, Ankles?.Invoke(), Storm?.Wet ?? 0, !flow.BlocksPlay && !game.Dying && !game.Finished, delta);
+            }
+            if (Mood is { } mood)
+            {
+                Audio.Speak(mood.Voice);
             }
             _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
             _message.Show(flow.MessageShown);

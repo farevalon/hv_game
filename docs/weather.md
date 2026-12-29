@@ -15,9 +15,9 @@ is heard, the player waits in the van at the gate.
 |---|---|---|
 | Normal | everything | nothing |
 | Haze | paler sky and distance; every sign, live part and zone of the current station stays clear | hint only. No thick fog: if the live parts cannot be seen, no work may start |
-| Heavy rain | rain, wet ground, puddles, sound (to come: T-459); visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
-| Snow | light, dry flakes; a thin cover, walkways and working places cleared | ladders, testers, thermography, warm clothing under or over the arc suit |
-| Extreme heat | hard light, shimmer above the ground, a light wind (both to come: T-459) | hint and question: PPE stays on in the zone; cool down outside it |
+| Heavy rain | rain, wet ground, puddles, sound; visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
+| Snow | light, dry flakes; a thin cover on the ground and on the tops of equipment, walkways and working places cleared; nothing on live parts, insulators and signs' faces | ladders, testers, thermography, warm clothing under or over the arc suit |
+| Extreme heat | hard light, shimmer far away above the ground, a light wind | hint and question: PPE stays on in the zone; cool down outside it |
 | Volcanic eruption | the erupting volcano, a hazy sky, light dry ash fall, a grey film | ladders, open terminals, testers, ash on live insulators, mask and goggles under the face shield |
 | Thunderstorm | dark clouds far away before it and wet ground after it, without lightning or thunder; built as the interruption below, which has both | with lightning or thunder: stop, leave, wait 30 minutes after the last thunder |
 
@@ -108,7 +108,22 @@ the station is played.
 the land outside the fence fades. Heavy rain: dark low clouds, falling rain with splashes, wet ground with puddles. Thunderstorm: active, see
 *The storm in the Godot game* below; after it the dark front stands behind the site and the ground is wet. Extreme heat: hard light, a dusty horizon, straw-coloured grass. Volcanic eruption: see *The ash fall in the Godot game*. Snow: light flakes and a thin
 cover on the open ground; the walkways and working places are cleared. Rain and snow thin out within 3 seconds on `weatherStopped`. All of it is only for the eye.
-Still to come: snow on the equipment and shimmering air. The start screen offers "Weather: random" and the seven kinds; a choice holds until the game is closed.
+The start screen offers "Weather: random" and the seven kinds; a choice holds until the game is closed.
+
+**Snow on the equipment (T-459).** `godot/src/World/SnowPlan.cs` (pure) says where, `WeatherFilm` draws it with the same second layer as the ash.
+
+- White: level tops of painted, galvanised and bare steel (housings, portal, fence rails, the kiosk's canopy) and the upper edges of signs, hiding 97 % of the paint. A thin uneven rim (1 to 5 cm) hangs over the edge of tops wider than 0.15 m, never over a sign's face.
+- Shown it is about 225 to 230 of 255 on tops and 205 on the ground, lighter than the sky and at least 60 lighter than galvanised steel (`SceneLightTests`).
+- Bare: live parts, insulators, screens, handles, ladders and tools; everything under a roof (a map of the highest roof over each 0.1 m of the site); the transformers with radiators and bushings, whose warmth melts it.
+- A station is wiped within 3 seconds, by the same rule as the ash: when its snowfall stops after the question, or when it becomes the current one without a question.
+- Outside the fence snow and ash lie on the upper and lit leaves of bushes and trees (by the place in the plant's picture) and on the building's roof with a calm rim (5 to 8 cm of snow, in long waves, shaded at its lower edge); the grass at the edge of the road is covered like the meadow.
+- It has no height, so distances, footprints and rules stay as they are. In the thermographic picture the snowy top of a housing has the air's temperature; as the station is wiped clean it shows its own again.
+
+**Shimmering air (T-459).** `HeatShimmer` (pure) and `ShimmerView`: in extreme heat the picture sways by at most 0.0016 of its height (under 2 of 1080 lines) where the view passes through
+4 to 11 m of the hot layer, 0.7 m high. Nothing sways nearer than 12 m, and inside the fence only the ground does, never equipment, live parts, signs or the tool. No brightness changes. It is off with
+"Reduce flashing", in low quality and in a headset, and it is not in the thermographic picture or over the panels.
+
+Pictures and cost: `--volcano-view` with `--screenshot=` takes `-snow-*.png`, `-shimmer.png` and, to compare, `-shimmer-off.png`; `--benchmark --off=snow` or `--off=shimmer`.
 
 **For the display (T-434, T-435).** Show `label` and the advice from the task panel model, let rain, snow or ash stop on `weatherStopped` and return at the next station.
 C12's viewfinder writes "Background 20 °C" and the temperature of each phase. In snow and extreme heat show no absolute values (none is sourced
@@ -157,8 +172,25 @@ apart, the thunder 12 s later at first, then 7 s, in the van 9 s and 14 s. With 
 shows (electrocution, violation, alarm lamp) and for a second after it, the storm holds still, so together there are never more than three flashes a second. No bolt touches the ground, a
 person or the plant.
 
-**Sounds of the weather in the Godot game.** The thunderstorm has thunder, wind and rain, and the ash fall one soft breath of air. Heavy rain, snow and extreme heat have no sound yet
-(T-459); haze stays quiet.
+**Sounds of the weather in the Godot game.** The thunderstorm has thunder, wind and rain, and the ash fall one soft breath of air. The others came with T-459; everything is synthesised.
+
+| Weather | Sound |
+|---|---|
+| Heavy rain | even rain; duller under the kiosk's canopy. On `weatherStopped` it thins out in 3 s and water drips; at the next station the rain comes back |
+| Snow | a very quiet light wind |
+| Extreme heat | a quiet dry wind, a few insects far away |
+| Normal, haze | none |
+
+- **Steps** in every weather, very quiet, when the drawn foot comes down: gravel, paving, wet ground, snow (only where it lies), ash, and rungs on a ladder. In a headset by the length of a step.
+- **What warns wins, as the ear hears it.** All levels are A-weighted, because the hum is deep and the ear is most sensitive where rain is. In the vicinity zone weather and a step together are at least
+  6 dB(A) below the hum or the buzz. The weather fades towards that as one walks in: near 24 kV parts the change begins about 4 m away, at the transformer about 6 m, and is complete before the zone begins.
+  Close to live 24 kV parts heavy rain is therefore almost gone.
+- **Warnings.** Rain, snow, heat and ash, with a step and the worker's voice, are at least 6 dB(A) below the quietest warning (the 660 Hz beep). All weather also gives way for 0.7 s after a warning, a violation or an
+  electrocution, and as long as the siren runs. The storm's wind and rain are louder than the beep and drop below it by 6 dB(A) only within a few hundredths of a second. Thunder never gives way.
+- **Nothing sounds like something else:** nothing deep (thunder), no 50 or 100 Hz rhythm (a buzz), no steady tone of an alarm. A test measures it, and that the loops have no seam.
+- M mutes everything. The start screen, a pause and the report are without weather; behind a question or the inventory it goes on, except in the storm, which stands still there.
+- For Unity and Unreal: `WeatherSounds` (loops), `WeatherAmbience` (volumes), `StepSounds` and `StepClock` (`Footsteps.cs`) in `godot/src/Audio/Synth` are pure C# 9; `WeatherSoundTests` holds the numbers. Only `StepGround`
+  reads the Godot plan of the site.
 
 **The storm in the Godot game (T-449).** `godot/src/World/StormShow.cs` turns the phase into a look, `StormWeather` shows it, `UiRoot` advances it beside everything else that flashes.
 

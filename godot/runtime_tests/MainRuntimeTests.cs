@@ -205,20 +205,44 @@ namespace HvGame.RuntimeTests
             await Choose("snow");
             AssertThat(Choice().Selected).IsGreater(0); // the list shows the choice again
             AssertThat(main.World.Precipitation!.Name.ToString()).IsEqual("Snow");
+            var snowy = main.World; // T-459
+            var covered = RuntimeWorld.All<MeshInstance3D>(snowy).Where(m => m.MaterialOverlay != null).ToList();
+            AssertThat(covered.Count).IsEqual(snowy.Film!.Count).IsGreater(10);
+            AssertThat(covered.All(m => SnowPlan.Holds(Materials.SurfaceOf(m.MaterialOverride)) || Materials.IsSignBoard(m.MaterialOverride))).IsTrue();
+            AssertThat(snowy.Shimmer == null).IsTrue();
+            var cleaned = snowy.Run.Game.CaseIndex;
+            snowy.Run.Game.WeatherStoppedAt.Add(cleaned);
+            snowy.Film!._Process(AshPlan.WipeS);
+            AssertThat(snowy.Heat.SnowOn(cleaned)).IsEqual(0); // the camera sees the housings' own temperature again
+            AssertThat(snowy.Heat.SnowOn(snowy.Run.Game.Cases.Count - 1)).IsEqual(1);
+            await Choose("extreme_heat");
+            var air = main.World.Shimmer!;
+            AssertThat(main.World.Film == null).IsTrue();
+            air.Quality = QualityLevel.Medium;
+            air.Reduced = () => false;
+            air._Process(0);
+            AssertThat(air.Visible).IsTrue();
+            air.Reduced = () => true;
+            air._Process(0);
+            AssertThat(air.Visible).IsFalse();
+            air.Reduced = () => false;
+            air.Quality = QualityLevel.Low;
+            air._Process(0);
+            AssertThat(air.Visible).IsFalse();
             await Choose(WeatherLook.AshId); // T-456
             var ashy = main.World;
             AssertThat(ashy.Precipitation!.Name.ToString()).IsEqual("Ash");
-            AssertThat(ashy.Ash!.Count).IsGreater(20);
+            AssertThat(ashy.Film!.Count).IsGreater(20);
             AssertThat(ashy.RouteLine.GetChildren().OfType<MeshInstance3D>().Any(m => m.MaterialOverlay != null)).IsFalse(); // the yellow line stays clear
             AssertThat(RuntimeWorld.All<MeshInstance3D>(ashy.Rig).Any(m => m.MaterialOverlay != null)).IsFalse();
             AssertThat(ashy.Rig.Worker.Mask?.Visible ?? false).IsEqual(ashy.Rig.Worker.Loaded);
             var here = ashy.Run.Game.CaseIndex;
             ashy.Run.Game.WeatherStoppedAt.Add(here);
-            ashy.Ash._Process(AshPlan.WipeS);
-            AssertThat(ashy.Ash.On(here)).IsEqual(0);
-            AssertThat(ashy.Ash.On(ashy.Run.Game.Cases.Count - 1)).IsEqual(1); // the film stays on the rest of the site
+            ashy.Film._Process(AshPlan.WipeS);
+            AssertThat(ashy.Film.On(here)).IsEqual(0);
+            AssertThat(ashy.Film.On(ashy.Run.Game.Cases.Count - 1)).IsEqual(1); // the film stays on the rest of the site
             await Choose("heavy_rain");
-            AssertThat(main.World.Ash == null).IsTrue();
+            AssertThat(main.World.Film == null).IsTrue();
             var (rain, game) = (main.World.Precipitation!, main.World.Run.Game);
             AssertThat(rain.Count).IsEqual(GraphicsQuality.Of(main.Settings!.Quality).Drops);
             AssertThat(RuntimeWorld.All<CollisionObject3D>(rain).Count).IsEqual(0);

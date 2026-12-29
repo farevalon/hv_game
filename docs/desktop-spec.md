@@ -66,7 +66,7 @@ All panels are **light gray with dark text** (`#D8DADC`, text `#14191F`). Contra
 
 | Screen | Must have |
 |---|---|
-| Start | stations of the run, seed, new random route, release or all cases, **weather as a dropdown (Random first)**, guided or free, view, graphics, 3D resolution, sound, Guide me, Reduce flashing, controls, zone legend; everything important visible at 1280 x 720 |
+| Start | stations of the run, seed, new random route, release or all cases, **weather as a dropdown (Random first)**, the worker's mood as a dropdown beside it (Random first, no explanation), guided or free, view, graphics, 3D resolution, sound, Guide me, Reduce flashing, controls, zone legend; everything important visible at 1280 x 720 |
 | Task panel | current step first and marked yellow, goal, weather advice in one short sentence with the weather named once, route with numbers, "!" for the emergency |
 | Status | station, points, lives, distance meter with zone, clock, tool in hand, seed and weather |
 | Messages, prompt, question | tag with symbol and word; keys drawn as key caps; the explanation after the answer |
@@ -101,13 +101,14 @@ Details and reasons: [Weather](weather.md).
 | Heavy rain | low and dark, no shadows | rain, splashes, wet ground, puddles | question at some stations; then the rain stops there |
 | Thunderstorm | dark bank far away, then a dark sky with rain, afterwards sun | dry, then wet with puddles | section 7 |
 | Extreme heat | hard light, dusty horizon | pale gravel, straw grass, dusty trees; **not yellow** | hints |
-| Snow | bright gray, no shadows | flakes, thin snow; walkways and working places cleared | question at some stations; then the snow stops there |
+| Snow | bright gray, no shadows | flakes, thin snow on the ground and on level steel tops and sign edges (97 % cover, shown about 228 of 255, a rim of 1 to 5 cm over wide edges; the ground about 205); walkways and working places cleared; bare: live parts, insulators, screens, under roofs, warm transformers | question at some stations; then the snow stops there and the equipment is wiped clean within 3 s |
 | **Volcanic eruption: ash fall** | pale yellow-gray, dim, no hard shadows, a dark ash column that drifts over the site | small dark grains fall slowly; a light gray film (on the screen about 155 146 130), lighter than gravel, warmer and darker than snow; ways, yellow line, signs and texts stay clear | question at some stations: wait, clean, check; then the fall stops there and the equipment is wiped clean within 3 s |
 
 - Puddles show wet gravel and a little sky. They are neither black holes nor shadows.
 - Outdoor insulators keep insulating in rain and snow: they are built for that. Damp **ash** is the exception. Loose tools must be dry and clean.
 - Nobody may take ash for snow: snow is bluish white under a bright gray sky.
-- Open for Godot too (T-459): sounds of heavy rain, snow and heat, snow on equipment, shimmering air.
+- **Shimmering air** in extreme heat: the far picture sways by at most 0.0016 of its height, from 12 m on and only where the view passes through at least 4 m of a hot layer 0.7 m high
+  (full at 11 m). Inside the fence only the ground sways. Off with "Reduce flashing", at low quality and in VR; never in the heat picture or over the panels.
 
 **Volcano.** It stands behind the 110 kV towers in every weather: a quiet mountain with snow and forest, without lava, glow or smoke. It erupts **only** in the ash weather, with a
 glowing crater, lava high on the cone and a tall ash column. Only fine ash reaches the substation. The glow changes slowly and never flashes.
@@ -139,7 +140,12 @@ thunder some seconds later. A cloud brightens by less than a tenth of full brigh
 
 Hum of the transformer and buzz of 24 kV parts by distance and direction, its fans when it overheats, siren, switching, arc, fall, extinguisher, outage, and short tones for
 warning, violation, success and click. In the thunderstorm thunder that rolls without a crack, wind and rain, softer in the van; in the ash fall one soft breath of air and
-**no rumble**, because thunder means "stop work". Still to come in Godot, too: heavy rain, snow and heat (T-459). M mutes everything.
+**no rumble**, because thunder means "stop work". Heavy rain: even rain, duller under the canopy, dripping water after it has stopped; snow: a very quiet wind; extreme heat: a quiet dry wind and a few far insects;
+normal and haze: none. Very quiet steps in every weather, in time with the feet (gravel, paving, wet, snow, ash, ladder). What warns is at least 6 dB(A) louder than rain, snow, heat and ash, always A-weighted: warnings everywhere, hum and buzz in the vicinity zone, towards which all weather fades. The storm's wind and rain drop below a warning within a few hundredths of a second, see [Weather](weather.md).
+M mutes everything; a pause silences the weather.
+
+**The worker's mood** (quiet, cheerful, grumpy) shows only in heavy rain, thunderstorm, extreme heat, snow and ash: gestures, humming or unintelligible mumbling, no bubble and no text. The weather dips softly while he hums or mumbles. He is silent and
+still near danger. It is for the eye and the ear only and never comes from the seed. See [The worker's mood](worker-mood.md).
 
 ## 10. Graphics and speed
 
@@ -167,7 +173,8 @@ warning, violation, success and click. In the thunderstorm thunder that rolls wi
 | Player, tools, PPE | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | Screens and sounds | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | All cases playable to the report | ✅ | ✅ | ⬜ T-8 |
-| Six kinds of weather | ✅ T-434; sounds, snow on equipment, shimmer ⬜ T-459 | ✅ T-435; sounds, snow on equipment, shimmer ⬜ | ⬜ T-14 |
+| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds, snow on equipment, shimmer 🔨 T-471 | ⬜ T-14 |
+| The worker's mood | ✅ T-470 | 🔨 T-471 | ⬜ |
 | Weather as a dropdown | ✅ | ✅ T-435 | ⬜ T-14 |
 | Free choice of station | ✅ T-442 | ✅ T-446 | ⬜ T-16 |
 | Light gray panels | ✅ T-453 | ✅ T-447 | ⬜ T-19 |

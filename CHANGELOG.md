@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Weather in the Godot game: snow on the equipment, shimmering air, sounds and the worker's mood (T-459, T-470) ([#107](https://github.com/farevalon/hv_game/pull/107))
+
+- Snow lies on level tops of steel, on fence rails, the portal, the kiosk's canopy and the upper edges of signs. Live parts, insulators, screens, everything under a roof and the warm transformers stay bare.
+  Where the work goes on it is wiped off within 3 seconds. It changes no rule and no distance.
+- Snow is clearly whiter than steel and sky, on tops and on the ground, and hangs over the edges of roofs and housings in a thin rim. Snow and ash lie on the upper leaves of plants instead of in stripes,
+  on the roof of the building outside, and no longer leave straight green strips on the meadow.
+- In extreme heat the air shimmers gently far away and low over the ground, from 12 m on; equipment, live parts and signs stand still. It is off with "Reduce flashing", in low quality and in a headset.
+- `--benchmark --off=snow` and `--off=shimmer` measure them; CI takes pictures of both.
+- Heavy rain is heard, duller under the kiosk's canopy; when it stops for the work, water drips, and at the next station the rain comes back. Snow has a very quiet wind, extreme heat a dry wind and a few
+  insects far away. Normal weather and haze stay without a weather sound.
+- The worker's steps are heard in every weather, very quietly and in time with his feet: gravel, paving, wet ground, snow, ash and the rungs of a ladder.
+- Sounds that warn always win: all weather fades as one walks up to 24 kV parts or the transformer, and gets quieter after a warning and under the siren. A test measures the levels as the ear hears them (A-weighted): at least 6 dB.
+- Fixed: the ash fall and the thunderstorm could still be heard on the pause screen.
+- T-470: in extreme weather (heavy rain, thunderstorm, extreme heat, snow, volcanic ash) the worker has a mood: quiet, cheerful or grumpy. A cheerful worker hums and walks with a spring, a grumpy one mumbles so
+  that no word can be made out, and shakes his head. In every mood he wipes his forehead and drinks in the heat, rubs his hands in the snow, brushes off the ash and looks up at the rain.
+- He falls silent and stands still near live parts, fire, on a ladder, in an emergency, in the thunderstorm, at the casualty and while a panel is open. In ash he makes no sound at all.
+- New list "Worker's mood" beside the weather on the start screen, saved, random by default. It changes no rule, point, clock or draw. `--mood=<id>` sets it for one start.
+- A cheerful worker gives a real thumbs-up after a finished station: the fist in front of the chest, the thumb up.
+- Beside the casualty of C10 he makes no move when the station is done, in any weather. In extreme weather there is none after an accident either, and only a nod after an emergency. He does not drink or wipe his
+  forehead with insulating gloves on.
+- Rain and storm dip softly while he hums or mumbles, so that he is heard; every warning stays at least 6 dB(A) above both together.
+- All sounds are made by code; there are no recordings. Design: `docs/worker-mood.md`.
+
+**Claude Code usage:** about 180,470,000 tokens, API-equivalent cost about $103.59: the day's total at this point (709,657,026 tokens, $439.66) less the figure in the section of #103, so other work of the evening is included (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; source: ccusage@20.1.4). **App LLM usage:** none (the game makes no LLM calls).
+
 ### Task board: merged tasks without an open issue are done ([#106](https://github.com/farevalon/hv_game/pull/106))
 
 - About 75 merged tasks still stood in testing, review or in progress; they are done now. Four with a known gap are back in the backlog (T-296, T-384, T-435, T-441).

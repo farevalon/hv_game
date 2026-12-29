@@ -123,6 +123,12 @@ namespace HvGame.World
         /// <summary>Cold flakes cross the picture.</summary>
         public bool Flecks { get; init; }
 
+        /// <summary>Snow lies on the housings: their tops show the air's temperature (T-459, <see cref="SnowPlan"/>).</summary>
+        public bool Covered { get; init; }
+
+        /// <summary>The same weather at a station from which the snow has been wiped: its housings show their own temperature again.</summary>
+        public HeatWeather Swept => this with { Covered = false };
+
         /// <summary>Between these distances the air softens the picture, metres (game values).</summary>
         public (double From, double To) Air { get; init; } = (50, 400);
 
@@ -135,7 +141,7 @@ namespace HvGame.World
             ["heavy_rain"] = new(12, 0.5, 0.8, 0, -1, -1, -5) { Veil = true, Air = (15, 120) },
             ["thunderstorm"] = new(18, 0.8, 0.9, 0, -2, -2, -10),
             ["extreme_heat"] = new(35, 1, 1, 5, 0, 0, HeatTable.ClearSkyK) { Sun = true },
-            ["snow"] = new(-2, 0.7, 0.9, 0, 0, 0, -5) { Flecks = true, Air = (20, 160) },
+            ["snow"] = new(-2, 0.7, 0.9, 0, 0, 0, -5) { Flecks = true, Covered = true, Air = (20, 160) },
             ["volcanic_ash"] = new(15, 1, 1, 0, 0, 0, -10) { Air = (12, 110) }, // the ash in the air softens the distance as haze does
         };
 
@@ -244,6 +250,10 @@ namespace HvGame.World
                     return Shade + (most - Shade) * Math.Clamp(sun, 0, 1);
                 }
                 return up > 0.5 || weather.Veil ? weather.Wet : 0;
+            }
+            if (weather.Covered && up > SnowPlan.UpFull && mark.Kind is (HeatKind.ClosedSwitchgear or HeatKind.ClosedPanel or HeatKind.PanelVents or HeatKind.Kiosk))
+            {
+                return 0;
             }
             return row.Source switch
             {

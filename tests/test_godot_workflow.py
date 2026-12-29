@@ -275,7 +275,21 @@ def test_ci_shows_every_weather(flow):
     }
     ash = {"volcano-near", "ground", "ash-tops", "ash-worker", "ash-falls", "ash-stopped"}  # T-456
     assert {f"weather-volcanic_ash-{view}" for view in ash} <= shown["volcanic_ash"][2]
+    snow = {"snow-tops", "snow-portal", "snow-gate", "snow-kiosk", "snow-falls", "snow-stopped"}  # T-459
+    assert {f"weather-snow-{view}" for view in snow} <= shown["snow"][2]
+    assert {"weather-extreme_heat-shimmer", "weather-extreme_heat-shimmer-off"} <= shown["extreme_heat"][2]
     assert "--seed=3 --weather=volcanic_ash" in "".join(runs(flow, "godot-test"))
+
+
+def test_ci_shows_the_workers_mood(flow):
+    # T-470: the list on the start screen, and every gesture picture that the views take in the weathers with a mood.
+    taken = {name: files for name, (_, args, files) in pictures(flow).items() if "--mood-views " in args}
+    assert {name.removeprefix("weather-") for name in taken} == {"heavy_rain", "snow", "extreme_heat", "volcanic_ash"}
+    shown = {file.split("-mood-")[1] for files in taken.values() for file in files if "-mood-" in file}
+    code = (ROOT / "godot" / "src" / "MoodViews.cs").read_text(encoding="utf-8")
+    assert shown == set(re.findall(r'(?:Both|Shot|Gesture)\((?:[^;\n]*, )?"([\w-]+)"\)', code))
+    _, args, files = pictures(flow)["weather-normal"]
+    assert "--mood-list " in args and "weather-normal-mood-list" in files
 
 
 def test_ci_shows_the_texts_in_full_hd(flow):

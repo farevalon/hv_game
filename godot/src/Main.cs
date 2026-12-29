@@ -155,6 +155,7 @@ namespace HvGame
             Settings.RemoteLikely = !scripted && _headset == null && Player.LinuxDesktop.IsRemote();
             Settings.WeatherAsked = RunChoice.WeatherId(args) ?? Settings.WeatherAsked; // a runtime test sets its own before the start
             Settings.OrderAsked = RunChoice.FreeOrder(args);
+            Settings.MoodAsked = MoodChoice.Asked(args);
             if (scripted && Arg("quality") is { } quality)
             {
                 Settings.Quality = HvGame.World.GraphicsQuality.Parse(quality); // pictures and measurements of another quality
@@ -172,6 +173,12 @@ namespace HvGame
                 _uiWired = true;
                 // Quit; a restart (same seed), a new route (null) or a typed seed: rebuild after the button's input is done.
                 Ui.QuitRequested += () => _ = QuitWith(this, 0);
+                Ui.MoodChosen += id =>
+                {
+                    Settings!.Mood = id;
+                    DrawMood();
+                    Ui.SetMood(_mood);
+                };
                 Ui.RunRequested += next => Callable.From(() => StartRun(next ?? StartModel.NewSeed(new Random()))).CallDeferred();
             }
             if (!scripted && _headset == null && !args.Contains("--smoke") && DisplayServer.GetName() != "headless")
@@ -191,11 +198,20 @@ namespace HvGame
             }
             else if (Arg("screenshot") is { Length: > 0 } file)
             {
-                Ui.Flow?.Start(); // the HUD over the world, as after Start
+                if (!args.Contains("--mood-list"))
+                {
+                    Ui.Flow?.Start(); // the HUD over the world, as after Start
+                }
                 _ = Screenshot(file, World!);
             }
             return line;
         }
+
+        private WorkerMood? _mood;
+        private long? _moodOf;
+
+        /// <summary>The worker's mood for a new route (T-470): not from the seed.</summary>
+        private void DrawMood() => _mood = MoodChoice.For(OS.GetCmdlineUserArgs(), Settings!.Mood, new Random());
 
         /// <summary>Builds the world of <paramref name="seed"/> in the release, replacing the last one, and attaches the UI.</summary>
         public string StartRun(long seed)
@@ -212,6 +228,12 @@ namespace HvGame
             World = world;
             // The UI first, then the world into the tree: the rig's _Ready already sees the start screen blocking play.
             Ui.Attach(run.Game, seed, release, Settings!);
+            if (_moodOf != seed) // a restart keeps the mood
+            {
+                _moodOf = seed;
+                DrawMood();
+            }
+            Ui.SetMood(_mood);
             world.Connect(Ui);
             if (world.Headset is { } rig)
             {
@@ -278,6 +300,11 @@ namespace HvGame
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
             }
+            if (OS.GetCmdlineUserArgs().Contains("--mood-list"))
+            {
+                await MoodList(file, Frames);
+                Ui.Flow?.Start();
+            }
             await Frames(30);
             Save(file);
             // Second view: in front of the first station, looking at it (the station builders' look).
@@ -321,6 +348,10 @@ namespace HvGame
             if (OS.GetCmdlineUserArgs().Contains("--heat-views"))
             {
                 await HeatViews(file, world, Frames);
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--mood-views"))
+            {
+                await MoodViews(file, world, Frames);
             }
             if (looks)
             {

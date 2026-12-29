@@ -153,6 +153,10 @@ namespace HvGame.RuntimeTests
             var weather = RuntimeWorld.All<OptionButton>(panel).Single(o => o.Name == "Weather");
             AssertThat(weather.ItemCount).IsEqual(pool.Weather.Count + 1);
             AssertThat(weather.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
+            var mood = RuntimeWorld.All<OptionButton>(panel).Single(o => o.Name == "Mood");
+            AssertThat(mood.ItemCount).IsEqual(4);
+            AssertThat(mood.TooltipText).IsEqual(""); // no explanation (T-470)
+            AssertThat(mood.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
             AssertThat(resolution.Size.Y).IsGreaterEqual(24);
             AssertThat(resolution.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
             var remote = RuntimeWorld.All<CheckBox>(panel).Single(o => o.Text == StartModel.RemoteMouseLabel); // the last option
@@ -171,6 +175,8 @@ namespace HvGame.RuntimeTests
             if (width == 1280)
             {
                 AssertInside(weather, panel.Scroll.GetGlobalRect(), "the choice of the weather");
+                AssertInside(mood, panel.Scroll.GetGlobalRect(), "the choice of the mood");
+                AssertThat(mood.GetGlobalRect().Position.Y).IsEqualApprox(weather.GetGlobalRect().Position.Y, 2f); // beside it: no row more
                 var last = RuntimeWorld.All<Label>(panel).First(l => l.Text == HowToPlay.Controls[^1].Text);
                 AssertInside(last, panel.Scroll.GetGlobalRect(), "the last line of the controls list");
                 foreach (var option in RuntimeWorld.All<CheckBox>(panel))

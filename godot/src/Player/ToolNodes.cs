@@ -113,6 +113,15 @@ namespace HvGame.Player
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
 
+        /// <summary>The small bottle he drinks from (<see cref="MoodBody.Bottle"/>).</summary>
+        public static MeshInstance3D Bottle() => new()
+        {
+            Name = "Bottle",
+            Mesh = MeshOf(ToolMesh.Of(MoodBody.BottleParts)),
+            MaterialOverride = Material,
+            Visible = false,
+        };
+
         /// <summary>A pure vector as Godot's.</summary>
         public static Vector3 Godot(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 

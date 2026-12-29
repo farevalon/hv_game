@@ -31,6 +31,7 @@ namespace HvGame.World
 
         private readonly List<ShaderMaterial> _materials = new();
         private readonly List<(FireEffect Fire, Node3D Flames, ShaderMaterial Look)> _fires = new();
+        private readonly List<(int Station, ShaderMaterial Look)> _snowy = new();
         private readonly Dictionary<(HeatKind, Texture2D?), ShaderMaterial> _plain = new();
         private HeatWeather _weather = null!;
         private ShaderMaterial _solid = null!, _fence = null!, _air = null!;
@@ -49,6 +50,9 @@ namespace HvGame.World
 
         /// <summary>An active thunderstorm (T-449): how much it rains and how wet the ground is, each 0-1; null in a run without one.</summary>
         public Func<(double Rain, double Wet)>? Storm { get; set; }
+
+        /// <summary>How much snow lies on a station's housings, 0-1 (<see cref="WeatherFilm.On"/>); only used in snow.</summary>
+        public Func<int, double> SnowOn { get; set; } = _ => 1;
 
         /// <summary>The oil alarm of E01 runs: the tank and its radiators are hotter.</summary>
         public bool Overheated { get; set; }
@@ -139,9 +143,16 @@ namespace HvGame.World
         /// <summary>
         /// Adds the twins of all marked meshes below <paramref name="root"/>, whose own transform is its place in the world: one mesh for what stands still,
         /// and one for each node that <paramref name="moves"/> names, that is hidden or that is in the group <see cref="StaticMeshes.Moving"/>.
+        /// <paramref name="station"/>: its number in the route, so that its housings warm up when their snow is wiped off.
         /// </summary>
-        public void Bake(Node3D root, Func<Node, bool>? moves = null)
+        public void Bake(Node3D root, Func<Node, bool>? moves = null, int? station = null)
         {
+            var look = _solid;
+            if (station is { } number && _weather.Covered)
+            {
+                look = Make(_solid.Shader);
+                _snowy.Add((number, look));
+            }
             var frames = new Dictionary<Node3D, (HeatMesh Solid, HeatMesh Fence)>();
             foreach (var child in root.GetChildren())
             {
@@ -149,7 +160,7 @@ namespace HvGame.World
             }
             foreach (var (frame, (solid, fence)) in frames)
             {
-                Add(frame, solid.Build(), _solid);
+                Add(frame, solid.Build(), look);
                 Add(frame, fence.Build(), _fence);
             }
         }
@@ -367,6 +378,10 @@ namespace HvGame.World
             _over = Towards(_over, Overheated ? 1 : 0, delta / 3);
             Set("own", (float)_own);
             _solid.SetShaderParameter("overheat", (float)_over);
+            foreach (var (station, look) in _snowy)
+            {
+                look.SetShaderParameter("dry", (float)(1 - SnowOn(station)));
+            }
             _air.SetShaderParameter("clock", (float)(_clock % 600));
             _air.SetShaderParameter("veil", (float)(Hides ? _veil : 0)); // over a station's own reading too: in heavy rain there is none
             _air.SetShaderParameter("flecks", (float)(_weather.Flecks ? _veil : 0));
@@ -401,9 +416,11 @@ namespace HvGame.World
             return ImageTexture.CreateFromImage(image);
         }
 
-        private ShaderMaterial Make(string code)
+        private ShaderMaterial Make(string code) => Make(new Shader { Code = code });
+
+        private ShaderMaterial Make(Shader shader)
         {
-            var m = new ShaderMaterial { Shader = new Shader { Code = code } };
+            var m = new ShaderMaterial { Shader = shader };
             m.SetShaderParameter("palette", _palette);
             m.SetShaderParameter("patches", WeatherGround.Patches);
             m.SetShaderParameter("ends", new Vector2((float)HeatScale.LowK, (float)HeatScale.HighK));
@@ -475,7 +492,7 @@ namespace HvGame.World
 
         private const string StartCode = "shader_type spatial;\nrender_mode unshaded, fog_disabled, shadows_disabled, cull_disabled";
 
-        // UV = temperature and how much it mirrors, UV2.x = what the oil alarm adds, UV2.y = what a dry surface has more than a wet one.
+        // UV = temperature and how much it mirrors, UV2.x = what the oil alarm adds, UV2.y = what a dry surface has more than a wet one, or a swept one more than a snowy one.
         private const string SolidCode = StartCode + ";\n" + HeadCode + """
             uniform float overheat = 0.0;
             uniform float dry = 0.0;
@@ -614,7 +631,7 @@ namespace HvGame.World
             private readonly List<Vector2> _heat = new(), _more = new();
             private readonly List<int> _triangles = new();
 
-            public HeatMesh(HeatWeather weather) => (_weather, _dry) = (weather, weather.Dry);
+            public HeatMesh(HeatWeather weather) => (_weather, _dry) = (weather, weather.Covered ? weather.Swept : weather.Dry);
 
             private static readonly Vector3 ToSun = new((float)SceneLight.ToSun.X, (float)SceneLight.ToSun.Y, (float)SceneLight.ToSun.Z);
 

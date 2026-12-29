@@ -238,6 +238,9 @@ namespace HvGame.Ui
         /// <summary>A weather was chosen: its id, or null for the one the seed draws (T-434).</summary>
         public event Action<string?>? WeatherChosen;
 
+        /// <summary>A mood of the worker was chosen (T-470).</summary>
+        public event Action<string>? MoodChosen;
+
         /// <summary>Quit was pressed.</summary>
         public event Action? Quit;
 
@@ -289,6 +292,7 @@ namespace HvGame.Ui
             if (model.Weathers.Count > 1)
             {
                 orders.AddChild(WeatherList(model, settings.WeatherAsked, comfort != null));
+                orders.AddChild(MoodList(settings.Mood, comfort != null));
             }
             left.AddChild(orders);
             var seedRow = new HFlowContainer();
@@ -367,6 +371,26 @@ namespace HvGame.Ui
             var next = UiTheme.Button(model.Weathers[now].Text);
             next.Name = "Weather";
             next.Pressed += () => Choose((now + 1) % model.Weathers.Count);
+            return next;
+        }
+
+        /// <summary>The choice of the worker's mood beside the weather, as <see cref="WeatherList"/>.</summary>
+        private Control MoodList(string chosen, bool headset)
+        {
+            var now = Math.Max(0, MoodChoice.Ids.ToList().IndexOf(chosen));
+            void Choose(int i) => MoodChosen?.Invoke(MoodChoice.Ids[i]);
+            if (!headset)
+            {
+                return OptionsBox.List("Mood", "", MoodChoice.Labels, now, Choose);
+            }
+            var next = UiTheme.Button(MoodChoice.Labels[now]);
+            next.Name = "Mood";
+            next.Pressed += () =>
+            {
+                now = (now + 1) % MoodChoice.Ids.Count;
+                next.Text = MoodChoice.Labels[now];
+                Choose(now);
+            };
             return next;
         }
 

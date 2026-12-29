@@ -14,18 +14,26 @@ namespace HvGame.World
         /// <summary>What low quality leaves out: the bushes, the tall grass and the 110 kV line.</summary>
         public Node3D Extras { get; private set; } = null!;
 
+        /// <summary>The building outside the fence.</summary>
+        public Surroundings.Box Building { get; private set; }
+
         /// <summary>Builds the meshes for the land around <paramref name="site"/>.</summary>
         public static SurroundingsView Build(SitePlan site)
         {
             var view = new SurroundingsView { Name = "Surroundings" };
             var material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.9f, MetallicSpecular = (float)SceneLight.Specular };
             var land = new Surroundings(site.Half, site.Gate.X);
+            view.Building = land.Building;
             var grass = new SceneryMesh();
             land.DrawGrass(grass);
             view.AddChild(Draw("Grass", grass, _grass ??= GrassMaterial()));
             var near = new SceneryMesh();
             land.Draw(near);
             PowerLines.Feeder().Draw(near);
+            for (var i = 0; i < near.Colours.Count; i++)
+            {
+                near.Colours[i] = Surroundings.ForTheRenderer(near.Colours[i]);
+            }
             view.AddChild(Draw("Near", near, material));
             var walls = new SceneryMesh();
             land.DrawWalls(walls);

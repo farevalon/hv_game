@@ -170,26 +170,33 @@ jobs:
               pool-20 1280x720 --release= --seed=20 --look-views --connection-views --heat-views
             files: pool-20-casualty-recovery pool-20-connect-C02-open pool-20-connect-C10 pool-20-heat-C10 pool-20-heat-C02
           # T-434, T-451: the same view of the site, the first station and the volcano in each weather. T-444: the camera's picture only where the weather
-          # changes it: behind the veil of heavy rain, and with the erupting volcano. T-456: the ash.
+          # changes it: behind the veil of heavy rain, and with the erupting volcano. T-456: the ash. T-470: the worker's mood, only for its own pictures, in
+          # the runs that have the weather already; the list on the start screen.
           - part: weather-1
             runs: |
-              weather-normal 1280x720 --seed=42 --weather=normal --volcano-view
-              weather-heavy_rain 1280x720 --seed=42 --weather=heavy_rain --volcano-view --heat-views
-            files: weather-normal-volcano weather-heavy_rain-volcano weather-heavy_rain-heat-transformer
+              weather-normal 1280x720 --seed=42 --weather=normal --volcano-view --mood-list
+              weather-heavy_rain 1280x720 --seed=42 --weather=heavy_rain --volcano-view --heat-views --mood-views
+            files: >-
+              weather-normal-volcano weather-heavy_rain-volcano weather-heavy_rain-heat-transformer weather-normal-mood-list
+              weather-heavy_rain-mood-grumpy-shoulders weather-heavy_rain-mood-grumpy-head weather-heavy_rain-mood-grumpy-wave
           - part: weather-2
             runs: |
               weather-haze 1280x720 --seed=42 --weather=haze --volcano-view
               weather-thunderstorm 1280x720 --seed=42 --weather=thunderstorm --volcano-view
-              weather-extreme_heat 1280x720 --seed=42 --weather=extreme_heat --volcano-view
-            files: weather-haze-volcano weather-thunderstorm-volcano weather-extreme_heat-volcano
+              weather-extreme_heat 1280x720 --seed=42 --weather=extreme_heat --volcano-view --mood-views
+            files: >-
+              weather-haze-volcano weather-thunderstorm-volcano weather-extreme_heat-volcano weather-extreme_heat-shimmer weather-extreme_heat-shimmer-off
+              weather-extreme_heat-mood-quiet-forehead weather-extreme_heat-mood-quiet-drink
+              weather-extreme_heat-mood-cheerful-walk-up weather-extreme_heat-mood-cheerful-walk-down
           - part: weather-3
             runs: |
-              weather-snow 1280x720 --seed=42 --weather=snow --volcano-view
-              weather-volcanic_ash 1280x720 --seed=42 --weather=volcanic_ash --volcano-view --heat-views
+              weather-snow 1280x720 --seed=42 --weather=snow --volcano-view --mood-views
+              weather-volcanic_ash 1280x720 --seed=42 --weather=volcanic_ash --volcano-view --heat-views --mood-views
             files: >-
-              weather-snow-volcano weather-volcanic_ash-volcano weather-volcanic_ash-heat-transformer weather-volcanic_ash-volcano-near
+              weather-snow-volcano weather-snow-snow-tops weather-snow-snow-portal weather-snow-snow-gate weather-snow-snow-kiosk weather-snow-snow-falls
+              weather-snow-snow-stopped weather-volcanic_ash-volcano weather-volcanic_ash-heat-transformer weather-volcanic_ash-volcano-near
               weather-volcanic_ash-ground weather-volcanic_ash-ash-tops weather-volcanic_ash-ash-worker weather-volcanic_ash-ash-falls
-              weather-volcanic_ash-ash-stopped
+              weather-volcanic_ash-ash-stopped weather-volcanic_ash-mood-quiet-sleeve weather-snow-mood-cheerful-hands weather-snow-mood-cheerful-thumb
           # T-449: the phases of the thunderstorm and the van. T-398: the texts in full HD: seed 2 of the whole pool starts with C09, the longest briefing.
           - part: storm-texts
             runs: |

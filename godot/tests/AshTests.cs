@@ -98,6 +98,8 @@ public class AshTests
         Assert.That(game.WeatherAsked, Is.Empty, "nobody is there yet");
         Assert.That(game.Cases[AshPlan.FirstAsked(game)!.Value].Id, Is.EqualTo("C05"));
         Assert.That(AshPlan.FirstAsked(RunPlan.ForSeed(pool, 42, "v2.0", null).Game), Is.Null);
+        var snow = RunPlan.ForSeed(pool, 42, "v2.0", Selection.RunWeather(pool, 42, "snow")).Game; // T-459
+        Assert.That(AshPlan.FirstAsked(snow), Is.Not.Null);
     }
 
     /// <summary>Glow, column and fountain stay on the horizon: nothing bright of the eruption is ever near the player.</summary>
