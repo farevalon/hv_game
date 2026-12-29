@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### The active thunderstorm in the Godot game (T-449)
+
+- T-449: the thunderstorm interrupts the route. It starts as a dark bank on the horizon. After a finished station thunder is heard, the sky turns dark, wind and rain come, and the clouds
+  light up. The yellow line, the beacon, a "!" and all panels lead to a closed white van at the gate. After its question it is half an hour later: the sun returns over wet ground.
+  Lightning stays between the clouds and is so soft that it is no flash; "Reduce flashing" leaves one slow glow. The heat picture of the thermographic camera is hidden while it pours.
+- The report, the task panel and the pause screen say "After a thunderstorm" once it has passed.
+
+**Claude Code usage:** usage line follows.
+
 ### The thermographic camera shows the whole site in the Godot game (T-444)
 
 - T-444: with the camera in hand the viewfinder shows every component in its real outline and temperature: transformer, switchgear, conductors, insulators, cables, fence, people, fire and the land. Differences of

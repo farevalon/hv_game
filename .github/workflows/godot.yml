@@ -109,6 +109,12 @@ jobs:
         run: |
           uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --seed=8 --weather=heavy_rain --order=free --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-rain-free"
           uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --seed=7 --weather=snow --order=guided --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-snow"
+      # T-449: the thunderstorm interrupts the route: on foot to the van at the gate, its question, and on after it, in both orders.
+      - name: Play-through headless of a thunderstorm (guided and free choice)
+        run: |
+          for order in guided free; do
+            uv run python scripts/godot.py playthrough -- godot --headless --path godot -- --seed=6 --weather=thunderstorm --order=$order --playthrough="$GITHUB_WORKSPACE/godot/build/playthrough-storm-$order"
+          done
       - name: UI smoke headless (every panel, flash and sound; T-299, T-300)
         shell: bash # with pipefail: tee does not hide the exit code
         run: |
@@ -188,6 +194,19 @@ jobs:
           test -s godot/build/screenshots/eruption-volcano-near.png
           if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-weather.txt; then exit 1; fi
           uv run python scripts/godot.py exit-log --runs 7 godot/build/screenshots/log-weather.txt
+      # T-449: the phases of the thunderstorm and the van.
+      - name: Screenshots of the thunderstorm
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p godot/build/screenshots
+          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
+            -- --seed=42 --weather=thunderstorm --storm-views --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/storm.png" 2>&1 | tee godot/build/screenshots/log-storm.txt
+          for name in far near glow van van-front passed; do
+            test -s "godot/build/screenshots/storm-storm-$name.png"
+          done
+          if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-storm.txt; then exit 1; fi
+          uv run python scripts/godot.py exit-log godot/build/screenshots/log-storm.txt
       # T-398: the texts in full HD: seed 2 of the whole pool starts with C09, the longest briefing.
       - name: Screenshots of the texts at 1920 x 1080
         if: ${{ !cancelled() }}
@@ -303,6 +322,13 @@ jobs:
           uv run python scripts/godot.py playthrough --shots godot-playthrough/rain-free -- \
             godot-windows/HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- \
             --seed=8 --weather=heavy_rain --order=free --playthrough="$GITHUB_WORKSPACE/godot-playthrough/rain-free"
+      # T-449: the thunderstorm on the guided route (pictures 09 to 12 in the folder storm).
+      - name: Play-through of the exported player in a thunderstorm
+        shell: bash
+        run: |
+          uv run python scripts/godot.py playthrough --shots godot-playthrough/storm -- \
+            godot-windows/HvGame.console.exe --audio-driver Dummy --resolution 1280x720 -- \
+            --seed=6 --weather=thunderstorm --order=guided --playthrough="$GITHUB_WORKSPACE/godot-playthrough/storm"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

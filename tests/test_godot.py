@@ -285,6 +285,12 @@ def test_check_playthrough_reports_errors_no_movement_and_no_report(output, prob
     assert any(problem in p for p in godot_ci.check_playthrough(output)), godot_ci.check_playthrough(output)
 
 
+def test_check_playthrough_wants_the_van_in_a_thunderstorm():
+    storm = PLAY_OK + "[Play] conditions: weather thunderstorm, free choice\n"
+    assert any("van" in problem for problem in godot_ci.check_playthrough(storm))
+    assert godot_ci.check_playthrough(storm + "[Play] thunderstorm: waited in the closed van, key 3, Continue\n") == []
+
+
 def test_check_playthrough_reads_windows_line_ends():
     assert godot_ci.check_playthrough(PLAY_OK.replace("\n", "\r\n")) == []
 

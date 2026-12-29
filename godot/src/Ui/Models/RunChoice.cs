@@ -78,11 +78,8 @@ namespace HvGame.Ui
         /// <summary>The first sentences of <see cref="Advice"/> that fit in one line.</summary>
         public string ShortAdvice => First(ShortChars);
 
-        /// <summary>The most characters of the advice in the task panel: about four lines. The pause screen shows all of it.</summary>
-        public const int PanelChars = 150;
-
-        /// <summary>The heading and what fits of the advice in the task panel.</summary>
-        public string PanelText => $"{Heading}. {First(PanelChars)}";
+        /// <summary>The heading and the advice's first sentence for the task panel (the rules' <c>WeatherLine.Short</c>). The pause screen shows all of it.</summary>
+        public string PanelText => $"{Heading}. {TaskPanel.FirstSentence(Advice)}";
 
         /// <summary>The rules' texts begin with the weather's name, which the heading says already: "Haze: work only..." is "Work only...".</summary>
         private static string WithoutLabel(string label, string advice)
