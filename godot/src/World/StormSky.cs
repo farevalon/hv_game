@@ -37,6 +37,10 @@ namespace HvGame.World
             foreach (var material in new[] { sky._clouds, sky._bolt })
             {
                 material.SetShaderParameter("flash_colour", Materials.Displayed(0xdfe6ff));
+                if (material == sky._clouds)
+                {
+                    material.SetShaderParameter("most", (float)StormShow.CloudLight);
+                }
             }
             sky._screen = Draw("Clouds", new SphereMesh { Radius = 1, Height = 2, RadialSegments = 32, Rings = 16 }, sky._clouds);
             sky.AddChild(sky._screen);
@@ -153,6 +157,7 @@ namespace HvGame.World
         private const string CloudShader = """
             uniform sampler2D far_sky : source_color, filter_linear, repeat_enable;
             uniform sampler2D near_sky : source_color, filter_linear, repeat_enable;
+            uniform float most = 0.0;
             uniform float near = 0.0;
             uniform float day = 1.0;
             uniform vec3 towards = vec3(0.0, 0.26, -0.97);
@@ -168,9 +173,9 @@ namespace HvGame.World
                 vec3 own = mix(textureLod(far_sky, at, 0.0).rgb, textureLod(near_sky, at, 0.0).rgb, near) * day;
                 float close = max(dot(d, towards), 0.0);
                 float cloud = smoothstep(0.04, 0.16, d.y);
-                float shine = light * cloud * (0.16 + 0.5 * pow(close, 6.0) + 1.0 * pow(close, 40.0));
-                float fold = clamp(dot(own, vec3(0.2126, 0.7152, 0.0722)) * 9.0, 0.25, 1.6);
-                ALBEDO = own * (1.0 + 1.3 * shine) + flash_colour.rgb * 0.16 * shine * fold;
+                float shine = light * cloud * (0.12 + 0.33 * pow(close, 6.0) + 0.55 * pow(close, 40.0));
+                float fold = clamp(dot(own, vec3(0.2126, 0.7152, 0.0722)) * 9.0, 0.35, 1.0);
+                ALBEDO = own + vec3(0.87, 0.92, 1.0) * most * shine * fold; // at most `most`: StormShow.CloudLight
             }
             """;
 
