@@ -283,7 +283,7 @@ Two halves joined by one JSON file:
   what a tracking jump. Runtime tests of panels wait with `RuntimeWorld.Until` or `Frames`, not `PhysicsFrames`.
   UI and sound (T-299, T-300): pure C# (no Godot types, compiled into `godot/tests` by glob) in `src/Ui/Models/`
   (ports of Unity's `HudModel`/`PanelModels`/`RunScreenModels`/`ScadaView`/`FlashSchedule` without the slice, plus
-  `Palette` (the only colours: palette.js tokens, icons.js and flash.js colours, style classes → tokens;
+  `Palette` (the only colours: palette.js tokens, icons.js and flash.js colours, style classes → tokens, and the light gray panels' own colours, T-453: panels use `UiTheme.Ink`, things in the scene `UiTheme.Token`;
   `tests/test_godot_ui.py` compares them and rejects colour literals in `src/Ui`), `TaskPanelView`, `StartModel`
   (typed seed, release `v2.0`), `UserSettings` (v1's on/off keys and the view; scripted runs (`ScriptedRun`) and tests use a memory store, `ConfigFileStore` = user://settings.cfg),
   `Pictograms`, `ElectrocutionOverlay` (flash.js schedule and death fade on the rules' `DeathTime`), and `UiFlow`,
@@ -377,10 +377,17 @@ Two halves joined by one JSON file:
   `overheat`). `Main.cs` builds the world of `--seed=` (default 42) and `--release=` (default `v2.0`; empty = whole
   pool) and prints `[World] seed ...`, then runs the UI (`UiLayer/UiRoot` in `main.tscn`) over it: start screen
   first, a restart, new route or typed seed rebuilds the world (`Main.StartRun`); `--screenshot=<file.png>` starts
-  the run, saves the start view, `-station.png` and `-pause.png` (with `--sign-views` also the site's signs from close up) and quits (godot.yml's `godot-screenshots` artifact,
+  the run, saves the start view, `-station.png` and `-pause.png` (with `--sign-views` also the site's signs from close up) and quits (godot.yml's job `godot-pictures`: one line per run, artifacts `godot-screenshots-<part>`,
   Xvfb + Mesa). Aiming + E/X reach `Game.InteractWith`/`UseHeldTool`; E on the kiosk screen opens the SCADA view.
   `runtime_tests/MainRuntimeTests` load `main.tscn` (seed 42): Esc pauses the rules, I opens the inventory, a game
   over shows the report.
+- **Weather, order of the stations, heat picture (Godot 3.2.0; design `docs/weather.md`, twin for Unity and Unreal `docs/desktop-spec.md`)**: rules in the pool's `weather`, `Game.Weather.cs`, `Game.Order.cs`
+  (guided or free choice), `Game.Storm.cs` and their game.js twins; `storm.js`/`StormLight.cs` is the shared schedule of the lightning. `layout.shelter` is the van at the gate, `layout.canopy` the kiosk's
+  roof (no safe place). Start options `--weather=<id>`, `--order=guided|free`. A new weather changes which weather a seed draws (never its cases or emergency) and needs rows in `WeatherLook` and
+  `HeatWeather` (`HeatTable.cs`). Godot looks, never rules: `StormShow`, `Precipitation`, `WeatherGround`, `Volcano`/`VolcanoView` (quiet except in `volcanic_ash`), `AshPlan`/`AshFilm`/`DustMask`/`AshSounds`;
+  `--benchmark --off=heat|storm|ash` measures them. Anything that flashes waits for every other flash (at most 3 a second). `HeatView` draws the camera's picture on its own layer: every new camera goes through
+  `HeatView.Leave`, and no fault shows before the station's own reading does. `WeatherView.InTheVan` is the one text for the wait in the van. Warm-up quads must be tiny in mesh size and scale
+  (billboards ignore the scale). Colours in the ground and film shaders are calibrated in `SceneLightTests.InThePicture`.
 
 Invariants that span files:
 
@@ -542,5 +549,5 @@ this section for the project's specifics:
   (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work goes
   on `main` and must leave `/v1/play/` working. Version 2 (Unity WebGL slice) is tag `v2.0.0` (on `6d1d585`), with
   no GitHub Release, its build in `builds/v2.0.0/` served at `/v2/unity/` (web development stopped there); don't
-  move it either. Version 3.0.0 (Godot desktop) is tag `v3.0.0`, frozen 2026-12-28, no GitHub Release, its Windows build in `builds/v3.0.0/` (never change it); 3.0.1 (tag `v3.0.1`, `builds/v3.0.1/`, the same rule) holds corrections only: no new desktop features or changed looks in `godot/`; VR
+  move it either. Version 3.0.0 (Godot desktop) is tag `v3.0.0`, frozen 2026-12-28, no GitHub Release, its Windows build in `builds/v3.0.0/` (never change it); 3.0.1 (tag `v3.0.1`, `builds/v3.0.1/`, the same rule) holds corrections only. New desktop features (weather, volcano, heat picture, light panels) are 3.2.0, wished by the maintainer for all three desktop games, Godot first; VR
   (3.1.0, one app for Quest 2 and newer) goes on there and must leave the desktop game as it is. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).
