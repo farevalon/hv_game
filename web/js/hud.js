@@ -218,7 +218,7 @@ export class Hud {
     const pr = state.progress;
     g.fillStyle = pr.emergency ? PALETTE["zone-live"] : PALETTE["accent-current"];
     g.font = "bold 30px sans-serif";
-    // With Guide me on, number the header like the markers (the kiosk counts once inserted), so they never disagree.
+    // With Guide me on, number the header like the markers, so they never disagree.
     const gp = state.guide ? guideProgress(state.guide) : null;
     const [num, total] = gp && gp.number !== null ? [gp.number, gp.total] : [pr.number, pr.total];
     g.fillText(pr.emergency ? "⚠ EMERGENCY" : `Station ${num} of ${total}`, 28, 50);

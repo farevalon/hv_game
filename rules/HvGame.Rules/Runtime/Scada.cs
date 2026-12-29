@@ -78,7 +78,7 @@ namespace HvGame.Rules
                 return null;
             }
             var result = game.Results[index];
-            var started = game.CaseIndex >= index && !(game.Finished && game.CaseIndex < index);
+            var started = game.Reached(index);
             var outage = result.Events.Any(e => e.Kind == "outage");
             return new EmergencyState
             {
@@ -142,7 +142,8 @@ namespace HvGame.Rules
 
             // Work bay: the current regular case, on the busbar of its voltage.
             ScadaDevice? bay = null;
-            var current = game.Finished || game.CaseIndex >= game.Cases.Count ? null : game.Cases[game.CaseIndex];
+            // Free order: no bay while the player chooses a station.
+            var current = game.Finished || !game.Started || game.CaseIndex >= game.Cases.Count ? null : game.Cases[game.CaseIndex];
             if (current != null && !game.IsEmergencyAt(game.CaseIndex) && BayBus.TryGetValue(current.Voltage, out var bus))
             {
                 var done = DoneTargets(game, game.CaseIndex);

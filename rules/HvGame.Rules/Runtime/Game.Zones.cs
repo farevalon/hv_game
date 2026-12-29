@@ -35,7 +35,7 @@ namespace HvGame.Rules
             {
                 return station.Approach.Copy();
             }
-            var i = CaseIndex - 1;
+            var i = FreeOrder ? _played.Count > 0 ? _played[_played.Count - 1] : -1 : CaseIndex - 1;
             return i >= 0 && i < Stations.Count ? Stations[i].Approach.Copy() : Start.Copy();
         }
 
@@ -108,7 +108,7 @@ namespace HvGame.Rules
         /// </summary>
         public LivePart? LiveVictim(Hit? hit, double x, double z, double reach = TouchReachM)
         {
-            if (hit?.Target == null || hit.Station != CaseIndex || Deenergised.Contains(CaseIndex))
+            if (!Started || hit?.Target == null || hit.Station != CaseIndex || Deenergised.Contains(CaseIndex))
             {
                 return null;
             }
@@ -165,7 +165,7 @@ namespace HvGame.Rules
             {
                 return new UpdateResult(nearest, worst.Verdict);
             }
-            if (AtStation(x, z))
+            if (Started && AtStation(x, z))
             {
                 Arrived = true;
             }

@@ -85,7 +85,8 @@ namespace HvGame.Game
         /// <paramref name="scene"/> is given, else with version 2's templates.
         /// </summary>
         /// <exception cref="ArgumentException">More cases than the layout has slots, or a scene of another pool.</exception>
-        public static RunPlan For(Pool pool, IReadOnlyList<Case> cases, Emergency? emergency, long seed, SceneFile? scene = null)
+        public static RunPlan For(Pool pool, IReadOnlyList<Case> cases, Emergency? emergency, long seed, SceneFile? scene = null,
+            Weather? weather = null, bool freeOrder = false)
         {
             if (pool == null)
             {
@@ -102,7 +103,7 @@ namespace HvGame.Game
             }
             if (scene != null)
             {
-                var run = SceneRun.For(scene, pool, cases, emergency, seed);
+                var run = SceneRun.For(scene, pool, cases, emergency, seed, weather, freeOrder);
                 var approach = cases.Count > 0 ? StationScene.For(scene, cases[0], layout.Slots[0]).Slot.Approach : null;
                 return new RunPlan(null, run, layout, Array.Empty<StationPlan?>(), null, run.Game, Array.Empty<StationPlan?>(),
                     SpawnPose.At(layout.Start.X, layout.Start.Z, approach != null ? (approach.A, approach.B) : ((double X, double Z)?)null),
@@ -116,7 +117,7 @@ namespace HvGame.Game
             var start = new FloorPoint(layout.Start.X, layout.Start.Z);
             var data = casePlans.Select((plan, i) => DataOf(plan, slots[i])).ToList();
             var game = new RulesGame(pool, cases, data, seed, start, site.BackgroundLive(), emergency,
-                emergency != null ? DataOf(kiosk, layout.EmergencySlot) : null);
+                emergency != null ? DataOf(kiosk, layout.EmergencySlot) : null, weather, freeOrder);
             var route = new List<StationPlan?>(casePlans);
             if (emergency != null)
             {

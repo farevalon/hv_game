@@ -262,12 +262,13 @@ namespace HvGame.Rules
         public static readonly GameAction None = new GameAction("none", "");
 
         /// <summary>Create an action.</summary>
-        public GameAction(string kind, string prompt, InteractStep? step = null, LivePart? part = null)
+        public GameAction(string kind, string prompt, InteractStep? step = null, LivePart? part = null, int? station = null)
         {
             Kind = kind;
             Prompt = prompt;
             Step = step;
             Part = part;
+            Station = station;
         }
 
         /// <summary>game.js's kind, e.g. <c>step</c>, <c>later</c>, <c>inspect</c>, <c>use</c>.</summary>
@@ -281,6 +282,9 @@ namespace HvGame.Rules
 
         /// <summary>The casualty's live part (C10), or null.</summary>
         public LivePart? Part { get; }
+
+        /// <summary>Route index of the station that E starts (<c>start</c>, free order), or null.</summary>
+        public int? Station { get; }
 
         /// <inheritdoc/>
         public override string ToString() => $"{Kind}: {Prompt}";

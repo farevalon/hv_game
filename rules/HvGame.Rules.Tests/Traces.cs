@@ -40,6 +40,13 @@ namespace HvGame.Rules.Tests
         /// <summary>The release the run plays, or null for the full pool (version 3, T-298).</summary>
         public string? Release => Json.Value<string?>("release");
 
+        /// <summary>The run's weather (T-433), or null: a run of a version that shows none.</summary>
+        public Weather? Weather(Pool pool) =>
+            Json.Value<string?>("weather") is { } id ? Selection.RunWeather(pool, Seed, id) : null;
+
+        /// <summary>The player chooses the order of the stations (T-438).</summary>
+        public bool FreeOrder => Json.Value<bool?>("freeOrder") ?? false;
+
         /// <summary>Route index of the emergency.</summary>
         public int EmergencyIndex => Json.Value<int>("emergencyIndex");
 
@@ -74,7 +81,7 @@ namespace HvGame.Rules.Tests
             stations.RemoveAt(EmergencyIndex);
             return new Game(
                 pool, cases, stations, Seed, Json["start"]!.ToObject<FloorPoint>()!,
-                Json["background"]!.ToObject<List<LivePart>>(), emergency, emergencyStation);
+                Json["background"]!.ToObject<List<LivePart>>(), emergency, emergencyStation, Weather(pool), FreeOrder);
         }
     }
 
@@ -190,7 +197,21 @@ namespace HvGame.Rules.Tests
         }
 
         /// <summary>The state the trace records after each input.</summary>
-        public static JObject State(Game game) => new JObject
+        public static JObject State(Game game)
+        {
+            var state = Common(game);
+            if (game.Weather != null)
+            {
+                state["weatherStopped"] = game.WeatherStopped;
+            }
+            if (game.FreeOrder)
+            {
+                state["started"] = game.Started;
+            }
+            return state;
+        }
+
+        private static JObject Common(Game game) => new JObject
         {
             ["caseIndex"] = game.CaseIndex,
             ["stepIndex"] = game.StepIndex,

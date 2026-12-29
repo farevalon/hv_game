@@ -25,7 +25,8 @@ namespace HvGame.Rules
 
         /// <summary>
         /// Status of route entry <paramref name="i"/>: "done", "outage" (emergency time-out), "missed" (ended without
-        /// being completed: game over or time-up), "current" or "todo".
+        /// being completed: game over or time-up), "current", "next" (free order: only suggested, the player has not
+        /// started a station) or "todo".
         /// </summary>
         public static string EntryStatus(Game game, int i)
         {
@@ -38,53 +39,54 @@ namespace HvGame.Rules
             {
                 return "outage";
             }
-            if (game.Finished || i < game.CaseIndex)
+            if (game.Finished || game.Passed(i))
             {
                 return "missed";
             }
-            return i == game.CaseIndex ? "current" : "todo";
+            return i != game.CaseIndex ? "todo" : game.Started ? "current" : "next";
         }
 
         private static string GuideState(string status) => status switch
         {
             "done" => "done",
             "current" => "current",
+            "next" => "current",
             "todo" => "todo",
             _ => "missed", // outage, missed
         };
 
         /// <summary>
-        /// "Guide me" labels, one per route entry in route order (taskpanel.js <c>guideLabels</c>). The emergency kiosk
-        /// is "hidden" (no number, no text) until the emergency is inserted into the route; from then on it is
-        /// numbered where it stands and the later stations shift by one. Display only.
+        /// "Guide me" labels, one per route entry in route order (taskpanel.js <c>guideLabels</c>). The numbers are
+        /// <see cref="Game.StationNumber"/>'s, as in the task panel and the messages. The emergency kiosk never has one: it
+        /// is "hidden" (no text) until its alarm, then it shows "!". In free order the suggested station is "current".
+        /// Display only.
         /// </summary>
         public static List<GuideLabel> GuideLabels(Game game)
         {
-            var number = 0;
             var labels = new List<GuideLabel>();
             for (var i = 0; i < game.Cases.Count; i++)
             {
-                var inserted = !game.IsEmergencyAt(i) || game.CaseIndex >= i;
-                if (!inserted)
+                var emergency = game.IsEmergencyAt(i);
+                if (emergency && !game.Reached(i))
                 {
                     labels.Add(new GuideLabel(i, null, "hidden", ""));
                     continue;
                 }
-                number += 1;
                 var state = GuideState(EntryStatus(game, i));
-                var text = state == "done" ? "✓" : state == "missed" ? "✗" : number.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                labels.Add(new GuideLabel(i, number, state, text));
+                var mark = state == "done" ? "✓" : state == "missed" ? "✗" : null;
+                var number = emergency ? (int?)null : game.StationNumber(i);
+                labels.Add(new GuideLabel(i, number, state, mark ?? number?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "!"));
             }
             return labels;
         }
 
         /// <summary>
-        /// The legend header's "Station n of total" in Guide-me numbering (taskpanel.js <c>guideProgress</c>);
-        /// the number is null when no entry is current (finished run).
+        /// The legend header's "Station n of total" as the markers count (taskpanel.js <c>guideProgress</c>): without the
+        /// emergency kiosk; the number is null when no station is current (emergency, finished run).
         /// </summary>
         public static GuideProgress Progress(IReadOnlyList<GuideLabel> labels) => new GuideProgress(
             labels.FirstOrDefault(l => l.State == "current")?.Number,
-            labels.Count(l => l.State != "hidden"));
+            labels.Count(l => l.Number != null));
 
         /// <summary>
         /// Everything the task panel shows (taskpanel.js <c>taskPanelModel</c>), from <paramref name="game"/> and,
@@ -104,7 +106,7 @@ namespace HvGame.Rules
                 var kase = game.Cases[i];
                 var emergency = game.IsEmergencyAt(i);
                 var status = EntryStatus(game, i);
-                var revealed = !emergency || i <= game.CaseIndex;
+                var revealed = !emergency || game.Reached(i);
                 if (!emergency)
                 {
                     number += 1;
@@ -122,7 +124,7 @@ namespace HvGame.Rules
 
             CurrentCase? current = null;
             var now = game.Kase;
-            if (now != null)
+            if (now != null && game.Started)
             {
                 var step = game.Step;
                 IEnumerable<string> wanted = step switch
@@ -152,7 +154,24 @@ namespace HvGame.Rules
             return new TaskPanelModel(
                 game.Lives, Game.MaxLives, game.Score, game.RouteTime, game.RouteTimeTotal,
                 game.InEmergency ? game.EmergencyTime : (double?)null, game.InEmergency ? game.EmergencyTimeTotal : (double?)null,
-                game.Finished, route, current);
+                game.Finished, route, current,
+                game.Weather is { } weather
+                    ? new WeatherLine(weather.Id, weather.Label, game.WeatherAdvice, game.WeatherStopped)
+                    : null,
+                game.FreeOrder ? FreeModel(game) : null);
+        }
+
+        private static FreeChoice FreeModel(Game game)
+        {
+            var over = game.Kase == null;
+            var at = !over && game.Started && !game.InEmergency ? game.StationNumber(game.CaseIndex) : (int?)null;
+            var locked = !over && game.StationLocked;
+            var text = over ? ""
+                : !game.Started ? "Choose a station: go there, aim at it and press E."
+                : game.InEmergency ? "First the emergency, then choose the next station."
+                : locked ? $"Station {at} is the current one: finish it first."
+                : $"Station {at} is the current one. You can still start another one.";
+            return new FreeChoice(game.Started, locked, at, game.OpenStations.Select(game.StationNumber).ToList(), text);
         }
     }
 
@@ -200,7 +219,8 @@ namespace HvGame.Rules
     public sealed class TaskPanelModel
     {
         internal TaskPanelModel(int lives, int maxLives, int score, double routeSeconds, double routeTotal,
-            double? emergencySeconds, double? emergencyTotal, bool finished, IReadOnlyList<RouteEntry> route, CurrentCase? current)
+            double? emergencySeconds, double? emergencyTotal, bool finished, IReadOnlyList<RouteEntry> route, CurrentCase? current,
+            WeatherLine? weather, FreeChoice? free)
         {
             Lives = lives;
             MaxLives = maxLives;
@@ -212,6 +232,8 @@ namespace HvGame.Rules
             Finished = finished;
             Route = route;
             Current = current;
+            Weather = weather;
+            Free = free;
         }
 
         /// <summary>Lives left.</summary>
@@ -241,8 +263,66 @@ namespace HvGame.Rules
         /// <summary>The route entries in route order.</summary>
         public IReadOnlyList<RouteEntry> Route { get; }
 
-        /// <summary>The current case, or null when finished.</summary>
+        /// <summary>The current case, or null when finished or (free order) while the player chooses.</summary>
         public CurrentCase? Current { get; }
+
+        /// <summary>The run's weather with its advice for here and now, or null in a run without one.</summary>
+        public WeatherLine? Weather { get; }
+
+        /// <summary>The choice of the station, or null in a run with a fixed order.</summary>
+        public FreeChoice? Free { get; }
+    }
+
+    /// <summary>The choice of the station in a run in free order.</summary>
+    public sealed class FreeChoice
+    {
+        internal FreeChoice(bool started, bool locked, int? number, IReadOnlyList<int> open, string text)
+        {
+            Started = started;
+            Locked = locked;
+            Number = number;
+            Open = open;
+            Text = text;
+        }
+
+        /// <summary>False while the player chooses.</summary>
+        public bool Started { get; }
+
+        /// <summary>The current station (or emergency) must be finished first.</summary>
+        public bool Locked { get; }
+
+        /// <summary>Number of the current station, null while choosing or at the emergency.</summary>
+        public int? Number { get; }
+
+        /// <summary>Numbers of the stations that are not finished.</summary>
+        public IReadOnlyList<int> Open { get; }
+
+        /// <summary>One line for the panel.</summary>
+        public string Text { get; }
+    }
+
+    /// <summary>The weather in the task panel.</summary>
+    public sealed class WeatherLine
+    {
+        internal WeatherLine(string id, string label, string advice, bool stopped)
+        {
+            Id = id;
+            Label = label;
+            Advice = advice;
+            Stopped = stopped;
+        }
+
+        /// <summary>Weather id.</summary>
+        public string Id { get; }
+
+        /// <summary>Label.</summary>
+        public string Label { get; }
+
+        /// <summary>One line of advice.</summary>
+        public string Advice { get; }
+
+        /// <summary>The rain or snow has stopped at this station.</summary>
+        public bool Stopped { get; }
     }
 
     /// <summary>A route entry of the task panel.</summary>
@@ -278,7 +358,7 @@ namespace HvGame.Rules
         /// <summary>The emergency entry.</summary>
         public bool Emergency { get; }
 
-        /// <summary>"done", "outage", "missed", "current" or "todo".</summary>
+        /// <summary>"done", "outage", "missed", "current", "next" (free order) or "todo".</summary>
         public string Status { get; }
 
         /// <summary>Points if done, else 0.</summary>

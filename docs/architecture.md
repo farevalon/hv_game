@@ -298,6 +298,34 @@ flowchart LR
   → `timeUp`, the run ends. The report carries `timeUp`, `outages` and `routeTimeLeft`; passing also requires no
   time-out.
 
+## Weather and order of the stations
+
+Two options of the rules (`Game` in game.js and C#). Both are off unless a version passes them; the browser versions do not.
+
+**Weather** (`weather`, T-433): see [Weather](weather.md).
+
+**Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
+
+- E at any open station makes it the current one: the station of the aimed object, or the nearest one if nothing is aimed at. The
+  player must be within its 5 m. `actionFor` gives the action `start`, the event is `stationStarted` with the route index.
+- Before that no station is started: `started` is false, `step` is null, and `caseIndex` is only the suggestion (the first open station).
+  The route clock runs. Something charged before the choice, such as an unsuitable tool, counts at the suggested station.
+- Until the first step is done the player may still start another station. After that the station is locked until it is finished, because
+  nobody leaves an installation half isolated. E elsewhere then names the current station; before that it says to go closer and start the other one.
+- E on a bare live part of a station that is not started starts the station; it is no touch. This is the same exception as in the fixed order, where E
+  at a station that begins with a question opens the question. Bumping into the part or coming too close still electrocutes. Only the
+  casualty of C10 in contact can never be used to start: grabbing them is a touch.
+- The emergency comes after two finished stations, whichever they are, and must be done first.
+- `cases`, station numbers and effect indices keep the order of the draw. `played` is the order played, and the report lists the stations in it.
+- The task panel model has `free` (`started`, `locked`, `number`, `open`, `text`), its `current` is null while the player chooses, and a
+  suggested station has the status `next`. "Guide me" marks the suggestion, so a guided route is only a matter of display.
+- A weather question belongs to the station that is started, not to a position in the route.
+
+In the fixed order E at a later station also names the current one.
+
+**Station numbers** (T-440) are the same everywhere and in both orders: `Game.stationNumber`, the place among the stations of the draw. The
+emergency has none; its line and its "Guide me" marker show `!`.
+
 ## Unity game (`unity/`, version 2)
 
 Version 2 is a Unity 6 (6000.7.1f1, URP, WebGL) project that keeps **no game rules** of its own. It reads the

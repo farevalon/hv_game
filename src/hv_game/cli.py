@@ -1,4 +1,5 @@
-"""Command line: ``hv-game validate | export [--unity | --godot] [--check] | cases --seed N [--release NAME]``."""
+"""Command line: ``hv-game validate | export [--unity | --godot] [--check] | cases --seed N``
+(options of ``cases``: ``--release NAME``, ``--weather [ID]``)."""
 
 from __future__ import annotations
 
@@ -6,7 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from hv_game.cases.generator import select_run
+from hv_game.cases.generator import run_weather, select_run
 from hv_game.cases.loader import (
     EXPORT_PATH,
     GODOT_EXPORT_PATH,
@@ -47,6 +48,13 @@ def build_parser() -> argparse.ArgumentParser:
     cases = sub.add_parser("cases", help="list the cases a seed selects")
     cases.add_argument("--seed", type=int, required=True, help="run seed (shown in the game's HUD)")
     cases.add_argument("--release", help="draw from a release subset of the pool (e.g. v2.0; default: whole pool)")
+    cases.add_argument(
+        "--weather",
+        nargs="?",
+        const="",
+        metavar="ID",
+        help="also show the weather of the run: the one the seed draws, or the chosen ID (versions with weather only)",
+    )
     return parser
 
 
@@ -92,12 +100,17 @@ def main(argv: list[str] | None = None) -> int:
     else:
         try:
             cases, emergency = select_run(pool, args.seed, args.release)
+            weather = None if args.weather is None else run_weather(pool, args.seed, args.weather or None)
         except ValueError as error:
             print(error, file=sys.stderr)
             return 1
         for number, case in enumerate(cases, start=1):
             print(f"{number}. {case.id} [{pool.voltages[case.voltage].label}] {case.title}")
         print(f"Emergency: {emergency.id} [{pool.voltages[emergency.voltage].label}] {emergency.title}")
+        if weather:
+            asked = {i for question in weather.questions for i in question.cases}
+            places = [case.id for case in cases if case.id in asked][: weather.questions_per_run]
+            print(f"Weather: {weather.id}, {weather.label} (question at: {', '.join(places) or 'no station'})")
     return 0
 
 

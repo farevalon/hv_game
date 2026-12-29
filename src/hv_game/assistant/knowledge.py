@@ -19,6 +19,8 @@ What the agent can and cannot see of a case:
   guarantee is "no excerpt that names the current case", not "nothing related to it".
 - Some stations share their answers (``SHARED_ANSWERS``: the cabinet fires C11 and E04, the thermography cases C06
   and C12). Playing one of them withholds the chunks and pool values of the whole group (``withheld_with``).
+- A weather question (``pool.weather``) is answered by the weather sections, so their headings name every case that asks
+  one (tested against each question's ``sources``); its texts are in no pool value.
 """
 
 from __future__ import annotations

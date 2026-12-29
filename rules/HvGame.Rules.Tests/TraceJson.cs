@@ -59,7 +59,7 @@ namespace HvGame.Rules.Tests
                         ["recommendation"] = c.Recommendation, ["common_mistake"] = c.CommonMistake,
                     };
                 case Report report:
-                    return new JObject
+                    var reportJson = new JObject
                     {
                         ["seed"] = report.Seed, ["score"] = report.Score, ["max"] = report.Max, ["percent"] = report.Percent,
                         ["passPercent"] = report.PassPercent, ["passed"] = report.Passed, ["lives"] = report.Lives,
@@ -68,6 +68,11 @@ namespace HvGame.Rules.Tests
                         ["routeTimeLeft"] = report.RouteTimeLeft, ["completed"] = report.Completed,
                         ["cases"] = new JArray(report.Cases.Select(Ser)),
                     };
+                    if (report.Weather != null)
+                    {
+                        reportJson["weather"] = report.Weather;
+                    }
+                    return reportJson;
                 case ElectrocutionInfo info:
                     return new JObject
                     {
@@ -104,13 +109,22 @@ namespace HvGame.Rules.Tests
                     return new JObject { ["x"] = p.X, ["z"] = p.Z };
                 // ---- view models (T-191): taskpanel.js, scada.js, thermal.js shapes ----
                 case TaskPanelModel m:
-                    return new JObject
+                    var panel = new JObject
                     {
                         ["lives"] = m.Lives, ["maxLives"] = m.MaxLives, ["score"] = m.Score, ["routeSeconds"] = m.RouteSeconds,
                         ["routeTotal"] = m.RouteTotal, ["emergencySeconds"] = m.EmergencySeconds,
                         ["emergencyTotal"] = m.EmergencyTotal, ["finished"] = m.Finished,
                         ["route"] = new JArray(m.Route.Select(Ser)), ["current"] = Ser(m.Current),
                     };
+                    if (m.Weather is { } w)
+                    {
+                        panel["weather"] = new JObject { ["id"] = w.Id, ["label"] = w.Label, ["advice"] = w.Advice, ["stopped"] = w.Stopped };
+                    }
+                    if (m.Free is { } f)
+                    {
+                        panel["free"] = new JObject { ["started"] = f.Started, ["locked"] = f.Locked, ["number"] = f.Number, ["open"] = new JArray(f.Open), ["text"] = f.Text };
+                    }
+                    return panel;
                 case RouteEntry r:
                     return new JObject
                     {

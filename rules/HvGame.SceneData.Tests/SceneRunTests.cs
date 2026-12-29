@@ -17,8 +17,9 @@ namespace HvGame.SceneData.Tests
     /// </summary>
     public class SceneRunTests
     {
-        private static RunPlan PlanOf(IReadOnlyList<Case> cases, Emergency? emergency, long seed = 1) =>
-            RunPlan.For(GamePool, cases, emergency, seed, Scene);
+        private static RunPlan PlanOf(IReadOnlyList<Case> cases, Emergency? emergency, long seed = 1, Weather? weather = null,
+            bool freeOrder = false) =>
+            RunPlan.For(GamePool, cases, emergency, seed, Scene, weather, freeOrder);
 
         private static IEnumerable<string> Traces() => Trace.Names();
 
@@ -61,7 +62,7 @@ namespace HvGame.SceneData.Tests
         {
             var trace = Trace.Load(name);
             var (cases, emergency) = Selection.SelectRun(GamePool, trace.Seed, trace.Release);
-            var plan = PlanOf(cases, emergency, trace.Seed);
+            var plan = PlanOf(cases, emergency, trace.Seed, trace.Weather(GamePool), trace.FreeOrder);
             plan.Game.Emitted += e =>
             {
                 if (e.Name == "effect")

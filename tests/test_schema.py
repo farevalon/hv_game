@@ -310,3 +310,53 @@ def test_invalid_pass_mark_is_rejected(raw_pool, write_pool, value):
 def test_pass_mark_bounds_are_inclusive(raw_pool, write_pool, value):
     raw_pool["pass_percent"] = value
     assert load_pool(write_pool(raw_pool)).pass_percent == value
+
+
+WEATHER_CASES = {  # docs/weather.md, "What would teach something wrong": the stations marked wrong, and PPE in the heat
+    "heavy_rain": ["C02", "C03", "C05", "C07", "C08", "C09", "C12"],
+    "snow": ["C02", "C03", "C05", "C07", "C08", "C09"],
+    "extreme_heat": ["C02", "C04", "C05", "C07", "C09"],
+}
+
+
+def test_weather_asks_where_the_work_must_wait(pool):
+    asked = {w.id: sorted(i for q in w.questions for i in q.cases) for w in pool.weather if w.questions}
+    assert asked == WEATHER_CASES
+    by_id = {w.id: w for w in pool.weather}
+    assert list(by_id) == ["normal", "haze", "heavy_rain", "thunderstorm", "extreme_heat", "snow"]
+    assert {w.id for w in pool.weather if w.stop_text} == {"heavy_rain", "snow"}
+    assert {w.id for w in pool.weather if w.wet} == {"heavy_rain", "thunderstorm", "snow"}
+    assert {w.id: w.questions_per_run for w in pool.weather if w.questions_per_run} == {"extreme_heat": 1}
+    # Step 1: the storm is over; its advice names the 30 minutes of ASR A5.1 Table 4.
+    assert "has passed" in by_id["thunderstorm"].advice and "30 minutes after" in by_id["thunderstorm"].advice
+
+
+def test_pool_without_weather_is_valid(raw_pool, write_pool):
+    del raw_pool["weather"]
+    assert load_pool(write_pool(raw_pool)).weather == []
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda w: w[1].update(id="normal"), "duplicate weather ids"),
+        (lambda w: w[0].update(weight=0), "greater than or equal to 1"),
+        (lambda w: w[0].update(weight=1.5), "integer"),
+        (lambda w: w[0].update(wind=3), "Extra inputs"),
+        (lambda w: w[2]["questions"][0]["cases"].append("C99"), "unknown case ids C99"),
+        (lambda w: w[2]["questions"][0]["cases"].append("E01"), "unknown case ids E01"),
+        (lambda w: w[2]["questions"][0]["cases"].append("C03"), "duplicate weather heavy_rain question case ids: C03"),
+        (lambda w: w[2]["questions"][0]["step"].update(answer=3), "not an option index"),
+        (lambda w: w[2]["questions"][0]["step"].update(id="c02-load"), "already has the step ids c02-load"),
+        (lambda w: w[2]["questions"][0]["step"].update(id="snow-ladder"), "duplicate weather question"),
+        (lambda w: w[5]["cases"].update(E01={"advice": "x"}), "unknown case ids E01"),
+        (lambda w: w[5]["cases"]["C12"]["steps"].update({"c12-x": {"question": "?"}}), "has no step 'c12-x'"),
+        (lambda w: w[5]["cases"]["C12"]["steps"]["c12-class"].update(done_text="x"), "c12-class has no done_text"),
+        (lambda w: w[5]["cases"]["C12"]["steps"].update({"c12-class": {}}), "give question, done_text or explanation"),
+        (lambda w: w[5]["cases"]["C12"]["steps"]["c12-scan"].update(explanation="x"), "c12-scan has no explanation"),
+    ],
+)
+def test_invalid_weather_is_rejected(raw_pool, write_pool, mutate, message):
+    mutate(raw_pool["weather"])
+    with pytest.raises(ValueError, match=message):
+        load_pool(write_pool(raw_pool))

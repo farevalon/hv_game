@@ -18,6 +18,7 @@ namespace HvGame.Rules
             return new Report
             {
                 Seed = Seed,
+                Weather = Weather?.Id,
                 Score = Score,
                 Max = max,
                 Percent = percent,
@@ -32,7 +33,7 @@ namespace HvGame.Rules
                 Burns = Results.Sum(r => r.Events.Count(e => e.Kind == "burned")),
                 RouteTimeLeft = JsRound(RouteTime),
                 Completed = completed,
-                Cases = Cases.Select((kase, i) => new ReportCase(Results[i], kase.Recommendation, kase.CommonMistake)).ToList(),
+                Cases = ReportOrder().Select(i => new ReportCase(Results[i], Cases[i].Recommendation, Cases[i].CommonMistake)).ToList(),
             };
         }
 
@@ -46,6 +47,10 @@ namespace HvGame.Rules
             if (Finished)
             {
                 return "Route complete.";
+            }
+            if (!Started)
+            {
+                return $"Choose a station: go there, aim at it and press E. Still open: {string.Join(", ", OpenStations.Select(StationNumber))}.";
             }
             var step = Step;
             if (step == null)
@@ -68,7 +73,8 @@ namespace HvGame.Rules
             {
                 return InEmergency
                     ? "EMERGENCY: go to the control kiosk (blue beacon)."
-                    : $"Follow the yellow line to station {Progress.Number}.";
+                    : FreeOrder ? $"Go back to station {Progress.Number}: {Kase!.Title}."
+                        : $"Follow the yellow line to station {Progress.Number}.";
             }
             if (step is EquipStep equip)
             {
@@ -101,6 +107,9 @@ namespace HvGame.Rules
     {
         /// <summary>The run's seed.</summary>
         public long Seed { get; set; }
+
+        /// <summary>Id of the run's weather, or null in a run without one.</summary>
+        public string? Weather { get; set; }
 
         /// <summary>Points of the completed stations.</summary>
         public int Score { get; set; }
@@ -145,7 +154,8 @@ namespace HvGame.Rules
         /// <summary>Completed stations.</summary>
         public int Completed { get; set; }
 
-        /// <summary>One entry per route station: its result with the case's recommendation and common mistake.</summary>
+        /// <summary>One entry per route station: its result with the case's recommendation and common mistake,
+        /// in the order played (free order: then those that were not finished).</summary>
         public IReadOnlyList<ReportCase> Cases { get; set; } = Array.Empty<ReportCase>();
     }
 

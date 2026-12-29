@@ -329,5 +329,331 @@
   "V2.0",
   "toString",
   "__proto__"
+ ],
+ "weather_salt": 2654435769,
+ "select_weather": [
+  {
+   "weights": [
+    1
+   ],
+   "seed": 42,
+   "index": 0
+  },
+  {
+   "weights": [
+    1
+   ],
+   "seed": 1,
+   "index": 0
+  },
+  {
+   "weights": [
+    1
+   ],
+   "seed": 123,
+   "index": 0
+  },
+  {
+   "weights": [
+    1
+   ],
+   "seed": 0,
+   "index": 0
+  },
+  {
+   "weights": [
+    1
+   ],
+   "seed": 4294967295,
+   "index": 0
+  },
+  {
+   "weights": [
+    1,
+    1
+   ],
+   "seed": 42,
+   "index": 0
+  },
+  {
+   "weights": [
+    1,
+    1
+   ],
+   "seed": 1,
+   "index": 0
+  },
+  {
+   "weights": [
+    1,
+    1
+   ],
+   "seed": 123,
+   "index": 0
+  },
+  {
+   "weights": [
+    1,
+    1
+   ],
+   "seed": 0,
+   "index": 0
+  },
+  {
+   "weights": [
+    1,
+    1
+   ],
+   "seed": 4294967295,
+   "index": 1
+  },
+  {
+   "weights": [
+    3,
+    1,
+    2
+   ],
+   "seed": 42,
+   "index": 0
+  },
+  {
+   "weights": [
+    3,
+    1,
+    2
+   ],
+   "seed": 1,
+   "index": 0
+  },
+  {
+   "weights": [
+    3,
+    1,
+    2
+   ],
+   "seed": 123,
+   "index": 0
+  },
+  {
+   "weights": [
+    3,
+    1,
+    2
+   ],
+   "seed": 0,
+   "index": 0
+  },
+  {
+   "weights": [
+    3,
+    1,
+    2
+   ],
+   "seed": 4294967295,
+   "index": 2
+  },
+  {
+   "weights": [
+    1,
+    5,
+    1,
+    9
+   ],
+   "seed": 42,
+   "index": 3
+  },
+  {
+   "weights": [
+    1,
+    5,
+    1,
+    9
+   ],
+   "seed": 1,
+   "index": 1
+  },
+  {
+   "weights": [
+    1,
+    5,
+    1,
+    9
+   ],
+   "seed": 123,
+   "index": 3
+  },
+  {
+   "weights": [
+    1,
+    5,
+    1,
+    9
+   ],
+   "seed": 0,
+   "index": 1
+  },
+  {
+   "weights": [
+    1,
+    5,
+    1,
+    9
+   ],
+   "seed": 4294967295,
+   "index": 3
+  }
+ ],
+ "weather_weights": {
+  "normal": 4,
+  "haze": 2,
+  "heavy_rain": 1,
+  "thunderstorm": 1,
+  "extreme_heat": 2,
+  "snow": 1
+ },
+ "weathers": [
+  {
+   "seed": 1,
+   "weather": "normal"
+  },
+  {
+   "seed": 2,
+   "weather": "haze"
+  },
+  {
+   "seed": 3,
+   "weather": "extreme_heat"
+  },
+  {
+   "seed": 4,
+   "weather": "normal"
+  },
+  {
+   "seed": 5,
+   "weather": "normal"
+  },
+  {
+   "seed": 6,
+   "weather": "thunderstorm"
+  },
+  {
+   "seed": 7,
+   "weather": "snow"
+  },
+  {
+   "seed": 8,
+   "weather": "heavy_rain"
+  },
+  {
+   "seed": 9,
+   "weather": "haze"
+  },
+  {
+   "seed": 10,
+   "weather": "extreme_heat"
+  },
+  {
+   "seed": 11,
+   "weather": "normal"
+  },
+  {
+   "seed": 12,
+   "weather": "extreme_heat"
+  },
+  {
+   "seed": 13,
+   "weather": "haze"
+  },
+  {
+   "seed": 14,
+   "weather": "normal"
+  },
+  {
+   "seed": 15,
+   "weather": "thunderstorm"
+  },
+  {
+   "seed": 16,
+   "weather": "extreme_heat"
+  },
+  {
+   "seed": 17,
+   "weather": "normal"
+  },
+  {
+   "seed": 18,
+   "weather": "normal"
+  },
+  {
+   "seed": 19,
+   "weather": "normal"
+  },
+  {
+   "seed": 20,
+   "weather": "haze"
+  },
+  {
+   "seed": 21,
+   "weather": "normal"
+  },
+  {
+   "seed": 22,
+   "weather": "extreme_heat"
+  },
+  {
+   "seed": 23,
+   "weather": "extreme_heat"
+  },
+  {
+   "seed": 24,
+   "weather": "extreme_heat"
+  },
+  {
+   "seed": 25,
+   "weather": "heavy_rain"
+  },
+  {
+   "seed": 26,
+   "weather": "extreme_heat"
+  },
+  {
+   "seed": 27,
+   "weather": "haze"
+  },
+  {
+   "seed": 28,
+   "weather": "haze"
+  },
+  {
+   "seed": 29,
+   "weather": "heavy_rain"
+  },
+  {
+   "seed": 30,
+   "weather": "normal"
+  },
+  {
+   "seed": 42,
+   "weather": "haze"
+  },
+  {
+   "seed": 123456,
+   "weather": "normal"
+  },
+  {
+   "seed": 0,
+   "weather": "normal"
+  },
+  {
+   "seed": 4294967295,
+   "weather": "snow"
+  }
+ ],
+ "unknown_weathers": [
+  "",
+  "hail",
+  "Snow",
+  "toString",
+  "__proto__"
  ]
 }
