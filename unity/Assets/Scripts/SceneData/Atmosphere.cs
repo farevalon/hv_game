@@ -58,6 +58,9 @@ namespace HvGame.SceneData
         /// <summary>How much of the hills the haze hides on top of a clear day's.</summary>
         public double HillsHidden { get; private set; }
 
+        /// <summary>The colour of rain, snow or drought on the painted hills, and its share.</summary>
+        public (Point3 Colour, double Share) Hills { get; private set; } = (new Point3(0, 0, 0), 0);
+
         /// <summary>The ground below the horizon: the light it sends up.</summary>
         public Point3 Ground { get; private set; } = Seen(150, 143, 127);
 
@@ -138,30 +141,34 @@ namespace HvGame.SceneData
                     (air.HazeFromM, air.HazeFullM) = (5, 55);
                     break;
                 case "heavy_rain": // a low, dark cover, so that the falling water is the light part of the picture
-                    air.Sky("#5c656e", "#737d86", "#8a949b", "#6b6a66", 0.6);
+                    air.Sky("#5c656e", "#737d86", "#8a949b", "#6b6a66", 0.5);
+                    air.Hills = (Seen("#454f54"), 0.7);
                     air.Cover("#8d979f", "#565f68", 0.22, 0.72);
-                    air.Light("#dfe6ec", 0.1, new Point3(0.17, 0.18, 0.19), Glare, 0, disc: false, shadows: false);
+                    air.Light("#dfe6ec", 0.22, new Point3(0.33, 0.345, 0.365), Glare, 0, disc: false, shadows: false);
                     (air.HazeFromM, air.HazeFullM) = (12, 75);
-                    (air.Wetness, air.Puddles, air.Falls) = (1, 0.3, Falling.Rain);
+                    (air.Wetness, air.Puddles, air.Falls) = (1, 0.22, Falling.Rain);
                     break;
                 case "thunderstorm": // it has passed: its front stands behind the site while the sun comes back on the wet ground
-                    air.Sky("#5b7896", "#8ba0b2", "#9aa6af", "#7d7a72", 0.2);
+                    air.Sky("#5b7896", "#8ba0b2", "#8c969e", "#7d7a72", 0.1);
+                    air.Hills = (Seen("#3c4850"), 0.65);
                     air.Cover("#dfe0de", "#77838f", 0.38, 0.7);
                     air.Light("#ffe6bd", 0.75, new Point3(0.19, 0.2, 0.215), Glare, 1);
                     (air.HazeFromM, air.HazeFullM) = (25, 95);
-                    (air.Front, air.Wetness, air.Puddles) = (1, 0.9, 0.36);
+                    (air.Front, air.Wetness, air.Puddles) = (1, 0.9, 0.26);
                     break;
                 case "extreme_heat": // no cloud, a white sky around the sun, a dusty horizon, bleached gravel, straw for grass
-                    air.Sky("#6a9cc8", "#b9cbcf", "#e2d3b3", "#b8a883", 0.45);
+                    air.Sky("#6a9cc8", "#b9cbcf", "#e2d3b3", "#b8a883", 0.35);
+                    air.Hills = (Seen("#a8935f"), 0.5);
                     air.Cover("#f6f0e2", "#e0d8c6", 0.75, 1);
                     air.Light("#ffeecb", 1.2, new Point3(0.29, 0.275, 0.24), "#fffaea", 2.2);
                     (air.HazeFromM, air.HazeFullM) = (24, 85);
                     (air.Dry, air.DryPlants) = (new Point3(1.12, 1.03, 0.86), new Point3(2.1, 1.35, 0.95));
                     break;
                 case "snow": // a bright even cover; the walkways and working places are cleared
-                    air.Sky("#98a3ad", "#aab4bc", "#c3cbd1", "#c2c8cd", 0.6);
+                    air.Sky("#98a3ad", "#aab4bc", "#c3cbd1", "#c2c8cd", 0.35);
+                    air.Hills = (Seen("#e4e8eb"), 0.6);
                     air.Cover("#bfc7cd", "#919ca6", 0.2, 0.8);
-                    air.Light("#eaf0f6", 0.12, new Point3(0.27, 0.28, 0.295), Glare, 0, disc: false, shadows: false);
+                    air.Light("#eaf0f6", 0.3, new Point3(0.43, 0.445, 0.465), Glare, 0, disc: false, shadows: false);
                     (air.HazeFromM, air.HazeFullM) = (10, 65);
                     (air.Snow, air.Falls) = (0.85, Falling.Snow);
                     break;

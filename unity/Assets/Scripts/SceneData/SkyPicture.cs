@@ -115,6 +115,7 @@ namespace HvGame.SceneData
             if (_air.Front > 0)
             {
                 sky = Mix(sky, StormFront(d, up, k, out var share), _air.Front * share);
+                haze = Mix(haze, FrontFoot, _air.Front * share); // the hills below it lie in its shade
             }
             if (_air.Disc)
             {
@@ -124,19 +125,20 @@ namespace HvGame.SceneData
             // Three lines of hills, each nearer one lower, darker and greener, then the edge of a wood.
             var azimuth = Math.Atan2(d.X, -d.Z);
             var clear = 1 - _air.HillsHidden;
+            Point3 Land(Point3 own) => Mix(own, _air.Hills.Colour, _air.Hills.Share);
             double Ridge(double middle, double height, double steps, int seed) => middle
                 + height * (Around(azimuth, steps, seed) - 0.5) + 0.35 * height * (Around(azimuth, 3 * steps, seed + 1) - 0.5)
                 + 0.12 * height * (Around(azimuth, 9 * steps, seed + 2) - 0.5);
             var (far, mid, near) = (Ridge(3.3, 2.6, 9, 11), Ridge(2.2, 1.8, 13, 21), Ridge(1.35, 1.1, 17, 31));
-            sky = Mix(sky, Mix(haze, FarHills, 0.75 * clear), Smooth(far + 0.12, far - 0.12, up));
-            sky = Mix(sky, Mix(haze, Hills, (0.55 + 0.3 * Smooth(0, 2, up)) * clear), Smooth(mid + 0.1, mid - 0.1, up));
+            sky = Mix(sky, Mix(haze, Land(FarHills), 0.75 * clear), Smooth(far + 0.12, far - 0.12, up));
+            sky = Mix(sky, Mix(haze, Land(Hills), (0.55 + 0.3 * Smooth(0, 2, up)) * clear), Smooth(mid + 0.1, mid - 0.1, up));
             var row = up * 2.4 + 3 * Around(azimuth, 17, 31); // the fields follow the slope
             var (first, part) = ((int)Math.Floor(row), row - Math.Floor(row));
             var patches = Around(azimuth, 60, 60 + first) * (1 - part) + Around(azimuth, 60, 61 + first) * part;
             var field = Smooth(0.52, 0.58, patches) * Smooth(near, near - 0.35, up);
-            sky = Mix(sky, Mix(haze, Mix(NearHills, Fields, 0.8 * field), 0.72 * clear), Smooth(near + 0.09, near - 0.09, up));
+            sky = Mix(sky, Mix(haze, Land(Mix(NearHills, Fields, 0.8 * field)), 0.72 * clear), Smooth(near + 0.09, near - 0.09, up));
             var trees = 0.6 + 0.5 * (Around(azimuth, 40, 41) - 0.5) + 0.45 * (Around(azimuth, 260, 43) - 0.5);
-            return Mix(sky, Mix(haze, Trees, 0.68 * clear), Smooth(trees + 0.09, trees - 0.09, up));
+            return Mix(sky, Mix(haze, Mix(Trees, _air.Hills.Colour, 0.6 * _air.Hills.Share), 0.68 * clear), Smooth(trees + 0.09, trees - 0.09, up));
         }
 
         // Version 3 takes the light of a colour from its own curve; this is close to it.
