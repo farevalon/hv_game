@@ -1,8 +1,10 @@
 #nullable enable
 
 using System.Numerics;
+using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Rules.Tests;
+using HvGame.Run;
 using HvGame.Stations;
 using HvGame.World;
 using Newtonsoft.Json.Linq;
@@ -13,7 +15,7 @@ namespace HvGame.GodotTests
     /// <summary>
     /// T-294: the site plan from the pool layout. Its background live parts equal what /play/ hands to game.js (the
     /// traces' <c>background</c>), the fence closes the section except the gate at the start, the route runs from
-    /// the start to each approach and back, and the documented exception (bushings at 2.7 m) is the only low live part.
+    /// the start to each approach and back, and the documented exception (bushings at 2.3 m) is the only low live part.
     /// </summary>
     public class SiteTests
     {
@@ -120,39 +122,100 @@ namespace HvGame.GodotTests
             }
             foreach (var t in live.Where(p => p.Label == "transformer bushing"))
             {
-                Assert.That(t.Box.Min.Y, Is.EqualTo(2.7).Within(1e-9), "documented exception: terminals at 2.7 m");
+                Assert.That(t.Box.Min.Y, Is.EqualTo(2.3).Within(1e-9), "documented exception: terminals at 2.3 m");
             }
         }
 
-        /// <summary>T-397: a person (body radius 0.25 m, raised hand at 2.25 m) can stand anywhere around the tank; behind it the warning without PPE stays.</summary>
+        /// <summary>
+        /// T-430: a run of the game walks to the unfenced transformer. Directly behind the tank coming too close electrocutes
+        /// without a touch, after the warning; in front of it, up to the tank, it does not.
+        /// </summary>
         [Test]
-        public void NobodyOnTheGroundReachesTheTransformersLiveWorkingZone()
+        public void BehindTheTransformerComingTooCloseElectrocutesAndInFrontItDoesNot([Range(-0.9, 0.91, 0.15)] double x)
         {
-            var plan = SitePlan.For(Layout, Layout.Slots);
-            var (live, solid) = (plan.BackgroundLive(), plan.Obstacles().ToList());
-            var hv = TestRuns.Pool.Voltages["hv24"];
-            var (places, behind) = (0, 0);
-            for (var i = -100; i <= 100; i++)
+            foreach (var behind in new[] { true, false })
             {
-                for (var k = -80; k <= 100; k++)
+                var plan = RunPlan.ForSeed(TestRuns.Pool, 42, "v2.0");
+                var (game, events) = (plan.Game, new List<string>());
+                ElectrocutionInfo? info = null;
+                game.Emitted += e =>
                 {
-                    var (x, z) = (i / 25.0, k / 25.0);
-                    if (solid.Any(b => Math.Sqrt(Math.Pow(x - Math.Clamp(x, b.Min.X, b.Max.X), 2) + Math.Pow(z - Math.Clamp(z, b.Min.Z, b.Max.Z), 2)) < 0.25))
-                    {
-                        continue;
-                    }
-                    places++;
-                    var distance = live.Min(p => Zones.DistanceToBox(x, z, (p.Box.Min.X, p.Box.Min.Y, p.Box.Min.Z), (p.Box.Max.X, p.Box.Max.Y, p.Box.Max.Z)));
-                    Assert.That(Zones.Classify(distance, hv), Is.Not.EqualTo(Zone.Live), $"({x}, {z})");
-                    if (Math.Abs(x) <= 1 && z is < -0.3 and > -1)
-                    {
-                        behind++;
-                        Assert.That(Zones.Judge(distance, hv, Array.Empty<string>()), Is.EqualTo(Verdict.ViolationNoPpe), $"({x}, {z})");
-                        Assert.That(Zones.Judge(distance, hv, hv.RequiredPpe), Is.EqualTo(Verdict.Warning), $"({x}, {z}) with the PPE");
-                    }
+                    events.Add(e.Name);
+                    info ??= e.Name == "electrocuted" ? (ElectrocutionInfo)e.Args[0]! : null;
+                };
+                var mover = new FootprintMover(plan.Site.Half - 0.3) { Obstacles = plan.Site.Obstacles().ToList(), X = x, Z = behind ? -2.4 : 3.4 };
+                for (var i = 0; i < 300 && !game.Dying; i++)
+                {
+                    mover.Move(0, behind ? 0.01 : -0.01); // behind: from outside the portal, under its beam (T-436)
+                    game.Update(0.02, mover.X, mover.Z, mover.Bumped);
+                }
+                Assert.That(events, Does.Contain("vicinity"), "the warning");
+                Assert.That(game.Dying, Is.EqualTo(behind));
+                if (behind)
+                {
+                    Assert.That(events.IndexOf("vicinity"), Is.LessThan(events.IndexOf("electrocuted")));
+                    Assert.That(mover.Bumped, Is.False, "nothing was touched");
+                    Assert.That(mover.Z, Is.InRange(-0.55, -0.4));
+                    Assert.That(info!.Text, Does.StartWith("you came within 0.22 m of the").And.EndWith("A flashover needs no contact."));
+                }
+                else
+                {
+                    Assert.That(mover.Z, Is.EqualTo(1.55).Within(0.02), "walked up to the tank");
                 }
             }
-            Assert.That((places > 10000, behind > 100), Is.EqualTo((true, true)));
+        }
+
+        /// <summary>T-436: only what hangs above a raised hand lets people pass; it still stops the camera and the aim.</summary>
+        [Test]
+        public void OnlyTheBeamOfThePortalIsWalkedUnder()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            Assert.That(plan.Parts.Where(p => p.Solid && !p.IsObstacle).Select(p => p.Name), Is.EqualTo(new[] { "Portal beam" }));
+            Assert.That(plan.Parts.Where(p => p.Name == "Portal beam").All(p => p.HasCollider));
+            Assert.That(plan.Obstacles().Count(), Is.EqualTo(plan.Parts.Count(p => p.Solid) - 1));
+            var mover = new FootprintMover(plan.Half - 0.3) { Obstacles = plan.Obstacles().ToList() };
+            foreach (var x in new[] { -2.6, 2.6 })
+            {
+                (mover.X, mover.Z) = (x, -2.4);
+                mover.Move(0, 0.8);
+                Assert.That((mover.Bumped, mover.Z), Is.EqualTo((true, -1.775)).Within(0.001), $"the mast at {x}");
+            }
+            foreach (var kase in TestRuns.Pool.Cases.Cast<Case>().Concat(TestRuns.Pool.Emergencies))
+            {
+                var slot = kase is Emergency ? Layout.EmergencySlot : Layout.Slots[0];
+                Assert.That(StationPlan.For(kase, slot).Obstacles().Select(b => b.Min.Y), Is.All.LessThan(Zones.ReachHeightM), kase.Id);
+            }
+        }
+
+        /// <summary>
+        /// Every leg of a run in its real order, walked straight with the obstacles in the way: the painted ones are outside both zones of the
+        /// transformer, those to and from the kiosk (wherever it comes in the route) never live.
+        /// </summary>
+        [Test]
+        public void TheRouteIsOutsideTheTransformersZonesAndTheKiosksWaysAreNeverLive([Range(0, 29)] int seed)
+        {
+            var plan = RunPlan.ForSeed(TestRuns.Pool, seed, seed % 2 == 0 ? null : "v2.0");
+            var (game, hv) = (plan.Game, TestRuns.Pool.Voltages["hv24"]);
+            var live = plan.Site.BackgroundLive();
+            var gate = new FloorPoint(Layout.Start.X, Layout.Start.Z);
+            var kiosk = game.Stations[game.EmergencyIndex].Approach;
+            var painted = game.Stations.Select(s => s.Approach).Where(p => p != kiosk).Prepend(gate).Append(gate).ToList();
+            var legs = painted.Zip(painted.Skip(1)).Concat(painted.SelectMany(p => new[] { (p, kiosk), (kiosk, p) }));
+            foreach (var (a, b) in legs)
+            {
+                var mover = new FootprintMover(plan.Site.Half - 0.3) { Obstacles = plan.Obstacles(), X = a.X, Z = a.Z };
+                var closest = double.PositiveInfinity;
+                double Left() => Math.Sqrt(Math.Pow(b.X - mover.X, 2) + Math.Pow(b.Z - mover.Z, 2));
+                for (var i = 0; i < 2000 && Left() > 0.1; i++)
+                {
+                    var step = 0.05 / Left();
+                    mover.Move((b.X - mover.X) * step, (b.Z - mover.Z) * step);
+                    closest = Math.Min(closest, live.Min(p => game.DistanceTo(mover.X, mover.Z, p)));
+                }
+                var where = $"from ({a.X}, {a.Z}) to ({b.X}, {b.Z})";
+                Assert.That(Left(), Is.LessThanOrEqualTo(0.1), $"{where}: arrived");
+                Assert.That(closest, Is.GreaterThan(a == kiosk || b == kiosk ? hv.DlM : hv.DvM), where);
+            }
         }
 
         /// <summary>T-403: fence, gate, signs, transformer, portal, their cables and the tank's details all reach the ground through what they touch.</summary>

@@ -1,7 +1,8 @@
 # Weather in the game
 
 Proposal for T-432 to T-435. Facts and sources: [Safety basis, Weather and outdoor work](safety-basis.md#weather-and-outdoor-work).
-Nothing here is decided or built.
+**Decided (maintainer, 2026-12-29): option B in two steps**, with the thunderstorm interruption and a vehicle at the gate as the safe place in step 2.
+The weather question counts like any other question; heavy rain, snow and the thunderstorm are drawn less often than the rest.
 
 **In short:** normal weather, haze and heat can be shown at once, with hints. Rain and snow need one question at the
 stations they affect. **An active thunderstorm must not appear before the game can stop the work**, because the whole
@@ -88,9 +89,6 @@ One mechanism for all weather, as data in the pool:
 The question is cheap and turns the weather into a lesson. The thunderstorm is the most important lesson of all, and the only one where looks alone
 would teach something deadly.
 
-## Decisions for the maintainer
+## Open
 
-- Is the thunderstorm allowed to interrupt the run, with a van or building at the gate as the safe place?
-- Is one extra question at the affected stations acceptable, and does it count towards the 80 % pass mark?
-- May the weather be drawn freely, or should heavy rain and snow be rarer, since they affect most stations?
 - Before real training use: an electrically skilled person checks the wording against EN 50110-1:2023 and the site's own rules.

@@ -53,7 +53,7 @@ namespace HvGame.GodotTests
         /// </summary>
         private static List<double> View(double burn, bool reduced, int fps, double seconds)
         {
-            var (violation, overlay, glow) = (new ViolationFlash(), new ElectrocutionOverlay { Reduced = reduced }, new HeatGlow());
+            var (violation, blink, overlay, glow) = (new ViolationFlash(), new AlarmBlink(), new ElectrocutionOverlay { Reduced = reduced }, new HeatGlow());
             var values = new List<double> { 0 };
             for (var i = 0; i / (double)fps < seconds; i++)
             {
@@ -61,11 +61,11 @@ namespace HvGame.GodotTests
                 var elapsed = t - burn;
                 var dying = elapsed >= 0 && elapsed < Death;
                 violation.Trigger(reduced, dying);
-                var red = violation.Tick(dt, reduced, dying);
+                var red = violation.Tick(dt, reduced, dying, blink.Settled);
                 var frame = overlay.Tick(dt, dying, dying ? Death - elapsed : 0, false, true);
                 var edge = glow.Tick(dt, !dying && i % 3 != 0, dying ? elapsed : -1, reduced);
                 var flames = dying ? BurnLook.Level(elapsed) * Enumerable.Range(0, 8).Average(k => FlameLook.Sway(elapsed, k, reduced)) : 0;
-                var lamp = AlarmBlink.On(t, reduced, dying) ? 0.15 : 0;
+                var lamp = blink.Tick(t, violation.Level > 0, reduced, dying) ? 0.15 : 0;
                 var v = red + frame.Flash + edge + 0.5 * flames + lamp + 0.5 * FireLight.At(t, reduced) / 2.2;
                 while (values.Count <= (i + 1) * 1000.0 / fps)
                 {

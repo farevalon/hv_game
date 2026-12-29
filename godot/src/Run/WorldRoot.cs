@@ -112,10 +112,11 @@ namespace HvGame.Run
             Actions.UiKeyPressed += (key, number) => ui.Command(key, number);
             Actions.ScadaRequested += ui.OpenScada;
             ui.LastUpdate = () => Actions.Last;
+            ui.AlarmRuns = () => Effects.Kiosk?.Alarm == true;
             Player.Electrocution = () => (ui.Flash.Last.Elapsed, ui.Flash.Last.Reduced); // one clock for all that flashes
             if (Effects.Kiosk is { } kiosk)
             {
-                kiosk.Reduced = () => ui.Settings.ReduceFlash;
+                kiosk.Bright = () => ui.AlarmBright;
             }
             foreach (var fire in _stations.Select(s => s?.Fire).OfType<FireEffect>())
             {

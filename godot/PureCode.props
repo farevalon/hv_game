@@ -63,6 +63,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)src/Run/FrameTimes.cs" Link="Game/Run/FrameTimes.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Run/RouteCues.cs" Link="Game/Run/RouteCues.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/RemoteMouse.cs" Link="Game/Player/RemoteMouse.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/LinuxDesktop.cs" Link="Game/Player/LinuxDesktop.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/Smooth.cs" Link="Game/Player/Smooth.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/Aiming.cs" Link="Game/Player/Aiming.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/World/SceneryMesh.cs" Link="Game/World/SceneryMesh.cs" />

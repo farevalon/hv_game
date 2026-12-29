@@ -191,7 +191,7 @@ Two halves joined by one JSON file:
   `findAimed`. Camera data never reaches `Game`.
   `Assets/Scripts/Site/` (T-87): `SitePlan` is the greybox site as data from the pool's `layout` (ground, fence 2.0 m
   with the gate at `layout.start`, the route line start → approaches → start, the unfenced transformer with its
-  bushings at 2.7 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
+  bushings at 2.3 m and 5 m portal; `BackgroundLive()` gives the background live parts for `Game`, equal to the
   traces'); `SiteBuilder` makes primitives with box colliders on solid parts; `SiteDimensions` holds scene.js's
   sizes, each naming its source line (change both together). Pool x/z = Unity world x/z, y up. `ShapeMeshes` (pure)
   generates v1's shapes at real size with UVs in metres (T-276: the rounded housing of tank and cabinet-coloured
@@ -433,9 +433,9 @@ Invariants that span files:
 - **Safety values live only in `cases/pool.yaml`**, sourced from `docs/safety-basis.md` (conservative DGUV V3
   values: 24 kV DL 0.22 m / warn 1.5 m; LV contact / 0.5 m). Don't hard-code distances in JS; station geometry
   must keep unprotected live parts ≥ `live_part_min_height_m` (3.0 m) and structures ≤ 5 m. Deliberate exception: the
-  central background transformer is unfenced (expert-only site); its bushing terminals are at 2.7 m
-  (T-397), below the stations' 3.0 m but above the standard's H of 2.5 m: nobody on the ground reaches their live working zone;
-  behind the tank one is in the vicinity zone, and E on a terminal is still a touch. Keep the route and every station approach
+  central background transformer is unfenced (expert-only site); its bushing terminals are at 2.3 m
+  (maintainer's decision 2026-12-29, T-430; replaces T-397), below the standard's H of 2.5 m, to show electrocution by coming too close: directly
+  behind the tank (up to about 0.17 m) one is in the live working zone without a touch, around it is the vicinity zone, and in front nobody is electrocuted. Keep the route and every station approach
   outside its zones (a Node test checks the route clearance).
 - **Only the perimeter fence**: it makes the whole section the closed electrical operating area (C09, station
   `operating_area`). Stations must not add fences and must stay inside the fence line at every slot; the kiosk stands
@@ -542,5 +542,5 @@ this section for the project's specifics:
   (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work goes
   on `main` and must leave `/v1/play/` working. Version 2 (Unity WebGL slice) is tag `v2.0.0` (on `6d1d585`), with
   no GitHub Release, its build in `builds/v2.0.0/` served at `/v2/unity/` (web development stopped there); don't
-  move it either. Version 3.0.0 (Godot desktop) is tag `v3.0.0`, frozen 2026-12-28, no GitHub Release, its Windows build in `builds/v3.0.0/` (never change it): no new desktop features or changed looks in `godot/`; VR
+  move it either. Version 3.0.0 (Godot desktop) is tag `v3.0.0`, frozen 2026-12-28, no GitHub Release, its Windows build in `builds/v3.0.0/` (never change it); 3.0.1 holds corrections only: no new desktop features or changed looks in `godot/`; VR
   (3.1.0, one app for Quest 2 and newer) goes on there and must leave the desktop game as it is. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).

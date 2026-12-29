@@ -42,8 +42,8 @@ namespace HvGame.Run
         /// <summary>The picture on the screen.</summary>
         public ScadaDiagram Diagram { get; } = new() { Ink = hex => Materials.Displayed(Convert.ToUInt32(hex[1..], 16)) };
 
-        /// <summary>"Reduce flashing": lamp and alarms glow steadily.</summary>
-        public Func<bool> Reduced { get; set; } = () => false;
+        /// <summary>The bright half of the blink (<see cref="UiRoot.AlarmBright"/>); steady without a UI.</summary>
+        public Func<bool> Bright { get; set; } = () => true;
 
         /// <summary>True while the emergency's alarm runs.</summary>
         public bool Alarm { get; set; }
@@ -68,7 +68,13 @@ namespace HvGame.Run
             {
                 return null;
             }
-            var display = new KioskDisplay { Name = "Kiosk display", _game = game, _lampOn = LitLamp() };
+            var display = new KioskDisplay
+            {
+                Name = "Kiosk display",
+                ProcessPriority = 1, // after the UI, which moves the blink on: lamp and violation flash belong to one frame
+                _game = game,
+                _lampOn = LitLamp(),
+            };
             display.Diagram.Size = display._viewport.Size;
             display._viewport.AddChild(display.Diagram);
             display.AddChild(display._viewport);
@@ -98,7 +104,7 @@ namespace HvGame.Run
 
         public override void _Process(double delta)
         {
-            var bright = AlarmBlink.On(Time.GetTicksMsec() / 1000.0, Reduced(), _game.Dying); // the full view's clock too
+            var bright = Bright();
             var lit = Alarm && bright;
             if (lit != LampLit && _lamp != null)
             {

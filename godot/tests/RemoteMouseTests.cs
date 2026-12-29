@@ -33,6 +33,53 @@ namespace HvGame.GodotTests
         public void RemoteDesktopIsRecognised(string? devices, string? session, bool expected) =>
             Assert.That(RemoteMouse.Likely(devices, session), Is.EqualTo(expected));
 
+        private const string Plugged = "N: Name=\"USB Mouse\"\nH: Handlers=mouse0 event5\n";
+
+        /// <summary>T-431: a VNC server or an xrdp session shows the game's desktop, and a mouse is plugged in all the same.</summary>
+        [TestCase("x11vnc -display :0 -auth guess -forever -shared -rfbport 5900", ":0", true)] // the maintainer's, 2026-12-29
+        [TestCase("/usr/bin/x11vnc -display :0", ":0.0", true)]
+        [TestCase("x11vnc -forever", ":0", true)]
+        [TestCase("x11vnc -display :1", ":0", false)]
+        [TestCase("x11vnc -display :1", null, true)] // a Wayland session names no display
+        [TestCase("x11vnc -display", ":0", true)]
+        [TestCase("x0vncserver -display :10", ":1", false)]
+        [TestCase("x0vncserver -display=:1 -rfbport 5901", ":0", false)]
+        [TestCase("x0vncserver --display=:1.0", ":1", true)]
+        [TestCase("x0vncserver -displayless=1", ":0", true)] // another option
+        [TestCase("krfb", ":0", true)]
+        [TestCase("wayvnc 127.0.0.1", null, true)]
+        [TestCase("/usr/bin/Xtigervnc :1 -desktop pc:1 (me) -geometry 1920x1080", ":1", true)]
+        [TestCase("/usr/bin/Xtigervnc :1 -desktop pc:1 (me) -geometry 1920x1080", ":0", false)] // another desktop
+        [TestCase("Xvnc :77 -rfbport -1", ":7", false)]
+        [TestCase("Xvnc", ":0", false)]
+        [TestCase("/usr/lib/xorg/Xorg :10 -auth .Xauthority -config xrdp/xorg.conf -noreset", ":10.0", true)]
+        [TestCase("/usr/lib/xorg/Xorg :10 -auth .Xauthority -config xrdp/xorg.conf -noreset", ":0", false)]
+        [TestCase("/usr/lib/xorg/Xorg :0 -seat seat0 vt2", ":0", false)]
+        [TestCase("/usr/sbin/xrdp", ":0", false)] // the service waits
+        [TestCase("/usr/sbin/xrdp-sesman", ":0", false)]
+        [TestCase("nano x11vnc", ":0", false)]
+        [TestCase("vncviewer pc:1", ":0", false)] // this computer looks at another one
+        [TestCase("", ":0", false)]
+        public void ARemoteDesktopIsRecognisedWithAMousePluggedIn(string process, string? display, bool expected)
+        {
+            var running = new[] { "/sbin/init splash", process, "bash" }.Select(p => p.Replace(' ', '\0') + "\0");
+            Assert.That(RemoteMouse.Likely(Plugged, null, running, display), Is.EqualTo(expected));
+        }
+
+        [TestCase("1", true)]
+        [TestCase("", false)]
+        [TestCase(null, false)]
+        public void AnXrdpSessionIsRecognised(string? variable, bool expected) =>
+            Assert.That(RemoteMouse.Likely(Plugged, null, null, ":10", variable), Is.EqualTo(expected));
+
+        [Test]
+        public void TheRunningProgramsAreRead()
+        {
+            var found = LinuxDesktop.Processes();
+            Assert.That(found.Any(p => p.Contains("dotnet", StringComparison.Ordinal)), Is.EqualTo(OperatingSystem.IsLinux()));
+            Assert.DoesNotThrow(() => LinuxDesktop.IsRemote());
+        }
+
         [Test]
         public void ThePlayersChoiceWinsOverTheGuess()
         {

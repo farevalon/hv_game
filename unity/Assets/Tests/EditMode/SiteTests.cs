@@ -112,7 +112,7 @@ namespace HvGame.Tests
             Assert.AreEqual(3, terminals.Count);
             foreach (var t in terminals)
             {
-                Assert.AreEqual(2.7, t.Box.Min.Y, 1e-9, "documented exception: terminals at 2.7 m");
+                Assert.AreEqual(2.3, t.Box.Min.Y, 1e-9, "documented exception: terminals at 2.3 m");
             }
         }
 

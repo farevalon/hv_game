@@ -49,6 +49,7 @@ namespace HvGame.Ui
         private readonly ElectrocutionOverlay _overlay = new ElectrocutionOverlay();
         private ViolationFlash _violation = new ViolationFlash();
         private HeatGlow _heat = new HeatGlow();
+        private readonly AlarmBlink _blink = new AlarmBlink();
         private Dialog? _shown;
         private string _questionKey = "";
 
@@ -215,6 +216,15 @@ namespace HvGame.Ui
             Refresh(0);
         }
 
+        /// <summary>
+        /// The bright half of the alarm blink (<see cref="AlarmBlink"/>), for the kiosk's lamp and screen in the scene too: it depends
+        /// on the violation flash, so there is one clock, advanced here (T-428).
+        /// </summary>
+        public bool AlarmBright { get; private set; } = true;
+
+        /// <summary>True while the kiosk's lamp blinks: only then a violation flash waits for it.</summary>
+        public Func<bool>? AlarmRuns { get; set; }
+
         /// <summary>The headset's choices, or null on the desktop.</summary>
         public XrSettings? Comfort { get; private set; }
 
@@ -254,9 +264,11 @@ namespace HvGame.Ui
             // main.js animateDeath: the death sequence does not run behind an overlay, except after a game over, where
             // the overlay runs on its own clock (the world passes dt = 0 to Game.Update once the run is finished).
             var frame = _overlay.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.Dying, game.DeathTime, game.GameOver, game.Burning);
-            _flash.Show(frame, _violation.Tick(flow.BlocksPlay ? 0 : delta, Settings.ReduceFlash, game.Dying),
+            var play = flow.BlocksPlay ? 0 : delta;
+            _flash.Show(frame, _violation.Tick(play, Settings.ReduceFlash, game.Dying, AlarmRuns?.Invoke() != true || _blink.Settled),
                 _heat.Tick(flow.BlocksPlay && !game.Finished ? 0 : delta, game.HeatAt != null && !game.Finished,
                     game.Burning ? frame.Elapsed : -1, Settings.ReduceFlash));
+            AlarmBright = _blink.Tick(Time.GetTicksMsec() / 1000.0, play > 0 && _violation.Level > 0, Settings.ReduceFlash, game.Dying);
             if (frame.Thud)
             {
                 Audio.Play("thud");
@@ -291,7 +303,7 @@ namespace HvGame.Ui
             _backdrop.Visible = dialog != Dialog.None;
             if (dialog == Dialog.Scada && _shown == Dialog.Scada)
             {
-                _scada.Show(Scada.Model(flow.Game), AlarmBlink.On(Time.GetTicksMsec() / 1000.0, Settings.ReduceFlash, flow.Game.Dying));
+                _scada.Show(Scada.Model(flow.Game), AlarmBright);
             }
             if (dialog == Dialog.Pause && _shown == Dialog.Pause)
             {
