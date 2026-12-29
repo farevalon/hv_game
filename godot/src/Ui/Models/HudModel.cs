@@ -220,9 +220,10 @@ namespace HvGame.Ui
             var panel = TaskPanel.Model(game);
             var progress = game.Progress;
             var current = panel.Current;
+            var sheltered = WeatherView.Sheltered(panel.Storm?.Phase);
             var step = current != null && current.StepIndex < current.Steps.Count
                 ? $"▶ {current.Steps[current.StepIndex].Text}"
-                : panel.Storm?.Goal is { } shelter ? $"▶ {shelter.Text}" : "";
+                : panel.Storm?.Goal is { } shelter ? $"▶ {shelter.Text}" : sheltered ? $"▶ {WeatherView.InTheVan}" : "";
             var nearest = update?.Nearest;
             var zone = HudFormat.ZoneOf(nearest?.Zone);
             if (game.Dying || game.GameOver)
@@ -236,7 +237,7 @@ namespace HvGame.Ui
             var heldSlot = held == null ? 0 : slots.ToList().IndexOf(held) + 1;
             var (handTop, handBottom) = HudFormat.HandLines(held == null ? null : Label(held), heldSlot);
             return new HudModel(
-                progress.Emergency ? "⚠ EMERGENCY" : panel.Storm?.Goal != null ? StormHeader : !game.Started && !game.Finished ? "Choose a station" : $"Station {progress.Number} of {progress.Total}",
+                progress.Emergency ? "⚠ EMERGENCY" : panel.Storm?.Goal != null || sheltered ? StormHeader : !game.Started && !game.Finished ? "Choose a station" : $"Station {progress.Number} of {progress.Total}",
                 progress.Emergency,
                 $"Score {panel.Score}",
                 HudFormat.Hearts(panel.Lives, panel.MaxLives),

@@ -101,11 +101,18 @@ namespace HvGame.Ui
         /// <summary>"Weather: Snow".</summary>
         public static string HeadingOf(string label) => $"Weather: {label}";
 
+        /// <summary>The advice while the player sits in the van: the rules' line still sends them there.</summary>
+        public const string InTheVan = "Wait in the closed van until the storm has passed.";
+
+        /// <summary>True while the player sits in the closed van and the storm moves away (<see cref="RulesGame.StormPhase"/>).</summary>
+        public static bool Sheltered(string? stormPhase) => stormPhase == "sheltered";
+
         /// <summary>The view of the rules' <paramref name="line"/>, or null in a run without a weather.</summary>
-        public static WeatherView? Of(WeatherLine? line) => line == null ? null : new WeatherView(line.Label, line.Advice, line.Stopped);
+        public static WeatherView? Of(WeatherLine? line, bool sheltered = false) =>
+            line == null ? null : new WeatherView(line.Label, sheltered ? InTheVan : line.Advice, line.Stopped);
 
         /// <summary>The weather of <paramref name="game"/> now, or null.</summary>
         public static WeatherView? Of(RulesGame game) =>
-            game.Weather != null ? new WeatherView(game.WeatherLabel, game.WeatherAdvice, game.WeatherStopped) : null; // after a storm its own label
+            game.Weather != null ? new WeatherView(game.WeatherLabel, Sheltered(game.StormPhase) ? InTheVan : game.WeatherAdvice, game.WeatherStopped) : null; // after a storm its own label
     }
 }
