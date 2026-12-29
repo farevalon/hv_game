@@ -398,7 +398,10 @@ Two halves joined by one JSON file:
   `--benchmark --off=heat|storm|ash` measures them. Anything that flashes waits for every other flash (at most 3 a second). `HeatView` draws the camera's picture on its own layer: every new camera goes through
   `HeatView.Leave`, and no fault shows before the station's own reading does. `WeatherFilm` (`WorldRoot.Film`) lays ash or snow on the equipment; `SnowPlan` (pure) says which
   surfaces hold snow (steel; a bare live part must never use a steel surface) and holds the map of roofs. `HeatShimmer` (pure) and `ShimmerView`: shimmering air in extreme heat, off with Reduce flashing, at
-  low quality and in VR. `HeatWeather.Covered`: snowy housing tops show the air's temperature (Unity takes it over with its snow). `--off=snow|shimmer` measure them. `WeatherView.InTheVan` is the one text for the wait in the van. Warm-up quads must be tiny in mesh size and scale
+  low quality and in VR. `HeatWeather.Covered`: snowy housing tops show the air's temperature (Unity takes it over with its snow). `--off=snow|shimmer` measure them. The worker's mood (`docs/worker-mood.md`): looks and
+  sounds only, only in extreme weather, never from the seed. Pure parts: `MoodChoice`, `MoodCalm` (when he is silent), `MoodVoice`, `Mumbling`/`MoodSounds`, `MoodBody`, `WorkerThumb`, joined by `MoodRun`
+  (`UiRoot.Mood`); `WorkerGestures` turns the bones, `AudioDirector.Mood.cs` plays the voice. A new danger or dialog needs a case in `MoodCalm`. Scripted runs have no mood without `--mood=<id>`;
+  `--mood-list` and `--mood-views` take CI's pictures (`MoodViews.cs`). Levels of sounds are compared as the ear hears them (`EarLevel`, A-weighted): warnings, hum and buzz win by at least 6 dB(A). `WeatherView.InTheVan` is the one text for the wait in the van. Warm-up quads must be tiny in mesh size and scale
   (billboards ignore the scale). Colours in the ground and film shaders are calibrated in `SceneLightTests.InThePicture`.
 
 Invariants that span files:
