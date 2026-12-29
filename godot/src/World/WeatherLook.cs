@@ -16,6 +16,9 @@ namespace HvGame.World
 
         /// <summary>Light, dry flakes.</summary>
         Snow,
+
+        /// <summary>Fine, dry volcanic ash (T-456).</summary>
+        Ash,
     }
 
     /// <summary>
@@ -98,6 +101,9 @@ namespace HvGame.World
         /// <summary>The share of the open ground under a thin cover of snow, 0-1.</summary>
         public double Snow { get; init; }
 
+        /// <summary>The gray film of volcanic ash on the ground and on what lies flat, 0-1 (under 1 mm: everything stays recognisable).</summary>
+        public double Ash { get; init; }
+
         /// <summary>What falls.</summary>
         public Falling Falls { get; init; }
 
@@ -131,17 +137,20 @@ namespace HvGame.World
         /// <summary>The column of an eruption; null: the volcano is quiet, a mountain with a dark, cold crater.</summary>
         public VolcanoPlume? Plume { get; init; }
 
-        /// <summary>The volcano erupts: only in the weather of <see cref="VolcanicAsh"/>.</summary>
+        /// <summary>The volcano erupts: only in the weather <see cref="AshId"/>.</summary>
         public bool Erupts => Plume != null;
 
         /// <summary>The ground needs materials of its own.</summary>
-        public bool ChangesGround => Wet > 0 || Snow > 0 || Dry != (1, 1, 1) || DryGrass != (1, 1, 1) || DryPlants != (1, 1, 1);
+        public bool ChangesGround => Wet > 0 || Snow > 0 || Ash > 0 || Dry != (1, 1, 1) || DryGrass != (1, 1, 1) || DryPlants != (1, 1, 1);
 
         /// <summary>Godot's energy of the sun (<see cref="SceneLight.SunShare"/> applies to a sun with shadows).</summary>
         public double SunEnergy => SunStrength * (Shadows ? SceneLight.SunShare : 1);
 
         /// <summary>A normal day: exactly the light of T-376.</summary>
         public static readonly WeatherLook Normal = new();
+
+        /// <summary>The pool's weather in which the volcano erupts.</summary>
+        public const string AshId = "volcanic_ash";
 
         private static readonly IReadOnlyDictionary<string, WeatherLook> All = new Dictionary<string, WeatherLook>
         {
@@ -195,6 +204,18 @@ namespace HvGame.World
                 Snow = 0.85, Falls = Falling.Snow,
                 VolcanoHaze = 0.4, VolcanoGone = 0.1, VolcanoLight = 0.92, VolcanoSnow = 0.3,
             },
+            // The volcano erupts (T-451, T-456): glowing crater, lava, fountain and a dark column of ash that drifts over the site, in pale yellow-gray air through which
+            // the glow stays clear. On the site only fine, dry ash: it falls slowly and lies as a gray film. Not wet, no fog.
+            [AshId] = new()
+            {
+                Id = AshId,
+                Zenith = 0x8b867c, Middle = 0xa29a8a, Haze = 0xb1a78f, CloudLight = 0xa69e8f, CloudShade = 0x7c766c, Clouds = (0.3, 0.85),
+                HillsHidden = 0.45, Hills = (0x7f786b, 0.6), Ground = 0x86807a, SunGlow = 0xe8d3a8, Glow = 0.4, Disc = false,
+                FogStart = 14, FogEnd = 80, Sun = 0xf0dcbb, SunStrength = 0.3, Shadows = false, Fill = (0.33, 0.322, 0.302),
+                Ash = 1, Falls = Falling.Ash,
+                VolcanoHaze = 0.3, VolcanoLight = 0.55, VolcanoSnow = 0.95, VolcanoGlow = 1,
+                Plume = new(HighM: 72, DriftM: 62, WideM: 42, Thick: 0.96, Ash: 0.95),
+            },
         };
 
         /// <summary>The pool's weather with an active storm; its own look is the one after the storm.</summary>
@@ -228,21 +249,6 @@ namespace HvGame.World
             "near" or "sheltered" => StormNear,
             "passed" => Of(StormId),
             _ => throw new ArgumentException($"the storm's phase {phase} has no look (WeatherLook)"),
-        };
-
-        /// <summary>
-        /// The eruption (T-451): glowing crater, lava, fountain and a tall dark column that spreads over the site, in gray-brown air through
-        /// which the glow stays clear. Not a weather of the pool yet, so not one of <see cref="Ids"/>: when the rules know volcanic ash (T-455), T-456
-        /// puts it into the list above and adds the falling ash. Until then <c>--eruption</c> shows it.
-        /// </summary>
-        public static readonly WeatherLook VolcanicAsh = new()
-        {
-            Id = "volcanic_ash",
-            Zenith = 0x6d6a68, Middle = 0x8b8580, Haze = 0xa39b92, CloudLight = 0x9a938c, CloudShade = 0x57534f, Clouds = (0.25, 0.75),
-            HillsHidden = 0.45, Hills = (0x77716a, 0.6), Ground = 0x86807a, SunGlow = 0xe8c9a0, Glow = 0.4, Disc = false,
-            FogStart = 14, FogEnd = 80, Sun = 0xf0d9bb, SunStrength = 0.3, Shadows = false, Fill = (0.31, 0.3, 0.285),
-            VolcanoHaze = 0.3, VolcanoLight = 0.55, VolcanoSnow = 0.95, VolcanoGlow = 1,
-            Plume = new(HighM: 72, DriftM: 62, WideM: 42, Thick: 0.96, Ash: 0.95),
         };
 
         /// <summary>The ids that have a look.</summary>

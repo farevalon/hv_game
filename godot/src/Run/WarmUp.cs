@@ -46,6 +46,7 @@ namespace HvGame.Run
                     case SubViewport: // the thermographic camera's picture draws its own veil once itself
                         return;
                     case MeshInstance3D { Mesh: { } mesh } one:
+                        Add(one.MaterialOverlay); // the film of ash (T-456)
                         for (var i = 0; i < mesh.GetSurfaceCount(); i++)
                         {
                             Add(one.MaterialOverride ?? one.GetSurfaceOverrideMaterial(i) ?? mesh.SurfaceGetMaterial(i));

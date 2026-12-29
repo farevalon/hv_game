@@ -201,6 +201,11 @@ public class SceneLightTests
             tint = Times(tint, cover.Tint, 1 - 0.44 * cover.Wet);
             roughness += (0.42 - roughness) * 0.8 * cover.Wet;
             specular += (0.36 - specular) * 0.5 * cover.Wet;
+            var film = cover.Ash * GroundCover.AshHides * 0.93; // the film's mean over its patches
+            var (r, g, b) = GroundCover.AshColour;
+            var own = SceneLight.Linear(texel);
+            tint = new[] { tint[0] + (r / own.R - tint[0]) * film, tint[1] + (g / own.G - tint[1]) * film, tint[2] + (b / own.B - tint[2]) * film };
+            roughness += (0.95 - roughness) * film;
         }
         if (snowed)
         {
@@ -228,7 +233,7 @@ public class SceneLightTests
         }
     }
 
-    /// <summary>At first sight: the ground of the six weathers has clearly different colours.</summary>
+    /// <summary>At first sight: the ground of the weathers has clearly different colours.</summary>
     [Test]
     public void TheGroundTellsTheWeather()
     {
@@ -243,6 +248,9 @@ public class SceneLightTests
         Assert.That(Grey(Gravel("thunderstorm")), Is.LessThan(0.92 * normal), "wet");
         Assert.That(Grey(Gravel("snow", true)), Is.InRange(1.25 * normal, 238), "white, but not burnt out");
         Assert.That(Grey(Gravel("snow", true)) - Grey(Gravel("snow")), Is.GreaterThan(45), "patches show");
+        var ash = Gravel("volcanic_ash");
+        Assert.That(Grey(ash), Is.InRange(0.5 * normal, 0.85 * normal), "a dark gray film in dim light");
+        Assert.That(ash[0] - ash[2], Is.InRange(0, 40), "gray, a little brown");
         var (hot, dry) = (Gravel("extreme_heat"), Grass("extreme_heat"));
         Assert.That(Grey(hot), Is.InRange(1.08 * normal, 235));
         Assert.That(dry[0] - dry[1], Is.GreaterThan(5), "straw, no longer green");

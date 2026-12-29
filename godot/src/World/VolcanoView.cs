@@ -81,6 +81,7 @@ namespace HvGame.World
             _column.SetShaderParameter("bright", Materials.Displayed(light));
             _column.SetShaderParameter("shade", Materials.Displayed(shade));
             _column.SetShaderParameter("size", new Vector3((float)p.HighM, (float)p.DriftM, (float)p.WideM));
+            _column.SetShaderParameter("solid", (float)(Volcano.Solid * p.Ash));
             _thick = p.Thick;
             _column.SetShaderParameter("thick", (float)(p.Thick * (1 - look.VolcanoGone)));
             _fountain = Make(FountainShader, -11);
@@ -225,6 +226,7 @@ namespace HvGame.World
             uniform vec4 shade : source_color = vec4(0.5);
             uniform vec3 size = vec3(30.0, 40.0, 14.0); // height, drift, half the width at the top
             uniform float thick = 0.9;
+            uniform float solid = 0.0; // a column full of ash has no holes
 
             void fragment() {
                 vec2 p = UV; // metres from the middle of the rim
@@ -236,11 +238,11 @@ namespace HvGame.World
                 float large = texture(patches, (p - drift) / 32.0).r;
                 float small = texture(patches, (p - 1.7 * drift) / 12.5 + vec2(0.3, 0.6)).r;
                 float beside = texture(patches, (p - drift + 2.2) / 32.0).r; // towards the light
-                float dense = 1.0 - abs(off) + 1.15 * (0.62 * large + 0.38 * small - 0.5);
+                float dense = 1.0 - abs(off) + solid * (1.0 - 0.6 * off * off) + 1.15 * (0.62 * large + 0.38 * small - 0.5);
                 float lit = clamp(0.55 + 1.9 * (large - beside) + 0.35 * (small - 0.5) + 0.15 * way, 0.0, 1.0);
                 float warm = exp(-length(vec2(p.x, 0.8 * p.y)) / 7.0) * glow * glow_seen; // the crater shines on its foot
                 ALBEDO = mix(mix(shade.rgb, bright.rgb, lit) * light, stream.rgb, 0.7 * warm);
-                ALPHA = thick * smoothstep(0.02, 0.6, dense) * smoothstep(-0.02, 0.05, up) * smoothstep(1.1, 0.5, up + 0.25 * (large - 0.5));
+                ALPHA = thick * smoothstep(0.02, 0.6, dense) * smoothstep(-0.02, 0.05, up) * smoothstep(1.12, 0.62, up + 0.25 * (large - 0.5));
             }
             """;
 

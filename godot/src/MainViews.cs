@@ -129,7 +129,7 @@ namespace HvGame
 
         /// <summary>
         /// With <c>--volcano-view</c> (T-451): the volcano behind the towers from the start (<c>-volcano.png</c>), its crater
-        /// through a longer lens, in an eruption with the fountain (<c>-volcano-near.png</c>), and wet or snowy ground from close up (<c>-ground.png</c>).
+        /// through a longer lens, in an eruption with the fountain (<c>-volcano-near.png</c>), and wet, snowy or ashy ground from close up (<c>-ground.png</c>); in an ash fall also the equipment and the worker's mask.
         /// </summary>
         private async System.Threading.Tasks.Task VolcanoView(string file, Run.WorldRoot world,
             Func<int, System.Threading.Tasks.Task> frames)
@@ -147,10 +147,18 @@ namespace HvGame
             }
             var start = world.Run.Spawn;
             var eye = new Vector3((float)start.X, 1.7f, (float)start.Z);
-            foreach (var (name, from, to, fov) in new[]
+            var views = new System.Collections.Generic.List<(string, Vector3, Vector3, float)>
             {
                 ("volcano", eye, At(10, 38), 60f), ("volcano-near", eye, At(8, 55), 24f), ("ground", new Vector3(-3.2f, 1.7f, 5.5f), new Vector3(-5.2f, 0, 3.6f), 60f),
-            })
+            };
+            if (world.Ash != null) // T-456: the film on the transformer's top and foot, and the mask and goggles from the front
+            {
+                var face = world.Rig.Worker.BoneAt("Head", 1.6f);
+                var ahead = -world.Rig.GlobalBasis.Z.Normalized();
+                views.Add(("ash-tops", new Vector3(-2.6f, 3.4f, 4.2f), new Vector3(0, 1.6f, 0), 60f));
+                views.Add(("ash-worker", face + 0.95f * ahead + new Vector3(0.35f, 0.1f, 0), face + new Vector3(0, 0.03f, 0), 40f));
+            }
+            foreach (var (name, from, to, fov) in views)
             {
                 camera.Fov = fov;
                 camera.LookAtFromPosition(from, to);

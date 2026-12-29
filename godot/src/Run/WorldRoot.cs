@@ -57,11 +57,14 @@ namespace HvGame.Run
         /// <summary>The share of the daylight left: 1, less after an outage.</summary>
         public double Day => Effects?.Outage.Share ?? 1;
 
-        /// <summary>The falling rain or snow, or null.</summary>
+        /// <summary>The falling rain, snow or ash, or null.</summary>
         public Precipitation? Precipitation { get; private set; }
 
-        /// <summary>The wet, white or dry ground, or null on a day that leaves it alone.</summary>
+        /// <summary>The wet, white, gray or dry ground, or null on a day that leaves it alone.</summary>
         public WeatherGround? WetGround { get; private set; }
+
+        /// <summary>The film of volcanic ash on the equipment (T-456), or null.</summary>
+        public AshFilm? Ash { get; private set; }
 
         /// <summary>The power lines and the land outside the fence, only to look at (T-380).</summary>
         public SurroundingsView Surroundings { get; private set; } = null!;
@@ -80,13 +83,13 @@ namespace HvGame.Run
 
         /// <summary>
         /// Builds the world of <paramref name="run"/> (add the node to the tree afterwards), with the desktop rig or, in a
-        /// headset, with <see cref="XrRig"/>. <paramref name="look"/> replaces the look of the run's weather (pictures only).
+        /// headset, with <see cref="XrRig"/>.
         /// </summary>
-        public static WorldRoot Build(RunPlan run, bool headset = false, WeatherLook? look = null)
+        public static WorldRoot Build(RunPlan run, bool headset = false)
         {
-            var world = new WorldRoot { Name = "World", Run = run, Look = look ?? FirstLook(run.Game) };
+            var world = new WorldRoot { Name = "World", Run = run, Look = FirstLook(run.Game) };
             world.AddEnvironment();
-            world.Heat = HeatView.For(look?.Id ?? run.Game.Weather?.Id);
+            world.Heat = HeatView.For(run.Game.Weather?.Id);
             world.Heat.Falls = () => !run.Game.WeatherStopped;
             var site = SiteBuilder.Build(run.Site, out world._tank);
             CableView.Add(site, CableRoutes.For(run.Site, run.RouteStations));
@@ -220,6 +223,11 @@ namespace HvGame.Run
             var painted = PaintedLook;
             WetGround = WeatherGround.Cover(painted, GroundCover.ClearSpots(Run.Site, Run.RouteStations), Surroundings,
                 _stations.OfType<BuiltStation>().Select(s => (Node)s.Root).Prepend(site));
+            Ash = AshFilm.For(Look, Run.Game, site, _stations);
+            if (Ash != null)
+            {
+                AddChild(Ash);
+            }
             Volcano = VolcanoView.Build(painted);
             Volcano.Light = () => (float)Day;
             Surroundings.AddChild(Volcano);

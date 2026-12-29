@@ -184,11 +184,18 @@ namespace HvGame.Run
                 case "volcano": // its cone, plume and fountain (T-451)
                     _world.Volcano.Visible = false;
                     break;
-                case "weather": // the falling rain or snow (T-434); start with --weather=heavy_rain
+                case "weather": // the falling rain, snow or ash (T-434); start with --weather=heavy_rain
                     if (_world.Precipitation is { } falling)
                     {
                         falling.SetProcess(false); // it sets its own visibility
                         falling.Visible = false;
+                    }
+                    break;
+                case "ash": // the film on ground and equipment (T-456); start with --weather=volcanic_ash, and add "weather" for the falling ash
+                    if (_world.Ash != null)
+                    {
+                        _world.Ash.Shown = false;
+                        _world.WetGround?.ShowAsh(false);
                     }
                     break;
                 case "heat": // the thermographic camera's picture of the site (T-444)
@@ -227,6 +234,11 @@ namespace HvGame.Run
             }
             _world.Rig.Visible = true;
             _world.Surroundings.Visible = true;
+            if (_world.Ash != null)
+            {
+                _world.Ash.Shown = true;
+                _world.WetGround?.ShowAsh(true);
+            }
             _world.Precipitation?.SetProcess(true); // shows itself again
             _world.Rig.SetPhysicsProcess(true);
             _ui.Visible = true;

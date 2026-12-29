@@ -13,7 +13,7 @@ namespace HvGame.World
         /// <summary>The gravel of the section.</summary>
         Gravel,
 
-        /// <summary>The walkway: kept free of snow.</summary>
+        /// <summary>The walkway: kept free of snow and ash.</summary>
         Walkway,
 
         /// <summary>Slabs and plinths.</summary>
@@ -33,7 +33,7 @@ namespace HvGame.World
     }
 
     /// <summary>
-    /// Where the ground is wet or white in a <see cref="WeatherLook"/> (T-434): shares per kind of ground, the places cleared of snow
+    /// Where the ground is wet, white or gray in a <see cref="WeatherLook"/> (T-434): shares per kind of ground, the places cleared of snow
     /// and the picture of the patches. A look only: the ground's height and every footprint stay. Pure (no Godot types).
     /// </summary>
     public static class GroundCover
@@ -44,30 +44,36 @@ namespace HvGame.World
         /// <inheritdoc cref="Size"/>
         public const double TileM = 9;
 
-        /// <summary>Snow is cleared this far around each working place, metres; its edge is <see cref="EdgeM"/> wide.</summary>
+        /// <summary>Snow and ash are cleared this far around each working place, metres; its edge is <see cref="EdgeM"/> wide.</summary>
         public const double ClearM = 1.3, EdgeM = 0.6;
 
         /// <summary>The most cleared places (the shader's list).</summary>
         public const int MostSpots = 8;
 
+        /// <summary>The ash's own colour, linear RGB: mid gray with a slight brown tint, matt.</summary>
+        public static readonly (double R, double G, double B) AshColour = (0.235, 0.222, 0.203);
+
+        /// <summary>How much of a surface the thickest film hides: less than 1 mm, so the ground and the paint stay recognisable.</summary>
+        public const double AshHides = 0.74;
+
         /// <summary>The snow's own colour, linear RGB.</summary>
         public static readonly (double R, double G, double B) SnowColour = (0.62, 0.65, 0.69);
 
-        /// <summary>Wetness, the share under puddles, the share under snow, and the factor on the colour.</summary>
-        public readonly record struct Cover(double Wet, double Puddles, double Snow, (double R, double G, double B) Tint);
+        /// <summary>Wetness, the share under puddles, the share under snow, the film of ash, and the factor on the colour.</summary>
+        public readonly record struct Cover(double Wet, double Puddles, double Snow, double Ash, (double R, double G, double B) Tint);
 
         /// <summary>The cover of <paramref name="kind"/> in the weather <paramref name="look"/>.</summary>
         public static Cover On(WeatherLook look, GroundKind kind)
         {
-            var (wet, puddles, snow) = kind switch
+            var (wet, puddles, snow, ash) = kind switch
             {
-                GroundKind.Gravel => (1, 1, 1),
-                GroundKind.Walkway => (1, 0.7, 0.1), // cleared: only remains
-                GroundKind.Slab => (0.9, 0, 0.45),
-                GroundKind.Grass => (0.6, 0.15, 1.05),
-                GroundKind.Land => (0.9, 0.5, 1),
-                GroundKind.Walls => (0.4, 0, 0.9),
-                GroundKind.Plants => (0.5, 0, 0.6),
+                GroundKind.Gravel => (1, 1, 1, 1),
+                GroundKind.Walkway => (1, 0.7, 0.1, 0.08), // cleared: only remains
+                GroundKind.Slab => (0.9, 0, 0.45, 0.8),
+                GroundKind.Grass => (0.6, 0.15, 1.05, 0.7),
+                GroundKind.Land => (0.9, 0.5, 1, 0.9),
+                GroundKind.Walls => (0.4, 0, 0.9, 0.9),
+                GroundKind.Plants => (0.5, 0, 0.6, 0.6),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
             };
             var tint = kind switch
@@ -77,10 +83,10 @@ namespace HvGame.World
                 GroundKind.Gravel or GroundKind.Land => look.Dry,
                 _ => (1.0, 1.0, 1.0),
             };
-            return new Cover(look.Wet * wet, look.Puddles * puddles, Math.Min(look.Snow * snow, 1), tint);
+            return new Cover(look.Wet * wet, look.Puddles * puddles, Math.Min(look.Snow * snow, 1), look.Ash * ash, tint);
         }
 
-        /// <summary>The places kept free of snow: the gate and where people stand to work.</summary>
+        /// <summary>The places kept free of snow and ash: the gate and where people stand to work.</summary>
         public static IReadOnlyList<(double X, double Z)> ClearSpots(SitePlan site, IEnumerable<StationPlan?> stations) =>
             stations.OfType<StationPlan>().Select(s => s.Approach).Prepend((site.Gate.X, site.Gate.Z - 1.2)).Take(MostSpots).ToList();
 
