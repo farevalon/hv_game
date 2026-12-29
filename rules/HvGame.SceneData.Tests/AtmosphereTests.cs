@@ -135,6 +135,54 @@ namespace HvGame.SceneData.Tests
             Assert.That(area, Is.EqualTo(2 * (1 + 0.8) * r + Math.PI * r * r).Within(0.02));
         }
 
+        private static Extent Post(double x, double z, double side, double low = 0) =>
+            new(new Point3(x - side / 2, low, z - side / 2), new Point3(x + side / 2, 2, z + side / 2));
+
+        [Test]
+        public void AThinFootHasAWeakerRim()
+        {
+            var fence = ContactRim.Strength(Post(0, 0, 0.08));
+            var gate = ContactRim.Strength(Post(0, 0, 0.14));
+            var mast = ContactRim.Strength(Post(0, 0, 0.25));
+            Assert.That(fence, Is.InRange(0.1, 0.3));
+            Assert.That(gate, Is.InRange(fence + 0.1, 0.5));
+            Assert.That(mast, Is.InRange(gate + 0.1, 0.75));
+            Assert.That(ContactRim.Strength(new Extent(new Point3(0, 0, 0), new Point3(2.6, 2.4, 0.3))), Is.EqualTo(1), "a wall is not thin");
+            // What is drawn: the picture at the mesh's place, between two columns as the filter does it.
+            foreach (var (side, strength) in new[] { (0.08, fence), (0.25, mast), (0.8, 1.0) })
+            {
+                var u = ContactRim.Mesh(new[] { Post(0, 0, side) }).Uvs.Select(uv => uv.X).Distinct().Single();
+                var at = u * ContactRim.Columns - 0.5;
+                var left = Math.Min((int)at, ContactRim.Columns - 2);
+                var dark = ContactRim.Pixel(left, 0) + (at - left) * (ContactRim.Pixel(left + 1, 0) - ContactRim.Pixel(left, 0));
+                Assert.That(dark, Is.EqualTo(strength * ContactRim.Dark(0.5 / ContactRim.Rows * ContactRim.ReachM)).Within(1e-5));
+            }
+        }
+
+        [Test]
+        public void PostsAtOnePlaceAreShadedOnce()
+        {
+            var gate = Post(2, 10, 0.14);
+            Assert.That(ContactRim.Feet(new[] { Post(2, 10, 0.08), gate, Post(2, 10, 0.14) }), Is.EqualTo(new[] { gate }), "the widest one");
+            Assert.That(ContactRim.Feet(new[] { Post(2, 10, 0.08), Post(4, 10, 0.08) }), Has.Count.EqualTo(2));
+            Assert.That(ContactRim.Feet(new[] { Post(0, 0, 0.8), Post(0, 0, 0.2, 0.15) }), Has.Count.EqualTo(2), "on a slab of its own");
+            var site = new SiteScene(SceneFixtures.Scene).Obstacles().Values.Where(ContactRim.Stands).ToList();
+            static (double, double) Middle(Extent box) => (Math.Round((box.Low.X + box.High.X) / 2, 2), Math.Round((box.Low.Z + box.High.Z) / 2, 2));
+            Assert.That(site.Select(Middle), Is.Not.Unique, "the site has such posts at the gate and the corners of the fence");
+            Assert.That(ContactRim.Feet(site).Select(Middle), Is.Unique);
+            Assert.That(ContactRim.Feet(site).Select(Middle), Is.EquivalentTo(site.Select(Middle).Distinct()), "no place loses its rim");
+        }
+
+        [Test]
+        public void TheGroundUnderAPostHasNoBrightCorners()
+        {
+            static double Area(LandMesh mesh) => Enumerable.Range(0, mesh.Triangles.Count / 3).Sum(t => System.Numerics.Vector3.Cross(
+                mesh.Points[mesh.Triangles[3 * t + 1]] - mesh.Points[mesh.Triangles[3 * t]],
+                mesh.Points[mesh.Triangles[3 * t + 2]] - mesh.Points[mesh.Triangles[3 * t]]).Y / 2.0); // negative if seen from below
+            var r = ContactRim.ReachM;
+            Assert.That(Area(ContactRim.Mesh(new[] { Post(1, 2, 0.2) })), Is.EqualTo(0.04 + 4 * 0.2 * r + Math.PI * r * r).Within(0.02));
+        }
+
         [Test]
         public void EveryStationHasARim()
         {

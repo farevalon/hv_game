@@ -94,6 +94,8 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 
 - **Another weather** is another `Atmosphere`: one set of values for sky, clouds, sun, ambient light, haze and wetness. Today there is only
   `Atmosphere.Normal`. `SceneAtmosphere.Use` can change it during a run.
+- **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3. A thin post gets a weaker rim than a
+  cabinet (`Strength`), and posts that stand inside one another get one rim together.
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
   shown as it is defined.
 - **Opacity:** Godot mixes colours as they are seen, Unity mixes light. `ToneMap.Opacity` turns an opacity of Godot's into one that looks the
