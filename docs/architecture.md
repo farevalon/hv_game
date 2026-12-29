@@ -226,8 +226,8 @@ flowchart LR
   gate, closed (kept locked) on its track just outside the fence line at the entrance (centred on `layout.start.x`) and "Danger: high voltage" /
   "Authorised (skilled) persons only" signs. The panels and the gate leaf are returned in `fence` and also in
   `obstacles` (collision); the controls' bounds (`area_m / 2 − 0.3`) keep the player inside. The transformer has no fence: its
-  tank and the portal masts are obstacles, and its bushings (terminals at 2.7 m) sit on the rear edge of the
-  cover: a person on the ground behind the tank is in their vicinity zone, but does not reach the live working zone. It also has the `Lightning` effect.
+  tank and the portal masts are obstacles, and its bushings (terminals at 2.3 m) sit on the rear edge of the
+  cover, so a person directly behind the tank is in their live working zone without a touch (T-430). It also has the `Lightning` effect.
   Materials (`MAT`) are `MeshStandardMaterial`s from the CC0 texture sets (gravel ground, concrete walkway and
   plinths, painted-steel cabinets, weathered transformer, galvanised steel, hazard stripes); UVs are in metres
   (`metricUv`), so each texture repeats at its real tile size. `box()` keeps exact dimensions but rounds the vertical
@@ -410,7 +410,7 @@ The Pages workflow (`.github/workflows/pages.yml`) builds one site:
 - **Safety values only in `cases/pool.yaml`**, taken from the [safety basis](safety-basis.md). The JS does not
   hard-code distances or times (the clocks come from `timing`). Station live parts sit at least
   `live_part_min_height_m` (3.0 m) high, and structures are at most 5 m high. The exception is the central
-  transformer: its bushing terminals are at 2.7 m, above the ≈ 2.5 m of EN 61936-1 for unprotected live parts. It has no fence; the perimeter fence
+  transformer: it is deliberately unfenced, and its bushing terminals at 2.3 m, below the ≈ 2.5 m of EN 61936-1, show electrocution by coming too close. The perimeter fence
   is the only fence: stations (C09's `operating_area` included) are unfenced bays inside it.
 - **Schema = JSON contract.** Renaming a field in `schema.py` means changing `web/js` too.
 - **New station type**: add it to `Station` in `schema.py` and a builder in `stations.js`; interact steps name a

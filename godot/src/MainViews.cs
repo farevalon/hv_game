@@ -90,7 +90,7 @@ namespace HvGame
 
             if (world.Effects.Kiosk is { } display && world.Stations[game.EmergencyIndex] is { } kiosk)
             {
-                display.Reduced = () => true; // the lamp glows steadily, so the picture never catches it dark
+                display.Bright = () => true; // the lamp glows steadily, so the picture never catches it dark
                 display.Alarm = true;
                 while (!display.LampLit)
                 {

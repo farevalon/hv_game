@@ -114,6 +114,77 @@ namespace HvGame.Rules.Tests
             Assert.That(withBackground.Results[0].Points, Is.EqualTo(100 - Game.Penalty["no_ppe"]));
         }
 
+        /// <summary>The site's own live parts, as the browser game hands them to the rules (T-430).</summary>
+        private static (Game Game, GameFixtures.Recorder Events) AtTheTransformer()
+        {
+            var trace = Trace.Load("full-marks-seed-1");
+            var game = trace.NewGame(GamePool);
+            return (game, new GameFixtures.Recorder(game));
+        }
+
+        [Test]
+        public void DirectlyBehindTheTransformerBeingTooCloseElectrocutesWithoutATouch([Range(-0.9, 0.91, 0.1)] double x)
+        {
+            var (game, events) = AtTheTransformer();
+            var z = -2.2;
+            for (; z <= -0.35 && !game.Dying; z += 0.01) // the tank's back is at -0.1, the body's radius 0.25 m
+            {
+                game.Update(0.1, x, z);
+            }
+            Assert.That(game.Dying);
+            Assert.That(z, Is.LessThan(-0.4), "before the tank is reached");
+            var names = events.Events.Select(e => e.Name).ToList();
+            Assert.That(names.IndexOf("vicinity"), Is.InRange(0, names.IndexOf("electrocuted")), "the warning comes first");
+            var text = events.Named("electrocuted").Single().Arg<ElectrocutionInfo>(0).Text;
+            Assert.That(text, Does.Contain("came within 0.22 m of the").And.EndWith("A flashover needs no contact."));
+            Assert.That(game.Results[0].Events.Any(e => e.Text.Contains(text)), "the report says it too");
+        }
+
+        [Test]
+        public void InFrontOfTheTransformerNobodyIsElectrocuted()
+        {
+            var (game, events) = AtTheTransformer();
+            for (var x = -1.2; x <= 1.2; x += 0.1)
+            {
+                for (var z = 3.0; z >= 1.55; z -= 0.05) // up to the tank's front at 1.3
+                {
+                    game.Update(0.1, x, z);
+                }
+            }
+            Assert.That(events.Named("electrocuted"), Is.Empty);
+            Assert.That(game.Lives, Is.EqualTo(3));
+        }
+
+        /// <summary>
+        /// The legs of every recorded run in their real order. The painted ones are outside both zones; the two of the kiosk pass beside the
+        /// transformer, where a straight walk is warned but never electrocuted.
+        /// </summary>
+        [Test]
+        public void TheWayToEveryStationIsOutsideTheTransformersZonesAndTheKiosksNeverLive()
+        {
+            var start = new FloorPoint(GamePool.Layout.Start.X, GamePool.Layout.Start.Z);
+            foreach (var trace in Trace.Names().Select(Trace.Load))
+            {
+                var game = trace.NewGame(GamePool);
+                var kiosk = game.Stations[trace.EmergencyIndex].Approach;
+                var real = game.Stations.Select(s => s.Approach).Prepend(start).Append(start).ToList();
+                var painted = real.Where(p => p != kiosk).ToList();
+                foreach (var (a, b) in real.Zip(real.Skip(1)).Concat(painted.Zip(painted.Skip(1))))
+                {
+                    var limit = a == kiosk || b == kiosk ? Hv.DlM : Hv.DvM;
+                    for (var t = 0.0; t <= 1; t += 0.005)
+                    {
+                        var (x, z) = (a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t);
+                        if (Math.Abs(x) < 1.25 && z is > -0.35 and < 1.55)
+                        {
+                            x = Math.CopySign(1.25, x); // the tank (2 m wide, z -0.1 to 1.3) stops the body, which slides along its side
+                        }
+                        Assert.That(game.Background.Min(p => game.DistanceTo(x, z, p)), Is.GreaterThan(limit), $"{trace.Name} at {x:0.00}, {z:0.00}");
+                    }
+                }
+            }
+        }
+
         [Test]
         public void EnteringALiveWorkingZoneElectrocutesLifeLostFrozenSequenceRespawn()
         {

@@ -360,7 +360,7 @@ namespace HvGame.SceneData
                     ["turn"] = T(turn),
                     ["size"] = new[] { p.W, p.H, p.D },
                     ["draw"] = List(Draw(p, book)),
-                    ["obstacle"] = p.Solid ? true : null,
+                    ["obstacle"] = p.IsObstacle ? true : null,
                     ["collider"] = p.HasCollider ? "solid" : null,
                     ["aim"] = p.AimLabel is { } label ? new Json { ["kind"] = "solid", ["label"] = label }
                         : p.Kind == SitePartKind.Live ? new Json { ["kind"] = "live", ["label"] = p.Label, ["index"] = live.Count } : null,

@@ -727,6 +727,12 @@ export function scenarios(pool) {
     rec.e(bar, near.x, near.z); // nor is E on a covered busbar: inspect
     while (!game.finished) rec.playCase(false);
   });
+  add("behind-the-transformer", a, "Without the 24 kV PPE behind the unfenced central transformer: the vicinity warning, then its live working zone without touching anything; after the respawn in front of the tank, where nothing happens.", (rec) => {
+    const step = (z) => rec.frame(0, z);
+    for (const z of [2.5, 1.9, 1.56]) step(z); // up to the front of the tank
+    for (let z = -2.2; !rec.game.dying; z += 0.1) step(z); // and from the portal to its back
+    while (rec.game.dying) rec.frame(rec.pos.x, rec.pos.z, 0.5);
+  });
   add("game-over", a, "Three electrocutions: the third ends the run (game over) with its report.", (rec) => {
     rec.frame(...xz(rec.approach()));
     while (!rec.game.finished) rec.die();

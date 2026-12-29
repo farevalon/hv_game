@@ -75,7 +75,7 @@ five decimals, turns seven.
 | `group` | the part is in the frame of this group of the station (`groups`: place, `hidden`) and moves and hides with it |
 | `hidden` | not shown until an effect shows it; its `obstacle`, `collider` and `aim` count all the same |
 | `draw` | what is seen: shape, look, place and turn in the part's frame. No `draw`: never seen, only for rules and camera |
-| `obstacle` | the player's footprint cannot enter it |
+| `obstacle` | the player's footprint cannot enter it; solid parts that hang above a raised hand (the portal's beam) have only a `collider` |
 | `collider` | `solid` stops the aim and the camera, `camera_only` only the camera. It has the part's `size` |
 | `aim` | what the aim finds and its label: `solid` (blocks the aim), `live`, `target`, `screen`; its box in the part's frame |
 | `sign` | text (lines split by `\n`), colour, letter size `font_m`, line distance `line_m`, middle of the text `text_at` |
