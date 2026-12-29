@@ -125,11 +125,14 @@ namespace HvGame.World
         /// <inheritdoc cref="VolcanoLight"/>
         public double VolcanoSnow { get; init; } = 0.82;
 
-        /// <summary>How clearly its lava glows through the air, 0-1: strong under dark clouds, faint in haze.</summary>
-        public double VolcanoGlow { get; init; } = 0.8;
+        /// <summary>How clearly its lava glows through the air, 0-1; only while it erupts.</summary>
+        public double VolcanoGlow { get; init; }
 
-        /// <summary>Its plume.</summary>
-        public VolcanoPlume Plume { get; init; } = new();
+        /// <summary>The column of an eruption; null: the volcano is quiet, a mountain with a dark, cold crater.</summary>
+        public VolcanoPlume? Plume { get; init; }
+
+        /// <summary>The volcano erupts: only in the weather of <see cref="VolcanicAsh"/>.</summary>
+        public bool Erupts => Plume != null;
 
         /// <summary>The ground needs materials of its own.</summary>
         public bool ChangesGround => Wet > 0 || Snow > 0 || Dry != (1, 1, 1) || DryGrass != (1, 1, 1) || DryPlants != (1, 1, 1);
@@ -150,7 +153,7 @@ namespace HvGame.World
                 Zenith = 0xb4bfc7, Middle = 0xc6cccf, Haze = 0xccd0d1, CloudLight = 0xd3d7d9, CloudShade = 0xc0c7cb, Clouds = (0.45, 0.95),
                 HillsHidden = 0.8, Ground = 0x9a958a, SunGlow = 0xf6efdf, Glow = 1.3, Disc = false,
                 FogStart = 5, FogEnd = 55, Sun = 0xfff3e2, SunStrength = 0.4, Fill = (0.29, 0.29, 0.285),
-                VolcanoHaze = 0.7, VolcanoGone = 0.5, VolcanoGlow = 0.3,
+                VolcanoHaze = 0.7, VolcanoGone = 0.5,
             },
             // A low, dark grey cover, so that the falling water is the light part of the picture.
             ["heavy_rain"] = new()
@@ -160,7 +163,7 @@ namespace HvGame.World
                 HillsHidden = 0.5, Hills = (0x454f54, 0.7), Ground = 0x6b6a66, Glow = 0, Disc = false,
                 FogStart = 12, FogEnd = 75, Sun = 0xdfe6ec, SunStrength = 0.22, Shadows = false, Fill = (0.33, 0.345, 0.365),
                 Wet = 1, Puddles = 0.22, Falls = Falling.Rain,
-                VolcanoHaze = 0.5, VolcanoGone = 0.6, VolcanoLight = 0.7, VolcanoGlow = 0.85,
+                VolcanoHaze = 0.5, VolcanoGone = 0.6, VolcanoLight = 0.7,
             },
             // The storm has passed: its dark front stands behind the site while the sun comes back on the wet ground.
             ["thunderstorm"] = new()
@@ -170,7 +173,7 @@ namespace HvGame.World
                 HillsHidden = 0.1, Hills = (0x3c4850, 0.65), Ground = 0x7d7a72, Front = 1,
                 FogStart = 25, FogEnd = 95, Sun = 0xffe6bd, SunStrength = 0.75, Fill = (0.19, 0.2, 0.215),
                 Wet = 0.9, Puddles = 0.26, Mirror = 0.32,
-                VolcanoHaze = 0.22, VolcanoLight = 0.62, VolcanoGlow = 1,
+                VolcanoHaze = 0.22, VolcanoLight = 0.62,
             },
             // No cloud, a white hot sky around the sun, a dusty horizon, bleached gravel and straw instead of grass.
             ["extreme_heat"] = new()
@@ -180,7 +183,7 @@ namespace HvGame.World
                 HillsHidden = 0.35, Hills = (0x9a9075, 0.5), Ground = 0xb3a98f, SunGlow = 0xfffaea, Glow = 2.2,
                 FogStart = 26, FogEnd = 95, Sun = 0xfff2da, SunStrength = 1.2, Fill = (0.285, 0.275, 0.25),
                 Dry = (1.1, 1.06, 1.05), DryGrass = (1.65, 1.1, 1.5), DryPlants = (1.3, 1.0, 0.85),
-                VolcanoHaze = 0.5, VolcanoSnow = 0.88, VolcanoGlow = 0.7,
+                VolcanoHaze = 0.5, VolcanoSnow = 0.88,
             },
             // A bright even cover; flakes in the air, snow on the open ground, cleared walkways and working places.
             ["snow"] = new()
@@ -204,7 +207,7 @@ namespace HvGame.World
             Zenith = 0x5f83a8, Middle = 0x94abb9, Haze = 0xa2aaab, CloudLight = 0xe9e5da, CloudShade = 0x8e98a2, Clouds = (0.44, 0.76),
             HillsHidden = 0.15, Hills = (0x55606a, 0.45), Ground = 0x8c8677, SunGlow = 0xfff0d2, Front = 1, FrontRise = 17,
             FogStart = 24, FogEnd = 95, Sun = 0xffeccb, SunStrength = 0.85, Fill = (0.2, 0.205, 0.21),
-            VolcanoHaze = 0.22, VolcanoLight = 0.8, VolcanoGlow = 1,
+            VolcanoHaze = 0.22, VolcanoLight = 0.8,
         };
 
         // Near: the front is over the site, low and dark, and it rains; still light enough to walk and to read every sign.
@@ -215,7 +218,7 @@ namespace HvGame.World
             HillsHidden = 0.4, Hills = (0x363f45, 0.75), Ground = 0x5f605e, Front = 1, FrontRise = 46, Glow = 0, Disc = false,
             FogStart = 14, FogEnd = 80, Sun = 0xd9e2ea, SunStrength = 0.14, Fill = (0.25, 0.265, 0.29),
             Wet = 0.9, Puddles = 0.26, Mirror = 0.32, Falls = Falling.Rain,
-            VolcanoHaze = 0.22, VolcanoGone = 0.35, VolcanoLight = 0.45, VolcanoGlow = 1,
+            VolcanoHaze = 0.22, VolcanoGone = 0.35, VolcanoLight = 0.45,
         };
 
         /// <summary>The look of a <see cref="Rules.Game.StormPhase"/>: "distant", "near" and "sheltered" (the same sky), or "passed".</summary>
@@ -225,6 +228,21 @@ namespace HvGame.World
             "near" or "sheltered" => StormNear,
             "passed" => Of(StormId),
             _ => throw new ArgumentException($"the storm's phase {phase} has no look (WeatherLook)"),
+        };
+
+        /// <summary>
+        /// The eruption (T-451): glowing crater, lava, fountain and a tall dark column that spreads over the site, in gray-brown air through
+        /// which the glow stays clear. Not a weather of the pool yet, so not one of <see cref="Ids"/>: when the rules know volcanic ash (T-455), T-456
+        /// puts it into the list above and adds the falling ash. Until then <c>--eruption</c> shows it.
+        /// </summary>
+        public static readonly WeatherLook VolcanicAsh = new()
+        {
+            Id = "volcanic_ash",
+            Zenith = 0x6d6a68, Middle = 0x8b8580, Haze = 0xa39b92, CloudLight = 0x9a938c, CloudShade = 0x57534f, Clouds = (0.25, 0.75),
+            HillsHidden = 0.45, Hills = (0x77716a, 0.6), Ground = 0x86807a, SunGlow = 0xe8c9a0, Glow = 0.4, Disc = false,
+            FogStart = 14, FogEnd = 80, Sun = 0xf0d9bb, SunStrength = 0.3, Shadows = false, Fill = (0.31, 0.3, 0.285),
+            VolcanoHaze = 0.3, VolcanoLight = 0.55, VolcanoSnow = 0.95, VolcanoGlow = 1,
+            Plume = new(HighM: 72, DriftM: 62, WideM: 42, Thick: 0.96, Ash: 0.95),
         };
 
         /// <summary>The ids that have a look.</summary>

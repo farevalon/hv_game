@@ -173,14 +173,17 @@ namespace HvGame.RuntimeTests
                 AssertThat(main.World.Look.Id).IsEqual(id);
             }
             var volcano = main.World.Volcano; // T-451
-            AssertThat(RuntimeWorld.All<MeshInstance3D>(volcano).Count).IsEqual(3);
-            AssertThat(RuntimeWorld.All<CollisionObject3D>(volcano).Count + RuntimeWorld.All<Light3D>(volcano).Count).IsEqual(0);
-            var fountain = volcano.GetNode<MeshInstance3D>("Fountain");
-            volcano.Reduced = () => false;
-            volcano._Process(16);
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(volcano).Count).IsEqual(1); // quiet: only the mountain
+            var eruption = AutoFree(VolcanoView.Build(WeatherLook.VolcanicAsh))!;
+            eruption.Show(50);
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(eruption).Count).IsEqual(3);
+            AssertThat(RuntimeWorld.All<CollisionObject3D>(eruption).Count + RuntimeWorld.All<Light3D>(eruption).Count).IsEqual(0);
+            var fountain = eruption.GetNode<MeshInstance3D>("Fountain");
+            eruption.Reduced = () => false;
+            eruption._Process(16);
             AssertThat(fountain.Visible).IsTrue();
-            volcano.Reduced = () => true;
-            volcano._Process(0);
+            eruption.Reduced = () => true;
+            eruption._Process(0);
             AssertThat(fountain.Visible).IsFalse();
             await Choose("snow");
             AssertThat(Choice().Selected).IsGreater(0); // the list shows the choice again

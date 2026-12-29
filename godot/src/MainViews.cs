@@ -128,8 +128,8 @@ namespace HvGame
         }
 
         /// <summary>
-        /// With <c>--volcano-view</c> (T-451): the volcano behind the towers from the start (<c>-volcano.png</c>), its crater with the
-        /// fountain through a longer lens (<c>-volcano-near.png</c>), and wet or snowy ground from close up (<c>-ground.png</c>).
+        /// With <c>--volcano-view</c> (T-451): the volcano behind the towers from the start (<c>-volcano.png</c>), its crater
+        /// through a longer lens, in an eruption with the fountain (<c>-volcano-near.png</c>), and wet or snowy ground from close up (<c>-ground.png</c>).
         /// </summary>
         private async System.Threading.Tasks.Task VolcanoView(string file, Run.WorldRoot world,
             Func<int, System.Threading.Tasks.Task> frames)
@@ -139,7 +139,7 @@ namespace HvGame
             AddChild(camera);
             camera.MakeCurrent();
             Ui.Visible = false;
-            world.Volcano._Process(16); // the fountain plays
+            world.Volcano._Process(16); // an eruption's fountain plays
             static Vector3 At(double right, double y)
             {
                 var (x, height, z) = HvGame.World.Volcano.At(right, y);

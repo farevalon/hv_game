@@ -124,7 +124,7 @@ namespace HvGame.Player
             rig.AddChild(rig._worker);
             rig._pivot = new Node3D { Name = "Pivot", Position = new Vector3(0, (float)ThirdPersonCamera.PivotHeight, 0) };
             rig.AddChild(rig._pivot);
-            rig._camera = new Camera3D { Name = "Camera", Current = true, Fov = 70, Near = 0.05f, Far = 200 };
+            rig._camera = new Camera3D { Name = "Camera", Current = true, Fov = 70, Near = 0.05f, Far = 260 };
             rig._pivot.AddChild(rig._camera);
             rig._view = new ViewModel();
             rig._camera.AddChild(rig._view);

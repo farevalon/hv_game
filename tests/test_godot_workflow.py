@@ -204,7 +204,8 @@ def test_ci_shows_every_weather(flow):
     run = next(run for run in runs(flow, "godot-test") if "--weather=$weather" in run)
     shown = re.search(r"for weather in ([\w ]+);", run).group(1).split()
     assert shown == [weather.id for weather in load_pool(POOL_PATH).weather]
-    assert "SHADER" in run and f"--runs {len(shown)} " in run
+    assert "--eruption" in run  # one more run: the look of the later weather "volcanic ash" (T-451)
+    assert "SHADER" in run and f"--runs {len(shown) + 1} " in run
 
 
 def test_ci_plays_and_shows_the_stations_outside_release_v20(flow):
