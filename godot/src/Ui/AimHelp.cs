@@ -13,6 +13,7 @@ namespace HvGame.Ui
     {
         private const float MostWidth = 560; // of the prompt; longer texts wrap
 
+        private bool _alone;
         private readonly KeyLine _prompt = new KeyLine(UiTheme.FontBody + 1, true);
 
         /// <summary>The help, filling its parent, hidden until <see cref="Show(AimModel)"/>.</summary>
@@ -35,6 +36,14 @@ namespace HvGame.Ui
 
         /// <summary>The prompt's box.</summary>
         public PanelContainer Box { get; } = new PanelContainer { Name = "Prompt" };
+
+        /// <summary>The prompt alone, in the middle of a board of its own (the headset aims with a ray, not with a crosshair).</summary>
+        public void Alone()
+        {
+            _alone = true;
+            Box.GrowHorizontal = GrowDirection.Both;
+            Box.OffsetTop = Box.OffsetBottom = 0;
+        }
 
         /// <summary>What is shown now.</summary>
         public AimModel Current { get; private set; } = AimModel.Hidden;
@@ -61,6 +70,10 @@ namespace HvGame.Ui
 
         public override void _Draw()
         {
+            if (_alone)
+            {
+                return;
+            }
             var active = Current.Active;
             var size = active ? 34f : 24f;
             foreach (var (token, extra) in new[] { ("panel", 1.5f), (active ? "accent-held" : "text", 0f) }) // a dark rim on light ground
@@ -78,7 +91,7 @@ namespace HvGame.Ui
         {
             if (IsInsideTree())
             {
-                _prompt.Fit(Mathf.Min(MostWidth, Size.X / 2 - UiTheme.SpaceL) - 2 * UiTheme.SpaceM);
+                _prompt.Fit(Mathf.Min(MostWidth, _alone ? Size.X : Size.X / 2 - UiTheme.SpaceL) - 2 * UiTheme.SpaceM);
             }
         }
     }

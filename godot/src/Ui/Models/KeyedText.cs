@@ -42,7 +42,10 @@ namespace HvGame.Ui
         public string Detail { get; }
 
         /// <summary>Takes a prompt ("E: decide — Decide how to ...") or a hint ("Press I and equip: ...") apart.</summary>
-        public static KeyedText Of(string text)
+        public static KeyedText Of(string text) => Of(text, Wording.InHeadset);
+
+        /// <summary>The same with the controllers' buttons in a <paramref name="headset"/> (<see cref="Wording"/>).</summary>
+        public static KeyedText Of(string text, bool headset)
         {
             if (string.IsNullOrEmpty(text))
             {
@@ -51,6 +54,7 @@ namespace HvGame.Ui
             var keys = new List<string>();
             void Add(string key)
             {
+                key = headset ? Wording.Cap(key) : key;
                 if (key.Length > 0 && !keys.Contains(key))
                 {
                     keys.Add(key);
@@ -70,6 +74,7 @@ namespace HvGame.Ui
                     Add(match.Value);
                 }
             }
+            text = headset ? Wording.Headset(text) : text;
             var dash = text.IndexOf(Dash, StringComparison.Ordinal);
             return dash < 0 ? new KeyedText(keys, text, "") : new KeyedText(keys, text.Substring(0, dash), text.Substring(dash + Dash.Length));
         }

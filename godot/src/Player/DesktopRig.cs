@@ -18,7 +18,7 @@ namespace HvGame.Player
     /// dialog (<c>GameActions.Paused</c>) frees it, and closing the dialog, or a click with nothing blocking play, takes it
     /// back (T-346, T-338, T-377); over remote desktop it stays free (<see cref="RemoteMouse"/>). Camera data never reaches the rules.
     /// </summary>
-    public partial class DesktopRig : CharacterBody3D
+    public partial class DesktopRig : CharacterBody3D, IPlayerRig
     {
         /// <summary>Physics layer of the player's body (nothing collides with it; rays exclude it).</summary>
         public const uint PlayerLayer = PhysicsLayers.Player;
@@ -77,6 +77,19 @@ namespace HvGame.Player
 
         /// <summary>The last fall is that of burning clothes (T-378), not of an electrocution.</summary>
         public bool Burning { get; private set; }
+
+        /// <inheritdoc/>
+        public Vector3 SprayFrom => _worker.Tool is { } tool && _worker.Visible ? tool.GlobalPosition : ToGlobal(new Vector3(0.2f, 1.1f, -0.3f));
+
+        /// <inheritdoc/>
+        public (Transform3D Pose, double FovDeg, double Aspect) Looks
+        {
+            get
+            {
+                var size = _camera.GetViewport().GetVisibleRect().Size;
+                return (_camera.GlobalTransform, _camera.Fov, size.X / Math.Max(1, size.Y));
+            }
+        }
 
         /// <summary>The last fall (where the body lies), or null before one.</summary>
         public FallPlan? Fall => _fall;

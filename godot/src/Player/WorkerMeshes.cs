@@ -22,6 +22,8 @@ namespace HvGame.Player
         private static readonly Dictionary<bool, ImageTexture> Faces = new();
         private static ImageTexture? _cloth, _band;
         private static ArrayMesh? _arm, _cuff;
+        private static (WorkerHold.ArmPart Hand, WorkerHold.ArmPart Cuff)? _parts;
+        private static readonly Dictionary<bool, (ArrayMesh Hand, ArrayMesh Cuff)> Hands = new();
         private static readonly Dictionary<(uint, WorkerFinish), StandardMaterial3D> ArmMaterials = new();
         private static bool _relief;
 
@@ -30,6 +32,27 @@ namespace HvGame.Player
 
         /// <summary>The rolled cuff of a glove on <see cref="Arm"/>.</summary>
         public static ArrayMesh? Cuff => _cuff;
+
+        /// <summary>The hand of <see cref="Arm"/> alone with its cuff (<see cref="WorkerHold.HandOf"/>), or null as long as nobody made the arm.</summary>
+        public static (ArrayMesh Hand, ArrayMesh Cuff)? Hand(bool left)
+        {
+            if (_parts is not { } parts)
+            {
+                return null;
+            }
+            if (!Hands.TryGetValue(left, out var made))
+            {
+                Hands[left] = made = (MeshOf(WorkerHold.HandOf(parts.Hand, left)), MeshOf(WorkerHold.HandOf(parts.Cuff, left)));
+            }
+            return made;
+        }
+
+        private static ArrayMesh MeshOf(WorkerHold.ArmPart part)
+        {
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(part.Points, part.Normals, part.Right, part.Uv, part.Shade, part.Index));
+            return mesh;
+        }
 
         /// <summary>The sleeve of the first-person arm.</summary>
         public static StandardMaterial3D SleeveOf(WorkerLook look) => ArmMaterial(look.SuitColour, WorkerFinish.Cloth);
@@ -84,7 +107,8 @@ namespace HvGame.Player
             Cache.Clear();
             Faces.Clear();
             ArmMaterials.Clear();
-            (_cloth, _band, _arm, _cuff) = (null, null, null, null);
+            Hands.Clear();
+            (_cloth, _band, _arm, _cuff, _parts) = (null, null, null, null, null);
             ToolNodes.Clear();
         }
 
@@ -172,8 +196,8 @@ namespace HvGame.Player
             }
             _arm = arm;
             var roll = WorkerKit.Cuff(pieces, hold.ViewWrist, hold.ViewBack);
-            _cuff = new ArrayMesh();
-            _cuff.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(roll.Points, roll.Normals, roll.Right, roll.Uv, roll.Shade, roll.Index));
+            _cuff = MeshOf(roll);
+            _parts = (pieces.Single(p => p.Name == WorkerHands.GloveMaterial), roll);
         }
 
         private static global::Godot.Collections.Array Arrays(System.Numerics.Vector3[] points, System.Numerics.Vector3[] normals, System.Numerics.Vector3[] right,

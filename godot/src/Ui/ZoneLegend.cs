@@ -11,7 +11,7 @@ namespace HvGame.Ui
         public ZoneLegend()
         {
             Name = "ZoneLegend";
-            AddChild(UiTheme.Label(HowToPlay.ZonesHeading, UiTheme.FontSmall));
+            AddChild(UiTheme.Label(Wording.Of(HowToPlay.ZonesHeading), UiTheme.FontSmall));
             var grid = new GridContainer { Columns = 2 };
             grid.AddThemeConstantOverride("h_separation", UiTheme.SpaceM);
             foreach (var zone in HowToPlay.Zones)

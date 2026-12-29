@@ -1,0 +1,131 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+
+namespace HvGame.Xr
+{
+    /// <summary>What lies over the whole view in a drawn frame.</summary>
+    /// <param name="Dark">Darkness, 0 to 1.</param>
+    /// <param name="ClearDeg">Half angle of the clear middle, degrees.</param>
+    /// <param name="Flash">Strength of the electrocution's or violation's flash, 0 to 1.</param>
+    /// <param name="Glow">Strength of the fire's glow at the edge, 0 to 1.</param>
+    public readonly record struct XrCover(double Dark, double ClearDeg, double Flash, double Glow);
+
+    /// <summary>
+    /// The darkness around the eyes (T-305): a short fade from black after every jump of the view (teleport, ladder,
+    /// respawn, tracking), narrow edges while a snap turn settles, and darkness when the head is well away from the body. The game
+    /// itself never moves the view; these only cover the jumps. All that covers the view, also the flash, the glow and the death
+    /// fade, together gives at most <see cref="MostPulses"/> pulses in any second (WCAG 2.3.1): the pulses are counted in the
+    /// light that is left, in the middle and at the edge of the view. While the count is full nothing gets brighter, so
+    /// no new pulse can begin; getting darker is always allowed. A flash does not take the last pulse: it would stand still in
+    /// the whole view until it may end. Pure.
+    /// </summary>
+    public sealed class XrComfort
+    {
+        /// <summary>Seconds from black to clear after a jump, and until the edges are open again after a turn.</summary>
+        public const double BlinkSeconds = 0.3, TurnSeconds = 0.35;
+
+        /// <summary>Half angle of the clear middle right after a turn, degrees, and without edges.</summary>
+        public const double NarrowDeg = 35, OpenDeg = 180;
+
+        /// <summary>The view darkens while the head is this far from the body, metres: from, and fully.</summary>
+        public const double AwayFromM = 0.3, AwayFullM = 0.6;
+
+        /// <summary>Darkness with the head in an obstacle: a little is left to find the way back.</summary>
+        public const double AwayDark = 0.92;
+
+        /// <summary>Pulses in any second.</summary>
+        public const int MostPulses = 3;
+
+        private readonly Pulses _middle = new(), _edge = new();
+        private double _dark, _edges, _flash, _glow;
+        private bool _jumped, _turned;
+
+        /// <summary>The view jumped: black now.</summary>
+        public void Blink() => _jumped = true;
+
+        /// <summary>The view turned by a step.</summary>
+        public void Turned() => _turned = true;
+
+        /// <summary>
+        /// The cover <paramref name="dt"/> seconds on. <paramref name="awayM"/>: distance of the head from the body;
+        /// <paramref name="black"/>, <paramref name="flash"/> and <paramref name="glow"/>: what the electrocution's and the fire's
+        /// overlay ask for (<c>FlashOverlay</c>).
+        /// </summary>
+        public XrCover Tick(double dt, double awayM, bool vignette, double black = 0, double flash = 0, double glow = 0)
+        {
+            dt = Math.Max(0, dt);
+            _middle.Pass(dt);
+            _edge.Pass(dt);
+            var count = Math.Max(_middle.Count, _edge.Count);
+            var brighter = count < MostPulses;
+            var mayFlash = count < MostPulses - 1 || _middle.Falling; // one that has begun may go on
+            double To(double now, double asked) => asked > now || brighter ? asked : now;
+
+            var away = AwayDark * Smooth((awayM - AwayFromM) / (AwayFullM - AwayFromM));
+            var covered = _jumped ? 1 : Math.Max(black, away);
+            _dark = To(_dark, Math.Max(covered, _dark - dt / BlinkSeconds));
+            _edges = To(_edges, !vignette ? 0 : _turned ? 1 : Math.Max(0, _edges - dt / TurnSeconds));
+            _flash = To(_flash, mayFlash ? flash : Math.Min(flash, _flash));
+            _glow = To(_glow, glow);
+            (_jumped, _turned) = (false, false);
+
+            var narrow = Smooth(_edges);
+            var middle = (1 - _dark) * (1 - _flash);
+            _middle.See(middle);
+            _edge.See(middle * (1 - narrow) * (1 - _glow));
+            return new XrCover(_dark, _edges > 0 ? OpenDeg + (NarrowDeg - OpenDeg) * narrow : OpenDeg, _flash, _glow);
+        }
+
+        private static double Smooth(double t)
+        {
+            t = Math.Clamp(t, 0, 1);
+            return t * t * (3 - 2 * t);
+        }
+
+        /// <summary>Counts the dips of a light: each is a fall by <see cref="Change"/> after a rise by as much. It counts from its darkest point.</summary>
+        private sealed class Pulses
+        {
+            /// <summary>WCAG counts changes from a tenth on and looks at one second; a little stricter, to be sure.</summary>
+            private const double Change = 0.09, Seconds = 1.1;
+
+            private readonly List<double> _dips = new();
+            private double _now, _turn = 1;
+
+            /// <summary>Dips within the last second.</summary>
+            public int Count => _dips.Count;
+
+            /// <summary>In a dip: the light has not risen again yet.</summary>
+            public bool Falling { get; private set; }
+
+            public void Pass(double dt)
+            {
+                _now += dt;
+                _dips.RemoveAll(at => _now - at > Seconds);
+            }
+
+            public void See(double light)
+            {
+                if (Falling && light < _turn)
+                {
+                    if (_dips.Count > 0)
+                    {
+                        _dips.RemoveAt(_dips.Count - 1);
+                    }
+                    _dips.Add(_now); // the same dip, still getting darker
+                }
+                _turn = Falling ? Math.Min(_turn, light) : Math.Max(_turn, light);
+                if (Math.Abs(light - _turn) < Change)
+                {
+                    return;
+                }
+                (Falling, _turn) = (!Falling, light);
+                if (Falling)
+                {
+                    _dips.Add(_now);
+                }
+            }
+        }
+    }
+}
