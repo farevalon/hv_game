@@ -60,6 +60,9 @@ namespace HvGame.Run
         /// <summary>The power lines and the land outside the fence, only to look at (T-380).</summary>
         public SurroundingsView Surroundings { get; private set; } = null!;
 
+        /// <summary>The volcano on the horizon, behind the towers (T-451).</summary>
+        public VolcanoView Volcano { get; private set; } = null!;
+
         /// <summary>The effects of the rules' events in the scene (T-372).</summary>
         public WorldEffects Effects { get; private set; } = null!;
 
@@ -141,6 +144,7 @@ namespace HvGame.Run
             {
                 casualty.Reduced = () => ui.Settings.ReduceFlash;
             }
+            Volcano.Reduced = () => ui.Settings.ReduceFlash;
             ui.Listener = () =>
             {
                 if (!IsInstanceValid(this) || !IsInsideTree())
@@ -186,6 +190,9 @@ namespace HvGame.Run
         {
             WetGround = WeatherGround.Cover(Look, GroundCover.ClearSpots(Run.Site, Run.RouteStations), Surroundings,
                 _stations.OfType<BuiltStation>().Select(s => (Node)s.Root).Prepend(site));
+            Volcano = VolcanoView.Build(Look);
+            Volcano.Light = () => _environment.BackgroundEnergyMultiplier;
+            Surroundings.AddChild(Volcano);
             Precipitation = Precipitation.For(Look, GroundCover.RoofOf(Run.RouteStations));
             if (Precipitation != null)
             {
@@ -292,6 +299,7 @@ namespace HvGame.Run
                 }
                 Surroundings.Show(level);
                 Precipitation?.Show(GraphicsQuality.Of(level).Drops);
+                Volcano.Show(GraphicsQuality.Of(level).Drops / 100);
                 WetGround?.UseMaps(Materials.HasNormalMaps, Materials.HasRoughnessMaps);
                 UseGroundShadow(level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);
                 if (_warmUp != null && IsInstanceValid(_warmUp))

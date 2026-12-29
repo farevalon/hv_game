@@ -212,6 +212,7 @@ namespace HvGame.World
             RoughnessMaps.Clear();
             _chainLink = null;
             (_sky, _skyOf) = (null, null);
+            VolcanoView.Clear();
             WeatherGround.Clear();
             (_paints, _painted, _paintColours, _paintGloss) = (new PaintBox(), null, null, null);
             SurroundingsView.Clear();

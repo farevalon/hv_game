@@ -101,11 +101,35 @@ namespace HvGame.World
         /// <summary>A factor on the colour of the ground and the grass, linear RGB: bleached and dry in the heat.</summary>
         public (double R, double G, double B) Dry { get; init; } = (1, 1, 1);
 
-        /// <summary>The same for grass and plants.</summary>
+        /// <summary>The same for the meadow, and for trees and bushes.</summary>
+        public (double R, double G, double B) DryGrass { get; init; } = (1, 1, 1);
+
+        /// <inheritdoc cref="DryGrass"/>
         public (double R, double G, double B) DryPlants { get; init; } = (1, 1, 1);
 
+        /// <summary>How much of the sky a puddle mirrors when one looks straight down, 0-1.</summary>
+        public double Mirror { get; init; } = 0.2;
+
+        /// <summary>The volcano on the horizon (T-451): the share the haze covers, and the share by which it vanishes in the clouds.</summary>
+        public double VolcanoHaze { get; init; } = 0.3;
+
+        /// <inheritdoc cref="VolcanoHaze"/>
+        public double VolcanoGone { get; init; }
+
+        /// <summary>The light on the volcano (1: a clear day), and from which share of its height snow lies.</summary>
+        public double VolcanoLight { get; init; } = 1;
+
+        /// <inheritdoc cref="VolcanoLight"/>
+        public double VolcanoSnow { get; init; } = 0.82;
+
+        /// <summary>How clearly its lava glows through the air, 0-1: strong under dark clouds, faint in haze.</summary>
+        public double VolcanoGlow { get; init; } = 0.8;
+
+        /// <summary>Its plume.</summary>
+        public VolcanoPlume Plume { get; init; } = new();
+
         /// <summary>The ground needs materials of its own.</summary>
-        public bool ChangesGround => Wet > 0 || Snow > 0 || Dry != (1, 1, 1) || DryPlants != (1, 1, 1);
+        public bool ChangesGround => Wet > 0 || Snow > 0 || Dry != (1, 1, 1) || DryGrass != (1, 1, 1) || DryPlants != (1, 1, 1);
 
         /// <summary>Godot's energy of the sun (<see cref="SceneLight.SunShare"/> applies to a sun with shadows).</summary>
         public double SunEnergy => SunStrength * (Shadows ? SceneLight.SunShare : 1);
@@ -123,6 +147,7 @@ namespace HvGame.World
                 Zenith = 0xb4bfc7, Middle = 0xc6cccf, Haze = 0xccd0d1, CloudLight = 0xd3d7d9, CloudShade = 0xc0c7cb, Clouds = (0.45, 0.95),
                 HillsHidden = 0.8, Ground = 0x9a958a, SunGlow = 0xf6efdf, Glow = 1.3, Disc = false,
                 FogStart = 5, FogEnd = 55, Sun = 0xfff3e2, SunStrength = 0.4, Fill = (0.29, 0.29, 0.285),
+                VolcanoHaze = 0.7, VolcanoGone = 0.5, VolcanoGlow = 0.3,
             },
             // A low, dark grey cover, so that the falling water is the light part of the picture.
             ["heavy_rain"] = new()
@@ -132,6 +157,7 @@ namespace HvGame.World
                 HillsHidden = 0.5, Hills = (0x454f54, 0.7), Ground = 0x6b6a66, Glow = 0, Disc = false,
                 FogStart = 12, FogEnd = 75, Sun = 0xdfe6ec, SunStrength = 0.22, Shadows = false, Fill = (0.33, 0.345, 0.365),
                 Wet = 1, Puddles = 0.22, Falls = Falling.Rain,
+                VolcanoHaze = 0.5, VolcanoGone = 0.6, VolcanoLight = 0.7, VolcanoGlow = 0.85,
             },
             // The storm has passed: its dark front stands behind the site while the sun comes back on the wet ground.
             ["thunderstorm"] = new()
@@ -140,16 +166,18 @@ namespace HvGame.World
                 Zenith = 0x5b7896, Middle = 0x8ba0b2, Haze = 0x8c969e, CloudLight = 0xdfe0de, CloudShade = 0x77838f, Clouds = (0.38, 0.7),
                 HillsHidden = 0.1, Hills = (0x3c4850, 0.65), Ground = 0x7d7a72, Front = 1,
                 FogStart = 25, FogEnd = 95, Sun = 0xffe6bd, SunStrength = 0.75, Fill = (0.19, 0.2, 0.215),
-                Wet = 0.9, Puddles = 0.26,
+                Wet = 0.9, Puddles = 0.26, Mirror = 0.32,
+                VolcanoHaze = 0.22, VolcanoLight = 0.62, VolcanoGlow = 1,
             },
             // No cloud, a white hot sky around the sun, a dusty horizon, bleached gravel and straw instead of grass.
             ["extreme_heat"] = new()
             {
                 Id = "extreme_heat",
-                Zenith = 0x6a9cc8, Middle = 0xb9cbcf, Haze = 0xe2d3b3, CloudLight = 0xf6f0e2, CloudShade = 0xe0d8c6, Clouds = (0.75, 1.0),
-                HillsHidden = 0.35, Hills = (0xa8935f, 0.5), Ground = 0xb8a883, SunGlow = 0xfffaea, Glow = 2.2,
-                FogStart = 24, FogEnd = 85, Sun = 0xffeecb, SunStrength = 1.2, Fill = (0.29, 0.275, 0.24),
-                Dry = (1.12, 1.03, 0.86), DryPlants = (2.1, 1.35, 0.95),
+                Zenith = 0x6a9cc8, Middle = 0xb9cbcf, Haze = 0xd3ccbb, CloudLight = 0xf6f0e2, CloudShade = 0xe0d8c6, Clouds = (0.75, 1.0),
+                HillsHidden = 0.35, Hills = (0x9a9075, 0.5), Ground = 0xb3a98f, SunGlow = 0xfffaea, Glow = 2.2,
+                FogStart = 26, FogEnd = 95, Sun = 0xfff2da, SunStrength = 1.2, Fill = (0.285, 0.275, 0.25),
+                Dry = (1.1, 1.06, 1.05), DryGrass = (1.65, 1.1, 1.5), DryPlants = (1.3, 1.0, 0.85),
+                VolcanoHaze = 0.5, VolcanoSnow = 0.88, VolcanoGlow = 0.7,
             },
             // A bright even cover; flakes in the air, snow on the open ground, cleared walkways and working places.
             ["snow"] = new()
@@ -159,6 +187,7 @@ namespace HvGame.World
                 HillsHidden = 0.35, Hills = (0xe4e8eb, 0.6), Ground = 0xc2c8cd, Glow = 0, Disc = false,
                 FogStart = 10, FogEnd = 65, Sun = 0xeaf0f6, SunStrength = 0.3, Shadows = false, Fill = (0.43, 0.445, 0.465),
                 Snow = 0.85, Falls = Falling.Snow,
+                VolcanoHaze = 0.4, VolcanoGone = 0.1, VolcanoLight = 0.92, VolcanoSnow = 0.3,
             },
         };
 

@@ -175,8 +175,9 @@ jobs:
           mkdir -p godot/build/screenshots
           for weather in normal haze heavy_rain thunderstorm extreme_heat snow; do
             timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 \
-              -- --seed=42 --weather=$weather --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/weather-$weather.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
+              -- --seed=42 --weather=$weather --volcano-view --screenshot="$GITHUB_WORKSPACE/godot/build/screenshots/weather-$weather.png" 2>&1 | tee -a godot/build/screenshots/log-weather.txt
             test -s "godot/build/screenshots/weather-$weather-station.png"
+            test -s "godot/build/screenshots/weather-$weather-volcano.png" # T-451
           done
           if grep -E "^(SHADER |SCRIPT |USER )?ERROR:" godot/build/screenshots/log-weather.txt; then exit 1; fi
           uv run python scripts/godot.py exit-log --runs 6 godot/build/screenshots/log-weather.txt

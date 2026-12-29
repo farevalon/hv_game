@@ -158,6 +158,9 @@ namespace HvGame.Run
                 case "surroundings": // everything outside the fence and the lines (T-380)
                     _world.Surroundings.Visible = false;
                     break;
+                case "volcano": // its cone, plume and fountain (T-451)
+                    _world.Volcano.Visible = false;
+                    break;
                 case "weather": // the falling rain or snow (T-434); start with --weather=heavy_rain
                     if (_world.Precipitation is { } falling)
                     {

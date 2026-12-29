@@ -15,6 +15,9 @@ namespace HvGame.World
         /// <summary>Time until the rain or snow has stopped or is back, seconds.</summary>
         public const double FadeS = 3;
 
+        /// <summary>Rain is made of more, thinner streaks than snow has flakes.</summary>
+        private const double RainPerFlake = 1.8;
+
         private const float ReachM = 60; // the meshes follow the camera in the shader: never cull them
 
         private ShaderMaterial _drops = null!;
@@ -36,7 +39,7 @@ namespace HvGame.World
         /// <summary>How much falls now, 0-1.</summary>
         public double Amount { get; private set; } = 1;
 
-        /// <summary>The cards drawn now.</summary>
+        /// <summary>The drops of the quality (<see cref="GraphicsQuality.Drops"/>) shown now.</summary>
         public int Count => _count;
 
         /// <summary>What falls in <paramref name="look"/> outside <paramref name="roof"/>, or null.</summary>
@@ -68,7 +71,7 @@ namespace HvGame.World
                 return;
             }
             _count = count;
-            _falling.Mesh = Cards(count);
+            _falling.Mesh = Cards(_hits != null ? (int)(RainPerFlake * count) : count);
             if (_hits != null)
             {
                 _hits.Mesh = Cards(count / 5);
@@ -110,7 +113,7 @@ namespace HvGame.World
         };
 
         /// <summary>Cards whose corners all lie at one random place of the unit cube; the shader spreads them.</summary>
-        private static ArrayMesh Cards(int count)
+        internal static ArrayMesh Cards(int count)
         {
             var random = new Random(434);
             var (at, corner, own, triangles) = (new Vector3[4 * count], new Vector2[4 * count], new Vector2[4 * count], new int[6 * count]);
@@ -172,9 +175,9 @@ namespace HvGame.World
                 p.y = mod(p.y, BOX.y);
                 float away = distance(p, eye);
                 float pixel = 2.0 * away / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-                float width = 0.006;
-                float drawn = max(width, 1.3 * pixel);
-                seen = 0.62 * mix(0.45, 1.0, width / drawn) * smoothstep(0.5, 1.6, away)
+                float width = 0.0035;
+                float drawn = max(width, 1.1 * pixel);
+                seen = 0.46 * mix(0.4, 1.0, width / drawn) * smoothstep(0.5, 1.6, away)
                     * (1.0 - smoothstep(0.42 * BOX.x, 0.5 * BOX.x, length(p.xz - eye.xz))) * step(UV2.y, amount);
                 if (amount <= 0.0 || under_roof(p)) {
                     seen = 0.0;

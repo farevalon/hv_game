@@ -119,7 +119,8 @@ namespace HvGame.World
             Set("roughness", gloss != null ? (float)Surfaces.Roughness(Materials.SurfaceOf(own)) : own.Roughness);
             Set("specular", own.MetallicSpecular);
             Set("scissor", own.AlphaScissorThreshold);
-            Set("patches", _patches ??= Patches());
+            Set("patches", Patches);
+            Set("mirror", (float)_look.Mirror);
             Set("tile_m", (float)GroundCover.TileM);
             Set("tint", new Vector3((float)cover.Tint.R, (float)cover.Tint.G, (float)cover.Tint.B));
             Set("wet", (float)cover.Wet);
@@ -143,7 +144,10 @@ namespace HvGame.World
             Shaders.Clear();
         }
 
-        private static ImageTexture Patches()
+        /// <summary>The picture of soft patches (<see cref="GroundCover.Paint"/>), also for the volcano's plume.</summary>
+        public static ImageTexture Patches => _patches ??= PaintPatches();
+
+        private static ImageTexture PaintPatches()
         {
             var image = Image.CreateFromData(GroundCover.Size, GroundCover.Size, false, Image.Format.R8, GroundCover.Paint());
             image.GenerateMipmaps();
@@ -187,6 +191,7 @@ namespace HvGame.World
             uniform vec3 tint = vec3(1.0);
             uniform float wet = 0.0;
             uniform float puddles = 0.0;
+            uniform float mirror = 0.2;
             uniform float snow = 0.0;
             uniform float any_side = 0.0;
             uniform vec3 snow_colour = vec3(0.6);
@@ -215,10 +220,14 @@ namespace HvGame.World
                 // Wet: darker and glossy; puddles lie in the hollows, smooth as glass.
                 float puddle = puddles > 0.0 ? smoothstep(1.0 - puddles, 1.0 - puddles + 0.07, large + 0.06 * (small - 0.5)) * flat_ground : 0.0;
                 base *= mix(1.0, 0.56, wet);
-                base *= mix(1.0, 0.45, puddle);
                 rough = mix(rough, 0.42, wet * 0.8);
                 rough = mix(rough, 0.06, puddle);
                 float shine = mix(specular, 0.36, max(wet * 0.5, puddle));
+                // Water mirrors the sky: as a metal with little light of its own, so that the renderer's picture of the sky (and an
+                // outage) decides how bright it is. Its thin edge is lighter: no hole in the ground.
+                float rim = 4.0 * puddle * (1.0 - puddle);
+                base = mix(base, vec3(mirror * (1.0 + 0.5 * rim)), puddle);
+                float metal = 0.85 * puddle;
 
                 // Snow: thin, so that the ground shows through in patches; walkways and working places are cleared.
                 float cover = 0.0;
@@ -239,6 +248,7 @@ namespace HvGame.World
 
                 ALBEDO = base;
                 ROUGHNESS = rough;
+                METALLIC = metal * (1.0 - cover);
                 SPECULAR = shine;
             #ifdef RELIEF
                 NORMAL_MAP = texture(bumps, UV).rgb;

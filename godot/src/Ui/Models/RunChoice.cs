@@ -63,7 +63,7 @@ namespace HvGame.Ui
         {
             Label = label;
             Heading = HeadingOf(label) + (stopped ? ": it has stopped for now" : "");
-            Advice = advice;
+            Advice = WithoutLabel(label, advice);
         }
 
         /// <summary>"Heavy rain".</summary>
@@ -76,17 +76,29 @@ namespace HvGame.Ui
         public string Advice { get; }
 
         /// <summary>The first sentences of <see cref="Advice"/> that fit in one line.</summary>
-        public string ShortAdvice
+        public string ShortAdvice => First(ShortChars);
+
+        /// <summary>The most characters of the advice in the task panel: about four lines. The pause screen shows all of it.</summary>
+        public const int PanelChars = 150;
+
+        /// <summary>The heading and what fits of the advice in the task panel.</summary>
+        public string PanelText => $"{Heading}. {First(PanelChars)}";
+
+        /// <summary>The rules' texts begin with the weather's name, which the heading says already: "Haze: work only..." is "Work only...".</summary>
+        private static string WithoutLabel(string label, string advice)
         {
-            get
+            var rest = advice.StartsWith(label + ": ", StringComparison.Ordinal) ? advice.Substring(label.Length + 2) : advice;
+            return rest.Length > 0 ? char.ToUpperInvariant(rest[0]) + rest.Substring(1) : rest;
+        }
+
+        private string First(int most)
+        {
+            var end = Advice.Length;
+            while (end > most && Advice.LastIndexOf(". ", end - 2, StringComparison.Ordinal) is > 0 and var dot)
             {
-                var end = Advice.Length;
-                while (end > ShortChars && Advice.LastIndexOf(". ", end - 2, StringComparison.Ordinal) is > 0 and var dot)
-                {
-                    end = dot + 1;
-                }
-                return Advice.Substring(0, end);
+                end = dot + 1;
             }
+            return Advice.Substring(0, end);
         }
 
         /// <summary>"Weather: Snow".</summary>

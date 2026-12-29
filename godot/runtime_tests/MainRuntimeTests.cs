@@ -172,6 +172,16 @@ namespace HvGame.RuntimeTests
                 AssertThat(main.World.Run.Game.Seed).IsEqual(Main.Seed);
                 AssertThat(main.World.Look.Id).IsEqual(id);
             }
+            var volcano = main.World.Volcano; // T-451
+            AssertThat(RuntimeWorld.All<MeshInstance3D>(volcano).Count).IsEqual(3);
+            AssertThat(RuntimeWorld.All<CollisionObject3D>(volcano).Count + RuntimeWorld.All<Light3D>(volcano).Count).IsEqual(0);
+            var fountain = volcano.GetNode<MeshInstance3D>("Fountain");
+            volcano.Reduced = () => false;
+            volcano._Process(16);
+            AssertThat(fountain.Visible).IsTrue();
+            volcano.Reduced = () => true;
+            volcano._Process(0);
+            AssertThat(fountain.Visible).IsFalse();
             await Choose("snow");
             AssertThat(Choice().Selected).IsGreater(0); // the list shows the choice again
             AssertThat(main.World.Precipitation!.Name.ToString()).IsEqual("Snow");

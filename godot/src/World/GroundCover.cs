@@ -72,7 +72,8 @@ namespace HvGame.World
             };
             var tint = kind switch
             {
-                GroundKind.Grass or GroundKind.Plants => look.DryPlants,
+                GroundKind.Grass => look.DryGrass,
+                GroundKind.Plants => look.DryPlants,
                 GroundKind.Gravel or GroundKind.Land => look.Dry,
                 _ => (1.0, 1.0, 1.0),
             };

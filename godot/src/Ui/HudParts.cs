@@ -326,7 +326,7 @@ namespace HvGame.Ui
             Text(_title, view.Title);
             Text(_voltage, view.Voltage);
             Text(_briefing, view.Briefing);
-            Text(_weather, view.Weather is { } weather ? $"{weather.Heading}. {weather.Advice}" : "");
+            Text(_weather, view.Weather?.PanelText ?? "");
             Text(_free, view.FreeText);
             ShowSteps(view);
             ShowRoute(view);

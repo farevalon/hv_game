@@ -180,7 +180,7 @@ namespace HvGame.World
         }
 
         /// <summary>Smooth value noise, 0-1.</summary>
-        private static double Noise(double x, double y)
+        internal static double Noise(double x, double y)
         {
             var (ix, iy) = ((int)Math.Floor(x), (int)Math.Floor(y));
             var (fx, fy) = (x - ix, y - iy);
@@ -191,7 +191,7 @@ namespace HvGame.World
             return top + (bottom - top) * fy;
         }
 
-        private static double Hash(int x, int y)
+        internal static double Hash(int x, int y)
         {
             unchecked
             {
@@ -201,22 +201,22 @@ namespace HvGame.World
             }
         }
 
-        private static byte Encode(double linear, double dither)
+        internal static byte Encode(double linear, double dither)
         {
             var v = linear <= 0.0031308 ? 12.92 * linear : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055;
             return (byte)Math.Clamp(Math.Round(255 * v + dither), 0, 255);
         }
 
         /// <summary>0 at <paramref name="from"/>, 1 at <paramref name="to"/> (which may be smaller), smooth between.</summary>
-        private static double Smooth(double from, double to, double x)
+        internal static double Smooth(double from, double to, double x)
         {
             var t = Math.Clamp((x - from) / (to - from), 0, 1);
             return t * t * (3 - 2 * t);
         }
 
-        private static (double R, double G, double B) Split(uint rgb) => (rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff);
+        internal static (double R, double G, double B) Split(uint rgb) => (rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff);
 
-        private static (double R, double G, double B) Mix((double R, double G, double B) a, (double R, double G, double B) b, double t) =>
+        internal static (double R, double G, double B) Mix((double R, double G, double B) a, (double R, double G, double B) b, double t) =>
             (a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t);
     }
 }

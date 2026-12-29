@@ -271,6 +271,10 @@ namespace HvGame
             }
             await Frames(30);
             Save(file.Replace(".png", "-station.png"));
+            if (OS.GetCmdlineUserArgs().Contains("--volcano-view"))
+            {
+                await VolcanoView(file, world, Frames);
+            }
             if (OS.GetCmdlineUserArgs().Contains("--sign-views"))
             {
                 await SignViews(file, world, Frames);

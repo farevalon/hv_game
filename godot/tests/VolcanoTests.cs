@@ -1,0 +1,107 @@
+using HvGame.Run;
+using HvGame.World;
+using NUnit.Framework;
+
+namespace HvGame.GodotTests;
+
+/// <summary>T-451: the active volcano on the horizon, which never reaches the substation.</summary>
+public class VolcanoTests
+{
+    private static double Degrees(double x, double z) => Math.Atan2(-x, -z) * 180 / Math.PI; // from north to the west
+
+    [Test]
+    public void ItStandsBehindTheTowersInTheStartView()
+    {
+        var run = RunPlan.ForSeed(TestRuns.Pool, 42, "v2.0");
+        var (x, _, z) = Volcano.At(0, 0);
+        var towers = PowerLines.Background().Towers;
+        var start = run.Spawn;
+        // Every part of the screen is farther away than the towers in front of it, and nearer than the camera's far plane from every place.
+        foreach (var right in new[] { -Volcano.HalfM, 0, Volcano.HalfM })
+        {
+            var p = Volcano.At(right, Volcano.TopM);
+            Assert.That(Math.Sqrt(p.X * p.X + p.Z * p.Z), Is.EqualTo(Volcano.DistanceM).Within(1e-6));
+        }
+        Assert.That(Volcano.DistanceM + run.Site.Half * Math.Sqrt(2), Is.LessThan(195));
+        var middle = Degrees(x - start.X, z - start.Z);
+        var before = towers.Where(t => Math.Abs(Degrees(t.X - start.X, t.Z - start.Z) - middle) < Volcano.HalfDeg).ToList();
+        Assert.That(before, Is.Not.Empty, "a tower stands in front of it");
+        Assert.That(before.Select(t => Math.Sqrt(t.X * t.X + t.Z * t.Z)), Is.All.LessThan(Volcano.DistanceM - 10));
+        // The first look goes to station 1; the crater is in that view (its 16:9 half angle is 51 degrees) and above the trees.
+        var first = run.RouteStations[0]!.Approach;
+        Assert.That(Math.Abs(Degrees(first.X - start.X, first.Z - start.Z) - middle), Is.LessThan(30));
+        Assert.That(Math.Atan2(Volcano.RimM, Volcano.DistanceM) * 180 / Math.PI, Is.InRange(14, 22));
+    }
+
+    [Test]
+    public void TheLavaStaysHighOnTheConeAndTheCraterIsOpen()
+    {
+        var hot = 0;
+        for (var x = -120.0; x <= 120; x += 0.5)
+        {
+            for (var z = -120.0; z <= 120; z += 0.5)
+            {
+                if (Volcano.LavaAt(x, z) > 0.02)
+                {
+                    hot++;
+                    Assert.That(Volcano.GroundAt(x, z), Is.GreaterThan(Volcano.LavaEnds * Volcano.RimM), $"{x}, {z}");
+                }
+            }
+        }
+        Assert.That(hot, Is.GreaterThan(400));
+        Assert.That(Volcano.GroundAt(0, 0), Is.LessThan(0.9 * Volcano.RimM));
+        Assert.That(Enumerable.Range(0, 24).Select(i => Volcano.GroundAt(Volcano.CraterM * Math.Sin(i * Math.PI / 12), Volcano.CraterM * Math.Cos(i * Math.PI / 12))),
+            Is.All.InRange(0.85 * Volcano.RimM, 1.1 * Volcano.RimM));
+    }
+
+    /// <summary>Not one flash in the sense of WCAG 2.3.1: the brightness changes by less than a tenth in a second.</summary>
+    [Test]
+    public void TheGlowNeverFlashesAndIsSteadyIfAsked()
+    {
+        for (var t = 0.0; t < 200; t += 0.25)
+        {
+            Assert.That(Volcano.Glow(t, false), Is.InRange(0.7, 1));
+            Assert.That(Math.Abs(Volcano.Glow(t + 1, false) - Volcano.Glow(t, false)), Is.LessThan(0.1));
+            Assert.That(Math.Abs(Volcano.Fountain(t + 0.25, false) - Volcano.Fountain(t, false)), Is.LessThan(0.1), "it comes and goes over seconds");
+            Assert.That((Volcano.Glow(t, true), Volcano.Fountain(t, true)), Is.EqualTo((Volcano.Glow(0, true), 0.0)));
+        }
+        Assert.That(Enumerable.Range(0, 48).Count(t => Volcano.Fountain(t, false) > 0.5), Is.InRange(8, 20), "now and then");
+    }
+
+    [Test]
+    public void ItGlowsInTheDarkAndFadesInTheHaze()
+    {
+        double Glow(string id) => WeatherLook.Of(id).VolcanoGlow;
+        Assert.That(Glow("thunderstorm"), Is.EqualTo(WeatherLook.Ids.Max(Glow)));
+        Assert.That(Glow("heavy_rain"), Is.GreaterThan(Glow("normal")));
+        Assert.That(Glow("haze"), Is.LessThan(0.5 * Glow("normal")));
+        foreach (var id in WeatherLook.Ids)
+        {
+            var look = WeatherLook.Of(id);
+            Assert.That(look.Plume, Is.EqualTo(new VolcanoPlume()), "ash over the site belongs to a weather of its own");
+            Assert.That(Volcano.PlumeColours(look).Light, Is.Not.EqualTo(Volcano.PlumeColours(look).Shade));
+        }
+        Assert.That(new VolcanoPlume().DriftM, Is.Positive, "with the wind to the right, away from the site");
+    }
+
+    [Test]
+    public void ThePictureIsClearAboveAndFadesIntoTheHillsBelow()
+    {
+        const int w = 256, h = 80;
+        var snowy = 0;
+        foreach (var from in new[] { WeatherLook.Normal.VolcanoSnow, WeatherLook.Of("snow").VolcanoSnow })
+        {
+            var (picture, heat) = Volcano.Paint(WeatherLook.Normal with { VolcanoSnow = from }, w, h);
+            int Alpha(int x, int y) => picture[4 * (y * w + x) + 3];
+            Assert.That(Enumerable.Range(0, w).Select(x => Alpha(x, 0)), Is.All.Zero, "sky above the top");
+            Assert.That(Enumerable.Range(0, w).Select(x => Alpha(x, h - 1)), Is.All.Zero, "the painted hills lie before its foot");
+            Assert.That(Alpha(w / 2, h / 2), Is.EqualTo(255));
+            Assert.That((Alpha(2, h / 2), Alpha(w - 3, h / 2)), Is.EqualTo((0, 0)), "a cone, not a wall");
+            Assert.That(heat.Max(), Is.GreaterThan(200));
+            Assert.That(heat.Skip(w * (int)(h * (1 - Volcano.LavaEnds * Volcano.RimM / Volcano.TopM))), Is.All.Zero, "no lava low on the slope");
+            var white = Enumerable.Range(0, w * h).Count(i => picture[4 * i + 3] == 255 && heat[i] == 0 && picture[4 * i] > 150);
+            Assert.That(white, Is.GreaterThan(2 * snowy), "snow lies lower on a snowy day");
+            snowy = white;
+        }
+    }
+}

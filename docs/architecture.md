@@ -311,6 +311,10 @@ with Guide me; the emergency keeps its beacon. `src/Ui/Models/RunChoice.cs` hold
 per kind that the graphics card moves around the camera (`GraphicsQuality.Drops`). Under a closed sky the sun casts no shadows. The choice on the start screen is
 `UserSettings.WeatherAsked`, never stored.
 
+The volcano (T-451) is scenery: `src/World/Volcano.cs` (pure) holds its shape, its lava, the slow glow and fountain and paints one picture per weather; `VolcanoView` shows it on a round screen
+165 m away, behind the towers, with a drifting plume and a fountain in shaders (three draw calls, no light, no collider). Its haze, light, snow line, glow and plume (`VolcanoPlume`) are part of `WeatherLook`,
+so a weather with ash only needs a taller, darker plume there. `--volcano-view` with `--screenshot=` takes its pictures.
+
 **Free order** (`freeOrder`, T-438): the player chooses the station to start with and where to go next.
 
 - E at any open station makes it the current one: the station of the aimed object, or the nearest one if nothing is aimed at. The
