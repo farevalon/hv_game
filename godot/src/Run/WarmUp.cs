@@ -20,7 +20,11 @@ namespace HvGame.Run
         private const float Small = 1e-4f, UnlitAt = -1, LitAt = -12;
 
         private readonly List<(Material Material, bool Many)> _all = new();
-        private readonly QuadMesh _quad = new();
+        /// <summary>
+        /// Small itself and scaled down too: a material that turns to the camera ignores the scale (sparks and glows filled the middle of the
+        /// view as a white ball), and a shader that places its own corners ignores the size.
+        /// </summary>
+        private readonly QuadMesh _quad = new() { Size = Small * Vector2.One };
         private int _next, _frame;
         private Node3D? _shown;
 
