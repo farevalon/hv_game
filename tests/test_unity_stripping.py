@@ -393,7 +393,7 @@ def test_the_browser_build_leaves_out_the_lit_shader() -> None:
 
 
 def test_the_tests_name_the_games_quality_level() -> None:
-    """Outside the namespace HvGame.Game, ``QualityLevel`` with ``using UnityEngine`` is ambiguous (CS0104, only Unity finds it)."""
+    """Outside HvGame.Game, ``QualityLevel`` with ``using UnityEngine`` is ambiguous (CS0104, only Unity finds it)."""
     for file in ASSETS.rglob("*.cs"):
         code = file.read_text(encoding="utf-8-sig")
         if re.search(r"(?<!\.)\bQualityLevel\b", code) and re.search(r"^using UnityEngine;", code, re.M):
