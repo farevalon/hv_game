@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Rules for the weather and for a free order of the stations (T-432, T-433, T-438 to T-440)
+
+No version shows a weather or offers the free order yet: the pictures and sounds follow with T-434 (Godot) and T-435 (Unity). In the browser only the change of T-440 is visible.
+
+- T-432: a researched section on weather and outdoor work in the safety basis, with sources and confidence levels, and the design in `docs/weather.md`.
+- T-433: one weather per run, drawn from the seed: normal, haze, heavy rain, after a thunderstorm, extreme heat or snow. The cases and the emergency of every known seed stay the
+  same. In heavy rain and snow the stations whose work must wait first ask whether it may be done now, and the work goes on once it is dry. In extreme heat the question about arc-rated
+  clothing comes once per run. Single texts change where they would contradict the weather: C12 gives only the temperature difference in heat and snow, and in the wet C10's broom is no
+  longer called insulating. `hv-game cases --seed 8 --weather` shows the draw.
+- T-438: the player can choose with which station to start and where to go next, with E at the station. A station is locked after its first step until it is finished, the emergency comes
+  after two finished stations, and the report lists the stations in the order played. E on the equipment of another station now says which station it is and what to do.
+- T-439: in the free order the safety assistant gets only the finished stations, never one that is still open.
+- T-440: the kiosk's Guide-me marker is "!" and has no number any more. Until now the stations after the emergency moved up by one on the markers, but not in the task panel and the messages.
+
+**Claude Code usage:** usage line follows.
+
 ### Godot desktop 3.0.1: the transformer shows electrocution by vicinity, calmer lights, remote desktop (T-428, T-430, T-431, T-436) ([#100](https://github.com/farevalon/hv_game/pull/100))
 
 - T-430: the terminals of the central transformer are back at 2.3 m (T-397 had raised them to 2.7 m), in the browser game and in the Godot and Unity versions of the
