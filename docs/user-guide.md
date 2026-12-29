@@ -608,7 +608,8 @@ The start screen lists the five stations, the controls and the options: the view
   stays free. **Hold the left button** and move to look around; at the edge of the window the view keeps turning while
   you hold it. Let go, and the view stays. If it keeps turning after you let go outside the remote viewer, click once in
   the game. The game ticks the option by
-  itself when it finds no mouse (Linux) or a Remote Desktop session (Windows).
+  itself on Linux when a VNC server shows your desktop, in an xrdp session or without a mouse, and on Windows in a Remote Desktop session. Your own choice is stored and
+  always comes first: if you sit at the computer while a VNC server runs, untick it once.
 - **Restart this route** and **New random route** are on the pause screen and in the report. The report also has
   **Copy seed**.
 - To quit, click **Quit** on the start screen, the pause screen (`Esc`) or the report. The run is not saved.

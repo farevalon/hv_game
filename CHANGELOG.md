@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
 - T-428: at most three flashes in any second again. When the kiosk's alarm lamp went dark just before a violation flash and an electrocution, there were four. Now
   the lamp stands still while the red flash shows, and a flash that would come right after a change of the lamp waits up to 0.2 s. The burning clothes in first person
   were measured too: less than 1 % of the view flickers more than three times a second, below the limit of 2.8 %, so they stay as they are.
+- T-431: on Linux the option "Remote desktop mouse" is ticked by itself when a VNC server shows your desktop or in an xrdp session, also with a mouse plugged in. Before, the
+  view did not react over `x11vnc`. A choice you made yourself always comes first.
 
 ### Unity for the desktop: stations, panels, effects (T-414 to T-418) ([#99](https://github.com/farevalon/hv_game/pull/99))
 
