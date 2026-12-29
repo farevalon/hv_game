@@ -52,6 +52,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerKit.cs" Link="Game/Player/WorkerKit.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/ToolSwap.cs" Link="Game/Player/ToolSwap.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerHold.cs" Link="Game/Player/WorkerHold.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerThumb.cs" Link="Game/Player/WorkerThumb.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/WorkerMotion.cs" Link="Game/Player/WorkerMotion.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/ShadeSpots.cs" Link="Game/Player/ShadeSpots.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)src/Player/DustMask.cs" Link="Game/Player/DustMask.cs" />

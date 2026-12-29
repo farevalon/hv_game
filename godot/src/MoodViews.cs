@@ -91,7 +91,7 @@ namespace HvGame
                         await Gesture(cheerful, MoodGesture.RubHands, 0.5, "cheerful-hands");
                         cheerful.Reset();
                         rig.Worker.Moves.Play(cheerful.AfterStation);
-                        await Until(() => rig.Worker.Moves.Progress >= 0.5, "thumbs-up");
+                        await Until(() => rig.Worker.Moves.Thumb >= 1, "thumbs-up");
                         await Both("cheerful-thumb");
                         break;
                     case "extreme_heat":

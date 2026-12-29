@@ -127,6 +127,47 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void TheThumbsUpIsAFistWithTheThumbUp([Values] bool left)
+        {
+            var pose = new WorkerThumb(Idle, left).Bones;
+            var (end, side) = (left ? "L" : "R", left ? -1 : 1);
+            Vector3 At(string name) => pose.Single(b => CasualtyRig.Plain(b.Name) == name + end).At;
+            var (wrist, knuckle) = (At("Wrist"), At("Middle2"));
+            var thumb = Vector3.Normalize(At("Thumb3") - At("Thumb2"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(Vector3.Distance(wrist, WorkerThumb.Wrist with { X = side * WorkerThumb.Wrist.X }), Is.LessThan(0.01), "in reach, in front of the chest");
+                Assert.That(wrist.Y, Is.GreaterThan(At("LowerArm").Y + 0.1), "the forearm is raised");
+                Assert.That(thumb.Y, Is.GreaterThan(0.95), "the thumb is up");
+                Assert.That(At("Thumb3").Y, Is.GreaterThan(new[] { "Index2", "Index3", "Index4", "Middle2", "Pinky2" }.Max(f => At(f).Y)), "above the fist");
+                foreach (var finger in new[] { "Index", "Middle", "Ring", "Pinky" })
+                {
+                    var (first, tip) = (At(finger + "3") - At(finger + "2"), At(finger + "4") - At(finger + "3"));
+                    Assert.That(Vector3.Dot(Vector3.Normalize(tip), Vector3.Normalize(knuckle - wrist)), Is.LessThan(-0.3), finger + " is closed");
+                    Assert.That(side * (At(finger + "4") - At(finger + "2")).X, Is.LessThan(0.06), finger + " towards the palm");
+                }
+            });
+        }
+
+        [Test]
+        public void TheThumbRisesBeforeTheSummaryAndGoesDownAgain()
+        {
+            Assert.That(new MoodBody(WorkerMood.Cheerful, "snow", new Random(1)).AfterStation, Is.EqualTo(WorkerMove.GoodJob));
+            Assert.That(new MoodBody(WorkerMood.Grumpy, "snow", new Random(1)).AfterStation, Is.EqualTo(WorkerMove.Nod));
+            var moves = new WorkerMoves();
+            moves.Play(WorkerMove.GoodJob);
+            var up = 0.0;
+            for (var t = 0.0; t < 2; t += Dt)
+            {
+                moves.Tick(Dt);
+                up += moves.Thumb >= 1 && t < UiFlow.SummaryDelaySeconds ? Dt : 0;
+                Assert.That(moves.Weight, Is.Zero, "no clip under it");
+            }
+            Assert.That(up, Is.GreaterThan(0.5), "seen before the summary covers him");
+            Assert.That((moves.Thumb, moves.Current), Is.EqualTo((0.0, (WorkerMove?)null)));
+        }
+
+        [Test]
         public void TheSpringyWalkKeepsTimeWithTheSteps()
         {
             var glb = new WorkerGlb();
@@ -231,15 +272,21 @@ namespace HvGame.GodotTests
                 return;
             }
             Directory.CreateDirectory(folder);
+            static List<string> Skin(IReadOnlyList<RigBone> bones)
+            {
+                var moves = bones.Select((b, i) => (Turn: b.Turn * Quaternion.Conjugate(Glb.Bones[i].Turn), Bone: b, Bind: Glb.Bones[i])).ToArray();
+                return Glb.Vertices.Select(v => v.Joints.Zip(v.Weights, (j, w) =>
+                    w * (Vector3.Transform(v.At - moves[j].Bind.At, moves[j].Turn) + moves[j].Bone.At)).Aggregate((a, b) => a + b))
+                    .Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X:F4} {p.Y:F4} {p.Z:F4}")).ToList();
+            }
+            File.WriteAllLines(Path.Combine(folder, "thumb-right.txt"), Skin(new WorkerThumb(Idle, false).Bones));
+            File.WriteAllLines(Path.Combine(folder, "thumb-left.txt"), Skin(new WorkerThumb(Idle, true).Bones));
             foreach (var gesture in WithHands)
             {
                 foreach (var f in new[] { 0.2, 0.5, 0.7 })
                 {
                     var bones = Pose(gesture, f);
-                    var moves = bones.Select((b, i) => (Turn: b.Turn * Quaternion.Conjugate(Glb.Bones[i].Turn), Bone: b, Bind: Glb.Bones[i])).ToArray();
-                    var lines = Glb.Vertices.Select(v => v.Joints.Zip(v.Weights, (j, w) =>
-                        w * (Vector3.Transform(v.At - moves[j].Bind.At, moves[j].Turn) + moves[j].Bone.At)).Aggregate((a, b) => a + b))
-                        .Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X:F4} {p.Y:F4} {p.Z:F4}")).ToList();
+                    var lines = Skin(bones);
                     if (gesture == MoodGesture.Drink)
                     {
                         var (mouth, along, _) = MoodBody.Bottle(f);

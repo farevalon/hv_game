@@ -273,7 +273,9 @@ namespace HvGame.Player
                 return;
             }
             _gestures.Mood = mood;
-            _gestures.Active = mood != null && (mood.Gesture != null || mood.Bounce > 0 || mood.HeadYaw != 0 || mood.HeadPitch != 0 || System.Math.Abs(mood.Shoulders) > 1e-3);
+            var thumb = Struck == null ? (float)Moves.Thumb : 0;
+            _gestures.Thumb = (thumb, _gestures.Thumb.Share > 0 ? _gestures.Thumb.Left : _held != null); // the same hand to the end
+            _gestures.Active = thumb > 0 || mood != null && (mood.Gesture != null || mood.Bounce > 0 || mood.HeadYaw != 0 || mood.HeadPitch != 0 || System.Math.Abs(mood.Shoulders) > 1e-3);
             var (mouth, along, seen) = mood?.Gesture == MoodGesture.Drink ? MoodBody.Bottle(mood.Progress) : default;
             seen &= mood?.Weight > 0.9; // broken off: it is gone before the arm is down
             if (seen && _bottle == null)
@@ -397,6 +399,10 @@ namespace HvGame.Player
             {
                 var idle = rig.PoseBones(this);
                 (_raised, _carried) = (new WorkerHold(idle, true), new WorkerHold(idle, false));
+                if (_gestures != null)
+                {
+                    _gestures.Thumbs = (new WorkerThumb(idle, false), new WorkerThumb(idle, true));
+                }
                 WorkerMeshes.MakeArm(_raised, bind, rig.InFrame(this), rig.BoneOfJoint());
             }
             catch (System.ArgumentException error)

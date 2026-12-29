@@ -96,8 +96,8 @@ namespace HvGame.Player
         /// <summary>How far the upper body is up in a springy walk, metres.</summary>
         public double Bounce { get; private set; }
 
-        /// <summary>He nods after a finished station in extreme weather unless cheerful; without a mood it is the thumbs-up as always.</summary>
-        public WorkerMove AfterStation => _shows && Mood != WorkerMood.Cheerful ? WorkerMove.Nod : WorkerMove.ThumbsUp;
+        /// <summary>After a finished station in extreme weather: a thumbs-up if cheerful, else a nod. Without a mood he waves as always.</summary>
+        public WorkerMove AfterStation => _shows && Mood != WorkerMood.Cheerful ? WorkerMove.Nod : _shows ? WorkerMove.GoodJob : WorkerMove.ThumbsUp;
 
         /// <summary>Length of <paramref name="gesture"/>, seconds.</summary>
         public static double Seconds(MoodGesture gesture) => gesture switch

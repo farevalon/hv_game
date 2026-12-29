@@ -8,7 +8,7 @@ worker mumbles close to cursing, but nobody can make out a word.
 
 ## When it shows
 
-Only in **extreme weather**: heavy rain, thunderstorm, extreme heat, snow and volcanic ash. In normal weather and haze the worker is as before.
+Only in **extreme weather**: heavy rain, thunderstorm, extreme heat, snow and volcanic ash. In normal weather and haze the worker is as before; after a station he waves there.
 
 The list "Worker's mood" is on the start screen beside the weather: random (default), quiet, cheerful, grumpy. The choice is saved. Random draws a mood for each new route, and a restart of the same route keeps it;
 the draw has nothing to do with the seed, so a seed gives the same stations, weather and emergency in every mood. `--mood=<id>` sets it for one start of the game.
@@ -20,7 +20,7 @@ Scripted runs (pictures, play-throughs, measurements) have no mood unless they n
 |---|---|---|---|
 | Sound | none | hums short tunes | mumbles under his breath |
 | Walk | as always | slightly springy, in time with the feet, not on snow or ash; a run is as always | shoulders low in the heat, up in rain and snow, the head forward |
-| After a station | a nod | thumbs up | a nod |
+| After a station | a nod | a thumbs-up: fist in front of the chest, thumb up; with the left hand if the right one holds a tool | a nod |
 | After a mistake | nothing | nothing | shakes the head or waves it off |
 | While standing | looks around | the weather's gestures | also shakes the head, or a dismissive wave of the open hand, downwards |
 
@@ -61,7 +61,7 @@ All are made by code (`godot/src/Audio/Synth`): no recording, no speech program 
 
 - **Mumbling** (`Mumbling.cs`, 8 variants, about 2 s): random syllables from fixed seeds with the melody of English. Strong and weak syllables take turns,
   phrases fall at the end, two of them rise. A sequence that contains a listed English, German or Spanish word is drawn again; a test checks the result against a second
-  list, with rude words. The first set (`MoodSounds.Mumble`) stays until the maintainer has chosen.
+  list, with rude words. Chosen by the maintainer by ear, 2026-12-29.
 - **Tunes** (`MoodSounds.cs`, 4, about 2.5 s): written for this game and hummed with closed lips.
 - **How often:** the first after 8 to 18 s of play, then 40 to 75 s of rest, never the same twice in a row.
 - **How loud:** a little louder than steady rain, half as loud as the quietest warning tone. After a warning the weather only gets quieter, the voice stops. M mutes them, a pause ends them.
@@ -77,6 +77,7 @@ These files have no Godot in them and can be taken over with their tests:
 | `Player/MoodCalm.cs` | when he is silent |
 | `Audio/Synth/MoodVoice.cs` | when he hums or mumbles |
 | `Audio/Synth/Mumbling.cs`, `Audio/Synth/MoodSounds.cs` | the sounds as samples |
+| `Player/WorkerThumb.cs` | the thumbs-up as turns of the arm's and the fingers' bones; `WorkerMoves.GoodJob` is its timing |
 | `Player/MoodBody.cs` | gestures, posture, the places of the hands and of the bottle, the reach of an arm |
 
 With Godot in them are only `Player/WorkerGestures.cs` (turns the bones), the bottle in `Player/WorkerModel.cs` and the player of the voice in `Audio/AudioDirector.Mood.cs`.

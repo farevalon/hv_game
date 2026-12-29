@@ -60,6 +60,27 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public async Task TheThumbIsUpAboveTheFist()
+        {
+            var worker = AutoFree(new WorkerModel())!;
+            await RuntimeWorld.Add(worker);
+            worker.Moves.Play(WorkerMove.GoodJob);
+            var skeleton = RuntimeWorld.All<Skeleton3D>(worker).First();
+            var (thumb, fist, chest) = (0f, 0f, 0f);
+            void Read() => (thumb, fist, chest) = (worker.BoneAt("Thumb3.R", 0).Y, worker.BoneAt("Index2.R", 0).Y, worker.BoneAt("Chest", 0).Y);
+            skeleton.SkeletonUpdated += Read;
+            for (var i = 0; i < 30; i++) // half a second: up
+            {
+                worker.Animate(0, 1 / 60.0, 1 / 60.0);
+                await RuntimeWorld.Frames(1);
+            }
+            skeleton.SkeletonUpdated -= Read;
+            AssertThat(worker.Moves.Thumb).IsEqual(1.0);
+            AssertThat(thumb).IsGreater(fist + 0.02f);
+            AssertThat(fist).IsGreater(chest - 0.1f);
+        }
+
+        [TestCase]
         public async Task HeDrinksWithTheBottleAtTheMouth()
         {
             var worker = AutoFree(new WorkerModel())!;

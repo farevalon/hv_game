@@ -38,12 +38,34 @@ namespace HvGame.Player
         /// <summary>What to show, or null.</summary>
         public MoodBody? Mood { get; set; }
 
+        /// <summary>The thumbs-up of the right and the left hand, or null (a model without fingers).</summary>
+        public (WorkerThumb Right, WorkerThumb Left)? Thumbs { get; set; }
+
+        /// <summary>How far the thumb is up, 0..1, and whether it is the left one (a tool is in the right hand).</summary>
+        public (float Share, bool Left) Thumb { get; set; }
+
         public override void _ProcessModificationWithDelta(double delta)
         {
-            if (GetSkeleton() is not { } skeleton || Mood is not { } mood)
+            if (GetSkeleton() is not { } skeleton)
             {
                 return;
             }
+            if (Mood is { } mood)
+            {
+                Show(skeleton, mood);
+            }
+            if (Thumb.Share > 0 && Thumbs is { } thumbs)
+            {
+                var share = Thumb.Share * Thumb.Share * (3 - 2 * Thumb.Share);
+                foreach (var (bone, turn) in (Thumb.Left ? thumbs.Left : thumbs.Right).Turns)
+                {
+                    skeleton.SetBonePoseRotation(bone, skeleton.GetBonePoseRotation(bone).Normalized().Slerp(new Quaternion(turn.X, turn.Y, turn.Z, turn.W), share));
+                }
+            }
+        }
+
+        private void Show(Skeleton3D skeleton, MoodBody mood)
+        {
             if (mood.Bounce > 0)
             {
                 var pose = skeleton.GetBoneGlobalPose(_abdomen);
