@@ -23,7 +23,7 @@ namespace HvGame.Tests
         private static readonly Lazy<Pool> ThePool = new Lazy<Pool>(() => PoolLoader.Load(File.ReadAllText(Path.Combine(Data, "cases.json"))));
         private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
 
-        private static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit" };
+        internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display" };
 
         private GameObject? _root;
 
@@ -153,10 +153,42 @@ namespace HvGame.Tests
                 var material = looks.For(name);
                 Assert.IsNotNull(material, name);
                 var look = TheScene.Value.Looks[name];
-                Assert.AreEqual(look.Unlit || look.Emission != null, material!.IsKeywordEnabled("_EMISSION"), name);
+                Assert.AreEqual(look.Unlit, material!.shader.name == "HvGame/Display", name);
+                Assert.AreEqual(look.Emission != null, material.IsKeywordEnabled("_EMISSION"), name);
                 Assert.AreEqual(look.Alpha != null || look.Wire != null, material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"), name);
                 Assert.AreEqual(look.TileM != null, material.mainTexture != null, name);
             }
+        }
+
+        [Test]
+        public void TheAtmosphereIsTheFairDayAndFollowsTheQuality()
+        {
+            var (_, view) = Build(0);
+            var air = view.Atmosphere;
+            air.Finish(); // the game waits for the painter's thread
+            Assert.IsTrue(air.Painted);
+            Assert.AreEqual("HvGame/Sky", RenderSettings.skybox.shader.name);
+            Assert.IsTrue(RenderSettings.fog);
+            Assert.AreEqual((float)TheScene.Value.Light.HazeFullM, RenderSettings.fogEndDistance);
+            var down = air.Sun.transform.forward;
+            var sun = TheScene.Value.Light.ToSun;
+            Assert.Less(Vector3.Distance(down, new Vector3(-(float)sun.X, -(float)sun.Y, (float)sun.Z)), 1e-3f, "the sun shines from its place");
+            try
+            {
+                SceneQuality.Use(QualityLevel.Low);
+                Assert.AreEqual(LightShadows.None, air.Sun.shadows);
+                SceneQuality.Use(QualityLevel.High);
+                Assert.AreEqual(LightShadows.Soft, air.Sun.shadows);
+            }
+            finally
+            {
+                SceneQuality.Use(GraphicsQuality.Default);
+            }
+            // More light from above than from the ground, and all of it positive.
+            var light = new Color[2];
+            RenderSettings.ambientProbe.Evaluate(new[] { Vector3.up, Vector3.down }, light);
+            Assert.Greater(light[0].b, light[1].b);
+            Assert.Greater(light[1].b, 0.05f);
         }
 
         // T-421: a build keeps only the shader variants of its material assets, so no quality may ask for another one.

@@ -5,8 +5,8 @@ Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
 (T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
-too. Still missing are worn PPE and the tools in the hand (T-422). Light,
-materials and measured speed also differ (T-420, T-421).
+too. Still missing are worn PPE and the tools in the hand (T-422). Reflections of
+the sky, the dimmed light of an outage (T-421) and measured speed (T-420) follow.
 
 ## Start the game
 
@@ -53,6 +53,23 @@ The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Model
 `dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes. In a run on the
 scene data that is `SceneWorld`. It puts its own pictures just before the kiosk's screen, the lens of its alarm lamp and C06's window. They use a copy
 of `Resources/Scene/Glow`, so they shine without light.
+
+## Look
+
+The desktop has a look of its own (T-421). Version 2 in the browser keeps its own settings.
+
+| What | Where |
+|---|---|
+| cost of each graphics level | `Scripts/Scene/SceneQuality` (the table), `Settings/URP-Desktop-*.asset` (the renderer's part) |
+| surfaces: textures, relief, gloss, wear | `SceneSurfaces`, painted parts in `SceneData/SurfacePictures` |
+| sky, sun, ambient light, haze | `SceneAtmosphere` shows an `Atmosphere`; `SkyPicture` paints its sky |
+| tone mapping | `ToneMap`, `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
+
+- **Another weather** is another `Atmosphere`: one set of values for sky, clouds, sun, ambient light, haze and wetness. Today there is only
+  `Atmosphere.Normal`. `SceneAtmosphere.Use` can change it during a run.
+- **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
+  shown as it is defined.
+- **A new combination of maps** needs a material asset in `Resources/Scene`. A build leaves out shader variants that no asset uses.
 
 ## Builds and checks
 

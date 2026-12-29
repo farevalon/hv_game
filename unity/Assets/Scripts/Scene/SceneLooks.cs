@@ -100,6 +100,21 @@ namespace HvGame.Game
             return strength > 0 ? _materials[name] : null;
         }
 
+        /// <summary>A shade on the ground: black, as dark as the picture is opaque.</summary>
+        public Material? Shade(string name, Texture picture)
+        {
+            var material = Own(name, TranslucentResource);
+            if (material != null)
+            {
+                material.color = Color.black;
+                material.mainTexture = picture;
+                material.SetFloat(SmoothnessId, 0);
+                material.SetColor(SpecularId, Color.clear);
+                material.renderQueue -= 10; // below everything else that is see-through
+            }
+            return material;
+        }
+
         /// <summary>The colour of a look, with its opacity.</summary>
         public Color ColourOf(string look) => Base(_scene.Looks[look]);
 

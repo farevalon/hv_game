@@ -1,0 +1,202 @@
+#nullable enable
+
+using System;
+using System.Threading.Tasks;
+
+namespace HvGame.SceneData
+{
+    /// <summary>
+    /// The sky of an <see cref="Atmosphere"/> as a picture of the whole round (T-421): version 3's <c>SkyImage</c> with its hills, clouds and sun. The
+    /// horizon has exactly the colour of the haze, so the ground fades into it. Also the ambient light of that sky. Pure.
+    /// </summary>
+    public sealed class SkyPicture
+    {
+        /// <summary>The picture's size: 5.7 pixels a degree, enough for soft clouds.</summary>
+        public const int Width = 2048, Height = 1024;
+
+        private static readonly Point3 FarHills = Seen(150, 172, 192), Hills = Seen(126, 150, 163), NearHills = Seen(118, 138, 128),
+            Fields = Seen(150, 158, 124), Trees = Seen(96, 118, 108), Ground = Seen(150, 143, 127);
+
+        private readonly Atmosphere _air;
+        private readonly double _from, _full;
+
+        /// <summary>The sky of an atmosphere.</summary>
+        public SkyPicture(Atmosphere air)
+        {
+            _air = air;
+            // How thick the noise must be for a cloud; 0.4 gives version 3's 0.5 and 0.78.
+            _from = 0.5 - 0.7 * (air.Clouds - 0.4);
+            _full = _from + 0.28;
+        }
+
+        /// <summary>
+        /// The picture as RGBA bytes, sRGB as seen on the screen. Row 0 is the ground straight down, column 0 the pool's -z and a quarter of the width
+        /// its +x (<c>Shaders/Sky.shader</c> reads it the same way).
+        /// </summary>
+        public byte[] Paint(int width = Width, int height = Height)
+        {
+            var pixels = new byte[width * height * 4];
+            Parallel.For(0, height, y =>
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    var seen = Colour(Direction((x + 0.5) / width, (y + 0.5) / height));
+                    var i = (y * width + x) * 4;
+                    var dither = Hash(x, y) - 0.5; // no bands in the smooth gradients
+                    pixels[i] = Byte(seen.X, dither);
+                    pixels[i + 1] = Byte(seen.Y, dither);
+                    pixels[i + 2] = Byte(seen.Z, dither);
+                    pixels[i + 3] = 255;
+                }
+            });
+            return pixels;
+        }
+
+        /// <summary>The direction of a place in the picture, in the pool's axes; v = 1 is overhead.</summary>
+        public static Point3 Direction(double u, double v)
+        {
+            var (a, t) = (2 * Math.PI * u, Math.PI * (1 - v));
+            return new Point3(Math.Sin(a) * Math.Sin(t), Math.Cos(t), -Math.Cos(a) * Math.Sin(t));
+        }
+
+        /// <summary>The ambient light on a face that looks along <paramref name="n"/>, linear RGB.</summary>
+        public Point3 Ambient(Point3 n)
+        {
+            double r = 0, g = 0, b = 0, sum = 0;
+            for (var v = 0.5 / 32; v < 1; v += 1.0 / 32)
+            {
+                for (var u = 0.5 / 64; u < 1; u += 1.0 / 64)
+                {
+                    var d = Direction(u, v);
+                    var w = Math.Max(d.X * n.X + d.Y * n.Y + d.Z * n.Z, 0) * Math.Sin(Math.PI * v);
+                    var c = Colour(d);
+                    (r, g, b, sum) = (r + w * Arriving(c.X), g + w * Arriving(c.Y), b + w * Arriving(c.Z), sum + w);
+                }
+            }
+            double Mix(double sky) => Atmosphere.ShadeShare * (_air.Fill + (sky / sum - _air.Fill) * _air.SkyShare);
+            return new Point3(Mix(r), Mix(g), Mix(b));
+        }
+
+        /// <summary>
+        /// The ambient light as Unity's renderer wants it: an even part and one per axis of the pool (light on a face with normal n = Even + n.x X + n.y Y +
+        /// n.z Z).
+        /// </summary>
+        public (Point3 Even, Point3 X, Point3 Y, Point3 Z) AmbientProbe()
+        {
+            static Point3 Half(Point3 a, Point3 b, int sign) => new Point3((a.X + sign * b.X) / 2, (a.Y + sign * b.Y) / 2, (a.Z + sign * b.Z) / 2);
+            var (px, nx) = (Ambient(new Point3(1, 0, 0)), Ambient(new Point3(-1, 0, 0)));
+            var (py, ny) = (Ambient(new Point3(0, 1, 0)), Ambient(new Point3(0, -1, 0)));
+            var (pz, nz) = (Ambient(new Point3(0, 0, 1)), Ambient(new Point3(0, 0, -1)));
+            var sides = Half(Half(px, nx, 1), Half(pz, nz, 1), 1);
+            return (Half(sides, Half(py, ny, 1), 1), Half(px, nx, -1), Half(py, ny, -1), Half(pz, nz, -1));
+        }
+
+        /// <summary>The colour seen along <paramref name="d"/> (unit length), sRGB 0-1.</summary>
+        public Point3 Colour(Point3 d)
+        {
+            var haze = _air.Haze;
+            var up = Math.Asin(Limit(d.Y, -1, 1)) * 180 / Math.PI; // degrees
+            if (up <= 0)
+            {
+                return Mix(haze, Ground, Smooth(1, 14, -up));
+            }
+            var sky = Mix(Mix(haze, _air.Middle, Smooth(0, 22, up)), _air.Zenith, Smooth(12, 75, up));
+            var s = _air.ToSun;
+            var sun = Math.Max(d.X * s.X + d.Y * s.Y + d.Z * s.Z, 0);
+            sky = Mix(sky, _air.SunGlow, _air.SunSeen * (0.12 * Math.Pow(sun, 16) + 0.5 * Math.Pow(sun, 300)));
+
+            // Clouds on a flat layer overhead: flatter and denser towards the horizon, where they end in the haze.
+            var k = 1 / (d.Y + 0.1);
+            var (cx, cz) = (d.X * k * 0.75 + 11.3, d.Z * k * 0.75 + 4.7);
+            var density = Cloud(cx, cz) * (1 - 0.85 * _air.SunSeen * Smooth(0.93, 0.99, sun)); // the sun is free
+            if (density > 0)
+            {
+                var towardsSun = Cloud(cx + s.X * 0.16, cz + s.Z * 0.16); // thicker there: this side is in the shade
+                var lit = Limit(0.72 + 1.5 * (density - towardsSun) - 0.22 * density, 0, 1);
+                sky = Mix(sky, Mix(_air.CloudShade, _air.CloudLight, lit), density * 0.92 * Smooth(2, 14, up));
+            }
+            sky = Mix(sky, _air.SunGlow, _air.SunSeen * Smooth(0.9998, 0.99992, sun)); // the disc
+
+            // Three lines of hills, each nearer one lower, darker and greener, then the edge of a wood.
+            var azimuth = Math.Atan2(d.X, -d.Z);
+            double Ridge(double middle, double height, double steps, int seed) => middle
+                + height * (Around(azimuth, steps, seed) - 0.5) + 0.35 * height * (Around(azimuth, 3 * steps, seed + 1) - 0.5)
+                + 0.12 * height * (Around(azimuth, 9 * steps, seed + 2) - 0.5);
+            var (far, mid, near) = (Ridge(3.3, 2.6, 9, 11), Ridge(2.2, 1.8, 13, 21), Ridge(1.35, 1.1, 17, 31));
+            sky = Mix(sky, Mix(haze, FarHills, 0.75), Smooth(far + 0.12, far - 0.12, up));
+            sky = Mix(sky, Mix(haze, Hills, 0.55 + 0.3 * Smooth(0, 2, up)), Smooth(mid + 0.1, mid - 0.1, up));
+            var row = up * 2.4 + 3 * Around(azimuth, 17, 31); // the fields follow the slope
+            var (first, part) = ((int)Math.Floor(row), row - Math.Floor(row));
+            var patches = Around(azimuth, 60, 60 + first) * (1 - part) + Around(azimuth, 60, 61 + first) * part;
+            var field = Smooth(0.52, 0.58, patches) * Smooth(near, near - 0.35, up);
+            sky = Mix(sky, Mix(haze, Mix(NearHills, Fields, 0.8 * field), 0.72), Smooth(near + 0.09, near - 0.09, up));
+            var trees = 0.6 + 0.5 * (Around(azimuth, 40, 41) - 0.5) + 0.45 * (Around(azimuth, 260, 43) - 0.5);
+            return Mix(sky, Mix(haze, Trees, 0.68), Smooth(trees + 0.09, trees - 0.09, up));
+        }
+
+        // Version 3 takes the light of a colour from its own curve; this is close to it.
+        private static double Arriving(double seen)
+        {
+            var linear = seen <= 0.04045 ? seen / 12.92 : Math.Pow((seen + 0.055) / 1.055, 2.4);
+            return linear * (0.59 + 0.41 * Math.Pow(linear, 6));
+        }
+
+        private static double Around(double azimuth, double steps, int seed)
+        {
+            var t = (azimuth / (2 * Math.PI) + 0.5) * steps;
+            var i = (int)Math.Floor(t);
+            var f = t - i;
+            var n = (int)steps;
+            double At(int at) => Hash((at % n + n) % n, seed);
+            return At(i) + (At(i + 1) - At(i)) * f * f * (3 - 2 * f);
+        }
+
+        private double Cloud(double x, double y)
+        {
+            double sum = 0, size = 0.5;
+            for (var octave = 0; octave < 5; octave++)
+            {
+                sum += size * Noise(x, y);
+                (x, y, size) = (x * 2.03 + 17.1, y * 2.03 + 9.2, size / 2);
+            }
+            return Smooth(_from, _full, sum);
+        }
+
+        private static double Noise(double x, double y)
+        {
+            var (ix, iy) = ((int)Math.Floor(x), (int)Math.Floor(y));
+            var (fx, fy) = (x - ix, y - iy);
+            fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+            fy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+            var top = Hash(ix, iy) + (Hash(ix + 1, iy) - Hash(ix, iy)) * fx;
+            var bottom = Hash(ix, iy + 1) + (Hash(ix + 1, iy + 1) - Hash(ix, iy + 1)) * fx;
+            return top + (bottom - top) * fy;
+        }
+
+        private static double Hash(int x, int y)
+        {
+            unchecked
+            {
+                var h = (uint)x * 374761393u + (uint)y * 668265263u;
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return (h ^ (h >> 16)) / 4294967296.0;
+            }
+        }
+
+        private static byte Byte(double v, double dither) => (byte)Limit(Math.Round(255 * v + dither), 0, 255);
+
+        private static double Limit(double v, double low, double high) => Math.Max(low, Math.Min(high, v));
+
+        // 0 at `from`, 1 at `to` (which may be smaller), smooth between.
+        private static double Smooth(double from, double to, double x)
+        {
+            var t = Limit((x - from) / (to - from), 0, 1);
+            return t * t * (3 - 2 * t);
+        }
+
+        private static Point3 Seen(double r, double g, double b) => new Point3(r / 255, g / 255, b / 255);
+
+        private static Point3 Mix(Point3 a, Point3 b, double t) =>
+            new Point3(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t);
+    }
+}

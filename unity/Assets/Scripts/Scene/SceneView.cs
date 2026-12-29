@@ -45,6 +45,9 @@ namespace HvGame.Game
         /// <summary>The land outside the fence.</summary>
         public LandView Land { get; private set; } = null!;
 
+        /// <summary>Sky, sun and haze.</summary>
+        public SceneAtmosphere Atmosphere { get; private set; } = null!;
+
         /// <summary>The props of the site that were found, in the file's order.</summary>
         public IReadOnlyList<GameObject> Props => _props;
 
@@ -119,6 +122,7 @@ namespace HvGame.Game
                 Refresh(i);
             }
             WriteSigns();
+            Atmosphere = SceneAtmosphere.Build(SceneData.Atmosphere.Normal(run.File.Light), run, _looks, transform);
         }
 
         internal static Transform Holder(string name, Transform parent)

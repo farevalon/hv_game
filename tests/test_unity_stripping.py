@@ -272,11 +272,9 @@ def test_material_smoothness_is_one_minus_v1_roughness() -> None:
 
 # T-416: glow, transparency and letters of the desktop's scene data, each with its keywords in an asset (else the
 # variant is stripped from the player build).
-SCENE_MATERIALS = {
-    "Glow": {"_EMISSION"},
-    "Translucent": {"_SURFACE_TYPE_TRANSPARENT"},
-    "Letters": {"_EMISSION", "_SURFACE_TYPE_TRANSPARENT"},
-}
+SCENE_MATERIALS = {"Translucent": {"_SURFACE_TYPE_TRANSPARENT"}}
+# T-421: what shines in exactly its colours, and the sky, with the project's own shaders.
+OWN_MATERIALS = {"Glow": "Display", "Letters": "Display", "Sky": "Sky"}
 # T-421: what light falls on, with Unity's Lit shader: every combination of maps that a graphics level uses.
 LIT_MATERIALS = {
     "Surface": {"_DETAIL_MULX2"},
@@ -291,9 +289,15 @@ SCENE = ASSETS / "Resources" / "Scene"
 
 def test_scene_materials_have_their_keywords() -> None:
     folder = ASSETS / "Scripts" / "Scene"
-    code = "".join((folder / f"{n}.cs").read_text(encoding="utf-8") for n in ("SceneLooks", "SceneSurfaces"))
+    code = "".join(
+        (folder / f"{n}.cs").read_text(encoding="utf-8") for n in ("SceneLooks", "SceneSurfaces", "SceneAtmosphere")
+    )
     both = SCENE_MATERIALS | LIT_MATERIALS
-    assert set(re.findall(r'"Scene/(\w+)"', code)) == set(both) == {m.stem for m in SCENE.glob("*.mat")}
+    assert (
+        set(re.findall(r'"Scene/(\w+)"', code))
+        == set(both) | set(OWN_MATERIALS)
+        == {m.stem for m in SCENE.glob("*.mat")}
+    )
     assert set(re.findall(r'"Materials/(\w+)"', code)) <= {m.stem for m in _materials()}
     all_guids = [_guid(m) for m in ASSETS.rglob("*.meta")]
     for name, keywords in both.items():
@@ -308,6 +312,21 @@ def test_scene_materials_have_their_keywords() -> None:
         clear = "_SURFACE_TYPE_TRANSPARENT" in keywords
         for line in ("- _Surface: 1\n", "- _ZWrite: 0\n", "m_CustomRenderQueue: 3000\n"):
             assert (line in text) == clear, f"{name}: {line}"
+
+
+def test_own_shaders_are_assets_with_materials() -> None:
+    for name, shader in OWN_MATERIALS.items():
+        text = (SCENE / f"{name}.mat").read_text(encoding="utf-8")
+        source = ASSETS / "Shaders" / f"{shader}.shader"
+        assert f"guid: {_guid(source.with_name(source.name + '.meta'))}, type: 3" in text, name
+        assert f'Shader "HvGame/{shader}"' in source.read_text(encoding="utf-8")
+    glow, letters = ((SCENE / f"{n}.mat").read_text(encoding="utf-8") for n in ("Glow", "Letters"))
+    assert _float(glow, "_ZWrite") == 1 and _float(glow, "_DstBlend") == 0
+    assert (
+        _float(letters, "_ZWrite") == 0
+        and _float(letters, "_DstBlend") == 10
+        and "m_CustomRenderQueue: 3000" in letters
+    )
 
 
 def test_desktop_textures_are_version_3s_and_tiny_in_the_browser() -> None:
