@@ -25,8 +25,8 @@ public class AshTests
         Assert.That(GroundCover.AshHides, Is.InRange(0.5, 0.85), "under 1 mm: the ground shows through");
         Assert.That(AshPlan.EquipmentHides, Is.InRange(0.5, 0.85));
         var (r, g, b) = GroundCover.AshColour;
-        Assert.That(r > g && g > b && r < 1.25 * b, Is.True, "gray with a slight brown tint");
-        Assert.That(Grey(GroundCover.AshColour), Is.LessThan(0.5 * Grey(GroundCover.SnowColour)), "nobody takes it for snow");
+        Assert.That(new[] { r, g, b }.Max() / new[] { r, g, b }.Min(), Is.LessThan(1.05), "gray");
+        Assert.That(Grey(GroundCover.AshColour), Is.LessThan(0.65 * Grey(GroundCover.SnowColour)), "nobody takes it for snow");
         Assert.That(WeatherLook.Ids.Where(id => WeatherLook.Of(id).Ash > 0), Is.EqualTo(new[] { WeatherLook.AshId }));
     }
 
@@ -88,6 +88,32 @@ public class AshTests
 
         var free = Run(9, true);
         Assert.That(Enumerable.Range(0, free.Cases.Count).Select(i => AshPlan.Clean(free, i)), Is.All.False, "free choice: nothing begun");
+    }
+
+    /// <summary>The CI pictures of a station in the ash need one with a question in their run (.github/workflows/godot.yml).</summary>
+    [Test]
+    public void TheRunOfThePicturesHasAStationWithAQuestion()
+    {
+        var pool = TestRuns.Pool;
+        var game = RunPlan.ForSeed(pool, 42, "v2.0", Selection.RunWeather(pool, 42, WeatherLook.AshId)).Game;
+        Assert.That(game.WeatherAsked, Is.Empty, "nobody is there yet");
+        Assert.That(game.Cases[AshPlan.FirstAsked(game)!.Value].Id, Is.EqualTo("C05"));
+        Assert.That(AshPlan.FirstAsked(RunPlan.ForSeed(pool, 42, "v2.0", null).Game), Is.Null);
+    }
+
+    /// <summary>Glow, column and fountain stay on the horizon: nothing bright of the eruption is ever near the player.</summary>
+    [Test]
+    public void TheEruptionStaysFarAway()
+    {
+        var plume = Ash.Plume!;
+        for (var right = -12 - plume.WideM / 2; right <= plume.DriftM + 1.4 * plume.WideM; right += 2)
+        {
+            foreach (var y in new[] { 0, Volcano.RimM, Volcano.RimM + 1.15 * plume.HighM })
+            {
+                var (x, _, z) = Volcano.At(right, y);
+                Assert.That(Math.Sqrt(x * x + z * z), Is.GreaterThan(100), $"{right:0} m to the right");
+            }
+        }
     }
 
     [Test]

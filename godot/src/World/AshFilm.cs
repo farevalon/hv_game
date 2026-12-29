@@ -111,18 +111,20 @@ namespace HvGame.World
         private static ShaderMaterial Make(Shader shader, double ash)
         {
             var m = new ShaderMaterial { Shader = shader, RenderPriority = -1 }; // before smoke and glass
-            m.SetShaderParameter("colour", WeatherGround.AshColour);
             m.SetShaderParameter("thick", (float)(ash * AshPlan.EquipmentHides));
             m.SetShaderParameter("patches", WeatherGround.Patches);
             m.SetShaderParameter("low", (float)AshPlan.LowestM);
             return m;
         }
 
-        private const string Code = """
+        private static readonly string Code = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"""
             shader_type spatial;
             render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley;
 
-            uniform vec3 colour = vec3(0.22);
+            const vec3 COLOUR = vec3({GroundCover.AshColour.R:0.000}, {GroundCover.AshColour.G:0.000}, {GroundCover.AshColour.B:0.000});
+
+            """) + """
+
             uniform float thick = 0.7;
             uniform float amount = 1.0;
             uniform float low = 0.05;
@@ -138,8 +140,8 @@ namespace HvGame.World
 
             void fragment() {
                 float place = texture(patches, at.xz / 1.7).r;
-                ALBEDO = colour * (0.88 + 0.24 * place);
-                ROUGHNESS = 0.95;
+                ALBEDO = COLOUR * (0.9 + 0.2 * place);
+                ROUGHNESS = 0.9;
                 SPECULAR = 0.15;
                 ALPHA = thick * amount * smoothstep(0.42, 0.88, up) * (0.82 + 0.28 * place) * step(low, at.y);
             }

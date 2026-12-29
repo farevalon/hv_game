@@ -50,8 +50,8 @@ namespace HvGame.World
         /// <summary>The most cleared places (the shader's list).</summary>
         public const int MostSpots = 8;
 
-        /// <summary>The ash's own colour, linear RGB: mid gray with a slight brown tint, matt.</summary>
-        public static readonly (double R, double G, double B) AshColour = (0.235, 0.222, 0.203);
+        /// <summary>The ash's own colour, linear RGB: light to medium gray, lighter than the gravel; the yellow light gives it its slight brown tint.</summary>
+        public static readonly (double R, double G, double B) AshColour = (0.38, 0.385, 0.39);
 
         /// <summary>How much of a surface the thickest film hides: less than 1 mm, so the ground and the paint stay recognisable.</summary>
         public const double AshHides = 0.74;

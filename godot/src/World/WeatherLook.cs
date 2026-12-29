@@ -211,7 +211,7 @@ namespace HvGame.World
                 Id = AshId,
                 Zenith = 0x8b867c, Middle = 0xa29a8a, Haze = 0xb1a78f, CloudLight = 0xa69e8f, CloudShade = 0x7c766c, Clouds = (0.3, 0.85),
                 HillsHidden = 0.45, Hills = (0x7f786b, 0.6), Ground = 0x86807a, SunGlow = 0xe8d3a8, Glow = 0.4, Disc = false,
-                FogStart = 14, FogEnd = 80, Sun = 0xf0dcbb, SunStrength = 0.3, Shadows = false, Fill = (0.33, 0.322, 0.302),
+                FogStart = 14, FogEnd = 80, Sun = 0xf0dcbb, SunStrength = 0.36, Shadows = false, Fill = (0.42, 0.412, 0.392),
                 Ash = 1, Falls = Falling.Ash,
                 VolcanoHaze = 0.3, VolcanoLight = 0.55, VolcanoSnow = 0.95, VolcanoGlow = 1,
                 Plume = new(HighM: 72, DriftM: 62, WideM: 42, Thick: 0.96, Ash: 0.95),

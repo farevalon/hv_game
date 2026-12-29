@@ -249,8 +249,11 @@ public class SceneLightTests
         Assert.That(Grey(Gravel("snow", true)), Is.InRange(1.25 * normal, 238), "white, but not burnt out");
         Assert.That(Grey(Gravel("snow", true)) - Grey(Gravel("snow")), Is.GreaterThan(45), "patches show");
         var ash = Gravel("volcanic_ash");
-        Assert.That(Grey(ash), Is.InRange(0.5 * normal, 0.85 * normal), "a dark gray film in dim light");
-        Assert.That(ash[0] - ash[2], Is.InRange(0, 40), "gray, a little brown");
+        var bare = Shown("gravel", WeatherLook.Of("volcanic_ash") with { Ash = 0 }, GroundKind.Gravel);
+        TestContext.Out.WriteLine($"without the film: gravel {string.Join(" ", bare)}");
+        Assert.That(Grey(ash), Is.InRange(1.15 * Grey(bare), 0.95 * Grey(Gravel("snow", true))), "lighter than the bare gravel beside it, darker than snow");
+        Assert.That(ash[0] - ash[2], Is.InRange(0, 25), "clearly gray, a little brown in the yellow light");
+        Assert.That(bare[0] - bare[2], Is.GreaterThan(ash[0] - ash[2] + 10), "grayer than the gravel");
         var (hot, dry) = (Gravel("extreme_heat"), Grass("extreme_heat"));
         Assert.That(Grey(hot), Is.InRange(1.08 * normal, 235));
         Assert.That(dry[0] - dry[1], Is.GreaterThan(5), "straw, no longer green");

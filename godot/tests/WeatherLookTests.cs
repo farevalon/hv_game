@@ -39,7 +39,7 @@ public class WeatherLookTests
 
     /// <summary>docs/weather.md: no thick fog; the current station and its signs stay clear, from 5 m away as from across the section.</summary>
     [Test]
-    public void TheSectionStaysClear([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id) 
+    public void TheSectionStaysClear([ValueSource(typeof(WeatherLook), nameof(WeatherLook.Ids))] string id)
     {
         var look = WeatherLook.Of(id);
         double Fog(double metres)

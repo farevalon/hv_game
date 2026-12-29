@@ -147,17 +147,13 @@ namespace HvGame.World
             Set("puddles", (float)cover.Puddles);
             Set("snow", (float)cover.Snow);
             Set("ash", (float)(cover.Ash * GroundCover.AshHides));
-            Set("ash_colour", AshColour);
             Set("any_side", kind == GroundKind.Plants ? 1f : 0f); // leaves have no top
-            var (r, g, b) = GroundCover.SnowColour;
-            Set("snow_colour", new Vector3((float)r, (float)g, (float)b));
+            var (r, g, b) = cover.Ash > 0 ? GroundCover.AshColour : GroundCover.SnowColour; // never both
+            Set("cover_colour", new Vector3((float)r, (float)g, (float)b));
             Set("clear", _spots);
             Set("edge_m", (float)GroundCover.EdgeM);
             return m;
         }
-
-        /// <summary>The ash's colour as the shaders take it.</summary>
-        internal static Vector3 AshColour => new((float)GroundCover.AshColour.R, (float)GroundCover.AshColour.G, (float)GroundCover.AshColour.B);
 
         private static ImageTexture? _patches;
         private static readonly Dictionary<(bool Relief, bool Cutout, bool Even), Shader> Shaders = new();
@@ -219,9 +215,8 @@ namespace HvGame.World
             uniform float mirror = 0.2;
             uniform float snow = 0.0;
             uniform float ash = 0.0;
-            uniform vec3 ash_colour = vec3(0.22);
             uniform float any_side = 0.0;
-            uniform vec3 snow_colour = vec3(0.6);
+            uniform vec3 cover_colour = vec3(0.6); // of the snow or the ash
             uniform vec3 clear[8];
             uniform float edge_m = 0.6;
             varying vec3 at;
@@ -278,7 +273,7 @@ namespace HvGame.World
                     float place = 0.6 * large + 0.4 * small;
                     float edge = 1.0 - snow;
                     cover = smoothstep(edge - 0.12, edge + 0.16, place) * max(smoothstep(0.35, 0.8, up), any_side * 0.75) * (1.0 - cleared_at(at.xz, small));
-                    base = mix(base, snow_colour * (0.93 + 0.07 * small), cover * 0.96);
+                    base = mix(base, cover_colour * (0.93 + 0.07 * small), cover * 0.96);
                     rough = mix(rough, 0.9, cover);
                 }
 
@@ -286,8 +281,8 @@ namespace HvGame.World
                 float film = 0.0;
                 if (ash > 0.0) {
                     film = ash * (0.78 + 0.3 * large + 0.14 * (small - 0.5)) * max(smoothstep(0.3, 0.85, up), any_side * 0.6) * (1.0 - cleared_at(at.xz, small));
-                    base = mix(base, ash_colour * (0.9 + 0.2 * small), min(film, 0.9));
-                    rough = mix(rough, 0.95, film);
+                    base = mix(base, cover_colour * (0.93 + 0.14 * small), min(film, 0.9));
+                    rough = mix(rough, 0.9, film);
                 }
 
                 ALBEDO = base;
