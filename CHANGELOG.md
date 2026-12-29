@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Sounds of the weather and steps in the Godot game (T-459, first half)
+
+- T-459: heavy rain is heard, duller under the kiosk's canopy; when it stops for the work, water drips, and at the next station the rain comes back. Snow has a very quiet wind, extreme heat a dry wind and a few
+  insects far away. Normal weather and haze stay without a weather sound.
+- The worker's steps are heard in every weather, very quietly and in time with his feet: gravel, paving, wet ground, snow, ash and the rungs of a ladder.
+- Sounds that warn always win: all weather gets quieter close to 24 kV and to the transformer, after a warning and under the siren. A test measures the levels.
+- Fixed: the ash fall and the thunderstorm could still be heard on the pause screen.
+
+**Claude Code usage:** usage line follows.
+
 ### Version 3.2.0 of the Godot desktop game with its Windows build ([#104](https://github.com/farevalon/hv_game/pull/104))
 
 - The version number is 3.2.0 in the project, the export preset and the documents.

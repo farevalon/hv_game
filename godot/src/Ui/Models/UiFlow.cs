@@ -133,6 +133,9 @@ namespace HvGame.Ui
         /// </summary>
         public bool BlocksPlay => Dialog != Dialog.None;
 
+        /// <summary>No sound of the weather (T-459): before Start, in a pause and behind the report. Behind the other dialogs it goes on.</summary>
+        public bool WeatherHushed => Dialog is Dialog.Start or Dialog.Pause or Dialog.Report;
+
         /// <summary>Raised when the player asks for a new run: same seed (restart) or a new one (null).</summary>
         public event Action<long?>? RunRequested;
 

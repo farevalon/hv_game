@@ -112,6 +112,11 @@ namespace HvGame.Player
                 : _body.ToGlobal(new Vector3(0, height, 0));
         }
 
+        private bool _walks;
+
+        /// <summary>The heights of the drawn ankles over the feet's level, metres (T-459: a step sounds when one comes down); null if nobody walks here (a headset).</summary>
+        public (double Left, double Right)? Ankles => _walks && _rig != null ? (ToLocal(BoneAt("Foot.L", 0)).Y, ToLocal(BoneAt("Foot.R", 0)).Y) : null;
+
         /// <summary>Dresses the worker (player.js <c>setEquipment</c>).</summary>
         public void Dress(WorkerLook look)
         {
@@ -191,6 +196,7 @@ namespace HvGame.Player
         /// </summary>
         public void Animate(double speed, double dt, double moveDt, double right = 0, double ahead = 0, double low = 0)
         {
+            _walks = true;
             _blend.Update(speed, dt);
             Moves.Tick(moveDt);
             var struck = Struck;
