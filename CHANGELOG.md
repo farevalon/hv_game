@@ -21,7 +21,7 @@ No version shows a weather or offers the free order yet: the pictures and sounds
 - T-440: the kiosk's Guide-me marker is "!" and has no number any more. Until now the stations after the emergency moved up by one on the markers, but not in the task panel and the messages.
 
 - T-448: the thunderstorm is active now. After a finished station thunder is heard; the player goes to the closed van at the gate, answers a question and goes on 30 minutes after the
-  last thunder. Work during the storm is explained and costs points once, waiting under the kiosk's canopy is explained, and the clocks stand still. Nobody and nothing is struck. The
+  last thunder. Work during the storm is explained and costs points only when repeated, waiting under the kiosk's canopy is explained, and the clocks stand still. Nobody and nothing is struck. The
   storm never comes before the emergency, C10 or C11. The advice of every weather starts with a short sentence that stands alone and no longer repeats the label.
 - T-454, T-455: a seventh weather, a volcanic eruption far away with a light, dry ash fall on the site, with researched facts and sources. Ladders, open terminals, testers and the work
   beside a live bay get a question first; single stations get a hint. The cases and the emergency of every seed stay the same, but some seeds now draw another weather.

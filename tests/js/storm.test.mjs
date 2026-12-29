@@ -131,22 +131,62 @@ test("during the storm the clocks stand still and no step can be done", () => {
   assert.equal(game.routeTime, routeTime);
 });
 
-test("E at a station is explained and charged once per run, to that station; no life is lost", () => {
+test("E at an open station first warns, a repeat is charged once per run; a finished station never loses points", () => {
   const { game, events } = play(["C01", "C02", "C03"]);
   finish(game);
   const at = (station) => ({ station, target: null, label: "cabinet", info: "" });
-  const e = (hit) => game.interactWith(hit, APPROACH.x, APPROACH.z).kind;
-  assert.equal(e(at(1)), "storm");
+  const e = (hit) => {
+    assert.equal(game.interactWith(hit, APPROACH.x, APPROACH.z).kind, "storm");
+    return events.at(-1);
+  };
+  const warning = ["say", STORM.work_text, "danger", 6];
+  for (let i = 0; i < 3; i++) assert.deepEqual(e(at(0)), warning, "the station just finished");
+  assert.deepEqual(e(at(1)), warning, "the first E at an open station");
+  assert.deepEqual(e(at(0)), warning);
+  assert.ok(game.results.every((r) => r.points === 100));
+  assert.deepEqual(e(at(1)), ["sound", "violation"]);
   assert.deepEqual(events.at(-2), ["say", `${STORM.work_text} This costs ${PENALTY.order} points.`, "danger", 6]);
-  assert.deepEqual(events.at(-1), ["sound", "violation"]);
-  assert.equal(e(at(1)), "storm");
-  assert.equal(e(at(0)), "storm");
-  assert.deepEqual(events.at(-1), ["say", STORM.work_text, "danger", 6]);
+  assert.deepEqual(e(at(3)), warning, "charged once per run");
   assert.deepEqual(game.results.map((r) => r.points), [100, 100 - PENALTY.order, 100, 100]);
   assert.equal(game.lives, 3);
   // from far away it is only an inspection, which shows the way
   assert.equal(game.interactWith(at(1), APPROACH.x, APPROACH.z + STATION_RADIUS + 0.1).kind, "inspect");
   assert.ok(events.at(-1)[1].endsWith(STORM.go_text));
+});
+
+test("touching a live part electrocutes in the storm as always, at every station with one in reach", () => {
+  const live = new Set();
+  for (const seed of [1, 3, 28, 30]) {
+    for (const freeOrder of [false, true]) {
+      const { game } = setUp(POOL, seed, null, WEATHER, freeOrder);
+      game.stormPhase = "near";
+      game.started = false;
+      for (const [station, { live: parts, approach }] of game.stations.entries()) {
+        for (const [i, part] of parts.entries()) {
+          const hit = { station, target: part.target ?? null, live: i, label: part.label, info: "" };
+          for (let k = 0; k < 720; k++) {
+            const [x, z] = [approach.x + (k % 9) * 0.5 * Math.cos(k), approach.z + (k % 9) * 0.5 * Math.sin(k)];
+            if (!game.touchPart(hit, x, z)) continue;
+            live.add(game.cases[station].id);
+            assert.equal(game.actionFor(hit, x, z).kind, "touch", `${game.cases[station].id} ${part.label}`);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(live.has("C05") && live.has("C10"), [...live].join());
+});
+
+test("after the last life in the storm nothing points to the van any more", () => {
+  const { game } = play(["C01", "C02", "C03"]);
+  finish(game);
+  assert.ok(game.stormGoal);
+  const part = { label: "bar", voltage: "hv24", box: { min: { x: 6, y: 1, z: -6 }, max: { x: 6.1, y: 2, z: -5.9 } } };
+  game.stations[1].live.push(part);
+  while (!game.finished) game.update(5, APPROACH.x, APPROACH.z);
+  assert.equal(game.lives, 0);
+  assert.equal(taskPanelModel(game).storm.goal, null);
+  assert.equal(game.hint(0, 0), "Route complete.");
 });
 
 test("the kiosk's canopy is no shelter: E there or staying under it explains why, for free, once per visit", () => {

@@ -31,6 +31,9 @@ namespace HvGame.Rules
         /// <summary>Seconds under the canopy without a break.</summary>
         public double CanopyTime { get; private set; }
 
+        /// <summary>E at an open station during the storm: the first one only warns.</summary>
+        public bool StormWarned { get; private set; }
+
         /// <summary>True from the first thunder until the player leaves the shelter: no station can be started or worked at, no
         /// clock runs.</summary>
         public bool StormActive => StormPhase == "near" || StormPhase == "sheltered";
@@ -81,7 +84,7 @@ namespace HvGame.Rules
         {
             get
             {
-                if (StormPhase != "near")
+                if (StormPhase != "near" || Finished)
                 {
                     return null;
                 }
@@ -116,8 +119,9 @@ namespace HvGame.Rules
         public bool AtShelter(double x, double z) =>
             Shelter != null && TargetDistance(new Target(0, 0, 0, Shelter.Box), x, z) <= Shelter.ReachM;
 
-        /// <summary>What E does during the storm: <c>shelter</c> (get in), <c>storm</c> (work at a station: a violation, see
-        /// <see cref="StormWork"/>), or as always a touch or an inspection.</summary>
+        /// <summary>What E does during the storm: <c>shelter</c> (get in), <c>storm</c> (work at a station, see
+        /// <see cref="StormWork"/>), or as always a touch or an inspection. A live part within reach is a touch at every
+        /// station, also now.</summary>
         private GameAction StormAction(Hit? hit, double x, double z)
         {
             var part = LivePartOf(hit);
@@ -135,6 +139,10 @@ namespace HvGame.Rules
             {
                 return GameAction.None;
             }
+            if (part != null && TouchPart(hit, x, z) != null)
+            {
+                return new GameAction("touch", $"E: touch the {PartName(part, Pool.Voltages[part.Voltage])} (LIVE)", part: part);
+            }
             if (station is { } i)
             {
                 var approach = Stations[i].Approach;
@@ -143,15 +151,11 @@ namespace HvGame.Rules
                     return new GameAction("storm", $"E: work at the {hit.Label}", station: i);
                 }
             }
-            if (part != null && TouchPart(hit, x, z) != null)
-            {
-                return new GameAction("touch", $"E: touch the {PartName(part, Pool.Voltages[part.Voltage])} (LIVE)", part: part);
-            }
             return new GameAction("inspect", $"E: inspect the {hit.Label}");
         }
 
-        /// <summary>E at a station during the storm: why not now. The first time it costs points, once per run; no life is
-        /// lost. The kiosk only explains that its canopy is no shelter.</summary>
+        /// <summary>E at a station during the storm: why not now. The first E at an open station only warns, a repeat costs
+        /// points once per run; no life is lost. At a finished station it costs nothing. The kiosk only explains that its canopy is no shelter.</summary>
         private void StormWork(int index)
         {
             var storm = Weather!.Storm!;
@@ -166,7 +170,9 @@ namespace HvGame.Rules
                 Say(storm.LaterText, "warning", 5);
                 return;
             }
-            var charged = !StepFlags.Contains("storm");
+            var open = !Passed(index);
+            var charged = open && StormWarned && !StepFlags.Contains("storm");
+            StormWarned |= open;
             Say(charged ? $"{storm.WorkText} This costs {Penalty["order"]} points." : storm.WorkText, "danger", 6);
             if (!charged)
             {

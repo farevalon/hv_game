@@ -406,7 +406,7 @@ class Storm(_Model):
     not_before: list[str] = Field(default_factory=list, description="Case ids that must not be the next station.")
     warn_text: str = Field(description="When the thunder is heard.")
     go_text: str = Field(description="Where to go now: task, hint and advice until the player is in the shelter.")
-    work_text: str = Field(description="E at a station during the storm; the first time it costs points.")
+    work_text: str = Field(description="E at a station during the storm; a repeat costs points once.")
     canopy_text: str = Field(description="Waiting under the kiosk's canopy.")
     later_text: str = Field(description="E at a station of ``not_before`` that is still open; free of charge.")
     over_text: str = Field(description="When the work may go on.")

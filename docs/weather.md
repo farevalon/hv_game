@@ -130,10 +130,11 @@ without a fitting gap starts in the phase `passed`.
 **What is right and what is not.**
 
 - To the van and E: costs nothing.
-- E at a station: the reason why not now, and once per run 5 points (kind `order`) at that station. No life is lost, and nobody is struck.
+- E at a station: the reason why not now. The first E at an open station only warns, a repeat costs 5 points (kind `order`) at that station, once per run. At a finished station it
+  costs nothing. No life is lost, and nobody is struck.
 - E at a station with C10 or C11 that is still open (free order only): it comes after the storm; no points.
 - E at the kiosk, or more than 2 s under its canopy: an open shelter is no safe place; no points.
-- Everything energised stays dangerous: zones and touching work as always.
+- Everything energised stays dangerous: zones and touching work as always, so E on a live part within reach is an electrocution, not a warning.
 
 **The question** comes from the seed's own stream (`seed ^ 0x2545F491`, `select_storm_question`, `selectStormQuestion`, `Selection.SelectStormQuestion`): lightning is seen while
 the line is switched off and earthed; the rain has stopped, but it thundered 10 minutes ago; waiting under the kiosk's canopy. A wrong answer costs 15 points at the next station.

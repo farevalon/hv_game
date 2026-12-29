@@ -212,7 +212,7 @@ weather:
       not_before: [C10, C11]   # never between the player and a casualty or a fire: no source weighs these dangers against a storm
       warn_text: "Thunder! Stop work now. You report it to the control centre. Go to the closed van at the gate and press E there. The clocks stand still."
       go_text: "Go to the closed van at the gate and press E."
-      work_text: "Not now: while thunder can be heard, no outdoor work is started or continued. Go to the closed van at the gate."
+      work_text: "Not now: the thunderstorm stops all outdoor work. Go to the closed van at the gate."
       canopy_text: "Do not wait here: the canopy keeps the rain off, but an open shelter does not protect you from lightning. Go to the closed van at the gate."
       later_text: "In this exercise this station comes after the storm. Go to the closed van at the gate."
       over_text: "The storm has moved away, and 30 minutes have passed since the last thunder. Tools and insulating parts are checked, dry and clean, and the work is authorised again."
