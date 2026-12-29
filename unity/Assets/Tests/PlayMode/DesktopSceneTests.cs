@@ -296,6 +296,45 @@ namespace HvGame.Tests
             Assert.IsTrue(runner.Running);
         }
 
+        /// <summary>T-420: the options reach the renderer, at once, and nothing of it stays.</summary>
+        [UnityTest]
+        public IEnumerator QualityAndResolutionReachTheRenderer()
+        {
+            var level = QualitySettings.names[QualitySettings.GetQualityLevel()];
+            var settings = DesktopSettings.Current;
+            var (quality, resolution) = (settings.Quality, settings.Resolution);
+            var display = DesktopDisplay.Create(false);
+            try
+            {
+                yield return LoadBoot("?seed=42");
+                foreach (var (chosen, name) in new[] { (QualityLevel.Low, "Desktop low"), (QualityLevel.High, "Desktop high"), (QualityLevel.Medium, "Desktop medium") })
+                {
+                    (settings.Quality, settings.Resolution) = (chosen, PictureResolution.P80);
+                    DesktopSettings.Apply(OptionsBox.Graphics);
+                    Assert.AreEqual(name, QualitySettings.names[QualitySettings.GetQualityLevel()]);
+                    Assert.AreSame(SceneQuality.Of(chosen), SceneQuality.Current);
+                    Assert.AreEqual(0.8, display.Scale, 1e-6);
+                    var pipeline = QualitySettings.renderPipeline;
+                    Assert.IsNotNull(pipeline);
+                    Assert.AreEqual(0.8f, (float)pipeline.GetType().GetProperty("renderScale")!.GetValue(pipeline), 1e-4f);
+                }
+                yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+                yield return Frames(30); // the materials are drawn once, without an error
+                settings.Resolution = PictureResolution.Automatic;
+                DesktopSettings.Apply(OptionsBox.Graphics);
+                yield return Frames(3);
+                Assert.That(display.Scale, Is.InRange(0.3, 1.0));
+            }
+            finally
+            {
+                (settings.Quality, settings.Resolution) = (quality, resolution);
+                Object.DestroyImmediate(display.gameObject);
+                SceneQuality.Use(HvGame.Game.GraphicsQuality.Default);
+            }
+            Assert.AreEqual(level, QualitySettings.names[QualitySettings.GetQualityLevel()]);
+            Assert.IsNull(GraphicsChoice.Target);
+        }
+
         /// <summary>C06's picture appears with its step, the kiosk shows the diagram, and nothing of it is in the way.</summary>
         [UnityTest]
         public IEnumerator ThePanelsPicturesAreInTheScene()

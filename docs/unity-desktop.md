@@ -6,7 +6,7 @@ Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 **State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
 (T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
 too. Still missing are worn PPE and the tools in the hand (T-422). Light,
-materials and measured speed also differ (T-420, T-421).
+materials also differ (T-421), and the speed still has to be measured on a training PC.
 
 ## Start the game
 
@@ -24,6 +24,8 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 |---|---|
 | `--seed=42` | the run of this seed; without it a random one |
 | `--release=v2.0` | the stations of a release; `v2.0` is the default, an empty `--release=` draws from the whole pool |
+| `--quality=low` | this quality (`low`, `medium`, `high`) for one start, without storing it |
+| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits |
 | `F11` | full screen at the screen's resolution, or a window |
 | **Quit** | on the start, pause and report screens |
 
@@ -41,18 +43,41 @@ The desktop has the panels of the Godot version. Version 2 in the browser keeps 
 | `Esc` | pause: the task, the route, options, all keys and the zones |
 
 - **Start screen:** type a seed, choose a release or all cases, and set the options. They are stored and are also on the pause screen.
-- **Options:** view, full screen, graphics quality, 3D resolution, sound, Guide me, Reduce flashing, remote desktop mouse. Quality and resolution
-  are stored, but change nothing before task T-420.
+- **Options:** view, full screen, graphics quality, 3D resolution, sound, Guide me, Reduce flashing, remote desktop mouse. Quality and
+  resolution change the picture at once.
 - **Guide me** numbers the stations. A disc marks the next one and a cone the target of the current step.
 - **Pause:** the game also pauses when its window loses the focus or the system takes the pointer away.
 - **After a dialog or a respawn,** let go of a direction key once before it moves you again.
-- **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it recognises a remote desktop. It can
+- **Remote desktop mouse:** hold the left button and move to look around. The game switches it on by itself when it
+  recognises a remote desktop: a running VNC server, an xrdp or Windows remote session, or a PC without a mouse. Your own choice always wins. It can
   also be switched during a run, on the pause screen.
 
 The code is in `unity/Assets/Scripts/Ui/Desktop/`. `DesktopUi` shows what `Models/UiFlow` decides. Everything in `Models/` is free of Unity, so
 `dotnet test rules` tests it without an Editor. The panels take places in the scene only from `IDesktopWorld`, in Unity's axes. In a run on the
 scene data that is `SceneWorld`. It puts its own pictures just before the kiosk's screen, the lens of its alarm lamp and C06's window. They use a copy
 of `Resources/Scene/Glow`, so they shine without light.
+
+## Resolution, quality and speed
+
+The logic is version 3's: `PictureScale` and `PlayStats` in `Ui/Desktop/Models/`, and a test runs them next to the originals in `godot/src/Run`.
+
+| Part | What it does |
+|---|---|
+| 3D resolution | **automatic**: between 720 lines and full resolution (from 504 lines on low quality). An even speed counts more than a sharp picture. **Fixed**: 100, 80 or 67 % |
+| Panels and texts | always at full resolution |
+| Quality | `SceneQuality` is the table; each level has its own URP asset. `DesktopDisplay` switches the level and sets the resolution |
+| First use of a material | `MaterialWarmUp` draws every kind of material once behind the start screen, with and without a lamp, so that the picture does not stop for it in play |
+
+The log has one line after each run and one at the end:
+
+```text
+[Display] run: window 1920x1080, 3D 1280x720 to 1536x864 (automatic), quality medium; 59.8 fps, 1.2 % late, 1 % slower than 17.5 ms, worst 41.0 ms at 13 s (dialog closed), ...
+[Display] quit: ...
+```
+
+A picture is late when it takes more than one and a half refreshes of the screen. Dialogs and the first two seconds do not count. The log is
+`Player.log`: on Windows in `%USERPROFILE%\AppData\LocalLow\<company>\<product>`, on Linux in `~/.config/unity3d/<company>/<product>`. The
+browser build has none of this.
 
 ## Builds and checks
 

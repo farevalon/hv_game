@@ -29,6 +29,8 @@ namespace HvGame.Game
 
         private IEnumerator Start()
         {
+            CursorLock.Scripted = true;
+            Application.runInBackground = true;
             yield return Wait(() => Boot.Current != null && Boot.Current.Done);
             var screen = FindAnyObjectByType<StartScreen>();
             if (screen == null || !screen.StartEnabled)

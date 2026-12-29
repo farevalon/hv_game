@@ -47,38 +47,8 @@ namespace HvGame.Game
     }
 
     /// <summary>
-    /// What the pipeline does on a quality level (T-420). Only the look: rules, distances and colours that carry meaning are the same
-    /// on every level. The values are version 3's. The costly features of the scene itself get a table of their own (T-421).
-    /// </summary>
-    public sealed class GraphicsFeatures
-    {
-        private static readonly GraphicsFeatures Low = new GraphicsFeatures(0.7, 1, 0, 1024);
-        private static readonly GraphicsFeatures Medium = new GraphicsFeatures(1, 2, 26, 2048);
-        private static readonly GraphicsFeatures High = new GraphicsFeatures(1, 4, 45, 4096);
-
-        private GraphicsFeatures(double scale, int msaa, double shadowDistanceM, int shadowMap) =>
-            (Scale, Msaa, ShadowDistanceM, ShadowMap) = (scale, msaa, shadowDistanceM, shadowMap);
-
-        /// <summary>Lowers the limit of the automatic resolution (<see cref="PictureScale.LeastLines"/>).</summary>
-        public double Scale { get; }
-
-        /// <summary>Samples per pixel at edges (1, 2 or 4).</summary>
-        public int Msaa { get; }
-
-        /// <summary>The sun's shadows end here, metres; 0 = no shadows.</summary>
-        public double ShadowDistanceM { get; }
-
-        /// <summary>Side of the shadow map, pixels.</summary>
-        public int ShadowMap { get; }
-
-        /// <summary>The features of <paramref name="level"/>.</summary>
-        public static GraphicsFeatures Of(QualityLevel level) =>
-            level switch { QualityLevel.Low => Low, QualityLevel.High => High, _ => Medium };
-    }
-
-    /// <summary>
     /// What the graphics settings act on. The menus store the player's choice in <see cref="UserSettings"/> and call this after
-    /// every change and at the start; the renderer's side (T-420) implements it and sets <see cref="GraphicsChoice.Target"/>.
+    /// every change and at the start; the renderer's side (<c>DesktopDisplay</c>) sets <see cref="GraphicsChoice.Target"/>.
     /// </summary>
     public interface IGraphicsTarget
     {

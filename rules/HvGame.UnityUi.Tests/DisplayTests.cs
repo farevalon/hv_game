@@ -8,7 +8,7 @@ namespace HvGame.UnityUi.Tests
     using HvGame.Game;
 
     /// <summary>
-    /// T-420: the 3D picture's resolution, the frame times for the log and the quality levels. Version 3's own tests say what is right;
+    /// T-420: the 3D picture's resolution, the frame times for the log. Version 3's own tests say what is right;
     /// here its classes run next to ours, frame by frame.
     /// </summary>
     public class DisplayTests
@@ -106,14 +106,6 @@ namespace HvGame.UnityUi.Tests
             Assert.That(FrameTimes.Summary(times), Is.EqualTo(V3.FrameTimes.Summary(times)));
             Assert.That(FrameTimes.Hitches(times), Is.EqualTo(V3.BenchmarkPlan.Hitches(times)).And.Contains("and 3 more"));
             Assert.That((FrameTimes.Summary(new double[0]), FrameTimes.Hitches(new double[0])), Is.EqualTo(("no frames", "none")));
-        }
-
-        [Test]
-        public void TheLevelsHaveVersion3sValues([Values] QualityLevel level)
-        {
-            var (ours, theirs) = (GraphicsFeatures.Of(level), HvGame.World.GraphicsQuality.Of(Enum.Parse<HvGame.World.QualityLevel>(level.ToString())));
-            Assert.That((ours.Scale, ours.Msaa, ours.ShadowDistanceM), Is.EqualTo((theirs.Scale, theirs.Msaa, theirs.Shadows ? theirs.ShadowDistanceM : 0)));
-            Assert.That(ours.ShadowMap, theirs.Shadows ? Is.EqualTo(theirs.ShadowMap) : Is.Positive);
         }
 
         [Test]

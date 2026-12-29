@@ -83,7 +83,7 @@ namespace HvGame.Game
         /// <summary>
         /// Begins for a window of <paramref name="windowLines"/>: with the picture of <paramref name="lastLines"/> that ran well
         /// before, or the lowest step, which gets sharper soon if the computer can. <paramref name="qualityScale"/> is the
-        /// quality's own scale (<see cref="GraphicsFeatures.Scale"/>): it lowers the limit; <paramref name="hertz"/> is the screen's refresh rate.
+        /// quality's own scale (<see cref="SceneQuality.Scale"/>): it lowers the limit; <paramref name="hertz"/> is the screen's refresh rate.
         /// </summary>
         public void Start(int windowLines, double qualityScale, int? lastLines, double hertz = 60)
         {

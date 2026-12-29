@@ -13,15 +13,16 @@ using Debug = UnityEngine.Debug;
 namespace HvGame.Game
 {
     /// <summary>
-    /// The renderer's side of the graphics choice in the desktop player (T-420), as version 3's GameDisplay: the quality's features, the
+    /// The renderer's side of the graphics choice in the desktop player (T-420), as version 3's GameDisplay: the project's quality level
+    /// that <see cref="SceneQuality"/> names, the
     /// resolution of the 3D picture (<see cref="PictureScale"/>; panels and texts are drawn after it, always at full resolution) and the
-    /// frame times for the log (<see cref="PlayStats"/>, <c>[Display] run:</c> and <c>[Display] quit:</c>). It changes the pipeline asset only in the
+    /// frame times for the log (<see cref="PlayStats"/>, <c>[Display] run:</c> and <c>[Display] quit:</c>). It changes the level's pipeline asset only in the
     /// memory of the running program and puts it back when it ends. Neither the browser build nor a player without a graphics device has it.
     /// </summary>
     internal sealed class DesktopDisplay : MonoBehaviour, IGraphicsTarget
     {
         // A run started by one of these options must look the same on every computer: full resolution, and nothing is stored.
-        private static readonly string[] Scripted = { DesktopApp.SmokeOption, DesktopBenchmark.Option, "--shots", "--playthrough" };
+        private static readonly string[] Scripted = { DesktopApp.SmokeOption, DesktopBenchmark.Option, SceneShots.Option.TrimEnd('='), "--playthrough" };
 
         /// <summary>Command line: this quality for one start, without storing it.</summary>
         public const string QualityOption = "--quality=";
@@ -30,8 +31,8 @@ namespace HvGame.Game
         private readonly PlayStats _run = new PlayStats(), _session = new PlayStats();
         private readonly PlayMoments _moments = new PlayMoments();
         private readonly FrameTiming[] _timing = new FrameTiming[1];
-        private UniversalRenderPipelineAsset? _pipeline;
-        private (float Scale, int Msaa, float ShadowDistance, int ShadowMap) _original;
+        private readonly Dictionary<UniversalRenderPipelineAsset, float> _original = new Dictionary<UniversalRenderPipelineAsset, float>();
+        private int _level;
         private HvGame.Rules.Game? _measured;
         private DesktopUi? _ui;
         private QualityLevel? _quality;
@@ -88,11 +89,7 @@ namespace HvGame.Game
         private void Awake()
         {
             Current = this;
-            _pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            if (_pipeline != null)
-            {
-                _original = (_pipeline.renderScale, _pipeline.msaaSampleCount, _pipeline.shadowDistance, _pipeline.mainLightShadowmapResolution);
-            }
+            _level = QualitySettings.GetQualityLevel();
             _size = (Screen.width, Screen.height);
             SceneManager.sceneLoaded += OnScene;
         }
@@ -100,10 +97,11 @@ namespace HvGame.Game
         private void OnDestroy()
         {
             SceneManager.sceneLoaded -= OnScene;
-            if (_pipeline != null)
+            foreach (var (pipeline, scale) in _original)
             {
-                (_pipeline.renderScale, _pipeline.msaaSampleCount, _pipeline.shadowDistance, _pipeline.mainLightShadowmapResolution) = _original;
+                pipeline.renderScale = scale;
             }
+            QualitySettings.SetQualityLevel(_level); // only the Editor goes on after this
             if (ReferenceEquals(GraphicsChoice.Target, this))
             {
                 GraphicsChoice.Target = null;
@@ -132,13 +130,16 @@ namespace HvGame.Game
                 _picture.ForgetFailures();
             }
             (_quality, _choice) = (quality, _scripted ? PictureResolution.Full : resolution);
-            var features = GraphicsFeatures.Of(quality);
-            if (_pipeline != null)
+            var level = Array.IndexOf(QualitySettings.names, SceneQuality.Of(quality).Name);
+            if (level < 0)
             {
-                _pipeline.msaaSampleCount = features.Msaa;
-                _pipeline.shadowDistance = (float)features.ShadowDistanceM; // at 0 URP draws no shadow map
-                _pipeline.mainLightShadowmapResolution = features.ShadowMap;
+                Debug.LogError($"[Display] the project has no quality level \"{SceneQuality.Of(quality).Name}\"");
             }
+            else if (level != QualitySettings.GetQualityLevel())
+            {
+                QualitySettings.SetQualityLevel(level);
+            }
+            SceneQuality.Use(quality);
             FitSize();
         }
 
@@ -146,16 +147,20 @@ namespace HvGame.Game
         {
             _size = (Screen.width, Screen.height);
             var rate = Screen.mainWindowDisplayInfo.refreshRate;
-            _picture.Start(_size.Height, GraphicsFeatures.Of(Quality).Scale, DesktopSettings.Current.AutomaticLines,
+            _picture.Start(_size.Height, SceneQuality.Of(Quality).Scale, DesktopSettings.Current.AutomaticLines,
                 rate.denominator > 0 ? (double)rate.numerator / rate.denominator : 0);
             ApplyScale();
         }
 
         private void ApplyScale()
         {
-            if (_pipeline != null && !Mathf.Approximately(_pipeline.renderScale, (float)Scale))
+            if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset pipeline && !Mathf.Approximately(pipeline.renderScale, (float)Scale))
             {
-                _pipeline.renderScale = (float)Scale;
+                if (!_original.ContainsKey(pipeline))
+                {
+                    _original[pipeline] = pipeline.renderScale;
+                }
+                pipeline.renderScale = (float)Scale;
             }
         }
 

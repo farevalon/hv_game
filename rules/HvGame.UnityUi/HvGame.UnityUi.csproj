@@ -20,6 +20,7 @@
     <Compile Include="../../unity/Assets/Scripts/Audio/SoundBank.cs" LinkBase="Audio" />
     <Compile Include="../../unity/Assets/Scripts/Boot/SliceRoute.cs" LinkBase="Boot" />
     <Compile Include="../../unity/Assets/Scripts/Boot/RunOptions.cs" LinkBase="Boot" />
+    <Compile Include="../../unity/Assets/Scripts/Scene/SceneQuality.cs" LinkBase="Scene" />
     <Compile Include="../../unity/Assets/Scripts/Run/SceneRun.cs" LinkBase="Run" />
     <Compile Include="../../unity/Assets/Scripts/Player/ThirdPersonCamera.cs" LinkBase="Player" />
     <Compile Include="../../unity/Assets/Scripts/Player/HeldMove.cs" LinkBase="Player" />
