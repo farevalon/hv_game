@@ -1023,7 +1023,7 @@ BG ETEM comparison we read).
 - An IR window with the door closed protects from rain, but the door is never opened in rain to see better.
   **Medium** (follows from section 5)
 
-**The camera's picture in the six kinds of weather** (T-443). Game values built on the rows above; add them to the table
+**The camera's picture in each kind of weather** (T-443, T-455). Game values built on the rows above; add them to the table
 *Values for the camera's picture of the whole site*. Only the air temperature of normal weather (20 °C) is used by a
 station's text; the others are for the colours and should not be written on the screen.
 
@@ -1035,6 +1035,7 @@ station's text; the others are for the colours and should not be written on the 
 | After a thunderstorm | 18 | x 0.8 | x 0.9 | -2 K on wet surfaces and puddles | about 10 K below the air | clear; wet surfaces look even and cool (water has a high emissivity) |
 | Extreme heat, sun | 35 | x 1, plus 5 K | x 1, plus 5 K | gravel +18 K, concrete +15 K, light painted metal +8 K, dark painted metal +15 K, sunny side only; shade +2 K | darkest colour | clear; reflections of the sun on shiny metal move with the player |
 | Snow | -2 | x 0.7 | x 0.9 | snow surfaces at the air temperature, never above 0 °C; a warm tank melts its snow | about 5 K below the air | light, dry snow: usable, with cold flecks. Heavy snow: veil as in rain |
+| Volcanic eruption, light dry ash | 15 | x 1 | x 1 | 0 K | about 10 K below the air | all values are estimates: as haze, a little softer in the distance; no figure found (see *Volcanic ash and thermography*) |
 
 - **Sun.** Phoenix, summer afternoon, air 41.8 °C: concrete 57.4 °C, gravel 60.4 °C, powder-coated metal 47.7 °C in the
   sun; 41.3, 44.3 and 40.4 °C in the shade (Dzyuban et al., Tables 2 and 3, summary read). A grey enclosure gets
@@ -1129,7 +1130,7 @@ leakage current, then crackling, and at worst a flashover. Heavy rain and strong
 | Rule | Condition | Source | Confidence |
 |---|---|---|---|
 | Work is restricted in adverse conditions. Ash is not in the list of examples (lightning, heavy rain, fog, high winds), but the list is open | All work on installations | EN 50110-1:2013 6.1.3 (read, see *General rule for bad weather*) | **High** (rule) / **Medium** (applied to ash) |
-| "Be aware of increased electrocution hazard if ash covers the ground. **Isolate and earth energized equipment before entering site.**" | Power plants after an ash fall | USGS poster for power plants 2020 (read) | **High** (that it says so). **The strictest rule found** |
+| "Be aware of increased electrocution hazard if ash covers the ground. **Isolate and earth energized equipment before entering site.**" | Power plants after an ash fall | USGS poster for power plants 2020 (read) | **High** (that it says so). **The strictest rule found**; for walking the marked route in a light, dry fall the maintainer decided otherwise on 2026-12-29 (docs/weather.md) |
 | Cleaning **switched off**: all equipment dead and earthed; by hand, also under the sheds, then high pressure; dry everything before switching on | Substations | USGS *Response Plan*, adapted from IEEE 957-2005 (read; IEEE 957 not read) | **High** |
 | Cleaning **live** is possible with a method of its own: compressed air up to 210 kPa, insulated sticks with brush or cloth, water jet | Trained crews | Same | **High** |
 | In Germany, hosing down outdoor insulators counts as **live working**, and cleaning of 1 to 36 kV installations is named too | Trained crews with the employer's order | DGUV Regel 103-011 (2006), lists (read) | **High** |

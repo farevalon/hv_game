@@ -104,7 +104,7 @@ open: tools, covers, gloves, an open panel, a broom. The safety distances are th
 **Assistant.** The headings of the weather sections in the safety basis name every case with such a question, so the assistant gets none of these excerpts while
 the station is played.
 
-**For the display (T-434, T-435).** Show `label` and the advice from the task panel model, let rain or snow stop on `weatherStopped` and return at the next station.
+**For the display (T-434, T-435).** Show `label` and the advice from the task panel model, let rain, snow or ash stop on `weatherStopped` and return at the next station.
 C12's viewfinder writes "Background 20 °C" and the temperature of each phase. In snow and extreme heat show no absolute values (none is sourced
 for such days), only the difference: L2 at least 66 K hotter than L1 and L3.
 
@@ -188,13 +188,16 @@ or drizzle can make an ash-covered insulator flash over. This is the exception t
   whole site stays in view; signs, zone lines and live parts stay clear. The erupting volcano stays recognisable through the haze. That is artistic licence: with
   about 1 km of visibility it would be hidden. **No lightning in the ash column:** seen lightning means stop, and this weather has no such rule.
 
+**Decided by the maintainer (electrically skilled person), 2026-12-29:** the worker may walk along the marked route through the live substation while light, dry ash is
+falling, with a dust mask and goggles, and keeps the safety distances. This is less strict than one source: a USGS poster for power plants wants energised equipment
+**isolated and earthed before anyone enters** a site with ash on the ground (safety basis, *Volcanic ash: stopping, cleaning and starting again*). Other pages by the same authors describe
+cleaning live by trained crews. The decision covers only walking on the route in a light, dry fall. It does not cover work at open live parts or on ladders (the questions above), nor damp ash.
+
 **To confirm by the maintainer:**
 
-1. One source (USGS, power plants) wants the equipment **isolated and earthed before anyone enters** a site with ash on the ground. The game allows the
-   route in a light, dry fall, because other pages by the same authors describe live cleaning. Is that acceptable for this site?
-2. A dust mask and goggles under the arc face shield: which are approved in practice?
-3. Is a flashover of a wet, ash-covered 24 kV insulator at normal voltage realistic? Our estimate leaves no margin, but no test at 24 kV was found.
-4. C07: who cleans the insulators of the live bay, and is it switched off for that?
+1. A dust mask and goggles under the arc face shield: which are approved in practice?
+2. Is a flashover of a wet, ash-covered 24 kV insulator at normal voltage realistic? Our estimate leaves no margin, but no test at 24 kV was found.
+3. C07: who cleans the insulators of the live bay, and is it switched off for that?
 
 ## Open
 
