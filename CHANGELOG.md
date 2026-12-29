@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity desktop: sounds of the weather, snow on the equipment, shimmering air and the worker's mood (T-471, T-441, T-462) (link follows)
+### Unity desktop: sounds of the weather, snow on the equipment, shimmering air and the worker's mood (T-471, T-441, T-462) ([#108](https://github.com/farevalon/hv_game/pull/108))
 
 - T-471: rain, snow, heat and ash are heard, and the worker's quiet steps in time with his feet, as in the Godot game. Sounds that warn always win.
 - Snow lies on level tops of the equipment and is wiped off where the work goes on. Snow and ash lie on the upper leaves of plants and on the roof of the building outside, with a calm rim, and leave no
@@ -20,7 +20,7 @@ All notable changes to this project are documented here. The format follows
 - T-462, still open: the pictures that wet ground and metal mirror are now prepared on a background thread, a likely cause of one short stop in the thunderstorm. The gain is not measured, and the stop at the
   start of an ash fall is not explained; sky and volcano pictures that hold the game up for 15 ms or more now write a `[Scene]` line to the log.
 
-**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; most of it was done in the same evening as #107. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Weather in the Godot game: snow on the equipment, shimmering air, sounds and the worker's mood (T-459, T-470) ([#107](https://github.com/farevalon/hv_game/pull/107))
 
