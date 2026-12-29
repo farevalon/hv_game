@@ -8,6 +8,7 @@ Usage::
     uv run python scripts/unity.py build --target linux      # desktop player (version 4): windows | linux
     uv run python scripts/unity.py size [DIR]                # only the size check of a build (CI's artifact)
     uv run python scripts/unity.py smoke PLAYER              # start a desktop player headless and check its run
+    uv run python scripts/unity.py shots PLAYER FOLDER       # pictures of a run, drawn by this computer's GPU
 
 ``build`` is heavy (the first build of a checkout compiles IL2CPP and the engine to WebAssembly, over 30 minutes on
 a laptop) and optional: CI builds the game (``.github/workflows/unity.yml``) and runs ``size`` on the artifact.
@@ -23,6 +24,10 @@ and ``[Smoke] passed``, log no exception or crash, and exit with 0 within ``HVGA
 240).
 It prints the player's log and needs no Editor.
 
+``shots`` (T-421) starts it with ``-batchmode --shots=FOLDER`` (``SceneShots.cs``): 1920 x 1080 pictures of the start,
+every station, the transformer and the land outside, to compare with version 3's. It needs a GPU but opens no window;
+``--window`` opens one. The log and every picture are checked; the same time limit.
+
 It exports the case pool to ``unity/Assets/StreamingAssets/cases.json`` first (``hv-game export --unity``), then runs
 ``Unity -batchmode -nographics -projectPath unity -buildTarget WebGL -runTests -testPlatform <p>`` once per platform,
 one Editor at a time, and prints the NUnit result: passed / failed / skipped and the failing tests with their message.
@@ -36,7 +41,7 @@ Results and logs go to ``unity/Logs/`` (gitignored): ``results-<platform>.xml`` 
 Exit codes: 0 all tests passed (or the build is done and within budget); 1 a test failed; 2 bad arguments; 3 no
 Editor found; 4 the project is open in another Editor; 5 time-out; 6 Unity ended without results (compile error,
 licence, crash: read the log); 7 the build failed; 8 the build is larger than the budget.
-``smoke``: 1 failed, 5 time-out.
+``smoke`` and ``shots``: 1 failed, 5 time-out.
 Nothing from the environment or the licence is printed; only test names, counts and compiler error lines.
 """
 
@@ -58,6 +63,8 @@ from typing import IO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_tools import editor_exe, editor_roots
+
+from godot import png_size
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "unity"
@@ -467,15 +474,16 @@ def check_size(build_dir: Path, max_mb: float) -> int:
 
 BOOT_LINE = re.compile(r"^\[Boot\] seed (?P<seed>\d+), (?P<source>[^:]+): (?P<ids>[A-Z0-9 ]+?)\s*$", re.M)
 SMOKE_ERROR = re.compile(
-    r"^(?:.*\b\w*Exception\b.*|.*Could not start the game.*|\[Smoke\] FAILED.*"
+    r"^(?:.*\b\w*Exception\b.*|.*Could not start the game.*|\[(?:Smoke|Shots)\] FAILED.*"
     r"|.*(?:Caught fatal signal|Native Crash Reporting|Crash!!!|Segmentation fault|Aborted \(core).*)$",
     re.M,
 )
 """An exception in any line, Boot's or the check's own failure, or a crash of the player."""
 
 
-def check_smoke(output: str, seed: int, release: str) -> list[str]:
-    """What is wrong with the log of a ``--smoke`` run; empty when it passed. ``release`` "" is the whole pool."""
+def check_smoke(output: str, seed: int, release: str, passed: str = "[Smoke] passed") -> list[str]:
+    """What is wrong with the log of a ``--smoke`` run, or of another scripted run that ends with the line ``passed``;
+    empty when it passed. ``release`` "" is the whole pool."""
     from hv_game.cases.generator import select_run
     from hv_game.cases.loader import POOL_PATH, load_pool
 
@@ -497,7 +505,7 @@ def check_smoke(output: str, seed: int, release: str) -> list[str]:
                 f"the player's run differs from Python's:\n  player: {boot.group(0).strip()}\n"
                 f"  Python: seed {seed}, {source}: {' '.join(want)} and {emergency.id}"
             )
-    for line in ("[Game] run:", "[Smoke] passed"):
+    for line in ("[Game] run:", passed):
         if not re.search(rf"^{re.escape(line)}", output, re.M):
             problems.append(f"no '{line}' line")
     return problems
@@ -515,13 +523,70 @@ DEFAULT_RELEASE = "v2.0"
 
 def command_smoke(player: Sequence[str], seed: int, release: str, timeout: float) -> int:
     """``smoke``: run the player, print its log and check it."""
+    result = f"seed {seed}, {f'release {release}' if release else 'whole pool'}"
+    return run_player(
+        "smoke",
+        player,
+        lambda log: smoke_command(player, log, seed, release),
+        timeout,
+        lambda output: check_smoke(output, seed, release),
+        result,
+    )
+
+
+def shots_command(player: Sequence[str], log: Path, folder: Path, seed: int, release: str, window: bool) -> list[str]:
+    """The start for pictures: with the graphics card, and without a window unless ``window``."""
+    how = ["-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "720"] if window else ["-batchmode"]
+    return [*player, *how, "-logFile", str(log), f"--shots={folder}", f"--seed={seed}", f"--release={release}"]
+
+
+SHOT_SIZE = (1920, 1080)
+SHOT_LINE = re.compile(r"^\[Shots\] (\S+\.png)\s*$", re.M)
+
+
+def check_shots(output: str, folder: Path, seed: int, release: str) -> list[str]:
+    """What is wrong with a ``--shots`` run: its log, and every picture it names."""
+    problems = check_smoke(output, seed, release, passed="[Shots] passed")
+    names = SHOT_LINE.findall(output)
+    if not names:
+        problems.append("no picture was saved")
+    for name in names:
+        file = folder / name
+        size = png_size(file) if file.is_file() else None
+        if size != SHOT_SIZE:
+            problems.append(f"{name}: {'missing or no PNG' if size is None else f'{size[0]} x {size[1]}'}")
+    return problems
+
+
+def command_shots(player: Sequence[str], folder: Path, seed: int, release: str, window: bool, timeout: float) -> int:
+    """``shots``: pictures of a run in ``folder`` (T-421)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    return run_player(
+        "shots",
+        player,
+        lambda log: shots_command(player, log, folder, seed, release, window),
+        timeout,
+        lambda output: check_shots(output, folder, seed, release),
+        f"pictures in {folder}",
+    )
+
+
+def run_player(
+    name: str,
+    player: Sequence[str],
+    command: Callable[[Path], list[str]],
+    timeout: float,
+    check: Callable[[str], list[str]],
+    result: str,
+) -> int:
+    """Run a scripted player whose log goes to the path given to ``command``, print the log and ``check`` it."""
     with tempfile.TemporaryDirectory() as folder:
         log = Path(folder) / "player.log"
         console = Path(folder) / "console.log"  # what the system says, e.g. a missing library or a crash
         code: int | None = None
         try:
             with console.open("wb") as sink:
-                code = run_unity(smoke_command(player, log, seed, release), timeout, sink)
+                code = run_unity(command(log), timeout, sink)
         except OSError as error:
             print(f"error: cannot start {player[0]}: {error}", file=sys.stderr)
             return FAILED
@@ -530,18 +595,18 @@ def command_smoke(player: Sequence[str], seed: int, release: str, timeout: float
                 raise
         output = "".join(p.read_text(encoding="utf-8", errors="replace") + "\n" for p in (log, console) if p.is_file())
     print(output)
-    problems = check_smoke(output, seed, release)
+    problems = check(output)
     if code is None:
         problems.append(f"the player did not quit within {timeout:.0f} s and was stopped")
     elif code != 0:
         problems.append(f"the player exited with {code}")
     for problem in problems:
-        print(f"unity smoke: FAILED: {problem}", file=sys.stderr)
+        print(f"unity {name}: FAILED: {problem}", file=sys.stderr)
     if code is None:
         return TIMEOUT
     if problems:
         return FAILED
-    print(f"unity smoke: passed (seed {seed}, {f'release {release}' if release else 'whole pool'})")
+    print(f"unity {name}: passed ({result})")
     return OK
 
 
@@ -556,6 +621,12 @@ def build_parser() -> argparse.ArgumentParser:
     smoke.add_argument("player", type=Path)
     smoke.add_argument("--seed", type=int, default=42)
     smoke.add_argument("--release", default=DEFAULT_RELEASE, help="empty: the whole pool")
+    shots = sub.add_parser("shots", help="pictures of a run of a built desktop player, drawn by this computer's GPU")
+    shots.add_argument("player", type=Path)
+    shots.add_argument("folder", type=Path)
+    shots.add_argument("--seed", type=int, default=42)
+    shots.add_argument("--release", default=DEFAULT_RELEASE, help="empty: the whole pool")
+    shots.add_argument("--window", action="store_true", help="in a window, if the player finds no GPU without one")
     size = sub.add_parser("size", help="check the download size of an existing WebGL build (no Editor; used by CI)")
     size.add_argument("build_dir", nargs="?", type=Path, default=BUILD_DIR)
     return parser
@@ -570,6 +641,10 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
         if args.command == "smoke":
             limit = timeout_seconds(env, DEFAULT_SMOKE_TIMEOUT_S, "HVGAME_UNITY_SMOKE_S")
             return command_smoke([str(args.player.resolve())], args.seed, args.release, limit)
+        if args.command == "shots":
+            limit = timeout_seconds(env, DEFAULT_SMOKE_TIMEOUT_S, "HVGAME_UNITY_SMOKE_S")
+            player = [str(args.player.resolve())]
+            return command_shots(player, args.folder.resolve(), args.seed, args.release, args.window, limit)
         building = args.command == "build"
         timeout = timeout_seconds(env, DEFAULT_BUILD_TIMEOUT_S if building else DEFAULT_TIMEOUT_S)
         max_mb = max_megabytes(env) if building else DEFAULT_MAX_MB

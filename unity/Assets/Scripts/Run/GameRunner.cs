@@ -171,6 +171,10 @@ namespace HvGame.Game
             Player = FirstPersonPlayer.Create(spawn.X, spawn.Z, spawn.Yaw, plan.Layout.AreaM, axes: plan.Axes, obstacles: plan.Scene?.Obstacles());
             View = PlayerView.Attach(Player); // third person with v1's worker by default, V toggles (T-265)
             Scene?.Effects.Follow(View);
+            if (plan.Scene != null)
+            {
+                Player.Eye.fieldOfView = SceneFovDeg;
+            }
             Player.Eye.clearFlags = CameraClearFlags.SolidColor;
             Player.Eye.backgroundColor = plan.Scene != null ? SceneLooks.Colour(plan.Scene.File.Light.Haze) : Sky;
             Debug.Log(SpawnLine(Player.FeetX, Player.FeetZ, Player.Yaw));
@@ -260,6 +264,9 @@ namespace HvGame.Game
             _logged = (player.FeetX, player.FeetZ, now);
             Debug.Log(PositionLine(player.FeetX, player.FeetZ));
         }
+
+        /// <summary>The camera's opening angle from top to bottom in a run on the scene data, degrees, as in versions 1 and 3; version 2 keeps Unity's 60.</summary>
+        public const float SceneFovDeg = 70f;
 
         // scene.js createScene: the sky colour, fog and lights live in SceneLighting (T-266).
         private static readonly Color Sky = SceneLighting.Sky;
