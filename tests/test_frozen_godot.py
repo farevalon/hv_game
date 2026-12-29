@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-BUILDS = [Path(__file__).parents[1] / "builds" / name for name in ("v3.0.0", "v3.0.1")]
+BUILDS = [Path(__file__).parents[1] / "builds" / name for name in ("v3.0.0", "v3.0.1", "v3.2.0")]
 pytestmark = pytest.mark.parametrize("build", BUILDS, ids=lambda build: build.name)
 
 
