@@ -174,6 +174,7 @@ namespace HvGame.Game
             if (plan.Scene != null)
             {
                 Player.Eye.fieldOfView = SceneFovDeg;
+                WorkerView.Attach(View, plan.Game, Events, () => Running); // clothes, equipment and tools (T-422)
             }
             Player.Eye.clearFlags = CameraClearFlags.SolidColor;
             Player.Eye.backgroundColor = plan.Scene != null ? SceneLooks.Colour(plan.Scene.File.Light.Haze) : Sky;

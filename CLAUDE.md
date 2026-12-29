@@ -154,7 +154,7 @@ Two halves joined by one JSON file:
   `DesktopSmoke`. A desktop player draws from release v2.0 (`--release=` empty: whole pool, `--seed=`), WebGL plays the slice. A new Unity package needs
   a row in `THIRD_PARTY_NOTICES.md` (pytest). `Assets/Scripts/SceneData/`
   (`HvGame.SceneData`, no UnityEngine, C# 9): `SceneLoader` (strict; a field added to `scene_data.py` is added here too), `StationScene` (any case at any slot;
-  `Data()` equals the traces, `ApplyEffect`), `SiteScene`, and `SceneAxes`, the only conversion to Unity's axes. Never mix it with `StationTemplates`/`SitePlan`, which
+  `Data()` equals the traces, `ApplyEffect`), `SiteScene`, and `SceneAxes`, the only conversion to Unity's axes; `Worker/` is version 3's worker, worn PPE and tools as pure code, drawn by `Player/Worker/WorkerView` and `HandView`. Never mix it with `StationTemplates`/`SitePlan`, which
   show the mirror image. `rules/HvGame.SceneData` compiles the same files, `rules/HvGame.SceneData.Tests` tests them in `dotnet test rules`. Desktop runs use `SceneRun` (pure, the
   pool's axes) and `Scripts/Scene/SceneView` (GameObjects, one mesh per look and moving group); the player's public position and heading are the pool's, and what stops
   the player are footprints (`FootprintMover`), colliders serve only aim and camera (layer 8: camera only). Its materials for glow, transparency and letters are assets

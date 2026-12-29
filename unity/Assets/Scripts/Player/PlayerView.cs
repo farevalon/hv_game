@@ -540,6 +540,18 @@ namespace HvGame.Game
             }
         }
 
+        /// <summary>The legs walk or run backwards in this frame (T-422; <see cref="WorkerView"/> turns them there).</summary>
+        internal void StepBackwards()
+        {
+            foreach (var state in new[] { _states[1], _states[2] })
+            {
+                if (state != null)
+                {
+                    state.speed = -Mathf.Abs(state.speed);
+                }
+            }
+        }
+
         private void SetWeight(int input, float weight)
         {
             if (_clips[input] != null)

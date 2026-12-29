@@ -8,6 +8,7 @@ using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using QualityLevel = HvGame.Game.QualityLevel;
 
 namespace HvGame.Tests
 {
