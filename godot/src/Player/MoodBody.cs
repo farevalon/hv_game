@@ -96,7 +96,13 @@ namespace HvGame.Player
         /// <summary>How far the upper body is up in a springy walk, metres.</summary>
         public double Bounce { get; private set; }
 
-        /// <summary>After a finished station in extreme weather: a thumbs-up if cheerful, else a nod. Without a mood he waves as always.</summary>
+        /// <summary>There is a mood and the weather is extreme.</summary>
+        public bool Shows => _shows;
+
+        /// <summary>
+        /// After an ordinary station in extreme weather: a thumbs-up if cheerful, else a nod. Without a mood he waves as always.
+        /// <see cref="MoodRun.AfterStation"/> knows the exceptions.
+        /// </summary>
         public WorkerMove AfterStation => _shows && Mood != WorkerMood.Cheerful ? WorkerMove.Nod : _shows ? WorkerMove.GoodJob : WorkerMove.ThumbsUp;
 
         /// <summary>Length of <paramref name="gesture"/>, seconds.</summary>
@@ -112,7 +118,7 @@ namespace HvGame.Player
             _ => 1.2,
         };
 
-        /// <summary>The gestures of <paramref name="mood"/> in <paramref name="weather"/>; <paramref name="falls"/>: no rain, snow or ash has stopped here; <paramref name="face"/>: nothing covers the face.</summary>
+        /// <summary>The gestures of <paramref name="mood"/> in <paramref name="weather"/>; <paramref name="falls"/>: no rain, snow or ash has stopped here; <paramref name="face"/>: see <see cref="WorkerLook.HandToFace"/>.</summary>
         public static IReadOnlyList<MoodGesture> Of(WorkerMood mood, string? weather, bool falls = true, bool face = true)
         {
             var list = new List<MoodGesture>();

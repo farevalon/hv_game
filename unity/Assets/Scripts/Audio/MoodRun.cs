@@ -44,7 +44,7 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>The body's part of a frame, see <see cref="MoodBody.Tick"/>; <paramref name="face"/>: nothing covers it.</summary>
+        /// <summary>The body's part of a frame, see <see cref="MoodBody.Tick"/>; <paramref name="face"/>: see <see cref="WorkerLook.HandToFace"/>.</summary>
         public void Move(double x, double z, bool dialog, double dt, bool walks, double? stride, bool free, bool face)
         {
             var hush = _hush ?? Calm.Now(x, z, false, 0); // once a frame: it measures the way to every live part
@@ -54,6 +54,19 @@ namespace HvGame.Game
 
         // The two parts of a frame know a panel from different places; what comes before it in MoodCalm stays.
         private static Hush With(Hush hush, bool dialog) => dialog && hush is not (Hush.Weather or Hush.Accident) ? Hush.Dialog : hush;
+
+        /// <summary>
+        /// The worker's move when he has finished the current station of <paramref name="game"/>, or null for none. In extreme weather the mood
+        /// <paramref name="run"/> decides: none at C10 and after an accident, a calm nod after an emergency. Without a mood he waves, but never beside the casualty.
+        /// </summary>
+        public static WorkerMove? AfterStation(RulesGame game, MoodRun? run)
+        {
+            if (run is not { Body: { Shows: true } })
+            {
+                return game.Kase?.Id == MoodCalm.CasualtyCase ? (WorkerMove?)null : WorkerMove.ThumbsUp;
+            }
+            return run.Calm.Solemn ? (WorkerMove?)null : game.InEmergency ? WorkerMove.Nod : run.Body.AfterStation;
+        }
 
         private void Heard(GameEvent e)
         {

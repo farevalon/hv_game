@@ -72,6 +72,9 @@ namespace HvGame.Player
         /// <summary>Dust mask and goggles (<see cref="DustMask"/>).</summary>
         public bool DustMask { get; init; }
 
+        /// <summary>He may wipe his forehead and drink: nothing covers the face, and he wears no insulating gloves, which must stay clean and dry.</summary>
+        public bool HandToFace => !Visor && !DustMask && Gloves != WorkerGloves.Insulating;
+
         /// <summary>
         /// The look with <paramref name="equipped"/> worn and <paramref name="held"/> (<c>Game.Held</c>) in the hand. In <paramref name="ash"/> with mask and goggles, but
         /// not under the arc face shield: which ones may be worn there is the employer's decision (C04's advice), so the picture shows none.

@@ -100,6 +100,34 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void NoHandGoesToTheFaceInInsulatingGlovesOrUnderAShieldOrMask()
+        {
+            WorkerLook With(string? item, bool ash = false) => WorkerLook.Of(i => i == item, null, ash);
+            Assert.Multiple(() =>
+            {
+                Assert.That(With(null).HandToFace);
+                Assert.That(With("leather_gloves").HandToFace);
+                Assert.That(With("gloves_class0").HandToFace, Is.False);
+                Assert.That(With("face_shield").HandToFace, Is.False);
+                Assert.That(With(null, true).HandToFace, Is.False);
+            });
+        }
+
+        [Test]
+        public void AFinishedStationWithoutAMoveStopsOnlyTheNod()
+        {
+            var moves = new WorkerMoves();
+            moves.Play(WorkerMove.Nod);
+            moves.Finish(null);
+            Assert.That(moves.Current, Is.Null);
+            moves.Play(WorkerMove.Interact);
+            moves.Finish(null);
+            Assert.That(moves.Current, Is.EqualTo(WorkerMove.Interact), "his work on the last step goes on");
+            moves.Finish(WorkerMove.GoodJob);
+            Assert.That(moves.Current, Is.EqualTo(WorkerMove.GoodJob));
+        }
+
+        [Test]
         public void AShortAnimationRunsOnceAndFadesOut()
         {
             var moves = new WorkerMoves();

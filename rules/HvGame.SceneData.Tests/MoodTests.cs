@@ -132,6 +132,80 @@ namespace HvGame.SceneData.Tests
             Assert.That(seen, Has.Count.GreaterThan(1));
         }
 
+        /// <summary>
+        /// T-470's review: the move after every station of every case and emergency is version 3's; none at the casualty or after an accident, a nod after an
+        /// emergency. The casualty silences him also when C10 is done.
+        /// </summary>
+        [Test]
+        public void NoThumbIsUpWhereNothingWentWell([ValueSource(nameof(Moods))] WorkerMood? mood, [Values("snow", "normal")] string weather)
+        {
+            var pool = SceneFixtures.GamePool;
+            var seen = new HashSet<string>();
+            foreach (var emergency in pool.Emergencies)
+            {
+                foreach (var part in new[] { pool.Cases.Take(5).ToList(), pool.Cases.Skip(5).Take(5).ToList(), pool.Cases.TakeLast(5).ToList() })
+                {
+                    var game = RunPlan.For(pool, part, emergency, 3, SceneFixtures.Scene, Selection.RunWeather(pool, 3, weather)).Game;
+                    using var ours = new MoodRun(game, mood, new Random(1));
+                    using var theirs = new Player.MoodRun(game, Theirs(mood), new Random(1));
+                    var shows = mood != null && weather == "snow";
+                    (double X, double Z)? casualty = null;
+                    for (; game.CaseIndex < game.Cases.Count; game.NextCase())
+                    {
+                        if (casualty is { } lies && weather == "snow" && !game.InEmergency)
+                        {
+                            Assert.That(ours.Calm.Now(lies.X, lies.Z, false, 60), Is.EqualTo(Hush.Casualty), "C10 is done, the person still lies there");
+                        }
+                        void Same(WorkerMove? expected)
+                        {
+                            Assert.That(MoodRun.AfterStation(game, ours), Is.EqualTo(expected), game.Kase!.Id);
+                            Assert.That((int?)Player.MoodRun.AfterStation(game, theirs), Is.EqualTo((int?)expected), game.Kase!.Id);
+                        }
+                        var id = game.Kase!.Id;
+                        seen.Add(id);
+                        Same(id == "C10" ? null : !shows ? WorkerMove.ThumbsUp : id.StartsWith('E') || mood != WorkerMood.Cheerful ? WorkerMove.Nod : WorkerMove.GoodJob);
+                        var approach = game.Stations[game.CaseIndex].Approach;
+                        if (id == "C10")
+                        {
+                            game.Results[game.CaseIndex].Completed = true;
+                            casualty = (approach.X, approach.Z);
+                        }
+                        else if (game.CaseIndex == 1 && game.LiveParts().FirstOrDefault() is { } live)
+                        {
+                            game.Electrocute(live, pool.Voltages[live.Voltage], approach.X, approach.Z);
+                            for (var t = 0.0; t < Rules.Game.DeathSeconds + 1; t += 0.1)
+                            {
+                                game.Update(0.1, approach.X, approach.Z);
+                            }
+                            Same(shows ? null : id == "C10" ? null : WorkerMove.ThumbsUp);
+                        }
+                    }
+                }
+            }
+            Assert.That(seen, Has.Count.EqualTo(pool.Cases.Count + pool.Emergencies.Count));
+        }
+
+        [Test]
+        public void NoHandGoesToTheFaceInInsulatingGlovesOrUnderAShieldOrMask()
+        {
+            foreach (var worn in new string?[] { null, "leather_gloves", "gloves_class0", "face_shield" })
+            {
+                foreach (var ash in new[] { false, true })
+                {
+                    var look = WorkerLook.Of(i => i == worn, null, ash);
+                    Assert.That(look.HandToFace, Is.EqualTo(Player.WorkerLook.Of(i => i == worn, null, ash).HandToFace), $"{worn}");
+                    Assert.That(look.HandToFace, Is.EqualTo(!ash && worn != "gloves_class0" && worn != "face_shield"), $"{worn}");
+                }
+            }
+            var moves = new WorkerMoves();
+            moves.Play(WorkerMove.Nod);
+            moves.Finish(null);
+            Assert.That(moves.Current, Is.Null);
+            moves.Play(WorkerMove.Interact);
+            moves.Finish(null);
+            Assert.That(moves.Current, Is.EqualTo(WorkerMove.Interact), "his work on the last step goes on");
+        }
+
         private static readonly WorkerGlb Glb = new();
 
         private static List<RigBone> Idle => Glb.Pose("Idle", 0).Select(b => new RigBone(b.Name, b.Parent, b.At, b.Turn)).ToList();

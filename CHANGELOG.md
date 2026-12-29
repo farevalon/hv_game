@@ -12,7 +12,8 @@ All notable changes to this project are documented here. The format follows
 - Snow lies on level tops of the equipment and is wiped off where the work goes on. Snow and ash lie on the upper leaves of plants and on the roof of the building outside, with a calm rim, and leave no
   stripes on the meadow. The roof was never black here: its colour is converted once.
 - In extreme heat the air shimmers far away; off with "Reduce flashing" and in low quality. `--benchmark --off=snow` and `--off=shimmer` measure both.
-- In extreme weather the worker has a mood: quiet, cheerful or grumpy, with gestures, humming or mumbling that no one can make out, a springy walk and a thumbs-up. He is silent near danger. The weather dips
+- In extreme weather the worker has a mood: quiet, cheerful or grumpy, with gestures, humming or mumbling that no one can make out, a springy walk and a thumbs-up. He is silent near danger and beside
+  the casualty, makes no pleased gesture at C10 or after an accident, only nods after an emergency, and puts no insulating glove to his face. The weather dips
   softly while he hums or mumbles. New list "Worker's mood" beside the weather on the start screen; `--mood=<id>` sets it for one start. It changes no rule, point, clock or draw.
 - `--shots` takes pictures of snow, shimmering air and the mood, also two moments of the cheerful walk.
 - T-441: the dark rims on the ground follow the equipment, so the barrier of C01 leaves none where it stood before.
@@ -39,6 +40,8 @@ All notable changes to this project are documented here. The format follows
 - He falls silent and stands still near live parts, fire, on a ladder, in an emergency, in the thunderstorm, at the casualty and while a panel is open. In ash he makes no sound at all.
 - New list "Worker's mood" beside the weather on the start screen, saved, random by default. It changes no rule, point, clock or draw. `--mood=<id>` sets it for one start.
 - A cheerful worker gives a real thumbs-up after a finished station: the fist in front of the chest, the thumb up.
+- Beside the casualty of C10 he makes no move when the station is done, in any weather. In extreme weather there is none after an accident either, and only a nod after an emergency. He does not drink or wipe his
+  forehead with insulating gloves on.
 - Rain and storm dip softly while he hums or mumbles, so that he is heard; every warning stays at least 6 dB(A) above both together.
 - All sounds are made by code; there are no recordings. Design: `docs/worker-mood.md`.
 

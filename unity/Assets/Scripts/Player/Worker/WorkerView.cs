@@ -276,7 +276,7 @@ namespace HvGame.Game
             {
                 if (e.Args[1] is CaseResult { Completed: true })
                 {
-                    Moves.Play(_mood()?.Body.AfterStation ?? WorkerMove.ThumbsUp);
+                    Moves.Finish(MoodRun.AfterStation(_game, _mood()));
                 }
             });
             On(GameEventNames.Effect, e =>
@@ -308,7 +308,7 @@ namespace HvGame.Game
             Moves.Tick(moveDt);
             var mood = _mood();
             mood?.Move(_view.Player.FeetX, _view.Player.FeetZ, !_running() && !Still, Still && _speed <= 0.1f ? 0 : dt, _speed > 0.1f, Stride,
-                look.Tool == null && _game.Held == null && Moves.Current == null, !look.Visor && !look.DustMask);
+                look.Tool == null && _game.Held == null && Moves.Current == null, look.HandToFace);
             var body = fallen == null ? mood?.Body : null;
             _materials.Burn(fallen?.Soot ?? 0, fallen?.Glow ?? 0);
             if (_view.Model is { activeInHierarchy: true } model)

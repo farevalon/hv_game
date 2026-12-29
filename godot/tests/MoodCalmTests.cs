@@ -36,17 +36,31 @@ namespace HvGame.GodotTests
             var body = new MoodBody(mood, weather, new Random(6));
             var (sounds, gestures) = (0, 0);
             var silent = new HashSet<string>();
+            MoodRun? run = null;
             PlaythroughTests.PlaySeed(seed, release, weather, eachFrame: driver =>
             {
                 var game = driver.Flow.Game;
                 calm ??= new MoodCalm(game);
+                if (run == null)
+                {
+                    run = new MoodRun(game, mood, new Random(7));
+                    game.On("caseDone", e =>
+                    {
+                        var kase = (Case)e.Args[0]!;
+                        WorkerMove? expected = kase.Id == "C10" ? null
+                            : !Loud.Append("volcanic_ash").Contains(weather) ? WorkerMove.ThumbsUp
+                            : kase.Id.StartsWith('E') || mood != WorkerMood.Cheerful ? WorkerMove.Nod : WorkerMove.GoodJob;
+                        Assert.That(MoodRun.AfterStation(game, run), Is.EqualTo(expected), $"{weather}, seed {seed}: after {kase.Id}, {mood}");
+                        silent.Add("after " + kase.Id);
+                    });
+                }
                 var (x, z) = (driver.Actions.X, driver.Actions.Z);
                 var dt = driver.Actions.Paused ? 0 : Dt * Slower;
                 var before = body.Gesture;
                 var hush = calm.Now(x, z, driver.Flow.BlocksPlay, dt);
                 voice.Tick(dt, hush);
                 body.Tick(dt, hush, false, 0, game.Held == null);
-                var why = driver.Flow.BlocksPlay ? "dialog" : game.InEmergency ? game.Kase!.Id : game.StormActive ? "storm" : game.Kase?.Id == "C10" ? "C10"
+                var why = driver.Flow.BlocksPlay ? "dialog" : game.InEmergency ? game.Kase!.Id : game.StormActive ? "storm" : game.Kase?.Id == "C10" ? "C10" : ByTheCasualty(game, x, z) ? "by the casualty"
                     : game.VerdictAt(x, z) != Verdict.Ok ? "zone" : game.NearestFire(x, z) is { Distance: < 2 } ? "fire" : game.Dying ? "dying" : null;
                 if (why != null)
                 {
@@ -60,6 +74,12 @@ namespace HvGame.GodotTests
             return (sounds, gestures, silent);
         }
 
+        private static bool ByTheCasualty(Game game, double x, double z)
+        {
+            var i = game.Cases.ToList().FindIndex(c => c.Id == "C10");
+            return i >= 0 && Math.Sqrt(Math.Pow(x - game.Stations[i].Approach.X, 2) + Math.Pow(z - game.Stations[i].Approach.Z, 2)) <= Game.StationRadius;
+        }
+
         [Test]
         public void EveryExtremeWeatherLetsHimBeHeardInAFullRun([ValueSource(nameof(Loud))] string weather, [Values(WorkerMood.Cheerful, WorkerMood.Grumpy)] WorkerMood mood,
             [Values(1, 42)] long seed)
@@ -70,17 +90,18 @@ namespace HvGame.GodotTests
         }
 
         [Test]
-        public void HeIsSilentInEveryEmergencyTheStormAtTheCasualtyAndAtTheFire()
+        public void HeIsSilentInEveryEmergencyTheStormAtTheCasualtyAndAtTheFire([Values] WorkerMood mood)
         {
             var silent = new HashSet<string>();
             foreach (var seed in new long[] { 1, 3, 28, 30 }) // together every case and emergency of the pool
             {
                 foreach (var weather in new[] { "heavy_rain", "thunderstorm" })
                 {
-                    silent.UnionWith(Play(seed, null, weather, WorkerMood.Grumpy).Silent);
+                    silent.UnionWith(Play(seed, null, weather, mood).Silent);
                 }
             }
-            Assert.That(silent, Is.SupersetOf(new[] { "E01", "E02", "E03", "E04", "storm", "C10", "dialog", "zone", "fire" }));
+            Assert.That(silent, Is.SupersetOf(new[] { "E01", "E02", "E03", "E04", "storm", "C10", "by the casualty", "dialog", "zone", "fire",
+                "after C10", "after E01", "after E02", "after E03", "after E04" }));
         }
 
         [TestCase("normal")]
@@ -124,6 +145,87 @@ namespace HvGame.GodotTests
             Assert.That(game.Dying, Is.False);
             game.NextCase();
             Assert.That(calm.Now(x, z, false, 60), Is.EqualTo(Hush.None));
+        }
+
+        [Test]
+        public void AfterAnAccidentAFinishedStationHasNoMove([Values] WorkerMood mood)
+        {
+            var hurt = -1;
+            var after = new List<(int At, WorkerMove? Move)>();
+            MoodRun? run = null;
+            PlaythroughTests.PlaySeed(1, "v2.0", "snow", eachFrame: driver =>
+            {
+                var game = driver.Flow.Game;
+                if (run == null)
+                {
+                    run = new MoodRun(game, mood, new Random(1));
+                    game.On("caseDone", _ => after.Add((game.CaseIndex, MoodRun.AfterStation(game, run))));
+                }
+                if (hurt < 0 && game.CaseIndex == 1 && game.StepIndex == 1 && !game.Paused && !game.Dying)
+                {
+                    hurt = 1;
+                    var part = game.LiveParts().First();
+                    game.Electrocute(part, game.Pool.Voltages[part.Voltage], driver.Actions.X, driver.Actions.Z);
+                    while (game.Dying) // over before the bot's next frame, which knows no accidents
+                    {
+                        game.Update(0.1, driver.Actions.X, driver.Actions.Z);
+                    }
+                }
+            });
+            Assert.That(hurt, Is.EqualTo(1));
+            Assert.That(after.Select(a => a.At), Is.EqualTo(Enumerable.Range(0, after.Count)));
+            Assert.That(after.Where(a => a.Move == null).Select(a => a.At), Is.EqualTo(new[] { 1 }), "only the station of the accident");
+        }
+
+        [Test]
+        public void ABurnCountsAsAnAccidentToo()
+        {
+            var game = Enumerable.Range(1, 60).Select(s => Plan("snow", s).Game).First(g => g.Cases.Any(c => c.Id == "C11"));
+            var at = game.Cases.ToList().FindIndex(c => c.Id == "C11");
+            while (game.CaseIndex < at)
+            {
+                game.NextCase();
+            }
+            using var run = new MoodRun(game, WorkerMood.Cheerful, new Random(1));
+            Assert.That(MoodRun.AfterStation(game, run), Is.EqualTo(WorkerMove.GoodJob));
+            var fire = game.Stations[at].Fire!.Box;
+            var burned = false;
+            game.On("burned", _ => burned = true);
+            var (x, z) = ((fire.Min.X + fire.Max.X) / 2, (fire.Min.Z + fire.Max.Z) / 2);
+            for (var t = 0.0; t < 2 && !burned; t += 0.1)
+            {
+                game.Update(0.1, x, z);
+            }
+            Assert.That(burned);
+            var start = Quiet(game);
+            for (var t = 0.0; t < Game.DeathSeconds + 5; t += 0.1)
+            {
+                game.Update(0.1, start.X, start.Z);
+            }
+            Assert.That((game.Dying, MoodRun.AfterStation(game, run)), Is.EqualTo((false, (WorkerMove?)null)));
+        }
+
+        [Test]
+        public void TheCasualtyStaysACasualtyWhenC10IsDone()
+        {
+            var game = Enumerable.Range(1, 60).Select(s => Plan("snow", s, null).Game).First(g => g.Cases.Any(c => c.Id == "C10"));
+            var i = game.Cases.ToList().FindIndex(c => c.Id == "C10");
+            using var calm = new MoodCalm(game);
+            game.Results[i].Completed = true;
+            Assert.That(game.CaseIndex, Is.Not.EqualTo(i));
+            Assert.That(calm.Now(game.Stations[i].Approach.X, game.Stations[i].Approach.Z, false, Dt), Is.EqualTo(Hush.Casualty));
+        }
+
+        [Test]
+        public void WithoutAMoodHeWavesButNeverAtC10([Values("normal", "haze", "snow")] string weather)
+        {
+            var game = Enumerable.Range(1, 60).Select(s => Plan(weather, s, null).Game).First(g => g.Cases.Any(c => c.Id == "C10"));
+            using var none = new MoodRun(game, null, new Random(1));
+            for (; game.CaseIndex < game.Cases.Count; game.NextCase())
+            {
+                WorkerMove? expected = game.Kase!.Id == "C10" ? null : WorkerMove.ThumbsUp;
+                Assert.That((MoodRun.AfterStation(game, none), MoodRun.AfterStation(game, null)), Is.EqualTo((expected, expected)), game.Kase.Id);
+            }
         }
 
         [Test]
