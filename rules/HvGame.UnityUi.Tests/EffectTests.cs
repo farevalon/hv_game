@@ -92,6 +92,30 @@ namespace HvGame.UnityUi.Tests
             Assert.That(rises.Zip(rises.Skip(1), (a, b) => b - a), Is.All.GreaterThan(interval - 0.01));
         }
 
+        /// <summary>A violation reported once, at any moment of the lamp's blinking, shows its flash within a quarter of a second and a frame.</summary>
+        [Test]
+        public void NoViolationFlashIsLostOrLate([Values(24, 30, 60, 144)] int fps, [Values] bool reduced)
+        {
+            for (var first = 0; first < 2 * fps; first++) // two periods of the lamp
+            {
+                var (violation, blink) = (new ViolationFlash(), new AlarmBlink());
+                var shown = -1;
+                for (var i = 0; i < first + fps && shown < 0; i++)
+                {
+                    if (i == first)
+                    {
+                        violation.Trigger(reduced, false);
+                    }
+                    violation.Tick(1.0 / fps, reduced, false, blink.Settled);
+                    blink.Tick(i / (double)fps, violation.Level > 0, reduced, false);
+                    // "Reduce flashing" rises slowly from zero: its first visible frame is the one after the start.
+                    shown = violation.Level > 0 ? i : -1;
+                }
+                Assert.That(shown, Is.GreaterThanOrEqualTo(first), $"a violation at {first / (double)fps:0.000} s never shows");
+                Assert.That((shown - first) / (double)fps, Is.LessThanOrEqualTo(0.25 + 1.0 / fps), $"a violation at {first / (double)fps:0.000} s");
+            }
+        }
+
         [Test]
         public void AViolationDoesNotFlashOverAnElectrocution()
         {
