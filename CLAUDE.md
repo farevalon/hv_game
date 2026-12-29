@@ -542,5 +542,5 @@ this section for the project's specifics:
   (`scripts/assemble_frozen.sh` builds it from the tag's own checkout). Don't move or re-point the tag; later work goes
   on `main` and must leave `/v1/play/` working. Version 2 (Unity WebGL slice) is tag `v2.0.0` (on `6d1d585`), with
   no GitHub Release, its build in `builds/v2.0.0/` served at `/v2/unity/` (web development stopped there); don't
-  move it either. Version 3.0.0 (Godot desktop) is tag `v3.0.0`, frozen 2026-12-28, no GitHub Release, its Windows build in `builds/v3.0.0/` (never change it); 3.0.1 holds corrections only: no new desktop features or changed looks in `godot/`; VR
+  move it either. Version 3.0.0 (Godot desktop) is tag `v3.0.0`, frozen 2026-12-28, no GitHub Release, its Windows build in `builds/v3.0.0/` (never change it); 3.0.1 (tag `v3.0.1`, `builds/v3.0.1/`, the same rule) holds corrections only: no new desktop features or changed looks in `godot/`; VR
   (3.1.0, one app for Quest 2 and newer) goes on there and must leave the desktop game as it is. Versions 3 (Godot), 4 (native Unity) and 5 (Unreal) are desktop/VR applications (`docs/versions.md`).

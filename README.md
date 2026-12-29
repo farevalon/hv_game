@@ -84,7 +84,7 @@ answer), **I** inventory, **1–9**, the wheel or **Q** choose the tool in hand,
 person (third by default), **M** sound, **Esc** pause. See [Version 2 (Unity slice)](https://farevalon.github.io/hv_game/user-guide/#version-2-unity-slice)
 in the user guide.
 
-**Version 3.0.0 (Godot desktop, frozen; the correction 3.0.1 is on `main`, without a build in the repository yet).** On Windows, clone the repository and double-click `builds/v3.0.0/Play HV Safety Trainer v3.cmd`. A desktop program for Windows and Linux with all 12 cases and four
+**Version 3.0.1 (Godot desktop: the frozen 3.0.0 with corrections).** On Windows, clone the repository and double-click `builds/v3.0.1/Play HV Safety Trainer v3.cmd`. A desktop program for Windows and Linux with all 12 cases and four
 emergencies; five stations and one emergency are drawn per run, by default from the six cases of release v2.0. For Linux, sign in to GitHub and
 open the newest green run of the
 [Godot workflow on `main`](https://github.com/farevalon/hv_game/actions/workflows/godot.yml?query=branch%3Amain).
