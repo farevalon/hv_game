@@ -159,7 +159,7 @@ namespace HvGame.Game
             var storm = run.Game.StormPhase is { } phase && phase != "passed";
             var roof = GroundRoof.Of(run.Stations);
             _looks = new SceneLooks(run.File, air);
-            _ground = new WeatherGround(air, _looks, WeatherGround.ClearSpots(run), roof);
+            _ground = new WeatherGround(air, _looks, GroundLook.ClearSpots(run.File.Site.Gate, run.Game.Stations), roof);
             _cards = new SceneCards(_looks);
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Font.textureRebuilt += OnFontRebuilt;

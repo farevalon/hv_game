@@ -38,6 +38,7 @@ namespace HvGame.Game
 
         // The skeleton: what the clips gave each bone, and what this component made of it. A bone that no clip has touched since still has the
         // second: the next frame then starts from the first again, else a turn would add up.
+        private (Transform Left, Transform Right)? _feet;
         private Transform[] _bones = Array.Empty<Transform>();
         private Quaternion[] _clean = Array.Empty<Quaternion>(), _wrote = Array.Empty<Quaternion>();
         private Vector3[] _cleanAt = Array.Empty<Vector3>(), _wroteAt = Array.Empty<Vector3>();
@@ -81,6 +82,13 @@ namespace HvGame.Game
                 return Tool != null && Tool.gameObject.activeInHierarchy ? Tool.transform.TransformPoint(Unity(nozzle)) : (Vector3?)null;
             }
         }
+
+        /// <summary>
+        /// The heights of the drawn ankles over the feet's level, metres (T-471: a step sounds when one comes down), or null while the worker is not drawn
+        /// (first person): Unity does not animate what is hidden.
+        /// </summary>
+        public (double Left, double Right)? Ankles => _feet is { } feet && _view.ModelVisible
+            ? (transform.InverseTransformPoint(feet.Left.position).y, transform.InverseTransformPoint(feet.Right.position).y) : ((double, double)?)null;
 
         /// <summary>What the worker wears and holds now.</summary>
         public WorkerLook? Look => _look;
@@ -172,6 +180,10 @@ namespace HvGame.Game
             _pose = new WorkerPose(bind);
             (Motion, Moves) = (_pose.Motion, _pose.Moves);
             int Index(string name) => Array.FindIndex(_bones, b => CasualtyRig.Plain(b.name) == name);
+            if (Index("FootL") is var left && Index("FootR") is var right && left >= 0 && right >= 0)
+            {
+                _feet = (_bones[left], _bones[right]);
+            }
             if (Index("Head") is var head && head >= 0)
             {
                 Visor = Hang("Face shield", _bones[head], Of(WorkerBones.ToUnity(bind[head].Turn)), Vector3.zero, _materials.Visor);

@@ -44,10 +44,6 @@ namespace HvGame.Game
         /// <summary>The weather lies on the ground.</summary>
         public bool Lies => _air.Puddles > 0 || _air.Snow > 0 || _air.Ash > 0;
 
-        /// <summary>The places kept free of snow and ash in a run: the gate, and where people stand to work.</summary>
-        public static IReadOnlyList<Point2> ClearSpots(SceneRun run) =>
-            run.Game.Stations.Select(s => new Point2(s.Approach.X, s.Approach.Z)).Prepend(new Point2(run.File.Layout.Start.A, run.File.Layout.Start.B - 1.2)).ToList();
-
         /// <summary>Adds the ground of a drawing that stands at <paramref name="pose"/>.</summary>
         public void Add(SceneFile scene, Dictionary<string, ShapeMesh> meshes, ScenePose pose)
         {

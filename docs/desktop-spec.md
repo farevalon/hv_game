@@ -170,7 +170,7 @@ M mutes everything; a pause silences the weather.
 | Player, tools, PPE | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | Screens and sounds | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
 | All cases playable to the report | ✅ | ✅ | ⬜ T-8 |
-| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds, snow on equipment, shimmer ⬜ | ⬜ T-14 |
+| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds T-471, snow on equipment, shimmer ⬜ | ⬜ T-14 |
 | Weather as a dropdown | ✅ | ✅ T-435 | ⬜ T-14 |
 | Free choice of station | ✅ T-442 | ✅ T-446 | ⬜ T-16 |
 | Light gray panels | ✅ T-453 | ✅ T-447 | ⬜ T-19 |

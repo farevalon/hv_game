@@ -23,6 +23,10 @@
     <Compile Include="../../unity/Assets/Scripts/Audio/SoundSynth.cs" Link="Game/SoundSynth.cs" />
     <Compile Include="../../unity/Assets/Scripts/Audio/AshSounds.cs" Link="Game/AshSounds.cs" />
     <Compile Include="../../unity/Assets/Scripts/Audio/StormSounds.cs" Link="Game/StormSounds.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/WeatherSounds.cs" Link="Game/WeatherSounds.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/WeatherAmbience.cs" Link="Game/WeatherAmbience.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/Footsteps.cs" Link="Game/Footsteps.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Audio/StepGround.cs" Link="Game/StepGround.cs" />
     <Compile Include="../../unity/Assets/Scripts/Interaction/Aiming.cs" Link="Game/Aiming.cs" />
     <Compile Include="../../unity/Assets/Scripts/Interaction/SceneAiming.cs" Link="Game/SceneAiming.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Game/FootprintMover.cs" />

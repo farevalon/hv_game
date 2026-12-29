@@ -153,6 +153,9 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   leaves one slow glow without lines. `StormView` shows it: `SceneAtmosphere.Darken` goes from the far to the near sky (`Shaders/Sky.shader` holds both, painted beside the game), `SceneView.Soak` wets the ground,
   `FallingView` rains, `Shaders/Lightning.shader` draws the lines between the clouds, never lower than 11 degrees, and `VanView` is the closed van. The jump of half an hour happens behind a black
   view (`ViewWash`). `AudioDirector.Storm` plays thunder, wind and rain. For the eye and ear only; the rules are in `Game.Storm.cs`.
+- **Sounds of the weather and steps (T-471):** `WeatherSounds`, `WeatherAmbience`, `StepSounds` and `StepClock` (`Footsteps.cs`) in `Scripts/Audio` are version 3's, compared sample by sample and
+  frame by frame in `SoundTests`; `StepGround` reads the ground from the scene data. `AudioDirector` makes every clip at the start, so that nothing is computed in play, and `DesktopUi` calls `Weather`
+  and `Steps` each frame. A step sounds when a drawn ankle comes down (`WorkerView.Ankles`); in first person the worker is not animated, so there the way walked counts. The WebGL slice has none of it.
 - **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3. A thin post gets a weaker rim than a
   cabinet (`Strength`), and posts that stand inside one another get one rim together.
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is

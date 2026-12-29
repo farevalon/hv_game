@@ -331,7 +331,10 @@ namespace HvGame.Game
             Weather(game, flow, dt, StormShow.Waits(violation, glow, game.Dying || game.GameOver, _alarm), settings.ReduceFlash);
             if (_audio != null)
             {
-                _audio.Ash(!game.WeatherStopped, dt);
+                _audio.Ash(!flow.WeatherHushed, !game.WeatherStopped, dt);
+                _audio.Weather(player.FeetX, player.FeetZ, game.WeatherStopped, flow.WeatherHushed, dt);
+                _audio.Steps(player.FeetX, player.FeetZ, game.Elevation, runner.Worker != null ? runner.Worker.Ankles : null, _world!.Storm?.Wet ?? 0,
+                    !flow.BlocksPlay && !game.Dying && !game.Finished, dt);
             }
             _wash!.Show(violation, glow, _world!.Storm?.Dark ?? 0);
 
@@ -377,7 +380,7 @@ namespace HvGame.Game
             storm.Tick(goes ? dt : 0, phase, reduced, busy);
             if (_audio != null)
             {
-                _audio.Storm(storm, phase == "near" && flow.BlocksPlay, dt);
+                _audio.Storm(storm, flow.WeatherHushed || phase == "near" && flow.BlocksPlay, dt);
             }
         }
 

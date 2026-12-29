@@ -72,6 +72,9 @@ namespace HvGame.Game
         /// <summary>The player's camera mode and worker model (T-265; null before the run is built).</summary>
         public PlayerView? View { get; private set; }
 
+        /// <summary>The dressed worker of the desktop version, or null.</summary>
+        public WorkerView? Worker { get; private set; }
+
         /// <summary>The result of the last <c>Game.Update</c> (nearest part, verdict), or null before the first.</summary>
         public UpdateResult? LastUpdate { get; private set; }
 
@@ -177,7 +180,7 @@ namespace HvGame.Game
             if (plan.Scene != null)
             {
                 Player.Eye.fieldOfView = SceneFovDeg;
-                WorkerView.Attach(View, plan.Game, Events, () => Running); // clothes, equipment and tools (T-422)
+                Worker = WorkerView.Attach(View, plan.Game, Events, () => Running); // clothes, equipment and tools (T-422)
             }
             if (Scene != null)
             {

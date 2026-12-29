@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HvGame.Rules;
 
 namespace HvGame.SceneData
 {
@@ -89,6 +90,10 @@ namespace HvGame.SceneData
 
         /// <summary>Snow and ash are cleared this far around each working place, metres; its edge is <see cref="EdgeM"/> wide.</summary>
         public const double ClearM = 1.3, EdgeM = 0.6;
+
+        /// <summary>The places kept free of snow and ash in a run: inside the <paramref name="gate"/>, and where people stand to work.</summary>
+        public static IReadOnlyList<Point2> ClearSpots(Point2 gate, IEnumerable<StationData> stations) =>
+            stations.Select(s => new Point2(s.Approach.X, s.Approach.Z)).Prepend(new Point2(gate.A, gate.B - 1.2)).ToList();
 
         /// <summary>
         /// The snow's own colour, linear: version 3's (0.62, 0.65, 0.69), lighter by as much as this renderer's curve shows it darker under a closed sky
