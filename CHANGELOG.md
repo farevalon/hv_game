@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Specification from Godot to Unity and Unreal (T-458)
+
+- T-458: `docs/desktop-spec.md` lists every feature of the Godot desktop game with its values and sources, the state in Unity and Unreal, the order of work and when a feature is finished.
+
+**Claude Code usage:** usage line follows.
+
 ### Light gray panels in the Godot game (T-453)
 
 - T-453: all panels are light gray with dark text, with the same colours as the Unity desktop game (T-447): task panel, status, messages, prompt, question, inventory, summary,
