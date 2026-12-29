@@ -200,6 +200,9 @@ namespace HvGame.Player
             Posture(dt, hush == Hush.None, walks, stride, falls);
         }
 
+        /// <summary>For CI's pictures and tests: <paramref name="gesture"/> begins now; it still ends if he may not make it.</summary>
+        public void Show(MoodGesture gesture) => Begin(gesture);
+
         private void Begin(MoodGesture gesture)
         {
             (Gesture, _last, _t, Weight, _shake, _broken) = (gesture, gesture, 0, 0, 0, false);

@@ -198,7 +198,10 @@ namespace HvGame
             }
             else if (Arg("screenshot") is { Length: > 0 } file)
             {
-                Ui.Flow?.Start(); // the HUD over the world, as after Start
+                if (!args.Contains("--mood-list"))
+                {
+                    Ui.Flow?.Start(); // the HUD over the world, as after Start
+                }
                 _ = Screenshot(file, World!);
             }
             return line;
@@ -297,6 +300,11 @@ namespace HvGame
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
             }
+            if (OS.GetCmdlineUserArgs().Contains("--mood-list"))
+            {
+                await MoodList(file, Frames);
+                Ui.Flow?.Start();
+            }
             await Frames(30);
             Save(file);
             // Second view: in front of the first station, looking at it (the station builders' look).
@@ -340,6 +348,10 @@ namespace HvGame
             if (OS.GetCmdlineUserArgs().Contains("--heat-views"))
             {
                 await HeatViews(file, world, Frames);
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--mood-views"))
+            {
+                await MoodViews(file, world, Frames);
             }
             if (looks)
             {

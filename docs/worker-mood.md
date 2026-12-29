@@ -1,7 +1,7 @@
 # The worker's mood
 
 Design for T-470. The worker has a mood: **quiet, cheerful or grumpy**. It is for the eye and the ear only. No rule, point, clock or draw of a run
-depends on it, and the rules library does not know it. State: 2026-12-29, Godot; Unity and Unreal follow.
+depends on it, and the rules library does not know it. State: 2026-12-29, Godot; Unity follows with T-471, Unreal in its own repository.
 
 **Decided by the maintainer, 2026-12-29:** the mood is special for extreme weather; there are sounds and gestures, but no speech bubble and no remarks; the grumpy
 worker mumbles close to cursing, but nobody can make out a word.
