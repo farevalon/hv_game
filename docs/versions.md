@@ -120,6 +120,7 @@ Version 3.0.0, the desktop game, is frozen as tag `v3.0.0` (2026-12-28); it gets
 
 - The central transformer shows electrocution by coming too close: its terminals are at 2.3 m again, and directly behind the tank nothing has to be touched
   (T-430, [why](safety-basis.md#values-used-in-the-game)). In `builds/v3.0.0/` they are still at 2.7 m.
+- The way to the back of the tank leads under the portal: its beam at 4.8 m no longer stops anyone (T-436).
 - At most three flashes in any second, also when the alarm lamp and a violation flash meet (T-428).
 - The remote desktop mouse is recognised on Linux although a mouse is plugged in (T-431).
 

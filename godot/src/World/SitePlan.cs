@@ -126,8 +126,14 @@ namespace HvGame.World
         /// <summary>Top y, metres.</summary>
         public double Top => Y + H;
 
-        /// <summary>True if the part blocks the player (collider and movement obstacle).</summary>
+        /// <summary>True if the part has a solid collider, for the camera and the aim. Not each stops the player: <see cref="IsObstacle"/>.</summary>
         public bool Solid => Kind is SitePartKind.Fence or SitePartKind.Gate or SitePartKind.Structure;
+
+        /// <summary>
+        /// True if the part's footprint stops the player: a solid part that does not hang above a raised hand. What is higher is walked
+        /// under, as in the browser, where the portal's beam is no obstacle (T-436).
+        /// </summary>
+        public bool IsObstacle => Solid && Y <= Zones.ReachHeightM;
 
         /// <summary>
         /// What E calls the solid part (main.js <c>register</c>), or null for the rest. main.js leaves out the portal's
@@ -373,7 +379,7 @@ namespace HvGame.World
         {
             foreach (var p in _parts)
             {
-                if (p.Solid)
+                if (p.IsObstacle)
                 {
                     yield return p.Bounds;
                 }

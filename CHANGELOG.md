@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot desktop 3.0.1: the transformer shows electrocution by vicinity, calmer lights, remote desktop (T-428, T-430, T-431)
+### Godot desktop 3.0.1: the transformer shows electrocution by vicinity, calmer lights, remote desktop (T-428, T-430, T-431, T-436)
 
 - T-430: the terminals of the central transformer are back at 2.3 m (T-397 had raised them to 2.7 m), in the browser game and in the Godot and Unity versions of the
   code. Directly behind the tank you are electrocuted without touching anything, because at 24 kV coming closer than 0.22 m is enough; near its back without the
@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
   were measured too: less than 1 % of the view flickers more than three times a second, below the limit of 2.8 %, so they stay as they are.
 - T-431: on Linux the option "Remote desktop mouse" is ticked by itself when a VNC server shows your desktop or in an xrdp session, also with a mouse plugged in. Before, the
   view did not react over `x11vnc`. A choice you made yourself always comes first.
+- T-436: you can walk under the beam of the portal, 4.8 m up, straight to the back of the transformer, as in the browser. In the Godot and the Unity desktop game it stopped you like a wall.
 - The version number is 3.0.1 in the project, the export preset and the documents. The frozen build `builds/v3.0.0/` and all tags stay; tag and build of 3.0.1 follow after the merge.
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).

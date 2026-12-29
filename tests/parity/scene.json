@@ -1016,7 +1016,6 @@
     "at": [0, 4.8, -1.4],
     "size": [5.45, 0.2, 0.2],
     "draw": [{"shape": "box 5.45 x 0.2 x 0.2", "look": "galvanised", "at": [0, 0.1, 0]}],
-    "obstacle": true,
     "collider": "solid",
     "aim": {"kind": "solid", "label": "5 m portal mast"}
    },

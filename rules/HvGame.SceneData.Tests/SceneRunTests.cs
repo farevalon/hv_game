@@ -173,13 +173,8 @@ namespace HvGame.SceneData.Tests
                 var warned = false;
                 plan.Game.Emitted += e => warned |= e.Name == "vicinity";
                 var player = new ScenePlayer(plan, new BodyRay(plan).Cast) { MayBeStruck = behind };
-                player.Place(behind ? 3.6 : x, behind ? -0.8 : 3.4);
-                if (behind)
-                {
-                    player.WalkTowards(x, -0.8, 4); // from the side, between the tank and the portal
-                    Assert.That(player.Struck, Is.Null, $"at ({player.X}, {player.Z})");
-                }
-                player.WalkTowards(player.X, 0.6, 3);
+                player.Place(x, behind ? -2.4 : 3.4); // behind: from outside the portal, under its beam (T-436)
+                player.WalkTowards(x, 0.6, 3);
                 Assert.That(warned, "the warning");
                 Assert.That(player.Struck != null, Is.EqualTo(behind));
                 Assert.That(player.Bumped, Is.EqualTo(!behind), "only the front of the tank is touched");
@@ -188,6 +183,30 @@ namespace HvGame.SceneData.Tests
                 {
                     Assert.That(player.Struck!.Text, Does.StartWith("you came within 0.22 m of the").And.EndWith("A flashover needs no contact."));
                 }
+            }
+        }
+
+        /// <summary>T-436: the masts stop the player, the beam above them only the camera and the aim.</summary>
+        [Test]
+        public void OnlyTheBeamOfThePortalIsWalkedUnder()
+        {
+            var plan = PlanOf(Five(0), null);
+            var site = plan.Scene!.Site;
+            var solid = Scene.Site.Parts.Where(p => p.Kind is SceneSitePartKind.Fence or SceneSitePartKind.Gate or SceneSitePartKind.Structure).Select(p => p.Id).ToList();
+            Assert.That(solid.Except(site.Obstacles().Keys), Is.EqualTo(new[] { "Portal beam" }));
+            Assert.That(site.Parts.Single(p => p.Id == "Portal beam").Source.Collider, Is.Not.Null);
+            foreach (var x in new[] { -2.6, 2.6 })
+            {
+                var player = new ScenePlayer(plan, new BodyRay(plan).Cast);
+                player.Place(x, -2.4);
+                player.Heading = plan.Axes.Heading(0);
+                player.Walk(0.4f);
+                Assert.That(player.Bumped, $"the mast at {x}");
+                Assert.That(player.Z, Is.EqualTo(-1.775).Within(0.001));
+            }
+            foreach (var station in Enumerable.Range(0, 12).SelectMany(i => PlanOf(Five(i), GamePool.Emergencies[i % GamePool.Emergencies.Count]).Scene!.Stations))
+            {
+                Assert.That(station.Obstacles().Values.Select(b => b.Low.Y), Is.All.LessThan(Zones.ReachHeightM), station.Case.Id);
             }
         }
 

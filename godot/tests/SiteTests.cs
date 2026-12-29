@@ -143,15 +143,10 @@ namespace HvGame.GodotTests
                     events.Add(e.Name);
                     info ??= e.Name == "electrocuted" ? (ElectrocutionInfo)e.Args[0]! : null;
                 };
-                var mover = new FootprintMover(plan.Site.Half - 0.3) { Obstacles = plan.Site.Obstacles().ToList(), X = behind ? 3.6 : x, Z = behind ? -0.8 : 3.4 };
-                while (behind && mover.X > x) // from the side, between the tank and the portal
-                {
-                    mover.Move(-0.01, 0);
-                    game.Update(0.02, mover.X, mover.Z, mover.Bumped);
-                }
+                var mover = new FootprintMover(plan.Site.Half - 0.3) { Obstacles = plan.Site.Obstacles().ToList(), X = x, Z = behind ? -2.4 : 3.4 };
                 for (var i = 0; i < 300 && !game.Dying; i++)
                 {
-                    mover.Move(0, behind ? 0.01 : -0.01);
+                    mover.Move(0, behind ? 0.01 : -0.01); // behind: from outside the portal, under its beam (T-436)
                     game.Update(0.02, mover.X, mover.Z, mover.Bumped);
                 }
                 Assert.That(events, Does.Contain("vicinity"), "the warning");
@@ -167,6 +162,28 @@ namespace HvGame.GodotTests
                 {
                     Assert.That(mover.Z, Is.EqualTo(1.55).Within(0.02), "walked up to the tank");
                 }
+            }
+        }
+
+        /// <summary>T-436: only what hangs above a raised hand lets people pass; it still stops the camera and the aim.</summary>
+        [Test]
+        public void OnlyTheBeamOfThePortalIsWalkedUnder()
+        {
+            var plan = SitePlan.For(Layout, Layout.Slots);
+            Assert.That(plan.Parts.Where(p => p.Solid && !p.IsObstacle).Select(p => p.Name), Is.EqualTo(new[] { "Portal beam" }));
+            Assert.That(plan.Parts.Where(p => p.Name == "Portal beam").All(p => p.HasCollider));
+            Assert.That(plan.Obstacles().Count(), Is.EqualTo(plan.Parts.Count(p => p.Solid) - 1));
+            var mover = new FootprintMover(plan.Half - 0.3) { Obstacles = plan.Obstacles().ToList() };
+            foreach (var x in new[] { -2.6, 2.6 })
+            {
+                (mover.X, mover.Z) = (x, -2.4);
+                mover.Move(0, 0.8);
+                Assert.That((mover.Bumped, mover.Z), Is.EqualTo((true, -1.775)).Within(0.001), $"the mast at {x}");
+            }
+            foreach (var kase in TestRuns.Pool.Cases.Cast<Case>().Concat(TestRuns.Pool.Emergencies))
+            {
+                var slot = kase is Emergency ? Layout.EmergencySlot : Layout.Slots[0];
+                Assert.That(StationPlan.For(kase, slot).Obstacles().Select(b => b.Min.Y), Is.All.LessThan(Zones.ReachHeightM), kase.Id);
             }
         }
 

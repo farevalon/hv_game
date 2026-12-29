@@ -361,7 +361,9 @@ namespace HvGame.SceneData.Tests
         {
             var site = new SiteScene(Scene);
             var obstacles = site.Obstacles();
-            Assert.That(obstacles.Keys, Is.EquivalentTo(site.Parts.Where(p => p.Collider != null && p.Source is not SceneSitePart { Kind: SceneSitePartKind.Ground }).Select(p => p.Id)));
+            // Every solid part but the ground, unless it hangs above a raised hand (T-436).
+            Assert.That(obstacles.Keys, Is.EquivalentTo(site.Parts.Where(p => p.Collider != null && p.Source is not SceneSitePart { Kind: SceneSitePartKind.Ground }
+                && p.Body()!.Bounds().Low.Y <= Zones.ReachHeightM).Select(p => p.Id)));
             double half = Scene.Layout.AreaM / 2, body = 0.25;
             bool Blocked(double x, double z) => obstacles.Values.Any(b =>
                 x > b.Low.X - body && x < b.High.X + body && z > b.Low.Z - body && z < b.High.Z + body);
