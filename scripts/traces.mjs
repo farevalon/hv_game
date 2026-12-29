@@ -592,15 +592,14 @@ class Recorder {
   }
 
   /** The thunderstorm: along the goal's path to the van and in, the question, out again. With `mistakes` first E at the next
-   * station (twice), at the kiosk and under its canopy, at the van from too far, and a wrong answer. */
+   * station (three times), at the kiosk and under its canopy, at the van from too far, and a wrong answer. */
   waitOutStorm(mistakes = false) {
     const { game } = this;
     if (mistakes) {
       const { x, z } = game.stations[game.caseIndex].approach;
       const hit = this.hit(null);
       this.frame(x, z, FRAME_DT, hit);
-      this.e(hit);
-      this.e(hit); // charged once
+      for (let i = 0; i < 3; i++) this.e(hit); // a warning, the charge, no second charge
       this.x(hit);
       const kiosk = game.stations[game.emergencyIndex].approach;
       this.frame(kiosk.x, kiosk.z, FRAME_DT, this.hit("scada", game.emergencyIndex));
@@ -1024,7 +1023,7 @@ export function scenarios(pool) {
   const moved = newQuestion((s) => danger(s, 1));
   add(`storm-moved-seed-${moved}`, moved, "A thunderstorm (full pool) that cannot come after the first station, because C10 or C11 is next, nor before the emergency after the second: it comes after the emergency or later.", full(false), null, storm);
   const free = newQuestion((s) => danger(s, 3) && !danger(s, 0) && !danger(s, 1));
-  add(`storm-free-order-seed-${free}`, free, "A thunderstorm in free order (full pool), after the first station: E at an open station with C10 or C11 (comes later, no charge), at a finished one (charged), an electrocution during the storm, then the van; the player chooses again and plays the rest.", (rec) => {
+  add(`storm-free-order-seed-${free}`, free, "A thunderstorm in free order (full pool), after the first station: E at an open station with C10 or C11 (comes later, no charge), at a finished one (no charge either), an electrocution during the storm, then the van; the player chooses again and plays the rest.", (rec) => {
     const { game } = rec;
     const [first, ...others] = [0, 1, 3, 4, 5];
     rec.startStation(first);
@@ -1037,6 +1036,23 @@ export function scenarios(pool) {
     rec.waitOutStorm(false);
     rec.playInOrder(others);
   }, null, storm, true);
+  const touchSeed = seeds.find((s) => runWeather(pool, s) === storm && selectRun(pool, s, RELEASE).cases.slice(1).some((c) => c.id === "C05"));
+  add(`storm-touch-live-seed-${touchSeed}`, touchSeed, "E on a live busbar of the C05 460 V panel during the storm (release v2.0): touching it electrocutes, as always; from beyond arm's reach it is work at a station, which only warns the first time. Then the van and the rest.", (rec) => {
+    const { game } = rec;
+    rec.ownStorm = true;
+    while (game.stormPhase !== "near") rec.playCase(false);
+    const c05 = game.cases.findIndex((k) => k.id === "C05");
+    const bar = rec.liveHit(c05, 0);
+    const near = rec.frontOf(0, 0.4, c05);
+    rec.frame(near.x, near.z, FRAME_DT, bar);
+    rec.e(bar, near.x, near.z);
+    while (game.dying) rec.frame(rec.pos.x, rec.pos.z, 0.5);
+    const far = rec.frontOf(0, 1.0, c05);
+    rec.frame(far.x, far.z, FRAME_DT, bar);
+    rec.e(bar, far.x, far.z);
+    rec.waitOutStorm(false);
+    while (!game.finished) rec.playCase(false);
+  }, RELEASE, storm);
   if (asked.size < storm.storm.questions.length) throw new Error("no storm trace for some question");
   return out;
 }

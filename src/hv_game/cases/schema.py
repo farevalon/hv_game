@@ -133,7 +133,7 @@ class Layout(_Model):
     start: Point
     slots: list[Slot] = Field(min_length=CASES_PER_RUN, max_length=CASES_PER_RUN)
     emergency_slot: Slot = Field(description="Where the control kiosk for emergencies stands (off the route).")
-    canopy: Footprint | None = Field(default=None, description="The floor under the kiosk's canopy (needed by a storm).")
+    canopy: Footprint | None = Field(default=None, description="Floor under the kiosk's canopy (needed by a storm).")
     shelter: Shelter | None = Field(default=None, description="The safe place in a thunderstorm (needed by a storm).")
 
 
@@ -401,12 +401,12 @@ class StormLight(_Model):
 
 
 class Storm(_Model):
-    """An active thunderstorm: it stops the route once between two stations until the player has waited in the shelter."""
+    """An active thunderstorm: it stops the route once, between two stations, until the player has waited it out."""
 
     not_before: list[str] = Field(default_factory=list, description="Case ids that must not be the next station.")
     warn_text: str = Field(description="When the thunder is heard.")
     go_text: str = Field(description="Where to go now: task, hint and advice until the player is in the shelter.")
-    work_text: str = Field(description="E at a station during the storm; the first time it costs points.")
+    work_text: str = Field(description="E at a station during the storm; a repeat costs points once.")
     canopy_text: str = Field(description="Waiting under the kiosk's canopy.")
     later_text: str = Field(description="E at a station of ``not_before`` that is still open; free of charge.")
     over_text: str = Field(description="When the work may go on.")

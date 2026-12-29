@@ -121,9 +121,10 @@ def test_the_answers_of_the_storm_are_withheld_at_every_station(pool):
         assert not answer.search(chunk["text"]) or set(chunk["cases"]) == everything, chunk["title"]
 
 
-def test_no_open_chunk_says_that_work_waits_for_rain_snow_or_heat(pool):
+def test_no_open_chunk_says_that_work_waits_for_rain_snow_heat_or_ash(pool):
     """The chunks that stay searchable at a station with a weather question must not hold a rule for that weather."""
-    rule = re.compile(r"heavy rain|precipitation|slippery snow|sleeves", re.I)
+    ash = r"(?:damp|wet) ash|ash\b[^.|]*(?:clean|slippery|open terminals)"
+    rule = re.compile(rf"heavy rain|precipitation|slippery snow|sleeves|{ash}", re.I)
     for chunk in kb.knowledge(pool)["chunks"]:
         if rule.search(chunk["text"]) and chunk["section"] not in ("Haze and fog", "References"):
             assert chunk["cases"], chunk["title"]

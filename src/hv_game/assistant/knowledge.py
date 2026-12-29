@@ -183,8 +183,8 @@ def tag_cases(chunks: list[dict], titles: dict[str, str]) -> list[dict]:
 
 
 def storm_sections(pool: Pool) -> set[str]:
-    """Sections of the safety basis that answer a question asked during a thunderstorm. It comes while any station may be
-    the open one, so these sections count as naming every case."""
+    """Sections of the safety basis that answer a question asked during a thunderstorm. It comes while any station may
+    be the open one, so these sections count as naming every case."""
     prefix = "docs/safety-basis.md § "
     questions = [question for weather in pool.weather if weather.storm for question in weather.storm.questions]
     return {source.removeprefix(prefix) for q in questions for source in q.sources if source.startswith(prefix)}

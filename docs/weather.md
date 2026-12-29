@@ -3,7 +3,7 @@
 Design for T-432 to T-435. Facts and sources: [Safety basis, Weather and outdoor work](safety-basis.md#weather-and-outdoor-work).
 **Decided (maintainer, 2026-12-29): option B in two steps**, with the thunderstorm interruption and a vehicle at the gate as the safe place in step 2.
 The weather question counts like any other question; heavy rain, snow and the thunderstorm are drawn less often than the rest.
-**Built: the rules of both steps** (T-433, T-448), see below. The Godot game shows the weather (T-434, see *The look in the Godot game*); the active storm follows with T-449, Unity with T-435 and T-450.
+**Built: the rules of both steps** (T-433, T-448) and the volcanic eruption (T-455), see below. The Godot game shows the weather (T-434) and the active storm (T-449), see *The look in the Godot game*; the eruption follows with T-456. Unity: T-435, T-450 and T-457.
 
 **In short:** normal weather, haze and heat can be shown at once, with hints. Rain and snow need one question at the
 stations they affect. **An active thunderstorm stops the work**, because the whole route is outdoors: as soon as thunder
@@ -18,6 +18,7 @@ is heard, the player waits in the van at the gate.
 | Heavy rain | rain, wet ground, puddles, sound; visibility across the station stays good | testers, sticks, insulating covers, open LV panels, thermography |
 | Snow | light, dry flakes; a thin cover, walkways and working places cleared | ladders, testers, thermography, warm clothing under or over the arc suit |
 | Extreme heat | hard light, shimmer above the ground, sound | hint and question: PPE stays on in the zone; cool down outside it |
+| Volcanic eruption | the erupting volcano, a hazy sky, light dry ash fall, a grey film | ladders, open terminals, testers, ash on live insulators, mask and goggles under the face shield |
 | Thunderstorm | dark sky before it and wet ground after it, without lightning or thunder | with lightning or thunder: stop, leave, wait 30 minutes after the last thunder |
 
 For every weather: lightning counts as a flash (at most 3 a second, one soft fade with "Reduce flashing") and must
@@ -56,7 +57,7 @@ They contradict snow and extreme heat, so C12 gives only the difference there (a
 ## What is built (step 1, T-433)
 
 **Draw.** One weather per run, from the list `weather` in `cases/pool.yaml`, by whole-number weights: normal 4, haze 2, extreme heat 2, heavy
-rain 1, thunderstorm 1, snow 1 (of 11). It has its own stream (`seed ^ 0x9E3779B9`), so the cases and the emergency of a seed never change.
+rain 1, thunderstorm 1, snow 1, volcanic eruption 1 (of 12). It has its own stream (`seed ^ 0x9E3779B9`), so the cases and the emergency of a seed never change.
 Twins: `run_weather` (generator.py), `runWeather` (random.js), `Selection.RunWeather` (C#), checked with `tests/parity/seeds.json`. A given id replaces the
 draw; an unknown id is an error. `uv run hv-game cases --seed 8 --weather` (or `--weather snow`) shows it.
 
@@ -90,12 +91,12 @@ nothing changes: same texts, events, report and traces.
    always. `Game.weatherStopped` is true at this station only; at the next one it rains or snows again.
 3. `Game.weatherAdvice` is the line to show here and now; the task panel model has it with `id`, `label`, `short` (its first sentence) and `stopped`. The first sentence of every advice stands alone, and none repeats the label. The report has the weather's id.
 
-**Questions.** Heavy rain: C02, C03, C05, C07, C08, C09, C12. Snow: C02, C03, C05, C07, C08, C09. Extreme heat: once, at the first station played out of
+**Questions.** Heavy rain: C02, C03, C05, C07, C08, C09, C12. Snow: C02, C03, C05, C07, C08, C09. Ash fall: C02, C03, C05, C07, C08, C09. Extreme heat: once, at the first station played out of
 C02, C04, C05, C07 and C09, the stations that need arc-rated clothing (21 of the 792 possible routes of the full pool have none of them, so they have no question; release v2.0 always has one). C12 in snow has an advice line instead, because light, dry snow still allows a reading. Emergencies have no question.
 
 **Thunderstorm.** Its optional block `storm` makes it active, see the next section.
 
-**What stays insulated.** The insulators and bushings of outdoor equipment are built for rain and snow and keep insulating. The texts speak only of what is loose or
+**What stays insulated.** The insulators and bushings of outdoor equipment are built for rain and snow and keep insulating; only damp ash on them is an exception. The texts speak only of what is loose or
 open: tools, covers, gloves, an open panel, a broom. The safety distances are the same in every weather.
 
 **C10 in rain, in snow and after a storm (`Game.wet`).** X with the broom no longer says that it insulates: it may be wet and is not reliable then. The points stay the same.
@@ -135,10 +136,11 @@ without a fitting gap starts in the phase `passed`.
 **What is right and what is not.**
 
 - To the van and E: costs nothing.
-- E at a station: the reason why not now, and once per run 5 points (kind `order`) at that station. No life is lost, and nobody is struck.
+- E at a station: the reason why not now. The first E at an open station only warns, a repeat costs 5 points (kind `order`) at that station, once per run. At a finished station it
+  costs nothing. No life is lost, and nobody is struck.
 - E at a station with C10 or C11 that is still open (free order only): it comes after the storm; no points.
 - E at the kiosk, or more than 2 s under its canopy: an open shelter is no safe place; no points.
-- Everything energised stays dangerous: zones and touching work as always.
+- Everything energised stays dangerous: zones and touching work as always, so E on a live part within reach is an electrocution, not a warning.
 
 **The question** comes from the seed's own stream (`seed ^ 0x2545F491`, `select_storm_question`, `selectStormQuestion`, `Selection.SelectStormQuestion`): lightning is seen while
 the line is switched off and earthed; the rain has stopped, but it thundered 10 minutes ago; waiting under the kiosk's canopy. A wrong answer costs 15 points at the next station.
@@ -154,6 +156,51 @@ from the last finished station. No other station is marked then. `weather.short`
 apart, the thunder 12 s later at first, then 7 s, in the van 9 s and 14 s. With "Reduce flashing" there is one slow fade in the whole storm. While another flash of the game
 shows (electrocution, violation, alarm lamp) and for a second after it, the storm holds still, so together there are never more than three flashes a second. No bolt touches the ground, a
 person or the plant.
+
+## Volcanic eruption with ash fall (T-454, T-455)
+
+Built as rules; the pictures follow with T-456 (Godot) and T-457 (Unity). Facts: the sections *Volcanic ash* of the
+[safety basis](safety-basis.md#volcanic-ash-insulators-bushings-and-equipment-c02-c03-c05-c07-c08-c09-c12).
+
+**The eruption is the weather** (maintainer, 2026-12-29): the volcano on the horizon is quiet in every other weather and erupts only in this one (id `volcanic_ash`). A light, **dry**
+ash fall reaches the site, lava and stones never do. Dry ash does not conduct, so the outdoor insulators still insulate. Damp ash does conduct: dew, fog
+or drizzle can make an ash-covered insulator flash over. This is the exception to *What stays insulated*, and it is worth one question.
+
+**It stops like snow.** At an affected station the question comes first, then the ash fall stops there, everything is cleaned and checked, and the work is authorised again
+(`stop_text`, no new rule). Only the falling stops: the grey film stays on the site, except on the paths and at the current station.
+
+| Station | Volcanic ash, light and dry |
+|---|---|
+| C01 open 24 kV cabinet | fits; report it all the sooner |
+| C02 disconnector, ladder | question: **wrong** without it (ladder with ash on it, tools do not stay clean) |
+| C03 CT/VT secondary | question: **wrong** without it (open terminals of a live circuit) |
+| C04 PPE for switching | hint: mask and goggles under the face shield need the employer's approval |
+| C05 open 460 V panel | question: **wrong** without it (ash gets into the open panel) |
+| C06 thermography, IR window | hint: door stays shut; keep window and camera free of ash, do not rub |
+| C07 five safety rules | question: the neighbouring bay stays live, and its insulators have ash on them |
+| C08 two-pole tester | question, as C05 |
+| C09 fuses, ladder | question, as C02 |
+| C10 casualty | hint: slippery ground |
+| C11 cabinet fire | fits; smoke and ash must look different, and the ash drifts with the windsock |
+| C12 thermography outdoors | hint: ash in the air and on the parts can falsify a reading |
+| E01 overtemperature | fits; ash on the radiators is plausible, the text keeps the load as its reason |
+| E02 feeder trip | fits best: a likely cause, but not a known one |
+| E03 SF6 low pressure | fits |
+| E04 smoke from a panel | fits, as C11 |
+
+- **Not `wet`:** the ash is dry, so C10's broom keeps its text. Never combine ash with rain, puddles or fog in the picture.
+- **No question at C12:** no source gives a limit for thermography in ash. Its noise and its difference between the phases stay valid.
+- **For the display:** a grey film under 1 mm, a hazy, pale yellow to grey sky, dim light without hard shadows, fine particles that fall straight, quiet. The
+  whole site stays in view; signs, zone lines and live parts stay clear. The erupting volcano stays recognisable through the haze. That is artistic licence: with
+  about 1 km of visibility it would be hidden. **No lightning in the ash column:** seen lightning means stop, and this weather has no such rule.
+
+**To confirm by the maintainer:**
+
+1. One source (USGS, power plants) wants the equipment **isolated and earthed before anyone enters** a site with ash on the ground. The game allows the
+   route in a light, dry fall, because other pages by the same authors describe live cleaning. Is that acceptable for this site?
+2. A dust mask and goggles under the arc face shield: which are approved in practice?
+3. Is a flashover of a wet, ash-covered 24 kV insulator at normal voltage realistic? Our estimate leaves no margin, but no test at 24 kV was found.
+4. C07: who cleans the insulators of the live bay, and is it switched off for that?
 
 ## Open
 

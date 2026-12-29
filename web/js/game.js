@@ -148,6 +148,7 @@ export class Game {
     this.stormPhase = !storm ? null : this.cases.some((_, i) => this.stormFits(i)) ? "distant" : "passed";
     this.stormQuestion = storm ? storm.questions[selectStormQuestion(storm.questions.length, seed)].step : null;
     this.canopyTime = 0; // seconds under the canopy without a break
+    this.stormWarned = false; // E at an open station during the storm: the first one only warns
     this.listeners = {};
     if (this.started) this.askAboutWeather();
   }
@@ -331,7 +332,7 @@ export class Game {
   /** Where to go in the storm, for the yellow line, the beacon, the task panel and "Guide me", or null: {x, z (in front of the
    * shelter's door), label, text, path: [{x, z}] from the last finished station along the route's own line, by the shorter way}. */
   get stormGoal() {
-    if (this.stormPhase !== "near") return null;
+    if (this.stormPhase !== "near" || this.finished) return null;
     const { approach, label } = this.shelter;
     const last = this.freeOrder ? this.played.at(-1) : this.caseIndex - 1;
     const point = ({ x, z }) => ({ x, z });
@@ -354,8 +355,8 @@ export class Game {
     return this.targetDistance(this.shelter, x, z) <= this.shelter.reach_m;
   }
 
-  /** What E does during the storm: "shelter" (get in), "storm" (work at a station: a violation, see stormWork), or as always a
-   * touch or an inspection. */
+  /** What E does during the storm: "shelter" (get in), "storm" (work at a station, see stormWork), or as always a touch
+   * or an inspection. A live part within reach is a touch at every station, also now. */
   stormAction(hit, x, z) {
     const part = this.livePartOf(hit);
     if (part?.victim && this.touchPart(hit, x, z)) return { kind: "touch", prompt: "E: pull the casualty free by hand", part };
@@ -365,16 +366,16 @@ export class Game {
       return { kind: "shelter", prompt: `${near ? "E: get" : "Move closer — get"} into the ${this.shelter.label}` };
     }
     if (!hit) return { kind: "none", prompt: "" };
+    if (part && this.touchPart(hit, x, z)) return { kind: "touch", prompt: `E: touch the ${partName(part, this.pool.voltages[part.voltage])} (LIVE)`, part };
     if (station !== null) {
       const { approach } = this.stations[station];
       if (Math.hypot(x - approach.x, z - approach.z) <= STATION_RADIUS) return { kind: "storm", prompt: `E: work at the ${hit.label}`, station };
     }
-    if (part && this.touchPart(hit, x, z)) return { kind: "touch", prompt: `E: touch the ${partName(part, this.pool.voltages[part.voltage])} (LIVE)`, part };
     return { kind: "inspect", prompt: `E: inspect the ${hit.label}` };
   }
 
-  /** E at station `i` during the storm: why not now. The first time it costs points, once per run; no life is lost. The kiosk only
-   * explains that its canopy is no shelter. */
+  /** E at station `i` during the storm: why not now. The first E at an open station only warns, a repeat costs points once per run;
+   * no life is lost. At a finished station it costs nothing. The kiosk only explains that its canopy is no shelter. */
   stormWork(i) {
     const { canopy_text, later_text, work_text, not_before } = this.weather.storm;
     const kase = this.cases[i];
@@ -386,7 +387,9 @@ export class Game {
       this.emit("say", later_text, "warning", 5);
       return;
     }
-    const charged = !this.stepFlags.has("storm");
+    const open = !this.passed(i);
+    const charged = open && this.stormWarned && !this.stepFlags.has("storm");
+    this.stormWarned ||= open;
     this.emit("say", charged ? `${work_text} This costs ${PENALTY.order} points.` : work_text, "danger", 6);
     if (!charged) return;
     this.stepFlags.add("storm");
