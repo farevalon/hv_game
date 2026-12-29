@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot desktop 3.2.0: weather, an active thunderstorm, a volcano, free choice of the station, the heat picture and light panels (PRLINK)
+### Godot desktop 3.2.0: weather, an active thunderstorm, a volcano, free choice of the station, the heat picture and light panels ([#103](https://github.com/farevalon/hv_game/pull/103))
 
 The version number in the project follows with the release. The specification for Unity and Unreal is in `docs/desktop-spec.md`.
 
