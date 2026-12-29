@@ -7,7 +7,6 @@ using System.IO;
 using System.Linq;
 using HvGame.SceneData;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace HvGame.Game
 {
@@ -59,7 +58,7 @@ namespace HvGame.Game
 
         private IEnumerator Start()
         {
-            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+            if (!CameraPicture.CanDraw)
             {
                 Fail("no graphics device (started with -nographics?)");
                 yield break;
@@ -149,37 +148,21 @@ namespace HvGame.Game
         // Null, or what went wrong.
         private string? Save(Camera camera, string name)
         {
-            var target = new RenderTexture(ShotPlan.Width, ShotPlan.Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
-            {
-                antiAliasing = Mathf.Max(1, QualitySettings.antiAliasing),
-            };
-            var picture = new Texture2D(ShotPlan.Width, ShotPlan.Height, TextureFormat.RGB24, false);
-            var before = RenderTexture.active;
+            var target = CameraPicture.New(ShotPlan.Width, ShotPlan.Height);
             try
             {
-                var request = new RenderPipeline.StandardRequest { destination = target };
-                if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                var problem = CameraPicture.Draw(camera, target)
+                    ? CameraPicture.Save(target, Path.Combine(_folder, $"{name}.png"))
+                    : "the renderer cannot draw into a picture";
+                if (problem == null)
                 {
-                    return "the renderer cannot draw into a picture";
+                    Debug.Log($"[Shots] {name}.png");
                 }
-                RenderPipeline.SubmitRenderRequest(camera, request);
-                RenderTexture.active = target;
-                picture.ReadPixels(new Rect(0, 0, ShotPlan.Width, ShotPlan.Height), 0, 0);
-                Directory.CreateDirectory(_folder);
-                File.WriteAllBytes(Path.Combine(_folder, $"{name}.png"), picture.EncodeToPNG());
-                Debug.Log($"[Shots] {name}.png");
-                return null;
-            }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
-            {
-                return $"{name}.png: {error.Message}";
+                return problem;
             }
             finally
             {
-                RenderTexture.active = before;
-                Destroy(picture);
-                target.Release();
-                Destroy(target);
+                CameraPicture.Free(target);
             }
         }
 

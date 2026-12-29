@@ -38,6 +38,8 @@ uv run python scripts/unity.py test       # Unity edit-mode tests, batchmode (--
 uv run python scripts/unity.py size       # size check (40 MB budget) of unity/Builds/WebGL, e.g. the CI artifact
 uv run python scripts/unity.py build --target windows|linux   # version 4: desktop player (heavy, CI builds it)
 uv run python scripts/unity.py smoke <player> --seed 42      # headless start of a desktop player, its draw compared with Python
+uv run python scripts/unity.py shots <player> <folder>        # pictures of the desktop game on the graphics card, no window
+uv run python scripts/unity.py playthrough <player> --shots <folder> --seed 42   # scripted play to the report (without --shots: headless)
 uv run python scripts/unity.py build      # local WebGL build: heavy, optional, never on the laptop (CI builds it)
 ```
 

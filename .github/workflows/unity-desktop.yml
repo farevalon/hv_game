@@ -165,3 +165,11 @@ jobs:
 
       - name: Smoke test of the Linux game (whole pool)
         run: uv run python scripts/unity.py smoke unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 7 --release=
+
+      # The bot plays every step to a passed report (T-419). Together the seeds show all 12 cases. No pictures: no GPU here.
+      - name: Play-through of the Linux game (release v2.0, then two seeds of the whole pool)
+        timeout-minutes: 12
+        run: |
+          uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 42
+          uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 1 --release=
+          uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 28 --release=

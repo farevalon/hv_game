@@ -21,9 +21,6 @@ namespace HvGame.Game
     /// </summary>
     internal sealed class DesktopDisplay : MonoBehaviour, IGraphicsTarget
     {
-        // A run started by one of these options must look the same on every computer: full resolution, and nothing is stored.
-        private static readonly string[] Scripted = { DesktopApp.SmokeOption, DesktopBenchmark.Option, SceneShots.Option.TrimEnd('='), "--playthrough" };
-
         /// <summary>Command line: this quality for one start, without storing it.</summary>
         public const string QualityOption = "--quality=";
 
@@ -63,7 +60,7 @@ namespace HvGame.Game
             if (DesktopApp.IsDesktop && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
             {
                 var args = Environment.GetCommandLineArgs();
-                var display = Create(args.Any(a => Scripted.Any(option => a == option || a.StartsWith(option + "=", StringComparison.Ordinal))));
+                var display = Create(ScriptedRun.Is(args)); // looks the same on every computer: full resolution
                 if (args.FirstOrDefault(a => a.StartsWith(QualityOption, StringComparison.Ordinal)) is { } asked)
                 {
                     display._asked = GraphicsQuality.Parse(asked.Substring(QualityOption.Length));

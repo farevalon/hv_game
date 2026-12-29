@@ -31,7 +31,13 @@ namespace HvGame.Game
         private static UserSettings? _current;
 
         /// <summary>The settings.</summary>
-        public static UserSettings Current => _current ??= new UserSettings(new PlayerPrefsStore()) { RemoteLikely = IsRemote() };
+        public static UserSettings Current => _current ??= Load(DesktopApp.IsDesktop ? System.Environment.GetCommandLineArgs() : System.Array.Empty<string>());
+
+        // A scripted run stores nothing, and a play-through also asks nothing of this computer.
+        private static UserSettings Load(string[] args) => new UserSettings(ScriptedRun.Store(args, new PlayerPrefsStore()))
+        {
+            RemoteLikely = ScriptedRun.ValueOf(args, ScriptedRun.PlaythroughOption) == null && IsRemote(),
+        };
 
         // Domain reload is off: read PlayerPrefs again in a new play session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

@@ -25,6 +25,18 @@
     <Compile Include="../../unity/Assets/Scripts/Run/FallPlan.cs" Link="Shared/FallPlan.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Shared/FootprintMover.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/PushOut.cs" Link="Shared/PushOut.cs" />
+    <!-- What the play-through (T-419) needs of a run on the scene data: its plan, the aim and the ray at its bodies. -->
+    <Compile Include="../../unity/Assets/Scripts/Interaction/Aiming.cs" Link="Game/Aiming.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Interaction/SceneAiming.cs" Link="Game/SceneAiming.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/RunPlan.cs" Link="Game/RunPlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/WorldAxes.cs" Link="Game/WorldAxes.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Site/PartMesh.cs" Link="Game/PartMesh.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Site/SiteDimensions.cs" Link="Game/SiteDimensions.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Site/SitePlan.cs" Link="Game/SitePlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Site/Surface.cs" Link="Game/Surface.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Stations/StationPlan.cs" Link="Game/StationPlan.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Stations/StationTemplates.cs" Link="Game/StationTemplates.cs" />
+    <Compile Include="../HvGame.SceneData.Tests/BodyRay.cs" Link="Shared/BodyRay.cs" />
     <!-- Version 3's display logic, run next to ours (T-420). -->
     <Compile Include="../../godot/src/Run/PictureScale.cs" Link="Godot/PictureScale.cs" />
     <Compile Include="../../godot/src/Run/PlayStats.cs" Link="Godot/PlayStats.cs" />
