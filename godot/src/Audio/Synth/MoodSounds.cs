@@ -70,6 +70,9 @@ namespace HvGame.Audio
             return list;
         }
 
+        /// <summary>How long mumble <paramref name="index"/> is.</summary>
+        public static double MumbleSeconds(int index) => Plan(index)[^1].End + 0.12;
+
         /// <summary>
         /// Mumble <paramref name="index"/> (0 to <see cref="Mumbles"/> - 1). <paramref name="mask"/>: through a dust mask, duller still. That is only
         /// a sample to judge by ear: the game plays none in ash.
@@ -78,7 +81,7 @@ namespace HvGame.Audio
         {
             var plan = Plan(index);
             var random = new Random(47000 + index);
-            var data = new double[SoundSynth.Samples(plan[^1].End + 0.12, sampleRate)];
+            var data = new double[SoundSynth.Samples(MumbleSeconds(index), sampleRate)];
             var voice = new[] { new Resonance(sampleRate), new Resonance(sampleRate), new Resonance(sampleRate) };
             var gains = new[] { 1.0, 0.55, 0.16 };
             var widths = new[] { 90.0, 130, 220 };
@@ -135,12 +138,15 @@ namespace HvGame.Audio
         /// <summary>One beat, s.</summary>
         public const double BeatS = 0.42;
 
+        /// <summary>How long tune <paramref name="index"/> is.</summary>
+        public static double HumSeconds(int index) => Tunes[index].Sum(n => n.Beats) * BeatS + 0.2;
+
         /// <summary>Tune <paramref name="index"/>, hummed with closed lips.</summary>
         public static float[] Hum(int index, int sampleRate = SoundSynth.SampleRate)
         {
             var tune = Tunes[index];
             var random = new Random(470 + index);
-            var data = new double[SoundSynth.Samples(tune.Sum(n => n.Beats) * BeatS + 0.2, sampleRate)];
+            var data = new double[SoundSynth.Samples(HumSeconds(index), sampleRate)];
             var nose = SoundSynth.Biquad.LowPass(620, 0.7, sampleRate);
             double phase = 0, start = 0, pitch = Hertz(tune[0].Step);
             for (int i = 0, k = 0; i < data.Length; i++)
@@ -169,7 +175,7 @@ namespace HvGame.Audio
         public static double Hertz(int step) => 130.8 * Math.Pow(2, step / 12.0);
 
         // The loudest 50 ms go to Loudest, and both ends are silent, so that nothing clicks.
-        private static float[] Level(double[] data, int sampleRate)
+        internal static float[] Level(double[] data, int sampleRate)
         {
             var loud = Math.Sqrt(data.Chunk(sampleRate / 20).Max(part => part.Sum(v => v * v)) / (sampleRate / 20));
             var edge = 0.01 * sampleRate;
@@ -177,7 +183,7 @@ namespace HvGame.Audio
         }
 
         /// <summary>A resonance whose pitch may change with every sample.</summary>
-        private sealed class Resonance
+        internal sealed class Resonance
         {
             private readonly int _rate;
             private double _y1, _y2;

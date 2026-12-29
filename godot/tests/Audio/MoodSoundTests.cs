@@ -100,6 +100,7 @@ public class MoodSoundTests
             return;
         }
         Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(Path.Combine(folder, "..", "wav-b"));
         void Save(string name, float[] data, double gain) => Wav(Path.Combine(folder, name + ".wav"), data, gain);
         const double ear = 10; // the game's level is very low on its own: these are for judging the voice
         var rain = StormSounds.Rain();
@@ -115,6 +116,12 @@ public class MoodSoundTests
         {
             Save($"tune-{i + 1}", MoodSounds.Hum(i), ear);
             Save($"mix-tune-{i + 1}-rain-warning-game-level", Mixed(MoodSounds.Hum(i)), 1);
+        }
+        for (var i = 0; i < Mumbling.Count; i++)
+        {
+            var second = Path.Combine("..", "wav-b", $"mumble-b-{i + 1}");
+            Save(second, Mumbling.Render(i), ear);
+            Save(Path.Combine("..", "wav-b", $"mix-mumble-b-{i + 1}-rain-warning-game-level"), Mixed(Mumbling.Render(i)), 1);
         }
         Save("mumble-1-through-mask", MoodSounds.Mumble(0, mask: true), ear);
     }
