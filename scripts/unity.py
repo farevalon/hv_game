@@ -9,6 +9,7 @@ Usage::
     uv run python scripts/unity.py size [DIR]                # only the size check of a build (CI's artifact)
     uv run python scripts/unity.py smoke PLAYER              # start a desktop player headless and check its run
     uv run python scripts/unity.py shots PLAYER FOLDER       # pictures of a run, drawn by this computer's GPU
+    uv run python scripts/unity.py playthrough PLAYER        # play a run to its report (--shots FOLDER: with pictures)
 
 ``build`` is heavy (the first build of a checkout compiles IL2CPP and the engine to WebAssembly, over 30 minutes on
 a laptop) and optional: CI builds the game (``.github/workflows/unity.yml``) and runs ``size`` on the artifact.
@@ -28,6 +29,13 @@ It prints the player's log and needs no Editor.
 every station, the transformer and the land outside, to compare with version 3's. It needs a GPU but opens no window;
 ``--window`` opens one. The log and every picture are checked; the same time limit.
 
+``playthrough`` (T-419) starts it with ``-batchmode --playthrough=FOLDER`` (``DesktopPlaythrough.cs``), which plays the
+run of ``--seed`` and ``--release`` with the player's own input to a passed report. It fails like ``smoke``, on less
+than 0.3 m walked with W held and on a report that is not passed and complete. With ``--shots FOLDER`` (needs a GPU,
+opens no window) it also fails on a missing picture or one that is not 1280 x 720; without, it runs with
+``-nographics``. The fallbacks (aim, click, teleport) are in the log. Time limit: ``HVGAME_UNITY_PLAY_S`` (default
+600 s).
+
 It exports the case pool to ``unity/Assets/StreamingAssets/cases.json`` first (``hv-game export --unity``), then runs
 ``Unity -batchmode -nographics -projectPath unity -buildTarget WebGL -runTests -testPlatform <p>`` once per platform,
 one Editor at a time, and prints the NUnit result: passed / failed / skipped and the failing tests with their message.
@@ -41,7 +49,7 @@ Results and logs go to ``unity/Logs/`` (gitignored): ``results-<platform>.xml`` 
 Exit codes: 0 all tests passed (or the build is done and within budget); 1 a test failed; 2 bad arguments; 3 no
 Editor found; 4 the project is open in another Editor; 5 time-out; 6 Unity ended without results (compile error,
 licence, crash: read the log); 7 the build failed; 8 the build is larger than the budget.
-``smoke`` and ``shots``: 1 failed, 5 time-out.
+``smoke``, ``shots`` and ``playthrough``: 1 failed, 5 time-out.
 Nothing from the environment or the licence is printed; only test names, counts and compiler error lines.
 """
 
@@ -64,7 +72,8 @@ from typing import IO
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_tools import editor_exe, editor_roots
 
-from godot import png_size
+from godot import MIN_WALK_M, REQUIRED_SHOTS, WALK_LINE, check_report, png_size
+from godot import SHOT_SIZE as PLAY_SHOT_SIZE
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "unity"
@@ -75,6 +84,7 @@ DEFAULT_BUILD_TIMEOUT_S = 5400  # the first WebGL build compiles IL2CPP and the 
 DEFAULT_MAX_MB = 40.0
 MB = 1_000_000
 DEFAULT_SMOKE_TIMEOUT_S = 240
+DEFAULT_PLAY_TIMEOUT_S = 600  # above DesktopPlaythrough.LimitSeconds, so that the player says what failed
 
 OK, FAILED, USAGE, NO_EDITOR, LOCKED, TIMEOUT, UNITY_ERROR, BUILD_FAILED, TOO_LARGE = range(9)
 
@@ -474,7 +484,7 @@ def check_size(build_dir: Path, max_mb: float) -> int:
 
 BOOT_LINE = re.compile(r"^\[Boot\] seed (?P<seed>\d+), (?P<source>[^:]+): (?P<ids>[A-Z0-9 ]+?)\s*$", re.M)
 SMOKE_ERROR = re.compile(
-    r"^(?:.*\b\w*Exception\b.*|.*Could not start the game.*|\[(?:Smoke|Shots)\] FAILED.*"
+    r"^(?:.*\b\w*Exception\b.*|.*Could not start the game.*|\[(?:Smoke|Shots|Play)\] FAILED.*"
     r"|.*(?:Caught fatal signal|Native Crash Reporting|Crash!!!|Segmentation fault|Aborted \(core).*)$",
     re.M,
 )
@@ -571,6 +581,55 @@ def command_shots(player: Sequence[str], folder: Path, seed: int, release: str, 
     )
 
 
+PLAY_SHOT_LINE = re.compile(r"^\[Play\] picture (\S+\.png)", re.M)
+PLAY_SHOTS = tuple(name for name in REQUIRED_SHOTS if name != "07-task-panel.png")
+"""Version 3's pictures that every run has: the task panel is only drawn at a station with a seventh step (C07)."""
+
+
+def playthrough_command(player: Sequence[str], log: Path, shots: Path | None, seed: int, release: str) -> list[str]:
+    """The play-through; without ``shots`` it needs no graphics card."""
+    how = ["-batchmode"] if shots else ["-batchmode", "-nographics"]
+    folder = shots or log.parent
+    options = [f"--playthrough={folder}", f"--seed={seed}", f"--release={release}"]
+    return [*player, *how, "-logFile", str(log), *options]
+
+
+def check_playthrough(output: str, shots: Path | None, seed: int, release: str) -> list[str]:
+    """What is wrong with a ``--playthrough`` run: its log and, with ``shots``, its pictures."""
+    problems = check_smoke(output, seed, release, passed="[Play] passed")
+    walked = WALK_LINE.search(output)
+    if walked is None:
+        problems.append("no '[Play] walked' line (the run did not get to the walk)")
+    elif float(walked["m"]) < MIN_WALK_M:
+        problems.append(f"walked {walked['m']} m with W held, less than {MIN_WALK_M} m")
+    problems += check_report(output)
+    if shots is not None:
+        logged = PLAY_SHOT_LINE.findall(output)
+        for name in dict.fromkeys([*PLAY_SHOTS, *logged]):
+            file = shots / name
+            size = png_size(file) if file.is_file() else None
+            if size != PLAY_SHOT_SIZE:
+                problems.append(f"{name}: {'missing or no PNG' if size is None else f'{size[0]} x {size[1]}'}")
+    return problems
+
+
+def command_playthrough(player: Sequence[str], shots: Path | None, seed: int, release: str, timeout: float) -> int:
+    """``playthrough``: play a run to its report (T-419)."""
+    if shots is not None:
+        shots.mkdir(parents=True, exist_ok=True)
+        for name in (*REQUIRED_SHOTS, "04-summary.png", "zz-failed.png"):
+            (shots / name).unlink(missing_ok=True)  # an old picture must not pass for this run's
+    result = f"seed {seed}, {f'release {release}' if release else 'whole pool'}"
+    return run_player(
+        "playthrough",
+        player,
+        lambda log: playthrough_command(player, log, shots, seed, release),
+        timeout,
+        lambda output: check_playthrough(output, shots, seed, release),
+        result,
+    )
+
+
 def run_player(
     name: str,
     player: Sequence[str],
@@ -627,6 +686,11 @@ def build_parser() -> argparse.ArgumentParser:
     shots.add_argument("--seed", type=int, default=42)
     shots.add_argument("--release", default=DEFAULT_RELEASE, help="empty: the whole pool")
     shots.add_argument("--window", action="store_true", help="in a window, if the player finds no GPU without one")
+    play = sub.add_parser("playthrough", help="play a run of a built desktop player to its report (no Editor)")
+    play.add_argument("player", type=Path)
+    play.add_argument("--shots", type=Path, help="folder for pictures of the run (needs a GPU)")
+    play.add_argument("--seed", type=int, default=42)
+    play.add_argument("--release", default=DEFAULT_RELEASE, help="empty: the whole pool")
     size = sub.add_parser("size", help="check the download size of an existing WebGL build (no Editor; used by CI)")
     size.add_argument("build_dir", nargs="?", type=Path, default=BUILD_DIR)
     return parser
@@ -645,6 +709,10 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             limit = timeout_seconds(env, DEFAULT_SMOKE_TIMEOUT_S, "HVGAME_UNITY_SMOKE_S")
             player = [str(args.player.resolve())]
             return command_shots(player, args.folder.resolve(), args.seed, args.release, args.window, limit)
+        if args.command == "playthrough":
+            limit = timeout_seconds(env, DEFAULT_PLAY_TIMEOUT_S, "HVGAME_UNITY_PLAY_S")
+            shots = args.shots.resolve() if args.shots else None
+            return command_playthrough([str(args.player.resolve())], shots, args.seed, args.release, limit)
         building = args.command == "build"
         timeout = timeout_seconds(env, DEFAULT_BUILD_TIMEOUT_S if building else DEFAULT_TIMEOUT_S)
         max_mb = max_megabytes(env) if building else DEFAULT_MAX_MB
