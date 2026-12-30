@@ -47,13 +47,25 @@ namespace HvGame.Xr
         public const int MostPulses = 3;
 
         /// <summary>Brightness of the scene behind the cover, from a storm to snow: in a dark one a flash stands out most, in a bright one a jump.</summary>
-        private static readonly double[] Scenes = { 0.1, 0.2, 0.35, 0.5, 0.7 };
+        private static readonly double[] Scenes = { 0.05, 0.12, 0.2, 0.35, 0.5, 0.7, 0.85, 1 };
 
         /// <summary>How much an electrocution's arc brightens the scene, for each unit of the flash (<see cref="XrArc"/>, weights of AllLightsTests).</summary>
         private const double ArcShare = (0.5 + 0.2) / FlashShare;
 
+        /// <summary>
+        /// Where in the view the brightness is counted, degrees from its middle: the dark edges and the fire's glow begin and end between them
+        /// (<see cref="XrShade"/>).
+        /// </summary>
+        private static readonly double[] Angles = { 0, 24, 30, 35, 37, 39, 41, 43, 45, 47, 49, 51, 54, 60 };
+
+        /// <summary>The dark edges are this wide, and the glow begins and is full at these angles, radians.</summary>
+        public const double EdgeRad = 0.25, GlowFromRad = 0.35, GlowFullRad = 0.9;
+
+        /// <summary>Luminance of the glow's colour (<see cref="Ui.HeatGlow.Token"/>).</summary>
+        public const double GlowLight = 0.42;
+
         private readonly Pulses _middle = new(), _edge = new();
-        private readonly Pulses[] _bright = Scenes.Select(_ => new Pulses()).ToArray();
+        private readonly Pulses[] _bright = Angles.SelectMany(_ => Scenes).Select(_ => new Pulses(0.05)).ToArray(); // between two of these places it may be a little more
         private double _dark, _edges, _flash, _glow;
         private bool _jumped, _turned;
 
@@ -93,19 +105,35 @@ namespace HvGame.Xr
             _edges = To(_edges, !vignette ? 0 : _turned ? 1 : Math.Max(0, _edges - dt / TurnSeconds));
             // With the count full, what glows on between two flashes goes out within the last dip: its end would be one more.
             _flash = bright >= MostPulses && flash >= _flash ? 0 : To(_flash, mayFlash ? flash : Math.Min(flash, _flash));
-            _glow = To(_glow, glow);
+            if (brighter) // the glow brightens a dark scene and darkens a bright one, so it waits both ways; then it moves softly, as the fire's own
+            {
+                _glow = Math.Clamp(glow, _glow - Ui.HeatGlow.FallPerSecond * dt, _glow + Ui.HeatGlow.RisePerSecond * dt);
+            }
             (_jumped, _turned) = (false, false);
 
             var narrow = Smooth(_edges);
             var middle = (1 - _dark) * (1 - _flash);
             _middle.See(middle);
-            for (var i = 0; i < Scenes.Length; i++)
-            {
-                var scene = Math.Min(1, Scenes[i] + (still ? ArcShare * _flash : 0));
-                _bright[i].See((1 - _dark) * (scene * (1 - _flash) + _flash));
-            }
             _edge.See(middle * (1 - narrow) * (1 - _glow));
-            return new XrCover(_dark, _edges > 0 ? OpenDeg + (NarrowDeg - OpenDeg) * narrow : OpenDeg, _flash, _glow);
+            var cover = new XrCover(_dark, _edges > 0 ? OpenDeg + (NarrowDeg - OpenDeg) * narrow : OpenDeg, _flash, _glow);
+            for (var i = 0; i < _bright.Length; i++)
+            {
+                var scene = Math.Min(1, Scenes[i % Scenes.Length] + (still ? ArcShare * _flash : 0));
+                _bright[i].See(Light(cover, scene, Angles[i / Scenes.Length] * Math.PI / 180));
+            }
+            return cover;
+        }
+
+        /// <summary>
+        /// Brightness of the view at <paramref name="angle"/> radians from its middle, over a <paramref name="scene"/> of this brightness: what
+        /// <see cref="XrShade"/>'s shader draws, with a white flash (the worst case).
+        /// </summary>
+        public static double Light(XrCover cover, double scene, double angle)
+        {
+            var clear = cover.ClearDeg * Math.PI / 180;
+            var black = Math.Max(cover.Dark, Smooth((angle - clear) / EdgeRad));
+            var glow = cover.Glow * Smooth((angle - GlowFromRad) / (GlowFullRad - GlowFromRad));
+            return (1 - black) * (cover.Flash + (1 - cover.Flash) * (GlowLight * glow + scene * (1 - glow)));
         }
 
         private static double Smooth(double t)
@@ -114,11 +142,15 @@ namespace HvGame.Xr
             return t * t * (3 - 2 * t);
         }
 
-        /// <summary>Counts the dips of a light: each is a fall by <see cref="Change"/> after a rise by as much. It counts from its darkest point.</summary>
+        /// <summary>Counts the dips of a light: each is a fall by a tenth after a rise by as much. It counts from its darkest point.</summary>
         private sealed class Pulses
         {
             /// <summary>WCAG counts changes from a tenth on and looks at one second; a little stricter, to be sure.</summary>
-            private const double Change = 0.09, Seconds = 1.1;
+            private const double Seconds = 1.1;
+
+            private readonly double _change;
+
+            public Pulses(double change = 0.09) => _change = change;
 
             private readonly List<double> _dips = new();
             private double _now, _turn = 1;
@@ -146,7 +178,7 @@ namespace HvGame.Xr
                     _dips.Add(_now); // the same dip, still getting darker
                 }
                 _turn = Falling ? Math.Min(_turn, light) : Math.Max(_turn, light);
-                if (Math.Abs(light - _turn) < Change)
+                if (Math.Abs(light - _turn) < _change)
                 {
                     return;
                 }

@@ -8,11 +8,13 @@ namespace HvGame.Xr
 {
     /// <summary>
     /// What fills the whole view, as a ball around the eyes, equal for both of them; add it to the camera: the darkness of
-    /// <see cref="XrComfort"/>, and the flash, the glow at the edge and the death fade of the desktop's <see cref="FlashOverlay"/>.
+    /// <see cref="XrComfort"/> (which calculates the same picture in <see cref="XrComfort.Light"/>: change both), and the flash, the glow at the edge and the death fade of the desktop's <see cref="FlashOverlay"/>.
     /// </summary>
     public partial class XrShade : MeshInstance3D
     {
-        private const string Code = @"shader_type spatial;
+        private static string Number(double value) => value.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture);
+
+        private static readonly string Code = @"shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform float dark = 0.0;
 uniform float clear_angle = 3.2; // half angle of the clear middle, radians
@@ -22,13 +24,13 @@ varying vec3 at;
 void vertex() { at = VERTEX; }
 void fragment() {
     float angle = acos(clamp(-normalize(at).z, -1.0, 1.0));
-    float g = glow.a * smoothstep(0.35, 0.9, angle);
+    float g = glow.a * smoothstep(GLOW_FROM, GLOW_FULL, angle);
     vec3 colour = flash.rgb * flash.a + glow.rgb * g * (1.0 - flash.a);
-    float black = max(dark, smoothstep(clear_angle, clear_angle + 0.25, angle));
+    float black = max(dark, smoothstep(clear_angle, clear_angle + EDGE, angle));
     float a = 1.0 - (1.0 - black) * (1.0 - flash.a) * (1.0 - g);
     ALBEDO = colour * (1.0 - black) / max(a, 0.001);
     ALPHA = a;
-}";
+}".Replace("GLOW_FROM", Number(XrComfort.GlowFromRad)).Replace("GLOW_FULL", Number(XrComfort.GlowFullRad)).Replace("EDGE", Number(XrComfort.EdgeRad));
 
         private static readonly StringName Dark = "dark", ClearAngle = "clear_angle", Flash = "flash", Glow = "glow";
         private readonly ShaderMaterial _material = new() { Shader = new Shader { Code = Code }, RenderPriority = XrBoards.ShadeLayer };
