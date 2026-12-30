@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: the app for the Quest 3, gentle accidents (T-484, T-307) (link follows)
+### Godot VR: the app for the Quest 3, gentle accidents (T-484, T-307) ([#113](https://github.com/farevalon/hv_game/pull/113))
 
 - The app is made for the Meta Quest 3 only. It no longer has values for other headsets, and an unknown one gets the Quest 3's.
 - The app uses what the Quest 3 can do: a picture as fine as its display, smooth edges, relief on the surfaces, shadows on the ground, trees outside and more rain and snow. If the
