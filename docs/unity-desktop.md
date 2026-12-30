@@ -174,6 +174,11 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3 and as dark, also at a thin post
   (T-475). Posts that stand inside one another get one rim together.
   `SceneAtmosphere.Shade` makes the rims again after every effect, so C01's barrier leaves none where it stood (T-441).
+- **First person switches the worker off (T-483):** Unity stops the clips of an inactive model and leaves them off. `PlayerView.ShowModel` is the only place that hides or shows him, and it starts them again; without
+  that he glides in one pose. `WorkerWalkTests` walks him with the keys and measures the thighs, the scripted play and `--shots` fail when the feet do not pass each other, and the log has a line `[Player] legs`
+  once a second (speed, weight and time of idle, walk and run).
+- **Contact (T-483):** `ShadeSpots` (equal to version 3's, change both) and `PersonShade` lay soft dark spots under the shoes and under a body on the ground, also under the casualty. `PlayerView.Stand` puts the middle
+  of the body on the player's place, as version 3 does; the file has it 9 cm ahead.
 - **Steps (T-481):** `WorkerBlend.WalkPace` and `RunPace` play the clips as fast as the feet move over the ground (1.31 and 3.13 m/s at their own pace, version 3's), so the standing foot does not slide. The sounds
   follow the drawn ankles. Version 2 keeps player.js's 1.8 and 3.6 (`PlayerView.FirmFeet` is off there).
 - **The worker's mood** ([design](worker-mood.md), T-471): `WorkerMood`, `MoodCalm`, `MoodBody` and `WorkerThumb` in `SceneData/Worker` and `MoodVoice`, `MoodSounds`, `Mumbling` and `MoodRun` in `Scripts/Audio` are version 3's,
@@ -230,6 +235,10 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 | Inventory | shows what each item is for under its name; Godot does not | accepted |
 | Viewfinder in the panel | a fifth smaller and lower | corrected (T-482): Godot's size and place; new picture |
 | Frame around the aimed part, disc at the next station, cone over the target | dark turquoise, and in the shade darker, instead of light blue | corrected (T-482): Godot's colour without light; new picture |
+| Worker walks after V, V or the van | glides in one pose | corrected (T-483); new picture |
+| Ground under the shoes and a lying body | no dark contact spot | corrected (T-483): Godot's spots; new picture |
+| Worker's place | 9 cm too far forward | corrected (T-483) |
+| Meadow behind the fence in normal weather | browner, Godot is dark olive | open: the wires in front of it mix with its colour |
 | Worker walks | the feet slide a little: the clip played at 1.8 instead of 1.31 m/s | corrected (T-481) |
 | Signs in the world | another font, the computer's | corrected (T-482): the panels' letters; new picture |
 | Inventory, status panel | a spike from the corner through the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher | corrected (T-463); new picture |
@@ -282,7 +291,7 @@ uv run python scripts/unity.py shots unity/Builds/Linux/HvSafetyTrainer.x86_64 s
 `shots` saves 1920 x 1080 pictures of a run in the folder `shots` (`--shots=`, `Scripts/Shots`): the start, every station in first and third person,
 the transformer and the land outside, and the worker with equipment, four tools and burning clothes (`worker-*`). The computer's graphics card draws them, without a window and without the panels. `ShotPlan` names the
 views that version 3 saves too, for a comparison side by side. With `--weather thunderstorm` the last six are the storm: `storm-far`, `-near`, `-glow`, `-van`, `-van-front` and `-passed`; the ones before
-show the site under the far storm. With `--weather volcanic_ash` the last are `ash-volcano`, `-volcano-near`, `-ground`, `-tops`, `-worker`, and `-falls` and `-stopped` at the first station with a question about the ash. `--benchmark` with this weather measures the near storm.
+show the site under the far storm. With `--weather volcanic_ash` the last are `ash-volcano`, `-volcano-near`, `-ground`, `-tops`, `-worker`, `-falls` and `-stopped` at the first station with a question about the ash, and four of him walking (`walk-side-1` to `-4`; in normal weather also `walk-behind`). `--benchmark` with this weather measures the near storm.
 
 ```bash
 uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 1 --release=   # --shots <folder>: with pictures
