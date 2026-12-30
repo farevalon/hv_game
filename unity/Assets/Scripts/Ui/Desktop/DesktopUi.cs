@@ -6,6 +6,7 @@ using System.Linq;
 using HvGame.Rules;
 using HvGame.SceneData;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace HvGame.Game
@@ -180,7 +181,14 @@ namespace HvGame.Game
                 }
             });
             _input.On(actions?.Inventory, () => Key(UiKey.Inventory));
-            _input.On(actions?.ToggleTaskPanel, () => Key(UiKey.TaskPanel));
+            _input.On(actions?.ToggleTaskPanel, pressed =>
+            {
+                // In a dialog the gamepad's D-pad chooses a button.
+                if (Flow is not { BlocksPlay: true } || pressed.control.device is not Gamepad)
+                {
+                    Key(UiKey.TaskPanel);
+                }
+            });
             _input.On(actions?.Interact, () =>
             {
                 if (Flow is { BlocksPlay: true }) // in play it is AimPanel's
@@ -215,6 +223,9 @@ namespace HvGame.Game
             }
             Sync();
         }
+
+        /// <summary>The kiosk's alarm lamp is lit at this moment of its blinking.</summary>
+        internal bool LampLit => _world?.LampLight is { } lamp && lamp != null && lamp.activeInHierarchy;
 
         private void OnEvent(GameEvent e)
         {

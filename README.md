@@ -92,6 +92,14 @@ Download the artifact **godot-windows** or **godot-linux** (kept 30 days), unzip
 Ubuntu 22.04 or newer after `chmod +x`, `HvGame.x86_64`. Steps, controls and what is still missing:
 [Version 3 (Godot, desktop)](https://farevalon.github.io/hv_game/user-guide/#version-3-godot-desktop).
 
+**Version 4.0.0 (Unity desktop: the same game as 3.3.0, before its last play test).** Sign in to GitHub and open the newest green run of the
+[Unity desktop workflow on `main`](https://github.com/farevalon/hv_game/actions/workflows/unity-desktop.yml?query=branch%3Amain) (files are kept 7 days).
+
+- **Windows:** download **unity-windows**, unzip everything and start `HvSafetyTrainer.exe`.
+- **Linux** (Ubuntu 22.04 or newer): download **unity-linux**, unzip it, unpack `hv-safety-trainer-linux.tar.gz` with `tar -xzf` and start `hv-safety-trainer/HvSafetyTrainer.x86_64`.
+
+More: [Version 4 (Unity, desktop)](https://farevalon.github.io/hv_game/user-guide/#version-4-unity-desktop).
+
 ## Quick start (developers)
 
 ```bash

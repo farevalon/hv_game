@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null, bool shimmer = true, ShotMood? mood = null, double? walked = null, double stood = 0)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null, bool shimmer = true, ShotMood? mood = null, double? walked = null, double stood = 0, ShotScene? scene = null, bool panels = false)
         {
             Name = name;
             X = x;
@@ -38,6 +38,7 @@ namespace HvGame.Game
             Shimmer = shimmer;
             Mood = mood;
             (Walked, Stood) = (walked, stood);
+            (Scene, Panels) = (scene, panels);
             (Heat, Alarm, Fov, Storm, Fall) = (heat, alarm, fov, storm, fall);
         }
 
@@ -86,6 +87,12 @@ namespace HvGame.Game
         /// <summary>Seconds that he stands again after the walk (T-495: the shoes must keep their size).</summary>
         public double Stood { get; }
 
+        /// <summary>What has happened at a station of the whole pool (T-499), or null.</summary>
+        public ShotScene? Scene { get; }
+
+        /// <summary>With the panels over it, as the player sees it; <see cref="ShotPlan.PanelWidth"/> pixels wide.</summary>
+        public bool Panels { get; }
+
         /// <summary>First person, else third.</summary>
         public bool First { get; }
 
@@ -94,6 +101,28 @@ namespace HvGame.Game
 
         /// <summary>The worker's equipment, or null: as at the start of a run.</summary>
         public ShotWorker? Worker { get; }
+    }
+
+    /// <summary>
+    /// The current station of a picture of the whole pool (T-499), and what has just happened there: a step on <see cref="Done"/>, the emergency begins
+    /// (<see cref="Alarm"/>) or the section goes dark (<see cref="Outage"/>). Nothing is taken back: such pictures come last.
+    /// </summary>
+    public sealed class ShotScene
+    {
+        internal ShotScene(int station, string? done = null, bool alarm = false, bool outage = false) =>
+            (Station, Done, Alarm, Outage) = (station, done, alarm, outage);
+
+        /// <summary>The station on the route.</summary>
+        public int Station { get; }
+
+        /// <summary>The target of the step that is done now, or null.</summary>
+        public string? Done { get; }
+
+        /// <summary>The emergency has begun: the lamp glows, the transformer too or smoke rises.</summary>
+        public bool Alarm { get; }
+
+        /// <summary>The emergency has ended in an outage.</summary>
+        public bool Outage { get; }
     }
 
     /// <summary>A moment of the worker's mood in a picture (T-471).</summary>
@@ -154,6 +183,9 @@ namespace HvGame.Game
     {
         /// <summary>Size of every picture, pixels.</summary>
         public const int Width = 1920, Height = 1080;
+
+        /// <summary>Size of the pictures with panels, pixels: version 3's.</summary>
+        public const int PanelWidth = 1280, PanelHeight = 720;
 
         /// <summary>Opening angle of a camera of the picture's own, degrees (version 3's look views).</summary>
         public const float FreeFovDeg = 50;
@@ -362,6 +394,127 @@ namespace HvGame.Game
                     yield return new Shot($"mood-cheerful-walk-{(up ? "up" : "down")}", x, z, PlayerMotion.YawTowards(0, -1), 0,
                         free: (new Point3(x + 2.4, 1.1, z), new Point3(x, 0.95, z)), fov: 45, mood: new ShotMood(WorkerMood.Cheerful, up: up));
                 }
+            }
+        }
+
+        /// <summary>
+        /// The runs of <c>--pool-views</c> (T-499), all drawn from the whole pool: together they have every case and every emergency, and each begins at
+        /// a station that version 3's pictures of the same seed show too (<c>pool-9-station.png</c> is <c>pool-9-c03.png</c> here), except 6, the only one with C07.
+        /// </summary>
+        public static readonly IReadOnlyList<long> PoolSeeds = new long[] { 1, 2, 4, 6, 9, 12, 20 };
+
+        private const long HeatScreenSeed = 4;
+
+        /// <summary>
+        /// The pictures of one of the runs of <see cref="PoolSeeds"/>: its first station and those that are not in <paramref name="seen"/> yet, each from the approach, from
+        /// the working place of its first step, and as the thermographic camera shows it; switches and casualty as in version 3's <c>--connection-views</c> and
+        /// <c>--look-views</c>, and the emergency with its lamp and its effect; at the very end the dark section after an outage.
+        /// </summary>
+        public static List<Shot> OfPool(RunPlan plan, ISet<string> seen)
+        {
+            var run = plan.Scene ?? throw new ArgumentException("the picture mode needs a run on the scene data", nameof(plan));
+            var (shots, last) = (new List<Shot>(), new List<Shot>());
+            for (var i = 0; i < run.Stations.Count; i++)
+            {
+                var station = run.Stations[i];
+                var id = station.Case.Id;
+                if (!seen.Add(id) && i > 0)
+                {
+                    continue;
+                }
+                var (index, name) = (i, FormattableString.Invariant($"pool-{plan.Game.Seed}-{id.ToLowerInvariant()}"));
+                var here = new ShotScene(index);
+                var there = AtStation(name, station, false);
+                Shot From(string end, Point3 from, Point3 to, float fov, ShotScene scene, bool heat = false) => new Shot($"{(heat ? "heat-" : "")}{name}{end}",
+                    there.X, there.Z, there.Yaw, there.LookDown, free: (station.Pose.Point(from), station.Pose.Point(to)), fov: fov, heat: heat, scene: scene);
+                shots.Add(new Shot(name, there.X, there.Z, there.Yaw, there.LookDown, scene: here));
+                if (AtWork(plan, index, $"{name}-work") is { } work)
+                {
+                    shots.Add(work);
+                }
+                shots.Add(From("", new Point3(0.7, 1.7, 3.4), new Point3(0, 1.4, 0), 70, here, true));
+                var side = new Point3(1.6, 1.7, 3.4);
+                switch (id)
+                {
+                    case "C02":
+                        shots.Add(From("-connect", side, new Point3(0, 2.2, 0), 55, here));
+                        last.Add(From("-open", side, new Point3(0, 2.2, 0), 55, new ShotScene(index, "handle")));
+                        break;
+                    case "C07":
+                        shots.Add(From("-connect", side, new Point3(0, 2.2, 0), 55, here));
+                        break;
+                    case "C10":
+                        shots.Add(From("-connect", new Point3(-0.8, 1.7, 4), new Point3(-1, 1.4, 0), 55, here));
+                        shots.Add(From("-stuck", new Point3(2.0, 1.7, 1.6), new Point3(0, 1.1, 0.3), FreeFovDeg, here));
+                        shots.Add(From("-fist", new Point3(0.9, 1.75, 0.6), new Point3(0.15, 1.5, -0.1), FreeFovDeg, here));
+                        foreach (var (target, end) in new[] { ("isolator", "-down"), ("victim", "-airway"), ("victim", "-recovery") })
+                        {
+                            last.Add(From(end, new Point3(1.9, 1.5, 2.4), new Point3(0, 0.2, 0.9), FreeFovDeg, new ShotScene(index, target)));
+                        }
+                        break;
+                    case "C12":
+                        shots.Add(From("-connect", side, new Point3(0, 2.2, 0), 55, here));
+                        shots.Add(From("-back", new Point3(-1.9, 1.7, -2.1), new Point3(0.2, 2.9, -0.4), 55, here));
+                        break;
+                }
+                if (station.Case is HvGame.Rules.Emergency emergency)
+                {
+                    var alarm = new ShotScene(index, alarm: true);
+                    last.Add(From("-alarm", new Point3(0.2, 1.7, 2.2), new Point3(0.2, 1.5, -0.2), FreeFovDeg, alarm));
+                    last.Add(new Shot($"{name}-effect", there.X, there.Z, there.Yaw, there.LookDown, scene: alarm,
+                        free: emergency.Effect == "overheat" ? (new Point3(3.4, 1.7, 4.6), new Point3(0, 1.7, 0.4)) : ((Point3, Point3)?)null));
+                }
+            }
+            if (plan.Game.Seed == HeatScreenSeed)
+            {
+                // T-463: the thermographic camera's picture in its panel, in the hand at the first station (C12) and before the transformer.
+                var camera = new ShotWorker(Array.Empty<string>(), "thermal_camera");
+                var c12 = AtStation("pool-4-heat-screen", run.Stations[0], false);
+                shots.Add(new Shot(c12.Name, c12.X, c12.Z, c12.Yaw, c12.LookDown, worker: camera, scene: new ShotScene(0), panels: true));
+                var (x, z) = (2.4, SiteDimensions.TankZ + SiteDimensions.TankD / 2 + 3.6);
+                shots.Add(new Shot("pool-4-heat-screen-transformer", x, z, PlayerMotion.YawTowards(-x, SiteDimensions.TankZ - z), c12.LookDown, true, worker: camera, scene: new ShotScene(0), panels: true));
+            }
+            if (plan.Game.Seed == PoolSeeds.Last())
+            {
+                last.Add(new Shot(FormattableString.Invariant($"pool-{plan.Game.Seed}-outage"), plan.Spawn.X, plan.Spawn.Z, plan.Spawn.Yaw, 0, scene: new ShotScene(0, outage: true)));
+            }
+            return shots.Concat(last).ToList();
+        }
+
+        // Where the first step with a target is done, in the equipment for this voltage and with the tool in hand, looking at the target; null if every step is a
+        // question or needs a ladder.
+        private static Shot? AtWork(RunPlan plan, int index, string name)
+        {
+            const double eye = 1.7;
+            var (game, now) = (plan.Game, plan.Game.CaseIndex);
+            game.CaseIndex = index;
+            var kit = game.Pool.Voltages[plan.Scene!.Stations[index].Case.Voltage].RequiredPpe;
+            var added = kit.Where(item => !game.Equipped.Contains(item)).ToList();
+            try
+            {
+                added.ForEach(item => game.Equipped.Add(item)); // without it no place in a vicinity zone is allowed
+                foreach (var step in plan.Scene.Stations[index].Case.Steps)
+                {
+                    var (target, lo, hi, tool, worn) = step switch
+                    {
+                        HvGame.Rules.InteractStep s when s.ClimbToM == null => (s.Target, s.MinM, s.MaxM, null, s.Requires),
+                        HvGame.Rules.UseStep s => (s.Target, s.MinM, s.MaxM, s.Tool, s.Requires),
+                        _ => ("", 0.0, 0.0, (string?)null, new List<string>()),
+                    };
+                    if (target.Length > 0 && Spots.Candidates(game, target, lo, hi).FirstOrDefault() is { } place)
+                    {
+                        var goal = plan.Scene.Stations[index].TargetPoint(target);
+                        var (dx, dz) = (goal.X - place.X, goal.Z - place.Z);
+                        return new Shot(name, place.X, place.Z, PlayerMotion.YawTowards(dx, dz), Math.Atan2(eye - goal.Y, Math.Sqrt(dx * dx + dz * dz)), true,
+                            worker: new ShotWorker(kit.Union(worn).ToList(), tool), scene: new ShotScene(index));
+                    }
+                }
+                return null;
+            }
+            finally
+            {
+                added.ForEach(item => game.Equipped.Remove(item));
+                game.CaseIndex = now;
             }
         }
 

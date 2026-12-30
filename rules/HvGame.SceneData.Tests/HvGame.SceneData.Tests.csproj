@@ -43,6 +43,7 @@
     <Compile Include="../../unity/Assets/Scripts/Ui/FlashSchedule.cs" Link="Game/FlashSchedule.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/RunPlan.cs" Link="Game/RunPlan.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/SceneRun.cs" Link="Game/SceneRun.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Run/Spots.cs" Link="Game/Spots.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/WorldAxes.cs" Link="Game/WorldAxes.cs" />
     <Compile Include="../../unity/Assets/Tests/EditMode/ScenePlayer.cs" Link="Game/ScenePlayer.cs" />
     <Compile Include="../../unity/Assets/Scripts/Scene/SceneQuality.cs" Link="Game/SceneQuality.cs" />

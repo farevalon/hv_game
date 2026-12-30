@@ -33,6 +33,9 @@ namespace HvGame.Game
         private Mesh? _mesh;
         private int _next;
 
+        /// <summary>Whether materials are being drawn now.</summary>
+        internal static bool Runs => _running != null;
+
         /// <summary>How many it draws.</summary>
         public int Count => _materials.Count;
 

@@ -328,50 +328,37 @@ namespace HvGame.Game
                 {
                     return;
                 }
-                // The panels go into the picture too, over what the camera sees: they are drawn after LateUpdate.
-                var settings = PanelSettings();
                 var camera = GameRunner.Current != null && GameRunner.Current.Player != null ? GameRunner.Current.Player.Eye : FindAnyObjectByType<Camera>();
                 var picture = CameraPicture.New(Width, Height);
-                var clear = settings != null && settings.clearColor;
                 string? problem = null;
                 try
                 {
-                    if (settings != null)
+                    using (new PanelsInPicture(Panel(), picture))
                     {
-                        settings.clearColor = false;
-                        settings.targetTexture = picture;
+                        await Frames(4); // the layout of this size
+                        if (camera != null && !CameraPicture.Draw(camera, picture))
+                        {
+                            problem = "the renderer cannot draw into a picture";
+                        }
+                        var heat = GameRunner.Current != null && GameRunner.Current.Scene != null ? GameRunner.Current.Scene.Heat : null;
+                        if (heat != null && !heat.DrawPanelNow()) // before the panels, which show it
+                        {
+                            problem = "the renderer cannot draw the thermographic camera's picture";
+                        }
+                        await Frames(1);
+                        problem ??= CameraPicture.Save(picture, Path.Combine(_owner._folder, $"{name}.png"));
                     }
-                    await Frames(4); // the layout of this size
-                    if (camera != null && !CameraPicture.Draw(camera, picture))
-                    {
-                        problem = "the renderer cannot draw into a picture";
-                    }
-                    var heat = GameRunner.Current != null && GameRunner.Current.Scene != null ? GameRunner.Current.Scene.Heat : null;
-                    if (heat != null && !heat.DrawPanelNow()) // before the panels, which show it
-                    {
-                        problem = "the renderer cannot draw the thermographic camera's picture";
-                    }
-                    await Frames(1);
-                    problem ??= CameraPicture.Save(picture, Path.Combine(_owner._folder, $"{name}.png"));
                 }
                 finally
                 {
-                    if (settings != null)
-                    {
-                        settings.targetTexture = null;
-                        settings.clearColor = clear;
-                    }
                     CameraPicture.Free(picture);
                 }
                 Debug.Log($"[Play] picture {name}.png{(problem != null ? $": {problem}" : "")}");
                 await Frames(3); // the window's layout again, before the next click
             }
 
-            private PanelSettings? PanelSettings()
-            {
-                var panel = GameRunner.Current != null ? GameRunner.Current.GetComponent<PanelRenderer>() : _start != null ? _start.GetComponent<PanelRenderer>() : null;
-                return panel != null ? panel.panelSettings : null;
-            }
+            private PanelRenderer? Panel() =>
+                GameRunner.Current != null ? GameRunner.Current.GetComponent<PanelRenderer>() : _start != null ? _start.GetComponent<PanelRenderer>() : null;
 
             public void Log(string line) => Debug.Log(line);
         }

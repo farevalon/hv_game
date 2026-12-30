@@ -14,7 +14,8 @@ namespace HvGame.Game
     /// <summary>
     /// <c>--benchmark</c> (T-420): the frame times at the start view and at three stations, without vertical sync and at full resolution, as
     /// version 3's log lines (<c>[Benchmark] start: 95.2 fps, average 10.5 ms, ...</c>); then the program ends. <c>--quality=low</c> measures another
-    /// level than the stored one, <c>--seed=</c> another run. With <c>--off=</c> (<see cref="BenchmarkPlan"/>) also one view (<c>--view=C01</c>, else the start)
+    /// level than the stored one, <c>--seed=</c> another run. The run starts when the start screen
+    /// has prepared the materials, as for a player; <c>--from=medium</c> changes the quality there from that one to the one measured. With <c>--off=</c> (<see cref="BenchmarkPlan"/>) also one view (<c>--view=C01</c>, else the start)
     /// with features turned off. Without a window (<c>-batchmode</c>) it draws into a picture of the size asked for (<see cref="BenchmarkPlan.SizeOf"/>); the panels are not
     /// in it.
     /// </summary>
@@ -28,6 +29,9 @@ namespace HvGame.Game
 
         private const double SettleS = 2, MeasureS = 4, WaitS = 60;
 
+        /// <summary>Longest wait for the materials on the start screen, seconds: a player also looks at it for a while.</summary>
+        private const float WarmUpS = 20;
+
         private const int FramesAhead = 2; // the graphics card may lag behind by as many, as with a window
 
         private readonly List<double> _times = new List<double>(4096);
@@ -39,9 +43,11 @@ namespace HvGame.Game
             var args = Environment.GetCommandLineArgs();
             IReadOnlyList<IReadOnlyList<string>> combinations;
             (int Width, int Height) size;
+            QualityLevel? from;
             try
             {
                 size = BenchmarkPlan.SizeOf(args);
+                from = RunChoice.QualityAsked(args, BenchmarkPlan.FromOption);
                 combinations = BenchmarkPlan.Combinations(ScriptedRun.ValueOf(args, BenchmarkPlan.OffOption));
             }
             catch (ArgumentException error)
@@ -58,6 +64,15 @@ namespace HvGame.Game
                 Fail("no run to start");
                 yield break;
             }
+            if (from is { } before && DesktopDisplay.Current is { } display)
+            {
+                var measured = display.Quality;
+                display.Ask(before);
+                yield return Wait(() => !MaterialWarmUp.Runs, WarmUpS);
+                display.Ask(measured);
+                Debug.Log($"[Benchmark] quality changed from {GraphicsQuality.NameOf(before)} to {GraphicsQuality.NameOf(measured)}");
+            }
+            yield return Wait(() => !MaterialWarmUp.Runs, WarmUpS);
             screen.PressStart();
             yield return Wait(() => GameRunner.Current != null && GameRunner.Current.Player != null);
             var runner = GameRunner.Current;
@@ -177,13 +192,13 @@ namespace HvGame.Game
         private IEnumerator View(string name)
         {
             yield return Frames(SettleS);
-            var first = _times.DefaultIfEmpty().Max();
+            var first = FrameTimes.Worst(_times);
             var garbage = GC.CollectionCount(0);
             yield return Frames(MeasureS);
             garbage = GC.CollectionCount(0) - garbage;
             Debug.Log($"[Benchmark] {name}: {FrameTimes.Summary(_times)}");
             Debug.Log(FormattableString.Invariant(
-                $"[Benchmark]   hitches: {FrameTimes.Hitches(_times)}; first {SettleS:0.0} s: worst {first:0} ms; garbage collections {garbage}"));
+                $"[Benchmark]   hitches: {FrameTimes.Hitches(_times)}; first {SettleS:0.0} s: worst {first}; garbage collections {garbage}"));
         }
 
         private IEnumerator Frames(double seconds)
@@ -214,9 +229,9 @@ namespace HvGame.Game
             }
         }
 
-        private static IEnumerator Wait(Func<bool> done)
+        private static IEnumerator Wait(Func<bool> done, float seconds = (float)WaitS)
         {
-            var end = Time.realtimeSinceStartup + WaitS;
+            var end = Time.realtimeSinceStartup + seconds;
             while (!done() && Time.realtimeSinceStartup < end)
             {
                 yield return null;

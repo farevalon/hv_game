@@ -639,6 +639,48 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 - **C06:** the heat map has no temperature scale.
 - **VR and the safety assistant** are not in the build.
 
+## Version 4 (Unity, desktop)
+
+Version 4 is the same desktop game as version 3, made with the Unity engine: all 12 cases, four emergencies, seven weathers, the volcano, the heat picture and
+the worker's mood, with the same rules, texts, points and keys. It is finished and waits for the last play test, so it can still change.
+
+You need a GitHub account: GitHub gives build files only to people who are signed in. Open the
+[Unity desktop workflow, runs on main](https://github.com/farevalon/hv_game/actions/workflows/unity-desktop.yml?query=branch%3Amain) and then the
+newest run with a green tick. The files are at the bottom under **Artifacts**. GitHub deletes them after **7 days**; ask the maintainer for a new build if there is none.
+
+### Windows (version 4)
+
+1. Download **unity-windows** (a zip of about 50 MB; 64-bit Windows).
+2. Unzip the whole file into a new folder. Keep all files together.
+3. Double-click **HvSafetyTrainer.exe**. Nothing is installed.
+
+The program is not signed, so Windows may show "Windows protected your PC". If you downloaded the file yourself from the page above, click **More info**, then
+**Run anyway**. If you got it from anywhere else, click **Don't run** and delete it.
+
+### Linux (version 4)
+
+You need a 64-bit Linux with glibc 2.34 or newer, for example Ubuntu 22.04 (`ldd --version` shows it). Download **unity-linux** (about 55 MB), then in the folder of the download:
+
+```bash
+unzip unity-linux.zip
+tar -xzf hv-safety-trainer-linux.tar.gz
+hv-safety-trainer/HvSafetyTrainer.x86_64
+```
+
+### Playing version 4
+
+- The start screen and the keys are those of [version 3](#controls-version-3). F11 switches between full screen and a window.
+- Choose the **weather**, the **worker's mood**, the **order of the stations** and **Release v2.0** (six cases) or **All 12 cases** on the start screen.
+- **A gamepad** works as in version 3: left stick moves (press it to run), right stick looks, `A` acts, `X` uses the tool, `B` climbs down, `Y` inventory, the
+  shoulder buttons change the tool, `Back` changes the view, `Start` pauses and D-pad up shows the task panel.
+- **Not smooth?** Choose **Graphics: Low**, or a lower 3D resolution. The first start takes a few seconds longer than the next ones.
+- A trainer can fix the run with options, for example `HvSafetyTrainer.exe --seed=42 --weather=snow`. All options are in [Unity for the desktop](unity-desktop.md#start-the-game). A
+  wrong value is named on the start screen.
+
+To remove the game, delete its folder. Your options stay on the computer: on Linux in a folder `HV Safety Trainer` below `~/.config/unity3d`, on Windows in the
+registry, with a log file in a folder `HV Safety Trainer` below `%USERPROFILE%\AppData\LocalLow`. The log has technical messages, the
+seeds and the cases you played, and the folder of the game, which can contain your user name.
+
 ## Privacy and cost
 
 - The game runs entirely in your browser. **No data leaves your computer**: no accounts, no tracking, no scores

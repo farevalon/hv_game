@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using HvGame.SceneData;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace HvGame.Game
 {
@@ -22,6 +23,9 @@ namespace HvGame.Game
         /// <summary>Command-line option with the folder.</summary>
         public const string Option = "--shots=";
 
+        /// <summary>With it the pictures are those of every station and emergency of the pool (<see cref="ShotPlan.OfPool"/>).</summary>
+        public const string PoolOption = "--pool-views";
+
         /// <summary>The console line after the last picture.</summary>
         public const string PassedLine = "[Shots] passed";
 
@@ -32,6 +36,8 @@ namespace HvGame.Game
         private const int FramesPerShot = 10;
         private const float ToolSeconds = 0.6f; // longer than the change of a tool
         private const float AlarmSeconds = 3.5f; // the tank is as hot as it gets
+        private const float EffectSeconds = 3f; // the tank glows, the casualty lies, the smoke has risen
+        private const float DarkSeconds = (float)OutageLight.Seconds + 0.3f, LampWaitSeconds = 3f;
         private const float LampSeconds = VanView.SwitchSeconds + 0.3f;
 
         private string _folder = "";
@@ -66,12 +72,46 @@ namespace HvGame.Game
                 Fail("no graphics device (started with -nographics?)");
                 yield break;
             }
+            var stored = DesktopSettings.Current.View; // SetView stores the view: the person's choice comes back at the end
+            if (Environment.GetCommandLineArgs().Contains(PoolOption))
+            {
+                var seen = new HashSet<string>();
+                foreach (var seed in ShotPlan.PoolSeeds)
+                {
+                    yield return WaitFor(() => Boot.Current == null || Boot.Current.Done);
+                    Boot.Reload(FormattableString.Invariant($"?seed={seed}&release=&weather={RunChoice.PlainWeather}"));
+                    yield return null; // the scene is there in the next frame
+                    yield return null;
+                    yield return Pictures(plan => ShotPlan.OfPool(plan, seen));
+                    if (_problem != null)
+                    {
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                yield return Pictures(ShotPlan.Of);
+            }
+            DesktopSettings.Current.View = stored;
+            if (_problem != null)
+            {
+                Fail(_problem);
+                yield break;
+            }
+            Debug.Log(PassedLine);
+            DesktopApp.Quit();
+        }
+
+        // Starts the run of Boot and takes its pictures; _problem says what went wrong.
+        private IEnumerator Pictures(Func<RunPlan, List<Shot>> plan)
+        {
             yield return WaitFor(() => Boot.Current != null && Boot.Current.Done);
             var boot = Boot.Current;
             var screen = FindAnyObjectByType<StartScreen>();
             if (boot == null || boot.Result == null || boot.Result.Status != BootStatus.Ready || screen == null)
             {
-                Fail(boot?.Result?.Message is { Length: > 0 } message ? message : "Boot did not finish");
+                _problem = boot?.Result?.Message is { Length: > 0 } message ? message : "Boot did not finish";
                 yield break;
             }
             screen.PressStart();
@@ -79,7 +119,7 @@ namespace HvGame.Game
             var runner = GameRunner.Current;
             if (runner == null || runner.Plan?.Scene == null || runner.Player == null || runner.View == null || runner.Scene == null)
             {
-                Fail("the Game scene did not start on the scene data");
+                _problem = "the Game scene did not start on the scene data";
                 yield break;
             }
             var (player, view) = (runner.Player, runner.View);
@@ -88,12 +128,11 @@ namespace HvGame.Game
             runner.Scene.Atmosphere.Finish();
             runner.Scene.Volcano.Finish();
             runner.Scene.Effects.Show(2f, false); // flames and smoke as after two seconds
-            var stored = DesktopSettings.Current.View; // SetView stores the view: the person's choice comes back at the end
             _camera = player.Eye;
             var eyeFov = _camera.fieldOfView;
             var ui = runner.Panels.Panels.OfType<DesktopUi>().FirstOrDefault();
             ui?.ShowStorm("distant", 0, hold: true); // no lightning in one picture and none in the next
-            foreach (var shot in ShotPlan.Of(runner.Plan))
+            foreach (var shot in plan(runner.Plan))
             {
                 view.SetView(shot.First ? ViewMode.First : ViewMode.Third);
                 player.Teleport((float)shot.X, (float)shot.Z, shot.Yaw, (float)shot.LookDown);
@@ -104,9 +143,14 @@ namespace HvGame.Game
                 Move(ui, runner.Scene, shot.Storm);
                 Settle(runner.Game!, runner.Scene, shot.Fall);
                 runner.Scene.Draw("shimmer", shot.Shimmer);
-                var ready = Time.time + (shot.Alarm ? AlarmSeconds : shot.Storm != null ? LampSeconds : shot.Worker != null ? ToolSeconds : 0);
-                runner.Scene.Effects.Emergency.Overheats = shot.Alarm;
-                for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
+                Happen(runner, shot.Scene);
+                var ready = Time.time + (shot.Alarm ? AlarmSeconds : shot.Storm != null ? LampSeconds : shot.Worker != null ? ToolSeconds : shot.Scene is { Outage: true } ? DarkSeconds : 0);
+                if (shot.Scene == null) // else the emergency itself says so
+                {
+                    runner.Scene.Effects.Emergency.Overheats = shot.Alarm;
+                }
+                var lamp = Time.time + LampWaitSeconds;
+                for (var i = 0; i < FramesPerShot || Time.time < ready || shot.Scene is { Alarm: true } && ui is { LampLit: false } && Time.time < lamp; i++)
                 {
                     yield return null;
                     if (runner.Scene.Storm != null)
@@ -124,18 +168,77 @@ namespace HvGame.Game
                 {
                     yield return Walk(runner, shot, walked => walked >= metres);
                 }
-                var problem = _problem ?? (runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name, shot.Heat ? runner.Scene.Heat : null));
+                if (shot.Panels)
+                {
+                    yield return WithPanels(runner, ui, shot.Name);
+                    if (_problem != null)
+                    {
+                        break;
+                    }
+                    continue;
+                }
+                var problem = _problem ?? (runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot, shot.Heat ? runner.Scene.Heat : null));
                 if (problem != null)
                 {
-                    DesktopSettings.Current.View = stored;
-                    Fail(problem);
-                    yield break;
+                    _problem = problem;
+                    break;
                 }
             }
-            _free = null;
-            DesktopSettings.Current.View = stored;
-            Debug.Log(PassedLine);
-            DesktopApp.Quit();
+            (_free, _camera) = (null, null);
+        }
+
+        // What the player sees, with the panels and the thermographic camera's picture in its own.
+        private IEnumerator WithPanels(GameRunner runner, DesktopUi? ui, string name)
+        {
+            if (ui?.Flow is { Dialog: Dialog.Pause })
+            {
+                ui.Key(UiKey.Pause); // the player has no input here, which can open the pause screen
+            }
+            var picture = CameraPicture.New(ShotPlan.PanelWidth, ShotPlan.PanelHeight);
+            _camera!.aspect = (float)ShotPlan.PanelWidth / ShotPlan.PanelHeight;
+            using (new PanelsInPicture(runner.GetComponent<PanelRenderer>(), picture))
+            {
+                for (var i = 0; i < FramesPerShot; i++)
+                {
+                    yield return null; // the layout of this size
+                }
+                var drawn = CameraPicture.Draw(_camera, picture) && runner.Scene!.Heat.DrawPanelNow();
+                yield return null;
+                _problem = drawn ? CameraPicture.Save(picture, Path.Combine(_folder, $"{name}.png")) : "the renderer cannot draw into a picture";
+            }
+            _camera.ResetAspect();
+            CameraPicture.Free(picture);
+            if (_problem == null)
+            {
+                Debug.Log($"[Shots] {name}.png");
+            }
+        }
+
+        // What happens at a station of the whole pool, through the run's own events; the rules' clocks stand still.
+        private static void Happen(GameRunner runner, ShotScene? scene)
+        {
+            if (scene == null)
+            {
+                return;
+            }
+            var game = runner.Game!;
+            game.CaseIndex = scene.Station;
+            if (scene.Done != null)
+            {
+                runner.Events.Raise(new HvGame.Rules.GameEvent(GameEventNames.Effect, new object?[] { scene.Station, scene.Done }));
+            }
+            if (scene.Alarm)
+            {
+                runner.Events.Raise(new HvGame.Rules.GameEvent(GameEventNames.Emergency, new object?[] { game.Cases[scene.Station] }));
+            }
+            if (scene.Outage)
+            {
+                runner.Events.Raise(new HvGame.Rules.GameEvent(GameEventNames.Outage, Array.Empty<object?>()));
+            }
+            if (scene.Done != null || scene.Alarm)
+            {
+                runner.Scene!.Effects.Show(EffectSeconds, false);
+            }
         }
 
         // Walks on until the moment of the picture; the camera goes along. The clocks of the rules stand still.
@@ -294,13 +397,14 @@ namespace HvGame.Game
         }
 
         // Null, or what went wrong.
-        private string? Save(Camera camera, string name, HeatView? heat)
+        private string? Save(Camera camera, Shot shot, HeatView? heat)
         {
+            var name = shot.Name;
             var width = heat == null ? ShotPlan.Width : ShotPlan.Height * ViewfinderModel.ImageWidth / ViewfinderModel.Height;
             var target = CameraPicture.New(width, ShotPlan.Height);
             try
             {
-                var problem = (heat == null ? CameraPicture.Draw(camera, target) : heat.DrawNow(camera.transform, ShotPlan.FreeFovDeg, target))
+                var problem = (heat == null ? CameraPicture.Draw(camera, target) : heat.DrawNow(camera.transform, shot.Fov, target))
                     ? CameraPicture.Save(target, Path.Combine(_folder, $"{name}.png"))
                     : "the renderer cannot draw into a picture";
                 if (problem == null)

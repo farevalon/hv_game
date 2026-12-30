@@ -3,10 +3,9 @@
 The native desktop version is built from the same project as version 2, `unity/`. What it has to reach is in [Desktop target](desktop-target.md).
 Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
-**State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
-(T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
-too, and the worker wears the equipment and holds the tools in both views (T-422). Metal mirrors
-the sky and an outage dims the light (T-421). The speed still has to be measured on a training PC.
+**State (2026-12-30):** version 4.0.0 has everything that Godot 3.3.0 has: all stations, cases, emergencies and weathers, the volcano, the heat picture, the sounds and the
+worker's mood. The scripted play passed 33 routes with all cases, emergencies and weathers. The maintainer's last play test is open; after it the version is frozen as `v4.0.0`.
+A guide for players is in the [user guide](user-guide.md#version-4-unity-desktop).
 
 ## Start the game
 
@@ -22,13 +21,13 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 
 | Option or key | Effect |
 |---|---|
-| `--seed=42` | the run of this seed; without it a random one |
+| `--seed=42` | the run of this seed, 0 to 4294967295; without it a random one. A wrong seed, quality, mood, weather, order or release is named on the start screen, and Start stays off |
 | `--release=v2.0` | the stations of a release; `v2.0` is the default, an empty `--release=` draws from the whole pool |
 | `--weather=snow` | the weather (`normal`, `haze`, `heavy_rain`, `thunderstorm`, `extreme_heat`, `snow`, `volcanic_ash`); without it, or empty, the one the seed draws; `--shots` and `--benchmark` without it have `normal` |
 | `--mood=grumpy` | the worker's mood for this start: `random`, `quiet`, `cheerful`, `grumpy`; without it the one of the start screen; `--shots` and `--benchmark` without it have none |
 | `--order=free` | `free`: the player chooses the stations; `guided`: the route; without it the choice stored by the start screen (`guided` at first) |
 | `--quality=low` | this quality (`low`, `medium`, `high`) for one start, without storing it |
-| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits; with `-batchmode` it needs no window and draws at 1920 x 1080 (or `-screen-width`, `-screen-height`) without the panels, and the log names the real size; `--off=ash,heat` also measures the start (or `--view=C01`) with features turned off one by one: `surroundings`, `volcano`, `weather` (what falls), `ash` (the film), `snow` (on the equipment and outside), `shimmer` (the air of extreme heat), `storm` (van and lightning), `heat` (the thermographic camera's picture), `ash+weather` together, or `all` |
+| `--benchmark` | measures the start view and three stations, writes `[Benchmark]` lines to the log and quits; with `-batchmode` it needs no window and draws at 1920 x 1080 (or `-screen-width`, `-screen-height`) without the panels, and the log names the real size; `--from=medium` changes the quality on the start screen from that one to the measured one; `--off=ash,heat` also measures the start (or `--view=C01`) with features turned off one by one: `surroundings`, `volcano`, `weather` (what falls), `ash` (the film), `snow` (on the equipment and outside), `shimmer` (the air of extreme heat), `storm` (van and lightning), `heat` (the thermographic camera's picture), `ash+weather` together, or `all` |
 | `F11` | full screen at the screen's resolution, or a window |
 | **Quit** | on the start, pause and report screens |
 
@@ -266,7 +265,30 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 | Van | its stripe is yellow, Godot's looks orange; both have the same colour in the code | Godot's curve is used now (T-475); new picture |
 | Worker: face, mask and goggles, four gestures (hands, thumb, forehead, drink), burning on the ground | none that matters besides the trousers | accepted |
 
-Not compared yet, because no picture of Unity exists: the stations of C02, C03, C04, C08, C09, C10 and C12, the emergencies E01, E02 and E03, the gestures in rain and ash, the mood list on the start screen, and the panels in today's build.
+The other stations of the whole pool (T-499), the build of 2026-12-30 beside CI's pictures of Godot of the same day:
+
+| View | Result |
+|---|---|
+| C03, C08, C09 and C10 from the approach, same seed and place | no difference in shapes, colours, signs and shadows; Unity's pictures have no panels and no frame around the aimed part |
+| Heat picture of C02, C03, C04, C08, C10, C12, E01 and E03 | the same colours for the same parts; the places differ, so sizes and edges are not compared |
+| C02, C04, C12, E01, E02 and E03 from the approach | only looked at in Unity, nothing wrong seen; no picture of Godot from the same place yet |
+
+Not compared yet, they need a build with `--pool-views`: the approaches of C04 and C12, every working place, the open disconnector (C02), the back of C12, the casualty's poses (C10), lamp
+and effect of the emergencies, the dark section, the heat picture of C09 and E02, and the heat picture in its panel. Also open: the gestures in rain and ash, the mood list on the start screen, and the
+panels in today's build.
+
+### Speed on a graphics card
+
+`--benchmark` at 1920 x 1080 in high quality, seed 42, release v2.0, without a window, build of 2026-12-30 (T-462). Without a window nothing waits for a screen, so these figures show the reserve, not what a player sees.
+
+| Weather | Pictures a second, slowest and fastest view | With the camera in hand | Longest picture in the measured views | Longest in the first 2 s |
+|---|---|---|---|---|
+| Extreme heat | 1126 to 1187 | 1175 | 10 ms | **278 ms** |
+| Volcanic ash | 1233 to 1300 | 1167 | 10 ms | **171 ms** |
+
+The long first picture is above the limit of 100 ms. Probable cause, not proven: the benchmark pressed Start at once, so the materials were prepared in the first picture of the run and not behind the start
+screen. It waits for them now; a new build has to show whether the long picture is gone. Not measured yet: the other five weathers, medium quality, a change of the quality before the run, and a window.
+The sounds of a run take 23 to 28 ms and the worker's voice 94 ms on a quiet PC.
 
 ### The thermographic camera's picture
 
@@ -304,6 +326,12 @@ uv run python scripts/unity.py shots unity/Builds/Linux/HvSafetyTrainer.x86_64 s
 the transformer and the land outside, and the worker with equipment, four tools and burning clothes (`worker-*`). The computer's graphics card draws them, without a window and without the panels. `ShotPlan` names the
 views that version 3 saves too, for a comparison side by side. With `--weather thunderstorm` the last six are the storm: `storm-far`, `-near`, `-glow`, `-van`, `-van-front` and `-passed`; the ones before
 show the site under the far storm. With `--weather volcanic_ash` the last are `ash-volcano`, `-volcano-near`, `-ground`, `-tops`, `-worker`, `-falls` and `-stopped` at the first station with a question about the ash, and four of him walking (`walk-side-1` to `-4`; in normal weather also `walk-behind`). `--benchmark` with this weather measures the near storm.
+
+`shots ... --pool-views` (T-499) takes the whole pool instead of one run, about a minute: seven runs that together have all twelve cases and four emergencies. Each station is seen from the approach
+(`pool-9-c03`), from the working place of its first step in first person, in the right equipment and with the tool (`-work`), and by the thermographic camera (`heat-pool-9-c03`). C02, C07, C10 and C12
+have the views of Godot's `--connection-views` too, C10 those of the casualty, and every emergency its lamp (`-alarm`) and what it does (`-effect`). `pool-20-outage` is the dark section, and
+`pool-4-heat-screen` and `-transformer` show the thermographic camera's picture in its panel. The first station of a run has the place of Godot's CI picture of that seed
+(`pool-9-station.png` in `godot-screenshots-stations-2`).
 
 ```bash
 uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 1 --release=   # --shots <folder>: with pictures

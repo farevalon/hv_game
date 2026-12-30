@@ -21,6 +21,18 @@ namespace HvGame.Game
                 $"{1000 / average:0.0} fps, average {average:0.0} ms, worst {milliseconds.Max():0.0} ms ({milliseconds.Count} frames)");
         }
 
+        /// <summary>The longest frame of <paramref name="milliseconds"/> and when it was, e.g. <c>12 ms at 0.3 s</c>.</summary>
+        public static string Worst(IReadOnlyList<double> milliseconds)
+        {
+            var (worst, at, now) = (0.0, 0.0, 0.0);
+            foreach (var time in milliseconds)
+            {
+                now += time;
+                (worst, at) = time > worst ? (time, now) : (worst, at);
+            }
+            return FormattableString.Invariant($"{worst:0} ms at {at / 1000:0.0} s");
+        }
+
         /// <summary>
         /// The frames of <paramref name="milliseconds"/> that stand out (three times the median), with the time each came at:
         /// a regular distance points to something the game does again and again.
