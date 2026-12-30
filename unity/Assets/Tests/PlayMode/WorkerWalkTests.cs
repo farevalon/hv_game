@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using HvGame.Game;
 using HvGame.SceneData;
@@ -141,7 +142,7 @@ namespace HvGame.Tests
         public IEnumerator TheLegsWalkAlsoAfterFirstPersonTheVanAndAFall()
         {
             yield return StartRun(ViewMode.Third);
-            var (runner, view) = (GameRunner.Current!, GameRunner.Current!.View!);
+            var view = GameRunner.Current!.View!;
             yield return Walks("at the start", Key.W);
             yield return Walks("running", Key.W, Key.LeftShift);
 
@@ -156,8 +157,85 @@ namespace HvGame.Tests
             view.Hidden = false;
             yield return Walks("after the van", Key.W);
 
-            // An electrocution through the rules, to the respawn; the time is the test's.
-            var game = runner.Game!;
+            yield return ElectrocutedAndBack();
+            yield return Walks("after an electrocution", Key.W);
+        }
+
+        /// <summary>The fall runs while the model is switched off; the clips must walk again all the same.</summary>
+        [UnityTest]
+        public IEnumerator TheLegsWalkAfterAnElectrocutionInFirstPerson()
+        {
+            yield return StartRun(ViewMode.Third);
+            yield return Press(Key.V);
+            Assert.AreEqual(ViewMode.First, GameRunner.Current!.View!.View);
+            yield return ElectrocutedAndBack();
+            yield return Press(Key.V);
+            yield return Walks("after an electrocution in first person", Key.W);
+            yield return Walks("running after it", Key.W, Key.LeftShift);
+        }
+
+        /// <summary>T-495: the maintainer saw the feet grow when he stopped. They stand as before the first step, and no shoe is drawn out on
+        /// the way: the bending toes make a shoe up to 1.17 times as long in the run, the feet left behind made it 2.3 times.</summary>
+        [UnityTest]
+        public IEnumerator TheShoesKeepTheirSizeWhenHeStops()
+        {
+            yield return StartRun(ViewMode.Third);
+            var view = GameRunner.Current!.View!;
+            var skins = WorkerMeshes.SkinsOf(view.Model!, "Worker_Feet").ToList();
+            Assert.IsNotEmpty(skins);
+            var baked = new Mesh();
+            var before = Shoes();
+            foreach (var keys in new[] { new[] { Key.W }, new[] { Key.W, Key.LeftShift } })
+            {
+                for (var stop = 0; stop < 3; stop++) // in other moments of the step
+                {
+                    yield return Walks("before a stop", keys);
+                    for (var t = 0f; t < 0.25f * stop; t += Time.deltaTime)
+                    {
+                        yield return null;
+                    }
+                    for (var t = 0f; t < 1.5f; t += Time.deltaTime)
+                    {
+                        yield return null;
+                        var now = Shoes();
+                        Assert.Less(now.Left, 1.2f * before.Left, $"left, {t:0.00} s after a stop; {view.LegsLine()}");
+                        Assert.Less(now.Right, 1.2f * before.Right, $"right, {t:0.00} s after a stop; {view.LegsLine()}");
+                    }
+                    var after = Shoes();
+                    Assert.AreEqual(1, after.Left / before.Left, 0.03, "left shoe, standing (breathing moves the ankle by 1 %)");
+                    Assert.AreEqual(1, after.Right / before.Right, 0.03, "right shoe, standing");
+                    Assert.Less((after.LeftAt - before.LeftAt).magnitude, 0.02f, "the left foot stands where the clip has it");
+                    Assert.Less((after.RightAt - before.RightAt).magnitude, 0.02f, "the right foot stands where the clip has it");
+                }
+            }
+            UnityEngine.Object.Destroy(baked);
+
+            // From the middle of each shoe to its farthest point, whatever way it is turned, and the middle, in the player's frame.
+            (float Left, float Right, Vector3 LeftAt, Vector3 RightAt) Shoes()
+            {
+                var (left, right) = (new List<Vector3>(), new List<Vector3>());
+                foreach (var skin in skins)
+                {
+                    skin.BakeMesh(baked, true);
+                    var (points, weights) = (baked.vertices, skin.sharedMesh.boneWeights);
+                    for (var i = 0; i < points.Length; i++)
+                    {
+                        var side = CasualtyRig.Plain(skin.bones[weights[i].boneIndex0].name).EndsWith("L", StringComparison.Ordinal) ? left : right;
+                        side.Add(view.Player.transform.InverseTransformPoint(skin.transform.TransformPoint(points[i])));
+                    }
+                }
+                Assert.IsTrue(left.Count > 100 && right.Count > 100, "both shoes");
+                var (leftAt, rightAt) = (Middle(left), Middle(right));
+                return (left.Max(p => (p - leftAt).magnitude), right.Max(p => (p - rightAt).magnitude), leftAt, rightAt);
+            }
+
+            static Vector3 Middle(List<Vector3> points) => points.Aggregate(Vector3.zero, (sum, p) => sum + p) / points.Count;
+        }
+
+        // An electrocution through the rules, to the respawn.
+        private static IEnumerator ElectrocutedAndBack()
+        {
+            var (runner, view, game) = (GameRunner.Current!, GameRunner.Current!.View!, GameRunner.Current!.Game!);
             var part = game.Stations.First(s => s!.Live.Count > 0)!.Live[0];
             game.Electrocute(part, game.Pool.Voltages[part.Voltage], runner.Player!.FeetX, runner.Player.FeetZ);
             Assert.IsNotNull(view.Fall);
@@ -166,7 +244,6 @@ namespace HvGame.Tests
                 yield return null;
             }
             Assert.IsNull(view.Fall, "he stands again");
-            yield return Walks("after an electrocution", Key.W);
         }
 
         [UnityTest]
