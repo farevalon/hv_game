@@ -3,10 +3,9 @@
 The native desktop version is built from the same project as version 2, `unity/`. What it has to reach is in [Desktop target](desktop-target.md).
 Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
-**State:** the workflow builds the game for Windows and Linux, and the Linux one starts there (first green run on 2026-12-28). All 13 station types and the site are drawn from the scene data
-(T-416). The special effects of version 3 (T-417) and its panels (T-418) are there
-too, and the worker wears the equipment and holds the tools in both views (T-422). Metal mirrors
-the sky and an outage dims the light (T-421). The speed still has to be measured on a training PC.
+**State (2026-12-30):** version 4.0.0 has everything that Godot 3.3.0 has: all stations, cases, emergencies and weathers, the volcano, the heat picture, the sounds and the
+worker's mood. The scripted play passed 33 routes with all cases, emergencies and weathers. The maintainer's last play test is open; after it the version is frozen as `v4.0.0`.
+A guide for players is in the [user guide](user-guide.md#version-4-unity-desktop).
 
 ## Start the game
 

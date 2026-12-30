@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity desktop: ready to become version 4.0.0 (T-423, T-498, T-499, T-500) (link follows)
+
+- The gamepad works as in the Godot game: the left shoulder button takes the previous tool (it muted the sound), Back changes between first and third person, D-pad up shows the task panel. A test compares every button with Godot's table.
+- A wrong `--seed` or `--quality` is named on the start screen. Before, the game ignored it. A seed above 4294967295 is refused, as in the field on the start screen.
+- `scripts/unity.py shots --pool-views` takes pictures of all twelve cases and four emergencies: from the approach, from the working place and in the thermographic camera, with the alarm lamp, smoke, the hot transformer and the dark section.
+- `--benchmark` starts the run when the start screen has prepared the materials, as for a player, and `--from=medium` changes the quality there first. It says when the longest picture came.
+- The program calls itself 4.0.0. The README and the user guide say which file to download for Windows and Linux and how to start it. The build itself is frozen after the maintainer's play test.
+
+**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: shoes, reflections and a faster start (T-482, T-495, T-496, T-497) ([#112](https://github.com/farevalon/hv_game/pull/112))
 
 - Fixed: when the worker stopped, his shoes stayed where the last step had put them and were drawn out to the legs, up to twice as long. They return to his stand now, as in Godot.

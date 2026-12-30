@@ -476,8 +476,7 @@ namespace HvGame.Game
             }
             if (plan.Game.Seed == PoolSeeds.Last())
             {
-                var first = AtStation(FormattableString.Invariant($"pool-{plan.Game.Seed}-outage"), run.Stations[0], false);
-                last.Add(new Shot(first.Name, first.X, first.Z, first.Yaw, first.LookDown, scene: new ShotScene(0, outage: true)));
+                last.Add(new Shot(FormattableString.Invariant($"pool-{plan.Game.Seed}-outage"), plan.Spawn.X, plan.Spawn.Z, plan.Spawn.Yaw, 0, scene: new ShotScene(0, outage: true)));
             }
             return shots.Concat(last).ToList();
         }
