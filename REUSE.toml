@@ -122,3 +122,10 @@ path = ["builds/v3.0.0/game/**", "builds/v3.0.0/licences/**", "builds/v3.0.1/gam
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Godot Engine contributors", ".NET Foundation and Contributors", "James Newton-King"]
 SPDX-License-Identifier = "LicenseRef-Proprietary AND MIT AND CC0-1.0"
+
+# The test builds of the VR app for the Quest 3 (builds/v3.1.0-test1): as above, with the Godot OpenXR vendors plugin (MIT) and the Khronos OpenXR loader (Apache-2.0).
+[[annotations]]
+path = ["builds/v3.1.0-test1/HvGameVR.zip", "builds/v3.1.0-test1/licences/**"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Godot Engine contributors", ".NET Foundation and Contributors", "James Newton-King", "Godot XR contributors", "The Khronos Group Inc."]
+SPDX-License-Identifier = "LicenseRef-Proprietary AND MIT AND CC0-1.0 AND Apache-2.0"
