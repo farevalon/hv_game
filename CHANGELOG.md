@@ -11,10 +11,13 @@ All notable changes to this project are documented here. The format follows
 - Fixed (T-464): snow no longer lies on the insulators and wires of the incoming 24 kV line. They stay bare like those of the stations; the portal's beam and the towers' steel can be white. Ash still lies on
   all of them.
 - Fixed (T-464): the incoming line has the colours of the station's parts that it is joined to: brown insulators, orange live wires, gray earth wire and towers, in every weather. They were almost black and dark red.
+- Fixed (T-473): the worker is heard. His humming and mumbling is twice as strong and 9 dB(A) above rain, storm and ash, which make room for him; it begins 4 to 8 s after the start instead of 8 to 18 s and comes every
+  15 to 30 s instead of every 40 to 75 s. His steps are heard in every weather, also in heavy rain. A warning still wins: he breaks off within 0.06 s and is silent for 4 s.
+- T-473: in volcanic ash he hums and mumbles too, muffled by the dust mask, and only while he wears it. Until now he was silent there.
 - The version number is 3.3.0 in the project, the export preset and the documents.
 - `builds/v3.3.0/`: double-click `Play HV Safety Trainer v3.cmd`. It is the build that CI made and tested from this branch; 3.0.0, 3.0.1 and 3.2.0 stay unchanged in their folders.
 
-**Claude Code usage:** not measured separately; two small corrections and the build on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; three corrections and the build on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Unity desktop: sounds of the weather, snow on the equipment, shimmering air and the worker's mood (T-471, T-441, T-462) ([#108](https://github.com/farevalon/hv_game/pull/108))
 

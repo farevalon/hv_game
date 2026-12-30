@@ -1,7 +1,7 @@
 # The worker's mood
 
 Design for T-470. The worker has a mood: **quiet, cheerful or grumpy**. It is for the eye and the ear only. No rule, point, clock or draw of a run
-depends on it, and the rules library does not know it. State: 2026-12-29, Godot; Unity has the same since T-471, Unreal in its own repository.
+depends on it, and the rules library does not know it. State: 2026-12-30, Godot (T-473: louder, more often, a voice in ash); Unity has the design since T-471 and follows the changes, Unreal in its own repository.
 
 **Decided by the maintainer, 2026-12-29:** the mood is special for extreme weather; there are sounds and gestures, but no speech bubble and no remarks; the grumpy
 worker mumbles close to cursing, but nobody can make out a word.
@@ -53,7 +53,10 @@ He concentrates then. A sound breaks off within 0.06 s, a gesture within 0.15 s.
 - after an electrocution or burn, until the next station
 - for 4 s after a warning tone
 
-**Volcanic ash has no voice at all**, only gestures: sounds through the mask could be taken for trouble breathing.
+**In volcanic ash he hums and mumbles through the dust mask** (T-473): the same sounds without their high part and a little boxy. So that nobody takes it for trouble breathing,
+the melody stays, there is no breath noise in it, and he speaks only while he wears the mask. With the arc face shield on, the picture shows no mask, so he is silent then.
+
+**At C11 as the first station** he is silent for most of the way: the fire is within 4 m after about 2 s of walking and 1.5 m from the approach, until it is out. That is meant so.
 
 Gestures need empty hands and a standing worker. A step, a tool or an action ends one at once, so they never hold up the player. They move neither the camera nor
 the player's position. In first person and in a headset the body is out of sight, so only the sounds are left.
@@ -66,10 +69,11 @@ All are made by code (`godot/src/Audio/Synth`): no recording, no speech program 
   phrases fall at the end, two of them rise. A sequence that contains a listed English, German or Spanish word is drawn again; a test checks the result against a second
   list, with rude words. Chosen by the maintainer by ear, 2026-12-29.
 - **Tunes** (`MoodSounds.cs`, 4, about 2.5 s): written for this game and hummed with closed lips.
-- **How often:** the first after 8 to 18 s of play, then 40 to 75 s of rest, never the same twice in a row.
-- **How loud:** measured as the ear hears it (A-weighted), every voice is equally loud, 10 dB(A) below the quietest warning tone. The weather makes room for him: rain and storm dip in the 0.3 s before
-  he begins until he is 3 dB(A) above them, and come back in 0.6 s after he ends. With that rain and a step together he stays more than 6 dB(A) below every warning. After a warning he stops at once and
-  the weather gives way as always. M mutes him, a pause ends him.
+- **How often:** the first after 4 to 8 s of play, then 15 to 30 s of rest, never the same twice in a row. The first version waited 8 to 18 s and 40 to 75 s: on a short way to the first station he was never heard.
+- **How loud:** measured as the ear hears it (A-weighted), every voice is equally loud (`MoodSounds.Ear`, 0.018), with and without the mask, nearly 4 dB(A) below the quietest warning tone.
+  The weather makes room for him: rain, storm and ash dip in the 0.3 s before he begins until he is 9 dB(A) above them, and come back in 0.6 s after he ends. His steps (`WeatherAmbience.StepLevel`,
+  0.0105) are as loud as steady rain and nearly 5 dB(A) below his voice. **A warning wins because he breaks off:** it begins in the warning's own frame and is over within 0.06 s, he stays silent for 4 s, and
+  weather and steps give way as always. Near live parts he is silent anyway. M mutes him, a pause ends him. The maintainer listened to these levels on the PC's speakers and kept them, 2026-12-30.
 
 ## For Unity and Unreal
 
@@ -81,7 +85,7 @@ These files have no Godot in them and can be taken over with their tests:
 | `Player/MoodRun.cs` | ties the parts below to one run |
 | `Player/MoodCalm.cs` | when he is silent |
 | `Audio/Synth/MoodVoice.cs` | when he hums or mumbles |
-| `Audio/Synth/Mumbling.cs`, `Audio/Synth/MoodSounds.cs` | the sounds as samples |
+| `Audio/Synth/Mumbling.cs`, `Audio/Synth/MoodSounds.cs` | the sounds as samples, `Muffle` is the dust mask |
 | `Player/WorkerThumb.cs` | the thumbs-up as turns of the arm's and the fingers' bones; `WorkerMoves.GoodJob` is its timing |
 | `Player/MoodBody.cs` | gestures, posture, the places of the hands and of the bottle, the reach of an arm |
 

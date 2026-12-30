@@ -183,20 +183,21 @@ namespace HvGame.GodotTests
         private static readonly Lazy<double> LoudestStep = new(() => StepSounds.Grounds.Max(g => Enumerable.Range(0, StepSounds.Variants)
             .Max(v => StepSounds.Gain(g) * EarLevel.Loudest(StepSounds.Render(g, v)))));
 
-        /// <summary>The worker's voice (T-470) at its loudest, held there by MoodSoundTests.</summary>
-        private const double Voice = MoodSounds.Ear;
-
+        /// <summary>The worker's voice (T-470) breaks off for a warning: MoodSoundTests.</summary>
         [Test]
-        public void EveryWarningIsTwiceAsLoudAsWeatherStepAndVoice()
+        public void EveryWarningWinsOverWeatherAndStep()
         {
-            TestContext.Out.WriteLine($"quietest warning {Beep:0.0000}, voice alone {Db(Beep, Voice):0.0} dB(A) below");
             foreach (var weather in new[] { "heavy_rain", "snow", "extreme_heat", "volcanic_ash" })
             {
                 foreach (var (stopped, roof) in new[] { (false, 0.0), (false, 0.5), (false, 1.0), (true, 0.0) })
                 {
-                    var level = Sum(Weather(weather, After(weather, 6, stopped, roof, voice: weather != "volcanic_ash"), true), LoudestStep.Value, weather == "volcanic_ash" ? 0 : Voice);
+                    var air = After(weather, 6, stopped, roof);
+                    var level = Sum(Weather(weather, air, true), LoudestStep.Value * air.StepShare);
                     TestContext.Out.WriteLine($"{weather}, stopped {stopped}, roof {roof}: {level:0.0000}, {Db(Beep, level):0.0} dB(A) below the quietest warning");
-                    Assert.That(Db(Beep, level), Is.GreaterThan(6), "before it makes way"); // the beep is over before anything could
+                    Assert.That(Db(Beep, level), Is.GreaterThan(4.5), "a step in its loudest moment and the weather, before they make way");
+                    air.Heard("warning");
+                    After(null, 0.05, stopped, roof, then: air);
+                    Assert.That(Db(Beep, Sum(Weather(weather, air, true), LoudestStep.Value * air.StepShare)), Is.GreaterThan(10), "and after 0.05 s");
                 }
             }
             var rain = After("heavy_rain", 6);
