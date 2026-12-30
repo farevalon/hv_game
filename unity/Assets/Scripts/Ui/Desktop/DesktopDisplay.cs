@@ -222,7 +222,7 @@ namespace HvGame.Game
             {
                 EndRun();
             }
-            if (Automatic && _picture.Frame(ms, gpu, playing, game.Dying, MaterialWarmUp.Runs, _full ??= FullSizeMs))
+            if (Automatic && _picture.Frame(ms, gpu, playing, game.Dying, MaterialWarmUp.Runs, runner.View != null ? (int)runner.View.View : 0, _full ??= FullSizeMs))
             {
                 ApplyScale();
                 Debug.Log($"[Display] 3D picture: {Lines} lines");

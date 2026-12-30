@@ -89,10 +89,11 @@ namespace HvGame.UnityUi.Tests
         /// <summary>
         /// A computer with vertical sync and the game's own <see cref="AutomaticPicture"/>: a frame at full size takes <paramref name="fullMs"/> of work, times what else the
         /// computer does at that second, which slows down a frame drawn beside the window too, or not (<paramref name="hidden"/>: late for another reason than drawing).
-        /// Returns the lines at each second, how often a frame at full size was drawn, and the changes.
+        /// <paramref name="panels"/> is what the panels add to each frame but not to that one. Returns the lines at each second, how often a frame at full size was drawn
+        /// in play, and the changes.
         /// </summary>
         private static (List<double> Lines, int Tries, int Changes) Play(double fullMs, Func<double, double> load, double seconds, double gpuClock = 0, bool hidden = false,
-            Func<double, bool>? loading = null, AutomaticPicture? picture = null)
+            Func<double, bool>? loading = null, AutomaticPicture? picture = null, double panels = 0, Func<double, bool>? dialog = null, Func<double, int>? view = null)
         {
             const double refresh = 1000 / 60.0;
             var (lines, tries, changes) = (new List<double>(), 0, 0);
@@ -105,14 +106,16 @@ namespace HvGame.UnityUi.Tests
             for (double t = 0, ms = refresh; t < seconds; t += ms / 1000)
             {
                 var now = t;
-                var work = fullMs * picture.Scale * picture.Scale * load(t);
+                var pixels = fullMs * picture.Scale * picture.Scale;
+                var work = panels + (hidden ? pixels + fullMs * (load(t) - 1) : pixels * load(t)); // fewer pixels do not make other work shorter
+                var playing = !(dialog?.Invoke(t) ?? false);
                 ms = refresh * Math.Ceiling(work / refresh);
                 double Full()
                 {
-                    tries++;
+                    tries += playing ? 1 : 0;
                     return fullMs * (hidden ? 1 : load(now));
                 }
-                changes += picture.Frame(ms, gpuClock * work, true, false, loading?.Invoke(t) ?? false, Full) ? 1 : 0;
+                changes += picture.Frame(ms, gpuClock * work, playing, false, loading?.Invoke(t) ?? false, view?.Invoke(t) ?? 0, Full) ? 1 : 0;
                 if (lines.Count <= t)
                 {
                     lines.Add(1080 * picture.Scale);
@@ -183,14 +186,16 @@ namespace HvGame.UnityUi.Tests
         /// <summary>Other work for a longer time: the picture may get coarser, and is sharp again soon after.</summary>
         [TestCase(5, 5)]
         [TestCase(30, 20)] // then the tries are rarer
-        [TestCase(300, 32)]
         public void ABusyComputerIsSharpAgainWhenItIsFree(int busy, int after)
         {
             foreach (var hidden in new[] { false, true })
             {
                 var (lines, _, _) = Play(1.5, t => t > 10 && t < 10 + busy ? 25 : 1, 60 + busy, hidden: hidden);
                 Assert.That(lines.Take(10), Is.All.EqualTo(1080));
-                Assert.That(lines.Min(), hidden ? (NUnit.Framework.Constraints.IResolveConstraint)Is.EqualTo(1080) : Is.LessThan(1080));
+                if (hidden)
+                {
+                    Assert.That(lines, Is.All.EqualTo(1080), "the card is asked, and it is fast");
+                }
                 Assert.That(lines.Skip(10 + busy + after), Is.All.EqualTo(1080));
             }
         }
@@ -206,7 +211,37 @@ namespace HvGame.UnityUi.Tests
             var work = fullMs * Math.Pow(last[0] / 1080, 2);
             Assert.That(work <= 1000 / 60.0 || last[0] == 720, $"{work:0.0} ms: even, or as coarse as allowed");
             Assert.That(changes, Is.LessThan(5));
-            Assert.That(tries, Is.LessThan(30), "a small jerk each");
+            Assert.That(tries, gpuClock > 0 ? (NUnit.Framework.Constraints.IResolveConstraint)Is.Zero : Is.LessThan(12), "a jerk each");
+        }
+
+        /// <summary>After a long load the tries are rare, but a dialog, the pause and another view bring the next one at once (T-502).</summary>
+        [Test]
+        public void AfterALongLoadADialogOrAnotherViewMakesItSharp()
+        {
+            static double Load(double t) => t > 10 && t < 310 ? 25 : 1;
+            var alone = Play(1.5, Load, 700).Lines;
+            Assert.That(alone.Skip(610), Is.All.EqualTo(1080), "at the latest");
+            var dialog = Play(1.5, Load, 340, dialog: t => t is > 320 and < 322).Lines;
+            Assert.That(dialog.Take(320).Last(), Is.LessThan(1080));
+            Assert.That(dialog.Skip(322), Is.All.EqualTo(1080), "behind the dialog");
+            var view = Play(1.5, Load, 340, view: t => t > 320 ? 1 : 0).Lines;
+            Assert.That(view.Skip(323), Is.All.EqualTo(1080), "2 s after V");
+        }
+
+        /// <summary>A card near its limit: one direction of view fits, the other does not (T-502). It swung every few seconds.</summary>
+        [Test]
+        public void ACardNearItsLimitDoesNotSwing([Values(6, 10, 15, 25)] int every)
+        {
+            var (_, tries, changes) = Play(11.5, t => t % (2 * every) < every ? 1 : 18.5 / 11.5, 600);
+            Assert.That(changes, Is.LessThan(12), "the waits after a failed step up: 60, 120, 240 and 300 s");
+            Assert.That(tries, Is.LessThan(60));
+        }
+
+        /// <summary>Late for a reason that fewer pixels do not help: the card is fast, so the picture stays sharp. Panels that are too much count as such a reason (T-503).</summary>
+        [Test]
+        public void ASlowComputerWithAFastCardStaysSharp()
+        {
+            Assert.That(Play(1.5, _ => 1, 600, panels: 20).Lines, Is.All.EqualTo(1080));
         }
 
         /// <summary>Where no frame can be drawn beside the window it goes as in version 3, a step at a time.</summary>
@@ -247,9 +282,12 @@ namespace HvGame.UnityUi.Tests
             probe.Reset();
             foreach (var wait in PictureProbe.WaitsS)
             {
-                Assert.That(Until(60, _ => 1000 / 60.0), Is.EqualTo(wait).Within(0.05));
+                Assert.That(Until(400, _ => 1000 / 60.0), Is.EqualTo(wait).Within(0.05));
             }
-            Assert.That(Until(60, _ => 1000 / 60.0), Is.EqualTo(PictureProbe.WaitsS[^1]).Within(0.05), "again and again");
+            Assert.That(Until(400, _ => 1000 / 60.0), Is.EqualTo(PictureProbe.WaitsS[^1]).Within(0.05), "again and again");
+            probe.Early();
+            Assert.That(Until(400, _ => 1000 / 60.0), Is.EqualTo(PictureProbe.WaitsS[0]).Within(0.05), "another view");
+            Assert.That(Until(400, _ => 1000 / 60.0), Is.EqualTo(PictureProbe.WaitsS[^1]).Within(0.05), "one try");
             probe.Reset();
             Assert.That(Until(60, _ => 1000 / 60.0), Is.EqualTo(PictureProbe.WaitsS[0]).Within(0.05));
         }
@@ -360,7 +398,7 @@ namespace HvGame.UnityUi.Tests
                 {
                     stats.Add(16, true, "detector", 720, 16.7, moments.Of(16, true, false, 720, 1, 0));
                     picture.Frame(16, 20, true);
-                    automatic.Frame(i % 3 == 0 ? 34 : 16, 0, true, false, false, full);
+                    automatic.Frame(i % 3 == 0 ? 34 : 16, 0, true, false, false, 0, full);
                 }
             }
             Frames(1000);
