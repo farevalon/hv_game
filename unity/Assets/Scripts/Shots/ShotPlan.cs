@@ -111,6 +111,32 @@ namespace HvGame.Game
         public bool? Up { get; }
     }
 
+    /// <summary>Finds the two moments of the cheerful walk (T-471): the highest place of a springy step, and its end. Pure.</summary>
+    public sealed class SpringyStep
+    {
+        /// <summary>He walks evenly from here on, and far from every danger up to here, metres.</summary>
+        public const double LeastM = 1, MostM = 6;
+
+        private readonly bool _up;
+        private double _last;
+        private bool _highest;
+
+        /// <summary>For the highest place (<paramref name="up"/>), or for the end of the step after it.</summary>
+        public SpringyStep(bool up) => _up = up;
+
+        /// <summary>
+        /// One frame: true at the moment. The bounce follows the feet softly, so its top is lower than <see cref="MoodBody.BounceM"/> (about nine tenths, T-475): a step is at
+        /// its highest when it begins to sink, not when it reaches a height.
+        /// </summary>
+        public bool Reached(double walked, double bounce)
+        {
+            var top = walked > LeastM && bounce < _last && _last > 0.6 * MoodBody.BounceM;
+            _last = bounce;
+            _highest |= top;
+            return _up ? top : _highest && bounce < 0.1 * MoodBody.BounceM;
+        }
+    }
+
     /// <summary>
     /// The views of the picture mode (<c>--shots=</c>, T-421), so that they can be laid next to version 3's. The same in both, with
     /// version 3's file name after <c>--screenshot=x.png</c>: <c>start</c> (<c>x</c>), <c>station-1-*</c> (<c>x-station</c>), and with

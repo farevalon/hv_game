@@ -137,10 +137,9 @@ namespace HvGame.Game
         private IEnumerator Walk(GameRunner runner, Shot shot, bool up)
         {
             const float frame = 1 / 120f;
-            const double least = 1, most = 6; // metres: until he walks evenly, and far from every danger
             var (from, to) = shot.Free!.Value;
             var (worker, body) = (runner.Worker!, runner.Mood!.Body);
-            var (highest, walked) = (false, 0.0);
+            var (step, walked) = (new SpringyStep(up), 0.0);
             Time.captureDeltaTime = frame;
             while (true)
             {
@@ -148,14 +147,13 @@ namespace HvGame.Game
                 runner.Player!.Teleport((float)shot.X, (float)(shot.Z - walked), shot.Yaw);
                 _free = (new Point3(from.X, from.Y, from.Z - walked), new Point3(to.X, to.Y, to.Z - walked));
                 yield return null; // what this place looks like is ready
-                highest |= walked > least && worker.Stride != null && body.Bounce > 0.95 * MoodBody.BounceM;
-                if (highest && (up || body.Bounce < 0.1 * MoodBody.BounceM))
+                if (step.Reached(walked, body.Bounce))
                 {
                     break;
                 }
-                if (walked > most)
+                if (walked > SpringyStep.MostM)
                 {
-                    _problem = $"{shot.Name}: no such step within {most} m";
+                    _problem = $"{shot.Name}: no such step within {SpringyStep.MostM} m (feet {worker.Stride?.ToString("0.00") ?? "not drawn walking"}, bounce {body.Bounce:0.000} m)";
                     break;
                 }
             }

@@ -66,7 +66,25 @@ namespace HvGame.SceneData.Tests
         [Test]
         public void TheShimmerIsSeenWithAndWithout()
         {
-            var shots = ShotPlan.Of(Plan(0, Atmosphere.HeatId));
+            var plan = Plan(0, Atmosphere.HeatId);
+            var shots = ShotPlan.Of(plan);
+            foreach (var shot in shots.Where(s => s.Mood?.Up != null))
+            {
+                // The walk of the picture mode at 120 frames a second; the feet of the drawn walk are up to 0.85 m apart.
+                var (body, calm, walked, last) = (new MoodBody(WorkerMood.Cheerful, Atmosphere.HeatId, new Random(1)), new MoodCalm(plan.Game), 0.0, 0.0);
+                var step = new SpringyStep(shot.Mood!.Up!.Value);
+                do
+                {
+                    last = body.Bounce;
+                    walked += 2.2 / 120;
+                    Assert.That(calm.Now(shot.X, shot.Z - walked, false, 0), Is.EqualTo(Hush.None), $"at {walked:0.0} m he is calm");
+                    body.Tick(1 / 120.0, Hush.None, true, 0.85 * Math.Sin(2 * Math.PI * walked / 2.2 / 1.333 * (2.2 / 1.8)), true);
+                    Assert.That(walked, Is.LessThan(SpringyStep.MostM), shot.Name);
+                }
+                while (!step.Reached(walked, body.Bounce));
+                Assert.That(body.Bounce / MoodBody.BounceM, shot.Mood.Up.Value ? Is.GreaterThan(0.8) : Is.LessThan(0.1), shot.Name);
+                Assert.That(last, shot.Mood.Up.Value ? Is.GreaterThan(body.Bounce) : Is.GreaterThanOrEqualTo(body.Bounce));
+            }
             Assert.That(shots.Skip(shots.Count - 2).Select(s => (s.Name, s.Shimmer)), Is.EqualTo(new[] { ("shimmer", true), ("shimmer-off", false) }));
             Assert.That(shots.Count(s => !s.Shimmer), Is.EqualTo(1));
         }
