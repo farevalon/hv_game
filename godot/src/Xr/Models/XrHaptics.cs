@@ -76,10 +76,11 @@ namespace HvGame.Xr
             }
         }
 
-        /// <summary>The pulse to start now, <paramref name="dt"/> seconds after the last call, or null. After a long frame only the newest is left.</summary>
-        public XrPulse? Tick(double dt)
+        /// <summary>The pulse to start now, <paramref name="dt"/> seconds after the last call, or null. After a long frame only the newest is left.
+        /// <paramref name="paused"/>: a dialog is open; it holds a tremor, but an answer in it is felt at once.</summary>
+        public XrPulse? Tick(double dt, bool paused = false)
         {
-            if (_wave == null)
+            if (_wave == null || paused && Trembling)
             {
                 return null;
             }

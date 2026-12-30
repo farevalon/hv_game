@@ -101,6 +101,9 @@ namespace HvGame.Xr
         public (double Elapsed, bool Reduced) Struck => Electrocution?.Invoke()
             ?? (_actions.Game.Dying ? Game.DeathSeconds - _actions.Game.DeathTime : -1, true);
 
+        /// <summary>The electrocution's arc in the scene as the view may show it now (<see cref="XrArc"/>).</summary>
+        public (double Light, double Bolts) Arc { get; private set; }
+
         /// <inheritdoc/>
         public bool Burning => _burning;
 
@@ -234,8 +237,7 @@ namespace HvGame.Xr
             }
             _held = look.Tool;
             _latch.Add(commands);
-            // A pause holds the sequence of an electrocution or a burn; an answer in a dialog is felt at once.
-            if (_haptics.Tick(_actions.Paused && _haptics.Trembling ? 0 : delta) is { } pulse)
+            if (_haptics.Tick(delta, _actions.Paused) is { } pulse)
             {
                 Vibrate(_right, pulse);
                 if (pulse.Both)
@@ -269,7 +271,11 @@ namespace HvGame.Xr
             var game = _actions.Game;
             var walks = _actions.Running && !game.Dying && !game.Paused;
             var over = Screen?.Flash;
-            _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0), over);
+            var cover = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0, game.Dying);
+            _shade.Show(cover, over);
+            var (elapsed, reduced) = Struck;
+            // Without boards (tests) there is no flash to follow.
+            Arc = XrArc.At(elapsed, reduced, over == null ? 1 : cover.Flash / (XrComfort.FlashShare * over.Last.FlashAlpha));
         }
 
         private float _aimedM;

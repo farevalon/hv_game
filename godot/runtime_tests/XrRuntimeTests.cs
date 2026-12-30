@@ -428,12 +428,13 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.PhysicsFrames(3);
             var burnt = (actions.X, actions.Z);
             var flames = world.Effects.Burn.Points.ToArray();
-            var (view, frames, black) = (rig.Camera.GlobalTransform, 0, 0.0);
+            var (view, frames, black, lit) = (rig.Camera.GlobalTransform, 0, 0.0, false);
             while (game.Dying && frames++ < 1200)
             {
                 AssertThat(rig.Camera.GlobalPosition.DistanceTo(view.Origin)).IsLess(0.001f);
                 AssertThat(rig.Camera.GlobalBasis.Z.DistanceTo(view.Basis.Z)).IsLess(0.001f);
                 black = ui.Flash.Last.Black;
+                lit |= world.Effects.Electrocution.Light.Visible;
                 await RuntimeWorld.Frames(1);
             }
             if (burns)
@@ -441,6 +442,7 @@ namespace HvGame.RuntimeTests
                 AssertThat(flames.All(p => new Vector2(p.X - (float)burnt.X, p.Z - (float)burnt.Z).Length() < 0.6f)).IsTrue(); // around the body
             }
             AssertThat(game.Dying).IsFalse();
+            AssertThat(lit).IsEqual(!burns); // the arc in the scene
             AssertThat(black).IsGreater(0.9); // the jump back to the station is in the dark
             AssertThat(right).IsGreater(3);
             AssertThat(left).IsEqual(right);

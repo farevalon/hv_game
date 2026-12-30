@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace HvGame.Xr
 {
@@ -19,7 +20,8 @@ namespace HvGame.Xr
     /// fade, together gives at most <see cref="MostPulses"/> pulses in any second (WCAG 2.3.1): the pulses are counted in the
     /// light that is left, in the middle and at the edge of the view. While the count is full nothing gets brighter, so
     /// no new pulse can begin; getting darker is always allowed. A flash does not take the last pulse: it would stand still in
-    /// the whole view until it may end. Pure.
+    /// the whole view until it may end. A flash is also counted as what it is, brighter than the scene (T-486): it ends with a dip of its own, also when it
+    /// began in the black of a jump. Pure.
     /// </summary>
     public sealed class XrComfort
     {
@@ -44,7 +46,14 @@ namespace HvGame.Xr
         /// <summary>Pulses in any second.</summary>
         public const int MostPulses = 3;
 
+        /// <summary>Brightness of the scene behind the cover, from a storm to snow: in a dark one a flash stands out most, in a bright one a jump.</summary>
+        private static readonly double[] Scenes = { 0.1, 0.2, 0.35, 0.5, 0.7 };
+
+        /// <summary>How much an electrocution's arc brightens the scene, for each unit of the flash (<see cref="XrArc"/>, weights of AllLightsTests).</summary>
+        private const double ArcShare = (0.5 + 0.2) / FlashShare;
+
         private readonly Pulses _middle = new(), _edge = new();
+        private readonly Pulses[] _bright = Scenes.Select(_ => new Pulses()).ToArray();
         private double _dark, _edges, _flash, _glow;
         private bool _jumped, _turned;
 
@@ -57,29 +66,44 @@ namespace HvGame.Xr
         /// <summary>
         /// The cover <paramref name="dt"/> seconds on. <paramref name="awayM"/>: distance of the head from the body;
         /// <paramref name="black"/>, <paramref name="flash"/> and <paramref name="glow"/>: what the electrocution's and the fire's
-        /// overlay ask for (<c>FlashOverlay</c>).
+        /// overlay ask for (<c>FlashOverlay</c>). <paramref name="still"/>: the player cannot jump now (the sequence of an accident runs), so
+        /// that no pulse has to be kept for a jump.
         /// </summary>
-        public XrCover Tick(double dt, double awayM, bool vignette, double black = 0, double flash = 0, double glow = 0)
+        public XrCover Tick(double dt, double awayM, bool vignette, double black = 0, double flash = 0, double glow = 0, bool still = false)
         {
             dt = Math.Max(0, dt);
             _middle.Pass(dt);
             _edge.Pass(dt);
+            var bright = 0;
+            foreach (var p in _bright)
+            {
+                p.Pass(dt);
+                bright = Math.Max(bright, p.Count);
+            }
             var count = Math.Max(_middle.Count, _edge.Count);
-            var brighter = count < MostPulses;
-            var mayFlash = count < MostPulses - 1 || _middle.Falling; // one that has begun may go on
+            var kept = still ? 0 : 1; // a jump must always find a pulse left
+            var brighter = Math.Max(count, bright) < MostPulses;
+            var mayFlash = (count < MostPulses - kept || _middle.Falling) // one that has begun may go on
+                && bright < MostPulses - kept; // its end is a pulse
             double To(double now, double asked) => asked > now || brighter ? asked : now;
 
             var away = AwayDark * Smooth((awayM - AwayFromM) / (AwayFullM - AwayFromM));
             var covered = _jumped ? 1 : Math.Max(black, away);
             _dark = To(_dark, Math.Max(covered, _dark - dt / BlinkSeconds));
             _edges = To(_edges, !vignette ? 0 : _turned ? 1 : Math.Max(0, _edges - dt / TurnSeconds));
-            _flash = To(_flash, mayFlash ? flash : Math.Min(flash, _flash));
+            // With the count full, what glows on between two flashes goes out within the last dip: its end would be one more.
+            _flash = bright >= MostPulses && flash >= _flash ? 0 : To(_flash, mayFlash ? flash : Math.Min(flash, _flash));
             _glow = To(_glow, glow);
             (_jumped, _turned) = (false, false);
 
             var narrow = Smooth(_edges);
             var middle = (1 - _dark) * (1 - _flash);
             _middle.See(middle);
+            for (var i = 0; i < Scenes.Length; i++)
+            {
+                var scene = Math.Min(1, Scenes[i] + (still ? ArcShare * _flash : 0));
+                _bright[i].See((1 - _dark) * (scene * (1 - _flash) + _flash));
+            }
             _edge.See(middle * (1 - narrow) * (1 - _glow));
             return new XrCover(_dark, _edges > 0 ? OpenDeg + (NarrowDeg - OpenDeg) * narrow : OpenDeg, _flash, _glow);
         }

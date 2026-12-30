@@ -102,8 +102,17 @@ namespace HvGame.GodotTests
             Assert.That(Felt(haptics, frame: 0.35).Count, Is.LessThanOrEqualTo(3));
             haptics.Hear(E("electrocuted", new object()));
             Assert.That(haptics.Tick(0), Is.Not.Null);
-            Assert.That(Enumerable.Range(0, 100).Select(_ => haptics.Tick(0)), Is.All.Null, "held");
+            Assert.That(Enumerable.Range(0, 200).Select(_ => haptics.Tick(Frame, paused: true)), Is.All.Null, "held");
             Assert.That(haptics.Trembling, Is.True);
+            Assert.That(Felt(haptics), Has.Count.EqualTo(7), "and the rest after the pause");
+        }
+
+        [Test]
+        public void AWrongAnswerInADialogIsFeltAtOnce()
+        {
+            var haptics = new XrHaptics();
+            haptics.Hear(E("sound", "violation"));
+            Assert.That(Enumerable.Range(0, 72).Count(_ => haptics.Tick(Frame, paused: true) != null), Is.EqualTo(2));
         }
 
         [Test]
