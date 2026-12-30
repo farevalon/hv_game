@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Guide for a second person: the Quest app from Windows, a sheet for checking (T-516)
+
+- [The VR app](https://farevalon.github.io/hv_game/godot-v3-vr/) can now be installed with a Windows PC by following the page: developer mode, two ways to install (Meta VR Developer Hub or adb), where the app appears, how to remove
+  it and how to fetch the log. Each step names Meta's or Google's page; what none of them confirms is marked. Nobody has followed the steps on Windows yet.
+- New: [a sheet for a person who checks the game](https://farevalon.github.io/hv_game/check-sheet/): 10 minutes with the Windows game 4.0.0, 10 minutes with the Quest app, how to stop at once, flashing light, and what to report.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot VR: ready to be judged on the headset (T-511) ([#117](https://github.com/farevalon/hv_game/pull/117))
 
 - The app writes its speed into the log: every 30 seconds of play and at the end of a run one line with pictures a second, late ones, the worst one and what happened then, what was drawn, and the
