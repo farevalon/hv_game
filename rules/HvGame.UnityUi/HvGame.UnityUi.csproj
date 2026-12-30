@@ -22,6 +22,7 @@
     <Compile Include="../../unity/Assets/Scripts/Boot/RunOptions.cs" LinkBase="Boot" />
     <Compile Include="../../unity/Assets/Scripts/Scene/SceneQuality.cs" LinkBase="Scene" />
     <Compile Include="../../unity/Assets/Scripts/Run/Playthrough.cs" LinkBase="Run" />
+    <Compile Include="../../unity/Assets/Scripts/Run/Spots.cs" LinkBase="Run" />
     <Compile Include="../../unity/Assets/Scripts/Run/SceneRun.cs" LinkBase="Run" />
     <Compile Include="../../unity/Assets/Scripts/Run/ScriptedRun.cs" LinkBase="Run" />
     <Compile Include="../../unity/Assets/Scripts/Player/ThirdPersonCamera.cs" LinkBase="Player" />

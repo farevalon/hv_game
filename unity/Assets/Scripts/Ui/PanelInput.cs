@@ -26,13 +26,16 @@ namespace HvGame.Game
             asset != null ? asset.FindActionMap(UiMap)?.FindAction(name) : null;
 
         /// <summary>Calls <paramref name="handler"/> when <paramref name="action"/> is performed (enables it); null is skipped.</summary>
-        public void On(InputAction? action, Action handler)
+        public void On(InputAction? action, Action handler) => On(action, _ => handler());
+
+        /// <summary>The same with what was pressed.</summary>
+        public void On(InputAction? action, Action<InputAction.CallbackContext> handler)
         {
             if (action == null)
             {
                 return;
             }
-            void Performed(InputAction.CallbackContext _) => handler();
+            void Performed(InputAction.CallbackContext context) => handler(context);
             action.performed += Performed;
             action.Enable();
             _bound.Add((action, Performed));

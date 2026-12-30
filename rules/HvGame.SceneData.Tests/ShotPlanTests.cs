@@ -14,6 +14,12 @@ namespace HvGame.SceneData.Tests
             Enumerable.Range(start, 5).Select(i => GamePool.Cases[i % GamePool.Cases.Count]).ToList(), GamePool.Emergencies[0], 7, Scene,
             weather == null ? null : Selection.RunWeather(GamePool, 7, weather));
 
+        private static RunPlan Drawn(long seed)
+        {
+            var (cases, emergency) = Selection.SelectRun(GamePool, seed, null);
+            return RunPlan.For(GamePool, cases, emergency, seed, Scene);
+        }
+
         [Test]
         public void EveryStationIsSeenInBothViews()
         {
@@ -24,6 +30,32 @@ namespace HvGame.SceneData.Tests
             Assert.That(names.Count(n => n.StartsWith("heat-")), Is.EqualTo(plan.Game.Cases.Count + 8), "T-445: every station, every free view, the oil alarm");
             Assert.That(names.Count(n => n.StartsWith("station-")), Is.EqualTo(2 * plan.Game.Cases.Count));
             Assert.That(names, Is.SupersetOf(new[] { "transformer", "gate-out", "portal", "surroundings-station" }));
+        }
+
+        /// <summary>T-499: the runs of --pool-views together have every case and every emergency, also at work and with what it does.</summary>
+        [Test]
+        public void ThePoolViewsHaveEveryStationAndEveryEmergency()
+        {
+            var seen = new HashSet<string>();
+            var shots = ShotPlan.PoolSeeds.SelectMany(seed => ShotPlan.OfPool(Drawn(seed), seen)).ToList();
+            var names = shots.Select(s => s.Name).ToList();
+            Assert.That(names, Is.Unique);
+            foreach (var id in GamePool.Cases.Select(c => c.Id).Concat(GamePool.Emergencies.Select(e => e.Id)).Select(i => i.ToLowerInvariant()))
+            {
+                Assert.That(names.Count(n => n.EndsWith($"-{id}")), Is.GreaterThanOrEqualTo(2), $"{id}: from the approach and in the camera's picture");
+                Assert.That(names.Any(n => n.EndsWith($"-{id}-work")), $"{id}: from the working place");
+            }
+            Assert.That(names, Is.SupersetOf(new[]
+            {
+                "pool-1-c08", "pool-2-c09", "pool-4-c12", "pool-9-c03", "pool-12-c04", "pool-20-c10", // version 3's pictures of the first stations
+                "pool-1-c02-open", "pool-1-c12-back", "pool-9-c10-recovery", "pool-20-outage", "pool-4-heat-screen", "pool-4-heat-screen-transformer",
+            }));
+            Assert.That(names.Last(), Is.EqualTo("pool-20-outage"), "it stays dark");
+            Assert.That(names.Count(n => n.EndsWith("-alarm")), Is.EqualTo(GamePool.Emergencies.Count));
+            foreach (var shot in shots.Where(s => s.Name.EndsWith("-work")))
+            {
+                Assert.That(shot.First && Math.Abs(shot.LookDown) < 1.2, shot.Name);
+            }
         }
 
         /// <summary>T-450: the storm's moments, in the order in which it can go on, after everything else.</summary>

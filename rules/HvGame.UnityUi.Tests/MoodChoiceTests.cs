@@ -38,6 +38,32 @@ namespace HvGame.UnityUi.Tests
             Assert.That(() => RunChoice.MoodAsked(new[] { "--mood=angry" }), Throws.ArgumentException.With.Message.Contains("cheerful"));
         }
 
+        [TestCase("--seed=0", null)]
+        [TestCase("--seed=4294967295", null)]
+        [TestCase("-seed 42", null)]
+        [TestCase("--quality=low --mood=quiet -screen-width 1280", null)]
+        [TestCase("--seed=4294967296", "4294967295")]
+        [TestCase("--seed=-1", "4294967295")]
+        [TestCase("--seed=12abc", "'12abc'")]
+        [TestCase("--seed=", "unknown seed")]
+        [TestCase("-seed", "unknown seed")]
+        [TestCase("--quality=ultra", "'ultra' (known: --quality=low, medium or high)")]
+        [TestCase("--quality=High", "unknown quality")]
+        [TestCase("--quality", "unknown quality")]
+        [TestCase("--mood=angry", "unknown mood")]
+        public void AWrongOptionIsSaidOnTheStartScreen(string options, string? message)
+        {
+            var wrong = RunChoice.Wrong(("HvSafetyTrainer " + options).Split(' '));
+            Assert.That(wrong, message == null ? (NUnit.Framework.Constraints.IResolveConstraint)Is.Null : Does.Contain(message));
+        }
+
+        [Test]
+        public void TheAskedQualityIsTaken()
+        {
+            Assert.That(RunChoice.QualityAsked(new[] { "game", "--quality=high" }), Is.EqualTo(QualityLevel.High));
+            Assert.That(RunChoice.QualityAsked(new[] { "game" }), Is.Null);
+        }
+
         [Test]
         public void ARestartKeepsTheMoodAndANewRouteDrawsAgain()
         {

@@ -52,6 +52,53 @@ namespace HvGame.Game
             _ => throw new ArgumentException($"unknown order '{order}' (known: {Guided}, {Free})"),
         };
 
+        /// <summary>
+        /// What is wrong with the options that name no run by themselves (T-498): a mood, a quality or a seed that does not exist, or null.
+        /// Release, weather and order are checked with the pool.
+        /// </summary>
+        public static string? Wrong(IReadOnlyList<string> args)
+        {
+            try
+            {
+                MoodAsked(args);
+                QualityAsked(args);
+            }
+            catch (ArgumentException error)
+            {
+                return error.Message;
+            }
+            var seed = Named(args).Where(o => o.Name == "seed").Select(o => o.Value ?? "").FirstOrDefault();
+            return seed != null && StartModel.ParseSeed(seed) == null ? $"unknown seed '{seed}'. {StartModel.SeedError}" : null;
+        }
+
+        /// <summary>The options that name a run, in order: <c>--seed=N</c>, <c>-seed=N</c> or <c>-seed N</c>, the same for release, weather and order; no value is null.</summary>
+        public static IEnumerable<(string Name, string? Value)> Named(IReadOnlyList<string> args)
+        {
+            for (var i = 0; i < args.Count; i++)
+            {
+                var arg = args[i];
+                var dashes = arg.StartsWith("--", StringComparison.Ordinal) ? 2 : arg.StartsWith("-", StringComparison.Ordinal) ? 1 : 0;
+                var eq = arg.IndexOf('=');
+                var name = dashes == 0 ? "" : eq >= 0 ? arg.Substring(dashes, eq - dashes) : arg.Substring(dashes);
+                if (name == "seed" || name == "release" || name == "weather" || name == "order")
+                {
+                    yield return (name, eq >= 0 ? arg.Substring(eq + 1) : i + 1 < args.Count && !args[i + 1].StartsWith("-", StringComparison.Ordinal) ? args[++i] : null);
+                }
+            }
+        }
+
+        /// <summary>The quality that <c>--quality=&lt;name&gt;</c>, or another <paramref name="option"/>, asks for, or null.</summary>
+        /// <exception cref="ArgumentException">Another name.</exception>
+        public static QualityLevel? QualityAsked(IEnumerable<string> args, string option = "--quality")
+        {
+            if (ScriptedRun.ValueOf(args, option) is not { } name)
+            {
+                return null;
+            }
+            var level = GraphicsQuality.Parse(name); // the default for an unknown one
+            return GraphicsQuality.NameOf(level) == name ? level : throw new ArgumentException($"unknown quality '{name}' (known: {option}=low, medium or high)");
+        }
+
         /// <summary>The mood that <c>--mood=&lt;id&gt;</c> asks for (T-471), or null.</summary>
         /// <exception cref="ArgumentException">Another name.</exception>
         public static string? MoodAsked(IEnumerable<string> args)

@@ -77,7 +77,7 @@ namespace HvGame.Game
             if (DesktopApp.IsDesktop && CasesUrlOverride == null)
             {
                 yield return null; // as a web request: Finished comes after every Awake and OnEnable
-                if (WrongMood() is { } wrong)
+                if (RunChoice.Wrong(Environment.GetCommandLineArgs()) is { } wrong)
                 {
                     Finish(BootResult.LoadFailed(options, wrong));
                     yield break;
@@ -98,19 +98,6 @@ namespace HvGame.Game
                     yield break;
                 }
                 Finish(Create(request.downloadHandler.text, options));
-            }
-        }
-
-        private static string? WrongMood()
-        {
-            try
-            {
-                RunChoice.MoodAsked(Environment.GetCommandLineArgs());
-                return null;
-            }
-            catch (ArgumentException error)
-            {
-                return error.Message;
             }
         }
 
@@ -223,23 +210,11 @@ namespace HvGame.Game
         public static string CommandLineQuery(IReadOnlyList<string> args)
         {
             var parts = new List<string>();
-            for (var i = 0; i < args.Count; i++)
+            foreach (var (name, value) in RunChoice.Named(args))
             {
-                var arg = args[i];
-                var dashes = arg.StartsWith("--", StringComparison.Ordinal) ? 2 : arg.StartsWith("-", StringComparison.Ordinal) ? 1 : 0;
-                var eq = arg.IndexOf('=');
-                var name = dashes == 0 ? "" : eq >= 0 ? arg.Substring(dashes, eq - dashes) : arg.Substring(dashes);
-                if (name != "seed" && name != "release" && name != "weather" && name != "order")
+                if (value != null)
                 {
-                    continue;
-                }
-                if (eq >= 0)
-                {
-                    parts.Add($"{name}={Uri.EscapeDataString(arg.Substring(eq + 1))}");
-                }
-                else if (i + 1 < args.Count && !args[i + 1].StartsWith("-", StringComparison.Ordinal))
-                {
-                    parts.Add($"{name}={Uri.EscapeDataString(args[++i])}");
+                    parts.Add($"{name}={Uri.EscapeDataString(value)}");
                 }
             }
             if (!parts.Any(p => p.StartsWith("weather=", StringComparison.Ordinal)) && RunChoice.WeatherOf(args) is { } plain)

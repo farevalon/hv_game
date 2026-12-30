@@ -341,6 +341,7 @@ def test_shots_waits_for_lines_the_game_logs():
     assert 'Option = "--shots="' in source and '$"[Shots] {name}.png"' in source
     plan = (scripts / "ShotPlan.cs").read_text(encoding="utf-8")
     assert "Width = {}, Height = {}".format(*unity.SHOT_SIZE) in plan
+    assert "PanelWidth = {}, PanelHeight = {}".format(*unity.PANEL_SHOT_SIZE) in plan
     models = scripts.parent / "Ui" / "Desktop" / "Models"
     finder = (models / "ViewfinderModel.cs").read_text(encoding="utf-8")
     width, height = (int(re.search(rf"const int {name} = (\d+);", finder)[1]) for name in ("Width", "Height"))
@@ -521,6 +522,16 @@ def test_weather_and_order_reach_the_player(monkeypatch, tmp_path):
     assert unity.main(["shots", "p", str(tmp_path), "--weather="], {}) == unity.OK
     assert unity.main(["playthrough", "p", "--weather", "haze", "--order", "free"], {}) == unity.OK
     assert calls == [["--weather=snow"], ["--weather="], ["--weather=haze", "--order=free"]]
+
+
+def test_pool_views_begin_with_the_first_run_of_the_plan(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(unity, "command_shots", lambda player, *rest: calls.append((player[1:], *rest[:3])) or unity.OK)
+    assert unity.main(["shots", "p", str(tmp_path), "--pool-views"], {}) == unity.OK
+    assert calls == [(["--pool-views"], tmp_path, 1, "")]
+    plan = (unity.PROJECT / "Assets" / "Scripts" / "Shots" / "ShotPlan.cs").read_text(encoding="utf-8")
+    runner = (unity.PROJECT / "Assets" / "Scripts" / "Shots" / "SceneShots.cs").read_text(encoding="utf-8")
+    assert "PoolSeeds = new long[] { 1," in plan and 'PoolOption = "--pool-views"' in runner
 
 
 def test_playthrough_waits_for_lines_the_game_logs():
