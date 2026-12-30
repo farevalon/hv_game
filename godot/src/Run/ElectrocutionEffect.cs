@@ -62,11 +62,16 @@ namespace HvGame.Run
         /// <summary>
         /// Shows the sequence <paramref name="elapsed"/> seconds after its start (below 0 = none). <paramref name="body"/>
         /// is where the worker lies; <paramref name="held"/> while a dialog holds the run.
+        /// <paramref name="most"/>: in a headset how bright the light and the bolts may be now (<see cref="Xr.XrArc"/>).
         /// </summary>
-        public void Show(double elapsed, bool reduced, Vector3 body, bool held)
+        public void Show(double elapsed, bool reduced, Vector3 body, bool held, (double Light, double Bolts)? most = null)
         {
             var level = elapsed >= 0 ? (float)ElectrocutionLook.ArcLevel(elapsed, reduced) : 0;
             var bolts = (float)ElectrocutionLook.BoltLevel(elapsed, reduced);
+            if (most is { } m)
+            {
+                (level, bolts) = (Mathf.Min(level, (float)m.Light), Mathf.Min(bolts, (float)m.Bolts));
+            }
             _light.Visible = level > 0;
             _light.LightEnergy = (float)ElectrocutionLook.LightEnergy * level;
             _arc.Visible = bolts > 0;

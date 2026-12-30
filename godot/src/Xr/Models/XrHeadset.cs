@@ -8,22 +8,44 @@ using HvGame.World;
 namespace HvGame.Xr
 {
     /// <summary>
-    /// What a headset model runs with (T-304). One app for all; the Quest 2 sets the minimum, also for a model the game
-    /// does not know. First values, to be measured on the headset in T-308. Pure.
+    /// What the picture is made with in the Quest 3 (T-304, T-484), the one headset this app is made for; any other gets the same
+    /// values. Documented or chosen values, none measured yet: the first try (T-461) and T-308 confirm or lower them. Pure.
     /// </summary>
-    /// <param name="Quality">The graphics quality of a player who has not chosen.</param>
-    /// <param name="Msaa">Samples per pixel at edges (2 or 4), on every quality: cheap on these GPUs and needed so close to the eyes.</param>
-    public sealed record XrHeadset(QualityLevel Quality, int Msaa)
+    public static class XrHeadset
     {
-        /// <summary>Pictures (and physics frames) a second.</summary>
+        /// <summary>
+        /// The graphics quality of a player who has not chosen: relief on the surfaces, shadows on the ground, trees outside and
+        /// more rain and snow than <see cref="QualityLevel.Low"/>, which stays the way out if the picture judders.
+        /// </summary>
+        public const QualityLevel Quality = QualityLevel.Medium;
+
+        /// <summary>
+        /// Samples per pixel at edges, on every quality. Meta: "you should almost always use MSAA", 4 and not more
+        /// (developers.meta.com/horizon/documentation/native/android/mobile-msaa-analysis).
+        /// </summary>
+        public const int Msaa = 4;
+
+        /// <summary>
+        /// Pictures (and physics frames) a second: the least Meta allows for an interactive app
+        /// (developers.meta.com/horizon/documentation/unity/unity-perf). The display can do 120; T-308 decides about 90.
+        /// </summary>
         public const double RefreshRate = 72;
 
-        /// <summary>The values for the model name Android gives ("Quest 2", "Quest 3", "Quest 3S", "Quest Pro").</summary>
-        public static XrHeadset Of(string? model) => model?.Trim() switch
-        {
-            "Quest 3" or "Quest 3S" => new(QualityLevel.Low, 4),
-            _ => new(QualityLevel.Low, 2),
-        };
+        /// <summary>
+        /// The picture's size relative to the 1680 x 1760 pixels per eye the system recommends: about 1.2 is the display's own
+        /// 2064 x 2208 (developers.meta.com/horizon/essentials/render-scale). The most, not the least: the system takes a smaller
+        /// part of it when the GPU has too much to do (dynamic resolution, godot/quest/settings.cfg).
+        /// </summary>
+        public static double PictureScale(QualityLevel level) => level == QualityLevel.Low ? 1 : 1.2;
+
+        /// <summary>
+        /// The sun's live shadows, only on high. They draw every surface twice and need a pass over the finished picture, which
+        /// loses the foveation: Godot's foveation is "disabled if post effects are used" (docs.godotengine.org, OpenXR Settings).
+        /// </summary>
+        public static bool LiveShadows(QualityLevel level) => level == QualityLevel.High;
+
+        /// <summary>The sun's shadows as one picture on the ground, drawn once (<c>GroundShadow</c>): nearly free.</summary>
+        public static bool GroundShadow(QualityLevel level) => level == QualityLevel.Medium;
 
         /// <summary>The rate to ask for among <paramref name="available"/>: <see cref="RefreshRate"/>, else the nearest above, else the highest; null if none is known.</summary>
         public static double? Rate(IEnumerable<double> available)

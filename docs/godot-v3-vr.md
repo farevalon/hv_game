@@ -1,26 +1,73 @@
 # Version 3.1 (Godot): the VR app for Meta Quest
 
-Status: in development (T-304 to T-306). The desktop game stays frozen as version 3.0.0, with corrections in 3.0.1 and the weather in 3.2.0 and 3.3.0. The app has not run on a
-headset yet: what CI and the tests cannot show is listed [below](#what-only-the-headset-can-show).
+Status: in development (T-304 to T-307, T-484 to T-487). The desktop game stays frozen as version 3.0.0, with corrections in 3.0.1 and the weather in 3.2.0 and 3.3.0. The app has not run on a
+headset yet: what CI and the tests cannot show is in the [sheet for the first try](#first-try-with-the-headset-t-461).
 
 One standalone app for the **Quest 3** (maintainer decision 2026-12-30), at 72 pictures a second or more. Other headsets are
-neither supported nor tested. The app was begun for the Quest 2 and newer: what it still does for the Quest 2 is removed with T-484.
+neither supported nor tested. The package also names the Quest 3S, because the plugin has one switch for both; there, and on any headset
+it does not know, the app runs with the Quest 3's values.
 
 ## Install from Linux over USB
 
-1. Turn on developer mode for the headset in Meta's phone app (it needs a developer account), then restart the headset.
-2. Install adb: `sudo apt install adb android-sdk-platform-tools-common` (the second package has the USB rules).
-3. Get the APK: open the newest green run of the *Godot Quest* workflow on GitHub and download the artifact
-   `godot-quest-apk`, or `gh run download <run-id> -n godot-quest-apk`. It is kept for 7 days.
-4. Connect the headset, put it on and allow USB debugging. `adb devices` must show it as `device`, not `unauthorized`.
-5. Remove an older build, then install: `adb uninstall hvgame.safetytrainer.vr` (an error is fine if there is none) and
-   `adb install HvGameVR.apk`. Each build is signed with a new debug key, so a build cannot replace an older one, and
-   the settings stored in the headset go with it.
-6. Start *HV Safety Trainer VR* in the app library under *Unknown Sources*, or with
-   `adb shell monkey -p hvgame.safetytrainer.vr 1`.
+Written for Ubuntu 20.04. Steps 1 to 3 are needed only once.
 
-If something fails, save the log: `adb logcat -s godot GodotOpenXR DOTNET mono-rt AndroidRuntime > quest.log`. Good
+### 1. Developer mode
+
+It needs a Meta account of a person of 18 years or more ([Meta: device setup][setup]).
+
+1. In a browser, sign in to the [Meta Horizon Developer Dashboard](https://developers.meta.com/horizon/manage/) with the account that the headset uses, and create an organization there (any name).
+2. Verify the account in the dashboard's verification tab: with a mobile number (SMS) or a payment method (not PayPal).
+3. On the phone, open the **Meta Horizon** app, tap the headset icon, then the headset, **Headset Settings**, **Developer Mode**, and turn it on. If the entry is missing, check steps 1 and 2 first.
+4. Restart the headset.
+
+### 2. adb on the PC
+
+`sudo apt install adb`. Ubuntu 20.04's own list of USB devices does not know Meta's headsets (number 2833), so add them:
+
+```bash
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="2833", MODE="0660", GROUP="plugdev", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/51-meta-quest.rules
+sudo udevadm control --reload-rules
+```
+
+### 3. Connect
+
+Plug the headset in with a USB-C cable that carries data, and put it on. It asks whether to allow USB debugging: choose **Always allow from this computer**. Then `adb devices` on the PC must show the headset as `device`.
+
+- `unauthorized`: the question in the headset is not answered yet. Unplug, plug in again and look into the headset.
+- `no permissions`: unplug, `adb kill-server`, plug in again. If it stays, `groups` must name `plugdev`.
+- An empty list: try another cable or socket, or developer mode is off.
+
+### 4. Get the app
+
+GitHub keeps each build for 7 days and gives it only to people who are signed in. Until pull request 113 is merged, the right build is the one of the branch `feature/godot-quest3`; after that use `main`.
+
+With the browser: on the repository's page *Actions*, *Godot Quest*, the newest green run of that branch, at the bottom *godot-quest-apk*. The download is a zip file: make the folder `~/quest` and unpack it there, so that
+`HvGameVR.apk` lies in `~/quest`.
+
+Or with the terminal, if you have GitHub's program `gh` (Ubuntu 20.04 has it not in its own packages: [how to install it](https://github.com/cli/cli/blob/trunk/docs/install_linux.md); once: `gh auth login`):
+
+```bash
+RUN=$(gh run list -R farevalon/hv_game --workflow godot-quest.yml --branch feature/godot-quest3 --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+mkdir -p ~/quest && rm -f ~/quest/HvGameVR.apk
+gh run download "$RUN" -R farevalon/hv_game -n godot-quest-apk --dir ~/quest
+```
+
+### 5. Install and start
+
+Each build is signed with a new key, so it cannot replace an older one. Remove that first (an error is fine if there is none); its settings go with it.
+
+```bash
+cd ~/quest
+adb uninstall hvgame.safetytrainer.vr
+adb install HvGameVR.apk
+```
+
+Start *HV Safety Trainer VR* in the headset's app library under *Unknown Sources*, or with `adb shell monkey -p hvgame.safetytrainer.vr 1`.
+
+If something fails, save the log and look into it: `adb logcat -s godot GodotOpenXR DOTNET mono-rt AndroidRuntime VrApi > quest.log`. Good
 signs in it are the lines `[XR] OpenXR on Quest ...`, `[Boot] seed 42: ...` and `[World] seed ...`.
+
+[setup]: https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/
 
 ## Controls
 
@@ -57,7 +104,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   inside an obstacle, the view darkens.
 - **Pulses.** Fade, dark edges, the electrocution's flash, the glow of a fire and the death fade share one count: at most three
   pulses in any second (`XrComfort`). When jumps come faster, the view stays dark, or the edges narrow, until the count allows
-  it to open. The lightning in the world has its own schedule (at most 2.5 a second, one steady fade with "Reduce flashing").
+  it to open. The brightness is counted at fourteen places from the middle to the edge of the view and over scenes from dark to white, with the dark edges and the fire's glow (T-487). A flash and the arc are counted as bright as they are, over a dark and a bright scene; after two quick jumps into a
+  live zone the flash may stay away, and arc, sound, vibration and message remain (`XrArc`, T-486). The lightning in the world has its own schedule (at most 2.5 a second, one steady fade with "Reduce flashing").
 - **Teleport.** Losing the left controller while aiming cancels it. The arc stops at solid things. The ring is grey where nobody can stand; it does **not** warn of zones:
   the rules judge the new spot in the same frame, so a teleport into a live working zone is an electrocution. Only the
   end point is judged, not the way there.
@@ -66,7 +114,7 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **Pause.** Taking the headset off, or opening the system menu, should open the pause screen. A runtime test sends the
   signals; whether the headset sends them is untested.
 - **Panels.** The desktop's `UiRoot` and `UiFlow` stay the one UI with the one pause state; `XrScreen` only puts their parts
-  on four boards (`XrBoards`: sizes and distances). Dialogs stand 1.5 m in front of the player and come round when the player
+  on four boards (`XrBoards`: sizes and distances; as fine as the display). Dialogs stand 1.5 m in front of the player and come round when the player
   turns away. The message line and the prompt float below the line of sight; they stay while the player looks around a little
   and then glide after the view (`LazyFollow`). Task panel, status and carried tools are above the left hand. The
   thermographic camera's picture is above the right hand. The smallest text is about one degree high. The flash, the glow of
@@ -76,10 +124,15 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   reaches through that board.
 - **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose. The
   tool in hand is in the right one and points where the ray does.
-- **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle and the dark
-  edges; no window, resolution, view or mouse. The seed is typed with buttons.
+- **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle, the dark
+  edges and the vibration; no window, resolution, view or mouse. The seed is typed with buttons.
 - **A failed start.** If the case pool cannot be loaded, a board in front of the player says so (`XrFailure`).
-- **Defaults.** "Reduce flashing" is on, the quality is Low on every headset until T-308 has measured it.
+- **Defaults.** "Reduce flashing" is on, the quality is Medium ([the picture](#the-picture)).
+- **Burning clothes.** The flames stand around the body, below the eyes, and stay where they are when the head turns. The gloves do not burn: that would be too much, close to the eyes.
+- **Accidents** (T-307). The flash has 60 % of the desktop's strength, because it fills everything one sees: 0.33 as one slow rise and fall with "Reduce flashing", 0.51 without it. The arc in the scene follows it (T-486). The view does not move; it
+  goes black, and the way back to the station happens in the dark.
+- **Vibration** (T-307). A click for a tool or a rung and a light tap for a finished step, both in the right hand; one pulse for a warning, two for a mistake, a tremor that fades for an electrocution (0.8 s) or
+  burning clothes (2.2 s), in both hands. It only repeats what is seen and heard, and an option turns it off (T-485, `hv-vr-vibration`, on by default). The strengths are in `XrHaptics`; how they feel is part of T-461.
 - **Without Godot XR Tools.** Its latest stable release does not declare Godot 4.8, and its movement would bypass
   `GameActions`; the few parts needed are in `godot/src/Xr/`, the decisions without Godot types in `src/Xr/Models/`.
 
@@ -88,17 +141,134 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 `.github/workflows/godot-quest.yml` builds the APK; Godot and the Android SDK never run on a developer's PC.
 `scripts/godot_quest.py prepare` adds the OpenXR vendors plugin (pinned release, SHA-256 checked), the project settings
 and the export preset to the job's checkout only. `check-apk` then fails the job unless the APK holds arm64 libraries
-only, the game and the rules (with a minimum size), the current pool, and a manifest with exactly the four headsets.
+only, the game and the rules (with a minimum size), the current pool, and a manifest for the Quest 3 (`quest3|quest3s`).
 
 [godot#109655](https://github.com/godotengine/godot/issues/109655) (a netstandard library referenced by an Android
 build) does not hit: `dotnet publish` with the exporter's arguments for `android-arm64` passes with the rules
 referenced unchanged (checked 2026-12-28).
 
-## What only the headset can show
+## The picture
 
-- that the app starts in VR and the .NET runtime loads the rules (the gate of T-304; if not: T-310);
-- the controllers' poses and buttons, and whether glove and tool lie right in the hand;
-- pause and return when the headset is taken off and put on;
-- the frame rate (T-308), and whether the texts on the boards can be read;
-- whether the boards stand and follow comfortably;
-- comfort: fade times, the dark edges, the turn angle.
+The Quest 3 has more room than the headsets the app was begun for. Values are in `XrHeadset` and `godot/quest/settings.cfg`. **None is measured yet**: they are documented or
+chosen, and T-461 and T-308 confirm or lower them.
+
+| | Value | Why |
+|---|---|---|
+| Pictures a second | 72 | the least for an interactive app ([Meta: performance][perf]); the display can do 120, T-308 decides about 90 |
+| Picture for each eye | up to 2016 x 2112 (1.2 x 1680 x 1760); on low 1680 x 1760 | about the display's own 2064 x 2208 ([Meta: render scale][scale]) |
+| If the graphics chip has too much to do | the system asks for a smaller picture and saves pixels at the edge of the view | [dynamic resolution][dynamic] and [foveation][foveation]; foveation needs a picture without a second pass over it ([Godot: OpenXR settings][godot]) |
+| Smooth edges | 4 samples, on every quality | Meta: "almost always use MSAA", not more than 4 ([Meta: MSAA][msaa]) |
+| Shadows | medium: one picture of the sun's shadows on the ground, drawn once; high: live ones; low: none | live shadows draw everything twice and cost the foveation |
+| Surfaces | relief on medium, also varying gloss on high; the textures have at most 1024 pixels | as on the desktop |
+| Rain, snow, ash | 5000 drops or flakes on medium, 9000 on high, 2200 on low | as on the desktop |
+| Text | at least about one degree | above Meta's smallest readable size, 14sp or 0.88 degrees ([Meta: design requirements][design]) |
+| Boards | 24 to 26 pixels per degree | the display has 25 ([Meta: compare devices][devices]) |
+| Thermographic camera | 18 pictures a second | as often as its board is drawn, which saves three of four drawings of the site |
+
+Meta names 200 to 1000 draw calls (the fewer, the more the game calculates) and 1.3 to 1.8 million triangles a picture for the Quest 3 ([Meta: performance][perf]). How many
+the game has in the headset is part of T-308.
+
+[perf]: https://developers.meta.com/horizon/documentation/unity/unity-perf/
+[scale]: https://developers.meta.com/horizon/essentials/render-scale
+[dynamic]: https://godotvr.github.io/godot_openxr_vendors/manual/meta/dynamic_resolution.html
+[foveation]: https://developers.meta.com/horizon/documentation/native/android/os-fixed-foveated-rendering/
+[godot]: https://docs.godotengine.org/en/4.8/tutorials/xr/openxr_settings.html
+[msaa]: https://developers.meta.com/horizon/documentation/native/android/mobile-msaa-analysis/
+[design]: https://developers.meta.com/horizon/documentation/android-apps/design-requirements
+[devices]: https://developers.meta.com/horizon/resources/compare-devices/
+
+## What of 3.3.0 is in the app
+
+The app is built from the same code as the desktop game, so rules, texts, points and draws are equal. "Test" means a runtime test with a simulated head and hands on GitHub.
+On a real headset **nothing** of this has been tried.
+
+| Part of 3.3.0 | In VR | Shown by |
+|---|---|---|
+| All 12 cases, 4 emergencies, report | yes; the app draws from all of them, the desktop game from 6 cases and 2 emergencies unless it is started with `--release=` | rules and stations are the desktop's, with their tests; no scripted run plays them in VR (T-425) |
+| All 7 weathers: sky, rain, snow, ash, wet ground, film on the equipment, volcano | yes | test: every weather in the headset's world |
+| Weather's questions, "it stops at this station" | yes | the desktop's rules and dialogs; the dialog boards have a test |
+| Thunderstorm with the van | yes; one stands in front of the van, and the jump of half an hour is a fade to black | test: all phases, the view does not move |
+| Lightning in the clouds | with "Reduce flashing", the default, one slow glow; else as on the desktop | pure tests of the schedule |
+| Choice of weather, mood and order | yes, by the ray; a button goes to the next weather or mood, because a list cannot open on a board | test |
+| Free choice of the station | yes, one teleports or walks there | test: the choice; the rules are the desktop's |
+| Thermographic camera with the heat picture of everything | yes, above the right hand, looks where the hand points | test: in every weather |
+| Sounds of weather, plant, steps | yes; steps go by the length of a step | the desktop's sound code and tests |
+| The worker's mood | voice only: the body is out of sight, so no gestures | the desktop's tests of the voice |
+| Dust mask, goggles and other PPE on the body | not seen, only gloves; the voice in ash sounds through the mask | test: gloves |
+| Shimmering air in extreme heat | no, on purpose: it needs the finished picture and may cause nausea | test |
+| Electrocution | a gentle flash, arc, vibration and fade; no fall and no camera movement | test: the view stands still, both hands vibrate, the way back is in the dark |
+| Burning clothes | glow at the edge of the view, flames around the body, vibration and fade; no fall, the gloves do not burn | test: the same as for the electrocution |
+| Vibration of the controllers | new, only in VR | pure tests; whether the controllers really vibrate shows only the headset |
+| Sound off | in the options of the start and pause screens; no button of its own | the desktop's option |
+
+## First try with the headset (T-461)
+
+Plan about an hour. That is an estimate; nobody has done it yet. Steps 1 to 11 are the most important ones, so stop after them if you like and do the rest on another day. **Stop at once if you feel unwell**, and note the step.
+
+### Before you start
+
+1. Install the app as described [above](#install-from-linux-over-usb).
+2. Clear a space of 2 m x 2 m: no table edges, lamps, pets or children. In the headset, set the boundary for it: *Settings*, *Environment setup*, *Boundary*, *Create new boundary*, and draw a roomscale boundary
+   ([Meta: boundary][boundary]). The names may differ in your headset. What counts is that a boundary you drew around the cleared space is active before you start. It may not notice people or pets.
+3. **No cable on the floor while you walk and turn.** Use Wi-Fi as below, or a cable of at least 3 m, led from the headset behind your back, with a second person who watches it.
+4. Start the recording on the PC as below.
+5. Leave **Reduce flashing** on for this first try, as it is when the app is new. If flashing light has ever made you unwell, do not try the app without it.
+
+Over Wi-Fi ([Meta: adb][adb]): PC and headset are in the same network and the cable is still in. Do this **only in your own home network**: until the headset restarts, others in the network could try to connect to it too.
+Replace `<address>` by the headset's address, for example `192.168.1.23`.
+
+```bash
+adb tcpip 5555
+adb shell ip route            # the number after "src" is the headset's address
+adb connect <address>:5555    # then pull the cable out
+adb -s <address>:5555 logcat -s godot GodotOpenXR DOTNET mono-rt AndroidRuntime VrApi > quest.log
+```
+
+The headset may ask for permission again: allow it. After the headset was off your head (step 10), look whether the recording still runs. If not, repeat the lines from `adb connect` on, with `quest2.log` as the file's name, so that the first
+part is not lost.
+
+At the end: `adb disconnect`, and **restart the headset**. Disconnecting alone leaves the door open that `adb tcpip` opened.
+
+With the cable: `adb logcat -s godot GodotOpenXR DOTNET mono-rt AndroidRuntime VrApi > quest.log`
+
+### The steps
+
+**Back to the start screen**, for every "restart" below: the menu button on the left controller, **Restart this route**, **Yes, restart this route**. There you choose weather, mood and seed.
+
+Note **yes**, **no** or a word for each line.
+
+| | Do | It is right if |
+|---|---|---|
+| 1 | Start the app | you stand in the substation, not in front of a flat window; the start screen is in front of you |
+| 2 | Look at the start screen | the smallest text can be read without leaning forward; edges are smooth, also at the side |
+| 3 | Look at your hands | gloves and controllers lie together; the ray comes out of the right hand |
+| 4 | Choose **Normal weather**, then point at **Start** and pull the trigger | the ray hits what you mean |
+| 5 | Take two steps, then push the left stick forward and let go | you walk; you jump to the ring |
+| 6 | Right stick left and right, five times | the turn is comfortable; 30° or 45°? (press the stick to change) |
+| 7 | Turn your head fast, look at the fence and at the far towers | nothing judders, tears or flickers |
+| 8 | **X**, take a tool and gloves, close; point at the left hand and pull the trigger | the tool is in the hand and lies right; both boards can be read |
+| 9 | Finish the first station (testing the voltage tester, 4 steps); the panel at your left hand says what to do | trigger, grip and A do what the panel says |
+| 10 | Take the headset off, wait 5 seconds, put it on | the pause screen is open, and you stand where you were |
+| 11 | Hold the headset button until the view is centred again | you still stand in the same place |
+| 12 | Go to the second station and do its steps with the thermographic camera in the hand | the picture above the right hand follows the hand and can be read |
+| 13 | A fire alarm comes now. Go to the kiosk and do what the panel says, then go on | the alarm is heard and seen; the kiosk's screen can be read |
+| 14 | Go to the burning cabinet and put the ring right in front of the flames, as close as it goes (this costs a life) | flames around you but not before your eyes, a soft glow at the edge, a tremor that fades; the view does not move, goes black, and you are back at the station |
+| 15 | Start the first step at the burning cabinet and answer the question wrongly on purpose | two short pulses in both hands; not too strong, not too weak. If vibration bothers you, turn it off under *Pause* |
+| 16 | Go to the transformer in the middle, to its back: the side without a DANGER sign. Put the ring right against the back of the tank (this costs a life) | an arc and a flash that is not too bright, a tremor that fades; the view does not move, and you are back at the station |
+| 17 | Restart with the seed **3** (type it on the start screen). The first station has a ladder, but only as its tenth step: **follow the panel until it says climb**. Climbing earlier is a mistake, and at live parts an electrocution. Climb up, and down again when the panel says so | the step up and down is not unpleasant |
+| 18 | Restart in **snow**, then in **heavy rain** | flakes and drops are around you, nothing sticks to your eyes, nothing judders |
+| 19 | Restart in the **thunderstorm**. When the message says so, go to the van at the gate and pull the trigger on it | sky, rain and the fade are comfortable |
+| 20 | Restart in **extreme heat** with a grumpy or cheerful worker | you hear him, and he does not cover the hum |
+| 21 | Pause, graphics **High**, walk around, then **Low** | is High smooth? Is Medium clearly better than Low? |
+
+Then stop the recording with Ctrl+C, keep `quest.log`, and after Wi-Fi disconnect and restart the headset as above. In it, for T-308:
+
+- `[XR] OpenXR on Quest 3`, `[XR] 72 pictures a second` and `[XR] quality medium, at most 2016 x 2112 pixels for each eye`. If the size says 1680 x 1760, the larger picture did not come.
+- the lines of `VrApi`, one a second ([Meta: meaning][logcat]): `FPS=72/72` is good; `Stale` above 0 for many seconds is not; `App` is the time of the graphics chip for one picture
+  and must stay below 13.9 ms; `Fov` is the foveation; `SF` compares the picture's size with the recommended one.
+
+[boundary]: https://www.meta.com/help/quest/463504908043519/
+[adb]: https://developers.meta.com/horizon/documentation/native/android/ts-adb/
+[logcat]: https://developers.meta.com/horizon/documentation/native/android/ts-logcat-stats/
+
+If it judders on Medium: choose Low, and note the weather and the place. Lower values are then set in `XrHeadset`.

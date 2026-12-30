@@ -1,6 +1,7 @@
 #nullable enable
 
 using HvGame.Player;
+using HvGame.Run;
 using HvGame.Ui;
 using HvGame.World;
 using HvGame.Xr;
@@ -344,6 +345,7 @@ namespace HvGame.GodotTests
             var random = new Random(seed);
             var comfort = new XrComfort();
             var (middle, edge) = (new List<double>(), new List<double>());
+            var bright = new[] { 0.15, 0.35, 0.6 }.ToDictionary(s => s, _ => new List<double>());
             var (away, glow, hot, struck, reduced, busy) = (0.0, 0.0, false, -1.0, false, random.NextDouble() * 0.15);
             for (var i = 0; i < 72 * 60; i++)
             {
@@ -375,12 +377,20 @@ namespace HvGame.GodotTests
                 }
                 var cover = comfort.Tick(Frame, away, true, black, flash, glow);
                 Assert.That(cover.Dark, Is.GreaterThanOrEqualTo(jumps ? 1 : black));
+                foreach (var (scene, light) in bright)
+                {
+                    light.Add((1 - cover.Dark) * (scene * (1 - cover.Flash) + cover.Flash));
+                }
                 var (m, e) = Seen(cover);
                 middle.Add(m);
                 edge.Add(e);
             }
             Assert.That(Pulses(middle), Is.LessThanOrEqualTo(3), "in the middle");
             Assert.That(Pulses(edge), Is.LessThanOrEqualTo(3), "at the edge");
+            foreach (var (scene, light) in bright)
+            {
+                Assert.That(Flashes(light), Is.LessThanOrEqualTo(3), $"as bright as it is, over a scene of {scene}");
+            }
         }
 
         [Test]
@@ -435,14 +445,136 @@ namespace HvGame.GodotTests
             Assert.That(shown, Is.InRange(1, least));
         }
 
-        [TestCase("Quest 2", 2)]
-        [TestCase("Quest Pro", 2)]
-        [TestCase("Quest 3", 4)]
-        [TestCase("Quest 3S", 4)]
-        [TestCase("GenericDevice", 2)]
-        [TestCase(null, 2)]
-        public void AnUnknownHeadsetRunsAsTheQuest2(string? model, int msaa) =>
-            Assert.That(XrHeadset.Of(model), Is.EqualTo(new XrHeadset(QualityLevel.Low, msaa)));
+        /// <summary>
+        /// The brightness in the middle of the view around a teleport into a live zone, frame by frame: jumps at <paramref name="jumps"/>
+        /// (seconds, the last one is the strike), the flash over the view, and the arc's light and bolts in the scene (weights of AllLightsTests).
+        /// </summary>
+        private static List<double> Strike(double[] jumps, bool reduced, double scene, bool follows = true)
+        {
+            var (comfort, light) = (new XrComfort(), new List<double>());
+            var (next, end, shown) = (0, jumps[^1] + HvGame.Rules.Game.DeathSeconds + 0.6, (Light: 0.0, Bolts: 0.0));
+            for (var t = 0.0; t < end; t += Frame)
+            {
+                var elapsed = t < jumps[^1] ? -1 : t - jumps[^1];
+                if (next < jumps.Length && t >= jumps[next] || elapsed >= HvGame.Rules.Game.DeathSeconds && elapsed < HvGame.Rules.Game.DeathSeconds + Frame)
+                {
+                    next++;
+                    comfort.Blink(); // the last one is the respawn
+                }
+                var alpha = reduced ? 1 : Palette.FlashStrobeAlpha;
+                var dying = elapsed >= 0 && elapsed < HvGame.Rules.Game.DeathSeconds;
+                var cover = comfort.Tick(Frame, 0, true, dying ? FlashSchedule.DeathFade(elapsed, HvGame.Rules.Game.DeathSeconds) : 0,
+                    XrComfort.FlashShare * alpha * (dying ? FlashSchedule.Opacity(elapsed, reduced) : 0), still: dying);
+                // The scene's lights may be one frame behind the view's cover (order of the nodes).
+                var seen = Math.Min(1, scene + 0.5 * shown.Light + 0.2 * shown.Bolts);
+                light.Add((1 - cover.Dark) * (seen * (1 - cover.Flash) + cover.Flash));
+                shown = follows ? XrArc.At(dying ? elapsed : -1, reduced, cover.Flash / (XrComfort.FlashShare * alpha))
+                    : (dying ? ElectrocutionLook.ArcLevel(elapsed, reduced) : 0, dying ? ElectrocutionLook.BoltLevel(elapsed, reduced) : 0);
+            }
+            return light;
+        }
+
+        /// <summary>The most flashes in a second, whether one begins by getting darker or brighter.</summary>
+        private static int Flashes(List<double> light) => Math.Max(Pulses(light), Pulses(light.Select(l => 1 - l).ToList()));
+
+        [Test]
+        public void JumpsIntoALiveZoneNeverFlashMoreThanThreeTimesASecond([Values] bool reduced, [Values(0.05, 0.15, 0.27, 0.35, 0.6, 0.8)] double scene, [Values] bool oneMore)
+        {
+            for (var first = 0.1; first < 1.3; first += 0.03)
+            {
+                for (var second = 0.1; second < 1.3; second += 0.03)
+                {
+                    var jumps = new[] { 0.5, 0.5 + first, 0.5 + first + second };
+                    Assert.That(Flashes(Strike(oneMore ? jumps.Prepend(0.2).ToArray() : jumps, reduced, scene)), Is.LessThanOrEqualTo(3), $"jumps {first:0.00} s and {second:0.00} s apart");
+                }
+            }
+        }
+
+        [Test]
+        public void AStrikeAfterOneJumpOrNoneShowsItsFlash([Values] bool reduced, [Values(0, 1)] int before)
+        {
+            var (comfort, most) = (new XrComfort(), 0.0);
+            for (var i = 0; i < before; i++)
+            {
+                comfort.Blink();
+                for (var t = 0.0; t < 0.5; t += Frame)
+                {
+                    comfort.Tick(Frame, 0, true);
+                }
+            }
+            comfort.Blink(); // the jump into the zone
+            for (var t = 0.0; t < 0.8; t += Frame)
+            {
+                most = Math.Max(most, comfort.Tick(Frame, 0, true, 0, XrComfort.FlashShare * FlashSchedule.Opacity(t, reduced), still: true).Flash);
+            }
+            Assert.That(most, Is.EqualTo(XrComfort.FlashShare * (reduced ? FlashSchedule.ReducedPeak : 1)).Within(0.02));
+        }
+
+        [Test]
+        public void TheArcOfTheDesktopWouldFlashAFourthTimeAfterTwoQuickJumps()
+        {
+            var most = 0;
+            for (var gap = 0.2; gap < 0.6; gap += 0.02)
+            {
+                most = Math.Max(most, Flashes(Strike(new[] { 0.5, 0.5 + gap, 0.5 + 2 * gap }, reduced: false, 0.35, follows: false)));
+            }
+            Assert.That(most, Is.GreaterThan(3), "the test sees what T-486 corrects");
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void WithNothingHeldBackTheArcsLightIsTheDesktops(bool reduced)
+        {
+            var comfort = new XrComfort();
+            for (var t = 0.0; t < 1; t += Frame)
+            {
+                var flash = comfort.Tick(Frame, 0, true, 0, XrComfort.FlashShare * FlashSchedule.Opacity(t, reduced), still: true).Flash;
+                var (light, bolts) = XrArc.At(t, reduced, flash / XrComfort.FlashShare);
+                Assert.That(light, Is.EqualTo(ElectrocutionLook.ArcLevel(t, reduced)).Within(1e-9), $"{t:0.000} s");
+                var desktop = ElectrocutionLook.BoltLevel(t, reduced);
+                Assert.That(bolts, reduced && t > 0 ? Is.EqualTo(desktop).Within(1e-9) : Is.InRange(0, desktop), $"{t:0.000} s");
+                Assert.That(t is 0 or >= ElectrocutionLook.ArcSeconds || bolts > 0, Is.True, "always seen while it burns");
+            }
+            Assert.That(XrArc.At(-1, reduced, 1), Is.EqualTo((0.0, 0.0)));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AnElectrocutionIsAGentleFlashThatNeverCoversTheView(bool reduced)
+        {
+            var (comfort, shown, most) = (new XrComfort(), new List<double>(), 0.0);
+            for (var t = 0.0; t < FlashSchedule.FlashSeconds; t += Frame)
+            {
+                var flash = comfort.Tick(Frame, 0, true, 0, XrComfort.FlashShare * FlashSchedule.Opacity(t, reduced)).Flash;
+                most = Math.Max(most, flash);
+                shown.Add(1 - flash);
+            }
+            Assert.That(most, Is.InRange(0.3, reduced ? 0.35 : 0.6), "seen, and the station stays visible behind it");
+            Assert.That(Pulses(shown), Is.LessThanOrEqualTo(reduced ? 1 : 2));
+        }
+
+        [Test]
+        public void OnlyHighGivesUpTheFoveationForLiveShadows()
+        {
+            var levels = Enum.GetValues<QualityLevel>();
+            Assert.That(levels.Where(XrHeadset.LiveShadows), Is.EqualTo(new[] { QualityLevel.High }));
+            Assert.That(levels.Where(XrHeadset.GroundShadow), Is.EqualTo(new[] { QualityLevel.Medium }), "never both");
+            Assert.That(XrHeadset.LiveShadows(XrHeadset.Quality), Is.False, "the level of a player who has not chosen");
+        }
+
+        [Test]
+        public void ThePictureIsAtMostAsLargeAsTheQuest3sDisplay()
+        {
+            var (recommended, display) = ((1680, 1760), (2064, 2208)); // for each eye: Meta, "Render scale"
+            foreach (var level in Enum.GetValues<QualityLevel>())
+            {
+                var scale = XrHeadset.PictureScale(level);
+                Assert.That(scale, Is.GreaterThanOrEqualTo(1));
+                Assert.That(recommended.Item1 * scale, Is.LessThanOrEqualTo(display.Item1));
+                Assert.That(recommended.Item2 * scale, Is.LessThanOrEqualTo(display.Item2));
+            }
+            Assert.That(XrHeadset.PictureScale(QualityLevel.Low), Is.LessThan(XrHeadset.PictureScale(XrHeadset.Quality)), "low is the way out if it judders");
+        }
 
         [Test]
         public void TheDisplayRunsAt72OrTheNextRateItHas()
@@ -458,14 +590,14 @@ namespace HvGame.GodotTests
         public void AHeadsetStartsWithReduceFlashingAndItsOwnQuality()
         {
             var store = new MemorySettingsStore();
-            var settings = new UserSettings(new XrSettings(store, XrHeadset.Of("Quest 2")));
+            var settings = new UserSettings(new XrSettings(store));
             Assert.That(settings.ReduceFlash, Is.True);
-            Assert.That(settings.Quality, Is.EqualTo(QualityLevel.Low));
+            Assert.That(settings.Quality, Is.EqualTo(QualityLevel.Medium));
             Assert.That((settings.View, settings.RemoteMouse), Is.EqualTo((ViewMode.First, false)));
             settings.ReduceFlash = false; // the player's own choice stays
-            settings.Quality = QualityLevel.Medium;
+            settings.Quality = QualityLevel.Low;
             settings.View = ViewMode.Third;
-            Assert.That((settings.ReduceFlash, settings.Quality, settings.View), Is.EqualTo((false, QualityLevel.Medium, ViewMode.First)));
+            Assert.That((settings.ReduceFlash, settings.Quality, settings.View), Is.EqualTo((false, QualityLevel.Low, ViewMode.First)));
             Assert.That(new UserSettings(new MemorySettingsStore()).ReduceFlash, Is.False, "the desktop's default is as before");
         }
 
@@ -473,7 +605,7 @@ namespace HvGame.GodotTests
         public void TheComfortSettingsAreStored()
         {
             var store = new MemorySettingsStore();
-            XrSettings Again() => new(store, XrHeadset.Of(null));
+            XrSettings Again() => new(store);
             Assert.That((Again().SnapDegrees, Again().Vignette), Is.EqualTo((30, true)));
             Assert.That(Again().NextAngle(), Is.EqualTo(45));
             Again().Vignette = false;
@@ -481,7 +613,10 @@ namespace HvGame.GodotTests
             Assert.That(Again().NextAngle(), Is.EqualTo(30));
             store.Set(XrSettings.SnapKey, "720");
             Assert.That(Again().SnapDegrees, Is.EqualTo(30), "an angle that is none of the choices");
-            Assert.That(XrSettings.Keys, Is.SupersetOf(UserSettings.Keys).And.Contains(XrSettings.SnapKey).And.Contains(XrSettings.VignetteKey));
+            Assert.That(XrSettings.Keys, Is.SupersetOf(UserSettings.Keys).And.Contains(XrSettings.SnapKey).And.Contains(XrSettings.VignetteKey).And.Contains(XrSettings.VibrationKey));
+            Assert.That(Again().Vibration, Is.True, "on until the player turns it off");
+            Again().Vibration = false;
+            Assert.That(Again().Vibration, Is.False);
         }
 
         [Test]

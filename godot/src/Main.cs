@@ -120,7 +120,7 @@ namespace HvGame
             {
                 return;
             }
-            _comfort = new Xr.XrSettings(new ConfigFileStore(Xr.XrSettings.Keys), Xr.XrSession.Headset);
+            _comfort = new Xr.XrSettings(new ConfigFileStore(Xr.XrSettings.Keys));
             Settings ??= new UserSettings(_comfort);
             AddChild(_board = Xr.XrScreen.For(Ui, _comfort));
             _headset.Away += () => Ui.Flow?.FocusLost();
@@ -146,7 +146,8 @@ namespace HvGame
                 args.FirstOrDefault(a => a.StartsWith($"--{name}=", StringComparison.Ordinal))?[(name.Length + 3)..];
             var seed = long.TryParse(Arg("seed"), out var s) ? s : Seed;
             _pool = pool;
-            _release = Arg("release") is { } r ? (r.Length == 0 ? null : r) : DefaultRelease;
+            _release = Arg("release") is { } r ? (r.Length == 0 ? null : r)
+                : _headset != null ? null : DefaultRelease; // nobody can type an argument in a headset: it draws from all 12 cases
             var screenshot = Arg("screenshot") is { Length: > 0 };
             var scripted = ScriptedRun.Is(args);
             Settings ??= new UserSettings(ScriptedRun.Store(args, () => new ConfigFileStore()));

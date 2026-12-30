@@ -9,13 +9,16 @@ namespace HvGame.Ui
         public const string Tools = "Tools: point at one and press the trigger", NoTools = "No tools: press X and take some";
 
         /// <summary>The heading of the options.</summary>
-        public const string Options = "Graphics, sound, guide, flashing and turning";
+        public const string Options = "Graphics, sound, guide, flashing, turning and vibration";
 
         /// <summary>The angle of a snap turn, before and after its number.</summary>
         public const string Turn = "Right stick turns you by {0}°";
 
         /// <summary>The vignette.</summary>
         public const string DarkEdges = "Dark edges while turning, against motion sickness";
+
+        /// <summary>The vibration of the controllers.</summary>
+        public const string Vibration = "Controllers vibrate for tools, warnings, mistakes and accidents";
 
         /// <summary>The seed's buttons beside the digits.</summary>
         public const string Delete = "Delete", Random = "Random";

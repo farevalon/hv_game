@@ -194,6 +194,11 @@ namespace HvGame.Run
                 {
                     return null;
                 }
+                if (Headset != null && _seen != null && Run.Game.Held == ViewfinderModel.Tool && ++_seenFor < XrBoards.PlayFrames)
+                {
+                    return _seen; // its board is not drawn more often: the camera's picture need not draw the site again either
+                }
+                _seenFor = 0;
                 var (pose, fov, aspect) = Player.Looks;
                 (double, double, double) V(Vector3 v) => (v.X, v.Y, v.Z);
                 var view = ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(pose.Origin),
@@ -202,6 +207,7 @@ namespace HvGame.Run
                 {
                     Heat.Look(pose, fov, aspect, ViewfinderModel.OwnScale(view));
                 }
+                _seen = view;
                 return view;
             };
             ui.HeatPicture = () => IsInstanceValid(this) && IsInsideTree() && Heat.Picture is { } picture ? (picture, Heat.Veiled) : null;
@@ -221,6 +227,9 @@ namespace HvGame.Run
             Cues = WorldCues.For(this, ui);
             AddChild(Cues);
         }
+
+        private ViewfinderView? _seen; // in the headset, for this many frames
+        private int _seenFor;
 
         /// <summary>The renderer's settings belong to the window, so they wait until the world is in the tree.</summary>
         public override void _Ready()
@@ -405,7 +414,9 @@ namespace HvGame.Run
                 }
                 Volcano.Show(GraphicsQuality.Of(level).Drops / 100);
                 WetGround?.UseMaps(Materials.HasNormalMaps, Materials.HasRoughnessMaps);
-                UseGroundShadow(level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);
+                UseGroundShadow(Headset != null
+                    ? Look.Shadows && XrHeadset.GroundShadow(level)
+                    : level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);
                 if (_warmUp != null && IsInstanceValid(_warmUp))
                 {
                     _warmUp.QueueFree();
@@ -453,7 +464,7 @@ namespace HvGame.Run
                 Graphics.UseShadows(_sun, false);
                 if (_groundShadow == null)
                 {
-                    _groundShadow = GroundShadow.Of(this, (Node3D)Player);
+                    _groundShadow = GroundShadow.Of(this, (Node3D)Player, rim: Headset == null);
                     AddChild(_groundShadow);
                     ShadeStrength = _shade;
                 }
