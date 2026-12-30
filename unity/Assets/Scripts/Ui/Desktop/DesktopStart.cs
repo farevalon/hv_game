@@ -20,7 +20,7 @@ namespace HvGame.Game
         private readonly VisualElement _releases = Dt.Box("dt-flow", "start-releases");
         private readonly VisualElement _orders = Dt.Box("dt-flow", "start-orders");
         private readonly VisualElement _lists = Dt.Box("dt-flow", "start-lists");
-        private readonly VisualElement _weather = Dt.Box("dt-gap--m", "start-weather");
+        private readonly VisualElement _weather = Dt.Box("dt-gap", "start-weather");
         private readonly Label _problem;
         private readonly Button _start;
         private readonly TextField _seed;
