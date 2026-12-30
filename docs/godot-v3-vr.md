@@ -81,7 +81,11 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   edges; no window, resolution, view or mouse. The seed is typed with buttons.
 - **A failed start.** If the case pool cannot be loaded, a board in front of the player says so (`XrFailure`).
 - **Defaults.** "Reduce flashing" is on, the quality is Medium ([the picture](#the-picture)).
-- **Burning clothes.** The flames stand around the body, below the eyes, and stay where they are when the head turns.
+- **Burning clothes.** The flames stand around the body, below the eyes, and stay where they are when the head turns. The gloves do not burn: that would be too much, close to the eyes.
+- **Accidents** (T-307). The flash has 60 % of the desktop's strength, because it fills everything one sees: 0.33 as one slow rise and fall with "Reduce flashing", 0.51 without it. The view does not move; it
+  goes black, and the way back to the station happens in the dark.
+- **Vibration** (T-307). A click for a tool or a rung and a light tap for a finished step, both in the right hand; one pulse for a warning, two for a mistake, a tremor that fades for an electrocution (0.8 s) or
+  burning clothes (2.2 s), in both hands. It only repeats what is seen and heard. The strengths are in `XrHaptics`; how they feel is part of T-461.
 - **Without Godot XR Tools.** Its latest stable release does not declare Godot 4.8, and its movement would bypass
   `GameActions`; the few parts needed are in `godot/src/Xr/`, the decisions without Godot types in `src/Xr/Models/`.
 
@@ -145,9 +149,9 @@ On a real headset **nothing** of this has been tried.
 | The worker's mood | voice only: the body is out of sight, so no gestures | the desktop's tests of the voice |
 | Dust mask, goggles and other PPE on the body | not seen, only gloves; the voice in ash sounds through the mask | test: gloves |
 | Shimmering air in extreme heat | no, on purpose: it needs the finished picture and may cause nausea | test |
-| Electrocution | flash, arc and fade; no fall and no camera movement | test: flash and black; gentler with vibration in T-307 |
-| Burning clothes | glow at the edge of the view and flames around the body; no fall, the gloves do not burn | pure test; T-307 |
-| Vibration of the controllers | no | T-307 |
+| Electrocution | a gentle flash, arc, vibration and fade; no fall and no camera movement | test: the view stands still, both hands vibrate, the way back is in the dark |
+| Burning clothes | glow at the edge of the view, flames around the body, vibration and fade; no fall, the gloves do not burn | test: the same as for the electrocution |
+| Vibration of the controllers | new, only in VR | pure tests; whether the controllers really vibrate shows only the headset |
 | Sound off | in the options of the start and pause screens; no button of its own | the desktop's option |
 
 ## First try with the headset (T-461)
@@ -175,7 +179,7 @@ Note **yes**, **no** or a word for each line. Stop at once if you feel unwell, a
 | 13 | Take the thermographic camera and point at the equipment | the picture follows the hand and can be read |
 | 14 | Restart in **snow**, then in **heavy rain** | flakes and drops are around you, nothing sticks to your eyes, nothing judders |
 | 15 | Restart in the **thunderstorm**, go into the van | sky, rain and the fade are comfortable |
-| 16 | Walk into the transformer from behind | the flash is not too bright, the view does not move, you are back at the station |
+| 16 | Take a wrong tool to a step, then jump behind the transformer and touch its tank | two pulses for the mistake; then a flash that is not too bright and a tremor that fades; the view does not move, you are back at the station |
 | 17 | Restart in **extreme heat** with a grumpy or cheerful worker | you hear him, and he does not cover the hum |
 | 18 | Options: graphics **High**, walk around, then **Low** | is High smooth? Is Medium clearly better than Low? |
 

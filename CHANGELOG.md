@@ -6,12 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: the app for the Quest 3 (T-484) (link follows)
+### Godot VR: the app for the Quest 3, gentle accidents (T-484, T-307) (link follows)
 
 - The app is made for the Meta Quest 3 only. It no longer has values for other headsets, and an unknown one gets the Quest 3's.
 - The app uses what the Quest 3 can do: a picture as fine as its display, smooth edges, relief on the surfaces, shadows on the ground, trees outside and more rain and snow. If the
   headset cannot keep up, it makes the picture smaller by itself. None of this has been measured on a headset yet.
 - The thermographic camera's picture costs a quarter of before in the headset. Flames of burning clothes stay around the body when the head turns.
+- An electrocution is gentler in the headset: a weaker flash, the view never moves, and the way back to the station happens in the dark.
+- The controllers vibrate: a click for a tool, one pulse for a warning, two for a mistake, a tremor that fades for an accident.
 - New in [the VR app](https://farevalon.github.io/hv_game/godot-v3-vr/): what of version 3.3.0 is in it, and a sheet for the first try with the headset.
 - The app draws from all 12 cases and 4 emergencies. Until now it used the desktop's default of 6 and 2, and nothing in a headset could change that.
 - The desktop game is unchanged.
