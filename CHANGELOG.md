@@ -6,13 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity desktop: the worker walks instead of gliding (T-483) (link follows)
+### VR for the Quest 3 only ([#111](https://github.com/farevalon/hv_game/pull/111))
+
+- The VR versions are made for the Meta Quest 3 only (maintainer decision). The documents and tasks say so; the app itself follows with T-484.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
+### Unity desktop: the worker walks instead of gliding (T-483) ([#111](https://github.com/farevalon/hv_game/pull/111))
 
 - Fixed: after first person (V) or the van the worker glided over the ground without moving the legs, until the next run. Unity stops the animation of a model that is switched off; it is started again now.
 - The shoes have a dark contact spot on the ground, a body on the ground too, and the worker stands where Godot puts him, 9 cm further back.
 - New tests walk him with the keys and look at his legs. The scripted play and `--shots` stop when he glides, `--shots` also takes pictures of him walking, and the log names speed and animation once a second.
 
-**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476, T-478) ([#110](https://github.com/farevalon/hv_game/pull/110), [#111](https://github.com/farevalon/hv_game/pull/111))
 
