@@ -87,6 +87,60 @@ namespace HvGame.SceneData
         }
 
         /// <summary>
+        /// The opacity of something black that darkens as <paramref name="opacity"/> does in version 3, whatever is behind it: that one takes this share from the number of a
+        /// colour, this renderer takes light.
+        /// </summary>
+        public static double Shadow(double opacity) => 1 - WrittenFactor(1 - Math.Max(0, Math.Min(1, opacity)));
+
+        /// <summary>
+        /// How something thin and bright, as the fence, looks as in version 3 in front of dark and of bright things alike (T-475): its colour is made brighter by
+        /// <c>Gain</c> (at most <see cref="MostGain"/>) and it covers less. With an opacity alone a gray veil would lie over everything dark: the meadow behind the wires was brown.
+        /// <paramref name="over"/> is its light, <paramref name="behind"/> the light of what may be behind it.
+        /// </summary>
+        public static (double Gain, double Opacity) Veil(double opacity, double over, params double[] behind)
+        {
+            var share = Math.Max(0, Math.Min(1, opacity));
+            var (wanted, weight, all) = (new double[behind.Length], new double[behind.Length], 0.0);
+            for (var i = 0; i < behind.Length; i++)
+            {
+                wanted[i] = Linear(Seen(over) * share + Seen(behind[i]) * (1 - share));
+                all += weight[i] = Math.Pow(wanted[i] + 0.002, -1.1); // a step of light counts more in the dark
+            }
+            var best = (Gain: 1.0, Opacity: share, Error: double.MaxValue);
+            for (var step = 0; step <= 255; step++)
+            {
+                var (a, own, error) = (step / 255.0, 0.0, 0.0);
+                for (var i = 0; i < behind.Length; i++)
+                {
+                    own += weight[i] / all * (wanted[i] - (1 - a) * behind[i]);
+                }
+                var gain = a > 0 ? Math.Max(0, Math.Min(MostGain, own / (a * over))) : 1;
+                for (var i = 0; i < behind.Length; i++)
+                {
+                    var off = gain * a * over + (1 - a) * behind[i] - wanted[i];
+                    error += weight[i] * off * off;
+                }
+                if (error < best.Error - 1e-12)
+                {
+                    best = (gain, a, error);
+                }
+            }
+            return (best.Gain, best.Opacity);
+        }
+
+        /// <summary>The most by which <see cref="Veil"/> brightens.</summary>
+        public const double MostGain = 4;
+
+        /// <summary>
+        /// What a surface's own colour must be here to look as <paramref name="colour"/> does in version 3 (linear). Unity's Lit shader lets every surface that is no metal mirror
+        /// <see cref="Mirrors"/> of the light, version 3 far less: this much is taken from the colour, else everything dark (gravel, steel, trousers) is too light.
+        /// </summary>
+        public static double OnLit(double colour) => Math.Max(0, colour - ExtraShine) / (1 - Mirrors);
+
+        /// <summary>What Unity's Lit shader mirrors of the light (its <c>kDielectricSpec</c>), and what of it version 3 does not (T-475, fitted in <c>PictureTests</c>).</summary>
+        public const double Mirrors = 0.04, ExtraShine = 0.02;
+
+        /// <summary>
         /// Version 3's renderer takes every number that its meshes and shaders give it for a colour as sRGB, also those that were linear already (measured there: T-459,
         /// T-464). This is the linear colour it then shows for <paramref name="written"/>.
         /// </summary>
@@ -97,7 +151,8 @@ namespace HvGame.SceneData
 
         private static double Linear(double seen) => seen <= 0.04045 ? seen / 12.92 : Math.Pow((seen + 0.055) / 1.055, 2.4);
 
-        private static double Seen(double linear) => linear <= 0.0031308 ? 12.92 * linear : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055;
+        /// <summary>A linear number as that of a picture (sRGB).</summary>
+        internal static double Seen(double linear) => linear <= 0.0031308 ? 12.92 * linear : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055;
 
         private static double Limit(double v) => Math.Max(0, Math.Min(1, v));
 

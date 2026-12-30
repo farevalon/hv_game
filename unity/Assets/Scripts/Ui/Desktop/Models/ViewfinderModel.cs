@@ -138,6 +138,9 @@ namespace HvGame.Game
         /// <summary>The tool that has a viewfinder.</summary>
         public const string Tool = "thermal_camera";
 
+        /// <summary>Height as a share of the view's (hud.js:152), as in version 3.</summary>
+        public const double HeightShare = 0.34;
+
         /// <summary>Canvas width (hud.js:135).</summary>
         public const int Width = 480;
 

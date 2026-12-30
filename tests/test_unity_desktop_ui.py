@@ -165,18 +165,32 @@ def test_the_scada_view_shows_the_picture_once_without_scrolling():
     assert "ScadaScreen" not in text and "Scroll" not in text
 
 
-def test_bold_words_have_their_weight_in_their_own_colour():
-    # Unity's bold is made from the regular font: the outline gives the weight, and in another colour it would be a rim.
-    assert "letter-spacing: -5px" in rule(".dt-bold") and "letter-spacing: -5px" in rule(".dt-button")
-    for token in re.findall(r'\["([a-z-]+)"\]', constants(MODELS / "Palette.cs")["Light"]):
-        assert f"-unity-text-outline-color: var(--{token});" in rule(f".dt-bold.dt-ink-{token}")
-    for part, ink in (
-        (".dt-button", "text"),
-        (".dt-button--primary", "on-fill"),
-        (".dt-button:disabled", "text-muted"),
-    ):
+def test_white_letters_have_the_files_for_a_dark_fill():
+    # Unity mixes light: dark letters get thinner, white ones thicker (T-477, scripts/unity_font.py).
+    white = '-unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-OnDark.ttf");'
+    assert f".dt-ink-on-fill, .dt-viewfinder-text {{ {white} }}" in USS.read_text(encoding="utf-8")
+    assert "HvTrainerSans-Bold.ttf" in rule(".dt-button:disabled")
+    inks = {".dt-button": "text", ".dt-button--primary": "on-fill", ".dt-button:disabled": "text-muted"}
+    for part, ink in inks.items():
         assert re.search(rf"(?<![-\w])color: var\(--{ink}\);", rule(part))
-        assert f"-unity-text-outline-color: var(--{ink});" in rule(part)
+
+
+def test_the_viewfinder_has_the_size_and_place_of_godot():
+    godot = (GODOT.parent / "ViewfinderPanel.cs").read_text(encoding="utf-8")
+    share, above, frame = (
+        re.search(rf"{n} = ([\d.]+)f?;", godot)[1] for n in ("HeightShare", "AboveMessages", "Frame")
+    )
+    assert f"HeightShare = {share};" in (MODELS / "ViewfinderModel.cs").read_text(encoding="utf-8")
+    assert f"Frame = {frame};" in (DESKTOP / "ViewfinderPanel.cs").read_text(encoding="utf-8")
+    box = rule(".dt-viewfinder")
+    assert f"bottom: {int(above) - int(frame)}px" in box, "the frame lies around the picture"
+    assert f"border-width: {frame}px" in box and "right: 12px" in box
+
+
+def test_no_letters_come_from_the_computer():
+    for path in (ROOT / "unity" / "Assets" / "Scripts").rglob("*.cs"):
+        text = path.read_text(encoding="utf-8")
+        assert "LegacyRuntime" not in text and "CreateDynamicFontFromOSFont" not in text, path.name
 
 
 def test_the_player_measures_the_graphics_card():

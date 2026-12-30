@@ -124,6 +124,7 @@ namespace HvGame.Game
                 _aim.ScadaRequested += OnScada;
                 _aim.Crosshair?.AddToClassList("dt-crosshair");
                 _aim.LookHintLabel?.AddToClassList("dt-look-hint");
+                _aim.MarkPaint = runner.Scene != null ? _signs!.MarkPaint : null;
                 if (_aim.PromptLabel != null)
                 {
                     _aim.PromptLabel.style.visibility = Visibility.Hidden; // PromptBox shows it, with the keys as caps
@@ -528,6 +529,7 @@ namespace HvGame.Game
             if (_aim != null)
             {
                 _aim.ScadaRequested -= OnScada;
+                _aim.MarkPaint = null;
                 _aim = null;
             }
             if (_remote != null)

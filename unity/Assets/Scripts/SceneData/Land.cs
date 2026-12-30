@@ -89,10 +89,21 @@ namespace HvGame.SceneData
         /// The colour of the meadow as version 3 shows it, on average, for a linear colour of the file (T-475): dark, because its renderer takes the corners of the mesh, which
         /// hold the colour over <see cref="GrassMean"/>, as sRGB.
         /// </summary>
-        public static Vector3 Meadow(Vector3 colour) => LandMesh.Written(colour / (float)GrassMean) * (float)GrassMean;
+        public static Vector3 Meadow(Vector3 colour) => LandMesh.Written(colour / (float)GrassMean) * (float)(GrassMean * InTheSun);
+
+        /// <summary>
+        /// A little darker than in version 3, whose sun adds less to dark colours than light does: between the sun and the shade (T-475).
+        /// </summary>
+        private const double InTheSun = 0.85;
+
+        /// <summary>
+        /// The walls against what the scene file says: version 3 divides the slabs' colour by the mean of their patches (<see cref="SurfacePictures.Mean"/>), which the walls do not have,
+        /// and the rest is measured in its pictures (T-475: 138 142 136 in the middle of the wall in the shade).
+        /// </summary>
+        public const double WallLight = 1.35;
 
         /// <summary>The colour of the walls on the picture of their look, linear, without that picture and its tint, where they are lightest.</summary>
-        public Vector3 WallColour => LandMesh.Written(Wall(Shades.OrderByDescending(s => s.Colour.Y).First().Height)) * (float)_land.Building.WallsGain;
+        public Vector3 WallColour => LandMesh.Written(Wall(Shades.OrderByDescending(s => s.Colour.Y).First().Height)) * (float)(_land.Building.WallsGain * WallLight);
 
         /// <summary>How high the walls reach, metres.</summary>
         public float WallTopM => Shades[^1].Height;
@@ -103,7 +114,7 @@ namespace HvGame.SceneData
         /// </summary>
         public byte[] WallShade(int rows)
         {
-            var most = WallColour.Y / (float)_land.Building.WallsGain;
+            var most = WallColour.Y / (float)(_land.Building.WallsGain * WallLight);
             return Enumerable.Range(0, rows).Select(i => (byte)Math.Round(127.5 * LandMesh.Written(Wall((i + 0.5f) / rows * WallTopM)).Y / most)).ToArray();
         }
 

@@ -33,6 +33,7 @@ namespace HvGame.Game
             if (Worker != null)
             {
                 Worker.Paint(CasualtyRig.Paint);
+                Shade = new PersonShade(Worker.Model, root, cards);
                 try
                 {
                     _rig = new CasualtyRig(casualty, Worker.Bones);
@@ -53,6 +54,9 @@ namespace HvGame.Game
             SceneLooks.Shine(_flash.Material, SceneLooks.Colour("#fff1b0"));
             Show(0, 0, false);
         }
+
+        /// <summary>The dark spots where it touches the ground (T-483), or null without the model.</summary>
+        public PersonShade? Shade { get; }
 
         /// <summary>What it does.</summary>
         public CasualtyMotion Motion { get; }

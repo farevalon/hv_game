@@ -6,9 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### VR for the Quest 3 only (link follows)
+### Godot VR: the app for the Quest 3 (T-484) (link follows)
 
-- The VR versions are made for the Meta Quest 3 only (maintainer decision). The app no longer has values for other headsets, and an unknown one gets the Quest 3's.
+- The app is made for the Meta Quest 3 only. It no longer has values for other headsets, and an unknown one gets the Quest 3's.
 - The app uses what the Quest 3 can do: a picture as fine as its display, smooth edges, relief on the surfaces, shadows on the ground, trees outside and more rain and snow. If the
   headset cannot keep up, it makes the picture smaller by itself. None of this has been measured on a headset yet.
 - The thermographic camera's picture costs a quarter of before in the headset. Flames of burning clothes stay around the body when the head turns.
@@ -18,24 +18,59 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
-### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476) (link follows)
+### VR for the Quest 3 only ([#111](https://github.com/farevalon/hv_game/pull/111))
+
+- The VR versions are made for the Meta Quest 3 only (maintainer decision). The documents and tasks say so; the app itself follows with T-484.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
+### Unity desktop: the worker walks instead of gliding (T-483) ([#111](https://github.com/farevalon/hv_game/pull/111))
+
+- Fixed: after first person (V) or the van the worker glided over the ground without moving the legs, until the next run. Unity stops the animation of a model that is switched off; it is started again now.
+- The shoes have a dark contact spot on the ground, a body on the ground too, and the worker stands where Godot puts him, 9 cm further back.
+- New tests walk him with the keys and look at his legs. The scripted play and `--shots` stop when he glides, `--shots` also takes pictures of him walking, and the log names speed and animation once a second.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
+### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476, T-478) ([#110](https://github.com/farevalon/hv_game/pull/110), [#111](https://github.com/farevalon/hv_game/pull/111))
 
 - Transformer, trousers, meadow, plants, wet ground and the shade are as dark and as strong in colour as in the Godot game. The cause was one curve that turns light into colours on the screen: Unity's own showed
   everything dark about twice as light. The game now uses Godot's. Signs, warnings, sky and haze keep their brightness.
 - The building outside the fence has rough beige plaster, darker at the foot and below the roof. It was one smooth gray.
+- Gravel, slabs and the walkway are as dark as in Godot, the dark rims at posts as strong, and the meadow behind the fence is green again: the wires had laid a gray veil over it.
+- The painted mouth no longer shows on the back of the worker's neck (T-478). Godot 3.3.0 is frozen and keeps it.
+- Changed: `--shots` in extreme heat stopped at the pictures of the cheerful walk. It now looks for the highest point of a step instead of a fixed height. The likely main reason, legs that stood still, is corrected with T-483.
 - A new test calculates the colours of both games for the main surfaces in every weather and compares them.
 
-**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
-### Unity desktop: compared with Godot picture by picture (T-463) (link follows)
+### Unity desktop: letters and symbols of the panels as in Godot (T-477) ([#111](https://github.com/farevalon/hv_game/pull/111))
+
+- The panels have the same letters as the Godot game, in the same size, weight and line height: Open Sans SemiBold (SIL Open Font License 1.1), changed by `scripts/unity_font.py`. Until now Unity took a font of the
+  computer, thinner and narrower, and different on every computer.
+- Every state has its symbol again: tick, cross, warning sign, no entry, clock and hearts. A new test fails when a character of a panel is missing in the font.
+- Start screen: weather and worker's mood stand beside each other. The prompt no longer lies over the worker, and the world behind a dialog is as dark as in Godot.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
+### Unity desktop: camera, aim frame, steps and signs as in Godot (T-481, T-482) ([#111](https://github.com/farevalon/hv_game/pull/111))
+
+- The picture of the thermographic camera has Godot's size and place; the status panel above it is a little shorter, so that they do not overlap.
+- The frame around the aimed part, the disc at the next station and the cone over the target have Godot's light blue, also in the shade.
+- The worker's feet no longer slide over the ground, and he breathes slower when he stands. The steps still sound when a foot comes down.
+- The signs in the world have the letters of the panels, the same on every computer.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
+### Unity desktop: compared with Godot picture by picture (T-463) ([#110](https://github.com/farevalon/hv_game/pull/110))
 
 - Fixed: the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher had a spike from their corner.
 - Fixed: the pictures of the scripted play show what the thermographic camera sees; until now that part was black.
 - New table in [Unity for the desktop](https://farevalon.github.io/hv_game/unity-desktop/): every difference between the two games, accepted, corrected or with a task (T-475 to T-477).
 
-**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
-### Guidelines for Unity, Unreal and the VR versions (T-474)
+### Guidelines for Unity, Unreal and the VR versions (T-474) ([#110](https://github.com/farevalon/hv_game/pull/110))
 
 - New page [Guidelines](https://farevalon.github.io/hv_game/desktop-guidelines/): what belongs to each version, how it is developed, how code is commented, and what the maintainer said in the play tests
   with the rule that follows from it. Godot 3.3.0 is frozen and is the model; Godot goes on as the VR app.

@@ -19,7 +19,8 @@ namespace HvGame.Game
         private readonly VisualElement _run = Dt.Box("dt-card", "start-run");
         private readonly VisualElement _releases = Dt.Box("dt-flow", "start-releases");
         private readonly VisualElement _orders = Dt.Box("dt-flow", "start-orders");
-        private readonly VisualElement _weather = Dt.Box("dt-gap--m", "start-weather");
+        private readonly VisualElement _lists = Dt.Box("dt-flow", "start-lists");
+        private readonly VisualElement _weather = Dt.Box("dt-gap", "start-weather");
         private readonly Label _problem;
         private readonly Button _start;
         private readonly TextField _seed;
@@ -34,7 +35,7 @@ namespace HvGame.Game
             new VisualElement().In(this, "dt-layer dt-start");
             var card = new VisualElement().In(this, "dt-dialog");
             card.style.width = Length.Percent(94);
-            card.style.height = Length.Percent(96);
+            card.style.height = Length.Percent(98);
             var head = Dt.Box("dt-dialog-head").In(card);
             Dt.Text(StartModel.Title, Dt.Title, bold: true).In(head);
             Dt.Text(StartModel.Intro, Dt.Read).In(head);
@@ -57,8 +58,10 @@ namespace HvGame.Game
             }, TrickleDown.TrickleDown);
             Dt.Button("start-seed-play", "Use this seed", PlaySeed).In(seeds);
             Dt.Button("start-new", "New random route", () => Reload(RunOptions.NewSeed())).In(seeds);
-            _releases.In(left, "dt-gap");
-            _orders.In(left, "dt-gap");
+            var ways = Dt.Box("dt-flow").In(left); // one line at 1280 x 720: then all options are in view
+            _releases.In(ways);
+            _orders.In(ways);
+            _lists.In(left, "dt-gap"); // weather and mood beside each other, as in version 3
             _options = new OptionsBox(DesktopSettings.Current, DesktopSettings.Apply).In(left);
             var right = Dt.Box("dt-grow").In(columns);
             _weather.In(right); // beside the stations: the options stay above the fold
@@ -161,6 +164,7 @@ namespace HvGame.Game
         private void ShowConditions(BootResult result)
         {
             _orders.Clear();
+            _lists.Clear();
             if (result.Status != BootStatus.Ready)
             {
                 return;
@@ -177,10 +181,10 @@ namespace HvGame.Game
             Order(RunChoice.Free, StartModel.FreeLabel, StartModel.FreeHint);
             var weathers = RunChoice.Weathers(result.Pool!);
             var chosen = Math.Max(0, weathers.ToList().FindIndex(w => w.Id == asked));
-            new DropList("weather", StartModel.WeatherLabel + ": ", StartModel.WeatherHint, weathers, chosen, i => Reload(seed, weather: weathers[i].Id)).In(_orders);
+            new DropList("weather", StartModel.WeatherLabel + ": ", StartModel.WeatherHint, weathers, chosen, i => Reload(seed, weather: weathers[i].Id)).In(_lists, "dt-space");
             // No new run for it: the rules do not know the mood.
             new DropList("mood", "", "", MoodChoice.Ids.Zip(MoodChoice.Labels, (id, text) => (id, text)).ToList(), Math.Max(0, MoodChoice.Ids.ToList().IndexOf(DesktopSettings.Current.Mood)),
-                i => DesktopSettings.ChooseMood(MoodChoice.Ids[i])).In(_orders);
+                i => DesktopSettings.ChooseMood(MoodChoice.Ids[i])).In(_lists);
         }
 
         private void PlaySeed()

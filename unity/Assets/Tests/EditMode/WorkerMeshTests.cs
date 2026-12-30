@@ -91,7 +91,9 @@ namespace HvGame.Tests
             var part = head.Parts.ToList().FindIndex(p => p.Name == "Skin");
             var uv = head.Mesh.uv;
             var used = head.Mesh.GetTriangles(part).Select(v => uv[v]).ToList();
-            Assert.That(used.Average(u => u.x), Is.EqualTo(0.5f).Within(0.1f), "the face is in the middle of its picture");
+            // The face is the left half of the picture, the back of the head the right one (T-478).
+            Assert.That(used.Where(u => u.x < 0.5f).Average(u => u.x), Is.EqualTo(0.25f).Within(0.05f), "the face is in the middle of its half");
+            Assert.That(used.Where(u => u.x > 0.5f).Average(u => u.x), Is.EqualTo(0.75f).Within(0.05f), "and the back of the head in the middle of the other");
             Assert.That(used.Max(u => u.y) - used.Min(u => u.y), Is.InRange(0.8f, 2f));
         }
 
@@ -112,7 +114,7 @@ namespace HvGame.Tests
             Assert.IsNotNull(face.mainTexture);
             Assert.IsNotNull(band.mainTexture);
             var (red, cloth) = (glove.color, suit.color);
-            Assert.AreEqual((Color32)WorkerMaterials.Srgb(0xc62828), (Color32)red, "insulating gloves are red"); // a material rounds its colour
+            Assert.AreEqual((Color32)WorkerMaterials.OnLit(WorkerMaterials.Srgb(0xc62828)), (Color32)red, "insulating gloves are red"); // a material rounds its colour
             materials.Burn(1, 0);
             Assert.AreEqual(red, glove.color, "no soot on the gloves");
             Assert.AreNotEqual(cloth, suit.color);

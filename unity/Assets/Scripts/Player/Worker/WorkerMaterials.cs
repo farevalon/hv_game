@@ -65,6 +65,13 @@ namespace HvGame.Game
         /// <summary>A colour 0xRRGGBB.</summary>
         public static Color Srgb(uint rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 
+        /// <summary>A colour as this renderer needs it (<see cref="ToneMap.OnLit"/>).</summary>
+        public static Color OnLit(Color colour)
+        {
+            var light = colour.linear;
+            return new Color((float)ToneMap.OnLit(light.r), (float)ToneMap.OnLit(light.g), (float)ToneMap.OnLit(light.b)).gamma;
+        }
+
         /// <summary>The material of a part of the worker in <paramref name="look"/>; call <see cref="Dress"/> first.</summary>
         public Material? Part(string name, bool onHead)
         {
@@ -105,7 +112,7 @@ namespace HvGame.Game
             if (!_arms.TryGetValue((colour, finish), out var material) && Made(finish) is { } made)
             {
                 made.name = $"Arm {colour:x6}";
-                made.color = Srgb(colour);
+                made.color = OnLit(Srgb(colour));
                 made.SetColor(Emission, Color.black);
                 _arms[(colour, finish)] = material = made;
             }
@@ -187,11 +194,12 @@ namespace HvGame.Game
             {
                 // The picture is laid over the colour once; the material only darkens it.
                 material.mainTexture = finish == WorkerFinish.Face
-                    ? Picture($"face {rgb:x6}", WorkerPaint.Size, WorkerPaint.Size, false, () => WorkerPaint.Over(WorkerPaint.Face(_closedEyes), rgb))
+                    ? Picture($"face {rgb:x6}", 2 * WorkerPaint.Size, WorkerPaint.Size, false, () => WorkerPaint.Over(WorkerPaint.Head(_closedEyes), rgb))
                     : Picture($"band {rgb:x6}", WorkerPaint.BandWidth, 1, false, () => WorkerPaint.Over(WorkerPaint.Band(), rgb));
                 clean = Color.white;
             }
-            material.color = clothes ? Color.Lerp(clean, SootColour, 0.7f * (float)_tint.Soot) : clean;
+            clean = clothes ? Color.Lerp(clean, SootColour, 0.7f * (float)_tint.Soot) : clean;
+            material.color = finish == WorkerFinish.Face || finish == WorkerFinish.Reflective ? clean : OnLit(clean);
             var glow = GlowColour * (float)(_tint.Glow * ElectrocutionLook.BodyGlow);
             material.SetColor(Emission, finish == WorkerFinish.Reflective ? glow + Shine : glow);
         }

@@ -161,6 +161,8 @@ namespace HvGame.Game
 
             public ViewMode View => Runner.View!.View;
 
+            public double? Stride => Runner.Worker != null ? Runner.Worker.Stride : null;
+
             public double FrameSeconds => 1 / FramesPerSecond;
 
             private static GameRunner Runner => GameRunner.Current != null ? GameRunner.Current : throw new PlaythroughFailed("the run is not there");

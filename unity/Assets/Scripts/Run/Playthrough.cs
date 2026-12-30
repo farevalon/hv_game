@@ -65,6 +65,9 @@ namespace HvGame.Game
         /// <summary>First or third person.</summary>
         ViewMode View { get; }
 
+        /// <summary>How far the drawn left foot is ahead of the right one, metres, or null while the worker is not drawn walking.</summary>
+        double? Stride { get; }
+
         /// <summary>Game seconds of one frame.</summary>
         double FrameSeconds { get; }
 
@@ -124,6 +127,13 @@ namespace HvGame.Game
     {
         /// <summary>Seconds W is held for the movement check.</summary>
         public const double WalkSeconds = 1.5;
+
+        /// <summary>
+        /// W held in third person for the steps, seconds, and the least way that shows them, metres.
+        /// </summary>
+        public const double StepsSeconds = 1.2, LeastGoneM = 1.2;
+
+        private (double Least, double Most) _ahead;
 
         /// <summary>Seconds to walk on toward the first station before the feet are placed there.</summary>
         public const double ReachSeconds = 20;
@@ -185,6 +195,18 @@ namespace HvGame.Game
             Walked = Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Z - from.Z) * (to.Z - from.Z));
             _d.Log(Inv($"[Play] walked {Walked:0.00} m in {WalkSeconds:0.0} s with W held, from ({from.X:0.00}, {from.Z:0.00}) to ({to.X:0.00}, {to.Z:0.00})"));
             await _d.Shot("02-walk");
+
+            // T-483: back in third person he walks and does not glide.
+            await _d.Press(PlayKey.View);
+            Require(_d.View == ViewMode.Third, "V did not switch to third person");
+            var before = _d.Feet;
+            await Walk(from, StepsSeconds, stopAtStation: false); // back to where he came from: this way is free
+            var (gone, swing) = (Math.Sqrt(Math.Pow(_d.Feet.X - before.X, 2) + Math.Pow(_d.Feet.Z - before.Z, 2)), Math.Max(0, _ahead.Most - _ahead.Least));
+            Require(gone > LeastGoneM, Inv($"W walked only {gone:0.00} m in third person"));
+            Require(swing > WorkerBlend.LeastSwingM, Inv($"the worker glides: {gone:0.00} m without a step, his feet move {swing:0.00} m past each other"));
+            _d.Log(Inv($"[Play] steps: {gone:0.00} m in third person, the feet move {swing:0.00} m past each other"));
+            await _d.Press(PlayKey.View);
+            Require(_d.View == ViewMode.First, "V did not switch back to first person");
             await Walk(first, ReachSeconds, stopAtStation: true);
             if (AtStation())
             {
@@ -500,6 +522,7 @@ namespace HvGame.Game
         // Walks toward the goal with W held, turning the view, for at most these seconds.
         private async Task Walk(FloorPoint goal, double seconds, bool stopAtStation)
         {
+            _ahead = (double.MaxValue, double.MinValue);
             _d.Hold(PlayKey.Forward, true);
             for (var i = FramesOf(seconds); i > 0; i--)
             {
@@ -510,6 +533,10 @@ namespace HvGame.Game
                 }
                 _d.Look(PlayerMotion.YawTowards(dx, dz), 0);
                 await _d.Frames(1);
+                if (_d.Stride is { } ahead)
+                {
+                    _ahead = (Math.Min(_ahead.Least, ahead), Math.Max(_ahead.Most, ahead));
+                }
             }
             _d.Hold(PlayKey.Forward, false);
             await _d.Frames(2);

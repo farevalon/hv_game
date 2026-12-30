@@ -156,25 +156,19 @@ namespace HvGame.SceneData.Tests
         private static Extent Post(double x, double z, double side, double low = 0) =>
             new(new Point3(x - side / 2, low, z - side / 2), new Point3(x + side / 2, 2, z + side / 2));
 
+        /// <summary>T-475: a post darkens the ground as in version 3. That one takes the share from the number of the colour, this version takes light.</summary>
         [Test]
-        public void AThinFootHasAWeakerRim()
+        public void TheRimIsAsDarkAsGodotsAtAPostToo()
         {
-            var fence = ContactRim.Strength(Post(0, 0, 0.08));
-            var gate = ContactRim.Strength(Post(0, 0, 0.14));
-            var mast = ContactRim.Strength(Post(0, 0, 0.25));
-            Assert.That(fence, Is.InRange(0.1, 0.3));
-            Assert.That(gate, Is.InRange(fence + 0.1, 0.5));
-            Assert.That(mast, Is.InRange(gate + 0.1, 0.75));
-            Assert.That(ContactRim.Strength(new Extent(new Point3(0, 0, 0), new Point3(2.6, 2.4, 0.3))), Is.EqualTo(1), "a wall is not thin");
-            // What is drawn: the picture at the mesh's place, between two columns as the filter does it.
-            foreach (var (side, strength) in new[] { (0.08, fence), (0.25, mast), (0.8, 1.0) })
+            foreach (var row in new[] { 0, 5, 20, 40, 63 })
             {
-                var u = ContactRim.Mesh(new[] { Post(0, 0, side) }).Uvs.Select(uv => uv.X).Distinct().Single();
-                var at = u * ContactRim.Columns - 0.5;
-                var left = Math.Min((int)at, ContactRim.Columns - 2);
-                var dark = ContactRim.Pixel(left, 0) + (at - left) * (ContactRim.Pixel(left + 1, 0) - ContactRim.Pixel(left, 0));
-                Assert.That(dark, Is.EqualTo(strength * ContactRim.Dark(0.5 / ContactRim.Rows * ContactRim.ReachM)).Within(1e-5));
+                var dark = ContactRim.Dark((row + 0.5) / ContactRim.Rows * ContactRim.ReachM);
+                foreach (var ground in new[] { 0.2, 0.45 })
+                {
+                    Assert.That(255 * PictureModel.Srgb(PictureModel.Linear(ground) * (1 - ContactRim.Pixel(row))), Is.EqualTo(255 * ground * (1 - dark)).Within(7), $"row {row}");
+                }
             }
+            Assert.That(ContactRim.Mesh(new[] { Post(0, 0, 0.08) }).Uvs.Select(uv => uv.Y).Distinct(), Is.EquivalentTo(new[] { 0f, 1f }));
         }
 
         [Test]

@@ -131,7 +131,7 @@ namespace HvGame.SceneData.Tests
             foreach (var (height, light) in new[] { (0.36, 0.72), (0.75, 0.94), (2.5, 1.0), (building.Max.Y - 0.25, 0.92), (building.Max.Y - 0.03, 0.62) })
             {
                 var plaster = LandMesh.Written(LandMesh.Linear(0xf2eee4) * (float)light) * Three.Surroundings.WallGain;
-                var ours = land.WallColour * (2 * shade[(int)(height / land.WallTopM * rows)] / 255f);
+                var ours = land.WallColour / (float)Land.WallLight * (2 * shade[(int)(height / land.WallTopM * rows)] / 255f);
                 Assert.That(ours.Y, Is.EqualTo(plaster.Y).Within(0.09 * plaster.Y + 0.02), $"at {height:0.00} m");
             }
         }
