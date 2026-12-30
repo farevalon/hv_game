@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: test build 1 of the Quest 3 app to download (T-510) ([#115](https://github.com/farevalon/hv_game/pull/115))
+
+- The VR app lies in the repository, in `builds/v3.1.0-test1/`: [download](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip) (58 MB, no login), with a short guide and the licences. It is for tests: nobody
+  has tried it on a headset yet. Newer builds stay artifacts of the *Godot Quest* workflow, so that the repository does not grow with each of them.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: ready to become version 4.0.0 (T-423, T-498, T-499, T-500) ([#114](https://github.com/farevalon/hv_game/pull/114))
 
 - The gamepad works as in the Godot game: the left shoulder button takes the previous tool (it muted the sound), Back changes between first and third person, D-pad up shows the task panel. A test compares every button with Godot's table.
